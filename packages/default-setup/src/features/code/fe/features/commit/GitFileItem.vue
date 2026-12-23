@@ -75,7 +75,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts';
+import type { GitStatusFile } from '@apackdev/git';
 import { File, Copy } from 'lucide-vue-next';
 import { ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuSeparator } from 'reka-ui';
 import TrackedContextMenuRoot from '@apackdev/ui/design/TrackedContextMenuRoot';

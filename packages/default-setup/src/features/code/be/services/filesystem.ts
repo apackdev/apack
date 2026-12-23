@@ -14,7 +14,7 @@ import type {
 } from '../types.ts';
 import { createLogger } from '@apackdev/sdk/logger';
 import { decodeNdjson } from '../utils/ndjson.ts';
-import { openGitRepository } from './app-git-repository.ts';
+import { withRepository } from '#features/sourceControl/be/repositories.ts';
 import { agentChildEnvironment } from './shell-environment.ts';
 import { resolveGitPath } from '../utils/resolve-cli.ts';
 import { isNameTaken } from '../utils/taken-name.ts';
@@ -630,8 +630,7 @@ export class FileSystemRepository {
    * asked about, since listing files runs none.
    */
   private async getFilesViaGit(rootPath: string): Promise<QuickOpenResult[]> {
-    const repository = openGitRepository(rootPath);
-    const { trusted, asks } = await repository.readTrust().finally(() => repository.close());
+    const { trusted, asks } = await withRepository(rootPath, (repository) => repository.readTrust());
     if (!trusted && asks.some((ask) => ask.kind !== 'hook')) throw new Error(`${rootPath} is in a repository that is not trusted`);
 
     return new Promise((resolve, reject) => {

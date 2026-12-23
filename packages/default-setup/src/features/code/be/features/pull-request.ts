@@ -2,13 +2,14 @@ import { answered, given } from '@apackdev/state';
 import type { NormalizeAsks } from '@apackdev/sdk/events';
 import { createLogger } from '@apackdev/sdk/logger';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
+import type { BranchCheckout } from '@apackdev/git';
 import { services } from '#generated/services.ts';
 import { state } from '#generated/state.ts';
 import type { PRDetails, PullRequestAsks } from '../contract.ts';
-import { repositoryOf, type AppGitRepository } from '../services/app-git-repository.ts';
+import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
+import { repositoryOf } from '#features/sourceControl/be/repositories.ts';
 import { gitHubOf, type GitHubOfCheckout } from './github.ts';
 import { GitHubApiError, type GitHubApi, type GitHubApiFailure } from '../services/github-api.ts';
-import type { PRBranchCheckout, RepositoryHandle } from '../types.ts';
 
 const logger = createLogger('pr');
 
@@ -31,8 +32,8 @@ const comparisonKey = ({ baseBranch, headBranch, prNumber }: ComparisonAsk): str
 
 /** What the pull request child answers its asks over */
 export interface CodePullRequestSystemContext {
-  /** Handle to the repository of the folder the code system is over, `null` where it is over none */
-  gitRepository: RepositoryHandle | null;
+  /** The folder the code system is over, whose repository is asked (`repositoryOf`), `null` where it is over none */
+  directory: string | null;
   /** Scoped GitHub runtime id owned by the enclosing `codeSystem`, or `null` when run standalone */
   githubRuntime: string | null;
   /** Incremented whenever the repository changes so an in-flight comparison for an older repo is not cached */
@@ -44,23 +45,18 @@ export interface CodePullRequestSystemContext {
   comparisons: Record<string, Comparison>;
 }
 
-export type Event =
-  | { type: 'pr.GIT_STATUS_CHANGED' }
-  | { type: 'pr.UPDATE_BASE_DIRECTORY'; path: string; gitRepository: RepositoryHandle | null };
-
-export type PullRequestReport = { type: 'COMMIT_GIT_STATUS_CHANGED' };
+export type Event = { type: 'pr.UPDATE_BASE_DIRECTORY'; directory: string };
 
 type PullRequestShape = {
   data: CodePullRequestSystemContext;
   calls: {
-    postWriteFetch: { readonly many: RepositoryHandle };
+    postWriteFetch: { readonly many: string };
   };
-  reports: PullRequestReport;
 };
 
 /** The repository the code surface is over, for an ask that runs git: an ask made with none is refused */
-function gitRepositoryOf(handle: RepositoryHandle | null): AppGitRepository {
-  const repository = repositoryOf(handle);
+function gitRepositoryOf(directory: string | null): AppGitRepository {
+  const repository = directory === null ? undefined : repositoryOf(directory);
   if (!repository) throw new Error('No directory selected. Please select a directory first.');
   return repository;
 }
@@ -92,14 +88,14 @@ const refusedBy =
  * there is no repository, no remote on GitHub or no sign-in
  */
 async function onGitHub<T>(
-  repository: RepositoryHandle | null,
+  directory: string | null,
   githubRuntime: string | null,
   refuse: GitHubRefusal,
   work: (github: GitHubApi, repo: AppGitRepository, remotes: Omit<GitHubOfCheckout, 'github'>) => Promise<T>,
   /** Asked of the repository first, and GitHub is asked nothing where it answers */
   before?: (repo: AppGitRepository) => Promise<{ answer: T } | undefined>,
 ): Promise<T> {
-  const repo = gitRepositoryOf(repository);
+  const repo = gitRepositoryOf(directory);
   const early = await before?.(repo);
   if (early) return early.answer;
   return gitHubOf(repo, githubRuntime)
@@ -220,10 +216,10 @@ function autofillOf(currentBranch: string, commits: { subject: string; body: str
   return { title: '', body: '' };
 }
 
-/** What the pull request child keeps between asks, and the news it broadcasts when the repository moves */
+/** What the pull request child keeps between asks */
 export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<PullRequestAsks>>()({
   data: {
-    gitRepository: given,
+    directory: given,
     githubRuntime: given,
     repoGeneration: 0,
     comparisons: {},
@@ -235,39 +231,31 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
      * state so it outlives the ask that triggered it and cancels cleanly on shutdown.
      */
     postWriteFetch: many({
-      work: async (handle) => {
-        const repo = repositoryOf(handle);
+      work: async (directory) => {
+        const repo = repositoryOf(directory);
         if (!repo) return false;
         await repo.fetch().catch(() => undefined);
         return true;
       },
-      done: (outcome, { report }) => {
-        if (outcome.ok && outcome.value) {
-          report({ type: 'COMMIT_GIT_STATUS_CHANGED' });
-        }
+      done: (outcome, { input, tell }) => {
+        if (outcome.ok && outcome.value) tell('sourceControl', { type: 'WRITTEN', directory: input });
       },
     }),
   }),
   on: {
-    // News for every window: the repository's commits or branches moved under them
-    'pr.GIT_STATUS_CHANGED': (_event, { broadcast, now }) => {
-      broadcast('code', { type: 'pr.GIT_STATUS_REFRESHED', data: { timestamp: new Date(now) } });
-    },
     // The folder moved: its repository is the one asked from here on, and nothing compared in the last one is kept
-    'pr.UPDATE_BASE_DIRECTORY': ({ gitRepository }, { data, cancel }) => {
+    'pr.UPDATE_BASE_DIRECTORY': ({ directory }, { data, cancel }) => {
       cancel('postWriteFetch');
-      return {
-        data: { gitRepository, repoGeneration: data.repoGeneration + 1, comparisons: {} },
-      };
+      return { data: { directory, repoGeneration: data.repoGeneration + 1, comparisons: {} } };
     },
   },
   answers: {
     'pr.GET_SMART_BASE_BRANCH': async (_args, { data }) => ({
-      branch: await gitRepositoryOf(data.gitRepository).getPRBaseBranch(),
+      branch: await gitRepositoryOf(data.directory).getPRBaseBranch(),
     }),
 
     'pr.GET_BRANCH_DIFF': async ({ baseBranch: asked, headBranch, prNumber }, { data }) => {
-      const repo = gitRepositoryOf(data.gitRepository);
+      const repo = gitRepositoryOf(data.directory);
       const generation = data.repoGeneration;
       const baseBranch = asked ?? (await repo.findBaseBranch({ preferUpstream: false }));
       const comparisonAsk = { baseBranch, headBranch, prNumber };
@@ -287,7 +275,7 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
     },
 
     'pr.GET_BRANCH_FILE_DIFF': async (args, { data, refuse }) => {
-      const repo = gitRepositoryOf(data.gitRepository);
+      const repo = gitRepositoryOf(data.directory);
       const generation = data.repoGeneration;
       const where = {
         path: args.path,
@@ -353,9 +341,9 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
 
     /** Whether this app's sign-in can work with the pull requests of the repository the checkout's remote names */
     'pr.CHECK_GITHUB_ACCESS': async (_args, { data }) => {
-      if (!data.gitRepository) return { access: 'not-github', message: 'No git repository is open.' };
+      if (!data.directory) return { access: 'not-github', message: 'No git repository is open.' };
       try {
-        const { github } = await gitHubOf(gitRepositoryOf(data.gitRepository), data.githubRuntime);
+        const { github } = await gitHubOf(gitRepositoryOf(data.directory), data.githubRuntime);
         await github.checkAccess();
         return { access: 'ok' };
       } catch (error) {
@@ -367,7 +355,7 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
     },
 
     'pr.LIST_PRS': (args, { data, refuse }) =>
-      onGitHub(data.gitRepository, data.githubRuntime, refuse, (github) =>
+      onGitHub(data.directory, data.githubRuntime, refuse, (github) =>
         github.listPRs({
           state: args.state,
           ...(args.query && { query: args.query }),
@@ -382,12 +370,13 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
      * following nothing, since nothing here can push to it. A branch already here is moved only forward
      * (`checkoutBranchAt`). Every window is shown the checkout, as after any write here
      */
-    'pr.CHECKOUT_PR': async ({ number }, { data, refuse, report }) => {
+    'pr.CHECKOUT_PR': async ({ number }, { data, refuse, tell }) => {
+      const { directory } = data;
       const { branch, checkout } = await onGitHub(
-        data.gitRepository,
+        directory,
         data.githubRuntime,
         refuse,
-        async (github, repo, remotes): Promise<{ branch: string; checkout: PRBranchCheckout }> => {
+        async (github, repo, remotes): Promise<{ branch: string; checkout: BranchCheckout }> => {
           const { branch, headInRemote } = await github.readHead(number);
           if (headInRemote) {
             const ref = await fetchSide(repo, branch, remotes.remote, 'head');
@@ -398,18 +387,16 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
           return { branch: local, checkout: await repo.checkoutBranchAt(local, ref) };
         },
       );
-      report({ type: 'COMMIT_GIT_STATUS_CHANGED' });
+      if (directory !== null) tell('sourceControl', { type: 'WRITTEN', directory });
       return { number, branch, checkout };
     },
 
     'pr.SELECT_PR': ({ number }, scope) =>
-      onGitHub(scope.data.gitRepository, scope.data.githubRuntime, scope.refuse, (github) =>
-        settledDetails(github, number, () => scope.now),
-      ),
+      onGitHub(scope.data.directory, scope.data.githubRuntime, scope.refuse, (github) => settledDetails(github, number, () => scope.now)),
 
     'pr.CREATE_PR': (args, { data, refuse }) =>
       onGitHub(
-        data.gitRepository,
+        data.directory,
         data.githubRuntime,
         refuse,
         async (github, repo, remotes) => {
@@ -434,9 +421,8 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
      * state the user is actually facing rather than whatever stale data led to the click
      */
     'pr.MERGE_PR': async ({ number, method, sha }, scope) => {
-      const repoHandle = scope.data.gitRepository;
-      const generation = scope.data.repoGeneration;
-      const repo = gitRepositoryOf(repoHandle);
+      const { directory, repoGeneration: generation } = scope.data;
+      const repo = gitRepositoryOf(directory);
       const { github } = await gitHubOf(repo, scope.data.githubRuntime).catch(refusedBy(scope.refuse));
       try {
         await github.mergePR(number, method, sha);
@@ -446,19 +432,17 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
         throw scope.refuse('github', error.message, { reason: error.reason, ...(details && { details }) });
       }
       // GitHub moved the base: it is fetched, and every window shown what moved (unless the repo switched mid-ask)
-      if (repoHandle && scope.data.repoGeneration === generation && scope.data.gitRepository === repoHandle) {
-        scope.call('postWriteFetch', repoHandle);
-      }
+      if (directory !== null && scope.data.repoGeneration === generation) scope.call('postWriteFetch', directory);
       return { number };
     },
 
     'pr.CLOSE_PR': async ({ number }, { data, refuse }) => {
-      await onGitHub(data.gitRepository, data.githubRuntime, refuse, (github) => github.closePR(number));
+      await onGitHub(data.directory, data.githubRuntime, refuse, (github) => github.closePR(number));
       return { number };
     },
 
     'pr.TOGGLE_DRAFT': ({ number, isDraft }, scope) =>
-      onGitHub(scope.data.gitRepository, scope.data.githubRuntime, scope.refuse, async (github) => {
+      onGitHub(scope.data.directory, scope.data.githubRuntime, scope.refuse, async (github) => {
         // `isDraft` is what it is now, so true = draft → ready, false = ready → draft.
         if (!isDraft) {
           await github.markDraft(number);
@@ -472,9 +456,9 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
       }),
 
     'pr.CHECK_BRANCH_PR': async (_args, { data, refuse }) => {
-      if (!data.gitRepository) return { pr: null };
+      if (!data.directory) return { pr: null };
       const pr = await onGitHub(
-        data.gitRepository,
+        data.directory,
         data.githubRuntime,
         refuse,
         async (github, repo, remotes) => {
@@ -488,7 +472,7 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
     },
 
     'pr.GET_PR_AUTOFILL': async (_args, { data }) => {
-      const repo = gitRepositoryOf(data.gitRepository);
+      const repo = gitRepositoryOf(data.directory);
       try {
         const [baseBranch, currentBranch] = await Promise.all([repo.getPRBaseBranch(), repo.readCurrentBranch()]);
         return autofillOf(currentBranch, await repo.readCommitsBetween(baseBranch));
@@ -498,7 +482,7 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
     },
 
     'pr.UPDATE_PR': ({ number, title, body, base }, scope) =>
-      onGitHub(scope.data.gitRepository, scope.data.githubRuntime, scope.refuse, async (github) => {
+      onGitHub(scope.data.directory, scope.data.githubRuntime, scope.refuse, async (github) => {
         await github.updatePR(number, { title, body, base });
         // Base changes cause GitHub to recompute mergeability asynchronously — its details are read once settled so the
         // Merge button settles correctly. Title / body edits don't affect mergeability, so skip the extra round-trip
@@ -509,23 +493,23 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
     // --- Comments ---
 
     'pr.CREATE_COMMENT': async ({ number, body }, { data, refuse }) => {
-      await onGitHub(data.gitRepository, data.githubRuntime, refuse, (github) => github.createPRComment(number, body));
+      await onGitHub(data.directory, data.githubRuntime, refuse, (github) => github.createPRComment(number, body));
       return { number };
     },
 
     'pr.EDIT_COMMENT': async ({ commentId, body }, { data, refuse }) => {
-      await onGitHub(data.gitRepository, data.githubRuntime, refuse, (github) => github.editPRComment(commentId, body));
+      await onGitHub(data.directory, data.githubRuntime, refuse, (github) => github.editPRComment(commentId, body));
       return { commentId };
     },
 
     'pr.DELETE_COMMENT': async ({ commentId }, { data, refuse }) => {
-      await onGitHub(data.gitRepository, data.githubRuntime, refuse, (github) => github.deletePRComment(commentId));
+      await onGitHub(data.directory, data.githubRuntime, refuse, (github) => github.deletePRComment(commentId));
       return { commentId };
     },
 
     /** The discussion read again after a write: the panel shows no error for it, the write itself having landed */
     'pr.GET_COMMENTS': async ({ number }, { data, refuse }) => {
-      const comments = await onGitHub(data.gitRepository, data.githubRuntime, refuse, async (github) => {
+      const comments = await onGitHub(data.directory, data.githubRuntime, refuse, async (github) => {
         const fetched = await github.getPRComments(number);
         for (const comment of fetched) await shown(github, comment);
         return fetched;
@@ -537,31 +521,31 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
     },
 
     'pr.GET_REVIEW_THREADS': async ({ number }, { data, refuse }) => ({
-      threads: await onGitHub(data.gitRepository, data.githubRuntime, refuse, (github) => github.getReviewThreads(number)),
+      threads: await onGitHub(data.directory, data.githubRuntime, refuse, (github) => github.getReviewThreads(number)),
     }),
 
     'pr.REPLY_TO_THREAD': async ({ prNumber, commentId, body }, { data, refuse }) => {
-      await onGitHub(data.gitRepository, data.githubRuntime, refuse, (github) => github.replyToReviewThread(prNumber, commentId, body));
+      await onGitHub(data.directory, data.githubRuntime, refuse, (github) => github.replyToReviewThread(prNumber, commentId, body));
       return { prNumber };
     },
 
     'pr.RESOLVE_THREAD': async ({ threadId }, { data, refuse }) => {
-      await onGitHub(data.gitRepository, data.githubRuntime, refuse, (github) => github.resolveReviewThread(threadId));
+      await onGitHub(data.directory, data.githubRuntime, refuse, (github) => github.resolveReviewThread(threadId));
       return { threadId };
     },
 
     'pr.UNRESOLVE_THREAD': async ({ threadId }, { data, refuse }) => {
-      await onGitHub(data.gitRepository, data.githubRuntime, refuse, (github) => github.unresolveReviewThread(threadId));
+      await onGitHub(data.directory, data.githubRuntime, refuse, (github) => github.unresolveReviewThread(threadId));
       return { threadId };
     },
 
     'pr.EDIT_REVIEW_COMMENT': async ({ commentId, body }, { data, refuse }) => {
-      await onGitHub(data.gitRepository, data.githubRuntime, refuse, (github) => github.editReviewComment(commentId, body));
+      await onGitHub(data.directory, data.githubRuntime, refuse, (github) => github.editReviewComment(commentId, body));
       return { commentId };
     },
 
     'pr.DELETE_REVIEW_COMMENT': async ({ commentId }, { data, refuse }) => {
-      await onGitHub(data.gitRepository, data.githubRuntime, refuse, (github) => github.deleteReviewComment(commentId));
+      await onGitHub(data.directory, data.githubRuntime, refuse, (github) => github.deleteReviewComment(commentId));
       return { commentId };
     },
 
@@ -571,9 +555,8 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
      * from. One GitHub already deleted, on merge say, is deleted
      */
     'pr.DELETE_BRANCH': async ({ number }, scope) => {
-      const repoHandle = scope.data.gitRepository;
-      const generation = scope.data.repoGeneration;
-      const branch = await onGitHub(repoHandle, scope.data.githubRuntime, scope.refuse, async (github, checkedRepo, { remote }) => {
+      const { directory, repoGeneration: generation } = scope.data;
+      const branch = await onGitHub(directory, scope.data.githubRuntime, scope.refuse, async (github, checkedRepo, { remote }) => {
         const { branch: headBranch, headInRemote } = await github.readHead(number);
         if (!headInRemote) {
           throw new Error(`#${number} is from a branch of another repository, a fork, which is not this checkout's to delete.`);
@@ -589,9 +572,7 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
         await checkedRepo.deleteRemoteTrackingBranch(headBranch, remote);
         return headBranch;
       });
-      if (repoHandle && scope.data.repoGeneration === generation && scope.data.gitRepository === repoHandle) {
-        scope.call('postWriteFetch', repoHandle);
-      }
+      if (directory !== null && scope.data.repoGeneration === generation) scope.call('postWriteFetch', directory);
       return { branch };
     },
   },

@@ -1,5 +1,5 @@
 // The panel holds the repository git refused for who owns it, with the refusal it came in, and trusting it is
-// one send: the backend asks git which path, so the window sends none.
+// one send: the backend asks git which path, so the window names only the folder it shows.
 import { afterEach, expect, it } from 'vitest';
 import { startCommit, type CommitHarness } from './_support.ts';
 
@@ -15,17 +15,17 @@ async function refused() {
   running.push(h);
   h.send({ type: 'commit.REFRESH_STATUS' });
   await h
-    .latestAsk('commit.GET_GIT_STATUS')
+    .latestAsk('readStatus')
     .refuse('Another user owns it.', { kind: 'git', code: 'unsafe-ownership', ownership: { directory: '/mnt/shared/repo' } });
   return h;
 }
 
-it('holds the repository git refused for who owns it, and asks the backend to trust it with no path', async () => {
+it('holds the repository git refused for who owns it, and asks the backend to trust it by the folder alone', async () => {
   const h = await refused();
   expect(h.open().data.gitFailure).toMatchObject({ code: 'unsafe-ownership', ownership: { directory: '/mnt/shared/repo' } });
 
   h.send({ type: 'commit.TRUST_OWNERSHIP' });
-  expect(sent(h)).toContainEqual({ type: 'commit.TRUST_OWNERSHIP' });
+  expect(sent(h)).toContainEqual({ type: 'trustOwnership', directory: '/work/one' });
 });
 
 it('drops the refusal once the repository is trusted, and asks for its status', async () => {
@@ -33,10 +33,10 @@ it('drops the refusal once the repository is trusted, and asks for its status', 
   h.send({ type: 'commit.TRUST_OWNERSHIP' });
   const before = h.made.length;
 
-  await h.latestAsk('commit.TRUST_OWNERSHIP').answer({ directory: '/mnt/shared/repo' });
+  await h.latestAsk('trustOwnership').answer(undefined);
 
   expect(h.open().data).toMatchObject({ gitError: null, gitFailure: null });
-  expect(sent(h).slice(before)).toContainEqual({ type: 'commit.GET_GIT_STATUS' });
+  expect(sent(h).slice(before)).toContainEqual({ type: 'readStatus', directory: '/work/one' });
 });
 
 it('says nothing to the backend when git has refused nothing', () => {
