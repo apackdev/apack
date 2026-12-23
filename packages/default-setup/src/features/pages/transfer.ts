@@ -53,8 +53,11 @@ function storedPicture(address: string): { entityId: string; filename: string; w
   return entityId && filename ? { entityId, filename, ...(width && { width }) } : undefined;
 }
 
-/** Reads the pages in a directory and all under it, and takes the pictures they show into the app */
-export async function readPages(directory: string): Promise<ReadFolder & { pictures: number }> {
+/**
+ * Reads the pages in a directory and all under it, and takes the pictures they show into the app. A page that doesn't say
+ * which one it is goes by its place in the directory, and by `from`, which says what directory that is
+ */
+export async function readPages(directory: string, from?: string): Promise<ReadFolder & { pictures: number }> {
   const root = await fs.realpath(directory);
   const problems: string[] = [];
   const texts: { path: string; text: string }[] = [];
@@ -75,7 +78,7 @@ export async function readPages(directory: string): Promise<ReadFolder & { pictu
   };
   await readDirectory('');
 
-  const read = pagesIn(texts, root);
+  const read = pagesIn(texts, from ?? root);
   problems.push(...read.problems);
   let pictures = 0;
   for (const { id, path: file, page } of read.pages) {

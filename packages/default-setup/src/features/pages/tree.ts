@@ -22,6 +22,9 @@ export const titleOf = (page: { title: string }): string => page.title.trim() ||
 
 export const isTask = (page: Pick<PageEntry, 'completed'>): boolean => page.completed !== undefined;
 
+/** The word a slash command is typed by: its title, without the slash some give it and without spaces */
+export const commandName = (title: string): string => title.trim().replace(/^\/+/, '').replace(/\s+/g, '-');
+
 /**
  * Rows as one list in tree order: a page, then all that is under it, siblings by their places. A row whose parent isn't
  * among them comes at the top, after what stands there: a page has to be seen somewhere, whoever made it.

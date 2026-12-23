@@ -20,7 +20,7 @@ const page = (id: PageId) => query.withTrashed.ids(id).pickOne();
 describe('a folder on disk', () => {
   it('stands among the pages under its own name, where it is put', async () => {
     const { run } = await startPages();
-    const home = await answerOf(run.add({ title: 'Home' }));
+    const home = await answerOf(run.add({ page: { title: 'Home' } }));
     const folder = folderOf({ 'Recipes/cake.md': '' });
     const directory = path.join(folder, 'Recipes');
     const id = await answerOf(run.linkFolder({ directory: `  ${directory}/`, target: home, position: 'inside' }));
@@ -130,7 +130,7 @@ describe('a file in it', () => {
 
   it('is read out of a folder, and of no other page', async () => {
     const { run } = await startPages();
-    const id = await answerOf(run.add({ title: 'Home' }));
+    const id = await answerOf(run.add({ page: { title: 'Home' } }));
     expect((await refusalOf(run.listFiles({ id, file: '' }))).kind).toBe('not-found');
   });
 });

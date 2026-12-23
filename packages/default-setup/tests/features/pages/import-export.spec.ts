@@ -28,14 +28,14 @@ describe('an export', () => {
   it('gives every page back as it was, in an app that has none', async () => {
     const { run } = await startPages();
     const disk = folderOf({ 'cake.md': 'cake' });
-    const home = await answerOf(run.add({ title: 'Home', icon: '👋', tags: ['a, b'], favorite: true, content: 'One\n\nTwo\n' }));
-    const list = await answerOf(run.add({ title: 'List', type: 'tasklist', target: home, position: 'inside' }));
-    await answerOf(run.add({ title: 'Done', completed: true, target: list, position: 'inside' }));
-    await answerOf(run.add({ title: 'Open', completed: false, target: list, position: 'inside' }));
+    const home = await answerOf(run.add({ page: { title: 'Home', icon: '👋', tags: ['a, b'], favorite: true, content: 'One\n\nTwo\n' } }));
+    const list = await answerOf(run.add({ page: { title: 'List', type: 'tasklist' }, target: home, position: 'inside' }));
+    await answerOf(run.add({ page: { title: 'Done', completed: true }, target: list, position: 'inside' }));
+    await answerOf(run.add({ page: { title: 'Open', completed: false }, target: list, position: 'inside' }));
     await answerOf(run.change({ id: list, changes: { hideCompleted: true } }));
-    await answerOf(run.add({ title: 'review', type: 'command', description: 'Looks at a change', content: 'Read $ARGUMENTS' }));
+    await answerOf(run.add({ page: { title: 'review', type: 'command', description: 'Looks at a change', content: 'Read $ARGUMENTS' } }));
     await answerOf(run.linkFolder({ directory: disk }));
-    await answerOf(run.add({ title: 'Before', target: home, position: 'before', content: `[home](apack-ref://page/${home})` }));
+    await answerOf(run.add({ page: { title: 'Before', content: `[home](apack-ref://page/${home})` }, target: home, position: 'before' }));
     const [before, order] = [stored(), drawn()];
 
     const into = folderOf();
@@ -72,8 +72,8 @@ describe('an export', () => {
 describe('an import', () => {
   it('puts what is new where it is asked to, as the folder has it', async () => {
     const { run } = await startPages();
-    const home = await answerOf(run.add({ title: 'Home' }));
-    await answerOf(run.add({ title: 'End' }));
+    const home = await answerOf(run.add({ page: { title: 'Home' } }));
+    await answerOf(run.add({ page: { title: 'End' } }));
     const from = folderOf(EXAMPLE);
     expect(await answerOf(run.importPages({ from, target: home, position: 'after' }))).toMatchObject({ added: 4 });
     expect(drawn()).toBe('Home Plans(Now Later) Ideas End');

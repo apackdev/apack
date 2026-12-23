@@ -13,7 +13,7 @@ interface Failure {
 
 /** A text as it is stored, and how it is saved */
 export interface StoredText {
-  /** Which text it is. Under another name it is another one */
+  /** Which text it is, as `<whose it is>/<which of its texts>`. Under another name it is another one */
   name: string;
   text: string;
   /**
@@ -42,10 +42,11 @@ export interface SavedText {
 const PAUSE = 150;
 /** How long until a save is tried again that never got there */
 const RETRY = 1000;
-const NEVER_GOT_THERE = new Set(['disconnected', 'unavailable', 'abandoned']);
+/** Whether something wasn't done because the window is cut off, which says nothing about what was asked */
+export const isCutOff = ({ kind }: { kind: string }): boolean => ['disconnected', 'unavailable', 'abandoned'].includes(kind);
 
 interface Draft {
-  readonly name: string;
+  name: string;
   /** What is shown */
   text: string;
   /** What `text` was typed over. The two are the same when nothing typed is waiting */
@@ -56,7 +57,9 @@ interface Draft {
   heard: number;
   /** The text of the save on its way */
   sent: string | undefined;
-  /** Whether another was asked for since that one went */
+  /** Ends when no other save follows that one */
+  sending: Promise<void> | undefined;
+  /** Whether one more was asked for since that one went */
   isAskedAgain: boolean;
   /** The texts of those nobody answered since, any of which may be stored all the same */
   unanswered: readonly string[];
@@ -90,6 +93,7 @@ export function useSavedText(source: () => StoredText | undefined): SavedText {
         shown.value = drafts.get(now.name) ?? startDraft(now);
         shown.value.shown += 1;
       }
+      shown.value.save = now.save;
       hear(shown.value, now.text);
     },
     { immediate: true, flush: 'sync' },
@@ -141,6 +145,7 @@ function startDraft({ name, text, save }: StoredText): Draft {
     stored: text,
     heard: 0,
     sent: undefined,
+    sending: undefined,
     isAskedAgain: false,
     unanswered: [],
     failure: undefined,
@@ -188,15 +193,30 @@ function saveIn(draft: Draft, delay: number): void {
   draft.timer = setTimeout(() => void send(draft), delay);
 }
 
-/** Saves what is waiting, one save at a time, until nothing is. A text that nobody shows is let go then */
-async function send(draft: Draft): Promise<void> {
+/** Saves what is waiting, and ends once that is stored or was refused. A text that nobody shows is let go then */
+function send(draft: Draft): Promise<void> {
   clearTimeout(draft.timer);
-  draft.isAskedAgain = draft.sent !== undefined;
-  if (draft.isAskedAgain || isAtOdds(draft)) return;
-  if (!isWaiting(draft)) {
-    if (draft.shown === 0) drafts.delete(draft.name);
-    return;
+  draft.isAskedAgain = draft.sending !== undefined;
+  if (!draft.sending && isWaiting(draft) && !isAtOdds(draft)) draft.sending = saveWaiting(draft);
+  if (!draft.sending) letGo(draft);
+  return draft.sending ?? Promise.resolve();
+}
+
+function letGo(draft: Draft): void {
+  if (draft.shown === 0 && !isWaiting(draft)) drafts.delete(draft.name);
+}
+
+/** One save at a time, until nothing is waiting or one was refused */
+async function saveWaiting(draft: Draft): Promise<void> {
+  while (isWaiting(draft) && !isAtOdds(draft)) {
+    draft.isAskedAgain = false;
+    if (!(await saveOnce(draft)) && !draft.isAskedAgain) break;
   }
+  draft.sending = undefined;
+  letGo(draft);
+}
+
+async function saveOnce(draft: Draft): Promise<boolean> {
   const { text: sent, heard } = draft;
   draft.sent = sent;
   const outcome = await draft.save(sent, draft.base);
@@ -211,11 +231,39 @@ async function send(draft: Draft): Promise<void> {
     draft.failure = undefined;
   } else {
     draft.failure = outcome.failure;
-    if (NEVER_GOT_THERE.has(outcome.failure.kind)) {
+    if (isCutOff(outcome.failure)) {
       draft.unanswered = [...draft.unanswered, sent];
       saveIn(draft, RETRY);
     }
   }
   follow(draft);
-  if (outcome.ok || draft.isAskedAgain) return send(draft);
+  return outcome.ok;
+}
+
+const textsOf = (whose: string): Draft[] => [...drafts.values()].filter(({ name }) => name.startsWith(`${whose}/`));
+
+/** Saves at once what was typed in any text of something, or of what is in it, and answers whether all of that is stored */
+export async function saveTexts(whose: string): Promise<boolean> {
+  const texts = textsOf(whose);
+  await Promise.all(texts.map(send));
+  return !texts.some(isWaiting);
+}
+
+/** Goes on with the texts of something that has another name now */
+export function renameTexts(before: string, now: string): void {
+  for (const draft of textsOf(before)) {
+    drafts.delete(draft.name);
+    draft.name = now + draft.name.slice(before.length);
+    drafts.set(draft.name, draft);
+    // What was typed while it got its name may have gone to the old one
+    saveIn(draft, PAUSE);
+  }
+}
+
+/** Lets go of what was typed in the texts of something that is gone */
+export function dropTexts(whose: string): void {
+  for (const draft of textsOf(whose)) {
+    clearTimeout(draft.timer);
+    drafts.delete(draft.name);
+  }
 }

@@ -34,20 +34,22 @@ interface Refused {
   [detail: string]: unknown;
 }
 
-/** Starts the app with the feature in it. `run.move({ … })` asks a command as a window does */
-export async function startPages() {
+/** Starts the app with the feature in it. `run.move({ … })` asks a command as the window `from` does */
+export async function startPages(from: { client?: string } = { client: 'window' }) {
   const app = await startApp({ systems: [`${PACK}/pages`] });
   await app.connect();
   const run = new Proxy({} as Answered, {
     // An `await` of something that holds this looks for a `then`, which is no command
     get: (_none, name: string) =>
-      name === 'then' ? undefined : (args?: object) => app.ask(`${PACK}/pages`, { ...args, type: name }, { client: 'window' }),
+      name === 'then' ? undefined : (args?: object) => app.ask(`${PACK}/pages`, { ...args, type: name }, from),
   });
   return {
     run,
     /** What a view answers, from its first answer on */
     watch: <Name extends keyof typeof views>(name: Name, args?: Parameters<(typeof views)[Name]>[0]) =>
       app.watchView<ReturnType<(typeof views)[Name]>>(`${PACK}/pages`, name, args),
+    /** Sends the feature's system an event, as the app does */
+    send: (event: { type: string; [field: string]: unknown }) => app.send(`${PACK}/pages`, event),
     settle: () => app.settle(),
   };
 }
