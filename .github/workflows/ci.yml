@@ -3,10 +3,9 @@ name: CI
 # The push and pull_request triggers are commented out ON PURPOSE. This is not broken, stale, or an
 # oversight, and it does not need reporting as one.
 #
-# This is a single-contributor repo, and the full chain is already run locally before a merge — the root
-# CLAUDE.md makes that a rule ("anything, before you ask for a merge | the full chain, once"). The jobs below
-# run that same chain, so until someone else is committing, enabling them spends runner time to re-derive an
-# answer that is already known.
+# This is a single-contributor repo, and the full chain is already run locally before a merge. A run that asks for
+# nothing below runs that same chain, so until someone else is committing, enabling them spends runner time to
+# re-derive an answer that is already known.
 #
 # If you are an agent reading this: leave it disabled, do not open a PR to enable it, and do not cite CI as a
 # gate that is failing or missing — there are no runs because there are no triggers. Say that and move on.
@@ -31,7 +30,7 @@ on:
         type: string
         default: ''
       strict_chain:
-        description: Run only the full strict chain with two cores on a disposable macOS runner
+        description: Run the strict chain on disposable macOS runners, as a run that asks for nothing does
         type: boolean
         default: false
       compiler_windows:
@@ -73,148 +72,6 @@ concurrency:
   cancel-in-progress: ${{ !inputs.app_acceptance && !inputs.strict_chain && !inputs.compiler_windows && !inputs.compiler_macos && !inputs.compiler_linux }}
 
 jobs:
-  check:
-    if: ${{ !inputs.app_acceptance && !inputs.strict_chain && !inputs.compiler_windows && !inputs.compiler_macos && !inputs.compiler_linux }}
-    runs-on: macos-26
-    # Measured 2026-11-17: 25 minutes reached the CLI integration tests with four steps to go, every finished
-    # step passing. A budget for a stuck job, not a target
-    timeout-minutes: 60
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24.22.2
-          cache: npm
-      - name: Install pinned npm
-        run: npm install -g npm@11.21.1
-
-      - name: Install dependencies
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          # **This job launches no app, so it fetches no 180MB Electron binary.** `scripts/postinstall.mjs` is
-          # the only thing in the tree that downloads it, and it honours this variable because Electron 44's
-          # own package does not. A `504` from the release CDN failed this job on 2026-11-08 for a binary it
-          # never uses; nothing here can fail that way again.
-          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-        run: npm ci
-
-      # Includes check:specifiers (relative imports name .ts sources in sdk, host and ui)
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Release beta-before-production rule
-        run: packages/internal-repo-checks/tests/release-beta-rule.test.sh
-
-      - name: Release and unrelease, against a scratch origin
-        run: packages/internal-repo-checks/tests/release-scripts.test.sh
-
-      - name: Schema drift check
-        run: npm run schema:check --workspace @apackdev/sdk
-
-      # Compiled content, snapshot, build/ (content compilers, content runtime) and the backend runtime: read by the
-      # content parity, dependent-pack, SDK bridge drift and content runtime tests
-      - name: Build default-setup pack output
-        working-directory: packages/default-setup
-        run: npx apack pack build
-
-      - name: Unit tests (server)
-        run: npm test --workspace @app/server -- --reporter=verbose
-
-      - name: Unit tests (default-setup)
-        run: npm test --workspace @app/default-setup -- --reporter=verbose
-
-      - name: Unit tests (sdk)
-        run: npm test --workspace @apackdev/sdk -- --reporter=verbose
-        env:
-          REQUIRE_CONTENT_RUNTIME: '1'
-
-      - name: Unit tests (host)
-        run: npm test --workspace @apackdev/host -- --reporter=verbose
-        env:
-          REQUIRE_RUNTIME_ENTRY: '1'
-
-      # The typecheck step already built these through typecheck:pack; this confirms they are current
-      - name: Build publishable packages
-        run: npm run packages:ensure
-
-      - name: Unit tests (cli)
-        run: npm test --workspace @apackdev/cli -- --reporter=verbose
-
-      - name: Integration tests (cli)
-        run: npm run test:integration --workspace @apackdev/cli -- --reporter=verbose
-
-      # This job is not the chain, and two checks here can only answer inside one: `chain-stamps` reads the
-      # chain's stamp store and `dep-files` reads what the compiler recorded. With no chain run in this job
-      # they have no observation to compare against, so they skip and name the run that writes it — a green
-      # step here does not mean they passed. The gate that holds them is `npm run chain` (and
-      # `strict-chain.yml`), which takes the chain lock, where absent evidence refuses instead of skipping.
-      # `--reporter=verbose` is what prints each skip's reason; the default reporter prints only a count.
-      - name: Unit tests (repo checks)
-        run: npm test --workspace @app/internal-repo-checks -- --reporter=verbose
-
-      # internal-repo-checks' integration half reads the fixture packs' generated frontend entries, which are gitignored
-      - name: Prepare declared external fixture outputs
-        run: npm run test:external-pack:contract
-
-      - name: Integration tests (repo checks)
-        run: npm run test:integration --workspace @app/internal-repo-checks -- --reporter=verbose
-
-      - name: Unit tests (renderer)
-        run: npm run test:unit --workspace @app/renderer -- --run
-
-  # Builds tests/packs/external-pack with the apack CLI and runs its Playwright
-  # suite from the pack dir against the built app — the third-party pack path.
-  external-pack-e2e:
-    if: ${{ !inputs.app_acceptance && !inputs.strict_chain && !inputs.compiler_windows && !inputs.compiler_macos && !inputs.compiler_linux }}
-    runs-on: macos-26
-    # Measured 2026-11-17: 30 minutes reached the packaged pack authoring E2E, its last step, with every
-    # earlier step passing. A budget for a stuck job, not a target
-    timeout-minutes: 60
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24.22.2
-          cache: npm
-      - name: Install pinned npm
-        run: npm install -g npm@11.21.1
-
-      # **Electron's binary is cached, so most runs never ask the CDN for it.** It comes from GitHub's release
-      # CDN, whose 504 failed a strict job inside `scripts/postinstall.mjs` on 2026-11-08 — before any of this
-      # repo's code ran. The retry there is what makes a refusal survivable; this is what makes it rare. Keyed
-      # on the runner and the locked version, so a bump fetches once and every later job restores it.
-      - name: Cache Electron's binary
-        uses: actions/cache@v5
-        with:
-          path: ~/Library/Caches/electron
-          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: electron-${{ runner.os }}-
-
-      - name: Install dependencies
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: npm ci
-
-      - name: Build app
-        run: npm run build:default-setup && npm run build:runtime
-
-      - name: External pack E2E
-        run: npm run test:external-pack
-
-      - name: Upload test output
-        if: failure()
-        uses: actions/upload-artifact@v6
-        with:
-          name: external-pack-e2e
-          include-hidden-files: true
-          path: |
-            tests/packs/*/.apack/tests/
-            tests/packs/*/.apack/drive/
-
   app-acceptance:
     if: ${{ inputs.app_acceptance }}
     permissions:
@@ -224,36 +81,43 @@ jobs:
       suite: ${{ inputs.app_acceptance_suite }}
       test: ${{ inputs.app_acceptance_test }}
 
+  # Every check of the repository, as `npm run chain` runs them
   strict-chain:
-    if: ${{ inputs.strict_chain }}
+    if: ${{ inputs.strict_chain || !(inputs.app_acceptance || inputs.compiler_windows || inputs.compiler_macos || inputs.compiler_linux) }}
     permissions:
       contents: read
     uses: ./.github/workflows/strict-chain.yml
 
-  compiler-windows:
-    if: ${{ inputs.compiler_windows }}
+  # Cuts releases and undoes them in a scratch repository, which no step of the chain does
+  release-scripts:
+    if: ${{ inputs.strict_chain || !(inputs.app_acceptance || inputs.compiler_windows || inputs.compiler_macos || inputs.compiler_linux) }}
     permissions:
       contents: read
-    uses: ./.github/workflows/compiler-windows.yml
-    with:
-      test_name: ${{ inputs.compiler_windows_test || '' }}
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.22.2
+      - name: Release beta-before-production rule
+        run: packages/internal-repo-checks/tests/release-beta-rule.test.sh
+      - name: Release and unrelease, against a scratch origin
+        run: packages/internal-repo-checks/tests/release-scripts.test.sh
 
-  compiler-macos:
-    if: ${{ inputs.compiler_macos }}
+  compiler:
+    if: ${{ inputs.compiler_windows || inputs.compiler_macos || inputs.compiler_linux }}
     permissions:
       contents: read
-    uses: ./.github/workflows/compiler-macos.yml
+    uses: ./.github/workflows/compiler.yml
     with:
-      test_name: ${{ inputs.compiler_macos_test || '' }}
-      sign_runtime: ${{ inputs.compiler_macos_signing || false }}
+      linux: ${{ inputs.compiler_linux || false }}
+      linux_test: ${{ inputs.compiler_linux_test || '' }}
+      macos: ${{ inputs.compiler_macos || false }}
+      macos_test: ${{ inputs.compiler_macos_test || '' }}
+      macos_signing: ${{ inputs.compiler_macos_signing || false }}
+      windows: ${{ inputs.compiler_windows || false }}
+      windows_test: ${{ inputs.compiler_windows_test || '' }}
     secrets:
       certificate: ${{ secrets.MAC_CERTIFICATE_P12_BASE64 }}
       certificate_password: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
-
-  compiler-linux:
-    if: ${{ inputs.compiler_linux }}
-    permissions:
-      contents: read
-    uses: ./.github/workflows/compiler-linux.yml
-    with:
-      test_name: ${{ inputs.compiler_linux_test || '' }}
