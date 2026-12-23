@@ -333,3 +333,18 @@ it('gives a contributed step its own service selection, sender identity and reti
     stopMessages();
   }
 });
+
+it('gives a step of a pack that binds nothing what any script is handed, under the name of its action', () => {
+  register(provider, { id: 'provider', services: { search: { read: () => 'found' } } });
+  const step = { type: 'own-step', node: { label: 'Own step' }, runtime: { handler: vi.fn() } };
+  register(nativePackDeclarationFixture({ id: 'step-owner', steps: [step] }), { id: 'step-owner', steps: [step] });
+  const services = packs.stepBindings().get(step.type)!.servicesForAction('Greet');
+  expect((services.search as Search).read()).toBe('found');
+  expect(services.inference).toBe(host.services.inference);
+  const logs: unknown[] = [];
+  const stop = testRootEvents.onLog((event) => logs.push(event));
+  vi.spyOn(console, 'info').mockImplementation(() => {});
+  (services.logger as { info(message: string): void }).info('Step ran');
+  stop();
+  expect(logs).toContainEqual(expect.objectContaining({ source: 'action:Greet', message: 'Step ran' }));
+});

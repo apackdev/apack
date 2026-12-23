@@ -25,7 +25,7 @@ When a test worker starts, the fixture runs this sequence:
 1. **Resolve the app** — `resolveTestHost()` (when `createTest()` runs, at import) honors the CLI's resolved `APACK_HOST_EXECUTABLE` / `APACK_HOST_ROOT`; explicit fixture options must agree. Standalone fixtures may select `appExecutable` or `appRoot`, then fall back to the checkout enclosing `@apackdev/testing`. Executables must exist; source checkouts must have `packages/entry-point.mjs`, `node_modules/electron`, and main/renderer `dist` outputs.
 
 2. **Pack setup** (only when `PACK_DIR` is set):
-   - Read `apack.json` from `PACK_DIR` to get the pack ID and surface IDs
+   - Read the manifest of the pack in `PACK_DIR` (`apack.json`, or the `dist/apack.json` a build wrote of its `pack.ts`) to get the pack ID and surface IDs
    - Always rebuild the pack with `node <apack bin> build` (the bin is `APACK_CLI`, else the `@apackdev/cli` the pack resolves, else the checkout's)
    - Install it into the worker's temp data dir with the pack installer (stage → verify → place), passing the launched app's version (the checkout's `package.json`, or the packaged app's, `<resources>/app/package.json`) so a pack whose `hostVersion` excludes it fails to install
 

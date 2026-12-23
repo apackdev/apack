@@ -119,9 +119,10 @@ function declareFeatures(manifest: Pick<PackManifest, 'id' | 'features'>): void 
   }
 }
 
-/** The runtime also recognizes declared refs before their actors start. */
+/** The runtime also recognizes declared refs before their actors start, and finds a test's mocks where the packs' services are. */
 const runtimePacks: PackRegistryView = {
   ...registry,
+  getRegisteredServices: () => ({ ...registry.getRegisteredServices(), ...Object.fromEntries(serviceMocks) }),
   systemIds: () => [...new Set([...registry.systemIds(), ...declaredRefs.systems])] as FeatureRef[],
   surfaceIds: () => [...new Set([...registry.surfaceIds(), ...declaredRefs.surfaces])] as FeatureRef[],
 };
