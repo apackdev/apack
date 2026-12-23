@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # What a pack author does before starting the app, for each fixture pack: build it, validate it, type-check it against
-# what the build generated, and run its specs.
+# what the build generated, and run its specs. What this is given is for vitest.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -12,5 +12,5 @@ for PACK in "${FIXTURE_PACKS[@]}"; do
   "$APACK" pack build
   "$APACK" pack validate
   "$ROOT/node_modules/.bin/tsc" --noEmit -p "$PACK"
-  "$APACK" pack test --contract
+  "$APACK" pack test --contract "$@"
 done

@@ -248,7 +248,8 @@ export const SUITES: readonly Suite[] = CONFIGURATIONS.map(({ dir, config }) => 
   const reads = ofTree
     ? { inputs: ['.', ...besides], reads: (file: string) => !file.startsWith('docs/') }
     : { inputs: [...besides, ...compiled(dir)] };
-  const step = withoutGuides({ name, run, cwd, ...reads, cores: half === 'unit' ? cores - 1 : Math.ceil(cores / 2) });
+  const width = half === 'unit' ? cores - 1 : Math.ceil(cores / 2);
+  const step = withoutGuides({ name, run, cwd, ...reads, cores: width, coresOption: '--maxWorkers' });
   return { step, workspace, cwd, config, half, ofPack, besides };
 });
 
@@ -326,6 +327,7 @@ const builds: Step[] = [
     inputs: [...TOOLS, 'tests/packs', 'tests/acceptance', ...PUBLISHED],
     outputs: FIXTURE_PACKS.flatMap((pack) => [`${pack}/dist`, `${pack}/src/__generated__`]),
     cores: 2,
+    coresOption: '--maxWorkers',
   },
 ];
 
