@@ -35,7 +35,7 @@
   --warning: 180 83 9;
   --warning-text: 251 191 36;
   --danger: 220 38 38;
-  --danger-text: 248 113 113;
+  --danger-text: 252 129 129;
   --info: 14 116 172;
   --info-text: 56 189 248;
 
@@ -43,23 +43,23 @@
      yellow, pink, gray */
   --tag-1: 96 165 250;
   --tag-2: 251 146 60;
-  --tag-3: 192 132 252;
+  --tag-3: 196 138 252;
   --tag-4: 74 222 128;
-  --tag-5: 248 113 113;
+  --tag-5: 252 129 129;
   --tag-6: 45 212 191;
   --tag-7: 250 204 21;
-  --tag-8: 244 114 182;
+  --tag-8: 245 121 186;
   --tag-9: 163 163 163;
 
-  /* Code, in Monaco, in a message and in a page */
-  --syntax-comment: 122 160 101;
-  --syntax-keyword: 97 164 219;
-  --syntax-string: 206 145 120;
+  /* Code, in Monaco, in a message and in a page: far enough from its ground to read where it is selected or changed too */
+  --syntax-comment: 137 175 117;
+  --syntax-keyword: 104 170 224;
+  --syntax-string: 211 151 126;
   --syntax-number: 181 206 168;
   --syntax-type: 78 201 176;
   --syntax-function: 220 220 170;
   --syntax-variable: 156 220 254;
-  --syntax-meta: 197 134 192;
+  --syntax-meta: 206 144 201;
 
   --shadow: 0 0 0;
 }
@@ -104,7 +104,7 @@
   --tag-8: 157 23 77;
   --tag-9: 82 82 91;
 
-  --syntax-comment: 84 112 65;
+  --syntax-comment: 74 99 58;
   --syntax-keyword: 26 91 180;
   --syntax-string: 158 58 22;
   --syntax-number: 9 105 76;
