@@ -9,7 +9,6 @@ interface SavedDocument {
   document: JSONContent
   selection: ReturnType<Selection['toJSON']>
   marks: Record<string, unknown>[] | null
-  focused: boolean
 }
 
 function canonical(value: unknown): string {
@@ -22,7 +21,17 @@ function extensions(groups: TextEditorExtensionsBinding[]) {
     .map(([name, extension]) => [`${group.packId}/${group.groupId}/${name}`, extension] as const))
 }
 
-/** Accepted bindings own executable lifetime; only document data survives a replacement. */
+/**
+ * Gives the editor the focus the one it replaces had, in the turn of the event loop that took it, so nothing the user
+ * types falls between the two. Tiptap's own `focus` command waits for the next frame. What the user went to since keeps
+ * it: only the page around the editor holds the focus when what had it was removed.
+ */
+function takeFocus(editor: Editor) {
+  const { dom } = editor.view
+  if (dom.ownerDocument.activeElement?.contains(dom)) editor.view.focus()
+}
+
+/** Accepted bindings own executable lifetime; only document data and the user's place in it survive a replacement. */
 export function useContributedEditor(options: (groups: TextEditorExtensionsBinding[]) => Partial<EditorOptions>) {
   const editor = shallowRef<Editor>()
   const groups = shallowRef<TextEditorExtensionsBinding[]>([])
@@ -32,6 +41,8 @@ export function useContributedEditor(options: (groups: TextEditorExtensionsBindi
   let mounted = false
   let revision = 0
   let saved: SavedDocument | undefined
+  /** A replaced editor had the focus and its successor does not have it yet, which another replacement carries on */
+  let focusOwed = false
   let retirement = Promise.resolve()
   let stop: (() => void) | undefined
 
@@ -59,9 +70,12 @@ export function useContributedEditor(options: (groups: TextEditorExtensionsBindi
       return
     }
     const attempt = ++revision
-    if (previous) saved = {
-      document: previous.getJSON(), selection: previous.state.selection.toJSON(),
-      marks: previous.state.storedMarks?.map(mark => mark.toJSON()) ?? null, focused: previous.isFocused,
+    if (previous) {
+      saved = {
+        document: previous.getJSON(), selection: previous.state.selection.toJSON(),
+        marks: previous.state.storedMarks?.map(mark => mark.toJSON()) ?? null,
+      }
+      focusOwed ||= previous.isFocused
     }
     editor.value = undefined
     groups.value = []
@@ -99,14 +113,21 @@ export function useContributedEditor(options: (groups: TextEditorExtensionsBindi
       groups.value = next
       saved = undefined
       problem.value = undefined
-      if (snapshot?.focused) candidate.commands.focus(null, { scrollIntoView: false })
     } catch (error) {
       if (candidate) dispose(candidate)
       if (!mounted || revision !== attempt) return
       problem.value = saved ? 'This document needs an unavailable editor contribution. Restore a compatible pack to continue.'
         : 'The editor could not be loaded.'
       logger.error('Editor composition failed', { error, owners: next.map(group => `${group.packId}/${group.groupId}`) })
+      return
     }
+    if (!focusOwed) return
+    // `EditorContent` draws the editor in one tick and moves it into the page in the next
+    await nextTick()
+    await nextTick()
+    if (!mounted || revision !== attempt) return
+    focusOwed = false
+    takeFocus(candidate)
   }
 
   function resetDocument() {
