@@ -51,7 +51,6 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
   'rework/sweep': [
     'packages/apack-ui/src/components/tiptap/**',
     'packages/apack-ui/src/design/ContextMenuPopup.vue',
-    'packages/apack-ui/src/design/EmojiPicker.vue',
     'packages/apack-ui/src/design/ToastNotification.vue',
     'packages/default-setup/src/extensions/app/**',
     'packages/default-setup/src/extensions/tiptap/**',
