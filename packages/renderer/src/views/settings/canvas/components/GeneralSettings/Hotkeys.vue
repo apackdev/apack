@@ -118,7 +118,7 @@ import { useSettingsDraft } from '@apackdev/sdk/fe'
 import { useWindowSettingsSnapshot } from '@/runtime/settings'
 import { X, Plus } from 'lucide-vue-next'
 import KeyboardShortcutInput from '@apackdev/ui/components/KeyboardShortcutInput'
-import { useDebounce } from '@apackdev/ui/composables/useDebounce'
+import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce'
 import type { ApplicationHotkeys, KeyboardShortcut } from '@apackdev/sdk/types'
 import type { SettingUpdate } from '@apackdev/sdk/fe'
 
@@ -152,7 +152,7 @@ const draft = useSettingsDraft(() => ({
 }))
 const builtInHotkeys = computed(() => draft.value.builtIn)
 const customHotkeys = computed(() => draft.value.custom)
-const { debounced: debouncedSave, cancel } = useDebounce(saveHotkeys, 500)
+const { debounced: debouncedSave, cancel } = useDebouncedSave(saveHotkeys)
 watch(() => [JSON.stringify(props.settings), snapshot.value?.runId], cancel)
 
 function saveHotkeys() {

@@ -26,7 +26,7 @@
 import { computed, ref, watch } from 'vue'
 import { useFeatureSettings } from '@apackdev/sdk/fe'
 import { useSettingsSaveStatus } from '@/views/settings/save'
-import { useDebounce } from '@apackdev/ui/composables/useDebounce'
+import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce'
 import CliProviderRow from './CliProviderRow.vue'
 import { resolveName } from '@apackdev/sdk/ids';
 import { useHostState } from '@apackdev/host/fe'
@@ -55,7 +55,7 @@ watch(storedCliPaths, (newPaths) => {
   cliPathValues.value = { ...newPaths }
 }, { immediate: true })
 
-const { debounced: debouncedSaveCliPaths } = useDebounce(() => {
+const { debounced: debouncedSaveCliPaths } = useDebouncedSave(() => {
   updateSettings({
     target: { kind: 'feature', featureRef: resolveName('code', 'default-setup') },
     path: ['cliPaths'],

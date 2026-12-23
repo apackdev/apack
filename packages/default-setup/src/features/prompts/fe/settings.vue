@@ -175,7 +175,7 @@ import { computed, ref } from 'vue'
 
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection'
 import ColorPicker from '@apackdev/ui/design/ColorPicker'
-import { useDebounce } from '@apackdev/ui/composables/useDebounce'
+import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce'
 import type { Category } from '#generated/types.ts'
 
 interface Props {
@@ -201,7 +201,7 @@ const saveCategories = () => {
 }
 
 // Use the debounce composable for saving categories
-const { debounced: debouncedSave } = useDebounce(() => {
+const { debounced: debouncedSave } = useDebouncedSave(() => {
   saveCategories()
 }, 500)
 

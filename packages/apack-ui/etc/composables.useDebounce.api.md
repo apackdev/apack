@@ -12,6 +12,9 @@ export function useDebounce<Args extends unknown[]>(callback: (...args: Args) =>
 };
 
 // @public
+export function useDebouncedSave<Args extends unknown[]>(save: (...args: Args) => unknown, delay?: number): ReturnType<typeof useDebounce<Args>>;
+
+// @public
 export function useDebounceFn(delay?: number): (callback: () => void) => void;
 
 // (No @packageDocumentation comment for this package)

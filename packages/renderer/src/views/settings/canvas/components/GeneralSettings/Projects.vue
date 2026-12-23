@@ -114,10 +114,11 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { Plus, X } from 'lucide-vue-next'
 import { ArrangeableList, type MovingItem } from 'vue-arrange'
 import { moved } from '@apackdev/ui/composables/useMoveKeys'
+import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce'
 import ReorderHandle from '@apackdev/ui/design/ReorderHandle'
 import ColorPicker, { DEFAULT_COLORS } from '@apackdev/ui/design/ColorPicker'
 import { useWindowSettingsSnapshot } from '@/runtime/settings'
@@ -176,16 +177,7 @@ function moveProject(from: number, to: number) {
   debouncedSave()
 }
 
-// Debounce helper
-let saveTimeout: number | undefined
-// What was typed last is saved though its form closes before the keys have rested
-onBeforeUnmount(() => {
-  if (saveTimeout) save()
-})
-const debouncedSave = () => {
-  if (saveTimeout) clearTimeout(saveTimeout)
-  saveTimeout = window.setTimeout(save, 500)
-}
+const { debounced: debouncedSave, cancel: cancelSave } = useDebouncedSave(save)
 
 // Helper to get directory name from path
 const getDirectoryName = (path: string) => {
@@ -283,9 +275,8 @@ const confirmRemoveDirectory = (pIndex: number, dIndex: number) => {
 }
 
 // Save functions
-const save = () => {
-  clearTimeout(saveTimeout)
-  saveTimeout = undefined
+function save() {
+  cancelSave()
   emit('update-setting', {
     path: [],
     value: copyProjects(projects.value),
