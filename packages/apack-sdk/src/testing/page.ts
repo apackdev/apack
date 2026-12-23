@@ -4,8 +4,15 @@ import { createApp, h, nextTick, reactive, type App, type Component } from 'vue'
 
 const apps: App[] = [];
 
-/** What jsdom leaves out of a browser and a component calls. Nothing is laid out there, so none of it has anything to do */
+/**
+ * What jsdom leaves out of a browser and a component calls. Nothing is laid out there, so none of it has anything to do.
+ *
+ * And a click is heard however soon it comes. Vue passes over a listener made in the millisecond an event was first heard
+ * in, as one the event was not meant for: it keeps that time on the event, as `_vts`. A person never clicks something as
+ * new as that, and a spec does all the time, so here every event is later than whatever is drawn.
+ */
 function fillInBrowser(): void {
+  Object.defineProperty(Event.prototype, '_vts', { configurable: true, get: () => Infinity, set: () => {} });
   globalThis.ResizeObserver ??= class {
     observe(): void {}
     unobserve(): void {}
@@ -24,18 +31,6 @@ function fillInBrowser(): void {
   }
 }
 
-/** The most turns a millisecond is waited for. One where the spec holds the clock still never comes */
-const LONGEST_MS = 100_000;
-
-/**
- * Lets the clock move on. Of an event as old as the listeners that hear it, Vue tells only the first, which a click in the
- * millisecond a component was drawn in is.
- */
-async function nextMillisecond(): Promise<void> {
-  const now = Date.now();
-  for (let turn = 0; turn < LONGEST_MS && Date.now() === now; turn++) await nextTick();
-}
-
 /** Draws a component in the page. `props` is read on every render, so a reactive object changes what it is given. */
 export async function mount(
   component: Component,
@@ -48,7 +43,6 @@ export async function mount(
   apps.push(app);
   app.mount(root);
   await nextTick();
-  await nextMillisecond();
   return root;
 }
 
@@ -86,9 +80,8 @@ export function unmountAll(): void {
  */
 export async function press(
   key: string,
-  modifiers: Pick<KeyboardEventInit, 'altKey' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'repeat'> = {},
+  modifiers: Pick<KeyboardEventInit, 'altKey' | 'code' | 'ctrlKey' | 'isComposing' | 'metaKey' | 'shiftKey' | 'repeat'> = {},
 ): Promise<boolean> {
-  await nextMillisecond();
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers });
   const target = document.activeElement ?? document.body;
   target.dispatchEvent(event);
