@@ -75,7 +75,7 @@ function monacoTheme(theme: ThemeName, color: (name: TokenName, opacity?: number
       'editorWhitespace.foreground': color('line-strong'),
       'editorIndentGuide.background1': color('line'),
       'editorIndentGuide.activeBackground1': color('line-strong'),
-      'editorLineNumber.foreground': color('fg-subtle', 0.7),
+      'editorLineNumber.foreground': color('fg-subtle'),
       'editorLineNumber.activeForeground': color('fg-muted'),
       'editorGutter.background': color('surface'),
       'editorBracketHighlight.foreground1': color('tag-7'),
