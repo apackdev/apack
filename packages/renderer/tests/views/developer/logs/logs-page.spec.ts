@@ -19,6 +19,8 @@ const line = (id: string, more: Partial<LogLine> = {}): LogLine => ({
 
 /** Every line there is, the newest first */
 let held: LogLine[];
+/** A line as it comes from the backend, which is another object each time */
+let sent: (line: LogLine) => LogLine;
 let problem: string | undefined;
 let feature: ReturnType<typeof start>;
 let prompts: ReturnType<typeof fakePrompts>;
@@ -37,7 +39,7 @@ function find({ limit, levels, text, hidden = [], after }: LogRequest): LogPage 
   );
   return {
     file: '/logs/app-events.log',
-    lines: found.slice(0, limit),
+    lines: found.slice(0, limit).map(sent),
     matching: found.length,
     levels: { error: 1, warn: 0, info: 1_200, debug: 0 },
     sources: [...new Set(held.map(({ source }) => source!))].map((name) => ({ name, lines: 1 })),
@@ -52,6 +54,7 @@ const bridge = Object.getOwnPropertyDescriptor(window, 'electronAPI');
 beforeEach(() => {
   localStorage.clear();
   held = [line('3', { level: 'error', message: 'It broke here' }), line('2'), line('1', { run: 'a', source: 'link' })];
+  sent = (line) => ({ ...line });
   problem = undefined;
   copied = [];
   Object.defineProperty(navigator, 'clipboard', {
@@ -112,6 +115,25 @@ describe('the lines shown', () => {
     expect(asked().log).toBe('main');
   });
 
+  it('are drawn once: when another comes in, those that are there are not drawn again', async () => {
+    const drawn = new Set<string>();
+    sent = (line) => ({
+      ...line,
+      get message() {
+        drawn.add(line.id);
+        return line.message;
+      },
+    });
+    await logs();
+    expect([...drawn]).toEqual(['3', '2', '1']);
+    drawn.clear();
+    held = [line('4'), ...held];
+    feature.changed();
+    await settle();
+    // Tab leads to the first line, which was another one before
+    expect(drawn).toEqual(new Set(['4', '3']));
+  });
+
   it('are found by words, which are marked, and by level, each with how many there are', async () => {
     const { root, messages } = await logs();
     await look('broke');
@@ -168,6 +190,7 @@ describe('the lines shown', () => {
 describe('without lines', () => {
   it('says why, and leads back to all of them', async () => {
     const { text, messages } = await logs();
+    await choose('button', 'Clear');
     await look('nothing like it');
     await choose('radio', 'Warnings 0');
     expect(text()).toContain('No line has that');
@@ -212,6 +235,16 @@ describe('a line', () => {
     expect(lines()[1]!.textContent).not.toContain('the rest of it is missing');
   });
 
+  it('stays as it is when text in it was marked', async () => {
+    const { lines } = await logs();
+    const message = lines()[0]!.querySelector('p')!;
+    window.getSelection()!.selectAllChildren(message);
+    message.click();
+    await settle();
+    expect(lines()[0]!.querySelector('button')!.getAttribute('aria-expanded')).toBe('false');
+    window.getSelection()!.removeAllRanges();
+  });
+
   it('stays open when others come before it', async () => {
     const { lines } = await logs();
     lines()[1]!.querySelector('p')!.click();
@@ -227,13 +260,22 @@ describe('a line', () => {
     await menuFor(lines()[1]!);
     await choose('menuitem', 'Copy the line');
     expect(copied).toEqual(['2026-12-23T12:00:00.000Z INFO [brain] Line 2\n{\n  "depth": 3\n}\nat here']);
+    await menuFor(lines()[1]!);
+    await choose('menuitem', 'Copy as JSON');
+    const { run, ...said } = held[1]!;
+    expect(JSON.parse(copied.pop()!), 'but for which line of the page it is').toEqual({
+      ...said,
+      run,
+      id: undefined,
+      at: '2026-12-23T12:00:00.000Z',
+    });
     await choose('button', 'Copy');
     expect(copied[1]!.split('\n').filter((text) => text.startsWith('2026'))).toEqual([
       '2026-12-23T12:00:00.000Z INFO [link] Line 1',
       '2026-12-23T12:00:00.000Z INFO [brain] Line 2',
       '2026-12-23T12:00:00.000Z ERROR [brain] It broke here',
     ]);
-    expect(prompts.notices.map(({ title }) => title)).toEqual(['Copied the line', 'Copied 3 lines']);
+    expect(prompts.notices.map(({ title }) => title)).toEqual(['Copied the line', 'Copied the line as JSON', 'Copied 3 lines']);
   });
 
   it('has its source left out for good from its menu, or shown alone', async () => {

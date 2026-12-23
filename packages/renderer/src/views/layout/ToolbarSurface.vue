@@ -22,6 +22,7 @@ import { openSettings } from '@apackdev/sdk/fe';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import IconButton from '@apackdev/ui/design/IconButton';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
+import { useHasSettings } from '@/runtime/settings';
 import { popOut } from '@/views/layout/popout';
 import { useContextualHelp } from '@/views/settings/contextual-help';
 
@@ -29,6 +30,7 @@ const props = defineProps<{ surface: SurfaceNavigationItem; isOpen: boolean }>()
 const emit = defineEmits<{ open: []; hide: [] }>();
 
 const { hasHelp, openFeatureHelp } = useContextualHelp();
+const hasSettings = useHasSettings();
 
 const items = computed((): MenuItem[] => {
   const { id, label } = props.surface;
@@ -38,11 +40,9 @@ const items = computed((): MenuItem[] => {
     ...(hasHelp(id) ? [{ label: `${label} help`, icon: CircleHelp, run: () => openFeatureHelp(id) }] : []),
     popsOut,
     { label: `Hide ${label}`, icon: EyeOff, run: () => emit('hide') },
-    {
-      label: `${label} settings`,
-      icon: Settings,
-      run: () => openSettings({ kind: 'feature', featureRef: id }),
-    },
+    ...(hasSettings(id)
+      ? [{ label: `${label} settings`, icon: Settings, run: () => openSettings({ kind: 'feature', featureRef: id }) }]
+      : []),
   ];
 });
 

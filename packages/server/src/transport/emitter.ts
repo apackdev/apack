@@ -9,8 +9,7 @@ import type { RootEvents } from '@apackdev/sdk/runtime';
  * Writes one log event to `app-events.log`, and cannot fail the call that logged it.
  *
  * That matters more than it looks: this runs before `emitLog`'s own `emit`, so a throw here costs three things
- * at once — the line, the event reaching the console printer and the logs system, and the caller, which gets
- * the throw. A BigInt was enough to do it, `reportError`'s step path handing this `redactSecrets` output, which
+ * at once — the line, the event reaching the console printer, and the caller, which gets the throw. A BigInt was enough to do it, `reportError`'s step path handing this `redactSecrets` output, which
  * passes one through untouched, and a bare `JSON.stringify` refusing it.
  *
  * Neither half needs a guard here, and a third one would only imply these two do not work: serialising is
