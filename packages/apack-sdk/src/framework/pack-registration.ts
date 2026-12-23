@@ -57,6 +57,8 @@ export interface PackEARS {
   relationRules?: Record<string, RelationRules>;
   /** The rank indexes the pack declares, by name (`data.ranks`); none when absent */
   ranks?: Record<string, RankDeclaration>;
+  /** What a new row of an entity starts with where it doesn't say, by entity type; none when absent */
+  defaults?: Record<string, Readonly<Record<string, unknown>>>;
 }
 
 /** A feature backend system's executable logic: a `@apackdev/state` `State`. */

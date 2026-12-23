@@ -28,6 +28,11 @@
       "types": "./dist/designations/index.d.ts",
       "default": "./dist/designations/index.js"
     },
+    "./define": {
+      "@apackdev/source": "./src/define/index.ts",
+      "types": "./dist/define/index.d.ts",
+      "default": "./dist/define/index.js"
+    },
     "./commands": {
       "@apackdev/source": "./src/commands/index.ts",
       "types": "./dist/commands/index.d.ts",

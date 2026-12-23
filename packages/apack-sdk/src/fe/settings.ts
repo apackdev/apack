@@ -1,6 +1,7 @@
 // Reactive access to host, pack and feature preferences through the window settings runtime.
-import { getCurrentScope, onScopeDispose, readonly, ref, toRaw, type Ref } from 'vue';
+import { getCurrentScope, onScopeDispose, readonly, ref, type Ref } from 'vue';
 import { boundFeHost } from '../runtime/fe-host.ts';
+import { plainData } from './plain-data.ts';
 import type { AppSettings, SettingsTarget, SettingsWriteCondition, SettingsWriteResult } from '../types/index.ts';
 export type { SettingsTarget, SettingUpdate } from '../types/index.ts';
 import type { FeatureRef } from '../ids/index.ts';
@@ -24,24 +25,6 @@ export interface SettingsPort {
 
 const port = (): SettingsPort => boundFeHost().settings;
 
-/** Vue drafts may contain nested proxies; preserve their data without JSON's lossy conversions. */
-function settingsData(value: unknown, copies = new WeakMap<object, object>()): unknown {
-  if (value === null || typeof value !== 'object') return value;
-  const raw = toRaw(value);
-  const prototype = Object.getPrototypeOf(raw);
-  if (!Array.isArray(raw) && prototype !== Object.prototype && prototype !== null) return raw;
-  const previous = copies.get(raw);
-  if (previous) return previous;
-  const copy: object = Array.isArray(raw) ? [] : Object.create(prototype);
-  copies.set(raw, copy);
-  for (const key of Reflect.ownKeys(raw)) {
-    const descriptor = Object.getOwnPropertyDescriptor(raw, key)!;
-    if ('value' in descriptor) descriptor.value = settingsData(descriptor.value, copies);
-    Object.defineProperty(copy, key, descriptor);
-  }
-  return copy;
-}
-
 function updateSettings(
   writer: Pick<SettingsPort, 'update'>,
   target: SettingsTarget,
@@ -50,12 +33,7 @@ function updateSettings(
   condition?: SettingsWriteCondition,
 ): Promise<SettingsWriteResult> {
   try {
-    return writer.update(
-      target,
-      path,
-      settingsData(value),
-      condition === undefined ? undefined : (settingsData(condition) as SettingsWriteCondition),
-    );
+    return writer.update(target, path, plainData(value), plainData(condition));
   } catch (error) {
     return Promise.resolve({ status: 'refused', problems: [String(error)] });
   }
