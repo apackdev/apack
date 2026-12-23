@@ -7,7 +7,8 @@ import pluginVue from 'eslint-plugin-vue';
 import pluginAccessibility from 'eslint-plugin-vuejs-accessibility';
 import pluginVitest from '@vitest/eslint-plugin';
 import pluginOxlint from 'eslint-plugin-oxlint';
-import { buttonHasName } from './scripts/lib/button-has-name.ts';
+import { apack } from './scripts/lint/index.ts';
+import { kitLint, NOT_ON_THE_KIT } from './scripts/lint/kit.ts';
 
 const VUE = ['packages/*/src/**/*.vue'];
 const RENDERER = ['packages/renderer/**/*.ts'];
@@ -52,7 +53,7 @@ export default defineConfigWithVueTs(
     // and Space. One that only closes on a click outside it, or stops one, is `role="presentation"`: Escape closes it.
     name: 'apack/vue-accessibility',
     files: VUE,
-    plugins: { 'vuejs-accessibility': pluginAccessibility, apack: { rules: { 'button-has-name': buttonHasName } } },
+    plugins: { 'vuejs-accessibility': pluginAccessibility, apack },
     rules: {
       ...Object.fromEntries(Object.keys(pluginAccessibility.rules).map((rule) => [`vuejs-accessibility/${rule}`, 'error'])),
       'apack/button-has-name': 'error',
@@ -75,6 +76,8 @@ export default defineConfigWithVueTs(
     files: ['packages/apack-ui/src/design/{Checkbox,NumberField,Slider,TextArea,TextField}.vue'],
     rules: { 'vuejs-accessibility/form-control-has-label': 'off' },
   },
+
+  ...kitLint(apack, Object.values(NOT_ON_THE_KIT).flat()),
 
   ...pluginOxlint.configs['flat/recommended'],
 );
