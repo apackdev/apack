@@ -8,5 +8,7 @@
     "checkJs": true,
     "noEmit": true
   },
-  "include": ["**/*.ts", "**/*.mts", "**/*.mjs"]
+  // And every suite's configuration, which is a call of a function here
+  "include": ["**/*.ts", "**/*.mts", "**/*.mjs", "../vitest*.config.ts", "../packages/*/vitest*.config.ts"],
+  "exclude": ["../packages/default-setup"]
 }
