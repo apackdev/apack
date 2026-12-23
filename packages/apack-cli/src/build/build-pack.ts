@@ -98,6 +98,7 @@ export async function buildPack(root: string, { dev = false, release = false, fo
       return undefined;
     });
 
+  const warnings: string[] = [];
   /** Every file the stages below used, to hold against the inputs once they are done */
   const read = new Set<string>();
   const used = (files: Iterable<string>) => {
@@ -108,8 +109,9 @@ export async function buildPack(root: string, { dev = false, release = false, fo
 
   await attempt('backend', async () => {
     if (isDefined) {
-      const { read: bundled, ...defined } = await bundleDefinedPack(root, staged, { release });
+      const { read: bundled, warnings: found, ...defined } = await bundleDefinedPack(root, staged, { release });
       used(bundled);
+      warnings.push(...found);
       replaceGenerated(root, defined.generated, inputs);
       pack = defined;
     } else used(await bundlePackRuntime(root, staged, { release }));
@@ -123,7 +125,6 @@ export async function buildPack(root: string, { dev = false, release = false, fo
 
   const declared = await attempt('snapshot', () => packSnapshot(root, built));
 
-  const warnings: string[] = [];
   await attempt(
     'content',
     async () => {
