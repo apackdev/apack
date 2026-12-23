@@ -24,6 +24,8 @@ const electron = vi.hoisted(() => ({
   /** What the person is asked, and which button they press */
   asked: [] as { detail: string; buttons: string[] }[],
   answer: 0,
+  /** When they press it */
+  answered: Promise.resolve(),
 }));
 
 vi.mock('electron', async () => {
@@ -76,6 +78,7 @@ vi.mock('electron', async () => {
     dialog: {
       showMessageBox: async (question: { detail: string; buttons: string[] }) => {
         electron.asked.push(question);
+        await electron.answered;
         return { response: electron.answer };
       },
     },
@@ -102,7 +105,7 @@ let manager: InstanceType<typeof WindowManager>;
 
 beforeEach(() => {
   vi.stubEnv('PLAYWRIGHT_TEST', '');
-  Object.assign(electron, { load: async () => {}, says: true, answer: 0 });
+  Object.assign(electron, { load: async () => {}, says: true, answer: 0, answered: Promise.resolve() });
   electron.windows.length = 0;
   electron.asked.length = 0;
   electron.handlers.clear();
@@ -168,11 +171,11 @@ describe('the main window', () => {
     const page = Promise.withResolvers<void>();
     electron.load = () => page.promise;
     const starting = start();
-    app.emit('activate');
     await turn();
+    const asked = manager.openMainWindow();
     page.resolve();
     await starting;
-    expect(open()).toHaveLength(1);
+    expect(open()).toEqual([await asked]);
   });
 
   it('may be closed while it opens, which is no failure', async () => {
@@ -189,16 +192,27 @@ describe('the main window', () => {
     expect(await manager.openMainWindow()).toBe(open()[0]);
   });
 
-  it('goes with a page that can’t be loaded, and is tried again when it is next asked for', async () => {
-    api.resolve();
-    electron.load = () => Promise.reject(new Error('ERR_FILE_NOT_FOUND'));
-    await expect(start()).rejects.toThrow('ERR_FILE_NOT_FOUND');
-    expect(open()).toHaveLength(0);
+  it.each(['activate', 'second-instance'])(
+    'goes with a page that can’t be loaded, which a person who comes back (%s) is told, and is tried again the next time',
+    async (comesBack) => {
+      const main = await started();
+      await popOut('pack/notes');
+      main.close();
+      const [popout] = open();
 
-    electron.load = async () => {};
-    await manager.openMainWindow();
-    expect(open()).toHaveLength(1);
-  });
+      electron.load = () => Promise.reject(new Error('ERR_FILE_NOT_FOUND'));
+      app.emit(comesBack);
+      await turn();
+      expect(electron.asked).toEqual([expect.objectContaining({ detail: 'ERR_FILE_NOT_FOUND', buttons: ['OK'] })]);
+      expect(open()).toEqual([popout]);
+      expect(app.quit).not.toHaveBeenCalled();
+
+      electron.load = async () => {};
+      app.emit(comesBack);
+      await turn();
+      expect(open()).toHaveLength(2);
+    },
+  );
 
   it('waits for a page that began again while it loaded, which the dev server has one do', async () => {
     api.resolve();
@@ -297,36 +311,63 @@ it('a test run’s windows stay off the screen unless it asks for them', async (
   expect(main.shown).toBe(1);
 });
 
-describe('the splash screen', () => {
-  it.each<[string, () => Promise<void>]>([
-    ['is there', async () => {}],
-    ['could not be opened', () => Promise.reject(new Error('ERR_FILE_NOT_FOUND'))],
-  ])('goes a moment after the main window %s', async (_what, load) => {
-    vi.useFakeTimers();
-    electron.load = load;
-    api.resolve();
-    await start().catch(() => {});
-    expect(splashScreen.close).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(200);
-    expect(splashScreen.close).toHaveBeenCalled();
-  });
+it('the splash screen goes a moment after the main window is there', async () => {
+  vi.useFakeTimers();
+  api.resolve();
+  await start();
+  expect(splashScreen.close).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(splashScreen.close).toHaveBeenCalledOnce();
 });
 
-describe('an API that can’t start', () => {
+describe.each<[string, string, () => void]>([
+  ['whose API can’t start', 'The database is newer than this app', () => api.reject(new Error('The database is newer than this app'))],
+  [
+    'whose page can’t be loaded',
+    'ERR_FILE_NOT_FOUND',
+    () => {
+      electron.load = () => Promise.reject(new Error('ERR_FILE_NOT_FOUND'));
+      api.resolve();
+    },
+  ],
+])('an app %s', (_what, reason, fail) => {
   it.each([
-    ['starts the app again', 0, 1],
+    ['starts again', 0, 1],
     ['only quits', 1, 0],
-  ])('is put to the person with its own reason, and %s as they choose', async (_what, answer, relaunches) => {
+  ])('says so, with the reason, and %s as the person chooses', async (_then, answer, relaunches) => {
     electron.answer = answer;
-    api.reject(new Error('The database is newer than this app'));
-    await start();
-    expect(electron.asked).toEqual([
-      expect.objectContaining({ detail: 'The database is newer than this app', buttons: ['Relaunch', 'Quit'] }),
-    ]);
-    expect(splashScreen.updateStatus).toHaveBeenCalledWith(expect.stringContaining('Failed to start API server'));
-    expect(splashScreen.close).toHaveBeenCalledOnce();
+    fail();
+    const starting = start();
+    // Which macOS says of a launch too
+    app.emit('activate');
+    await starting;
+    expect(electron.asked).toEqual([expect.objectContaining({ detail: reason, buttons: ['Relaunch', 'Quit'] })]);
     expect(app.relaunch).toHaveBeenCalledTimes(relaunches);
     expect(app.quit).toHaveBeenCalledOnce();
     expect(open()).toEqual([]);
+  });
+
+  it('keeps its splash screen until the person has answered, since an app without a window quits', async () => {
+    vi.useFakeTimers();
+    const answered = Promise.withResolvers<void>();
+    electron.answered = answered.promise;
+    fail();
+    const starting = start();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(splashScreen.updateStatus).toHaveBeenCalledWith('The app could not start');
+    expect(splashScreen.close).not.toHaveBeenCalled();
+    answered.resolve();
+    await starting;
+    expect(splashScreen.close).toHaveBeenCalledOnce();
+  });
+
+  it('asks nobody in a run whose windows don’t appear, and quits', async () => {
+    vi.stubEnv('PLAYWRIGHT_TEST', 'true');
+    fail();
+    await start();
+    expect(electron.asked).toEqual([]);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('could not start'), expect.objectContaining({ message: reason }));
+    expect(app.relaunch).not.toHaveBeenCalled();
+    expect(app.quit).toHaveBeenCalledOnce();
   });
 });
