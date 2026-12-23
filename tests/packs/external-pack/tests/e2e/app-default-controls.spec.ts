@@ -45,7 +45,7 @@ test('a pack that comes with the app can be turned off, removed, replaced and re
 
   await choose('Restore the app’s version…');
   await appPage
-    .getByRole('dialog', { name: `Restore the app’s version of ${NAME}?` })
+    .getByRole('alertdialog', { name: `Restore the app’s version of ${NAME}?` })
     .getByRole('button', { name: 'Restore' })
     .click();
   await expect(pack.getByText('With the app', { exact: true })).toBeVisible();

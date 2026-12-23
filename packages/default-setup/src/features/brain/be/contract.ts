@@ -1,6 +1,6 @@
 // The brain system's contract: what it receives, what its own children send it, what it sends its surface,
-// and its context. Its own module, not the feature's types barrel: `#generated/types` star-exports that,
-// and one `Contract` per feature would collide there. Codegen reads this without running anything.
+// and its context. It imports no machine: `#generated/state` takes it from here, and the type of every machine is
+// worked out from that.
 import type { BrainAsks, BrainContext, BrainInternalEvents, IncomingBrainEvents, OutgoingBrainEvents } from './types.ts';
 
 export type Contract = {

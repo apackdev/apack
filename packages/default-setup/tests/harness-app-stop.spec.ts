@@ -7,9 +7,9 @@
 import { describe, expect, it } from 'vitest';
 import { importFlows, startApp, type TestApp } from '@apackdev/testing/harness';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
-import { action, schedule } from '#generated/flow-helpers.ts';
-import { repository } from '#generated/repository.ts';
-import { services } from '#generated/services.ts';
+import { action, schedule } from '#extensions/steps/flow-helpers.ts';
+import { actionCommands } from '#features/actions/be/repository/index.ts';
+import { services } from '@apackdev/sdk/services';
 
 const activeFlowIds = (app: TestApp) => Object.keys((app.system('brain').read().data as { flows?: Record<string, unknown> }).flows ?? {});
 
@@ -19,7 +19,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 describe('a real schedule', () => {
   // An action step, which has a runtime handler: its run node completes only once the brain ran it
   const startEverySecond = async () => {
-    repository.actionCommands.create({ label: 'Tick', actionFn: 'return { ticked: true }' });
+    actionCommands.create({ label: 'Tick', actionFn: 'return { ticked: true }' });
     importFlows({ 'Every Second': { root: true, tracks: [schedule(EVERY_SECOND, [[action('Tick', { label: 'tick' })]])] } });
     const app = await startApp({ systems: ['brain'] });
     await app.connect();

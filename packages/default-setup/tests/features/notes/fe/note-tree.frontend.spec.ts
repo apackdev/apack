@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import type { NoteSummary } from '#generated/types.ts';
+import type { NoteSummary } from '#features/notes/be/types.ts';
 import NoteTreeItem from '#features/notes/fe/components/NoteTreeItem.vue';
 import { button, mount, press, unmountAll } from '../../../_support/page.ts';
 

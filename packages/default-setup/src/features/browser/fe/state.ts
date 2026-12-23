@@ -5,7 +5,7 @@ import { surfaceStorage, type BrowserDownload, type BrowserPage, type SurfaceLif
 import { openSurface } from '#generated/fe.ts';
 import { ref } from '#generated/ref.ts';
 import { state, type PackNet } from '#generated/state.ts';
-import type { BrowserSettings, BrowserTabId, BrowserWindow } from '#generated/types.ts';
+import type { BrowserSettings, BrowserTabId, BrowserWindow } from '../be/types.ts';
 import { tabId, tabUp, type Group, type Tab } from './tabs.ts';
 
 type Asks = PackNet['systems']['browser']['asks'];

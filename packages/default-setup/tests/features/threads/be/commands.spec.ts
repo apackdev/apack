@@ -9,8 +9,9 @@ import { isHeld } from '#features/agents/be/turn.ts';
 import * as claudeTurns from '#features/code/be/services/claude-code/handle-store.ts';
 import * as codexTurns from '#features/code/be/services/codex/handle-store.ts';
 import { listThreads } from '#features/threads/be/thread-list.ts';
-import { EARS, query } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { query } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadCommands, threadQueries, chatCommands } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork } from '../../agents/be/_support/agents-at-work.ts';
 import { AGENTS, chatWith, toldToFlows } from '../../agents/be/_support/chats.ts';
 
@@ -23,9 +24,9 @@ async function openApp() {
   return { ...app, asked: (type: string, args: object) => app.ask('threads', { type, ...args }, window) };
 }
 
-const thread = (topic: string) => repository.threadCommands.create({ topic, instructions: '' }).id as EARS.EntityId;
-const byId = (id: unknown) => repository.threadQueries.byId(id as EARS.EntityId);
-const linksOf = (id: EARS.EntityId) => repository.threadQueries.linkedThreads(id).map(({ relation, topic }) => `${relation} ${topic}`);
+const thread = (topic: string) => threadCommands.create({ topic, instructions: '' }).id as IdOf;
+const byId = (id: unknown) => threadQueries.byId(id as IdOf);
+const linksOf = (id: IdOf) => threadQueries.linkedThreads(id).map(({ relation, topic }) => `${relation} ${topic}`);
 const refused = (kind: string, message = '') => ({ ok: false, failure: { kind, message: expect.stringContaining(message) } });
 const done = { ok: true, value: undefined };
 
@@ -42,7 +43,7 @@ describe('a new thread', () => {
     });
     if (!made.ok) throw new Error(made.failure.message);
     expect(byId(made.value)).toMatchObject({ topic: 'Made', instructions: 'At length', tags: ['work'], status: 'Backlog' });
-    expect(linksOf(made.value as EARS.EntityId)).toEqual(['blocked by Other']);
+    expect(linksOf(made.value as IdOf)).toEqual(['blocked by Other']);
     expect(linksOf(parent)).toEqual(['parent_of Made']);
   });
 
@@ -64,7 +65,7 @@ describe('what a thread says of itself', () => {
   it('changes as it is given, the rest staying as it is', async () => {
     const app = await openApp();
     const [id, other] = [thread('One'), thread('Other')];
-    repository.threadCommands.update(id, { tags: ['work'], linkedThreads: [{ relation: 'blocks', id: other }] });
+    threadCommands.update(id, { tags: ['work'], linkedThreads: [{ relation: 'blocks', id: other }] });
 
     expect(await app.asked('update', { id, topic: 'Renamed' })).toEqual(done);
     expect(byId(id)).toMatchObject({ topic: 'Renamed', tags: ['work'] });
@@ -76,7 +77,7 @@ describe('what a thread says of itself', () => {
   it('stays as it was where a link would close a loop, no name is left, or the thread is gone', async () => {
     const app = await openApp();
     const [one, two] = [thread('One'), thread('Two')];
-    repository.threadCommands.update(one, { linkedThreads: [{ relation: 'blocks', id: two }] });
+    threadCommands.update(one, { linkedThreads: [{ relation: 'blocks', id: two }] });
     const loop = [
       { relation: 'blocked by', id: one },
       { relation: 'blocks', id: one },
@@ -123,7 +124,7 @@ it('pins and archives several at once, and brings them back', async () => {
 it('puts threads under another, from under the one they stood under, and never above the one they are under', async () => {
   const app = await openApp();
   const [top, before, one, two] = ['Top', 'Before', 'One', 'Two'].map(thread);
-  repository.threadCommands.setParent(before, [one]);
+  threadCommands.setParent(before, [one]);
   expect(await app.asked('setParent', { ids: [one, two, top, 'Thread-gone'], parent: top })).toEqual(done);
   expect(linksOf(top).toSorted()).toEqual(['parent_of One', 'parent_of Two']);
   expect(linksOf(before)).toEqual([]);
@@ -144,7 +145,7 @@ describe('deleting a thread', () => {
     expect(await app.asked('delete', { ids: [one.thread] })).toEqual(done);
 
     expect(byId(one.thread)).toBeUndefined();
-    expect(query(EARS.Entity.Message).ids()).toEqual([]);
+    expect(query('Message').ids()).toEqual([]);
     expect([turnsOf(one.thread), sessionsOf(one.thread)]).toEqual([[], []]);
     expect(isHeld(one.thread)).toBe(false);
     expect(await app.asked('delete', { ids: [one.thread] }), 'one another window deleted is as it should be').toEqual(done);
@@ -164,7 +165,7 @@ describe('deleting a thread', () => {
   it('leaves all of them where one is pinned, and says which', async () => {
     const app = await openApp();
     const [one, two] = [thread('One'), thread('Two')];
-    repository.threadCommands.update(two, { pinned: true });
+    threadCommands.update(two, { pinned: true });
     expect(await app.asked('delete', { ids: [one, two] })).toMatchObject(refused('pinned', '"Two" is pinned'));
     expect([byId(one), byId(two)]).toMatchObject([{ topic: 'One' }, { topic: 'Two' }]);
   });
@@ -175,7 +176,7 @@ it('writes the threads to a folder, and takes them in from it again', async () =
   onTestFinished(() => fs.rmSync(folder, { recursive: true, force: true }));
   const app = await openApp();
   const [one, two] = [thread('One'), thread('Two')];
-  repository.chatCommands.addMessage({ threadId: one, text: 'Hello', sender: 'user' });
+  chatCommands.addMessage({ threadId: one, text: 'Hello', sender: 'user' });
 
   const exported = await app.asked('export', { directory: folder });
   expect(exported).toMatchObject({ ok: true, value: { threadCount: 2, filePath: expect.stringContaining(folder) } });
@@ -185,7 +186,7 @@ it('writes the threads to a folder, and takes them in from it again', async () =
   const imported = { count: 1, errors: [expect.stringContaining('"Two"')] };
   expect(await app.asked('import', { directory }), 'the one that is still there is said to be left').toEqual({ ok: true, value: imported });
   expect(byId(one)).toMatchObject({ topic: 'One' });
-  expect(repository.threadQueries.messages(one)).toMatchObject([{ text: 'Hello', sender: 'user' }]);
+  expect(threadQueries.messages(one)).toMatchObject([{ text: 'Hello', sender: 'user' }]);
   expect(byId(two)).toMatchObject({ topic: 'Two' });
 
   expect(await app.asked('import', { directory: folder })).toMatchObject(refused('invalid', 'exported-threads.json'));

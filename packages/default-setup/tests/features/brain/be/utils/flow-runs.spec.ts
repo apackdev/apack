@@ -1,13 +1,14 @@
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 // Flows on the brain through @apackdev/testing, run as the app runs them: the brain starts the root flow (root: true)
 // and the subflows it spawns, runFlow sends an event and waits for one flow's tracks. Also waiting steps, schedule
 // ticks via flow state arms (`manualClock`), the steps a flow ran, and how the brain starts.
 import { describe, expect, it } from 'vitest';
 import { importFlows, manualClock, startApp, takeSystemErrors, type StartAppOptions, type TestApp } from '@apackdev/testing/harness';
 import { settles } from '@apackdev/sdk/testing';
-import { action, entry, on, keepAlive, schedule, subflow, transform } from '#generated/flow-helpers.ts';
-import { repository } from '#generated/repository.ts';
-import { services } from '#generated/services.ts';
+import { action, entry, on, keepAlive, schedule, subflow, transform } from '#extensions/steps/flow-helpers.ts';
+import { actionCommands } from '#features/actions/be/repository/index.ts';
+import { flowsQueries, flowsCommands } from '#features/flows/be/repository/index.ts';
+import { services } from '@apackdev/sdk/services';
 
 const step = (label: string) => transform('return true', { label });
 const startBrain = (options?: Partial<StartAppOptions>) => startApp({ systems: ['brain'], ...options });
@@ -78,8 +79,8 @@ describe('runFlow', () => {
 
   it('waits for steps an action step starts after it completes, however long they take', async () => {
     // A step with a runtime handler reports completion before its flow starts the next step
-    repository.actionCommands.create({ label: 'Fast', actionFn: 'return { fast: true }' });
-    repository.actionCommands.create({
+    actionCommands.create({ label: 'Fast', actionFn: 'return { fast: true }' });
+    actionCommands.create({
       label: 'Slow',
       actionFn: 'await new Promise((resolve) => setTimeout(resolve, 30)); return { slow: true }',
     });
@@ -98,7 +99,7 @@ describe('runFlow', () => {
   });
 
   it('waits for slow steps beside a step that waits by design', async () => {
-    repository.actionCommands.create({
+    actionCommands.create({
       label: 'Slow',
       actionFn: 'await new Promise((resolve) => setTimeout(resolve, 30)); return { slow: true }',
     });
@@ -226,7 +227,7 @@ describe('brain start', () => {
         message: expect.stringContaining('No flow has the root role (1 flows exist)'),
       }),
     ]);
-    expect(repository.flowsQueries.rootFlow()).toBeUndefined();
+    expect(flowsQueries.rootFlow()).toBeUndefined();
     expect(brainState(app)).toEqual({ running: false, hasActor: false });
   });
 
@@ -254,8 +255,8 @@ describe('brain start', () => {
     await app.connect();
     expect(takeSystemErrors()).toEqual([]);
 
-    const [flow] = repository.flowsQueries.list().flows;
-    repository.flowsCommands.grantRootFlowRole(flow.id!);
+    const [flow] = flowsQueries.list().flows;
+    flowsCommands.grantRootFlowRole(flow.id!);
     await app.connect();
     expect(takeSystemErrors()).toEqual([]);
     expect(startErrors().at(-1)).toBeUndefined();
@@ -264,15 +265,15 @@ describe('brain start', () => {
   it('stops, clearing the running root flow, when restarted after the root role is revoked', async () => {
     importFlows({ 'Root Flow': { root: true, tracks: staysRunning } });
     const app = await startBrain();
-    const rootFlowId = repository.flowsQueries.rootFlow()!;
+    const rootFlowId = flowsQueries.rootFlow()!;
     const runningRootFlow = () => (app.system('brain').read().data as { runningRootFlowId?: string }).runningRootFlowId;
     expect(runningRootFlow()).toBe(rootFlowId);
 
     await app.connect();
     // The surface learns which root flow the brain runs from the brain, not from the settings
     expect(await app.nextEmit('brain', 'BRAIN_STATE')).toMatchObject({ rootFlowId });
-    expect(featureSettings.forFeature('brain').get()).not.toHaveProperty('runningRootFlowId');
-    repository.flowsCommands.revokeRootFlowRole(rootFlowId);
+    expect(settingsOf('brain').get()).not.toHaveProperty('runningRootFlowId');
+    flowsCommands.revokeRootFlowRole(rootFlowId);
     await app.send('brain', { type: 'RESTART_BRAIN' });
 
     expect(takeSystemErrors()).toEqual([expect.objectContaining({ source: 'brain', title: 'Could not start the brain' })]);

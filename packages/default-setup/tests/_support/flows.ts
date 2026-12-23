@@ -2,7 +2,7 @@
 import * as path from 'node:path';
 import { importCompiledContent } from '@apackdev/sdk/utils';
 import type { FlowRunStep } from '@apackdev/testing/harness';
-import { repository } from '#generated/repository.ts';
+import { actionQueries } from '#features/actions/be/repository/index.ts';
 
 /** default-setup's compiled actions, prompts and flows, written as the app's boot apply content them */
 export function writeDefaultFlows(): void {
@@ -15,5 +15,5 @@ export function writeDefaultFlows(): void {
 /** The label of the action an action step ran */
 export function actionLabel(step: FlowRunStep): string | undefined {
   const actionId = step.input.actionId as string | undefined;
-  return actionId === undefined ? undefined : repository.actionQueries.all().find((a: { id: string }) => a.id === actionId)?.label;
+  return actionId === undefined ? undefined : actionQueries.all().find((a: { id: string }) => a.id === actionId)?.label;
 }

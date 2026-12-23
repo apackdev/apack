@@ -4,7 +4,7 @@
  * them, which tells what was done to them since. Both are kept outside the repository by the git engine
  * (`checkpoint`), so taking a turn back puts files as they were and touches nothing of git's.
  */
-import type { Services } from '#generated/services.ts';
+import type { Services } from '../../../replaced/services.ts';
 import type { AgentTurnChanges } from '#features/threads/be/types.ts';
 
 /** A turn's folder, the copy of its working tree taken as the turn started, and when that was */

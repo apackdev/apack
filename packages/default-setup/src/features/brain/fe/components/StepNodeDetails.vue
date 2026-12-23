@@ -114,8 +114,8 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { X, ExternalLink } from 'lucide-vue-next';
 import type { RunNode, StepRuntimeError } from '@apackdev/sdk/steps';
-import type { EARS } from '@apackdev/sdk';
-type EntityId = EARS.EntityId;
+import type { IdOf } from '@apackdev/sdk/define';
+type EntityId = IdOf;
 import DataRenderer from '@apackdev/ui/components/DataRenderer';
 import { openSurface } from '#generated/fe.ts';
 

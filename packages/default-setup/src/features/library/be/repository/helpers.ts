@@ -3,9 +3,9 @@
 // them there by their own names (`@apackdev/sdk/repositories`).
 import type { ContentSection } from '#features/library/be/types.ts';
 import { parentCollectionOf } from '@apackdev/sdk/repositories';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
-export const isRootCollection = (id: EARS.EntityId): boolean => !parentCollectionOf(id);
+export const isRootCollection = (id: IdOf): boolean => !parentCollectionOf(id);
 
 export const formatFileSize = (bytes: number): string => {
   if (bytes === 0) return '0 B';

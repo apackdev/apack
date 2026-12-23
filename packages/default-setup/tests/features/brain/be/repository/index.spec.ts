@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { repository } from '#generated/repository.ts';
-import { services } from '#generated/services.ts';
-import type { EARS } from '#generated/ears.ts';
+import { brainCommands } from '#features/brain/be/repository/index.ts';
+import { services } from '@apackdev/sdk/services';
+import type { IdOf } from '@apackdev/sdk/define';
 
 describe('brainCommands starting run nodes', () => {
   it('starts an event node under the flow run that heard it, with its payload, its trigger and the flow it walks', () => {
-    const flowRun = services.runHistory.start({ kind: 'flow', label: 'Root', flowId: 'Flow-root' as EARS.EntityId });
+    const flowRun = services.runHistory.start({ kind: 'flow', label: 'Root', flowId: 'Flow-root' as IdOf });
 
-    const event = repository.brainCommands.createEventRunNode({ id: 'Node-trigger', label: 'go', eventType: 'go' }, flowRun.id, {
+    const event = brainCommands.createEventRunNode({ id: 'Node-trigger', label: 'go', eventType: 'go' }, flowRun.id, {
       text: 'hello',
     });
 

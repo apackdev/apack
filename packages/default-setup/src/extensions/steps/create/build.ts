@@ -5,7 +5,6 @@ import type {
   StepCompileContext,
   StepDecompileContext,
 } from '@apackdev/sdk/steps';
-import { EARS } from '@apackdev/sdk';
 import { expandRecord, collapseRecord, mapProblems } from '@apackdev/sdk/steps';
 import type { FieldMapping, MapEntry } from '@apackdev/sdk/steps';
 import { isPlainObject } from '@apackdev/sdk/utils/pure';
@@ -15,12 +14,12 @@ export function compile(node: Record<string, unknown>, nodeId: string, ts: numbe
   return {
     entity: {
       id: nodeId,
-      entityType: EARS.Entity.Node,
+      entityType: 'Node',
       createdAt: ts,
       nodeType: 'create',
       label: (node.label as string) || `Create ${node.entity}`,
       description: node.description,
-      entityTypeTarget: node.entity as EARS.Entity,
+      entityTypeTarget: node.entity as string,
       params: node.params,
       fieldMappings: expandRecord(node.map as Record<string, MapEntry> | undefined),
       inferLabel: node.inferLabel,

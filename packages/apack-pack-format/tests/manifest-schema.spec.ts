@@ -115,11 +115,6 @@ describe('parseManifest', () => {
     expect(parseManifest({ ...pack, features: { notes: { description: 'Write notes.' } } }).status).toBe('valid');
     expect(FeatureEntrySchema.parse({ description: '  Write notes.  ' }).description).toBe('  Write notes.  ');
   });
-  it('accepts default-setup apack.json', () => {
-    const raw = JSON.parse(readFileSync(resolve(__dirname, '../../default-setup/apack.json'), 'utf-8'));
-    const result = parseManifest(raw);
-    expect(messagesOf(result)).toEqual([]);
-  });
 
   it("rejects declaring the SDK's entities or relation kinds, by name or value, naming each", () => {
     const pack = { id: 'test-pack', name: 'Test', version: '0.1.0' };

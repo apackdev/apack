@@ -5,7 +5,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { renderTemplate } from '../../templates.ts';
 import { writeContentDocument } from './content-document.ts';
-import { readManifest } from './manifest';
 import { hasFlag, parseFlag, toLabel, validateName } from './write';
 
 const HELP = `
@@ -64,12 +63,11 @@ export async function addCommand(args: string[], root: string) {
   const name = args[0];
   validateName(name, 'Command');
 
-  const manifest = readManifest(root);
   const placeholder = parseFlag(args, '--placeholder') || 'Arguments';
   const documentName = parseFlag(args, '--document') || 'commands';
   validateName(documentName, 'Document');
 
-  const { wrote, filePath } = writeContentDocument(root, manifest, 'commands', {
+  const { wrote, file } = writeContentDocument(root, 'commands', {
     name: documentName,
     folder: parseFlag(args, '--folder'),
     body: renderTemplate('pack/src/content/commands/commands.md', {
@@ -82,8 +80,9 @@ export async function addCommand(args: string[], root: string) {
   // The document was already there, so the command joins its field section rather than becoming a
   // document of its own — which is what lets a caller add several without editing markdown in between
   if (!wrote) {
-    fs.writeFileSync(filePath, appendField(fs.readFileSync(filePath, 'utf-8'), name, placeholder));
-    console.log(`  ~ ${path.relative(root, filePath)}`);
+    const target = path.join(root, file);
+    fs.writeFileSync(target, appendField(fs.readFileSync(target, 'utf-8'), name, placeholder));
+    console.log(`  ~ ${file}`);
   }
   console.log(`\nCreated command "/${name}".`);
 }

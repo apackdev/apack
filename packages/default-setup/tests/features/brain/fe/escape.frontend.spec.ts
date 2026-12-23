@@ -5,7 +5,7 @@ import { waitFor } from '@apackdev/state/testing';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import BrainCanvas from '#features/brain/fe/canvas.vue';
 import brainState from '#features/brain/fe/state.ts';
-import { provide } from '#generated/state-fe.ts';
+import { provide } from '#generated/fe.ts';
 import { mount, press, unmountAll } from '../../../_support/page.ts';
 
 const nothing = vi.hoisted(() => () => ({ default: { render: () => null } }));

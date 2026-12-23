@@ -1,14 +1,14 @@
 import { query } from '#generated/ears.ts';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { repository } from '#generated/repository.ts';
-import { EARS } from '#generated/ears.ts';
+import { noteCommands } from './repository/index.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { untypedQuery } from '@apackdev/sdk/ears';
 
 import { restoreJsonMediaRefs, restoreMarkdownMediaRefs } from '@apackdev/sdk/utils';
 import { toDisplayName } from '@apackdev/sdk/utils';
 import type { ExportedNote, ExportedNotes } from '#features/notes/be/export-types.ts';
-import type { NoteEntity } from '#features/notes/be/types.ts';
+import type { Note } from '../entities.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 interface ImportResult {
@@ -22,10 +22,10 @@ interface ImportResult {
 /**
  * Find an existing note by title within a given parent (or at root level).
  */
-function findExistingNote(title: string, parentId: string | undefined): NoteEntity | undefined {
-  const candidates = query(EARS.Entity.Note).where('title', title).pickAll();
+function findExistingNote(title: string, parentId: string | undefined): Note | undefined {
+  const candidates = query('Note').where('title', title).pickAll();
   return candidates.find((note) => {
-    const parents = query.ids(note.id).in(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
+    const parents = query.ids(note.id).in('contains', 'Note').ids();
     const noteParentId = parents.length > 0 ? parents[0] : undefined;
     return noteParentId === parentId;
   });
@@ -37,7 +37,7 @@ function applyNoteUpdates(noteId: string, opts: { favorite?: boolean; hideComple
   if (opts.hideCompletedChildren) updates.hideCompletedChildren = true;
   if (opts.content !== undefined) updates.content = opts.content;
   if (Object.keys(updates).length > 0) {
-    repository.noteCommands.update(noteId as EARS.EntityId, updates);
+    noteCommands.update(noteId as IdOf, updates);
   }
 }
 
@@ -101,7 +101,7 @@ function importNoteNodes(
     const existing = findExistingNote(node.title, parentId);
     if (existing) {
       try {
-        repository.noteCommands.update(existing.id, {
+        noteCommands.update(existing.id, {
           content: node.content || '',
           icon: node.icon,
           completed: node.completed ?? false,
@@ -112,7 +112,7 @@ function importNoteNodes(
           hideCompletedChildren: node.hideCompletedChildren,
         });
         if (node.savedDisplayOrder != null) {
-          repository.noteCommands.update(existing.id, { savedDisplayOrder: node.savedDisplayOrder });
+          noteCommands.update(existing.id, { savedDisplayOrder: node.savedDisplayOrder });
         }
         result.updated++;
 
@@ -129,14 +129,14 @@ function importNoteNodes(
     }
 
     // Skip entity if its ID already exists in the database
-    if (node.id && untypedQuery.withTrashed.ids(node.id as EARS.EntityId).exists()) {
+    if (node.id && untypedQuery.withTrashed.ids(node.id as IdOf).exists()) {
       result.errors.push(`Skipped note "${node.title}": entity ID already exists (${node.id})`);
       result.skipped++;
       continue;
     }
 
     try {
-      const note = repository.noteCommands.create({
+      const note = noteCommands.create({
         title: node.title,
         content: node.content || '',
         icon: node.icon,
@@ -161,7 +161,7 @@ function importNoteNodes(
         content: restoredContent,
       });
       if (node.savedDisplayOrder != null) {
-        repository.noteCommands.update(note.id as EARS.EntityId, { savedDisplayOrder: node.savedDisplayOrder });
+        noteCommands.update(note.id as IdOf, { savedDisplayOrder: node.savedDisplayOrder });
       }
 
       // Recurse for children
@@ -282,13 +282,13 @@ function importMarkdownDir(
         }
 
         // Skip entity if its ID already exists in the database
-        if (oldId && untypedQuery.withTrashed.ids(oldId as EARS.EntityId).exists()) {
+        if (oldId && untypedQuery.withTrashed.ids(oldId as IdOf).exists()) {
           result.errors.push(`Skipped note "${name}": entity ID already exists (${oldId})`);
           result.skipped++;
           continue;
         }
 
-        const note = repository.noteCommands.create({
+        const note = noteCommands.create({
           title: name,
           content,
           icon,
@@ -312,7 +312,7 @@ function importMarkdownDir(
           content: restoredContent,
         });
         if (savedDisplayOrder != null) {
-          repository.noteCommands.update(note.id as EARS.EntityId, { savedDisplayOrder });
+          noteCommands.update(note.id as IdOf, { savedDisplayOrder });
         }
 
         // Recurse for children (skip index.md)
@@ -332,13 +332,13 @@ function importMarkdownDir(
         name = parsed.title || name;
 
         // Skip entity if its ID already exists in the database
-        if (parsed.id && untypedQuery.withTrashed.ids(parsed.id as EARS.EntityId).exists()) {
+        if (parsed.id && untypedQuery.withTrashed.ids(parsed.id as IdOf).exists()) {
           result.errors.push(`Skipped note "${name}": entity ID already exists (${parsed.id})`);
           result.skipped++;
           continue;
         }
 
-        const note = repository.noteCommands.create({
+        const note = noteCommands.create({
           title: name,
           content: parsed.body,
           icon: parsed.icon,
@@ -362,7 +362,7 @@ function importMarkdownDir(
           content: restoredContent,
         });
         if (parsed.savedDisplayOrder != null) {
-          repository.noteCommands.update(note.id as EARS.EntityId, { savedDisplayOrder: parsed.savedDisplayOrder });
+          noteCommands.update(note.id as IdOf, { savedDisplayOrder: parsed.savedDisplayOrder });
         }
       } catch (err) {
         const message = errorMessage(err);

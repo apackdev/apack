@@ -5,7 +5,7 @@ import { system } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import ChatInput from '#features/threads/fe/chat/input.vue';
 import threadsState from '#features/threads/fe/state.ts';
-import { provide } from '#generated/state-fe.ts';
+import { provide } from '#generated/fe.ts';
 import { button, mount, press, unmountAll } from '../../../_support/page.ts';
 
 const SHELL = {

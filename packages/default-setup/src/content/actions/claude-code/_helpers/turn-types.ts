@@ -1,4 +1,4 @@
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../../replaced/services.ts';
 import type { TurnClaim } from '#features/agents/be/turn-slots.ts';
 import type { TurnStart } from '../../_helpers/turn-changes.ts';
 import type { createStreamWriter } from './stream-writer.ts';

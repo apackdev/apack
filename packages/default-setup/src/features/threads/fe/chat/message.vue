@@ -222,7 +222,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { formatMessageTime } from './message-time.ts';
-import type { MessageEntity, MessageReferences } from '#generated/types.ts';
+import type { Message } from '../../entities.ts';
+import type { MessageReferences } from '../../be/types.ts';
 import { Undo2, GitFork, Copy, FileCode2, ChevronsUpDown, ChevronDown, ChevronUp, X, RotateCcw } from 'lucide-vue-next';
 import InteractionContainer from './interactions/InteractionContainer.vue';
 import FileBlock from './FileBlock.vue';
@@ -230,7 +231,7 @@ import ImageThumbnail from './ImageThumbnail.vue';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
 
 interface ChatMessageProps {
-  message: MessageEntity;
+  message: Message;
   isTyping?: boolean;
   isTail?: boolean;
   isClaudeCodeThread?: boolean;

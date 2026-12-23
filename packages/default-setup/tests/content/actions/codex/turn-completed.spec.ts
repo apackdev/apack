@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { services } from '#generated/services.ts';
+import { services } from '../../../_support/script-services.ts';
 import { action as turnCompleted } from '../../../../src/content/actions/codex/turn-completed.ts';
 import { codexState, codexThread, standInCodex } from '../_support/stand-in-codex.ts';
 
