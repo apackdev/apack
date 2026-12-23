@@ -1,5 +1,6 @@
 // A build that waits, for a spec that does something while one runs: the pack's content compiler says it started and goes
-// on when it is let. Both files are in the pack's work folder, which is no input of a build.
+// on when it is let. It waits without giving the thread back, as a module that never returns does, so a signal ends the
+// build only where nothing listens for it. Both files are in the pack's work folder, which is no input of a build.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { settles } from '@apackdev/sdk/testing/waiting';
@@ -7,11 +8,12 @@ import { settles } from '@apackdev/sdk/testing/waiting';
 /** The source of that compiler, which writes no rows */
 export const HELD_COMPILER = `import { existsSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-export default async ({ packDir }: { packDir: string }) => {
+export default ({ packDir }: { packDir: string }) => {
   const at = (name: string) => join(packDir, '.apack', name);
   writeFileSync(at('starting'), String(process.pid));
   renameSync(at('starting'), at('started'));
-  while (!existsSync(at('go'))) await new Promise((resolve) => setTimeout(resolve, 20));
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  while (!existsSync(at('go'))) Atomics.wait(pause, 0, 0, 20);
   return [];
 };
 `;

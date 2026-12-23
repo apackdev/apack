@@ -6,6 +6,7 @@ import type { BuildOptions, Plugin } from 'esbuild';
 import { APP_ONLY_EXPORTS, HOST_RESOLVED_BINARIES, SHARED_DEPS, sharedInstanceExternals } from '@apackdev/host/build/shared-deps';
 import { WORKERS_DIR } from '@apackdev/pack-build';
 import { PACK_LAYOUT } from '@apackdev/pack-format';
+import { readPackTsconfig } from './pack-tsconfig.ts';
 
 export interface BundleOptions {
   /** Minified and without source maps, as a pack is published */
@@ -33,7 +34,7 @@ async function bundlePackSource(
   { plugins = [], ...options }: BuildOptions,
 ): Promise<string[]> {
   const { build } = await import('esbuild');
-  const tsconfig = path.join(packDir, 'tsconfig.json');
+  const tsconfig = readPackTsconfig(packDir);
   const { metafile } = await build({
     // What the output's comments and source maps name files from, whichever folder the build was started in
     absWorkingDir: packDir,
@@ -44,14 +45,14 @@ async function bundlePackSource(
     target: 'node24',
     external: [...HOST_EXTERNALS, ...HOST_RESOLVED_BINARIES],
     // Named rather than searched for, so a pack without one doesn't take the tsconfig of a folder above it
-    ...(fs.existsSync(tsconfig) ? { tsconfig } : { tsconfigRaw: {} }),
+    ...(tsconfig ? { tsconfig: tsconfig.files[0] } : { tsconfigRaw: {} }),
     minify: release,
     sourcemap: !release,
     logLevel: 'silent',
     ...options,
     plugins: [rejectHostImportsPlugin(), rejectFrontendPackagesPlugin(), stubFrontendAssetsPlugin(), ...plugins],
   });
-  return Object.keys(metafile!.inputs).map((file) => path.resolve(packDir, file));
+  return [...(tsconfig?.files ?? []), ...Object.keys(metafile!.inputs).map((file) => path.resolve(packDir, file))];
 }
 
 /**
