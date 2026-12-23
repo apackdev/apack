@@ -54,10 +54,10 @@
 <script setup lang="ts">
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui';
 import { X } from 'lucide-vue-next';
+import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
 import Button from './Button.vue';
 import IconButton from './IconButton.vue';
 import { focusFirstField } from './internal/first-field.ts';
-import { useReportedOpen } from './internal/use-reported-open.ts';
 
 defineOptions({ inheritAttrs: false });
 
@@ -105,5 +105,5 @@ function keepOpen(event: Event) {
   if (!props.dismissible) event.preventDefault();
 }
 
-useReportedOpen(() => props.open);
+useTrackedMenuOpen(() => props.open);
 </script>

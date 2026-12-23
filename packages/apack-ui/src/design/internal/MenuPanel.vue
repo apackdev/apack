@@ -21,10 +21,10 @@
 <script setup lang="ts">
 import { watch } from 'vue';
 import { DropdownMenuContent, DropdownMenuPortal, type ReferenceElement } from 'reka-ui';
+import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
 import { MENU, type MenuAction, type MenuItem } from './menu-items.ts';
 import MenuEntries from './MenuEntries.vue';
 import type { Side } from './place-beside.ts';
-import { useReportedOpen } from './use-reported-open.ts';
 
 /** The panel of a menu, whatever it was opened from: a button, or a place on the page */
 const props = defineProps<{
@@ -64,5 +64,5 @@ function giveFocusBack(event: Event) {
   });
 }
 
-useReportedOpen(() => props.open);
+useTrackedMenuOpen(() => props.open);
 </script>

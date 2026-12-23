@@ -65,13 +65,13 @@ export type { SelectItems, SelectOption } from './internal/select-options.ts';
 <script setup lang="ts" generic="T">
 import { computed, ref } from 'vue';
 import { SelectContent, SelectItem, SelectPortal, SelectRoot, SelectTrigger, SelectViewport } from 'reka-ui';
+import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
 import FieldFrame from './internal/FieldFrame.vue';
 import SearchableList from './internal/SearchableList.vue';
 import { LIST, LIST_ROW, optionAt, rowsOf, type SelectItems, type SelectOption } from './internal/select-options.ts';
 import SelectButton from './internal/SelectButton.vue';
 import SelectRowContent from './internal/SelectRowContent.vue';
 import { useField, type FieldProps, type FieldSize } from './internal/use-field.ts';
-import { useReportedOpen } from './internal/use-reported-open.ts';
 
 defineOptions({ inheritAttrs: false });
 
@@ -98,7 +98,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: T] }>();
 const { frame, control } = useField(props);
 
 const isOpen = ref(false);
-useReportedOpen(() => isOpen.value);
+useTrackedMenuOpen(() => isOpen.value);
 
 const rows = computed(() => rowsOf(props.options));
 const chosenKey = computed(() => {
