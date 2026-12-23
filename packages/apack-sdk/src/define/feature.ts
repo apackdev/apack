@@ -4,7 +4,7 @@ import type { AnyState, Shape, State } from '@apackdev/state';
 import type { RankDeclaration } from '@elmdb/ears';
 import type { BlockBEFacet } from '../blocks/types.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '../events/index.ts';
-import type { CommandScope } from '../framework/commands.ts';
+import type { CommandAsk, CommandScope } from '../framework/commands.ts';
 import type { StepDSLMeta } from '../framework/declaration-types.ts';
 import type { HostLifecycleEvents } from '../framework/define-system.ts';
 import type { ProjectionDefinitions } from '../framework/projections.ts';
@@ -277,11 +277,6 @@ export type SystemOf<C, S extends Shape = Shape> = State<S, IncomingOnlyEventsOf
 type SystemAsks<M> = M extends State<infer _S, infer _E, infer A, infer _G> ? A : {};
 /** What was given, or nothing: where none was, TypeScript infers the constraint, which has every name */
 type Given<T> = string extends keyof T ? {} : T;
-type CommandAsk<F> = F extends (args: infer A, scope: infer Scope) => infer R
-  ? { args: unknown extends A ? {} : A; answer: Awaited<R> } & (Scope extends CommandScope<infer K, infer P>
-      ? { refuses: K; progress: P }
-      : { refuses: never })
-  : never;
 
 /** The settings a feature declares, as fields */
 export type SettingFieldsOf<F> = [F] extends [Feature<infer _E, infer S, infer _V, infer _C, infer _M, infer _X>] ? S : {};
