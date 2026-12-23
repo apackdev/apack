@@ -15,7 +15,11 @@ export interface SearchState {
   currentIndex: number;
 }
 
-type SearchMeta = { open: true } | { close: true } | { query: string } | { nextMatch: true } | { prevMatch: true };
+export type SearchMeta =
+  | { open: true }
+  | { close: true }
+  | { query: string }
+  | { /** To the next match, or with -1 the one before */ step: 1 | -1 };
 
 const defaultState: SearchState = {
   isOpen: false,
@@ -84,19 +88,7 @@ function plugin(): Plugin<SearchState> {
             };
           }
 
-          if ('nextMatch' in meta) {
-            return {
-              ...prev,
-              currentIndex: clampIndex(prev.currentIndex + 1, prev.matches.length),
-            };
-          }
-
-          if ('prevMatch' in meta) {
-            return {
-              ...prev,
-              currentIndex: clampIndex(prev.currentIndex - 1, prev.matches.length),
-            };
-          }
+          return { ...prev, currentIndex: clampIndex(prev.currentIndex + meta.step, prev.matches.length) };
         }
 
         // Re-compute matches when the document changes while a query is active

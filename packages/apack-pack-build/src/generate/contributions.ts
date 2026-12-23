@@ -320,8 +320,7 @@ export function stepDefinitionsFor(context: GenerationContext, target: FacetTarg
 /**
  * The module a dependent pack's `apack pack build` loads to validate its flows: the build-time facets alone,
  * with no runtime handler and nothing frontend. It is generated from the same manifest entries and the
- * same builder the registrations are, so the two cannot name different facets — which is what the
- * hand-written second barrel could do and what `build-barrel.spec.ts` existed to catch.
+ * same builder the registrations are, so the two cannot name different facets.
  */
 export function generateStepsBuild(context: GenerationContext): string {
   const { stepDefinitions } = context;

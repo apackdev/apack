@@ -12,7 +12,6 @@ import TaskItem from '@tiptap/extension-task-item';
 import Placeholder from '@tiptap/extension-placeholder';
 import { Markdown, type MarkdownStorage } from 'tiptap-markdown';
 import { CodeBlockCopy } from './extensions/code-block-copy.ts';
-import Color from '@tiptap/extension-color';
 import Highlight from '@tiptap/extension-highlight';
 import { ResizableImage } from './extensions/resizable-image.ts';
 import { SubDocumentLink } from './extensions/sub-document-link.ts';
@@ -27,6 +26,7 @@ import { ImageSelectionDecoration } from './extensions/image-selection-decoratio
 import { CustomHorizontalRule } from './extensions/custom-horizontal-rule.ts';
 import { SearchAndFind } from './extensions/search.ts';
 import { CommandSuggestion } from './extensions/command-suggestion.ts';
+import { TextColor } from './internal/text-color.ts';
 
 declare module '@tiptap/core' {
   // `Markdown` keeps this on every editor made here. Its package doesn't declare it, nor the parser that is part of it
@@ -128,7 +128,7 @@ export function createExtensions({ mode, variant = 'full', placeholder, injected
     ...injectedExtensions,
   ];
 
-  if (cfg.richFormatting) extensions.push(Color, Highlight.configure({ multicolor: true }), CustomHorizontalRule);
+  if (cfg.richFormatting) extensions.push(TextColor, Highlight.configure({ multicolor: true }), CustomHorizontalRule);
   if (cfg.fullExtensions) extensions.push(...createFullExtensions(mode));
   if (!cfg.fullExtensions && mode === 'viewer') {
     extensions.push(Table.configure({ resizable: false }), TableRow, TableCell, TableHeader);

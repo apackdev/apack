@@ -1,9 +1,8 @@
 // What the app does with its settings when it is asked to: each change is stored, or refused with what is wrong with it.
 import type { CommandScope } from '@apackdev/sdk/framework';
-import { AppDataBusyError, services, _settingsAdmin as settings } from '@apackdev/sdk/services';
+import { _settingsAdmin as settings } from '@apackdev/sdk/services';
 import type { CommandsFor } from '../../commands.ts';
-import { restartBrain } from '../../restart-brain.ts';
-import type { SettingsAsks } from '../asks.ts';
+import type { SettingsChanges } from '../asks.ts';
 import { SettingsRefusedError } from '../document.ts';
 
 /** A change the store takes, or refuses with the problems the form that asked shows */
@@ -19,23 +18,10 @@ const change = <A>(store: (args: A) => void) => ({
   },
 });
 
-export const settingsCommands: CommandsFor<SettingsAsks> = {
+export const settingsCommands: CommandsFor<SettingsChanges> = {
   update: change(({ target, path, value, condition }) => settings().set(target, path, value, condition)),
   reset: change(({ target, path }) => settings().reset(target, path)),
   resetAll: change(() => settings().resetAll()),
   replace: change(({ data, condition }) => settings().replaceAll(data, condition)),
   recover: change(({ request }) => settings().recover(request)),
-  resetApp: {
-    refuses: ['busy'],
-    async run(_args, { refuse }) {
-      try {
-        await services.appData.reset();
-      } catch (error) {
-        if (error instanceof AppDataBusyError) throw refuse('busy', error.message);
-        throw error;
-      }
-      // Every system hears that the data was replaced. The brain has runs to stop and flows to start besides
-      restartBrain();
-    },
-  },
 };

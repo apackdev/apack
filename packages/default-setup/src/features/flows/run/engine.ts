@@ -112,6 +112,15 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {} }: 
     return { id, ended: settled };
   }
 
+  /** A run from its start to its end. One that couldn't even be started is over, and told of */
+  async function runWhole(flow: RunnableFlow, trigger: FlowTrigger, fired: Fired): Promise<void> {
+    try {
+      await start(flow, trigger, fired).ended;
+    } catch (error) {
+      warn(`"${flow.label}" could not be started: ${errorMessage(error)}`, { error, flowId: flow.id, event: fired.event.name });
+    }
+  }
+
   /** Starts a trigger's steps, or has the event wait for the run that is going on */
   function fire(flow: RunnableFlow, trigger: FlowTrigger, fired: Fired): void {
     const key = keyOf(flow.id, trigger.id);
@@ -128,7 +137,7 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {} }: 
       return;
     }
     lane.running++;
-    void start(flow, trigger, fired).ended.then(() => {
+    void runWhole(flow, trigger, fired).then(() => {
       lane.running--;
       const now = findTrigger(key);
       const next = now && !isClosed ? lane.waiting.shift() : undefined;

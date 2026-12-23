@@ -40,14 +40,24 @@ export interface PackPackage {
   readonly license?: string;
 }
 
+/** What has to change in a pack before it can be described, each a sentence that says where */
+export class PackDefinitionError extends Error {
+  readonly problems: readonly string[];
+  constructor(packId: string, problems: readonly string[]) {
+    super(`Pack "${packId}" is not right yet:\n${problems.map((line) => `  ${line}`).join('\n')}`);
+    this.name = 'PackDefinitionError';
+    this.problems = problems;
+  }
+}
+
 /**
- * The manifest of a pack: what it has, as plain data. Throws for a pack that contradicts itself, saying where, along with
+ * The manifest of a pack: what it has, as plain data. Throws a `PackDefinitionError` for one that contradicts itself, with
  * the problems the caller knows of already
  */
 export function describePack(pack: Pack, from: PackPackage, known: readonly string[] = []): PackManifest {
   const manifest = describe(pack, from, () => {});
   const problems = [...known, ...manifestProblems(manifest), ...asksOfTwo(pack)];
-  if (problems.length > 0) throw new Error(`Pack "${manifest.id}" is not right yet:\n${problems.map((line) => `  ${line}`).join('\n')}`);
+  if (problems.length > 0) throw new PackDefinitionError(manifest.id, problems);
   return manifest;
 }
 

@@ -28,6 +28,7 @@ const THE_OPERATION: Record<string, string> = {
   untypedQuery: "the bound engine's, unchecked",
   runQueryCode: 'runs console code that may only query',
   queryFields: "a trigger's fields that the operation reads (`TriggerFacet`)",
+  SavedQuery: 'code of the console a person kept, to run again',
 };
 
 function exportedEntries(): { entry: string; file: string }[] {

@@ -125,8 +125,9 @@ const OF_ROLE: Record<string, string> = {
 
 /** What a screen reader calls an element: what names it from elsewhere, its `aria-label`, its label's text or its own */
 function nameOf(element: Element): string | null | undefined {
-  const named = element.getAttribute('aria-labelledby')?.split(/\s+/);
-  if (named) return named.map((id) => document.getElementById(id)?.textContent?.trim()).join(' ');
+  // As a browser has it: what names nothing on the page is passed over
+  const named = (element.getAttribute('aria-labelledby') ?? '').split(/\s+/).flatMap((id) => document.getElementById(id) ?? []);
+  if (named.length > 0) return named.map((by) => by.getAttribute('aria-label') ?? by.textContent.trim()).join(' ');
   return (
     element.getAttribute('aria-label')
     ?? (element as HTMLInputElement).labels?.[0]?.textContent?.trim()

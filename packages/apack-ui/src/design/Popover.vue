@@ -12,8 +12,9 @@
         class="z-popover flex max-h-[var(--reka-popover-content-available-height)] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-lg border border-line-strong bg-overlay text-fg shadow-popover outline-none"
         :class="contentClass"
         @open-auto-focus="focusFirstField"
+        @close-auto-focus="goOn"
       >
-        <slot :close="() => (isOpen = false)" />
+        <slot :close="close" />
       </PopoverContent>
     </PopoverPortal>
   </PopoverRoot>
@@ -46,7 +47,8 @@ const emit = defineEmits<{ 'update:open': [open: boolean] }>();
 defineSlots<{
   /** The one button that opens it */
   trigger?(scope: { open: boolean }): unknown;
-  default(scope: { close: () => void }): unknown;
+  /** `close(then)` runs `then` once the focus is back, for what was chosen in it and may take the focus elsewhere */
+  default(scope: { close: (then?: () => void) => void }): unknown;
 }>();
 
 const isOpen = useHeld(
@@ -56,4 +58,15 @@ const isOpen = useHeld(
 );
 
 useReportedOpen(() => isOpen.value);
+
+let next: (() => void) | undefined;
+function close(then?: () => void) {
+  next = then;
+  isOpen.value = false;
+}
+function goOn() {
+  // It is given back once every listener has heard that it will be
+  if (next) queueMicrotask(next);
+  next = undefined;
+}
 </script>
