@@ -13,7 +13,7 @@ afterEach(() => {
   for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-it('scopes a selected compiler binary to the pack rather than checkout setup', () => {
+it('scopes a selected compiler binary to the pack rather than checkout setup', async () => {
   const dir = pack('none');
   const checkout = path.join(dir, 'checkout');
   const sdk = path.join(checkout, 'packages/sdk');
@@ -34,7 +34,7 @@ it('scopes a selected compiler binary to the pack rather than checkout setup', (
   fs.symlinkSync(sdk, path.join(modules, 'sdk'), 'dir');
   vi.stubEnv('ESBUILD_BINARY_PATH', 'selected-pack-binary');
   vi.stubEnv('APACK_TEST_BOOTSTRAP_MARKER', 'preserved');
-  ensureCheckoutPackages(dir, 'pipe');
+  await ensureCheckoutPackages(dir, 'pipe');
   expect(JSON.parse(fs.readFileSync(path.join(checkout, 'environment.json'), 'utf8'))).toEqual({ marker: 'preserved' });
   expect(process.env.ESBUILD_BINARY_PATH).toBe('selected-pack-binary');
 });
@@ -75,14 +75,15 @@ describe("the checkout a pack's @apackdev packages come from", () => {
     expect(checkoutFor(pack('none'))).toBeUndefined();
   });
 
-  it("gives a linked pack its checkout's build units once, however many directories lead there", () => {
-    const units = checkoutBuildUnits([pack('checkout'), pack('checkout')]);
+  it("gives a linked pack its checkout's build units", () => {
+    const units = checkoutBuildUnits(pack('checkout'));
     expect(units).toHaveLength(Object.keys(BUILD_UNITS).length);
     expect(units.flatMap((unit) => unit.inputs)).toEqual(expect.arrayContaining(Object.values(BUILD_UNITS).flatMap((unit) => unit.inputs)));
   });
 
   it('gives an installed pack no build units, so its watcher subscribes to nothing extra', () => {
-    expect(checkoutBuildUnits([pack('installed'), pack('none')])).toEqual([]);
+    expect(checkoutBuildUnits(pack('installed'))).toEqual([]);
+    expect(checkoutBuildUnits(pack('none'))).toEqual([]);
   });
 });
 

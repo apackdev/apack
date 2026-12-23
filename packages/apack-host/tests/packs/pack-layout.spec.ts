@@ -1251,7 +1251,7 @@ describe('installPackFromGitHub', () => {
     const { name } = await mockRelease(null);
 
     await expect(installPackFromGitHub('acme/pack@v1.2.3', path.join(tmp, 'packs'))).rejects.toThrow(
-      `Release v1.2.3 of acme/pack has no ${name}.sha256; publish one with "apack pack release", or install with a checksum you know`,
+      `Release v1.2.3 of acme/pack has no ${name}.sha256; attach one to the release, or install with a checksum you know`,
     );
     expect(fs.existsSync(path.join(tmp, 'packs'))).toBe(false);
   });

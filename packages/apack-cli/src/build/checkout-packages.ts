@@ -4,10 +4,12 @@
 // behind the checkout's source — so a command that loads it asks the checkout to bring it up to date.
 // Installed packages have nothing to build: their dist is what npm delivered.
 import { createRequire } from 'node:module';
-import { spawnSync, type StdioOptions } from 'node:child_process';
+import { spawn, type StdioOptions } from 'node:child_process';
+import { once } from 'node:events';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { CHECKOUT_MARKER, buildUnitsIn, type BuildUnit } from '@apackdev/host/build/packages-built';
+import { CHECKOUT_MARKER, REPO_ROOT, buildUnitsIn, stalePackageUnits, type BuildUnit } from '@apackdev/host/build/packages-built';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 /**
  * The packages a pack depends on whose dist a checkout builds on demand. Every one is asked, because a
@@ -41,36 +43,38 @@ export function checkoutFor(packDir: string): string | undefined {
   return undefined;
 }
 
-/** The package build units of every checkout these directories' packages come from; none when all are installed. */
-export function checkoutBuildUnits(directories: readonly string[]): BuildUnit[] {
-  const checkouts = new Set(directories.map(checkoutFor).filter((checkout) => checkout !== undefined));
-  return [...checkouts].flatMap((checkout) => Object.values(buildUnitsIn(checkout)));
+/** The build units of the checkout a pack's packages come from; none when they are all installed */
+export function checkoutBuildUnits(packDir: string): BuildUnit[] {
+  const checkout = checkoutFor(packDir);
+  return checkout ? Object.values(buildUnitsIn(checkout)) : [];
 }
 
 /**
- * Builds the checkout's packages when its sources moved since the last build, so what this command
- * loads is what the checkout says. A no-op for a pack whose packages are installed, and a directory
- * walk (under a second) when nothing is stale.
+ * Builds the checkout's packages when their sources moved since the last build, so what this command loads is what the
+ * checkout says. For a pack whose packages are installed there is nothing to do.
+ *
+ * @param stdio where that build's own output goes. A command whose stdout is data passes `['ignore', 2, 2]`, since npm's
+ * two banner lines in front of the one JSON envelope `npm run dev:drive -- --eval` prints would corrupt it.
  */
-/**
- * @param stdio where the build's own output goes. `inherit` for a command whose stdout is prose; a caller
- * whose stdout is *data* passes `['ignore', 2, 2]` to send it to stderr instead — `npm run dev:drive -- --eval`
- * prints one JSON envelope and npm's two banner lines in front of it would corrupt what a program parses.
- */
-export function ensureCheckoutPackages(packDir: string, stdio: StdioOptions = 'inherit'): void {
+export async function ensureCheckoutPackages(packDir: string, stdio: StdioOptions = 'inherit'): Promise<void> {
   const checkout = checkoutFor(packDir);
   if (!checkout) return;
+  // This CLI's own checkout can be asked here; another one is asked by its own script
+  if (checkout === REPO_ROOT && stalePackageUnits().length === 0) return;
+  const failed = (why: string) =>
+    new Error(`The apack checkout at ${checkout} could not build its packages, so this pack would load a stale copy of them${why}`);
   // npm is a shell script on Windows, which spawn cannot launch without one
   const windows = process.platform === 'win32';
-  const result = spawnSync(windows ? 'npm.cmd' : 'npm', ['run', 'packages:ensure'], {
+  const build = spawn(windows ? 'npm.cmd' : 'npm', ['run', 'packages:ensure'], {
     cwd: checkout,
     stdio,
     shell: windows,
-    // The selected pack compiler's binary need not match checkout tools' own esbuild versions.
+    // A binary chosen for the pack's own esbuild need not be the version the checkout's tools have
     env: { ...process.env, ESBUILD_BINARY_PATH: undefined },
   });
-  if (result.status === 0) return;
-  // A spawn that never ran has no status and a reason of its own; a build that failed printed its own
-  const why = result.error ? `: ${result.error.message}` : '';
-  throw new Error(`The apack checkout at ${checkout} could not build its packages, so this pack would load a stale copy of them${why}`);
+  const [code] = (await once(build, 'exit').catch((error: unknown) => {
+    // It never ran, so nothing was printed that says why
+    throw failed(`: ${errorMessage(error)}`);
+  })) as [number | null];
+  if (code !== 0) throw failed('');
 }

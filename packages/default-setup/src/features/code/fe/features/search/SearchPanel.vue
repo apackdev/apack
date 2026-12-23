@@ -108,6 +108,13 @@
             <ChevronsDownUp class="w-3.5 h-3.5" />
           </button>
         </div>
+        <p
+          v-if="search && !search.data.searchComplete"
+          role="status"
+          class="px-3 py-1.5 text-xs text-yellow-400 border-b border-neutral-800"
+        >
+          Too many matches to show them all. Narrow the search to find the rest.
+        </p>
 
         <!-- Progress -->
         <div v-if="search?.data.searchProgress" class="p-4 text-sm text-neutral-400">
@@ -140,7 +147,7 @@
               />
               <span class="text-[13px] truncate text-neutral-200 font-medium">{{ getFileName(result.path) }}</span>
               <span class="shrink-0 text-[11px] tabular-nums text-neutral-500 bg-neutral-700/40 px-1.5 py-0.5 rounded-full leading-none">{{
-                result.matches.length
+                placesIn(result)
               }}</span>
               <span class="text-xs truncate text-neutral-600 ml-auto">{{ getFileDirectory(result.path) }}</span>
             </button>
@@ -158,11 +165,10 @@
                   match.line
                 }}</span>
                 <span class="overflow-hidden font-mono text-[12px] text-neutral-400 whitespace-nowrap text-ellipsis">
-                  <span>{{ match.lineText.substring(0, match.matchStart) }}</span>
-                  <span class="text-yellow-200 bg-yellow-500/25 rounded-sm px-[2px]">{{
-                    match.lineText.substring(match.matchStart, match.matchEnd)
-                  }}</span>
-                  <span>{{ match.lineText.substring(match.matchEnd) }}</span>
+                  <template v-for="(piece, at) in piecesOf(match)" :key="at">
+                    <mark v-if="piece.found" class="text-yellow-200 bg-yellow-500/25 rounded-sm px-[2px]">{{ piece.text }}</mark>
+                    <span v-else>{{ piece.text }}</span>
+                  </template>
                 </span>
               </button>
             </div>
@@ -196,11 +202,13 @@ import { ChevronRight, ChevronsDownUp, Search } from 'lucide-vue-next';
 import CodePanelHeader from '#features/code/fe/features/CodePanelHeader.vue';
 import NoDirectoryState from '#features/code/fe/features/NoDirectoryState.vue';
 import EmptyState from '#features/code/fe/features/EmptyState.vue';
+import type { SearchMatch, SearchResult } from '#features/code/be/types.ts';
 
 // State selectors
-const searchQuery = ref('');
 const { state: code, send: sendCode, child } = useState('code');
 const { state: search, send } = useState(() => child('search'));
+// What is in the box, which is what the results under it are of also when the panel is shown again
+const searchQuery = ref(search.value?.data.searchQuery ?? '');
 const { send: sendExplorer } = useState(() => child('explorer'));
 const searchResults = computed(() => search.value?.data.searchResults ?? []);
 const baseDirectory = computed(() => code.value.data.baseDirectory);
@@ -209,37 +217,20 @@ const searchInput = ref<HTMLInputElement | null>(null);
 const includeId = useId();
 const excludeId = useId();
 
-onMounted(() => {
+const focusInput = () =>
   nextTick(() => {
-    if (code.value.data.searchPrefillText) {
-      searchQuery.value = code.value.data.searchPrefillText;
-      performSearch();
-    }
     searchInput.value?.focus();
     searchInput.value?.select();
   });
-});
-
-// Re-focus input (and optionally prefill) when Cmd+Shift+F is pressed while already on this panel
-watch(
-  () => code.value.data.searchFocusTrigger,
-  () => {
-    if (code.value.data.searchPrefillText) {
-      searchQuery.value = code.value.data.searchPrefillText;
-      nextTick(() => performSearch());
-    }
-    nextTick(() => {
-      searchInput.value?.focus();
-      searchInput.value?.select();
-    });
-  },
-);
+onMounted(focusInput);
+// Cmd+Shift+F, pressed with this panel already shown
+watch(() => code.value.data.searchFocusTrigger, focusInput);
 
 // Local state
 const FILE_PAGE_SIZE = 50;
 const includePattern = ref(search.value?.data.searchOptions.includePattern ?? '');
 const excludePattern = ref(search.value?.data.searchOptions.excludePattern ?? '');
-const expandedResults = ref(new Set<string>());
+const expandedResults = ref(new Set(searchResults.value.map((result) => result.path)));
 const visibleFileCount = ref(FILE_PAGE_SIZE);
 const scrollSentinel = ref<HTMLElement | null>(null);
 
@@ -271,16 +262,39 @@ watch(scrollSentinel, (el) => {
 onUnmounted(() => observer?.disconnect());
 
 // Computed
-const totalMatches = computed(() => {
-  return searchResults.value.reduce((sum, result) => sum + result.matches.length, 0);
-});
+const placesIn = (result: SearchResult): number => result.matches.reduce((sum, match) => sum + match.ranges.length, 0);
+const totalMatches = computed(() => searchResults.value.reduce((sum, result) => sum + placesIn(result), 0));
+
+/** A line's text in pieces, so that what was found in it is marked */
+const piecesOf = ({ lineText, ranges }: SearchMatch) => {
+  const pieces: { text: string; found: boolean }[] = [];
+  let at = 0;
+  for (const { start, end } of ranges) {
+    pieces.push({ text: lineText.slice(at, start), found: false }, { text: lineText.slice(start, end), found: true });
+    at = end;
+  }
+  pieces.push({ text: lineText.slice(at), found: false });
+  return pieces.filter((piece) => piece.text);
+};
 
 const searchPlaceholder = computed(() => {
-  return baseDirectory.value ? `Search in ~/${baseDirectory.value.split('/').pop()}` : 'Search in project';
+  return baseDirectory.value ? `Search in ${baseDirectory.value.split('/').pop()}` : 'Search in project';
 });
 
 // Methods
 let searchTimeout: ReturnType<typeof setTimeout> | null = null;
+
+/** The text last searched for from this box */
+let searched = searchQuery.value;
+// A search is also started from elsewhere, for the text selected in an editor: the box then says so
+watch(
+  () => search.value?.data.searchQuery ?? '',
+  (query) => {
+    if (query === searched) return;
+    if (searchTimeout) clearTimeout(searchTimeout);
+    searched = searchQuery.value = query;
+  },
+);
 
 const performSearch = () => {
   if (searchTimeout) clearTimeout(searchTimeout);
@@ -289,6 +303,7 @@ const performSearch = () => {
   updateOptions();
 
   if (!searchQuery.value) {
+    searched = '';
     send({ type: 'search.CANCEL' });
     send({ type: 'search.CLEAR' });
     expandedResults.value.clear();
@@ -299,7 +314,8 @@ const performSearch = () => {
   searchTimeout = setTimeout(() => {
     expandedResults.value.clear();
     visibleFileCount.value = FILE_PAGE_SIZE;
-    send({ type: 'search.START', query: searchQuery.value });
+    searched = searchQuery.value;
+    send({ type: 'search.START', query: searched });
   }, 300);
 };
 
@@ -338,7 +354,7 @@ const toggleResultExpanded = (path: string) => {
   }
 };
 
-const openMatch = (result: (typeof searchResults.value)[0], match: (typeof result.matches)[0]) => {
+const openMatch = (result: SearchResult, match: SearchMatch) => {
   // Open file through explorer
   sendExplorer({
     type: 'explorer.OPEN_FILE',

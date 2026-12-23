@@ -13,6 +13,11 @@
   </media-player>
 </template>
 
+<script lang="ts">
+/** Where each video was left, by its path: a player goes with its tab, and is another one when the tab is shown again */
+const savedTimes = new Map<string, number>();
+</script>
+
 <script setup lang="ts">
 import 'vidstack/player/styles/default/theme.css';
 import 'vidstack/player/styles/default/layouts/video.css';
@@ -24,8 +29,6 @@ import type { MediaPlayerElement } from 'vidstack/elements';
 
 const props = defineProps<{ filePath: string }>();
 
-// Preserve seek position across tab switches (component destroy/recreate cycles)
-const savedTimes = new Map<string, number>();
 const playerRef = ref<MediaPlayerElement | null>(null);
 
 function restoreSavedTime() {

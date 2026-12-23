@@ -27,10 +27,7 @@ export const searchSystem = state<SearchShape, Event, NormalizeAsks<SearchAsks>>
     }),
   },
   answers: {
-    /**
-     * Answered with every match once the search ends, and told as it goes to whoever asked: how far it is, and each
-     * file's matches as they are found. `signal` aborts when they stop waiting, which stops the search
-     */
+    /** `signal` aborts when whoever asked stops waiting, which stops the search */
     'search.SEARCH_FILES': async (args, { data, signal, progress, refuse }) => {
       if (!data.baseDirectory) throw refuse('not-ready', 'No directory selected. Please select a directory first.');
       const repository = new FileSystemRepository(data.baseDirectory);
@@ -43,19 +40,14 @@ export const searchSystem = state<SearchShape, Event, NormalizeAsks<SearchAsks>>
         caseSensitive: args.caseSensitive,
         wholeWord: args.wholeWord,
         useRegex: args.useRegex,
-        maxResults: args.maxResults,
       };
-      let totalMatches = 0;
-      const results = await repository.searchFiles(
+      const { complete } = await repository.searchFiles(
         options,
         (filesSearched, totalFiles, currentFile) => progress({ progress: { filesSearched, totalFiles, currentFile } }),
-        (result) => {
-          totalMatches += result.matches.length;
-          progress({ result });
-        },
+        (result) => progress({ result }),
         signal,
       );
-      return { results, totalMatches };
+      return { complete };
     },
   },
 });

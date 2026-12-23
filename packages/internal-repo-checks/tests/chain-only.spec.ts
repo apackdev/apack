@@ -80,7 +80,6 @@ describe('--job', () => {
     { name: 'fixtures', dependsOn: ['build'] },
     { name: 'leg', dependsOn: [] },
     { name: 'test:integration', dependsOn: ['fixtures'] },
-    { name: 'test:native', dependsOn: ['build'] },
     { name: 'app-build', dependsOn: ['build'] },
     { name: 'app-prepare', dependsOn: ['fixtures'] },
     { name: 'app-test', dependsOn: ['app-build', 'app-prepare', 'fixtures'] },
@@ -88,7 +87,7 @@ describe('--job', () => {
   ];
   const readsApp = (name: string) => name === 'app-test';
 
-  it('makes the producers everything the pools read, transitively, plus the named legs', () => {
+  it('makes the producers everything the integration pool reads, transitively, plus the named legs', () => {
     expect(strictJobSteps(GRAPH, 'producers', ['leg'], readsApp)).toEqual(['build', 'fixtures', 'leg']);
     expect(strictJobSteps(GRAPH, 'integration', ['leg'], readsApp)).toEqual(['test:integration']);
   });

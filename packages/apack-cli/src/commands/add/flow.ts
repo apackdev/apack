@@ -1,4 +1,3 @@
-import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { renderTemplate } from '../../templates.ts';
 import { contentSourceDir, readManifest } from './manifest';
@@ -6,6 +5,8 @@ import { validateName, toLabel, writeIfNotExists, logCreated, hasFlag } from './
 
 const HELP = `
 Usage: apack pack add flow <name>
+
+A flow runs the steps this pack declares, so it needs one first: apack pack add step <type>.
 
 Example:
   apack pack add flow onboarding
@@ -20,23 +21,16 @@ export async function addFlow(args: string[], root: string) {
   const name = args[0];
   validateName(name, 'Flow');
 
-  // Flow steps come from dependencies (e.g. default-setup); codegen emits a helper per step type
-  const helpers = path.join(root, 'src', '__generated__', 'flow-helpers.ts');
-  if (!fs.existsSync(helpers) || !/\bkeepAlive\b/.test(fs.readFileSync(helpers, 'utf-8'))) {
-    console.error(
-      'Flows are built from step types that dependencies provide, and this pack has none yet.\n'
-        + 'Add one to apack.json, e.g. "dependencies": { "default-setup": "*" }, run "apack pack generate-entries",\n'
-        + 'then run "apack pack add flow" again.',
-    );
-    process.exit(1);
-  }
+  const manifest = readManifest(root);
+  const step = Object.entries(manifest.extensions?.steps ?? {}).find(([, { kind }]) => kind !== 'trigger')?.[0];
+  if (!step) throw new Error('A flow is built from steps, and this pack declares none. Add one first: apack pack add step <type>');
 
   const label = toLabel(name);
-  const { dir, declared } = contentSourceDir(root, readManifest(root), 'flows');
+  const { dir, declared } = contentSourceDir(root, manifest, 'flows');
   const filePath = path.join(root, dir, `${name}.ts`);
 
   const created: string[] = [];
-  if (writeIfNotExists(filePath, renderTemplate('pack/src/content/flows/flow.ts', { LABEL: label }))) {
+  if (writeIfNotExists(filePath, renderTemplate('pack/src/content/flows/flow.ts', { LABEL: label, STEP: step }))) {
     created.push(filePath);
   }
 

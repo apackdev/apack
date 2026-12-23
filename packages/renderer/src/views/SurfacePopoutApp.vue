@@ -1,7 +1,5 @@
 <template>
   <div class="flex flex-col h-screen bg-neutral-950 text-neutral-100">
-    <ToastNotification ref="toast" />
-
     <div class="flex flex-1 min-h-0 overflow-hidden">
       <div
         class="flex min-w-0 flex-1 flex-col overflow-hidden border-b border-neutral-800 bg-neutral-900"
@@ -43,7 +41,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed } from 'vue';
 import { PanelRight } from 'lucide-vue-next';
 import { applicationState } from '@/main';
 import InspectionPanel from '@/views/layout/InspectionPanel.vue';
@@ -51,16 +49,10 @@ import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import PopoutTitlebar from '@/views/layout/PopoutTitlebar.vue';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
 import { useSurfaceTrail } from '@/views/layout/useSurfaceTrail';
-import ToastNotification from '@apackdev/ui/design/ToastNotification';
-import { registerGlobalToast } from '@/adapters/toast';
 import type { ContextMenuItem } from '@apackdev/sdk/fe';
 import { notifySurfaceActor, useHostState } from '@apackdev/host/fe';
 
 const send = applicationState.send;
-const toast = ref<InstanceType<typeof ToastNotification> | null>(null);
-
-onMounted(() => registerGlobalToast(toast.value));
-onUnmounted(() => registerGlobalToast(null));
 
 const { state: shell } = useHostState('application');
 const activeSurface = computed(() => {

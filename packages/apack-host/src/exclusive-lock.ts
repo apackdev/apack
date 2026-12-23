@@ -1,9 +1,8 @@
 // One writer at a time, for work that changes files two processes would otherwise interleave on.
 //
 // The mechanism, not the policy: what the lock file is called and what the refusal says belong to whoever takes
-// it. `database/write-lock.ts` is one caller (a tool changing a data dir's database), the CLI's code generation
-// another (two `apack pack generate-entries` runs writing one pack's `src/__generated__/`, which is how this module
-// came to exist — concurrent runs overwrote each other and the output read as stale).
+// it. `database/write-lock.ts` is one caller (a tool changing a data dir's database), a pack's build another (two of
+// them writing one pack's `src/__generated__/` and `dist/` would leave files of both).
 //
 // A check followed by a write cannot do this: every racer reads "nothing holds it" and then writes in turn. The
 // create *is* the acquisition (`wx`, `O_EXCL`), and a lock whose holder has exited is taken over.
@@ -197,23 +196,6 @@ function watchHolder(file: string, { idleMs = IDLE_MS / 2, now = Date.now, readW
     current.readAt = at;
     return current.tracker.reading((pid === undefined ? undefined : await readWork(pid)) ?? new Map(), at);
   };
-}
-
-/**
- * Waits while `file` is held, for as long as its holder works, without taking it: for a reader of output another
- * process is writing under the lock. Answers whether it was released, or `false` when the holder stopped working.
- */
-export async function waitWhileHeld(
-  file: string,
-  options: HolderWatchOptions & { pause?: (ms: number) => Promise<void> } = {},
-): Promise<boolean> {
-  const stalled = watchHolder(file, options);
-  const pause = options.pause ?? sleep;
-  while (findLockHolder(file)) {
-    if (await stalled()) return false;
-    await pause(POLL_MS);
-  }
-  return true;
 }
 
 /**
