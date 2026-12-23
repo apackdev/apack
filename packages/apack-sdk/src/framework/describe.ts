@@ -26,8 +26,8 @@ export interface FrontendModule {
   readonly path: FilePath;
   /** The file it is named in, which the path is from, when a build is reading the definition */
   readonly file?: string;
-  /** Something drawn, which a window may load when it first shows it */
-  readonly component: boolean;
+  /** A window loads it when it first draws it. The rest it loads as it starts: the code it calls, and what is drawn by then */
+  readonly onDemand: boolean;
 }
 
 /** What a pack's `package.json` says of it, that its definition doesn't */
@@ -67,16 +67,16 @@ export function frontendModulesOf(pack: Pack): FrontendModule[] {
 
 type Found = (module: FrontendModule) => void;
 
-/** Takes the modules named at one place: a component each, or with `code` something the frontend calls */
-type Take = (path: FilePath, at: string[], code?: 'code') => true;
+/** Takes the module named at one place: a component a window loads when it draws it, or with `atStart` one it starts with */
+type Take = (path: FilePath, at: string[], atStart?: 'atStart') => true;
 
 function describe({ definition, file }: Pack, { version, license }: PackPackage, found: Found): PackManifest {
   const { id, name, description, hostVersion, features, settings, scripts, flows, content, contentWriters, migrations } = definition;
   const { help, dsl, textEditor } = definition;
   const takeFrom =
     (from: string | undefined): Take =>
-    (path, at, code) => {
-      found({ at, path, ...(from !== undefined && { file: from }), component: code === undefined });
+    (path, at, atStart) => {
+      found({ at, path, ...(from !== undefined && { file: from }), onDemand: atStart === undefined });
       return true;
     };
   const take = takeFrom(file);
@@ -100,9 +100,10 @@ function describe({ definition, file }: Pack, { version, license }: PackPackage,
     help: help && (true as const),
     dsl: each(dsl, ({ entry: _entry, inline: _inline, ...language }) => language),
     textEditor: each(textEditor, ({ extensions, popups, isSuggestionActive }, editor) => ({
-      extensions: takeEach(extensions, (path, part) => take(path, ['textEditor', editor, 'extensions', part], 'code')),
-      popups: takeEach(popups, (path, part) => take(path, ['textEditor', editor, 'popups', part])),
-      isSuggestionActive: isSuggestionActive && take(isSuggestionActive, ['textEditor', editor, 'isSuggestionActive'], 'code'),
+      extensions: takeEach(extensions, (path, part) => take(path, ['textEditor', editor, 'extensions', part], 'atStart')),
+      // It listens for what is typed from the moment the editor is there
+      popups: takeEach(popups, (path, part) => take(path, ['textEditor', editor, 'popups', part], 'atStart')),
+      isSuggestionActive: isSuggestionActive && take(isSuggestionActive, ['textEditor', editor, 'isSuggestionActive'], 'atStart'),
     })),
     appExtensions: takeEach(definition.appExtensions, (path, place) => take(path, ['appExtensions', place])),
   } satisfies PackManifest);
@@ -134,7 +135,8 @@ function describeFeature({ definition, file }: AnyFeature, at: string[], takeFro
     blocks: each(definition.blocks, ({ fe, file: from, kind, generateAsideText }: Block, type) => ({
       kind,
       generateAsideText: generateAsideText && true,
-      fe: fe && takeFrom(from ?? file)(fe, [...at, 'blocks', type]),
+      // A block that arrived after its message would move the conversation
+      fe: fe && takeFrom(from ?? file)(fe, [...at, 'blocks', type], 'atStart'),
     })),
   };
 }
@@ -163,7 +165,8 @@ function describeSurface(surface: NonNullable<AnyFeature['definition']['surface'
   if (surface.page) return { ...shared, page: take(surface.page, [...at, 'page']) };
 
   const { state, canvas, panel, chat, chrome, fallbackPanel, hotkeys } = surface;
-  take(state, [...at, 'state'], 'code');
+  // Every surface's machine starts with the window, and the chat is drawn then
+  take(state, [...at, 'state'], 'atStart');
   return {
     ...shared,
     hotkeys,
@@ -172,14 +175,14 @@ function describeSurface(surface: NonNullable<AnyFeature['definition']['surface'
         ? take(canvas, [...at, 'canvas'])
         : takeEach(canvas, (path, route) => take(path, [...at, 'canvas', route])),
     panel: panel && take(panel, [...at, 'panel']),
-    chat: chat && take(chat, [...at, 'chat']),
-    chrome: chrome && take(chrome, [...at, 'chrome'], 'code'),
+    chat: chat && take(chat, [...at, 'chat'], 'atStart'),
+    chrome: chrome && take(chrome, [...at, 'chrome'], 'atStart'),
     fallbackPanel: fallbackPanel && describeFallback(fallbackPanel, at, take),
   };
 }
 
 function describeFallback({ isShown, ...panel }: NonNullable<MachineSurface['fallbackPanel']>, at: string[], take: Take) {
-  take(isShown, [...at, 'fallbackPanel', 'isShown'], 'code');
+  take(isShown, [...at, 'fallbackPanel', 'isShown'], 'atStart');
   return panel;
 }
 
@@ -187,7 +190,7 @@ function describeReferences({ types, categories }: References, at: string[], tak
   return {
     types,
     categories: each(categories, ({ useItems, ...category }, id) => {
-      take(useItems, [...at, 'categories', id, 'useItems'], 'code');
+      take(useItems, [...at, 'categories', id, 'useItems'], 'atStart');
       return category;
     }),
   };
@@ -203,7 +206,7 @@ function describeStep({ file: _file, fe, ...step }: Step, at: string[], take: Ta
         node: components.node && take(components.node, [...at, 'components', 'node']),
         form: components.form && take(components.form, [...at, 'components', 'form']),
       },
-      layout: layout && take(layout, [...at, 'layout'], 'code'),
+      layout: layout && take(layout, [...at, 'layout'], 'atStart'),
     },
   };
 }

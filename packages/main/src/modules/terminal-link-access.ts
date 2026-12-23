@@ -3,7 +3,7 @@
 // (`webUrlProblem`) lets only http and https through, and that rule is not widened here: it governs every other door.
 // A terminal link also reaches `mailto:`, which the person chose to follow, and any other scheme, which only the person
 // can decide about, so that one is put to them before anything opens.
-import { BrowserWindow, dialog, shell, type IpcMain } from 'electron';
+import { dialog, shell, type BrowserWindow } from 'electron';
 import { summarizeUrl } from '@apackdev/sdk/utils/pure';
 
 /** The most text one link may hold. A longer one is refused rather than cut, since a cut link is a different link. */
@@ -53,20 +53,15 @@ function describe(url: unknown): string {
 
 /**
  * Opens `url` for a terminal link, answering whether it was opened. A link that needs asking is put to the person in a
- * dialog over `parent`, the window the link came from, and opens only when the person chooses Open. Without a window
- * to ask over, such a link is refused: nothing answers for the person in its place.
+ * dialog over `parent`, the window the link came from, and opens only when the person chooses Open.
  */
-export async function openTerminalLink(url: unknown, parent: BrowserWindow | null): Promise<boolean> {
+export async function openTerminalLink(url: unknown, parent: BrowserWindow): Promise<boolean> {
   const decision = terminalLinkDecision(url);
   if (decision.action === 'refuse') {
     console.warn(`[shell] Refused to open terminal link "${describe(url)}": ${decision.reason}`);
     return false;
   }
   if (decision.action === 'ask') {
-    if (!parent) {
-      console.warn(`[shell] Refused to open terminal link "${describe(url)}": no window to ask over`);
-      return false;
-    }
     const shown = (url as string).length > SHOWN_LENGTH ? `${(url as string).slice(0, SHOWN_LENGTH)}...` : (url as string);
     const { response } = await dialog.showMessageBox(parent, {
       type: 'question',
@@ -82,9 +77,4 @@ export async function openTerminalLink(url: unknown, parent: BrowserWindow | nul
   }
   await shell.openExternal(url as string);
   return true;
-}
-
-/** Answers the window's `shell:openTerminalLink` request with `openTerminalLink`, over the window that asked */
-export function registerTerminalLinkHandler(ipc: Pick<IpcMain, 'handle'>): void {
-  ipc.handle('shell:openTerminalLink', (event, url: unknown) => openTerminalLink(url, BrowserWindow.fromWebContents(event.sender)));
 }

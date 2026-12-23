@@ -627,12 +627,37 @@ it('wires declared feature and group forms without inventing a surface or import
     extensions: { settings: { shared: { ...definition, form: 'src/group.vue' } } },
   });
   const frontend = files['src/__generated__/pack-entry-fe.ts'];
-  expect(frontend).toContain("import __settingsFeature_shared from '../feature.vue'");
-  expect(frontend).toContain("import __settingsGroup_shared from '../group.vue'");
-  expect(frontend).toContain("'shared': { settingsForm: __settingsFeature_shared }");
-  expect(frontend).toContain("settingsForms: { 'shared': __settingsGroup_shared }");
+  expect(frontend).toContain("import __settings_0 from '../feature.vue'");
+  expect(frontend).toContain("import __settings_1 from '../group.vue'");
+  expect(frontend).toContain("'shared': { settingsForm: __settings_0 }");
+  expect(frontend).toContain("settingsForms: { 'shared': __settings_1 }");
   expect(frontend).not.toContain('surface:');
   expect(files['src/__generated__/pack-entry.ts']).not.toMatch(/import .*feature.vue|import .*group.vue/);
+});
+
+it('registers the components a settings page is laid out with by the path the layout names each by', async () => {
+  const definition = { schema: { type: 'object', properties: { name: { type: 'string' } } }, defaults: {} };
+  write('src/Backup.vue', '<template><div>Backup</div></template>');
+  write('src/Reset.vue', '<template><div>Reset</div></template>');
+  const layout = [{ title: 'Names', fields: ['name'] }, { title: 'Backup', component: 'src/Backup.vue' }, { component: 'src/Reset.vue' }];
+  const files = await generate({
+    features: [
+      { id: 'laid-out', settings: { ...definition, layout } },
+      { id: 'plain', settings: { ...definition, layout: [{ fields: ['name'] }] } },
+    ],
+    extensions: { settings: { group: { ...definition, layout: [{ component: 'src/Backup.vue' }] }, bare: definition } },
+  });
+  const frontend = files['src/__generated__/pack-entry-fe.ts'];
+  expect(frontend.match(/import __settings_\d+ from '.*'/g)).toEqual([
+    "import __settings_0 from '../Backup.vue'",
+    "import __settings_1 from '../Reset.vue'",
+  ]);
+  expect(frontend).toContain(`'laid-out': { settingsParts: { "src/Backup.vue": __settings_0, "src/Reset.vue": __settings_1 } }`);
+  expect(frontend).toContain(`settingsParts: { 'group': { "src/Backup.vue": __settings_0 } }`);
+  // Nothing to register for what the window draws by itself
+  expect(frontend).not.toContain("'plain'");
+  expect(frontend).not.toContain("'bare'");
+  expect(frontend).not.toContain('settingsForm');
 });
 
 it('generates routed and lazy panes, named state, custom icons and fallback predicates without evaluating them', async () => {

@@ -52,7 +52,7 @@ export async function validatePack(root: string): Promise<PackReport> {
     if (hasDeclaredStateEntries(manifest)) skippedChecks.push({ check: 'state-graph', reason });
   };
   if (sources.status !== 'valid') {
-    const reason = 'Requires the declared files to be there and to export what is declared.';
+    const reason = 'Requires the declared files to be there.';
     skippedChecks.push({ check: 'codegen', reason });
     skipGraph(reason);
   } else {

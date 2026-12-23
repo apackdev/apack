@@ -38,12 +38,12 @@ describe('what a command takes', () => {
       'db',
       'profiles',
       'pack add',
-      'pack install',
-      'pack uninstall',
-      'pack list',
       'pack dev',
       'pack drive',
       'pack test',
+      'pack install',
+      'pack uninstall',
+      'pack list',
     ]);
   });
 

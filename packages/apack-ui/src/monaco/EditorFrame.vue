@@ -14,7 +14,7 @@
       class="absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-y-auto p-2 text-center text-sm text-fg"
     >
       <p>The editor could not be loaded: {{ failure }}</p>
-      <Button size="sm" @click="open">Try again</Button>
+      <Button size="sm" @click="reloadWindow">Reload the window</Button>
     </div>
     <div v-else-if="loading" class="absolute inset-0 flex items-center justify-center text-fg-subtle">
       <Spinner label="Loading the editor" />
@@ -43,9 +43,7 @@ const loading = ref(true);
 const failure = ref<string>();
 const scope = effectScope();
 
-async function open() {
-  loading.value = true;
-  failure.value = undefined;
+onMounted(async () => {
   try {
     const monaco = await loadMonaco();
     // The frame can go while Monaco loads
@@ -56,8 +54,10 @@ async function open() {
   } finally {
     loading.value = false;
   }
-}
-onMounted(open);
+});
+
+/** What can bring an editor that failed to load: the page itself has no second try (`loadMonaco`) */
+const reloadWindow = () => window.electronAPI?.apiStatus.reload();
 </script>
 
 <style>

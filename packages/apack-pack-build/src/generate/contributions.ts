@@ -350,7 +350,7 @@ export function artifactDefinitions(context: GenerationContext): string {
 
 /**
  * The same artifacts for the frontend registration, each with the icon it names and the viewer it
- * declares. The icons are one import from `lucide-vue-next`, which the host provides the frontend.
+ * declares. The icons are imported by name, so the pack's bundle holds those of `lucide-vue-next` it uses.
  */
 export function artifactDefinitionsFE(context: GenerationContext): { imports: string[]; literal: string } {
   const { manifest, root } = context;

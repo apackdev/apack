@@ -1,5 +1,4 @@
-# The Linux test machine the compiler-runtime, native-fixture and live-watcher suites run on from a Mac:
-# the Node version CI pins, a C toolchain and Node headers for the native modules and fixtures, git for the
+# The Linux test machine `npm run test:linux` runs a command on from a Mac: the Node version CI pins, git for the
 # specs that ask it, rsync for the runner's copy, and the shared libraries an Electron binary loads.
 FROM node:24.22.2-bookworm
 RUN npm install --global npm@11.21.1

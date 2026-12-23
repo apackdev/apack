@@ -58,7 +58,12 @@ export class FakeEditor {
   options: Record<string, unknown> = {};
   decorations: string[] = [];
   disposed = false;
-  addAction() {}
+  /** Its actions, which Monaco lists for the window until each is taken out: the end of the editor does not do it */
+  readonly actions = new Set<string>();
+  addAction({ id }: { id: string }) {
+    this.actions.add(id);
+    return { dispose: () => this.actions.delete(id) };
+  }
   onDidBlurEditorWidget() {}
   layout() {}
   updateOptions(options: Record<string, unknown>) {
