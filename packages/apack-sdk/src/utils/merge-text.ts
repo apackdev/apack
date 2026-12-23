@@ -28,7 +28,7 @@ export function keepSpelling(source: string, written: string, next: string): str
   if (!next.trim()) return next;
   const [given, before, now] = [source, written, next].map(blocksOf);
   const isSame = (a: Block, b: Block) => a.text === b.text;
-  const merged = mergeLists(
+  const merged = mergeLists<Block>(
     { items: given, changes: changesBetween(before, given, (a, b) => a.words === b.words) },
     { items: now, changes: changesBetween(before, now, isSame) },
     { isSame, onClash: (mine) => mine },
