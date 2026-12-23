@@ -24,6 +24,7 @@ import {
   getCodexState,
   goOnWithTurn,
   persistCodexState,
+  refuseTool,
   requestTurnInterrupt,
   updateChatState,
   withdrawRequest,
@@ -152,13 +153,23 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
     finish(asksAboutPlan ? planText.trim() : undefined);
   }
 
+  /** Nobody is to be asked for this turn any more: the user stopped it, or the thread went on without it */
+  const isStopping = () => stopped() || !stillCurrent();
+
   const onApproval = (request: CodexApprovalRequest): void => {
+    // One already on its way as the user stopped the turn is refused, however its thread's requests are reviewed
+    if (isStopping()) {
+      refuseTool(services, request.id);
+      return;
+    }
     log.info('[codex consumer] approval request', { method: request.method, requestId: request.id, threadId });
     message.pauseForUser();
     askForApproval(ctx, request, tools.filesOf(request.params.itemId));
   };
 
   const onQuestions = (request: CodexQuestionsRequest): void => {
+    // The interrupt drops them with the turn, which an answer would have go on
+    if (isStopping()) return;
     log.info('[codex consumer] questions', { requestId: request.id, threadId, count: request.params.questions.length });
     message.pauseForUser();
     askQuestions(ctx, request);

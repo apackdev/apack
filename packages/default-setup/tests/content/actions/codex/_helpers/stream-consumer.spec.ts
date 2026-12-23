@@ -1,10 +1,11 @@
 // What a Codex turn leaves on its thread, from what the app server said of it: the reply and its tools, what the user is
 // asked, and what the brain is told when it is over
 import { describe, expect, it, vi } from 'vitest';
-import type { EntityId } from '#generated/services.ts';
+import { services, type EntityId } from '#generated/services.ts';
 import { repository } from '#generated/repository.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import type { CodexApprovalRequest, CodexFileChange, CodexItem } from '#features/code/be/services/codex/types.ts';
+import { action as pauseTurn } from '../../../../../src/content/actions/codex/pause-turn.ts';
 import { codexQuestion, codexState, codexThread, sendToCodex, standInCodex, type TurnStatus } from '../../_support/stand-in-codex.ts';
 
 const messages = (threadId: EntityId) => repository.chatQueries.threadData(threadId)!.messages! as any[];
@@ -282,6 +283,40 @@ describe('a permission', () => {
   });
 });
 
+describe('what arrives as the user stops the turn', () => {
+  it.each([
+    ["are the user's to allow", 'user'],
+    ['are reviewed for the user', 'auto_review'],
+  ])('is refused where it wants a permission, on a thread whose requests %s, and asked of nobody', async (_, approvalMode) => {
+    const codex = standInCodex();
+    const threadId = await turnOn(codex, { approvalMode });
+    await pauseTurn({ threadId }, services);
+
+    codex.ask('item/commandExecution/requestApproval', 7, { itemId: 'tool-1', command: 'rm -r build' });
+
+    expect(codex.approvals).toEqual([{ requestId: 7, decision: 'cancel' }]);
+    expect(codexState(threadId)).toMatchObject({ chatState: 'idle', stopRequested: true });
+    expect(codexState(threadId).pendingRequests).toBeUndefined();
+    expect(messages(threadId).filter((message) => block(message, 'approval'))).toEqual([]);
+    expect(codex.brainEvents.map(({ eventType }) => eventType)).not.toContain('cdx.stream.paused');
+    expect(await over(codex, 'interrupted')).toMatchObject({ stopped: true });
+  });
+
+  it('is left without an answer where it is a question, which the turn ends with', async () => {
+    const codex = standInCodex();
+    const threadId = await turnOn(codex);
+    await pauseTurn({ threadId }, services);
+
+    codex.askQuestions(0, [codexQuestion('store', ['SQLite'])]);
+    codex.askQuestions(1, [codexQuestion('password', [], { isSecret: true })]);
+
+    expect(codex.answered).toEqual([]);
+    expect(codexState(threadId).pendingRequests).toBeUndefined();
+    expect(messages(threadId).filter((message) => block(message, 'question') || message.sender === 'system')).toEqual([]);
+    expect(await over(codex, 'interrupted')).toMatchObject({ stopped: true });
+  });
+});
+
 describe('a question', () => {
   it('is put to the user with its options, and with room for their own words where it takes them', async () => {
     const codex = standInCodex();
@@ -300,6 +335,7 @@ describe('a question', () => {
     expect(asked).toMatchObject({ text: 'The store, The tool, The name', autoHide: true });
     expect(block(asked, 'question').props.questions).toEqual([
       {
+        id: 'store',
         question: 'Which store?',
         header: 'The store',
         options: [
@@ -310,7 +346,7 @@ describe('a question', () => {
       },
       expect.objectContaining({ question: 'Which tool?', allowCustom: false }),
       // Asked without options, it can only be answered in words
-      { question: 'Which name?', header: 'The name', options: [], allowCustom: true },
+      { id: 'name', question: 'Which name?', header: 'The name', options: [], allowCustom: true },
     ]);
     expect(codex.answered).toEqual([]);
     expect(codex.brainEvents.at(-1)).toEqual({ eventType: 'cdx.stream.paused', payload: { threadId, kind: 'questions' } });

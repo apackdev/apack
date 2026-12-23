@@ -215,6 +215,15 @@ export function allowPendingTools(services: Services, threadId: string): void {
 
 // ─── Ending a turn ──────────────────────────────────────────────────────────
 
+/** Answers a tool the app server asks about with no, as the turn it is of is being stopped */
+export function refuseTool(services: Services, requestId: number): void {
+  try {
+    services.codex.respondToApproval(requestId, 'cancel');
+  } catch {
+    /* the app server is gone, and what it asked with it */
+  }
+}
+
 /**
  * Stop the thread's turn for the user, leaving it the thread, and its stream consumer, until turn/completed arrives: two
  * turns are never under way in one Codex thread, and what the turn changed is read before another can change more. One
@@ -227,12 +236,7 @@ export function requestTurnInterrupt(services: Services, threadId: string): bool
 
   for (const request of prior.pendingRequests ?? []) {
     // Questions are dropped with the turn that asks them, where an answer with nothing in it would have it go on
-    if (request.kind !== 'approval') continue;
-    try {
-      services.codex.respondToApproval(request.requestId, 'cancel');
-    } catch {
-      /* the app server is gone, and what it asked with it */
-    }
+    if (request.kind === 'approval') refuseTool(services, request.requestId);
   }
   withdrawRequests(services, threadId);
   // It has already ended, where this is refused
