@@ -4,9 +4,9 @@
 import type { BrainAsks, BrainContext, BrainInternalEvents, IncomingBrainEvents, OutgoingBrainEvents } from './types.ts';
 
 export type Contract = {
-  context: BrainContext
-  incoming: IncomingBrainEvents
-  internal: BrainInternalEvents
-  outgoing: OutgoingBrainEvents
-  asks: BrainAsks
-}
+  context: BrainContext;
+  incoming: IncomingBrainEvents;
+  internal: BrainInternalEvents;
+  outgoing: OutgoingBrainEvents;
+  asks: BrainAsks;
+};

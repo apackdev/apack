@@ -16,8 +16,11 @@ export function assertPrebuiltPackCurrent(root: string, release: boolean) {
     assertPackBuildInputsCurrent(root, inputs);
     return { inputs, integrity };
   } catch (cause) {
-    throw new Error(`Cannot test the prebuilt pack at ${root}: ${cause instanceof Error ? cause.message : String(cause)}. `
-      + `Run apack pack build${release ? ' --release' : ''} before testing again.`, { cause });
+    throw new Error(
+      `Cannot test the prebuilt pack at ${root}: ${cause instanceof Error ? cause.message : String(cause)}. `
+        + `Run apack pack build${release ? ' --release' : ''} before testing again.`,
+      { cause },
+    );
   }
 }
 

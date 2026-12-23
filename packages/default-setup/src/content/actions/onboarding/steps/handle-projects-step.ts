@@ -12,11 +12,8 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
-  const threadId = params.threadId as EntityId;
+export async function action(params: { threadId: EntityId; response: unknown }, services: Services) {
+  const { threadId } = params;
   const response = params.response;
   const state = getOnboardingState(services, threadId);
   if (!state) return { success: false, reason: 'no-state' };
@@ -24,11 +21,11 @@ export async function action(
   flashState(services, threadId);
 
   // ── Save selected directories ─────────────────────────────────────
-  const selected = Array.isArray(response) ? response : typeof response === 'string' ? [response] : [];
-  const dirs = selected.filter((d: string) => d && d !== 'skip' && d !== '');
+  const selected: string[] = Array.isArray(response) ? response : typeof response === 'string' ? [response] : [];
+  const dirs = selected.filter((d) => d && d !== 'skip' && d !== '');
 
   if (dirs.length > 0) {
-    const projectEntries = dirs.map((dir: string) => ({
+    const projectEntries = dirs.map((dir) => ({
       name: dir.split('/').filter(Boolean).pop() || 'Project',
       directories: [dir],
       color: '#3B82F6',
@@ -52,7 +49,7 @@ export async function action(
   const codexCount = state.data.codexSessionCount || 0;
 
   if (ccCount > 0 || codexCount > 0) {
-    const choices: any[] = [];
+    const choices: { id: string; label: string }[] = [];
     if (ccCount > 0) choices.push({ id: 'cc', label: `Claude Code threads (${ccCount} sessions)` });
     if (codexCount > 0) choices.push({ id: 'codex', label: `Codex threads (${codexCount} sessions)` });
 

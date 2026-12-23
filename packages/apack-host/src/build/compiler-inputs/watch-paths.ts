@@ -16,18 +16,23 @@ export function physicalWatchPath(file: string, cache = new Map<string, string>(
   // Node drops the final separator for an extended drive root (nodejs/node#62446).
   // Only the root has an equivalent short spelling; retain native handling for other extended paths.
   const query = /^\\\\\?\\[a-z]:\\$/i.test(file) ? file.slice(4) : file;
-  try { resolved = fs.realpathSync.native(query); }
-  catch (error) {
+  try {
+    resolved = fs.realpathSync.native(query);
+  } catch (error) {
     if (!['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) {
       throw new Error(`Cannot resolve compiler input path ${JSON.stringify(file)} using ${JSON.stringify(query)}`, { cause: error });
     }
     const parent = path.dirname(file);
     if (parent === file) throw error;
     let link: fs.Stats | undefined;
-    try { link = fs.lstatSync(file, { throwIfNoEntry: false }); }
-    catch (failure) { if ((failure as NodeJS.ErrnoException).code !== 'ENOTDIR') throw failure; }
+    try {
+      link = fs.lstatSync(file, { throwIfNoEntry: false });
+    } catch (failure) {
+      if ((failure as NodeJS.ErrnoException).code !== 'ENOTDIR') throw failure;
+    }
     // The kernel resolves a relative target from the link's physical directory, not the path that reached it
-    resolved = link?.isSymbolicLink() ? physicalWatchPath(path.resolve(physicalWatchPath(parent, cache), fs.readlinkSync(file)), cache)
+    resolved = link?.isSymbolicLink()
+      ? physicalWatchPath(path.resolve(physicalWatchPath(parent, cache), fs.readlinkSync(file)), cache)
       : path.join(physicalWatchPath(parent, cache), path.basename(file));
   }
   cache.set(file, resolved);
@@ -58,11 +63,16 @@ const plainlySpelled = (name: string) => /^[\x21-\x7d]+$/.test(name) && !/[. ]$/
  * A listing is as old as `listings`: a name that became a link after it was taken, or appeared as one, is
  * answered as it stood, which a caller comparing against a fresh map sees as a change.
  */
-export function physicalWatchPathListed(file: string, cache: Map<string, string>, listings: PhysicalListings,
-  list: (directory: string) => fs.Dirent[] = directory => fs.readdirSync(directory, { withFileTypes: true })): string {
+export function physicalWatchPathListed(
+  file: string,
+  cache: Map<string, string>,
+  listings: PhysicalListings,
+  list: (directory: string) => fs.Dirent[] = (directory) => fs.readdirSync(directory, { withFileTypes: true }),
+): string {
   const known = cache.get(file);
   if (known) return known;
-  const parent = path.dirname(file), name = path.basename(file);
+  const parent = path.dirname(file),
+    name = path.basename(file);
   if (parent === file || !name || file.startsWith('\\\\?\\') || path.join(parent, name) !== file) return physicalWatchPath(file, cache);
   let listing = listings.get(parent);
   if (listing === undefined) {
@@ -72,10 +82,15 @@ export function physicalWatchPathListed(file: string, cache: Map<string, string>
   const directory = physicalWatchPath(parent, cache);
   if (listing === null) {
     let entries: fs.Dirent[] = [];
-    try { entries = list(directory); }
-    catch (error) { if (!['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error; }
-    listing = { plain: new Set(entries.filter(entry => entry.isFile() || entry.isDirectory()).map(entry => entry.name)),
-      folded: new Set(entries.map(entry => entry.name.toLowerCase())) };
+    try {
+      entries = list(directory);
+    } catch (error) {
+      if (!['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
+    }
+    listing = {
+      plain: new Set(entries.filter((entry) => entry.isFile() || entry.isDirectory()).map((entry) => entry.name)),
+      folded: new Set(entries.map((entry) => entry.name.toLowerCase())),
+    };
     listings.set(parent, listing);
   }
   if (!listing.plain.has(name) && (!plainlySpelled(name) || listing.folded.has(name.toLowerCase()))) return physicalWatchPath(file, cache);

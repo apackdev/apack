@@ -31,8 +31,14 @@ describe('verify-node-modules.mjs', () => {
     const app = path.join(tmp, 'app');
     const workspace = path.join(tmp, 'workspace');
     pkg(app, { name: 'app' });
-    pkg(path.join(app, 'node_modules', 'esbuild'), { name: 'esbuild', optionalDependencies: { '@esbuild/darwin-arm64': '1.0.0', '@esbuild/win32-x64': '1.0.0' } });
-    pkg(path.join(app, 'packages', 'apack-cli', 'dist', 'package'), { name: '@apackdev/cli', dependencies: { vite: '^7', esbuild: '^0.25' } });
+    pkg(path.join(app, 'node_modules', 'esbuild'), {
+      name: 'esbuild',
+      optionalDependencies: { '@esbuild/darwin-arm64': '1.0.0', '@esbuild/win32-x64': '1.0.0' },
+    });
+    pkg(path.join(app, 'packages', 'apack-cli', 'dist', 'package'), {
+      name: '@apackdev/cli',
+      dependencies: { vite: '^7', esbuild: '^0.25' },
+    });
     pkg(path.join(workspace, 'node_modules', '@esbuild', 'darwin-arm64'), { name: '@esbuild/darwin-arm64' });
 
     const result = await verify(app, workspace);
@@ -56,14 +62,20 @@ describe('verify-node-modules.mjs', () => {
     pkg(path.join(app, 'node_modules', 'elmdb'), { name: 'elmdb' });
     pkg(path.join(app, 'node_modules', '@apackdev', 'sdk'), { name: '@apackdev/sdk', dependencies: { '@elmdb/ears': '0.0.0' } });
     fs.mkdirSync(path.join(app, 'packages', 'server', 'node_modules', '@elmdb'), { recursive: true });
-    fs.symlinkSync(path.join(app, 'node_modules', '@elmdb', 'ears'), path.join(app, 'packages', 'server', 'node_modules', '@elmdb', 'ears'), 'dir');
+    fs.symlinkSync(
+      path.join(app, 'node_modules', '@elmdb', 'ears'),
+      path.join(app, 'packages', 'server', 'node_modules', '@elmdb', 'ears'),
+      'dir',
+    );
     expect(await verify(app, tmp)).toMatchObject({ code: 0 });
 
     pkg(path.join(app, 'node_modules', '@apackdev', 'sdk', 'node_modules', '@elmdb', 'ears'), { name: '@elmdb/ears' });
     pkg(path.join(app, 'node_modules', '@apackdev', 'sdk', 'node_modules', 'elmdb'), { name: 'elmdb' });
     const result = await verify(app, tmp);
     expect(result.code).toBe(1);
-    expect(result.output).toContain('@elmdb/ears is installed 2 times (node_modules/@apackdev/sdk/node_modules/@elmdb/ears, node_modules/@elmdb/ears, packages/server/node_modules/@elmdb/ears)');
+    expect(result.output).toContain(
+      '@elmdb/ears is installed 2 times (node_modules/@apackdev/sdk/node_modules/@elmdb/ears, node_modules/@elmdb/ears, packages/server/node_modules/@elmdb/ears)',
+    );
     expect(result.output).toContain('elmdb is installed 2 times (node_modules/@apackdev/sdk/node_modules/elmdb, node_modules/elmdb)');
   });
 });

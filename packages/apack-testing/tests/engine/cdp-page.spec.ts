@@ -21,12 +21,17 @@ const shellPage = (ownsLastActiveSurface: boolean, url: string) => ({
   url: () => url,
   evaluate: async (predicate: () => unknown) => {
     vi.stubGlobal('window', { applicationState: { read: () => ({ data: { ownsLastActiveSurface } }) } });
-    try { return predicate(); } finally { vi.unstubAllGlobals(); }
+    try {
+      return predicate();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   },
 });
 
-const browser = (...pages: (ReturnType<typeof fakePage> | ReturnType<typeof shellPage>)[]): AttachTargets =>
-  ({ contexts: () => [{ pages: () => pages }] });
+const browser = (...pages: (ReturnType<typeof fakePage> | ReturnType<typeof shellPage>)[]): AttachTargets => ({
+  contexts: () => [{ pages: () => pages }],
+});
 
 describe("finding the window among a connection's targets", () => {
   it('takes the one with applicationState, not the first', async () => {
@@ -71,7 +76,9 @@ describe("finding the window among a connection's targets", () => {
     const main = fakePage(true);
     let pages: ReturnType<typeof fakePage>[] = [];
     // Arrives after the first poll, which is the ordinary case: a connection can be made before the window
-    setTimeout(() => { pages = [main]; }, 150);
+    setTimeout(() => {
+      pages = [main];
+    }, 150);
     const late: AttachTargets = { contexts: () => [{ pages: () => pages }] };
     expect(await findWindow(late, 2_000)).toBe(main);
   });
@@ -86,8 +93,9 @@ describe("finding the window among a connection's targets", () => {
  */
 describe('a missing playwright-core', () => {
   it('is reported as the install to run, not as a module-not-found', async () => {
-    await expect(_chromium(() => Promise.reject(new Error("Cannot find package 'playwright-core'"))))
-      .rejects.toThrow(/npm i -D playwright-core/);
+    await expect(_chromium(() => Promise.reject(new Error("Cannot find package 'playwright-core'")))).rejects.toThrow(
+      /npm i -D playwright-core/,
+    );
   });
 
   /**

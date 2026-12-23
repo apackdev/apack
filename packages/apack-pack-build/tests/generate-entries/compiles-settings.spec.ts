@@ -10,33 +10,46 @@ setupPackFixture();
 
 describe('generated settings compile', () => {
   it('derives pack group values from schemas, preserving enums, optional fields and local references', async () => {
-    const files = await generatePackFiles(manifest({ extensions: { settings: {
-      other: {
-        schema: { type: 'object', additionalProperties: false,
-          definitions: { label: { type: 'number' } },
-          properties: { label: { $ref: '#/definitions/label' } }, required: ['label'],
-        },
-        defaults: { label: 1 },
-      },
-      assistant: {
-        title: 'Assistant preferences',
-        schema: {
-          type: 'object', additionalProperties: false,
-          definitions: { label: { type: 'string' } },
-          properties: {
-            mode: { type: 'string', enum: ['quick', 'thorough'] },
-            limit: { type: 'number' },
-            label: { $ref: '#/definitions/label' },
-            optional: { type: 'boolean' },
-            nullable: { type: ['string', 'null'] },
-            labels: { type: 'object', additionalProperties: { type: 'string' } },
+    const files = await generatePackFiles(
+      manifest({
+        extensions: {
+          settings: {
+            other: {
+              schema: {
+                type: 'object',
+                additionalProperties: false,
+                definitions: { label: { type: 'number' } },
+                properties: { label: { $ref: '#/definitions/label' } },
+                required: ['label'],
+              },
+              defaults: { label: 1 },
+            },
+            assistant: {
+              title: 'Assistant preferences',
+              schema: {
+                type: 'object',
+                additionalProperties: false,
+                definitions: { label: { type: 'string' } },
+                properties: {
+                  mode: { type: 'string', enum: ['quick', 'thorough'] },
+                  limit: { type: 'number' },
+                  label: { $ref: '#/definitions/label' },
+                  optional: { type: 'boolean' },
+                  nullable: { type: ['string', 'null'] },
+                  labels: { type: 'object', additionalProperties: { type: 'string' } },
+                },
+                required: ['mode', 'limit', 'label', 'nullable', 'labels'],
+              },
+              defaults: { mode: 'quick', limit: 10, label: 'Default', nullable: null, labels: {} },
+            },
           },
-          required: ['mode', 'limit', 'label', 'nullable', 'labels'],
         },
-        defaults: { mode: 'quick', limit: 10, label: 'Default', nullable: null, labels: {} },
-      },
-    } } }), { packRoot: root });
-    write('src/probe.ts', `
+      }),
+      { packRoot: root },
+    );
+    write(
+      'src/probe.ts',
+      `
       import type { PackGroupSettings } from './__generated__/settings.ts';
       const settings: PackGroupSettings['assistant'] = {
         mode: 'thorough', limit: 20, label: 'Other', nullable: 'present', labels: { first: 'one' },
@@ -56,26 +69,52 @@ describe('generated settings compile', () => {
       settings.labels.first = false;
       // @ts-expect-error undeclared group
       type Missing = PackGroupSettings['missing'];
-    `);
+    `,
+    );
     expect(typecheck(files, ['src/probe.ts'])).toEqual([]);
     expect(files['src/__generated__/pack-types.ts']).toContain('PackGroupSettings');
   });
 
   it('pairs schema-derived paths and values in backend accessors and custom forms', async () => {
-    const declaration = { schema: { type: 'object', additionalProperties: false,
-      properties: {
-        enabled: { type: 'boolean' }, paths: { type: 'object', additionalProperties: { type: 'string' } },
-        chat: { type: 'object', additionalProperties: false, properties: { mode: { type: 'string' } } },
-        items: { type: 'array', items: { type: 'string' } },
-      }, required: ['enabled', 'paths', 'chat', 'items'],
-    }, defaults: { enabled: true, paths: {}, chat: {}, items: [] } };
-    const files = await generatePackFiles(manifest({ features: [
-      { id: 'notes', settings: declaration },
-      { id: 'hidden', surface: { label: 'Fixture', state: writeSurfaceState('src/hidden.ts'), defaultVisible: false } },
-    ] }), { packRoot: root, depSnapshots: new Map([['base-pack', dependency({
-      features: [{ id: 'calendar', settings: declaration }],
-    }, facade({ PackFeatureSettings: "{ calendar: { weekStartsOn: number } }" }))]]) });
-    write('src/probe.ts', `
+    const declaration = {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          enabled: { type: 'boolean' },
+          paths: { type: 'object', additionalProperties: { type: 'string' } },
+          chat: { type: 'object', additionalProperties: false, properties: { mode: { type: 'string' } } },
+          items: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['enabled', 'paths', 'chat', 'items'],
+      },
+      defaults: { enabled: true, paths: {}, chat: {}, items: [] },
+    };
+    const files = await generatePackFiles(
+      manifest({
+        features: [
+          { id: 'notes', settings: declaration },
+          { id: 'hidden', surface: { label: 'Fixture', state: writeSurfaceState('src/hidden.ts'), defaultVisible: false } },
+        ],
+      }),
+      {
+        packRoot: root,
+        depSnapshots: new Map([
+          [
+            'base-pack',
+            dependency(
+              {
+                features: [{ id: 'calendar', settings: declaration }],
+              },
+              facade({ PackFeatureSettings: '{ calendar: { weekStartsOn: number } }' }),
+            ),
+          ],
+        ]),
+      },
+    );
+    write(
+      'src/probe.ts',
+      `
       import { featureSettings, type SettingUpdate } from './__generated__/settings.ts';
       import { useSettings } from './__generated__/settings-fe.ts';
       const notes = featureSettings.forFeature('notes');
@@ -104,7 +143,8 @@ describe('generated settings compile', () => {
       featureSettings.forFeature('hidden');
       // @ts-expect-error frontend enforces the same value type
       useSettings('notes').set({ path: ['enabled'], value: 1 });
-    `);
+    `,
+    );
     expect(typecheck(files, ['src/probe.ts'])).toEqual([]);
     expect(files['src/__generated__/settings-fe.ts']).not.toContain('sdk/services');
     expect(files['src/__generated__/settings-fe.ts']).not.toContain('src/settings.ts');
@@ -114,31 +154,58 @@ describe('generated settings compile', () => {
 it('emits settings modules that compile with unused-import checking for a pack without settings', async () => {
   const files = await generatePackFiles(manifest({}), { packRoot: root });
   const diagnostics = typecheck(files, ['src/__generated__/settings.ts', 'src/__generated__/settings-fe.ts'], true);
-  expect(diagnostics.filter(d => /^src\/__generated__\/settings(?:-fe)?\.ts:/.test(d))).toEqual([]);
+  expect(diagnostics.filter((d) => /^src\/__generated__\/settings(?:-fe)?\.ts:/.test(d))).toEqual([]);
 });
 
 it('allows feature services to create settings handles during module initialization', async () => {
-  write('src/service.ts', `import { featureSettings } from './__generated__/settings.ts';
-    export const notesService = { settings: featureSettings.forFeature('notes') };`);
-  const files = await generatePackFiles(manifest({ features: [{
-    id: 'notes', settings: { schema: { type: 'object', properties: { limit: { type: 'number' } }, required: ['limit'] }, defaults: { limit: 10 } }, services: { notes: 'src/service.ts#notesService' },
-  }] }), { packRoot: root });
-  write('src/probe.ts', `import './__generated__/services.ts';
+  write(
+    'src/service.ts',
+    `import { featureSettings } from './__generated__/settings.ts';
+    export const notesService = { settings: featureSettings.forFeature('notes') };`,
+  );
+  const files = await generatePackFiles(
+    manifest({
+      features: [
+        {
+          id: 'notes',
+          settings: { schema: { type: 'object', properties: { limit: { type: 'number' } }, required: ['limit'] }, defaults: { limit: 10 } },
+          services: { notes: 'src/service.ts#notesService' },
+        },
+      ],
+    }),
+    { packRoot: root },
+  );
+  write(
+    'src/probe.ts',
+    `import './__generated__/services.ts';
     import { notesService } from './service.ts';
-    if (typeof notesService.settings.get !== 'function') throw new Error('Missing settings handle');`);
+    if (typeof notesService.settings.get !== 'function') throw new Error('Missing settings handle');`,
+  );
   expect(typecheck(files, ['src/probe.ts'])).toEqual([]);
   const outfile = path.join(root, 'probe.mjs');
-  buildSync({ entryPoints: [path.join(root, 'src/probe.ts')], outfile,
-    bundle: true, platform: 'node', format: 'esm', external: ['@apackdev/sdk/*'] });
+  buildSync({
+    entryPoints: [path.join(root, 'src/probe.ts')],
+    outfile,
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    external: ['@apackdev/sdk/*'],
+  });
   await execFileWhileWorking(process.execPath, [outfile]);
 });
 
 it('runs generated frontend settings through its entry binding without ambient host administration', async () => {
-  const definition = { schema: { type: 'object', properties: { limit: { type: 'number' } }, required: ['limit'] }, defaults: { limit: 10 } };
-  const files = await generatePackFiles(manifest({ features: [{ id: 'notes', settings: definition }],
-    extensions: { settings: { shared: definition } },
-  }), { packRoot: root });
-  write('src/probe.ts', `
+  const definition = {
+    schema: { type: 'object', properties: { limit: { type: 'number' } }, required: ['limit'] },
+    defaults: { limit: 10 },
+  };
+  const files = await generatePackFiles(
+    manifest({ features: [{ id: 'notes', settings: definition }], extensions: { settings: { shared: definition } } }),
+    { packRoot: root },
+  );
+  write(
+    'src/probe.ts',
+    `
     import { effectScope } from 'vue';
     import type { SettingsPort } from '@apackdev/sdk/fe';
     import entry from './__generated__/pack-entry-fe.ts';
@@ -169,11 +236,18 @@ it('runs generated frontend settings through its entry binding without ambient h
     if ((await handles.shared.reset()).status !== 'refused') throw new Error('Rebinding revived an old handle');
     next.dispose();
     scope.stop();
-  `);
+  `,
+  );
   expect(typecheck(files, ['src/probe.ts'])).toEqual([]);
   const outfile = path.join(root, 'probe.mjs');
-  buildSync({ entryPoints: [path.join(root, 'src/probe.ts')], outfile,
-    bundle: true, platform: 'node', format: 'esm', external: ['@apackdev/sdk/*', 'vue'] });
+  buildSync({
+    entryPoints: [path.join(root, 'src/probe.ts')],
+    outfile,
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    external: ['@apackdev/sdk/*', 'vue'],
+  });
   await execFileWhileWorking(process.execPath, ['--conditions=@apackdev/source', outfile]);
 });
 
@@ -183,16 +257,33 @@ it('generates owner-writable and dependency-readonly handles for both settings o
     defaults: { enabled: true },
   };
   const owner = { ...shared, access: 'owner' as const };
-  const files = await generatePackFiles(manifest({ id: 'consumer-pack',
-    extensions: { settings: { local: owner } }, features: [{ id: 'local', settings: owner }],
-  }), { packRoot: root, depSnapshots: new Map([['base-pack', dependency({
-    extensions: { settings: { shared, private: owner } },
-    features: [{ id: 'shared', settings: shared }, { id: 'private', settings: owner }],
-  }, facade({
-    PackFeatureSettings: '{ shared: { enabled: boolean }; private: { enabled: boolean } }',
-    PackGroupSettings: '{ shared: { enabled: boolean }; private: { enabled: boolean } }',
-  }))]]) });
-  write('src/probe.ts', `
+  const files = await generatePackFiles(
+    manifest({ id: 'consumer-pack', extensions: { settings: { local: owner } }, features: [{ id: 'local', settings: owner }] }),
+    {
+      packRoot: root,
+      depSnapshots: new Map([
+        [
+          'base-pack',
+          dependency(
+            {
+              extensions: { settings: { shared, private: owner } },
+              features: [
+                { id: 'shared', settings: shared },
+                { id: 'private', settings: owner },
+              ],
+            },
+            facade({
+              PackFeatureSettings: '{ shared: { enabled: boolean }; private: { enabled: boolean } }',
+              PackGroupSettings: '{ shared: { enabled: boolean }; private: { enabled: boolean } }',
+            }),
+          ),
+        ],
+      ]),
+    },
+  );
+  write(
+    'src/probe.ts',
+    `
     import { featureSettings, packSettings } from './__generated__/settings.ts';
     import { useSettings, usePackSettings } from './__generated__/settings-fe.ts';
     featureSettings.forFeature('local').set({ path: ['enabled'], value: false });
@@ -227,6 +318,7 @@ it('generates owner-writable and dependency-readonly handles for both settings o
     usePackSettings('missing');
     // @ts-expect-error declared group value comes from its schema
     packSettings.forGroup('base-pack/shared').set({ path: ['enabled'], value: 'false' });
-  `);
+  `,
+  );
   expect(typecheck(files, ['src/probe.ts'])).toEqual([]);
 });

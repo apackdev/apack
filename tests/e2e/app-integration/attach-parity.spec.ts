@@ -56,8 +56,12 @@ test.describe('a connected page and a launched one', () => {
     // it is being destroyed fails: Playwright's runner sets up every page of a new CDP context, and that one closes
     // under it ("Target page, context or browser has been closed"), which a busy machine makes likely. Only a launch
     // under Playwright hides the splash, and this app is launched as development, so it is shown
-    await Promise.all(app.app.windows().filter((window) => window !== launched)
-      .map((window) => window.isClosed() ? undefined : window.waitForEvent('close', { timeout: 0 })));
+    await Promise.all(
+      app.app
+        .windows()
+        .filter((window) => window !== launched)
+        .map((window) => (window.isClosed() ? undefined : window.waitForEvent('close', { timeout: 0 }))),
+    );
 
     // Read rather than assumed: `--remote-debugging-port=0` means Chromium picks one, and the number it
     // picked is the only thing that can say which
@@ -82,16 +86,20 @@ test.describe('a connected page and a launched one', () => {
     // value, the surfaces it registered, and an evaluate of this spec's own
     expect(await viaAttach.getState()).toEqual(await viaLaunch.getState());
     expect(await viaAttach.getContext()).toEqual(await viaLaunch.getContext());
-    expect(await attached.page.evaluate(() => (window as { appVersion?: string }).appVersion))
-      .toBe(await launched.evaluate(() => (window as { appVersion?: string }).appVersion));
+    expect(await attached.page.evaluate(() => (window as { appVersion?: string }).appVersion)).toBe(
+      await launched.evaluate(() => (window as { appVersion?: string }).appVersion),
+    );
   });
 
   test('see each other writes, being one app', async () => {
     // The two are connections to one renderer, not two apps that happen to agree. A write through one is
     // the cheapest thing that can tell those apart — equal answers alone cannot.
-    await attached.page.evaluate(() => { (window as unknown as Record<string, unknown>).__attachParity = 'written by the attached page'; });
-    expect(await launched.evaluate(() => (window as unknown as Record<string, string>).__attachParity))
-      .toBe('written by the attached page');
+    await attached.page.evaluate(() => {
+      (window as unknown as Record<string, unknown>).__attachParity = 'written by the attached page';
+    });
+    expect(await launched.evaluate(() => (window as unknown as Record<string, string>).__attachParity)).toBe(
+      'written by the attached page',
+    );
   });
 
   test('survive the connection going away, which is what a launch cannot', async () => {
@@ -100,7 +108,8 @@ test.describe('a connected page and a launched one', () => {
     const port = await devToolsPort(dataDir);
     await attached.detach();
     attached = await attachToApp({ debugPort: port });
-    expect(await attached.page.evaluate(() => (window as unknown as Record<string, string>).__attachParity))
-      .toBe('written by the attached page');
+    expect(await attached.page.evaluate(() => (window as unknown as Record<string, string>).__attachParity)).toBe(
+      'written by the attached page',
+    );
   });
 });

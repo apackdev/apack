@@ -44,23 +44,46 @@ const CONFIGS: Record<string, BundleConfig> = {
   '@apackdev/cli': {
     entries: { cli: 'src/index.ts', 'build-worker': 'src/build/build-worker.ts', 'frontend-worker': 'src/build/frontend-worker.ts' },
     commonjsEntries: { 'compiler-startup': 'src/build/compiler-startup.ts' },
-    copy: ['bin/apack.mjs', 'bin/compiler-windows.ps1', 'bin/compiler-helper-job.ps1', 'bin/compiler-pe-context.ps1', 'bin/compiler-pe-process.ps1', 'bin/compiler-source-hooks.mjs', 'bin/compiler-startup-coordinator.mjs', 'bin/compiler-startup-loader.mjs', 'bin/compiler-import.cjs', 'templates'],
+    copy: [
+      'bin/apack.mjs',
+      'bin/compiler-windows.ps1',
+      'bin/compiler-helper-job.ps1',
+      'bin/compiler-pe-context.ps1',
+      'bin/compiler-pe-process.ps1',
+      'bin/compiler-source-hooks.mjs',
+      'bin/compiler-startup-coordinator.mjs',
+      'bin/compiler-startup-loader.mjs',
+      'bin/compiler-import.cjs',
+      'templates',
+    ],
     copyFromRepo: { 'apack.schema.json': 'packages/apack-pack-format/apack.schema.json' },
     manifest: { bin: { apack: 'bin/apack.mjs' } },
   },
   '@apackdev/testing': {
     // vitest-exit-with-parent, vitest-progress-guard, vitest-git-config, vitest-worker and vitest-teardown are loaded by path from
     // dist/vitest.js's isolatedDataDir()
-    entries: { index: 'src/index.ts', performance: 'src/performance.ts', playwright: 'src/playwright.ts', vitest: 'src/vitest.ts', 'vitest-worker': 'src/vitest-worker.ts', 'vitest-exit-with-parent': 'src/vitest-exit-with-parent.ts', 'vitest-progress-guard': 'src/vitest-progress-guard.ts', 'vitest-git-config': 'src/vitest-git-config.ts', 'vitest-teardown': 'src/vitest-teardown.ts' },
+    entries: {
+      index: 'src/index.ts',
+      performance: 'src/performance.ts',
+      playwright: 'src/playwright.ts',
+      vitest: 'src/vitest.ts',
+      'vitest-worker': 'src/vitest-worker.ts',
+      'vitest-exit-with-parent': 'src/vitest-exit-with-parent.ts',
+      'vitest-progress-guard': 'src/vitest-progress-guard.ts',
+      'vitest-git-config': 'src/vitest-git-config.ts',
+      'vitest-teardown': 'src/vitest-teardown.ts',
+    },
     sharedExternalEntries: { harness: 'src/harness.ts' },
     declarations: true,
-    manifest: { exports: {
-      '.': { types: './dist/index.d.ts', default: './dist/index.js' },
-      './performance': { types: './dist/performance.d.ts', default: './dist/performance.js' },
-      './playwright': { types: './dist/playwright.d.ts', default: './dist/playwright.js' },
-      './vitest': { types: './dist/vitest.d.ts', default: './dist/vitest.js' },
-      './harness': { types: './dist/harness.d.ts', default: './dist/harness.js' },
-    } },
+    manifest: {
+      exports: {
+        '.': { types: './dist/index.d.ts', default: './dist/index.js' },
+        './performance': { types: './dist/performance.d.ts', default: './dist/performance.js' },
+        './playwright': { types: './dist/playwright.d.ts', default: './dist/playwright.js' },
+        './vitest': { types: './dist/vitest.d.ts', default: './dist/vitest.js' },
+        './harness': { types: './dist/harness.d.ts', default: './dist/harness.js' },
+      },
+    },
   },
 };
 
@@ -86,10 +109,11 @@ function publishedPaths(config: BundleConfig, pkgDir: string): [string, string][
 
 /** Every file under `dir`, relative to it: what a copied directory entry stands for */
 function filesUnder(dir: string): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory()
-      ? filesUnder(path.join(dir, entry.name)).map((inside) => path.join(entry.name, inside))
-      : [entry.name]);
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .flatMap((entry) =>
+      entry.isDirectory() ? filesUnder(path.join(dir, entry.name)).map((inside) => path.join(entry.name, inside)) : [entry.name],
+    );
 }
 
 /**
@@ -104,8 +128,10 @@ function assertPublishedPathsExist(config: BundleConfig, pkgDir: string, outDir:
     .filter(([, target]) => !fs.existsSync(path.join(outDir, target)))
     .map(([names, target]) => `  ${name} ${names}: ${target}`);
   if (missing.length > 0) {
-    throw new Error(`The published package names files this build did not write:\n${missing.join('\n')}\n`
-      + 'A declaration emitted somewhere else means an entry reached outside the package: import it through a package specifier instead.');
+    throw new Error(
+      `The published package names files this build did not write:\n${missing.join('\n')}\n`
+        + 'A declaration emitted somewhere else means an entry reached outside the package: import it through a package specifier instead.',
+    );
   }
 }
 
@@ -134,10 +160,12 @@ const sharedPkgs = SHARED_INSTANCE_PACKAGES.map(workspaceManifest);
  * (EARS from elmdb's release, `@apackdev/link` from apack-link's release, `lib/external-packages.mjs`):
  * inlined with them, as the build it was made from, since no registry holds them
  */
-const FROM_RELEASES = [...new Set([
-  ...sharedPkgs.flatMap((shared) => Object.keys(shared.dependencies ?? {}).filter((name) => repositoryOf(name) !== undefined)),
-  '@apackdev/link',
-])];
+const FROM_RELEASES = [
+  ...new Set([
+    ...sharedPkgs.flatMap((shared) => Object.keys(shared.dependencies ?? {}).filter((name) => repositoryOf(name) !== undefined)),
+    '@apackdev/link',
+  ]),
+];
 const inlinedPkgs = [...SHARED_INSTANCE_PACKAGES, ...FROM_RELEASES].map((name) => ({ name, manifest: workspaceManifest(name) }));
 const PRIVATE_INLINED = [
   ['@apackdev/host', 'apack-host'],
@@ -145,7 +173,8 @@ const PRIVATE_INLINED = [
   ['@apackdev/pack-build', 'apack-pack-build'],
 ] as const;
 const privateInlinedPkgs = PRIVATE_INLINED.map(([, dir]) =>
-  JSON.parse(fs.readFileSync(path.join(repoRoot, 'packages', dir, 'package.json'), 'utf-8')));
+  JSON.parse(fs.readFileSync(path.join(repoRoot, 'packages', dir, 'package.json'), 'utf-8')),
+);
 const PRIVATE_NAMES = PRIVATE_INLINED.map(([name]) => name);
 const PRIVATE_SET = new Set<string>(PRIVATE_NAMES);
 const SHARED = new Set<string>(SHARED_INSTANCE_PACKAGES);
@@ -166,7 +195,8 @@ const externalizeAllButInlined: Plugin = {
 function versionOf(name: string): string {
   // The package's own ranges win; inlined shared-instance and private workspace code brings their ranges
   const sources: Array<Record<string, string> | undefined> = [
-    pkg.dependencies, pkg.peerDependencies,
+    pkg.dependencies,
+    pkg.peerDependencies,
     ...inlinedPkgs.flatMap(({ manifest }) => [manifest.dependencies, manifest.peerDependencies]),
     ...privateInlinedPkgs.map((manifest) => manifest.dependencies),
   ];
@@ -194,7 +224,9 @@ const sharedOptions = {
   metafile: true,
   logLevel: 'warning',
   conditions: ['@apackdev/source', 'module'],
-  banner: { js: "import { createRequire as __apackCreateRequire } from 'node:module'; const require = __apackCreateRequire(import.meta.url);" },
+  banner: {
+    js: "import { createRequire as __apackCreateRequire } from 'node:module'; const require = __apackCreateRequire(import.meta.url);",
+  },
 } satisfies BuildOptions;
 
 /**
@@ -229,12 +261,14 @@ async function main(): Promise<void> {
   // The swap renames onto `dist/package`, so its parent has to be there to rename into
   fs.mkdirSync(path.dirname(outDir), { recursive: true });
 
-  const sharedExternal = config.sharedExternalEntries && await build({
-    ...sharedOptions,
-    entryPoints: Object.fromEntries(Object.entries(config.sharedExternalEntries).map(([name, src]) => [name, path.join(pkgDir, src)])),
-    outdir: path.join(stagedDir, 'dist'),
-    plugins: [externalizeAllButHost],
-  });
+  const sharedExternal =
+    config.sharedExternalEntries
+    && (await build({
+      ...sharedOptions,
+      entryPoints: Object.fromEntries(Object.entries(config.sharedExternalEntries).map(([name, src]) => [name, path.join(pkgDir, src)])),
+      outdir: path.join(stagedDir, 'dist'),
+      plugins: [externalizeAllButHost],
+    }));
 
   const result = await build({
     entryPoints: Object.fromEntries(Object.entries(config.entries).map(([name, src]) => [name, path.join(pkgDir, src)])),
@@ -249,16 +283,26 @@ async function main(): Promise<void> {
     // Inlined workspace packages bundle from source (see their package.json exports)
     conditions: ['@apackdev/source', 'module'],
     // Bundled CommonJS dependencies may call require(); give ESM chunks one
-    banner: { js: "import { createRequire as __apackCreateRequire } from 'node:module'; const require = __apackCreateRequire(import.meta.url);" },
+    banner: {
+      js: "import { createRequire as __apackCreateRequire } from 'node:module'; const require = __apackCreateRequire(import.meta.url);",
+    },
     plugins: [externalizeAllButInlined],
   });
 
-  const commonjs = config.commonjsEntries && await build({
-    entryPoints: Object.fromEntries(Object.entries(config.commonjsEntries).map(([name, src]) => [name, path.join(pkgDir, src)])),
-    outdir: path.join(stagedDir, 'dist'), outExtension: { '.js': '.cjs' },
-    bundle: true, format: 'cjs', platform: 'node', target: 'node24', metafile: true,
-    conditions: ['@apackdev/source'], plugins: [externalizeAllButInlined],
-  });
+  const commonjs =
+    config.commonjsEntries
+    && (await build({
+      entryPoints: Object.fromEntries(Object.entries(config.commonjsEntries).map(([name, src]) => [name, path.join(pkgDir, src)])),
+      outdir: path.join(stagedDir, 'dist'),
+      outExtension: { '.js': '.cjs' },
+      bundle: true,
+      format: 'cjs',
+      platform: 'node',
+      target: 'node24',
+      metafile: true,
+      conditions: ['@apackdev/source'],
+      plugins: [externalizeAllButInlined],
+    }));
 
   // What the bundle read, for `dep-files.integration.spec.ts` to hold this unit's declaration to. An
   // observation and never a key: see `bundleReadsFile`.
@@ -269,12 +313,25 @@ async function main(): Promise<void> {
   // is left out: those are covered by `package-lock.json`, which every unit declares. So is a read outside the
   // checkout, which is EARS' `dist` where `npm run deps:local` links a checkout of elmdb.
   const repoRelative = (input: string): string => path.relative(repoRoot, path.resolve(pkgDir, input));
-  recordBundleReads(pkg.name, [...new Set([
-    ...Object.keys(result.metafile.inputs), ...Object.keys(sharedExternal?.metafile?.inputs ?? {}), ...Object.keys(commonjs?.metafile?.inputs ?? {}),
-  ])].map(repoRelative).filter((file) => !file.startsWith('..') && !file.includes('node_modules/')));
+  recordBundleReads(
+    pkg.name,
+    [
+      ...new Set([
+        ...Object.keys(result.metafile.inputs),
+        ...Object.keys(sharedExternal?.metafile?.inputs ?? {}),
+        ...Object.keys(commonjs?.metafile?.inputs ?? {}),
+      ]),
+    ]
+      .map(repoRelative)
+      .filter((file) => !file.startsWith('..') && !file.includes('node_modules/')),
+  );
 
   const imported = new Set<string>();
-  for (const output of [...Object.values(result.metafile.outputs), ...Object.values(sharedExternal?.metafile?.outputs ?? {}), ...Object.values(commonjs?.metafile?.outputs ?? {})]) {
+  for (const output of [
+    ...Object.values(result.metafile.outputs),
+    ...Object.values(sharedExternal?.metafile?.outputs ?? {}),
+    ...Object.values(commonjs?.metafile?.outputs ?? {}),
+  ]) {
     for (const imp of output.imports) {
       if (imp.external && !builtins.has(imp.path)) imported.add(packageName(imp.path));
     }
@@ -319,13 +376,37 @@ async function main(): Promise<void> {
 
   if (config.declarations) {
     const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
-    const entryFiles = [...Object.values(config.entries), ...Object.values(config.sharedExternalEntries ?? {})].map((src) => path.join(pkgDir, src));
-    execFileSync(process.execPath, [
-      tsc, ...entryFiles, '--declaration', '--emitDeclarationOnly', '--outDir', path.join(stagedDir, 'dist'),
-      '--module', 'esnext', '--moduleResolution', 'bundler', '--customConditions', '@apackdev/source', '--allowImportingTsExtensions',
-      '--target', 'es2024', '--lib', 'es2024,esnext.collection,esnext.iterator,esnext.promise,esnext.error,esnext.disposable,dom,dom.iterable',
-      '--strict', '--esModuleInterop', '--skipLibCheck', '--types', 'node',
-    ], { stdio: 'inherit' });
+    const entryFiles = [...Object.values(config.entries), ...Object.values(config.sharedExternalEntries ?? {})].map((src) =>
+      path.join(pkgDir, src),
+    );
+    execFileSync(
+      process.execPath,
+      [
+        tsc,
+        ...entryFiles,
+        '--declaration',
+        '--emitDeclarationOnly',
+        '--outDir',
+        path.join(stagedDir, 'dist'),
+        '--module',
+        'esnext',
+        '--moduleResolution',
+        'bundler',
+        '--customConditions',
+        '@apackdev/source',
+        '--allowImportingTsExtensions',
+        '--target',
+        'es2024',
+        '--lib',
+        'es2024,esnext.collection,esnext.iterator,esnext.promise,esnext.error,esnext.disposable,dom,dom.iterable',
+        '--strict',
+        '--esModuleInterop',
+        '--skipLibCheck',
+        '--types',
+        'node',
+      ],
+      { stdio: 'inherit' },
+    );
   }
 
   const manifest = {
@@ -364,8 +445,10 @@ async function main(): Promise<void> {
     for (const file of reachableDeclarations(stagedDir, manifest as Manifest)) {
       bareImports.fromDeclaration(fs.readFileSync(file, 'utf-8'), file);
     }
-    bareImports.assertDeclared(manifest as Parameters<BareImports['assertDeclared']>[0],
-      path.join(path.relative(repoRoot, pkgDir), 'package.json'));
+    bareImports.assertDeclared(
+      manifest as Parameters<BareImports['assertDeclared']>[0],
+      path.join(path.relative(repoRoot, pkgDir), 'package.json'),
+    );
   }
   // Every check above has passed against the staged tree, so this is the moment it becomes the built one
   replaceDir(stagedDir, outDir);

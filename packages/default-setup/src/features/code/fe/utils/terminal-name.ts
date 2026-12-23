@@ -10,9 +10,9 @@
 
 /** The drive a path is rooted at, when that is all the path is (`C:\` and `/` are the two shapes) */
 function rootName(cwd: string): string | undefined {
-  const drive = /^([A-Za-z]):[/\\]*$/.exec(cwd)
-  if (drive) return `${drive[1]!.toUpperCase()}:`
-  return /^[/\\]+$/.test(cwd) ? '/' : undefined
+  const drive = /^([A-Za-z]):[/\\]*$/.exec(cwd);
+  if (drive) return `${drive[1]!.toUpperCase()}:`;
+  return /^[/\\]+$/.test(cwd) ? '/' : undefined;
 }
 
 /**
@@ -22,9 +22,9 @@ function rootName(cwd: string): string | undefined {
  * and a window drawing a remote or a WSL session is the case where assuming one is quietly wrong.
  */
 export function terminalNameFor(cwd: string | undefined): string | undefined {
-  const path = cwd?.trim()
-  if (!path) return undefined
-  const root = rootName(path)
-  if (root) return root
-  return path.split(/[/\\]/).filter(Boolean).pop()
+  const path = cwd?.trim();
+  if (!path) return undefined;
+  const root = rootName(path);
+  if (root) return root;
+  return path.split(/[/\\]/).filter(Boolean).pop();
 }

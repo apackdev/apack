@@ -5,7 +5,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { BUILD_INPUTS_IPC_ENV, createCompilerWatchRecorder, readCompilerWatchReports } from '../../src/build/build-watch-inputs.ts';
 
 const roots: string[] = [];
-afterEach(() => { vi.unstubAllEnvs(); roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true })); });
+afterEach(() => {
+  vi.unstubAllEnvs();
+  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
+});
 
 it('retains complete probes through an interrupted append and refuses malformed completed probes', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-watch-report-'));

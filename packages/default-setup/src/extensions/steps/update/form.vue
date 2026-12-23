@@ -1,15 +1,8 @@
 <template>
-  <BaseForm
-    v-if="node"
-    :node="node"
-    @update-node="$emit('update-node', $event)"
-    @close="$emit('close')"
-  >
+  <BaseForm v-if="node" :node="node" @update-node="$emit('update-node', $event)" @close="$emit('close')">
     <div class="space-y-6">
       <div>
-        <label :for="`${formId}-target`" class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
-          Target
-        </label>
+        <label :for="`${formId}-target`" class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500"> Target </label>
         <input
           :id="`${formId}-target`"
           :value="nodeData.target || ''"
@@ -18,10 +11,7 @@
           @input="$emit('update-node', { target: ($event.target as HTMLInputElement).value })"
         />
       </div>
-      <Fields
-        :model-value="nodeData.fieldMappings"
-        @update:model-value="$emit('update-node', { fieldMappings: $event })"
-      />
+      <Fields :model-value="nodeData.fieldMappings" @update:model-value="$emit('update-node', { fieldMappings: $event })" />
       <div>
         <label :for="`${formId}-missing`" class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
           When Missing
@@ -47,22 +37,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-import type { NodeEntity } from '#generated/types.ts'
-import BaseForm from '@apackdev/ui/components/BaseForm'
-import Fields from '../create/fields.vue'
-import EntityTypeInput from '../create/entity-type-input.vue'
-import type { UpdateNode, UpdateOnMissing } from './types.ts'
+import { computed, useId } from 'vue';
+import type { NodeEntity } from '#generated/types.ts';
+import BaseForm from '@apackdev/ui/components/BaseForm';
+import Fields from '../create/fields.vue';
+import EntityTypeInput from '../create/entity-type-input.vue';
+import type { UpdateNode, UpdateOnMissing } from './types.ts';
 
 const props = defineProps<{
-  node: NodeEntity
-}>()
+  node: NodeEntity;
+}>();
 
 defineEmits<{
-  'update-node': [updates: Partial<UpdateNode>]
-  'close': []
-}>()
+  'update-node': [updates: Partial<UpdateNode>];
+  'close': [];
+}>();
 
-const formId = useId()
-const nodeData = computed(() => props.node as UpdateNode)
+const formId = useId();
+const nodeData = computed(() => props.node as UpdateNode);
 </script>

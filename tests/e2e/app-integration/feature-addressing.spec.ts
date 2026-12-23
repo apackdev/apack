@@ -50,11 +50,19 @@ test('a surface setting changed in Settings is what its canvas reads', async ({ 
   });
 
   const inputs = appPage.getByPlaceholder('Path override (auto-detected if empty)');
-  const claude = appPage.locator('div').filter({ has: appPage.getByText('Claude Code CLI', { exact: true }) })
-    .filter({ has: inputs }).last().getByPlaceholder('Path override (auto-detected if empty)');
+  const claude = appPage
+    .locator('div')
+    .filter({ has: appPage.getByText('Claude Code CLI', { exact: true }) })
+    .filter({ has: inputs })
+    .last()
+    .getByPlaceholder('Path override (auto-detected if empty)');
   await claude.fill(override);
   // CLI Providers owns its save feedback; observe the accepted value at the receiving feature.
-  await expect.poll(() => appPage.evaluate(() => (window as any).applicationState.readSurface('default-setup/code').data.settings.cliPaths?.['claude-code'])).toBe(override);
+  await expect
+    .poll(() =>
+      appPage.evaluate(() => (window as any).applicationState.readSurface('default-setup/code').data.settings.cliPaths?.['claude-code']),
+    )
+    .toBe(override);
   await app.navigate('default-setup/code');
   await app.navigate('host/settings');
   await expect(claude).toHaveValue(override);
@@ -74,11 +82,11 @@ test('a link to another surface opens it and hands it the events', async ({ app,
   await app.navigate('default-setup/logs');
   await appPage.getByTitle('Click to manage excluded sources').click();
 
-  await expect.poll(() => appPage.evaluate(() => (window as any).applicationState.read().data.activeSurfaceId))
-    .toBe('host/settings');
-  const settings = () => appPage.evaluate(() => {
-    const { activeTab, selectedFeatureId } = (window as any).applicationState.readSurface('host/settings').data;
-    return { activeTab, selectedFeatureId };
-  });
+  await expect.poll(() => appPage.evaluate(() => (window as any).applicationState.read().data.activeSurfaceId)).toBe('host/settings');
+  const settings = () =>
+    appPage.evaluate(() => {
+      const { activeTab, selectedFeatureId } = (window as any).applicationState.readSurface('host/settings').data;
+      return { activeTab, selectedFeatureId };
+    });
   await expect.poll(settings).toEqual({ activeTab: 'features', selectedFeatureId: 'default-setup/logs' });
 });

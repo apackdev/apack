@@ -7,9 +7,9 @@
 // What the surface publishes is what the user is doing: which action is open, how far down the list they've read, the
 // form they're filling. The machine follows the feature's views (`be/views.ts`) directly via `follows`, keeping the
 // fetched rows in internal machine data rather than exposing copies on the public contract.
-import type { SurfaceInbox } from '@apackdev/sdk/fe'
-import type { ActionParameter } from '@apackdev/sdk'
-import type { EARS } from '#generated/ears.ts'
+import type { SurfaceInbox } from '@apackdev/sdk/fe';
+import type { ActionParameter } from '@apackdev/sdk';
+import type { EARS } from '#generated/ears.ts';
 
 export interface ActionsContext {
   /** The action open in the detail view */
@@ -45,10 +45,10 @@ export type ActionsInboxEvent =
   | { type: 'ACTION.UPDATE_LABEL'; actionId: string; label: string }
   | { type: 'ACTION.DELETE'; actionId: EARS.EntityId }
   | { type: 'ACTION.CREATE_INLINE'; label: string; actionFn: string; input: Record<string, ActionParameter> }
-  | { type: 'ACTION.SELECT'; actionId: EARS.EntityId }
+  | { type: 'ACTION.SELECT'; actionId: EARS.EntityId };
 
 export type Contract = {
-  opens: 'Action'
-  state: ActionsContext
-  inbox: SurfaceInbox<{ pack: ActionsInboxEvent }>
-}
+  opens: 'Action';
+  state: ActionsContext;
+  inbox: SurfaceInbox<{ pack: ActionsInboxEvent }>;
+};

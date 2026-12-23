@@ -8,7 +8,10 @@ import { installedVersion, pickAppRelease } from '../../src/app/installed-app';
 const asset = (name: string) => ({ name, browser_download_url: `https://example.test/${encodeURIComponent(name)}` });
 const zipName = (product: string, version: string) => `${product}-${version}-mac-arm64.zip`;
 
-const release = (version: string, { prerelease = false, product = 'apack', checksum = true, draft = false, fileVersion = version } = {}) => ({
+const release = (
+  version: string,
+  { prerelease = false, product = 'apack', checksum = true, draft = false, fileVersion = version } = {},
+) => ({
   tag_name: `v${version}`,
   draft,
   prerelease,
@@ -28,17 +31,14 @@ describe('pickAppRelease', () => {
    * that merely sorted would put every production user on beta.
    */
   it('leaves a prerelease to the beta channel, and a release to production', () => {
-    const published = [
-      release('0.4.2-beta.1', { prerelease: true, product: 'apack-Beta' }),
-      release('0.4.1'),
-    ];
+    const published = [release('0.4.2-beta.1', { prerelease: true, product: 'apack-Beta' }), release('0.4.1')];
 
     expect(pickAppRelease(published, 'production')?.version).toBe('0.4.1');
     expect(pickAppRelease(published, 'beta')?.version).toBe('0.4.2-beta.1');
   });
 
   // Each channel's release files carry its own product name, so a release holding only the other's is no answer
-  it('ignores a release whose zip is the other channel\'s build', () => {
+  it("ignores a release whose zip is the other channel's build", () => {
     const onlyBeta = [release('0.4.1', { product: 'apack-Beta' })];
 
     expect(pickAppRelease(onlyBeta, 'production')).toBeNull();

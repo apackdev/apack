@@ -1,95 +1,113 @@
 /** The tools a turn uses: each one's row in its message, and the files they changed */
 
+import type { CodexFileChange, CodexItem } from '#features/code/be/services/codex/types.ts';
 import type { TurnMessage } from './turn-message.ts';
 
 export type ToolTracking = ReturnType<typeof createToolTracking>;
 
-const mcpToolName = (item: any) => `${item.server || 'mcp'}/${item.tool || '?'}`;
+/** One of a turn's items that is a tool it uses */
+type ToolItem = Exclude<CodexItem, { type: 'agentMessage' | 'plan' }>;
+
+const mcpToolName = (item: { server: string; tool: string }) => `${item.server}/${item.tool}`;
+
+/** The files a change is of: a moved one is two, where it was and where it went */
+const filesIn = (changes: CodexFileChange[]) =>
+  changes.flatMap(({ path, kind }) => (kind.type === 'update' && kind.move_path ? [path, kind.move_path] : [path]));
+
+/** What a tool gave, short enough for its row */
+const preview = (output: string) => (output.length > 120 ? `${output.slice(0, 117)}…` : output);
 
 export function createToolTracking(message: TurnMessage) {
   const mutatedPaths = new Set<string>();
   const writtenPaths = new Set<string>();
   const recentTools: Array<{ name: string; summary: string; at: number }> = [];
-  /** What each running command has printed so far, which its row shows with the command */
-  const running = new Map<string, { output: string; command?: string; cwd?: string }>();
+  /** The files each change is of, from its start on: a request to approve one names the item and not the files */
+  const changing = new Map<string, string[]>();
   let callCount = 0;
   let failed = false;
 
-  const start = (item: any, entry: { tool: string; summary: string; details?: { input?: unknown } }) => {
+  const start = (item: ToolItem, entry: { tool: string; summary: string; details?: { input?: unknown } }) => {
     callCount++;
     message.pauseForTool();
     message.toolActivity.append({ id: item.id, status: 'running', ...entry });
   };
-  const used = (name: string, summary: string) => { recentTools.push({ name, summary, at: Date.now() }); };
+  /** A tool is done with: how its row reads, and that it was used */
+  const end = (item: ToolItem, ok: boolean, name: string, summary: string, gave: { output?: string; error?: string } = {}) => {
+    const shown = (gave.error ?? gave.output ?? '').trim();
+    message.toolActivity.update(item.id, {
+      summary,
+      status: ok ? 'ok' : item.status === 'declined' ? 'denied' : 'error',
+      ...(shown && { outputSummary: preview(shown), details: gave }),
+    });
+    recentTools.push({ name, summary, at: Date.now() });
+  };
 
   return {
-    get callCount() { return callCount; },
+    get callCount() {
+      return callCount;
+    },
     /** Whether a command or a change of files failed. A tool of an MCP server that did is the model's to deal with */
-    get failed() { return failed; },
-    get mutatedPaths() { return [...mutatedPaths]; },
+    get failed() {
+      return failed;
+    },
+    get mutatedPaths() {
+      return [...mutatedPaths];
+    },
     /** The ones of them a change of files did change: one that was declined, or failed, wrote nothing */
-    get writtenPaths() { return [...writtenPaths]; },
-    get recentTools() { return recentTools.slice(-5); },
+    get writtenPaths() {
+      return [...writtenPaths];
+    },
+    get recentTools() {
+      return recentTools.slice(-5);
+    },
+    /** The files a change of files is of, by its item's id */
+    filesOf: (itemId: string) => changing.get(itemId) ?? [],
 
-    started(item: any) {
+    started(item: CodexItem) {
       switch (item.type) {
         case 'commandExecution':
-          running.set(item.id, { output: '', command: item.command, cwd: item.cwd });
-          start(item, { tool: 'command', summary: item.command || '', details: { input: { command: item.command, cwd: item.cwd } } });
+          start(item, { tool: 'command', summary: item.command, details: { input: { command: item.command, cwd: item.cwd } } });
           return;
         case 'fileChange':
-          start(item, { tool: 'file_change', summary: 'File changes' });
+          changing.set(item.id, filesIn(item.changes));
+          start(item, { tool: 'file_change', summary: summaryOf(item.changes) });
           return;
         case 'mcpToolCall':
-          start(item, { tool: mcpToolName(item), summary: item.tool || '', details: { input: item.arguments } });
+          start(item, { tool: mcpToolName(item), summary: item.tool, details: { input: item.arguments } });
           return;
       }
     },
 
-    /** More of what a running command printed */
-    printed(itemId: string, text: string) {
-      const command = running.get(itemId);
-      if (!command) return;
-      command.output += text;
-      message.toolActivity.update(itemId, {
-        details: { input: { command: command.command, cwd: command.cwd }, output: command.output },
-      });
-    },
-
-    completed(item: any) {
+    completed(item: ToolItem) {
+      const completed = item.status === 'completed';
       switch (item.type) {
         case 'commandExecution': {
-          running.delete(item.id);
-          const ok = item.status === 'completed' && (item.exitCode === 0 || item.exitCode == null);
+          const ok = completed && !item.exitCode;
           if (!ok) failed = true;
-          message.toolActivity.update(item.id, {
-            status: ok ? 'ok' : 'error',
-            details: { input: { command: item.command }, output: item.aggregatedOutput || '' },
-          });
-          used('command', item.command || '');
+          end(item, ok, 'command', item.command, { output: item.aggregatedOutput ?? '' });
           return;
         }
         case 'fileChange': {
-          const changes: any[] = item.changes || [];
-          // One that moves its file names where to as well
-          const paths = changes.flatMap(change => [change.path, change.kind?.move_path]).filter(path => typeof path === 'string');
-          for (const path of paths) mutatedPaths.add(path);
-          const ok = item.status === 'completed';
-          if (ok) for (const path of paths) writtenPaths.add(path);
+          const files = filesIn(item.changes);
+          for (const file of files) mutatedPaths.add(file);
+          if (completed) for (const file of files) writtenPaths.add(file);
           else failed = true;
-          const summary = changes.map(change => `${change.kind}: ${change.path}`).join(', ') || 'File changes';
-          message.toolActivity.update(item.id, { summary, status: ok ? 'ok' : 'error' });
-          used('file_change', summary);
+          end(item, completed, 'file_change', summaryOf(item.changes));
           return;
         }
         case 'mcpToolCall':
-          message.toolActivity.update(item.id, {
-            status: item.status === 'completed' ? 'ok' : 'error',
-            ...(item.error ? { details: { output: item.error.message } } : {}),
-          });
-          used(mcpToolName(item), item.tool || '');
+          end(item, completed, mcpToolName(item), item.tool, item.error ? { error: item.error.message } : {});
           return;
       }
     },
   };
+}
+
+/** What a change of files does to each, in one line */
+function summaryOf(changes: CodexFileChange[]): string {
+  return (
+    changes
+      .map(({ path, kind }) => (kind.type === 'update' && kind.move_path ? `move: ${path} to ${kind.move_path}` : `${kind.type}: ${path}`))
+      .join(', ') || 'File changes'
+  );
 }

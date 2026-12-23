@@ -1,5 +1,5 @@
 <template>
-  <div ref="dropdownContainer" class="relative flex-1 min-w-0" role="presentation" @keydown.esc="closeDropdown">
+  <div ref="dropdownContainer" class="relative flex-1 min-w-0" role="presentation" @keydown.esc="escapeDropdown">
     <button
       ref="opener"
       type="button"
@@ -31,7 +31,8 @@
           @click="emit('set-state', state)"
           class="px-1.5 py-0.5 text-[11px] rounded transition-colors"
           :class="list.state === state ? 'bg-neutral-600 text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'"
-        >{{ STATE_LABELS[state] }}</button>
+          >{{ STATE_LABELS[state] }}</button
+        >
       </div>
       <div class="px-2 py-1.5">
         <input
@@ -80,87 +81,103 @@
 </template>
 
 <script setup lang="ts">
-import { defineComponent, h, ref, useTemplateRef, watch } from 'vue'
-import { GitPullRequest, Loader2 } from 'lucide-vue-next'
-import { useClickOutside } from '@apackdev/ui/composables/useClickOutside'
-import { useDebounce } from '@apackdev/ui/composables/useDebounce'
-import type { GhPullRequest } from '#generated/types.ts'
-import type { PRListState } from '#features/code/be/services/github-api.ts'
-import type { PRList } from './state.ts'
+import { defineComponent, h, ref, useTemplateRef, watch } from 'vue';
+import { GitPullRequest, Loader2 } from 'lucide-vue-next';
+import { useClickOutside } from '@apackdev/ui/composables/useClickOutside';
+import { useDebounce } from '@apackdev/ui/composables/useDebounce';
+import type { GhPullRequest } from '#generated/types.ts';
+import type { PRListState } from '#features/code/be/services/github-api.ts';
+import type { PRList } from './state.ts';
 
 const props = defineProps<{
-  list: PRList
+  list: PRList;
   /** The page of the list being read: its first, the one after those read, or none */
-  reading: 'first' | 'more' | null
-  selectedPR: GhPullRequest | null
-}>()
+  reading: 'first' | 'more' | null;
+  selectedPR: GhPullRequest | null;
+}>();
 
 const emit = defineEmits<{
-  'select-pr': [number: number]
+  'select-pr': [number: number];
   /** The dropdown opened, so the list is read for what it shows */
-  'shown': []
-  'set-state': [state: PRListState]
-  'set-query': [query: string]
-  'load-more': []
-}>()
+  'shown': [];
+  'set-state': [state: PRListState];
+  'set-query': [query: string];
+  'load-more': [];
+}>();
 
 /** Each list's name, in the order its tabs show: a `Record`, so a state the backend lists cannot go unnamed */
-const STATE_LABELS: Record<PRListState, string> = { open: 'Open', closed: 'Closed', merged: 'Merged', all: 'All' }
-const PR_LIST_STATES = Object.keys(STATE_LABELS) as PRListState[]
+const STATE_LABELS: Record<PRListState, string> = { open: 'Open', closed: 'Closed', merged: 'Merged', all: 'All' };
+const PR_LIST_STATES = Object.keys(STATE_LABELS) as PRListState[];
 
-const isDropdownOpen = ref(false)
-const dropdownContainer = useTemplateRef<HTMLElement>('dropdownContainer')
-const opener = useTemplateRef<HTMLButtonElement>('opener')
+const isDropdownOpen = ref(false);
+const dropdownContainer = useTemplateRef<HTMLElement>('dropdownContainer');
+const opener = useTemplateRef<HTMLButtonElement>('opener');
 /** What is typed in the search box, which the list is searched by once typing pauses */
-const query = ref(props.list.query)
+const query = ref(props.list.query);
 
 useClickOutside(dropdownContainer, () => {
-  isDropdownOpen.value = false
-})
+  isDropdownOpen.value = false;
+});
 
 const toggle = () => {
-  isDropdownOpen.value = !isDropdownOpen.value
-  if (isDropdownOpen.value) emit('shown')
-}
+  isDropdownOpen.value = !isDropdownOpen.value;
+  if (isDropdownOpen.value) emit('shown');
+};
 
 /** Closes the list, which gives the focus back to the button that opened it */
 const closeDropdown = () => {
-  if (!isDropdownOpen.value) return
-  isDropdownOpen.value = false
-  opener.value?.focus()
-}
+  if (!isDropdownOpen.value) return;
+  isDropdownOpen.value = false;
+  opener.value?.focus();
+};
+
+const escapeDropdown = (event: KeyboardEvent) => {
+  if (isDropdownOpen.value) event.preventDefault();
+  closeDropdown();
+};
 
 const selectPR = (number: number) => {
-  closeDropdown()
-  emit('select-pr', number)
-}
+  closeDropdown();
+  emit('select-pr', number);
+};
 
 // Typing searches once it pauses, so each key is not a search of GitHub's
-const { debounced: search, cancel, flush } = useDebounce((text: string) => emit('set-query', text), 300)
-watch(query, text => search(text))
-const searchNow = () => flush()
-watch(() => props.list.query, text => {
-  if (text.trim() !== query.value.trim()) { cancel(); query.value = text }
-})
+const { debounced: search, cancel, flush } = useDebounce((text: string) => emit('set-query', text), 300);
+watch(query, (text) => search(text));
+const searchNow = () => flush();
+watch(
+  () => props.list.query,
+  (text) => {
+    if (text.trim() !== query.value.trim()) {
+      cancel();
+      query.value = text;
+    }
+  },
+);
 
 function prStatusColor(pr: GhPullRequest | null): string {
-  if (!pr) return 'text-neutral-400'
-  if (pr.state === 'MERGED') return 'text-purple-400'
-  if (pr.state === 'CLOSED') return 'text-red-400'
-  if (pr.isDraft) return 'text-neutral-400'
-  return 'text-green-400'
+  if (!pr) return 'text-neutral-400';
+  if (pr.state === 'MERGED') return 'text-purple-400';
+  if (pr.state === 'CLOSED') return 'text-red-400';
+  if (pr.isDraft) return 'text-neutral-400';
+  return 'text-green-400';
 }
 
 /** A pull request's state, where it is not plainly open */
 const StateBadge = defineComponent({
   props: { pr: { type: Object as () => GhPullRequest | null, default: null } },
   setup: (badge) => () => {
-    const pr = badge.pr
-    if (!pr) return null
-    const [label, classes] = pr.state === 'MERGED' ? ['MERGED', 'bg-purple-600/50 text-purple-300']
-      : pr.state === 'CLOSED' ? ['CLOSED', 'bg-red-600/50 text-red-300']
-        : pr.isDraft ? ['DRAFT', 'bg-neutral-600 text-neutral-300'] : []
-    return label ? h('span', { class: `text-[9px] px-1 leading-4 rounded shrink-0 ${classes}` }, label) : null
+    const pr = badge.pr;
+    if (!pr) return null;
+    const [label, classes] =
+      pr.state === 'MERGED'
+        ? ['MERGED', 'bg-purple-600/50 text-purple-300']
+        : pr.state === 'CLOSED'
+          ? ['CLOSED', 'bg-red-600/50 text-red-300']
+          : pr.isDraft
+            ? ['DRAFT', 'bg-neutral-600 text-neutral-300']
+            : [];
+    return label ? h('span', { class: `text-[9px] px-1 leading-4 rounded shrink-0 ${classes}` }, label) : null;
   },
-})
+});
 </script>

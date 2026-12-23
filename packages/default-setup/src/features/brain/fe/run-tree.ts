@@ -1,4 +1,4 @@
-import type { RunNode, RunTree } from '@apackdev/sdk/steps'
+import type { RunNode, RunTree } from '@apackdev/sdk/steps';
 
 export interface NormalizedRunNodeTree {
   byId: Record<string, RunNode>;
@@ -10,7 +10,7 @@ export function normalizeRunNodeTree(tree: RunTree[]): NormalizedRunNodeTree {
   const normalized: NormalizedRunNodeTree = {
     byId: {},
     rootIds: [],
-    childrenById: {}
+    childrenById: {},
   };
 
   function processNode(node: RunTree, isRoot = false) {
@@ -22,19 +22,14 @@ export function normalizeRunNodeTree(tree: RunTree[]): NormalizedRunNodeTree {
     }
 
     if (children && children.length > 0) {
-      normalized.childrenById[node.id] = [
-        ...new Set([
-          ...(normalized.childrenById[node.id] || []),
-          ...children.map(child => child.id),
-        ])
-      ];
-      children.forEach(child => processNode(child, false));
+      normalized.childrenById[node.id] = [...new Set([...(normalized.childrenById[node.id] || []), ...children.map((child) => child.id)])];
+      children.forEach((child) => processNode(child, false));
     } else {
       normalized.childrenById[node.id] ||= [];
     }
   }
 
-  tree.forEach(node => processNode(node, true));
+  tree.forEach((node) => processNode(node, true));
   return normalized;
 }
 
@@ -45,15 +40,15 @@ export function denormalizeRunNodeTree(normalized: NormalizedRunNodeTree): RunTr
 
     return {
       ...node,
-      children: childIds.map(childId => buildNode(childId))
+      children: childIds.map((childId) => buildNode(childId)),
     } as RunTree;
   }
 
-  return normalized.rootIds.map(id => buildNode(id));
+  return normalized.rootIds.map((id) => buildNode(id));
 }
 
 function withoutId(ids: string[], id: string): string[] {
-  return ids.filter(existingId => existingId !== id);
+  return ids.filter((existingId) => existingId !== id);
 }
 
 export function applyRunNodeSpawn(
@@ -67,15 +62,15 @@ export function applyRunNodeSpawn(
   if (!tree) {
     return {
       byId: { [runNode.id]: runNode },
-      rootIds: (!parentId || isDirectFlowChild) ? [runNode.id] : [],
-      childrenById: { [runNode.id]: [] }
+      rootIds: !parentId || isDirectFlowChild ? [runNode.id] : [],
+      childrenById: { [runNode.id]: [] },
     };
   }
 
   const newTree = {
     byId: { ...tree.byId },
     rootIds: [...tree.rootIds],
-    childrenById: { ...tree.childrenById }
+    childrenById: { ...tree.childrenById },
   };
 
   const alreadyExists = !!newTree.byId[runNode.id];

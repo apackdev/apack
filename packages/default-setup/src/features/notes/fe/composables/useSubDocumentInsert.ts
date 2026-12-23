@@ -1,29 +1,26 @@
-import { watch, type Ref } from 'vue'
-import { useState } from '#generated/state-fe.ts'
-import type { NoteSummary } from '#generated/types.ts'
-import type TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor'
+import { watch, type Ref } from 'vue';
+import { useState } from '#generated/state-fe.ts';
+import type { NoteSummary } from '#generated/types.ts';
+import type TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 
-export function useSubDocumentInsert(
-  editorRef: Ref<InstanceType<typeof TiptapEditor> | null>,
-  editingNote: Ref<NoteSummary | null>,
-) {
-  const { state: notesMachine, send } = useState('notes')
+export function useSubDocumentInsert(editorRef: Ref<InstanceType<typeof TiptapEditor> | null>, editingNote: Ref<NoteSummary | null>) {
+  const { state: notesMachine, send } = useState('notes');
 
   watch(
     () => notesMachine.value.data.pendingSubDocumentInsert,
     (newVal, oldVal) => {
       // When pendingSubDocumentInsert transitions from non-null to null, the child was created
-      if (!oldVal || newVal) return
+      if (!oldVal || newVal) return;
 
-      const noteId = editingNote.value?.id
-      const editor = editorRef.value?.editor
-      if (!noteId || !editor) return
+      const noteId = editingNote.value?.id;
+      const editor = editorRef.value?.editor;
+      if (!noteId || !editor) return;
 
-      const { notes, lastSubDocumentInsertChildId } = notesMachine.value.data
-      if (!lastSubDocumentInsertChildId) return
+      const { notes, lastSubDocumentInsertChildId } = notesMachine.value.data;
+      if (!lastSubDocumentInsertChildId) return;
 
-      const newChild = notes.find(n => n.id === lastSubDocumentInsertChildId)
-      if (!newChild) return
+      const newChild = notes.find((n) => n.id === lastSubDocumentInsertChildId);
+      if (!newChild) return;
 
       editor
         .chain()
@@ -31,12 +28,12 @@ export function useSubDocumentInsert(
           type: 'subDocumentLink',
           attrs: { noteId: newChild.id, title: newChild.title, icon: newChild.icon },
         })
-        .run()
+        .run();
 
-      const content = (editor.storage as any).markdown.getMarkdown()
-      send({ type: 'NOTE.UPDATE_CONTENT', noteId, content })
+      const content = editor.storage.markdown.getMarkdown();
+      send({ type: 'NOTE.UPDATE_CONTENT', noteId, content });
 
-      send({ type: 'NOTE.SELECT', noteId: newChild.id })
-    }
-  )
+      send({ type: 'NOTE.SELECT', noteId: newChild.id });
+    },
+  );
 }

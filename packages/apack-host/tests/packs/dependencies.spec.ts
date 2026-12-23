@@ -27,7 +27,7 @@ const install = (id: string) => {
 };
 
 describe('checkDependencies', () => {
-  it('treats an installed pack as present, the app\'s own among them', () => {
+  it("treats an installed pack as present, the app's own among them", () => {
     install('default-setup');
 
     expect(checkDependencies(manifest, packsDir)).toEqual(['other-pack']);

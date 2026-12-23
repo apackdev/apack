@@ -47,7 +47,15 @@ async function gate(declaration: 'bare' | 'annotation'): Promise<{ problems: str
   const files: Record<string, string> = {
     'package.json': JSON.stringify({ name: MANIFEST.id, type: 'module' }),
     'tsconfig.json': JSON.stringify({
-      compilerOptions: { target: 'ES2022', module: 'esnext', moduleResolution: 'bundler', strict: true, skipLibCheck: true, noEmit: true, types: ['node'] },
+      compilerOptions: {
+        target: 'ES2022',
+        module: 'esnext',
+        moduleResolution: 'bundler',
+        strict: true,
+        skipLibCheck: true,
+        noEmit: true,
+        types: ['node'],
+      },
       include: ['src/**/*.ts'],
     }),
     'apack.json': JSON.stringify(MANIFEST),
@@ -58,7 +66,8 @@ async function gate(declaration: 'bare' | 'annotation'): Promise<{ problems: str
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, rel), content);
   }
-  if (!fs.existsSync(path.join(dir, 'node_modules'))) fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(dir, 'node_modules'), 'dir');
+  if (!fs.existsSync(path.join(dir, 'node_modules')))
+    fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(dir, 'node_modules'), 'dir');
   for (const [rel, content] of Object.entries(await generatePackFiles(MANIFEST, { packRoot: dir }))) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, rel), content);

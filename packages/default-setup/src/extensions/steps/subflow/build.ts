@@ -1,14 +1,15 @@
-import type { StepCompileResult, StepCompileContext, StepValidationError, StepValidationContext, StepDecompileContext } from '@apackdev/sdk/steps';
+import type {
+  StepCompileResult,
+  StepCompileContext,
+  StepValidationError,
+  StepValidationContext,
+  StepDecompileContext,
+} from '@apackdev/sdk/steps';
 import { EARS } from '@apackdev/sdk';
 import { expandRecord, collapseRecord, mapProblems } from '@apackdev/sdk/steps';
 import type { FieldMapping, MapEntry } from '@apackdev/sdk/steps';
 
-export function compile(
-  node: Record<string, unknown>,
-  nodeId: string,
-  ts: number,
-  ctx: StepCompileContext,
-): StepCompileResult {
+export function compile(node: Record<string, unknown>, nodeId: string, ts: number, ctx: StepCompileContext): StepCompileResult {
   const flowRef = ctx.flows.get(node.flow as string) || (node.flow as string);
   return {
     entity: {
@@ -27,11 +28,7 @@ export function compile(
   };
 }
 
-export function validate(
-  s: Record<string, unknown>,
-  path: string,
-  ctx: StepValidationContext,
-): StepValidationError[] {
+export function validate(s: Record<string, unknown>, path: string, ctx: StepValidationContext): StepValidationError[] {
   const errors: StepValidationError[] = [];
   if (!s.flow || typeof s.flow !== 'string') {
     errors.push({ path, message: 'Flow step must have a "flow" string (sub-flow name)' });

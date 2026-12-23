@@ -14,7 +14,9 @@ async function refused() {
   const h = startCommit();
   running.push(h);
   h.send({ type: 'commit.REFRESH_STATUS' });
-  await h.latestAsk('commit.GET_GIT_STATUS').refuse('Another user owns it.', { kind: 'git', code: 'unsafe-ownership', ownership: { directory: '/mnt/shared/repo' } });
+  await h
+    .latestAsk('commit.GET_GIT_STATUS')
+    .refuse('Another user owns it.', { kind: 'git', code: 'unsafe-ownership', ownership: { directory: '/mnt/shared/repo' } });
   return h;
 }
 

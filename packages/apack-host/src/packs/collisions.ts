@@ -28,7 +28,8 @@ export function checkEARS(registration: PackRegistration, staying: readonly Pack
     }
   }
   // A short code names one entity type across the app, so two types may not number with one prefix
-  const prefixes = (ears: PackEARS) => Object.entries(ears.rowRules ?? {}).flatMap(([type, { shortCode }]) => (shortCode ? [[shortCode, type] as const] : []));
+  const prefixes = (ears: PackEARS) =>
+    Object.entries(ears.rowRules ?? {}).flatMap(([type, { shortCode }]) => (shortCode ? [[shortCode, type] as const] : []));
   const owners = new Map<string, string>(Object.entries(SDK_SHORT_CODES).map(([type, prefix]) => [prefix, `the SDK's ${type}`]));
   for (const existing of staying) {
     if (!existing.ears) continue;
@@ -56,20 +57,27 @@ export function checkProjections(registration: PackRegistration, staying: readon
   for (const reg of [registration, ...staying]) {
     for (const [featureId, feature] of Object.entries(reg.features ?? {})) {
       for (const [name, projection] of Object.entries(feature.projections ?? {})) {
-        const unordered = projection.from.find((type) =>
-          (reg === registration || declares.has(type)) && ordered.get(type)?.changeOrder !== true);
+        const unordered = projection.from.find(
+          (type) => (reg === registration || declares.has(type)) && ordered.get(type)?.changeOrder !== true,
+        );
         if (unordered === undefined) continue;
         const whose = reg === registration ? '' : `, which "${registration.id}" would stop keeping`;
-        throw new Error(`Pack "${registration.id}" can't register: projection "${reg.id}/${featureId}/${name}" derives from `
-          + `"${unordered}", which keeps no change order${whose}: give "${unordered}" "changeOrder": true in the apack.json `
-          + 'of the pack that declares it');
+        throw new Error(
+          `Pack "${registration.id}" can't register: projection "${reg.id}/${featureId}/${name}" derives from `
+            + `"${unordered}", which keeps no change order${whose}: give "${unordered}" "changeOrder": true in the apack.json `
+            + 'of the pack that declares it',
+        );
       }
     }
   }
 }
 
 /** The first of `keys` a registered pack already holds in what `held` reads off it, and that pack */
-function firstTaken(keys: readonly string[], staying: readonly AdmittedPackContributions[], held: (pack: AdmittedPackContributions) => ReadonlyMap<string, unknown>): { key: string; holder: string } | undefined {
+function firstTaken(
+  keys: readonly string[],
+  staying: readonly AdmittedPackContributions[],
+  held: (pack: AdmittedPackContributions) => ReadonlyMap<string, unknown>,
+): { key: string; holder: string } | undefined {
   for (const existing of staying) {
     const holds = held(existing);
     const key = keys.find((k) => holds.has(k));
@@ -82,7 +90,8 @@ function firstTaken(keys: readonly string[], staying: readonly AdmittedPackContr
 export function checkProvided(registration: PackRegistration, staying: readonly AdmittedPackContributions[]): void {
   const providedServices = Object.keys(registration.services ?? {});
   const hostService = providedServices.find((key) => (_HOST_SERVICE_NAMES as readonly string[]).includes(key));
-  if (hostService) throw new Error(`Service collision: key "${hostService}" — pack "${registration.id}" vs the host's own "${hostService}" service`);
+  if (hostService)
+    throw new Error(`Service collision: key "${hostService}" — pack "${registration.id}" vs the host's own "${hostService}" service`);
   const service = firstTaken(providedServices, staying, (pack) => pack.services);
   if (service) throw new Error(`Service collision: key "${service.key}" — pack "${registration.id}" vs "${service.holder}"`);
   const repository = firstTaken(Object.keys(registration.repositories ?? {}), staying, (pack) => pack.repositories);

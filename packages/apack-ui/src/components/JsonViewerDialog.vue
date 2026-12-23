@@ -17,26 +17,26 @@
 </template>
 
 <script setup lang="ts">
-import Dialog from '../design/dialog.vue'
-import DataRenderer from './DataRenderer.vue'
+import Dialog from '../design/dialog.vue';
+import DataRenderer from './DataRenderer.vue';
 
 interface Props {
-  modelValue: boolean
-  data: any
-  title?: string
+  modelValue: boolean;
+  data: unknown;
+  title?: string;
 }
 
 withDefaults(defineProps<Props>(), {
-  title: 'JSON Viewer'
-})
+  title: 'JSON Viewer',
+});
 
 const emit = defineEmits<{
-  'update:modelValue': [value: boolean]
-}>()
+  'update:modelValue': [value: boolean];
+}>();
 
 const handleClose = () => {
-  emit('update:modelValue', false)
-}
+  emit('update:modelValue', false);
+};
 </script>
 
 <style>

@@ -39,7 +39,13 @@ const HALF = 'fast';
 const REPORTER = path.join(REPO_ROOT, 'scripts', 'lib', 'spec-durations-reporter.ts');
 const reports = fs.mkdtempSync(path.join(os.tmpdir(), 'measure-suites-'));
 
-interface Row { suite: string; work: number; floor: number; floorFile: string; files: number }
+interface Row {
+  suite: string;
+  work: number;
+  floor: number;
+  floorFile: string;
+  files: number;
+}
 
 const rows: Row[] = [];
 /** The suites the reporter wrote nothing for — a named bucket beside the total, never folded into it */
@@ -89,8 +95,10 @@ for (const r of rows) console.log(`| \`${r.suite}\` | ${s(r.work)} | **${s(r.flo
 if (rows.length === 0) {
   console.log('\nnothing measured — no suite reported durations');
 } else {
-  console.log(`\ntotal work ${s(rows.reduce((t, r) => t + r.work, 0))}, max floor ${s(Math.max(...rows.map((r) => r.floor)))}`
-    + ` over ${rows.length} of ${UNIT_SUITES.length} suites`);
+  console.log(
+    `\ntotal work ${s(rows.reduce((t, r) => t + r.work, 0))}, max floor ${s(Math.max(...rows.map((r) => r.floor)))}`
+      + ` over ${rows.length} of ${UNIT_SUITES.length} suites`,
+  );
 }
 // Said on the line and in the status, because a partial table read as a whole one is the failure this
 // replaces: the figures above are quoted into commit messages and goal docs

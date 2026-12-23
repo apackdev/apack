@@ -30,10 +30,7 @@ afterEach(() => {
   for (const h of running.splice(0)) h.stop();
 });
 
-async function listTerminals(
-  ctx: ReturnType<typeof startCode>,
-  terminals: unknown[],
-): Promise<void> {
+async function listTerminals(ctx: ReturnType<typeof startCode>, terminals: unknown[]): Promise<void> {
   ctx.sendTerminal({ type: 'terminal.REFRESH_LIST' });
   await ctx.h.latestAsk('terminal.REFRESH_LIST').answer(terminals);
 }

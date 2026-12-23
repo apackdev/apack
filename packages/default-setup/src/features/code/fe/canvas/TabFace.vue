@@ -25,11 +25,14 @@
       v-else
       ref="nameButton"
       type="button"
+      data-tab-name
+      :aria-keyshortcuts="shortcuts"
       class="max-w-[150px] truncate"
       :class="tab.isPreview ? 'italic' : ''"
       :aria-current="isActive || undefined"
       @click.stop="$emit('select')"
-    >{{ label }}</button>
+      >{{ label }}</button
+    >
     <TerminalTabBadge v-if="terminal" :terminal-id="terminal.id" />
     <button
       v-if="isPinned"
@@ -46,64 +49,69 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch, type Component } from 'vue'
-import { Pin } from 'lucide-vue-next'
-import type { OpenFile, TerminalTab } from '#features/code/fe/state.ts'
-import type { ActionTab } from '#features/code/fe/features/actions/state.ts'
-import type { PromptTab } from '#features/code/fe/features/prompts/state.ts'
-import TerminalTabBadge from '../features/terminal/TerminalTabBadge.vue'
+import { computed, nextTick, ref, useTemplateRef, watch, type Component } from 'vue';
+import { Pin } from 'lucide-vue-next';
+import type { OpenFile, TerminalTab } from '#features/code/fe/state.ts';
+import type { ActionTab } from '#features/code/fe/features/actions/state.ts';
+import type { PromptTab } from '#features/code/fe/features/prompts/state.ts';
+import TerminalTabBadge from '../features/terminal/TerminalTabBadge.vue';
 
 const props = defineProps<{
-  tab: OpenFile | TerminalTab | ActionTab | PromptTab
-  icon: Component
-  label: string
-  isActive: boolean
-  isRenaming: boolean
+  tab: OpenFile | TerminalTab | ActionTab | PromptTab;
+  icon: Component;
+  label: string;
+  isActive: boolean;
+  isRenaming: boolean;
   /** Whether it shows the pin that unpins it */
-  isPinned?: boolean
-}>()
+  isPinned?: boolean;
+  /** The keys the bar gives the tab, for its name to say */
+  shortcuts?: string;
+}>();
 
 const emit = defineEmits<{
-  select: []
-  unpin: []
-  rename: [name: string]
-  'cancel-rename': []
-}>()
+  select: [];
+  unpin: [];
+  rename: [name: string];
+  'cancel-rename': [];
+}>();
 
-const terminal = computed(() => ('isTerminal' in props.tab ? props.tab.terminalInfo : undefined))
+const terminal = computed(() => ('isTerminal' in props.tab ? props.tab.terminalInfo : undefined));
 const fileStatus = computed(() => {
-  const { tab } = props
-  if ('isTerminal' in tab || tab.isDiff) return null
-  if (tab.pendingSaveConflict) return { label: 'Changed on disk', color: 'bg-orange-500' }
-  return tab.modified ? { label: 'Unsaved changes', color: 'bg-blue-500' } : null
-})
+  const { tab } = props;
+  if ('isTerminal' in tab || tab.isDiff) return null;
+  if (tab.pendingSaveConflict) return { label: 'Changed on disk', color: 'bg-orange-500' };
+  return tab.modified ? { label: 'Unsaved changes', color: 'bg-blue-500' } : null;
+});
 
 /** What is typed in the field that renames it */
-const name = ref('')
-const nameInput = useTemplateRef<HTMLInputElement>('nameInput')
-const nameButton = useTemplateRef<HTMLButtonElement>('nameButton')
+const name = ref('');
+const nameInput = useTemplateRef<HTMLInputElement>('nameInput');
+const nameButton = useTemplateRef<HTMLButtonElement>('nameButton');
 
-watch(() => props.isRenaming, (renaming) => {
-  if (!renaming) return
-  name.value = props.label
-  // The context menu gives the focus back as it closes, so the field takes it once the menu is gone
-  setTimeout(() => {
-    nameInput.value?.focus()
-    nameInput.value?.select()
-  }, 50)
-})
+watch(
+  () => props.isRenaming,
+  (renaming) => {
+    if (!renaming) return;
+    name.value = props.label;
+    // The context menu gives the focus back as it closes, so the field takes it once the menu is gone
+    setTimeout(() => {
+      nameInput.value?.focus();
+      nameInput.value?.select();
+    }, 50);
+  },
+);
 
 const finishRename = () => {
-  if (!props.isRenaming) return
-  const typed = name.value.trim()
-  if (typed) emit('rename', typed)
-  else emit('cancel-rename')
-}
+  if (!props.isRenaming) return;
+  const typed = name.value.trim();
+  if (typed) emit('rename', typed);
+  else emit('cancel-rename');
+};
 
 /** Ends the rename from the keyboard, which goes on from the tab's name */
 const endByKey = async (end: () => void) => {
-  end()
-  await nextTick()
-  nameButton.value?.focus()
-}
+  end();
+  await nextTick();
+  nameButton.value?.focus();
+};
 </script>

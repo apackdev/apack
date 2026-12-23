@@ -29,15 +29,28 @@ const strings = (value: unknown): value is string[] => Array.isArray(value) && v
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
 export function parsePackBuildInputs(value: unknown): PackBuildInputs {
-  if (!object(value) || !hash(value.compiler) || !hash(value.execution) || !strings(value.options)
-    || !object(value.packages) || !hash(value.packages.hash) || !strings(value.packages.discovered)
-    || !Array.isArray(value.packages.owners) || !value.packages.owners.length
-    || !value.packages.owners.every(owner => object(owner) && text(owner.id) && text(owner.directory)
-      && (owner.development === undefined || typeof owner.development === 'boolean')
-      && (owner.contents === undefined || typeof owner.contents === 'boolean')
-      && (owner.dependencyContents === undefined || owner.dependencyContents === 'all' || owner.dependencyContents === 'resolution'))
-    || !Array.isArray(value.observations) || !value.observations.every(entry => Array.isArray(entry)
-      && entry.length === 2 && entry.every(text))) {
+  if (
+    !object(value)
+    || !hash(value.compiler)
+    || !hash(value.execution)
+    || !strings(value.options)
+    || !object(value.packages)
+    || !hash(value.packages.hash)
+    || !strings(value.packages.discovered)
+    || !Array.isArray(value.packages.owners)
+    || !value.packages.owners.length
+    || !value.packages.owners.every(
+      (owner) =>
+        object(owner)
+        && text(owner.id)
+        && text(owner.directory)
+        && (owner.development === undefined || typeof owner.development === 'boolean')
+        && (owner.contents === undefined || typeof owner.contents === 'boolean')
+        && (owner.dependencyContents === undefined || owner.dependencyContents === 'all' || owner.dependencyContents === 'resolution'),
+    )
+    || !Array.isArray(value.observations)
+    || !value.observations.every((entry) => Array.isArray(entry) && entry.length === 2 && entry.every(text))
+  ) {
     throw new Error('Invalid pack build inputs: expected compiler, execution, options, package scope and observations');
   }
   const queries = new Set<string>();
@@ -74,9 +87,10 @@ export function assertPackBuildInputsCurrent(root: string, inputs: PackBuildInpu
   withoutCompilerFileReads(() => {
     parsePackBuildInputs(inputs);
     assertNativeCompilerObservations({ root: fs.realpathSync.native(root), entries: inputs.observations });
-    const packages = readPackageInputs(inputs.packages.owners.map(owner => ({ ...owner,
-      directory: path.resolve(root, owner.directory),
-    })), { discovered: inputs.packages.discovered.map(directory => path.resolve(root, directory)), dependencyContents: 'resolution' });
+    const packages = readPackageInputs(
+      inputs.packages.owners.map((owner) => ({ ...owner, directory: path.resolve(root, owner.directory) })),
+      { discovered: inputs.packages.discovered.map((directory) => path.resolve(root, directory)), dependencyContents: 'resolution' },
+    );
     if (packages.hash !== inputs.packages.hash) throw new Error('Pack build package inputs changed; rebuild the complete pack');
   });
 }

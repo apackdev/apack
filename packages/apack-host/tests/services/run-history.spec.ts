@@ -13,7 +13,9 @@ import { createRunHistory, RUN_HISTORY_RETENTION_MS } from '../../src/services/r
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'run-history-'));
 const open: Array<Pick<RunsDatabase, 'database'>> = [];
-afterEach(() => { for (const runs of open.splice(0)) runs.database.close(); });
+afterEach(() => {
+  for (const runs of open.splice(0)) runs.database.close();
+});
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
 /** The app's run history at a directory of its own */
@@ -39,10 +41,19 @@ function node(history: RunHistory, fields: { kind: RunNode['kind'] } & Record<st
 
 let made = 0;
 /** A node as a run long ago left it, written to the database directly: times a running app would never give it */
-function recorded(runs: RunsDatabase, fields: { kind: RunNode['kind']; startedAt: number; parentId?: RunNodeId } & Record<string, unknown>): RunNodeId {
+function recorded(
+  runs: RunsDatabase,
+  fields: { kind: RunNode['kind']; startedAt: number; parentId?: RunNodeId } & Record<string, unknown>,
+): RunNodeId {
   const id = `RunNode-old${String(made++).padStart(6, '0')}` as RunNodeId;
   const parent = fields.parentId === undefined ? undefined : runs.engine.getRow(fields.parentId as unknown as EARS.EntityId);
-  runs.engine.create('RunNode', { label: fields.kind, status: 'completed', ...fields, id: id as unknown as EARS.EntityId, rootId: (parent?.rootId as string | undefined) ?? id });
+  runs.engine.create('RunNode', {
+    label: fields.kind,
+    status: 'completed',
+    ...fields,
+    id: id as unknown as EARS.EntityId,
+    rootId: (parent?.rootId as string | undefined) ?? id,
+  });
   return id;
 }
 
@@ -56,13 +67,13 @@ describe.each(Object.keys(STORES))('the run history %s', (where) => {
     const s1 = node(history, { kind: 'step', parentId: event });
     const s2 = node(history, { kind: 'step', parentId: s1 });
     const s3 = node(history, { kind: 'step', parentId: s2 });
-    const shape = (tree: { id: string; children: unknown[] }): unknown => [tree.id, (tree.children as typeof tree[]).map(shape)];
+    const shape = (tree: { id: string; children: unknown[] }): unknown => [tree.id, (tree.children as (typeof tree)[]).map(shape)];
     // A chain, not a fan: each node appears once, under the node it ran under
     expect(shape(history.tree(event)!)).toEqual([event, [[s1, [[s2, [[s3, []]]]]]]]);
     expect(history.get(s3)?.rootId).toBe(session);
   });
 
-  it('lists a node\'s children in the order they began, and pages them', () => {
+  it("lists a node's children in the order they began, and pages them", () => {
     const history = fresh();
     const parent = node(history, { kind: 'flow' });
     const children = Array.from({ length: 4 }, () => node(history, { kind: 'event', parentId: parent }));
@@ -102,13 +113,24 @@ describe.each(Object.keys(STORES))('the run history %s', (where) => {
     expect(history.get('RunNode-missing')).toBeUndefined();
   });
 
-  it('starts a node now and active, under its parent\'s root, and ends it now with its status', () => {
+  it("starts a node now and active, under its parent's root, and ends it now with its status", () => {
     const history = fresh();
     const session = history.start({ kind: 'flow', label: 'Session' });
-    const step = history.start({ kind: 'step', label: 'Step', stepNodeType: 'llm', parentId: session.id, input: { text: 'x'.repeat(20_000) } });
+    const step = history.start({
+      kind: 'step',
+      label: 'Step',
+      stepNodeType: 'llm',
+      parentId: session.id,
+      input: { text: 'x'.repeat(20_000) },
+    });
     // Returned as stored: bounded, as every read of it is — nothing runs on a run node
     expect(step).toEqual(history.get(step.id));
-    expect(step).toMatchObject({ status: 'active', rootId: session.id, startedAt: expect.any(Number), input: { text: { _truncated: true } } });
+    expect(step).toMatchObject({
+      status: 'active',
+      rootId: session.id,
+      startedAt: expect.any(Number),
+      input: { text: { _truncated: true } },
+    });
     history.finish(step.id, 'failed');
     expect(history.get(step.id)).toMatchObject({ status: 'failed', completedAt: expect.any(Number) });
   });
@@ -132,7 +154,7 @@ describe.each(Object.keys(STORES))('the run history %s', (where) => {
   });
 });
 
-describe('the app\'s run history', () => {
+describe("the app's run history", () => {
   it('stops what the last session left active as it opens', () => {
     const dir = path.join(fs.mkdtempSync(path.join(root, 'case-')), 'run-history');
     const first = openRunHistory(dir);
@@ -149,7 +171,13 @@ describe('the app\'s run history', () => {
     const parent = recorded(runs, { kind: 'flow', startedAt: Date.now() });
     for (const id of ids) {
       runs.engine.create('RunNode', {
-        id: id as unknown as EARS.EntityId, kind: 'flow', label: 'flow', status: 'completed', startedAt: Date.now(), rootId: parent, parentId: parent,
+        id: id as unknown as EARS.EntityId,
+        kind: 'flow',
+        label: 'flow',
+        status: 'completed',
+        startedAt: Date.now(),
+        rootId: parent,
+        parentId: parent,
       });
     }
     const history = createRunHistory(runs.engine);

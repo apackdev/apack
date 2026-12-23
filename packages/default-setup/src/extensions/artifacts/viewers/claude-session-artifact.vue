@@ -17,62 +17,47 @@
         <span class="flex items-center gap-1.5">
           <span class="relative inline-block w-2 h-2" :title="content.chatState">
             <span
-              :class="[
-                'block w-2 h-2 rounded-full transition-colors duration-300',
-                stateConfig?.busy ? 'mosaic-dot' : ''
-              ]"
+              :class="['block w-2 h-2 rounded-full transition-colors duration-300', stateConfig?.busy ? 'mosaic-dot' : '']"
               :style="!stateConfig?.busy ? { backgroundColor: stateConfig?.color ?? '#6B7280' } : undefined"
             />
-            <span
-              v-if="stateConfig?.busy"
-              class="absolute inset-0 rounded-full scale-[2] mosaic-glow"
-            />
+            <span v-if="stateConfig?.busy" class="absolute inset-0 rounded-full scale-[2] mosaic-glow" />
           </span>
           <span class="text-xs text-neutral-400 capitalize">{{ stateConfig?.label ?? content.chatState }}</span>
         </span>
       </div>
 
       <!-- Session error banner -->
-      <div
-        v-if="content.sessionError"
-        class="px-3 py-2 bg-red-950/40 border-b border-red-900/50 text-xs text-red-300"
-      >
+      <div v-if="content.sessionError" class="px-3 py-2 bg-red-950/40 border-b border-red-900/50 text-xs text-red-300">
         {{ content.sessionError }}
       </div>
 
       <!-- Goal status -->
-      <div
-        v-if="content.goal"
-        class="flex items-center gap-2 px-3 py-2 border-b border-neutral-800"
-      >
+      <div v-if="content.goal" class="flex items-center gap-2 px-3 py-2 border-b border-neutral-800">
         <span class="relative inline-block w-2 h-2">
           <span
-            :class="[
-              'block w-2 h-2 rounded-full transition-colors duration-300',
-              content.goal.status === 'active' ? 'mosaic-dot' : '',
-            ]"
+            :class="['block w-2 h-2 rounded-full transition-colors duration-300', content.goal.status === 'active' ? 'mosaic-dot' : '']"
             :style="
-              content.goal.status === 'met' ? { backgroundColor: '#22c55e' } :
-              content.goal.status === 'failed' ? { backgroundColor: '#ef4444' } :
-              content.goal.status === 'active' ? undefined : { backgroundColor: '#6B7280' }
+              content.goal.status === 'met'
+                ? { backgroundColor: '#22c55e' }
+                : content.goal.status === 'failed'
+                  ? { backgroundColor: '#ef4444' }
+                  : content.goal.status === 'active'
+                    ? undefined
+                    : { backgroundColor: '#6B7280' }
             "
           />
-          <span
-            v-if="content.goal.status === 'active'"
-            class="absolute inset-0 rounded-full scale-[2] mosaic-glow"
-          />
+          <span v-if="content.goal.status === 'active'" class="absolute inset-0 rounded-full scale-[2] mosaic-glow" />
         </span>
         <span class="text-xs text-neutral-300 truncate flex-1" :title="content.goal.condition">
           {{ content.goal.condition }}
         </span>
-        <span class="text-[10px] text-neutral-500 tabular-nums">
-          {{ content.goal.iterations }}/20
-        </span>
+        <span class="text-[10px] text-neutral-500 tabular-nums"> {{ content.goal.iterations }}/20 </span>
         <button
           v-if="content.goal.status === 'active'"
           @click="clearGoal"
           class="text-neutral-500 hover:text-neutral-300 transition-colors text-xs"
-        >Clear</button>
+          >Clear</button
+        >
       </div>
 
       <!-- Key/value grid -->
@@ -108,12 +93,7 @@
               <summary class="cursor-pointer text-neutral-300 hover:text-neutral-200 select-none">
                 {{ content.additionalDirs.length }} additional
               </summary>
-              <div
-                v-for="dir in content.additionalDirs"
-                :key="dir"
-                class="font-mono truncate text-neutral-400 mt-0.5"
-                :title="dir"
-              >
+              <div v-for="dir in content.additionalDirs" :key="dir" class="font-mono truncate text-neutral-400 mt-0.5" :title="dir">
                 {{ shortenCwd(dir) }}
               </div>
             </details>
@@ -133,7 +113,11 @@
         <details v-if="ctx" class="pt-2 mt-2 border-t border-neutral-800 text-neutral-500 ml-1">
           <summary class="text-[10px] uppercase tracking-wide cursor-pointer select-none hover:text-neutral-400 [&::marker]:mr-1">
             &nbsp;Context
-            <span class="float-right text-xs tabular-nums normal-case tracking-normal" :class="ctx.percentage >= 90 ? 'text-red-400' : ctx.percentage >= 75 ? 'text-yellow-400' : 'text-neutral-400'">{{ ctx.percentage }}%</span>
+            <span
+              class="float-right text-xs tabular-nums normal-case tracking-normal"
+              :class="ctx.percentage >= 90 ? 'text-red-400' : ctx.percentage >= 75 ? 'text-yellow-400' : 'text-neutral-400'"
+              >{{ ctx.percentage }}%</span
+            >
           </summary>
           <div class="mt-2 px-3">
             <div class="flex items-baseline justify-between mb-1.5">
@@ -158,11 +142,7 @@
             <!-- Category breakdown -->
             <div class="mt-3 space-y-2">
               <p class="text-[10px] uppercase tracking-wide text-neutral-500">Breakdown</p>
-              <div
-                v-for="cat in visibleCategories"
-                :key="cat.name"
-                class="space-y-0.5"
-              >
+              <div v-for="cat in visibleCategories" :key="cat.name" class="space-y-0.5">
                 <div class="flex items-baseline justify-between">
                   <div class="flex items-center gap-2">
                     <span class="w-2 h-2 rounded-sm shrink-0" :class="getCategoryColor(cat.name)" />
@@ -187,13 +167,11 @@
 
         <!-- Recent tools (last 3, collapsible) -->
         <details v-if="recentTools.length" class="pt-2 mt-2 border-t border-neutral-800 text-neutral-500 ml-1">
-          <summary class="text-[10px] uppercase tracking-wide cursor-pointer select-none hover:text-neutral-400 [&::marker]:mr-1">&nbsp;Recent</summary>
+          <summary class="text-[10px] uppercase tracking-wide cursor-pointer select-none hover:text-neutral-400 [&::marker]:mr-1"
+            >&nbsp;Recent</summary
+          >
           <div class="mt-1 px-3">
-            <div
-              v-for="(tool, i) in recentTools"
-              :key="i"
-              class="text-neutral-300 truncate mt-0.5"
-            >
+            <div v-for="(tool, i) in recentTools" :key="i" class="text-neutral-300 truncate mt-0.5">
               <span class="font-mono text-xs">{{ tool.name }}</span>
               <span v-if="tool.summary" class="text-neutral-500 text-xs"> · {{ tool.summary }}</span>
               <span class="text-neutral-600 text-[10px]"> · {{ relativeTime(tool.at) }}</span>
@@ -217,9 +195,9 @@
               :class="[
                 'flex-1 px-2 py-1 text-xs font-medium transition-colors border-r border-neutral-700 last:border-r-0',
                 permissionMode === opt.value
-                  ? (opt.value === 'bypassPermissions'
+                  ? opt.value === 'bypassPermissions'
                     ? 'bg-yellow-600 text-yellow-50'
-                    : 'bg-neutral-700 text-neutral-100')
+                    : 'bg-neutral-700 text-neutral-100'
                   : 'bg-neutral-900/40 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200',
               ]"
             >
@@ -236,7 +214,10 @@
           </div>
           <div class="flex rounded-md border border-neutral-700 overflow-hidden">
             <button
-              v-for="opt in [{ value: false, label: 'Off' }, { value: true, label: 'On' }]"
+              v-for="opt in [
+                { value: false, label: 'Off' },
+                { value: true, label: 'On' },
+              ]"
               :key="String(opt.value)"
               type="button"
               @click="selectWorktree(opt.value)"
@@ -258,87 +239,77 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { Wrench, Copy, Check, Terminal } from 'lucide-vue-next'
-import type { ArtifactItem } from '@apackdev/sdk/artifacts'
-import { useState } from '#generated/state-fe.ts'
-import { openSurface } from '#generated/fe.ts'
-import { tell } from '#generated/events.ts'
+import { computed, ref } from 'vue';
+import { Wrench, Copy, Check, Terminal } from 'lucide-vue-next';
+import type { ArtifactItem } from '@apackdev/sdk/artifacts';
+import { useState } from '#generated/state-fe.ts';
+import { openSurface } from '#generated/fe.ts';
+import { tell } from '#generated/events.ts';
 
-
-type PermissionMode =
-  | 'default'
-  | 'acceptEdits'
-  | 'plan'
-  | 'bypassPermissions'
-  | 'dontAsk'
-  | 'auto'
+type PermissionMode = 'default' | 'acceptEdits' | 'plan' | 'bypassPermissions' | 'dontAsk' | 'auto';
 
 interface ContextCategory {
-  name: string
-  tokens: number
-  percentage: number
+  name: string;
+  tokens: number;
+  percentage: number;
 }
 
 interface ContextUsageData {
-  model: string
-  totalTokens: number
-  maxTokens: number
-  percentage: number
-  categories: ContextCategory[]
-  memoryFiles?: Array<{ type: string; path: string; tokens: number }>
-  skills?: Array<{ name: string; source: string; tokens: number }>
+  model: string;
+  totalTokens: number;
+  maxTokens: number;
+  percentage: number;
+  categories: ContextCategory[];
+  memoryFiles?: Array<{ type: string; path: string; tokens: number }>;
+  skills?: Array<{ name: string; source: string; tokens: number }>;
 }
 
 interface SessionContent {
-  sessionId: string
-  model: string
-  cwd: string
-  startedAt: number
-  lastTurnAt: number
-  turns: number
-  totalCostUsd: number
-  chatState: 'idle' | 'working' | 'paused' | 'error'
-  toolCallCount: number
-  recentTools?: Array<{ name: string; summary: string; at: number }>
-  permissionMode?: PermissionMode
-  useWorktree?: boolean
-  sessionError?: string
-  contextUsage?: ContextUsageData
-  additionalDirs?: string[]
+  sessionId: string;
+  model: string;
+  cwd: string;
+  startedAt: number;
+  lastTurnAt: number;
+  turns: number;
+  totalCostUsd: number;
+  chatState: 'idle' | 'working' | 'paused' | 'error';
+  toolCallCount: number;
+  recentTools?: Array<{ name: string; summary: string; at: number }>;
+  permissionMode?: PermissionMode;
+  useWorktree?: boolean;
+  sessionError?: string;
+  contextUsage?: ContextUsageData;
+  additionalDirs?: string[];
   goal?: {
-    condition: string
-    setAt: number
-    status: 'active' | 'met' | 'failed'
-    iterations: number
-    prevPermissionMode?: PermissionMode
-  }
+    condition: string;
+    setAt: number;
+    status: 'active' | 'met' | 'failed';
+    iterations: number;
+    prevPermissionMode?: PermissionMode;
+  };
 }
 
 defineProps<{
-  artifact: ArtifactItem<SessionContent>
-}>()
+  artifact: ArtifactItem<SessionContent>;
+}>();
 
-const { child } = useState('threads')
-const { state: activeChat } = useState(() => child('activeChat'))
-const { state: catalog } = useState(() => child('catalog'))
-const currentThread = computed(() => activeChat.value?.data.currentThread ?? null)
-const currentThreadId = computed(() => currentThread.value?.id as string | undefined)
+const { child } = useState('threads');
+const { state: activeChat } = useState(() => child('activeChat'));
+const { state: catalog } = useState(() => child('catalog'));
+const currentThread = computed(() => activeChat.value?.data.currentThread ?? null);
+const currentThreadId = computed(() => currentThread.value?.id as string | undefined);
 
 // The thread context is the source of truth for session data.
-const content = computed<SessionContent>(() =>
-  (currentThread.value?.context?.claudeCode ?? {}) as SessionContent
-)
+const content = computed<SessionContent>(() => (currentThread.value?.context?.claudeCode ?? {}) as SessionContent);
 
-const recentTools = computed(() => content.value?.recentTools ?? [])
+const recentTools = computed(() => content.value?.recentTools ?? []);
 
 // Context usage — prefer full contextUsage data from CLI /context query
-const ctx = computed(() => content.value?.contextUsage ?? null)
+const ctx = computed(() => content.value?.contextUsage ?? null);
 
-const visibleCategories = computed(() =>
-  ctx.value?.categories.filter((c: ContextCategory) => c.name !== 'Free space' && c.name !== 'Autocompact buffer') ?? []
-)
-
+const visibleCategories = computed(
+  () => ctx.value?.categories.filter((c: ContextCategory) => c.name !== 'Free space' && c.name !== 'Autocompact buffer') ?? [],
+);
 
 const CATEGORY_COLORS: Record<string, string> = {
   'System prompt': 'bg-neutral-500',
@@ -348,63 +319,67 @@ const CATEGORY_COLORS: Record<string, string> = {
   'Skills': 'bg-yellow-500',
   'Messages': 'bg-purple-500',
   'Custom Agents': 'bg-emerald-500',
-}
+};
 
 function getCategoryColor(name: string): string {
-  return CATEGORY_COLORS[name] ?? 'bg-neutral-500'
+  return CATEGORY_COLORS[name] ?? 'bg-neutral-500';
 }
 
 function barWidth(pct: number): string {
-  if (pct <= 0) return '0%'
-  return `${Math.max(pct, 0.5)}%`
+  if (pct <= 0) return '0%';
+  return `${Math.max(pct, 0.5)}%`;
 }
 
 function fmt(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`
-  return String(n)
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+  return String(n);
 }
 
-const settings = computed(() => catalog.value?.data.settings)
-const overrides = computed(() => catalog.value?.data.chatStateOverrides)
+const settings = computed(() => catalog.value?.data.settings);
+const overrides = computed(() => catalog.value?.data.chatStateOverrides);
 const stateConfig = computed(() => {
   const configs = settings.value?.chatStates;
   const threadId = currentThreadId.value ?? '';
   const override = overrides.value?.[threadId];
-  const activeId = (override && override.expiresAt > Date.now()) ? override.id : content.value.chatState;
-  return configs?.find((c: any) => c.id === activeId);
+  const activeId = override && override.expiresAt > Date.now() ? override.id : content.value.chatState;
+  return configs?.find((c) => c.id === activeId);
 });
 
 const truncatedSessionId = computed(() => {
-  const id = content.value.sessionId
-  if (!id) return ''
-  if (id.length <= 18) return id
-  return `${id.slice(0, 8)}…${id.slice(-6)}`
-})
+  const id = content.value.sessionId;
+  if (!id) return '';
+  if (id.length <= 18) return id;
+  return `${id.slice(0, 8)}…${id.slice(-6)}`;
+});
 
 function shortenCwd(cwd: string): string {
-  if (!cwd) return ''
+  if (!cwd) return '';
   // Show at most the last 3 path segments so the card stays compact.
-  const segments = cwd.split('/').filter(Boolean)
-  if (segments.length <= 3) return cwd
-  return `…/${segments.slice(-3).join('/')}`
+  const segments = cwd.split('/').filter(Boolean);
+  if (segments.length <= 3) return cwd;
+  return `…/${segments.slice(-3).join('/')}`;
 }
 
 function relativeTime(epochMs: number): string {
-  const delta = Date.now() - epochMs
-  if (delta < 5_000) return 'just now'
-  if (delta < 60_000) return `${Math.round(delta / 1000)}s ago`
-  if (delta < 3_600_000) return `${Math.round(delta / 60_000)}m ago`
-  return `${Math.round(delta / 3_600_000)}h ago`
+  const delta = Date.now() - epochMs;
+  if (delta < 5_000) return 'just now';
+  if (delta < 60_000) return `${Math.round(delta / 1000)}s ago`;
+  if (delta < 3_600_000) return `${Math.round(delta / 60_000)}m ago`;
+  return `${Math.round(delta / 3_600_000)}h ago`;
 }
 
-const copied = ref(false)
+const copied = ref(false);
 async function copySessionId() {
   try {
-    await navigator.clipboard.writeText(content.value.sessionId)
-    copied.value = true
-    setTimeout(() => { copied.value = false }, 1500)
-  } catch { /* clipboard denied */ }
+    await navigator.clipboard.writeText(content.value.sessionId);
+    copied.value = true;
+    setTimeout(() => {
+      copied.value = false;
+    }, 1500);
+  } catch {
+    /* clipboard denied */
+  }
 }
 
 function openTerminalTab() {
@@ -414,7 +389,7 @@ function openTerminalTab() {
     target: 'tab',
     command: `claude --resume ${content.value.sessionId}`,
     cwd: content.value.cwd || undefined,
-  })
+  });
 }
 
 // ─── Permission mode segmented control ─────────────────────────────────
@@ -422,10 +397,10 @@ function openTerminalTab() {
 // but aren't useful for interactive work-mode chats). Takes effect on the
 // NEXT turn — chat.ts reads content.permissionMode at action entry.
 const permissionOptions: Array<{
-  value: PermissionMode
-  label: string
-  tooltip: string
-  description: string
+  value: PermissionMode;
+  label: string;
+  tooltip: string;
+  description: string;
 }> = [
   {
     value: 'default',
@@ -445,50 +420,46 @@ const permissionOptions: Array<{
     tooltip: 'Skip all permission prompts (edits + bash)',
     description: 'Bypasses all permissions',
   },
-]
+];
 
-const permissionMode = computed<PermissionMode>(
-  () => content.value?.permissionMode ?? 'default',
-)
+const permissionMode = computed<PermissionMode>(() => content.value?.permissionMode ?? 'default');
 
-const permissionDescription = computed(
-  () => permissionOptions.find(o => o.value === permissionMode.value)?.description ?? '',
-)
+const permissionDescription = computed(() => permissionOptions.find((o) => o.value === permissionMode.value)?.description ?? '');
 
 function selectPermissionMode(mode: PermissionMode) {
-  if (mode === permissionMode.value) return
-  const threadId = currentThreadId.value
+  if (mode === permissionMode.value) return;
+  const threadId = currentThreadId.value;
   if (!threadId) {
-    console.warn('[claude-session-artifact] no current thread; cannot update permission mode')
-    return
+    console.warn('[claude-session-artifact] no current thread; cannot update permission mode');
+    return;
   }
   tell('threads', {
     type: 'FORWARD_BRAIN_EVENT',
     eventType: 'user.update.permissionMode',
     payload: { threadId, mode },
-  })
+  });
 }
 
 function clearGoal() {
-  const threadId = currentThreadId.value
-  if (!threadId) return
+  const threadId = currentThreadId.value;
+  if (!threadId) return;
   tell('threads', {
     type: 'FORWARD_BRAIN_EVENT',
     eventType: 'user.goal.clear',
     payload: { threadId },
-  })
+  });
 }
 
-const useWorktree = computed(() => content.value?.useWorktree ?? false)
+const useWorktree = computed(() => content.value?.useWorktree ?? false);
 
 function selectWorktree(value: boolean) {
-  if (value === useWorktree.value) return
-  const threadId = currentThreadId.value
-  if (!threadId) return
+  if (value === useWorktree.value) return;
+  const threadId = currentThreadId.value;
+  if (!threadId) return;
   tell('threads', {
     type: 'FORWARD_BRAIN_EVENT',
     eventType: 'user.update.worktree',
     payload: { threadId, useWorktree: value },
-  })
+  });
 }
 </script>

@@ -62,7 +62,11 @@ it('opens a registered surface and hands it the events, once it is open', async 
   await connectLoading([]);
   await settle();
 
-  app.send({ type: 'OPEN_SURFACE', surface: 'default-setup/settings', events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }] });
+  app.send({
+    type: 'OPEN_SURFACE',
+    surface: 'default-setup/settings',
+    events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }],
+  });
 
   expect(opened()).toBe('default-setup/settings');
   expect(eventsOf('default-setup/settings')).toEqual([{ surface: 'default-setup/settings', type: 'FEATURE.SELECT', open: true }]);
@@ -70,7 +74,9 @@ it('opens a registered surface and hands it the events, once it is open', async 
 
 it("waits for a surface whose pack's frontend is still loading, and opens it with the events once it arrives", async () => {
   let loaded!: () => void;
-  const release = new Promise<void>((resolve) => { loaded = resolve; });
+  const release = new Promise<void>((resolve) => {
+    loaded = resolve;
+  });
   await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }], release);
 
   app.send({ type: 'OPEN_SURFACE', surface: 'memo-pack/memos', events: [{ type: 'MEMO.OPEN', id: 'm1' }] });
@@ -87,7 +93,9 @@ it("waits for a surface whose pack's frontend is still loading, and opens it wit
 
 it('refuses a surface no pack provides once loading settles, naming it', async () => {
   let loaded!: () => void;
-  const release = new Promise<void>((resolve) => { loaded = resolve; });
+  const release = new Promise<void>((resolve) => {
+    loaded = resolve;
+  });
   await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }], release);
 
   app.send({ type: 'OPEN_SURFACE', surface: 'memo-pack/memoz', events: [] });
@@ -109,7 +117,9 @@ it('refuses at once a surface no pack provides when no pack frontend is loading'
 
 it('drops a request whose pack is unloaded while it waits', async () => {
   let loaded!: () => void;
-  const release = new Promise<void>((resolve) => { loaded = resolve; });
+  const release = new Promise<void>((resolve) => {
+    loaded = resolve;
+  });
   await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }], release);
 
   app.send({ type: 'OPEN_SURFACE', surface: 'memo-pack/memos', events: [{ type: 'MEMO.OPEN', id: 'm1' }] });
@@ -130,7 +140,11 @@ it('hands a registered surface its events without opening it', async () => {
   await connectLoading([]);
   await settle();
 
-  app.send({ type: 'SEND_TO_SURFACE', surface: 'default-setup/settings', events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }] });
+  app.send({
+    type: 'SEND_TO_SURFACE',
+    surface: 'default-setup/settings',
+    events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }],
+  });
   await settle();
 
   expect(opened()).toBe('default-setup/notes');
@@ -139,7 +153,9 @@ it('hands a registered surface its events without opening it', async () => {
 
 it("waits for a surface whose pack's frontend is still loading, and delivers once it arrives, still without opening it", async () => {
   let loaded!: () => void;
-  const release = new Promise<void>((resolve) => { loaded = resolve; });
+  const release = new Promise<void>((resolve) => {
+    loaded = resolve;
+  });
   await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }], release);
 
   app.send({ type: 'SEND_TO_SURFACE', surface: 'memo-pack/memos', events: [{ type: 'MEMO.HIGHLIGHT', memoId: 'm1' }] });
@@ -158,10 +174,18 @@ it("waits for a surface whose pack's frontend is still loading, and delivers onc
  * One renderer makes divergence impossible; this is what fails if a second is ever written.
  */
 it('says exactly the same thing whether it refuses at once or after waiting', async () => {
-  const send: ShellEvent = { type: 'SEND_TO_SURFACE', surface: 'memo-pack/memoz', events: [{ type: 'X' }], from: 'other-pack', via: 'action:Add Memo' };
+  const send: ShellEvent = {
+    type: 'SEND_TO_SURFACE',
+    surface: 'memo-pack/memoz',
+    events: [{ type: 'X' }],
+    from: 'other-pack',
+    via: 'action:Add Memo',
+  };
 
   let loaded!: () => void;
-  const release = new Promise<void>((resolve) => { loaded = resolve; });
+  const release = new Promise<void>((resolve) => {
+    loaded = resolve;
+  });
   await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }], release);
   app.send({ ...send });
   loaded();
@@ -180,7 +204,9 @@ it('says exactly the same thing whether it refuses at once or after waiting', as
 // loading, and it is refused because that pack never provided it
 it('reports a send to a surface no pack provides once loading settles, naming who sent it', async () => {
   let loaded!: () => void;
-  const release = new Promise<void>((resolve) => { loaded = resolve; });
+  const release = new Promise<void>((resolve) => {
+    loaded = resolve;
+  });
   await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }], release);
 
   app.send({ type: 'SEND_TO_SURFACE', surface: 'memo-pack/memoz', events: [{ type: 'X' }], from: 'other-pack', via: 'action:Add Memo' });
@@ -208,7 +234,14 @@ it('logs rather than toasts when an answer reaches no surface', async () => {
   await settle();
 
   // What `reply` builds for a `window` asker whose surface has gone
-  app.send({ type: 'SEND_TO_SURFACE', surface: 'memo-pack/memoz', events: [{ type: 'ANSWER' }], asker: { kind: 'window', ref: 'default-setup/notes' }, answering: 'c-asked', from: 'memo-pack' });
+  app.send({
+    type: 'SEND_TO_SURFACE',
+    surface: 'memo-pack/memoz',
+    events: [{ type: 'ANSWER' }],
+    asker: { kind: 'window', ref: 'default-setup/notes' },
+    answering: 'c-asked',
+    from: 'memo-pack',
+  });
   await settle();
 
   expect(shell.notify.error, 'no toast for a machine-to-machine loss').not.toHaveBeenCalled();
@@ -227,10 +260,19 @@ it('logs rather than toasts when an answer reaches no surface', async () => {
 it('logs rather than toasts for an answer refused after waiting', async () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   let loaded!: () => void;
-  const release = new Promise<void>((resolve) => { loaded = resolve; });
+  const release = new Promise<void>((resolve) => {
+    loaded = resolve;
+  });
   await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }], release);
 
-  app.send({ type: 'SEND_TO_SURFACE', surface: 'memo-pack/memoz', events: [{ type: 'ANSWER' }], asker: { kind: 'window', ref: 'default-setup/notes' }, answering: 'c-asked', from: 'memo-pack' });
+  app.send({
+    type: 'SEND_TO_SURFACE',
+    surface: 'memo-pack/memoz',
+    events: [{ type: 'ANSWER' }],
+    asker: { kind: 'window', ref: 'default-setup/notes' },
+    answering: 'c-asked',
+    from: 'memo-pack',
+  });
   expect(app.read()!.data.awaitingSurface, 'it waited like any other send').toHaveLength(1);
 
   loaded();
@@ -249,7 +291,13 @@ it('still toasts for an ordinary send that carries an asker', async () => {
   await connectLoading([]);
   await settle();
 
-  app.send({ type: 'SEND_TO_SURFACE', surface: 'memo-pack/memoz', events: [{ type: 'ASK' }], asker: { kind: 'window', ref: 'default-setup/notes' }, from: 'memo-pack' });
+  app.send({
+    type: 'SEND_TO_SURFACE',
+    surface: 'memo-pack/memoz',
+    events: [{ type: 'ASK' }],
+    asker: { kind: 'window', ref: 'default-setup/notes' },
+    from: 'memo-pack',
+  });
   await settle();
 
   expect(shell.notify.error).toHaveBeenCalledWith(
@@ -269,7 +317,14 @@ describe('a request from the app to open a surface', () => {
     shell.client.receive({ to: 'host/application', event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {} } });
     await settle();
 
-    shell.client.receive({ to: 'host/application', event: { type: 'OPEN_SURFACE', surface: 'default-setup/settings', events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }] } });
+    shell.client.receive({
+      to: 'host/application',
+      event: {
+        type: 'OPEN_SURFACE',
+        surface: 'default-setup/settings',
+        events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }],
+      },
+    });
     await settle();
 
     expect(opened()).toBe('default-setup/settings');
@@ -302,7 +357,14 @@ describe('a request from the app to open a surface', () => {
     await connectLoading([]);
     await settle();
 
-    shell.client.receive({ to: 'host/application', event: { type: 'OPEN_SURFACE', surface: 'default-setup/settings', events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }] } });
+    shell.client.receive({
+      to: 'host/application',
+      event: {
+        type: 'OPEN_SURFACE',
+        surface: 'default-setup/settings',
+        events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }],
+      },
+    });
     await settle();
 
     expect(opened()).toBe('default-setup/notes');
@@ -310,11 +372,12 @@ describe('a request from the app to open a surface', () => {
   });
 });
 
-
 describe('a later navigation supersedes an open still waiting for its pack', () => {
   async function waiting() {
     let loaded!: () => void;
-    const release = new Promise<void>((resolve) => { loaded = resolve; });
+    const release = new Promise<void>((resolve) => {
+      loaded = resolve;
+    });
     await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos'), recording('memo-pack/drafts')] }], release);
     return loaded;
   }
@@ -341,6 +404,11 @@ describe('a later navigation supersedes an open still waiting for its pack', () 
     await settle();
 
     expect(opened()).toBe('memo-pack/drafts');
-    expect(heard.slice(before).filter((h) => h.type === 'SURFACE_ACTIVATED').map((h) => h.surface)).toEqual(['memo-pack/drafts']);
+    expect(
+      heard
+        .slice(before)
+        .filter((h) => h.type === 'SURFACE_ACTIVATED')
+        .map((h) => h.surface),
+    ).toEqual(['memo-pack/drafts']);
   });
 });

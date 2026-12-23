@@ -17,34 +17,55 @@ import { test, expect } from '@apackdev/testing';
  * written in the evaluated body and parameterised by the value it expects.
  */
 async function ownershipBecomes(appPage: Page, expected: string): Promise<void> {
-  await appPage.evaluate(([want, ms]) => new Promise<void>((resolve, reject) => {
-    const app = (window as unknown as { applicationState: {
-      readSurface(ref: string): { data: { packs: { id: string; updatesWith?: string }[] } } | undefined;
-      system: { subscribe(listener: (changed: readonly string[]) => void): () => void };
-    } }).applicationState;
-    const reading = (): string | undefined =>
-      app.readSurface('host/packs')?.data.packs.find((pack) => pack.id === 'default-setup')?.updatesWith;
-    if (reading() === want) return resolve();
-    const timer = setTimeout(() => {
-      unsubscribe();
-      reject(new Error(`default-setup's updatesWith stayed ${String(reading())} after ${ms}ms, wanted ${want}`));
-    }, ms as number);
-    const unsubscribe = app.system.subscribe((changed) => {
-      if (!changed.includes('host/packs') || reading() !== want) return;
-      clearTimeout(timer);
-      unsubscribe();
-      resolve();
-    });
-  }), [expected, 20_000] as [string, number]);
+  await appPage.evaluate(
+    ([want, ms]) =>
+      new Promise<void>((resolve, reject) => {
+        const app = (
+          window as unknown as {
+            applicationState: {
+              readSurface(ref: string): { data: { packs: { id: string; updatesWith?: string }[] } } | undefined;
+              system: { subscribe(listener: (changed: readonly string[]) => void): () => void };
+            };
+          }
+        ).applicationState;
+        const reading = (): string | undefined =>
+          app.readSurface('host/packs')?.data.packs.find((pack) => pack.id === 'default-setup')?.updatesWith;
+        if (reading() === want) return resolve();
+        const timer = setTimeout(() => {
+          unsubscribe();
+          reject(new Error(`default-setup's updatesWith stayed ${String(reading())} after ${ms}ms, wanted ${want}`));
+        }, ms as number);
+        const unsubscribe = app.system.subscribe((changed) => {
+          if (!changed.includes('host/packs') || reading() !== want) return;
+          clearTimeout(timer);
+          unsubscribe();
+          resolve();
+        });
+      }),
+    [expected, 20_000] as [string, number],
+  );
 }
 
 test('an app default can be disabled, removed and restored while host settings remain usable', async ({ app, appPage }) => {
   await app.navigate('host/packs');
-  await expect.poll(() => appPage.evaluate(() => (window as any).applicationState.readSurface('host/packs').data.appPackSources.find((source: any) => source.id === 'default-setup')?.sourceRevision)).toBeTruthy();
-  const source = await appPage.evaluate(() => (window as any).applicationState.readSurface('host/packs').data.appPackSources.find((source: any) => source.id === 'default-setup'));
+  await expect
+    .poll(() =>
+      appPage.evaluate(
+        () =>
+          (window as any).applicationState
+            .readSurface('host/packs')
+            .data.appPackSources.find((source: any) => source.id === 'default-setup')?.sourceRevision,
+      ),
+    )
+    .toBeTruthy();
+  const source = await appPage.evaluate(() =>
+    (window as any).applicationState.readSurface('host/packs').data.appPackSources.find((source: any) => source.id === 'default-setup'),
+  );
   let needsRestore = false;
   try {
-    await appPage.evaluate(() => (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.SELECT_PACK', packId: 'default-setup' }));
+    await appPage.evaluate(() =>
+      (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.SELECT_PACK', packId: 'default-setup' }),
+    );
     await expect(appPage.getByTestId('pack-replacement')).toBeVisible();
     needsRestore = true;
     await appPage.getByRole('button', { name: 'Disable', exact: true }).click();
@@ -59,7 +80,8 @@ test('an app default can be disabled, removed and restored while host settings r
     // The same verified bytes can be deliberately user-owned; ownership is never inferred by equality.
     await appPage.getByRole('combobox', { name: 'Pack operation' }).selectOption('replace');
     await appPage.getByRole('textbox', { name: 'Replacement pack ID' }).fill('default-setup');
-    await appPage.getByPlaceholder('owner/repo, owner/repo@tag, or local path')
+    await appPage
+      .getByPlaceholder('owner/repo, owner/repo@tag, or local path')
       .fill(fileURLToPath(new URL('../../../../../packages/default-setup/', import.meta.url)));
     await appPage.getByRole('button', { name: 'Replace', exact: true }).click();
     await app.waitForSurface('default-setup/threads');
@@ -68,11 +90,24 @@ test('an app default can be disabled, removed and restored while host settings r
     await appPage.getByTestId('pack-confirm-restore').click();
     await app.waitForSurface('default-setup/threads');
     await ownershipBecomes(appPage, 'app');
-    expect(await appPage.evaluate(() => (window as any).applicationState.readSurface('host/packs').data.packs.find((pack: any) => pack.id === 'default-setup')?.enabled)).toBe(true);
+    expect(
+      await appPage.evaluate(
+        () =>
+          (window as any).applicationState.readSurface('host/packs').data.packs.find((pack: any) => pack.id === 'default-setup')?.enabled,
+      ),
+    ).toBe(true);
     needsRestore = false;
   } finally {
     if (needsRestore) {
-      await appPage.evaluate(source => (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.RESTORE', packId: source.id, sourceRevision: source.sourceRevision }), source);
+      await appPage.evaluate(
+        (source) =>
+          (window as any).applicationState.sendToSurface('host/packs', {
+            type: 'UI.RESTORE',
+            packId: source.id,
+            sourceRevision: source.sourceRevision,
+          }),
+        source,
+      );
       await app.waitForSurface('default-setup/threads');
     }
   }

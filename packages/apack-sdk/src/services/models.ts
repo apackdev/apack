@@ -32,7 +32,9 @@ export const PROVIDER_BASE_URLS = {
   cohere: 'https://api.cohere.com/v2',
 } as const satisfies Record<ProviderName, string>;
 
-type ProvidersOf<K extends ModelKind> = { [P in ProviderName]: K extends (typeof providerCapabilities)[P][number] ? P : never }[ProviderName];
+type ProvidersOf<K extends ModelKind> = {
+  [P in ProviderName]: K extends (typeof providerCapabilities)[P][number] ? P : never;
+}[ProviderName];
 
 /** A model of a kind, as `provider:model`, from a provider that gives that kind */
 export type ModelIdOf<K extends ModelKind> = `${ProvidersOf<K>}:${string}`;
@@ -75,17 +77,61 @@ const TEXT_TOOLS = ['text', 'function-calling'];
  * Context windows and prices appear only where verified.
  */
 export const availableModels: ModelCatalogEntry[] = [
-  { id: 'anthropic:claude-opus-5', name: 'Claude Opus 5', description: 'Most capable Claude for complex reasoning and agentic work', contextWindow: 1_000_000, costPer1kInput: 0.005, costPer1kOutput: 0.025, capabilities: TEXT_VISION_TOOLS },
-  { id: 'anthropic:claude-sonnet-5', name: 'Claude Sonnet 5', description: 'Fast, capable Claude at a lower cost', contextWindow: 1_000_000, costPer1kInput: 0.002, costPer1kOutput: 0.01, capabilities: TEXT_VISION_TOOLS },
-  { id: 'anthropic:claude-haiku-4-5', name: 'Claude Haiku 4.5', description: 'Fastest, lowest-cost Claude', contextWindow: 200_000, costPer1kInput: 0.001, costPer1kOutput: 0.005, capabilities: TEXT_VISION_TOOLS },
+  {
+    id: 'anthropic:claude-opus-5',
+    name: 'Claude Opus 5',
+    description: 'Most capable Claude for complex reasoning and agentic work',
+    contextWindow: 1_000_000,
+    costPer1kInput: 0.005,
+    costPer1kOutput: 0.025,
+    capabilities: TEXT_VISION_TOOLS,
+  },
+  {
+    id: 'anthropic:claude-sonnet-5',
+    name: 'Claude Sonnet 5',
+    description: 'Fast, capable Claude at a lower cost',
+    contextWindow: 1_000_000,
+    costPer1kInput: 0.002,
+    costPer1kOutput: 0.01,
+    capabilities: TEXT_VISION_TOOLS,
+  },
+  {
+    id: 'anthropic:claude-haiku-4-5',
+    name: 'Claude Haiku 4.5',
+    description: 'Fastest, lowest-cost Claude',
+    contextWindow: 200_000,
+    costPer1kInput: 0.001,
+    costPer1kOutput: 0.005,
+    capabilities: TEXT_VISION_TOOLS,
+  },
   { id: 'openai:gpt-5.5', name: 'GPT-5.5', description: "OpenAI's flagship model", capabilities: TEXT_VISION_TOOLS },
   { id: 'openai:gpt-5.4-mini', name: 'GPT-5.4 mini', description: 'Smaller, faster GPT-5.4', capabilities: TEXT_VISION_TOOLS },
-  { id: 'google:gemini-pro-latest', name: 'Gemini Pro (latest)', description: "Google's current Gemini Pro", capabilities: TEXT_VISION_TOOLS },
-  { id: 'google:gemini-flash-latest', name: 'Gemini Flash (latest)', description: "Google's current Gemini Flash", capabilities: TEXT_VISION_TOOLS },
+  {
+    id: 'google:gemini-pro-latest',
+    name: 'Gemini Pro (latest)',
+    description: "Google's current Gemini Pro",
+    capabilities: TEXT_VISION_TOOLS,
+  },
+  {
+    id: 'google:gemini-flash-latest',
+    name: 'Gemini Flash (latest)',
+    description: "Google's current Gemini Flash",
+    capabilities: TEXT_VISION_TOOLS,
+  },
   { id: 'groq:llama-3.3-70b-versatile', name: 'Llama 3.3 70B', description: 'Open-weight Llama on Groq', capabilities: TEXT_TOOLS },
   { id: 'groq:openai/gpt-oss-120b', name: 'GPT-OSS 120B', description: "OpenAI's open-weight model on Groq", capabilities: TEXT_TOOLS },
-  { id: 'mistral:mistral-large-latest', name: 'Mistral Large (latest)', description: "Mistral's current large model", capabilities: TEXT_TOOLS },
-  { id: 'mistral:mistral-small-latest', name: 'Mistral Small (latest)', description: "Mistral's current small model", capabilities: TEXT_TOOLS },
+  {
+    id: 'mistral:mistral-large-latest',
+    name: 'Mistral Large (latest)',
+    description: "Mistral's current large model",
+    capabilities: TEXT_TOOLS,
+  },
+  {
+    id: 'mistral:mistral-small-latest',
+    name: 'Mistral Small (latest)',
+    description: "Mistral's current small model",
+    capabilities: TEXT_TOOLS,
+  },
   { id: 'cohere:command-a-03-2025', name: 'Command A', description: "Cohere's flagship model", capabilities: TEXT_TOOLS },
 ];
 

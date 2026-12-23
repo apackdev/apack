@@ -299,7 +299,13 @@ export interface PackRegistryOptions {
 }
 
 /** A new, empty registry */
-export function createPackRegistry({ installedPacksDir, appPackSourcesDir, settingsForPack, serviceOverrides, nativeDeclarations = [] }: PackRegistryOptions = {}): PackRegistry {
+export function createPackRegistry({
+  installedPacksDir,
+  appPackSourcesDir,
+  settingsForPack,
+  serviceOverrides,
+  nativeDeclarations = [],
+}: PackRegistryOptions = {}): PackRegistry {
   let registrations = new Map<string, PackRegistration>();
   /** Where each registered pack came from. Same keys as `registrations`, so it comes and goes with them */
   let origins = new Map<string, PackOrigin>();
@@ -314,8 +320,11 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
   function mutate<T>(operation: () => T): T {
     if (changing) throw new Error('A pack registration change is already in progress');
     changing = true;
-    try { return operation(); }
-    finally { changing = false; }
+    try {
+      return operation();
+    } finally {
+      changing = false;
+    }
   }
   const registrationListeners = new Set<(packId: string) => void>();
   /**
@@ -336,13 +345,13 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
 
   function refreshCatalog(packsDir = installedPacksDir?.() ?? catalogDir, disabled?: ReadonlySet<string>): InstalledPackBuild[] {
     const appSources = appPackSourcesDir?.();
-    if (appPackSourcesDir) catalog.setAppPackSources(appSources === undefined
-      ? { sources: [], problems: [] } : readAppPackSources(appSources));
+    if (appPackSourcesDir)
+      catalog.setAppPackSources(appSources === undefined ? { sources: [], problems: [] } : readAppPackSources(appSources));
     if (!packsDir) return [];
     disabled ??= disabledPackIds();
     const sources: PackCatalogSource[] = [];
     const problems: PackCatalogProblem[] = [];
-    const previousByDir = new Map(catalog.getSnapshot().packs.map(entry => [entry.dir, entry]));
+    const previousByDir = new Map(catalog.getSnapshot().packs.map((entry) => [entry.dir, entry]));
     const discovered = readInstalledPackBuilds(packsDir);
     for (const entry of discovered) {
       const { id, dir } = entry;
@@ -381,18 +390,20 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
   }
 
   /** Order admitted owners once per registration set, before narrowing either line or caller subset. */
-  const orderedMigrationOwners = derived(() => packContentOrder([...admitted.values()]
-    .flatMap(pack => pack.migrationOwner ? [pack.migrationOwner] : [])));
+  const orderedMigrationOwners = derived(() =>
+    packContentOrder([...admitted.values()].flatMap((pack) => (pack.migrationOwner ? [pack.migrationOwner] : []))),
+  );
 
   function packMigrationTargets(line: 'app', packIds?: Iterable<string>): AppMigrationTarget[];
   function packMigrationTargets(line: 'pack', packIds?: Iterable<string>): PackMigrationTarget[];
   function packMigrationTargets(line: MigrationLine, packIds?: Iterable<string>): Array<AppMigrationTarget | PackMigrationTarget>;
   function packMigrationTargets(line: MigrationLine, packIds?: Iterable<string>): Array<AppMigrationTarget | PackMigrationTarget> {
     const wanted = packIds && new Set(packIds);
-    const owners = orderedMigrationOwners().filter(owner => !wanted || wanted.has(owner.id));
-    if (line === 'app') return owners.map(owner => ({ packId: owner.id, migrations: owner.migrations.app }));
-    return owners.flatMap(owner => owner.version === undefined ? []
-      : [{ packId: owner.id, version: owner.version, migrations: owner.migrations.pack }]);
+    const owners = orderedMigrationOwners().filter((owner) => !wanted || wanted.has(owner.id));
+    if (line === 'app') return owners.map((owner) => ({ packId: owner.id, migrations: owner.migrations.app }));
+    return owners.flatMap((owner) =>
+      owner.version === undefined ? [] : [{ packId: owner.id, version: owner.version, migrations: owner.migrations.pack }],
+    );
   }
 
   function registerPack(registration: PackRegistration, origin?: PackOrigin): void {
@@ -405,31 +416,59 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
     if (!manifest) throw new Error(`Pack "${origin.id}" content runtime needs accepted manifest declarations`);
     const problem = _packDeclarationProblem(origin, runtime);
     if (problem) throw new Error(problem);
-    mutateAndTell(runtime.id, () => registerContributions({
-      id: runtime.id, declarationRevision: runtime.declarationRevision,
-      settings: manifest.extensions?.settings,
-      features: Object.fromEntries(Object.entries(manifest.features ?? {})
-        .filter(([, feature]) => feature.settings !== undefined).map(([id, feature]) => [id, { settings: feature.settings }])),
-      ears: { entities: runtime.entities, relKinds: runtime.relKinds, roles: runtime.roles, ...(runtime.rowRules && { rowRules: runtime.rowRules }), ...(runtime.relationRules && { relationRules: runtime.relationRules }), ...(runtime.ranks && { ranks: runtime.ranks }) },
-      repositories: runtime.repositories, contentWriters: runtime.contentWriters, appliers,
-    }, origin, manifest => contentBindingProblem(manifest, runtime, appliers)));
+    mutateAndTell(runtime.id, () =>
+      registerContributions(
+        {
+          id: runtime.id,
+          declarationRevision: runtime.declarationRevision,
+          settings: manifest.extensions?.settings,
+          features: Object.fromEntries(
+            Object.entries(manifest.features ?? {})
+              .filter(([, feature]) => feature.settings !== undefined)
+              .map(([id, feature]) => [id, { settings: feature.settings }]),
+          ),
+          ears: {
+            entities: runtime.entities,
+            relKinds: runtime.relKinds,
+            roles: runtime.roles,
+            ...(runtime.rowRules && { rowRules: runtime.rowRules }),
+            ...(runtime.relationRules && { relationRules: runtime.relationRules }),
+            ...(runtime.ranks && { ranks: runtime.ranks }),
+          },
+          repositories: runtime.repositories,
+          contentWriters: runtime.contentWriters,
+          appliers,
+        },
+        origin,
+        (manifest) => contentBindingProblem(manifest, runtime, appliers),
+      ),
+    );
   }
 
   function serviceEnabled(owner: PackServiceOwner): boolean {
     if (owner.origin !== 'installed') return true;
     const snapshot = catalog.getSnapshot();
     const id = owner.declaration.id;
-    return snapshot.packs.find(pack => pack.snapshot.manifest.id === id)?.enabled !== false
-      && snapshot.problems.find(pack => pack.id === id)?.enabled !== false;
+    return (
+      snapshot.packs.find((pack) => pack.snapshot.manifest.id === id)?.enabled !== false
+      && snapshot.problems.find((pack) => pack.id === id)?.enabled !== false
+    );
   }
 
-  function registerContributions(registration: PackRegistration, origin: PackOrigin | undefined,
-    checkBinding: typeof backendBindingProblem, replacing = false, replacement?: PackReplacementOptions): string[] {
-    if (origin) origin = Object.freeze({ ...origin,
-      ...(origin.manifest && { manifest: captureData(origin.manifest) }),
-      ...(origin.buildFiles && { buildFiles: Object.freeze({ ...origin.buildFiles }) }),
-      ...(origin.eventContracts && { eventContracts: captureData(origin.eventContracts) }),
-    });
+  function registerContributions(
+    registration: PackRegistration,
+    origin: PackOrigin | undefined,
+    checkBinding: typeof backendBindingProblem,
+    replacing = false,
+    replacement?: PackReplacementOptions,
+  ): string[] {
+    if (origin)
+      origin = Object.freeze({
+        ...origin,
+        ...(origin.manifest && { manifest: captureData(origin.manifest) }),
+        ...(origin.buildFiles && { buildFiles: Object.freeze({ ...origin.buildFiles }) }),
+        ...(origin.eventContracts && { eventContracts: captureData(origin.eventContracts) }),
+      });
     if (registrations.has(registration.id) && !replacing) {
       throw new Error(`Pack "${registration.id}" is already registered`);
     }
@@ -444,53 +483,72 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
     const staying = [...registrations.values()].filter((other) => other.id !== registration.id);
     checkEARS(registration, staying);
     checkProjections(registration, staying, registrations.get(registration.id));
-    checkProvided(registration, [...admitted.values()].filter((other) => other.id !== registration.id));
+    checkProvided(
+      registration,
+      [...admitted.values()].filter((other) => other.id !== registration.id),
+    );
 
     let binding: ReturnType<typeof createPackServiceBinding> | undefined;
     const candidate = new Map(admitted);
-    const native = origin ? undefined : declarations.native.find(pack => pack.id === registration.id);
-    const authored = declarations.sourcePacks.some(pack => pack.manifest.id === registration.id);
+    const native = origin ? undefined : declarations.native.find((pack) => pack.id === registration.id);
+    const authored = declarations.sourcePacks.some((pack) => pack.manifest.id === registration.id);
     const serviceOwner: PackServiceOwner | undefined = origin?.manifest
       ? { origin: authored ? 'source' : 'installed', declaration: origin.manifest }
-      : native ? { origin: 'native', declaration: native } : undefined;
+      : native
+        ? { origin: 'native', declaration: native }
+        : undefined;
     const selection = serviceOwner && assertPackServiceRequirements(declarations, serviceOwner);
-    candidate.set(registration.id, admitContributions(checked, {
-      steps: origin ? origin.manifest?.extensions?.steps : native?.steps,
-      eventContracts: origin ? origin.eventContracts : native?.eventContracts,
-      migrationOwner: origin ? origin.manifest : native,
-      serviceOwner,
-      servicesForAction: label => {
-        if (!binding) throw new Error(`Pack "${registration.id}" has no accepted service binding for its steps`);
-        return binding.servicesForAction(label);
-      },
-    }, origin));
+    candidate.set(
+      registration.id,
+      admitContributions(
+        checked,
+        {
+          steps: origin ? origin.manifest?.extensions?.steps : native?.steps,
+          eventContracts: origin ? origin.eventContracts : native?.eventContracts,
+          migrationOwner: origin ? origin.manifest : native,
+          serviceOwner,
+          servicesForAction: (label) => {
+            if (!binding) throw new Error(`Pack "${registration.id}" has no accepted service binding for its steps`);
+            return binding.servicesForAction(label);
+          },
+        },
+        origin,
+      ),
+    );
     const nextTables = buildContributionTables(candidate.values());
     try {
       if (registration.bindServices) {
         if (!settingsForPack) throw new Error(`Pack "${registration.id}" needs a host settings service binding`);
         if (!selection || !serviceOwner) throw new Error(`Pack "${registration.id}" needs accepted service declarations`);
         const accepted = candidate.get(registration.id)!;
-        binding = createPackServiceBinding({ caller: registration.id, selection,
-          settings: settingsForPack(registration.id), overrides: serviceOverrides, bind: registration.bindServices,
+        binding = createPackServiceBinding({
+          caller: registration.id,
+          selection,
+          settings: settingsForPack(registration.id),
+          overrides: serviceOverrides,
+          bind: registration.bindServices,
           provider: (id, name) => {
             // Own actors drain on their accepted services until the coordinator disposes the binding.
-            if (id === registration.id) return accepted.services.has(name)
-              ? { generation: accepted, value: accepted.services.get(name) } : undefined;
+            if (id === registration.id)
+              return accepted.services.has(name) ? { generation: accepted, value: accepted.services.get(name) } : undefined;
             const owner = admitted.get(id);
             if (!owner?.serviceOwner || !serviceEnabled(owner.serviceOwner) || !owner.services.has(name)) return;
             // Validate the requested API against its accepted provider, not a prospective replacement.
-            _packServiceSelection({ ...packServiceDeclaration(serviceOwner), consumes: { services: [`${id}/${name}`] } },
-              providerId => {
-                const active = admitted.get(providerId)?.serviceOwner;
-                return active && serviceEnabled(active) ? packServiceDeclaration(active) : undefined;
-              });
+            _packServiceSelection({ ...packServiceDeclaration(serviceOwner), consumes: { services: [`${id}/${name}`] } }, (providerId) => {
+              const active = admitted.get(providerId)?.serviceOwner;
+              return active && serviceEnabled(active) ? packServiceDeclaration(active) : undefined;
+            });
             return { generation: owner, value: owner.services.get(name) };
           },
         });
       }
     } catch (error) {
       const failures = binding?.dispose() ?? [];
-      if (failures.length) throw new AggregateError([error, ...failures.map(message => new Error(message))], 'Pack admission and provisional cleanup failed');
+      if (failures.length)
+        throw new AggregateError(
+          [error, ...failures.map((message) => new Error(message))],
+          'Pack admission and provisional cleanup failed',
+        );
       throw error;
     }
     const previousBinding = bindings.get(registration.id);
@@ -500,8 +558,10 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
     else origins.delete(registration.id);
     admitted = candidate;
     tables = nextTables;
-    if (binding) { bindings.set(registration.id, binding); binding.activate(); }
-    else bindings.delete(registration.id);
+    if (binding) {
+      bindings.set(registration.id, binding);
+      binding.activate();
+    } else bindings.delete(registration.id);
     loadProblems.delete(registration.id);
     changed();
     if (!previousBinding) return [];
@@ -510,8 +570,10 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
       replacement.retireBinding(() => previousBinding.dispose());
       return [];
     } catch (error) {
-      return [`Pack "${registration.id}" committed, but binding retirement could not be scheduled: ${String(error)}`,
-        ...previousBinding.dispose()];
+      return [
+        `Pack "${registration.id}" committed, but binding retirement could not be scheduled: ${String(error)}`,
+        ...previousBinding.dispose(),
+      ];
     }
   }
 
@@ -572,29 +634,31 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
 
   const eventValidationMap = derived(buildEventValidationMap);
   const surfaceEventValidationMap = derived(buildSurfaceEventValidationMap);
-  const services = derived((): Record<string, unknown> =>
-    Object.fromEntries([...admitted.values()].flatMap(pack => [...pack.services])));
+  const services = derived((): Record<string, unknown> => Object.fromEntries([...admitted.values()].flatMap((pack) => [...pack.services])));
 
   return {
     catalog,
     refreshCatalog,
     registerPack,
-    replacePack: (registration, origin, options) => mutateAndTell(registration.id, () => {
-      if (!registrations.has(registration.id)) throw new Error(`Pack "${registration.id}" is not registered`);
-      return registerContributions(registration, origin, backendBindingProblem, true, options);
-    }),
+    replacePack: (registration, origin, options) =>
+      mutateAndTell(registration.id, () => {
+        if (!registrations.has(registration.id)) throw new Error(`Pack "${registration.id}" is not registered`);
+        return registerContributions(registration, origin, backendBindingProblem, true, options);
+      }),
     registerContentRuntime,
     unregisterPack,
     onRegistrationChanged(listener) {
       registrationListeners.add(listener);
-      return () => { registrationListeners.delete(listener); };
+      return () => {
+        registrationListeners.delete(listener);
+      };
     },
 
     recordLoadProblem(packId, problem) {
       loadProblems.set(packId, problem);
     },
     ...createOperationClaims(),
-    loadProblem: (packId) => catalog.getSnapshot().problems.find(problem => problem.id === packId)?.message ?? loadProblems.get(packId),
+    loadProblem: (packId) => catalog.getSnapshot().problems.find((problem) => problem.id === packId)?.message ?? loadProblems.get(packId),
     clearLoadProblem(packId) {
       loadProblems.delete(packId);
     },
@@ -636,18 +700,23 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
 
     getLifecycleHooks: () => [...registrations.values()].flatMap((reg) => (reg.lifecycle ? [reg.lifecycle] : [])),
     getPackRegistration: (packId) => registrations.get(packId) ?? null,
-    projections: () => [...registrations.entries()].flatMap(([packId, pack]) =>
-      Object.entries(pack.features ?? {}).flatMap(([featureId, feature]) =>
-        Object.entries(feature.projections ?? {}).map(([name, projection]) => ({ name: `${packId}/${featureId}/${name}`, projection })))),
+    projections: () =>
+      [...registrations.entries()].flatMap(([packId, pack]) =>
+        Object.entries(pack.features ?? {}).flatMap(([featureId, feature]) =>
+          Object.entries(feature.projections ?? {}).map(([name, projection]) => ({ name: `${packId}/${featureId}/${name}`, projection })),
+        ),
+      ),
 
     packContentTargets(packIds) {
       const wanted = packIds && new Set(packIds);
       // Dependency order over every pack. A pack the app ships declares no dependencies — it is what others
       // depend on — so it sorts ahead of them, which is the order the two separate paths used to produce by
       // running one after the other
-      const ordered = packContentOrder([...origins.values()]
-        .filter((origin) => !wanted || wanted.has(origin.id))
-        .map((origin) => ({ id: origin.id, dependencies: origin.manifest?.dependencies, origin })));
+      const ordered = packContentOrder(
+        [...origins.values()]
+          .filter((origin) => !wanted || wanted.has(origin.id))
+          .map((origin) => ({ id: origin.id, dependencies: origin.manifest?.dependencies, origin })),
+      );
       return ordered.map(({ origin }) => ({
         manifest: { id: origin.id, dependencies: origin.manifest?.dependencies },
         dir: origin.dir,
@@ -657,23 +726,27 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
     ...shutdownHooks,
 
     // The SDK's lookups (PackRegistryView)
-    designation: key => tables.designations.get(key),
+    designation: (key) => tables.designations.get(key),
     stepDeclarations: catalog.steps,
     stepBindings: () => new Map(tables.steps.entries()),
-    step: key => tables.steps.get(key)?.binding,
-    steps: () => tables.steps.all().map(row => row.binding),
-    artifact: key => tables.artifacts.get(key),
+    step: (key) => tables.steps.get(key)?.binding,
+    steps: () => tables.steps.all().map((row) => row.binding),
+    artifact: (key) => tables.artifacts.get(key),
     artifacts: () => [...tables.artifacts.values()],
-    block: key => tables.blocks.get(key),
+    block: (key) => tables.blocks.get(key),
     blocks: () => [...tables.blocks.values()],
-    contentWriters: key => tables.contentWriters.get(key),
-    repository: name => tables.repositories.get(name),
-    appliers: key => tables.appliers.get(key),
+    contentWriters: (key) => tables.contentWriters.get(key),
+    repository: (name) => tables.repositories.get(name),
+    appliers: (key) => tables.appliers.get(key),
     settingsCatalog: catalog.settings,
     onCatalogChanged: catalog.onChanged,
-    surfaceDefaults: () => Object.fromEntries(catalog.surfaces()
-      .filter(surface => surface.origin !== 'source' && surface.enabled === true && surface.declaration.defaultVisible !== undefined)
-      .map(surface => [surface.featureRef, surface.declaration.defaultVisible!])),
+    surfaceDefaults: () =>
+      Object.fromEntries(
+        catalog
+          .surfaces()
+          .filter((surface) => surface.origin !== 'source' && surface.enabled === true && surface.declaration.defaultVisible !== undefined)
+          .map((surface) => [surface.featureRef, surface.declaration.defaultVisible!]),
+      ),
     help: catalog.help,
   };
 }

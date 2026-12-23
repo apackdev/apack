@@ -26,7 +26,6 @@ import { API_CHECK_BUDGET } from './api-report-packages.ts';
  * version is in `docs/archive/plans/tier-split.md`.
  */
 
-
 export interface ChainStep {
   /** The npm script, as `npm run <name>` */
   readonly name: string;
@@ -226,7 +225,10 @@ export function dependsOn(step: ChainStep, steps: readonly ChainStep[] = CHAIN_S
     const reachable = (name: string, seen = new Set<string>()): Set<string> => {
       const other = steps.find((candidate) => candidate.name === name);
       for (const next of other ? dependsOn(other, steps) : []) {
-        if (!seen.has(next)) { seen.add(next); reachable(next, seen); }
+        if (!seen.has(next)) {
+          seen.add(next);
+          reachable(next, seen);
+        }
       }
       return seen;
     };
@@ -268,8 +270,9 @@ export function conflictsOf(step: ChainStep, steps: readonly ChainStep[] = CHAIN
 }
 
 /** What the chain copies aside when a step fails: what it declares keeping, and all of its evidence */
-export const keptOnFailure = (step: ChainStep): readonly string[] =>
-  [...new Set([...(step.keepsOnFailure ?? []), ...(step.evidence ?? [])])];
+export const keptOnFailure = (step: ChainStep): readonly string[] => [
+  ...new Set([...(step.keepsOnFailure ?? []), ...(step.evidence ?? [])]),
+];
 
 /** A step with its edges worked out: what it waits for, and what it may not run beside. */
 export interface PlannedStep extends ChainStep {
@@ -366,8 +369,7 @@ const TSCONFIG_PRESETS = ['tsconfig.base.json', 'tsconfig.node.json', 'tsconfig.
  * step that walks the tree — the lint, the import rules — walks these too, and the coverage guard in
  * `chain-inputs.spec.ts` is what would notice if they did not.
  */
-const rootConfigFor = (suite: UnitSuite, half: Half): string[] =>
-  (half === 'fast' && suite.kind === 'pack' ? [] : [CONFIG_BY_HALF[half]]);
+const rootConfigFor = (suite: UnitSuite, half: Half): string[] => (half === 'fast' && suite.kind === 'pack' ? [] : [CONFIG_BY_HALF[half]]);
 
 /**
  * Every workspace, from the one definition that decides which they are (`workspace-deps.ts`, read from the
@@ -395,14 +397,36 @@ const PACKAGES = PACKAGE_DIRS;
 export const WORKSPACE_PARTS = [
   // `templates` is the CLI's scaffold: pack code the specifier rules read and the CLI's own suite renders,
   // so a change to one has to invalidate the steps that read the workspace
-  'src', 'tests', 'scripts', 'bin', 'etc', 'templates', 'index.js',
+  'src',
+  'tests',
+  'scripts',
+  'bin',
+  'etc',
+  'templates',
+  'index.js',
   // A pack's manifest, which `default-setup`'s specs import directly. Eleven workspaces have none
   // and the walk skips what is not there, so for those this adds a path and no bytes
   'apack.json',
-  'package.json', 'tsconfig.json', 'tsconfig.package.json',
+  'package.json',
+  'tsconfig.json',
+  'tsconfig.package.json',
+  // The renderer's page and what it serves beside it, and the tsconfigs a workspace has for its other programs
+  'index.html',
+  'public',
+  'tsconfig.app.json',
+  'tsconfig.node.json',
+  'tsconfig.vitest.json',
+  'tsconfig.test.json',
+  'tsconfig.build.json',
+  'tsconfig.api-extractor.json',
   // The two vitest configs from `CONFIG_BY_HALF`, which is where that naming is declared
-  ...Object.values(CONFIG_BY_HALF), 'vite.config.ts', 'vite.config.js',
-  'postcss.config.cjs', 'tailwind.config.ts', 'tsdown.config.ts', 'env.d.ts',
+  ...Object.values(CONFIG_BY_HALF),
+  'vite.config.ts',
+  'vite.config.js',
+  'postcss.config.cjs',
+  'tailwind.config.ts',
+  'tsdown.config.ts',
+  'env.d.ts',
 ];
 const workspace = (pkg: string): string[] => WORKSPACE_PARTS.map((part) => `packages/${pkg}/${part}`);
 
@@ -428,16 +452,51 @@ const EVERY_WORKSPACE = PACKAGES.flatMap(workspace);
  *
  * Build output is not in here, because a guard's subject is source. `typecheck` adds its own.
  */
-const EVERY_SOURCE = [...ROOT, ...TSCONFIG_PRESETS, ...Object.values(CONFIG_BY_HALF), ...EVERY_WORKSPACE, 'scripts', '.github/scripts', 'tests/e2e', 'tests/performance', 'tests/packs', 'tests/acceptance', 'tests/_support',
-  'tests/tsconfig.json', 'playwright.config.ts', 'types', 'electron-builder.mjs', 'build/build-metadata.ts', 'package.json',
-  '.oxlintrc.type-aware.json', 'eslint.config.ts', 'eslint-suppressions.json',
+const EVERY_SOURCE = [
+  ...ROOT,
+  ...TSCONFIG_PRESETS,
+  ...Object.values(CONFIG_BY_HALF),
+  ...EVERY_WORKSPACE,
+  'scripts',
+  '.github/scripts',
+  'tests/e2e',
+  'tests/performance',
+  'tests/packs',
+  'tests/acceptance',
+  'tests/_support',
+  'tests/tsconfig.json',
+  'playwright.config.ts',
+  'types',
+  'electron-builder.mjs',
+  'build/build-metadata.ts',
+  'package.json',
+  '.oxlintrc.type-aware.json',
+  'eslint.config.ts',
+  // How the source is written: the formatter's own settings, the indentation it takes from `.editorconfig`, and what it
+  // leaves out, which is what git ignores too. And the workflows, which are held to it as the source is
+  '.oxfmtrc.json',
+  '.editorconfig',
+  '.prettierignore',
+  '.gitignore',
+  'drive/.gitignore',
+  'packages/apack-sdk/.gitignore',
+  'packages/apack-ui/.gitignore',
+  'packages/default-setup/.gitignore',
+  'packages/renderer/.gitignore',
+  'tests/packs/bundled-ui-pack/.gitignore',
+  'tests/packs/external-pack/.gitignore',
+  '.github/workflows',
   // The drive layer's one tracked file. The driving scripts beside it are gitignored and ad-hoc, so naming
   // the directory would re-run a typecheck every time someone poked at the app
   'drive/playwright.config.ts',
-  'build/prod/verify-node-modules.mjs', 'build/prod/single-copy.mjs', 'build/prod/smoke-native.mjs',
+  'build/prod/verify-node-modules.mjs',
+  'build/prod/single-copy.mjs',
+  'build/prod/smoke-native.mjs',
   'packages/apack-cli/bin',
   'packages/server/tsup.config.ts',
-  'packages/dev-mode.js', 'packages/entry-point.mjs'];
+  'packages/dev-mode.js',
+  'packages/entry-point.mjs',
+];
 
 /**
  * `packages:ensure` builds the publishable packages, so its inputs are theirs — taken from `BUILD_UNITS`
@@ -450,7 +509,8 @@ const relative = repoRelative;
 // A unit's input inside `node_modules` (EARS' `dist`, which the CLI's and the harness's bundles inline) is left to the
 // lockfile in every step's `ROOT`, which names what the install put there: no step here writes it
 const PACKAGE_BUILD_INPUTS = [...new Set(Object.values(BUILD_UNITS).flatMap((unit) => unit.inputs.map(relative)))]
-  .filter((input) => !input.startsWith('node_modules/')).sort();
+  .filter((input) => !input.startsWith('node_modules/'))
+  .sort();
 const PACKAGE_BUILD_OUTPUTS = [...new Set(Object.values(BUILD_UNITS).flatMap((unit) => unit.outputs.map(relative)))].sort();
 
 /**
@@ -471,10 +531,12 @@ const PACKAGE_BUILD_OUTPUTS = [...new Set(Object.values(BUILD_UNITS).flatMap((un
  * than a key nobody looks at. The narrowing stops here deliberately — `dep-files.ts` records why the same
  * move over a package's `dist` is a judgement this one is not.
  */
-const PACKAGE_BUILD_READS = [...new Set([
-  ...PACKAGE_BUILD_OUTPUTS.filter(out => !out.endsWith(`/${PUBLISH_TREE}`)),
-  ...PACKAGE_BUILD_INPUTS.filter(input => input.endsWith('/package.json')),
-])].sort();
+const PACKAGE_BUILD_READS = [
+  ...new Set([
+    ...PACKAGE_BUILD_OUTPUTS.filter((out) => !out.endsWith(`/${PUBLISH_TREE}`)),
+    ...PACKAGE_BUILD_INPUTS.filter((input) => input.endsWith('/package.json')),
+  ]),
+].sort();
 
 /** What `build` writes: the app that `needsApp` steps read */
 export const APP_OUTPUTS = ['packages/renderer/dist', 'packages/server/dist', 'packages/main/dist', 'packages/preload/dist'];
@@ -489,12 +551,16 @@ export const APP_OUTPUTS = ['packages/renderer/dist', 'packages/server/dist', 'p
  * script scan in `check-test-tiers.ts`: a step can launch the app while declaring none of its outputs, which
  * no reading of the inputs can see, and that is the clause that catches it.
  */
-export const needsApp = (step: Pick<ChainStep, 'inputs'>): boolean =>
-  step.inputs.some((input) => APP_OUTPUTS.includes(input));
+export const needsApp = (step: Pick<ChainStep, 'inputs'>): boolean => step.inputs.some((input) => APP_OUTPUTS.includes(input));
 /** The Electron entry and the dev-mode switch: not inside a package, and read by anything that starts the app */
 const APP_ENTRY = ['packages/entry-point.mjs', 'packages/dev-mode.js'];
 /** The wrapper a shell-script step runs through, and the module that bounds it */
-const BOUNDED_RUNNER = ['scripts/bounded.ts', 'scripts/lib/bounded-spawn.ts', 'scripts/lib/left-running.ts', 'packages/apack-sdk/src/progress.ts'];
+const BOUNDED_RUNNER = [
+  'scripts/bounded.ts',
+  'scripts/lib/bounded-spawn.ts',
+  'scripts/lib/left-running.ts',
+  'packages/apack-sdk/src/progress.ts',
+];
 
 /**
  * What *runs* the app's builds, as against what those builds read.
@@ -512,8 +578,16 @@ const BOUNDED_RUNNER = ['scripts/bounded.ts', 'scripts/lib/bounded-spawn.ts', 's
  * `scripts/bounded.ts` wrapper a shell-script step runs under, and declaring the wrapper would re-run four
  * builds for an edit that cannot reach them.
  */
-const APP_RUNNER = ['scripts/build-runtime.ts', 'scripts/lib/runtime-build-legs.ts', 'scripts/lib/bounded-spawn.ts', 'scripts/lib/left-running.ts', 'packages/apack-sdk/src/progress.ts',
-  'scripts/lib/chain-schedule.ts', 'scripts/lib/exit-on-epipe.ts', 'scripts/lib/measure.ts'];
+const APP_RUNNER = [
+  'scripts/build-runtime.ts',
+  'scripts/lib/runtime-build-legs.ts',
+  'scripts/lib/bounded-spawn.ts',
+  'scripts/lib/left-running.ts',
+  'packages/apack-sdk/src/progress.ts',
+  'scripts/lib/chain-schedule.ts',
+  'scripts/lib/exit-on-epipe.ts',
+  'scripts/lib/measure.ts',
+];
 
 /**
  * What every vitest config loads into every test file, whichever suite it belongs to.
@@ -530,11 +604,13 @@ const APP_RUNNER = ['scripts/build-runtime.ts', 'scripts/lib/runtime-build-legs.
  * `suite-reads.spec.ts` holds every suite to covering them. `suite-timeouts.spec.ts` asks the other half,
  * that each config loads them at all, so between the three a config and its cache key cannot disagree.
  */
-export const SUITE_SETUP_FILES = ['packages/apack-testing/src/vitest-exit-with-parent.ts',
+export const SUITE_SETUP_FILES = [
+  'packages/apack-testing/src/vitest-exit-with-parent.ts',
   'packages/apack-testing/src/vitest-progress-guard.ts',
   'packages/apack-testing/src/vitest-git-config.ts',
   // Not a setup file itself: the guard's module for what a file left running, which fails files as the guard does
-  'packages/apack-testing/src/leftover-processes.ts'];
+  'packages/apack-testing/src/leftover-processes.ts',
+];
 
 /**
  * What *runs* a unit suite, as against what the suite reads — and an input to every project all the same.
@@ -550,13 +626,26 @@ export const SUITE_SETUP_FILES = ['packages/apack-testing/src/vitest-exit-with-p
  * **Every project declares them, not only the pool step.** Declared on the step alone, a runner edit makes
  * the step stale, it runs, finds every project fresh, and stamps green having tested nothing.
  */
-const SOURCE_RUNNER = ['scripts/with-source.mjs', 'packages/apack-host/src/build/node-options.js',
-  'packages/apack-host/src/build/node-options.d.ts'];
-const SUITE_RUNNER = ['scripts/test-unit-pool.ts', 'scripts/lib/unit-pool.ts', 'scripts/lib/unit-suites.ts',
-  'scripts/lib/exit-on-epipe.ts', ...SOURCE_RUNNER, 'scripts/lib/spec-durations.ts',
-  'scripts/lib/spec-durations-reporter.ts', 'scripts/lib/over-budget.ts', 'scripts/lib/test-timeouts.ts',
-  'scripts/lib/spec-halves.ts', 'scripts/lib/chain-only.ts',
-  ...SUITE_SETUP_FILES, ...BOUNDED_RUNNER];
+const SOURCE_RUNNER = [
+  'scripts/with-source.mjs',
+  'packages/apack-host/src/build/node-options.js',
+  'packages/apack-host/src/build/node-options.d.ts',
+];
+const SUITE_RUNNER = [
+  'scripts/test-unit-pool.ts',
+  'scripts/lib/unit-pool.ts',
+  'scripts/lib/unit-suites.ts',
+  'scripts/lib/exit-on-epipe.ts',
+  ...SOURCE_RUNNER,
+  'scripts/lib/spec-durations.ts',
+  'scripts/lib/spec-durations-reporter.ts',
+  'scripts/lib/over-budget.ts',
+  'scripts/lib/test-timeouts.ts',
+  'scripts/lib/spec-halves.ts',
+  'scripts/lib/chain-only.ts',
+  ...SUITE_SETUP_FILES,
+  ...BOUNDED_RUNNER,
+];
 /**
  * What `build:default-setup` writes. `src/__generated__` is under the `src` it also reads, so it has to be declared:
  * `fingerprintUnit` excludes a unit's own output from its own fingerprint, and that is what stops the step
@@ -573,7 +662,10 @@ export const PACK_OUTPUTS = ['packages/default-setup/dist', 'packages/default-se
  */
 const PACK_DIR = 'packages/default-setup';
 // Dot files are left out as `inputFiles` leaves them out of every directory it walks: editor and OS droppings
-const PACK_SOURCES = fs.readdirSync(path.join(REPO_ROOT, PACK_DIR)).filter((name) => !name.startsWith('.') && isPackInputPath(name)).sort()
+const PACK_SOURCES = fs
+  .readdirSync(path.join(REPO_ROOT, PACK_DIR))
+  .filter((name) => !name.startsWith('.') && isPackInputPath(name))
+  .sort()
   .map((name) => `${PACK_DIR}/${name}`);
 
 /**
@@ -595,25 +687,30 @@ const PACK_SOURCES = fs.readdirSync(path.join(REPO_ROOT, PACK_DIR)).filter((name
  */
 const PACK_BUILD_MANIFEST = ['package.json'];
 
-const PACK_DERIVED_READS = [...new Set([
-  ...ROOT,
-  ...TSCONFIG_PRESETS,
-  ...PACK_BUILD_MANIFEST,
-  ...PACK_SOURCES,
-  'packages/default-setup/tsconfig.json',
-  'packages/default-setup/etc',
-  // The pack compiler records raw workspace source hashes in `build-inputs.json`, including comments and types
-  // stripped by esbuild when bundling `@apackdev/cli`. Including compiler and pack workspace sources here keeps
-  // `build:default-setup` from staying cached with a stale `build-inputs.json` that fails `test:external-pack:fork`.
-  ...[...new Set(['apack-host', ...workspaceDeps('apack-host'), ...workspaceDeps('apack-cli'), ...workspaceDeps('default-setup')])].flatMap(dependencySource),
-  ...PACKAGE_BUILD_READS,
-])];
+const PACK_DERIVED_READS = [
+  ...new Set([
+    ...ROOT,
+    ...TSCONFIG_PRESETS,
+    ...PACK_BUILD_MANIFEST,
+    ...PACK_SOURCES,
+    'packages/default-setup/tsconfig.json',
+    'packages/default-setup/etc',
+    // The pack compiler records raw workspace source hashes in `build-inputs.json`, including comments and types
+    // stripped by esbuild when bundling `@apackdev/cli`. Including compiler and pack workspace sources here keeps
+    // `build:default-setup` from staying cached with a stale `build-inputs.json` that fails `test:external-pack:fork`.
+    ...[
+      ...new Set(['apack-host', ...workspaceDeps('apack-host'), ...workspaceDeps('apack-cli'), ...workspaceDeps('default-setup')]),
+    ].flatMap(dependencySource),
+    ...PACKAGE_BUILD_READS,
+  ]),
+];
 
 /**
  * What building the fixture packs writes, derived from the fixtures themselves. These sit *inside*
  * `tests/packs`, which the same step declares as an input, for the same reason as above.
  */
-const FIXTURE_PACKS = fs.readdirSync(path.join(REPO_ROOT, 'tests', 'packs'), { withFileTypes: true })
+const FIXTURE_PACKS = fs
+  .readdirSync(path.join(REPO_ROOT, 'tests', 'packs'), { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(REPO_ROOT, 'tests', 'packs', entry.name, 'apack.json')))
   .map((entry) => entry.name)
   .sort();
@@ -653,7 +750,10 @@ const FIXTURE_TEST_OUTPUT = FIXTURE_PACKS.flatMap((name) => [`tests/packs/${name
  * `repo` says the suite holds a guard whose subject is the whole tree, so its inputs are the whole tree.
  * Without it the pool skips the project while the thing it checks moves — see `EVERY_SOURCE`.
  */
-export const SUITE_READS: Record<string, { packages?: true; pack?: true; repo?: true; inputs?: readonly string[]; integrationInputs?: readonly string[] }> = {
+export const SUITE_READS: Record<
+  string,
+  { packages?: true; pack?: true; repo?: true; inputs?: readonly string[]; integrationInputs?: readonly string[] }
+> = {
   // `pretest: ensure-packages-built`, `@apackdev/testing`'s bundle, and its own compiled content under `dist/`
   'default-setup': { packages: true, pack: true },
   // `pretest: ensure-packages-built`; it packs and installs the published packages, and `dependency-runtime`
@@ -678,7 +778,6 @@ export const SUITE_READS: Record<string, { packages?: true; pack?: true; repo?: 
   // `pretest: ensure-packages-built`; it npm-packs the built packages into a consumer and compiles it
   'internal-publish-checks': { packages: true },
 };
-
 
 /**
  * The files a chain step is declared in — the two tables, as one list, repo-relative.
@@ -727,14 +826,12 @@ export function suiteInputs(suite: UnitSuite, half: Half): string[] {
     // A suite's half runs under one root config, so which projects that config pools is an input to it
     ...rootConfigFor(suite, half),
     // The native pool's Docker scratch policy is part of both the outer and per-project verdict.
-    ...(half === 'native'
-      ? ['scripts/linux-runner.ts', 'scripts/lib/linux-native-scratch.ts', 'scripts/linux/Dockerfile']
-      : []),
+    ...(half === 'native' ? ['scripts/linux-runner.ts', 'scripts/lib/linux-native-scratch.ts', 'scripts/linux/Dockerfile'] : []),
     ...SUITE_RUNNER,
     ...suiteWorkspace(suite.dir),
     ...workspaceDeps(suite.dir).flatMap(dependencySource),
     ...(reads.inputs ?? []),
-    ...(half !== 'fast' ? reads.integrationInputs ?? [] : []),
+    ...(half !== 'fast' ? (reads.integrationInputs ?? []) : []),
     ...(reads.packages ? PACKAGE_BUILD_READS : []),
     ...(reads.pack ? PACK_OUTPUTS : []),
     ...(reads.repo ? EVERY_SOURCE : []),
@@ -810,13 +907,21 @@ function inputsForSuites(suites: readonly UnitSuite[], half: Half): Pick<ChainSt
  * `dep-files.spec.ts` checks each leg's declaration against what the compiler reported reading, which is
  * the half that would catch a scope narrower than the truth.
  */
-const legInputs = (leg: Leg): string[] => [...new Set(scopeOf(leg) === 'repo'
-  ? [...EVERY_SOURCE, ...PACKAGE_BUILD_READS]
-  : [...ROOT, ...TSCONFIG_PRESETS,
-    ...(leg.alsoReads ?? []),
-    ...(scopeOf(leg) as readonly string[]).flatMap(suiteWorkspace),
-    ...(scopeOf(leg) as readonly string[]).flatMap((dir) => workspaceDeps(dir)).flatMap(dependencySource),
-    ...PACKAGE_BUILD_READS])].sort();
+const legInputs = (leg: Leg): string[] =>
+  [
+    ...new Set(
+      scopeOf(leg) === 'repo'
+        ? [...EVERY_SOURCE, ...PACKAGE_BUILD_READS]
+        : [
+            ...ROOT,
+            ...TSCONFIG_PRESETS,
+            ...(leg.alsoReads ?? []),
+            ...(scopeOf(leg) as readonly string[]).flatMap(suiteWorkspace),
+            ...(scopeOf(leg) as readonly string[]).flatMap((dir) => workspaceDeps(dir)).flatMap(dependencySource),
+            ...PACKAGE_BUILD_READS,
+          ],
+    ),
+  ].sort();
 
 /**
  * One step per typecheck leg, which is what makes the chain's scheduler the only one.
@@ -831,19 +936,17 @@ const legInputs = (leg: Leg): string[] => [...new Set(scopeOf(leg) === 'repo'
  * Measured 2026-10-01 under `chain --all`: the medians are within a second either way, since the chain is
  * core-bound, but the spread is 0.7s against 18s with two schedulers competing.
  */
-const TYPECHECK_STEPS: readonly ChainStep[] = TYPECHECK_LEGS
-  .filter((leg) => leg.name !== 'packages:ensure')
-  .map((leg) => ({
-    name: leg.name,
-    // Declared beside the legs (`LEG_BUDGET`), so the runner and this copy of the same steps cannot
-    // disagree about it
-    budget: LEG_BUDGET,
-    inputs: legInputs(leg),
-    // A leg reading every source tree reads around the fixture packs' build output for the same reason
-    // the single step did: `tsc -p tests` compiles `e2e/**` only and `check:specifiers` filters
-    // `__generated__` itself, so hashing it would tie the leg to a build it does not depend on.
-    ...(scopeOf(leg) === 'repo' ? { excludes: [...FIXTURE_OUTPUTS, ...FIXTURE_TEST_OUTPUT] } : {}),
-  }));
+const TYPECHECK_STEPS: readonly ChainStep[] = TYPECHECK_LEGS.filter((leg) => leg.name !== 'packages:ensure').map((leg) => ({
+  name: leg.name,
+  // Declared beside the legs (`LEG_BUDGET`), so the runner and this copy of the same steps cannot
+  // disagree about it
+  budget: LEG_BUDGET,
+  inputs: legInputs(leg),
+  // A leg reading every source tree reads around the fixture packs' build output for the same reason
+  // the single step did: `tsc -p tests` compiles `e2e/**` only and `check:specifiers` filters
+  // `__generated__` itself, so hashing it would tie the leg to a build it does not depend on.
+  ...(scopeOf(leg) === 'repo' ? { excludes: [...FIXTURE_OUTPUTS, ...FIXTURE_TEST_OUTPUT] } : {}),
+}));
 
 /**
  * Which step runs a pool, for the caller that has a pool and needs the step.
@@ -855,7 +958,7 @@ const TYPECHECK_STEPS: readonly ChainStep[] = TYPECHECK_LEGS
  * be renamed alone.
  */
 export const poolStepName = (pool: 'host' | 'pack' | 'integration' | 'native'): string =>
-  (pool === 'integration' || pool === 'native' ? `test:${pool}` : `test:unit:${pool}`);
+  pool === 'integration' || pool === 'native' ? `test:${pool}` : `test:unit:${pool}`;
 
 const POOL_STEPS: readonly ChainStep[] = (['host', 'pack'] as const).map((kind) => {
   const suites = UNIT_SUITES.filter((suite) => suite.kind === kind);
@@ -869,7 +972,6 @@ const POOL_STEPS: readonly ChainStep[] = (['host', 'pack'] as const).map((kind) 
   };
 });
 
-
 export const CHAIN_STEPS: readonly ChainStep[] = [
   // Takes the package build lock, so it cannot share a lane with anything else that builds
   // This step has an inner cache too — `ensurePackagesBuilt()` consults the build stamps — and one input the
@@ -882,10 +984,15 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
   // its inputs had not moved — while `packagesBuiltOrRefuse()` refused, because the stamps are what it reads,
   // and every step that guards on the built packages would fail at collection. The step's own check is
   // content-addressed and returns in ~0.3s warm, so a chain-level cache on top buys nothing.
-  { name: 'packages:ensure', budget: 'suite',
-    neverCachedBecause: 'what it guarantees is recorded in stamps of its own, which this fingerprint cannot '
+  {
+    name: 'packages:ensure',
+    budget: 'suite',
+    neverCachedBecause:
+      'what it guarantees is recorded in stamps of its own, which this fingerprint cannot '
       + 'see; its check is ~0.3s warm, so a cache on top only adds a record that can disagree',
-    inputs: [...PACKAGE_BUILD_INPUTS, 'scripts/ensure-packages-built.ts'], outputs: PACKAGE_BUILD_OUTPUTS },
+    inputs: [...PACKAGE_BUILD_INPUTS, 'scripts/ensure-packages-built.ts'],
+    outputs: PACKAGE_BUILD_OUTPUTS,
+  },
   // publint and attw over the five trees npm publishes, at seconds of cost, so a chain step rather than a
   // check left to the publish workflow.
   //
@@ -908,7 +1015,9 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
    */
   // `suite` because it fans out — three extractions at once (`scripts/api-check.ts`) — which is the kind of
   // work that rung names. `chain-graph.spec.ts` holds every step to the rung its work implies
-  { name: 'api:check', budget: API_CHECK_BUDGET,
+  {
+    name: 'api:check',
+    budget: API_CHECK_BUDGET,
     // The three packages it reports on, and nothing else that was built: not the CLI and testing bundles it
     // never opens, nor the `publish/` trees, which are a staged copy of the same declarations.
     //
@@ -919,37 +1028,62 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
     // `component-contracts.ts` writes every `.component.md` and `api-entries.ts` decides which entries get a
     // report at all, so each is a module whose edit moves a report while the script that imports it does not.
     // The closure check in `chain-inputs.spec.ts` is what found them and what keeps the next one from hiding
-    inputs: [...ROOT, ...TSCONFIG_PRESETS,
-      'packages/apack-sdk/dist', 'packages/apack-ui/dist',
-      'packages/apack-sdk/package.json', 'packages/apack-ui/package.json',
-      'scripts/api-check.ts', 'scripts/lib/api-report-packages.ts', 'scripts/lib/exit-on-epipe.ts',
+    inputs: [
+      ...ROOT,
+      ...TSCONFIG_PRESETS,
+      'packages/apack-sdk/dist',
+      'packages/apack-ui/dist',
+      'packages/apack-sdk/package.json',
+      'packages/apack-ui/package.json',
+      'scripts/api-check.ts',
+      'scripts/lib/api-report-packages.ts',
+      'scripts/lib/exit-on-epipe.ts',
       // `bounded-spawn` is how this runs the three extractions
-      'scripts/lib/bounded-spawn.ts', 'scripts/lib/left-running.ts', 'packages/apack-sdk/src/progress.ts',
-      'scripts/api-reports.ts', 'scripts/component-contracts.ts', 'scripts/lib/api-entries.ts',
-      'packages/apack-sdk/etc', 'packages/apack-ui/etc',
+      'scripts/lib/bounded-spawn.ts',
+      'scripts/lib/left-running.ts',
+      'packages/apack-sdk/src/progress.ts',
+      'scripts/api-reports.ts',
+      'scripts/component-contracts.ts',
+      'scripts/lib/api-entries.ts',
+      'packages/apack-sdk/etc',
+      'packages/apack-ui/etc',
       'packages/apack-sdk/tsconfig.api-extractor.json',
-      'packages/apack-ui/tsconfig.package.json'],
+      'packages/apack-ui/tsconfig.package.json',
+    ],
     // A report is a function of the declarations a package built. The compiled output beside them is what
     // `declaration: true` emits past them, and no report has ever read one
-    excludeSuffixes: ['.js', '.mjs', '.cjs', '.js.map', '.mjs.map', '.cjs.map', '.css', '.css.map'] },
+    excludeSuffixes: ['.js', '.mjs', '.cjs', '.js.map', '.mjs.map', '.cjs.map', '.css', '.css.map'],
+  },
   // Nothing it runs writes into a tree another step reads, so it takes no mutex: `scripts/packages-check.ts`
   // packs each tarball `attw` wants into a temp directory outside the repository, where `attw --pack` packed
   // it inside the tree it was checking, which conflicted with every other step reading those trees.
-  { name: 'packages:check', budget: 'quick',
+  {
+    name: 'packages:check',
+    budget: 'quick',
     // Its own script and what that reaches, as `api:check` declares its own: `packages-check-plan.ts` decides
     // which tool is asked of which tree, and `published-manifest.ts` is where `packTree` lives — so an edit to
     // either moves what this step checks while a fingerprint over the trees alone would read fresh. The two
     // modules beside it are that module's own imports, which the closure check in `chain-inputs.spec.ts`
     // follows: over-declaring costs a cache hit, under-declaring is silent
-    inputs: [...ROOT, ...PACKAGE_BUILD_OUTPUTS,
-      'scripts/packages-check.ts', 'scripts/lib/packages-check-plan.ts', 'scripts/lib/exit-on-epipe.ts',
+    inputs: [
+      ...ROOT,
+      ...PACKAGE_BUILD_OUTPUTS,
+      'scripts/packages-check.ts',
+      'scripts/lib/packages-check-plan.ts',
+      'scripts/lib/exit-on-epipe.ts',
       'packages/apack-host/src/build/published-manifest.ts',
       'packages/apack-host/src/build/source-resolution.ts',
-      'packages/apack-host/src/build/node-options.js', 'packages/apack-host/src/build/node-options.d.ts',
-      'packages/apack-host/src/replace-dir.ts'] },
+      'packages/apack-host/src/build/node-options.js',
+      'packages/apack-host/src/build/node-options.d.ts',
+      'packages/apack-host/src/replace-dir.ts',
+    ],
+  },
   // Build the built-in pack before build:runtime reads its outputs.
   // Includes cold compiler capture, codegen, all bundles and final source/input verification.
-  { name: 'build:default-setup', budget: 'suite', outputs: PACK_OUTPUTS,
+  {
+    name: 'build:default-setup',
+    budget: 'suite',
+    outputs: PACK_OUTPUTS,
     // The pack's whole authored tree, tests included: `apack pack build` records all of it (`PACK_SOURCES`)
     //
     // The CLI's sources reach here through `PACKAGE_BUILD_OUTPUTS`, since an edit to them makes the
@@ -959,11 +1093,11 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
     // `etc` is the committed facade report, which the build reads to warn when the bundle it has just
     // produced has outgrown it. A read is a read, so a hand-edited report invalidates this step, even though
     // what it buys here is a warning rather than a verdict — `facade:check` below is the step that fails
-    inputs: PACK_DERIVED_READS },
+    inputs: PACK_DERIVED_READS,
+  },
   // Compare the committed report with a verified current build; never regenerate shared inputs here.
   // Source/dependency freshness uses the build's recorded context, not this inspecting command's compiler.
-  { name: 'facade:check', budget: 'quick',
-    inputs: [...PACK_DERIVED_READS, ...PACK_OUTPUTS] },
+  { name: 'facade:check', budget: 'quick', inputs: [...PACK_DERIVED_READS, ...PACK_OUTPUTS] },
   // The fixture packs depend on default-setup, so they need its snapshot from build:default-setup
   //
   // The third place in this chain with a cache inside a cached step, and the one that is benign: `apack
@@ -974,17 +1108,38 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
   // condition to re-check: were this step's work ever to become `apack pack build` alone, or were that skip to
   // grow to cover the typecheck or the specs, it would be stale for a reason its inner layer cannot see, so
   // it would run, skip everything and stamp green.
-  { name: 'test:external-pack:contract', budget: 'suite', outputs: FIXTURE_OUTPUTS,
+  {
+    name: 'test:external-pack:contract',
+    budget: 'suite',
+    outputs: FIXTURE_OUTPUTS,
     // It declares `tests/packs` for the pack sources; the Playwright output under each pack is written
     // by `:app`, changes every run, and is read by nothing
     excludes: FIXTURE_TEST_OUTPUT,
-    inputs: [...ROOT, ...PACK_BUILD_MANIFEST, ...BOUNDED_RUNNER, 'tests/packs', 'tests/acceptance/external-pack/test-external-pack-contract.sh',
-      'tests/acceptance/external-pack/support.sh', ...PACKAGE_BUILD_READS, ...PACK_OUTPUTS] },
+    inputs: [
+      ...ROOT,
+      ...PACK_BUILD_MANIFEST,
+      ...BOUNDED_RUNNER,
+      'tests/packs',
+      'tests/acceptance/external-pack/test-external-pack-contract.sh',
+      'tests/acceptance/external-pack/support.sh',
+      ...PACKAGE_BUILD_READS,
+      ...PACK_OUTPUTS,
+    ],
+  },
   // A full shipped-pack fork is a separate producer, not work charged to the fixture contract suite. Its build,
   // archive and housekeeping phases take shares of this step's bound (`DEFAULT_FORK_BUDGET_MS`).
-  { name: 'test:external-pack:fork', budget: 'scenario', outputs: [DEFAULT_FORK_OUTPUT],
-    inputs: [...PACK_DERIVED_READS, ...BOUNDED_RUNNER, 'tests/acceptance/external-pack/prepare-default-pack-fork.ts',
-      ...['apack-host', ...workspaceDeps('apack-host')].flatMap(dependencySource), ...PACK_OUTPUTS] },
+  {
+    name: 'test:external-pack:fork',
+    budget: 'scenario',
+    outputs: [DEFAULT_FORK_OUTPUT],
+    inputs: [
+      ...PACK_DERIVED_READS,
+      ...BOUNDED_RUNNER,
+      'tests/acceptance/external-pack/prepare-default-pack-fork.ts',
+      ...['apack-host', ...workspaceDeps('apack-host')].flatMap(dependencySource),
+      ...PACK_OUTPUTS,
+    ],
+  },
   // The widest inputs in the table, and honestly so: it compiles every workspace, the scripts and the
   // tests, and lints them. A change anywhere in the repo's TypeScript is a change to what it checks.
   ...TYPECHECK_STEPS,
@@ -993,38 +1148,76 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
   // never the app — which is why they can run before `build` rather than behind it.
   // Needs `build:default-setup` and not just `packages:ensure`, because `dependency-runtime` builds a pack that depends
   // on default-setup and so reads its `dist`. Table order promises nothing (`orderedSteps`), so the edge is declared.
-  { name: 'test:integration', budget: 'acceptance', expensive: true,
+  {
+    name: 'test:integration',
+    budget: 'acceptance',
+    expensive: true,
     // It keeps a cache of its own, like the two unit pools, so `--all` has to reach inside it
     forceArgs: ['--all'],
-    ...inputsForSuites(INTEGRATION_SUITES, 'integration') },
+    ...inputsForSuites(INTEGRATION_SUITES, 'integration'),
+  },
   // Native runtime and live-watcher scenarios, beside integration rather than inside it: same reads, and a
   // run of its own so it can be scheduled, selected and sharded apart from the ordinary integration specs.
-  { name: 'test:native', budget: 'acceptance', linuxOnMac: true, expensive: true,
+  {
+    name: 'test:native',
+    budget: 'acceptance',
+    linuxOnMac: true,
+    expensive: true,
     forceArgs: ['--all'],
-    ...inputsForSuites(NATIVE_SUITES, 'native') },
+    ...inputsForSuites(NATIVE_SUITES, 'native'),
+  },
   // build:default-setup owns pack outputs; build:runtime only builds the four app workspaces.
   // **No pack's `src` here, and that is a property of the build rather than an omission.** Nothing compiles a
   // pack into the app: a pack's backend is loaded at run time from its own `dist/runtime/index.cjs` and its
   // frontend fetched over `pack://`, so what this reads of a pack is `PACK_OUTPUTS` — its `dist`, which holds
   // both bundles. A pack source edit reaches this step through `build:default-setup`. `check:tiers` and the
   // app build's own header keep an app bundle from tracing into a pack's `src`
-  { name: 'build:runtime', budget: 'suite', outputs: APP_OUTPUTS,
-    inputs: [...ROOT, ...TSCONFIG_PRESETS, ...APP_RUNNER, ...['renderer', 'server', 'main', 'preload', 'apack-host', 'apack-pack-format'].flatMap(workspace),
-      'packages/server/tsup.config.ts', 'build/build-metadata.ts', 'package.json', ...APP_ENTRY,
-      ...PACKAGE_BUILD_READS, ...PACK_OUTPUTS] },
+  {
+    name: 'build:runtime',
+    budget: 'suite',
+    outputs: APP_OUTPUTS,
+    inputs: [
+      ...ROOT,
+      ...TSCONFIG_PRESETS,
+      ...APP_RUNNER,
+      ...['renderer', 'server', 'main', 'preload', 'apack-host', 'apack-pack-format'].flatMap(workspace),
+      'packages/server/tsup.config.ts',
+      'build/build-metadata.ts',
+      'package.json',
+      ...APP_ENTRY,
+      ...PACKAGE_BUILD_READS,
+      ...PACK_OUTPUTS,
+    ],
+  },
   // App checks load the shipped pack separately at runtime. Its bytes can change while every
   // app workspace bundle stays identical, so their cache keys must include PACK_OUTPUTS too.
   // Each fixture pack's Playwright suite on one worker per three cores, with the default-fork lifecycle
   // beside them where there are cores for it.
-  { name: 'test:external-pack:app', budget: 'scenario', expensive: true,
+  {
+    name: 'test:external-pack:app',
+    budget: 'scenario',
+    expensive: true,
     // Its own Playwright output, rewritten every run
     excludes: FIXTURE_TEST_OUTPUT,
     // PACKAGE_BUILD_OUTPUTS because the fixture it drives *is* one: `@apackdev/testing` resolves to its
     // built bundle, which launches Electron, finds the window and bypasses onboarding. Reached by package
     // name rather than by path, so nothing that reads a step's text can see the edge
     keepsOnFailure: FIXTURE_TEST_OUTPUT,
-    inputs: [...ROOT, ...BOUNDED_RUNNER, 'tests/packs', 'tests/acceptance/external-pack/test-external-pack-app.sh',
-      'tests/acceptance/external-pack/test-default-pack-fork.ts', 'tests/acceptance/external-pack/prepare-default-pack-fork.ts', DEFAULT_FORK_OUTPUT, 'tests/acceptance/external-pack/support.sh', 'playwright.config.ts', ...PACKAGE_BUILD_READS, ...APP_OUTPUTS, ...PACK_OUTPUTS] },
+    inputs: [
+      ...ROOT,
+      ...BOUNDED_RUNNER,
+      'tests/packs',
+      'tests/acceptance/external-pack/test-external-pack-app.sh',
+      'tests/acceptance/external-pack/test-default-pack-fork.ts',
+      'tests/acceptance/external-pack/prepare-default-pack-fork.ts',
+      DEFAULT_FORK_OUTPUT,
+      'tests/acceptance/external-pack/support.sh',
+      'playwright.config.ts',
+      ...PACKAGE_BUILD_READS,
+      ...APP_OUTPUTS,
+      ...PACK_OUTPUTS,
+    ],
+  },
   // Never cached: it drives real Electron with real timing and is the likeliest step to be flaky, and a
   // flaky pass cached green hides an intermittent failure indefinitely. 28s is cheap enough to always pay.
   // It declares what it writes although it is never cached and so never reads a stamp: the guard that a
@@ -1047,25 +1240,48 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
   // declared — so an unchanged stamp means the same app, and running it again asks a question already
   // answered. Uncached it put the warm chain back to 5.6s from 0.9s, which is most of what taking the
   // suite off the gate bought.
-  { name: 'test:smoke', budget: 'suite',
+  {
+    name: 'test:smoke',
+    budget: 'suite',
     // The fixture writes the app's stdout and stderr here (`app-<workerIndex>.log`), which is the only
     // account of why an app did not start or did not close. Playwright clears the directory on the way in,
     // so the next run would take it
     evidence: ['.apack/tests/results'],
-    inputs: [...ROOT, 'tests/e2e/smoke', 'playwright.config.ts',
-      ...SOURCE_RUNNER, ...APP_ENTRY, ...PACKAGE_BUILD_READS, ...APP_OUTPUTS, ...PACK_OUTPUTS] },
+    inputs: [
+      ...ROOT,
+      'tests/e2e/smoke',
+      'playwright.config.ts',
+      ...SOURCE_RUNNER,
+      ...APP_ENTRY,
+      ...PACKAGE_BUILD_READS,
+      ...APP_OUTPUTS,
+      ...PACK_OUTPUTS,
+    ],
+  },
   // The rest of the E2E suite, a gate like the others. A spec nothing runs breaks unseen when the app changes under
   // it, and a broken one is a broken promise about the app whether or not it was written to drive it; about 1.5
   // minutes of the chain, after `test:smoke`. Never cached, so a flaky pass is never what a later run reads.
-  { name: 'test:e2e', budget: 'suite',
+  {
+    name: 'test:e2e',
+    budget: 'suite',
     neverCachedBecause: 'it drives real Electron, and a flaky pass cached green hides an intermittent failure',
     evidence: ['.apack/tests/results'],
     // The published trees, because the fixture every spec imports resolves `@apackdev/testing`'s built bundle
     // from one of them — and `packages:check` packs a tarball inside those trees and recreates them, which a
     // reader must not observe. Declaring them is what makes that a mutex instead of a scheduling accident;
     // the step is never cached, so it buys the ordering and costs no precision
-    inputs: [...ROOT, 'tests/e2e', 'tests/_support', 'playwright.config.ts', ...SOURCE_RUNNER, ...APP_ENTRY,
-      ...PACKAGE_BUILD_READS, ...APP_OUTPUTS, ...PACK_OUTPUTS] },
+    inputs: [
+      ...ROOT,
+      'tests/e2e',
+      'tests/_support',
+      'playwright.config.ts',
+      ...SOURCE_RUNNER,
+      ...APP_ENTRY,
+      ...PACKAGE_BUILD_READS,
+      ...APP_OUTPUTS,
+      ...PACK_OUTPUTS,
+    ],
+  },
   /**
    * Two steps, split at the app boundary: only the last of the check's nine phases launches one.
    *
@@ -1077,12 +1293,33 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
    * Neither half deletes that dir: it is the author half's declared output, and a step whose output is gone
    * reads as never-built. The author half clears the previous run's at its start.
    */
-  { name: 'test:packaged-authoring:author', budget: 'scenario',
+  {
+    name: 'test:packaged-authoring:author',
+    budget: 'scenario',
     outputs: ['.apack/tests/authoring-handoff', '.apack/tests/authoring-handoff/work-ready', '.apack/tests/authoring-handoff/archive'],
     // APACK_HOST selects default-setup's built snapshot for the external pack's dependency.
-    inputs: [...ROOT, ...BOUNDED_RUNNER, 'tests/acceptance/packaged-authoring/test-packaged-authoring-author.sh',
-      'tests/acceptance/packaged-authoring/support.sh', ...PACKAGE_BUILD_READS, ...PACK_OUTPUTS] },
-  { name: 'test:packaged-authoring:app', budget: 'suite', expensive: true,
-    inputs: [...ROOT, ...BOUNDED_RUNNER, 'tests/acceptance/packaged-authoring/test-packaged-authoring-app.sh',
-      'tests/acceptance/packaged-authoring/support.sh', '.apack/tests/authoring-handoff', ...PACKAGE_BUILD_READS, ...APP_OUTPUTS, ...PACK_OUTPUTS] },
+    inputs: [
+      ...ROOT,
+      ...BOUNDED_RUNNER,
+      'tests/acceptance/packaged-authoring/test-packaged-authoring-author.sh',
+      'tests/acceptance/packaged-authoring/support.sh',
+      ...PACKAGE_BUILD_READS,
+      ...PACK_OUTPUTS,
+    ],
+  },
+  {
+    name: 'test:packaged-authoring:app',
+    budget: 'suite',
+    expensive: true,
+    inputs: [
+      ...ROOT,
+      ...BOUNDED_RUNNER,
+      'tests/acceptance/packaged-authoring/test-packaged-authoring-app.sh',
+      'tests/acceptance/packaged-authoring/support.sh',
+      '.apack/tests/authoring-handoff',
+      ...PACKAGE_BUILD_READS,
+      ...APP_OUTPUTS,
+      ...PACK_OUTPUTS,
+    ],
+  },
 ];

@@ -15,11 +15,7 @@
             @click="handlePress"
             @contextmenu.prevent="handleContextMenu"
           >
-            <img
-              :src="imageSrc"
-              alt=""
-              class="max-w-[90vw] max-h-[90vh] min-w-[120px] min-h-[120px] object-contain rounded-lg"
-            />
+            <img :src="imageSrc" alt="" class="max-w-[90vw] max-h-[90vh] min-w-[120px] min-h-[120px] object-contain rounded-lg" />
           </button>
 
           <button type="button" class="lightbox-close" aria-label="Close image preview" @click="isOpen = false">
@@ -43,60 +39,56 @@
             role="menuitem"
             class="w-full flex items-center gap-2 text-left px-3 py-1.5 text-sm hover:bg-neutral-700 transition-colors"
             :class="item.class"
-            @click="item.action(); showMenu = false"
+            @click="
+              item.action();
+              showMenu = false;
+            "
           >
             <component :is="item.icon" :size="14" class="shrink-0" :class="item.iconClass || 'text-neutral-500'" />
             {{ item.label }}
           </button>
         </div>
-
       </DialogContent>
     </DialogPortal>
   </DialogRoot>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import {
-  DialogRoot,
-  DialogPortal,
-  DialogOverlay,
-  DialogContent,
-  DialogTitle,
-} from 'reka-ui'
-import { X, Copy, Download, ExternalLink } from 'lucide-vue-next'
-import { useContextMenu, type MenuItem } from '../composables/useContextMenu.ts'
+import { computed } from 'vue';
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui';
+import { X, Copy, Download, ExternalLink } from 'lucide-vue-next';
+import { useContextMenu, type MenuItem } from '../composables/useContextMenu.ts';
 
 const props = defineProps<{
-  modelValue: boolean
-  imageSrc: string
-}>()
+  modelValue: boolean;
+  imageSrc: string;
+}>();
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: boolean): void
-}>()
+  (e: 'update:modelValue', value: boolean): void;
+}>();
 
 const isOpen = computed({
   get: () => props.modelValue,
-  set: (value) => emit('update:modelValue', value)
-})
+  set: (value) => emit('update:modelValue', value),
+});
 
-const { showMenu, menuRef, menuPos, open } = useContextMenu()
+const { showMenu, menuRef, menuPos, open } = useContextMenu();
 
 function handleContextMenu(e: MouseEvent) {
-  open(e, contextMenuItems.value.length)
+  open(e, contextMenuItems.value.length);
 }
 
 // The keyboard's way to the menu a right click opens. A click with the mouse, which counts its presses, does nothing
 function handlePress(e: MouseEvent) {
-  if (e.detail > 0) return
-  const { left, top, width, height } = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  handleContextMenu(new MouseEvent('contextmenu', { clientX: left + width / 2, clientY: top + height / 2 }))
+  if (e.detail > 0) return;
+  const { left, top, width, height } = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  handleContextMenu(new MouseEvent('contextmenu', { clientX: left + width / 2, clientY: top + height / 2 }));
 }
 
 function onInteractOutside(event: Event) {
   if (showMenu.value) {
-    event.preventDefault()
+    event.preventDefault();
   }
 }
 
@@ -107,28 +99,26 @@ const contextMenuItems = computed<MenuItem[]>(() => [
     class: 'text-neutral-200',
     action: async () => {
       try {
-        const response = await fetch(props.imageSrc)
-        const blob = await response.blob()
-        await navigator.clipboard.write([
-          new ClipboardItem({ [blob.type]: blob })
-        ])
+        const response = await fetch(props.imageSrc);
+        const blob = await response.blob();
+        await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
       } catch (error) {
-        console.error('Failed to copy image:', error)
+        console.error('Failed to copy image:', error);
       }
-    }
+    },
   },
   {
     label: 'Download image',
     icon: Download,
     class: 'text-neutral-200',
     action: () => {
-      const a = document.createElement('a')
-      a.href = props.imageSrc
-      a.download = 'image.png'
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-    }
+      const a = document.createElement('a');
+      a.href = props.imageSrc;
+      a.download = 'image.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    },
   },
   {
     label: 'Open in default app',
@@ -136,13 +126,13 @@ const contextMenuItems = computed<MenuItem[]>(() => [
     class: 'text-neutral-200',
     action: async () => {
       try {
-        await window.electronAPI?.shell?.openExternal(props.imageSrc)
+        await window.electronAPI?.shell?.openExternal(props.imageSrc);
       } catch (error) {
-        console.error('Failed to open image externally:', error)
+        console.error('Failed to open image externally:', error);
       }
-    }
-  }
-])
+    },
+  },
+]);
 </script>
 
 <style scoped>
@@ -200,8 +190,12 @@ const contextMenuItems = computed<MenuItem[]>(() => [
 }
 
 @keyframes overlayShow {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes contentShow {

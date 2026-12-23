@@ -10,11 +10,16 @@ afterEach(() => {
 
 const folder = (path: string) => ({ path, status: 'untracked' as const, staged: false, isDirectory: true });
 const sent = (h: CommitHarness) => h.made.map((ask) => ask.event as { type: string; path?: string });
-const listings = (h: CommitHarness) => sent(h).filter((event) => event.type === 'commit.LIST_UNTRACKED').map((event) => event.path);
+const listings = (h: CommitHarness) =>
+  sent(h)
+    .filter((event) => event.type === 'commit.LIST_UNTRACKED')
+    .map((event) => event.path);
 
 async function tellStatus(h: CommitHarness, files: ReturnType<typeof folder>[]) {
   h.send({ type: 'commit.REFRESH_STATUS' });
-  await h.latestAsk('commit.GET_GIT_STATUS').answer({ files, truncated: false, branch: 'main', hasUpstream: false, commitsAhead: 0, commitsBehind: 0, watching: true });
+  await h
+    .latestAsk('commit.GET_GIT_STATUS')
+    .answer({ files, truncated: false, branch: 'main', hasUpstream: false, commitsAhead: 0, commitsBehind: 0, watching: true });
 }
 
 async function panelShowing(files: ReturnType<typeof folder>[]) {

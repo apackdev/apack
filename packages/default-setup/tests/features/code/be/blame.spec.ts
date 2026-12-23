@@ -21,9 +21,21 @@ const asWindow = { client: 'c-main' };
 it('answers each line with who last changed it, leaving out the commits the repository lists', async () => {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-blame-')));
   dirs.push(directory);
-  const as = async (name: string, ...args: string[]) => String((await execFileWhileWorking('git', args, {
-    cwd: directory, env: { ...process.env, GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: `${name}@example.com`, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: `${name}@example.com` },
-  })).stdout).trim();
+  const as = async (name: string, ...args: string[]) =>
+    String(
+      (
+        await execFileWhileWorking('git', args, {
+          cwd: directory,
+          env: {
+            ...process.env,
+            GIT_AUTHOR_NAME: name,
+            GIT_AUTHOR_EMAIL: `${name}@example.com`,
+            GIT_COMMITTER_NAME: name,
+            GIT_COMMITTER_EMAIL: `${name}@example.com`,
+          },
+        })
+      ).stdout,
+    ).trim();
   const write = (content: string) => fs.writeFileSync(path.join(directory, 'notes.txt'), content);
   await as('ada', 'init', '--quiet', '--initial-branch=main');
   write('ada\n');
@@ -43,5 +55,8 @@ it('answers each line with who last changed it, leaving out the commits the repo
   const data = await answered(asked);
 
   expect(data).toMatchObject({ path: 'notes.txt' });
-  expect((data as { lines: { line: number; author: string }[] }).lines.map(({ line, author }) => [line, author])).toEqual([[1, 'ada'], [2, 'bea']]);
+  expect((data as { lines: { line: number; author: string }[] }).lines.map(({ line, author }) => [line, author])).toEqual([
+    [1, 'ada'],
+    [2, 'bea'],
+  ]);
 });

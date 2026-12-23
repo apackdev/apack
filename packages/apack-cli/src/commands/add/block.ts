@@ -20,7 +20,6 @@ Example:
 // input blocks also get `disabled` (the message has been answered) and `response`, and answer
 // by emitting `submit` (the response) or `cancel`
 
-
 export async function addBlock(args: string[], root: string) {
   if (hasFlag(args, '--help') || hasFlag(args, '-h')) {
     console.log(HELP);
@@ -37,7 +36,10 @@ export async function addBlock(args: string[], root: string) {
   // template under `templates/` has a caller at all
   const [componentPath, component] = isInput
     ? [`src/extensions/blocks/input/${pascal}Input.vue`, renderTemplate('pack/src/extensions/blocks/input/block.vue', { PASCAL: pascal })]
-    : [`src/extensions/blocks/display/${pascal}Block.vue`, renderTemplate('pack/src/extensions/blocks/display/block.vue', { PASCAL: pascal })];
+    : [
+        `src/extensions/blocks/display/${pascal}Block.vue`,
+        renderTemplate('pack/src/extensions/blocks/display/block.vue', { PASCAL: pascal }),
+      ];
 
   // The manifest entry first: it is the declaration, and a block declared with no component is a
   // clearer failure than a component no manifest names

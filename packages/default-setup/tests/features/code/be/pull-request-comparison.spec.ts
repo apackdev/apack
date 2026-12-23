@@ -34,7 +34,11 @@ const commit = async (cwd: string, file: string, content: string, message: strin
  * changes it too. The checkout is cloned after, its remote called `remote`; `prepare` shapes it before the code
  * system opens it
  */
-async function pullRequestOver({ remote: remoteName = 'origin', initialBranch = 'main', prepare }: { remote?: string; initialBranch?: string; prepare?: (checkout: string) => Promise<unknown> } = {}) {
+async function pullRequestOver({
+  remote: remoteName = 'origin',
+  initialBranch = 'main',
+  prepare,
+}: { remote?: string; initialBranch?: string; prepare?: (checkout: string) => Promise<unknown> } = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-comparison-')));
   dirs.push(root);
   const remote = path.join(root, 'remote.git');
@@ -59,7 +63,10 @@ async function pullRequestOver({ remote: remoteName = 'origin', initialBranch = 
 }
 
 /** What the code system answers a window's ask, which has to be answered rather than refused */
-const answered = async (running: NonNullable<typeof app>, event: { type: string; [key: string]: unknown }): Promise<Record<string, any>> => {
+const answered = async (
+  running: NonNullable<typeof app>,
+  event: { type: string; [key: string]: unknown },
+): Promise<Record<string, any>> => {
   const outcome = await running.ask('code', event, asWindow);
   if (!outcome.ok) throw new Error(`${event.type} was refused: ${outcome.failure.message}`);
   return outcome.value as Record<string, any>;
@@ -74,26 +81,31 @@ const refused = async (running: NonNullable<typeof app>, event: { type: string; 
 
 const pr = { baseBranch: 'main', headBranch: 'feature', prNumber: 1 };
 
-it('reads a file\'s original side where the branch left its base, so what the base did since is not shown as undone', async () => {
+it("reads a file's original side where the branch left its base, so what the base did since is not shown as undone", async () => {
   const { running } = await pullRequestOver();
 
   expect((await answered(running, { type: 'pr.GET_BRANCH_DIFF', ...pr })).files).toEqual([expect.objectContaining({ path: 'a.txt' })]);
-  expect(await answered(running, { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'a.txt', ...pr }))
-    .toMatchObject({ originalContent: 'one\n', modifiedContent: 'one\nfeature\n' });
+  expect(await answered(running, { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'a.txt', ...pr })).toMatchObject({
+    originalContent: 'one\n',
+    modifiedContent: 'one\nfeature\n',
+  });
 });
 
 it('compares with a base the checkout has only on the remote', async () => {
-  const { running } = await pullRequestOver({ prepare: async checkout => {
-    await git(checkout, 'checkout', '--quiet', '-b', 'work');
-    await git(checkout, 'branch', '--quiet', '-D', 'main');
-  } });
+  const { running } = await pullRequestOver({
+    prepare: async (checkout) => {
+      await git(checkout, 'checkout', '--quiet', '-b', 'work');
+      await git(checkout, 'branch', '--quiet', '-D', 'main');
+    },
+  });
 
   expect((await answered(running, { type: 'pr.GET_BRANCH_DIFF', ...pr })).files).toEqual([expect.objectContaining({ path: 'a.txt' })]);
   expect(await answered(running, { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'a.txt', ...pr })).toMatchObject({ originalContent: 'one\n' });
   // The checkout's own branch against the remote's base, which is all there is of it here
   expect((await answered(running, { type: 'pr.GET_BRANCH_DIFF', baseBranch: 'main' })).files).toEqual([]);
-  expect(await refused(running, { type: 'pr.GET_BRANCH_DIFF', baseBranch: 'gone', headBranch: 'feature' }))
-    .toMatchObject({ message: 'gone, the branch this is compared with, is not on the remote.' });
+  expect(await refused(running, { type: 'pr.GET_BRANCH_DIFF', baseBranch: 'gone', headBranch: 'feature' })).toMatchObject({
+    message: 'gone, the branch this is compared with, is not on the remote.',
+  });
 });
 
 it('fetches from the remote the branch follows, whatever it is called', async () => {
@@ -109,14 +121,20 @@ it('opens a file of a comparison without fetching again, and says a fetch that f
   // The remote cannot be reached any more: only a fetch would notice
   fs.renameSync(remote, path.join(root, 'moved.git'));
 
-  expect(await answered(running, { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'a.txt', ...pr })).toMatchObject({ modifiedContent: 'one\nfeature\n' });
-  expect(await refused(running, { type: 'pr.GET_BRANCH_DIFF', baseBranch: 'main', headBranch: 'feature' }))
-    .toMatchObject({ message: expect.stringContaining('feature could not be fetched from origin') });
+  expect(await answered(running, { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'a.txt', ...pr })).toMatchObject({
+    modifiedContent: 'one\nfeature\n',
+  });
+  expect(await refused(running, { type: 'pr.GET_BRANCH_DIFF', baseBranch: 'main', headBranch: 'feature' })).toMatchObject({
+    message: expect.stringContaining('feature could not be fetched from origin'),
+  });
 });
 
 it('answers a comparison whose base cannot be worked out and whose head is gone, with nothing left unhandled', async () => {
   // No main, master or develop, and no remote HEAD naming one: there is no base to find
-  const { running } = await pullRequestOver({ initialBranch: 'trunk', prepare: checkout => git(checkout, 'remote', 'set-head', 'origin', '-d') });
+  const { running } = await pullRequestOver({
+    initialBranch: 'trunk',
+    prepare: (checkout) => git(checkout, 'remote', 'set-head', 'origin', '-d'),
+  });
 
   expect(await refused(running, { type: 'pr.GET_BRANCH_DIFF', headBranch: 'gone' })).toMatchObject({ message: expect.any(String) });
 });

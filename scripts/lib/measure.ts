@@ -61,8 +61,10 @@ export function idleFrom(before: CpuTimes, after: CpuTimes): number {
   const total = after.total - before.total;
   const idle = after.idle - before.idle;
   if (total <= 0 || idle < 0) {
-    throw new Error(`CPU counters did not advance between samples (total ${total}ms, idle ${idle}ms) — `
-      + 'the reading is broken, not low. Widen the sample or check the platform.');
+    throw new Error(
+      `CPU counters did not advance between samples (total ${total}ms, idle ${idle}ms) — `
+        + 'the reading is broken, not low. Widen the sample or check the platform.',
+    );
   }
   return idle / total;
 }
@@ -91,8 +93,7 @@ export const SAMPLE_MS = 250;
  * firing whenever both arms agree would be wrong more often than right and would train its reader to skip
  * it. The number is printed; reading it is the method's job (`npm run measure`'s entry in CLAUDE.md).
  */
-export const coresBusy = (before: CpuTimes, after: CpuTimes, cores: number): number =>
-  (1 - idleFrom(before, after)) * cores;
+export const coresBusy = (before: CpuTimes, after: CpuTimes, cores: number): number => (1 - idleFrom(before, after)) * cores;
 
 /**
  * How idle the machine must be before a *wall time* is worth printing as a latency.
@@ -119,8 +120,8 @@ export const coresBusy = (before: CpuTimes, after: CpuTimes, cores: number): num
  */
 export const IDLE_FLOOR = 0.7;
 
-export const refusesAsBusy = (input: { readonly idle: number; readonly floor: number; readonly force: boolean }):
-boolean => !input.force && input.idle < input.floor;
+export const refusesAsBusy = (input: { readonly idle: number; readonly floor: number; readonly force: boolean }): boolean =>
+  !input.force && input.idle < input.floor;
 
 /**
  * Whether conditions moved under a series that was allowed to start.
@@ -129,8 +130,7 @@ boolean => !input.force && input.idle < input.floor;
  * produced numbers, and hiding that inside a clean-looking median is how a contended arm gets compared
  * against a quiet one. That comparison is exactly what made "71s → 46.1s" out of "49.1s → 48.2s".
  */
-export const driftedDuring = (samples: readonly number[], floor: number): boolean =>
-  samples.some((idle) => idle < floor);
+export const driftedDuring = (samples: readonly number[], floor: number): boolean => samples.some((idle) => idle < floor);
 
 export interface Summary {
   readonly runs: number;
@@ -160,7 +160,7 @@ export function summarise(samples: readonly number[]): Summary {
  * share its conditions, so `pairedDelta` below compares like with like.
  */
 export const runOrder = (runs: number, hasB: boolean): ('a' | 'b')[] =>
-  Array.from({ length: runs }, () => (hasB ? ['a', 'b'] as const : ['a'] as const)).flat();
+  Array.from({ length: runs }, () => (hasB ? (['a', 'b'] as const) : (['a'] as const))).flat();
 
 /**
  * The difference between two arms, paired.
@@ -220,10 +220,12 @@ export function conditions(input: {
  * `spec-cost.json` is what that costs — hysteresis, a band and a contention refusal before it can be
  * trusted, for a question asked far more often than this one.
  */
-export function citation(input: Parameters<typeof conditions>[0] & {
-  readonly summary: Summary;
-  readonly on: string;
-}): string {
+export function citation(
+  input: Parameters<typeof conditions>[0] & {
+    readonly summary: Summary;
+    readonly on: string;
+  },
+): string {
   const range = input.summary.min === input.summary.max ? '' : ` (${seconds(input.summary.min)}-${seconds(input.summary.max)})`;
   return `${seconds(input.summary.median)} median of ${input.summary.runs}${range}, ${conditions(input)}, ${input.on}`;
 }
@@ -249,7 +251,10 @@ function fromRusage(lines: readonly string[]): { readonly work: Work; readonly r
   const opens = lines.findLastIndex((line) => /^\s*[\d.]+ real\s+[\d.]+ user\s+[\d.]+ sys\s*$/.test(line));
   if (opens === -1) return undefined;
   const [, user, sys] = /([\d.]+) user\s+([\d.]+) sys/.exec(lines[opens]!)!;
-  const instructions = lines.slice(opens).map((line) => /^\s*(\d+)\s+instructions retired\s*$/.exec(line)?.[1]).find(Boolean);
+  const instructions = lines
+    .slice(opens)
+    .map((line) => /^\s*(\d+)\s+instructions retired\s*$/.exec(line)?.[1])
+    .find(Boolean);
   return {
     work: { cpuMs: Math.round((Number(user) + Number(sys)) * 1000), ...(instructions ? { instructions: Number(instructions) } : {}) },
     rest: lines.slice(0, opens).join('\n'),
@@ -284,13 +289,23 @@ export function workOf(output: string): { readonly work: Work | undefined; reado
 
 /** A count in the units a person reads it in */
 const count = (n: number): string =>
-  n >= 1e9 ? `${(n / 1e9).toFixed(2)}G` : n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(Math.round(n));
+  n >= 1e9
+    ? `${(n / 1e9).toFixed(2)}G`
+    : n >= 1e6
+      ? `${(n / 1e6).toFixed(2)}M`
+      : n >= 1e3
+        ? `${(n / 1e3).toFixed(1)}k`
+        : String(Math.round(n));
 
 /**
  * The work a series did, as one quotable line: instructions first, being the figure load cannot move, with the CPU
  * time beside it. It carries no idle reading because it needs none — that is the point of counting rather than timing.
  */
-export function workCitation(input: { readonly instructions: Summary | undefined; readonly cpu: Summary | undefined; readonly on: string }): string {
+export function workCitation(input: {
+  readonly instructions: Summary | undefined;
+  readonly cpu: Summary | undefined;
+  readonly on: string;
+}): string {
   const parts: string[] = [];
   if (input.instructions !== undefined) {
     const { median, min, max, runs } = input.instructions;
@@ -309,9 +324,20 @@ export const QUIET_POLL_MS = 5_000;
  * run's gate. Waiting rather than refusing at once, because what an agent did on a refusal was poll for itself or pass
  * `--force`, and a forced number is the thing the floor is for. The reading, the clock and the pause are passed in.
  */
-export async function awaitQuiet({ floor, idle, now = Date.now, pause, waitMs = QUIET_WAIT_MS, onWait }: {
-  readonly floor: number; readonly idle: () => number; readonly now?: () => number;
-  readonly pause: () => Promise<void>; readonly waitMs?: number; readonly onWait?: (idle: number) => void;
+export async function awaitQuiet({
+  floor,
+  idle,
+  now = Date.now,
+  pause,
+  waitMs = QUIET_WAIT_MS,
+  onWait,
+}: {
+  readonly floor: number;
+  readonly idle: () => number;
+  readonly now?: () => number;
+  readonly pause: () => Promise<void>;
+  readonly waitMs?: number;
+  readonly onWait?: (idle: number) => void;
 }): Promise<number> {
   const started = now();
   let told = false;
@@ -319,11 +345,16 @@ export async function awaitQuiet({ floor, idle, now = Date.now, pause, waitMs = 
     const reading = idle();
     if (reading >= floor) return reading;
     if (now() - started >= waitMs) {
-      throw new Error(`The machine stayed below the ${percent(floor)} idle floor for ${Math.round(waitMs / 60_000)} minutes `
-        + `(${percent(reading)} now), so a wall time taken now is about the machine, not the command. Measure work instead `
-        + '(without --latency), or pass --force, which the citation records.');
+      throw new Error(
+        `The machine stayed below the ${percent(floor)} idle floor for ${Math.round(waitMs / 60_000)} minutes `
+          + `(${percent(reading)} now), so a wall time taken now is about the machine, not the command. Measure work instead `
+          + '(without --latency), or pass --force, which the citation records.',
+      );
     }
-    if (!told) { onWait?.(reading); told = true; }
+    if (!told) {
+      onWait?.(reading);
+      told = true;
+    }
     await pause();
   }
 }
@@ -382,13 +413,18 @@ export const SIGNATURE_LINES = 3;
  */
 export function signatureOf(trial: Pick<Trial, 'code' | 'stderr'>): string {
   if (trial.code === 0) return '';
-  const lines = trial.stderr.split('\n').map((line) => line.trim()).filter(Boolean).slice(-SIGNATURE_LINES);
-  const normalised = lines.join(' ⏎ ')
+  const lines = trial.stderr
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(-SIGNATURE_LINES);
+  const normalised = lines
+    .join(' ⏎ ')
     // A directory differs per temp dir and per machine; the file it ends in is the most identifying
     // part of a failure, so the basename stays
     .replace(/(\/[^\s:)'"]+)+/g, (match) => `<path>/${match.split('/').pop()}`)
-    .replace(/\b\d+(\.\d+)?(ms|s|m)\b/g, '<t>')  // a duration differs every run by definition
-    .replace(/\d+/g, 'N');                      // line numbers, pids, ports, counts
+    .replace(/\b\d+(\.\d+)?(ms|s|m)\b/g, '<t>') // a duration differs every run by definition
+    .replace(/\d+/g, 'N'); // line numbers, pids, ports, counts
   return `exit ${trial.code}: ${normalised}`;
 }
 
@@ -480,10 +516,7 @@ export interface Parsed<V extends string, B extends string> {
   readonly positionals: readonly string[];
 }
 
-export function parseFlags<V extends string, B extends string>(
-  argv: readonly string[],
-  spec: FlagSpec<V, B>,
-): Parsed<V, B> {
+export function parseFlags<V extends string, B extends string>(argv: readonly string[], spec: FlagSpec<V, B>): Parsed<V, B> {
   const values: Partial<Record<V, string>> = {};
   const flags = new Set<B>();
   const positionals: string[] = [];
@@ -534,4 +567,3 @@ export function asCount(raw: string | undefined, flag: string): number | undefin
   if (!Number.isInteger(value) || value < 1) throw new Error(`\`--${flag}\` takes a positive integer, not ${JSON.stringify(raw)}`);
   return value;
 }
-

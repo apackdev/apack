@@ -45,8 +45,9 @@ it('asks for each list whose part changed', () => {
   expect(asked(told({ history: true }))).toEqual(['commit.LOG_LIST']);
   expect(asked(told({ stashes: true }))).toEqual(['commit.STASH_LIST']);
   expect(asked(told({ worktrees: true }))).toEqual(['commit.WORKTREE_LIST']);
-  expect(new Set(asked(told({ status: true, history: true, stashes: true, worktrees: true }))))
-    .toEqual(new Set(['commit.GET_GIT_STATUS', 'commit.LOG_LIST', 'commit.STASH_LIST', 'commit.WORKTREE_LIST']));
+  expect(new Set(asked(told({ status: true, history: true, stashes: true, worktrees: true })))).toEqual(
+    new Set(['commit.GET_GIT_STATUS', 'commit.LOG_LIST', 'commit.STASH_LIST', 'commit.WORKTREE_LIST']),
+  );
 });
 
 it('reads again the diffs the window has open of the files whose diff changed, and no other', () => {

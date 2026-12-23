@@ -4,7 +4,12 @@ import { createHash, randomUUID, hash as cryptoHash } from 'node:crypto';
 import envPaths from 'env-paths';
 import { holdExclusiveLock, holdExclusiveLockWaiting } from '@apackdev/host/exclusive-lock';
 import { lockIsHeld } from '@apackdev/host/process-liveness';
-import { createPackageDigestCache, readPackageInputs, readPackageInputsAsync, type PackageDigestCache } from '@apackdev/host/build/package-inputs';
+import {
+  createPackageDigestCache,
+  readPackageInputs,
+  readPackageInputsAsync,
+  type PackageDigestCache,
+} from '@apackdev/host/build/package-inputs';
 import { cliPackageDirectory } from './tool-identity.ts';
 import { compilerRuntimeFileSystem as fs, readCompilerRuntimeInputs } from './compiler-runtime.ts';
 
@@ -47,8 +52,12 @@ export function readEsbuildOverride({ cwd = process.cwd(), env = process.env }: 
 
 function executableIdentity(root: string, executable: ReturnType<typeof readEsbuildOverride>) {
   if (!executable) return null;
-  return [path.relative(root, executable.file), executable.kind === 'missing' ? null
-    : [path.relative(root, executable.source), executable.mode & 0o111, cryptoHash('sha256', executable.bytes, 'hex')]];
+  return [
+    path.relative(root, executable.file),
+    executable.kind === 'missing'
+      ? null
+      : [path.relative(root, executable.source), executable.mode & 0o111, cryptoHash('sha256', executable.bytes, 'hex')],
+  ];
 }
 
 /** A checkout builds the same distributable worker that an installed CLI runs. */
@@ -106,8 +115,11 @@ function useCompilerStoreEntry(entry: string): () => void {
 /** Whether a live process holds a use of `entry`; dead processes' markers are removed on the way */
 export function compilerStoreEntryInUse(entry: string): boolean {
   let names: string[];
-  try { names = fs.readdirSync(usersDirectory(entry)); }
-  catch { return false; }
+  try {
+    names = fs.readdirSync(usersDirectory(entry));
+  } catch {
+    return false;
+  }
   let inUse = false;
   for (const name of names) {
     if (lockIsHeld(Number(name.split('-')[0]))) inUse = true;
@@ -120,31 +132,50 @@ export function compilerStoreEntryInUse(entry: string): boolean {
 export async function removeCompilerStoreEntry(entry: string): Promise<boolean> {
   if (compilerStoreEntryInUse(entry)) return false;
   let lock;
-  try { lock = holdExclusiveLock({ file: `${entry}.lock`, what: 'compiler installation removal', refuse: holder => new Error(holder) }); }
-  catch { return false; }
+  try {
+    lock = holdExclusiveLock({ file: `${entry}.lock`, what: 'compiler installation removal', refuse: (holder) => new Error(holder) });
+  } catch {
+    return false;
+  }
   try {
     // A use that began before the lock was taken is still visible here; one that begins after fails its verification
     if (compilerStoreEntryInUse(entry)) return false;
     await removeCompilerStoreDirectory(entry);
     fs.rmSync(usedFile(entry), { force: true });
     // A marker written since the check keeps the directory; the recapture its owner then runs reuses it
-    try { fs.rmdirSync(usersDirectory(entry)); } catch { /* not empty or absent */ }
+    try {
+      fs.rmdirSync(usersDirectory(entry));
+    } catch {
+      /* not empty or absent */
+    }
     return true;
-  } finally { lock.release(); }
+  } finally {
+    lock.release();
+  }
 }
 
-const lastUsed = (entry: string) => (fs.statSync(usedFile(entry), { throwIfNoEntry: false }) ?? fs.statSync(entry, { throwIfNoEntry: false }))?.mtimeMs ?? 0;
+const lastUsed = (entry: string) =>
+  (fs.statSync(usedFile(entry), { throwIfNoEntry: false }) ?? fs.statSync(entry, { throwIfNoEntry: false }))?.mtimeMs ?? 0;
 
 /** Keeps the most recently used entries besides `kept`, up to `COMPILER_STORE_ENTRIES` in all */
 async function pruneCompilerStore(store: string, kept: string): Promise<void> {
-  const entries = fs.readdirSync(store).filter(isStoreEntry).map(name => path.join(store, name)).filter(entry => entry !== kept)
+  const entries = fs
+    .readdirSync(store)
+    .filter(isStoreEntry)
+    .map((name) => path.join(store, name))
+    .filter((entry) => entry !== kept)
     .sort((a, b) => lastUsed(b) - lastUsed(a));
   for (const entry of entries.slice(COMPILER_STORE_ENTRIES - 1)) await removeCompilerStoreEntry(entry);
 }
 
 /** Every entry directory in a store, for `apack cache clean` */
 export function compilerStoreEntries(store: string): string[] {
-  return fs.existsSync(store) ? fs.readdirSync(store).filter(isStoreEntry).map(name => path.join(store, name)) : [];
+  return fs.existsSync(store)
+    ? fs
+        .readdirSync(store)
+        .filter(isStoreEntry)
+        .map((name) => path.join(store, name))
+    : [];
 }
 
 /** What a capture is of, read from the originals before anything is copied */
@@ -193,20 +224,31 @@ function capturedPathIn(entry: string, source: string): string {
  * captured runtime and esbuild bytes, no aliasing — or `undefined` when the entry is absent or does not match.
  * Both a new capture and a reuse go through this, so a reused entry is held to exactly what a new one is.
  */
-async function installationAt(entry: string, sources: CompilerSources, digests: PackageDigestCache, signal?: AbortSignal): Promise<CompilerInstallation | undefined> {
+async function installationAt(
+  entry: string,
+  sources: CompilerSources,
+  digests: PackageDigestCache,
+  signal?: AbortSignal,
+): Promise<CompilerInstallation | undefined> {
   const { directory, inputs, runtime, executable, executableId } = sources;
   const capturedPath = (source: string) => capturedPathIn(entry, source);
   const inputsFile = path.join(entry, 'compiler-inputs.json');
   let recorded: string;
-  try { recorded = (JSON.parse(fs.readFileSync(inputsFile, 'utf8')) as { hash?: unknown }).hash as string; }
-  catch { return undefined; }
+  try {
+    recorded = (JSON.parse(fs.readFileSync(inputsFile, 'utf8')) as { hash?: unknown }).hash as string;
+  } catch {
+    return undefined;
+  }
   const root = capturedPath(inputs.nodes[inputs.roots[0]!.node]!.directory);
   if (!fs.existsSync(root)) return undefined;
   const verified = await readPackageInputsAsync([{ id: 'compiler', directory: root, contents: true }], { digests, signal });
-  if (verified.hash !== inputs.hash || verified.nodes.some(node => !node.directory.startsWith(`${entry}${path.sep}`))) return undefined;
+  if (verified.hash !== inputs.hash || verified.nodes.some((node) => !node.directory.startsWith(`${entry}${path.sep}`))) return undefined;
   const capturedExecutable = capturedPath(runtime.executable);
-  if (!fs.lstatSync(capturedExecutable, { throwIfNoEntry: false })?.isFile()
-    || fs.realpathSync.native(capturedExecutable) !== capturedExecutable) return undefined;
+  if (
+    !fs.lstatSync(capturedExecutable, { throwIfNoEntry: false })?.isFile()
+    || fs.realpathSync.native(capturedExecutable) !== capturedExecutable
+  )
+    return undefined;
   const capturedRuntime = readCompilerRuntimeInputs(capturedExecutable);
   if (capturedRuntime.contentsHash !== runtime.contentsHash) return undefined;
   const hash = cryptoHash('sha256', JSON.stringify([inputs.hash, executableId, capturedRuntime.hash]), 'hex');
@@ -216,23 +258,33 @@ async function installationAt(entry: string, sources: CompilerSources, digests: 
     if (executable?.kind !== 'file') return true;
     const file = environment.ESBUILD_BINARY_PATH!;
     const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-    return !!stat?.isFile() && (stat.mode & 0o111) === (executable.mode & 0o111)
-      && fs.readFileSync(file).equals(executable.bytes);
+    return !!stat?.isFile() && (stat.mode & 0o111) === (executable.mode & 0o111) && fs.readFileSync(file).equals(executable.bytes);
   };
   if (!executableCurrent()) return undefined;
-  const capturedRuntimeCurrent = () => !!fs.lstatSync(capturedExecutable, { throwIfNoEntry: false })?.isFile()
+  const capturedRuntimeCurrent = () =>
+    !!fs.lstatSync(capturedExecutable, { throwIfNoEntry: false })?.isFile()
     && fs.realpathSync.native(capturedExecutable) === capturedExecutable
     && readCompilerRuntimeInputs(capturedExecutable).hash === capturedRuntime.hash;
-  return { bin: path.join(root, 'bin/apack.mjs'), executable: capturedExecutable, runtimeDirectory: capturedPath(runtime.directory),
-    hash, inputsFile, environment,
+  return {
+    bin: path.join(root, 'bin/apack.mjs'),
+    executable: capturedExecutable,
+    runtimeDirectory: capturedPath(runtime.directory),
+    hash,
+    inputsFile,
+    environment,
     // The entry is shared and immutable; the caller's use of it ends at dispose
     dispose: async () => {},
     isCurrent(source, options = {}) {
-      return fs.realpathSync.native(source) === directory
+      return (
+        fs.realpathSync.native(source) === directory
         && executableId === JSON.stringify(executableIdentity(directory, readEsbuildOverride(options)))
-        && executableCurrent() && fs.existsSync(root) && capturedRuntimeCurrent()
+        && executableCurrent()
+        && fs.existsSync(root)
+        && capturedRuntimeCurrent()
         && readCompilerRuntimeInputs(process.execPath).hash === runtime.hash
-        && compilerPackagesHash(source) === inputs.hash && compilerPackagesHash(root) === inputs.hash;
+        && compilerPackagesHash(source) === inputs.hash
+        && compilerPackagesHash(root) === inputs.hash
+      );
     },
   };
 }
@@ -243,7 +295,7 @@ export async function removeCompilerStoreDirectory(entry: string): Promise<void>
     const stat = await fs.promises.lstat(file).catch(() => undefined);
     if (!stat?.isDirectory()) return;
     await fs.promises.chmod(file, 0o700);
-    await Promise.all((await fs.promises.readdir(file)).map(name => writable(path.join(file, name))));
+    await Promise.all((await fs.promises.readdir(file)).map((name) => writable(path.join(file, name))));
   };
   await writable(entry);
   // **Retried, because something else can write into a directory as it is emptied.** On a Mac a `.DS_Store`
@@ -291,12 +343,13 @@ async function captureInto(entry: string, sources: CompilerSources, options: Com
     const inputs = await readPackageInputsAsync([{ id: 'compiler', directory, contents: true }], { onFile: copy, signal: options.signal });
     if (inputs.hash !== sources.inputs.hash) throw new Error('Compiler inputs changed during capture');
     options.signal?.throwIfAborted();
-    const copiedRuntime = readCompilerRuntimeInputs(process.execPath, !!process.versions.electron, (file, bytes) => copy(file, bytes, true));
+    const copiedRuntime = readCompilerRuntimeInputs(process.execPath, !!process.versions.electron, (file, bytes) =>
+      copy(file, bytes, true),
+    );
     if (copiedRuntime.contentsHash !== runtime.contentsHash) throw new Error('Compiler runtime changed during capture');
     for (const directory of runtime.directories) mkdir(capturedPath(directory));
     if (executable?.kind === 'file') {
-      copy({ source: executable.source, mode: executable.mode,
-        hash: cryptoHash('sha256', executable.bytes, 'hex') }, executable.bytes);
+      copy({ source: executable.source, mode: executable.mode, hash: cryptoHash('sha256', executable.bytes, 'hex') }, executable.bytes);
     } else if (executable) {
       console.warn(`[esbuild] Ignoring bad configuration: ESBUILD_BINARY_PATH=${(options.env ?? process.env).ESBUILD_BINARY_PATH}`);
     }
@@ -316,12 +369,12 @@ async function captureInto(entry: string, sources: CompilerSources, options: Com
         addLink(lookup, inputs.nodes[index]!.directory);
         const paths = createRequire(capturedPath(path.join(node.directory, 'package.json'))).resolve.paths(name) ?? [];
         // Node's global search paths are outside the mirrored ancestry; bind those dependencies locally.
-        if (!paths.some(directory => path.join(directory, name) === capturedPath(lookup))) {
+        if (!paths.some((directory) => path.join(directory, name) === capturedPath(lookup))) {
           addLink(path.join(node.directory, 'node_modules', name), inputs.nodes[index]!.directory);
         }
       }
     }
-    const runtimeLinks = new Map(runtime.links.map(link => [link.source, link.text]));
+    const runtimeLinks = new Map(runtime.links.map((link) => [link.source, link.text]));
     for (const { source, target } of runtime.links) addLink(source, target);
     // Parent links first: a child lookup may already exist through its captured parent.
     for (const [source, target] of [...links].sort(([a], [b]) => a.length - b.length)) {
@@ -331,7 +384,8 @@ async function captureInto(entry: string, sources: CompilerSources, options: Com
       const existing = fs.lstatSync(destination, { throwIfNoEntry: false });
       if (existing) {
         if (existing.isSymbolicLink() && path.resolve(path.dirname(destination), fs.readlinkSync(destination)) === resolved) continue;
-        if (fs.realpathSync.native(destination) !== fs.realpathSync.native(resolved)) throw new Error(`Conflicting captured compiler path: ${source}`);
+        if (fs.realpathSync.native(destination) !== fs.realpathSync.native(resolved))
+          throw new Error(`Conflicting captured compiler path: ${source}`);
       } else {
         const directoryType = process.platform === 'win32' ? 'junction' : 'dir';
         const text = runtimeLinks.get(source);
@@ -344,10 +398,15 @@ async function captureInto(entry: string, sources: CompilerSources, options: Com
     const capturedRuntime = readCompilerRuntimeInputs(capturedPath(runtime.executable));
     const hash = cryptoHash('sha256', JSON.stringify([inputs.hash, sources.executableId, capturedRuntime.hash]), 'hex');
     // Written last: an entry without it is one a reuse refuses, so an interrupted capture is never taken as whole
-    fs.writeFileSync(path.join(entry, 'compiler-inputs.json'), JSON.stringify({ hash,
-      packages: inputs.nodes.map(node => capturedPath(node.directory)),
-      paths: [...paths].map(([captured, source]) => ({ captured, source })),
-    }), { flag: 'wx', mode: 0o400 });
+    fs.writeFileSync(
+      path.join(entry, 'compiler-inputs.json'),
+      JSON.stringify({
+        hash,
+        packages: inputs.nodes.map((node) => capturedPath(node.directory)),
+        paths: [...paths].map(([captured, source]) => ({ captured, source })),
+      }),
+      { flag: 'wx', mode: 0o400 },
+    );
     for (const directory of directories) fs.chmodSync(directory, directory === entry ? 0o500 : 0o555);
   } catch (error) {
     await removeCompilerStoreDirectory(entry);
@@ -362,7 +421,10 @@ const capturing = new Map<string, Promise<unknown>>();
  * The installation for the selected compiler and runtime: the store's entry for these inputs, captured into it when
  * absent or damaged. Normal Node loading reads that copy, never mutable compiler originals.
  */
-export async function captureCompilerInstallation(directory = compilerPackageDirectory(), options: CompilerInstallationOptions = {}): Promise<CompilerInstallation> {
+export async function captureCompilerInstallation(
+  directory = compilerPackageDirectory(),
+  options: CompilerInstallationOptions = {},
+): Promise<CompilerInstallation> {
   // The graph can be written while it is read — `packages:ensure` rebuilding a workspace's dist beside a capture — and
   // then the copy pass disagrees with the first read. The next attempt reads it settled, under a key derived from what
   // it read; a graph that keeps moving is still refused, naming what moved.
@@ -396,38 +458,54 @@ async function captureOnce(directory: string, options: CompilerInstallationOptio
   // Marked before verifying, so a prune that runs meanwhile either sees this use or removes an entry this then recaptures
   const release = useCompilerStoreEntry(entry);
   const previous = capturing.get(key) ?? Promise.resolve();
-  const current = previous.catch(() => undefined).then(async () => {
-    const existing = await installationAt(entry, sources, digests, options.signal);
-    if (existing) return existing;
-    let captured = false;
-    const lock = await holdExclusiveLockWaiting({
-      file: `${entry}.lock`, what: 'compiler installation capture', wait: true,
-      refuse: (holder) => new Error(`Another process is capturing this compiler installation (${holder})`),
-    });
-    try {
-      const reused = await installationAt(entry, sources, digests, options.signal);
-      if (reused) return reused;
-      if (fs.existsSync(entry)) await removeCompilerStoreDirectory(entry);
-      await captureInto(entry, sources, options);
-      const installation = await installationAt(entry, sources, digests, options.signal);
-      if (!installation) {
-        await removeCompilerStoreDirectory(entry);
-        throw new Error('Captured compiler installation differs from its inputs');
+  const current = previous
+    .catch(() => undefined)
+    .then(async () => {
+      const existing = await installationAt(entry, sources, digests, options.signal);
+      if (existing) return existing;
+      let captured = false;
+      const lock = await holdExclusiveLockWaiting({
+        file: `${entry}.lock`,
+        what: 'compiler installation capture',
+        wait: true,
+        refuse: (holder) => new Error(`Another process is capturing this compiler installation (${holder})`),
+      });
+      try {
+        const reused = await installationAt(entry, sources, digests, options.signal);
+        if (reused) return reused;
+        if (fs.existsSync(entry)) await removeCompilerStoreDirectory(entry);
+        await captureInto(entry, sources, options);
+        const installation = await installationAt(entry, sources, digests, options.signal);
+        if (!installation) {
+          await removeCompilerStoreDirectory(entry);
+          throw new Error('Captured compiler installation differs from its inputs');
+        }
+        captured = true;
+        return installation;
+      } finally {
+        lock.release();
+        // Only a new entry grows the store, so only a capture prunes it
+        if (captured) await pruneCompilerStore(store, entry);
       }
-      captured = true;
-      return installation;
-    } finally {
-      lock.release();
-      // Only a new entry grows the store, so only a capture prunes it
-      if (captured) await pruneCompilerStore(store, entry);
-    }
-  });
+    });
   capturing.set(key, current);
   try {
     const installation = await current;
     digests.save();
     let released = false;
-    return { ...installation, dispose: async () => { if (!released) { released = true; release(); } } };
-  } catch (error) { release(); throw error; }
-  finally { if (capturing.get(key) === current) capturing.delete(key); }
+    return {
+      ...installation,
+      dispose: async () => {
+        if (!released) {
+          released = true;
+          release();
+        }
+      },
+    };
+  } catch (error) {
+    release();
+    throw error;
+  } finally {
+    if (capturing.get(key) === current) capturing.delete(key);
+  }
 }

@@ -6,6 +6,7 @@ import { services, type Services } from '#generated/services.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { action as compact } from '../../../../src/content/actions/claude-code/cc-compact.ts';
 import { action as pauseTurn } from '../../../../src/content/actions/claude-code/pause-turn.ts';
+import { action as reconcile } from '../../../../src/content/actions/claude-code/reconcile-state.ts';
 import { claudeState, claudeThread, messageOf, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
 
 it('keeps a message sent while a turn is being started until that turn is over', async () => {
@@ -21,7 +22,10 @@ it('keeps a message sent while a turn is being started until that turn is over',
   expect(messageOf(threadId, second.messageId).status).toBe('queued');
   claude.launch();
   await first;
-  expect(claude.turns.map(turn => turn.killed), 'the turn being started is the only one, and goes on').toEqual([false]);
+  expect(
+    claude.turns.map((turn) => turn.killed),
+    'the turn being started is the only one, and goes on',
+  ).toEqual([false]);
 
   claude.turns[0]!.finish();
   await vi.waitFor(() => expect(claude.turns).toHaveLength(2));
@@ -111,10 +115,32 @@ it('stops a compaction the user stops', async () => {
   expect(claudeState(threadId)).toMatchObject({ sessionId: 'session-1', chatState: 'idle' });
 });
 
+it('stops a compaction on a thread whose last turn ended with the app', async () => {
+  const claude = standInClaude();
+  const threadId = claudeThread('/work', { sessionId: 'session-1', turnStage: 'running' });
+  await reconcile({}, services);
+  const compacting = compact({ command: 'cc-compact', threadId }, services);
+  await vi.waitFor(() => expect(claude.turns).toHaveLength(1));
+  await Promise.resolve();
+
+  await pauseTurn({ threadId }, services);
+
+  expect(await compacting).toMatchObject({ text: 'Compaction stopped.' });
+  expect((await sendToClaude(threadId, 'and then this')).result).toMatchObject({ streaming: true });
+  claude.turns[1]!.finish();
+  await vi.waitFor(() => expect(claude.completed()).toHaveLength(1));
+});
+
 it('gives the thread back when a turn could not be started', async () => {
   const claude = standInClaude();
   const threadId = claudeThread('/work');
-  mockService<Services, 'chat'>('chat', { ...chatService, resolveReferences: vi.fn().mockRejectedValueOnce(new Error('a file is gone')).mockResolvedValue({ textPrefix: '', imageBlocks: [], addDirs: [] }) } as never);
+  mockService<Services, 'chat'>('chat', {
+    ...chatService,
+    resolveReferences: vi
+      .fn()
+      .mockRejectedValueOnce(new Error('a file is gone'))
+      .mockResolvedValue({ textPrefix: '', imageBlocks: [], addDirs: [] }),
+  } as never);
 
   expect((await sendToClaude(threadId, 'first')).result).toMatchObject({ success: false, error: 'a file is gone' });
   expect((await sendToClaude(threadId, 'second')).result).toMatchObject({ streaming: true });
@@ -126,8 +152,13 @@ it('sends what waited for a turn that could not be started', async () => {
   const claude = standInClaude();
   const threadId = claudeThread('/work');
   let fail: (error: Error) => void = () => {};
-  const resolveReferences = vi.fn()
-    .mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }))
+  const resolveReferences = vi
+    .fn()
+    .mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+    )
     .mockResolvedValue({ textPrefix: '', imageBlocks: [], addDirs: [] });
   mockService<Services, 'chat'>('chat', { ...chatService, resolveReferences } as never);
   const first = sendToClaude(threadId, 'first');

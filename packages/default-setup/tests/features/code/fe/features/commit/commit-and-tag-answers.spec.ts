@@ -105,7 +105,9 @@ it('asks for a commit of the message as written, its trailers included, which th
 
   h.sendComposer({ type: 'COMMIT', message: h.root().data.commitMessage });
 
-  expect(sent(h, 'commit.COMMIT').map((event) => event.message)).toEqual(['feat: a thing\n\nCo-Authored-By: Someone <someone@example.com>']);
+  expect(sent(h, 'commit.COMMIT').map((event) => event.message)).toEqual([
+    'feat: a thing\n\nCo-Authored-By: Someone <someone@example.com>',
+  ]);
 });
 
 it("asks for a message's trailers once its last paragraph changes, and never for a message of one paragraph", async () => {
@@ -119,7 +121,9 @@ it("asks for a message's trailers once its last paragraph changes, and never for
   h.send({ type: 'commit.UPDATE_MESSAGE', message: 'feat: a thing\n\nCo-authored-by: A' });
   expect(asked(), 'typing in the subject asks nothing again').toEqual(['feat\n\nCo-authored-by: A']);
 
-  await h.latestAsk('commit.READ_TRAILERS').answer({ message: 'feat\n\nCo-authored-by: A', trailers: [{ key: 'Co-authored-by', value: 'A' }] });
+  await h
+    .latestAsk('commit.READ_TRAILERS')
+    .answer({ message: 'feat\n\nCo-authored-by: A', trailers: [{ key: 'Co-authored-by', value: 'A' }] });
   expect(h.composer().data.trailers).toEqual([{ key: 'Co-authored-by', value: 'A' }]);
 
   h.send({ type: 'commit.UPDATE_MESSAGE', message: 'feat: a thing' });
@@ -131,7 +135,9 @@ it('takes trailers read of a paragraph the message no longer ends with for none'
   h.send({ type: 'commit.UPDATE_MESSAGE', message: 'feat\n\nCo-authored-by: A' });
   h.send({ type: 'commit.UPDATE_MESSAGE', message: 'feat\n\nCo-authored-by: AB' });
 
-  await h.asksOf('commit.READ_TRAILERS')[0]!.answer({ message: 'feat\n\nCo-authored-by: A', trailers: [{ key: 'Co-authored-by', value: 'A' }] });
+  await h
+    .asksOf('commit.READ_TRAILERS')[0]!
+    .answer({ message: 'feat\n\nCo-authored-by: A', trailers: [{ key: 'Co-authored-by', value: 'A' }] });
 
   expect(h.composer().data.trailers).toEqual([]);
 });
@@ -142,11 +148,17 @@ it('takes a trailer out of the message as it still is, and asks again what it en
   h.send({ type: 'commit.UPDATE_MESSAGE', message });
 
   h.sendComposer({ type: 'REMOVE_TRAILER', message, trailer: { key: 'Co-authored-by', value: 'A' } });
-  expect(sent(h, 'commit.REMOVE_TRAILER')).toEqual([{ type: 'commit.REMOVE_TRAILER', message, trailer: { key: 'Co-authored-by', value: 'A' } }]);
+  expect(sent(h, 'commit.REMOVE_TRAILER')).toEqual([
+    { type: 'commit.REMOVE_TRAILER', message, trailer: { key: 'Co-authored-by', value: 'A' } },
+  ]);
 
   await h.latestAsk('commit.REMOVE_TRAILER').answer({ message, without: 'feat\n\nSigned-off-by: B' });
   expect(h.root().data.commitMessage).toBe('feat\n\nSigned-off-by: B');
-  expect(sent(h, 'commit.READ_TRAILERS').map((event) => event.message).at(-1)).toBe('feat\n\nSigned-off-by: B');
+  expect(
+    sent(h, 'commit.READ_TRAILERS')
+      .map((event) => event.message)
+      .at(-1),
+  ).toBe('feat\n\nSigned-off-by: B');
 });
 
 it('leaves a message changed since a trailer was asked to be taken out of it as it was changed', async () => {

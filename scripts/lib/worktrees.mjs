@@ -5,9 +5,12 @@ import path from 'node:path';
 /** Locate the primary checkout without assuming its Git metadata lives in .git. @param {string} root */
 export function primaryWorktree(root) {
   /** @param {string[]} args */
-  const git = args => execFileSync('git', args, {
-    cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
+  const git = (args) =>
+    execFileSync('git', args, {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
   const common = realpathSync(git(['rev-parse', '--path-format=absolute', '--git-common-dir']));
   if (common === realpathSync(git(['rev-parse', '--absolute-git-dir']))) return realpathSync(root);
   // Git's worktree list assumes ordinary metadata placement even when core.worktree overrides it.

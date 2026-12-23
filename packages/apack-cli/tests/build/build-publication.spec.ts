@@ -8,7 +8,9 @@ import { packInputHashes } from '@apackdev/host/build/pack-inputs';
 import { buildStagingDir, publishPackBuild, readPackBuildCandidate } from '../../src/build/build-publication.ts';
 
 const roots: string[] = [];
-afterEach(() => { for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+});
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-publication-'));
   roots.push(root);
@@ -18,9 +20,17 @@ function fixture() {
   fs.mkdirSync(path.join(staged, PACK_LAYOUT.runtimeDir), { recursive: true });
   fs.writeFileSync(path.join(staged, PACK_LAYOUT.runtimeEntry), 'module.exports = {};');
   fs.mkdirSync(path.dirname(path.join(staged, PACK_LAYOUT.snapshot)), { recursive: true });
-  fs.writeFileSync(path.join(staged, PACK_LAYOUT.snapshot), JSON.stringify({ manifest,
-    format: PACK_SNAPSHOT_FORMAT, declarationRevision: _declarationRevision(manifest),
-    types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
+  fs.writeFileSync(
+    path.join(staged, PACK_LAYOUT.snapshot),
+    JSON.stringify({
+      manifest,
+      format: PACK_SNAPSHOT_FORMAT,
+      declarationRevision: _declarationRevision(manifest),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
   sealPackBuild(staged, manifest);
   fs.mkdirSync(path.join(root, 'dist'));
   fs.writeFileSync(path.join(root, 'dist/incumbent'), 'ACCEPTED');
@@ -34,14 +44,16 @@ it('publishes the exact sealed candidate', () => {
   expect(fs.existsSync(staged)).toBe(false);
 });
 
-it.each(['source', 'output', 'resealed output'] as const)('retains the incumbent after a late change to %s', changed => {
+it.each(['source', 'output', 'resealed output'] as const)('retains the incumbent after a late change to %s', (changed) => {
   const { root, staged, manifest, candidate } = fixture();
   if (changed === 'source') fs.writeFileSync(path.join(root, 'new-input.json'), '{}');
   else {
     fs.writeFileSync(path.join(staged, PACK_LAYOUT.runtimeEntry), 'module.exports = { changed: true };');
     if (changed === 'resealed output') sealPackBuild(staged, manifest);
   }
-  expect(() => publishPackBuild(root, candidate)).toThrow(changed === 'source' ? 'Pack inputs changed before publication: new-input.json.' : undefined);
+  expect(() => publishPackBuild(root, candidate)).toThrow(
+    changed === 'source' ? 'Pack inputs changed before publication: new-input.json.' : undefined,
+  );
   expect(fs.readFileSync(path.join(root, 'dist/incumbent'), 'utf8')).toBe('ACCEPTED');
 });
 

@@ -99,6 +99,7 @@ check the guide before assuming those installation paths are available.
 - [Features](docs/public-facing/features.md): backend systems and frontend surfaces.
 - [Content](docs/public-facing/content.md): actions, prompts, flows and entity rows.
 - [Testing](docs/public-facing/testing.md): pack unit tests and app acceptance.
+- [Keyboard](docs/public-facing/keyboard.md): the keys that open menus, move, select and close.
 - [CLI reference](docs/public-facing/cli.md): app commands, pack commands and database tools.
 
 ## Architecture

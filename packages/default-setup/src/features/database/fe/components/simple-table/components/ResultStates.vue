@@ -18,10 +18,8 @@
           <Database class="w-16 h-16 mx-auto text-gray-200 opacity-75 dark:text-gray-700" />
         </div> -->
       </div>
-      
-      <p class="text-sm text-gray-500 dark:text-gray-400">
-        Execute a query to see the results
-      </p>
+
+      <p class="text-sm text-gray-500 dark:text-gray-400"> Execute a query to see the results </p>
     </div>
   </div>
 
@@ -39,4 +37,4 @@ interface Props {
 }
 
 defineProps<Props>();
-</script> 
+</script>

@@ -18,9 +18,11 @@ afterEach(async () => {
 });
 const asWindow = { client: 'c-main' };
 const git = async (cwd: string, ...args: string[]) =>
-  String((await execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd })).stdout).trim();
+  String(
+    (await execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd })).stdout,
+  ).trim();
 
-it('answers the branches with each local one\'s standing against what it follows', async () => {
+it("answers the branches with each local one's standing against what it follows", async () => {
   const remote = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-standing-remote-')));
   const parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-standing-')));
   dirs.push(remote, parent);

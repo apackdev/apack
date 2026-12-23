@@ -16,10 +16,7 @@ const logger = createLogger('flows');
  * Format validation errors into a cleaner, deduplicated format.
  * Groups missing actions/prompts and shows "Available" list only once.
  */
-function formatValidationErrors(
-  errors: ValidationError[],
-  available: { actions: string[]; prompts: string[] }
-): string[] {
+function formatValidationErrors(errors: ValidationError[], available: { actions: string[]; prompts: string[] }): string[] {
   const missingActions = new Set<string>();
   const missingPrompts = new Set<string>();
   const otherErrors: string[] = [];
@@ -67,11 +64,7 @@ function formatValidationErrors(
  * unanswered, which the table holds whichever way a handler ends — an unanswered one would hold the view for good.
  * What the write changed reaches every window through the \`graph\` view.
  */
-export const flowsSystem = state<
-  {},
-  IncomingOnlyEventsOf<Contract>,
-  NormalizeAsks<ContractAsks<Contract>>
->()({
+export const flowsSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAsks<ContractAsks<Contract>>>()({
   answers: {
     GET_MODEL_CATALOG: () => ({ models: availableModels }),
     CREATE_FLOW: () => {
@@ -80,7 +73,9 @@ export const flowsSystem = state<
       // Only the window that asked opens it; every window's list has it through the list view
       return { flowId: flow.id };
     },
-    UPDATE_FLOW_LABEL: (args) => { repository.flowsCommands.updateFlowLabel(args.flowId as EARS.EntityId, args.label); },
+    UPDATE_FLOW_LABEL: (args) => {
+      repository.flowsCommands.updateFlowLabel(args.flowId as EARS.EntityId, args.label);
+    },
     DELETE_FLOW: (args) => {
       repository.flowsCommands.deleteFlow(args.flowId as EARS.EntityId);
       logger.info('Deleted a flow', { flowId: args.flowId });
@@ -89,14 +84,23 @@ export const flowsSystem = state<
       const node = repository.flowsCommands.createNode(args.flowId as EARS.EntityId, args.nodeData);
       return { tempId: args.tempId, nodeId: node.id, node };
     },
-    UPDATE_NODE: (args) => { repository.flowsCommands.updateNode(args.nodeId as EARS.EntityId, args.nodeData); },
-    DELETE_NODE: (args) => { repository.flowsCommands.deleteNode(args.nodeId as EARS.EntityId); },
+    UPDATE_NODE: (args) => {
+      repository.flowsCommands.updateNode(args.nodeId as EARS.EntityId, args.nodeData);
+    },
+    DELETE_NODE: (args) => {
+      repository.flowsCommands.deleteNode(args.nodeId as EARS.EntityId);
+    },
     CREATE_EDGE: (args) => {
       const { sourceId, targetId, sourceHandle, targetHandle } = args;
-      const { relId } = repository.flowsCommands.createEdge(sourceId as EARS.EntityId, targetId as EARS.EntityId, { sourceHandle, targetHandle });
+      const { relId } = repository.flowsCommands.createEdge(sourceId as EARS.EntityId, targetId as EARS.EntityId, {
+        sourceHandle,
+        targetHandle,
+      });
       return { sourceId: sourceId as EARS.EntityId, targetId: targetId as EARS.EntityId, relId, sourceHandle, targetHandle };
     },
-    DELETE_EDGE: (args) => { repository.flowsCommands.deleteEdge(args.edgeId as EARS.RelationId); },
+    DELETE_EDGE: (args) => {
+      repository.flowsCommands.deleteEdge(args.edgeId as EARS.RelationId);
+    },
     UPDATE_EDGE: (args) => {
       repository.flowsCommands.updateEdge(args.edgeId as EARS.RelationId, {
         source: args.source as EARS.EntityId,
@@ -105,7 +109,9 @@ export const flowsSystem = state<
         targetHandle: args.targetHandle,
       });
     },
-    REINDEX_HANDLES: (args) => { repository.flowsCommands.reindexHandles(args.nodeId as EARS.EntityId, args.prefix, args.index, args.direction); },
+    REINDEX_HANDLES: (args) => {
+      repository.flowsCommands.reindexHandles(args.nodeId as EARS.EntityId, args.prefix, args.index, args.direction);
+    },
     SET_ROOT_FLOW: (args) => {
       const previous = repository.flowsQueries.rootFlow();
       if ((args.flowId ?? undefined) === previous) return;

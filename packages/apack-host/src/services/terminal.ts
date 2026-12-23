@@ -19,9 +19,24 @@ import { randomBytes, hash } from 'node:crypto';
 import { existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolveAppEnvironment, withoutAppProcessEnv } from '@apackdev/sdk/env';
-import type { TerminalColor, TerminalColors, TerminalListeners, TerminalService, TerminalSession, TerminalTarget } from '@apackdev/sdk/services';
+import type {
+  TerminalColor,
+  TerminalColors,
+  TerminalListeners,
+  TerminalService,
+  TerminalSession,
+  TerminalTarget,
+} from '@apackdev/sdk/services';
 import { isRelayKey, relayKey, serveRelay, type Relay } from '../broker/relay.ts';
-import { type Broker, type BrokerColors, type BrokerSession, PROTOCOL_VERSION, brokerProof, holdBrokerSessions, startBroker } from '../broker/client.ts';
+import {
+  type Broker,
+  type BrokerColors,
+  type BrokerSession,
+  PROTOCOL_VERSION,
+  brokerProof,
+  holdBrokerSessions,
+  startBroker,
+} from '../broker/client.ts';
 
 /**
  * The longest a Unix socket path may be, conservatively.
@@ -61,7 +76,7 @@ export function socketPath(platform: NodeJS.Platform = process.platform, dataDir
   if (Buffer.byteLength(socket) > SOCKET_PATH_MAX) {
     throw new Error(
       `The terminal broker's socket path is ${Buffer.byteLength(socket)} bytes, past the ${SOCKET_PATH_MAX} a `
-      + `Unix socket address holds: ${socket}. Set TMPDIR to a shorter directory.`,
+        + `Unix socket address holds: ${socket}. Set TMPDIR to a shorter directory.`,
     );
   }
   return socket;
@@ -71,7 +86,11 @@ export function socketPath(platform: NodeJS.Platform = process.platform, dataDir
  * Where the socket in front of a terminal target is (`broker/relay.ts`): beside the app's own broker's,
  * named by the target's key.
  */
-export function relaySocketPath(key: string, platform: NodeJS.Platform = process.platform, dataDir = resolveAppEnvironment().userDataDir): string {
+export function relaySocketPath(
+  key: string,
+  platform: NodeJS.Platform = process.platform,
+  dataDir = resolveAppEnvironment().userDataDir,
+): string {
   const own = socketPath(platform, dataDir);
   if (platform === 'win32') return `${own}-r-${key}`;
   // Longer than the broker's own name, so held to the same limit for itself
@@ -79,7 +98,7 @@ export function relaySocketPath(key: string, platform: NodeJS.Platform = process
   if (Buffer.byteLength(socket) > SOCKET_PATH_MAX) {
     throw new Error(
       `A terminal target's socket path is ${Buffer.byteLength(socket)} bytes, past the ${SOCKET_PATH_MAX} a `
-      + `Unix socket address holds: ${socket}. Set TMPDIR to a shorter directory.`,
+        + `Unix socket address holds: ${socket}. Set TMPDIR to a shorter directory.`,
     );
   }
   return socket;
@@ -120,7 +139,7 @@ export function brokerBinary(): string {
   if (found) return found;
   throw new Error(
     `No terminal broker: @apackdev/terminal has no platform package installed for ${process.platform}-${process.arch}. `
-    + 'Run `npm ci`, or set APACK_TERMINAL_BINARY to a build of your own',
+      + 'Run `npm ci`, or set APACK_TERMINAL_BINARY to a build of your own',
   );
 }
 
@@ -463,7 +482,9 @@ const TARGET_GREETING_MS = 60_000;
  * `startMs` replaces `TARGET_GREETING_MS` for a case about a target that never answers: the bound is the
  * subject there, and it must be reachable without waiting it out (`BrokerOptions.startMs`).
  */
-export function createTerminalService({ startMs = TARGET_GREETING_MS }: { startMs?: number } = {}): TerminalService & { shutdown(): Promise<void> } {
+export function createTerminalService({ startMs = TARGET_GREETING_MS }: { startMs?: number } = {}): TerminalService & {
+  shutdown(): Promise<void>;
+} {
   const own = brokerSessions(
     () => startBroker({ binary: brokerBinary(), socket: socketPath(), env: brokerEnvironment(), key: brokerKey() }),
     () => startKey(brokerBinary(), socketPath()),
@@ -486,7 +507,9 @@ export function createTerminalService({ startMs = TARGET_GREETING_MS }: { startM
       const socket = relaySocketPath(key);
       const relay = serveRelay(socket, command);
       // A socket that could not be served is asked for again by the next call, not remembered as a failure
-      relay.catch(() => { if (targets.get(key)?.relay === relay) targets.delete(key); });
+      relay.catch(() => {
+        if (targets.get(key)?.relay === relay) targets.delete(key);
+      });
       const sessions = brokerSessions(
         async () => {
           const serving = await relay;

@@ -18,16 +18,26 @@ const owners = new Map<Monaco, Owner>();
 
 function dispose(library: Library): void {
   for (const disposable of library.disposables) disposable.dispose();
-  library.disposables = []; library.text = [];
+  library.disposables = [];
+  library.text = [];
 }
 
 function refresh(monaco: Monaco, library: Library): void {
   const entry = getDslDeclaration(library.type);
   const globals = entry?.declaration.globals ?? {};
-  const text = entry?.declaration.targets.includes('monaco') && entry.definitions !== undefined
-    ? [entry.definitions, ...(Object.keys(globals).length ? [
-      `import * as _dsl from '@app/defs/${library.type}';\ndeclare global {\n${Object.entries(globals).map(([name, type]) => `  const ${name}: ${type};`).join('\n')}\n}`,
-    ] : [])] : [];
+  const text =
+    entry?.declaration.targets.includes('monaco') && entry.definitions !== undefined
+      ? [
+          entry.definitions,
+          ...(Object.keys(globals).length
+            ? [
+                `import * as _dsl from '@app/defs/${library.type}';\ndeclare global {\n${Object.entries(globals)
+                  .map(([name, type]) => `  const ${name}: ${type};`)
+                  .join('\n')}\n}`,
+              ]
+            : []),
+        ]
+      : [];
   if (text.length === library.text.length && text.every((value, index) => value === library.text[index])) return;
   dispose(library);
   const defaults = library.language === 'typescript' ? monaco.typescript.typescriptDefaults : monaco.typescript.javascriptDefaults;
@@ -35,7 +45,10 @@ function refresh(monaco: Monaco, library: Library): void {
   try {
     for (const [index, content] of text.entries()) library.disposables.push(defaults.addExtraLib(content, paths[index]));
     library.text = text;
-  } catch (error) { dispose(library); throw error; }
+  } catch (error) {
+    dispose(library);
+    throw error;
+  }
 }
 
 /** Editors share a library until the last consumer releases it; publications replace its owned handles. */
@@ -43,8 +56,11 @@ export function acquireDslLibraries(monaco: Monaco, type: string, language: Lang
   let owner = owners.get(monaco);
   if (!owner) {
     const created: Owner = { libraries: new Map(), stop: () => {} };
-    created.stop = onDslDeclarationsChanged(() => { for (const library of created.libraries.values()) refresh(monaco, library); });
-    owners.set(monaco, created); owner = created;
+    created.stop = onDslDeclarationsChanged(() => {
+      for (const library of created.libraries.values()) refresh(monaco, library);
+    });
+    owners.set(monaco, created);
+    owner = created;
   }
   const key = `${language}:${type}`;
   let library = owner.libraries.get(key);
@@ -55,24 +71,38 @@ export function acquireDslLibraries(monaco: Monaco, type: string, language: Lang
   library.users++;
   let released = false;
   const release = () => {
-    if (released) return; released = true;
+    if (released) return;
+    released = true;
     if (owner.libraries.get(key) !== library || --library.users) return;
-    dispose(library); owner.libraries.delete(key);
-    if (!owner.libraries.size) { owner.stop(); owners.delete(monaco); }
+    dispose(library);
+    owner.libraries.delete(key);
+    if (!owner.libraries.size) {
+      owner.stop();
+      owners.delete(monaco);
+    }
   };
-  try { refresh(monaco, library); } catch (error) { release(); throw error; }
+  try {
+    refresh(monaco, library);
+  } catch (error) {
+    release();
+    throw error;
+  }
   return release;
 }
 
 export function disposeDslLibraries(): void {
   for (const owner of owners.values()) {
     for (const library of owner.libraries.values()) dispose(library);
-    owner.libraries.clear(); owner.stop();
+    owner.libraries.clear();
+    owner.stop();
   }
   owners.clear();
 }
 
 export function registeredDslLibraries(): string[] {
-  return [...owners.values()].flatMap(owner => [...owner.libraries.values()].flatMap(library =>
-    library.text.map((_, index) => `${library.language}-${library.type}-${index ? 'globals' : 'module'}`)));
+  return [...owners.values()].flatMap((owner) =>
+    [...owner.libraries.values()].flatMap((library) =>
+      library.text.map((_, index) => `${library.language}-${library.type}-${index ? 'globals' : 'module'}`),
+    ),
+  );
 }

@@ -94,7 +94,11 @@ async function recordingBroker(script: Record<string, unknown[]>): Promise<{ bro
   });
   return {
     broker: running,
-    requests: () => readFileSync(asked, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)),
+    requests: () =>
+      readFileSync(asked, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line)),
   };
 }
 
@@ -106,7 +110,6 @@ function brokerScript(body: string): { binary: string; socket: string } {
   chmodSync(binary, 0o755);
   return { binary, socket: path.join(directory, 'b.sock') };
 }
-
 
 /**
  * A broker that records every process that got as far as starting, so a case can count how many there were.
@@ -158,7 +161,12 @@ server.listen(process.argv[2], () => {
 
 /** Signal 0 asks after a pid without touching it; the pid came from the process that wrote it */
 const alive = (pid: number) => {
-  try { process.kill(pid, 0); return true; } catch { return false; }
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 /**
@@ -178,8 +186,7 @@ const untilGone = (pid: number): Promise<void> =>
   });
 
 /** The pid of the one broker a case started, read from where the script recorded it */
-const recordedPids = (file: string) =>
-  readFileSync(file, 'utf8').split('\n').filter(Boolean).map(Number);
+const recordedPids = (file: string) => readFileSync(file, 'utf8').split('\n').filter(Boolean).map(Number);
 
 /** The two every test needs: a greeting, and a session to open */
 // The version this client speaks, rather than a number written out: a bump is the client's edit, and a
@@ -220,13 +227,17 @@ describe('the broker client', () => {
 
     await expect(startBroker({ binary, socket, env, key: 'the-key' })).rejects.toThrow(/could not prove it is this app's terminal broker/);
     await expect(holdBrokerSessions({ binary, socket, env, key: 'the-key' })).rejects.toThrow(/could not prove/);
-    const kinds = readFileSync(asked, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line).kind);
+    const kinds = readFileSync(asked, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line).kind);
     expect(kinds, 'a broker that proved nothing was sent more than greetings').toEqual(['hello', 'hello', 'hello']);
   });
 
   it('refuses a broker that speaks another protocol, naming both', async () => {
-    await expect(broker({ hello: [{ kind: 'hello', protocol: 99 }] }))
-      .rejects.toThrow(new RegExp(`broker speaks protocol 99.*app speaks ${PROTOCOL_VERSION}`));
+    await expect(broker({ hello: [{ kind: 'hello', protocol: 99 }] })).rejects.toThrow(
+      new RegExp(`broker speaks protocol 99.*app speaks ${PROTOCOL_VERSION}`),
+    );
   });
 
   it('delivers output to the session that produced it, and never to a caller waiting for an answer', async () => {
@@ -242,7 +253,7 @@ describe('the broker client', () => {
     });
 
     const output: string[] = [];
-    const session = await fake.open({ cols: 80, rows: 24 }, { onOutput: data => output.push(data), onExit() {} });
+    const session = await fake.open({ cols: 80, rows: 24 }, { onOutput: (data) => output.push(data), onExit() {} });
 
     expect(session.id, 'the answer survived the burst in front of it').toBe('s-1');
     // The listener is registered when the answer arrives, so output ahead of it belongs to no session yet:
@@ -254,15 +265,29 @@ describe('the broker client', () => {
     const fake = await broker({ ...OPENS, kill: ['{"kind":"exited","session":"$session","code":0}'] });
     const exits: Array<number | null> = [];
     let exited = () => {};
-    const session = await fake.open({ cols: 80, rows: 24 }, {
-      onOutput() {},
-      onExit: code => { exits.push(code); exited(); },
-    });
+    const session = await fake.open(
+      { cols: 80, rows: 24 },
+      {
+        onOutput() {},
+        onExit: (code) => {
+          exits.push(code);
+          exited();
+        },
+      },
+    );
 
     await session.kill();
     // Awaiting the exit itself, not a sleep long enough for one: the listener is the notification
-    await _whenSatisfied(notify => { exited = notify; return () => { exited = () => {}; }; },
-      () => (exits.length > 0 ? exits : undefined), 'the exit the broker reported');
+    await _whenSatisfied(
+      (notify) => {
+        exited = notify;
+        return () => {
+          exited = () => {};
+        };
+      },
+      () => (exits.length > 0 ? exits : undefined),
+      'the exit the broker reported',
+    );
 
     expect(exits, 'one exit, delivered once').toEqual([0]);
   });
@@ -279,7 +304,7 @@ describe('the broker client', () => {
     await session.signal('SIGKILL', { kind: 'group' });
 
     const asked = await settles(() => {
-      const sent = fake.requests().filter(request => (request as { kind: string }).kind !== 'hello');
+      const sent = fake.requests().filter((request) => (request as { kind: string }).kind !== 'hello');
       if (sent.length < 5) throw new Error(`only ${sent.length} requests reached the broker`);
       return sent;
     });
@@ -291,41 +316,50 @@ describe('the broker client', () => {
     ]);
   });
 
-  it('gives the broker the key a session\'s marks are vouched with, and none for a session that has none', async () => {
+  it("gives the broker the key a session's marks are vouched with, and none for a session that has none", async () => {
     // Which kind of session it is is decided by this one field, so the frame is what a case here can see.
     // `apack-terminal/tests/broker.rs` is where what a key changes is proven
     const fake = await recordingBroker({
       ...GREETS,
-      spawn: [{ kind: 'spawned', session: 's-1', pid: 1 }, { kind: 'spawned', session: 's-2', pid: 2 }],
+      spawn: [
+        { kind: 'spawned', session: 's-1', pid: 1 },
+        { kind: 'spawned', session: 's-2', pid: 2 },
+      ],
     });
     const marksKey = '00112233445566778899aabbccddeeff';
     await fake.broker.open({ cols: 80, rows: 24, marksKey }, { onOutput() {}, onExit() {} });
     await fake.broker.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
 
     const spawns = await settles(() => {
-      const sent = fake.requests().filter(request => (request as { kind: string }).kind === 'spawn');
+      const sent = fake.requests().filter((request) => (request as { kind: string }).kind === 'spawn');
       if (sent.length < 2) throw new Error(`only ${sent.length} spawns reached the broker`);
       return sent as Array<{ marks_key: string | null }>;
     });
-    expect(spawns.map(spawn => spawn.marks_key)).toEqual([marksKey, null]);
+    expect(spawns.map((spawn) => spawn.marks_key)).toEqual([marksKey, null]);
   });
 
-  it('says whether a session\'s programs may name an image as a file, which is no unless its owner said so', async () => {
+  it("says whether a session's programs may name an image as a file, which is no unless its owner said so", async () => {
     // What reading a named file does is proven where the terminal is (`apack-terminal/tests/images.rs`);
     // which sessions do is decided by this one field, so the frame is what a case here can see
     const fake = await recordingBroker({
       ...GREETS,
-      spawn: [{ kind: 'spawned', session: 's-1', pid: 1 }, { kind: 'spawned', session: 's-2', pid: 2 }],
+      spawn: [
+        { kind: 'spawned', session: 's-1', pid: 1 },
+        { kind: 'spawned', session: 's-2', pid: 2 },
+      ],
     });
     await fake.broker.open({ cols: 80, rows: 24, images: true, imageFiles: true }, { onOutput() {}, onExit() {} });
     await fake.broker.open({ cols: 80, rows: 24, images: true }, { onOutput() {}, onExit() {} });
 
     const spawns = await settles(() => {
-      const sent = fake.requests().filter(request => (request as { kind: string }).kind === 'spawn');
+      const sent = fake.requests().filter((request) => (request as { kind: string }).kind === 'spawn');
       if (sent.length < 2) throw new Error(`only ${sent.length} spawns reached the broker`);
       return sent as Array<{ images: boolean; image_files: boolean }>;
     });
-    expect(spawns.map(spawn => [spawn.images, spawn.image_files])).toEqual([[true, true], [true, false]]);
+    expect(spawns.map((spawn) => [spawn.images, spawn.image_files])).toEqual([
+      [true, true],
+      [true, false],
+    ]);
   });
 
   it('asks whether a pid is inside a session, and takes only the answer about that pid', async () => {
@@ -353,14 +387,28 @@ describe('the broker client', () => {
     });
     const ends: Array<{ code: number | null; signal: string | null }> = [];
     let ended = () => {};
-    const session = await fake.open({ cols: 80, rows: 24 }, {
-      onOutput() {},
-      onExit: (code, signal) => { ends.push({ code, signal }); ended(); },
-    });
+    const session = await fake.open(
+      { cols: 80, rows: 24 },
+      {
+        onOutput() {},
+        onExit: (code, signal) => {
+          ends.push({ code, signal });
+          ended();
+        },
+      },
+    );
 
     await session.kill();
-    await _whenSatisfied(notify => { ended = notify; return () => { ended = () => {}; }; },
-      () => (ends.length > 0 ? ends : undefined), 'the exit the broker reported');
+    await _whenSatisfied(
+      (notify) => {
+        ended = notify;
+        return () => {
+          ended = () => {};
+        };
+      },
+      () => (ends.length > 0 ? ends : undefined),
+      'the exit the broker reported',
+    );
 
     expect(ends).toEqual([{ code: null, signal: 'SIGTERM' }]);
   });
@@ -371,14 +419,28 @@ describe('the broker client', () => {
     const fake = await broker({ ...OPENS, kill: ['{"kind":"exited","session":"$session","code":0}'] });
     const ends: Array<{ code: number | null; signal: string | null }> = [];
     let ended = () => {};
-    const session = await fake.open({ cols: 80, rows: 24 }, {
-      onOutput() {},
-      onExit: (code, signal) => { ends.push({ code, signal }); ended(); },
-    });
+    const session = await fake.open(
+      { cols: 80, rows: 24 },
+      {
+        onOutput() {},
+        onExit: (code, signal) => {
+          ends.push({ code, signal });
+          ended();
+        },
+      },
+    );
 
     await session.kill();
-    await _whenSatisfied(notify => { ended = notify; return () => { ended = () => {}; }; },
-      () => (ends.length > 0 ? ends : undefined), 'the exit the broker reported');
+    await _whenSatisfied(
+      (notify) => {
+        ended = notify;
+        return () => {
+          ended = () => {};
+        };
+      },
+      () => (ends.length > 0 ? ends : undefined),
+      'the exit the broker reported',
+    );
 
     expect(ends).toEqual([{ code: 0, signal: null }]);
   });
@@ -394,12 +456,15 @@ describe('the broker client', () => {
     await expect(refused).rejects.toMatchObject({ code: 'PTY' });
   });
 
-  it('reads a session\'s screen, and gives each answer to the session that asked', async () => {
+  it("reads a session's screen, and gives each answer to the session that asked", async () => {
     // Two sessions, each answered with its own id: the frames carry no call, so the session is the whole of
     // the correlation and an answer taken for the other one's ask is the bug this pins
     const fake = await broker({
       ...GREETS,
-      spawn: [{ kind: 'spawned', session: 's-1', pid: 1 }, { kind: 'spawned', session: 's-2', pid: 2 }],
+      spawn: [
+        { kind: 'spawned', session: 's-1', pid: 1 },
+        { kind: 'spawned', session: 's-2', pid: 2 },
+      ],
       screen: [
         { kind: 'screen', session: 's-2', lines: ['theirs'], cursor_row: 0, cursor_column: 6, alt_screen: true },
         { kind: 'screen', session: 's-1', lines: ['scrolled off', 'mine'], cursor_row: 1, cursor_column: 4, alt_screen: false },
@@ -473,17 +538,30 @@ describe('the broker client', () => {
   it('delivers an exit from the same read once its holder has the session', async () => {
     const fake = await broker({
       ...GREETS,
-      spawn: [{ kind: 'spawned', session: 's-1', pid: 7 }, { kind: 'exited', session: 's-1', code: 1 }],
+      spawn: [
+        { kind: 'spawned', session: 's-1', pid: 7 },
+        { kind: 'exited', session: 's-1', code: 1 },
+      ],
     });
     let ended: number | null | undefined;
     let heldWhenOpenReturned: number | null | undefined;
 
-    const session = await fake.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit(code) { ended = code; } });
+    const session = await fake.open(
+      { cols: 80, rows: 24 },
+      {
+        onOutput() {},
+        onExit(code) {
+          ended = code;
+        },
+      },
+    );
     heldWhenOpenReturned = ended;
 
     expect(session.id).toBe('s-1');
     expect(heldWhenOpenReturned, 'delivered while its holder was still inside the open').toBeUndefined();
-    await settles(() => { expect(ended, 'the exit was dropped rather than held').toBe(1); });
+    await settles(() => {
+      expect(ended, 'the exit was dropped rather than held').toBe(1);
+    });
   });
 
   /**
@@ -498,8 +576,7 @@ describe('the broker client', () => {
       "#!/usr/bin/env node\nprocess.stderr.write('listening on the wrong stream\\n');\nsetInterval(() => {}, 1000);\n",
     );
 
-    await expect(startBroker({ binary, socket, startMs: 300 }))
-      .rejects.toThrow(/did not say where it was listening within 300ms/);
+    await expect(startBroker({ binary, socket, startMs: 300 })).rejects.toThrow(/did not say where it was listening within 300ms/);
   });
 
   /**
@@ -513,7 +590,6 @@ describe('the broker client', () => {
 
     await expect(holdBrokerSessions({ binary, socket, env })).rejects.toThrow(/speaks protocol 99/);
   });
-
 
   /**
    * **Two callers finding nothing listening must not both start one.**
@@ -529,13 +605,9 @@ describe('the broker client', () => {
     writeFileSync(pids, '');
     const env = { ...process.env, FAKE_SCRIPT: JSON.stringify(GREETS), FAKE_PIDS: pids };
 
-    const [first, second] = await Promise.all([
-      startBroker({ binary, socket, env }),
-      startBroker({ binary, socket, env }),
-    ]);
+    const [first, second] = await Promise.all([startBroker({ binary, socket, env }), startBroker({ binary, socket, env })]);
     try {
-      expect(recordedPids(pids), 'both callers spawned a broker, and the second took the first one\'s address')
-        .toHaveLength(1);
+      expect(recordedPids(pids), "both callers spawned a broker, and the second took the first one's address").toHaveLength(1);
     } finally {
       await first.close();
       await second.close();
@@ -550,8 +622,9 @@ setInterval(() => {}, 1_000);
     const pids = path.join(directory!, 'pids');
     writeFileSync(pids, '');
 
-    await expect(startBroker({ binary, socket, startMs: 400, env: { ...process.env, FAKE_PIDS: pids } }))
-      .rejects.toThrow(/did not say where it was listening/);
+    await expect(startBroker({ binary, socket, startMs: 400, env: { ...process.env, FAKE_PIDS: pids } })).rejects.toThrow(
+      /did not say where it was listening/,
+    );
 
     // Spawned detached and its handle dropped on the way out, so nothing can reach it again: left running it
     // holds the socket path the next attempt will try to bind, and its pipes keep this process alive
@@ -563,8 +636,7 @@ setInterval(() => {}, 1_000);
     const pids = path.join(directory!, 'pids');
     writeFileSync(pids, '');
 
-    await expect(holdBrokerSessions({ binary, socket, env: { ...process.env, FAKE_PIDS: pids } }))
-      .rejects.toThrow(/speaks protocol 99/);
+    await expect(holdBrokerSessions({ binary, socket, env: { ...process.env, FAKE_PIDS: pids } })).rejects.toThrow(/speaks protocol 99/);
 
     // The refusal arrives as a `failed` frame, which rejects the await rather than reaching the version
     // check — so a teardown on that branch alone leaves the commonest refusal holding a connection for ever
@@ -577,8 +649,9 @@ setInterval(() => {}, 1_000);
     writeFileSync(binary, "#!/usr/bin/env node\nprocess.stderr.write('no socket for me\\n'); process.exit(7);");
     chmodSync(binary, 0o755);
 
-    await expect(startBroker({ binary, socket: path.join(directory, 'b.sock') }))
-      .rejects.toThrow(/exited with 7 before it was listening.*no socket for me/s);
+    await expect(startBroker({ binary, socket: path.join(directory, 'b.sock') })).rejects.toThrow(
+      /exited with 7 before it was listening.*no socket for me/s,
+    );
   });
 
   it('says what a broker that would not listen said of why', async () => {
@@ -587,8 +660,9 @@ setInterval(() => {}, 1_000);
     writeFileSync(binary, "#!/usr/bin/env node\nconsole.log('failed its directory is open to other users'); process.exit(1);");
     chmodSync(binary, 0o755);
 
-    await expect(startBroker({ binary, socket: path.join(directory, 'b.sock') }))
-      .rejects.toThrow(/could not listen: its directory is open to other users/);
+    await expect(startBroker({ binary, socket: path.join(directory, 'b.sock') })).rejects.toThrow(
+      /could not listen: its directory is open to other users/,
+    );
   });
   /**
    * **No command having ended is not a command having succeeded**, which is the one thing a typecheck cannot
@@ -599,7 +673,18 @@ setInterval(() => {}, 1_000);
     const fake = await broker({
       ...OPENS,
       facts: [
-        { kind: 'facts', session: 's-1', cwd: '/home/me/w d', command: 'cargo test', running: true, outcome: null, finished: 0, vouched: true, refused: 0, statuses: [] },
+        {
+          kind: 'facts',
+          session: 's-1',
+          cwd: '/home/me/w d',
+          command: 'cargo test',
+          running: true,
+          outcome: null,
+          finished: 0,
+          vouched: true,
+          refused: 0,
+          statuses: [],
+        },
       ],
     });
     const session = await fake.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
@@ -671,7 +756,20 @@ setInterval(() => {}, 1_000);
     for (const outcome of outcomes) {
       const fake = await broker({
         ...OPENS,
-        facts: [{ kind: 'facts', session: 's-1', cwd: null, command: null, running: false, outcome, finished: 1, vouched: outcome.kind !== 'claimed', refused: 0, statuses: [] }],
+        facts: [
+          {
+            kind: 'facts',
+            session: 's-1',
+            cwd: null,
+            command: null,
+            running: false,
+            outcome,
+            finished: 1,
+            vouched: outcome.kind !== 'claimed',
+            refused: 0,
+            statuses: [],
+          },
+        ],
       });
       const session = await fake.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
 
@@ -684,7 +782,10 @@ setInterval(() => {}, 1_000);
   it("searches a session's screen and gives each answer to the session that asked", async () => {
     const fake = await broker({
       ...GREETS,
-      spawn: [{ kind: 'spawned', session: 's-1', pid: 1 }, { kind: 'spawned', session: 's-2', pid: 2 }],
+      spawn: [
+        { kind: 'spawned', session: 's-1', pid: 1 },
+        { kind: 'spawned', session: 's-2', pid: 2 },
+      ],
       search: [
         { kind: 'search', session: 's-2', matches: [{ line: 0, column: 0, text: 'theirs' }] },
         { kind: 'search', session: 's-1', matches: [{ line: 3, column: 7, text: 'error: mine' }] },
@@ -703,7 +804,10 @@ setInterval(() => {}, 1_000);
   it('waits for the broker to say how a wait ended, for the session that asked', async () => {
     const fake = await broker({
       ...GREETS,
-      spawn: [{ kind: 'spawned', session: 's-1', pid: 1 }, { kind: 'spawned', session: 's-2', pid: 2 }],
+      spawn: [
+        { kind: 'spawned', session: 's-1', pid: 1 },
+        { kind: 'spawned', session: 's-2', pid: 2 },
+      ],
       wait: [
         { kind: 'waited', session: 's-2', outcome: 'MET' },
         { kind: 'waited', session: 's-1', outcome: 'TIMEOUT' },

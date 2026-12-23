@@ -1,8 +1,6 @@
 // The pack runtime the app runs: loading, lifecycle, reload, applying content and the host packs system.
 // The @apackdev/host/packs barrel (which the CLI imports) never imports this.
-export {
-  loadAppPacks, loadExternalPacks, loadSingleExternalPack, registerExternalPacks, clearPackRequireCache,
-} from './loader.ts';
+export { loadAppPacks, loadExternalPacks, loadSingleExternalPack, registerExternalPacks, clearPackRequireCache } from './loader.ts';
 export type { PackRuntimeModule } from './loader.ts';
 export { withHostResolution, getBridgedSdkSpecifiers, getHostProvidedPackages } from './bridge.ts';
 export type { LoadedPack, LoadProblemSink, PackLoadProblem } from './loader.ts';

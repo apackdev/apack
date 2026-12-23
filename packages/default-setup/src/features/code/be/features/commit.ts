@@ -16,7 +16,14 @@ import {
   changedAnything,
 } from '@apackdev/git';
 import type { HistoryCommit, HistoryPage, JournalEntry, RewriteStep } from '@apackdev/git';
-import { openGitRepository, registerRepository, releaseRepository, repositoryOf, trustRepository, type AppGitRepository } from '../services/app-git-repository.ts';
+import {
+  openGitRepository,
+  registerRepository,
+  releaseRepository,
+  repositoryOf,
+  trustRepository,
+  type AppGitRepository,
+} from '../services/app-git-repository.ts';
 import { storedSignIn } from './github.ts';
 import { isHostName } from '../services/sign-in.ts';
 import type { CommitFailure, GitProgress, ProgressDuring, RepositoryChange, RepositoryHandle, RewriteAction } from '../types.ts';
@@ -26,10 +33,13 @@ import type { CommitFailure, GitProgress, ProgressDuring, RepositoryChange, Repo
  * key whatever its case, as git reads a key
  */
 function asCommitted(repository: AppGitRepository, message: string): Promise<string> {
-  const removed = new Set(featureSettings.forFeature('code').get().trailersRemovedOnCommit.map((key) => key.toLowerCase()));
-  return removed.size === 0
-    ? Promise.resolve(message)
-    : repository.withoutTrailers(message, ({ key }) => removed.has(key.toLowerCase()));
+  const removed = new Set(
+    featureSettings
+      .forFeature('code')
+      .get()
+      .trailersRemovedOnCommit.map((key) => key.toLowerCase()),
+  );
+  return removed.size === 0 ? Promise.resolve(message) : repository.withoutTrailers(message, ({ key }) => removed.has(key.toLowerCase()));
 }
 
 /**
@@ -44,7 +54,8 @@ const progressDuring =
 /** What the user can do about a git that cannot be used */
 const WHAT_TO_DO = {
   'git-not-found': 'Install Git from git-scm.com, or set where it is under Settings, CLI providers.',
-  'developer-tools-missing': 'Install them with `xcode-select --install`, or install Git another way and set where it is under Settings, CLI providers.',
+  'developer-tools-missing':
+    'Install them with `xcode-select --install`, or install Git another way and set where it is under Settings, CLI providers.',
   'git-too-old': 'Update Git, or set a newer one under Settings, CLI providers.',
 } as const;
 
@@ -112,9 +123,7 @@ async function rewriteOf(
     cursor = page.cursor;
   }
   throw new Error(
-    found
-      ? 'The first commit has nothing before it to be folded into.'
-      : 'That commit is not among the last ones of what is checked out.',
+    found ? 'The first commit has nothing before it to be folded into.' : 'That commit is not among the last ones of what is checked out.',
   );
 }
 
@@ -143,8 +152,7 @@ function failureOf(error: unknown): CommitFailure {
     message,
     ...(error instanceof GitError && error.code && { code: error.code }),
     // Refused before git was run: what the repository would have had it run, for the panel to ask about
-    ...(error instanceof UntrustedError &&
-      error.repository && { trust: { repository: error.repository, asks: error.asks } }),
+    ...(error instanceof UntrustedError && error.repository && { trust: { repository: error.repository, asks: error.asks } }),
     // Refused by git for who owns the repository: the path it named, for the panel to offer to trust
     ...(error instanceof UnsafeOwnershipError && { ownership: { directory: error.directory } }),
     // A hook of the repository's refused it: which, how it exited, and what it printed, said as the hook's
@@ -186,12 +194,7 @@ async function git<T>(refuse: GitRefusal, work: () => Promise<T> | T): Promise<T
 }
 
 /** A remote command that failed, refused with what can be done about it (`remoteFailureOf`) */
-async function remoteRefusal(
-  refuse: GitRefusal,
-  error: unknown,
-  during: 'push' | 'pull',
-  repository: AppGitRepository,
-): Promise<Error> {
+async function remoteRefusal(refuse: GitRefusal, error: unknown, during: 'push' | 'pull', repository: AppGitRepository): Promise<Error> {
   const { message, ...data } = await remoteFailureOf(error, during, repository);
   return refuse('git', message, data);
 }
@@ -423,8 +426,7 @@ const autoFetchState = standaloneState<
       bound: { data: { active: RepositoryHandle } };
     };
   },
-  | { type: 'BIND'; repository: RepositoryHandle | null }
-  | { type: 'FETCH_IF_DUE' }
+  { type: 'BIND'; repository: RepositoryHandle | null } | { type: 'FETCH_IF_DUE' }
 >()({
   data: { initial: given },
   initial: 'unbound',
@@ -452,9 +454,7 @@ const autoFetchState = standaloneState<
       if (snapshot.at === 'bound' && repository === snapshot.data.active) return;
       if (snapshot.at === 'unbound' && !repository) return;
       cancel('fetchIfDue');
-      return repository
-        ? { at: 'bound', data: { active: repository } }
-        : { at: 'unbound' };
+      return repository ? { at: 'bound', data: { active: repository } } : { at: 'unbound' };
     },
   },
   states: {
@@ -493,9 +493,7 @@ export interface CodeCommitSystemContext {
   githubRuntime: string | null;
 }
 
-export type CommitReport =
-  | { type: 'GIT_STATUS_CHANGED' }
-  | { type: 'CHECK_FOR_EXTERNAL_CHANGES' };
+export type CommitReport = { type: 'GIT_STATUS_CHANGED' } | { type: 'CHECK_FOR_EXTERNAL_CHANGES' };
 
 /** What the commit child handles: the repository moving, its hints, and statusRefresh/autoFetch reports */
 export type Event =
@@ -629,8 +627,8 @@ export const commitSystem = state<CommitShape, Event, NormalizeAsks<CommitAsks>>
           ...(counts && { counts }),
           ...(pullPreview && { pullPreview }),
           hasIdentity: snapshot.hasIdentity,
-          ...(snapshot.slowStatus &&
-            canSpeedUp(snapshot.slowStatus) && {
+          ...(snapshot.slowStatus
+            && canSpeedUp(snapshot.slowStatus) && {
               slowStatus: { ...snapshot.slowStatus, fileMonitorAvailable: FILE_MONITOR_HERE },
             }),
           truncated: snapshot.truncated,
@@ -648,9 +646,7 @@ export const commitSystem = state<CommitShape, Event, NormalizeAsks<CommitAsks>>
         const { message, ...details } = failureOf(error);
         throw refuse(
           'git',
-          details.code === 'not-a-repository'
-            ? 'This directory is not a Git repository. Initialize with "git init" first.'
-            : message,
+          details.code === 'not-a-repository' ? 'This directory is not a Git repository. Initialize with "git init" first.' : message,
           details,
         );
       }
@@ -667,9 +663,9 @@ export const commitSystem = state<CommitShape, Event, NormalizeAsks<CommitAsks>>
         // The editor draws the change from the file's two sides, so those are what is read: no patch is made
         const status = await repository.readStatus();
         const fileStatus =
-          status.find((f) => f.path === ev.path && f.staged === (ev.staged || false)) ??
+          status.find((f) => f.path === ev.path && f.staged === (ev.staged || false))
           // A file inside a folder listed as one row has no row of its own, and is untracked like the folder
-          (!ev.staged && ev.path && status.some((f) => f.isDirectory && ev.path!.startsWith(f.path))
+          ?? (!ev.staged && ev.path && status.some((f) => f.isDirectory && ev.path!.startsWith(f.path))
             ? { path: ev.path, status: 'untracked' as const, staged: false }
             : undefined);
 
@@ -1247,14 +1243,12 @@ export const commitSystem = state<CommitShape, Event, NormalizeAsks<CommitAsks>>
       git(refuse, async () => {
         const handle = data.gitRepository;
         const repository = repositoryIn(handle);
-        await repository
-          .stashApply(index)
-          .catch((error: unknown) => {
-            if (error instanceof StashConflictError) {
-              tell(child('statusRefresh'), { type: 'REFRESH', repository: handle });
-            }
-            throw error;
-          });
+        await repository.stashApply(index).catch((error: unknown) => {
+          if (error instanceof StashConflictError) {
+            tell(child('statusRefresh'), { type: 'REFRESH', repository: handle });
+          }
+          throw error;
+        });
         tell(child('statusRefresh'), { type: 'REFRESH', repository: handle });
         return { index, popped: false };
       }),
@@ -1263,14 +1257,12 @@ export const commitSystem = state<CommitShape, Event, NormalizeAsks<CommitAsks>>
       git(refuse, async () => {
         const handle = data.gitRepository;
         const repository = repositoryIn(handle);
-        await repository
-          .stashPop(index)
-          .catch((error: unknown) => {
-            if (error instanceof StashConflictError) {
-              tell(child('statusRefresh'), { type: 'REFRESH', repository: handle });
-            }
-            throw error;
-          });
+        await repository.stashPop(index).catch((error: unknown) => {
+          if (error instanceof StashConflictError) {
+            tell(child('statusRefresh'), { type: 'REFRESH', repository: handle });
+          }
+          throw error;
+        });
         tell(child('statusRefresh'), { type: 'REFRESH', repository: handle });
         return { index, popped: true };
       }),

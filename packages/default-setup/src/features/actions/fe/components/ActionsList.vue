@@ -39,7 +39,9 @@
               @click="$emit('select', action.id)"
             >
               <td class="px-6 py-1.5 whitespace-nowrap">
-                <button type="button" class="text-sm font-medium text-neutral-100" @click.stop="$emit('select', action.id)">{{ action.label }}</button>
+                <button type="button" class="text-sm font-medium text-neutral-100" @click.stop="$emit('select', action.id)">{{
+                  action.label
+                }}</button>
               </td>
               <td class="px-6 py-1.5 min-w-[200px]">
                 <span class="text-sm text-neutral-400 line-clamp-1" :title="action.description">
@@ -69,7 +71,11 @@
                     <span
                       v-if="Object.keys(action.input || {}).length > 2"
                       class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-md bg-neutral-800/30 text-neutral-500 whitespace-nowrap flex-shrink-0"
-                      :title="Object.keys(action.input || {}).slice(2).join(', ')"
+                      :title="
+                        Object.keys(action.input || {})
+                          .slice(2)
+                          .join(', ')
+                      "
                     >
                       +{{ Object.keys(action.input || {}).length - 2 }} more
                     </span>
@@ -114,63 +120,63 @@
 </template>
 
 <script setup lang="ts">
-import type { Category } from '#generated/types.ts'
-import { Play, Trash2, Plus } from 'lucide-vue-next'
-import Button from '@apackdev/ui/design/button'
-import CategoryFilter from '@apackdev/ui/design/CategoryFilter'
-import { useInfiniteScroll } from '@apackdev/ui/composables/useInfiniteScroll'
-import type { Read } from '@apackdev/state'
-import type { ActionEntity, EARS } from '@apackdev/sdk'
+import type { Category } from '#generated/types.ts';
+import { Play, Trash2, Plus } from 'lucide-vue-next';
+import Button from '@apackdev/ui/design/button';
+import CategoryFilter from '@apackdev/ui/design/CategoryFilter';
+import { useInfiniteScroll } from '@apackdev/ui/composables/useInfiniteScroll';
+import type { Read } from '@apackdev/state';
+import type { ActionEntity, EARS } from '@apackdev/sdk';
 
 interface Props {
-  actions: readonly Read<ActionEntity>[]
-  categories: Category[]
-  selectedCategories: readonly string[]
-  hasActions: boolean
-  hasMore: boolean
-  loadingMore: boolean
+  actions: readonly Read<ActionEntity>[];
+  categories: Category[];
+  selectedCategories: readonly string[];
+  hasActions: boolean;
+  hasMore: boolean;
+  loadingMore: boolean;
 }
 
-const props = defineProps<Props>()
+const props = defineProps<Props>();
 
 const emit = defineEmits<{
-  'select': [actionId: EARS.EntityId]
-  'create': []
-  'delete': [actionId: EARS.EntityId]
-  'toggle-category': [categoryName: string]
-  'clear-filters': []
-  'load-more': []
-}>()
+  'select': [actionId: EARS.EntityId];
+  'create': [];
+  'delete': [actionId: EARS.EntityId];
+  'toggle-category': [categoryName: string];
+  'clear-filters': [];
+  'load-more': [];
+}>();
 
 const { onScroll } = useInfiniteScroll({
   hasMore: () => props.hasMore,
   loading: () => props.loadingMore,
   onLoadMore: () => emit('load-more'),
-})
+});
 
 function handleDelete(actionId: EARS.EntityId) {
   if (confirm('Are you sure you want to delete this action?')) {
-    emit('delete', actionId)
+    emit('delete', actionId);
   }
 }
 
 // Get category name and style
 function getCategoryName(categoryName?: string) {
   if (!categoryName) return 'none';
-  const category = props.categories.find(c => c.name === categoryName);
+  const category = props.categories.find((c) => c.name === categoryName);
   return category?.name || categoryName;
 }
 
 function categoryStyle(categoryName?: string) {
   if (!categoryName) return {}; // Return empty object for inline styles when no category
 
-  const category = props.categories.find(c => c.name === categoryName);
+  const category = props.categories.find((c) => c.name === categoryName);
   if (!category) {
     // Default style for unrecognized categories - neutral like input fields
     return {
       backgroundColor: 'rgb(38 38 38)', // bg-neutral-800
       color: 'rgb(245 245 245)', // text-neutral-100
-      borderColor: 'rgb(64 64 64)' // border-neutral-700
+      borderColor: 'rgb(64 64 64)', // border-neutral-700
     };
   }
 
@@ -178,7 +184,7 @@ function categoryStyle(categoryName?: string) {
   return {
     backgroundColor: `${category.color}1A`, // 10% opacity
     color: category.color,
-    borderColor: `${category.color}33` // 20% opacity
+    borderColor: `${category.color}33`, // 20% opacity
   };
 }
 </script>

@@ -16,9 +16,12 @@ it.each([
   expect(signInHelpFor(`${address}\n`)).toEqual(help);
 });
 
-it.each(['/srv/git/repo.git', '../repo.git', 'file:///srv/git/repo.git', 'C:/git/repo.git', ''])('offers nothing for %s, which is a path on this machine', (address) => {
-  expect(signInHelpFor(address)).toBeUndefined();
-});
+it.each(['/srv/git/repo.git', '../repo.git', 'file:///srv/git/repo.git', 'C:/git/repo.git', ''])(
+  'offers nothing for %s, which is a path on this machine',
+  (address) => {
+    expect(signInHelpFor(address)).toBeUndefined();
+  },
+);
 
 // The host reaches a command line when the user takes the offer
 it('offers nothing for an address whose host would read as an option', () => {

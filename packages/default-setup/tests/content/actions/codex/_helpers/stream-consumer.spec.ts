@@ -1,13 +1,14 @@
 // What a Codex turn leaves on its thread, from what the app server said of it: the reply and its tools, what the user is
 // asked, and what the brain is told when it is over
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { EntityId } from '#generated/services.ts';
 import { repository } from '#generated/repository.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
-import { codexState, codexThread, sendToCodex, standInCodex } from '../../_support/stand-in-codex.ts';
+import type { CodexApprovalRequest, CodexFileChange, CodexItem } from '#features/code/be/services/codex/types.ts';
+import { codexState, codexThread, sendToCodex, standInCodex, type TurnStatus } from '../../_support/stand-in-codex.ts';
 
 const messages = (threadId: EntityId) => repository.chatQueries.threadData(threadId)!.messages! as any[];
-const reply = (threadId: EntityId) => messages(threadId).find(message => message.context?.agent === 'Codex');
+const reply = (threadId: EntityId) => messages(threadId).find((message) => message.context?.agent === 'Codex');
 const block = (message: any, type: string) => message.blocks?.find((candidate: any) => candidate.type === type);
 
 /** A turn under way on a thread of its own */
@@ -18,55 +19,193 @@ async function turnOn(codex: ReturnType<typeof standInCodex>, state: Record<stri
   return threadId;
 }
 
-async function over(codex: ReturnType<typeof standInCodex>, status?: string) {
-  codex.complete('turn-1', status);
+async function over(codex: ReturnType<typeof standInCodex>, status?: TurnStatus, error?: { message: string }) {
+  codex.complete('turn-1', status, error);
   await vi.waitFor(() => expect(codex.completed()).toHaveLength(1));
   return codex.completed()[0]!;
 }
+
+const tokens = (inputTokens: number, outputTokens: number, reasoningOutputTokens: number) => ({
+  inputTokens,
+  outputTokens,
+  reasoningOutputTokens,
+});
+
+const command = (id: string, ended: Partial<Extract<CodexItem, { type: 'commandExecution' }>> = {}) =>
+  ({ type: 'commandExecution', id, command: 'ls', cwd: '/work', status: 'inProgress', ...ended }) as const;
 
 describe('the reply', () => {
   it('holds what the model thought, the tools it used with what each gave, and what it said', async () => {
     const codex = standInCodex();
     const threadId = await turnOn(codex);
-    codex.say('item/agentMessage/delta', { phase: 'reasoning', delta: 'Let me look.' });
-    codex.say('item/started', { item: { type: 'commandExecution', id: 'tool-1', command: 'ls', cwd: '/work' } });
-    codex.say('item/commandExecution/delta', { itemId: 'tool-1', delta: 'a.txt' });
-    codex.say('item/completed', { item: { type: 'commandExecution', id: 'tool-1', command: 'ls', status: 'completed', exitCode: 0, aggregatedOutput: 'a.txt\n' } });
-    codex.say('item/started', { item: { type: 'fileChange', id: 'tool-2' } });
-    codex.say('item/completed', { item: { type: 'fileChange', id: 'tool-2', status: 'completed', changes: [{ kind: 'update', path: 'a.txt' }, { kind: 'add', path: 'b.txt' }] } });
-    codex.say('item/started', { item: { type: 'mcpToolCall', id: 'tool-3', server: 'docs', tool: 'find', arguments: { q: 'x' } } });
-    codex.say('item/completed', { item: { type: 'mcpToolCall', id: 'tool-3', server: 'docs', tool: 'find', status: 'failed', error: { message: 'no answer' } } });
+    codex.say('item/reasoning/summaryPartAdded', { itemId: 'thought-1', summaryIndex: 0 });
+    codex.say('item/reasoning/summaryTextDelta', { itemId: 'thought-1', delta: 'Let me look.' });
+    codex.say('item/reasoning/summaryPartAdded', { itemId: 'thought-1', summaryIndex: 1 });
+    codex.say('item/reasoning/summaryTextDelta', { itemId: 'thought-1', delta: 'In the folder.' });
+    codex.say('item/started', { item: command('tool-1') });
+    codex.say('item/completed', { item: command('tool-1', { status: 'completed', exitCode: 0, aggregatedOutput: 'a.txt\n' }) });
+    const changes: CodexFileChange[] = [
+      { kind: { type: 'update' }, path: 'a.txt' },
+      { kind: { type: 'add' }, path: 'b.txt' },
+      { kind: { type: 'update', move_path: 'd.txt' }, path: 'c.txt' },
+    ];
+    codex.say('item/started', { item: { type: 'fileChange', id: 'tool-2', status: 'inProgress', changes } });
+    codex.say('item/completed', { item: { type: 'fileChange', id: 'tool-2', status: 'completed', changes } });
+    codex.say('item/started', {
+      item: { type: 'mcpToolCall', id: 'tool-3', server: 'docs', tool: 'find', arguments: { q: 'x' }, status: 'inProgress' },
+    });
+    codex.say('item/completed', {
+      item: { type: 'mcpToolCall', id: 'tool-3', server: 'docs', tool: 'find', status: 'failed', error: { message: 'no answer' } },
+    });
     codex.say('item/agentMessage/delta', { itemId: 'said-1', delta: 'First.' });
+    codex.say('item/completed', { item: { type: 'agentMessage', id: 'said-1', text: 'First.' } });
     codex.say('item/agentMessage/delta', { itemId: 'said-2', delta: 'Second.' });
-    codex.say('thread/tokenUsage/updated', { tokenUsage: { inputTokens: 10, outputTokens: 5, reasoningTokens: 2 } });
+    codex.say('item/completed', { item: { type: 'agentMessage', id: 'said-2', text: 'Second.' } });
+    codex.say('thread/tokenUsage/updated', { tokenUsage: { total: tokens(1010, 105, 40), last: tokens(6, 3, 1) } });
+    codex.say('thread/tokenUsage/updated', { tokenUsage: { total: tokens(1014, 107, 41), last: tokens(4, 2, 1) } });
 
     const completed = await over(codex);
 
     expect(reply(threadId)).toMatchObject({ text: 'First.\n\nSecond.', forkable: true, responseTimestamp: expect.any(Number) });
-    expect(block(reply(threadId), 'thinking').props).toMatchObject({ content: 'Let me look.', state: 'done' });
-    expect(block(reply(threadId), 'tool-activity').props).toMatchObject({ state: 'done', entries: [
-      { id: 'tool-1', tool: 'command', summary: 'ls', status: 'ok' },
-      { id: 'tool-2', tool: 'file_change', summary: 'update: a.txt, add: b.txt', status: 'ok' },
-      { id: 'tool-3', tool: 'docs/find', summary: 'find', status: 'error' },
-    ] });
-    expect(completed).toMatchObject({ threadId, text: 'a question', hadErrors: false, toolCallCount: 3, mutatedPaths: ['a.txt', 'b.txt'], usage: { input: 10, output: 5, reasoning: 2 } });
+    expect(block(reply(threadId), 'thinking').props).toMatchObject({ content: 'Let me look.\n\nIn the folder.', state: 'done' });
+    expect(block(reply(threadId), 'tool-activity').props).toMatchObject({
+      state: 'done',
+      entries: [
+        { id: 'tool-1', tool: 'command', summary: 'ls', status: 'ok', outputSummary: 'a.txt' },
+        { id: 'tool-2', tool: 'file_change', summary: 'update: a.txt, add: b.txt, move: c.txt to d.txt', status: 'ok' },
+        { id: 'tool-3', tool: 'docs/find', summary: 'find', status: 'error', outputSummary: 'no answer' },
+      ],
+    });
+    expect(completed).toMatchObject({
+      threadId,
+      text: 'a question',
+      hadErrors: false,
+      toolCallCount: 3,
+      mutatedPaths: ['a.txt', 'b.txt', 'c.txt', 'd.txt'],
+      usage: { input: 1014, output: 107, reasoning: 41 },
+      tokensBefore: 1106,
+    });
     expect(completed.recentTools).toMatchObject([{ name: 'command' }, { name: 'file_change' }, { name: 'docs/find' }]);
   });
 
-  it.each([
-    ['a command fails', (codex: ReturnType<typeof standInCodex>) => {
-      codex.say('item/started', { item: { type: 'commandExecution', id: 'tool-1', command: 'ls' } });
-      codex.say('item/completed', { item: { type: 'commandExecution', id: 'tool-1', command: 'ls', status: 'completed', exitCode: 1 } });
-    }, 'completed', true],
+  it('holds what the model thought after a tool and after something it said, too', async () => {
+    const codex = standInCodex();
+    const threadId = await turnOn(codex);
+    codex.say('item/reasoning/summaryTextDelta', { itemId: 'thought-1', delta: 'Let me look.' });
+    codex.say('item/started', { item: command('tool-1') });
+    codex.say('item/reasoning/summaryTextDelta', { itemId: 'thought-2', delta: 'One file.' });
+    codex.say('item/agentMessage/delta', { itemId: 'said-1', delta: 'It is there.' });
+    codex.say('item/reasoning/summaryTextDelta', { itemId: 'thought-3', delta: 'Is it all?' });
+
+    await over(codex);
+
+    expect(block(reply(threadId), 'thinking').props).toMatchObject({ content: 'Let me look.\n\nOne file.\n\nIs it all?', state: 'done' });
+  });
+
+  it('says how long the model thought in all, once the message is over', async () => {
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    onTestFinished(() => {
+      clock.mockRestore();
+    });
+    const codex = standInCodex();
+    const threadId = await turnOn(codex);
+    for (const [itemId, ms] of [
+      ['thought-1', 2000],
+      ['thought-2', 3000],
+    ] as const) {
+      codex.say('item/reasoning/summaryTextDelta', { itemId, delta: 'Let me look.' });
+      now += ms;
+      codex.say('item/agentMessage/delta', { itemId: `after-${itemId}`, delta: 'It is there.' });
+      now += 60_000;
+    }
+
+    await over(codex);
+
+    expect(block(reply(threadId), 'thinking').props).toMatchObject({ label: 'Thought for 5.0s', state: 'done' });
+  });
+
+  it('holds a message the model did not stream', async () => {
+    const codex = standInCodex();
+    const threadId = await turnOn(codex);
+    codex.say('item/agentMessage/delta', { itemId: 'said-1', delta: 'First.' });
+    codex.say('item/completed', { item: { type: 'agentMessage', id: 'said-1', text: 'First.' } });
+    codex.say('item/completed', { item: { type: 'agentMessage', id: 'said-2', text: 'All at once.' } });
+
+    await over(codex);
+
+    expect(reply(threadId).text).toBe('First.\n\nAll at once.');
+  });
+
+  it('is complete when nothing was said in it', async () => {
+    const codex = standInCodex();
+    const threadId = await turnOn(codex);
+
+    await over(codex);
+
+    expect(reply(threadId)).toMatchObject({ forkable: true, responseTimestamp: expect.any(Number) });
+  });
+
+  it.each<[string, (codex: ReturnType<typeof standInCodex>) => void, TurnStatus, boolean]>([
+    [
+      'a command fails',
+      (codex) => {
+        codex.say('item/started', { item: command('tool-1') });
+        codex.say('item/completed', { item: command('tool-1', { status: 'completed', exitCode: 1 }) });
+      },
+      'completed',
+      true,
+    ],
     ['the server says the turn failed', () => {}, 'failed', true],
-    ['a review refuses something', (codex: ReturnType<typeof standInCodex>) => codex.say('item/autoApprovalReview/completed', { review: { status: 'denied' } }), 'completed', true],
-    ['the user stopped it, whatever had failed', (codex: ReturnType<typeof standInCodex>) => codex.say('item/autoApprovalReview/completed', { review: { status: 'denied' } }), 'interrupted', false],
+    [
+      'a review refuses something',
+      (codex) => codex.say('item/autoApprovalReview/completed', { review: { status: 'denied' } }),
+      'completed',
+      true,
+    ],
+    [
+      'the user stopped it, whatever had failed',
+      (codex) => codex.say('item/autoApprovalReview/completed', { review: { status: 'denied' } }),
+      'interrupted',
+      false,
+    ],
   ])('is of a turn with errors or without, where %s', async (_, play, status, hadErrors) => {
     const codex = standInCodex();
     await turnOn(codex);
     play(codex);
 
     expect(await over(codex, status)).toMatchObject({ hadErrors });
+  });
+
+  it('says why the turn failed', async () => {
+    const codex = standInCodex();
+    const threadId = await turnOn(codex);
+
+    expect(await over(codex, 'failed', { message: 'You have reached your usage limit.' })).toMatchObject({ hadErrors: true });
+
+    expect(reply(threadId).text).toBe('⚠️ You have reached your usage limit.');
+  });
+
+  it('ends with an error the app server gives up at, saying it after what was said', async () => {
+    const codex = standInCodex();
+    const threadId = await turnOn(codex);
+    codex.say('item/agentMessage/delta', { itemId: 'said-1', delta: 'Half of the ans' });
+
+    codex.say('error', { error: { message: 'the model is overloaded' }, willRetry: false, turnId: 'turn-1' });
+    await vi.waitFor(() => expect(codex.completed()).toHaveLength(1));
+
+    expect(codex.completed()[0]).toMatchObject({ hadErrors: true });
+    expect(reply(threadId).text).toBe('Half of the ans\n\n⚠️ the model is overloaded');
+  });
+
+  it('goes on after an error the app server tries again at', async () => {
+    const codex = standInCodex();
+    const threadId = await turnOn(codex);
+    codex.say('error', { error: { message: 'Reconnecting... 1/5' }, willRetry: true, turnId: 'turn-1' });
+    codex.say('item/agentMessage/delta', { itemId: 'said-1', delta: 'The answer.' });
+
+    expect(await over(codex)).toMatchObject({ hadErrors: false });
+    expect(reply(threadId).text).toBe('The answer.');
   });
 
   it('ends with the app server, saying so', async () => {
@@ -84,21 +223,61 @@ describe('the reply', () => {
 });
 
 describe('a permission', () => {
-  it.each([
-    ['a command', 'item/commandExecution/requestApproval', { command: 'rm a.txt', reason: 'to clean up' }, 'Codex wants to run: `rm a.txt`\n\n**Reason:** to clean up', 'rm a.txt'],
-    ['changes it lists', 'item/fileChange/requestApproval', { changes: [{ path: 'a.txt' }, 'b.txt'] }, 'Codex wants to modify: `a.txt`, `b.txt`', 'a.txt, b.txt'],
-    ['files it lists', 'item/fileChange/requestApproval', { files: ['a.txt', { path: 'b.txt' }] }, 'Codex wants to modify: `a.txt`, `b.txt`', 'a.txt, b.txt'],
-    ['one file', 'item/fileChange/requestApproval', { path: 'a.txt' }, 'Codex wants to modify: `a.txt`', 'a.txt'],
-    ['changes it does not name', 'item/fileChange/requestApproval', {}, 'Codex wants to modify files', 'File changes'],
-  ])('is asked of the user for %s', async (_, method, params, text, summary) => {
+  const changes = (paths: string[]): CodexItem => ({
+    type: 'fileChange',
+    id: 'tool-1',
+    status: 'inProgress',
+    changes: paths.map((path) => ({ path, kind: { type: 'update' } })),
+  });
+
+  it.each<[string, CodexItem | undefined, CodexApprovalRequest['method'], Record<string, unknown>, string, string]>([
+    [
+      'a command',
+      undefined,
+      'item/commandExecution/requestApproval',
+      { command: 'rm a.txt', reason: 'to clean up' },
+      'Codex wants to run: `rm a.txt`\n\n**Reason:** to clean up',
+      'rm a.txt',
+    ],
+    [
+      'the network',
+      undefined,
+      'item/commandExecution/requestApproval',
+      { networkApprovalContext: { host: 'example.com' } },
+      'Codex wants to connect to: `example.com`',
+      'example.com',
+    ],
+    ['a command it does not name', undefined, 'item/commandExecution/requestApproval', {}, 'Codex wants to run a command', 'Command'],
+    [
+      'the files the change is of',
+      changes(['a.txt', 'b.txt']),
+      'item/fileChange/requestApproval',
+      {},
+      'Codex wants to modify: `a.txt`, `b.txt`',
+      'a.txt, b.txt',
+    ],
+    [
+      'a change that wants a folder too',
+      changes(['a.txt']),
+      'item/fileChange/requestApproval',
+      { grantRoot: '/work' },
+      'Codex wants to modify: `a.txt`, and anything else under `/work`',
+      'a.txt',
+    ],
+    ['a change of files it has not named', undefined, 'item/fileChange/requestApproval', {}, 'Codex wants to modify files', 'File changes'],
+  ])('is asked of the user for %s', async (_, item, method, params, text, summary) => {
     const codex = standInCodex();
     const threadId = await turnOn(codex);
+    if (item) codex.say('item/started', { item });
 
-    codex.ask(method, 7, params);
+    codex.ask(method, 7, { itemId: 'tool-1', ...params });
 
     const pending = codexState(threadId).pendingApproval;
     expect(pending).toMatchObject({ requestId: 7, method, summary });
-    expect(messages(threadId).find(message => message.id === pending.approvalMessageId)).toMatchObject({ text, blocks: [{ type: 'approval' }] });
+    expect(messages(threadId).find((message) => message.id === pending.approvalMessageId)).toMatchObject({
+      text,
+      blocks: [{ type: 'approval' }],
+    });
     expect(codex.approvals).toEqual([]);
     expect(codex.brainEvents.at(-1)).toEqual({ eventType: 'cdx.stream.paused', payload: { threadId, method, requestId: 7 } });
     await over(codex);
@@ -108,10 +287,34 @@ describe('a permission', () => {
     const codex = standInCodex();
     const threadId = await turnOn(codex, { approvalMode: 'auto_review' });
 
-    codex.ask('item/commandExecution/requestApproval', 7, { command: 'ls' });
+    codex.ask('item/commandExecution/requestApproval', 7, { itemId: 'tool-1', command: 'ls' });
 
     expect(codex.approvals).toEqual([{ requestId: 7, decision: 'acceptForSession' }]);
     expect(codexState(threadId).pendingApproval).toBeUndefined();
+    // Answered already, so there is nothing left on it to press
+    expect(messages(threadId).find((message) => block(message, 'approval'))).toMatchObject({
+      responseTimestamp: expect.any(Number),
+      blockResponse: { approved: true, decision: 'acceptForSession' },
+      asideText: '✓ Approved — ls',
+    });
+    await over(codex);
+  });
+
+  it('is withdrawn when the app server is gone before it could be given', async () => {
+    const codex = standInCodex({
+      respondToApproval: () => {
+        throw new Error('App-server stdin not writable');
+      },
+    });
+    const threadId = await turnOn(codex, { approvalMode: 'auto_review' });
+
+    codex.ask('item/commandExecution/requestApproval', 7, { itemId: 'tool-1', command: 'ls' });
+
+    expect(messages(threadId).find((message) => block(message, 'approval'))).toMatchObject({
+      responseTimestamp: expect.any(Number),
+      blockResponse: { cancelled: true },
+      asideText: 'Cancelled — ls',
+    });
     await over(codex);
   });
 });
@@ -120,22 +323,39 @@ describe('a plan', () => {
   it('is put to the user once the planning turn is over, with the thread free for their answer', async () => {
     const codex = standInCodex();
     const threadId = await turnOn(codex, {}, { phase: 'plan' });
-    codex.say('item/plan/delta', { delta: '# The plan' });
+    codex.say('item/completed', { item: { type: 'plan', id: 'plan-1', text: '# The plan' } });
 
     codex.complete('turn-1');
 
     const pending = codexState(threadId).pendingApproval;
     expect(pending).toMatchObject({ requestId: -1, method: 'plan/approval' });
-    expect(messages(threadId).find(message => message.id === pending.approvalMessageId).blocks[0]).toMatchObject({ type: 'markdown', props: { content: '# The plan' } });
+    expect(messages(threadId).find((message) => message.id === pending.approvalMessageId).blocks[0]).toMatchObject({
+      type: 'markdown',
+      props: { content: '# The plan' },
+    });
     expect(reply(threadId).text).toBe('# The plan');
     expect(turns.hasTurn(threadId)).toBe(false);
     expect(codex.completed()).toEqual([]);
   });
 
+  it('is what the app server says it is, whatever was streamed of it', async () => {
+    const codex = standInCodex();
+    const threadId = await turnOn(codex, {}, { phase: 'plan' });
+    codex.say('item/plan/delta', { itemId: 'plan-1', delta: '# The pl' });
+    codex.say('item/completed', { item: { type: 'plan', id: 'plan-1', text: '# The whole plan' } });
+
+    codex.complete('turn-1');
+
+    const pending = codexState(threadId).pendingApproval;
+    expect(messages(threadId).find((message) => message.id === pending.approvalMessageId).blocks[0]).toMatchObject({
+      props: { content: '# The whole plan' },
+    });
+  });
+
   it('is not asked about when a message is already waiting, which goes next', async () => {
     const codex = standInCodex();
     const threadId = await turnOn(codex, {}, { phase: 'plan' });
-    codex.say('item/plan/delta', { delta: '# The plan' });
+    codex.say('item/completed', { item: { type: 'plan', id: 'plan-1', text: '# The plan' } });
     await sendToCodex(threadId, 'make it shorter', { phase: 'plan' });
 
     await over(codex);

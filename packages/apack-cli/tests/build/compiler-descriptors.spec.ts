@@ -11,12 +11,16 @@ import {
 } from '@apackdev/host/build/compiler-inputs';
 
 const roots: string[] = [];
-afterEach(() => { for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+});
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-descriptor-owner-'));
   roots.push(root);
-  const first = path.join(root, 'first.txt'), second = path.join(root, 'second.txt');
-  fs.writeFileSync(first, 'FIRST'); fs.writeFileSync(second, 'SECOND');
+  const first = path.join(root, 'first.txt'),
+    second = path.join(root, 'second.txt');
+  fs.writeFileSync(first, 'FIRST');
+  fs.writeFileSync(second, 'SECOND');
   return { first, second };
 }
 
@@ -32,18 +36,27 @@ it('discards a stale descriptor owner when the actual opened file has a differen
     const actual = fs.fstatSync(replacement);
     expect(descriptorStats(replacement, actual, [], saved)).toBe(actual);
     expect(readStats).not.toHaveBeenCalled();
-  } finally { fs.closeSync(replacement); releaseDescriptor(fd, saved); releaseDescriptor(replacement, capturedDescriptor(replacement)); }
+  } finally {
+    fs.closeSync(replacement);
+    releaseDescriptor(fd, saved);
+    releaseDescriptor(replacement, capturedDescriptor(replacement));
+  }
 });
 
 it('preserves native handle identity, borrowed stat receivers and disposal', async () => {
   const { first, second } = fixture();
-  const copyOne = `${first}.copy`, copyTwo = `${second}.copy`;
-  fs.copyFileSync(first, copyOne); fs.copyFileSync(second, copyTwo);
-  const one = await fs.promises.open(copyOne, 'r'), two = await fs.promises.open(copyTwo, 'r');
-  const prototype = Object.getPrototypeOf(one), fd = one.fd;
+  const copyOne = `${first}.copy`,
+    copyTwo = `${second}.copy`;
+  fs.copyFileSync(first, copyOne);
+  fs.copyFileSync(second, copyTwo);
+  const one = await fs.promises.open(copyOne, 'r'),
+    two = await fs.promises.open(copyTwo, 'r');
+  const prototype = Object.getPrototypeOf(one),
+    fd = one.fd;
   rememberDescriptor(one.fd, { readStats: () => fs.statSync(first) });
   rememberDescriptor(two.fd, { readStats: () => fs.statSync(second) });
-  instrumentFileHandle(one); instrumentFileHandle(two);
+  instrumentFileHandle(one);
+  instrumentFileHandle(two);
   try {
     expect(Object.getPrototypeOf(one)).toBe(prototype);
     const borrowed = await one.stat.call(two);
@@ -52,7 +65,10 @@ it('preserves native handle identity, borrowed stat receivers and disposal', asy
     await one[Symbol.asyncDispose]();
     expect(capturedDescriptor(fd)).toBeUndefined();
     await expect(one.stat()).rejects.toMatchObject({ code: 'EBADF' });
-  } finally { await one.close(); await two.close(); }
+  } finally {
+    await one.close();
+    await two.close();
+  }
 });
 
 it('does not adopt or release a newer owner for an operation that started unowned', () => {
@@ -67,5 +83,8 @@ it('does not adopt or release a newer owner for an operation that started unowne
     const actual = fs.fstatSync(fd);
     expect(descriptorStats(fd, actual, [], undefined)).toBe(actual);
     expect(readStats).not.toHaveBeenCalled();
-  } finally { fs.closeSync(fd); releaseDescriptor(fd, owner); }
+  } finally {
+    fs.closeSync(fd);
+    releaseDescriptor(fd, owner);
+  }
 });

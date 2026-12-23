@@ -31,23 +31,34 @@ const CODE = /\.(?:[cm]?[jt]s|tsx|vue)$/;
 
 /** The files among `files` whose text names the door */
 function namingTheDoor(files: ReadonlyArray<{ readonly file: string; readonly text: string }>): string[] {
-  return files.filter(({ text }) => text.includes(DOOR)).map(({ file }) => file).sort();
+  return files
+    .filter(({ text }) => text.includes(DOOR))
+    .map(({ file }) => file)
+    .sort();
 }
 
 describe('the E2E door to the backend systems', () => {
   it('is named by its owners and nothing else', () => {
-    const files = repoFiles().filter((file) => CODE.test(file) && !file.startsWith('docs/archive/'))
+    const files = repoFiles()
+      .filter((file) => CODE.test(file) && !file.startsWith('docs/archive/'))
       .map((file) => ({ file, text: fs.readFileSync(path.join(REPO_ROOT, file), 'utf8') }));
     // Equal rather than a subset, so an owner that stopped naming the door — a rename this was not told of — fails
     // here instead of leaving the check comparing against a name nothing uses
-    expect(namingTheDoor(files), `a spec sends with app.send and asks with app.ask (@apackdev/testing); `
-      + `only ${Object.keys(DOOR_OWNERS).join(', ')} name ${DOOR}`).toEqual(Object.keys(DOOR_OWNERS).sort());
+    expect(
+      namingTheDoor(files),
+      `a spec sends with app.send and asks with app.ask (@apackdev/testing); ` + `only ${Object.keys(DOOR_OWNERS).join(', ')} name ${DOOR}`,
+    ).toEqual(Object.keys(DOOR_OWNERS).sort());
   });
 
   it('reports a spec that calls the door, and passes one that calls the fixture', () => {
-    expect(namingTheDoor([
-      { file: 'tests/e2e/ui/reaching-past.spec.ts', text: "await appPage.evaluate(() => (window as any).__e2eSystems.send('default-setup/notes', { type: 'SEND_STATE' }));" },
-      { file: 'tests/e2e/ui/through-the-fixture.spec.ts', text: "await app.send('default-setup/notes', { type: 'SEND_STATE' });" },
-    ])).toEqual(['tests/e2e/ui/reaching-past.spec.ts']);
+    expect(
+      namingTheDoor([
+        {
+          file: 'tests/e2e/ui/reaching-past.spec.ts',
+          text: "await appPage.evaluate(() => (window as any).__e2eSystems.send('default-setup/notes', { type: 'SEND_STATE' }));",
+        },
+        { file: 'tests/e2e/ui/through-the-fixture.spec.ts', text: "await app.send('default-setup/notes', { type: 'SEND_STATE' });" },
+      ]),
+    ).toEqual(['tests/e2e/ui/reaching-past.spec.ts']);
   });
 });

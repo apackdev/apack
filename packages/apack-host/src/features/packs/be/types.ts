@@ -60,7 +60,13 @@ export type IncomingPacksEvents =
   // only happens to be where the UI lives — what these do is pack-level, and this is the system that knows
   // packs. Their answers still go to the settings surface, which draws them.
   | { type: 'PREVIEW_PACK_CONTENT'; directory: string }
-  | { type: 'IMPORT_PACK_CONTENT'; directory: string; include?: Record<string, string[] | null>; mode?: 'keep-existing' | 'replace-on-collision' | 'wipe-and-replace'; restartBrain?: boolean }
+  | {
+      type: 'IMPORT_PACK_CONTENT';
+      directory: string;
+      include?: Record<string, string[] | null>;
+      mode?: 'keep-existing' | 'replace-on-collision' | 'wipe-and-replace';
+      restartBrain?: boolean;
+    }
   /**
    * The three ways a user resolves one content item, and each is a request they made about their own data.
    *
@@ -72,4 +78,4 @@ export type IncomingPacksEvents =
    */
   | { type: 'RESTORE_CONTENT_ITEM'; packId: string; key: string }
   | { type: 'DISMISS_CONTENT_OFFER'; packId: string; key: string }
-  | { type: 'DELETE_CONTENT_ITEM'; packId: string; key: string }
+  | { type: 'DELETE_CONTENT_ITEM'; packId: string; key: string };

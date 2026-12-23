@@ -32,27 +32,30 @@ const withoutCodeSpans = (markdown: string): string => markdown.replace(/`[^`\n]
 const LINK = /\]\(([^)\s]+?)(?:\s+"[^"]*")?\)/g;
 
 /** A link this repo can resolve: not a URL, not an anchor, not root-absolute (which no doc here uses) */
-const isRelative = (target: string): boolean =>
-  !/^[a-z][a-z0-9+.-]*:/i.test(target) && !target.startsWith('#') && !target.startsWith('/');
+const isRelative = (target: string): boolean => !/^[a-z][a-z0-9+.-]*:/i.test(target) && !target.startsWith('#') && !target.startsWith('/');
 
 describe("a link between the repo's documents resolves", () => {
-  const broken = (): string[] => repoDocs().flatMap((file) => {
-    const text = withoutCodeSpans(fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8'));
-    return [...text.matchAll(LINK)]
-      .map(([, target]) => target.replace(/#.*$/, ''))
-      .filter((target) => target !== '' && isRelative(target))
-      .filter((target) => !fs.existsSync(path.resolve(REPO_ROOT, path.dirname(file), target)))
-      .map((target) => `${file} -> ${target}`);
-  });
+  const broken = (): string[] =>
+    repoDocs().flatMap((file) => {
+      const text = withoutCodeSpans(fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8'));
+      return [...text.matchAll(LINK)]
+        .map(([, target]) => target.replace(/#.*$/, ''))
+        .filter((target) => target !== '' && isRelative(target))
+        .filter((target) => !fs.existsSync(path.resolve(REPO_ROOT, path.dirname(file), target)))
+        .map((target) => `${file} -> ${target}`);
+    });
 
   it('there are links to check, so this is not vacuous', () => {
     expect(repoDocs().length).toBeGreaterThan(20);
   });
 
   it('leaves none of them dead', () => {
-    expect(broken(), 'a document links to a path that is not there. The usual cause is a doc that moved: '
-      + 'archiving one turns its own `../archive/goals/x.md` into `archive/archive/goals/x.md`, and moving '
-      + 'any file leaves the links pointing at it behind').toEqual([]);
+    expect(
+      broken(),
+      'a document links to a path that is not there. The usual cause is a doc that moved: '
+        + 'archiving one turns its own `../archive/goals/x.md` into `archive/archive/goals/x.md`, and moving '
+        + 'any file leaves the links pointing at it behind',
+    ).toEqual([]);
   });
 });
 
@@ -90,8 +93,7 @@ describe('a command a document tells you to run exists', () => {
     for (const dir of fs.readdirSync(path.join(REPO_ROOT, 'packages'))) {
       const manifest = path.join(REPO_ROOT, 'packages', dir, 'package.json');
       if (!fs.existsSync(manifest)) continue;
-      const { name, scripts } = JSON.parse(fs.readFileSync(manifest, 'utf-8')) as
-        { name?: string; scripts?: Record<string, string> };
+      const { name, scripts } = JSON.parse(fs.readFileSync(manifest, 'utf-8')) as { name?: string; scripts?: Record<string, string> };
       const own = new Set(Object.keys(scripts ?? {}));
       if (name) found.set(name, own);
       found.set(`packages/${dir}`, own);
@@ -101,8 +103,9 @@ describe('a command a document tells you to run exists', () => {
 
   /** Every scoped command in the repo's own documents, with where it was written */
   const commands = (texts: ReadonlyMap<string, string>): { doc: string; script: string; workspace: string }[] =>
-    [...texts].flatMap(([doc, text]) => [...text.matchAll(SCOPED)]
-      .map(([, script, workspace]) => ({ doc, script: script!, workspace: workspace! })));
+    [...texts].flatMap(([doc, text]) =>
+      [...text.matchAll(SCOPED)].map(([, script, workspace]) => ({ doc, script: script!, workspace: workspace! })),
+    );
 
   const unrunnable = (texts: ReadonlyMap<string, string>): string[] => {
     const scripts = byWorkspace();
@@ -112,17 +115,23 @@ describe('a command a document tells you to run exists', () => {
       .map(({ doc, script, workspace }) => `${doc}: npm run ${script} -w ${workspace}`);
   };
 
-  const live = (): Map<string, string> => new Map(repoFiles('*.md')
-    .filter((file) => !file.startsWith('docs/archive/'))
-    .map((file) => [file, fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8')]));
+  const live = (): Map<string, string> =>
+    new Map(
+      repoFiles('*.md')
+        .filter((file) => !file.startsWith('docs/archive/'))
+        .map((file) => [file, fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8')]),
+    );
 
   it('finds some, so this is not looking at nothing', () => {
     expect(commands(live()).length, 'the docs scope commands to a workspace').toBeGreaterThan(20);
   });
 
   it('leaves none that would exit 0 having done nothing', () => {
-    expect([...new Set(unrunnable(live()))], 'npm exits 0 for a script a workspace does not have, so each of '
-      + 'these reads as a pass while doing nothing. Fix the command, or add the script').toEqual([]);
+    expect(
+      [...new Set(unrunnable(live()))],
+      'npm exits 0 for a script a workspace does not have, so each of '
+        + 'these reads as a pass while doing nothing. Fix the command, or add the script',
+    ).toEqual([]);
   });
 
   /**
@@ -136,17 +145,21 @@ describe('a command a document tells you to run exists', () => {
     const [script] = [...own];
     expect(script, 'the workspace picked for this case has no scripts').toBeDefined();
 
-    expect(unrunnable(new Map([['d.md', `run \`npm run ${script} -w ${dir}\``]])),
-      'npm takes a path as well as a name, so this one runs').toEqual([]);
-    expect(unrunnable(new Map([['d.md', `run \`npm run ${script} -w <pack>\``]])),
-      'a placeholder is a blank, not a workspace').toEqual([]);
-    expect(unrunnable(new Map([['d.md', `run \`npm run no-such-script -w ${dir}\``]])),
-      'the directory form is still checked, not merely accepted').toHaveLength(1);
+    expect(
+      unrunnable(new Map([['d.md', `run \`npm run ${script} -w ${dir}\``]])),
+      'npm takes a path as well as a name, so this one runs',
+    ).toEqual([]);
+    expect(unrunnable(new Map([['d.md', `run \`npm run ${script} -w <pack>\``]])), 'a placeholder is a blank, not a workspace').toEqual([]);
+    expect(
+      unrunnable(new Map([['d.md', `run \`npm run no-such-script -w ${dir}\``]])),
+      'the directory form is still checked, not merely accepted',
+    ).toHaveLength(1);
   });
 
   // The population is text, so the check is proved on a copy rather than by breaking a doc
   it('would report one that does not', () => {
-    expect(unrunnable(new Map([['made-up.md', 'run `npm run no-such-script -w @apackdev/sdk` first']])))
-      .toEqual(['made-up.md: npm run no-such-script -w @apackdev/sdk']);
+    expect(unrunnable(new Map([['made-up.md', 'run `npm run no-such-script -w @apackdev/sdk` first']]))).toEqual([
+      'made-up.md: npm run no-such-script -w @apackdev/sdk',
+    ]);
   });
 });

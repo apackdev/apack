@@ -12,7 +12,9 @@ const registry = createNativePackTestRegistry();
 startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
 
 const sender = state()({
-  run: () => { untypedTell('boot-pack/receiver', { type: 'PING' }); },
+  run: () => {
+    untypedTell('boot-pack/receiver', { type: 'PING' });
+  },
 });
 const receiver = state<{ data: { pings: number } }, { type: 'PING' }>()({
   data: { pings: 0 },

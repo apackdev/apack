@@ -36,7 +36,7 @@ const asWindow = { client: 'c-main' };
 const git = async (cwd: string, ...args: string[]) =>
   (await execFileWhileWorking('git', args, { cwd }).catch(() => ({ stdout: '' }))).stdout.trim();
 
-it('turns on the untracked cache, and the file monitor where git has one, in the repository\'s own settings', async () => {
+it("turns on the untracked cache, and the file monitor where git has one, in the repository's own settings", async () => {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-speed-')));
   dirs.push(directory);
   await git(directory, 'init', '--quiet');

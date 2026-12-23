@@ -31,10 +31,7 @@ const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** The answer for the message being delivered, read at entry as the `answers` table reads it */
 const replyNow = (): Reply | undefined => _replyTo(_currentDelivery());
 
-type AnsweringEvent =
-  | { type: 'PING'; wait?: number; tag?: string }
-  | { type: 'PING_TWICE'; tag?: string }
-  | { type: 'ANNOUNCE' };
+type AnsweringEvent = { type: 'PING'; wait?: number; tag?: string } | { type: 'PING_TWICE'; tag?: string } | { type: 'ANNOUNCE' };
 
 const answering = state<{}, AnsweringEvent>()({
   on: {
@@ -99,13 +96,20 @@ const invoking = state<InvokingShape, { type: 'PING'; tag?: string }>()({
 const answered: string[] = [];
 const asking = state<{}, { type: 'GO' } | { type: 'MEMO_ADDED'; tag?: string }>()({
   on: {
-    GO: () => { untypedTell('memo-pack/memos', { type: 'PING', tag: 'from-a-system' }); },
-    MEMO_ADDED: (event) => { answered.push(String(event.tag ?? '')); },
+    GO: () => {
+      untypedTell('memo-pack/memos', { type: 'PING', tag: 'from-a-system' });
+    },
+    MEMO_ADDED: (event) => {
+      answered.push(String(event.tag ?? ''));
+    },
   },
 });
 
 const memoFeatures = {
-  memos: { system: { machine: answering, receives: ['PING', 'PING_TWICE', 'ANNOUNCE'] }, surface: { receives: ['MEMOS_CONNECTED', 'MEMO_ADDED'] } },
+  memos: {
+    system: { machine: answering, receives: ['PING', 'PING_TWICE', 'ANNOUNCE'] },
+    surface: { receives: ['MEMOS_CONNECTED', 'MEMO_ADDED'] },
+  },
   invoker: { system: { machine: invoking, receives: ['PING'] }, surface: { receives: ['MEMO_ADDED'] } },
   asker: { system: { machine: asking, receives: ['GO', 'MEMO_ADDED'] }, surface: { receives: ['MEMO_ADDED'] } },
 };
@@ -117,21 +121,28 @@ let stopOutgoing: () => void;
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** What a client's send looks like once the API has stamped the connection it arrived on */
-const ask = (message: Message) => { bus.send({ type: 'INCOMING', message }); };
+const ask = (message: Message) => {
+  bus.send({ type: 'INCOMING', message });
+};
 
-const untilBus = (satisfied: () => boolean, describe: string) => _whenSatisfied(
-  (notify) => {
-    const stops = [testRootEvents.onOutgoing(notify), testRootEvents.onIncoming(notify)];
-    return () => { for (const stop of stops) stop(); };
-  },
-  () => satisfied() || undefined,
-  describe,
-);
+const untilBus = (satisfied: () => boolean, describe: string) =>
+  _whenSatisfied(
+    (notify) => {
+      const stops = [testRootEvents.onOutgoing(notify), testRootEvents.onIncoming(notify)];
+      return () => {
+        for (const stop of stops) stop();
+      };
+    },
+    () => satisfied() || undefined,
+    describe,
+  );
 
 beforeEach(async () => {
   outgoing.length = 0;
   answered.length = 0;
-  stopOutgoing = testRootEvents.onOutgoing((message) => { outgoing.push(message); });
+  stopOutgoing = testRootEvents.onOutgoing((message) => {
+    outgoing.push(message);
+  });
   registry.registerPack({ id: 'memo-pack', features: memoFeatures });
   registry.registerPack(hostRegistration());
   bus = createAppBus(registry).start();
@@ -153,7 +164,14 @@ describe('reply', () => {
     await untilBus(() => answers().length === 1, 'the answer to the ask');
 
     expect(answers()).toEqual([
-      { to: 'memo-pack/memos', event: { type: 'MEMO_ADDED', tag: undefined }, sender: 'memo-pack/memos', client: 'c-main', call: expect.any(String), answering: undefined },
+      {
+        to: 'memo-pack/memos',
+        event: { type: 'MEMO_ADDED', tag: undefined },
+        sender: 'memo-pack/memos',
+        client: 'c-main',
+        call: expect.any(String),
+        answering: undefined,
+      },
     ]);
   });
 
@@ -172,7 +190,14 @@ describe('reply', () => {
     await untilBus(() => answers().length === 1, 'the answer from async state work');
 
     expect(answers()).toEqual([
-      { to: 'memo-pack/memos', event: { type: 'MEMO_ADDED', tag: 'invoked' }, sender: 'memo-pack/invoker', client: 'c-main', call: expect.any(String), answering: undefined },
+      {
+        to: 'memo-pack/memos',
+        event: { type: 'MEMO_ADDED', tag: 'invoked' },
+        sender: 'memo-pack/invoker',
+        client: 'c-main',
+        call: expect.any(String),
+        answering: undefined,
+      },
     ]);
   });
 
@@ -188,7 +213,10 @@ describe('reply', () => {
     ask({ to: 'memo-pack/memos', event: { type: 'PING', tag: 'from-a-window' }, sender: 'memo-pack/memos', client: 'c-main' });
     await untilBus(() => answers().length === 1, 'the answer to go out to the connection');
 
-    expect(answers().map(({ client }) => client), 'one connection, not a broadcast').toEqual(['c-main']);
+    expect(
+      answers().map(({ client }) => client),
+      'one connection, not a broadcast',
+    ).toEqual(['c-main']);
     expect(answered, 'and no system was sent it').toEqual([]);
   });
 
@@ -197,13 +225,22 @@ describe('reply', () => {
     await untilBus(() => answers().length === 2, 'both answers to go out');
 
     expect(answers().map(({ event }) => (event as { tag?: string }).tag)).toEqual(['progress-first', 'progress-second']);
-    expect(answers().map(({ client }) => client), 'neither widened into a broadcast').toEqual(['c-main', 'c-main']);
+    expect(
+      answers().map(({ client }) => client),
+      'neither widened into a broadcast',
+    ).toEqual(['c-main', 'c-main']);
   });
 });
 
 describe('an answer names the call it answers', () => {
   it('stamps the call the request was sent under, outward to a connection', async () => {
-    ask({ to: 'memo-pack/memos', event: { type: 'PING', tag: 'to-a-window' }, sender: 'memo-pack/memos', client: 'c-main', call: 'c-the-ask' });
+    ask({
+      to: 'memo-pack/memos',
+      event: { type: 'PING', tag: 'to-a-window' },
+      sender: 'memo-pack/memos',
+      client: 'c-main',
+      call: 'c-the-ask',
+    });
     await untilBus(() => answers().length === 1, 'the answer to go out');
 
     expect(answers().map(({ answering }) => answering)).toEqual(['c-the-ask']);
@@ -211,7 +248,9 @@ describe('an answer names the call it answers', () => {
 
   it('stamps it on the answer that goes back to a system', async () => {
     const incoming: Message[] = [];
-    const stop = testRootEvents.onIncoming((message) => { incoming.push(message); });
+    const stop = testRootEvents.onIncoming((message) => {
+      incoming.push(message);
+    });
     try {
       bus.send({ type: 'INCOMING', message: { to: 'memo-pack/asker', event: { type: 'GO' }, call: 'c-the-go' } });
       await untilBus(() => answered.length === 1, 'the asking system to be answered');
@@ -248,7 +287,7 @@ describe('a send made while handling says where an answer would go', () => {
 
     const announced = outgoing.filter(({ event }) => event.type === 'MEMOS_CONNECTED');
     expect(announced).toHaveLength(1);
-    expect(announced[0].sender, 'the feature\'s ref, where `from` would be the pack alone').toBe('memo-pack/memos');
+    expect(announced[0].sender, "the feature's ref, where `from` would be the pack alone").toBe('memo-pack/memos');
   });
 
   it('stamps nothing on a send made outside any delivery', async () => {

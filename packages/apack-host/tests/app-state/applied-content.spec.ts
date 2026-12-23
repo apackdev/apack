@@ -11,7 +11,12 @@ startTestRuntime({ entityTypes: HOST_ENTITY_TYPES });
 
 const PACK = 'memo-pack';
 const KEY = 'memo-pack:actions/echo';
-const item = (over: Partial<AppliedItem> = {}): AppliedItem => ({ entityType: 'Action', contentHash: 'v1', parts: { actionFn: 'aaaa' }, ...over });
+const item = (over: Partial<AppliedItem> = {}): AppliedItem => ({
+  entityType: 'Action',
+  contentHash: 'v1',
+  parts: { actionFn: 'aaaa' },
+  ...over,
+});
 const offer: ContentOffer = { kind: 'update', parts: ['actionFn'], contentHash: 'v2' };
 const stored = (key = KEY) => appliedContent.get(PACK).items[key];
 
@@ -32,8 +37,20 @@ describe('the decisions a pack’s applied content holds', () => {
    */
   it('clears an offer the next apply answered for, and keeps one it never reached', () => {
     const other = 'memo-pack:notes/welcome';
-    appliedContent.record(PACK, { wrote: new Map([[KEY, item()], [other, item({ entityType: 'Note' })]]) });
-    appliedContent.record(PACK, { wrote: new Map(), offers: new Map([[KEY, offer], [other, offer]]), reached: [KEY, other] });
+    appliedContent.record(PACK, {
+      wrote: new Map([
+        [KEY, item()],
+        [other, item({ entityType: 'Note' })],
+      ]),
+    });
+    appliedContent.record(PACK, {
+      wrote: new Map(),
+      offers: new Map([
+        [KEY, offer],
+        [other, offer],
+      ]),
+      reached: [KEY, other],
+    });
 
     appliedContent.record(PACK, { wrote: new Map(), reached: [KEY] });
 

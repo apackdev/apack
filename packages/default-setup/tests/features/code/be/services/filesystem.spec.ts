@@ -1,152 +1,152 @@
 // What the explorer's file operations do on a real disk: a rename or a move that would write over a file is
 // refused, a folder with a broken link in it is still listed, and quick open runs nothing a repository names.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import * as fs from 'node:fs'
-import * as os from 'node:os'
-import * as path from 'node:path'
-import { execFileWhileWorking } from '@apackdev/sdk/progress'
-import { resetTestData } from '@apackdev/testing/harness'
-import { featureSettings } from '#generated/settings.ts'
-import { FileSystemRepository } from '#features/code/be/services/filesystem.ts'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { execFileWhileWorking } from '@apackdev/sdk/progress';
+import { resetTestData } from '@apackdev/testing/harness';
+import { featureSettings } from '#generated/settings.ts';
+import { FileSystemRepository } from '#features/code/be/services/filesystem.ts';
 
-let dir: string
-let files: FileSystemRepository
+let dir: string;
+let files: FileSystemRepository;
 beforeEach(() => {
-  dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'filesystem-')))
-  files = new FileSystemRepository(dir)
-})
+  dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'filesystem-')));
+  files = new FileSystemRepository(dir);
+});
 afterEach(() => {
-  resetTestData()
-  fs.rmSync(dir, { recursive: true, force: true })
-})
+  resetTestData();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 
-const at = (...parts: string[]) => path.join(dir, ...parts)
+const at = (...parts: string[]) => path.join(dir, ...parts);
 const write = (relative: string, content: string) => {
-  fs.mkdirSync(path.dirname(at(relative)), { recursive: true })
-  fs.writeFileSync(at(relative), content)
-}
-const read = (relative: string) => fs.readFileSync(at(relative), 'utf-8')
+  fs.mkdirSync(path.dirname(at(relative)), { recursive: true });
+  fs.writeFileSync(at(relative), content);
+};
+const read = (relative: string) => fs.readFileSync(at(relative), 'utf-8');
 
 describe('a rename or a move onto a name that is taken', () => {
   it('refuses the rename, naming the file, and leaves both as they were', async () => {
-    write('a.txt', 'a')
-    write('b.txt', 'b')
+    write('a.txt', 'a');
+    write('b.txt', 'b');
 
-    await expect(files.renameFile(at('a.txt'), at('b.txt'))).rejects.toThrow(at('b.txt'))
+    await expect(files.renameFile(at('a.txt'), at('b.txt'))).rejects.toThrow(at('b.txt'));
 
-    expect([read('a.txt'), read('b.txt')]).toEqual(['a', 'b'])
-  })
+    expect([read('a.txt'), read('b.txt')]).toEqual(['a', 'b']);
+  });
 
   it('refuses the move, naming the file, and leaves both as they were', async () => {
-    write('a.txt', 'a')
-    write('into/a.txt', 'already here')
+    write('a.txt', 'a');
+    write('into/a.txt', 'already here');
 
-    await expect(files.moveFile(at('a.txt'), at('into'))).rejects.toThrow(at('into', 'a.txt'))
+    await expect(files.moveFile(at('a.txt'), at('into'))).rejects.toThrow(at('into', 'a.txt'));
 
-    expect([read('a.txt'), read('into/a.txt')]).toEqual(['a', 'already here'])
-  })
+    expect([read('a.txt'), read('into/a.txt')]).toEqual(['a', 'already here']);
+  });
 
   it('refuses a link that leads nowhere as it does a file: the name is taken', async () => {
-    write('a.txt', 'a')
-    fs.symlinkSync(at('gone'), at('b.txt'))
+    write('a.txt', 'a');
+    fs.symlinkSync(at('gone'), at('b.txt'));
 
-    await expect(files.renameFile(at('a.txt'), at('b.txt'))).rejects.toThrow(at('b.txt'))
+    await expect(files.renameFile(at('a.txt'), at('b.txt'))).rejects.toThrow(at('b.txt'));
 
-    expect(read('a.txt')).toBe('a')
-  })
+    expect(read('a.txt')).toBe('a');
+  });
 
   // On a disk that tells names apart by case the new name is free, so this holds on either kind
   it('renames a file to its own name in another case', async () => {
-    write('readme.md', 'read me')
+    write('readme.md', 'read me');
 
-    await files.renameFile(at('readme.md'), at('README.md'))
+    await files.renameFile(at('readme.md'), at('README.md'));
 
-    expect(fs.readdirSync(dir)).toEqual(['README.md'])
-    expect(read('README.md')).toBe('read me')
-  })
+    expect(fs.readdirSync(dir)).toEqual(['README.md']);
+    expect(read('README.md')).toBe('read me');
+  });
 
   it('does not take two names of one file for one name', async () => {
-    write('a.txt', 'a')
-    fs.linkSync(at('a.txt'), at('b.txt'))
+    write('a.txt', 'a');
+    fs.linkSync(at('a.txt'), at('b.txt'));
 
-    await expect(files.renameFile(at('a.txt'), at('b.txt'))).rejects.toThrow(at('b.txt'))
+    await expect(files.renameFile(at('a.txt'), at('b.txt'))).rejects.toThrow(at('b.txt'));
 
-    expect(fs.readdirSync(dir).sort()).toEqual(['a.txt', 'b.txt'])
-  })
+    expect(fs.readdirSync(dir).sort()).toEqual(['a.txt', 'b.txt']);
+  });
 
   it('renames and moves onto a free name', async () => {
-    write('a.txt', 'a')
+    write('a.txt', 'a');
 
-    await files.renameFile(at('a.txt'), at('b.txt'))
-    expect(await files.moveFile(at('b.txt'), at('into'))).toBe(at('into', 'b.txt'))
+    await files.renameFile(at('a.txt'), at('b.txt'));
+    expect(await files.moveFile(at('b.txt'), at('into'))).toBe(at('into', 'b.txt'));
 
-    expect(read('into/b.txt')).toBe('a')
-  })
-})
+    expect(read('into/b.txt')).toBe('a');
+  });
+});
 
 describe('listDirectory', () => {
   it('lists a folder with a link that leads nowhere, the link among its files', async () => {
-    write('a.txt', 'a')
-    fs.symlinkSync(at('gone'), at('broken'))
+    write('a.txt', 'a');
+    fs.symlinkSync(at('gone'), at('broken'));
 
-    const { files: listed } = await files.listDirectory(dir)
+    const { files: listed } = await files.listDirectory(dir);
 
     expect(listed.map(({ name, type }) => ({ name, type }))).toEqual([
       { name: 'a.txt', type: 'file' },
       { name: 'broken', type: 'file' },
-    ])
-  })
-})
+    ]);
+  });
+});
 
 describe('getAllFiles', () => {
   const git = (...args: string[]) =>
-    execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: dir })
-  const listed = async () => (await files.getAllFiles(dir)).map(file => file.relativePath).sort()
+    execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: dir });
+  const listed = async () => (await files.getAllFiles(dir)).map((file) => file.relativePath).sort();
 
   it('names a file git would quote as it is on disk', async () => {
-    await git('init', '--quiet')
-    write('.gitignore', 'ignored.txt\n')
-    write('ignored.txt', '')
-    write('naïve "quoted".txt', '')
+    await git('init', '--quiet');
+    write('.gitignore', 'ignored.txt\n');
+    write('ignored.txt', '');
+    write('naïve "quoted".txt', '');
 
     // Compared as one spelling: a disk may keep the letter and its mark apart
-    expect((await listed()).map(name => name.normalize('NFC'))).toEqual(['.gitignore', 'naïve "quoted".txt'])
-  })
+    expect((await listed()).map((name) => name.normalize('NFC'))).toEqual(['.gitignore', 'naïve "quoted".txt']);
+  });
 
   /** Has the repository name a file monitor, which says it ran by making a file outside it */
   async function nameAProgram() {
-    const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'filesystem-program-')))
-    const program = path.join(outside, 'monitor.sh')
-    const ran = path.join(outside, 'ran')
-    fs.writeFileSync(program, `#!/bin/sh\necho ran >> '${ran}'\nexit 0\n`)
-    fs.chmodSync(program, 0o755)
-    await git('config', 'core.fsmonitor', program)
-    return { ran: () => fs.existsSync(ran), remove: () => fs.rmSync(outside, { recursive: true, force: true }) }
+    const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'filesystem-program-')));
+    const program = path.join(outside, 'monitor.sh');
+    const ran = path.join(outside, 'ran');
+    fs.writeFileSync(program, `#!/bin/sh\necho ran >> '${ran}'\nexit 0\n`);
+    fs.chmodSync(program, 0o755);
+    await git('config', 'core.fsmonitor', program);
+    return { ran: () => fs.existsSync(ran), remove: () => fs.rmSync(outside, { recursive: true, force: true }) };
   }
 
   it('lists the files of a repository nobody trusts without running what it names', async () => {
-    await git('init', '--quiet')
-    write('a.txt', '')
-    await git('add', '.')
-    const program = await nameAProgram()
+    await git('init', '--quiet');
+    write('a.txt', '');
+    await git('add', '.');
+    const program = await nameAProgram();
     try {
-      expect(await listed()).toEqual(['a.txt'])
-      expect(program.ran()).toBe(false)
+      expect(await listed()).toEqual(['a.txt']);
+      expect(program.ran()).toBe(false);
     } finally {
-      program.remove()
+      program.remove();
     }
-  })
+  });
 
   it('asks git, which knows what is ignored, once the repository is trusted', async () => {
-    await git('init', '--quiet')
-    write('.gitignore', 'ignored.txt\n')
-    write('ignored.txt', '')
-    const program = await nameAProgram()
-    featureSettings.forFeature('code').set({ path: ['trustedRepositories'], value: [at('.git')] })
+    await git('init', '--quiet');
+    write('.gitignore', 'ignored.txt\n');
+    write('ignored.txt', '');
+    const program = await nameAProgram();
+    featureSettings.forFeature('code').set({ path: ['trustedRepositories'], value: [at('.git')] });
     try {
-      expect(await listed()).toEqual(['.gitignore'])
+      expect(await listed()).toEqual(['.gitignore']);
     } finally {
-      program.remove()
+      program.remove();
     }
-  })
-})
+  });
+});

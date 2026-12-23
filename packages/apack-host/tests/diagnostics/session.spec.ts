@@ -2,31 +2,39 @@ import { describe, expect, it, vi } from 'vitest';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { createTraceSession } from '../../src/diagnostics/session.ts';
 
-const session = (observations = 100) => createTraceSession({
-  mode: 'lightweight', contextManager: () => new AsyncLocalStorageContextManager(),
-  names: new Set(['app.action', 'app.delivery']), attributes: new Set(['scenario']),
-  limits: { observations, bytes: 100_000 },
-});
+const session = (observations = 100) =>
+  createTraceSession({
+    mode: 'lightweight',
+    contextManager: () => new AsyncLocalStorageContextManager(),
+    names: new Set(['app.action', 'app.delivery']),
+    attributes: new Set(['scenario']),
+    limits: { observations, bytes: 100_000 },
+  });
 
 describe('trace session lifecycle', () => {
   it('propagates overlapping asynchronous actions independently and restores the outer context', async () => {
     const recording = session();
     const first = recording.begin('app.action', { scenario: 'first' });
     const second = recording.begin('app.action', { scenario: 'second' });
-    const seen = await Promise.all([first, second].map(action => action.within(async () => {
-      const before = recording.capture();
-      await Promise.resolve();
-      expect(recording.capture()).toEqual(before);
-      action.end();
-      return before;
-    })));
+    const seen = await Promise.all(
+      [first, second].map((action) =>
+        action.within(async () => {
+          const before = recording.capture();
+          await Promise.resolve();
+          expect(recording.capture()).toEqual(before);
+          action.end();
+          return before;
+        }),
+      ),
+    );
     expect(seen[0]!.traceparent).not.toBe(seen[1]!.traceparent);
     expect(recording.capture()).toEqual({});
     expect((await recording.stop()).complete).toBe(true);
   });
 
   it('uses standard carriers between independent sessions without leaking into unrelated deliveries', async () => {
-    const sender = session(); const receiver = session();
+    const sender = session();
+    const receiver = session();
     const action = sender.begin('app.action');
     const carrier = action.carrier();
     receiver.withCarrier(carrier, () => {
@@ -64,12 +72,15 @@ describe('trace session lifecycle', () => {
 
   it('replaces database attachments and detaches both database owners on stop', async () => {
     const recording = session();
-    const first = vi.fn(); const replacement = vi.fn(); const history = vi.fn();
+    const first = vi.fn();
+    const replacement = vi.fn();
+    const history = vi.fn();
     recording.attach({ admin: { observe: () => first } }, 'app');
     const oldDetach = recording.attach({ admin: { observe: () => replacement } }, 'app');
     recording.attach({ admin: { observe: () => history } }, 'runHistory');
     expect(first).toHaveBeenCalledTimes(1);
-    oldDetach(); oldDetach();
+    oldDetach();
+    oldDetach();
     expect(replacement).toHaveBeenCalledTimes(1);
     expect((await recording.stop()).complete).toBe(true);
     expect(history).toHaveBeenCalledTimes(1);
@@ -78,20 +89,31 @@ describe('trace session lifecycle', () => {
 
   it('reports detach failures without making stop reject', async () => {
     const recording = session();
-    recording.attach({ admin: { observe: () => () => { throw Error('detach failed'); } } }, 'app');
+    recording.attach(
+      {
+        admin: {
+          observe: () => () => {
+            throw Error('detach failed');
+          },
+        },
+      },
+      'app',
+    );
     expect(await recording.stop()).toMatchObject({ detachFailures: 1, complete: false });
   });
 
   it('restores the original event context when another action flushes a queued delivery', async () => {
     const recording = session();
-    const first = recording.begin('app.action'); const second = recording.begin('app.action');
+    const first = recording.begin('app.action');
+    const second = recording.begin('app.action');
     const event = { type: 'QUEUED' };
     recording.carryEvent(event, first.carrier());
     second.within(() => {
       expect(recording.withEvent(event, () => recording.capture())).toEqual(first.carrier());
       expect(recording.capture()).toEqual(second.carrier());
     });
-    first.end(); second.end();
+    first.end();
+    second.end();
     expect((await recording.stop()).complete).toBe(true);
   });
 
@@ -104,35 +126,53 @@ describe('trace session lifecycle', () => {
 
   it('preserves application work if context installation fails before calling it', async () => {
     const manager = new AsyncLocalStorageContextManager();
-    manager.with = () => { throw Error('context unavailable'); };
+    manager.with = () => {
+      throw Error('context unavailable');
+    };
     const recording = createTraceSession({ mode: 'lightweight', contextManager: () => manager, names: new Set(), attributes: new Set() });
     expect(recording.withCarrier({}, () => 42)).toBe(42);
     expect(await recording.stop()).toMatchObject({ contextFailures: 1, complete: false });
   });
 
   it('does no context initialization or attribute enumeration while disabled', async () => {
-    const recording = createTraceSession({ mode: 'disabled', contextManager: () => { throw Error('must not initialize'); }, names: new Set(), attributes: new Set() });
-    const attributes = Object.defineProperty({}, 'payload', { enumerable: true, get() { throw Error('must not inspect'); } });
+    const recording = createTraceSession({
+      mode: 'disabled',
+      contextManager: () => {
+        throw Error('must not initialize');
+      },
+      names: new Set(),
+      attributes: new Set(),
+    });
+    const attributes = Object.defineProperty({}, 'payload', {
+      enumerable: true,
+      get() {
+        throw Error('must not inspect');
+      },
+    });
     const action = recording.begin('app.action', attributes);
     expect(action.within(() => 42)).toBe(42);
     action.end();
-    const observe = vi.fn(() => { throw Error('must not attach'); });
+    const observe = vi.fn(() => {
+      throw Error('must not attach');
+    });
     recording.attach({ admin: { observe } }, 'app')();
     expect(observe).not.toHaveBeenCalled();
     expect((await recording.stop()).observations).toEqual([]);
   });
 });
 
-
 it('does not retain a finished local action as the parent of later async work', async () => {
   const recording = session();
   const action = recording.begin('app.action');
   let release!: () => void;
   const pending = action.within(async () => {
-    await new Promise<void>(resolve => { release = resolve; });
+    await new Promise<void>((resolve) => {
+      release = resolve;
+    });
     return recording.capture();
   });
-  action.end(); release();
+  action.end();
+  release();
   expect(await pending).toEqual({});
   expect((await recording.stop()).complete).toBe(true);
 });
@@ -140,7 +180,11 @@ it('does not retain a finished local action as the parent of later async work', 
 it('rejects unknown names and invalid allowed attributes before the SDK can retain them', async () => {
   const recording = session();
   recording.begin('private name'.repeat(100_000)).end();
-  const attributes = Object.defineProperty({}, 'scenario', { get() { throw Error('private getter'); } });
+  const attributes = Object.defineProperty({}, 'scenario', {
+    get() {
+      throw Error('private getter');
+    },
+  });
   expect(() => recording.begin('app.action', attributes).end()).not.toThrow();
   recording.begin('app.action', { scenario: ['private array'] }).end();
   const report = await recording.stop();

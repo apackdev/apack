@@ -3,17 +3,21 @@ import { refuseUndeclaredArgs, type CommandArgs } from '../command-args.ts';
 
 /** Each entity's scaffold, and what it takes beside the name of the thing being added */
 const ENTITIES: Record<string, CommandArgs & { load: () => Promise<(args: string[], root: string) => Promise<void>> }> = {
-  'feature':    { flags: ['--system-only'], values: ['--description', '--label', '--icon', '--designation'], load: async () => (await import('./add/feature')).addFeature },
-  'step':       { flags: ['--trigger'], load: async () => (await import('./add/step')).addStep },
-  'artifact':   { values: ['--icon'], load: async () => (await import('./add/artifact')).addArtifact },
-  'block':      { flags: ['--input'], load: async () => (await import('./add/block')).addBlock },
-  'action':     { values: ['--category'], load: async () => (await import('./add/action')).addAction },
-  'prompt':     { load: async () => (await import('./add/prompt')).addPrompt },
-  'flow':       { load: async () => (await import('./add/flow')).addFlow },
-  'command':    { values: ['--placeholder', '--document', '--folder'], load: async () => (await import('./add/command')).addCommand },
-  'document':   { values: ['--content', '--section', '--folder', '--tag'], load: async () => (await import('./add/document')).addDocument },
-  'service':    { values: ['--feature'], load: async () => (await import('./add/service')).addService },
-  'migration':  { flags: ['--app'], values: ['--version'], load: async () => (await import('./add/migration')).addMigration },
+  'feature': {
+    flags: ['--system-only'],
+    values: ['--description', '--label', '--icon', '--designation'],
+    load: async () => (await import('./add/feature')).addFeature,
+  },
+  'step': { flags: ['--trigger'], load: async () => (await import('./add/step')).addStep },
+  'artifact': { values: ['--icon'], load: async () => (await import('./add/artifact')).addArtifact },
+  'block': { flags: ['--input'], load: async () => (await import('./add/block')).addBlock },
+  'action': { values: ['--category'], load: async () => (await import('./add/action')).addAction },
+  'prompt': { load: async () => (await import('./add/prompt')).addPrompt },
+  'flow': { load: async () => (await import('./add/flow')).addFlow },
+  'command': { values: ['--placeholder', '--document', '--folder'], load: async () => (await import('./add/command')).addCommand },
+  'document': { values: ['--content', '--section', '--folder', '--tag'], load: async () => (await import('./add/document')).addDocument },
+  'service': { values: ['--feature'], load: async () => (await import('./add/service')).addService },
+  'migration': { flags: ['--app'], values: ['--version'], load: async () => (await import('./add/migration')).addMigration },
 };
 
 const USAGE = `
@@ -55,5 +59,7 @@ export async function add(args: string[]) {
   const help = rest.includes('--help') || rest.includes('-h');
   if (!help) refuseUndeclaredArgs(rest, { ...scaffold, words: 1 }, `apack pack add ${entity}`);
   const root = help ? process.cwd() : findPackRoot(process.cwd());
-  await (await scaffold.load())(rest, root);
+  await (
+    await scaffold.load()
+  )(rest, root);
 }

@@ -31,7 +31,9 @@ function startDatabase() {
     views: (feature, view, args, updated) => {
       const entry: RecordedView = { feature, view, args, stopped: false, updated };
       views.push(entry);
-      return () => { entry.stopped = true; };
+      return () => {
+        entry.stopped = true;
+      };
     },
   });
   sys.attach({
@@ -39,7 +41,9 @@ function startDatabase() {
     ask: (to, name, args, _progress, done) => {
       const entry: RecordedAsk = { to, name, args: (args ?? {}) as Record<string, unknown>, stopped: false, done };
       asks.push(entry);
-      return () => { entry.stopped = true; };
+      return () => {
+        entry.stopped = true;
+      };
     },
     follow: (_feature, _view, _args, _updated, failed) => {
       failed({ kind: 'unavailable', message: 'not used' });
@@ -107,36 +111,45 @@ it('retains the import result instructions for the backup view', async () => {
 // The answer to the asker's own import or reset, and the notification every window hears when any one of them
 // replaced the data
 it.each([
-  ['IMPORT_DATABASE answered', async (ctx: Console) => {
-    ctx.send({ type: 'VIEW_BACKUP' });
-    ctx.send({ type: 'BACKUP.IMPORT', path: '/backups/backup-1' });
-    await ctx.answer(ctx.asked('IMPORT_DATABASE'), { message: 'Completed' });
-  }],
-  ['RESET_DATABASE answered', async (ctx: Console) => {
-    ctx.send({ type: 'DATABASE.RESET' });
-    await ctx.answer(ctx.asked('RESET_DATABASE'), { message: 'Completed' });
-  }],
-  ['DATABASE_REPLACED', async (ctx: Console) => { ctx.send({ type: 'DATABASE_REPLACED' }); }],
-] as const)(
-  '%s discards old database results and late replies without restarting the window', async (_, replace) => {
-    const ctx = startDatabase();
-    try {
-      ctx.send({ type: 'QUERY.UPDATE', code: 'return "keep this editor"' });
-      ctx.send({ type: 'QUERY.EXECUTE', code: 'return "old rows"' });
-      await ctx.answer(ctx.asked('EXECUTE_QUERY'), { result: 'old rows', executionTime: 1 });
-      expect(ctx.read().data.queryResult).toBe('old rows');
-      ctx.send({ type: 'QUERY.EXECUTE', code: 'return "late rows"' });
-      const abandoned = ctx.asked('EXECUTE_QUERY', 1);
-      await replace(ctx);
-      expect(ctx.read().data).toMatchObject({ currentQuery: 'return "keep this editor"', queryResult: null });
-      expect(isRunningCode(ctx.read().pending), 'the query under way was given up').toBe(false);
-      await ctx.answer(abandoned, { result: 'late rows', executionTime: 2 });
-      expect(ctx.read().data.queryResult).toBeNull();
-    } finally {
-      ctx.cleanup();
-    }
-  },
-);
+  [
+    'IMPORT_DATABASE answered',
+    async (ctx: Console) => {
+      ctx.send({ type: 'VIEW_BACKUP' });
+      ctx.send({ type: 'BACKUP.IMPORT', path: '/backups/backup-1' });
+      await ctx.answer(ctx.asked('IMPORT_DATABASE'), { message: 'Completed' });
+    },
+  ],
+  [
+    'RESET_DATABASE answered',
+    async (ctx: Console) => {
+      ctx.send({ type: 'DATABASE.RESET' });
+      await ctx.answer(ctx.asked('RESET_DATABASE'), { message: 'Completed' });
+    },
+  ],
+  [
+    'DATABASE_REPLACED',
+    async (ctx: Console) => {
+      ctx.send({ type: 'DATABASE_REPLACED' });
+    },
+  ],
+] as const)('%s discards old database results and late replies without restarting the window', async (_, replace) => {
+  const ctx = startDatabase();
+  try {
+    ctx.send({ type: 'QUERY.UPDATE', code: 'return "keep this editor"' });
+    ctx.send({ type: 'QUERY.EXECUTE', code: 'return "old rows"' });
+    await ctx.answer(ctx.asked('EXECUTE_QUERY'), { result: 'old rows', executionTime: 1 });
+    expect(ctx.read().data.queryResult).toBe('old rows');
+    ctx.send({ type: 'QUERY.EXECUTE', code: 'return "late rows"' });
+    const abandoned = ctx.asked('EXECUTE_QUERY', 1);
+    await replace(ctx);
+    expect(ctx.read().data).toMatchObject({ currentQuery: 'return "keep this editor"', queryResult: null });
+    expect(isRunningCode(ctx.read().pending), 'the query under way was given up').toBe(false);
+    await ctx.answer(abandoned, { result: 'late rows', executionTime: 2 });
+    expect(ctx.read().data.queryResult).toBeNull();
+  } finally {
+    ctx.cleanup();
+  }
+});
 
 it('keeps run history state separate between windows', async () => {
   const first = startDatabase();
@@ -204,7 +217,11 @@ it("keeps the stores a newer apack's backup holds, so the view can ask, and impo
   const ctx = backupView();
   try {
     ctx.send({ type: 'BACKUP.IMPORT', path: '/backups/backup-1' });
-    await ctx.fail(ctx.asked('IMPORT_DATABASE'), { kind: 'unknown-databases', message: 'a newer apack made it', unknownDatabases: ['searchIndex'] });
+    await ctx.fail(ctx.asked('IMPORT_DATABASE'), {
+      kind: 'unknown-databases',
+      message: 'a newer apack made it',
+      unknownDatabases: ['searchIndex'],
+    });
     expect(backup(ctx)).toEqual({
       exporting: false,
       importing: false,

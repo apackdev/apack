@@ -9,7 +9,10 @@ const DIGITS = Array.from({ length: 36 }, (_, i) => i.toString(36));
 const toBase36 = (num: number) => {
   let n = num >>> 0;
   let out = '';
-  do { out = DIGITS[n % 36] + out; n = Math.floor(n / 36); } while (n);
+  do {
+    out = DIGITS[n % 36] + out;
+    n = Math.floor(n / 36);
+  } while (n);
   return out;
 };
 
@@ -21,11 +24,14 @@ const getRand64 = (): string => {
   }
   const hi = (Math.random() * 0xffffffff) >>> 0;
   const lo = (Math.random() * 0xffffffff) >>> 0;
-  return (BigInt(hi) << 32n | BigInt(lo)).toString(36);
+  return ((BigInt(hi) << 32n) | BigInt(lo)).toString(36);
 };
 
 let counter = 0;
-const nextCounter = () => { counter = (counter + 1) & 0xfff; return counter; };
+const nextCounter = () => {
+  counter = (counter + 1) & 0xfff;
+  return counter;
+};
 
 export function randomId(opt: RandomIdOptions = {}): string {
   const { prefix = '', counterSafe = false, length, includeTimestamp = true } = opt;

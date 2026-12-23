@@ -110,7 +110,10 @@ export function recordTurnWrites(): TurnWrites {
         blocks.set(type, folded);
         entries.delete(type);
       },
-      removeMessageBlock: (_id: unknown, type: string) => { blocks.delete(type); entries.delete(type); },
+      removeMessageBlock: (_id: unknown, type: string) => {
+        blocks.delete(type);
+        entries.delete(type);
+      },
       streamMessageBlockText: () => {},
     },
   } as unknown as Services;
@@ -118,10 +121,10 @@ export function recordTurnWrites(): TurnWrites {
   return {
     services,
     writes,
-    written: (block?: string) => sizes
-      .filter((one) => block === undefined || one.block === block)
-      .reduce((total, one) => total + one.bytes, 0),
-    kept: () => [...blocks.values()].reduce((total, row) => total + row.length, 0)
+    written: (block?: string) =>
+      sizes.filter((one) => block === undefined || one.block === block).reduce((total, one) => total + one.bytes, 0),
+    kept: () =>
+      [...blocks.values()].reduce((total, row) => total + row.length, 0)
       + [...entries.values()].flatMap((held) => [...held.values()]).reduce((total, row) => total + row.length, 0),
     rowAfter: (nth: number) => rows[nth] as string,
     messageText: () => messageText,

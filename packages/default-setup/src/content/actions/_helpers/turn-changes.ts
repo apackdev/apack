@@ -28,7 +28,9 @@ export async function startOfTurn(services: Services, directory: string | undefi
  * one's; nothing when there is no copy to read it against. `edited` is the files the agent's own tools say they wrote
  */
 export async function changesOfTurn(
-  services: Services, start: TurnStart | undefined, edited: string[],
+  services: Services,
+  start: TurnStart | undefined,
+  edited: string[],
 ): Promise<AgentTurnChanges | undefined> {
   if (!start) return undefined;
   const { at, ...turn } = start;
@@ -36,13 +38,20 @@ export async function changesOfTurn(
   try {
     const changes = await services.cli.git.changedSince(turn.checkpoint, { cwd });
     if (changes.length === 0) return { ...turn, changes };
-    const maybeYours = await notTheAgentsAlone(services, turn.directory, changes.map(change => change.path), edited, at);
-    const ended = await services.cli.git.checkpoint({ cwd, paths: changes.map(change => change.path) }).catch((error: unknown) => {
+    const maybeYours = await notTheAgentsAlone(
+      services,
+      turn.directory,
+      changes.map((change) => change.path),
+      edited,
+      at,
+    );
+    const ended = await services.cli.git.checkpoint({ cwd, paths: changes.map((change) => change.path) }).catch((error: unknown) => {
       services.logger.warn('the files the turn changed could not be copied as it left them', { message: (error as Error)?.message });
       return undefined;
     });
     return {
-      ...turn, changes,
+      ...turn,
+      changes,
       ...(maybeYours.length > 0 && { maybeYours }),
       ...(ended && { ended: { checkpoint: ended.id, notKept: ended.notKept } }),
     };
@@ -57,11 +66,10 @@ export async function changesOfTurn(
  * wrote, which a command it ran or the user did, and the ones the user changed in the app as well. A file the agent wrote
  * and the user changed too, in another program, can't be told from the agent's own.
  */
-async function notTheAgentsAlone(
-  services: Services, cwd: string, changed: string[], edited: string[], since: number,
-): Promise<string[]> {
+async function notTheAgentsAlone(services: Services, cwd: string, changed: string[], edited: string[], since: number): Promise<string[]> {
   const [agents, users] = await Promise.all(
-    [edited, services.cli.userChangesSince(since)].map(paths => services.cli.git.pathsInRepository(paths, { cwd })));
+    [edited, services.cli.userChangesSince(since)].map((paths) => services.cli.git.pathsInRepository(paths, { cwd })),
+  );
   const written = new Set(agents);
-  return changed.filter(path => !written.has(path) || users.some(each => path === each || path.startsWith(`${each}/`)));
+  return changed.filter((path) => !written.has(path) || users.some((each) => path === each || path.startsWith(`${each}/`)));
 }

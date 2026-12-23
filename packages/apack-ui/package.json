@@ -229,6 +229,11 @@
       "types": "./dist/components/tiptap/extensions/sub-document-link.d.ts",
       "default": "./dist/components/tiptap/extensions/sub-document-link.js"
     },
+    "./composables/announce": {
+      "@apackdev/source": "./src/composables/announce.ts",
+      "types": "./dist/composables/announce.d.ts",
+      "default": "./dist/composables/announce.js"
+    },
     "./composables/useClickOutside": {
       "@apackdev/source": "./src/composables/useClickOutside.ts",
       "types": "./dist/composables/useClickOutside.d.ts",
@@ -249,15 +254,35 @@
       "types": "./dist/composables/useExternalFileDrag.d.ts",
       "default": "./dist/composables/useExternalFileDrag.js"
     },
+    "./composables/useGestureKeys": {
+      "@apackdev/source": "./src/composables/useGestureKeys.ts",
+      "types": "./dist/composables/useGestureKeys.d.ts",
+      "default": "./dist/composables/useGestureKeys.js"
+    },
     "./composables/useInfiniteScroll": {
       "@apackdev/source": "./src/composables/useInfiniteScroll.ts",
       "types": "./dist/composables/useInfiniteScroll.d.ts",
       "default": "./dist/composables/useInfiniteScroll.js"
     },
+    "./composables/useMoveKeys": {
+      "@apackdev/source": "./src/composables/useMoveKeys.ts",
+      "types": "./dist/composables/useMoveKeys.d.ts",
+      "default": "./dist/composables/useMoveKeys.js"
+    },
+    "./composables/usePopupKeys": {
+      "@apackdev/source": "./src/composables/usePopupKeys.ts",
+      "types": "./dist/composables/usePopupKeys.d.ts",
+      "default": "./dist/composables/usePopupKeys.js"
+    },
     "./composables/useTabDragDrop": {
       "@apackdev/source": "./src/composables/useTabDragDrop.ts",
       "types": "./dist/composables/useTabDragDrop.d.ts",
       "default": "./dist/composables/useTabDragDrop.js"
+    },
+    "./composables/useTabKeys": {
+      "@apackdev/source": "./src/composables/useTabKeys.ts",
+      "types": "./dist/composables/useTabKeys.d.ts",
+      "default": "./dist/composables/useTabKeys.js"
     },
     "./design/Autocomplete": {
       "@apackdev/source": "./src/design/Autocomplete.ts",
@@ -323,6 +348,11 @@
       "@apackdev/source": "./src/design/ParameterRow.ts",
       "types": "./dist/design/ParameterRow.d.ts",
       "default": "./dist/design/ParameterRow.js"
+    },
+    "./design/ReorderHandle": {
+      "@apackdev/source": "./src/design/ReorderHandle.ts",
+      "types": "./dist/design/ReorderHandle.d.ts",
+      "default": "./dist/design/ReorderHandle.js"
     },
     "./design/ScrollToBottomFob": {
       "@apackdev/source": "./src/design/ScrollToBottomFob.ts",

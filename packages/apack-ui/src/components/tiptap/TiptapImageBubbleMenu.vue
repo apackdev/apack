@@ -61,28 +61,28 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount } from 'vue'
-import { BubbleMenu } from '@tiptap/vue-3/menus'
-import type { Editor } from '@tiptap/vue-3'
-import { Eye, Clipboard, Maximize2, Trash2 } from 'lucide-vue-next'
-import { NodeSelection } from '@tiptap/pm/state'
-import { getWidthFromSrc, setSrcWidth } from './extensions/resizable-image.ts'
+import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { BubbleMenu } from '@tiptap/vue-3/menus';
+import type { Editor } from '@tiptap/vue-3';
+import { Eye, Clipboard, Maximize2, Trash2 } from 'lucide-vue-next';
+import { NodeSelection } from '@tiptap/pm/state';
+import { getWidthFromSrc, setSrcWidth } from './extensions/resizable-image.ts';
 
-const props = defineProps<{ editor: Editor }>()
+const props = defineProps<{ editor: Editor }>();
 
 const emit = defineEmits<{
-  (e: 'viewImage', src: string): void
-}>()
+  (e: 'viewImage', src: string): void;
+}>();
 
-const appendTarget = () => document.body
+const appendTarget = () => document.body;
 
 function getScrollParent(el: HTMLElement | null): HTMLElement | Window {
   while (el) {
-    const { overflowY } = getComputedStyle(el)
-    if (overflowY === 'auto' || overflowY === 'scroll') return el
-    el = el.parentElement
+    const { overflowY } = getComputedStyle(el);
+    if (overflowY === 'auto' || overflowY === 'scroll') return el;
+    el = el.parentElement;
   }
-  return window
+  return window;
 }
 
 const menuOptions = {
@@ -90,88 +90,86 @@ const menuOptions = {
   offset: 8,
   strategy: 'fixed' as const,
   scrollTarget: getScrollParent(props.editor.view.dom),
-}
+};
 
-const resizeVisible = ref(false)
-const imageWidth = ref(100)
+const resizeVisible = ref(false);
+const imageWidth = ref(100);
 
 function getSelectedImageAttrs() {
-  const { node } = props.editor.state.selection as any
-  if (node?.type.name === 'image') return node.attrs
-  return null
+  const { selection } = props.editor.state;
+  if (selection instanceof NodeSelection && selection.node.type.name === 'image') return selection.node.attrs;
+  return null;
 }
 
 function syncWidth() {
-  const attrs = getSelectedImageAttrs()
+  const attrs = getSelectedImageAttrs();
   if (attrs) {
-    imageWidth.value = getWidthFromSrc(attrs.src) ?? 100
+    imageWidth.value = getWidthFromSrc(attrs.src) ?? 100;
   }
-  resizeVisible.value = false
+  resizeVisible.value = false;
 }
 
 onMounted(() => {
-  props.editor.on('selectionUpdate', syncWidth)
-})
+  props.editor.on('selectionUpdate', syncWidth);
+});
 
 onBeforeUnmount(() => {
-  props.editor.off('selectionUpdate', syncWidth)
-})
+  props.editor.off('selectionUpdate', syncWidth);
+});
 
 function viewImage() {
-  const attrs = getSelectedImageAttrs()
-  if (attrs?.src) emit('viewImage', attrs.src)
+  const attrs = getSelectedImageAttrs();
+  if (attrs?.src) emit('viewImage', attrs.src);
 }
 
 async function copyImage() {
-  const attrs = getSelectedImageAttrs()
-  if (!attrs?.src) return
+  const attrs = getSelectedImageAttrs();
+  if (!attrs?.src) return;
   try {
-    const response = await fetch(attrs.src)
-    const blob = await response.blob()
-    await navigator.clipboard.write([
-      new ClipboardItem({ [blob.type]: blob }),
-    ])
+    const response = await fetch(attrs.src);
+    const blob = await response.blob();
+    await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
   } catch (err) {
-    console.error('Failed to copy image:', err)
+    console.error('Failed to copy image:', err);
   }
 }
 
 function deleteImage() {
-  props.editor.chain().focus().deleteSelection().run()
+  props.editor.chain().focus().deleteSelection().run();
 }
 
 function toggleResize() {
-  resizeVisible.value = !resizeVisible.value
+  resizeVisible.value = !resizeVisible.value;
   if (resizeVisible.value) {
-    const attrs = getSelectedImageAttrs()
+    const attrs = getSelectedImageAttrs();
     if (attrs) {
-      imageWidth.value = getWidthFromSrc(attrs.src) ?? 100
+      imageWidth.value = getWidthFromSrc(attrs.src) ?? 100;
     }
   }
 }
 
 function getSelectedImageDOM(): HTMLImageElement | null {
-  const selection = props.editor.state.selection
+  const selection = props.editor.state.selection;
   if (selection instanceof NodeSelection) {
-    const dom = props.editor.view.nodeDOM(selection.from)
-    return dom instanceof HTMLImageElement ? dom : null
+    const dom = props.editor.view.nodeDOM(selection.from);
+    return dom instanceof HTMLImageElement ? dom : null;
   }
-  return null
+  return null;
 }
 
 function previewResize(pct: number) {
-  imageWidth.value = pct
-  const imgEl = getSelectedImageDOM()
+  imageWidth.value = pct;
+  const imgEl = getSelectedImageDOM();
   if (imgEl) {
-    imgEl.style.width = pct + '%'
+    imgEl.style.width = pct + '%';
   }
 }
 
 function commitResize(pct: number) {
-  imageWidth.value = pct
-  const attrs = getSelectedImageAttrs()
-  if (!attrs?.src) return
-  const newSrc = setSrcWidth(attrs.src, pct)
-  props.editor.chain().focus().updateAttributes('image', { src: newSrc }).run()
+  imageWidth.value = pct;
+  const attrs = getSelectedImageAttrs();
+  if (!attrs?.src) return;
+  const newSrc = setSrcWidth(attrs.src, pct);
+  props.editor.chain().focus().updateAttributes('image', { src: newSrc }).run();
 }
 </script>

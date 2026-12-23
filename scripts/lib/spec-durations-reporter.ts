@@ -134,8 +134,7 @@ function workspaceName(name: string, root: string): string {
     const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf-8')) as { name?: string };
     const workspace = manifest.name;
     const prefix = `${workspace}:`;
-    return name === '' ? workspace ?? ''
-      : workspace && name.startsWith(prefix) && name.length > prefix.length ? workspace : name;
+    return name === '' ? (workspace ?? '') : workspace && name.startsWith(prefix) && name.length > prefix.length ? workspace : name;
   } catch {
     return name;
   }
@@ -166,16 +165,25 @@ export default class SpecDurationsReporter implements Reporter {
     const diagnostic = event === 'ended' ? module.diagnostic() : undefined;
     const out = `${base}.${process.pid}.jsonl`;
     fs.mkdirSync(path.dirname(out), { recursive: true });
-    fs.appendFileSync(out, `${JSON.stringify({
-      event, at: new Date().toISOString(),
-      project: workspaceName(module.project.name, module.project.config.root),
-      file: path.relative(module.project.config.root, module.moduleId),
-      ...(diagnostic === undefined ? {} : {
-        state: module.state(), duration: diagnostic.duration,
-        collectDuration: diagnostic.collectDuration, setupDuration: diagnostic.setupDuration,
-        environmentSetupDuration: diagnostic.environmentSetupDuration, prepareDuration: diagnostic.prepareDuration,
-      }),
-    })}\n`);
+    fs.appendFileSync(
+      out,
+      `${JSON.stringify({
+        event,
+        at: new Date().toISOString(),
+        project: workspaceName(module.project.name, module.project.config.root),
+        file: path.relative(module.project.config.root, module.moduleId),
+        ...(diagnostic === undefined
+          ? {}
+          : {
+              state: module.state(),
+              duration: diagnostic.duration,
+              collectDuration: diagnostic.collectDuration,
+              setupDuration: diagnostic.setupDuration,
+              environmentSetupDuration: diagnostic.environmentSetupDuration,
+              prepareDuration: diagnostic.prepareDuration,
+            }),
+      })}\n`,
+    );
   }
 
   [QUEUED](module: Parameters<NonNullable<Reporter[typeof QUEUED]>>[0]): void {
@@ -197,15 +205,15 @@ export default class SpecDurationsReporter implements Reporter {
     if (out === undefined) return;
     const reported: ReportedModule[] = modules.map((module) => {
       const diagnostic = module.diagnostic();
-      return ({
-      project: workspaceName(module.project.name, module.project.config.root),
-      file: path.relative(module.project.config.root, module.moduleId),
-      ms: diagnostic.duration,
-      overheadMs: diagnostic.collectDuration + diagnostic.setupDuration
-        + diagnostic.environmentSetupDuration + diagnostic.prepareDuration,
-      skipped: !RAN.has(module.state()),
-      overBudget: overBudget(module),
-      });
+      return {
+        project: workspaceName(module.project.name, module.project.config.root),
+        file: path.relative(module.project.config.root, module.moduleId),
+        ms: diagnostic.duration,
+        overheadMs:
+          diagnostic.collectDuration + diagnostic.setupDuration + diagnostic.environmentSetupDuration + diagnostic.prepareDuration,
+        skipped: !RAN.has(module.state()),
+        overBudget: overBudget(module),
+      };
     });
     // The union, not the started set alone: a run whose start hook never fired would otherwise report no
     // projects while reporting their files, and the consumer would read every one of them as absent

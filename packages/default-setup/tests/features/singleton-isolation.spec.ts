@@ -13,12 +13,7 @@ import { featureSettings } from '#generated/settings.ts';
 import { schedule, transform } from '#generated/flow-helpers.ts';
 import { codeSystem } from '#features/code/be/system.ts';
 import { terminalSystem } from '#features/code/be/features/terminal.ts';
-import {
-  createGitHubRuntime,
-  destroyGitHubRuntime,
-  gitHubOf,
-  MAX_PARENT_CACHE_ENTRIES,
-} from '#features/code/be/features/github.ts';
+import { createGitHubRuntime, destroyGitHubRuntime, gitHubOf, MAX_PARENT_CACHE_ENTRIES } from '#features/code/be/features/github.ts';
 import { createGitHubSignIn } from '#features/code/be/services/github.ts';
 import type { AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
 import { threadsSystem } from '#features/threads/be/system.ts';
@@ -42,13 +37,7 @@ import { answered } from './code/be/_support/answered.ts';
 import { startGitHubApiStandIn } from './code/be/_support/github-api-stand-in.ts';
 
 function assertPlainJson(value: unknown, path = 'root'): void {
-  if (
-    value === null ||
-    value === undefined ||
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean'
-  ) {
+  if (value === null || value === undefined || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
     return;
   }
   if (typeof value === 'function' || typeof value === 'symbol') {
@@ -109,9 +98,7 @@ describe('PR 10 singleton isolation: terminal', () => {
     // App #1 creates a terminal, rings bell, and opens a rewind
     const app1 = await startApp({ systems: ['code'] });
     await app1.connect();
-    const term1 = answered<TerminalInfo>(
-      await app1.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'first' }, { client: 'c-1' }),
-    );
+    const term1 = answered<TerminalInfo>(await app1.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'first' }, { client: 'c-1' }));
     broker.happens(term1.session!, { kind: 'bell' });
     await app1.settle();
     const bells1 = app1
@@ -135,9 +122,7 @@ describe('PR 10 singleton isolation: terminal', () => {
     const listed2 = answered<TerminalInfo[]>(await app2.ask('code', { type: 'terminal.REFRESH_LIST' }, { client: 'c-2' }));
     expect(listed2).toEqual([]);
 
-    const term2 = answered<TerminalInfo>(
-      await app2.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'second' }, { client: 'c-2' }),
-    );
+    const term2 = answered<TerminalInfo>(await app2.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'second' }, { client: 'c-2' }));
     broker.happens(term2.session!, { kind: 'bell' });
     await app2.settle();
     const bells2 = app2
@@ -235,10 +220,7 @@ describe('PR 10 singleton isolation: GitHub runtime & bounded parent LRU', () =>
     try {
       const secretToken = 'gho_super_secret_token_never_in_snapshot';
       mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1' }));
-      services.secrets.own.set(
-        'github',
-        JSON.stringify({ token: secretToken, scopes: ['repo'], account: { login: 'octocat' } }),
-      );
+      services.secrets.own.set('github', JSON.stringify({ token: secretToken, scopes: ['repo'], account: { login: 'octocat' } }));
 
       const fakeForkRepo = {
         readRemote: async () => ({ name: 'origin', url: `${standIn.endpoints.web}/someone/repo.git` }),
@@ -293,10 +275,7 @@ describe('PR 10 singleton isolation: GitHub runtime & bounded parent LRU', () =>
 
         // Stopping B and starting a fresh runtime re-queries and sees the updated parent ('upstream-two')
         sysB.sys.stop();
-        services.secrets.own.set(
-          'github',
-          JSON.stringify({ token: secretToken, scopes: ['repo'], account: { login: 'octocat' } }),
-        );
+        services.secrets.own.set('github', JSON.stringify({ token: secretToken, scopes: ['repo'], account: { login: 'octocat' } }));
         const sysC = createStandaloneSystem();
         const handleC = sysC.sys.start('default-setup/code', codeSystem);
         try {
@@ -333,10 +312,7 @@ describe('PR 10 singleton isolation: GitHub runtime & bounded parent LRU', () =>
     const runtimeId = createGitHubRuntime();
     try {
       mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1' }));
-      services.secrets.own.set(
-        'github',
-        JSON.stringify({ token: 'gho_lru', scopes: ['repo'], account: { login: 'octocat' } }),
-      );
+      services.secrets.own.set('github', JSON.stringify({ token: 'gho_lru', scopes: ['repo'], account: { login: 'octocat' } }));
 
       const repoNamed = (name: string) =>
         ({
@@ -401,8 +377,12 @@ describe('PR 10 singleton isolation: threads explicit handle teardown', () => {
     try {
       // 1. DELETE_THREAD
       const { id: tDelete } = repository.threadCommands.create({ topic: 'delete-me', instructions: '', tags: [], linkedThreads: [] });
-      const killDelete = vi.fn(() => { order.push(`claude:kill:${tDelete}`); });
-      const abortDelete = vi.fn(async () => { order.push(`codex:abort:${tDelete}`); });
+      const killDelete = vi.fn(() => {
+        order.push(`claude:kill:${tDelete}`);
+      });
+      const abortDelete = vi.fn(async () => {
+        order.push(`codex:abort:${tDelete}`);
+      });
       storeClaudeHandle(claimClaudeTurn(tDelete)!, { kill: killDelete } as never);
       storeCodexHandle(claimCodexTurn(tDelete)!, { codexThreadId: 'cx-1', turnId: 'turn-1', abort: abortDelete } as never);
 
@@ -422,8 +402,12 @@ describe('PR 10 singleton isolation: threads explicit handle teardown', () => {
         sender: 'user',
         text: 'hello',
       });
-      const killRevert = vi.fn(() => { order.push(`claude:kill:${tRevert}`); });
-      const abortRevert = vi.fn(async () => { order.push(`codex:abort:${tRevert}`); });
+      const killRevert = vi.fn(() => {
+        order.push(`claude:kill:${tRevert}`);
+      });
+      const abortRevert = vi.fn(async () => {
+        order.push(`codex:abort:${tRevert}`);
+      });
       storeClaudeHandle(claimClaudeTurn(tRevert)!, { kill: killRevert } as never);
       storeCodexHandle(claimCodexTurn(tRevert)!, { codexThreadId: 'cx-2', turnId: 'turn-2', abort: abortRevert } as never);
 
@@ -440,8 +424,12 @@ describe('PR 10 singleton isolation: threads explicit handle teardown', () => {
         sender: 'user',
         text: 'world',
       });
-      const killSummarize = vi.fn(() => { order.push(`claude:kill:${tSummarize}`); });
-      const abortSummarize = vi.fn(async () => { order.push(`codex:abort:${tSummarize}`); });
+      const killSummarize = vi.fn(() => {
+        order.push(`claude:kill:${tSummarize}`);
+      });
+      const abortSummarize = vi.fn(async () => {
+        order.push(`codex:abort:${tSummarize}`);
+      });
       storeClaudeHandle(claimClaudeTurn(tSummarize)!, { kill: killSummarize } as never);
       storeCodexHandle(claimCodexTurn(tSummarize)!, { codexThreadId: 'cx-3', turnId: 'turn-3', abort: abortSummarize } as never);
 
@@ -496,9 +484,7 @@ describe('PR 10 singleton isolation: brain schedule arms', () => {
 
       const ticksOf = (list: typeof a.downEvents) =>
         list.filter(
-          (item) =>
-            item.event.type === 'RUN_NODE_SPAWNED' &&
-            (item.event.runNode as { label?: string } | undefined)?.label === 'tick',
+          (item) => item.event.type === 'RUN_NODE_SPAWNED' && (item.event.runNode as { label?: string } | undefined)?.label === 'tick',
         );
 
       // Advance 1s on both: each fires exactly ONCE (no same-ms double-fire)
@@ -552,9 +538,7 @@ describe('PR 10 singleton isolation: brain schedule arms', () => {
 
       const ticks = () =>
         runner.downEvents.filter(
-          (item) =>
-            item.event.type === 'RUN_NODE_SPAWNED' &&
-            (item.event.runNode as { label?: string } | undefined)?.label === 'tick',
+          (item) => item.event.type === 'RUN_NODE_SPAWNED' && (item.event.runNode as { label?: string } | undefined)?.label === 'tick',
         );
 
       // First chunk (MAX_ARM_DELAY_MS): must re-arm, NOT fire early

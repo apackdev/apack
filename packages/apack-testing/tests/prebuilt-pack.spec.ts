@@ -10,7 +10,7 @@ import { PACK_BUILD_INPUTS_FILE, writePackBuildInputs } from '@apackdev/host/bui
 import { assertPrebuiltPackCurrent, packArchiveAcceptance } from '../src/prebuilt-pack.ts';
 
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true })));
+afterEach(() => roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 
 function fixture(options: string[] = []) {
   const temporary = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-prebuilt-test-')));
@@ -26,7 +26,10 @@ function fixture(options: string[] = []) {
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { dependency: '1.0.0' } }));
   const dependencyDirectory = path.join(root, 'node_modules/dependency');
   fs.mkdirSync(dependencyDirectory, { recursive: true });
-  fs.writeFileSync(path.join(dependencyDirectory, 'package.json'), JSON.stringify({ name: 'dependency', version: '1.0.0', main: 'index.js' }));
+  fs.writeFileSync(
+    path.join(dependencyDirectory, 'package.json'),
+    JSON.stringify({ name: 'dependency', version: '1.0.0', main: 'index.js' }),
+  );
   const dependency = path.join(dependencyDirectory, 'index.js');
   fs.writeFileSync(dependency, 'module.exports = 1;');
   const unread = path.join(dependencyDirectory, 'README.md');
@@ -36,10 +39,17 @@ function fixture(options: string[] = []) {
   fs.symlinkSync(external, path.join(root, 'linked.txt'));
   const runtime = path.join(dist, 'runtime/index.cjs');
   fs.writeFileSync(runtime, 'throw new Error("Prebuilt checks must not activate the pack");');
-  fs.writeFileSync(path.join(dist, 'types/snapshot.json'), JSON.stringify({
-    format: PACK_SNAPSHOT_FORMAT, declarationRevision: _declarationRevision(manifest), manifest,
-    types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {},
-  }));
+  fs.writeFileSync(
+    path.join(dist, 'types/snapshot.json'),
+    JSON.stringify({
+      format: PACK_SNAPSHOT_FORMAT,
+      declarationRevision: _declarationRevision(manifest),
+      manifest,
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
   const view = createPackCompilerInputView(root);
   view.readBytes(source);
   view.readBytes(path.join(root, 'linked.txt'));
@@ -47,8 +57,13 @@ function fixture(options: string[] = []) {
   const observations = view.observations().entries;
   view.dispose();
   const packages = readPackageInputs([{ id: 'pack', directory: root }], { dependencyContents: 'resolution' });
-  writePackBuildInputs(dist, { compiler: 'a'.repeat(64), execution: 'b'.repeat(64), options,
-    packages: { hash: packages.hash, owners: [{ id: 'pack', directory: '' }], discovered: [] }, observations });
+  writePackBuildInputs(dist, {
+    compiler: 'a'.repeat(64),
+    execution: 'b'.repeat(64),
+    options,
+    packages: { hash: packages.hash, owners: [{ id: 'pack', directory: '' }], discovered: [] },
+    observations,
+  });
   sealPackBuild(dist, manifest);
   return { root, dist, source, external, dependency, unread };
 }
@@ -123,8 +138,9 @@ it('accepts only the selected published bytes and rechecks inputs at archive ins
   const built = verifyPack(dist);
   const integrity = { ...built, files: stagedFileHashes(built) };
   expect(() => accept({ integrity })).not.toThrow();
-  expect(() => accept({ integrity: { ...integrity, files: { ...integrity.files, 'runtime/index.cjs': '0'.repeat(64) } } }))
-    .toThrow(/PACK_ARCHIVE does not match/);
+  expect(() => accept({ integrity: { ...integrity, files: { ...integrity.files, 'runtime/index.cjs': '0'.repeat(64) } } })).toThrow(
+    /PACK_ARCHIVE does not match/,
+  );
   fs.writeFileSync(source, 'CHANGED');
   expect(() => accept({ integrity })).toThrow(/input changed/);
   fs.rmSync(dist, { recursive: true });

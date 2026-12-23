@@ -6,20 +6,18 @@
         :key="notification.id"
         class="max-w-sm rounded-lg shadow-lg pointer-events-auto mb-2"
         :class="[
-          notification.type === 'success' ? 'bg-green-900/90 border border-green-800' :
-          notification.type === 'error' ? 'bg-red-900/90 border border-red-800' :
-          'bg-blue-900/90 border border-blue-800'
+          notification.type === 'success'
+            ? 'bg-green-900/90 border border-green-800'
+            : notification.type === 'error'
+              ? 'bg-red-900/90 border border-red-800'
+              : 'bg-blue-900/90 border border-blue-800',
         ]"
       >
         <div class="flex items-start gap-3 px-4 py-3">
-          <component 
+          <component
             :is="getIcon(notification.type)"
             class="w-5 h-5 flex-shrink-0 mt-0.5"
-            :class="[
-              notification.type === 'success' ? 'text-green-400' :
-              notification.type === 'error' ? 'text-red-400' :
-              'text-blue-400'
-            ]"
+            :class="[notification.type === 'success' ? 'text-green-400' : notification.type === 'error' ? 'text-red-400' : 'text-blue-400']"
           />
           <div class="flex-1">
             <p class="text-sm font-medium text-white">{{ notification.message }}</p>
@@ -57,9 +55,12 @@ const notifications = ref<Toast[]>([]);
 
 const getIcon = (type: Toast['type']) => {
   switch (type) {
-    case 'success': return markRaw(CheckCircle);
-    case 'error': return markRaw(AlertCircle);
-    default: return markRaw(Info);
+    case 'success':
+      return markRaw(CheckCircle);
+    case 'error':
+      return markRaw(AlertCircle);
+    default:
+      return markRaw(Info);
   }
 };
 
@@ -67,7 +68,7 @@ const getIcon = (type: Toast['type']) => {
 let shown = 0;
 
 const removeNotification = (id: string) => {
-  const index = notifications.value.findIndex(n => n.id === id);
+  const index = notifications.value.findIndex((n) => n.id === id);
   if (index > -1) {
     notifications.value.splice(index, 1);
   }
@@ -80,27 +81,24 @@ const show = (toast: Omit<Toast, 'id'>) => {
     duration: 4000,
     ...toast,
   };
-  
+
   notifications.value.push(notification);
-  
+
   if (notification.duration && notification.duration > 0) {
     setTimeout(() => {
       removeNotification(id);
     }, notification.duration);
   }
-  
+
   return id;
 };
 
 // Expose methods for external use
 defineExpose({
   show,
-  success: (message: string, description?: string) => 
-    show({ type: 'success', message, description }),
-  error: (message: string, description?: string) => 
-    show({ type: 'error', message, description }),
-  info: (message: string, description?: string) => 
-    show({ type: 'info', message, description }),
+  success: (message: string, description?: string) => show({ type: 'success', message, description }),
+  error: (message: string, description?: string) => show({ type: 'error', message, description }),
+  info: (message: string, description?: string) => show({ type: 'info', message, description }),
 });
 </script>
 

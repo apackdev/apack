@@ -23,11 +23,7 @@ const wouldNestInItself = (noteId: EARS.EntityId, newParentId: EARS.EntityId) =>
  * handler ends. The write runs whether or not anybody asked: an applier's or a migration's has none, and its refusal
  * is reported.
  */
-export const notesSystem = state<
-  {},
-  IncomingOnlyEventsOf<Contract>,
-  NormalizeAsks<ContractAsks<Contract>>
->()({
+export const notesSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAsks<ContractAsks<Contract>>>()({
   run: () => {
     const expired = repository.noteQueries.expiredSoftDeleted(7);
     if (expired.length === 0) return;
@@ -98,11 +94,7 @@ export const notesSystem = state<
       if (args.completed === false && noteBeforeUpdate.savedDisplayOrder != null) {
         const parentIds = query.ids(noteId).in(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
         const parentId = parentIds.length > 0 ? parentIds[0] : null;
-        repository.noteCommands.reorder(
-          noteId,
-          parentId,
-          noteBeforeUpdate.savedDisplayOrder
-        );
+        repository.noteCommands.reorder(noteId, parentId, noteBeforeUpdate.savedDisplayOrder);
         repository.noteCommands.update(noteId, { savedDisplayOrder: null }, true);
       }
 
@@ -114,7 +106,7 @@ export const notesSystem = state<
           if (parentNote?.content) {
             const linkPattern = new RegExp(
               `\\[([^\\]]*)\\]\\(document:\\/\\/${(noteId as string).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`,
-              'g'
+              'g',
             );
             const newContent = parentNote.content.replace(linkPattern, `[${args.title}](document://${noteId})`);
             if (newContent !== parentNote.content) {
@@ -189,10 +181,14 @@ export const notesSystem = state<
       // Soft-delete instead of hard-delete (moves to trash)
       repository.noteCommands.softDelete(args.id as EARS.EntityId);
     },
-    SOFT_DELETE_NOTE: (args) => { repository.noteCommands.softDelete(args.id as EARS.EntityId); },
-    RESTORE_NOTE: (args) => { repository.noteCommands.restore(args.id as EARS.EntityId); },
+    SOFT_DELETE_NOTE: (args) => {
+      repository.noteCommands.softDelete(args.id as EARS.EntityId);
+    },
+    RESTORE_NOTE: (args) => {
+      repository.noteCommands.restore(args.id as EARS.EntityId);
+    },
     MOVE_NOTE: (args) => {
-    const newParentId = args.newParentId as EARS.EntityId | null;
+      const newParentId = args.newParentId as EARS.EntityId | null;
 
       for (const noteId of args.ids) {
         const id = noteId as EARS.EntityId;
@@ -209,14 +205,16 @@ export const notesSystem = state<
       }
     },
     REORDER_NOTE: (args) => {
-    const noteId = args.id as EARS.EntityId;
-    const newParentId = args.newParentId as EARS.EntityId | null;
+      const noteId = args.id as EARS.EntityId;
+      const newParentId = args.newParentId as EARS.EntityId | null;
 
       // Skip a drop onto itself or into its own subtree
       if (newParentId && wouldNestInItself(noteId, newParentId)) return;
       repository.noteCommands.reorder(noteId, newParentId, args.newIndex);
     },
-    PERMANENTLY_DELETE_NOTE: (args) => { repository.noteCommands.delete(args.id as EARS.EntityId); },
+    PERMANENTLY_DELETE_NOTE: (args) => {
+      repository.noteCommands.delete(args.id as EARS.EntityId);
+    },
     EMPTY_TRASH: () => {
       for (const note of repository.noteQueries.trashedDTOs()) {
         try {

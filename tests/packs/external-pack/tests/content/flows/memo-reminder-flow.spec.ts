@@ -45,23 +45,12 @@ describe('memo reminder flow', () => {
 // The flow example in docs/public-facing/content.md, which must compile in a pack depending on default-setup
 const contentDocExample = {
   // Linear: entry -> action -> fire
-  'Analysis Flow': [
-    entry([
-      action('Analyze Text', { label: 'analyze' }),
-      fire('analysis.complete', { label: 'notify' }),
-    ]),
-  ],
+  'Analysis Flow': [entry([action('Analyze Text', { label: 'analyze' }), fire('analysis.complete', { label: 'notify' })])],
 
   // Long-running: init + keep alive + event listeners
   'Monitor Flow': [
-    entry([
-      action('Initialize', { label: 'init' }),
-      keepAlive(),
-    ]),
-    on('user.message', [[
-      action('Process', { label: 'process' }),
-      fire('message.processed'),
-    ]], 'Handle Message'),
+    entry([action('Initialize', { label: 'init' }), keepAlive()]),
+    on('user.message', [[action('Process', { label: 'process' }), fire('message.processed')]], 'Handle Message'),
   ],
 
   // Branching: action -> conditional branches
@@ -70,12 +59,8 @@ const contentDocExample = {
       action('Classify', { label: 'classify' }),
       branch(
         [
-          { if: "$.intent == 'question'", steps: [
-            action('Lookup', { label: 'lookup' }),
-          ]},
-          { if: "$.intent == 'request'", steps: [
-            action('Process Request', { label: 'process' }),
-          ]},
+          { if: "$.intent == 'question'", steps: [action('Lookup', { label: 'lookup' })] },
+          { if: "$.intent == 'request'", steps: [action('Process Request', { label: 'process' })] },
         ],
         [fire('support.escalated', { label: 'escalate' })],
       ),
@@ -83,21 +68,10 @@ const contentDocExample = {
   ],
 
   // Parallel entry branches
-  'Setup Flow': [
-    entry(
-      [action('Load Config', { label: 'config' })],
-      [action('Warm Cache', { label: 'cache' })],
-      [keepAlive()],
-    ),
-  ],
+  'Setup Flow': [entry([action('Load Config', { label: 'config' })], [action('Warm Cache', { label: 'cache' })], [keepAlive()])],
 
   // Sub-flow delegation
-  'Orchestrator Flow': [
-    entry([
-      subflow('Analysis Flow', { label: 'run analysis' }),
-      fire('orchestration.complete'),
-    ]),
-  ],
+  'Orchestrator Flow': [entry([subflow('Analysis Flow', { label: 'run analysis' }), fire('orchestration.complete')])],
 } satisfies FlowDSL;
 
 describe('the content.md flow example', () => {

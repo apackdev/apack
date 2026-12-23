@@ -81,10 +81,13 @@ export interface RegistryDependency {
  */
 export function registryDependencies(manifests: readonly Manifest[]): RegistryDependency[] {
   const publishing = new Set(manifests.map((manifest) => String(manifest.name)));
-  return manifests.flatMap((manifest) => DEPENDENCY_FIELDS.flatMap((field) =>
-    Object.entries((manifest[field] ?? {}) as Record<string, string>)
-      .filter(([name]) => !publishing.has(name))
-      .map(([name, spec]) => ({ dependent: String(manifest.name), name, spec }))));
+  return manifests.flatMap((manifest) =>
+    DEPENDENCY_FIELDS.flatMap((field) =>
+      Object.entries((manifest[field] ?? {}) as Record<string, string>)
+        .filter(([name]) => !publishing.has(name))
+        .map(([name, spec]) => ({ dependent: String(manifest.name), name, spec })),
+    ),
+  );
 }
 
 function publishedExports(exports: unknown): unknown {
@@ -141,8 +144,7 @@ function shipped(files: ReadonlySet<string>, target: string): boolean {
   const wanted = target.replace(/^\.\//, '');
   if (!wanted.includes('*')) return files.has(wanted);
   const [before = '', after = ''] = wanted.split('*', 2);
-  return [...files].some((file) => file.length >= before.length + after.length
-    && file.startsWith(before) && file.endsWith(after));
+  return [...files].some((file) => file.length >= before.length + after.length && file.startsWith(before) && file.endsWith(after));
 }
 
 /**
@@ -207,11 +209,13 @@ function npmPack<T>(dir: string, args: readonly string[]): [T] {
   if (windows) {
     // Launch the JS entry directly: npm.cmd requires a shell, which would reinterpret package paths.
     const entry = process.env.npm_execpath;
-    packArgs.unshift(entry && path.basename(entry) === 'npm-cli.js'
-      ? entry : path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'));
+    packArgs.unshift(
+      entry && path.basename(entry) === 'npm-cli.js'
+        ? entry
+        : path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    );
   }
-  const out = execFileSync(windows ? process.execPath : 'npm', packArgs,
-    { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  const out = execFileSync(windows ? process.execPath : 'npm', packArgs, { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
   if (!out.trimStart().startsWith('[')) {
     throw new Error(`npm pack printed something other than JSON for ${dir}:\n${out}`);
   }
@@ -220,9 +224,12 @@ function npmPack<T>(dir: string, args: readonly string[]): [T] {
 
 /** Every file under `dir`, relative to it and `/`-separated: a staged tree in the form `npm pack` reports */
 export function treeFiles(dir: string): Set<string> {
-  return new Set(fs.readdirSync(dir, { recursive: true, encoding: 'utf-8' })
-    .map((file) => file.split(path.sep).join('/'))
-    .filter((file) => fs.statSync(path.join(dir, file)).isFile()));
+  return new Set(
+    fs
+      .readdirSync(dir, { recursive: true, encoding: 'utf-8' })
+      .map((file) => file.split(path.sep).join('/'))
+      .filter((file) => fs.statSync(path.join(dir, file)).isFile()),
+  );
 }
 
 /**
@@ -273,9 +280,11 @@ export function stagePublishTree(pkgDir: string, manifest: Manifest): string {
   const missing = missingPublishedPaths(published, treeFiles(staged));
   if (missing.length > 0) {
     fs.rmSync(staged, { recursive: true, force: true });
-    throw new Error(`${name}'s published manifest names files the staged tree does not hold:\n`
-      + `${missing.map((problem) => `  ${problem}`).join('\n')}\n`
-      + 'Either "files" does not cover it, or the build did not write it.');
+    throw new Error(
+      `${name}'s published manifest names files the staged tree does not hold:\n`
+        + `${missing.map((problem) => `  ${problem}`).join('\n')}\n`
+        + 'Either "files" does not cover it, or the build did not write it.',
+    );
   }
   replaceDir(staged, treeDir);
   return treeDir;

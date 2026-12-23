@@ -19,8 +19,16 @@ export interface WindowPackCatalogIO {
   subscribe(receive: (frame: PackCatalogFrame) => void, failed: (error: unknown) => void): () => void;
 }
 
-const SNAPSHOT_FIELDS = { revision: true, appSettings: true, packs: true, problems: true, native: true,
-  sourcePacks: true, appPackSources: true, appPackSourceProblems: true } satisfies Record<keyof PackCatalogSnapshot, true>;
+const SNAPSHOT_FIELDS = {
+  revision: true,
+  appSettings: true,
+  packs: true,
+  problems: true,
+  native: true,
+  sourcePacks: true,
+  appPackSources: true,
+  appPackSourceProblems: true,
+} satisfies Record<keyof PackCatalogSnapshot, true>;
 
 /** Immutable declaration data; the active frontend registry has a separate lifetime. */
 export function createWindowPackCatalog(io: WindowPackCatalogIO, native: readonly NativePackDeclaration[] = []) {
@@ -44,24 +52,47 @@ export function createWindowPackCatalog(io: WindowPackCatalogIO, native: readonl
     // New observers wait for the next publication, even if registered by a current observer.
     const notified = [...listeners];
     for (const listener of notified) {
-      try { listener(); } catch (error) { logger.error('Catalog listener failed', error); }
+      try {
+        listener();
+      } catch (error) {
+        logger.error('Catalog listener failed', error);
+      }
     }
   };
   const close = () => {
     generation++;
-    clearTimeout(timer); timer = undefined;
-    const previous = stop; stop = undefined;
-    try { previous?.(); } catch (error) { logger.error('Catalog subscription cleanup failed', error); }
+    clearTimeout(timer);
+    timer = undefined;
+    const previous = stop;
+    stop = undefined;
+    try {
+      previous?.();
+    } catch (error) {
+      logger.error('Catalog subscription cleanup failed', error);
+    }
   };
 
   function receive(value: unknown): void {
-    if (_settingsJsonProblems(value).length || !isPlainObject(value) || typeof value.runId !== 'string' || !value.runId
-      || Object.keys(value).some(key => key !== 'runId' && key !== 'snapshot')) throw new Error('Invalid declaration catalog frame');
+    if (
+      _settingsJsonProblems(value).length
+      || !isPlainObject(value)
+      || typeof value.runId !== 'string'
+      || !value.runId
+      || Object.keys(value).some((key) => key !== 'runId' && key !== 'snapshot')
+    )
+      throw new Error('Invalid declaration catalog frame');
     const snapshot = value.snapshot;
-    if (!isPlainObject(snapshot) || Object.keys(snapshot).length !== Object.keys(SNAPSHOT_FIELDS).length
-      || Object.keys(snapshot).some(key => !Object.hasOwn(SNAPSHOT_FIELDS, key)) || !Number.isSafeInteger(snapshot.revision) || (snapshot.revision as number) < 0
+    if (
+      !isPlainObject(snapshot)
+      || Object.keys(snapshot).length !== Object.keys(SNAPSHOT_FIELDS).length
+      || Object.keys(snapshot).some((key) => !Object.hasOwn(SNAPSHOT_FIELDS, key))
+      || !Number.isSafeInteger(snapshot.revision)
+      || (snapshot.revision as number) < 0
       || !isPlainObject(snapshot.appSettings)
-      || ['packs', 'problems', 'native', 'sourcePacks', 'appPackSources', 'appPackSourceProblems'].some(key => !Array.isArray(snapshot[key]))) {
+      || ['packs', 'problems', 'native', 'sourcePacks', 'appPackSources', 'appPackSourceProblems'].some(
+        (key) => !Array.isArray(snapshot[key]),
+      )
+    ) {
       throw new Error('Invalid declaration catalog frame');
     }
     const next = captureData(value) as unknown as PackCatalogFrame;
@@ -73,16 +104,24 @@ export function createWindowPackCatalog(io: WindowPackCatalogIO, native: readonl
     }
     assertCatalogClaims(next.snapshot);
     assertEventContracts(next.snapshot);
-    clearTimeout(timer); timer = undefined;
+    clearTimeout(timer);
+    timer = undefined;
     frame = next;
     status = 'ready';
     problem = undefined;
     tell();
   }
 
-  const project = (snapshot: PackCatalogSnapshot) => ({ snapshot,
-    surfaces: surfaceCatalogEntries(snapshot), references: referenceCatalogEntries(snapshot), frontend: frontendCatalogEntries(snapshot), steps: stepCatalogEntries(snapshot),
-    artifacts: artifactCatalogEntries(snapshot), blocks: blockCatalogEntries(snapshot), dsl: dslCatalogEntries(snapshot), events: eventCatalogEntries(snapshot),
+  const project = (snapshot: PackCatalogSnapshot) => ({
+    snapshot,
+    surfaces: surfaceCatalogEntries(snapshot),
+    references: referenceCatalogEntries(snapshot),
+    frontend: frontendCatalogEntries(snapshot),
+    steps: stepCatalogEntries(snapshot),
+    artifacts: artifactCatalogEntries(snapshot),
+    blocks: blockCatalogEntries(snapshot),
+    dsl: dslCatalogEntries(snapshot),
+    events: eventCatalogEntries(snapshot),
   });
   let projected: ReturnType<typeof project> | undefined;
   const projection = () => {
@@ -92,23 +131,35 @@ export function createWindowPackCatalog(io: WindowPackCatalogIO, native: readonl
     return projected;
   };
   const catalog: PackCatalogView = {
-    status: () => status, problem: () => problem,
-    references: () => projection()?.references ?? [], frontend: () => projection()?.frontend ?? [],
+    status: () => status,
+    problem: () => problem,
+    references: () => projection()?.references ?? [],
+    frontend: () => projection()?.frontend ?? [],
     steps: () => projection()?.steps ?? [],
     artifacts: () => projection()?.artifacts ?? [],
     blocks: () => projection()?.blocks ?? [],
     dsl: () => projection()?.dsl ?? [],
-    events: () => status === 'disposed' ? [] : projection()?.events ?? localEvents,
-    subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    events: () => (status === 'disposed' ? [] : (projection()?.events ?? localEvents)),
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
   };
 
   return {
     catalog,
-    surfaces: () => status === 'disposed' ? [] : projection()?.surfaces ?? localSurfaces,
+    surfaces: () => (status === 'disposed' ? [] : (projection()?.surfaces ?? localSurfaces)),
     getSnapshot: (): PackCatalogSnapshot | undefined => frame?.snapshot,
     status: () => status,
     problem: () => problem,
-    subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
     connect() {
       if (status === 'disposed') throw new Error('Declaration catalog is disposed');
       close();
@@ -125,18 +176,38 @@ export function createWindowPackCatalog(io: WindowPackCatalogIO, native: readonl
         tell();
       };
       try {
-        const unsubscribe = io.subscribe(value => {
+        const unsubscribe = io.subscribe((value) => {
           if (accepted !== generation) return;
-          try { receive(value); } catch (error) { fail(error); }
+          try {
+            receive(value);
+          } catch (error) {
+            fail(error);
+          }
         }, fail);
-        if (accepted === generation) stop = unsubscribe; else unsubscribe();
-      } catch (error) { fail(error); }
+        if (accepted === generation) stop = unsubscribe;
+        else unsubscribe();
+      } catch (error) {
+        fail(error);
+      }
       if (accepted === generation && status === 'loading') {
         timer = setTimeout(() => fail(new Error('The backend did not provide declaration catalog data')), io.timeoutMs ?? 30_000);
         tell();
       }
     },
-    disconnect() { if (status === 'disposed' || status === 'disconnected') return; close(); status = 'disconnected'; tell(); },
-    dispose() { if (status === 'disposed') return; close(); status = 'disposed'; frame = undefined; projected = undefined; tell(); listeners.clear(); },
+    disconnect() {
+      if (status === 'disposed' || status === 'disconnected') return;
+      close();
+      status = 'disconnected';
+      tell();
+    },
+    dispose() {
+      if (status === 'disposed') return;
+      close();
+      status = 'disposed';
+      frame = undefined;
+      projected = undefined;
+      tell();
+      listeners.clear();
+    },
   };
 }

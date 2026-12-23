@@ -6,120 +6,162 @@
  * `approval-requests.ts`), and how the turn ends is here, once, whichever of them ends it.
  */
 
+import type {
+  CodexApprovalRequest,
+  CodexItem,
+  CodexNotification,
+  CodexTokenUsage,
+  ConsumerHandlers,
+} from '#features/code/be/services/codex/types.ts';
 import type { MessageWriters, TurnContext } from './turn-types.ts';
 import { changesOfTurn } from '../../_helpers/turn-changes.ts';
 import { createTurnMessage } from './turn-message.ts';
 import { createToolTracking } from './tool-tracking.ts';
 import { askAboutPlan, askForApproval } from './approval-requests.ts';
 import { giveThreadBack } from './queued-message.ts';
-import { persistCodexState, getCodexState, requestTurnInterrupt, updateChatState } from './thread-context.ts';
-
-interface ConsumerHandlers {
-  onNotification(method: string, params: any): void;
-  onApproval(method: string, requestId: number, params: any): void;
-  onCrash(error: string): void;
-  onUnregistered(): void;
-}
+import { persistCodexState, getCodexState, requestTurnInterrupt, updateChatState, withdrawApproval } from './thread-context.ts';
 
 /** The handlers to register with the app-server for a turn */
-export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters): { handlers: ConsumerHandlers } {
+export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters): { handlers: Required<ConsumerHandlers> } {
   const { services, threadId, claim, codexThreadId } = ctx;
   const log = services.logger;
   const message = createTurnMessage(ctx, writers);
   const tools = createToolTracking(message);
 
   let planText = '';
+  /** What the thread has used since it began, and what it had before this turn */
   let usage: { input: number; output: number; reasoning?: number } | undefined;
+  let tokensBefore: number | undefined;
   /** Something other than a tool went wrong */
   let failed = false;
-  /** The user stopped the turn, which is no error whatever had failed in it */
+  /** The app server says the turn was stopped */
   let interrupted = false;
+  /** The app server says the turn did what it was for */
+  let completed = false;
   let finished = false;
 
-  const hadErrors = () => !interrupted && (failed || tools.failed);
   // True while the thread is still this turn's — prevents stale consumers from corrupting state
   const stillCurrent = () => services.codex.holdsTurn(claim);
+  /** The user stopped the turn, which is no error whatever had failed in it */
+  const stopped = () => interrupted || (stillCurrent() && getCodexState(services, threadId)?.stopRequested === true);
+  const hadErrors = () => !stopped() && (failed || tools.failed);
 
-  const onNotification = (method: string, params: any): void => {
+  /** The turn's id, from the app server saying it started or, where that is still to come, from its answer to starting it */
+  let startedId: string | undefined;
+  /**
+   * Whether the app server ended this turn, and not one before it on the same thread. It says so of a turn that was
+   * interrupted once it has stopped it, by when the thread may have gone on to this one
+   */
+  const isThisTurn = (turnId: string) =>
+    turnId === (startedId ?? (stillCurrent() ? services.codex.getHandle(threadId)?.turnId : undefined));
+
+  const onNotification = ({ method, params }: CodexNotification): void => {
     switch (method) {
       case 'item/agentMessage/delta':
-        if (!params.delta) return;
-        if (params.phase === 'reasoning') message.think(params.delta);
-        else message.sayIn(params.itemId, params.delta);
-        return;
-      case 'item/agentMessage/completed':
-        message.messageSaid();
+        message.sayIn(params.itemId, params.delta);
         return;
       case 'item/plan/delta':
-        if (!params.delta) return;
-        planText += params.delta;
-        message.say(params.delta);
+        message.sayIn(params.itemId, params.delta);
         return;
-      case 'item/commandExecution/delta':
-        if (params.delta && params.itemId) tools.printed(params.itemId, params.delta);
+      case 'item/reasoning/summaryPartAdded':
+        if (params.summaryIndex > 0) message.think(params.itemId, '\n\n');
+        return;
+      case 'item/reasoning/summaryTextDelta':
+      case 'item/reasoning/textDelta':
+        message.think(params.itemId, params.delta);
         return;
       case 'item/started':
-        if (params.item) tools.started(params.item);
+        tools.started(params.item);
         return;
       case 'item/completed':
-        if (params.item) tools.completed(params.item);
+        onItemCompleted(params.item);
         return;
       case 'item/autoApprovalReview/completed':
-        if (params.review?.status !== 'approved') failed = true;
+        if (params.review.status !== 'approved') failed = true;
         return;
       case 'guardianWarning':
         log.info('[codex consumer] guardian warning', { message: params.message });
         return;
       case 'turn/started':
-        onTurnStarted(params.turn?.id);
+        onTurnStarted(params.turn.id);
         return;
       case 'turn/completed':
-        onTurnCompleted(params.turn?.status);
+        if (!isThisTurn(params.turn.id)) {
+          log.info('[codex consumer] another turn ended', { turnId: params.turn.id, status: params.turn.status });
+          return;
+        }
+        onTurnCompleted(params.turn.status, params.turn.error?.message);
         return;
       case 'thread/tokenUsage/updated':
-        if (!params.tokenUsage) return;
-        usage = {
-          input: params.tokenUsage.inputTokens || 0,
-          output: params.tokenUsage.outputTokens || 0,
-          reasoning: params.tokenUsage.reasoningTokens || 0,
-        };
+        onTokensUsed(params.tokenUsage);
         return;
       case 'error':
-        failed = true;
-        log.error('[codex consumer] error notification', { message: params.message || params.error?.message });
+        // The app server is trying again by itself, as it does when its connection to the model drops
+        if (params.willRetry) {
+          log.warn('[codex consumer] the turn goes on after an error', { message: params.error.message });
+          return;
+        }
+        if (!isThisTurn(params.turnId)) {
+          log.warn('[codex consumer] another turn went wrong', { turnId: params.turnId, message: params.error.message });
+          return;
+        }
+        fail(params.error.message);
         finish();
         return;
     }
   };
 
-  function onTurnStarted(turnId: string | undefined): void {
-    if (turnId) {
-      const abort = () => services.codex.interruptTurn(codexThreadId, turnId);
-      if (!services.codex.storeHandle(claim, { codexThreadId, turnId, abort })) return;
-      persistCodexState(services, threadId as string, { turnId });
-      // The user stopped it before it had started
-      if (getCodexState(services, threadId as string)?.stopRequested) {
-        requestTurnInterrupt(services, threadId as string);
-        return;
-      }
-    }
-    updateChatState(services, threadId, 'working');
+  function onTokensUsed({ total, last }: { total: CodexTokenUsage; last: CodexTokenUsage }): void {
+    tokensBefore ??= total.inputTokens + total.outputTokens - last.inputTokens - last.outputTokens;
+    usage = { input: total.inputTokens, output: total.outputTokens, reasoning: total.reasoningOutputTokens };
   }
 
-  function onTurnCompleted(status: string | undefined): void {
+  /** The turn went wrong, which its message says */
+  function fail(reason: string | undefined): void {
+    failed = true;
+    log.error('[codex consumer] the turn failed', { message: reason });
+    if (reason) message.say(`${message.text.trim() ? '\n\n' : ''}⚠️ ${reason}`);
+  }
+
+  function onItemCompleted(item: CodexItem): void {
+    switch (item.type) {
+      case 'plan':
+        planText = item.text;
+        message.messageSaid(item.id, item.text);
+        return;
+      case 'agentMessage':
+        message.messageSaid(item.id, item.text);
+        return;
+      default:
+        tools.completed(item);
+    }
+  }
+
+  function onTurnStarted(turnId: string): void {
+    startedId = turnId;
+    const abort = () => services.codex.interruptTurn(codexThreadId, turnId);
+    if (!services.codex.storeHandle(claim, { codexThreadId, turnId, abort })) return;
+    persistCodexState(services, threadId, { turnId });
+    // The user stopped it before it had started
+    if (getCodexState(services, threadId)?.stopRequested) requestTurnInterrupt(services, threadId);
+    else updateChatState(services, threadId, 'working');
+  }
+
+  function onTurnCompleted(status: 'completed' | 'interrupted' | 'failed', reason: string | undefined): void {
     if (status === 'interrupted') interrupted = true;
-    else if (status === 'failed') failed = true;
+    else if (status === 'failed') fail(reason);
+    else completed = true;
 
     // A message already waiting for the turn is what the user wants next, plan and all, and there is nothing to ask
-    const awaited = !!getCodexState(services, threadId as string)?.queuedMessage;
-    const asksAboutPlan = ctx.phase === 'plan' && !!planText.trim() && !hadErrors() && !awaited && !interrupted;
+    const awaited = !!getCodexState(services, threadId)?.queuedMessage;
+    const asksAboutPlan = ctx.phase === 'plan' && !!planText.trim() && !hadErrors() && !awaited && !stopped();
     finish(asksAboutPlan ? planText.trim() : undefined);
   }
 
-  const onApproval = (method: string, requestId: number, params: any): void => {
-    log.info('[codex consumer] approval request', { method, requestId, threadId });
+  const onApproval = (request: CodexApprovalRequest): void => {
+    log.info('[codex consumer] approval request', { method: request.method, requestId: request.id, threadId });
     message.pauseForUser();
-    askForApproval(ctx, method, requestId, params);
+    askForApproval(ctx, request, tools.filesOf(request.params.itemId));
   };
 
   const onCrash = (error: string): void => {
@@ -137,21 +179,28 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
     if (finished) return;
     finished = true;
 
+    const said = message.text.trim();
+    // The app server compacts a thread without saying what it kept of it
+    if (ctx.isCompaction && !said) message.say(completed ? 'Codex compacted the conversation up to here.' : 'Nothing was compacted.');
     message.finalise(hadErrors() ? 'error' : 'done');
     if (!stillCurrent()) return;
+    // A turn that ends while it asks for something, as its app server dying does, no longer waits for the answer
+    withdrawApproval(services, threadId);
 
     // Compaction: create marker with summary text (hides all prior messages)
-    if (ctx.isCompaction && message.text.trim() && !hadErrors()) {
-      services.chat.createMarkerMessage({ threadId, text: message.text.trim() });
-    }
+    if (ctx.isCompaction && said && !hadErrors() && !stopped()) services.chat.createMarkerMessage({ threadId, text: said });
 
-    try { services.codex.unregisterConsumer(codexThreadId); } catch { /* ok */ }
+    try {
+      services.codex.unregisterConsumer(codexThreadId);
+    } catch {
+      /* ok */
+    }
 
     if (plan === undefined) {
       void complete();
       return;
     }
-    persistCodexState(services, threadId as string, { turnId: undefined });
+    persistCodexState(services, threadId, { turnId: undefined });
     askAboutPlan(ctx, plan);
     // The planning turn is over: the approval starts another
     services.codex.releaseTurn(claim);
@@ -163,18 +212,27 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
     const turn = await changesOfTurn(services, ctx.turnStart, tools.writtenPaths);
     if (!stillCurrent()) return;
 
-    persistCodexState(services, threadId as string, { turnId: undefined });
+    const outcome = { hadErrors: hadErrors(), ...(stopped() && { stopped: true }) };
     void giveThreadBack(services, claim);
 
-    services.emitter.tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT',
-      eventType: 'cdx.stream.completed',
-      payload: {
-        threadId, text: ctx.text, usage, hadErrors: hadErrors(),
-        mutatedPaths: tools.mutatedPaths, toolCallCount: tools.callCount,
-        recentTools: tools.recentTools,
-        turn,
+    services.emitter.tell(
+      { role: 'brain' },
+      {
+        type: 'TRIGGER_BRAIN_EVENT',
+        eventType: 'cdx.stream.completed',
+        payload: {
+          threadId,
+          text: ctx.text,
+          usage,
+          tokensBefore,
+          ...outcome,
+          mutatedPaths: tools.mutatedPaths,
+          toolCallCount: tools.callCount,
+          recentTools: tools.recentTools,
+          turn,
+        },
       },
-    });
+    );
   }
 
   // **`onUnregistered` is the release, and it is why `finish` is idempotent.** `killTurn` interrupts the

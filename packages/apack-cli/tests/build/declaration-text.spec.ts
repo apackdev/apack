@@ -13,8 +13,7 @@ describe('sortLiteralUnions', () => {
     const b = sortLiteralUnions('type K = "status" | "shortCode" | "topic";');
     expect(a).toBe(b);
     // The real pair, from the build that was flapping — tsc emitted both of these for the same sources
-    expect(sortLiteralUnions('type T = Omit<X, "topic" | "status">;'))
-      .toBe(sortLiteralUnions('type T = Omit<X, "status" | "topic">;'));
+    expect(sortLiteralUnions('type T = Omit<X, "topic" | "status">;')).toBe(sortLiteralUnions('type T = Omit<X, "status" | "topic">;'));
   });
 
   it('sorts the members rather than merely agreeing on some order', () => {
@@ -41,9 +40,9 @@ describe('sortLiteralUnions', () => {
       'type T = "b" | // retained explanation\n "a";',
       'type T = Foo | "b" | undefined;',
       'type T = void | "b" | "a";',
-    ]) expect(sortLiteralUnions(text)).toBe(text);
-    expect(sortLiteralUnions('type T = "https://b" | "https://a" | undefined;'))
-      .toBe('type T = "https://a" | "https://b" | undefined;');
+    ])
+      expect(sortLiteralUnions(text)).toBe(text);
+    expect(sortLiteralUnions('type T = "https://b" | "https://a" | undefined;')).toBe('type T = "https://a" | "https://b" | undefined;');
   });
 
   /**
@@ -57,13 +56,13 @@ describe('sortLiteralUnions', () => {
   });
 
   it('sorts a union nested inside a larger declaration, not only a top-level alias', () => {
-    expect(sortLiteralUnions('interface I { k: ("b" | "a")[]; nested: { j: "d" | "c" } }'))
-      .toBe('interface I { k: ("a" | "b")[]; nested: { j: "c" | "d" } }');
+    expect(sortLiteralUnions('interface I { k: ("b" | "a")[]; nested: { j: "d" | "c" } }')).toBe(
+      'interface I { k: ("a" | "b")[]; nested: { j: "c" | "d" } }',
+    );
   });
 
   it('rewrites every union in a file, not just the first', () => {
-    expect(sortLiteralUnions('type A = "b" | "a";\ntype B = "d" | "c";'))
-      .toBe('type A = "a" | "b";\ntype B = "c" | "d";');
+    expect(sortLiteralUnions('type A = "b" | "a";\ntype B = "d" | "c";')).toBe('type A = "a" | "b";\ntype B = "c" | "d";');
   });
 
   /** Nothing to do is not an error, and must not corrupt the text it was given */

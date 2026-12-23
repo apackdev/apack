@@ -25,7 +25,11 @@ afterEach(() => {
 });
 
 const setCodeSetting = (key: string, value: unknown) =>
-  app!.send('host/settings', { type: 'UPDATE_SETTINGS', target: { kind: 'feature', featureRef: 'default-setup/code' }, path: [key], value }, { settingsAccess: { kind: 'host', service: getTestSettings() } });
+  app!.send(
+    'host/settings',
+    { type: 'UPDATE_SETTINGS', target: { kind: 'feature', featureRef: 'default-setup/code' }, path: [key], value },
+    { settingsAccess: { kind: 'host', service: getTestSettings() } },
+  );
 const explorerDirectory = () => (app!.system('code').read().data as { baseDirectory: string | null }).baseDirectory;
 
 describe("the code explorer's directory", () => {
@@ -76,7 +80,7 @@ describe("the code explorer's directory", () => {
     await app.settle();
     const before = app.system('code').read().data;
     // Choosing the folder that is already open moves nothing, so no window is told the directory changed
-    const refreshes = () => app!.emitted('code').filter(event => event.type === 'BASE_DIRECTORY_CHANGED').length;
+    const refreshes = () => app!.emitted('code').filter((event) => event.type === 'BASE_DIRECTORY_CHANGED').length;
     const originalRefreshes = refreshes();
     const revision = getTestSettings().getSnapshot().revision;
     expect(getTestSettings().getOverrides().features?.['default-setup/code']).not.toHaveProperty('baseDirectory');

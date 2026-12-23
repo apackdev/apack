@@ -2,22 +2,13 @@
   <div class="max-w-3xl">
     <!-- Prompt Categories Section -->
     <CollapsibleSection label="Prompt Categories" :default-open="true" class="mb-8">
-      <p class="text-sm text-neutral-500 mb-4">
-        Organize your prompts into categories with custom colors for easy identification
-      </p>
+      <p class="text-sm text-neutral-500 mb-4"> Organize your prompts into categories with custom colors for easy identification </p>
       <div class="space-y-4">
-        <div 
-          v-for="(category, index) in categories" 
-          :key="index"
-          class="group"
-        >
+        <div v-for="(category, index) in categories" :key="index" class="group">
           <div class="flex items-center gap-3">
             <!-- Color picker -->
-            <ColorPicker
-              v-model="category.color"
-              @change="debouncedSave"
-            />
-            
+            <ColorPicker v-model="category.color" @change="debouncedSave" />
+
             <!-- Category name input -->
             <input
               v-model="category.name"
@@ -27,7 +18,7 @@
               class="flex-1 px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white placeholder-neutral-600 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
               @input="debouncedSave"
             />
-            
+
             <!-- Remove button -->
             <button
               @click="removeCategory(index)"
@@ -53,9 +44,7 @@
 
     <!-- Import Prompts Section -->
     <CollapsibleSection label="Import Prompts" :default-open="true" class="mb-8">
-      <p class="text-sm text-neutral-500 mb-4">
-        Import prompts from an exported JSON file
-      </p>
+      <p class="text-sm text-neutral-500 mb-4"> Import prompts from an exported JSON file </p>
 
       <div class="space-y-4">
         <button
@@ -84,9 +73,7 @@
           <div class="flex items-start gap-3">
             <XCircle class="w-5 h-5 text-red-500 mt-0.5" />
             <div class="flex-1">
-              <h4 class="text-sm font-medium text-red-400 mb-1">
-                Import failed
-              </h4>
+              <h4 class="text-sm font-medium text-red-400 mb-1"> Import failed </h4>
               <ul class="text-sm text-neutral-400 list-disc list-inside">
                 <li v-for="(error, idx) in applyErrors" :key="idx">{{ error }}</li>
               </ul>
@@ -98,9 +85,7 @@
 
     <!-- Export Prompts Section -->
     <CollapsibleSection label="Export Prompts" :default-open="false" class="mb-8">
-      <p class="text-sm text-neutral-500 mb-4">
-        Export all prompts to a JSON file
-      </p>
+      <p class="text-sm text-neutral-500 mb-4"> Export all prompts to a JSON file </p>
 
       <div class="space-y-4">
         <!-- Directory picker row -->
@@ -150,9 +135,7 @@
           <div class="flex items-start gap-3">
             <XCircle class="w-5 h-5 text-red-500 mt-0.5" />
             <div class="flex-1">
-              <h4 class="text-sm font-medium text-red-400 mb-1">
-                Export failed
-              </h4>
+              <h4 class="text-sm font-medium text-red-400 mb-1"> Export failed </h4>
               <ul class="text-sm text-neutral-400 list-disc list-inside">
                 <li v-for="(error, idx) in exportErrors" :key="idx">{{ error }}</li>
               </ul>
@@ -161,129 +144,128 @@
         </div>
       </div>
     </CollapsibleSection>
-
   </div>
 </template>
 
 <script setup lang="ts">
-import { Plus, X, Upload, Download, FolderOpen, CheckCircle, XCircle } from 'lucide-vue-next'
-import { useSettingsDraft } from '@apackdev/sdk/fe'
-import { useState } from '#generated/state-fe.ts'
-import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts'
+import { Plus, X, Upload, Download, FolderOpen, CheckCircle, XCircle } from 'lucide-vue-next';
+import { useSettingsDraft } from '@apackdev/sdk/fe';
+import { useState } from '#generated/state-fe.ts';
+import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
 
-import { computed, ref } from 'vue'
+import { computed, ref } from 'vue';
 
-import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection'
-import ColorPicker from '@apackdev/ui/design/ColorPicker'
-import { useDebounce } from '@apackdev/ui/composables/useDebounce'
-import type { Category } from '#generated/types.ts'
+import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
+import ColorPicker from '@apackdev/ui/design/ColorPicker';
+import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
+import type { Category } from '#generated/types.ts';
 
 interface Props {
-  settings?: SettingsOf<'prompts'>
+  settings?: SettingsOf<'prompts'>;
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  settings: undefined
-})
+  settings: undefined,
+});
 
 const emit = defineEmits<{
-  'update-setting': [SettingUpdate<'prompts'>]
-}>()
+  'update-setting': [SettingUpdate<'prompts'>];
+}>();
 
-const categories = useSettingsDraft(() => props.settings?.categories ?? [])
+const categories = useSettingsDraft(() => props.settings?.categories ?? []);
 
 // Save function
 const saveCategories = () => {
   emit('update-setting', {
     path: ['categories'],
-    value: categories.value
-  })
-}
+    value: categories.value,
+  });
+};
 
 // Use the debounce composable for saving categories
-const { debounced: debouncedSave } = useDebounce(() => {
-  saveCategories()
-}, 500)
+const { debounced: debouncedSave } = useDebouncedSave(() => {
+  saveCategories();
+}, 500);
 
 // Category management
 const addCategory = () => {
   const newCategory: Category = {
     name: '',
-    color: '#6B7280' // Default gray color
-  }
-  categories.value.push(newCategory)
-  saveCategories()
-}
+    color: '#6B7280', // Default gray color
+  };
+  categories.value.push(newCategory);
+  saveCategories();
+};
 
 const removeCategory = (index: number) => {
   if (categories.value.length > 1) {
-    categories.value.splice(index, 1)
-    saveCategories()
+    categories.value.splice(index, 1);
+    saveCategories();
   }
-}
+};
 
 // The import and the export are the surface's machine's: it makes each, and holds how the last one ended. What an
 // earlier visit to this form left is not shown again
-const { state: surface, send } = useState('prompts')
-send({ type: 'PROMPTS.FORGET_IMPORT' })
-send({ type: 'PROMPTS.FORGET_EXPORT' })
+const { state: surface, send } = useState('prompts');
+send({ type: 'PROMPTS.FORGET_IMPORT' });
+send({ type: 'PROMPTS.FORGET_EXPORT' });
 
 // How the last import ended, shown until another is picked
-const imported = computed(() => surface.value.data.imported)
-const isImporting = computed(() => surface.value.pending.importPrompts)
-const importStatus = computed(() => (imported.value === undefined ? 'idle' : imported.value.ok ? 'success' : 'error'))
+const imported = computed(() => surface.value.data.imported);
+const isImporting = computed(() => surface.value.pending.importPrompts);
+const importStatus = computed(() => (imported.value === undefined ? 'idle' : imported.value.ok ? 'success' : 'error'));
 const applyErrors = computed(() => {
-  if (imported.value === undefined) return []
-  return imported.value.ok ? imported.value.value.errors ?? [] : imported.value.failure.message.split('\n')
-})
-const importedCount = computed(() => (imported.value?.ok ? imported.value.value.count : 0))
+  if (imported.value === undefined) return [];
+  return imported.value.ok ? (imported.value.value.errors ?? []) : imported.value.failure.message.split('\n');
+});
+const importedCount = computed(() => (imported.value?.ok ? imported.value.value.count : 0));
 
 // How the last export ended, shown until another is made
-const exportDirectory = ref<string>('')
-const exported = computed(() => surface.value.data.exported)
-const isExporting = computed(() => surface.value.pending.exportPrompts)
-const exportStatus = computed(() => (exported.value === undefined ? 'idle' : exported.value.ok ? 'success' : 'error'))
-const exportErrors = computed(() => (exported.value?.ok === false ? [exported.value.failure.message] : []))
-const exportedFilePath = computed(() => (exported.value?.ok ? exported.value.value.filePath : ''))
-const exportedPromptCount = computed(() => (exported.value?.ok ? exported.value.value.promptCount : 0))
+const exportDirectory = ref<string>('');
+const exported = computed(() => surface.value.data.exported);
+const isExporting = computed(() => surface.value.pending.exportPrompts);
+const exportStatus = computed(() => (exported.value === undefined ? 'idle' : exported.value.ok ? 'success' : 'error'));
+const exportErrors = computed(() => (exported.value?.ok === false ? [exported.value.failure.message] : []));
+const exportedFilePath = computed(() => (exported.value?.ok ? exported.value.value.filePath : ''));
+const exportedPromptCount = computed(() => (exported.value?.ok ? exported.value.value.promptCount : 0));
 
 // Import - file picker, then the machine's ask
 const selectAndImportPrompts = async () => {
-  send({ type: 'PROMPTS.FORGET_IMPORT' })
+  send({ type: 'PROMPTS.FORGET_IMPORT' });
 
   const filePath = await window.electronAPI?.fileUtils.selectPath({
-    type: 'file'
-  })
+    type: 'file',
+  });
 
-  if (!filePath || Array.isArray(filePath)) return
+  if (!filePath || Array.isArray(filePath)) return;
 
-  if (!filePath.endsWith('.json')) return
+  if (!filePath.endsWith('.json')) return;
 
   try {
-    const content = await window.electronAPI?.fileUtils.readFile(filePath)
-    if (!content) return
+    const content = await window.electronAPI?.fileUtils.readFile(filePath);
+    if (!content) return;
 
-    let prompts: any
+    let prompts: unknown;
     try {
-      prompts = JSON.parse(content)
+      prompts = JSON.parse(content);
     } catch {
-      return
+      return;
     }
 
-    send({ type: 'PROMPTS.IMPORT', prompts })
+    send({ type: 'PROMPTS.IMPORT', prompts });
   } catch {
     // Silently fail for file reading errors
   }
-}
+};
 
 // Export
 const selectExportDirectory = async () => {
-  const dir = await window.electronAPI?.fileUtils.selectPath({ type: 'directory' })
-  if (dir && typeof dir === 'string') exportDirectory.value = dir
-}
+  const dir = await window.electronAPI?.fileUtils.selectPath({ type: 'directory' });
+  if (dir && typeof dir === 'string') exportDirectory.value = dir;
+};
 
 const exportPromptsToFile = async () => {
-  if (!exportDirectory.value) return
-  send({ type: 'PROMPTS.EXPORT', directory: exportDirectory.value })
-}
+  if (!exportDirectory.value) return;
+  send({ type: 'PROMPTS.EXPORT', directory: exportDirectory.value });
+};
 </script>

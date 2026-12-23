@@ -83,9 +83,7 @@
     <!-- Trash View -->
     <template v-if="notesMachine.data.showTrash">
       <div class="flex-1 overflow-y-auto p-3 px-2">
-        <div v-if="trashedNotes.length === 0" class="px-3 py-4 text-sm text-neutral-500 text-center">
-          Trash is empty
-        </div>
+        <div v-if="trashedNotes.length === 0" class="px-3 py-4 text-sm text-neutral-500 text-center"> Trash is empty </div>
         <div
           v-for="note in trashedNotes"
           :key="note.id"
@@ -94,7 +92,9 @@
           <span v-if="note.icon" class="shrink-0 text-xs">{{ note.icon }}</span>
           <span class="truncate flex-1">{{ note.title || 'Untitled' }}</span>
           <span class="shrink-0 text-[10px] text-neutral-600">{{ formatDeletedAge(note.trashedAt) }}</span>
-          <div class="shrink-0 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 transition-opacity">
+          <div
+            class="shrink-0 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 transition-opacity"
+          >
             <button
               class="flex items-center justify-center w-5 h-5 text-neutral-500 hover:text-neutral-200 rounded"
               title="Restore"
@@ -158,9 +158,7 @@
         :aria-label="filteredNotes.length > 0 ? 'Notes found' : undefined"
         class="flex-1 overflow-y-auto overflow-x-hidden p-2"
       >
-        <div v-if="filteredNotes.length === 0" class="px-3 py-4 text-sm text-neutral-500 text-center">
-          No notes found
-        </div>
+        <div v-if="filteredNotes.length === 0" class="px-3 py-4 text-sm text-neutral-500 text-center"> No notes found </div>
         <button
           v-for="(note, index) in filteredNotes"
           :id="`${resultsId}-${index}`"
@@ -183,30 +181,75 @@
       </div>
 
       <div v-else class="flex-1 overflow-y-auto overflow-x-hidden">
-      <!-- Favorites -->
-      <div v-if="showFavorites && favoriteNotes.length > 0" class="border-b border-neutral-800 px-2 py-3">
-        <button
-          type="button"
-          class="group flex items-center gap-2 px-1.5 w-full text-left ml-2.5"
-          :aria-expanded="favoritesExpanded"
-          :class="favoritesExpanded && 'mb-1'"
-          @click="favoritesExpanded = !favoritesExpanded"
-        >
-          <span class="relative shrink-0 w-[12px] h-[12px]">
-            <Star :size="12" class="absolute inset-0 text-yellow-500/60 transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0" />
-            <ChevronRight
-              :size="12"
-              class="absolute inset-0 text-neutral-500 opacity-0 transition-all duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
-              :class="favoritesExpanded && 'rotate-90'"
+        <!-- Favorites -->
+        <div v-if="showFavorites && favoriteNotes.length > 0" class="border-b border-neutral-800 px-2 py-3">
+          <button
+            type="button"
+            class="group flex items-center gap-2 px-1.5 w-full text-left ml-2.5"
+            :aria-expanded="favoritesExpanded"
+            :class="favoritesExpanded && 'mb-1'"
+            @click="favoritesExpanded = !favoritesExpanded"
+          >
+            <span class="relative shrink-0 w-[12px] h-[12px]">
+              <Star
+                :size="12"
+                class="absolute inset-0 text-yellow-500/60 transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0"
+              />
+              <ChevronRight
+                :size="12"
+                class="absolute inset-0 text-neutral-500 opacity-0 transition-all duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+                :class="favoritesExpanded && 'rotate-90'"
+              />
+            </span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Favorites</span>
+          </button>
+          <template v-if="favoritesExpanded">
+            <NoteTreeItem
+              v-for="fav in favoriteNotes"
+              :key="fav.id"
+              :note="fav"
+              :all-notes="notes"
+              :current-note-id="currentNoteId"
+              :expanded-node-ids="expandedNodeIds"
+              :depth="0"
+              :get-item-class="getItemClass"
+              :drop-indicator-note-id="dropIndicator?.noteId ?? null"
+              :drop-indicator-position="dropIndicator?.position ?? null"
+              :show-collapse-icon="showCollapseIcon"
+              @select="handleSelectNote"
+              @toggle-expand="handleToggleExpand"
+              @create="handleCreateNote"
+              @delete="handleDeleteNote"
+              @update-icon="handleUpdateIcon"
+              @toggle-select="handleToggleSelect"
+              @shift-select="handleShiftSelect"
+              @drag-start="handleDragStart"
+              @drag-over="handleDragOver"
+              @drag-leave="handleDragLeave"
+              @drop="(e: DragEvent, id: string) => handleDrop(e, id)"
+              @drag-end="handleDragEnd"
+              @create-task="handleCreateTask"
+              @open="handleOpenNote"
+              @create-tasklist="handleCreateTaskList"
+              @toggle-favorite="handleToggleFavorite"
             />
-          </span>
-          <span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Favorites</span>
-        </button>
-        <template v-if="favoritesExpanded">
+          </template>
+        </div>
+
+        <!-- Tree -->
+        <div
+          ref="treeRef"
+          role="presentation"
+          class="p-3 px-2"
+          @click="handleOutsideClick"
+          @dragover.prevent="handleRootDragOver"
+          @drop="handleRootDrop"
+        >
+          <div v-if="rootNotes.length === 0" class="px-3 py-4 text-sm text-neutral-500 text-center"> No notes yet </div>
           <NoteTreeItem
-            v-for="fav in favoriteNotes"
-            :key="fav.id"
-            :note="fav"
+            v-for="note in rootNotes"
+            :key="note.id"
+            :note="note"
             :all-notes="notes"
             :current-note-id="currentNoteId"
             :expanded-node-ids="expandedNodeIds"
@@ -215,6 +258,8 @@
             :drop-indicator-note-id="dropIndicator?.noteId ?? null"
             :drop-indicator-position="dropIndicator?.position ?? null"
             :show-collapse-icon="showCollapseIcon"
+            :move-shortcuts="moveShortcuts"
+            @move-key="onMoveKey"
             @select="handleSelectNote"
             @toggle-expand="handleToggleExpand"
             @create="handleCreateNote"
@@ -232,291 +277,266 @@
             @create-tasklist="handleCreateTaskList"
             @toggle-favorite="handleToggleFavorite"
           />
-        </template>
-      </div>
-
-      <!-- Tree -->
-      <div
-        role="presentation"
-        class="p-3 px-2"
-        @click="handleOutsideClick"
-        @dragover.prevent="handleRootDragOver"
-        @drop="handleRootDrop"
-      >
-        <div v-if="rootNotes.length === 0" class="px-3 py-4 text-sm text-neutral-500 text-center">
-          No notes yet
         </div>
-        <NoteTreeItem
-          v-for="note in rootNotes"
-          :key="note.id"
-          :note="note"
-          :all-notes="notes"
-          :current-note-id="currentNoteId"
-          :expanded-node-ids="expandedNodeIds"
-          :depth="0"
-          :get-item-class="getItemClass"
-          :drop-indicator-note-id="dropIndicator?.noteId ?? null"
-          :drop-indicator-position="dropIndicator?.position ?? null"
-          :show-collapse-icon="showCollapseIcon"
-          @select="handleSelectNote"
-          @toggle-expand="handleToggleExpand"
-          @create="handleCreateNote"
-          @delete="handleDeleteNote"
-          @update-icon="handleUpdateIcon"
-          @toggle-select="handleToggleSelect"
-          @shift-select="handleShiftSelect"
-          @drag-start="handleDragStart"
-          @drag-over="handleDragOver"
-          @drag-leave="handleDragLeave"
-          @drop="(e: DragEvent, id: string) => handleDrop(e, id)"
-          @drag-end="handleDragEnd"
-          @create-task="handleCreateTask"
-          @open="handleOpenNote"
-          @create-tasklist="handleCreateTaskList"
-          @toggle-favorite="handleToggleFavorite"
-        />
-      </div>
       </div>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { useView } from '#generated/fe.ts'
-import { useSettings } from '#generated/settings-fe.ts'
-import { useState } from '#generated/state-fe.ts'
-import { computed, ref, nextTick, useId, watch } from 'vue'
-import NoteTreeItem from './components/NoteTreeItem.vue'
-import { Plus, ListChecks, MoreVertical, Star, ChevronRight, Trash2, ArrowLeft, Undo2, Search, X, FileText, CircleCheck } from 'lucide-vue-next'
+import { useView } from '#generated/fe.ts';
+import { useSettings } from '#generated/settings-fe.ts';
+import { useState } from '#generated/state-fe.ts';
+import { computed, ref, nextTick, useId, watch } from 'vue';
+import NoteTreeItem from './components/NoteTreeItem.vue';
 import {
-  DropdownMenuRoot,
-  DropdownMenuTrigger,
-  DropdownMenuPortal,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from 'reka-ui'
-import { useNoteTreeDragDrop } from './composables/useNoteTreeDragDrop.ts'
-import type { MenuItem } from '@apackdev/ui/composables/useContextMenu'
-import { useTrackedMenuOpen } from '@apackdev/sdk/fe'
+  Plus,
+  ListChecks,
+  MoreVertical,
+  Star,
+  ChevronRight,
+  Trash2,
+  ArrowLeft,
+  Undo2,
+  Search,
+  X,
+  FileText,
+  CircleCheck,
+} from 'lucide-vue-next';
+import { DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem } from 'reka-ui';
+import { useNoteMoveKeys } from './composables/useNoteMoveKeys.ts';
+import { useNoteTreeDragDrop } from './composables/useNoteTreeDragDrop.ts';
+import type { MenuItem } from '@apackdev/ui/composables/useContextMenu';
+import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
 
-const { state: notesMachine, send } = useState('notes')
+const { state: notesMachine, send } = useState('notes');
 
-const dropdownOpen = ref(false)
-const favoritesExpanded = ref(true)
-const showFavorites = ref(true)
-const searchQuery = ref('')
-const searchInputRef = ref<HTMLInputElement | null>(null)
-const highlightedIndex = ref(0)
-const searchResultsRef = ref<HTMLElement | null>(null)
-const resultsId = useId()
-useTrackedMenuOpen(dropdownOpen)
+const dropdownOpen = ref(false);
+const favoritesExpanded = ref(true);
+const showFavorites = ref(true);
+const searchQuery = ref('');
+const searchInputRef = ref<HTMLInputElement | null>(null);
+const highlightedIndex = ref(0);
+const searchResultsRef = ref<HTMLElement | null>(null);
+const resultsId = useId();
+useTrackedMenuOpen(dropdownOpen);
 
 const createMenuItems = computed<MenuItem[]>(() => [
   { label: 'New TaskList', icon: ListChecks, class: 'text-neutral-300', action: () => handleCreateTaskList() },
-  { label: showFavorites.value ? 'Hide Favorites' : 'Show Favorites', icon: Star, class: 'text-neutral-300', iconClass: 'text-yellow-500/60', action: () => { showFavorites.value = !showFavorites.value } },
+  {
+    label: showFavorites.value ? 'Hide Favorites' : 'Show Favorites',
+    icon: Star,
+    class: 'text-neutral-300',
+    iconClass: 'text-yellow-500/60',
+    action: () => {
+      showFavorites.value = !showFavorites.value;
+    },
+  },
   { label: 'Trash', icon: Trash2, class: 'text-neutral-300', action: () => handleShowTrash() },
-])
-const notes = computed(() => notesMachine.value.data.notes)
-const currentNoteId = computed(() => notesMachine.value.data.currentNoteId)
-const expandedNodeIds = computed(() => notesMachine.value.data.expandedNodeIds)
-const selectedNoteIds = computed(() => notesMachine.value.data.selectedNoteIds)
-const settings = useSettings('notes')
-const showCollapseIcon = computed(() => settings.value.value?.showCollapseIcon ?? false)
+]);
+const notes = computed(() => notesMachine.value.data.notes);
+const currentNoteId = computed(() => notesMachine.value.data.currentNoteId);
+const expandedNodeIds = computed(() => notesMachine.value.data.expandedNodeIds);
+const selectedNoteIds = computed(() => notesMachine.value.data.selectedNoteIds);
+const settings = useSettings('notes');
+const showCollapseIcon = computed(() => settings.value.value?.showCollapseIcon ?? false);
 // The trash, which the panel's trash button counts whether or not it is open
-const trash = useView('notes', 'trash')
-const trashedNotes = computed(() => trash.data ?? [])
+const trash = useView('notes', 'trash');
+const trashedNotes = computed(() => trash.data ?? []);
 
-const rootNotes = computed(() =>
-  notes.value
-    .filter(n => !n.parentId)
-    .sort((a, b) => a.displayOrder - b.displayOrder)
-)
+const rootNotes = computed(() => notes.value.filter((n) => !n.parentId).sort((a, b) => a.displayOrder - b.displayOrder));
 
-const favoriteNotes = computed(() => notes.value.filter(n => n.favorite))
+const favoriteNotes = computed(() => notes.value.filter((n) => n.favorite));
 
 const filteredNotes = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  if (!q) return []
-  return notes.value.filter(n => n.title?.toLowerCase().includes(q))
-})
+  const q = searchQuery.value.trim().toLowerCase();
+  if (!q) return [];
+  return notes.value.filter((n) => n.title?.toLowerCase().includes(q));
+});
 
 function toggleSearch() {
-  send({ type: 'NOTE.TOGGLE_PANEL_SEARCH' })
+  send({ type: 'NOTE.TOGGLE_PANEL_SEARCH' });
 }
 
-watch(() => notesMachine.value.data.panelSearchActive, (active) => {
-  if (active) {
-    nextTick(() => searchInputRef.value?.focus())
-  } else {
-    searchQuery.value = ''
-  }
-})
+watch(
+  () => notesMachine.value.data.panelSearchActive,
+  (active) => {
+    if (active) {
+      nextTick(() => searchInputRef.value?.focus());
+    } else {
+      searchQuery.value = '';
+    }
+  },
+);
 
 watch(searchQuery, () => {
-  highlightedIndex.value = 0
-})
+  highlightedIndex.value = 0;
+});
 
 watch(highlightedIndex, () => {
   nextTick(() => {
-    const container = searchResultsRef.value
-    if (!container) return
-    const items = container.querySelectorAll('button')
-    items[highlightedIndex.value]?.scrollIntoView({ block: 'nearest' })
-  })
-})
+    const container = searchResultsRef.value;
+    if (!container) return;
+    const items = container.querySelectorAll('button');
+    items[highlightedIndex.value]?.scrollIntoView({ block: 'nearest' });
+  });
+});
 
 function handleToggleFavorite(noteId: string) {
-  send({ type: 'NOTE.TOGGLE_FAVORITE', noteId })
+  send({ type: 'NOTE.TOGGLE_FAVORITE', noteId });
 }
 
-const {
-  handleDragStart,
-  handleDragOver,
-  handleDragLeave,
-  handleDrop,
-  handleDragEnd,
-  cancelDragLeave,
-  getItemClass,
-  dropIndicator,
-} = useNoteTreeDragDrop({
+function reorder(noteId: string, newParentId: string | null, newIndex: number) {
+  send({ type: 'NOTE.REORDER', noteId, newParentId, newIndex });
+}
+
+const treeRef = ref<HTMLElement | null>(null);
+const { onMoveKey, shortcuts: moveShortcuts } = useNoteMoveKeys({
   notes,
-  selectedNoteIds,
-  currentNoteId,
-  expandedNodeIds,
-  onMove: (noteIds, newParentId) => {
-    send({ type: 'NOTE.MOVE', noteIds, newParentId })
+  rootId: ref(null),
+  tree: treeRef,
+  onReorder: reorder,
+  onReveal: (noteId) => {
+    if (!expandedNodeIds.value.includes(noteId)) handleToggleExpand(noteId);
   },
-  onReorder: (noteId, newParentId, newIndex) => {
-    send({ type: 'NOTE.REORDER', noteId, newParentId, newIndex })
-  },
-  onFileDrop: (files, parentId, index) => {
-    for (const [i, file] of files.entries()) {
-      send({ type: 'NOTE.CREATE', title: file.title, content: file.content, parentId: parentId ?? undefined, displayOrder: index + i })
-    }
-  },
-})
+});
+
+const { handleDragStart, handleDragOver, handleDragLeave, handleDrop, handleDragEnd, cancelDragLeave, getItemClass, dropIndicator } =
+  useNoteTreeDragDrop({
+    notes,
+    selectedNoteIds,
+    currentNoteId,
+    expandedNodeIds,
+    onMove: (noteIds, newParentId) => {
+      send({ type: 'NOTE.MOVE', noteIds, newParentId });
+    },
+    onReorder: reorder,
+    onFileDrop: (files, parentId, index) => {
+      for (const [i, file] of files.entries()) {
+        send({ type: 'NOTE.CREATE', title: file.title, content: file.content, parentId: parentId ?? undefined, displayOrder: index + i });
+      }
+    },
+  });
 
 const visibleNodeIds = computed(() => {
-  const result: string[] = []
+  const result: string[] = [];
   function walk(parentId: string | null) {
-    const children = notes.value
-      .filter(n => (n.parentId ?? null) === parentId)
-      .sort((a, b) => a.displayOrder - b.displayOrder)
+    const children = notes.value.filter((n) => (n.parentId ?? null) === parentId).sort((a, b) => a.displayOrder - b.displayOrder);
     for (const child of children) {
-      result.push(child.id)
+      result.push(child.id);
       if (expandedNodeIds.value.includes(child.id)) {
-        walk(child.id)
+        walk(child.id);
       }
     }
   }
-  walk(null)
-  return result
-})
+  walk(null);
+  return result;
+});
 
 function handleShiftSelect(noteId: string) {
-  const visible = visibleNodeIds.value
-  const anchor = currentNoteId.value
+  const visible = visibleNodeIds.value;
+  const anchor = currentNoteId.value;
   if (!anchor) {
-    handleSelectNote(noteId)
-    return
+    handleSelectNote(noteId);
+    return;
   }
-  const anchorIdx = visible.indexOf(anchor)
-  const targetIdx = visible.indexOf(noteId)
+  const anchorIdx = visible.indexOf(anchor);
+  const targetIdx = visible.indexOf(noteId);
   if (anchorIdx === -1 || targetIdx === -1) {
-    handleSelectNote(noteId)
-    return
+    handleSelectNote(noteId);
+    return;
   }
-  const start = Math.min(anchorIdx, targetIdx)
-  const end = Math.max(anchorIdx, targetIdx)
-  const rangeIds = visible.slice(start, end + 1)
-  send({ type: 'NOTE.RANGE_SELECT', noteIds: rangeIds })
+  const start = Math.min(anchorIdx, targetIdx);
+  const end = Math.max(anchorIdx, targetIdx);
+  const rangeIds = visible.slice(start, end + 1);
+  send({ type: 'NOTE.RANGE_SELECT', noteIds: rangeIds });
 }
 
 function handleSelectNote(noteId: string) {
-  send({ type: 'NOTE.SELECT', noteId })
+  send({ type: 'NOTE.SELECT', noteId });
 }
 
 function handleOpenNote(noteId: string) {
-  send({ type: 'NOTE.OPEN', noteId })
+  send({ type: 'NOTE.OPEN', noteId });
 }
 
 function handleToggleSelect(noteId: string) {
-  send({ type: 'NOTE.TOGGLE_SELECT', noteId })
+  send({ type: 'NOTE.TOGGLE_SELECT', noteId });
 }
 
 function handleToggleExpand(nodeId: string) {
-  send({ type: 'NOTE.TOGGLE_EXPAND', nodeId })
+  send({ type: 'NOTE.TOGGLE_EXPAND', nodeId });
 }
 
 function handleCreateNote(parentId?: string) {
-  send({ type: 'NOTE.CREATE', parentId })
+  send({ type: 'NOTE.CREATE', parentId });
 }
 
 function handleCreateTaskList(parentId?: string) {
-  send({ type: 'NOTE.CREATE_TASKLIST', parentId })
+  send({ type: 'NOTE.CREATE_TASKLIST', parentId });
 }
 
 function handleCreateTask(parentId: string) {
-  send({ type: 'TASK.CREATE', parentId })
+  send({ type: 'TASK.CREATE', parentId });
 }
 
 function handleDeleteNote(noteId: string) {
-  send({ type: 'NOTE.DELETE', noteId })
+  send({ type: 'NOTE.DELETE', noteId });
 }
 
 function handleUpdateIcon(noteId: string, icon: string | null) {
-  send({ type: 'NOTE.UPDATE_ICON', noteId, icon })
+  send({ type: 'NOTE.UPDATE_ICON', noteId, icon });
 }
 
 function handleShowTrash() {
-  send({ type: 'NOTE.SHOW_TRASH' })
+  send({ type: 'NOTE.SHOW_TRASH' });
 }
 
 function handleHideTrash() {
-  send({ type: 'NOTE.HIDE_TRASH' })
+  send({ type: 'NOTE.HIDE_TRASH' });
 }
 
 function handleRestoreNote(noteId: string) {
-  send({ type: 'NOTE.RESTORE', noteId })
+  send({ type: 'NOTE.RESTORE', noteId });
 }
 
 function handlePermanentlyDelete(noteId: string) {
-  send({ type: 'NOTE.PERMANENTLY_DELETE', noteId })
+  send({ type: 'NOTE.PERMANENTLY_DELETE', noteId });
 }
 
 function handleEmptyTrash() {
-  send({ type: 'NOTE.EMPTY_TRASH' })
+  send({ type: 'NOTE.EMPTY_TRASH' });
 }
 
 function formatDeletedAge(trashedAt?: number): string {
-  if (!trashedAt) return ''
-  const days = Math.floor((Date.now() - trashedAt) / (1000 * 60 * 60 * 24))
-  if (days === 0) return 'today'
-  if (days === 1) return '1 day ago'
-  return `${days} days ago`
+  if (!trashedAt) return '';
+  const days = Math.floor((Date.now() - trashedAt) / (1000 * 60 * 60 * 24));
+  if (days === 0) return 'today';
+  if (days === 1) return '1 day ago';
+  return `${days} days ago`;
 }
 
 function handleOutsideClick(e: MouseEvent) {
-  const target = e.target as HTMLElement
+  const target = e.target as HTMLElement;
   if (!target.closest('[data-note-tree-item]')) {
-    send({ type: 'NOTE.CLEAR_SELECTION' })
+    send({ type: 'NOTE.CLEAR_SELECTION' });
   }
 }
 
 function handleRootDragOver(e: DragEvent) {
-  cancelDragLeave()
+  cancelDragLeave();
   if (e.dataTransfer) {
     // Accept external file drags at root level too
     if (e.dataTransfer.types.includes('Files')) {
-      e.dataTransfer.dropEffect = 'copy'
+      e.dataTransfer.dropEffect = 'copy';
     } else {
-      e.dataTransfer.dropEffect = 'move'
+      e.dataTransfer.dropEffect = 'move';
     }
   }
 }
 
 function handleRootDrop(e: DragEvent) {
-  handleDrop(e, null)
+  handleDrop(e, null);
 }
 </script>
 

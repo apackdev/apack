@@ -1,7 +1,14 @@
 import { broadcast } from '#generated/events.ts';
 import { EARS, transact } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
-import type { BlockConfig, BlockResponse, MessageEntity, ThreadCreateData, MessageReferences, ToolActivityEntry } from '#features/threads/be/types.ts';
+import type {
+  BlockConfig,
+  BlockResponse,
+  MessageEntity,
+  ThreadCreateData,
+  MessageReferences,
+  ToolActivityEntry,
+} from '#features/threads/be/types.ts';
 
 import { readMediaBuffer } from '@apackdev/sdk/utils';
 import * as threadsService from './threads.ts';
@@ -43,16 +50,18 @@ function createBlockMessage(options: BlockMessageOptions): {
 } {
   const { threadId, text, blocks, forkable, autoHide, asUser, asideContext } = options;
 
-  const result = transact(() => repository.chatCommands.addMessage({
-    threadId,
-    text,
-    sender: 'assistant',
-    blocks,
-    forkable,
-    autoHide,
-    asUser,
-    asideContext,
-  }));
+  const result = transact(() =>
+    repository.chatCommands.addMessage({
+      threadId,
+      text,
+      sender: 'assistant',
+      blocks,
+      forkable,
+      autoHide,
+      asUser,
+      asideContext,
+    }),
+  );
 
   // Construct message entity for return
   const message: MessageEntity = {
@@ -80,17 +89,16 @@ export function sendBlockMessage(options: BlockMessageOptions): { messageId: EAR
 }
 
 /** Send a system message (non-interactive aside) */
-export function sendSystemMessage(options: {
-  threadId: EARS.EntityId;
-  text: string;
-}): { messageId: EARS.EntityId } {
+export function sendSystemMessage(options: { threadId: EARS.EntityId; text: string }): { messageId: EARS.EntityId } {
   const { threadId, text } = options;
 
-  const result = transact(() => repository.chatCommands.addMessage({
-    threadId,
-    text,
-    sender: 'system',
-  }));
+  const result = transact(() =>
+    repository.chatCommands.addMessage({
+      threadId,
+      text,
+      sender: 'system',
+    }),
+  );
 
   return { messageId: result.id };
 }
@@ -98,29 +106,45 @@ export function sendSystemMessage(options: {
 /**
  * Create a choice interaction using blocks
  */
-export function sendChoiceBlock(options: {
-  threadId: EARS.EntityId;
-  text: string;
-  prompt: string;
-  choices: Array<{ id: string; label: string; description?: string }>;
-  multiSelect?: boolean;
-  allowCustom?: boolean;
-  compact?: boolean;
-  displayText?: string;
-  skipOption?: { id: string; label: string };
-  forkable?: boolean;
-} & AutoHideOptions): { messageId: EARS.EntityId } {
-  const { threadId, text, prompt, choices, multiSelect = false, allowCustom = false, compact, displayText, skipOption, forkable, autoHide, asUser, asideContext } = options;
+export function sendChoiceBlock(
+  options: {
+    threadId: EARS.EntityId;
+    text: string;
+    prompt: string;
+    choices: Array<{ id: string; label: string; description?: string }>;
+    multiSelect?: boolean;
+    allowCustom?: boolean;
+    compact?: boolean;
+    displayText?: string;
+    skipOption?: { id: string; label: string };
+    forkable?: boolean;
+  } & AutoHideOptions,
+): { messageId: EARS.EntityId } {
+  const {
+    threadId,
+    text,
+    prompt,
+    choices,
+    multiSelect = false,
+    allowCustom = false,
+    compact,
+    displayText,
+    skipOption,
+    forkable,
+    autoHide,
+    asUser,
+    asideContext,
+  } = options;
 
   const blocks: BlockConfig[] = [
     {
       type: 'prompt',
-      props: { content: prompt }
+      props: { content: prompt },
     },
     {
       type: 'choice',
-      props: { choices, multiSelect, allowCustom, compact, displayText, skipOption }
-    }
+      props: { choices, multiSelect, allowCustom, compact, displayText, skipOption },
+    },
   ];
 
   return sendBlockMessage({ threadId, text, blocks, forkable, autoHide, asUser, asideContext } as BlockMessageOptions);
@@ -131,26 +155,28 @@ export function sendChoiceBlock(options: {
  * Single question = array with one item. Multi = step wizard in the frontend.
  * Response shape: string (single) or Record<string, string> (multi).
  */
-export function sendQuestionBlock(options: {
-  threadId: EARS.EntityId;
-  text: string;
-  prompt: string;
-  questions: Array<{
-    question: string;
-    header?: string;
-    options: Array<{ id: string; label: string; description?: string }>;
-    multiSelect?: boolean;
-    allowCustom?: boolean;
-  }>;
-  forkable?: boolean;
-} & AutoHideOptions): { messageId: EARS.EntityId } {
+export function sendQuestionBlock(
+  options: {
+    threadId: EARS.EntityId;
+    text: string;
+    prompt: string;
+    questions: Array<{
+      question: string;
+      header?: string;
+      options: Array<{ id: string; label: string; description?: string }>;
+      multiSelect?: boolean;
+      allowCustom?: boolean;
+    }>;
+    forkable?: boolean;
+  } & AutoHideOptions,
+): { messageId: EARS.EntityId } {
   const { threadId, text, questions, forkable, autoHide, asUser, asideContext } = options;
 
   const blocks: BlockConfig[] = [
     {
       type: 'question',
-      props: { questions }
-    }
+      props: { questions },
+    },
   ];
 
   return sendBlockMessage({ threadId, text, blocks, forkable, autoHide, asUser, asideContext } as BlockMessageOptions);
@@ -159,34 +185,36 @@ export function sendQuestionBlock(options: {
 /**
  * Create an approval interaction using blocks
  */
-export function sendApprovalBlock(options: {
-  threadId: EARS.EntityId;
-  text: string;
-  prompt: string;
-  context?: string;
-  requireReason?: boolean;
-  allowReason?: boolean;
-  forkable?: boolean;
-} & AutoHideOptions): { messageId: EARS.EntityId } {
+export function sendApprovalBlock(
+  options: {
+    threadId: EARS.EntityId;
+    text: string;
+    prompt: string;
+    context?: string;
+    requireReason?: boolean;
+    allowReason?: boolean;
+    forkable?: boolean;
+  } & AutoHideOptions,
+): { messageId: EARS.EntityId } {
   const { threadId, text, prompt, context, requireReason = false, allowReason = true, forkable, autoHide, asUser, asideContext } = options;
 
   const blocks: BlockConfig[] = [
     {
       type: 'prompt',
-      props: { content: prompt }
-    }
+      props: { content: prompt },
+    },
   ];
 
   if (context) {
     blocks.push({
       type: 'note',
-      props: { content: context, variant: 'info', label: 'Context' }
+      props: { content: context, variant: 'info', label: 'Context' },
     });
   }
 
   blocks.push({
     type: 'approval',
-    props: { requireReason, allowReason }
+    props: { requireReason, allowReason },
   });
 
   return sendBlockMessage({ threadId, text, blocks, forkable, autoHide, asUser, asideContext } as BlockMessageOptions);
@@ -195,14 +223,11 @@ export function sendApprovalBlock(options: {
 /**
  * Update a message with block interaction response data
  */
-export function updateMessageBlockResponse(
-  messageId: EARS.EntityId,
-  response: any
-): void {
+export function updateMessageBlockResponse(messageId: EARS.EntityId, response: BlockResponse): void {
   transact(() => {
     repository.chatCommands.updateMessageBlockResponse({
       messageId,
-      response
+      response,
     });
   });
 }
@@ -227,13 +252,15 @@ export function updateMessageBlockResponse(
  */
 export function updateMessageState(
   messageId: EARS.EntityId,
-  updates: Partial<Pick<MessageEntity, 'text' | 'blockResponse' | 'responseTimestamp' | 'status' | 'context' | 'forkable' | 'compacted'>>
+  updates: Partial<
+    Pick<MessageEntity, 'text' | 'blockResponse' | 'responseTimestamp' | 'status' | 'context' | 'forkable' | 'compacted' | 'asideText'>
+  >,
 ): void {
   try {
     transact(() => {
       repository.chatCommands.updateMessageState({
         messageId,
-        updates
+        updates,
       });
     });
   } catch (err) {
@@ -358,12 +385,7 @@ export function removeMessageBlock(messageId: EARS.EntityId, type: string): void
  * carries `at` rather than the text so far so a window can splice it onto what its view last gave it. The
  * channel choice lives here, beside `updateMessageState`, so an action keeps calling `services.chat`.
  */
-export function streamMessageText(params: {
-  messageId: EARS.EntityId;
-  at: number;
-  text: string;
-  done?: true;
-}): void {
+export function streamMessageText(params: { messageId: EARS.EntityId; at: number; text: string; done?: true }): void {
   broadcast('threads', {
     type: 'MESSAGE_TEXT_APPENDED',
     messageId: params.messageId,
@@ -413,10 +435,10 @@ export function streamMessageBlockText(params: {
  * Create a marker message that compacts eligible prior messages in a thread.
  * The repository determines which messages are eligible (excludes markers and already-compacted).
  */
-export function createMarkerMessage(params: {
-  threadId: EARS.EntityId;
-  text: string;
-}): { messageId: EARS.EntityId; compactedMessageIds: EARS.EntityId[] } {
+export function createMarkerMessage(params: { threadId: EARS.EntityId; text: string }): {
+  messageId: EARS.EntityId;
+  compactedMessageIds: EARS.EntityId[];
+} {
   const result = transact(() => repository.chatCommands.createMarkerMessage(params));
   return { messageId: result.id, compactedMessageIds: result.compactedMessageIds };
 }
@@ -453,9 +475,7 @@ export function addMessagesToThread(params: {
  *   forcedMode: 'birth'
  * });
  */
-export function createThread(
-  options: ThreadCreateData
-): { id: EARS.EntityId; shortCode: string; timestamp: number; status: string } {
+export function createThread(options: ThreadCreateData): { id: EARS.EntityId; shortCode: string; timestamp: number; status: string } {
   return transact(() => repository.threadCommands.create(options));
 }
 
@@ -483,6 +503,9 @@ export function visitThread(threadId: EARS.EntityId, options: { restore?: boolea
 
 // ─── Reference resolution ─────────────────────────────────────────────────
 
+/** An image attached to a message as the CLI takes it: its name in words, then its bytes */
+export type ImageBlock = { type: 'text'; text: string } | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } };
+
 /**
  * Resolve all message reference types (images, files, notes, threads,
  * library docs/folders) into prompt-ready content for the Claude Code CLI.
@@ -494,11 +517,11 @@ export function visitThread(threadId: EARS.EntityId, options: { restore?: boolea
  */
 export async function resolveReferences(
   references: MessageReferences | undefined,
-): Promise<{ textPrefix: string; imageBlocks: any[]; addDirs: string[] }> {
+): Promise<{ textPrefix: string; imageBlocks: ImageBlock[]; addDirs: string[] }> {
   if (!references) return { textPrefix: '', imageBlocks: [], addDirs: [] };
 
   const parts: string[] = [];
-  const imageBlocks: any[] = [];
+  const imageBlocks: ImageBlock[] = [];
   const addDirs: string[] = [];
 
   // ─── Files ──────────────────────────────────────────────────────────
@@ -601,9 +624,10 @@ function resolveFolder(ref: { refId: string; label: string }): string {
 export function generateAsideText(message: MessageEntity, response: BlockResponse): string {
   // Derive a short context label from blocks (preferred) or message text (fallback).
   // tool-input blocks give us a clean tool name; prompt blocks are shorter than message.text.
-  const toolInputBlock = message.blocks?.find(b => b.type === 'tool-input');
-  const promptBlock = message.blocks?.find(b => b.type === 'prompt');
-  const contextText = message.asideContext
+  const toolInputBlock = message.blocks?.find((b) => b.type === 'tool-input');
+  const promptBlock = message.blocks?.find((b) => b.type === 'prompt');
+  const contextText =
+    message.asideContext
     ?? toolInputBlock?.props?.toolName
     ?? (promptBlock?.props?.content ? truncate(String(promptBlock.props.content), 50) : null)
     ?? (message.text ? truncate(message.text, 50) : null);
@@ -615,8 +639,8 @@ export function generateAsideText(message: MessageEntity, response: BlockRespons
   }
 
   // Determine the primary interactive block type
-  const primaryBlock = message.blocks?.find(b =>
-    ['approval', 'choice', 'text', 'question', 'file-picker', 'project-select', 'button-group'].includes(b.type)
+  const primaryBlock = message.blocks?.find((b) =>
+    ['approval', 'choice', 'text', 'question', 'file-picker', 'project-select', 'button-group'].includes(b.type),
   );
 
   if (!primaryBlock) {
@@ -632,9 +656,7 @@ export function generateAsideText(message: MessageEntity, response: BlockRespons
   switch (primaryBlock.type) {
     case 'approval': {
       if (typeof response === 'object' && response !== null && 'approved' in response) {
-        const reason = 'reason' in response && response.reason
-          ? `: ${truncate(String(response.reason), 30)}`
-          : '';
+        const reason = 'reason' in response && response.reason ? `: ${truncate(String(response.reason), 30)}` : '';
         const outcome = response.approved ? `✓ Approved${reason}` : `✗ Denied${reason}`;
         return `${outcome}${context}`;
       }
@@ -663,11 +685,8 @@ export function generateAsideText(message: MessageEntity, response: BlockRespons
 
     case 'project-select':
     case 'file-picker': {
-      const filePath = typeof response === 'string'
-        ? response
-        : typeof response === 'object' && response !== null && 'path' in response
-          ? (typeof (response as any).path === 'string' ? (response as any).path : (response as any).path?.[0])
-          : Array.isArray(response) ? response[0] : null;
+      const picked = typeof response === 'object' && !Array.isArray(response) && 'path' in response ? response.path : response;
+      const filePath = typeof picked === 'string' ? picked : Array.isArray(picked) ? picked[0] : null;
       if (filePath) {
         return `Selected: ${truncate(String(filePath), 50)}${context}`;
       }

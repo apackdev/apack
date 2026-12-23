@@ -35,7 +35,12 @@ export function createEntityRow(entityType: string, fields: Record<string, unkno
 }
 
 /** Reports a create or update step's error against its run node */
-export function reportStepError(error: unknown, input: StepInput, n: CreateNode | { id: string; label: string; nodeType: string }, ctx: ExecutionContext) {
+export function reportStepError(
+  error: unknown,
+  input: StepInput,
+  n: CreateNode | { id: string; label: string; nodeType: string },
+  ctx: ExecutionContext,
+) {
   return reportError({
     error,
     source: `brain-${n.nodeType}`,

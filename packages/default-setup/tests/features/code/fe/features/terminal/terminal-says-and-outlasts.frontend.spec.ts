@@ -76,7 +76,9 @@ describe("what a terminal's program says off its screen", () => {
     const raised: Array<[string, string | undefined]> = [];
     class Notification {
       static permission = 'granted';
-      constructor(title: string, options?: { body?: string }) { raised.push([title, options?.body]); }
+      constructor(title: string, options?: { body?: string }) {
+        raised.push([title, options?.body]);
+      }
     }
     vi.stubGlobal('Notification', Notification);
     const focused = vi.spyOn(document, 'hasFocus');
@@ -108,7 +110,10 @@ describe('a terminal that keeps running', () => {
     expect(data().terminals.find(({ id }) => id === 't-1')?.kept, 'marked before the backend agreed').toBeUndefined();
 
     h.send({ type: 'terminal.KEPT', data: { terminalId: 't-1', kept: true } });
-    expect(data().terminals.map(({ id, kept }) => [id, kept])).toEqual([['t-1', true], ['t-2', undefined]]);
+    expect(data().terminals.map(({ id, kept }) => [id, kept])).toEqual([
+      ['t-1', true],
+      ['t-2', undefined],
+    ]);
   });
 });
 

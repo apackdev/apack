@@ -18,16 +18,14 @@ export type { PackManifest };
 /** Visible installed directories; hidden directories are unpublished install candidates. */
 export function discoverPackDirectories(packsDir: string): string[] {
   if (!fs.existsSync(packsDir)) return [];
-  return fs.readdirSync(packsDir, { withFileTypes: true })
-    .filter(entry => entry.isDirectory() && !entry.name.startsWith('.'))
-    .map(entry => path.join(packsDir, entry.name));
+  return fs
+    .readdirSync(packsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+    .map((entry) => path.join(packsDir, entry.name));
 }
 
 /** Directory presence is installation evidence even when its build cannot be admitted. */
-export type InstalledPackBuild = { id: string; dir: string } & (
-  | { build: PackBuild; problem?: never }
-  | { build?: never; problem: string }
-);
+export type InstalledPackBuild = { id: string; dir: string } & ({ build: PackBuild; problem?: never } | { build?: never; problem: string });
 
 /** Read a managed installed directory; producer/staging directories use readPackBuild directly. */
 export function readInstalledPackBuild(dir: string): PackBuild {
@@ -47,15 +45,18 @@ export function readInstalledPackBuild(dir: string): PackBuild {
 
 /** One data-only admission path for installed inventory, with a refusal for every invalid directory. */
 export function readInstalledPackBuilds(packsDir: string): InstalledPackBuild[] {
-  return discoverPackDirectories(packsDir).map(dir => {
+  return discoverPackDirectories(packsDir).map((dir) => {
     const id = path.basename(dir);
-    try { return { id, dir, build: readInstalledPackBuild(dir) }; }
-    catch (error) { return { id, dir, problem: errorMessage(error) }; }
+    try {
+      return { id, dir, build: readInstalledPackBuild(dir) };
+    } catch (error) {
+      return { id, dir, problem: errorMessage(error) };
+    }
   });
 }
 
 export function discoverPacks(packsDir: string): DiscoveredPack[] {
-  return readInstalledPackBuilds(packsDir).flatMap(entry => {
+  return readInstalledPackBuilds(packsDir).flatMap((entry) => {
     if (!entry.build) {
       logger.warn(`Skipping ${entry.id}: ${entry.problem}`);
       return [];
@@ -83,7 +84,7 @@ export interface InstalledPack extends DiscoveredPack {
  */
 export function installedPacks(packsDir = resolveAppEnvironment().packsDir): InstalledPack[] {
   const records = packRecords();
-  return discoverPacks(packsDir).map(pack => ({ ...pack, record: packRecord(pack.manifest.id, records) }));
+  return discoverPacks(packsDir).map((pack) => ({ ...pack, record: packRecord(pack.manifest.id, records) }));
 }
 
 /** A pack and what it declares it depends on (`apack.json` `dependencies`), as the apply order reads it */

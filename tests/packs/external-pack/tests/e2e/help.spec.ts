@@ -6,17 +6,27 @@ test('installed pack help remains navigable without its runtime', async ({ app, 
     const state = globalThis as any;
     state.__helpExternalUrls = [];
     state.__helpOriginalOpenExternal = shell.openExternal;
-    shell.openExternal = async (url: string) => { state.__helpExternalUrls.push(url); };
+    shell.openExternal = async (url: string) => {
+      state.__helpExternalUrls.push(url);
+    };
   });
   try {
     await app.navigate('host/settings');
-    await appPage.evaluate(() => (window as any).applicationState.sendToSurface('host/settings', { type: 'HELP.OPEN', target: { packId: 'e2e-fixture', articleId: 'github-sign-in' } }));
+    await appPage.evaluate(() =>
+      (window as any).applicationState.sendToSurface('host/settings', {
+        type: 'HELP.OPEN',
+        target: { packId: 'e2e-fixture', articleId: 'github-sign-in' },
+      }),
+    );
     await expect(appPage.getByTestId('help-article-title')).toHaveText('Fixture guide');
     await appPage.getByRole('link', { name: 'Next guide' }).click();
     await expect(appPage.getByTestId('help-article-title')).toHaveText('Next fixture guide');
     await appPage.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(appPage.getByTestId('help-article-title')).toHaveText('Fixture guide');
-    const toggle = () => appPage.evaluate(() => (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'e2e-fixture' }));
+    const toggle = () =>
+      appPage.evaluate(() =>
+        (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'e2e-fixture' }),
+      );
     const surfaceIds = () => appPage.evaluate(() => [...(window as any).applicationState.read().data.surfaceIds] as string[]);
     await toggle();
     try {

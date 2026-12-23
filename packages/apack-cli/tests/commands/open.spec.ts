@@ -2,7 +2,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 const { launch } = vi.hoisted(() => ({ launch: vi.fn() }));
 vi.mock('node:child_process', () => ({ execFileSync: launch }));
 import { open } from '../../src/commands/open';
-afterEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); });
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllEnvs();
+});
 
 it('opens production by default even when the bundled CLI is beta', async () => {
   vi.stubEnv('APACK_CLI_CHANNEL', 'beta');

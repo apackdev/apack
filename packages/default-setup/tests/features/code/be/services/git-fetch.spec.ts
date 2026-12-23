@@ -8,7 +8,9 @@ import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { APP_TIES, AppGitRepository } from '../../../../../src/features/code/be/services/app-git-repository.ts';
 
 const directories: string[] = [];
-afterEach(() => { for (const directory of directories.splice(0)) fs.rmSync(directory, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const directory of directories.splice(0)) fs.rmSync(directory, { recursive: true, force: true });
+});
 
 const git = async (cwd: string, ...args: string[]) =>
   (await execFileWhileWorking('git', ['-C', cwd, '-c', 'user.name=spec', '-c', 'user.email=spec@example.com', ...args])).stdout.trim();
@@ -61,12 +63,16 @@ it('stops fetching by itself once the remote wants credentials, until the settin
   await git(root, 'commit', '--quiet', '-m', 'first');
   // A remote that answers every fetch as a server refusing credentials does, and counts how often it was asked
   const remote = path.join(root, 'remote.sh');
-  fs.writeFileSync(remote, `echo asked >> "${root}/asked"\necho "fatal: Authentication failed for 'https://example.invalid/repo.git/'" >&2\nexit 128\n`);
+  fs.writeFileSync(
+    remote,
+    `echo asked >> "${root}/asked"\necho "fatal: Authentication failed for 'https://example.invalid/repo.git/'" >&2\nexit 128\n`,
+  );
   await git(root, 'config', 'protocol.ext.allow', 'always');
   await git(root, 'remote', 'add', 'origin', `ext::sh ${remote}`);
   await git(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   await git(root, 'branch', '--quiet', '--set-upstream-to=origin/main');
-  const asked = () => fs.existsSync(path.join(root, 'asked')) ? fs.readFileSync(path.join(root, 'asked'), 'utf8').trim().split('\n').length : 0;
+  const asked = () =>
+    fs.existsSync(path.join(root, 'asked')) ? fs.readFileSync(path.join(root, 'asked'), 'utf8').trim().split('\n').length : 0;
 
   // Trusted: its remote is a program of this case's own, which git is to run
   const repo = new AppGitRepository(root, { ...APP_TIES, isTrusted: () => true });

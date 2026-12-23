@@ -2,7 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { register } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { getEnvironmentData, setEnvironmentData, isMainThread, isInternalThread, MessageChannel, type MessagePort } from 'node:worker_threads';
+import {
+  getEnvironmentData,
+  setEnvironmentData,
+  isMainThread,
+  isInternalThread,
+  MessageChannel,
+  type MessagePort,
+} from 'node:worker_threads';
 import { COMPILER_INPUTS_ENV, readCompilerInstallationInputs } from './compiler-installation-inputs.ts';
 import { BUILD_INPUTS_DIRECTORY_ENV } from './compiler-read-tree.ts';
 import { beginCompilerStartupInputs } from './compiler-startup-inputs.ts';
@@ -24,7 +31,14 @@ const inherited = getEnvironmentData(LINEAGE) as CompilerThreadLineage | undefin
 const primaryLoader = isInternalThread && inherited?.pid === process.pid;
 const handoff = !isMainThread && !isInternalThread ? compilerThreadHandoff() : undefined;
 
-if ((isMainThread && (process.env.APACK_BUILD_WORKER === '1' || process.env.APACK_FRONTEND_WORKER === '1') && process.send && process.connected) || primaryLoader || handoff) {
+if (
+  (isMainThread
+    && (process.env.APACK_BUILD_WORKER === '1' || process.env.APACK_FRONTEND_WORKER === '1')
+    && process.send
+    && process.connected)
+  || primaryLoader
+  || handoff
+) {
   const mode = inherited?.pid === process.pid ? inherited.mode : process.env.APACK_FRONTEND_WORKER === '1' ? 'frontend' : 'build';
   if (handoff) Object.assign(process.env, handoff.environment);
   const compiler = readCompilerInstallationInputs();
@@ -38,8 +52,10 @@ if ((isMainThread && (process.env.APACK_BUILD_WORKER === '1' || process.env.APAC
   for (const key of ['TMPDIR', 'TMP', 'TEMP']) process.env[key] = temporary;
   const environment = inherited?.pid === process.pid ? inherited.nativeEnvironment : undefined;
   const loader = compilerStartupLoader(__filename);
-  const buildInputs = mode === 'build' ? beginCompilerStartupInputs(process.cwd(), workspace, compiler, userOptions, environment, loader) : undefined;
-  const frontendInputs = mode === 'frontend' ? beginFrontendNativeInputs(process.cwd(), workspace, compiler, environment, loader) : undefined;
+  const buildInputs =
+    mode === 'build' ? beginCompilerStartupInputs(process.cwd(), workspace, compiler, userOptions, environment, loader) : undefined;
+  const frontendInputs =
+    mode === 'frontend' ? beginFrontendNativeInputs(process.cwd(), workspace, compiler, environment, loader) : undefined;
   const startup = buildInputs ?? frontendInputs!;
   const ready = new Int32Array(primaryLoader ? inherited.loader : new SharedArrayBuffer(4));
   if (primaryLoader) Atomics.store(ready, 0, 1);
@@ -59,7 +75,8 @@ if ((isMainThread && (process.env.APACK_BUILD_WORKER === '1' || process.env.APAC
       if (!port) {
         const { port1, port2 } = new MessageChannel();
         register(pathToFileURL(path.join(__dirname, '../bin/compiler-startup-coordinator.mjs')), {
-          data: { port: port2, mode }, transferList: [port2],
+          data: { port: port2, mode },
+          transferList: [port2],
         });
         port = port1;
         port.unref();
@@ -67,7 +84,7 @@ if ((isMainThread && (process.env.APACK_BUILD_WORKER === '1' || process.env.APAC
       const channel = port;
       return new Promise((resolve, reject) => {
         const closed = () => reject(new Error('Compiler loader closed before returning its observations'));
-        channel.once('message', message => {
+        channel.once('message', (message) => {
           channel.removeListener('close', closed);
           channel.unref();
           if (type === 'finish') channel.close();
@@ -79,28 +96,39 @@ if ((isMainThread && (process.env.APACK_BUILD_WORKER === '1' || process.env.APAC
         channel.postMessage(type);
       });
     };
-    const collect = async (finish: boolean) => (await Promise.all([
-      request(finish ? 'finish' : 'snapshot'), collectThreads(finish),
-    ])).flat();
+    const collect = async (finish: boolean) =>
+      (await Promise.all([request(finish ? 'finish' : 'snapshot'), collectThreads(finish)])).flat();
     let captured: Promise<void> | undefined, finished: Promise<CompilerInputObservations[]> | undefined;
     if (buildInputs) {
-      buildInputs.capture = () => captured ??= (async () => { buildInputs.initial = await collect(false); })();
-      buildInputs.finish = () => finished ??= collect(true);
+      buildInputs.capture = () =>
+        (captured ??= (async () => {
+          buildInputs.initial = await collect(false);
+        })());
+      buildInputs.finish = () => (finished ??= collect(true));
     }
     if (frontendInputs) {
       const snapshot = frontendInputs.snapshot;
-      frontendInputs.snapshot = async () => [...await collect(false), ...await snapshot()];
+      frontendInputs.snapshot = async () => [...(await collect(false)), ...(await snapshot())];
       frontendInputs.close = async () => {
-        try { await collect(true); }
-        finally { startup.disposeLocal(); }
+        try {
+          await collect(true);
+        } finally {
+          startup.disposeLocal();
+        }
       };
     }
-    if (handoff) serveCompilerThread(handoff,
-      async () => [...await collect(false), startup.finishLocal()],
-      async () => {
-        try { return [...await collect(true), startup.finishLocal()]; }
-        finally { startup.disposeLocal(); }
-      });
+    if (handoff)
+      serveCompilerThread(
+        handoff,
+        async () => [...(await collect(false)), startup.finishLocal()],
+        async () => {
+          try {
+            return [...(await collect(true)), startup.finishLocal()];
+          } finally {
+            startup.disposeLocal();
+          }
+        },
+      );
   }
   // Keep the handoff for a loader created later by the compiler; children inherit only user options.
   process.env.NODE_OPTIONS = userOptions;

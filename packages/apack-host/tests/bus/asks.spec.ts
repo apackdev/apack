@@ -37,12 +37,17 @@ const counter = state<CounterShape, CounterEvents, CounterAsks>()({
   initial: 'closed',
   answers: {
     READ: (_args, { data }) => ({ count: data.count }),
-    WAIT: () => new Promise<number>((resolve) => { release = resolve; }).then((count) => ({ count })),
+    WAIT: () =>
+      new Promise<number>((resolve) => {
+        release = resolve;
+      }).then((count) => ({ count })),
     // Tells its asker 1 and 2, waits to be released, then tells 3 and answers: what it was handed says whether to go on
     STREAM: async (_args, { progress, signal }) => {
       progress(1);
       progress(2);
-      const count = await new Promise<number>((resolve) => { release = resolve; });
+      const count = await new Promise<number>((resolve) => {
+        release = resolve;
+      });
       streamStopped = signal.aborted;
       progress(3);
       return { count };
@@ -61,15 +66,26 @@ const counter = state<CounterShape, CounterEvents, CounterAsks>()({
 
 let bus: BackendBus;
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-const send = (message: Message) => { bus.send({ type: 'INCOMING', message }); };
+const send = (message: Message) => {
+  bus.send({ type: 'INCOMING', message });
+};
 
 beforeEach(async () => {
   streamStopped = undefined;
-  registry.registerPack({ id: 'counter-pack', features: { counter: {
-    system: { machine: counter, receives: ['OPEN', 'CLOSE', 'COUNT', 'READ', 'WAIT', 'STREAM'], asks: { COUNT: [], READ: [], WAIT: [], STREAM: [] } },
-    // The surface a window's ask comes from, which its answer goes back to
-    surface: { receives: [] },
-  } } });
+  registry.registerPack({
+    id: 'counter-pack',
+    features: {
+      counter: {
+        system: {
+          machine: counter,
+          receives: ['OPEN', 'CLOSE', 'COUNT', 'READ', 'WAIT', 'STREAM'],
+          asks: { COUNT: [], READ: [], WAIT: [], STREAM: [] },
+        },
+        // The surface a window's ask comes from, which its answer goes back to
+        surface: { receives: [] },
+      },
+    },
+  });
   bus = createAppBus(registry).start();
   testRootEvents.emitConnected();
   await flush();
@@ -89,7 +105,8 @@ describe('an ask', () => {
 
   it('is answered unavailable when the state the system is in does not take it', async () => {
     expect(await untypedAsk(COUNTER, { type: 'COUNT' })).toEqual({
-      ok: false, failure: { kind: 'unavailable', message: expect.stringContaining('does not take COUNT') },
+      ok: false,
+      failure: { kind: 'unavailable', message: expect.stringContaining('does not take COUNT') },
     });
     send({ to: COUNTER, event: { type: 'OPEN' } });
     expect(await untypedAsk(COUNTER, { type: 'COUNT' })).toEqual({ ok: true, value: { count: 42 } });
@@ -97,30 +114,48 @@ describe('an ask', () => {
 
   it('is answered unavailable when no system of that name is running', async () => {
     expect(await untypedAsk('counter-pack/nobody', { type: 'READ' })).toEqual({
-      ok: false, failure: { kind: 'unavailable', message: expect.stringContaining('No "counter-pack/nobody" system is running') },
+      ok: false,
+      failure: { kind: 'unavailable', message: expect.stringContaining('No "counter-pack/nobody" system is running') },
     });
   });
 
   it('is answered on the connection it arrived on, where a window asked', async () => {
     const answers: Message[] = [];
-    const stop = testRootEvents.onOutgoing((message) => { answers.push(message); });
+    const stop = testRootEvents.onOutgoing((message) => {
+      answers.push(message);
+    });
     try {
       send({ to: COUNTER, event: { type: 'READ' }, sender: COUNTER, client: 'c-window', call: 'c-ask-1' });
       await flush();
-    } finally { stop(); }
-    expect(answers).toEqual([expect.objectContaining({
-      to: COUNTER, client: 'c-window', answering: 'c-ask-1',
-      event: { type: 'ASK_ANSWERED', asked: 'READ', answer: { count: 41 } },
-    })]);
+    } finally {
+      stop();
+    }
+    expect(answers).toEqual([
+      expect.objectContaining({
+        to: COUNTER,
+        client: 'c-window',
+        answering: 'c-ask-1',
+        event: { type: 'ASK_ANSWERED', asked: 'READ', answer: { count: 41 } },
+      }),
+    ]);
   });
 
   it('that names no asker is handled, and nothing is answered', async () => {
     const sent: Message[] = [];
-    const stops = [testRootEvents.onOutgoing((message) => { sent.push(message); }), testRootEvents.onIncoming((message) => { sent.push(message); })];
+    const stops = [
+      testRootEvents.onOutgoing((message) => {
+        sent.push(message);
+      }),
+      testRootEvents.onIncoming((message) => {
+        sent.push(message);
+      }),
+    ];
     try {
       send({ to: COUNTER, event: { type: 'COUNT' } });
       await flush();
-    } finally { stops.forEach((stop) => stop()); }
+    } finally {
+      stops.forEach((stop) => stop());
+    }
     expect(sent).toEqual([]);
   });
 
@@ -137,7 +172,15 @@ describe('an ask', () => {
 
   it('hears what its handler tells it before the answer, in order', async () => {
     const heard: unknown[] = [];
-    const asking = untypedAsk(COUNTER, { type: 'STREAM' }, { heard: (update) => { heard.push(update); } });
+    const asking = untypedAsk(
+      COUNTER,
+      { type: 'STREAM' },
+      {
+        heard: (update) => {
+          heard.push(update);
+        },
+      },
+    );
     await flush();
     expect(heard).toEqual([1, 2]);
     release(7);
@@ -146,10 +189,19 @@ describe('an ask', () => {
     expect(streamStopped).toBe(false);
   });
 
-  it('that its asker stops aborts its handler\'s signal, and nothing more of it is heard', async () => {
+  it("that its asker stops aborts its handler's signal, and nothing more of it is heard", async () => {
     const heard: unknown[] = [];
     const stopping = new AbortController();
-    const asking = untypedAsk(COUNTER, { type: 'STREAM' }, { signal: stopping.signal, heard: (update) => { heard.push(update); } });
+    const asking = untypedAsk(
+      COUNTER,
+      { type: 'STREAM' },
+      {
+        signal: stopping.signal,
+        heard: (update) => {
+          heard.push(update);
+        },
+      },
+    );
     await flush();
     stopping.abort(new Error('the asker moved on'));
     await expect(asking).rejects.toThrow('the asker moved on');

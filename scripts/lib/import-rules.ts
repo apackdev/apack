@@ -44,27 +44,38 @@ export function packRule(key: PackRuleKey, dirs: readonly string[], root: string
   // A rule whose subject is the pack answers once per pack, not once per directory of it: `dirs` holds a pack's
   // `src` and its `tests` separately, and the CLI's own runner calls such a rule once per pack too. Its findings
   // are written relative to the pack, as a pack author reads them, so here they take the pack's own prefix.
-  const packs = new Set(dirs.map((dir) => path.join(root, dir)).filter(fs.existsSync).map((full) => packRootOf(full, root)));
+  const packs = new Set(
+    dirs
+      .map((dir) => path.join(root, dir))
+      .filter(fs.existsSync)
+      .map((full) => packRootOf(full, root)),
+  );
   // A whole-pack rule names places relative to its pack, as a pack author reads them; this repo has five packs,
   // so a finding says which one. `formatPackWide` writes the line and takes the path from here, which is why this
   // needs to know nothing about how any rule words its findings.
-  const wholePack = rule.checkPack === undefined ? [] : [...packs].flatMap((packDir) => {
-    const prefix = repoRelative(root, packDir);
-    const where = (file: string) => (prefix ? `${prefix}/${file}` : file);
-    return rule.checkPack!(packDir).map((found) => formatPackWide(found, where));
-  });
+  const wholePack =
+    rule.checkPack === undefined
+      ? []
+      : [...packs].flatMap((packDir) => {
+          const prefix = repoRelative(root, packDir);
+          const where = (file: string) => (prefix ? `${prefix}/${file}` : file);
+          return rule.checkPack!(packDir).map((found) => formatPackWide(found, where));
+        });
   // Through `packPlaces`, not a second copy of it: a copy's fields drift from what `PackPlace` declares,
   // and a drifted field turns a rule off without failing anything. What stays here is the one thing that is this runner's own: the
   // path it prints, which is repo-relative because that is where its reader is standing.
-  return [...wholePack, ...dirs.flatMap((dir) => {
-    const full = path.join(root, dir);
-    if (!fs.existsSync(full)) return [];
-    const packDir = packRootOf(full, root);
-    return packPlaces(packDir, [path.relative(packDir, full)]).flatMap(({ view, place }) => {
-      const shown = repoRelative(root, path.join(packDir, place.packRelative));
-      return (rule.check?.(view, place) ?? []).map(({ line, what }) => `${shown}:${line}: ${what}`);
-    });
-  })].sort();
+  return [
+    ...wholePack,
+    ...dirs.flatMap((dir) => {
+      const full = path.join(root, dir);
+      if (!fs.existsSync(full)) return [];
+      const packDir = packRootOf(full, root);
+      return packPlaces(packDir, [path.relative(packDir, full)]).flatMap(({ view, place }) => {
+        const shown = repoRelative(root, path.join(packDir, place.packRelative));
+        return (rule.check?.(view, place) ?? []).map(({ line, what }) => `${shown}:${line}: ${what}`);
+      });
+    }),
+  ].sort();
 }
 
 /**
@@ -124,12 +135,13 @@ export type PackParity =
    */
   | { readonly kind: 'unenforced'; readonly note: string };
 
-export type ImportRule = RuleShape & (
+export type ImportRule = RuleShape
   /** The CLI owns the implementation; `backed` sets this */
-  { readonly packRule: PackRuleKey; readonly repoOnly?: never }
-  /** Why this rule's subject is this repo rather than a pack, as an answer a reader can check rather than prose */
-  | { readonly packRule?: never; readonly repoOnly: PackParity }
-);
+  & (
+    | { readonly packRule: PackRuleKey; readonly repoOnly?: never }
+    /** Why this rule's subject is this repo rather than a pack, as an answer a reader can check rather than prose */
+    | { readonly packRule?: never; readonly repoOnly: PackParity }
+  );
 
 /**
  * A rule `@apackdev/cli` owns, applied to the packs in this checkout: one body of code, one sentence, two entry
@@ -145,11 +157,12 @@ export const backed = <Id extends string>(
   key: PackRuleKey,
   find: (dirs?: readonly string[], root?: string) => string[],
   over: readonly string[],
-) => ({
-  id,
-  packRule: key,
-  rule: ruleSentence(key),
-  over,
-  find: () => find(over),
-  overPaths: (paths: readonly string[], root = repoRoot) => find(paths, root),
-}) satisfies ImportRule;
+) =>
+  ({
+    id,
+    packRule: key,
+    rule: ruleSentence(key),
+    over,
+    find: () => find(over),
+    overPaths: (paths: readonly string[], root = repoRoot) => find(paths, root),
+  }) satisfies ImportRule;

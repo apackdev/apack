@@ -91,11 +91,9 @@ type DatabaseShape = {
 export type DatabasePending = Value<DatabaseShape>['pending'];
 
 /** Whether a query or a transaction is running */
-export const isRunningCode = (pending: Pick<DatabasePending, 'query' | 'transaction'>): boolean =>
-  pending.query || pending.transaction;
+export const isRunningCode = (pending: Pick<DatabasePending, 'query' | 'transaction'>): boolean => pending.query || pending.transaction;
 /** Whether the run history is being read: the flow runs, or a page of one's events */
-export const isLoadingRuns = (pending: Pick<DatabasePending, 'flowRuns' | 'flowEvents'>): boolean =>
-  pending.flowRuns || pending.flowEvents;
+export const isLoadingRuns = (pending: Pick<DatabasePending, 'flowRuns' | 'flowEvents'>): boolean => pending.flowRuns || pending.flowEvents;
 
 const generateQueryForSchemaItem = (type: 'entity' | 'attribute' | 'relation', value: string): string => {
   switch (type) {
@@ -148,10 +146,7 @@ const databaseState = state<DatabaseShape, DatabaseEvents>()({
     schemaView: follow('database', 'schema', {
       from: ['schemaFollowSeq'],
       args: ({ schemaFollowSeq }) => (schemaFollowSeq > 0 ? {} : null),
-      updated: (update) =>
-        update.ok
-          ? { data: { schema: update.value } }
-          : { data: { error: update.failure.message } },
+      updated: (update) => (update.ok ? { data: { schema: update.value } } : { data: { error: update.failure.message } }),
     }),
   }),
   calls: ({ single, each }) => ({
@@ -207,9 +202,10 @@ const databaseState = state<DatabaseShape, DatabaseEvents>()({
             // The page is placed by the offset it is for: the first replaces the list, a later one adds to it.
             // A later page of a live run repeats what an event arriving since shifted onto it: pages are newest first
             // by offset, so a new event moves every one down. Only the ones not listed yet are added
-            flowEvents: page.offset > 0
-              ? [...data.flowEvents, ...page.events.filter((heard) => !data.flowEvents.some((listed) => listed.id === heard.id))]
-              : page.events,
+            flowEvents:
+              page.offset > 0
+                ? [...data.flowEvents, ...page.events.filter((heard) => !data.flowEvents.some((listed) => listed.id === heard.id))]
+                : page.events,
             runPagination: { ...data.runPagination, hasMore: page.hasMore },
           },
         };
@@ -305,7 +301,7 @@ const databaseState = state<DatabaseShape, DatabaseEvents>()({
         },
         'QUERY.UPDATE': (event) => ({ data: { currentQuery: event.code } }),
         'MODE.TOGGLE': (_event, { data }) => ({
-          data: { mode: data.mode === 'query' ? 'transaction' as const : 'query' as const },
+          data: { mode: data.mode === 'query' ? ('transaction' as const) : ('query' as const) },
         }),
         'SCHEMA.SELECT': (event) => ({
           data: {

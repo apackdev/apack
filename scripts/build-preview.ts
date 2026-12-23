@@ -7,7 +7,9 @@ import { previewEnvironment, previewVersion } from './lib/preview-build.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 if (process.argv.includes('--help')) {
-  console.log('Usage: npm run build:preview -- --version <x.y.z>\nBuilds unsigned apack Preview locally in dist/preview, without publishing or changing release metadata.');
+  console.log(
+    'Usage: npm run build:preview -- --version <x.y.z>\nBuilds unsigned apack Preview locally in dist/preview, without publishing or changing release metadata.',
+  );
 } else {
   const env = previewEnvironment(previewVersion(process.argv.slice(2)), process.env);
   // npm.cmd/npx.cmd are shell wrappers on Windows; run this npm's JS entry without a shell.
@@ -23,9 +25,10 @@ if (process.argv.includes('--help')) {
     ['npm', ['run', 'build:runtime']],
   ];
   if (process.platform === 'darwin') commands.push(['npm', ['run', 'build:speech-macos']]);
-  commands.push(
-    ['npx', ['electron-builder', 'build', '--config', 'electron-builder.mjs', '--dir', '--publish', 'never', `--${platform}`, `--${process.arch}`]],
-  );
+  commands.push([
+    'npx',
+    ['electron-builder', 'build', '--config', 'electron-builder.mjs', '--dir', '--publish', 'never', `--${platform}`, `--${process.arch}`],
+  ]);
   console.log(`Building ${metadata.productName} ${metadata.version}`);
   for (const [command, args] of commands) {
     console.log(`\n${command} ${args.join(' ')}`);

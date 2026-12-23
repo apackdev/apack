@@ -9,10 +9,7 @@
         class="p-1 transition-colors rounded hover:bg-neutral-700"
         :title="expanded ? 'Collapse' : 'Expand options'"
       >
-        <ChevronDown
-          class="w-4 h-4 transition-transform duration-200 text-neutral-400"
-          :class="{ '-rotate-90': !expanded }"
-        />
+        <ChevronDown class="w-4 h-4 transition-transform duration-200 text-neutral-400" :class="{ '-rotate-90': !expanded }" />
       </button>
       <input
         :value="paramKey"
@@ -24,16 +21,11 @@
       />
       <select
         :value="type"
-        @change="$emit('update:type', ($event.target as HTMLSelectElement).value)"
+        @change="$emit('update:type', TYPES[($event.target as HTMLSelectElement).selectedIndex])"
         aria-label="Parameter type"
         class="px-2 py-1 text-xs rounded bg-neutral-700 text-neutral-300 border-none cursor-pointer hover:bg-neutral-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
       >
-        <option value="any">any</option>
-        <option value="string">string</option>
-        <option value="number">number</option>
-        <option value="boolean">boolean</option>
-        <option value="object">object</option>
-        <option value="array">array</option>
+        <option v-for="option in TYPES" :key="option" :value="option">{{ option }}</option>
       </select>
       <label class="flex items-center gap-1.5 text-xs text-neutral-400 cursor-pointer select-none">
         <input
@@ -55,10 +47,7 @@
     </div>
 
     <!-- Expanded Section (Description only) -->
-    <div
-      v-if="expanded"
-      class="px-4 pb-3 pt-1 border-t border-neutral-700/50 bg-neutral-900/30"
-    >
+    <div v-if="expanded" class="px-4 pb-3 pt-1 border-t border-neutral-700/50 bg-neutral-900/30">
       <label :for="descriptionId" class="block mb-1 text-xs font-medium text-neutral-500">Description</label>
       <input
         :id="descriptionId"
@@ -75,12 +64,15 @@
 <script setup lang="ts">
 import { useId } from 'vue';
 import { ChevronDown, X } from 'lucide-vue-next';
+import type { ActionParameter } from '@apackdev/sdk';
+
+const TYPES = ['any', 'string', 'number', 'boolean', 'object', 'array'] as const satisfies ReadonlyArray<ActionParameter['type']>;
 
 const descriptionId = useId();
 
 defineProps<{
   paramKey: string;
-  type: string;
+  type: ActionParameter['type'];
   required: boolean;
   description?: string;
   expanded: boolean;
@@ -88,7 +80,7 @@ defineProps<{
 
 defineEmits<{
   'update:key': [value: string];
-  'update:type': [value: string];
+  'update:type': [value: ActionParameter['type']];
   'update:required': [value: boolean];
   'update:description': [value: string];
   'update:expanded': [value: boolean];

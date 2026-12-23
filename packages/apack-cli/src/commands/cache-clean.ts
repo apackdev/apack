@@ -48,9 +48,9 @@ export function cleanApps(all: boolean, dirs: CliDirs = cliDirs()): void {
     console.log(`  removing  ${path.basename(dir).padEnd(24)}         an interrupted download`);
   }
 
-  console.log(removed === 0
-    ? '\n  nothing to remove'
-    : `\n  removed ${removed} build${removed === 1 ? '' : 's'}, reclaiming ${size(reclaimed)}`);
+  console.log(
+    removed === 0 ? '\n  nothing to remove' : `\n  removed ${removed} build${removed === 1 ? '' : 's'}, reclaiming ${size(reclaimed)}`,
+  );
   if (!all && builds.length > 0 && removed < builds.length) console.log('  --all removes the newest too');
 }
 
@@ -70,7 +70,7 @@ export async function cleanCompilers(store: string = compilerStoreRoot()): Promi
     const name = path.basename(entry);
     const bytes = dirBytes(entry);
     try {
-      if (!await removeCompilerStoreEntry(entry)) {
+      if (!(await removeCompilerStoreEntry(entry))) {
         console.log(`    keeping  ${name.padEnd(24)}         being captured or used`);
         continue;
       }
@@ -85,7 +85,9 @@ export async function cleanCompilers(store: string = compilerStoreRoot()): Promi
 
 export async function cacheClean(args: string[]): Promise<void> {
   if (args.includes('--help') || args.includes('-h')) {
-    console.log('Usage: apack cache clean [--all]\n\nRemove downloaded beta builds, keeping the newest unless --all is passed, and captured compiler installations, which builds capture again as needed. App installations and user data are kept.');
+    console.log(
+      'Usage: apack cache clean [--all]\n\nRemove downloaded beta builds, keeping the newest unless --all is passed, and captured compiler installations, which builds capture again as needed. App installations and user data are kept.',
+    );
     return;
   }
   cleanApps(args.includes('--all'));

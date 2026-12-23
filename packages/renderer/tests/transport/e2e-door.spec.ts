@@ -3,14 +3,22 @@ import type { Message } from '@apackdev/sdk/events';
 
 const { linkSend, linkAsk } = vi.hoisted(() => ({
   linkSend: vi.fn(async (_message: Message) => {}),
-  linkAsk: vi.fn<
-    (to: string, name: string, args: unknown) => Promise<{ ok: true; value: unknown } | { ok: false; failure: { kind: string; message: string } }>
-  >(),
+  linkAsk:
+    vi.fn<
+      (
+        to: string,
+        name: string,
+        args: unknown,
+      ) => Promise<{ ok: true; value: unknown } | { ok: false; failure: { kind: string; message: string } }>
+    >(),
 }));
 vi.mock('@/transport', () => ({ windowTransport: { linkSend, linkAsk } }));
 import { e2eSystems } from '../../src/transport/e2e-door';
 
-afterEach(() => { vi.clearAllMocks(); vi.restoreAllMocks(); });
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
+});
 
 it('translates native @apackdev/link ask outcomes into ASK_ANSWERED and ASK_FAILED events', async () => {
   linkAsk

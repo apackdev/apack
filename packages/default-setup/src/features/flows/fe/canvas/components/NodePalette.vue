@@ -5,10 +5,7 @@
         v-for="item in paletteItems"
         :key="item.type"
         class="palette-item w-full group relative overflow-hidden"
-        :class="[
-          getPaletteItemClasses(item.type),
-          isItemInactive(item) && 'opacity-50 cursor-not-allowed'
-        ]"
+        :class="[getPaletteItemClasses(item.type), isItemInactive(item) && 'opacity-50 cursor-not-allowed']"
         :draggable="!isItemInactive(item)"
         :disabled="isItemInactive(item)"
         @dragstart="(e) => !isItemInactive(item) && handleDragStart(e, item.type)"
@@ -30,8 +27,10 @@
           />
 
           <!-- Label -->
-          <span class="text-xs font-medium tracking-tight transition-colors duration-200"
-            :class="!isItemInactive(item) ? 'text-white/90 group-hover:text-white' : 'text-neutral-500'">
+          <span
+            class="text-xs font-medium tracking-tight transition-colors duration-200"
+            :class="!isItemInactive(item) ? 'text-white/90 group-hover:text-white' : 'text-neutral-500'"
+          >
             {{ item.label }}
           </span>
 
@@ -42,9 +41,9 @@
             :class="getPaletteIconComponentClasses(item.type)"
           />
         </div>
-        
+
         <!-- Subtle gradient overlay -->
-        <div 
+        <div
           class="absolute inset-0 bg-gradient-to-r opacity-0 group-hover:opacity-10 transition-opacity duration-200 pointer-events-none"
           :class="getPaletteGradientClasses(item.type)"
         />
@@ -54,43 +53,46 @@
 </template>
 
 <script setup lang="ts">
-import { computed, type Component } from 'vue'
-import { useNodeStyles } from '@apackdev/ui/components/node-styles'
+import { computed, type Component } from 'vue';
+import { useNodeStyles } from '@apackdev/ui/components/node-styles';
 
-const { getNodeConfig, getPaletteItems,
+const {
+  getNodeConfig,
+  getPaletteItems,
   getPaletteItemClasses,
   getPaletteIconClasses,
   getPaletteIconComponentClasses,
   getPaletteGlowClasses,
-  getPaletteGradientClasses } = useNodeStyles()
+  getPaletteGradientClasses,
+} = useNodeStyles();
 
 interface PaletteItem {
-  type: string
-  label: string
-  icon: Component
-  isImplemented?: boolean
-  isDisabled?: boolean
+  type: string;
+  label: string;
+  icon: Component;
+  isImplemented?: boolean;
+  isDisabled?: boolean;
 }
 
 const props = defineProps<{
-  paletteItems?: PaletteItem[]
-}>()
+  paletteItems?: PaletteItem[];
+}>();
 
-const paletteItems = computed(() => props.paletteItems ?? getPaletteItems())
+const paletteItems = computed(() => props.paletteItems ?? getPaletteItems());
 
 const emit = defineEmits<{
-  'palette-click': [nodeType: string]
-  'drag-start': [e: DragEvent, nodeType: string]
-}>()
+  'palette-click': [nodeType: string];
+  'drag-start': [e: DragEvent, nodeType: string];
+}>();
 
 function isItemInactive(item: PaletteItem): boolean {
-  return !item.isImplemented || Boolean(item.isDisabled) || getNodeConfig(item.type)?.isDisabled !== false
+  return !item.isImplemented || Boolean(item.isDisabled) || getNodeConfig(item.type)?.isDisabled !== false;
 }
 
 function handleDragStart(e: DragEvent, nodeType: string) {
-  e.dataTransfer?.setData('application/vueflow', nodeType)
-  e.dataTransfer!.effectAllowed = 'move'
-  emit('drag-start', e, nodeType)
+  e.dataTransfer?.setData('application/vueflow', nodeType);
+  e.dataTransfer!.effectAllowed = 'move';
+  emit('drag-start', e, nodeType);
 }
 </script>
 
@@ -111,6 +113,9 @@ function handleDragStart(e: DragEvent, nodeType: string) {
 
 /* Smooth transitions for all interactive elements */
 .palette-item * {
-  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 </style>

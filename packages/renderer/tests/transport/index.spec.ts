@@ -1,16 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import { memoryPair } from '@apackdev/link';
 import { muxTransport } from '@apackdev/host/transport/mux';
-import type { _BackendPortTransport } from '@apackdev/sdk/fe';
+import type { _ApiStatusEvent, _BackendPortTransport } from '@apackdev/sdk/fe';
 import { createWindowTransport } from '../../src/transport/index.ts';
 
-function createFakeBridge(initialStatus: {
-  running: boolean;
-  error?: { message: string; stack?: string };
-  restartAttempts: number;
-} = { running: false, restartAttempts: 0 }) {
+function createFakeBridge(
+  initialStatus: {
+    running: boolean;
+    error?: { message: string; stack?: string };
+    restartAttempts: number;
+  } = { running: false, restartAttempts: 0 },
+) {
   let connectCb: ((raw: _BackendPortTransport, info: { generation: number }) => void) | undefined;
-  let statusCb: ((event: { type: string; error?: string; attempt?: number; maxAttempts?: number; reloaded?: boolean; restarting?: boolean; message?: string; source?: string }) => void) | undefined;
+  let statusCb: ((event: _ApiStatusEvent) => void) | undefined;
   const bridge = {
     backendPort: {
       connect(cb: (raw: _BackendPortTransport, info: { generation: number }) => void) {
@@ -26,8 +28,8 @@ function createFakeBridge(initialStatus: {
         rendererLogPath: '',
         appEventsLogPath: '',
       })),
-      onEvent(cb: (event: { type: string; error?: string; attempt?: number; maxAttempts?: number; reloaded?: boolean }) => void) {
-        statusCb = cb as typeof statusCb;
+      onEvent(cb: (event: _ApiStatusEvent) => void) {
+        statusCb = cb;
         return () => {};
       },
     },
@@ -38,7 +40,7 @@ function createFakeBridge(initialStatus: {
     connectCb!(clientRaw as unknown as _BackendPortTransport, { generation });
     return { clientRaw, serverRaw, serverMux };
   };
-  const emitStatus = (event: Parameters<NonNullable<typeof statusCb>>[0]) => {
+  const emitStatus = (event: _ApiStatusEvent) => {
     statusCb?.(event);
   };
   return { bridge, deliverPort, emitStatus };
@@ -57,10 +59,15 @@ describe('createWindowTransport lifecycle, cancellation, and permanent failure',
       onEnd: (err) => subEnds.push(err),
     });
     const followErrors: Error[] = [];
-    transport.linkFollow('pack/f', 'v', {}, {
-      onUpdate: () => {},
-      onError: (err) => followErrors.push(err),
-    });
+    transport.linkFollow(
+      'pack/f',
+      'v',
+      {},
+      {
+        onUpdate: () => {},
+        onError: (err) => followErrors.push(err),
+      },
+    );
 
     emitStatus({ type: 'api:fatal', source: 'backend', message: 'db corrupt' });
 
@@ -93,10 +100,15 @@ describe('createWindowTransport lifecycle, cancellation, and permanent failure',
       onData: vi.fn(),
       onEnd: vi.fn(),
     });
-    const follow = transport.linkFollow('pack/f', 'v', {}, {
-      onUpdate: vi.fn(),
-      onError: vi.fn(),
-    });
+    const follow = transport.linkFollow(
+      'pack/f',
+      'v',
+      {},
+      {
+        onUpdate: vi.fn(),
+        onError: vi.fn(),
+      },
+    );
 
     // Unsubscribe / stop BEFORE the initial port arrives
     sub.unsubscribe();

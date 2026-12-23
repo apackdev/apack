@@ -31,11 +31,15 @@ export interface StandInRoutes {
 /** What GitHub answers of a repository that is no fork */
 const NO_FORK: [string, StandInAnswer] = ['isFork', { body: { data: { repository: { isFork: false, parent: null } } } }];
 
-export async function startGitHubApiStandIn(routes: StandInRoutes): Promise<{ endpoints: GitHubEndpoints; requests: RecordedRequest[]; close(): Promise<void> }> {
+export async function startGitHubApiStandIn(
+  routes: StandInRoutes,
+): Promise<{ endpoints: GitHubEndpoints; requests: RecordedRequest[]; close(): Promise<void> }> {
   const requests: RecordedRequest[] = [];
   const server = http.createServer((incoming, response) => {
     let text = '';
-    incoming.on('data', (chunk: Buffer) => { text += chunk.toString(); });
+    incoming.on('data', (chunk: Buffer) => {
+      text += chunk.toString();
+    });
     incoming.on('end', async () => {
       const path = (incoming.url ?? '').split('?')[0]!;
       const request: RecordedRequest = {
@@ -45,10 +49,11 @@ export async function startGitHubApiStandIn(routes: StandInRoutes): Promise<{ en
         ...(incoming.headers.authorization && { authorization: incoming.headers.authorization }),
       };
       requests.push(request);
-      const route = path === '/graphql'
-        ? [...routes.graphql ?? [], NO_FORK].find(([fragment]) => String(request.body?.query ?? '').includes(fragment))?.[1]
-        : routes.rest?.[`${request.method} ${path}`];
-      const answer = typeof route === 'function' ? await route(request) : route ?? { status: 404, body: { message: 'Not Found' } };
+      const route =
+        path === '/graphql'
+          ? [...(routes.graphql ?? []), NO_FORK].find(([fragment]) => String(request.body?.query ?? '').includes(fragment))?.[1]
+          : routes.rest?.[`${request.method} ${path}`];
+      const answer = typeof route === 'function' ? await route(request) : (route ?? { status: 404, body: { message: 'Not Found' } });
       response.writeHead(answer.status ?? 200, { 'Content-Type': 'application/json', ...answer.headers });
       response.end(answer.body === undefined ? '' : JSON.stringify(answer.body));
     });
@@ -58,10 +63,11 @@ export async function startGitHubApiStandIn(routes: StandInRoutes): Promise<{ en
   return {
     endpoints: { web: base, api: base },
     requests,
-    close: () => new Promise<void>((resolve, reject) => {
-      server.closeAllConnections();
-      server.close((error) => error ? reject(error) : resolve());
-    }),
+    close: () =>
+      new Promise<void>((resolve, reject) => {
+        server.closeAllConnections();
+        server.close((error) => (error ? reject(error) : resolve()));
+      }),
   };
 }
 
@@ -86,15 +92,35 @@ export function pullRequestNode(overrides: Record<string, unknown> = {}) {
     mergeable: 'MERGEABLE',
     mergeStateStatus: 'CLEAN',
     reviewDecision: 'APPROVED',
-    checks: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [
-      { __typename: 'CheckRun', name: 'build', status: 'COMPLETED', conclusion: 'SUCCESS' },
-      { __typename: 'StatusContext', context: 'ci/legacy', state: 'PENDING' },
-    ] } } } }] },
+    checks: {
+      nodes: [
+        {
+          commit: {
+            statusCheckRollup: {
+              contexts: {
+                nodes: [
+                  { __typename: 'CheckRun', name: 'build', status: 'COMPLETED', conclusion: 'SUCCESS' },
+                  { __typename: 'StatusContext', context: 'ci/legacy', state: 'PENDING' },
+                ],
+              },
+            },
+          },
+        },
+      ],
+    },
     commitList: { nodes: [{ commit: { oid: 'abc123', messageHeadline: 'Add the thing', committedDate: '2026-11-13T09:00:00Z' } }] },
-    comments: { nodes: [{
-      id: 'IC_kwDOAbc', body: 'Looks good', author: { login: 'hubot' }, createdAt: '2026-11-13T12:00:00Z',
-      url: 'https://github.com/octo/repo/pull/7#issuecomment-1001', viewerDidAuthor: false,
-    }] },
+    comments: {
+      nodes: [
+        {
+          id: 'IC_kwDOAbc',
+          body: 'Looks good',
+          author: { login: 'hubot' },
+          createdAt: '2026-11-13T12:00:00Z',
+          url: 'https://github.com/octo/repo/pull/7#issuecomment-1001',
+          viewerDidAuthor: false,
+        },
+      ],
+    },
     ...overrides,
   };
 }

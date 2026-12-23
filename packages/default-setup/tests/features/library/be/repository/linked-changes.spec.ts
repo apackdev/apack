@@ -8,10 +8,12 @@ import { userChangesSince } from '#features/code/be/services/user-changes.ts';
 import { createFile, deleteItems, moveItem, readFile, renameItem, writeFile } from '#features/library/be/repository/symlink.ts';
 
 let directory: string | undefined;
-afterEach(() => { if (directory) fs.rmSync(directory, { recursive: true, force: true }); });
+afterEach(() => {
+  if (directory) fs.rmSync(directory, { recursive: true, force: true });
+});
 
 it('notes each file the user changes, wherever it was and is, and none they only read', async () => {
-  const folder = directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'linked-changes-')));
+  const folder = (directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'linked-changes-'))));
   const at = (...parts: string[]) => path.join(folder, ...parts);
   fs.mkdirSync(at('into'));
   for (const file of ['written', 'renamed', 'moved', 'deleted', 'read']) fs.writeFileSync(at(file), file);
@@ -23,6 +25,9 @@ it('notes each file the user changes, wherever it was and is, and none they only
   await moveItem(at('moved'), at('into'));
   await deleteItems([at('deleted')]);
 
-  expect(userChangesSince(0).map((file) => path.relative(folder, file)).sort())
-    .toEqual(['deleted', 'into/moved', 'made', 'moved', 'named', 'renamed', 'written']);
+  expect(
+    userChangesSince(0)
+      .map((file) => path.relative(folder, file))
+      .sort(),
+  ).toEqual(['deleted', 'into/moved', 'made', 'moved', 'named', 'renamed', 'written']);
 });

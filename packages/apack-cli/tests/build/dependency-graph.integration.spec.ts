@@ -21,12 +21,20 @@ import { cpuBudget } from '@apackdev/testing/vitest';
 const PACKAGES_BUILT = packagesBuiltOrRefuse('npm run packages:build (or npm test -w @apackdev/cli, which builds them)');
 
 /** A pack declaring `entities`, depending on `dependencies`. Nothing else: the graph is the subject. */
-function pack(id: string, entities: Record<string, string>, dependencies: Record<string, string> = {}, extra: Record<string, unknown> = {}) {
+function pack(
+  id: string,
+  entities: Record<string, string>,
+  dependencies: Record<string, string> = {},
+  extra: Record<string, unknown> = {},
+) {
   return {
     'package.json': packageJson(id),
     'tsconfig.json': tsconfig,
     'apack.json': JSON.stringify({
-      id, name: id, version: '1.0.0', data: { entities: Object.fromEntries(Object.keys(entities).map(name => [name, {}])) },
+      id,
+      name: id,
+      version: '1.0.0',
+      data: { entities: Object.fromEntries(Object.keys(entities).map((name) => [name, {}])) },
       ...(Object.keys(dependencies).length > 0 && { dependencies }),
       ...extra,
     }),
@@ -35,13 +43,20 @@ function pack(id: string, entities: Record<string, string>, dependencies: Record
 
 /** A feature with a system and a surface, so dependents have something to send to */
 const NOTIFIER = {
-  features: { notifier: { description: 'Notify subscribing features.', system: { entry: 'src/system.ts', contract: 'src/system.contract.ts#Contract' }, surface: { label: 'Fixture', state: 'src/surface.ts' } } },
+  features: {
+    notifier: {
+      description: 'Notify subscribing features.',
+      system: { entry: 'src/system.ts', contract: 'src/system.contract.ts#Contract' },
+      surface: { label: 'Fixture', state: 'src/surface.ts' },
+    },
+  },
 };
 const NOTIFIER_SOURCES = {
-  'src/system.contract.ts': [
-    "export type OutgoingNotifierEvents = { type: 'NOTIFIED'; text: string };",
-    "export type Contract = { incoming: { type: 'NOTIFY' }; outgoing: OutgoingNotifierEvents };",
-  ].join('\n') + '\n',
+  'src/system.contract.ts':
+    [
+      "export type OutgoingNotifierEvents = { type: 'NOTIFIED'; text: string };",
+      "export type Contract = { incoming: { type: 'NOTIFY' }; outgoing: OutgoingNotifierEvents };",
+    ].join('\n') + '\n',
   'src/system.ts': [
     "import { state } from '@apackdev/state';",
     "import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';",
@@ -65,7 +80,15 @@ beforeAll(async () => {
   // D, then B and C on D, then A on B and C: four builds, the budget for this spec
   await buildPack(preparePack(parent, DEEP, { ...pack(DEEP, { Memo: 'Memo' }, {}, NOTIFIER), ...NOTIFIER_SOURCES }, modules), DEEP);
   for (const side of ['left-pack', 'right-pack']) {
-    await buildPack(preparePack(parent, side, pack(side, { [`${side === 'left-pack' ? 'Left' : 'Right'}Note`]: side === 'left-pack' ? 'LeftNote' : 'RightNote' }, on(DEEP)), modules), side);
+    await buildPack(
+      preparePack(
+        parent,
+        side,
+        pack(side, { [`${side === 'left-pack' ? 'Left' : 'Right'}Note`]: side === 'left-pack' ? 'LeftNote' : 'RightNote' }, on(DEEP)),
+        modules,
+      ),
+      side,
+    );
   }
   const appDir = preparePack(parent, 'app-pack', pack('app-pack', { App: 'App' }, on('left-pack', 'right-pack')), modules);
   // produces: the app-pack build whose snapshot the tests read (its output is also checked for conflicts)
@@ -128,4 +151,3 @@ describe.skipIf(!PACKAGES_BUILT)('a collision that is real', () => {
     expect(clash.output).toMatch(/entity "Memo" declared by both/);
   });
 });
-

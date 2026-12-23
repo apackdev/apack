@@ -50,11 +50,15 @@ export const stepRegistry: StepRegistry = {
   },
 
   triggers(): StepDefinition[] {
-    return _boundBackendHost().packs.steps().filter(s => s.kind === 'trigger');
+    return _boundBackendHost()
+      .packs.steps()
+      .filter((s) => s.kind === 'trigger');
   },
 
   types(): string[] {
-    return _boundBackendHost().packs.steps().map(s => s.type);
+    return _boundBackendHost()
+      .packs.steps()
+      .map((s) => s.type);
   },
 
   all(): StepDefinition[] {

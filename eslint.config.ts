@@ -1,9 +1,6 @@
-// The rules oxlint can't check, over every workspace: a Vue template's (oxlint reads only the script), and the count of
-// `any` each file is held to. oxlint has the rest (`npm run lint:check` runs both), and eslint leaves to it what both know.
-//
-// **`any` is held rather than allowed.** `eslint-suppressions.json` records how many each file still has; one more in any
-// file fails, and so does one fewer until `npm run lint:update` takes the lower count. A file with no entry
-// has none. The update can't raise a count.
+// The rules oxlint can't check, over every workspace: a Vue template's (oxlint reads only the script), and that no source
+// says `any`, where `unknown` or the value's own type goes. oxlint has the rest (`npm run lint:check` runs both), and eslint
+// leaves to it what both know.
 import { globalIgnores } from 'eslint/config';
 import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript';
 import pluginVue from 'eslint-plugin-vue';
@@ -18,7 +15,16 @@ const RENDERER = ['packages/renderer/**/*.ts'];
 export default defineConfigWithVueTs(
   { name: 'apack/files', files: [...VUE, ...RENDERER, 'packages/*/src/**/*.ts'] },
   // oxlint has the plain JavaScript, which eslint would add to the files above by default
-  globalIgnores(['**/*.{js,mjs,cjs}', '**/dist/**', '**/coverage/**', '**/.apack/**', '**/__generated__/**', '**/publish/**', 'packages/apack-cli/templates/**', 'tests/**']),
+  globalIgnores([
+    '**/*.{js,mjs,cjs}',
+    '**/dist/**',
+    '**/coverage/**',
+    '**/.apack/**',
+    '**/__generated__/**',
+    '**/publish/**',
+    'packages/apack-cli/templates/**',
+    'tests/**',
+  ]),
 
   // The directives in the source are oxlint's too, for rules this leaves to it
   { name: 'apack/directives', linterOptions: { reportUnusedDisableDirectives: 'off' } },

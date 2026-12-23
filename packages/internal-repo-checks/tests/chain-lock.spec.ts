@@ -25,7 +25,9 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chain-lock-'));
   file = path.join(dir, 'chain.lock');
 });
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 
 /** A lock another process holds: this machine's name, a pid that is running, and not ours */
 const heldByAnother = (what: string): void => {
@@ -126,7 +128,7 @@ describe('a second run', () => {
   });
 
   // Another holder's lock is not ours to remove: releasing must not clear the file we never took
-  it('leaves the holder\'s lock alone when it is refused', async () => {
+  it("leaves the holder's lock alone when it is refused", async () => {
     heldByAnother('npm run chain');
 
     await expect(holdChainLock({ what: 'npm run chain', file })).rejects.toThrow(ChainLockHeld);
@@ -150,9 +152,13 @@ describe('--wait', () => {
       what: 'npm run chain -- --wait',
       wait: true,
       file,
-      onWait: (holder) => { told = holder; },
+      onWait: (holder) => {
+        told = holder;
+      },
       // The holder goes on the third look, and nothing here sleeps
-      pause: async () => { if (++waits === 3) fs.rmSync(file); },
+      pause: async () => {
+        if (++waits === 3) fs.rmSync(file);
+      },
     });
 
     expect(waits, 'it kept trying rather than giving up on the first refusal').toBe(3);
@@ -175,12 +181,14 @@ describe('--wait', () => {
       now,
       idleMs: 2_000,
       readWork: async () => new Map([[1, 0]]),
-      pause: async () => { waits++; clock += 500; },
+      pause: async () => {
+        waits++;
+        clock += 500;
+      },
     }).catch((err: unknown) => err);
 
     expect(refused).toBeInstanceOf(ChainLockHeld);
     expect(waits, 'it waited before giving up').toBeGreaterThan(1);
-    expect((refused as ChainLockHeld).message, 'and says the holder looks stuck, not to wait for it')
-      .toContain('it looks stuck');
+    expect((refused as ChainLockHeld).message, 'and says the holder looks stuck, not to wait for it').toContain('it looks stuck');
   });
 });

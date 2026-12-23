@@ -16,30 +16,49 @@ const SECOND_BUILD_WAIT_MS = 20_000;
 
 let root: string;
 let signal: AbortSignal;
-beforeEach(context => { signal = context.signal; root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-package-edit-')); });
-afterEach(() => { vi.restoreAllMocks(); fs.rmSync(root, { recursive: true, force: true }); });
-
-it('publishes one build when a refresh rewrites what the pack builds against', { meta: cpuBudget(120_000 + WATCH_REBUILD_BUDGET_MS + 20_000 + SECOND_BUILD_WAIT_MS) }, async ({ expect }) => {
-  const { pack, helper, frontend } = runtimePack(root);
-  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-  // Stands in for a package build: it turns an edited source into what the pack reads
-  const refreshPackages = () => {
-    const text = fs.readFileSync(helper, 'utf8');
-    if (!text.includes('// built')) fs.writeFileSync(helper, `${text}\n// built\n`);
-  };
-  let publications = 0;
-  let watcher: TestPackBuildWatcher | undefined;
-  try {
-    watcher = await startTestPackBuildWatcher(pack, {
-      captureCompiler: sharedCompiler.capture, refreshPackages, packagesState: () => fs.readFileSync(helper, 'utf8'), signal,
-      place: { env: 'test', userDataDir: path.join(root, 'profile') },
-      onBuilt: async () => { publications++; },
-    });
-    await watcher.rebuildAfter(() => { fs.writeFileSync(helper, "export const marker = 'AFTERX';"); });
-    await settles(() => expect(publications > 0 || errors.mock.calls.length > 0).toBe(true));
-    expect(errors.mock.calls).toEqual([]);
-    expect(fs.readFileSync(frontend, 'utf8')).toContain('AFTERX');
-    await new Promise(resolve => setTimeout(resolve, SECOND_BUILD_WAIT_MS));
-    expect(publications).toBe(1);
-  } finally { await watcher?.close(); }
+beforeEach((context) => {
+  signal = context.signal;
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-package-edit-'));
 });
+afterEach(() => {
+  vi.restoreAllMocks();
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+it(
+  'publishes one build when a refresh rewrites what the pack builds against',
+  { meta: cpuBudget(120_000 + WATCH_REBUILD_BUDGET_MS + 20_000 + SECOND_BUILD_WAIT_MS) },
+  async ({ expect }) => {
+    const { pack, helper, frontend } = runtimePack(root);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // Stands in for a package build: it turns an edited source into what the pack reads
+    const refreshPackages = () => {
+      const text = fs.readFileSync(helper, 'utf8');
+      if (!text.includes('// built')) fs.writeFileSync(helper, `${text}\n// built\n`);
+    };
+    let publications = 0;
+    let watcher: TestPackBuildWatcher | undefined;
+    try {
+      watcher = await startTestPackBuildWatcher(pack, {
+        captureCompiler: sharedCompiler.capture,
+        refreshPackages,
+        packagesState: () => fs.readFileSync(helper, 'utf8'),
+        signal,
+        place: { env: 'test', userDataDir: path.join(root, 'profile') },
+        onBuilt: async () => {
+          publications++;
+        },
+      });
+      await watcher.rebuildAfter(() => {
+        fs.writeFileSync(helper, "export const marker = 'AFTERX';");
+      });
+      await settles(() => expect(publications > 0 || errors.mock.calls.length > 0).toBe(true));
+      expect(errors.mock.calls).toEqual([]);
+      expect(fs.readFileSync(frontend, 'utf8')).toContain('AFTERX');
+      await new Promise((resolve) => setTimeout(resolve, SECOND_BUILD_WAIT_MS));
+      expect(publications).toBe(1);
+    } finally {
+      await watcher?.close();
+    }
+  },
+);

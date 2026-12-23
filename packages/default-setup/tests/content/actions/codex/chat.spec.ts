@@ -12,8 +12,13 @@ function startCodex(resolved: { textPrefix: string; imageBlocks: unknown[]; addD
   const startTurn = vi.fn().mockResolvedValue({ turnId: 'turn-1' });
   const resolveReferences = vi.fn().mockResolvedValue(resolved);
   mockService<Services, 'codex'>('codex', {
-    ...turns, status: 'ready', registerConsumer: vi.fn(), unregisterConsumer: vi.fn(),
-    startThread: vi.fn().mockResolvedValue({ threadId: 'codex-thread-1', cwd: '/work', model: 'the-default-model', reasoningEffort: 'high' }),
+    ...turns,
+    status: 'ready',
+    registerConsumer: vi.fn(),
+    unregisterConsumer: vi.fn(),
+    startThread: vi
+      .fn()
+      .mockResolvedValue({ threadId: 'codex-thread-1', cwd: '/work', model: 'the-default-model', reasoningEffort: 'high' }),
     resumeThread: vi.fn().mockResolvedValue({ threadId: 'codex-thread-1', model: 'the-default-model', reasoningEffort: 'high' }),
     startTurn,
     interruptTurn: vi.fn().mockResolvedValue(undefined),
@@ -31,7 +36,11 @@ function startCodex(resolved: { textPrefix: string; imageBlocks: unknown[]; addD
 describe('Codex Chat', () => {
   it("puts what the user attached before their text, as Claude Code's chat does", async () => {
     const references = { context: [{ refType: 'note', refId: 'Note-1', shortCode: 'NOT-1', label: 'Plan' }] };
-    const { threadId, startTurn, resolveReferences } = startCodex({ textPrefix: '--- Note: Plan ---\nShip it\n---', imageBlocks: [], addDirs: [] });
+    const { threadId, startTurn, resolveReferences } = startCodex({
+      textPrefix: '--- Note: Plan ---\nShip it\n---',
+      imageBlocks: [],
+      addDirs: [],
+    });
 
     await codexChat({ threadId, text: 'what does the plan say?', references, cwdOverride: '/work' }, services);
 
@@ -44,7 +53,10 @@ describe('Codex Chat', () => {
   it('plans in the plan phase, on the model the thread has', async () => {
     const { threadId, startTurn } = startCodex({ textPrefix: '', imageBlocks: [], addDirs: [] });
     await codexChat({ threadId, text: 'plan it', phase: 'plan', cwdOverride: '/work' }, services);
-    expect(startTurn.mock.calls[0]![0].collaborationMode).toEqual({ mode: 'plan', settings: { model: 'the-default-model', reasoning_effort: 'high', developer_instructions: null } });
+    expect(startTurn.mock.calls[0]![0].collaborationMode).toEqual({
+      mode: 'plan',
+      settings: { model: 'the-default-model', reasoning_effort: 'high', developer_instructions: null },
+    });
   });
 
   it('plans on the model a resumed thread has', async () => {

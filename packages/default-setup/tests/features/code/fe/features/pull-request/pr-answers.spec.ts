@@ -40,24 +40,46 @@ const selectedPR = (h: Harness) => {
 const pendingMutations = (h: Harness) => {
   const p = h.read().pending;
   return (
-    p.createComment +
-    p.editComment +
-    p.deleteComment +
-    p.replyToThread +
-    p.resolveThread +
-    p.unresolveThread +
-    p.editReviewComment +
-    p.deleteReviewComment
+    p.createComment
+    + p.editComment
+    + p.deleteComment
+    + p.replyToThread
+    + p.resolveThread
+    + p.unresolveThread
+    + p.editReviewComment
+    + p.deleteReviewComment
   );
 };
 const listData = (h: Harness) => (h.child('list') as { data: PRList }).data;
 
 const pr = (number: number, extra: Partial<GhPullRequest> = {}) =>
-  ({ number, baseRefName: 'main', headRefName: `feature-${number}`, state: 'OPEN', isDraft: false, updatedAt: 't', ...extra }) as unknown as GhPullRequest;
+  ({
+    number,
+    baseRefName: 'main',
+    headRefName: `feature-${number}`,
+    state: 'OPEN',
+    isDraft: false,
+    updatedAt: 't',
+    ...extra,
+  }) as unknown as GhPullRequest;
 const comment = (id: number, body = `comment ${id}`) =>
-  ({ id: `IC_${id}`, url: `https://github.com/o/r/pull/1#issuecomment-${id}`, body, author: { login: 'me' }, createdAt: '', viewerDidAuthor: true }) as GhPRComment;
+  ({
+    id: `IC_${id}`,
+    url: `https://github.com/o/r/pull/1#issuecomment-${id}`,
+    body,
+    author: { login: 'me' },
+    createdAt: '',
+    viewerDidAuthor: true,
+  }) as GhPRComment;
 const thread = (id: string, resolved = false) =>
-  ({ id, isResolved: resolved, isOutdated: false, path: 'a.ts', line: 1, comments: [{ id: `RC_${id}`, databaseId: 100, body: 'x', author: { login: 'me' }, createdAt: '', viewerDidAuthor: true }] }) as GhReviewThread;
+  ({
+    id,
+    isResolved: resolved,
+    isOutdated: false,
+    path: 'a.ts',
+    line: 1,
+    comments: [{ id: `RC_${id}`, databaseId: 100, body: 'x', author: { login: 'me' }, createdAt: '', viewerDidAuthor: true }],
+  }) as GhReviewThread;
 
 const asked = (h: Harness, type: string) => h.asksOf(type).map((ask) => ask.event);
 const askOf = (h: Harness, type: string, nth?: number) => (nth === undefined ? h.latestAsk(type) : h.asksOf(type)[nth]!);
@@ -69,8 +91,7 @@ const failing = async (h: Harness, message: string) => {
   await refuse(h, 'pr.CHECK_GITHUB_ACCESS', message);
 };
 
-const details = (which: GhPullRequest, comments: GhPRComment[] = [], fetchedAt = Date.now()) =>
-  ({ pr: which, comments, fetchedAt });
+const details = (which: GhPullRequest, comments: GhPRComment[] = [], fetchedAt = Date.now()) => ({ pr: which, comments, fetchedAt });
 
 const pick = async (h: Harness, which: GhPullRequest, comments: GhPRComment[] = []) => {
   h.send({ type: 'pr.SELECT_PR_BY_NUMBER', number: which.number });
@@ -154,8 +175,10 @@ describe('a comment write', () => {
 
     await answer(h, 'pr.EDIT_COMMENT', { commentId: 2 });
     await answer(h, 'pr.GET_COMMENTS', { number: 1, comments: [comment(1), comment(2, 'edited')] });
-    expect(selectedData(h).prComments.map((c) => c.body), 'the unanswered comment is still shown')
-      .toEqual(['comment 1', 'edited', 'new one']);
+    expect(
+      selectedData(h).prComments.map((c) => c.body),
+      'the unanswered comment is still shown',
+    ).toEqual(['comment 1', 'edited', 'new one']);
 
     await refuse(h, 'pr.CREATE_COMMENT', 'refused');
     expect(selectedData(h).prComments.map((c) => c.body)).toEqual(['comment 1', 'edited']);

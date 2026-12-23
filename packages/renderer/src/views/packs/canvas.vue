@@ -3,11 +3,7 @@
     <!-- Error banner -->
     <div v-if="packs.data.error" class="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-lg flex items-center justify-between">
       <span class="text-red-400 text-sm">{{ packs.data.error }}</span>
-      <button
-        class="text-red-400/60 hover:text-red-400 transition-colors p-1"
-        @click="dismissError"
-        title="Dismiss"
-      >
+      <button class="text-red-400/60 hover:text-red-400 transition-colors p-1" @click="dismissError" title="Dismiss">
         <X class="w-3.5 h-3.5" />
       </button>
     </div>
@@ -16,7 +12,7 @@
     <PackDetail
       v-if="selectedPack"
       :pack="selectedPack"
-      :app-source="packs.data.appPackSources.find(source => source.id === selectedPack!.id)"
+      :app-source="packs.data.appPackSources.find((source) => source.id === selectedPack!.id)"
       :busy="!!packs.data.installing"
       :confirming-uninstall="packs.data.confirmingUninstall === selectedPack.id"
       :updating="packs.data.updatingPackId === selectedPack.id"
@@ -40,14 +36,27 @@
       <div class="mb-6">
         <div class="flex items-center gap-3 mb-2">
           <h3 class="text-sm font-medium text-neutral-400">{{ installMode === 'replace' ? 'Replace pack by ID' : 'Install pack' }}</h3>
-          <select v-model="installMode" aria-label="Pack operation" class="bg-neutral-800 text-xs text-neutral-300 rounded" :disabled="!!packs.data.installing">
+          <select
+            v-model="installMode"
+            aria-label="Pack operation"
+            class="bg-neutral-800 text-xs text-neutral-300 rounded"
+            :disabled="!!packs.data.installing"
+          >
             <option value="install">Install</option>
             <option value="replace">Replace by ID</option>
           </select>
         </div>
-        <input v-if="installMode === 'replace'" v-model="replacementId" aria-label="Replacement pack ID" placeholder="Pack ID" :disabled="!!packs.data.installing"
-          class="w-full mb-2 px-3 py-2 bg-neutral-800 rounded-lg text-sm text-neutral-200" />
-        <p v-if="installMode === 'replace'" class="text-xs text-neutral-400 mb-2">The source must have this ID. Replaces installed files, keeps stored settings, and makes updates user-managed.</p>
+        <input
+          v-if="installMode === 'replace'"
+          v-model="replacementId"
+          aria-label="Replacement pack ID"
+          placeholder="Pack ID"
+          :disabled="!!packs.data.installing"
+          class="w-full mb-2 px-3 py-2 bg-neutral-800 rounded-lg text-sm text-neutral-200"
+        />
+        <p v-if="installMode === 'replace'" class="text-xs text-neutral-400 mb-2"
+          >The source must have this ID. Replaces installed files, keeps stored settings, and makes updates user-managed.</p
+        >
         <div class="flex gap-2">
           <input
             v-model="installInput"
@@ -80,7 +89,9 @@
             >
               Check for updates
             </button>
-            <span v-if="packs.data.packs.length > 0" class="text-xs text-neutral-600">{{ packs.data.packs.length }} {{ packs.data.packs.length === 1 ? 'pack' : 'packs' }}</span>
+            <span v-if="packs.data.packs.length > 0" class="text-xs text-neutral-600"
+              >{{ packs.data.packs.length }} {{ packs.data.packs.length === 1 ? 'pack' : 'packs' }}</span
+            >
           </div>
         </div>
 
@@ -91,11 +102,7 @@
         </div>
 
         <div v-else class="space-y-2">
-          <div
-            v-for="pack in packs.data.packs"
-            :key="pack.id"
-            class="px-4 py-3 bg-neutral-800/50 border border-neutral-700/50 rounded-lg"
-          >
+          <div v-for="pack in packs.data.packs" :key="pack.id" class="px-4 py-3 bg-neutral-800/50 border border-neutral-700/50 rounded-lg">
             <!-- Uninstall confirmation overlay -->
             <div v-if="packs.data.confirmingUninstall === pack.id" class="flex items-center justify-between">
               <span class="text-sm text-neutral-300">Remove <strong>{{ pack.name }}</strong>? This deletes the pack directory.</span>
@@ -116,12 +123,7 @@
             </div>
 
             <!-- Normal pack row: a click anywhere on it opens the pack, as pressing its name does -->
-            <div
-              v-else
-              role="presentation"
-              class="flex items-center justify-between cursor-pointer"
-              @click="selectPack(pack.id)"
-            >
+            <div v-else role="presentation" class="flex items-center justify-between cursor-pointer" @click="selectPack(pack.id)">
               <div class="flex flex-col min-w-0">
                 <div class="flex items-center gap-2">
                   <button type="button" class="text-sm text-neutral-200" @click.stop="selectPack(pack.id)">{{ pack.name }}</button>
@@ -136,7 +138,9 @@
                   <span class="text-xs text-neutral-500">{{ pack.id }}</span>
                   <template v-if="pack.entityCount > 0">
                     <span class="text-neutral-700">&middot;</span>
-                    <span class="text-xs text-neutral-500">{{ pack.entityCount }} {{ pack.entityCount === 1 ? 'entity' : 'entities' }}</span>
+                    <span class="text-xs text-neutral-500"
+                      >{{ pack.entityCount }} {{ pack.entityCount === 1 ? 'entity' : 'entities' }}</span
+                    >
                   </template>
                   <template v-if="pack.hasFrontend">
                     <span class="text-neutral-700">&middot;</span>
@@ -150,9 +154,7 @@
                 <p v-if="pack.loadProblem" class="text-xs text-red-400 mt-1 break-words" data-testid="pack-load-problem">
                   Failed to load: {{ pack.loadProblem }}
                 </p>
-                <p v-if="pack.dependencyProblems.length" class="text-xs text-amber-400 mt-1">
-                  Pack dependencies need attention
-                </p>
+                <p v-if="pack.dependencyProblems.length" class="text-xs text-amber-400 mt-1"> Pack dependencies need attention </p>
                 <ContentOfferNotice :count="pack.contentOffers.length" />
               </div>
               <div class="flex items-center gap-3 flex-shrink-0" @click.stop>
@@ -182,14 +184,26 @@
 
       <section v-if="missingDefaults.length" class="space-y-2" data-testid="missing-app-defaults">
         <h3 class="text-sm font-medium text-neutral-400">Available app defaults</h3>
-        <div v-for="source in missingDefaults" :key="source.id" class="flex items-center justify-between px-4 py-3 bg-neutral-800/30 rounded-lg">
+        <div
+          v-for="source in missingDefaults"
+          :key="source.id"
+          class="flex items-center justify-between px-4 py-3 bg-neutral-800/30 rounded-lg"
+        >
           <span class="text-sm text-neutral-300">{{ source.name }} v{{ source.version }}</span>
-          <button :disabled="!!packs.data.installing" class="text-xs text-primary-400 disabled:opacity-50"
-            @click="send({ type: 'UI.RESTORE', packId: source.id, sourceRevision: source.sourceRevision })">Restore</button>
+          <button
+            :disabled="!!packs.data.installing"
+            class="text-xs text-primary-400 disabled:opacity-50"
+            @click="send({ type: 'UI.RESTORE', packId: source.id, sourceRevision: source.sourceRevision })"
+            >Restore</button
+          >
         </div>
       </section>
-      <p v-for="problem in packs.data.appPackSourceProblems" :key="`${problem.id}:${problem.message}`"
-        class="text-xs text-amber-400 mt-3 break-words" data-testid="app-source-problem">
+      <p
+        v-for="problem in packs.data.appPackSourceProblems"
+        :key="`${problem.id}:${problem.message}`"
+        class="text-xs text-amber-400 mt-3 break-words"
+        data-testid="app-source-problem"
+      >
         {{ problem.id }}: {{ problem.message }}
       </p>
     </template>
@@ -204,10 +218,12 @@ import PackDetail from './PackDetail.vue';
 import ContentOfferNotice from './ContentOfferNotice.vue';
 
 const { state: packs, send } = useHostState('packs');
-const missingDefaults = computed(() => packs.value.data.appPackSources.filter(source => !packs.value.data.packs.some(pack => pack.id === source.id)));
+const missingDefaults = computed(() =>
+  packs.value.data.appPackSources.filter((source) => !packs.value.data.packs.some((pack) => pack.id === source.id)),
+);
 const selectedPack = computed(() => {
   if (!packs.value.data.selectedPackId) return null;
-  return packs.value.data.packs.find(p => p.id === packs.value.data.selectedPackId) ?? null;
+  return packs.value.data.packs.find((p) => p.id === packs.value.data.selectedPackId) ?? null;
 });
 
 const installInput = ref('');
@@ -256,6 +272,4 @@ function confirmUninstall(packId: string) {
 function dismissError() {
   send({ type: 'UI.DISMISS_ERROR' });
 }
-
-
 </script>

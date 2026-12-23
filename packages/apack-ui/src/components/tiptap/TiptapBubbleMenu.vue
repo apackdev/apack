@@ -20,50 +20,56 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { BubbleMenu } from '@tiptap/vue-3/menus'
-import type { Editor } from '@tiptap/vue-3'
-import BubbleMenuNodeSelector from './bubble-menu/BubbleMenuNodeSelector.vue'
-import BubbleMenuToolbar from './bubble-menu/BubbleMenuToolbar.vue'
-import BubbleMenuColorSelector from './bubble-menu/BubbleMenuColorSelector.vue'
-import BubbleMenuLinkInput from './bubble-menu/BubbleMenuLinkInput.vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { BubbleMenu } from '@tiptap/vue-3/menus';
+import type { Editor } from '@tiptap/vue-3';
+import type { Editor as CoreEditor } from '@tiptap/core';
+import type { EditorState } from '@tiptap/pm/state';
+import BubbleMenuNodeSelector from './bubble-menu/BubbleMenuNodeSelector.vue';
+import BubbleMenuToolbar from './bubble-menu/BubbleMenuToolbar.vue';
+import BubbleMenuColorSelector from './bubble-menu/BubbleMenuColorSelector.vue';
+import BubbleMenuLinkInput from './bubble-menu/BubbleMenuLinkInput.vue';
 
-const props = defineProps<{ editor: Editor }>()
+const props = defineProps<{ editor: Editor }>();
 
-const linkInput = ref<InstanceType<typeof BubbleMenuLinkInput>>()
+const linkInput = ref<InstanceType<typeof BubbleMenuLinkInput>>();
 
-let rightClicked = false
+let rightClicked = false;
 
-function onContextMenu() { rightClicked = true }
-function onMouseDown() { rightClicked = false }
+function onContextMenu() {
+  rightClicked = true;
+}
+function onMouseDown() {
+  rightClicked = false;
+}
 
 onMounted(() => {
-  const el = props.editor.view.dom
-  el.addEventListener('contextmenu', onContextMenu)
-  el.addEventListener('mousedown', onMouseDown)
-})
+  const el = props.editor.view.dom;
+  el.addEventListener('contextmenu', onContextMenu);
+  el.addEventListener('mousedown', onMouseDown);
+});
 
 onBeforeUnmount(() => {
-  if (props.editor.isDestroyed) return
-  const el = props.editor.view.dom
-  el.removeEventListener('contextmenu', onContextMenu)
-  el.removeEventListener('mousedown', onMouseDown)
-})
+  if (props.editor.isDestroyed) return;
+  const el = props.editor.view.dom;
+  el.removeEventListener('contextmenu', onContextMenu);
+  el.removeEventListener('mousedown', onMouseDown);
+});
 
-const atomicNodes = ['image', 'subDocumentLink', 'reference']
+const atomicNodes = ['image', 'subDocumentLink', 'reference'];
 
 const hasHeadings = computed(() => {
-  return props.editor.extensionManager.extensions.some(ext => ext.name === 'heading')
-})
+  return props.editor.extensionManager.extensions.some((ext) => ext.name === 'heading');
+});
 
 const hasColors = computed(() => {
-  return props.editor.extensionManager.extensions.some(ext => ext.name === 'color')
-})
+  return props.editor.extensionManager.extensions.some((ext) => ext.name === 'color');
+});
 
-function shouldShow(props: Record<string, any>) {
-  if (rightClicked) return false
-  if (props.state.selection.empty) return false
-  if (props.editor.isEmpty) return false
-  return !atomicNodes.some(node => props.editor.isActive(node))
+function shouldShow({ editor, state }: { editor: CoreEditor; state: EditorState }) {
+  if (rightClicked) return false;
+  if (state.selection.empty) return false;
+  if (editor.isEmpty) return false;
+  return !atomicNodes.some((node) => editor.isActive(node));
 }
 </script>

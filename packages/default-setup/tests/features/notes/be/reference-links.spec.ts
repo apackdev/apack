@@ -4,8 +4,9 @@ import { parseNoteLinks } from '../../../../src/features/notes/be/repository/lin
 
 it('extracts canonical note/task targets with escaped labels and encoded ids, without display-code substitution', () => {
   const href = formatReferenceHref({ type: 'note', id: 'Note-a/(part) %' });
-  expect(parseNoteLinks(`[A \\[label\\]](${href}) [Again](${href}) [Task](apack-ref://task/Note-task) [List](apack-ref://tasklist/Note-list)`))
-    .toEqual(['Note-a/(part) %', 'Note-task', 'Note-list']);
+  expect(
+    parseNoteLinks(`[A \\[label\\]](${href}) [Again](${href}) [Task](apack-ref://task/Note-task) [List](apack-ref://tasklist/Note-list)`),
+  ).toEqual(['Note-a/(part) %', 'Note-task', 'Note-list']);
 });
 
 it('excludes foreign reference kinds, malformed targets and ordinary links', () => {

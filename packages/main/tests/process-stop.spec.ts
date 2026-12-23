@@ -22,7 +22,10 @@ function asManaged(child: ChildProcess): ManagedProcess {
 const obedient = () =>
   spawn(
     process.execPath,
-    ['-e', "process.on('message', (m) => { if (m?.type === 'shutdown') process.exit(0); }); setInterval(() => {}, 1000); process.send('ready');"],
+    [
+      '-e',
+      "process.on('message', (m) => { if (m?.type === 'shutdown') process.exit(0); }); setInterval(() => {}, 1000); process.send('ready');",
+    ],
     { stdio: ['ignore', 'pipe', 'pipe', 'ipc'] },
   );
 
@@ -86,11 +89,9 @@ describe('stopping the API process', () => {
   });
 
   it('observes exit after an overdue escalation, then reports that nothing is running', async () => {
-    const child = spawn(
-      process.execPath,
-      ['-e', "process.on('message', () => {}); setInterval(() => {}, 1000); process.send('ready');"],
-      { stdio: ['ignore', 'pipe', 'pipe', 'ipc'] },
-    );
+    const child = spawn(process.execPath, ['-e', "process.on('message', () => {}); setInterval(() => {}, 1000); process.send('ready');"], {
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    });
     try {
       await once(child, 'message');
       const manager = new ProcessManager({});
@@ -120,7 +121,14 @@ describe('stopping the API process', () => {
       const manager = new ProcessManager({ forceKillPid });
       manager.setProcess(child);
       let settled: string | undefined;
-      const stopped = manager.stop(50).then(() => { settled = 'stopped'; }, (error: Error) => { settled = error.message; });
+      const stopped = manager.stop(50).then(
+        () => {
+          settled = 'stopped';
+        },
+        (error: Error) => {
+          settled = error.message;
+        },
+      );
 
       await vi.advanceTimersByTimeAsync(60_000);
       const expectedKill = process.platform === 'win32' ? 'child.kill' : 'SIGKILL:4242';
@@ -238,7 +246,9 @@ function fakeProcess(): {
     stdout,
     stderr,
     postMessage() {},
-    kill() { return true; },
+    kill() {
+      return true;
+    },
   }) as unknown as ManagedProcess;
   return { child, stdout, stderr };
 }
@@ -267,10 +277,7 @@ describe('ProcessManager readiness, fatal stderr, and error handling', () => {
     manager.setProcess(next.child);
     expect(manager.getSocket()).toBeUndefined();
     next.child.emit('message', { type: 'ready', socket: '' });
-    expect(readyEvents).toEqual([
-      { socket: '/tmp/apack-501/api-0123456789abcdef.sock' },
-      { socket: undefined },
-    ]);
+    expect(readyEvents).toEqual([{ socket: '/tmp/apack-501/api-0123456789abcdef.sock' }, { socket: undefined }]);
     expect(manager.getSocket()).toBeUndefined();
   });
 
@@ -285,9 +292,7 @@ describe('ProcessManager readiness, fatal stderr, and error handling', () => {
     expect(manager.getFatalErrors()).toEqual([]);
 
     stderr.emit('data', Buffer.from(`${firstFatal.slice(splitAt)}\n`));
-    expect(manager.getFatalErrors()).toEqual([
-      { message: 'boom', stack: 'Error: boom\n  at boot', source: 'setupBackend' },
-    ]);
+    expect(manager.getFatalErrors()).toEqual([{ message: 'boom', stack: 'Error: boom\n  at boot', source: 'setupBackend' }]);
 
     // Trailing unterminated fatal line flushed on process exit
     const trailingFatal = JSON.stringify({ __fatal: true, message: 'trailing', source: 'exit' });

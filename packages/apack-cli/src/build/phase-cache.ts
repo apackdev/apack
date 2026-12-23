@@ -98,13 +98,23 @@ export function filesUnder(dir: string, base = dir, out: string[] = []): string[
  * itself. A build under this hash would write what `dist` already holds. `recordsReads` is part of it because a build
  * told not to record its reads leaves another build's record behind, which would then describe the wrong one.
  */
-export function buildInputsHash(root: string, options: readonly string[], recordsReads: boolean,
-  dependencies: ReadonlyMap<string, ResolvedDepFiles>, compilation: CompilationInputs): string {
+export function buildInputsHash(
+  root: string,
+  options: readonly string[],
+  recordsReads: boolean,
+  dependencies: ReadonlyMap<string, ResolvedDepFiles>,
+  compilation: CompilationInputs,
+): string {
   return phaseInputsHash(root, { bundler: 'build.ts', scope: JSON.stringify([options, recordsReads]), dependencies, compilation });
 }
 
 /** Copies a phase's recorded output from `dist` into the staged tree, at the same relative paths */
-export function takeForward(distDir: string, stagedDir: string, files: readonly string[], options: { hashes: PackIntegrity['files']; recordOutput?: RecordBuildOutput }): void {
+export function takeForward(
+  distDir: string,
+  stagedDir: string,
+  files: readonly string[],
+  options: { hashes: PackIntegrity['files']; recordOutput?: RecordBuildOutput },
+): void {
   for (const file of files) {
     const from = path.join(distDir, file);
     const expected = options.hashes[file.split(path.sep).join('/')];
@@ -144,10 +154,12 @@ export function apackScope(packDir: string): { readonly hash: string } | { reado
   }
   if (missing.length > 0) return { missing };
   // Sorted by what each package is, not where it is: two installs of the same packages are one scope
-  const identities = [...packages.keys()].map((directory) => {
-    const { name, version, hash } = packageIdentity(directory);
-    return `${name}@${version}:${hash}`;
-  }).sort();
+  const identities = [...packages.keys()]
+    .map((directory) => {
+      const { name, version, hash } = packageIdentity(directory);
+      return `${name}@${version}:${hash}`;
+    })
+    .sort();
   return { hash: cryptoHash('sha256', identities.join('\n'), 'hex') };
 }
 
@@ -157,7 +169,12 @@ export function typesInputsHash(root: string, dependencies: ReadonlyMap<string, 
 }
 
 /** The DSL defs: the manifest's `dsl` entries, the sources they name, and the packages their types come from (`apackScope`) */
-export function dslInputsHash(root: string, apackScopeHash: string, dependencies: ReadonlyMap<string, ResolvedDepFiles>, compilation: CompilationInputs): string {
+export function dslInputsHash(
+  root: string,
+  apackScopeHash: string,
+  dependencies: ReadonlyMap<string, ResolvedDepFiles>,
+  compilation: CompilationInputs,
+): string {
   return phaseInputsHash(root, { bundler: 'dsl-defs.ts', scope: apackScopeHash, dependencies, compilation });
 }
 
@@ -165,12 +182,15 @@ export function dslInputsHash(root: string, apackScopeHash: string, dependencies
  * One hash for every gated phase: the pack's own sources and build inputs, whatever else the phase reaches,
  * and the implementation that produces it.
  */
-function phaseInputsHash(root: string, o: {
-  readonly bundler: string;
-  readonly scope?: string;
-  readonly dependencies: ReadonlyMap<string, ResolvedDepFiles>;
-  readonly compilation: CompilationInputs;
-}): string {
+function phaseInputsHash(
+  root: string,
+  o: {
+    readonly bundler: string;
+    readonly scope?: string;
+    readonly dependencies: ReadonlyMap<string, ResolvedDepFiles>;
+    readonly compilation: CompilationInputs;
+  },
+): string {
   const hash = createHash('sha256');
   hash.update(o.bundler);
   hash.update(o.compilation.hash);

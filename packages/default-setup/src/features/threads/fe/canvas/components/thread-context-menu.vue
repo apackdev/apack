@@ -35,12 +35,7 @@
             </ContextMenuSubTrigger>
             <ContextMenuPortal>
               <ContextMenuSubContent class="min-w-[140px] bg-neutral-900 border border-neutral-700 rounded-md shadow-lg py-1 z-50">
-                <ContextMenuItem
-                  v-for="group in tabGroups"
-                  :key="group.id"
-                  :class="itemClass"
-                  @select="$emit('add-to-group', group.id)"
-                >
+                <ContextMenuItem v-for="group in tabGroups" :key="group.id" :class="itemClass" @select="$emit('add-to-group', group.id)">
                   <div class="w-3 h-3 rounded-full" :style="{ backgroundColor: `var(--color-${group.color})` }" />
                   {{ group.name }}
                 </ContextMenuItem>
@@ -92,9 +87,13 @@
 <script setup lang="ts">
 import { Archive, ArchiveRestore, ChevronRight, Copy, FolderMinus, FolderPlus, Pencil, Pin, Trash2 } from 'lucide-vue-next';
 import {
-  ContextMenuPortal, ContextMenuContent,
-  ContextMenuItem, ContextMenuSeparator,
-  ContextMenuSub, ContextMenuSubTrigger, ContextMenuSubContent,
+  ContextMenuPortal,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubTrigger,
+  ContextMenuSubContent,
 } from 'reka-ui';
 import type { TabGroup } from '@apackdev/sdk/fe';
 
@@ -118,7 +117,8 @@ defineEmits<{
   'create-group': [];
 }>();
 
-const itemClass = 'flex items-center gap-2 px-3 py-2 text-sm rounded cursor-pointer text-neutral-50 hover:bg-neutral-700 transition-colors outline-none';
+const itemClass =
+  'flex items-center gap-2 px-3 py-2 text-sm rounded cursor-pointer text-neutral-50 hover:bg-neutral-700 transition-colors outline-none';
 
 function handleCopyId() {
   navigator.clipboard.writeText(props.copyText);

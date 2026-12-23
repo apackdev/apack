@@ -38,8 +38,10 @@ export async function addDocument(args: string[], root: string) {
     name,
     folder: parseFlag(args, '--folder'),
     body: renderTemplate('pack/src/content/documents/document.md', {
-      LABEL: toLabel(name), TAG: parseFlag(args, '--tag') || 'default',
-      SECTION: section, BODY: parseFlag(args, '--content') || EXPLAIN,
+      LABEL: toLabel(name),
+      TAG: parseFlag(args, '--tag') || 'default',
+      SECTION: section,
+      BODY: parseFlag(args, '--content') || EXPLAIN,
     }),
   });
 

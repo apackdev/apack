@@ -20,8 +20,15 @@ function homeWithHelper() {
   dirs.push(home);
   const erased = path.join(home, 'erased');
   fs.writeFileSync(path.join(home, '.gitconfig'), `[credential]\n\thelper = "!f() { test \\"$1\\" = erase && cat >> '${erased}'; }; f"\n`);
-  const environment: NodeJS.ProcessEnv = { PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: home, GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig'), GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' };
-  return { environment, erased: () => fs.existsSync(erased) ? fs.readFileSync(erased, 'utf8') : '' };
+  const environment: NodeJS.ProcessEnv = {
+    PATH: process.env.PATH,
+    HOME: home,
+    XDG_CONFIG_HOME: home,
+    GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig'),
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_TERMINAL_PROMPT: '0',
+  };
+  return { environment, erased: () => (fs.existsSync(erased) ? fs.readFileSync(erased, 'utf8') : '') };
 }
 
 const dirs: string[] = [];
@@ -47,7 +54,9 @@ afterEach(async () => {
 });
 
 it('tells the asker the code and then the account, keeps the token as its own secret, tells every window the account, and forgets it on sign-out', async () => {
-  const standIn = await startGitHubStandIn({ tokenAnswers: [{ error: 'authorization_pending' }, { access_token: STAND_IN_TOKEN, scope: 'repo,workflow' }] });
+  const standIn = await startGitHubStandIn({
+    tokenAnswers: [{ error: 'authorization_pending' }, { access_token: STAND_IN_TOKEN, scope: 'repo,workflow' }],
+  });
   stops.push(standIn.close);
   mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1', wait: async () => {} }));
   app = await startApp({ systems: ['code'] });
@@ -57,8 +66,21 @@ it('tells the asker the code and then the account, keeps the token as its own se
 
   const changed = app.nextEmit('code', 'github.ACCOUNT_CHANGED');
   const heard: unknown[] = [];
-  expect(await app.ask('code', { type: 'github.SIGN_IN' }, { ...asWindow, heard: update => { heard.push(update) } })).toMatchObject({ ok: true, value: { login: 'octocat' } });
-  expect(heard, 'the code comes before the account, for the asker to type at GitHub').toMatchObject([{ userCode: 'ABCD-1234', verificationUri: 'https://github.com/login/device' }]);
+  expect(
+    await app.ask(
+      'code',
+      { type: 'github.SIGN_IN' },
+      {
+        ...asWindow,
+        heard: (update) => {
+          heard.push(update);
+        },
+      },
+    ),
+  ).toMatchObject({ ok: true, value: { login: 'octocat' } });
+  expect(heard, 'the code comes before the account, for the asker to type at GitHub').toMatchObject([
+    { userCode: 'ABCD-1234', verificationUri: 'https://github.com/login/device' },
+  ]);
   expect((await changed).account).toMatchObject({ login: 'octocat' });
 
   expect(storedSignIn()).toMatchObject({ token: STAND_IN_TOKEN, scopes: ['repo', 'workflow'], account: { login: 'octocat' } });
@@ -87,7 +109,16 @@ it('tells the asker why a sign-in ended without an account, and keeps nothing', 
   await app.connect();
 
   const heard: unknown[] = [];
-  const asked = await app.ask('code', { type: 'github.SIGN_IN' }, { ...asWindow, heard: update => { heard.push(update) } });
+  const asked = await app.ask(
+    'code',
+    { type: 'github.SIGN_IN' },
+    {
+      ...asWindow,
+      heard: (update) => {
+        heard.push(update);
+      },
+    },
+  );
 
   expect(heard).toMatchObject([{ userCode: 'ABCD-1234' }]);
   expect(asked, 'the asker given the code is told how its sign-in ended').toMatchObject({ ok: false, failure: { kind: 'denied' } });
@@ -99,10 +130,18 @@ it('ends a sign-in whose asker stops waiting, and keeps nothing', async () => {
   stops.push(standIn.close);
   // GitHub is asked again only once the wait between two polls ends, which here is when the asker stops
   const waits: AbortSignal[] = [];
-  mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1', wait: (_ms, signal) => new Promise((_resolve, reject) => {
-    waits.push(signal);
-    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-  }) }));
+  mockService(
+    'github',
+    createGitHubSignIn({
+      endpoints: standIn.endpoints,
+      clientId: 'client-1',
+      wait: (_ms, signal) =>
+        new Promise((_resolve, reject) => {
+          waits.push(signal);
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        }),
+    }),
+  );
   app = await startApp({ systems: ['code'] });
   await app.connect();
 

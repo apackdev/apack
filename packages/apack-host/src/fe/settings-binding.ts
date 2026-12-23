@@ -8,19 +8,28 @@ export function createFrontendSettingsBinding(source?: FrontendSettingsBinding) 
   let lifecycle: ReturnType<NonNullable<PackFERegistration['bindSettings']>> | undefined;
   const subscriptions = new Set<() => void>();
   const assertActive = () => {
-    if (state !== 'active') throw new Error(state === 'revoked'
-      ? 'Frontend settings binding has been revoked' : 'Frontend settings are unavailable before host acceptance');
+    if (state !== 'active')
+      throw new Error(
+        state === 'revoked' ? 'Frontend settings binding has been revoked' : 'Frontend settings are unavailable before host acceptance',
+      );
   };
   const refusal = () => Promise.resolve({ status: 'refused' as const, problems: ['This frontend settings binding is unavailable.'] });
   const port: SettingsPort = {
-    get<T>(target: SettingsTarget) { assertActive(); return source!.port.get<T>(target); },
-    status: () => state === 'active' ? source!.port.status() : state === 'pending' ? 'loading' : 'disposed',
-    update: (target, path, value, condition) => state === 'active' ? source!.port.update(target, path, value, condition) : refusal(),
-    reset: target => state === 'active' ? source!.port.reset(target) : refusal(),
+    get<T>(target: SettingsTarget) {
+      assertActive();
+      return source!.port.get<T>(target);
+    },
+    status: () => (state === 'active' ? source!.port.status() : state === 'pending' ? 'loading' : 'disposed'),
+    update: (target, path, value, condition) => (state === 'active' ? source!.port.update(target, path, value, condition) : refusal()),
+    reset: (target) => (state === 'active' ? source!.port.reset(target) : refusal()),
     subscribe(listener) {
       assertActive();
-      const stop = source!.port.subscribe(() => { if (state === 'active') listener(); });
-      const unsubscribe = () => { if (subscriptions.delete(unsubscribe)) stop(); };
+      const stop = source!.port.subscribe(() => {
+        if (state === 'active') listener();
+      });
+      const unsubscribe = () => {
+        if (subscriptions.delete(unsubscribe)) stop();
+      };
       if (state === 'active') subscriptions.add(unsubscribe);
       else stop();
       return unsubscribe;
@@ -46,10 +55,22 @@ export function createFrontendSettingsBinding(source?: FrontendSettingsBinding) 
       state = 'revoked';
       const errors: unknown[] = [];
       for (const stop of subscriptions) {
-        try { stop(); } catch (error) { errors.push(error); }
+        try {
+          stop();
+        } catch (error) {
+          errors.push(error);
+        }
       }
-      try { lifecycle?.dispose(); } catch (error) { errors.push(error); }
-      try { source?.dispose(); } catch (error) { errors.push(error); }
+      try {
+        lifecycle?.dispose();
+      } catch (error) {
+        errors.push(error);
+      }
+      try {
+        source?.dispose();
+      } catch (error) {
+        errors.push(error);
+      }
       return errors;
     },
   };

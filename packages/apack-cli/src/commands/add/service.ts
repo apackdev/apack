@@ -42,7 +42,13 @@ export async function addService(args: string[], root: string) {
 
   const created: string[] = [];
   const filePath = path.join(root, relative);
-  if (writeIfNotExists(filePath, renderTemplate('pack/src/extensions/services/service.ts', { SERVICE_EXPORT: serviceExport(camel), CAMEL: camel }))) created.push(filePath);
+  if (
+    writeIfNotExists(
+      filePath,
+      renderTemplate('pack/src/extensions/services/service.ts', { SERVICE_EXPORT: serviceExport(camel), CAMEL: camel }),
+    )
+  )
+    created.push(filePath);
   writeManifest(root, manifest);
 
   const regenerated = await regenerateAfterScaffold(root);

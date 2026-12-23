@@ -5,7 +5,15 @@
 // also recorded as a digest, so logs can mask it (`rememberForRedaction`); no plaintext is kept.
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
-import { _secretRules, _secretProviderLabel, _toSecretMetadata, type ProviderName, type SecretMetadata, type SecretProvider, type SecretsStatus } from '@apackdev/sdk/services';
+import {
+  _secretRules,
+  _secretProviderLabel,
+  _toSecretMetadata,
+  type ProviderName,
+  type SecretMetadata,
+  type SecretProvider,
+  type SecretsStatus,
+} from '@apackdev/sdk/services';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { registerSecretValue } from './redaction.ts';
 import { writePrivateFile } from '../private-file.ts';
@@ -14,14 +22,30 @@ import { dataKeyAccount, KeyVaultUnavailableError, type KeyVault } from './vault
 const FORMAT = 1;
 const AUTH_TAG_BYTES = 16;
 
-interface EncryptedValue { keyId: string; iv: string; tag: string; data: string }
-interface StoredSecret extends SecretMetadata { value: EncryptedValue }
+interface EncryptedValue {
+  keyId: string;
+  iv: string;
+  tag: string;
+  data: string;
+}
+interface StoredSecret extends SecretMetadata {
+  value: EncryptedValue;
+}
 /** A secret one pack keeps for itself, by the name it chose: not one of the user's keys */
-interface OwnedSecret { owner: string; name: string; value: EncryptedValue; createdAt: number; updatedAt?: number }
+interface OwnedSecret {
+  owner: string;
+  name: string;
+  value: EncryptedValue;
+  createdAt: number;
+  updatedAt?: number;
+}
 interface SecretsFile {
-  format: number; protection: 'os-keystore' | 'unprotected'; keyId: string; secrets: StoredSecret[]
+  format: number;
+  protection: 'os-keystore' | 'unprotected';
+  keyId: string;
+  secrets: StoredSecret[];
   /** Absent in a file no pack has kept a secret in */
-  owned?: OwnedSecret[]
+  owned?: OwnedSecret[];
 }
 
 export interface SecretsStoreOptions {
@@ -64,12 +88,13 @@ export interface SecretsStore {
   onChange(listener: () => void): () => void;
 }
 
-
 /**
  * Lets redaction mask this value wherever it's printed, without keeping it: only its digest and length are recorded,
  * and only for values this process handled. It's how keys with no recognizable prefix (Mistral, Cohere) stay out of logs.
  */
-const rememberForRedaction = (value: string) => { registerSecretValue(value); };
+const rememberForRedaction = (value: string) => {
+  registerSecretValue(value);
+};
 
 const newKeyId = () => `k_${crypto.randomBytes(12).toString('base64url')}`;
 /** An account no data key uses (key ids start with `k_`): reading it checks the OS vault without finding an item to prompt for */
@@ -189,8 +214,15 @@ export function createSecretsStore(options: SecretsStoreOptions): SecretsStore {
     return { keyId: file.keyId, iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), data: data.toString('base64') };
   };
 
-  const decrypt = (file: SecretsFile, secret: StoredSecret): string => decryptFor(file, secret.value, aad(secret.id, secret.provider),
-    new Error(`The ${_secretProviderLabel(secret.provider)} key "${secret.label}" can't be read on this machine: enter it again in Settings → Secrets`));
+  const decrypt = (file: SecretsFile, secret: StoredSecret): string =>
+    decryptFor(
+      file,
+      secret.value,
+      aad(secret.id, secret.provider),
+      new Error(
+        `The ${_secretProviderLabel(secret.provider)} key "${secret.label}" can't be read on this machine: enter it again in Settings → Secrets`,
+      ),
+    );
 
   const decryptFor = (file: SecretsFile, encrypted: EncryptedValue, additional: string, unreadable: Error): string => {
     const key = loadKey(file, encrypted.keyId);
@@ -250,7 +282,9 @@ export function createSecretsStore(options: SecretsStoreOptions): SecretsStore {
       const secret = file.secrets.find((candidate) => candidate.id === id);
       if (!secret) throw new Error(`No stored key "${id}"`);
       const encrypted = encrypt(file, id, secret.provider, value);
-      file.secrets = file.secrets.map((candidate) => candidate.id === id ? { ...candidate, value: encrypted, updatedAt: now() } : candidate);
+      file.secrets = file.secrets.map((candidate) =>
+        candidate.id === id ? { ...candidate, value: encrypted, updatedAt: now() } : candidate,
+      );
       write(file);
     },
 
@@ -262,8 +296,15 @@ export function createSecretsStore(options: SecretsStoreOptions): SecretsStore {
     getOwned(owner, name) {
       const file = read();
       const held = file.owned?.find((secret) => secret.owner === owner && secret.name === name);
-      return held && decryptFor(file, held.value, ownedAad(owner, name),
-        new Error(`The secret "${name}" of pack "${owner}" can't be read on this machine`));
+      return (
+        held
+        && decryptFor(
+          file,
+          held.value,
+          ownedAad(owner, name),
+          new Error(`The secret "${name}" of pack "${owner}" can't be read on this machine`),
+        )
+      );
     },
 
     setOwned(owner, name, value) {
@@ -272,7 +313,7 @@ export function createSecretsStore(options: SecretsStoreOptions): SecretsStore {
       const owned = file.owned ?? [];
       const held = owned.find((secret) => secret.owner === owner && secret.name === name);
       file.owned = held
-        ? owned.map((secret) => secret === held ? { ...secret, value: encrypted, updatedAt: now() } : secret)
+        ? owned.map((secret) => (secret === held ? { ...secret, value: encrypted, updatedAt: now() } : secret))
         : [...owned, { owner, name, value: encrypted, createdAt: now() }];
       write(file);
     },
@@ -298,9 +339,9 @@ export function createSecretsStore(options: SecretsStoreOptions): SecretsStore {
       }
       const previousKeyIds = new Set(file.secrets.map((secret) => secret.value.keyId).concat(file.keyId));
       const next: SecretsFile = { ...file, protection: 'unprotected', keyId: newKeyId() };
-      next.secrets = file.secrets.map((secret) => readable.has(secret.id)
-        ? { ...secret, value: encrypt(next, secret.id, secret.provider, readable.get(secret.id)!) }
-        : secret);
+      next.secrets = file.secrets.map((secret) =>
+        readable.has(secret.id) ? { ...secret, value: encrypt(next, secret.id, secret.provider, readable.get(secret.id)!) } : secret,
+      );
       // A pack's own secret moves the same way, and one that can't be read stays as it is, as a key does
       next.owned = (file.owned ?? []).map((secret) => {
         let value: string;
@@ -350,8 +391,9 @@ export function createSecretsStore(options: SecretsStoreOptions): SecretsStore {
 
     onChange(listener) {
       listeners.add(listener);
-      return () => { listeners.delete(listener); };
+      return () => {
+        listeners.delete(listener);
+      };
     },
   };
 }
-

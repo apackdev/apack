@@ -5,11 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ControlRpcError, createControlServer, muxTransport } from '@apackdev/host/transport/mux';
 import type { HostControlContract } from '@apackdev/host/transport/control-contract';
 import { toolSocketTransport } from '@apackdev/host/transport/tool-client';
-import {
-  startToolSocketServer,
-  writeApiRuntimeFile,
-  type ToolSocketServer,
-} from '@apackdev/host/transport/tool-socket';
+import { startToolSocketServer, writeApiRuntimeFile, type ToolSocketServer } from '@apackdev/host/transport/tool-socket';
 
 const installPackFromLocal = vi.fn(async () => ({ dir: '/installed', missingDependencies: [] }));
 vi.mock('@apackdev/host/packs', async (importOriginal) => ({
@@ -41,7 +37,7 @@ afterEach(() => {
 });
 
 describe('apack pack dev', () => {
-  it("installs with the version and pack format of the dev app that last used the data dir, so both are checked", async () => {
+  it('installs with the version and pack format of the dev app that last used the data dir, so both are checked', async () => {
     const { recordHostCompatibility } = await import('@apackdev/host/packs');
     recordHostCompatibility(userDataDir, { version: '0.9.1', packFormat: 3 });
     const { installToApp } = await import('../../src/commands/dev');
@@ -49,7 +45,9 @@ describe('apack pack dev', () => {
     await installToApp('/pack');
 
     expect(installPackFromLocal).toHaveBeenCalledWith('/pack', path.join(userDataDir, 'packs'), {
-      hostVersion: '0.9.1', packFormat: 3, installedPacksFile: path.join(userDataDir, 'installed-packs.json'),
+      hostVersion: '0.9.1',
+      packFormat: 3,
+      installedPacksFile: path.join(userDataDir, 'installed-packs.json'),
       settingsOverrides: expect.any(Function),
     });
   });
@@ -62,7 +60,11 @@ describe('apack pack dev', () => {
     await installToApp('/pack');
 
     expect(installPackFromLocal.mock.calls.map((call) => (call as unknown[])[2])).toEqual([
-      expect.objectContaining({ hostVersion: undefined, packFormat: undefined, installedPacksFile: path.join(userDataDir, 'installed-packs.json') }),
+      expect.objectContaining({
+        hostVersion: undefined,
+        packFormat: undefined,
+        installedPacksFile: path.join(userDataDir, 'installed-packs.json'),
+      }),
       expect.objectContaining({ hostVersion: '1.0.0', packFormat: 1, installedPacksFile: path.join(userDataDir, 'installed-packs.json') }),
     ]);
   });
@@ -78,10 +80,12 @@ describe('apack pack dev reloads', () => {
   });
 
   /** A stand-in for the dev app's tool socket + Control RPC server, recording each dev call. */
-  async function fakeToolApi(options: {
-    token?: string;
-    refuseReload?: ControlRpcError;
-  } = {}): Promise<{
+  async function fakeToolApi(
+    options: {
+      token?: string;
+      refuseReload?: ControlRpcError;
+    } = {},
+  ): Promise<{
     server: ToolSocketServer;
     calls: Array<{ method: 'dev.reload' | 'dev.install'; input: unknown }>;
   }> {
@@ -173,7 +177,13 @@ describe('what restarts a packaged app', () => {
   it('is a change to what its backend loads, not to the frontend Vite serves', async () => {
     const { backendRevision } = await import('../../src/commands/dev');
     const root = path.join(userDataDir, 'pack');
-    const build = { 'apack.json': 'm1', 'runtime/index.cjs': 'b1', 'runtime/content/notes.content.json': 'c1', 'runtime/fe.js': 'f1', 'runtime/canvas-x.js': 'k1' };
+    const build = {
+      'apack.json': 'm1',
+      'runtime/index.cjs': 'b1',
+      'runtime/content/notes.content.json': 'c1',
+      'runtime/fe.js': 'f1',
+      'runtime/canvas-x.js': 'k1',
+    };
     writeReceipt(root, build);
     const first = backendRevision(root);
 

@@ -23,7 +23,10 @@ const MAX_CONFLICT_RETRIES = 8;
 /** Non-enumerable marker on an engine once projections are installed (single-consumer ownership, zero module state). */
 const PROJECTIONS_INSTALLED = Symbol('apack.projectionsInstalled');
 
-interface Declared { name: string; projection: ProjectionDefinition }
+interface Declared {
+  name: string;
+  projection: ProjectionDefinition;
+}
 /**
  * The sequences of a projection's own catch-up units since its cursor last reached the end. A projection may write the
  * types it derives from (notes write a note's link targets), which moves what it applied later in the change order, so a
@@ -37,13 +40,21 @@ type OwnUnits = Set<number>;
  * committed. Counted before, a unit refused as it commits would leave its sequence to the next commit, whose writes the
  * projection would then pass over as its own
  */
-interface Step { more: boolean; wrote?: number; cleared?: true }
+interface Step {
+  more: boolean;
+  wrote?: number;
+  cleared?: true;
+}
 /**
  * Where a projection has read to. During a full pass, `pass` is the sequence the pass began from: the pass walks every
  * entity of its types in change order from the start, and once through, the cursor goes back to that sequence, so what
  * changed while the pass ran, destroys included, is applied as any backlog is
  */
-interface Cursor { position: ChangedPosition; version: number; pass?: number }
+interface Cursor {
+  position: ChangedPosition;
+  version: number;
+  pass?: number;
+}
 
 const declared = (): readonly Declared[] => (_isHostBound() ? boundHost().packs.projections() : []);
 const typeOf = (id: string) => id.slice(0, id.indexOf('-'));
@@ -61,7 +72,11 @@ function readCursor(engine: EarsEngine, name: string): Cursor | undefined {
 }
 
 function writeCursor(engine: EarsEngine, name: string, projection: ProjectionDefinition, position: ChangedPosition, pass?: number): void {
-  engine.admin.setCheckpoint(checkpointOf(name), { position, version: versionOf(projection), ...(pass !== undefined && { pass }) } satisfies Cursor);
+  engine.admin.setCheckpoint(checkpointOf(name), {
+    position,
+    version: versionOf(projection),
+    ...(pass !== undefined && { pass }),
+  } satisfies Cursor);
 }
 
 /** The sequence this unit commits as: what it writes, its own derived rows included, is stamped with it */
@@ -106,8 +121,10 @@ function inWrite(engine: EarsEngine, { name, projection }: Declared, own: OwnUni
 function chunk(engine: EarsEngine, { name, projection }: Declared, own: OwnUnits): Step {
   const here = thisUnit(engine);
   const cursor = readCursor(engine, name);
-  if (cursor?.version === versionOf(projection) && cursor.pass !== undefined) return passChunk(engine, { name, projection }, cursor.position, cursor.pass, own, here);
-  const changed = cursor?.version === versionOf(projection) ? engine.admin.changedSince(projection.from, cursor.position, CHUNK) : undefined;
+  if (cursor?.version === versionOf(projection) && cursor.pass !== undefined)
+    return passChunk(engine, { name, projection }, cursor.position, cursor.pass, own, here);
+  const changed =
+    cursor?.version === versionOf(projection) ? engine.admin.changedSince(projection.from, cursor.position, CHUNK) : undefined;
   if (!changed?.complete) {
     // A first run, a new version, or what changed can't all be known: everything again, a chunk at a time from the start
     projection.reset?.();
@@ -132,7 +149,12 @@ function chunk(engine: EarsEngine, { name, projection }: Declared, own: OwnUnits
  * back to once through
  */
 function passChunk(
-  engine: EarsEngine, { name, projection }: Declared, position: ChangedPosition, began: number, own: OwnUnits, here: number,
+  engine: EarsEngine,
+  { name, projection }: Declared,
+  position: ChangedPosition,
+  began: number,
+  own: OwnUnits,
+  here: number,
 ): Step {
   const changed = engine.admin.changedSince(projection.from, position, CHUNK);
   const ids = notOwn(changed, own);
@@ -161,7 +183,7 @@ export interface ProjectionRunner {
 export function _installProjections(engine: EarsEngine, beforeCommit?: BeforeCommit): ProjectionRunner {
   const marked = engine as EarsEngine & { [PROJECTIONS_INSTALLED]?: true };
   if (marked[PROJECTIONS_INSTALLED]) {
-    throw new Error('Projections are already installed on this engine; only one consumer may own an engine\'s cursors');
+    throw new Error("Projections are already installed on this engine; only one consumer may own an engine's cursors");
   }
   Object.defineProperty(marked, PROJECTIONS_INSTALLED, { value: true });
   const owned = new Map<string, OwnUnits>();

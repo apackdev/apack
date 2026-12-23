@@ -62,13 +62,16 @@ export function templatesRoot(): string {
 /** Every template, as the path under `templates/` that names it. Walked, so nothing has to list them. */
 export function templateFiles(): string[] {
   const root = templatesRoot();
-  const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    return entry.isDirectory() ? walk(full) : [path.relative(root, full).split(path.sep).join('/')];
-  });
+  const walk = (dir: string): string[] =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(dir, entry.name);
+      return entry.isDirectory() ? walk(full) : [path.relative(root, full).split(path.sep).join('/')];
+    });
   if (!fs.existsSync(root)) {
-    throw new Error(`No templates at ${root}. A published @apackdev/cli ships them beside bin/ and dist/; `
-      + 'a build that dropped them scaffolds nothing.');
+    throw new Error(
+      `No templates at ${root}. A published @apackdev/cli ships them beside bin/ and dist/; `
+        + 'a build that dropped them scaffolds nothing.',
+    );
   }
   const found = walk(root).sort();
   // A root that is there and empty is the same failure as one that is missing, and worse for the checks over
@@ -76,8 +79,10 @@ export function templateFiles(): string[] {
   // template, none unreferenced, none missing — and all three pass for free when the set they filtered was
   // empty. So it is refused here rather than in each caller, as `repoFiles` is.
   if (found.length === 0) {
-    throw new Error(`No templates under ${root}, which exists. A published @apackdev/cli ships them beside `
-      + 'bin/ and dist/; a build that dropped them scaffolds nothing.');
+    throw new Error(
+      `No templates under ${root}, which exists. A published @apackdev/cli ships them beside `
+        + 'bin/ and dist/; a build that dropped them scaffolds nothing.',
+    );
   }
   return found;
 }
@@ -99,13 +104,17 @@ export function renderTemplate(name: string, values: Record<string, string> = {}
   const body = fs.readFileSync(file, 'utf-8');
   const wanted = new Set([...body.matchAll(PLACEHOLDER)].map((match) => match[1] as string));
   const missing = [...wanted].filter((key) => !(key in values)).sort();
-  const unused = Object.keys(values).filter((key) => !wanted.has(key)).sort();
+  const unused = Object.keys(values)
+    .filter((key) => !wanted.has(key))
+    .sort();
   if (missing.length > 0 || unused.length > 0) {
-    throw new Error([
-      `Template "${name}" was rendered with the wrong values:`,
-      ...missing.map((key) => `  - __${key}__ has no value`),
-      ...unused.map((key) => `  - ${key} was passed and the template does not use it`),
-    ].join('\n'));
+    throw new Error(
+      [
+        `Template "${name}" was rendered with the wrong values:`,
+        ...missing.map((key) => `  - __${key}__ has no value`),
+        ...unused.map((key) => `  - ${key} was passed and the template does not use it`),
+      ].join('\n'),
+    );
   }
   return body.replace(PLACEHOLDER, (_, key: string) => values[key] as string);
 }

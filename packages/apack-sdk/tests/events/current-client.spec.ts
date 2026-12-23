@@ -24,17 +24,11 @@ describe('currentClient', () => {
     expect(_runDelivery({ receiver: 'default-setup/notes' }, () => currentClient())).toBeUndefined();
 
     expect(
-      _runDelivery(
-        { receiver: 'default-setup/notes', asker: { kind: 'bus', ref: 'default-setup/brain' } },
-        () => currentClient(),
-      ),
+      _runDelivery({ receiver: 'default-setup/notes', asker: { kind: 'bus', ref: 'default-setup/brain' } }, () => currentClient()),
     ).toBeUndefined();
 
     expect(
-      _runDelivery(
-        { receiver: 'default-setup/notes', asker: { kind: 'window', ref: 'default-setup/notes' } },
-        () => currentClient(),
-      ),
+      _runDelivery({ receiver: 'default-setup/notes', asker: { kind: 'window', ref: 'default-setup/notes' } }, () => currentClient()),
     ).toBeUndefined();
   });
 

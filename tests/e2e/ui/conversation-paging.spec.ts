@@ -26,57 +26,83 @@ async function prepare(app: AppDriver, page: Page, name: string) {
     await app.waitForSurface('default-setup/threads');
     await app.navigate('default-setup/threads');
     await app.send('default-setup/threads', { type: 'IMPORT_THREADS', directory });
-    await page.waitForFunction(id => {
+    await page.waitForFunction((id) => {
       const sys = (window as unknown as PagingWindow).applicationState.system;
-      const catalog = sys.read(sys.child({ ref: 'default-setup/threads' }, 'catalog'))?.data as { threadMap?: Record<string, unknown> } | undefined;
+      const catalog = sys.read(sys.child({ ref: 'default-setup/threads' }, 'catalog'))?.data as
+        | { threadMap?: Record<string, unknown> }
+        | undefined;
       return !!catalog?.threadMap?.[id];
     }, threads[1].id);
-  } finally { rmSync(directory, { recursive: true, force: true }); }
-  return threads.map(thread => thread.id);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+  return threads.map((thread) => thread.id);
 }
 
 async function open(app: AppDriver, page: Page, threadId: string, fixtureIndex = 0) {
   await app.sendEvent({ type: 'SEND_TO_SURFACE', surface: 'default-setup/threads', events: [{ type: 'OPEN_THREAD_CHAT', threadId }] });
-  await page.waitForFunction(id => {
+  await page.waitForFunction((id) => {
     const sys = (window as unknown as PagingWindow).applicationState.system;
-    const chat = sys.read(sys.child({ ref: 'default-setup/threads' }, 'activeChat'))?.data as { currentThread?: { id: string } } | undefined;
+    const chat = sys.read(sys.child({ ref: 'default-setup/threads' }, 'activeChat'))?.data as
+      | { currentThread?: { id: string } }
+      | undefined;
     return chat?.currentThread?.id === id;
   }, threadId);
   await expectRows(page, 50, 50, fixtureIndex);
   // A viewport baseline taken during the message's entrance translation is not a reading position.
   await page.evaluate(async () => {
-    await Promise.all(Array.from(document.querySelectorAll('[data-message-id]'))
-      .flatMap(row => row.getAnimations()).map(animation => animation.finished));
+    await Promise.all(
+      Array.from(document.querySelectorAll('[data-message-id]'))
+        .flatMap((row) => row.getAnimations())
+        .map((animation) => animation.finished),
+    );
   });
   await frames(page);
 }
 
 async function frames(page: Page) {
-  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 }
 
 async function expectRows(page: Page, first: number, count: number, fixtureIndex = 0) {
   // Observe readiness in the renderer instead of adding a tracing snapshot for every external poll.
-  await page.waitForFunction(({ first, count, fixtureIndex }) => {
-    const elements = Array.from(document.querySelectorAll('[data-message-id]'));
-    return elements.length === count
-      && new Set(elements.map(row => row.getAttribute('data-message-id'))).size === count
-      && elements.every((row, offset) => {
-        const text = row.querySelector('.tiptap-body')?.textContent ?? '';
-        const match = text.match(/Fixture thread (\d+) message (\d+)\./);
-        return match?.[1] === String(fixtureIndex) && Number(match[2]) === first + offset
-          && text.includes(`Rich end ${fixtureIndex}/${first + offset}.`) && row.getClientRects().length > 0;
-      });
-  }, { first, count, fixtureIndex });
+  await page.waitForFunction(
+    ({ first, count, fixtureIndex }) => {
+      const elements = Array.from(document.querySelectorAll('[data-message-id]'));
+      return (
+        elements.length === count
+        && new Set(elements.map((row) => row.getAttribute('data-message-id'))).size === count
+        && elements.every((row, offset) => {
+          const text = row.querySelector('.tiptap-body')?.textContent ?? '';
+          const match = text.match(/Fixture thread (\d+) message (\d+)\./);
+          return (
+            match?.[1] === String(fixtureIndex)
+            && Number(match[2]) === first + offset
+            && text.includes(`Rich end ${fixtureIndex}/${first + offset}.`)
+            && row.getClientRects().length > 0
+          );
+        })
+      );
+    },
+    { first, count, fixtureIndex },
+  );
 }
 
 function measureAnchor(row: Element, scrollToTop: boolean) {
   const container = row.closest<HTMLElement>('.overflow-y-auto')!;
   if (scrollToTop) container.scrollTop = 0;
   const rect = row.getBoundingClientRect();
-  return { id: row.getAttribute('data-message-id')!, top: rect.top, height: rect.height,
-    scrollTop: container.scrollTop, scrollHeight: container.scrollHeight, clientHeight: container.clientHeight,
-    containerTop: container.getBoundingClientRect().top, fonts: document.fonts.status, transform: getComputedStyle(row).transform };
+  return {
+    id: row.getAttribute('data-message-id')!,
+    top: rect.top,
+    height: rect.height,
+    scrollTop: container.scrollTop,
+    scrollHeight: container.scrollHeight,
+    clientHeight: container.clientHeight,
+    containerTop: container.getBoundingClientRect().top,
+    fonts: document.fonts.status,
+    transform: getComputedStyle(row).transform,
+  };
 }
 
 async function restoreAnchor(page: Page, anchor: ReturnType<typeof measureAnchor>, info: TestInfo) {
@@ -85,7 +111,10 @@ async function restoreAnchor(page: Page, anchor: ReturnType<typeof measureAnchor
     await frames(page);
     await expect.poll(() => row.evaluate((row, top) => Math.abs(row.getBoundingClientRect().top - top), anchor.top)).toBeLessThan(3);
   } finally {
-    await info.attach('anchor-geometry', { body: Buffer.from(JSON.stringify({ before: anchor, after: await row.evaluate(measureAnchor, false) })), contentType: 'application/json' });
+    await info.attach('anchor-geometry', {
+      body: Buffer.from(JSON.stringify({ before: anchor, after: await row.evaluate(measureAnchor, false) })),
+      contentType: 'application/json',
+    });
   }
 }
 
@@ -111,10 +140,16 @@ test.afterEach(async ({ appPage }, info) => {
     };
     const row = document.querySelector('[data-message-id]');
     const container = row?.closest<HTMLElement>('.overflow-y-auto');
-    return { thread: context.currentThread?.id, ids: context.chatMessageIds, limit: context.chatLimit,
-      pagination: context.messagePagination, focus: context.focusMessage,
-      scrollTop: container?.scrollTop, scrollHeight: container?.scrollHeight,
-      renderedIds: Array.from(document.querySelectorAll('[data-message-id]'), row => row.getAttribute('data-message-id')) };
+    return {
+      thread: context.currentThread?.id,
+      ids: context.chatMessageIds,
+      limit: context.chatLimit,
+      pagination: context.messagePagination,
+      focus: context.focusMessage,
+      scrollTop: container?.scrollTop,
+      scrollHeight: container?.scrollHeight,
+      renderedIds: Array.from(document.querySelectorAll('[data-message-id]'), (row) => row.getAttribute('data-message-id')),
+    };
   });
   await info.attach('paging-state', { body: Buffer.from(JSON.stringify(state)), contentType: 'application/json' });
 });
@@ -149,10 +184,13 @@ test('cross-thread search focus survives paging for loaded and older targets', a
   const oldestId = await rows(appPage).first().getAttribute('data-message-id');
   for (const messageId of [loadedId, oldestId]) {
     await open(app, appPage, other, 1);
-    await appPage.evaluate(({ threadId, messageId }) => {
-      const sys = (window as unknown as PagingWindow).applicationState.system;
-      sys.send(sys.child({ ref: 'default-setup/threads' }, 'activeChat'), { type: 'OPEN_MESSAGE', threadId, messageId });
-    }, { threadId: thread, messageId: messageId! });
+    await appPage.evaluate(
+      ({ threadId, messageId }) => {
+        const sys = (window as unknown as PagingWindow).applicationState.system;
+        sys.send(sys.child({ ref: 'default-setup/threads' }, 'activeChat'), { type: 'OPEN_MESSAGE', threadId, messageId });
+      },
+      { threadId: thread, messageId: messageId! },
+    );
     const target = appPage.locator(`[data-message-id="${messageId}"]`);
     await expect(target).toHaveClass(/focused/);
     await expect(target).toBeInViewport({ ratio: 1 });
@@ -163,7 +201,7 @@ test('cross-thread search focus survives paging for loaded and older targets', a
     });
     await frames(appPage);
     // Exercise paging at the focused position without scrolling the target away ourselves.
-    await target.evaluate(row => row.closest('.overflow-y-auto')!.dispatchEvent(new Event('scroll')));
+    await target.evaluate((row) => row.closest('.overflow-y-auto')!.dispatchEvent(new Event('scroll')));
     await expectRows(appPage, 0, 100);
     await frames(appPage);
     await expect(target).toBeInViewport({ ratio: 1 });

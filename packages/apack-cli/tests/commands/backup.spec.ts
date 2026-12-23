@@ -53,26 +53,39 @@ it('creates an importable backup with media and run history, and refuses overwri
     });
     const runHistory = runHistoryAt(restored.runHistory);
     try {
-      await importDatabase({ lmdb: databaseBackupStore(database), runHistory: databaseBackupStore(runHistory.database) }, out, restored.media, { log: { info: () => {}, warn: () => {} } });
+      await importDatabase(
+        { lmdb: databaseBackupStore(database), runHistory: databaseBackupStore(runHistory.database) },
+        out,
+        restored.media,
+        { log: { info: () => {}, warn: () => {} } },
+      );
       expect(engine.query('Note').ids()).toEqual(['Note-a']);
       expect(runHistory.get('RunNode-a')).toMatchObject({ id: 'RunNode-a', status: 'completed' });
       expect(fs.readFileSync(path.join(restored.media, 'asset.txt'), 'utf8')).toBe('media');
-    } finally { database.close(); runHistory.close(); }
+    } finally {
+      database.close();
+      runHistory.close();
+    }
     const running = publishRunningApp(source);
     try {
       await expect(db(['backup', '--data-dir', source, '--out', path.join(root, 'while-running')], io)).rejects.toThrow('Quit the app');
       expect(findDatabaseWriter(source)).toBeNull();
-    } finally { running(); }
+    } finally {
+      running();
+    }
     const raced = path.join(root, 'raced');
-    const racingIo = { out: vi.fn(), err: (message: string) => {
-      if (message.startsWith('Backup completed:')) {
-        fs.mkdirSync(raced);
-        fs.writeFileSync(path.join(raced, 'keep'), 'other writer');
-      }
-    } };
+    const racingIo = {
+      out: vi.fn(),
+      err: (message: string) => {
+        if (message.startsWith('Backup completed:')) {
+          fs.mkdirSync(raced);
+          fs.writeFileSync(path.join(raced, 'keep'), 'other writer');
+        }
+      },
+    };
     await expect(db(['backup', '--data-dir', source, '--out', raced], racingIo)).rejects.toThrow();
     expect(fs.readFileSync(path.join(raced, 'keep'), 'utf8')).toBe('other writer');
-    expect(fs.readdirSync(root).filter(name => name.startsWith('.apack-backup-'))).toEqual([]);
+    expect(fs.readdirSync(root).filter((name) => name.startsWith('.apack-backup-'))).toEqual([]);
     expect(findDatabaseWriter(source)).toBeNull();
     fs.renameSync(path.join(out, 'media'), path.join(out, 'lost-media'));
     await expect(db(['backup', 'verify', out], io)).rejects.toThrow('media directory is missing');
@@ -90,9 +103,15 @@ it('creates an importable backup with media and run history, and refuses overwri
     io.out.mockClear();
     await expect(db(['backup', 'verify', out, '--json'], io)).rejects.toThrow('Missing backup databases');
     expect(io.out).toHaveBeenCalledOnce();
-    expect(JSON.parse(io.out.mock.lastCall![0])).toMatchObject({ valid: false, path: out, error: expect.stringContaining('Missing backup databases') });
+    expect(JSON.parse(io.out.mock.lastCall![0])).toMatchObject({
+      valid: false,
+      path: out,
+      error: expect.stringContaining('Missing backup databases'),
+    });
     expect(findDatabaseWriter(source)).toBeNull();
     await expect(db(['backup', '--data-dir', source, '--out', out], io)).rejects.toThrow('already exists');
     await expect(db(['backup', '--data-dir', source, '--out', path.join(source, 'nested')], io)).rejects.toThrow('outside');
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

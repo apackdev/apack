@@ -80,7 +80,10 @@ export async function connectToApp(userDataDir: string, options: ConnectToAppOpt
 }
 
 /** The connection over a client already open, claiming its name first. Exported for its spec, which serves a fake API */
-export async function withClaim(api: ApiClient, { resolve, appPid }: ConnectToAppOptions): Promise<AppConnection & { close(): Promise<void> }> {
+export async function withClaim(
+  api: ApiClient,
+  { resolve, appPid }: ConnectToAppOptions,
+): Promise<AppConnection & { close(): Promise<void> }> {
   const messages: BusMessage[] = [];
   const listeners = new Set<(message: BusMessage) => void>();
   // Listening before claiming, so nothing addressed to the name can arrive unheard
@@ -95,22 +98,34 @@ export async function withClaim(api: ApiClient, { resolve, appPid }: ConnectToAp
    * The first message after this call that `match` turns into a value, and a way to stop waiting for it. `cancel`
    * rejects the wait, which is what ends `answerWhileWorking`'s watch of the app rather than leaving it running.
    */
-  const waitFor = <T>(what: string, match: (message: BusMessage) => T | undefined): { answer: Promise<T>; cancel(error: unknown): void } => {
+  const waitFor = <T>(
+    what: string,
+    match: (message: BusMessage) => T | undefined,
+  ): { answer: Promise<T>; cancel(error: unknown): void } => {
     let cancel: (error: unknown) => void = () => {};
     const heard = new Promise<T>((resolveHeard, reject) => {
       if (api.failure !== null) {
         reject(new Error(`${what}: ${api.failure}`));
         return;
       }
-      const stop = (): void => { listeners.delete(listener); stopFinished(); };
+      const stop = (): void => {
+        listeners.delete(listener);
+        stopFinished();
+      };
       const listener = (message: BusMessage): void => {
         const value = match(message);
         if (value === undefined) return;
         stop();
         resolveHeard(value);
       };
-      const stopFinished = api.onFinished((reason) => { stop(); reject(new Error(`${what}: ${reason}`)); });
-      cancel = (error) => { stop(); reject(error); };
+      const stopFinished = api.onFinished((reason) => {
+        stop();
+        reject(new Error(`${what}: ${reason}`));
+      });
+      cancel = (error) => {
+        stop();
+        reject(error);
+      };
       listeners.add(listener);
     });
     const answer = appPid === undefined ? heard : answerWhileWorking(heard, { work: fromNow(processWork(appPid)), what });
@@ -118,8 +133,13 @@ export async function withClaim(api: ApiClient, { resolve, appPid }: ConnectToAp
   };
 
   const send = (to: string, event: SystemEvent, settingsCredential: string | undefined, call?: string): Promise<void> =>
-    api.send({ to, event, sender: HOST.e2eConnection, ...(call === undefined ? {} : { call }),
-      ...(settingsCredential === undefined ? {} : { settingsCredential }) });
+    api.send({
+      to,
+      event,
+      sender: HOST.e2eConnection,
+      ...(call === undefined ? {} : { call }),
+      ...(settingsCredential === undefined ? {} : { settingsCredential }),
+    });
 
   return {
     name: HOST.e2eConnection,
@@ -129,7 +149,9 @@ export async function withClaim(api: ApiClient, { resolve, appPid }: ConnectToAp
       const to = resolve(system);
       const call = newCall();
       // Waiting before the send, so an answer that arrives before the send resolves is not missed
-      const { answer, cancel } = waitFor(`${to}, asked ${event.type},`, (message) => (message.answering === call ? message.event : undefined));
+      const { answer, cancel } = waitFor(`${to}, asked ${event.type},`, (message) =>
+        message.answering === call ? message.event : undefined,
+      );
       answer.catch(() => {});
       try {
         await send(to, event, options?.settingsCredential, call);

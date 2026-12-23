@@ -22,7 +22,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(params: Record<string, any>, services: Services) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId, deletedTurnCount } = params as {
     threadId: string;
     messageId?: string;
@@ -71,7 +71,7 @@ async function startCompacting(services: Services, claim: TurnClaim, codexThread
     autoHide: true,
     asUser: true,
     asideContext: 'Summarize from here',
-  }).messageId as EntityId;
+  }).messageId;
 
   const thinking = createThinkingWriter(services, currentMessageId);
   const writer = createStreamWriter(services, currentMessageId);
@@ -85,19 +85,24 @@ async function startCompacting(services: Services, claim: TurnClaim, codexThread
       { services, threadId, claim, codexThreadId, text: '/compact', isCompaction: true },
       { writer, toolActivity, thinking, messageId: currentMessageId },
     );
-    (services.codex as any).registerConsumer(codexThreadId, handlers);
-    await (services.codex as any).compactThread(codexThreadId);
+    services.codex.registerConsumer(codexThreadId, handlers);
+    await services.codex.compactThread(codexThreadId);
     return { success: true, compacting: true };
-  } catch (error: any) {
+  } catch (error) {
+    const failure = (error as Error)?.message;
     if (!services.codex.holdsTurn(claim)) return { success: false, reason: 'the turn was ended' };
     // The writer first: unregistering releases the consumer, whose own finalise would otherwise claim its
     // last word with an empty buffer and leave this message with no error on it. The thread too, or the consumer
     // completes the turn, and takes the error for the summary that hides every message before it
-    writer.finalize(`⚠️ Codex summarize failed — ${error?.message || 'unknown error'}.`);
+    writer.finalize(`⚠️ Codex summarize failed — ${failure || 'unknown error'}.`);
     services.codex.releaseTurn(claim);
-    try { (services.codex as any).unregisterConsumer(codexThreadId); } catch { /* ok */ }
+    try {
+      services.codex.unregisterConsumer(codexThreadId);
+    } catch {
+      /* ok */
+    }
     updateChatState(services, threadId, 'error');
     await sendWaitingMessage(services, threadId);
-    return { success: false, error: error?.message };
+    return { success: false, error: failure };
   }
 }

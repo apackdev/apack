@@ -51,7 +51,9 @@ export const OTHER_REPOSITORY_PACKAGES: ReadonlySet<string> = new Set([
 const BROKER_PLATFORM_PACKAGE = /^@apackdev\/terminal-(darwin|linux|win32)-/;
 
 /** First-party: a workspace of this repository, or the repository's root package */
-export const isFirstParty = (name: string): boolean => name === 'apack' || name.startsWith('@app/')
+export const isFirstParty = (name: string): boolean =>
+  name === 'apack'
+  || name.startsWith('@app/')
   || (name.startsWith('@apackdev/') && !OTHER_REPOSITORY_PACKAGES.has(name) && !BROKER_PLATFORM_PACKAGE.test(name));
 
 /** The nearest `package.json` naming a package at or above `dir`, or `undefined` past the filesystem's root */
@@ -128,7 +130,7 @@ export function rollupBundledPackages(
   return {
     name: 'apack:bundled-packages',
     generateBundle(_options, bundle) {
-      const ids = Object.values(bundle).flatMap((output) => (output.type === 'chunk' ? output.moduleIds ?? [] : []));
+      const ids = Object.values(bundle).flatMap((output) => (output.type === 'chunk' ? (output.moduleIds ?? []) : []));
       record(bundledPackages(ids, options.fromDir, options.named));
     },
   };
@@ -160,7 +162,8 @@ export function esbuildBundledPackages(
         if (!result.metafile) return;
         // An input is a path relative to the working directory, or `namespace:path` for one no file holds; a
         // namespace is longer than a Windows drive letter
-        const files = Object.keys(result.metafile.inputs).filter((input) => !/^[a-z][a-z-]+:/i.test(input))
+        const files = Object.keys(result.metafile.inputs)
+          .filter((input) => !/^[a-z][a-z-]+:/i.test(input))
           .map((input) => path.resolve(workingDir, input));
         record(bundledPackages(files, options.fromDir, ['esbuild', ...(options.named ?? [])]));
       });

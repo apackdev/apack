@@ -41,7 +41,9 @@ describe('secret rules', () => {
   it('names the fix when a provider has no key, or none selected', () => {
     expect(() => _secretRules.selectedFor([], 'openai')).toThrow('No OpenAI key: add one in Settings → Secrets');
     const unselected = _secretRules.remove(add(add(add([], 'a', 'openai', 'Work'), 'b', 'openai', 'Personal'), 'c', 'openai', 'Team'), 'a');
-    expect(() => _secretRules.selectedFor(unselected, 'openai')).toThrow('No OpenAI key selected (Personal, Team): choose one in Settings → Secrets');
+    expect(() => _secretRules.selectedFor(unselected, 'openai')).toThrow(
+      'No OpenAI key selected (Personal, Team): choose one in Settings → Secrets',
+    );
     expect(_secretRules.selectedFor(_secretRules.select(unselected, 'c', 3), 'openai').id).toBe('c');
   });
 

@@ -33,9 +33,10 @@ const tempTree = (content: string): { root: string; unit: BuildUnit; stamp: stri
   fs.writeFileSync(path.join(root, 'in', 'nested', 'a.ts'), content);
   return { root, unit: { inputs: [path.join(root, 'in')], outputs: [], excludes: [] }, stamp: path.join(root, 'stamp.json') };
 };
-const rewrite = (root: string, content: string): void =>
-  fs.writeFileSync(path.join(root, 'in', 'nested', 'a.ts'), content);
-afterEach(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
+const rewrite = (root: string, content: string): void => fs.writeFileSync(path.join(root, 'in', 'nested', 'a.ts'), content);
+afterEach(() => {
+  for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
 
 describe('a shared reading forgets what a step writes', () => {
   /**
@@ -45,8 +46,7 @@ describe('a shared reading forgets what a step writes', () => {
   const recorded = async (content: string) => {
     const tree = tempTree(content);
     await stampedRun('probe', tree.unit, tree.stamp, () => {});
-    expect(unitStaleReason(tree.unit, tree.stamp), 'the stamp does not match the tree it was taken over')
-      .toBeNull();
+    expect(unitStaleReason(tree.unit, tree.stamp), 'the stamp does not match the tree it was taken over').toBeNull();
     return tree;
   };
 
@@ -82,8 +82,7 @@ describe('a shared reading forgets what a step writes', () => {
     rewrite(root, 'second');
 
     sweep.forget([root]);
-    expect(sweep.staleReason(unit, stamp), 'a file two levels down survived a forget of the root')
-      .toBe(INPUTS_CHANGED);
+    expect(sweep.staleReason(unit, stamp), 'a file two levels down survived a forget of the root').toBe(INPUTS_CHANGED);
   });
 
   // A path the sweep never read is not one it has to forget

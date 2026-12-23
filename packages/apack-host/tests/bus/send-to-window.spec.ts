@@ -28,7 +28,9 @@ let stop: () => void;
 
 beforeEach(() => {
   sent = [];
-  stop = testRootEvents.onSurfaceSend((message) => { sent.push(message); });
+  stop = testRootEvents.onSurfaceSend((message) => {
+    sent.push(message);
+  });
 });
 afterEach(() => stop());
 
@@ -49,7 +51,10 @@ describe('a system serving one window', () => {
       untypedBroadcast(MEMOS, { type: 'MEMO_ADDED' });
     });
 
-    expect(sent.map(({ client }) => client), 'absent means every connection').toEqual([undefined]);
+    expect(
+      sent.map(({ client }) => client),
+      'absent means every connection',
+    ).toEqual([undefined]);
   });
 
   // It is a send like any other, so it still says who made it — the window can answer it
@@ -128,16 +133,19 @@ describe('after the delivery has ended', () => {
  */
 describe('given no connection', () => {
   it('refuses rather than reaching every window', () => {
-    expect(() => deliverAs(FROM_A_WINDOW, { type: 'ASKED' }, () => {
-      untypedSendToWindow(undefined as unknown as string, MEMOS, { type: 'MEMO_ADDED' });
-    })).toThrow(/was given no connection/);
+    expect(() =>
+      deliverAs(FROM_A_WINDOW, { type: 'ASKED' }, () => {
+        untypedSendToWindow(undefined as unknown as string, MEMOS, { type: 'MEMO_ADDED' });
+      }),
+    ).toThrow(/was given no connection/);
 
     expect(sent, 'and nothing was sent in its place').toEqual([]);
   });
 
   // The error names where a handler gets one, and the verb that does reach every window
   it('says where a connection comes from and what to use instead', () => {
-    expect(() => untypedSendToWindow('', MEMOS, { type: 'MEMO_ADDED' }))
-      .toThrow(/handed the one it is serving as `client`[\s\S]*broadcast/);
+    expect(() => untypedSendToWindow('', MEMOS, { type: 'MEMO_ADDED' })).toThrow(
+      /handed the one it is serving as `client`[\s\S]*broadcast/,
+    );
   });
 });

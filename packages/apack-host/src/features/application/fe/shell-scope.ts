@@ -51,7 +51,9 @@ export interface ShellRuntimeBridge {
 type AcceptedSurfaces = Read<Pick<ShellContext, 'surfaceIds' | 'acceptedPackRuntimes'>>;
 
 /** Whether a pack frontend may still add surfaces: the loaded packs not read yet, or a load running or queued */
-export function packFrontendsPending(context: Readonly<Pick<ShellContext, 'loadedPacksRead' | 'packLoadRunning' | 'packLoadQueued'>>): boolean {
+export function packFrontendsPending(
+  context: Readonly<Pick<ShellContext, 'loadedPacksRead' | 'packLoadRunning' | 'packLoadQueued'>>,
+): boolean {
   return !context.loadedPacksRead || context.packLoadRunning || context.packLoadQueued;
 }
 
@@ -94,24 +96,34 @@ export function createShellScope(options: ShellOptions, runtime: ShellRuntimeBri
    * Opening and sending are each refused at once or after waiting for pack frontends, and this writes every one of
    * those, so the wording can't differ by which branch the app happened to take.
    */
-  const refuse = ({ tell, child }: Pick<ShellHandlerScope, 'tell' | 'child'>, request: SurfaceRequest, why = unavailable(request.surface)): void => {
+  const refuse = (
+    { tell, child }: Pick<ShellHandlerScope, 'tell' | 'child'>,
+    request: SurfaceRequest,
+    why = unavailable(request.surface),
+  ): void => {
     const { surface, select, sender, entityToken, answering } = request;
     const notLoaded = `The surface "${surface}" could not be loaded.`;
     const suffix = senderSuffix(sender);
     if (entityToken) {
       tell(child('entityOpening'), { type: 'REFUSED', token: entityToken, detail: why ?? notLoaded });
     } else if (answering) {
-      tell({ peer: 'shellNotify' }, {
-        type: 'WARN',
-        args: [`[shell] Dropped an answer for "${surface}": no surface is registered there${suffix && `, answering${suffix}`}`],
-      });
+      tell(
+        { peer: 'shellNotify' },
+        {
+          type: 'WARN',
+          args: [`[shell] Dropped an answer for "${surface}": no surface is registered there${suffix && `, answering${suffix}`}`],
+        },
+      );
     } else {
       const detail = why ?? (selectSurfaceDeclaration(catalog, surface) ? notLoaded : `No surface is declared at "${surface}".`);
-      tell({ peer: 'shellNotify' }, {
-        type: 'ERROR',
-        title: `Couldn't ${select ? 'open' : 'reach'} ${surface}`,
-        detail: `${detail}${suffix && ` Sent${suffix}.`}`,
-      });
+      tell(
+        { peer: 'shellNotify' },
+        {
+          type: 'ERROR',
+          title: `Couldn't ${select ? 'open' : 'reach'} ${surface}`,
+          detail: `${detail}${suffix && ` Sent${suffix}.`}`,
+        },
+      );
     }
   };
 

@@ -59,11 +59,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch, nextTick, inject, onMounted, onBeforeUnmount } from 'vue'
-import { EXTRA_BLOCK_ITEMS_KEY, type BlockItem } from '@apackdev/sdk/fe'
-import type { Editor } from '@tiptap/vue-3'
-import { useBlockHandle } from './composables/useBlockHandle.ts'
-import { usePopupKeys } from '../../composables/internal/usePopupKeys.ts'
+import { ref, reactive, computed, watch, nextTick, inject, onMounted, onBeforeUnmount } from 'vue';
+import { EXTRA_BLOCK_ITEMS_KEY, type BlockItem } from '@apackdev/sdk/fe';
+import type { Editor } from '@tiptap/vue-3';
+import type { EditorEvents } from '@tiptap/core';
+import { useBlockHandle } from './composables/useBlockHandle.ts';
+import { usePopupKeys } from '../../composables/usePopupKeys.ts';
 import {
   Plus,
   GripVertical,
@@ -78,15 +79,21 @@ import {
   Minus,
   ChevronDown,
   Hash,
-} from 'lucide-vue-next'
+} from 'lucide-vue-next';
 
-const props = defineProps<{ editor: Editor }>()
+const props = defineProps<{ editor: Editor }>();
 
-const open = ref(false)
-const dropdownRef = ref<HTMLElement | null>(null)
-usePopupKeys({ isOpen: () => open.value, close: () => { open.value = false }, menu: () => dropdownRef.value })
-const plusBtnRef = ref<HTMLElement | null>(null)
-const dropdownStyle = reactive({ top: '0px', left: '0px' })
+const open = ref(false);
+const dropdownRef = ref<HTMLElement | null>(null);
+usePopupKeys({
+  isOpen: () => open.value,
+  close: () => {
+    open.value = false;
+  },
+  menu: () => dropdownRef.value,
+});
+const plusBtnRef = ref<HTMLElement | null>(null);
+const dropdownStyle = reactive({ top: '0px', left: '0px' });
 
 const {
   buttonVisible,
@@ -102,101 +109,112 @@ const {
   pointAtSelection,
   moveBlock,
   mount,
-} = useBlockHandle(() => props.editor)
+} = useBlockHandle(() => props.editor);
 
 function onPlusClick() {
-  if (open.value) { open.value = false; return }
-  if (!hoveredBlockEl.value) return
+  if (open.value) {
+    open.value = false;
+    return;
+  }
+  if (!hoveredBlockEl.value) return;
 
-  const editor = props.editor
-  const pos = editor.view.posAtDOM(hoveredBlockEl.value, 0)
-  const $pos = editor.state.doc.resolve(pos)
-  const node = $pos.nodeAfter
+  const editor = props.editor;
+  const pos = editor.view.posAtDOM(hoveredBlockEl.value, 0);
+  const $pos = editor.state.doc.resolve(pos);
+  const node = $pos.nodeAfter;
 
   if (!node?.isAtom && !$pos.parent.textContent.trim()) {
-    editor.chain().focus().setTextSelection(pos).run()
-    open.value = true
-    return
+    editor.chain().focus().setTextSelection(pos).run();
+    open.value = true;
+    return;
   }
 
-  const insertPos = node?.isAtom ? pos + node.nodeSize : $pos.end($pos.depth) + 1
-  editor.chain().focus().insertContentAt(insertPos, { type: 'paragraph' }).run()
+  const insertPos = node?.isAtom ? pos + node.nodeSize : $pos.end($pos.depth) + 1;
+  editor.chain().focus().insertContentAt(insertPos, { type: 'paragraph' }).run();
   nextTick(() => {
-    const editorDom = editor.view.dom as HTMLElement
-    const block = resolveBlock(editor.view.domAtPos(editor.state.selection.from).node, editorDom)
+    const editorDom = editor.view.dom as HTMLElement;
+    const block = resolveBlock(editor.view.domAtPos(editor.state.selection.from).node, editorDom);
     if (block) {
-      hoveredBlockEl.value = block
-      updateButtonPosition(block)
+      hoveredBlockEl.value = block;
+      updateButtonPosition(block);
     }
-    open.value = true
-  })
+    open.value = true;
+  });
 }
 
 watch(open, async (isOpen) => {
   if (isOpen && plusBtnRef.value) {
-    await nextTick()
-    const rect = plusBtnRef.value.getBoundingClientRect()
-    dropdownStyle.top = `${rect.bottom + 4}px`
-    dropdownStyle.left = `${rect.left}px`
+    await nextTick();
+    const rect = plusBtnRef.value.getBoundingClientRect();
+    dropdownStyle.top = `${rect.bottom + 4}px`;
+    dropdownStyle.left = `${rect.left}px`;
   }
-  if (!isOpen) buttonVisible.value = false
-})
+  if (!isOpen) buttonVisible.value = false;
+});
 
-const extraItems = inject(EXTRA_BLOCK_ITEMS_KEY, [])
+const extraItems = inject(EXTRA_BLOCK_ITEMS_KEY, []);
 
 const blockItems: BlockItem[] = [
-  { label: 'Reference', icon: Hash, command: e => e.chain().focus().command(({ tr, dispatch }) => {
-  if (dispatch) tr.insertText('#')
-  return true
-}).run() },
-  { label: 'Heading 1', icon: Heading1, command: e => e.chain().focus().toggleHeading({ level: 1 }).run() },
-  { label: 'Heading 2', icon: Heading2, command: e => e.chain().focus().toggleHeading({ level: 2 }).run() },
-  { label: 'Heading 3', icon: Heading3, command: e => e.chain().focus().toggleHeading({ level: 3 }).run() },
-  { label: 'Bulleted List', icon: List, command: e => e.chain().focus().toggleBulletList().run() },
-  { label: 'Numbered List', icon: ListOrdered, command: e => e.chain().focus().toggleOrderedList().run() },
-  { label: 'Checklist', icon: ListChecks, command: e => e.chain().focus().toggleTaskList().run() },
-  { label: 'Quote', icon: Quote, command: e => e.chain().focus().toggleBlockquote().run() },
-  { label: 'Code Block', icon: CodeSquare, command: e => e.chain().focus().toggleCodeBlock().run() },
-  { label: 'Horizontal Line', icon: Minus, command: e => e.chain().focus().setHorizontalRule().run() },
-  { label: 'Details', icon: ChevronDown, command: e => e.chain().focus().setDetails().run() },
-]
+  {
+    label: 'Reference',
+    icon: Hash,
+    command: (e) =>
+      e
+        .chain()
+        .focus()
+        .command(({ tr, dispatch }) => {
+          if (dispatch) tr.insertText('#');
+          return true;
+        })
+        .run(),
+  },
+  { label: 'Heading 1', icon: Heading1, command: (e) => e.chain().focus().toggleHeading({ level: 1 }).run() },
+  { label: 'Heading 2', icon: Heading2, command: (e) => e.chain().focus().toggleHeading({ level: 2 }).run() },
+  { label: 'Heading 3', icon: Heading3, command: (e) => e.chain().focus().toggleHeading({ level: 3 }).run() },
+  { label: 'Bulleted List', icon: List, command: (e) => e.chain().focus().toggleBulletList().run() },
+  { label: 'Numbered List', icon: ListOrdered, command: (e) => e.chain().focus().toggleOrderedList().run() },
+  { label: 'Checklist', icon: ListChecks, command: (e) => e.chain().focus().toggleTaskList().run() },
+  { label: 'Quote', icon: Quote, command: (e) => e.chain().focus().toggleBlockquote().run() },
+  { label: 'Code Block', icon: CodeSquare, command: (e) => e.chain().focus().toggleCodeBlock().run() },
+  { label: 'Horizontal Line', icon: Minus, command: (e) => e.chain().focus().setHorizontalRule().run() },
+  { label: 'Details', icon: ChevronDown, command: (e) => e.chain().focus().setDetails().run() },
+];
 
-const allItems = computed(() => [...extraItems, ...blockItems])
+const allItems = computed(() => [...extraItems, ...blockItems]);
 
 function runCommand(command: (e: Editor) => void) {
   if (hoveredBlockEl.value) {
-    const pos = props.editor.view.posAtDOM(hoveredBlockEl.value, 0)
-    props.editor.chain().focus().setTextSelection(pos).run()
+    const pos = props.editor.view.posAtDOM(hoveredBlockEl.value, 0);
+    props.editor.chain().focus().setTextSelection(pos).run();
   }
-  command(props.editor)
-  open.value = false
+  command(props.editor);
+  open.value = false;
 }
 
 function onClickOutside(event: MouseEvent) {
   if (open.value && dropdownRef.value && !dropdownRef.value.contains(event.target as Node)) {
-    open.value = false
+    open.value = false;
   }
 }
 
-
-function onTransaction({ transaction }: { transaction: any }) {
+function onTransaction({ transaction }: EditorEvents['transaction']) {
   if (transaction.docChanged) {
-    open.value = false
-    buttonVisible.value = false
+    open.value = false;
+    buttonVisible.value = false;
   }
 }
 
-let unmountHandle: (() => void) | null = null
+let unmountHandle: (() => void) | null = null;
 
 onMounted(() => {
-  unmountHandle = mount(() => open.value)
-  document.addEventListener('click', onClickOutside)
-  props.editor.on('transaction', onTransaction)
-})
+  unmountHandle = mount(() => open.value);
+  document.addEventListener('click', onClickOutside);
+  props.editor.on('transaction', onTransaction);
+});
 
 onBeforeUnmount(() => {
-  unmountHandle?.()
-  document.removeEventListener('click', onClickOutside)
-  props.editor.off('transaction', onTransaction)
-})
+  unmountHandle?.();
+  document.removeEventListener('click', onClickOutside);
+  props.editor.off('transaction', onTransaction);
+});
 </script>

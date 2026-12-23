@@ -30,8 +30,8 @@ let bound: Ears | undefined;
 
 /** The error an engine use with none bound throws */
 export const NO_ENGINE_BOUND =
-  'No EARS engine is bound: the app binds its engine when it starts (bindHost from @apackdev/sdk/runtime), ' +
-  'unit tests with startTestRuntime() from @apackdev/sdk/testing, and tooling with _bindEars(engine)';
+  'No EARS engine is bound: the app binds its engine when it starts (bindHost from @apackdev/sdk/runtime), '
+  + 'unit tests with startTestRuntime() from @apackdev/sdk/testing, and tooling with _bindEars(engine)';
 
 /**
  * Makes `engine` the one this process's engine operations act on, or none with `undefined`; returns the one it
@@ -71,27 +71,18 @@ const onBound = <K extends keyof Ears>(name: K) =>
  * The unchecked query entry points on the bound engine: `untypedQuery(type)`, `.ids(ids)`, `.all()`, which reach no
  * entity in the trash, `.withTrashed` reaching those too, and `.trashed` only those
  */
-export const untypedQuery: Query = Object.assign(
-  ((start: unknown) => boundEars().query(start as never)) as unknown as Query,
-  {
-    ids: ((ids) => boundEars().query.ids(ids)) as Query['ids'],
-    all: (() => boundEars().query.all()) as Query['all'],
-    withTrashed: Object.assign(
-      ((start: unknown) => boundEars().query.withTrashed(start as never)) as unknown as Query['withTrashed'],
-      {
-        ids: ((ids) => boundEars().query.withTrashed.ids(ids)) as Query['ids'],
-        all: (() => boundEars().query.withTrashed.all()) as Query['all'],
-      },
-    ),
-    trashed: Object.assign(
-      ((start: unknown) => boundEars().query.trashed(start as never)) as unknown as Query['trashed'],
-      {
-        ids: ((ids) => boundEars().query.trashed.ids(ids)) as Query['ids'],
-        all: (() => boundEars().query.trashed.all()) as Query['all'],
-      },
-    ),
-  },
-);
+export const untypedQuery: Query = Object.assign(((start: unknown) => boundEars().query(start as never)) as unknown as Query, {
+  ids: ((ids) => boundEars().query.ids(ids)) as Query['ids'],
+  all: (() => boundEars().query.all()) as Query['all'],
+  withTrashed: Object.assign(((start: unknown) => boundEars().query.withTrashed(start as never)) as unknown as Query['withTrashed'], {
+    ids: ((ids) => boundEars().query.withTrashed.ids(ids)) as Query['ids'],
+    all: (() => boundEars().query.withTrashed.all()) as Query['all'],
+  }),
+  trashed: Object.assign(((start: unknown) => boundEars().query.trashed(start as never)) as unknown as Query['trashed'], {
+    ids: ((ids) => boundEars().query.trashed.ids(ids)) as Query['ids'],
+    all: (() => boundEars().query.trashed.all()) as Query['all'],
+  }),
+});
 /** `create` on the bound engine, unchecked against any pack's shapes */
 export const untypedCreate: Create = onBound('create');
 /** `upsert` on the bound engine, unchecked against any pack's shapes */

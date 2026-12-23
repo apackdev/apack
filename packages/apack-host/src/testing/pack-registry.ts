@@ -9,15 +9,19 @@ export function createNativePackTestRegistry(options?: PackRegistryOptions): Ret
     registerPack: ((registration, origin) => {
       if (origin) return registry.registerPack(registration, origin);
       const before = registry.catalog.getSnapshot().native;
-      const version = before.find(pack => pack.id === registration.id)?.version;
+      const version = before.find((pack) => pack.id === registration.id)?.version;
       const declaration = nativePackDeclarationFixture(registration, version === undefined ? {} : { version });
-      registry.catalog.setNative([...before.filter(pack => pack.id !== declaration.id), declaration]);
-      try { registry.registerPack(registration); }
-      catch (error) { registry.catalog.setNative(before); throw error; }
+      registry.catalog.setNative([...before.filter((pack) => pack.id !== declaration.id), declaration]);
+      try {
+        registry.registerPack(registration);
+      } catch (error) {
+        registry.catalog.setNative(before);
+        throw error;
+      }
     }) satisfies typeof registry.registerPack,
     unregisterPack: ((id) => {
       registry.unregisterPack(id);
-      registry.catalog.setNative(registry.catalog.getSnapshot().native.filter(pack => pack.id !== id));
+      registry.catalog.setNative(registry.catalog.getSnapshot().native.filter((pack) => pack.id !== id));
     }) satisfies typeof registry.unregisterPack,
   };
 }

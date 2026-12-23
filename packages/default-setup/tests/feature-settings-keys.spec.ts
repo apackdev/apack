@@ -18,24 +18,33 @@ describe('feature settings identities', () => {
   });
 
   it('refuses malformed or unavailable raw targets without writing', () => {
-    expect(() => services.settings.get({ kind: 'feature', featureRef: 'threads' as `${string}/${string}` }))
-      .toThrow('settings target');
-    expect(() => services.settings.get({ kind: 'feature', featureRef: 'default-setup/thread' }))
-      .toThrow('settings definition is unavailable');
-    expect(() => services.settings.set({ kind: 'feature', featureRef: 'threads' as `${string}/${string}` }, ['sort'], 'oldest'))
-      .toThrow('settings target');
+    expect(() => services.settings.get({ kind: 'feature', featureRef: 'threads' as `${string}/${string}` })).toThrow('settings target');
+    expect(() => services.settings.get({ kind: 'feature', featureRef: 'default-setup/thread' })).toThrow(
+      'settings definition is unavailable',
+    );
+    expect(() => services.settings.set({ kind: 'feature', featureRef: 'threads' as `${string}/${string}` }, ['sort'], 'oldest')).toThrow(
+      'settings target',
+    );
     expect(stored()).toBeUndefined();
   });
 
   it('refuses a client update with an unqualified feature identity', async () => {
     const app = await startApp({ systems: ['host/settings'] });
     await app.connect();
-    const call = await app.send('host/settings', {
-      type: 'UPDATE_SETTINGS', target: { kind: 'feature', featureRef: 'threads' }, path: ['sort'], value: 'oldest',
-    }, { settingsAccess: { kind: 'host', service: getTestSettings() }, sender: 'host/settings', client: 'c-window' });
+    const call = await app.send(
+      'host/settings',
+      {
+        type: 'UPDATE_SETTINGS',
+        target: { kind: 'feature', featureRef: 'threads' },
+        path: ['sort'],
+        value: 'oldest',
+      },
+      { settingsAccess: { kind: 'host', service: getTestSettings() }, sender: 'host/settings', client: 'c-window' },
+    );
 
-    expect(await app.nextEmit('host/settings', 'ASK_FAILED', { answering: call }))
-      .toMatchObject({ failure: { kind: 'refused', problems: [expect.stringContaining('settings target')] } });
+    expect(await app.nextEmit('host/settings', 'ASK_FAILED', { answering: call })).toMatchObject({
+      failure: { kind: 'refused', problems: [expect.stringContaining('settings target')] },
+    });
     expect(takeSystemErrors()).toEqual([]);
     expect(stored()).toBeUndefined();
   });

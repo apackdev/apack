@@ -71,7 +71,9 @@ function forGolden(step: Step, withNotes: boolean) {
         // triggers is the applier's, tested once in @apackdev/sdk's applier.spec.ts.
         if (alias.startsWith('Action:') || alias.startsWith('Prompt:')) {
           const { actionFn, templateFn, contentHash, ...stable } = row;
-          void actionFn; void templateFn; void contentHash;
+          void actionFn;
+          void templateFn;
+          void contentHash;
           return [alias, stable];
         }
         if (!alias.startsWith('Note:')) return [alias, row];
@@ -84,16 +86,19 @@ function forGolden(step: Step, withNotes: boolean) {
     rows,
     relations: withNotes ? step.snapshot.relations : step.snapshot.relations.filter((r) => !isNote(r)),
     media: step.snapshot.media,
-    counts: Object.fromEntries(Object.entries(step.counts).filter(([key]) => key !== 'notes').sort(([a], [b]) => a.localeCompare(b))),
+    counts: Object.fromEntries(
+      Object.entries(step.counts)
+        .filter(([key]) => key !== 'notes')
+        .sort(([a], [b]) => a.localeCompare(b)),
+    ),
   };
 }
 
 function checkGolden(scenario: string, steps: Step[]) {
   const file = path.join(GOLDEN_DIR, `${scenario.replace(/\//g, '__')}.json`);
-  const actual = Object.fromEntries(steps.map((step) => [
-    step.name,
-    forGolden(step, !NOTES_INTENDED_DIFFERENCES.has(`${scenario}/${step.name}`)),
-  ]));
+  const actual = Object.fromEntries(
+    steps.map((step) => [step.name, forGolden(step, !NOTES_INTENDED_DIFFERENCES.has(`${scenario}/${step.name}`))]),
+  );
   if (UPDATE) {
     fs.mkdirSync(GOLDEN_DIR, { recursive: true });
     fs.writeFileSync(file, `${JSON.stringify(actual, null, 2)}\n`);
@@ -103,13 +108,22 @@ function checkGolden(scenario: string, steps: Step[]) {
   const golden = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, ReturnType<typeof forGolden>>;
   // The message, not just the diff: a failure here is read without the file header above it, and the object
   // diff on tens of thousands of lines does not say what to do about it.
-  expect(actual, `the ${scenario} golden moved. If that is the change you meant, re-record it deliberately —\n`
-    + '  npm run content-parity:update -w @app/default-setup\n'
-    + 'then read the git diff to confirm. See CLAUDE.md in this folder; never hand-edit a golden.').toEqual(golden);
+  expect(
+    actual,
+    `the ${scenario} golden moved. If that is the change you meant, re-record it deliberately —\n`
+      + '  npm run content-parity:update -w @app/default-setup\n'
+      + 'then read the git diff to confirm. See CLAUDE.md in this folder; never hand-edit a golden.',
+  ).toEqual(golden);
 }
 
 async function run(
-  plan: Array<{ name: string; sources: 'v1' | 'v2' | 'default-setup'; mode?: ImportMode; include?: Record<string, ContentSelection>; before?: () => void }>,
+  plan: Array<{
+    name: string;
+    sources: 'v1' | 'v2' | 'default-setup';
+    mode?: ImportMode;
+    include?: Record<string, ContentSelection>;
+    before?: () => void;
+  }>,
 ): Promise<Step[]> {
   resetDatabase();
   const steps: Step[] = [];
@@ -149,7 +163,7 @@ const MODES: Array<ImportMode | undefined> = [undefined, 'replace-on-collision',
 
 describe('content parity (golden snapshots)', () => {
   it.each(MODES.map((mode) => [mode ?? 'default']))('fresh, unchanged and changed re-applies in mode %s', async (label) => {
-    const mode = label === 'default' ? undefined : label as ImportMode;
+    const mode = label === 'default' ? undefined : (label as ImportMode);
     // The old notes applier throws when it wipes nested notes (deleting a parent already deleted its
     // children), so wipe re-applies leave notes out here; notes-change-tracking.spec.ts covers wiping them.
     const include = mode === 'wipe-and-replace' ? { notes: new Set<string>() } : undefined;

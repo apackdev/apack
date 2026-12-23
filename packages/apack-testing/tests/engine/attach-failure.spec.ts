@@ -16,14 +16,20 @@ describe('a step that fails after the attach', () => {
    */
   it('closes what was already open in reverse order', async () => {
     const order: string[] = [];
-    const closeFirst = vi.fn(() => { order.push('first'); });
-    const closeSecond = vi.fn(() => { order.push('second'); });
+    const closeFirst = vi.fn(() => {
+      order.push('first');
+    });
+    const closeSecond = vi.fn(() => {
+      order.push('second');
+    });
 
-    await expect(_attachRollback(async (deferClose) => {
-      deferClose(closeFirst);
-      deferClose(closeSecond);
-      throw new Error('refused');
-    })).rejects.toThrow('refused');
+    await expect(
+      _attachRollback(async (deferClose) => {
+        deferClose(closeFirst);
+        deferClose(closeSecond);
+        throw new Error('refused');
+      }),
+    ).rejects.toThrow('refused');
 
     expect(closeFirst).toHaveBeenCalledOnce();
     expect(closeSecond).toHaveBeenCalledOnce();
@@ -33,10 +39,12 @@ describe('a step that fails after the attach', () => {
   it('leaves it open when the work succeeds', async () => {
     const close = vi.fn();
 
-    expect(await _attachRollback(async (deferClose) => {
-      deferClose(close);
-      return 'the session';
-    })).toBe('the session');
+    expect(
+      await _attachRollback(async (deferClose) => {
+        deferClose(close);
+        return 'the session';
+      }),
+    ).toBe('the session');
 
     expect(close).not.toHaveBeenCalled();
   });
@@ -49,12 +57,16 @@ describe('a step that fails after the attach', () => {
    * about closing in place of the refusal this function exists to deliver.
    */
   it('reports what failed rather than what the cleanup did', async () => {
-    const close = vi.fn(() => { throw new Error('and the close threw too'); });
+    const close = vi.fn(() => {
+      throw new Error('and the close threw too');
+    });
 
-    await expect(_attachRollback(async (deferClose) => {
-      deferClose(close);
-      throw new Error('the claim was refused');
-    })).rejects.toThrow('the claim was refused');
+    await expect(
+      _attachRollback(async (deferClose) => {
+        deferClose(close);
+        throw new Error('the claim was refused');
+      }),
+    ).rejects.toThrow('the claim was refused');
     expect(close, 'and it still tried to close').toHaveBeenCalled();
   });
 });
@@ -66,7 +78,9 @@ describe('claiming host/drive', () => {
    */
   it('waits out a holder that lets go', async () => {
     let refusals = 2;
-    const claim = vi.fn(async () => { if (refusals-- > 0) throw conflict(); });
+    const claim = vi.fn(async () => {
+      if (refusals-- > 0) throw conflict();
+    });
 
     await _claimDrive({ claim }, 5_000);
 
@@ -75,7 +89,9 @@ describe('claiming host/drive', () => {
 
   /** A claim still held after the window is a driver genuinely running, and the refusal is the answer. */
   it('gives up with the refusal once the window has passed', async () => {
-    const claim = vi.fn(async () => { throw conflict(); });
+    const claim = vi.fn(async () => {
+      throw conflict();
+    });
 
     await expect(_claimDrive({ claim }, 250)).rejects.toThrow(/already claimed/);
 
@@ -87,7 +103,9 @@ describe('claiming host/drive', () => {
    * real failure, and retrying one for ten seconds turns a wrong token into a timeout.
    */
   it('does not retry a failure that is not a conflict', async () => {
-    const claim = vi.fn(async () => { throw new Error('the socket is gone'); });
+    const claim = vi.fn(async () => {
+      throw new Error('the socket is gone');
+    });
 
     await expect(_claimDrive({ claim }, 5_000)).rejects.toThrow('the socket is gone');
 

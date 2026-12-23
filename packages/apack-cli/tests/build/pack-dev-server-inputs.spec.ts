@@ -8,7 +8,7 @@ import { readPackDevServerInputs } from '../../src/build/fe-bundler.ts';
 const roots: string[] = [];
 afterEach(() => {
   vi.unstubAllEnvs();
-  roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true }));
+  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
 });
 
 function packDirectory(): string {

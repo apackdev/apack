@@ -33,7 +33,8 @@ const FIXTURES = {
 
   'unresolved-contract.ts': "import type { Theirs } from '@not/installed';\nexport type Contract = Theirs;\n",
   'unresolved-inbox.ts': "import type { Theirs } from '@not/installed';\nexport type Contract = { state: {}; inbox: Theirs };\n",
-  'unresolved-audience.ts': "import type { Theirs } from '@not/installed';\nexport type Contract = { state: {}; inbox: { public: Theirs } };\n",
+  'unresolved-audience.ts':
+    "import type { Theirs } from '@not/installed';\nexport type Contract = { state: {}; inbox: { public: Theirs } };\n",
   'resolves.ts': "export type Contract = { state: {}; inbox: { public: { type: 'A' } } };\n",
   // The collapse a hop away: the contract's own text is fine and the module it names is the one that cannot resolve
   'hopped.ts': "import type { Ev } from './hop.ts';\nexport type Contract = { state: {}; inbox: { public: Ev } };\n",
@@ -41,8 +42,10 @@ const FIXTURES = {
   // An event union that comes from the pack's own generated code: the one cause the advice cannot name
   'generated-inbox.ts': "import type { I } from '#generated/types.ts';\nexport type Contract = { state: {}; inbox: { pack: I } };\n",
   // The same collapse in the two positions no reader reads
-  'collapsed-state.ts': "import type { Category } from './__generated__/types.ts';\nexport type Contract = { state: Category; inbox: { public: { type: 'A' } } };\n",
-  'collapsed-payload.ts': "import type { Category } from './__generated__/types.ts';\nexport type Contract = { state: {}; inbox: { public: { type: 'A'; category: Category } } };\n",
+  'collapsed-state.ts':
+    "import type { Category } from './__generated__/types.ts';\nexport type Contract = { state: Category; inbox: { public: { type: 'A' } } };\n",
+  'collapsed-payload.ts':
+    "import type { Category } from './__generated__/types.ts';\nexport type Contract = { state: {}; inbox: { public: { type: 'A'; category: Category } } };\n",
   'alias.ts': "export type Contract = { state: { ready: boolean }; inbox: { public: { type: 'NOTE.OPEN'; noteId: string } } };\n",
   'interface.ts': "export interface Contract { state: { ready: boolean }; inbox: { public: { type: 'NOTE.OPEN'; noteId: string } } }\n",
   're-export.ts': "export type { Contract } from './re-exported.ts';\n",
@@ -62,7 +65,10 @@ let read: ModuleExports;
 beforeAll(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-declared-type-'));
   for (const [name, source] of Object.entries(FIXTURES)) fs.writeFileSync(path.join(root, name), source);
-  read = createModuleExports(root, Object.keys(FIXTURES).map((name) => path.join(root, name)));
+  read = createModuleExports(
+    root,
+    Object.keys(FIXTURES).map((name) => path.join(root, name)),
+  );
 });
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -118,9 +124,10 @@ describe('a contract whose type did not resolve', () => {
    * The fixture declares no `imports` map, which is beside the point: the clause is about the spelling a contract
    * used, and the module it names is absent either way.
    */
-  it('names the pack\'s own generated code as the cause when the contract imported some', () => {
-    expect(() => read.inboxEventTypesOf(at('generated-inbox.ts'), 'Contract'))
-      .toThrow(/imports the pack's own generated code.*writes them after reading every contract/);
+  it("names the pack's own generated code as the cause when the contract imported some", () => {
+    expect(() => read.inboxEventTypesOf(at('generated-inbox.ts'), 'Contract')).toThrow(
+      /imports the pack's own generated code.*writes them after reading every contract/,
+    );
   });
 
   it('still reads a contract that resolves', () => {
@@ -188,19 +195,21 @@ describe('declaredTypeOf, through inboxEventTypesOf', () => {
   });
 });
 
-
 it('resolves virtual declaration re-exports without creating their directories', () => {
   const dir = path.join(root, 'virtual', 'declarations');
   const entry = path.join(dir, 'facade.ts');
   const shapes = path.join(dir, 'shapes.ts');
-  const reader = createModuleExports(root, [entry, shapes], new Map([
-    [entry, "export type { Shape as PackEntityShapes } from './shapes.ts';"],
-    [shapes, 'export interface Shape { label: string }'],
-  ]));
+  const reader = createModuleExports(
+    root,
+    [entry, shapes],
+    new Map([
+      [entry, "export type { Shape as PackEntityShapes } from './shapes.ts';"],
+      [shapes, 'export interface Shape { label: string }'],
+    ]),
+  );
   expect(reader.hasTypeExport(entry, 'PackEntityShapes')).toBe(true);
   expect(fs.existsSync(dir)).toBe(false);
 });
-
 
 describe('surface entity destination types', () => {
   it('reads literal aliases, inherited interfaces and re-exports without executing modules', () => {
@@ -210,7 +219,8 @@ describe('surface entity destination types', () => {
     expect(read.openedEntityTypesOf(at('state-only.ts'), 'Contract')).toEqual([]);
   });
   it.each(['opens-string.ts', 'opens-empty.ts', 'opens-never.ts', 'opens-unknown.ts', 'opens-optional.ts', 'opens-missing.ts'] as const)(
-    'refuses an indeterminate destination: %s', name => {
+    'refuses an indeterminate destination: %s',
+    (name) => {
       expect(() => read.openedEntityTypesOf(at(name), 'Contract')).toThrow(/literal entity types|resolves to/);
     },
   );

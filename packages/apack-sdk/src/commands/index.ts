@@ -66,9 +66,16 @@ export function commandsFromDocuments(): PackCommand[] {
  */
 export function getCommands(): PackCommand[] {
   if (_isFeHostBound()) {
-    const snap = boundFeHost().stateSystem.read({ ref: 'host/application' }) as { data?: { commands?: readonly PackCommand[] } } | undefined;
+    const snap = boundFeHost().stateSystem.read({ ref: 'host/application' }) as
+      | { data?: { commands?: readonly PackCommand[] } }
+      | undefined;
     return [...(snap?.data?.commands ?? [])];
   }
-  if (_isBackendHostBound()) { _boundBackendHost(); return commandsFromDocuments(); }
-  throw new Error('No host is bound to read the commands from: call bindHost(runtime) (backend) or bindFeHost(runtime) from @apackdev/sdk/runtime first');
+  if (_isBackendHostBound()) {
+    _boundBackendHost();
+    return commandsFromDocuments();
+  }
+  throw new Error(
+    'No host is bound to read the commands from: call bindHost(runtime) (backend) or bindFeHost(runtime) from @apackdev/sdk/runtime first',
+  );
 }

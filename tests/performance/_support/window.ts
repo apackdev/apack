@@ -2,7 +2,12 @@ import type { createPerformanceController, RecordingMode } from '@apackdev/host/
 import type { ViewRequest, ViewUpdate } from '@apackdev/sdk/framework';
 
 type Controller = ReturnType<typeof createPerformanceController>;
-export interface PerformanceViewDelivery { request: ViewRequest; update: ViewUpdate; generation: number; delivery: number }
+export interface PerformanceViewDelivery {
+  request: ViewRequest;
+  update: ViewUpdate;
+  generation: number;
+  delivery: number;
+}
 export interface PerformanceViewCompletion {
   accept(delivery: PerformanceViewDelivery): boolean;
   check(): boolean;
@@ -33,10 +38,17 @@ export interface PerformanceWindow {
     start(mode: RecordingMode): Promise<void>;
     begin: Controller['begin'];
     withinStartup<T>(fn: () => T): T;
-    lastStartupView(ref: string, view: string): { entityId?: string; ok: boolean; commit: number; subscription?: string; delivery?: number } | undefined;
+    lastStartupView(
+      ref: string,
+      view: string,
+    ): { entityId?: string; ok: boolean; commit: number; subscription?: string; delivery?: number } | undefined;
     flushView(): Promise<void>;
     onView(listener: (delivery: PerformanceViewDelivery) => void): () => void;
-    stop(): Promise<{ renderer?: Awaited<ReturnType<Controller['stop']>>; backend?: Awaited<ReturnType<Controller['stop']>>; complete: boolean }>;
+    stop(): Promise<{
+      renderer?: Awaited<ReturnType<Controller['stop']>>;
+      backend?: Awaited<ReturnType<Controller['stop']>>;
+      complete: boolean;
+    }>;
   };
   applicationState: {
     read(): { at: string; data: Record<string, unknown> } | undefined;
@@ -55,4 +67,3 @@ export interface PerformanceWindow {
     sendToSurface(ref: string, event: Record<string, unknown>): void;
   };
 }
-

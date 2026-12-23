@@ -53,7 +53,9 @@ function assertConnected(accepted: SettingsConnection): void {
 function releaseCredential(credential: string): void {
   // Only close on an already-open session; after transport teardown the server's `lane.onClose` has already
   // revoked every lease on that connection, so we must never queue an orphaned `settings.close` onto the next session.
-  void windowTransport.tryControlCall('settings.close', { credential }).catch(error => console.error('Could not release settings access', error));
+  void windowTransport
+    .tryControlCall('settings.close', { credential })
+    .catch((error) => console.error('Could not release settings access', error));
 }
 
 function snapshotReady(accepted: SettingsConnection, allowRecovery = false): Promise<void> {
@@ -117,7 +119,7 @@ export async function settingsForPack(pack: LoadedPackEntry): Promise<FrontendSe
   const close = () => releaseCredential(credential);
   try {
     assertConnected(accepted);
-    const binding = windowSettings.bindPort(pack.id, async message => {
+    const binding = windowSettings.bindPort(pack.id, async (message) => {
       assertConnected(accepted);
       await sendSettingsMessage(message, credential);
     });
@@ -141,7 +143,9 @@ export async function settingsForPack(pack: LoadedPackEntry): Promise<FrontendSe
 export function useWindowSettingsSnapshot() {
   if (!getCurrentScope()) throw new Error('useWindowSettingsSnapshot runs in a component or effect scope');
   const snapshot = shallowRef(windowSettings.getSnapshot());
-  const stop = settingsPort.subscribe(() => { snapshot.value = windowSettings.getSnapshot(); });
+  const stop = settingsPort.subscribe(() => {
+    snapshot.value = windowSettings.getSnapshot();
+  });
   onScopeDispose(stop);
   return readonly(snapshot);
 }
@@ -149,7 +153,9 @@ export function useWindowSettingsSnapshot() {
 /** Recovery is host-owned and remains visible until the repaired app is relaunched. */
 export function useSettingsRecovery() {
   const recovery = shallowRef(windowSettings.getRecovery());
-  const stop = settingsPort.subscribe(() => { recovery.value = windowSettings.getRecovery(); });
+  const stop = settingsPort.subscribe(() => {
+    recovery.value = windowSettings.getRecovery();
+  });
   onScopeDispose(stop);
   return readonly(recovery);
 }

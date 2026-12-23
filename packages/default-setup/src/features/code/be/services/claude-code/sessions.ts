@@ -15,20 +15,20 @@
  * them fully, so callers should paginate (`limit`/`offset`) on long sessions.
  */
 
-import * as fs from 'fs'
-import * as path from 'path'
-import * as os from 'os'
-import * as readline from 'readline'
+import * as fs from 'fs';
+import * as path from 'path';
+import * as os from 'os';
+import * as readline from 'readline';
 
-import { createLogger } from '@apackdev/sdk/logger'
+import { createLogger } from '@apackdev/sdk/logger';
 
-const logger = createLogger('claude-code-sessions')
+const logger = createLogger('claude-code-sessions');
 
 // ─── Directory discovery ─────────────────────────────────────────────────────
 
 /** Root of the CLI's config, honouring $CLAUDE_CONFIG_DIR. */
 export function configDir(): string {
-  return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude')
+  return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 }
 
 /**
@@ -38,7 +38,7 @@ export function configDir(): string {
  * `$CLAUDE_CONFIG_DIR/projects/<encoded-cwd>/<session-id>.jsonl`.
  */
 function projectBucket(cwd: string): string {
-  return path.join(configDir(), 'projects', encodeProjectPath(cwd))
+  return path.join(configDir(), 'projects', encodeProjectPath(cwd));
 }
 
 /**
@@ -49,12 +49,12 @@ function projectBucket(cwd: string): string {
  *
  * Exported for tests.
  */
-export const MAX_SANITIZED_LENGTH = 200
+export const MAX_SANITIZED_LENGTH = 200;
 
 export function encodeProjectPath(cwd: string): string {
-  const sanitized = cwd.replace(/[^a-zA-Z0-9]/g, '-')
-  if (sanitized.length <= MAX_SANITIZED_LENGTH) return sanitized
-  return `${sanitized.slice(0, MAX_SANITIZED_LENGTH)}-${djb2(cwd).toString(36)}`
+  const sanitized = cwd.replace(/[^a-zA-Z0-9]/g, '-');
+  if (sanitized.length <= MAX_SANITIZED_LENGTH) return sanitized;
+  return `${sanitized.slice(0, MAX_SANITIZED_LENGTH)}-${djb2(cwd).toString(36)}`;
 }
 
 /**
@@ -62,48 +62,51 @@ export function encodeProjectPath(cwd: string): string {
  * (`simpleHash`) so long-cwd encodings align between the two processes.
  */
 function djb2(s: string): number {
-  let h = 5381
+  let h = 5381;
   for (let i = 0; i < s.length; i++) {
-    h = ((h << 5) + h + s.charCodeAt(i)) | 0
+    h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   }
-  return h >>> 0
+  return h >>> 0;
 }
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 export interface SessionInfo {
-  id: string
-  file: string
-  cwd?: string
-  title?: string
-  tags?: string[]
-  modifiedAt: Date
-  size: number
-  firstMessageAt?: Date
-  lastMessageAt?: Date
+  id: string;
+  file: string;
+  cwd?: string;
+  title?: string;
+  tags?: string[];
+  modifiedAt: Date;
+  size: number;
+  firstMessageAt?: Date;
+  lastMessageAt?: Date;
 }
 
+/** A line of a session's transcript: what this app reads of one, and whatever else the CLI wrote on it */
 export interface SessionTranscriptEntry {
-  type?: string
-  [key: string]: unknown
+  type?: string;
+  uuid?: string;
+  message?: { role?: string; content?: unknown; [key: string]: unknown };
+  [key: string]: unknown;
 }
 
 export interface SessionListOptions {
   /** Working directory whose sessions to list. Defaults to `process.cwd()`. */
-  cwd?: string
-  limit?: number
-  offset?: number
+  cwd?: string;
+  limit?: number;
+  offset?: number;
 }
 
 export interface SessionViewOptions {
-  cwd?: string
-  limit?: number
-  offset?: number
+  cwd?: string;
+  limit?: number;
+  offset?: number;
 }
 
 // ─── Internals ────────────────────────────────────────────────────────────────
 
-const CHUNK_SIZE = 4096
+const CHUNK_SIZE = 4096;
 
 /**
  * Extract a session title from a JSONL file by reading head + tail chunks.
@@ -112,25 +115,27 @@ const CHUNK_SIZE = 4096
  */
 async function extractTitle(filePath: string, fileSize: number): Promise<string | undefined> {
   try {
-    await using fh = await fs.promises.open(filePath, 'r')
-    const headBuf = Buffer.alloc(Math.min(CHUNK_SIZE, fileSize))
-    await fh.read(headBuf, 0, headBuf.length, 0)
-    const head = headBuf.toString('utf8')
+    await using fh = await fs.promises.open(filePath, 'r');
+    const headBuf = Buffer.alloc(Math.min(CHUNK_SIZE, fileSize));
+    await fh.read(headBuf, 0, headBuf.length, 0);
+    const head = headBuf.toString('utf8');
 
-    let tail = head
+    let tail = head;
     if (fileSize > CHUNK_SIZE) {
-      const tailBuf = Buffer.alloc(Math.min(CHUNK_SIZE, fileSize))
-      await fh.read(tailBuf, 0, tailBuf.length, fileSize - tailBuf.length)
-      tail = tailBuf.toString('utf8')
+      const tailBuf = Buffer.alloc(Math.min(CHUNK_SIZE, fileSize));
+      await fh.read(tailBuf, 0, tailBuf.length, fileSize - tailBuf.length);
+      tail = tailBuf.toString('utf8');
     }
 
     // Check tail first (titles are appended), then head
-    return extractJsonField(tail, 'customTitle')
+    return (
+      extractJsonField(tail, 'customTitle')
       ?? extractJsonField(head, 'customTitle')
       ?? extractJsonField(tail, 'aiTitle')
       ?? extractJsonField(head, 'aiTitle')
+    );
   } catch {
-    return undefined
+    return undefined;
   }
 }
 
@@ -139,65 +144,68 @@ async function extractTitle(filePath: string, fileSize: number): Promise<string 
  * a folder (`encodeProjectPath` writes `/`, `-`, `.`, `_` and a space alike)
  */
 async function recordedFolder(filePath: string): Promise<string | undefined> {
-  const input = fs.createReadStream(filePath, { encoding: 'utf8' })
+  const input = fs.createReadStream(filePath, { encoding: 'utf8' });
   try {
     for await (const line of readline.createInterface({ input, crlfDelay: Infinity })) {
-      if (!line.includes('"cwd"')) continue
-      const cwd = folderOf(line)
-      if (cwd) return cwd
+      if (!line.includes('"cwd"')) continue;
+      const cwd = folderOf(line);
+      if (cwd) return cwd;
     }
   } catch (error) {
-    logger.warn('A session could not be read for its folder', { filePath, error: (error as Error).message })
+    logger.warn('A session could not be read for its folder', { filePath, error: (error as Error).message });
   } finally {
-    input.destroy()
+    input.destroy();
   }
-  return undefined
+  return undefined;
 }
 
 function folderOf(line: string): string | undefined {
   try {
-    const { cwd } = JSON.parse(line) as SessionTranscriptEntry
-    return typeof cwd === 'string' ? cwd : undefined
+    const { cwd } = JSON.parse(line) as SessionTranscriptEntry;
+    return typeof cwd === 'string' ? cwd : undefined;
   } catch {
-    return undefined
+    return undefined;
   }
 }
 
 /** Extract a JSON string field value by simple string search (no full parse). */
 function extractJsonField(text: string, key: string): string | undefined {
   for (const pattern of [`"${key}":"`, `"${key}": "`]) {
-    const idx = text.lastIndexOf(pattern)
-    if (idx < 0) continue
-    const start = idx + pattern.length
-    let i = start
+    const idx = text.lastIndexOf(pattern);
+    if (idx < 0) continue;
+    const start = idx + pattern.length;
+    let i = start;
     while (i < text.length) {
-      if (text[i] === '\\') { i += 2; continue }
-      if (text[i] === '"') return text.slice(start, i)
-      i++
+      if (text[i] === '\\') {
+        i += 2;
+        continue;
+      }
+      if (text[i] === '"') return text.slice(start, i);
+      i++;
     }
   }
-  return undefined
+  return undefined;
 }
 
 /** Read all sessions from a bucket directory. `cwd` is stored on each SessionInfo for context. */
 async function listBucket(bucketPath: string, cwd?: string): Promise<SessionInfo[]> {
-  let files: string[]
+  let files: string[];
   try {
-    files = await fs.promises.readdir(bucketPath)
+    files = await fs.promises.readdir(bucketPath);
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return []
-    throw err
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw err;
   }
 
-  const jsonl = files.filter(f => f.endsWith('.jsonl'))
-  const infos: SessionInfo[] = []
+  const jsonl = files.filter((f) => f.endsWith('.jsonl'));
+  const infos: SessionInfo[] = [];
 
   for (const name of jsonl) {
-    const file = path.join(bucketPath, name)
-    const stat = await fs.promises.stat(file).catch(() => null)
-    if (!stat) continue
-    const id = name.replace(/\.jsonl$/, '')
-    const title = await extractTitle(file, stat.size)
+    const file = path.join(bucketPath, name);
+    const stat = await fs.promises.stat(file).catch(() => null);
+    if (!stat) continue;
+    const id = name.replace(/\.jsonl$/, '');
+    const title = await extractTitle(file, stat.size);
     infos.push({
       id,
       file,
@@ -205,128 +213,124 @@ async function listBucket(bucketPath: string, cwd?: string): Promise<SessionInfo
       title,
       modifiedAt: stat.mtime,
       size: stat.size,
-    })
+    });
   }
 
-  return infos
+  return infos;
 }
 
 // ─── API ─────────────────────────────────────────────────────────────────────
 
 /** List sessions saved for the given working directory. */
 export async function list(opts: SessionListOptions = {}): Promise<SessionInfo[]> {
-  const cwd = opts.cwd ?? process.cwd()
-  const infos = await listBucket(projectBucket(cwd), cwd)
+  const cwd = opts.cwd ?? process.cwd();
+  const infos = await listBucket(projectBucket(cwd), cwd);
 
-  infos.sort((a, b) => b.modifiedAt.getTime() - a.modifiedAt.getTime())
-  const offset = opts.offset ?? 0
-  const limit = opts.limit ?? infos.length
-  return infos.slice(offset, offset + limit)
+  infos.sort((a, b) => b.modifiedAt.getTime() - a.modifiedAt.getTime());
+  const offset = opts.offset ?? 0;
+  const limit = opts.limit ?? infos.length;
+  return infos.slice(offset, offset + limit);
 }
 
 /** List sessions across ALL project directories. */
 export async function listAll(opts: { limit?: number } = {}): Promise<SessionInfo[]> {
-  const projectsDir = path.join(configDir(), 'projects')
-  let dirents: fs.Dirent[]
+  const projectsDir = path.join(configDir(), 'projects');
+  let dirents: fs.Dirent[];
   try {
-    dirents = await fs.promises.readdir(projectsDir, { withFileTypes: true })
-  } catch { return [] }
-
-  const results: SessionInfo[] = []
-  for (const d of dirents) {
-    if (!d.isDirectory()) continue
-    const bucketPath = path.join(projectsDir, d.name)
-    let sessions = await listBucket(bucketPath)
-    if (opts.limit) {
-      sessions.sort((a, b) => b.modifiedAt.getTime() - a.modifiedAt.getTime())
-      sessions = sessions.slice(0, opts.limit)
-    }
-    for (const session of sessions) results.push({ ...session, cwd: await recordedFolder(session.file) })
+    dirents = await fs.promises.readdir(projectsDir, { withFileTypes: true });
+  } catch {
+    return [];
   }
 
-  results.sort((a, b) => b.modifiedAt.getTime() - a.modifiedAt.getTime())
-  return results
+  const results: SessionInfo[] = [];
+  for (const d of dirents) {
+    if (!d.isDirectory()) continue;
+    const bucketPath = path.join(projectsDir, d.name);
+    let sessions = await listBucket(bucketPath);
+    if (opts.limit) {
+      sessions.sort((a, b) => b.modifiedAt.getTime() - a.modifiedAt.getTime());
+      sessions = sessions.slice(0, opts.limit);
+    }
+    for (const session of sessions) results.push({ ...session, cwd: await recordedFolder(session.file) });
+  }
+
+  results.sort((a, b) => b.modifiedAt.getTime() - a.modifiedAt.getTime());
+  return results;
 }
 
 /** Parse a JSONL file directly by path (bypasses cwd→bucket lookup). */
-export async function viewByFile(
-  filePath: string,
-  opts: { limit?: number; offset?: number } = {},
-): Promise<SessionTranscriptEntry[]> {
-  const entries: SessionTranscriptEntry[] = []
+export async function viewByFile(filePath: string, opts: { limit?: number; offset?: number } = {}): Promise<SessionTranscriptEntry[]> {
+  const entries: SessionTranscriptEntry[] = [];
   const rl = readline.createInterface({
     input: fs.createReadStream(filePath, { encoding: 'utf8' }),
     crlfDelay: Infinity,
-  })
-  let lineNum = 0
-  const offset = opts.offset ?? 0
-  const limit = opts.limit
+  });
+  let lineNum = 0;
+  const offset = opts.offset ?? 0;
+  const limit = opts.limit;
 
   for await (const line of rl) {
-    if (!line) continue
-    if (lineNum < offset) { lineNum++; continue }
-    if (limit && entries.length >= limit) { rl.close(); break }
-    try {
-      entries.push(JSON.parse(line))
-    } catch {
-      entries.push({ type: '__parse_error', raw: line })
+    if (!line) continue;
+    if (lineNum < offset) {
+      lineNum++;
+      continue;
     }
-    lineNum++
+    if (limit && entries.length >= limit) {
+      rl.close();
+      break;
+    }
+    try {
+      entries.push(JSON.parse(line));
+    } catch {
+      entries.push({ type: '__parse_error', raw: line });
+    }
+    lineNum++;
   }
-  return entries
+  return entries;
 }
 
 /** Load basic metadata about a single session. */
-export async function find(
-  id: string,
-  opts: { cwd?: string } = {},
-): Promise<SessionInfo | null> {
-  assertSafeId(id)
-  const cwd = opts.cwd ?? process.cwd()
-  const file = path.join(projectBucket(cwd), `${id}.jsonl`)
-  const stat = await fs.promises.stat(file).catch(() => null)
-  if (!stat) return null
-  return { id, file, cwd, modifiedAt: stat.mtime, size: stat.size }
+export async function find(id: string, opts: { cwd?: string } = {}): Promise<SessionInfo | null> {
+  assertSafeId(id);
+  const cwd = opts.cwd ?? process.cwd();
+  const file = path.join(projectBucket(cwd), `${id}.jsonl`);
+  const stat = await fs.promises.stat(file).catch(() => null);
+  if (!stat) return null;
+  return { id, file, cwd, modifiedAt: stat.mtime, size: stat.size };
 }
 
 /** Parse a session's JSONL into an in-memory array of entries. */
-export async function view(
-  id: string,
-  opts: SessionViewOptions = {},
-): Promise<SessionTranscriptEntry[]> {
-  assertSafeId(id)
-  const cwd = opts.cwd ?? process.cwd()
-  const file = path.join(projectBucket(cwd), `${id}.jsonl`)
-  const raw = await fs.promises.readFile(file, 'utf8')
-  const lines = raw.split('\n').filter(l => l.length > 0)
-  const offset = opts.offset ?? 0
-  const limit = opts.limit ?? lines.length
-  const slice = lines.slice(offset, offset + limit)
+export async function view(id: string, opts: SessionViewOptions = {}): Promise<SessionTranscriptEntry[]> {
+  assertSafeId(id);
+  const cwd = opts.cwd ?? process.cwd();
+  const file = path.join(projectBucket(cwd), `${id}.jsonl`);
+  const raw = await fs.promises.readFile(file, 'utf8');
+  const lines = raw.split('\n').filter((l) => l.length > 0);
+  const offset = opts.offset ?? 0;
+  const limit = opts.limit ?? lines.length;
+  const slice = lines.slice(offset, offset + limit);
 
-  const entries: SessionTranscriptEntry[] = []
+  const entries: SessionTranscriptEntry[] = [];
   for (const line of slice) {
     try {
-      entries.push(JSON.parse(line))
+      entries.push(JSON.parse(line));
     } catch {
-      entries.push({ type: '__parse_error', raw: line })
+      entries.push({ type: '__parse_error', raw: line });
     }
   }
-  return entries
+  return entries;
 }
 
 /** Delete a session's JSONL + any associated subdir. Idempotent. */
-export async function remove(
-  id: string,
-  opts: { cwd?: string } = {},
-): Promise<void> {
-  assertSafeId(id)
-  const cwd = opts.cwd ?? process.cwd()
-  const bucket = projectBucket(cwd)
-  const file = path.join(bucket, `${id}.jsonl`)
-  const subdir = path.join(bucket, id)
+export async function remove(id: string, opts: { cwd?: string } = {}): Promise<void> {
+  assertSafeId(id);
+  const cwd = opts.cwd ?? process.cwd();
+  const bucket = projectBucket(cwd);
+  const file = path.join(bucket, `${id}.jsonl`);
+  const subdir = path.join(bucket, id);
 
-  await fs.promises.rm(file, { force: true })
-  await fs.promises.rm(subdir, { recursive: true, force: true })
+  await fs.promises.rm(file, { force: true });
+  await fs.promises.rm(subdir, { recursive: true, force: true });
 }
 
 // ─── Experimental write operations ───────────────────────────────────────────
@@ -339,17 +343,17 @@ export async function remove(
 /** Reject IDs that could escape the project bucket via path traversal. */
 function assertSafeId(id: string): void {
   if (!/^[a-zA-Z0-9_-]+$/.test(id)) {
-    throw new Error(`Invalid session ID: ${JSON.stringify(id)}`)
+    throw new Error(`Invalid session ID: ${JSON.stringify(id)}`);
   }
 }
 
-const _experimentalWarned = new Set<string>()
+const _experimentalWarned = new Set<string>();
 function warnExperimental(name: string): void {
-  if (_experimentalWarned.has(name)) return
-  _experimentalWarned.add(name)
+  if (_experimentalWarned.has(name)) return;
+  _experimentalWarned.add(name);
   logger.warn(
     `claudeCode.sessions.${name}() is experimental — the JSONL metadata format is reverse-engineered and may break with CLI upgrades. Prefer the CLI's own UI for now.`,
-  )
+  );
 }
 
 /**
@@ -357,24 +361,16 @@ function warnExperimental(name: string): void {
  *
  * @see warnExperimental — logs once per process on first call.
  */
-export async function _experimental_rename(
-  id: string,
-  title: string,
-  opts: { cwd?: string } = {},
-): Promise<void> {
-  assertSafeId(id)
-  warnExperimental('_experimental_rename')
-  await appendMetadata(id, { type: 'metadata', customTitle: title, updatedAt: new Date().toISOString() }, opts)
+export async function _experimental_rename(id: string, title: string, opts: { cwd?: string } = {}): Promise<void> {
+  assertSafeId(id);
+  warnExperimental('_experimental_rename');
+  await appendMetadata(id, { type: 'metadata', customTitle: title, updatedAt: new Date().toISOString() }, opts);
 }
 
 // ─── Internals ───────────────────────────────────────────────────────────────
 
-async function appendMetadata(
-  id: string,
-  entry: Record<string, unknown>,
-  opts: { cwd?: string },
-): Promise<void> {
-  const cwd = opts.cwd ?? process.cwd()
-  const file = path.join(projectBucket(cwd), `${id}.jsonl`)
-  await fs.promises.appendFile(file, JSON.stringify(entry) + '\n')
+async function appendMetadata(id: string, entry: Record<string, unknown>, opts: { cwd?: string }): Promise<void> {
+  const cwd = opts.cwd ?? process.cwd();
+  const file = path.join(projectBucket(cwd), `${id}.jsonl`);
+  await fs.promises.appendFile(file, JSON.stringify(entry) + '\n');
 }

@@ -10,8 +10,15 @@ it.each([
   ['horizontal', 'ArrowDown', 'ArrowUp'],
 ] as const)('a %s line moves with the arrows along its axis, and no further than its ends', async (orientation, larger, smaller) => {
   const props = reactive({
-    label: 'Resize results', orientation, value: 100, min: 90, max: 130, step: 20,
-    'onUpdate:value': (value: number) => { props.value = value; },
+    label: 'Resize results',
+    orientation,
+    value: 100,
+    min: 90,
+    max: 130,
+    step: 20,
+    'onUpdate:value': (value: number) => {
+      props.value = value;
+    },
   });
   await mount(ResizeHandle, props);
   const line = document.querySelector<HTMLElement>('[role="separator"]')!;
@@ -32,7 +39,15 @@ it.each([
 
 it('leaves every other key to the page', async () => {
   const moved = vi.fn();
-  await mount(ResizeHandle, { label: 'Resize results', orientation: 'vertical', value: 100, min: 90, max: 130, step: 20, 'onUpdate:value': moved });
+  await mount(ResizeHandle, {
+    label: 'Resize results',
+    orientation: 'vertical',
+    value: 100,
+    min: 90,
+    max: 130,
+    step: 20,
+    'onUpdate:value': moved,
+  });
   document.querySelector<HTMLElement>('[role="separator"]')!.focus();
 
   for (const key of ['ArrowUp', 'ArrowDown', 'Enter', 'a']) await press(key);

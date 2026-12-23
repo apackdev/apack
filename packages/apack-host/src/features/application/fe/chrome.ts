@@ -9,22 +9,14 @@ import type {
   SurfaceStateValue,
 } from '@apackdev/sdk/fe';
 
-export type {
-  BreadcrumbItem,
-  ComputedTrail,
-  SurfaceChrome,
-  SurfaceStateChrome,
-  SurfaceStateValue,
-};
+export type { BreadcrumbItem, ComputedTrail, SurfaceChrome, SurfaceStateChrome, SurfaceStateValue };
 
 type BreadcrumbSpec<V extends SurfaceStateValue> =
   | BreadcrumbItem
   | readonly BreadcrumbItem[]
   | ((state: V) => BreadcrumbItem | readonly BreadcrumbItem[] | undefined);
 
-type MenuSpec<V extends SurfaceStateValue> =
-  | readonly ContextMenuItem[]
-  | ((state: V) => readonly ContextMenuItem[]);
+type MenuSpec<V extends SurfaceStateValue> = readonly ContextMenuItem[] | ((state: V) => readonly ContextMenuItem[]);
 
 function isReadonlyArray<T>(value: T | readonly T[]): value is readonly T[] {
   return Array.isArray(value);
@@ -38,42 +30,28 @@ export function topLevelState(at: string | undefined): string | undefined {
   return first || undefined;
 }
 
-function resolveBreadcrumbs<V extends SurfaceStateValue>(
-  spec: BreadcrumbSpec<V> | undefined,
-  state: V,
-): BreadcrumbItem[] | undefined {
+function resolveBreadcrumbs<V extends SurfaceStateValue>(spec: BreadcrumbSpec<V> | undefined, state: V): BreadcrumbItem[] | undefined {
   if (spec === undefined) return undefined;
   const resolved = typeof spec === 'function' ? spec(state) : spec;
   if (resolved === undefined) return undefined;
   return isReadonlyArray(resolved) ? [...resolved] : [resolved];
 }
 
-function resolveMenu<V extends SurfaceStateValue>(
-  spec: MenuSpec<V> | undefined,
-  state: V,
-): readonly ContextMenuItem[] {
+function resolveMenu<V extends SurfaceStateValue>(spec: MenuSpec<V> | undefined, state: V): readonly ContextMenuItem[] {
   if (spec === undefined) return [];
   return typeof spec === 'function' ? spec(state) : spec;
 }
 
-function mergeMenuItems(
-  rootItems: readonly ContextMenuItem[],
-  stateItems: readonly ContextMenuItem[],
-): ContextMenuItem[] {
+function mergeMenuItems(rootItems: readonly ContextMenuItem[], stateItems: readonly ContextMenuItem[]): ContextMenuItem[] {
   if (rootItems.length > 0 && stateItems.length > 0) {
-    const stateWithSep = stateItems.map((item, index) =>
-      index === 0 && !item.separator ? { ...item, separator: true } : item,
-    );
+    const stateWithSep = stateItems.map((item, index) => (index === 0 && !item.separator ? { ...item, separator: true } : item));
     return [...rootItems, ...stateWithSep];
   }
   return [...rootItems, ...stateItems];
 }
 
 /** Computes breadcrumbs, merged context menu items, and route target for a surface from its chrome and state. */
-export function computeTrail<V extends SurfaceStateValue>(
-  chrome: SurfaceChrome<V> | undefined,
-  state: V | undefined,
-): ComputedTrail {
+export function computeTrail<V extends SurfaceStateValue>(chrome: SurfaceChrome<V> | undefined, state: V | undefined): ComputedTrail {
   if (!state) {
     return { breadcrumbs: [], contextMenu: [], target: undefined };
   }
@@ -83,9 +61,7 @@ export function computeTrail<V extends SurfaceStateValue>(
     return { breadcrumbs: [], contextMenu: [], target: top };
   }
 
-  const stateChrome = top !== undefined && chrome.states && Object.hasOwn(chrome.states, top)
-    ? chrome.states[top]
-    : undefined;
+  const stateChrome = top !== undefined && chrome.states && Object.hasOwn(chrome.states, top) ? chrome.states[top] : undefined;
 
   const stateCrumbs = resolveBreadcrumbs(stateChrome?.breadcrumb, state);
   const crumbs = stateCrumbs ?? resolveBreadcrumbs(chrome.breadcrumb, state) ?? [];

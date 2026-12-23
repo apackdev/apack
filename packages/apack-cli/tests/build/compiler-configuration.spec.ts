@@ -7,7 +7,7 @@ import { readCompilerModuleInputs } from '../../src/build/compiler-module-inputs
 import { readPackCompilerConfiguration } from '../../src/build/compiler-configuration.ts';
 
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true })));
+afterEach(() => roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-compiler-config-'));
   roots.push(root);
@@ -39,7 +39,9 @@ it('resolves external relative inheritance, including arrays and JSON comments',
   expect(configuration.options.strict).toBe(true);
   expect(configuration.options.target).toBe(ts.ScriptTarget.ES2022);
   expect(configuration.options.moduleResolution).toBe(ts.ModuleResolutionKind.Bundler);
-  expect([...configuration.files.keys()].map(file => path.basename(file))).toEqual(expect.arrayContaining(['tsconfig.json', 'one.json', 'two.json']));
+  expect([...configuration.files.keys()].map((file) => path.basename(file))).toEqual(
+    expect.arrayContaining(['tsconfig.json', 'one.json', 'two.json']),
+  );
   const before = readCompilerModuleInputs(pack).hash;
   write('one.json', { compilerOptions: { strict: false, target: 'ES2022' } });
   expect(readCompilerModuleInputs(pack).hash).not.toBe(before);
@@ -58,7 +60,8 @@ it('captures package-based inherited configuration without importing its entry',
 });
 
 it('is independent of checkout location and touches', () => {
-  const first = fixture(), second = fixture();
+  const first = fixture(),
+    second = fixture();
   for (const { write } of [first, second]) {
     write('base.json', { compilerOptions: { target: 'ES2022' } });
     write('pack/tsconfig.json', { extends: '../base.json', compilerOptions: { outDir: 'dist' } });

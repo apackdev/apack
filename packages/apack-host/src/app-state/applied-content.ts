@@ -40,7 +40,7 @@ const _everyFieldIsRead: [UnreadField] extends [never] ? true : UnreadField = tr
 void _everyFieldIsRead;
 
 function stored(packId: string): Partial<AppliedContent> | undefined {
-  return untypedQuery.ids(idOf(packId)).pickOne([...FIELDS]) as Partial<AppliedContent> | undefined ?? undefined;
+  return (untypedQuery.ids(idOf(packId)).pickOne([...FIELDS]) as Partial<AppliedContent> | undefined) ?? undefined;
 }
 
 /**
@@ -78,24 +78,27 @@ export const appliedContent = {
    * nothing left for the entry to describe, and keeping it would have every later apply recompute the same
    * removal.
    */
-  record: (packId: string, next: {
-    /** Absent leaves the revision where it is, which an import does: it is not what the pack now declares */
-    revision?: string;
-    wrote: ReadonlyMap<string, AppliedItem>;
-    dropped?: Iterable<string>;
-    /** The decisions this run left the user (`ApplyRecord.offers`), by content key */
-    offers?: ReadonlyMap<string, ContentOffer>;
-    /**
-     * Every key the run's content declared (`ApplyRecord.defined`): the keys whose offer this run **answers
-     * for**, so one it did not raise again is cleared.
-     *
-     * Without it an offer would outlive the drift it describes — the user edits an action, takes the new
-     * version, and the entry still says they have a decision to take. A key the run never reached (an entry
-     * whose compiled file would not load) is in neither list and keeps whatever it held, which is the same
-     * rule the removals follow.
-     */
-    reached?: Iterable<string>;
-  }): void => {
+  record: (
+    packId: string,
+    next: {
+      /** Absent leaves the revision where it is, which an import does: it is not what the pack now declares */
+      revision?: string;
+      wrote: ReadonlyMap<string, AppliedItem>;
+      dropped?: Iterable<string>;
+      /** The decisions this run left the user (`ApplyRecord.offers`), by content key */
+      offers?: ReadonlyMap<string, ContentOffer>;
+      /**
+       * Every key the run's content declared (`ApplyRecord.defined`): the keys whose offer this run **answers
+       * for**, so one it did not raise again is cleared.
+       *
+       * Without it an offer would outlive the drift it describes — the user edits an action, takes the new
+       * version, and the entry still says they have a decision to take. A key the run never reached (an entry
+       * whose compiled file would not load) is in neither list and keeps whatever it held, which is the same
+       * rule the removals follow.
+       */
+      reached?: Iterable<string>;
+    },
+  ): void => {
     const items = { ...appliedContent.get(packId).items, ...Object.fromEntries(next.wrote) };
     for (const key of next.reached ?? []) {
       const item = items[key];

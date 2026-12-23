@@ -13,7 +13,9 @@ import * as path from 'node:path';
  * does, a few hundred lines into `import-specifiers.integration.spec.ts`). Keep it a name no pack takes.
  */
 const DEFAULT_MANIFEST = {
-  id: 'demo-pack', name: 'Demo', version: '1.0.0',
+  id: 'demo-pack',
+  name: 'Demo',
+  version: '1.0.0',
   features: {
     memos: {
       description: 'Manage fixture memos.',
@@ -123,7 +125,8 @@ export function packFixture({ at, files = {}, manifest, rawManifest, nodeModules
   const dir = at ?? fs.mkdtempSync(path.join(os.tmpdir(), 'apack-pack-fixture-'));
   const base: Record<string, string> = {
     'package.json': JSON.stringify({
-      name: 'demo-pack', type: 'module',
+      name: 'demo-pack',
+      type: 'module',
       imports: { '#generated/*': './src/__generated__/*', '#features/*': './src/features/*' },
     }),
     'apack.json': JSON.stringify(written),

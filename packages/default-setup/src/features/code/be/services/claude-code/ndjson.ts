@@ -16,50 +16,61 @@
  * - `encodeNdjsonLine` is the inverse: one value → one safely-encoded line.
  */
 
-import type { Readable } from 'stream'
+import type { Readable } from 'stream';
 
 /** Result of parsing a single NDJSON line. */
-export type DecodedLine =
-  | { ok: true; value: unknown }
-  | { ok: false; raw: string; error: Error }
+export type DecodedLine = { ok: true; value: unknown } | { ok: false; raw: string; error: Error };
 
 /**
  * Split a Readable byte stream on `\n` and JSON.parse each non-empty line.
  *
- * Handles partial lines across chunks by carrying a buffer. Never throws —
- * malformed lines yield `{ok:false}` entries.
+ * Handles partial lines across chunks by carrying a buffer. Malformed lines yield
+ * `{ok:false}` entries rather than throw. A stream closed before its end has said all
+ * there is to read of it, and ends here too.
  */
-const MAX_BUFFER_LENGTH = 10 * 1024 * 1024 // ~10 M code units
+const MAX_BUFFER_LENGTH = 10 * 1024 * 1024; // ~10 M code units
 
 export async function* decodeNdjson(stream: Readable): AsyncGenerator<DecodedLine> {
-  let buffer = ''
-  stream.setEncoding('utf8')
+  let buffer = '';
+  stream.setEncoding('utf8');
 
-  for await (const chunk of stream as AsyncIterable<string>) {
-    buffer += chunk
+  for await (const chunk of untilClosed(stream)) {
+    buffer += chunk;
     if (buffer.length > MAX_BUFFER_LENGTH) {
-      yield { ok: false as const, raw: buffer, error: new Error(`NDJSON buffer exceeded ${MAX_BUFFER_LENGTH} chars — possible framing error`) }
-      return
+      yield {
+        ok: false as const,
+        raw: buffer,
+        error: new Error(`NDJSON buffer exceeded ${MAX_BUFFER_LENGTH} chars — possible framing error`),
+      };
+      return;
     }
-    let nl = buffer.indexOf('\n')
+    let nl = buffer.indexOf('\n');
     while (nl !== -1) {
-      const line = buffer.slice(0, nl).replace(/\r$/, '')
-      buffer = buffer.slice(nl + 1)
-      if (line.length > 0) yield parseLine(line)
-      nl = buffer.indexOf('\n')
+      const line = buffer.slice(0, nl).replace(/\r$/, '');
+      buffer = buffer.slice(nl + 1);
+      if (line.length > 0) yield parseLine(line);
+      nl = buffer.indexOf('\n');
     }
   }
 
   // Flush any trailing partial line the process produced before exiting.
-  const tail = buffer.trim()
-  if (tail.length > 0) yield parseLine(tail)
+  const tail = buffer.trim();
+  if (tail.length > 0) yield parseLine(tail);
+}
+
+async function* untilClosed(stream: Readable): AsyncGenerator<string> {
+  try {
+    yield* stream as AsyncIterable<string>;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') throw error;
+  }
 }
 
 function parseLine(line: string): DecodedLine {
   try {
-    return { ok: true, value: JSON.parse(line) }
+    return { ok: true, value: JSON.parse(line) };
   } catch (err) {
-    return { ok: false, raw: line, error: err as Error }
+    return { ok: false, raw: line, error: err as Error };
   }
 }
 
@@ -72,7 +83,7 @@ function parseLine(line: string): DecodedLine {
  * but break NDJSON framing for naive readers.
  */
 export function encodeNdjsonLine(value: unknown): string {
-  const json = JSON.stringify(value)
-  const safe = json.replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
-  return safe + '\n'
+  const json = JSON.stringify(value);
+  const safe = json.replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  return safe + '\n';
 }

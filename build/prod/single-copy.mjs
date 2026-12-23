@@ -23,8 +23,10 @@ export function extraCopies(copies) {
     const found = copies.filter((entry) => entry.name === name);
     const distinct = new Set(found.map((entry) => entry.copy));
     if (distinct.size <= 1) return [];
-    return [`${name} is installed ${distinct.size} times (${found.map((entry) => entry.where).join(', ')}): the app loads `
-      + 'one through @apackdev/sdk, and a second is a second module whose errors and engine the first does not know. '
-      + 'Make every range that names it resolve to the one copy (npm dedupe, or align the ranges npm split it over)'];
+    return [
+      `${name} is installed ${distinct.size} times (${found.map((entry) => entry.where).join(', ')}): the app loads `
+        + 'one through @apackdev/sdk, and a second is a second module whose errors and engine the first does not know. '
+        + 'Make every range that names it resolve to the one copy (npm dedupe, or align the ranges npm split it over)',
+    ];
   });
 }

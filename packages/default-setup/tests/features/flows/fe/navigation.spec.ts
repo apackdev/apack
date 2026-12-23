@@ -12,9 +12,9 @@ import type { EARS } from '#generated/ears.ts';
 import type { FlowExtendedData } from '#features/flows/be/types.ts';
 
 const layouts = vi.hoisted(() => [] as Array<(positions: Record<string, { x: number; y: number }>) => void>);
-vi.mock('#features/flows/fe/canvas/layout-utils.ts', async original => ({
-  ...await original<typeof import('#features/flows/fe/canvas/layout-utils.ts')>(),
-  calculateLayoutAsync: vi.fn(() => new Promise<Record<string, { x: number; y: number }>>(resolve => layouts.push(resolve))),
+vi.mock('#features/flows/fe/canvas/layout-utils.ts', async (original) => ({
+  ...(await original<typeof import('#features/flows/fe/canvas/layout-utils.ts')>()),
+  calculateLayoutAsync: vi.fn(() => new Promise<Record<string, { x: number; y: number }>>((resolve) => layouts.push(resolve))),
 }));
 
 const { default: flowsState } = await import('#features/flows/fe/state.ts');
@@ -33,7 +33,8 @@ interface FollowSub {
   stopped: boolean;
 }
 
-const node = (id: string, label = id) => ({ id, entityType: 'Node', createdAt: 1, nodeType: 'listener', label, scope: 'entry', eventType: 'flow.entry' }) as unknown as NodeEntity;
+const node = (id: string, label = id) =>
+  ({ id, entityType: 'Node', createdAt: 1, nodeType: 'listener', label, scope: 'entry', eventType: 'flow.entry' }) as unknown as NodeEntity;
 const edge = (id: string, source: string, target: string) => ({ id, source, target, kind: 'transitions_to' }) as unknown as EdgeEntity;
 
 function start() {
@@ -50,13 +51,17 @@ function start() {
     follow: (feature, view, args, updated) => {
       const sub: FollowSub = { feature, view, args, updated, stopped: false };
       follows.push(sub);
-      return { stop: () => { sub.stopped = true; } };
+      return {
+        stop: () => {
+          sub.stopped = true;
+        },
+      };
     },
   });
   const handle = sys.start('default-setup/flows', flowsState);
 
   const asked = (name: string, nth = 0) => {
-    const ask = asks.filter(a => a.name === name)[nth];
+    const ask = asks.filter((a) => a.name === name)[nth];
     if (!ask) throw new Error(`no ${name} #${nth} was asked`);
     return ask;
   };
@@ -65,14 +70,12 @@ function start() {
     await Promise.resolve();
   };
   const pushList = (flows: Array<{ id: EARS.EntityId; label: string }>, rootFlowId?: EARS.EntityId) => {
-    const sub = [...follows].reverse().find(f => f.view === 'list' && !f.stopped);
+    const sub = [...follows].reverse().find((f) => f.view === 'list' && !f.stopped);
     if (!sub) throw new Error('No active flows/list follow');
     sub.updated({ ok: true, value: { flows, rootFlowId } });
   };
   const pushGraph = (flowId: string, value: FlowExtendedData | null) => {
-    const sub = [...follows].reverse().find(
-      f => f.view === 'graph' && (f.args as { flowId?: string } | undefined)?.flowId === flowId,
-    );
+    const sub = [...follows].reverse().find((f) => f.view === 'graph' && (f.args as { flowId?: string } | undefined)?.flowId === flowId);
     if (!sub) throw new Error(`No flows/graph follow registered for ${flowId}`);
     sub.updated({ ok: true, value });
   };
@@ -90,7 +93,7 @@ function start() {
     refuse: (ask: RecordedAsk, message: string) => end(ask, { ok: false, failure: { kind: 'failed', message } }),
     read: () => sys.read(handle),
     data: () => sys.read(handle).data,
-    labels: () => sys.read(handle).data.graph.nodes.map(each => each.label),
+    labels: () => sys.read(handle).data.graph.nodes.map((each) => each.label),
     send: (event: EventsOf<typeof flowsState>) => sys.send(handle, event),
     cleanup: () => {
       guard.assertNone();
@@ -112,16 +115,21 @@ beforeEach(() => {
   layouts.length = 0;
 });
 
-it('opens a flow on its graph view\'s first read, asking the backend nothing', () => {
+it("opens a flow on its graph view's first read, asking the backend nothing", () => {
   const ctx = start();
   try {
     ctx.send({ type: 'NODE.REVEAL', flowId: 'Flow-first', nodeId: 'Node-first' });
     expect(ctx.asks).toEqual([]);
     expect(ctx.data().pendingFlow?.flowId).toBe('Flow-first');
-    expect(ctx.follows.filter(f => f.view === 'graph').map(f => f.args)).toEqual([{ flowId: 'Flow-first' }]);
+    expect(ctx.follows.filter((f) => f.view === 'graph').map((f) => f.args)).toEqual([{ flowId: 'Flow-first' }]);
 
     ctx.pushNodes('Flow-first', node('Node-first'));
-    expect(ctx.data()).toMatchObject({ selectedFlowId: 'Flow-first', editingNodeId: 'Node-first', selectedNodeId: 'Node-first', pendingFlow: undefined });
+    expect(ctx.data()).toMatchObject({
+      selectedFlowId: 'Flow-first',
+      editingNodeId: 'Node-first',
+      selectedNodeId: 'Node-first',
+      pendingFlow: undefined,
+    });
     expect(ctx.read().at).toBe('view');
   } finally {
     ctx.cleanup();
@@ -132,7 +140,7 @@ it('opens the flow asked for last, ignoring late reads from a stopped follow', (
   const ctx = start();
   try {
     ctx.send({ type: 'NODE.REVEAL', flowId: 'Flow-first', nodeId: 'Node-first' });
-    const firstSub = ctx.follows.find(f => f.view === 'graph' && (f.args as { flowId?: string })?.flowId === 'Flow-first')!;
+    const firstSub = ctx.follows.find((f) => f.view === 'graph' && (f.args as { flowId?: string })?.flowId === 'Flow-first')!;
     ctx.send({ type: 'NODE.REVEAL', flowId: 'Flow-second', nodeId: 'Node-second' });
     expect(firstSub.stopped).toBe(true);
 
@@ -160,11 +168,11 @@ it('reveals a node of the shown flow at once, and says so when the flow no longe
   }
 });
 
-it.each(['leave', 'list'] as const)('opens nothing once the user has gone to %s', where => {
+it.each(['leave', 'list'] as const)('opens nothing once the user has gone to %s', (where) => {
   const ctx = start();
   try {
     ctx.send({ type: 'NODE.REVEAL', flowId: 'Flow-first', nodeId: 'Node-first' });
-    const firstSub = ctx.follows.find(f => f.view === 'graph' && (f.args as { flowId?: string })?.flowId === 'Flow-first')!;
+    const firstSub = ctx.follows.find((f) => f.view === 'graph' && (f.args as { flowId?: string })?.flowId === 'Flow-first')!;
     if (where === 'leave') ctx.send({ type: 'SURFACE_DEACTIVATED' });
     else ctx.send({ type: 'TRAIL_CLICK', target: 'list' });
     expect(firstSub.stopped).toBe(true);
@@ -175,7 +183,7 @@ it.each(['leave', 'list'] as const)('opens nothing once the user has gone to %s'
   }
 });
 
-it('follows the shown flow\'s later reads, keeping the open node editor', () => {
+it("follows the shown flow's later reads, keeping the open node editor", () => {
   const ctx = open();
   try {
     ctx.send({ type: 'NODE.DOUBLE_CLICK', nodeId: 'Node-first' });
@@ -239,7 +247,7 @@ it('waits for every write to be answered before applying buffered reads', async 
   }
 });
 
-it('shows a refused write\'s reason and rolls back immediately to the last server snapshot', async () => {
+it("shows a refused write's reason and rolls back immediately to the last server snapshot", async () => {
   const ctx = start();
   try {
     ctx.send({ type: 'OPEN_ENTITY', id: 'Flow-first' as EARS.EntityId });
@@ -252,7 +260,10 @@ it('shows a refused write\'s reason and rolls back immediately to the last serve
 
     await ctx.refuse(ctx.asked('DELETE_EDGE'), 'No such edge');
     expect(ctx.data().canvasError).toBe('No such edge');
-    expect(ctx.data().graph.edges.map(e => e.id), 'refused edit rolls back from serverGraph without re-subscribing').toEqual(['Edge-1']);
+    expect(
+      ctx.data().graph.edges.map((e) => e.id),
+      'refused edit rolls back from serverGraph without re-subscribing',
+    ).toEqual(['Edge-1']);
   } finally {
     ctx.cleanup();
   }
@@ -266,7 +277,7 @@ it('holds no read behind an ask that is not a write over the graph', async () =>
     expect(Object.keys(ctx.data().pendingGraphWrites)).toHaveLength(1);
     await ctx.refuse(ctx.asked('SET_ROOT_FLOW'), 'No such flow');
     expect(ctx.data().canvasError).toBe('No such flow');
-    expect(Object.keys(ctx.data().pendingGraphWrites), 'the node\'s write is still unanswered').toHaveLength(1);
+    expect(Object.keys(ctx.data().pendingGraphWrites), "the node's write is still unanswered").toHaveLength(1);
   } finally {
     ctx.cleanup();
   }
@@ -286,17 +297,36 @@ it('keeps no ask that has ended among its pending calls', async () => {
 
 it('puts the node the backend made in place of the one drawn, and keeps it even if an older snapshot was buffered', async () => {
   // Creating a node reads the step palette, which the window's frontend host holds
-  const stopFe = startFeTestRuntime({ catalog: { status: () => 'ready', problem: () => undefined, references: () => [],
-    frontend: () => [], artifacts: () => [], blocks: () => [], events: () => [], dsl: () => [], steps: () => [], subscribe: () => () => {} } });
+  const stopFe = startFeTestRuntime({
+    catalog: {
+      status: () => 'ready',
+      problem: () => undefined,
+      references: () => [],
+      frontend: () => [],
+      artifacts: () => [],
+      blocks: () => [],
+      events: () => [],
+      dsl: () => [],
+      steps: () => [],
+      subscribe: () => () => {},
+    },
+  });
   const ctx = open();
   try {
     ctx.send({ type: 'NODE.CREATE', nodeType: 'transform' });
     const tempId = ctx.asked('CREATE_NODE').args.tempId as string;
     ctx.pushNodes('Flow-first', node('Node-first'));
-    expect(ctx.data().graph.nodes.map(each => each.id), 'the drawn node stays while its write is unanswered').toContain(tempId);
+    expect(
+      ctx.data().graph.nodes.map((each) => each.id),
+      'the drawn node stays while its write is unanswered',
+    ).toContain(tempId);
 
-    await ctx.answer(ctx.asked('CREATE_NODE'), { tempId, nodeId: 'Node-new' as EARS.EntityId, node: { ...node('Node-new'), nodeType: 'transform' } as NodeEntity });
-    expect(ctx.data().graph.nodes.map(each => each.id)).toEqual(['Node-first', 'Node-new']);
+    await ctx.answer(ctx.asked('CREATE_NODE'), {
+      tempId,
+      nodeId: 'Node-new' as EARS.EntityId,
+      node: { ...node('Node-new'), nodeType: 'transform' } as NodeEntity,
+    });
+    expect(ctx.data().graph.nodes.map((each) => each.id)).toEqual(['Node-first', 'Node-new']);
     expect(ctx.data().selectedNodeId).toBe('Node-new');
   } finally {
     ctx.cleanup();

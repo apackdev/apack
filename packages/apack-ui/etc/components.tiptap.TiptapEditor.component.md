@@ -47,6 +47,6 @@ emits {
 slots {
 }
 exposed {
-  editor: import("@tiptap/vue-3/dist/index").Editor | undefined;
+  editor: Editor | undefined;
 }
 ```

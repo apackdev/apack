@@ -20,17 +20,16 @@ afterEach(() => {
 
 describe('a link the user follows', () => {
   // http stays beside https: the terminal links what a dev server prints, and that is the address it prints
-  it.each([
-    'https://console.anthropic.com/settings/keys',
-    'http://localhost:5173/',
-    'https://discord.gg/JvbHRXcYp6',
-  ])('opens %s in the browser', async (url) => {
-    expect(externalUrlProblem(url)).toBeUndefined();
+  it.each(['https://console.anthropic.com/settings/keys', 'http://localhost:5173/', 'https://discord.gg/JvbHRXcYp6'])(
+    'opens %s in the browser',
+    async (url) => {
+      expect(externalUrlProblem(url)).toBeUndefined();
 
-    await openExternalUrl(url);
+      await openExternalUrl(url);
 
-    expect(shell.opened).toEqual([url]);
-  });
+      expect(shell.opened).toEqual([url]);
+    },
+  );
 
   it.each([
     ['an internal help article', 'https://help.apack.invalid/e2e-fixture/next'],
@@ -48,7 +47,7 @@ describe('a link the user follows', () => {
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Refused to open'));
   });
 
-  it("says what it refused without the query, which may carry a token", async () => {
+  it('says what it refused without the query, which may carry a token', async () => {
     await openExternalUrl('mailto:someone@example.com?subject=secret');
 
     expect(console.warn).toHaveBeenCalledWith(expect.not.stringContaining('secret'));
@@ -69,11 +68,28 @@ describe('a file opened with its default application', () => {
   // The OS runs these rather than opening them, so a window asking for one is refused whatever it says it is
   const RUNS = 'the system would run it rather than open it';
   it.each([
-    'app.command', 'Thing.app', 'Installer.pkg', 'Session.terminal', 'Build.workflow', 'link.inetloc', 'run.TOOL',
-    'installer.msi', 'macro.vbs', 'page.hta', 'script.js', 'keys.reg', 'shortcut.lnk', 'panel.cpl', 'app.msix',
-    'entry.desktop', 'Editor.AppImage', 'setup.sh', 'setup.py',
+    'app.command',
+    'Thing.app',
+    'Installer.pkg',
+    'Session.terminal',
+    'Build.workflow',
+    'link.inetloc',
+    'run.TOOL',
+    'installer.msi',
+    'macro.vbs',
+    'page.hta',
+    'script.js',
+    'keys.reg',
+    'shortcut.lnk',
+    'panel.cpl',
+    'app.msix',
+    'entry.desktop',
+    'Editor.AppImage',
+    'setup.sh',
+    'setup.py',
     // Windows drops what trails the name, so it runs `setup.exe`
-    'setup.exe.', 'setup.exe ',
+    'setup.exe.',
+    'setup.exe ',
   ])('refuses %s, which the system would run', async (name) => {
     const file = path.join(dir, name);
     fs.writeFileSync(file, 'x');

@@ -32,10 +32,7 @@ export interface PreparedPackReload {
  * outside any data `transact()`), and returns a synchronous `commit(bus)` callback that runs shutdown/init
  * hooks, migrations, content apply, and bus notifications inside a single transactional step.
  */
-export async function preparePackReload(
-  registry: PackRegistry,
-  packId: string,
-): Promise<PreparedPackReload> {
+export async function preparePackReload(registry: PackRegistry, packId: string): Promise<PreparedPackReload> {
   // Yield out of any caller's synchronous `@apackdev/state` step before performing DDL (`admin.declare`).
   await Promise.resolve();
 
@@ -53,8 +50,11 @@ export async function preparePackReload(
   const drainPendingDisposers = () => {
     for (const event of pendingEvents.splice(0)) {
       if (typeof event.afterStop === 'function') {
-        try { event.afterStop(); }
-        catch (err) { logger.error(`Pack ${packId} abort cleanup failed:`, err as Error); }
+        try {
+          event.afterStop();
+        } catch (err) {
+          logger.error(`Pack ${packId} abort cleanup failed:`, err as Error);
+        }
       }
     }
   };
@@ -70,11 +70,13 @@ export async function preparePackReload(
     for (const result of await installShippedPacks(shippedDir, packsDir, {
       installedPacksFile: resolveAppEnvironment().installedPacksFile,
       only: packId,
-      onUnconfirmed: error => { unconfirmed = error; },
-      beforePlace: manifest => registry.catalog.assertPackSettings(manifest),
+      onUnconfirmed: (error) => {
+        unconfirmed = error;
+      },
+      beforePlace: (manifest) => registry.catalog.assertPackSettings(manifest),
       hostVersion: getAppVersion(),
       packFormat: PACK_SNAPSHOT_FORMAT,
-      accept: candidate => {
+      accept: (candidate) => {
         enabled = readPackRecord(candidate.id).enabled;
         if (enabled) {
           shippedHadPrevious = registry.getPackRegistration(candidate.id) !== null;
@@ -84,8 +86,10 @@ export async function preparePackReload(
     })) {
       // The author's edit is the point of the reload, so a refresh that failed is the answer rather than a
       // note beside a reload of the previous build
-      if (result.outcome === 'failed') throw new Error(`Could not refresh the installed copy of ${packId}, which this app ships: ${result.error}`);
-      if (result.outcome === 'installed' || result.outcome === 'updated') logger.info(`Refreshed the installed copy of ${packId} from ${shippedDir}`);
+      if (result.outcome === 'failed')
+        throw new Error(`Could not refresh the installed copy of ${packId}, which this app ships: ${result.error}`);
+      if (result.outcome === 'installed' || result.outcome === 'updated')
+        logger.info(`Refreshed the installed copy of ${packId} from ${shippedDir}`);
     }
   }
 
@@ -222,11 +226,7 @@ export async function preparePackReload(
  * the pack was loaded from, and a caller that could claim otherwise could ask for a reload of a pack the app
  * does not have in the place it says.
  */
-export async function reloadPackById(
-  registry: PackRegistry,
-  packId: string,
-  backendActor: PackBusTarget,
-): Promise<void> {
+export async function reloadPackById(registry: PackRegistry, packId: string, backendActor: PackBusTarget): Promise<void> {
   const prepared = await preparePackReload(registry, packId);
   const outcome = prepared.commit(backendActor);
   if (!outcome.ok) throw new Error(outcome.problem);

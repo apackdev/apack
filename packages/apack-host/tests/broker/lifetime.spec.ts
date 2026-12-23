@@ -22,13 +22,20 @@ import { findBrokerBinary } from '../../src/services/terminal.ts';
 const BINARY = findBrokerBinary() ?? '';
 
 /** Whether a pid is still running, asked of the OS rather than of the broker */
-const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /** Waits for the OS to agree the process is gone, or gives up so a case fails rather than hangs */
 async function reaped(pid: number): Promise<boolean> {
   for (let waited = 0; waited < 100; waited += 1) {
     if (!alive(pid)) return true;
-    await new Promise(settle => setTimeout(settle, 50));
+    await new Promise((settle) => setTimeout(settle, 50));
   }
   return false;
 }
@@ -51,7 +58,10 @@ function socket(): string {
     : path.join(directory, 'b.sock');
 }
 
-const held = <T extends { close(): void | Promise<void> }>(one: T): T => { open.push(one); return one; };
+const held = <T extends { close(): void | Promise<void> }>(one: T): T => {
+  open.push(one);
+  return one;
+};
 
 describe.skipIf(!BINARY)('who ends a session', () => {
   it('keeps a session when its client leaves and an owner holds the broker', async () => {
@@ -66,7 +76,7 @@ describe.skipIf(!BINARY)('who ends a session', () => {
     // *not* end, and attach is deliberately absent from this client — a second one cannot ask about a
     // session it did not open — so there is no event that says "still here". Load can only make this pass
     // falsely, never fail falsely, which is the shape `BARE_WAIT_BY_DESIGN` is for.
-    await new Promise(settle => setTimeout(settle, 500));
+    await new Promise((settle) => setTimeout(settle, 500));
 
     expect(alive(session.pid!), 'the shell outlived the client that opened it').toBe(true);
   });
@@ -83,7 +93,13 @@ describe.skipIf(!BINARY)('who ends a session', () => {
     let notify = () => {};
     const session = await client.open(
       { cols: 80, rows: 24 },
-      { onOutput() {}, onExit(code) { ended = code; notify(); } },
+      {
+        onOutput() {},
+        onExit(code) {
+          ended = code;
+          notify();
+        },
+      },
     );
 
     hold.close();
@@ -91,7 +107,12 @@ describe.skipIf(!BINARY)('who ends a session', () => {
     // The client is still connected, so the session ending is an event it hears — await that rather than
     // the OS forgetting a pid, which is the same fact arriving later and through a worse witness
     await _whenSatisfied(
-      (tell) => { notify = tell; return () => { notify = () => {}; }; },
+      (tell) => {
+        notify = tell;
+        return () => {
+          notify = () => {};
+        };
+      },
       () => (ended !== undefined ? { ended } : undefined),
       'the session to end when its owner let go',
       10_000,

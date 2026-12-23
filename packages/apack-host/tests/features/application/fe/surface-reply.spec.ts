@@ -37,11 +37,7 @@ const answerFor = (event: SurfaceEvent): Reply | undefined => {
   return delivery?.event === event ? _replyTo(delivery) : undefined;
 };
 
-type AnswerSurfaceEvent =
-  | SurfaceLifecycleEvent
-  | { type: 'ASK'; tag: string }
-  | { type: 'NEWS' }
-  | { type: 'ANSWER'; asked: string };
+type AnswerSurfaceEvent = SurfaceLifecycleEvent | { type: 'ASK'; tag: string } | { type: 'NEWS' } | { type: 'ANSWER'; asked: string };
 
 /** A surface that answers an `ASK` and records whether its delivery gave it an answer to send */
 function answering(id: string): Surface {
@@ -56,7 +52,9 @@ function answering(id: string): Surface {
       ASK: note,
       SURFACE_ACTIVATED: note,
       NEWS: note,
-      ANSWER: (event) => { heard.push({ surface: id, type: event.type }); },
+      ANSWER: (event) => {
+        heard.push({ surface: id, type: event.type });
+      },
     },
   });
   return { id, label: id, icon: 'Zap', state: s, canvas: {} } as unknown as Surface;
@@ -102,8 +100,9 @@ describe('a surface asked by a backend system', () => {
     main.shell.client.receive({ to: NOTES, event: { type: 'ASK', tag: 'from-a-system' }, sender: MEMOS });
     await settle();
 
-    expect(handed, 'the asking system arrived on the wire, so there is an answer to give')
-      .toEqual([{ surface: NOTES, type: 'ASK', canAnswer: true }]);
+    expect(handed, 'the asking system arrived on the wire, so there is an answer to give').toEqual([
+      { surface: NOTES, type: 'ASK', canAnswer: true },
+    ]);
     expect(answersOut()).toEqual([
       { to: MEMOS, call: expect.any(String), event: { type: 'ANSWER', asked: 'from-a-system' }, sender: NOTES, answering: undefined },
     ]);
@@ -118,7 +117,7 @@ describe('a surface asked by a backend system', () => {
    * way back. With `MEMOS` as the asker this case could not fail at all: nothing here is registered at that
    * ref, so a misrouted answer would be refused rather than delivered, and the case would pass over nothing.
    */
-  it('does not hand the answer to the surface that shares the asking system\'s ref', async () => {
+  it("does not hand the answer to the surface that shares the asking system's ref", async () => {
     main.shell.client.receive({ to: NOTES, event: { type: 'ASK', tag: 'outward' }, sender: THREADS });
     await settle();
 
@@ -139,17 +138,20 @@ describe('a surface asked by a backend system', () => {
 
 describe('a surface asked by another surface in the same window', () => {
   /** What the renderer's `sendToSurface` builds: the shell's request, carrying the asking surface's address */
-  const askLocally = (tag: string) => main.app.send({
-    type: 'SEND_TO_SURFACE', surface: NOTES, events: [{ type: 'ASK', tag }], asker: { kind: 'window', ref: THREADS },
-  });
+  const askLocally = (tag: string) =>
+    main.app.send({
+      type: 'SEND_TO_SURFACE',
+      surface: NOTES,
+      events: [{ type: 'ASK', tag }],
+      asker: { kind: 'window', ref: THREADS },
+    });
 
   it('answers that surface beside it', async () => {
     askLocally('from-a-surface');
     await settle();
 
     expect(handed).toEqual([{ surface: NOTES, type: 'ASK', canAnswer: true }]);
-    expect(heard, 'the asking surface in this window has its answer')
-      .toEqual([{ surface: THREADS, type: 'ANSWER' }]);
+    expect(heard, 'the asking surface in this window has its answer').toEqual([{ surface: THREADS, type: 'ANSWER' }]);
   });
 
   /**
@@ -185,8 +187,9 @@ describe('a surface that nobody asked', () => {
     main.app.send({ type: 'SELECT_SURFACE', surface: THREADS });
     await settle();
 
-    expect(handed.filter(({ type }) => type === 'SURFACE_ACTIVATED'))
-      .toEqual([{ surface: THREADS, type: 'SURFACE_ACTIVATED', canAnswer: false }]);
+    expect(handed.filter(({ type }) => type === 'SURFACE_ACTIVATED')).toEqual([
+      { surface: THREADS, type: 'SURFACE_ACTIVATED', canAnswer: false },
+    ]);
   });
 
   // An in-window send that named no asker, which is what the host's own `_sendToLocalSurface` callers make

@@ -4,7 +4,15 @@ import * as path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
-import { recordHostCompatibility, readInstalledPacks, writeInstalledPacks, uninstallPack, installPackFromLocal, sealPackBuild, recordUserInstall } from '@apackdev/host/packs';
+import {
+  recordHostCompatibility,
+  readInstalledPacks,
+  writeInstalledPacks,
+  uninstallPack,
+  installPackFromLocal,
+  sealPackBuild,
+  recordUserInstall,
+} from '@apackdev/host/packs';
 import { packUpdates } from '../../src/app/pack-updates';
 
 it('checks recorded sources against the explicit host and leaves records untouched', async () => {
@@ -20,24 +28,40 @@ it('checks recorded sources against the explicit host and leaves records untouch
     recordHostCompatibility(root, { version: '0.4.0', packFormat: 1 });
     const before = fs.readFileSync(context.installedPacksFile, 'utf8');
     const find = vi.fn().mockResolvedValue({ version: '1.1.0', tag: 'v1.1.0' });
-    expect(await packUpdates(context, find)).toMatchObject([{ id: 'local', status: 'unmanaged' }, { id: 'remote', status: 'outdated' }]);
-    expect(find).toHaveBeenCalledWith('owner/repo@release/v1.0.0', { hostVersion: '0.4.0', installedVersion: '1.0.0', includePrerelease: true });
+    expect(await packUpdates(context, find)).toMatchObject([
+      { id: 'local', status: 'unmanaged' },
+      { id: 'remote', status: 'outdated' },
+    ]);
+    expect(find).toHaveBeenCalledWith('owner/repo@release/v1.0.0', {
+      hostVersion: '0.4.0',
+      installedVersion: '1.0.0',
+      includePrerelease: true,
+    });
     expect(fs.readFileSync(context.installedPacksFile, 'utf8')).toBe(before);
     find.mockRejectedValue(new Error('rate limited'));
     expect((await packUpdates(context, find))[1]).toMatchObject({ status: 'error', reason: 'rate limited' });
     await uninstallPack('remote', context.packsDir, { installedPacksFile: context.installedPacksFile });
-    expect(readInstalledPacks(context.installedPacksFile, { strict: true })).toEqual([{ id: 'remote', enabled: true, suppressAppInstall: true }]);
-    fs.writeFileSync(context.installedPacksFile, JSON.stringify({ packs: [
-      { id: 'remote', enabled: true }, { id: 'remote', enabled: false },
-    ] }));
+    expect(readInstalledPacks(context.installedPacksFile, { strict: true })).toEqual([
+      { id: 'remote', enabled: true, suppressAppInstall: true },
+    ]);
+    fs.writeFileSync(
+      context.installedPacksFile,
+      JSON.stringify({
+        packs: [
+          { id: 'remote', enabled: true },
+          { id: 'remote', enabled: false },
+        ],
+      }),
+    );
     expect(() => readInstalledPacks(context.installedPacksFile, { strict: true })).toThrow('Duplicate');
     fs.writeFileSync(context.installedPacksFile, JSON.stringify({ packs: [{ id: '../remote' }] }));
     expect(() => readInstalledPacks(context.installedPacksFile, { strict: true })).toThrow('Invalid');
     fs.writeFileSync(context.installedPacksFile, '{broken');
     expect(() => readInstalledPacks(context.installedPacksFile, { strict: true })).toThrow('Cannot read');
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
-
 
 it('uses installation ownership to choose GitHub updates independently of the pack name', async () => {
   const { packUpdate } = await import('../../src/app/pack-updates');
@@ -45,13 +69,12 @@ it('uses installation ownership to choose GitHub updates independently of the pa
   const manifest = { id: 'default-setup', name: 'Default setup fork', version: '1.0.0' };
   const record = { id: manifest.id, enabled: true, installedFrom: 'owner/default-fork', updatesWith: 'user' as const };
   const pack = { manifest, record, dir: '/unused' };
-  expect(await packUpdate(pack, { hostVersion: '0.4.0', includePrerelease: false }, find))
-    .toMatchObject({ status: 'outdated' });
+  expect(await packUpdate(pack, { hostVersion: '0.4.0', includePrerelease: false }, find)).toMatchObject({ status: 'outdated' });
   expect(find).toHaveBeenCalledOnce();
   find.mockClear();
-  expect(await packUpdate({ ...pack, record: { ...record, updatesWith: 'app' } },
-    { hostVersion: '0.4.0', includePrerelease: false }, find))
-    .toMatchObject({ status: 'unmanaged', reason: 'updates with the app' });
+  expect(
+    await packUpdate({ ...pack, record: { ...record, updatesWith: 'app' } }, { hostVersion: '0.4.0', includePrerelease: false }, find),
+  ).toMatchObject({ status: 'unmanaged', reason: 'updates with the app' });
   expect(find).not.toHaveBeenCalled();
 });
 
@@ -67,10 +90,17 @@ it('enables an explicitly reinstalled pack but preserves enablement on an ordina
     fs.mkdirSync(path.join(source, 'types'));
     fs.writeFileSync(path.join(source, 'apack.json'), JSON.stringify(manifest));
     fs.writeFileSync(path.join(source, 'runtime/index.cjs'), 'throw new Error("Do not activate");');
-    fs.writeFileSync(path.join(source, 'types/snapshot.json'), JSON.stringify({
-      format: PACK_SNAPSHOT_FORMAT, declarationRevision: _declarationRevision(manifest), manifest,
-      types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {},
-    }));
+    fs.writeFileSync(
+      path.join(source, 'types/snapshot.json'),
+      JSON.stringify({
+        format: PACK_SNAPSHOT_FORMAT,
+        declarationRevision: _declarationRevision(manifest),
+        manifest,
+        types: { entities: {}, relKinds: {}, roles: {} },
+        entityDestinations: {},
+        facades: {},
+      }),
+    );
     sealPackBuild(source, manifest);
     const options = { installedPacksFile: context.installedPacksFile };
     await installPackFromLocal(source, context.packsDir, options);
@@ -80,5 +110,7 @@ it('enables an explicitly reinstalled pack but preserves enablement on an ordina
     expect(readInstalledPacks(context.installedPacksFile)).toEqual([
       { id: 'demo', enabled: true, installedAt: expect.any(String), updatesWith: 'user' },
     ]);
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

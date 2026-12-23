@@ -16,11 +16,15 @@ function startLogs() {
   const guard = defectGuard();
   const sys = system({ side: 'window', onDefect: guard.onDefect });
   sys.attach({
-    tell: (to, event) => { tells.push({ to, event }); },
+    tell: (to, event) => {
+      tells.push({ to, event });
+    },
     ask: (to, name, _args, _progress, done) => {
       const entry = { to, name, cancelled: false, done };
       reads.push(entry);
-      return () => { entry.cancelled = true; };
+      return () => {
+        entry.cancelled = true;
+      };
     },
     follow: (_feature, _view, _args, _updated, failed) => {
       failed({ kind: 'unavailable', message: 'not used' });

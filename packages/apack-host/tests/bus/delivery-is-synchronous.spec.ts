@@ -36,11 +36,19 @@ const send = () => untypedTell('pack/other', { type: 'PING' });
  * The async store this replaced was inherited by anything the handler created, so a send from here carried
  * the asker — minutes later, in the general case, long after they had stopped waiting.
  */
-const onATimer = (run: () => void) => new Promise<void>((done) => { setTimeout(() => { run(); done(); }, 1); });
+const onATimer = (run: () => void) =>
+  new Promise<void>((done) => {
+    setTimeout(() => {
+      run();
+      done();
+    }, 1);
+  });
 
 describe('a send made while handling a message', () => {
   it('carries the handler as its sender', () => {
-    deliverAs(ASKED, { type: 'ASKED' }, () => { send(); });
+    deliverAs(ASKED, { type: 'ASKED' }, () => {
+      send();
+    });
 
     expect(sent).toEqual(['pack/feature']);
   });
@@ -70,7 +78,9 @@ describe('a send made while handling a message', () => {
 
   it('carries none from a timer the handler scheduled', async () => {
     let fired!: Promise<void>;
-    deliverAs(ASKED, { type: 'ASKED' }, () => { fired = onATimer(send); });
+    deliverAs(ASKED, { type: 'ASKED' }, () => {
+      fired = onATimer(send);
+    });
     await fired;
 
     expect(sent).toEqual([undefined]);
@@ -79,7 +89,9 @@ describe('a send made while handling a message', () => {
   // Two deliveries nested or in sequence each restore what was being handled before them
   it('restores the message that was being handled around it', () => {
     deliverAs(ASKED, { type: 'ASKED' }, () => {
-      deliverAs({ to: 'pack/inner', sender: 'pack/outer-asker' }, { type: 'ASKED' }, () => { send(); });
+      deliverAs({ to: 'pack/inner', sender: 'pack/outer-asker' }, { type: 'ASKED' }, () => {
+        send();
+      });
       send();
     });
 

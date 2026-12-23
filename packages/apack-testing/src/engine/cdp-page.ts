@@ -50,7 +50,8 @@ interface ChromiumConnect {
  * from inside a bundle, which is what a missing optional peer otherwise looks like to whoever hits it.
  * `@apackdev/sdk` uses this pattern for `typescript` and `esbuild`.
  */
-export const INSTALL_PLAYWRIGHT_CORE = 'Attaching to a running app needs `playwright-core`, which is an'
+export const INSTALL_PLAYWRIGHT_CORE =
+  'Attaching to a running app needs `playwright-core`, which is an'
   + ' optional peer of @apackdev/testing.\n  Install it: npm i -D playwright-core';
 
 /**
@@ -113,7 +114,7 @@ export async function findWindow<T extends AttachTargets>(browser: T, timeoutMs:
   const targets = browser.contexts().flatMap((context) => context.pages().map((page) => page.url()));
   throw new Error(
     `No main window appeared within ${timeoutMs}ms. `
-    + (targets.length === 0 ? 'The connection exposed no pages.' : `Saw: ${targets.join(', ')}.`),
+      + (targets.length === 0 ? 'The connection exposed no pages.' : `Saw: ${targets.join(', ')}.`),
   );
 }
 

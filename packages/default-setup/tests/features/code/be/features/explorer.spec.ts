@@ -62,7 +62,10 @@ describe('a file named as git names it', () => {
     await codeOver(inside);
 
     for (const checkoutOf of [inside, top]) {
-      expect(await answered(ask({ type: 'explorer.READ_FILE', path: 'packages/app/a.txt', checkoutOf }))).toMatchObject({ path: file, content: 'one\n' });
+      expect(await answered(ask({ type: 'explorer.READ_FILE', path: 'packages/app/a.txt', checkoutOf }))).toMatchObject({
+        path: file,
+        content: 'one\n',
+      });
     }
   });
 
@@ -80,7 +83,9 @@ describe('a file named as git names it', () => {
     await codeOver(directory);
 
     expect(await refused(ask({ type: 'explorer.WRITE_FILE', path: 'a.txt', content: '', checkoutOf: directory }))).toMatchObject({
-      kind: 'file', code: 'INVALID_PATH', message: expect.stringContaining(directory),
+      kind: 'file',
+      code: 'INVALID_PATH',
+      message: expect.stringContaining(directory),
     });
     expect(fs.readdirSync(directory)).toEqual([]);
   });
@@ -104,7 +109,9 @@ it('moves a folder and what is in it once, when both were picked', async () => {
   fs.writeFileSync(at('picked', 'a.txt'), 'a');
   await codeOver(directory);
 
-  const moved = await answered(ask({ type: 'explorer.MOVE_FILES', sourcePaths: [at('picked'), at('picked', 'a.txt')], targetDir: at('into') }));
+  const moved = await answered(
+    ask({ type: 'explorer.MOVE_FILES', sourcePaths: [at('picked'), at('picked', 'a.txt')], targetDir: at('into') }),
+  );
 
   expect(moved).toEqual({ sourcePaths: [at('picked')], targetDir: at('into'), movedPaths: [at('into', 'picked')] });
   expect(fs.readFileSync(at('into', 'picked', 'a.txt'), 'utf-8')).toBe('a');
@@ -117,11 +124,26 @@ it('moves none of several files when one of them would land on a file that is th
   for (const file of ['free.txt', 'taken.txt', 'into/taken.txt']) fs.writeFileSync(at(file), file);
   await codeOver(directory);
 
-  const refusal = await refused(ask({ type: 'explorer.MOVE_FILES', sourcePaths: [at('free.txt'), at('taken.txt')], targetDir: at('into') }));
+  const refusal = await refused(
+    ask({ type: 'explorer.MOVE_FILES', sourcePaths: [at('free.txt'), at('taken.txt')], targetDir: at('into') }),
+  );
 
   expect(refusal).toMatchObject({ kind: 'file', message: expect.stringContaining(at('into', 'taken.txt')) });
   expect(fs.readdirSync(directory).sort()).toEqual(['free.txt', 'into', 'taken.txt']);
   expect(fs.readFileSync(at('into', 'taken.txt'), 'utf-8')).toBe('into/taken.txt');
+});
+
+it('moves none of several when one is the folder they are moved into, or holds it', async () => {
+  const directory = temporaryDirectory();
+  const at = (...parts: string[]) => path.join(directory, ...parts);
+  fs.mkdirSync(at('folder', 'inner'), { recursive: true });
+  fs.writeFileSync(at('a.txt'), 'a');
+  await codeOver(directory);
+
+  for (const targetDir of [at('folder'), at('folder', 'inner')]) {
+    await refused(ask({ type: 'explorer.MOVE_FILES', sourcePaths: [at('a.txt'), at('folder')], targetDir }));
+    expect(fs.existsSync(at('a.txt'))).toBe(true);
+  }
 });
 
 it('moves none of several files when two of them have one name', async () => {
@@ -144,7 +166,11 @@ it('notes each file the user changes, wherever it was and is, for a turn of an a
   for (const file of ['written', 'renamed', 'moved', 'copied', 'deleted', 'read']) fs.writeFileSync(at(file), file);
   await codeOver(directory);
   /** What of this folder the user is noted to have changed, whenever that was */
-  const noted = () => userChangesSince(0).filter((file) => file.startsWith(directory)).map((file) => path.relative(directory, file)).sort();
+  const noted = () =>
+    userChangesSince(0)
+      .filter((file) => file.startsWith(directory))
+      .map((file) => path.relative(directory, file))
+      .sort();
 
   await answered(ask({ type: 'explorer.READ_FILE', path: at('read') }));
   await refused(ask({ type: 'explorer.MOVE_FILES', sourcePaths: [at('gone')], targetDir: at('into') }));

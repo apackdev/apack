@@ -24,10 +24,7 @@
         -->
         <div class="flex items-center gap-2">
           <CopyButton :text="notes" />
-          <span
-            class="text-xs px-2 py-0.5 rounded"
-            :class="statusPillClass"
-          >
+          <span class="text-xs px-2 py-0.5 rounded" :class="statusPillClass">
             {{ statusLabel }}
           </span>
         </div>
@@ -35,64 +32,62 @@
 
       <!-- Markdown notes body — scrollable for long plans -->
       <div class="px-4 py-3 flex-1 min-h-0 overflow-y-auto">
-        <TiptapEditor
-          v-if="notes"
-          mode="viewer"
-          variant="chat"
-          :model-value="notes"
-        />
-        <p v-else class="text-xs text-neutral-500 italic">
-          This plan has no notes yet.
-        </p>
+        <TiptapEditor v-if="notes" mode="viewer" variant="chat" :model-value="notes" />
+        <p v-else class="text-xs text-neutral-500 italic"> This plan has no notes yet. </p>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { ClipboardList } from 'lucide-vue-next'
-import type { ArtifactItem } from '@apackdev/sdk/artifacts'
-import type { PlanArtifactContent, PlanStatus } from '#features/threads/be/types.ts'
-import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor'
-import CopyButton from '@apackdev/ui/design/CopyButton'
-
+import { computed } from 'vue';
+import { ClipboardList } from 'lucide-vue-next';
+import type { ArtifactItem } from '@apackdev/sdk/artifacts';
+import type { PlanArtifactContent, PlanStatus } from '#features/threads/be/types.ts';
+import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
+import CopyButton from '@apackdev/ui/design/CopyButton';
 
 const props = defineProps<{
-  artifact: ArtifactItem<PlanArtifactContent>
-}>()
+  artifact: ArtifactItem<PlanArtifactContent>;
+}>();
 
 // Status comes straight from the artifact content, with no local mirror: approval
 // round-trips through the chat approval block, the backend writes the new status with
 // services.artifact.update, and the thread's tab view hydrates this prop.
-const status = computed<PlanStatus>(() => props.artifact.content?.status ?? 'draft')
+const status = computed<PlanStatus>(() => props.artifact.content?.status ?? 'draft');
 
-const notes = computed(() => props.artifact.content?.notes ?? '')
-const branch = computed(() => props.artifact.content?.branch ?? '')
-const prNumber = computed(() => props.artifact.content?.prNumber ?? '')
+const notes = computed(() => props.artifact.content?.notes ?? '');
+const branch = computed(() => props.artifact.content?.branch ?? '');
+const prNumber = computed(() => props.artifact.content?.prNumber ?? '');
 
 const statusLabel = computed(() => {
   switch (status.value) {
-    case 'approved': return 'Approved'
-    case 'rejected': return 'Rejected'
-    case 'in-progress': return 'In progress'
-    case 'completed': return 'Completed'
-    case 'draft': return 'Draft'
-    default: return status.value
+    case 'approved':
+      return 'Approved';
+    case 'rejected':
+      return 'Rejected';
+    case 'in-progress':
+      return 'In progress';
+    case 'completed':
+      return 'Completed';
+    case 'draft':
+      return 'Draft';
+    default:
+      return status.value;
   }
-})
+});
 
 const statusPillClass = computed(() => {
   switch (status.value) {
     case 'approved':
     case 'completed':
-      return 'bg-green-500/10 text-green-400'
+      return 'bg-green-500/10 text-green-400';
     case 'rejected':
-      return 'bg-red-500/10 text-red-400'
+      return 'bg-red-500/10 text-red-400';
     case 'in-progress':
-      return 'bg-blue-500/10 text-blue-400'
+      return 'bg-blue-500/10 text-blue-400';
     default:
-      return 'bg-neutral-500/10 text-neutral-400'
+      return 'bg-neutral-500/10 text-neutral-400';
   }
-})
+});
 </script>

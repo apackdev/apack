@@ -17,13 +17,13 @@
 <template>
   <div class="flex w-full h-full overflow-hidden bg-neutral-900 dark:bg-gray-900">
     <!-- Schema Panel -->
-    <div 
+    <div
       ref="schemaPanel"
       class="relative flex-shrink-0 overflow-hidden bg-neutral-800 border-r border-neutral-800 shadow-sm dark:bg-gray-800 dark:border-gray-700"
       :style="{ width: schemaPanelWidth + 'px' }"
     >
       <SchemaPanel />
-      
+
       <!-- Resize Handle -->
       <ResizeHandle
         v-model:value="schemaPanelWidth"
@@ -36,17 +36,17 @@
         @start="startResizeSchema"
       />
     </div>
-    
+
     <!-- Main Content Area -->
     <div class="flex flex-1 min-w-0">
       <!-- Query Editor -->
-      <div 
+      <div
         ref="queryPanel"
         class="relative overflow-hidden bg-neutral-800 shadow-sm dark:bg-gray-800"
         :style="{ width: queryPanelWidth + '%' }"
       >
         <QueryEditor :active-mode="activeMode" @update:active-mode="activeMode = $event" />
-        
+
         <!-- Resize Handle -->
         <ResizeHandle
           v-model:value="queryPanelWidth"
@@ -59,7 +59,7 @@
           @start="startResizeQuery"
         />
       </div>
-      
+
       <!-- Graph Explorer -->
       <div class="flex-1 overflow-hidden bg-neutral-800 shadow-sm dark:bg-gray-800">
         <GraphExplorer />
@@ -69,73 +69,73 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onUnmounted } from 'vue'
-import SchemaPanel from '../SchemaPanel.vue'
-import QueryEditor from '../QueryEditor.vue'
-import ResizeHandle from '../ResizeHandle.vue'
-import GraphExplorer from './graph-explorer/GraphExplorer.vue'
+import { ref, onUnmounted } from 'vue';
+import SchemaPanel from '../SchemaPanel.vue';
+import QueryEditor from '../QueryEditor.vue';
+import ResizeHandle from '../ResizeHandle.vue';
+import GraphExplorer from './graph-explorer/GraphExplorer.vue';
 
 // Panel sizing
-const schemaPanelWidth = ref(280)
-const queryPanelWidth = ref(50) // percentage
-const activeMode = ref<'query' | 'examples'>('query')
-const minSchemaPanelWidth = 200
-const maxSchemaPanelWidth = 400
-const minQueryPanelWidth = 30
-const maxQueryPanelWidth = 70
+const schemaPanelWidth = ref(280);
+const queryPanelWidth = ref(50); // percentage
+const activeMode = ref<'query' | 'examples'>('query');
+const minSchemaPanelWidth = 200;
+const maxSchemaPanelWidth = 400;
+const minQueryPanelWidth = 30;
+const maxQueryPanelWidth = 70;
 
 // Resize functionality
-let isResizingSchema = false
-let isResizingQuery = false
-let startX = 0
-let startWidth = 0
+let isResizingSchema = false;
+let isResizingQuery = false;
+let startX = 0;
+let startWidth = 0;
 
 function startResizeSchema(e: MouseEvent) {
-  isResizingSchema = true
-  startX = e.clientX
-  startWidth = schemaPanelWidth.value
-  document.addEventListener('mousemove', handleMouseMove)
-  document.addEventListener('mouseup', handleMouseUp)
-  document.body.style.cursor = 'col-resize'
-  document.body.style.userSelect = 'none'
+  isResizingSchema = true;
+  startX = e.clientX;
+  startWidth = schemaPanelWidth.value;
+  document.addEventListener('mousemove', handleMouseMove);
+  document.addEventListener('mouseup', handleMouseUp);
+  document.body.style.cursor = 'col-resize';
+  document.body.style.userSelect = 'none';
 }
 
 function startResizeQuery(e: MouseEvent) {
-  isResizingQuery = true
-  startX = e.clientX
-  const mainContentWidth = window.innerWidth - schemaPanelWidth.value
-  startWidth = queryPanelWidth.value * mainContentWidth / 100
-  document.addEventListener('mousemove', handleMouseMove)
-  document.addEventListener('mouseup', handleMouseUp)
-  document.body.style.cursor = 'col-resize'
-  document.body.style.userSelect = 'none'
+  isResizingQuery = true;
+  startX = e.clientX;
+  const mainContentWidth = window.innerWidth - schemaPanelWidth.value;
+  startWidth = (queryPanelWidth.value * mainContentWidth) / 100;
+  document.addEventListener('mousemove', handleMouseMove);
+  document.addEventListener('mouseup', handleMouseUp);
+  document.body.style.cursor = 'col-resize';
+  document.body.style.userSelect = 'none';
 }
 
 function handleMouseMove(e: MouseEvent) {
   if (isResizingSchema) {
-    const diff = e.clientX - startX
-    const newWidth = Math.max(minSchemaPanelWidth, Math.min(maxSchemaPanelWidth, startWidth + diff))
-    schemaPanelWidth.value = newWidth
+    const diff = e.clientX - startX;
+    const newWidth = Math.max(minSchemaPanelWidth, Math.min(maxSchemaPanelWidth, startWidth + diff));
+    schemaPanelWidth.value = newWidth;
   } else if (isResizingQuery) {
-    const mainContentWidth = window.innerWidth - schemaPanelWidth.value
-    const diff = e.clientX - startX
-    const newWidthPx = startWidth + diff
-    const newWidthPercent = (newWidthPx / mainContentWidth) * 100
-    queryPanelWidth.value = Math.max(minQueryPanelWidth, Math.min(maxQueryPanelWidth, newWidthPercent))
+    const mainContentWidth = window.innerWidth - schemaPanelWidth.value;
+    const diff = e.clientX - startX;
+    const newWidthPx = startWidth + diff;
+    const newWidthPercent = (newWidthPx / mainContentWidth) * 100;
+    queryPanelWidth.value = Math.max(minQueryPanelWidth, Math.min(maxQueryPanelWidth, newWidthPercent));
   }
 }
 
 function handleMouseUp() {
-  isResizingSchema = false
-  isResizingQuery = false
-  document.removeEventListener('mousemove', handleMouseMove)
-  document.removeEventListener('mouseup', handleMouseUp)
-  document.body.style.cursor = ''
-  document.body.style.userSelect = ''
+  isResizingSchema = false;
+  isResizingQuery = false;
+  document.removeEventListener('mousemove', handleMouseMove);
+  document.removeEventListener('mouseup', handleMouseUp);
+  document.body.style.cursor = '';
+  document.body.style.userSelect = '';
 }
 
 onUnmounted(() => {
-  document.removeEventListener('mousemove', handleMouseMove)
-  document.removeEventListener('mouseup', handleMouseUp)
-})
-</script> 
+  document.removeEventListener('mousemove', handleMouseMove);
+  document.removeEventListener('mouseup', handleMouseUp);
+});
+</script>

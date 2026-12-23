@@ -60,11 +60,23 @@ export function wrapMessagePort(port: BackendPortLike): {
     dataListeners.length = 0;
     queued.length = 0;
     closeQueued = false;
-    try { port.removeEventListener('message', onMessage); } catch { /* already closed */ }
-    if (sendEof) {
-      try { port.postMessage(null); } catch { /* already closed */ }
+    try {
+      port.removeEventListener('message', onMessage);
+    } catch {
+      /* already closed */
     }
-    try { port.close(); } catch { /* already closed */ }
+    if (sendEof) {
+      try {
+        port.postMessage(null);
+      } catch {
+        /* already closed */
+      }
+    }
+    try {
+      port.close();
+    } catch {
+      /* already closed */
+    }
     for (const listener of closeListeners.splice(0)) listener();
   };
 
@@ -74,8 +86,16 @@ export function wrapMessagePort(port: BackendPortLike): {
     if (data === null) {
       if (dataListeners.length === 0 && queued.length > 0) {
         closeQueued = true;
-        try { port.removeEventListener('message', onMessage); } catch { /* already closed */ }
-        try { port.close(); } catch { /* already closed */ }
+        try {
+          port.removeEventListener('message', onMessage);
+        } catch {
+          /* already closed */
+        }
+        try {
+          port.close();
+        } catch {
+          /* already closed */
+        }
         return;
       }
       finish(false);
@@ -98,7 +118,11 @@ export function wrapMessagePort(port: BackendPortLike): {
   const transport: _BackendPortTransport = {
     send(message) {
       if (closed) return;
-      try { port.postMessage(message); } catch { finish(false); }
+      try {
+        port.postMessage(message);
+      } catch {
+        finish(false);
+      }
     },
     onData(listener) {
       if (closed) return;
@@ -145,10 +169,7 @@ export function wrapMessagePort(port: BackendPortLike): {
  * `MessagePort`. Sends `api:request-port` only when `connect()` is called, closes the active port on `pagehide`
  * or `api:port-closed`, and leaves zero listeners on unsubscribe so a subsequent `connect()` can re-attach cleanly.
  */
-export function createBackendPortBridge(
-  ipc: BackendPortIpc,
-  pageTarget?: PageHideTarget,
-): _HostBridge['backendPort'] {
+export function createBackendPortBridge(ipc: BackendPortIpc, pageTarget?: PageHideTarget): _HostBridge['backendPort'] {
   let hasActiveSubscriber = false;
 
   return {
@@ -164,12 +185,15 @@ export function createBackendPortBridge(
         const incoming = event.ports?.[0];
         if (!incoming) return;
         if (unsubscribed) {
-          try { incoming.close(); } catch { /* already closed */ }
+          try {
+            incoming.close();
+          } catch {
+            /* already closed */
+          }
           return;
         }
-        const generation = typeof (data as { generation?: unknown } | undefined)?.generation === 'number'
-          ? (data as { generation: number }).generation
-          : 0;
+        const generation =
+          typeof (data as { generation?: unknown } | undefined)?.generation === 'number' ? (data as { generation: number }).generation : 0;
         const previous = active;
         active = undefined;
         previous?.closeFromHost();

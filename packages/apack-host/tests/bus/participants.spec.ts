@@ -37,8 +37,12 @@ describe('a name a connection claimed', () => {
     outgoing.length = 0;
     logged.length = 0;
     claims = createParticipantClaims();
-    stopOutgoing = testRootEvents.onOutgoing((message) => { outgoing.push(message); });
-    stopLog = onLog((entry) => { logged.push(entry.message); });
+    stopOutgoing = testRootEvents.onOutgoing((message) => {
+      outgoing.push(message);
+    });
+    stopLog = onLog((entry) => {
+      logged.push(entry.message);
+    });
     registry.registerPack(hostRegistration());
     bus = createAppBus(registry, { claims }).start();
     testRootEvents.emitConnected();
@@ -97,8 +101,10 @@ describe('claiming', () => {
     const claims = createParticipantClaims();
 
     expect(claims.claim(HOST.drive, 'c-first')).toEqual({ ok: true });
-    expect(claims.claim(HOST.drive, 'c-second'), 'two drivers running is a mistake worth surfacing')
-      .toEqual({ ok: false, heldBy: 'c-first' });
+    expect(claims.claim(HOST.drive, 'c-second'), 'two drivers running is a mistake worth surfacing').toEqual({
+      ok: false,
+      heldBy: 'c-first',
+    });
   });
 
   // Claiming again on the same connection is how a reconnecting driver behaves, and is not a collision

@@ -23,15 +23,27 @@ function writeDemoIndex(): string {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'content-preview-'));
   const out = path.join(root, 'dist');
   fs.mkdirSync(out, { recursive: true });
-  fs.writeFileSync(path.join(out, 'content.json'), JSON.stringify({
-    version: 1,
-    packId: 'demo',
-    entries: [
-      { key: 'glossary', written: true, identity: ['term'], count: 3, items: [{ key: 'Pack', description: 'A bundle' }, { key: 'Content', childCount: 1 }] },
-      { key: 'notes', written: true, identity: ['term'], count: 1, items: [{ key: 'Note' }] },
-      { key: 'faqs', written: false, count: 1, items: [{ key: '' }] },
-    ],
-  }));
+  fs.writeFileSync(
+    path.join(out, 'content.json'),
+    JSON.stringify({
+      version: 1,
+      packId: 'demo',
+      entries: [
+        {
+          key: 'glossary',
+          written: true,
+          identity: ['term'],
+          count: 3,
+          items: [
+            { key: 'Pack', description: 'A bundle' },
+            { key: 'Content', childCount: 1 },
+          ],
+        },
+        { key: 'notes', written: true, identity: ['term'], count: 1, items: [{ key: 'Note' }] },
+        { key: 'faqs', written: false, count: 1, items: [{ key: '' }] },
+      ],
+    }),
+  );
   return out;
 }
 
@@ -43,7 +55,12 @@ describe('previewPackContent', () => {
     expect(previewPackContent(out)).toEqual({
       directory: out,
       packId: 'demo',
-      content: { glossary: [{ key: 'Pack', description: 'A bundle' }, { key: 'Content', childCount: 1 }] },
+      content: {
+        glossary: [
+          { key: 'Pack', description: 'A bundle' },
+          { key: 'Content', childCount: 1 },
+        ],
+      },
       unavailable: ['notes'],
     });
   });
@@ -68,10 +85,14 @@ describe('previewPackContent', () => {
     testPacks.appliers.set('demo', [noopApplier('glossary')]);
     const write = (data: unknown) => fs.writeFileSync(path.join(root!, 'content.json'), JSON.stringify(data));
 
-    write({ version: 1, packId: 'demo', entries: [
-      { key: 'glossary', written: true, count: 1, items: [{ key: 'A' }] },
-      { key: 'glossary', written: true, count: 1, items: [{ key: 'B' }] },
-    ] });
+    write({
+      version: 1,
+      packId: 'demo',
+      entries: [
+        { key: 'glossary', written: true, count: 1, items: [{ key: 'A' }] },
+        { key: 'glossary', written: true, count: 1, items: [{ key: 'B' }] },
+      ],
+    });
     expect(() => previewPackContent(root!)).toThrow(/duplicate entry key/);
 
     write({ version: 1, packId: 'demo', entries: [{ key: 'glossary', written: true, count: -1, items: [] }] });

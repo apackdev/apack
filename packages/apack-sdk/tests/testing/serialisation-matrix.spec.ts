@@ -8,12 +8,7 @@
 // The differences between the rows are deliberate and the doc says why. What this file is for is that they stay
 // the differences somebody chose.
 import { afterAll, describe, expect, it } from 'vitest';
-import {
-  _SERIALISATION_INPUTS,
-  _SERIALISATION_MATRIX,
-  _answer,
-  type _SerialisationInput,
-} from '../../src/testing/serialisation-matrix.ts';
+import { _SERIALISATION_INPUTS, _SERIALISATION_MATRIX, _answer, type _SerialisationInput } from '../../src/testing/serialisation-matrix.ts';
 import { redactSecrets } from '../../src/utils/redact.ts';
 import { truncateResult } from '../../src/steps/index.ts';
 import { createLogger, type LogEvent } from '../../src/logger/index.ts';
@@ -21,7 +16,15 @@ import { bindHost, unbindHost } from '../../src/runtime/host-runtime.ts';
 
 /** The log events the bound bus received, which is where a logger puts its meta */
 const logged: LogEvent[] = [];
-bindHost({ transport: { rootEvents: { emitLog: (event: LogEvent) => { logged.push(event); } } } } as never);
+bindHost({
+  transport: {
+    rootEvents: {
+      emitLog: (event: LogEvent) => {
+        logged.push(event);
+      },
+    },
+  },
+} as never);
 afterAll(() => unbindHost());
 
 const logger = createLogger('matrix');

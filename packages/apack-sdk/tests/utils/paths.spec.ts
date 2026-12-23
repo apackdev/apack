@@ -2,7 +2,15 @@
 // switch left to disagree about — the app and `apack db` read the same paths from the same function.
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { _appDataPaths, _packDataDir, _getLmdbPath, _getMediaPath, _getSecretsFilePath, _getRunHistoryPath, _resolvePath } from '../../src/utils/paths.ts';
+import {
+  _appDataPaths,
+  _packDataDir,
+  _getLmdbPath,
+  _getMediaPath,
+  _getSecretsFilePath,
+  _getRunHistoryPath,
+  _resolvePath,
+} from '../../src/utils/paths.ts';
 
 const saved = { nodeEnv: process.env.NODE_ENV, apackEnv: process.env.APACK_ENV, userDataDir: process.env.APACK_USER_DATA_DIR };
 const dataDir = path.join(path.sep, 'tmp', 'a-data-dir');
@@ -14,7 +22,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const [key, value] of [['NODE_ENV', saved.nodeEnv], ['APACK_ENV', saved.apackEnv], ['APACK_USER_DATA_DIR', saved.userDataDir]] as const) {
+  for (const [key, value] of [
+    ['NODE_ENV', saved.nodeEnv],
+    ['APACK_ENV', saved.apackEnv],
+    ['APACK_USER_DATA_DIR', saved.userDataDir],
+  ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
@@ -74,7 +86,7 @@ describe('_packDataDir', () => {
   });
 
   // A pack naming one of these no longer reaches it: the namespace puts a pack a level below every one of them
-  it('cannot reach Chromium\'s files or the app\'s own stores', () => {
+  it("cannot reach Chromium's files or the app's own stores", () => {
     for (const name of ['Cache', 'Preferences', 'packs', 'ears-db', 'secrets.json']) {
       expect(_packDataDir('default-setup', name)).toBe(path.join(appDir, 'pack-data', 'default-setup', name));
     }

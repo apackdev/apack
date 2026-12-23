@@ -26,7 +26,9 @@
 export function population<T>(what: string, xs: readonly T[], opts: { atLeast?: number } = {}): readonly T[] {
   const atLeast = opts.atLeast ?? 1;
   if (xs.length < atLeast) {
-    throw new Error(`${what}: found ${xs.length}, expected at least ${atLeast} — anything asserted over it would pass for the wrong reason`);
+    throw new Error(
+      `${what}: found ${xs.length}, expected at least ${atLeast} — anything asserted over it would pass for the wrong reason`,
+    );
   }
   return xs;
 }

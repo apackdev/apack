@@ -19,7 +19,14 @@ afterAll(() => unregisterPack('client-events-pack'));
 function during(run: () => void): { incoming: unknown[]; logs: LogEvent[] } {
   const incoming: unknown[] = [];
   const logs: LogEvent[] = [];
-  const stops = [testRootEvents.onIncoming((event) => { incoming.push(event); }), testRootEvents.onLog((event) => { logs.push(event); })];
+  const stops = [
+    testRootEvents.onIncoming((event) => {
+      incoming.push(event);
+    }),
+    testRootEvents.onLog((event) => {
+      logs.push(event);
+    }),
+  ];
   try {
     run();
   } finally {
@@ -72,8 +79,9 @@ describe('receiveClientEvent', () => {
   it("accepts what the host's bus takes, and only that", () => {
     const message = { to: 'host/bus', event: { type: 'PACK_CHANGED', packId: 'client-events-pack' } };
     expect(during(() => receiveClientEvent(registry, message)).incoming).toEqual([message]);
-    expect(() => receiveClientEvent(registry, { to: 'host/bus', event: { type: 'RELOAD_PACK' } }))
-      .toThrow('Unknown event "RELOAD_PACK" for system "host/bus"');
+    expect(() => receiveClientEvent(registry, { to: 'host/bus', event: { type: 'RELOAD_PACK' } })).toThrow(
+      'Unknown event "RELOAD_PACK" for system "host/bus"',
+    );
   });
 
   /**
@@ -86,8 +94,9 @@ describe('receiveClientEvent', () => {
     [{ from: 'memo-pack', via: 'action:Add Memo' }, 'Unknown system: "client-events.missing" sent by "memo-pack" (action:Add Memo)'],
     [{}, 'Unknown system: "client-events.missing"'],
   ])('names the sender in the refusal (%o)', (sender, message) => {
-    expect(() => receiveClientEvent(registry, { to: 'client-events.missing', event: { type: 'PING' }, ...sender }))
-      .toThrow(new UnknownClientEventError(message));
+    expect(() => receiveClientEvent(registry, { to: 'client-events.missing', event: { type: 'PING' }, ...sender })).toThrow(
+      new UnknownClientEventError(message),
+    );
   });
 
   it.each([

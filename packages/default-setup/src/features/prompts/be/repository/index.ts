@@ -18,7 +18,8 @@ export const promptQueries = {
    */
   list: (limit: number | null, categories: readonly string[]): { prompts: PromptEntity[]; totalCount: number } => {
     const wanted = new Set(categories);
-    const matching = wanted.size === 0 ? promptQueries.all() : promptQueries.all().filter((p) => p.category !== undefined && wanted.has(p.category));
+    const matching =
+      wanted.size === 0 ? promptQueries.all() : promptQueries.all().filter((p) => p.category !== undefined && wanted.has(p.category));
     return { prompts: limit === null ? matching : matching.slice(0, limit), totalCount: matching.length };
   },
 };

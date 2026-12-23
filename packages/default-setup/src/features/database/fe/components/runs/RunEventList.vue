@@ -2,15 +2,23 @@
   <div class="flex flex-col h-full bg-neutral-900/50 backdrop-blur-sm">
     <!-- Event List -->
     <div class="flex-1 overflow-y-auto">
-      <div v-if="database.data.flowEvents.length === 0 && !isLoadingRuns" class="flex flex-col items-center justify-center h-full px-4 text-center">
+      <div
+        v-if="database.data.flowEvents.length === 0 && !isLoadingRuns"
+        class="flex flex-col items-center justify-center h-full px-4 text-center"
+      >
         <div class="flex items-center justify-center w-12 h-12 mb-3 rounded-lg bg-neutral-800/30">
           <svg class="w-6 h-6 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+            />
           </svg>
         </div>
         <p class="text-sm text-neutral-400">No events in this flow</p>
       </div>
-      
+
       <div v-else class="p-4">
         <div class="space-y-1">
           <RunNodeListItem
@@ -25,7 +33,7 @@
             @open-flow="openFlow"
           />
         </div>
-        
+
         <!-- Load More Button -->
         <div v-if="database.data.runPagination.hasMore" class="flex justify-center mt-4">
           <button
@@ -43,34 +51,34 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useState } from '#generated/state-fe.ts'
-import { isLoadingRuns as readingRuns } from '../../state.ts'
-import { Loader2 } from 'lucide-vue-next'
-import RunNodeListItem from '@apackdev/ui/components/RunNodeListItem'
+import { computed } from 'vue';
+import { useState } from '#generated/state-fe.ts';
+import { isLoadingRuns as readingRuns } from '../../state.ts';
+import { Loader2 } from 'lucide-vue-next';
+import RunNodeListItem from '@apackdev/ui/components/RunNodeListItem';
 
 // State selectors
-const { state: database, send } = useState('database')
-const isLoadingRuns = computed(() => readingRuns(database.value.pending))
+const { state: database, send } = useState('database');
+const isLoadingRuns = computed(() => readingRuns(database.value.pending));
 
 // Actions
 function toggleNode(nodeId: string) {
-  send({ type: 'RUNS.EXPAND_NODE', nodeId })
+  send({ type: 'RUNS.EXPAND_NODE', nodeId });
 }
 
 function requestNodeDetails(nodeId: string) {
   // Request node details if not already loaded
   if (!(nodeId in database.value.data.nodeDetails)) {
-    send({ type: 'RUNS.EXPAND_NODE', nodeId })
+    send({ type: 'RUNS.EXPAND_NODE', nodeId });
   }
 }
 
 function loadMore() {
-  send({ type: 'RUNS.LOAD_MORE' })
+  send({ type: 'RUNS.LOAD_MORE' });
 }
 
 function openFlow(flowId: string) {
   // Send event to select the flow that was double-clicked
-  send({ type: 'RUNS.SELECT_FLOW', flowId })
+  send({ type: 'RUNS.SELECT_FLOW', flowId });
 }
 </script>

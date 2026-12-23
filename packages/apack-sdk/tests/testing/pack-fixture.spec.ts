@@ -21,8 +21,9 @@ describe('packFixture', () => {
     const dir = packFixture();
 
     const features = read(dir, 'apack.json').features as NonNullable<PackManifest['features']>;
-    const declared = Object.values(features).flatMap(feature => [
-      feature.system!.entry, feature.system!.contract!.split('#')[0]!,
+    const declared = Object.values(features).flatMap((feature) => [
+      feature.system!.entry,
+      feature.system!.contract!.split('#')[0]!,
       ..._surfaceTargets(feature.surface!).map(([, target]) => target.split('#')[0]!),
       feature.surface!.contract!.split('#')[0]!,
     ]);
@@ -53,8 +54,7 @@ describe('packFixture', () => {
   it('varies the default manifest, keeping what the case is not about', () => {
     const written = read(packFixture({ manifest: { id: 'other' } }), 'apack.json');
     expect(written.id).toBe('other');
-    expect(Object.keys(written.features), 'the feature the default declares is what makes a contract rule able to fire')
-      .toEqual(['memos']);
+    expect(Object.keys(written.features), 'the feature the default declares is what makes a contract rule able to fire').toEqual(['memos']);
   });
 
   it('writes a manifest verbatim when the manifest is the subject', () => {
@@ -64,8 +64,7 @@ describe('packFixture', () => {
   /** What makes `@apackdev/*` resolve from inside the fixture, which every spec that builds one needs */
   it('links node_modules where it is asked to, and nowhere else', () => {
     const modules = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-fixture-modules-'));
-    expect(fs.realpathSync(path.join(packFixture({ nodeModules: modules }), 'node_modules')))
-      .toBe(fs.realpathSync(modules));
+    expect(fs.realpathSync(path.join(packFixture({ nodeModules: modules }), 'node_modules'))).toBe(fs.realpathSync(modules));
     expect(fs.existsSync(path.join(packFixture(), 'node_modules'))).toBe(false);
   });
 
@@ -93,7 +92,6 @@ describe('packFixture', () => {
   });
 
   it('refuses both at once rather than picking one', () => {
-    expect(() => packFixture({ manifest: { id: 'a' }, rawManifest: { id: 'b' } }))
-      .toThrow(/not both/);
+    expect(() => packFixture({ manifest: { id: 'a' }, rawManifest: { id: 'b' } })).toThrow(/not both/);
   });
 });

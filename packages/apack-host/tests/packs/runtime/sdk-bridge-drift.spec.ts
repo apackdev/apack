@@ -38,7 +38,7 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   // A 0600 atomic write. A pack has `services.filesystem` for files the user asked it to touch; this one
   // writes the app's own private records — the API's token, the secrets store, the dev session — and a pack
   // that could call it could write them.
-  ['@apackdev/host/private-file', 'host-only — it writes the app\'s own private records, not a pack\'s files'],
+  ['@apackdev/host/private-file', "host-only — it writes the app's own private records, not a pack's files"],
   // The dev session file: what a launcher publishes so something can attach to the app it holds, including
   // the debug port. Only a launcher writes one and only a driver reads one, and a pack is neither; a pack
   // that could read it would have the port that controls the renderer.
@@ -46,24 +46,50 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   // Build-time only: consumed by vite configs and the apack CLI, never by a
   // loaded pack's runtime code.
   ['@apackdev/host/build/shared-deps', 'build-time only'],
-  ['@apackdev/host/build/bundled-packages', "build-time only: bundler plugins recording what a bundle inlined, for the app's third-party notices"],
+  [
+    '@apackdev/host/build/bundled-packages',
+    "build-time only: bundler plugins recording what a bundle inlined, for the app's third-party notices",
+  ],
   ['@apackdev/host/build/discover', 'build-time only'],
-  ['@apackdev/host/build/compiler-test-host', 'test configuration only: whether this machine runs the compiler suites, read by vitest configs'],
+  [
+    '@apackdev/host/build/compiler-test-host',
+    'test configuration only: whether this machine runs the compiler suites, read by vitest configs',
+  ],
   ['@apackdev/host/build/compiler-inputs', 'source-build tooling: captured pack input facts and native replay, never a pack runtime API'],
-  ['@apackdev/host/build/package-inputs', 'source-build tooling: package input identity and dependency resolution, never pack runtime code'],
-  ['@apackdev/host/build/package-identity', 'build-time only: what a package brings and what it ships, read by the CLI to key its caches and gates, never pack runtime code'],
+  [
+    '@apackdev/host/build/package-inputs',
+    'source-build tooling: package input identity and dependency resolution, never pack runtime code',
+  ],
+  [
+    '@apackdev/host/build/package-identity',
+    'build-time only: what a package brings and what it ships, read by the CLI to key its caches and gates, never pack runtime code',
+  ],
   ['@apackdev/host/build/pack-build-inputs', 'source-build tooling: sealed input records and passive freshness, never a pack runtime API'],
   ['@apackdev/host/build/pack-inputs', 'source-build tooling: authored input identity and watch targets, never pack runtime code'],
   ['@apackdev/host/build/source-resolution', 'host tooling only (CLI, fixture, API boot)'],
-  ['@apackdev/host/build/published-manifest', 'build-time only: what a published tarball may say, for the scripts that stage it and the specs that check it'],
-  ['@apackdev/host/build/specifiers', 'build-time only: what a module specifier names, for the scripts that pack the published packages and the packages that check them'],
-  ['@apackdev/host/build/subpath-imports', "build-time only: a pack's package.json `imports`, read by the rule "
-    + 'below and by the pack rules apack pack build runs'],
-  ['@apackdev/host/build/own-module-specifiers', "build-time only: the rule that a pack's own-module specifier "
-    + 'names the file that is there, applied by check:specifiers here and by apack pack build to every other pack'],
+  [
+    '@apackdev/host/build/published-manifest',
+    'build-time only: what a published tarball may say, for the scripts that stage it and the specs that check it',
+  ],
+  [
+    '@apackdev/host/build/specifiers',
+    'build-time only: what a module specifier names, for the scripts that pack the published packages and the packages that check them',
+  ],
+  [
+    '@apackdev/host/build/subpath-imports',
+    "build-time only: a pack's package.json `imports`, read by the rule " + 'below and by the pack rules apack pack build runs',
+  ],
+  [
+    '@apackdev/host/build/own-module-specifiers',
+    "build-time only: the rule that a pack's own-module specifier "
+      + 'names the file that is there, applied by check:specifiers here and by apack pack build to every other pack',
+  ],
   ['@apackdev/host/build/packages-built', 'checkout build tooling: the freshness rule behind npm run packages:ensure'],
-  ['@apackdev/host/build/pack-workdir', "build-time only: where a build keeps what it does not publish, declared "
-    + 'once because the writer (apack pack build) and the reader (the repo\'s chain checks) cannot import each other'],
+  [
+    '@apackdev/host/build/pack-workdir',
+    'build-time only: where a build keeps what it does not publish, declared '
+      + "once because the writer (apack pack build) and the reader (the repo's chain checks) cannot import each other",
+  ],
   // Test machinery: what a spec asserted over, confirmed to be there. It throws rather than asserting, so it
   // needs no test framework — which is also why it must not reach a pack, whose code has no business
   // refusing on the size of something it read.
@@ -82,7 +108,10 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   ['@apackdev/host/services', 'host implementations of SDK services, bound by the API'],
   ['@apackdev/host/diagnostics', 'host-only — recording policy and providers belong to process/window composition'],
   ['@apackdev/host/diagnostics/node', 'host-only — the API owns asynchronous recording context and observer lifetimes'],
-  ['@apackdev/host/views', 'host-only — the API and the harness run views for windows; a pack declares them (defineViews) and a window reads them (useView)'],
+  [
+    '@apackdev/host/views',
+    'host-only — the API and the harness run views for windows; a pack declares them (defineViews) and a window reads them (useView)',
+  ],
   // The app's migrations runners: the API's boot and appData.reset() run them; packs declare migrations, never run them
   ['@apackdev/host/migrations', 'the app migrations runners, run by the host'],
   // The app's own state (AppState): the host alone reads and writes it; packs learn of onboarding through services.appData
@@ -112,11 +141,20 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   // reaches the same files as a log event, redacted and capped like everything else the app writes
   ['@apackdev/host/logs', "the app's log files, appended to by main and the API"],
   // Host transport primitives (multiplexer, control RPC contract, local tool socket & client): composed by API, renderer, CLI, and testing; packs never require them
-  ['@apackdev/host/transport/control-contract', 'host off-bus control RPC contract and client, used by the API, renderer, CLI, and testing'],
-  ['@apackdev/host/transport/link-protocol', 'host @apackdev/link wire envelope and diagnostic cause helpers, used by the API, renderer, and testing'],
+  [
+    '@apackdev/host/transport/control-contract',
+    'host off-bus control RPC contract and client, used by the API, renderer, CLI, and testing',
+  ],
+  [
+    '@apackdev/host/transport/link-protocol',
+    'host @apackdev/link wire envelope and diagnostic cause helpers, used by the API, renderer, and testing',
+  ],
   ['@apackdev/host/transport/mux', 'host window-to-API transport multiplexer, used by the API and preload'],
   ['@apackdev/host/transport/tool-client', 'host local-tool socket client, used by the API, CLI, and testing'],
-  ['@apackdev/host/transport/tool-socket', 'host local-tool socket server and api-runtime.json discovery, used by the API, CLI, and testing'],
+  [
+    '@apackdev/host/transport/tool-socket',
+    'host local-tool socket server and api-runtime.json discovery, used by the API, CLI, and testing',
+  ],
   // Metadata: tooling reads it, code never requires it.
   ['@apackdev/sdk/package.json', 'package metadata, not code'],
 ]);
@@ -133,12 +171,14 @@ function exportsMap(pkg: string): Record<string, unknown> {
   // of their exports map reads it. The host is private and exports no `./package.json`, so nothing can
   // resolve it that way and its manifest is read from the tree — the one package here that differs.
   if (pkg === '@apackdev/host') {
-    return (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', 'apack-host', 'package.json'), 'utf8')) as
-      { exports: Record<string, unknown> }).exports;
+    return (
+      JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', 'apack-host', 'package.json'), 'utf8')) as {
+        exports: Record<string, unknown>;
+      }
+    ).exports;
   }
   return sharedInstanceExports(pkg, import.meta.filename);
 }
-
 
 function toSpecifier(pkg: string, key: string): string {
   return key === '.' ? pkg : `${pkg}/${key.slice(2)}`;
@@ -149,10 +189,12 @@ function allExports(): string[] {
 }
 
 function concreteExports(): string[] {
-  return allExports()
-    // Wildcards can't be enumerated; the test below keeps them renderer-only
-    .filter((s) => !s.includes('*'))
-    .filter((s) => !isFeSpecifier(s));
+  return (
+    allExports()
+      // Wildcards can't be enumerated; the test below keeps them renderer-only
+      .filter((s) => !s.includes('*'))
+      .filter((s) => !isFeSpecifier(s))
+  );
 }
 
 describe('SDK bridge drift', () => {
@@ -165,8 +207,7 @@ describe('SDK bridge drift', () => {
    * which is the difference between a diagnosis and a stack trace.
    */
   it('accounts for packages whose exports can still be read', () => {
-    expect(ACCOUNTED_FOR.length, 'nothing to account for, so every case below reads an empty set')
-      .toBeGreaterThan(1);
+    expect(ACCOUNTED_FOR.length, 'nothing to account for, so every case below reads an empty set').toBeGreaterThan(1);
     const unreadable = ACCOUNTED_FOR.filter((pkg) => {
       try {
         return Object.keys(exportsMap(pkg)).length === 0;
@@ -174,8 +215,11 @@ describe('SDK bridge drift', () => {
         return true;
       }
     });
-    expect(unreadable, 'these export nothing or their manifest cannot be read, so listing them accounts for '
-      + 'nothing; drop them, or fix the path this reads them from').toEqual([]);
+    expect(
+      unreadable,
+      'these export nothing or their manifest cannot be read, so listing them accounts for '
+        + 'nothing; drop them, or fix the path this reads them from',
+    ).toEqual([]);
   });
 
   it('bridges exactly the shared-instance packages', () => {
@@ -184,38 +228,41 @@ describe('SDK bridge drift', () => {
   });
 
   it('has an up-to-date sdk-modules.ts', () => {
-    expect(fs.readFileSync(SDK_MODULES_FILE, 'utf8'), 'Run npm run sdk-modules:update -w @apackdev/host')
-      .toBe(renderSharedModules(SDK_MODULES_FILE));
+    expect(fs.readFileSync(SDK_MODULES_FILE, 'utf8'), 'Run npm run sdk-modules:update -w @apackdev/host').toBe(
+      renderSharedModules(SDK_MODULES_FILE),
+    );
   });
 
   it('only has wildcard exports for renderer-only subpaths', () => {
     const nonFeWildcards = allExports().filter((s) => s.includes('*') && !isFeSpecifier(s));
 
-    expect(nonFeWildcards, [
-      'Wildcard exports outside ./fe/* can reach pack runtime code, but this guard',
-      "can't enumerate them to check the bridge. Export each subpath explicitly instead.",
-    ].join(' ')).toEqual([]);
+    expect(
+      nonFeWildcards,
+      [
+        'Wildcard exports outside ./fe/* can reach pack runtime code, but this guard',
+        "can't enumerate them to check the bridge. Export each subpath explicitly instead.",
+      ].join(' '),
+    ).toEqual([]);
   });
 
   it('bridges every non-fe export, or records why not', () => {
     const bridged = new Set(getBridgedSdkSpecifiers());
-    const unaccounted = concreteExports().filter(
-      (s) => !bridged.has(s) && !UNBRIDGED_BY_DESIGN.has(s),
-    );
+    const unaccounted = concreteExports().filter((s) => !bridged.has(s) && !UNBRIDGED_BY_DESIGN.has(s));
 
-    expect(unaccounted, [
-      'These shared-instance or @apackdev/host exports are neither bridged nor listed as',
-      'unbridged-by-design. If pack code can require it at runtime, add it to',
-      'SDK_BRIDGE in packages/apack-host/src/packs/runtime/bridge.ts. If it cannot, add',
-      'it to UNBRIDGED_BY_DESIGN in this file with the reason.',
-    ].join(' ')).toEqual([]);
+    expect(
+      unaccounted,
+      [
+        'These shared-instance or @apackdev/host exports are neither bridged nor listed as',
+        'unbridged-by-design. If pack code can require it at runtime, add it to',
+        'SDK_BRIDGE in packages/apack-host/src/packs/runtime/bridge.ts. If it cannot, add',
+        'it to UNBRIDGED_BY_DESIGN in this file with the reason.',
+      ].join(' '),
+    ).toEqual([]);
   });
 
   it('has no bridge entry for a specifier the packages no longer export', () => {
     const exported = new Set(concreteExports());
-    const stale = getBridgedSdkSpecifiers().filter(
-      (s) => !exported.has(s) && !isFeSpecifier(s),
-    );
+    const stale = getBridgedSdkSpecifiers().filter((s) => !exported.has(s) && !isFeSpecifier(s));
 
     expect(stale, 'SDK_BRIDGE references specifiers absent from the exports maps').toEqual([]);
   });
@@ -230,15 +277,11 @@ describe('SDK bridge drift', () => {
     }
 
     const source = fs.readFileSync(RUNTIME_ENTRY, 'utf8');
-    const required = [...source.matchAll(/['"](@apackdev\/(?:sdk|ears|host|state)(?:\/[a-zA-Z0-9._/-]+)?)['"]/g)]
-      .map((m) => m[1]);
-    expect(required.length, 'found no @apackdev/sdk specifiers — regex or bundle shape changed')
-      .toBeGreaterThan(0);
+    const required = [...source.matchAll(/['"](@apackdev\/(?:sdk|ears|host|state)(?:\/[a-zA-Z0-9._/-]+)?)['"]/g)].map((m) => m[1]);
+    expect(required.length, 'found no @apackdev/sdk specifiers — regex or bundle shape changed').toBeGreaterThan(0);
 
     const bridged = new Set(getBridgedSdkSpecifiers());
-    const missing = [...new Set(required)]
-      .filter((s) => !isFeSpecifier(s) && !bridged.has(s))
-      .sort();
+    const missing = [...new Set(required)].filter((s) => !isFeSpecifier(s) && !bridged.has(s)).sort();
 
     expect(missing, 'the built runtime requires subpaths that are not bridged').toEqual([]);
   });
@@ -248,5 +291,4 @@ describe('SDK bridge drift', () => {
     const stale = [...UNBRIDGED_BY_DESIGN.keys()].filter((s) => !exported.has(s));
     expect(stale, 'UNBRIDGED_BY_DESIGN lists specifiers absent from the exports maps').toEqual([]);
   });
-
 });

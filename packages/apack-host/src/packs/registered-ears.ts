@@ -17,28 +17,35 @@ export const appEARS = (): PackEARS => ({
  * Each answer rebuilt when `derived` says the registrations changed: `registered` is what is registered now
  */
 export function createRegisteredEars(registered: () => Iterable<PackRegistration>, derived: <T>(build: () => T) => () => T) {
-  const entityTypes = derived((): ReadonlySet<string> => new Set<string>([
-    ...RESERVED_ENTITIES,
-    ...[...registered()].flatMap((reg) => Object.values(reg.ears?.entities ?? {})),
-  ]));
-  const relationKinds = derived((): ReadonlySet<string> => new Set<string>([
-    ...Object.values(SDK_REL_KINDS),
-    ...[...registered()].flatMap((reg) => Object.values(reg.ears?.relKinds ?? {})),
-  ]));
-  const roles = derived((): ReadonlySet<string> => new Set<string>([
-    ...Object.values(SDK_ROLES),
-    ...[...registered()].flatMap((reg) => Object.values(reg.ears?.roles ?? {})),
-  ]));
-  const rowRules = derived((): ReadonlyMap<string, RowRules> => new Map<string, RowRules>([
-    ...Object.entries(SDK_ROW_RULES),
-    ...[...registered()].flatMap((reg) => Object.entries(reg.ears?.rowRules ?? {})),
-  ]));
-  const relationRules = derived((): ReadonlyMap<string, RelationRules> => new Map<string, RelationRules>([
-    ...Object.entries(SDK_RELATION_RULES),
-    ...[...registered()].flatMap((reg) => Object.entries(reg.ears?.relationRules ?? {})),
-  ]));
-  const rankIndexes = derived((): Readonly<Record<string, RankDeclaration>> => Object.assign({},
-    ...[...registered()].map((reg) => reg.ears?.ranks ?? {})));
+  const entityTypes = derived(
+    (): ReadonlySet<string> =>
+      new Set<string>([...RESERVED_ENTITIES, ...[...registered()].flatMap((reg) => Object.values(reg.ears?.entities ?? {}))]),
+  );
+  const relationKinds = derived(
+    (): ReadonlySet<string> =>
+      new Set<string>([...Object.values(SDK_REL_KINDS), ...[...registered()].flatMap((reg) => Object.values(reg.ears?.relKinds ?? {}))]),
+  );
+  const roles = derived(
+    (): ReadonlySet<string> =>
+      new Set<string>([...Object.values(SDK_ROLES), ...[...registered()].flatMap((reg) => Object.values(reg.ears?.roles ?? {}))]),
+  );
+  const rowRules = derived(
+    (): ReadonlyMap<string, RowRules> =>
+      new Map<string, RowRules>([
+        ...Object.entries(SDK_ROW_RULES),
+        ...[...registered()].flatMap((reg) => Object.entries(reg.ears?.rowRules ?? {})),
+      ]),
+  );
+  const relationRules = derived(
+    (): ReadonlyMap<string, RelationRules> =>
+      new Map<string, RelationRules>([
+        ...Object.entries(SDK_RELATION_RULES),
+        ...[...registered()].flatMap((reg) => Object.entries(reg.ears?.relationRules ?? {})),
+      ]),
+  );
+  const rankIndexes = derived((): Readonly<Record<string, RankDeclaration>> =>
+    Object.assign({}, ...[...registered()].map((reg) => reg.ears?.ranks ?? {})),
+  );
   // Each prefix's entity type, from those same rules, so a pack's codes come and go with it
   const shortCodeTypes = derived(() => _shortCodeTypes([...rowRules()]));
 

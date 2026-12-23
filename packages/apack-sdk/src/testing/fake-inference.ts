@@ -2,7 +2,16 @@
 // `output` parsing, tool execution, agents and stream parts behave as in the app. `ai` loads on the first call, so
 // @apackdev/sdk/testing loads in packs that don't install it.
 import { _createInferenceService, type InferenceService, type _ResolveModel } from '../services/inference.ts';
-import { parseModelId, type EmbeddingModelId, type ImageModelId, type ModelId, type ModelKind, type RerankingModelId, type SpeechModelId, type TranscriptionModelId } from '../services/models.ts';
+import {
+  parseModelId,
+  type EmbeddingModelId,
+  type ImageModelId,
+  type ModelId,
+  type ModelKind,
+  type RerankingModelId,
+  type SpeechModelId,
+  type TranscriptionModelId,
+} from '../services/models.ts';
 
 /** A language model call the code under test made (`generateText`, `streamText`, an agent's step) */
 export interface FakeTextCall {
@@ -73,7 +82,10 @@ function partText(part: PromptPart): string {
 }
 
 function toCall(model: ModelId, options: CallOptions, stream: boolean): FakeTextCall {
-  const instructions = options.prompt.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
+  const instructions = options.prompt
+    .filter((m) => m.role === 'system')
+    .map((m) => m.content)
+    .join('\n');
   const messages: FakeTextCall['messages'] = [];
   for (const message of options.prompt) {
     if (message.role === 'system') continue;
@@ -97,7 +109,10 @@ function toCall(model: ModelId, options: CallOptions, stream: boolean): FakeText
 export function fakeInference(
   reply: FakeInferenceReply | ((call: FakeTextCall) => FakeInferenceReply),
   {
-    embedding = (value) => [value.length, 1, 0], image = PNG, speech = MP3, transcript = 'Fake transcript',
+    embedding = (value) => [value.length, 1, 0],
+    image = PNG,
+    speech = MP3,
+    transcript = 'Fake transcript',
     relevance = (_query, _document, index) => 1 / (index + 1),
   }: FakeInferenceReplies = {},
 ): FakeInference {
@@ -111,8 +126,13 @@ export function fakeInference(
     const { text = '', toolCalls = [] } = typeof result === 'string' ? { text: result } : result;
     return {
       text,
-      toolCalls: toolCalls.map((toolCall) => ({ type: 'tool-call' as const, toolCallId: `call-${++toolCallCount}`, toolName: toolCall.toolName, input: JSON.stringify(toolCall.input) })),
-      finishReason: { unified: toolCalls.length > 0 ? 'tool-calls' as const : 'stop' as const, raw: undefined },
+      toolCalls: toolCalls.map((toolCall) => ({
+        type: 'tool-call' as const,
+        toolCallId: `call-${++toolCallCount}`,
+        toolName: toolCall.toolName,
+        input: JSON.stringify(toolCall.input),
+      })),
+      finishReason: { unified: toolCalls.length > 0 ? ('tool-calls' as const) : ('stop' as const), raw: undefined },
     };
   };
 
@@ -122,29 +142,73 @@ export function fakeInference(
     const names = { provider: parts?.provider, modelId: parts?.model ?? id };
     const response = { timestamp: new Date(0), modelId: names.modelId, headers: undefined };
     switch (kind) {
-      case 'language': return languageModel(mocks, id as ModelId, names);
-      case 'embedding': return new mocks.MockEmbeddingModelV4({ ...names, maxEmbeddingsPerCall: 2048, doEmbed: async ({ values }) => {
-        calls.push({ kind: 'embedding', model: id as EmbeddingModelId, values });
-        return { embeddings: values.map(embedding), warnings: [] };
-      } });
-      case 'image': return new mocks.MockImageModelV4({ ...names, maxImagesPerCall: 10, doGenerate: async ({ prompt, n, size, aspectRatio }) => {
-        calls.push({ kind: 'image', model: id as ImageModelId, ...(prompt !== undefined && { prompt }), n, ...(size && { size }), ...(aspectRatio && { aspectRatio }) });
-        return { images: Array.from({ length: n }, () => image), warnings: [], response };
-      } });
-      case 'speech': return new mocks.MockSpeechModelV4({ ...names, doGenerate: async ({ text, voice, instructions, speed }) => {
-        calls.push({ kind: 'speech', model: id as SpeechModelId, text, ...(voice !== undefined && { voice }), ...(instructions !== undefined && { instructions }), ...(speed !== undefined && { speed }) });
-        return { audio: speech, warnings: [], response };
-      } });
-      case 'reranking': return new mocks.MockRerankingModelV4({ ...names, doRerank: async ({ query, documents, topN }) => {
-        calls.push({ kind: 'reranking', model: id as RerankingModelId, query, documents: documents.values, ...(topN !== undefined && { topN }) });
-        const ranking = documents.values.map((document, index) => ({ index, relevanceScore: relevance(query, document, index) }))
-          .sort((a, b) => b.relevanceScore - a.relevanceScore);
-        return { ranking: topN === undefined ? ranking : ranking.slice(0, topN), response };
-      } });
-      default: return new mocks.MockTranscriptionModelV4({ ...names, doGenerate: async ({ mediaType }) => {
-        calls.push({ kind: 'transcription', model: id as TranscriptionModelId, mediaType });
-        return { text: transcript, segments: [], language: undefined, durationInSeconds: undefined, warnings: [], response };
-      } });
+      case 'language':
+        return languageModel(mocks, id as ModelId, names);
+      case 'embedding':
+        return new mocks.MockEmbeddingModelV4({
+          ...names,
+          maxEmbeddingsPerCall: 2048,
+          doEmbed: async ({ values }) => {
+            calls.push({ kind: 'embedding', model: id as EmbeddingModelId, values });
+            return { embeddings: values.map(embedding), warnings: [] };
+          },
+        });
+      case 'image':
+        return new mocks.MockImageModelV4({
+          ...names,
+          maxImagesPerCall: 10,
+          doGenerate: async ({ prompt, n, size, aspectRatio }) => {
+            calls.push({
+              kind: 'image',
+              model: id as ImageModelId,
+              ...(prompt !== undefined && { prompt }),
+              n,
+              ...(size && { size }),
+              ...(aspectRatio && { aspectRatio }),
+            });
+            return { images: Array.from({ length: n }, () => image), warnings: [], response };
+          },
+        });
+      case 'speech':
+        return new mocks.MockSpeechModelV4({
+          ...names,
+          doGenerate: async ({ text, voice, instructions, speed }) => {
+            calls.push({
+              kind: 'speech',
+              model: id as SpeechModelId,
+              text,
+              ...(voice !== undefined && { voice }),
+              ...(instructions !== undefined && { instructions }),
+              ...(speed !== undefined && { speed }),
+            });
+            return { audio: speech, warnings: [], response };
+          },
+        });
+      case 'reranking':
+        return new mocks.MockRerankingModelV4({
+          ...names,
+          doRerank: async ({ query, documents, topN }) => {
+            calls.push({
+              kind: 'reranking',
+              model: id as RerankingModelId,
+              query,
+              documents: documents.values,
+              ...(topN !== undefined && { topN }),
+            });
+            const ranking = documents.values
+              .map((document, index) => ({ index, relevanceScore: relevance(query, document, index) }))
+              .sort((a, b) => b.relevanceScore - a.relevanceScore);
+            return { ranking: topN === undefined ? ranking : ranking.slice(0, topN), response };
+          },
+        });
+      default:
+        return new mocks.MockTranscriptionModelV4({
+          ...names,
+          doGenerate: async ({ mediaType }) => {
+            calls.push({ kind: 'transcription', model: id as TranscriptionModelId, mediaType });
+            return { text: transcript, segments: [], language: undefined, durationInSeconds: undefined, warnings: [], response };
+          },
+        });
     }
   }) as _ResolveModel;
 
@@ -162,7 +226,13 @@ export function fakeInference(
           stream: simulateReadableStream({
             chunks: [
               { type: 'stream-start' as const, warnings: [] },
-              ...(text ? [{ type: 'text-start' as const, id: 'text-1' }, { type: 'text-delta' as const, id: 'text-1', delta: text }, { type: 'text-end' as const, id: 'text-1' }] : []),
+              ...(text
+                ? [
+                    { type: 'text-start' as const, id: 'text-1' },
+                    { type: 'text-delta' as const, id: 'text-1', delta: text },
+                    { type: 'text-end' as const, id: 'text-1' },
+                  ]
+                : []),
               ...toolCalls,
               { type: 'finish' as const, finishReason, usage: USAGE },
             ],

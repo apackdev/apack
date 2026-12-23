@@ -6,10 +6,7 @@
       class="w-full flex items-baseline gap-2 px-3 py-2 text-left hover:bg-neutral-700/40 transition-colors"
       @click="isOpen = !isOpen"
     >
-      <ChevronRight
-        class="w-4 h-4 text-neutral-400 flex-shrink-0 self-center transition-transform"
-        :class="{ 'rotate-90': isOpen }"
-      />
+      <ChevronRight class="w-4 h-4 text-neutral-400 flex-shrink-0 self-center transition-transform" :class="{ 'rotate-90': isOpen }" />
       <Wrench class="w-4 h-4 text-neutral-400 flex-shrink-0 self-center" />
       <span class="text-sm text-neutral-200 truncate shrink min-w-[8rem]">{{ label }}</span>
       <span v-if="state === 'streaming'" class="flex gap-1 flex-shrink-0 self-baseline" aria-hidden>
@@ -77,38 +74,36 @@
         <span v-if="entry.durationMs != null" class="text-neutral-500 text-[10px] tabular-nums flex-shrink-0 min-w-[2.5rem] text-right">
           {{ formatDuration(entry.durationMs) }}
         </span>
-        <span v-else-if="entry.status === 'running'" class="text-neutral-500 text-[10px] flex-shrink-0">
-          running
-        </span>
+        <span v-else-if="entry.status === 'running'" class="text-neutral-500 text-[10px] flex-shrink-0"> running </span>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { sendToSurface } from '#generated/events.ts'
-import { useView } from '#generated/fe.ts'
-import { ref, computed, watch, nextTick } from 'vue'
-import { ChevronRight, Wrench, Check, Loader2, X, AlertCircle, ArrowRight } from 'lucide-vue-next'
-import JsonHoverPopup from '@apackdev/ui/components/JsonHoverPopup'
-import { computeLabel } from './tool-activity-label.ts'
+import { sendToSurface } from '#generated/events.ts';
+import { useView } from '#generated/fe.ts';
+import { ref, computed, watch, nextTick } from 'vue';
+import { ChevronRight, Wrench, Check, Loader2, X, AlertCircle, ArrowRight } from 'lucide-vue-next';
+import JsonHoverPopup from '@apackdev/ui/components/JsonHoverPopup';
+import { computeLabel } from './tool-activity-label.ts';
 
 interface ToolActivityEntry {
-  id: string
-  tool: string
-  summary: string
-  status: 'running' | 'ok' | 'denied' | 'error'
-  durationMs?: number
-  outputSummary?: string
+  id: string;
+  tool: string;
+  summary: string;
+  status: 'running' | 'ok' | 'denied' | 'error';
+  durationMs?: number;
+  outputSummary?: string;
 }
 
 interface ArtifactRef {
-  artifactId: string
-  label: string
+  artifactId: string;
+  label: string;
 }
 
 interface Props {
-  entries: ToolActivityEntry[]
+  entries: ToolActivityEntry[];
   /**
    * The block's own row, which is what its entries' details are asked for by.
    *
@@ -116,43 +111,48 @@ interface Props {
    * separate read, a block drawn before that read answers shows its summaries and no hover content, which
    * is the same thing it shows for an entry that has no details at all.
    */
-  blockId?: string
+  blockId?: string;
   /** Derived from the entries, so the backend stores none and this component computes it below */
-  label?: string
-  state: 'streaming' | 'done' | 'error'
-  defaultOpen?: boolean
-  artifactRef?: ArtifactRef
-  phase?: string
+  label?: string;
+  state: 'streaming' | 'done' | 'error';
+  defaultOpen?: boolean;
+  artifactRef?: ArtifactRef;
+  phase?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   defaultOpen: false,
-})
+});
 
 // User toggle wins once they interact; we only auto-open on error-state
 // transitions (P3 of the design doc).
-const isOpen = ref(props.defaultOpen)
-const listEl = ref<HTMLElement | null>(null)
-let userHasToggled = false
-let userHasScrolled = false
+const isOpen = ref(props.defaultOpen);
+const listEl = ref<HTMLElement | null>(null);
+let userHasToggled = false;
+let userHasScrolled = false;
 
-watch(() => props.state, (next, prev) => {
-  if (next === 'error' && prev !== 'error' && !userHasToggled) {
-    isOpen.value = true
-  }
-})
+watch(
+  () => props.state,
+  (next, prev) => {
+    if (next === 'error' && prev !== 'error' && !userHasToggled) {
+      isOpen.value = true;
+    }
+  },
+);
 
 // Wrap isOpen mutation so we can flag user intent.
-watch(isOpen, () => { userHasToggled = true })
+watch(isOpen, () => {
+  userHasToggled = true;
+});
 
 // When the block is opened, reset scroll tracking and scroll to bottom.
 watch(isOpen, async (open) => {
-  if (!open) return
-  userHasScrolled = false
-  await nextTick()
-  const el = listEl.value
-  if (el) el.scrollTop = el.scrollHeight
-})
+  if (!open) return;
+  userHasScrolled = false;
+  await nextTick();
+  const el = listEl.value;
+  if (el) el.scrollTop = el.scrollHeight;
+});
 
 // Auto-scroll to the bottom as new rows arrive, so the latest tool
 // stays visible in the capped viewport. Stop tracking once the user
@@ -160,25 +160,25 @@ watch(isOpen, async (open) => {
 watch(
   () => props.entries.length,
   async () => {
-    if (!isOpen.value || userHasScrolled) return
-    await nextTick()
-    const el = listEl.value
-    if (el) el.scrollTop = el.scrollHeight
+    if (!isOpen.value || userHasScrolled) return;
+    await nextTick();
+    const el = listEl.value;
+    if (el) el.scrollTop = el.scrollHeight;
   },
-)
+);
 
 function onListScroll(e: Event) {
-  const el = e.target as HTMLElement
+  const el = e.target as HTMLElement;
   // Detect user-initiated scrolls by checking if they're not at the bottom.
-  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 8
-  if (!atBottom) userHasScrolled = true
-  else userHasScrolled = false // resume auto-tracking if they scroll back down
+  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
+  if (!atBottom) userHasScrolled = true;
+  else userHasScrolled = false; // resume auto-tracking if they scroll back down
 }
 
 // Re-compute the label from entries/state on every update so we stay
 // honest even if the backend writer lags. The backend-provided `label`
 // from props is the source of truth; we only override if it's missing.
-const label = computed(() => props.label || computeLabel(props.entries, props.state, props.phase))
+const label = computed(() => props.label || computeLabel(props.entries, props.state, props.phase));
 
 /**
  * The entries' full details, read only while this block is open.
@@ -187,39 +187,37 @@ const label = computed(() => props.label || computeLabel(props.entries, props.st
  * `defaultOpen` being false — subscribes to nothing and the backend reads no tool output for it. What the
  * row itself draws is `outputSummary`, which its entries carry.
  */
-const details = useView('threads', 'entryDetails', () => (isOpen.value && props.blockId ? { blockId: props.blockId } : null))
-const detailsFor = (entry: ToolActivityEntry) => details.data?.[entry.id]
-
+const details = useView('threads', 'entryDetails', () => (isOpen.value && props.blockId ? { blockId: props.blockId } : null));
+const detailsFor = (entry: ToolActivityEntry) => details.data?.[entry.id];
 
 // While streaming: last running entry. When done: last entry overall.
 const previewEntry = computed(() => {
-  if (!props.entries.length) return null
+  if (!props.entries.length) return null;
   if (props.state === 'streaming') {
     for (let i = props.entries.length - 1; i >= 0; i--) {
-      if (props.entries[i].status === 'running') return props.entries[i]
+      if (props.entries[i].status === 'running') return props.entries[i];
     }
   }
-  return props.entries[props.entries.length - 1]
-})
+  return props.entries[props.entries.length - 1];
+});
 
-const entries = computed(() => props.entries)
-const state = computed(() => props.state)
-const artifactRef = computed(() => props.artifactRef)
+const entries = computed(() => props.entries);
+const state = computed(() => props.state);
+const artifactRef = computed(() => props.artifactRef);
 
 // Jump to the referenced artifact in the right panel when the link is clicked.
 function selectArtifact() {
-  if (!props.artifactRef) return
-  sendToSurface('threads', { type: 'SELECT_ARTIFACT', artifactId: props.artifactRef.artifactId })
+  if (!props.artifactRef) return;
+  sendToSurface('threads', { type: 'SELECT_ARTIFACT', artifactId: props.artifactRef.artifactId });
 }
 
 function formatDuration(ms: number): string {
-  if (ms < 1000) return `${ms}ms`
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`
-  const mins = Math.floor(ms / 60_000)
-  const secs = Math.round((ms % 60_000) / 1000)
-  return `${mins}m${secs}s`
+  if (ms < 1000) return `${ms}ms`;
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
+  const mins = Math.floor(ms / 60_000);
+  const secs = Math.round((ms % 60_000) / 1000);
+  return `${mins}m${secs}s`;
 }
-
 </script>
 
 <style scoped>
@@ -227,7 +225,12 @@ function formatDuration(ms: number): string {
   animation: streaming-pulse 1.2s ease-in-out infinite;
 }
 @keyframes streaming-pulse {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 1; }
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 </style>

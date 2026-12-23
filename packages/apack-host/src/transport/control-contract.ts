@@ -9,12 +9,7 @@ import type { PerformanceRecordingReport, RecordingMode } from '../diagnostics/i
 import type { LoadedPackEntry } from '../packs/layout-types.ts';
 import type { PackCatalogFrame } from '../packs/catalog-types.ts';
 import type { SecretProvider, SecretsSnapshot } from '@apackdev/sdk/services';
-import {
-  createControlClient,
-  type ControlClient,
-  type ControlContract,
-  type ControlLane,
-} from './mux.ts';
+import { createControlClient, type ControlClient, type ControlContract, type ControlLane } from './mux.ts';
 
 export interface SettingsPackIdentity {
   readonly id: string;

@@ -32,14 +32,18 @@ const isOnPacks = computed(() => {
 
 // The Packs surface says what went wrong where it is drawn. Anywhere else it is said here, once, and then done with
 let shownThere: string | null = null;
-watch([() => packs.value.data.error, isUncovered, isOnPacks], ([error]) => {
-  if (!error) shownThere = null;
-  if (!error || !isUncovered.value || error === shownThere) return;
-  if (isOnPacks.value) {
-    shownThere = error;
-    return;
-  }
-  globalToast.error("Couldn't install the pack", error);
-  send({ type: 'UI.DISMISS_ERROR' });
-}, { immediate: true });
+watch(
+  [() => packs.value.data.error, isUncovered, isOnPacks],
+  ([error]) => {
+    if (!error) shownThere = null;
+    if (!error || !isUncovered.value || error === shownThere) return;
+    if (isOnPacks.value) {
+      shownThere = error;
+      return;
+    }
+    globalToast.error("Couldn't install the pack", error);
+    send({ type: 'UI.DISMISS_ERROR' });
+  },
+  { immediate: true },
+);
 </script>

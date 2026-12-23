@@ -9,8 +9,9 @@ import type { ElectronApplication, Page } from '@playwright/test';
  * when Playwright serializes it into the page.
  */
 export const isMainApplicationWindow = (): boolean =>
-  (window as unknown as { applicationState?: { read(): { data?: { ownsLastActiveSurface?: boolean } } | undefined } })
-    .applicationState?.read()?.data?.ownsLastActiveSurface === true;
+  (
+    window as unknown as { applicationState?: { read(): { data?: { ownsLastActiveSurface?: boolean } } | undefined } }
+  ).applicationState?.read()?.data?.ownsLastActiveSurface === true;
 
 /** The main window; one unresponsive renderer cannot block another window or the discovery deadline. */
 export async function waitForApplicationWindow(application: ElectronApplication, timeout: number): Promise<Page> {
@@ -21,8 +22,12 @@ export async function waitForApplicationWindow(application: ElectronApplication,
   let wake = () => {};
   try {
     while (performance.now() < deadline) {
-      const changed = new Promise<void>(resolve => {
-        const done = () => { clearTimeout(timer); application.off('window', done); resolve(); };
+      const changed = new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          application.off('window', done);
+          resolve();
+        };
         const timer = setTimeout(done, Math.min(deadline - performance.now(), 100));
         application.once('window', done);
         wake = done;
@@ -30,9 +35,13 @@ export async function waitForApplicationWindow(application: ElectronApplication,
       for (const page of application.windows()) {
         if (pending.has(page)) continue;
         pending.add(page);
-        void page.evaluate(isMainApplicationWindow)
-          .then(ready => {
-            if (!stopped && ready && performance.now() < deadline) { found = page; wake(); }
+        void page
+          .evaluate(isMainApplicationWindow)
+          .then((ready) => {
+            if (!stopped && ready && performance.now() < deadline) {
+              found = page;
+              wake();
+            }
           })
           .catch(() => {})
           .finally(() => pending.delete(page));
@@ -41,5 +50,8 @@ export async function waitForApplicationWindow(application: ElectronApplication,
       if (found) return found;
     }
     throw Error('Main window with applicationState did not appear within timeout');
-  } finally { stopped = true; wake(); }
+  } finally {
+    stopped = true;
+    wake();
+  }
 }

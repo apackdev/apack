@@ -59,9 +59,11 @@ buildEverything(2);
 const after = snapshot(paths);
 
 if (before.size === 0) {
-  process.stderr.write('\n❌ the first build produced no files under any of the derived output paths, so there '
-    + 'was nothing to compare. Check that `npm run packages:build`, default-setup\'s build and '
-    + '`npm run build:runtime` actually ran.\n');
+  process.stderr.write(
+    '\n❌ the first build produced no files under any of the derived output paths, so there '
+      + "was nothing to compare. Check that `npm run packages:build`, default-setup's build and "
+      + '`npm run build:runtime` actually ran.\n',
+  );
   process.exit(1);
 }
 
@@ -82,14 +84,19 @@ if (recorded.length === 0) {
 
 if (failing.length === 0) {
   const caveat = known.length === 0 ? '' : `, bar the ${known.length} recorded above`;
-  process.stdout.write(`\n✅ ${before.size - known.length} of ${before.size} built files are identical across two `
-    + `builds of the same input${caveat}\n`);
+  process.stdout.write(
+    `\n✅ ${before.size - known.length} of ${before.size} built files are identical across two ` + `builds of the same input${caveat}\n`,
+  );
 } else {
-  process.stderr.write(`\n❌ ${failing.length} of ${before.size} built files did not survive a second build `
-    + 'of the same input, and no recorded cause explains them:\n');
+  process.stderr.write(
+    `\n❌ ${failing.length} of ${before.size} built files did not survive a second build `
+      + 'of the same input, and no recorded cause explains them:\n',
+  );
   for (const { path, kind } of failing) process.stderr.write(`  ${kind.padEnd(12)} ${path}\n`);
-  process.stderr.write('\nA build output that changes without its input is one the chain caches on and cannot '
-    + 'trust: every step declaring it goes stale once per build. Find the cause before recording one in '
-    + 'KNOWN_IRREPRODUCIBLE. See docs/archive/goals/goal-reproducible-builds.md.\n');
+  process.stderr.write(
+    '\nA build output that changes without its input is one the chain caches on and cannot '
+      + 'trust: every step declaring it goes stale once per build. Find the cause before recording one in '
+      + 'KNOWN_IRREPRODUCIBLE. See docs/archive/goals/goal-reproducible-builds.md.\n',
+  );
   process.exit(1);
 }

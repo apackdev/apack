@@ -4,6 +4,7 @@ import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
 import { ensureSessionMarker, getCodexState, persistCodexState, dequeueMessage, updateChatState } from './_helpers/thread-context.ts';
 import { replayQueuedMessage } from './_helpers/queued-message.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Handle Fork',
@@ -17,18 +18,20 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(params: Record<string, any>, services: Services) {
-  const { sourceThreadId, newThreadId, sourceTurnsAfterFork } = params as {
-    sourceThreadId: string;
-    sourceMessageId?: string;
-    newThreadId: string;
-    sourceTurnsAfterFork?: number;
-  };
+interface HandleForkParams {
+  sourceThreadId: EntityId;
+  sourceMessageId?: string;
+  newThreadId: EntityId;
+  sourceTurnsAfterFork?: number;
+}
+
+export async function action(params: HandleForkParams, services: Services) {
+  const { sourceThreadId, newThreadId, sourceTurnsAfterFork } = params;
   if (!sourceThreadId || !newThreadId) {
     if (newThreadId) {
       persistCodexState(services, newThreadId, { forkPending: undefined });
       const queued = dequeueMessage(services, newThreadId);
-      if (queued) await replayQueuedMessage(services, newThreadId as EntityId, queued, services.logger);
+      if (queued) await replayQueuedMessage(services, newThreadId, queued);
     }
     return { success: false, reason: 'missing sourceThreadId or newThreadId' };
   }
@@ -38,12 +41,12 @@ export async function action(params: Record<string, any>, services: Services) {
   if (!sourceState?.threadId) {
     persistCodexState(services, newThreadId, { forkPending: undefined });
     const queued = dequeueMessage(services, newThreadId);
-    if (queued) await replayQueuedMessage(services, newThreadId as EntityId, queued, log);
+    if (queued) await replayQueuedMessage(services, newThreadId, queued);
     return { success: true, copied: false, reason: 'no codex thread' };
   }
 
   try {
-    const fork = await (services.codex as any).forkThread({
+    const fork = await services.codex.forkThread({
       threadId: sourceState.threadId,
       cwd: sourceState.cwd,
       model: sourceState.model,
@@ -51,13 +54,13 @@ export async function action(params: Record<string, any>, services: Services) {
       approvalsReviewer: sourceState.approvalMode ?? 'user',
     });
     const forkedCodexThreadId = fork.threadId;
-    const rollbackTurns = Math.max(0, Number(sourceTurnsAfterFork ?? 0));
+    const rollbackTurns = Math.max(0, sourceTurnsAfterFork ?? 0);
 
     if (forkedCodexThreadId && rollbackTurns > 0) {
-      await (services.codex as any).rollbackThread({ threadId: forkedCodexThreadId, numTurns: rollbackTurns });
+      await services.codex.rollbackThread({ threadId: forkedCodexThreadId, numTurns: rollbackTurns });
     }
 
-    ensureSessionMarker(services, newThreadId as EntityId);
+    ensureSessionMarker(services, newThreadId);
     persistCodexState(services, newThreadId, {
       threadId: forkedCodexThreadId,
       cwd: fork.cwd || sourceState.cwd,
@@ -74,23 +77,23 @@ export async function action(params: Record<string, any>, services: Services) {
       queuedMessage: undefined,
       turnId: undefined,
     });
-    updateChatState(services, newThreadId as EntityId, 'idle');
+    updateChatState(services, newThreadId, 'idle');
 
     const queued = dequeueMessage(services, newThreadId);
-    if (queued) await replayQueuedMessage(services, newThreadId as EntityId, queued, log);
+    if (queued) await replayQueuedMessage(services, newThreadId, queued);
 
     return { success: true, copied: true, codexThreadId: forkedCodexThreadId, rollbackTurns };
-  } catch (error: any) {
-    log.warn('[codex] fork failed', { sourceThreadId, newThreadId, error: error?.message });
+  } catch (error) {
+    log.warn('[codex] fork failed', { sourceThreadId, newThreadId, error: messageOf(error) });
     persistCodexState(services, newThreadId, { forkPending: undefined });
     services.chat.sendBlockMessage({
-      threadId: newThreadId as EntityId,
-      text: `⚠️ Codex fork setup failed — ${error?.message || 'unknown error'}. The visible thread was forked, but the next Codex message may start fresh.`,
+      threadId: newThreadId,
+      text: `⚠️ Codex fork setup failed — ${messageOf(error, 'unknown error')}. The visible thread was forked, but the next Codex message may start fresh.`,
       blocks: [],
       forkable: false,
     });
     const queued = dequeueMessage(services, newThreadId);
-    if (queued) await replayQueuedMessage(services, newThreadId as EntityId, queued, log);
-    return { success: false, error: error?.message };
+    if (queued) await replayQueuedMessage(services, newThreadId, queued);
+    return { success: false, error: messageOf(error) };
   }
 }

@@ -33,15 +33,16 @@ import { halfOfPath } from './spec-halves.ts';
 /** However the module is spelled */
 const CHILD_PROCESS = new Set(['node:child_process', 'child_process']);
 
-
 /**
  * The spawn calls in one file, each as the name it was called through (`execFileSync`, `cp.spawn`).
  *
  * Empty for a file that imports `child_process` and never calls it, which is the honest answer: an import
  * is not a subprocess, and a file that only re-exports a type from it is not a spawner.
  */
-export const spawnCallsIn = (absFile: string): string[] =>
-  [...importedCallsIn(absFile, { fromModules: CHILD_PROCESS }), ...indirectSpawnCallsIn(absFile)];
+export const spawnCallsIn = (absFile: string): string[] => [
+  ...importedCallsIn(absFile, { fromModules: CHILD_PROCESS }),
+  ...indirectSpawnCallsIn(absFile),
+];
 
 /** The test-support runner for process trees (`apack-cli tests/_support/run-command.ts`), however it is imported */
 const RUN_COMMAND = /(^|\/)run-command(\.ts)?$/;
@@ -66,17 +67,29 @@ function indirectSpawnCallsIn(absFile: string): string[] {
     for (const element of bindings.elements) {
       if (CHILD_PROCESS.has(specifier)) fromChildProcess.add(element.name.text);
       else if (RUN_COMMAND.test(specifier) && (element.propertyName ?? element.name).text === 'runCommand') runners.add(element.name.text);
-      else if (PROCESS_PROGRESS.test(specifier) && (element.propertyName ?? element.name).text === 'execFileWhileWorking') runners.add(element.name.text);
+      else if (PROCESS_PROGRESS.test(specifier) && (element.propertyName ?? element.name).text === 'execFileWhileWorking')
+        runners.add(element.name.text);
     }
   }
-  const promisified = (node: ts.Node): boolean => ts.isCallExpression(node)
-    && (ts.isIdentifier(node.expression) ? node.expression.text : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : '') === 'promisify'
-    && node.arguments.length === 1 && ts.isIdentifier(node.arguments[0]!) && fromChildProcess.has(node.arguments[0].text);
+  const promisified = (node: ts.Node): boolean =>
+    ts.isCallExpression(node)
+    && (ts.isIdentifier(node.expression)
+      ? node.expression.text
+      : ts.isPropertyAccessExpression(node.expression)
+        ? node.expression.name.text
+        : '') === 'promisify'
+    && node.arguments.length === 1
+    && ts.isIdentifier(node.arguments[0]!)
+    && fromChildProcess.has(node.arguments[0].text);
   const bound = new Set<string>();
   const calls: string[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined
-      && (promisified(node.initializer) || (ts.isIdentifier(node.initializer) && runners.has(node.initializer.text)))) {
+    if (
+      ts.isVariableDeclaration(node)
+      && ts.isIdentifier(node.name)
+      && node.initializer !== undefined
+      && (promisified(node.initializer) || (ts.isIdentifier(node.initializer) && runners.has(node.initializer.text)))
+    ) {
       bound.add(node.name.text);
     }
     if (ts.isCallExpression(node)) {
@@ -112,7 +125,10 @@ export const expensiveSuiteTests = (root: string): string[] =>
  */
 export const loadedByThePools = (root: string): string[] => {
   const trees = expensiveSuiteTests(root);
-  return reachableFrom(trees.flatMap((dir) => tsFilesUnder(dir)).filter((file) => halfOfPath(file) !== 'fast'), trees);
+  return reachableFrom(
+    trees.flatMap((dir) => tsFilesUnder(dir)).filter((file) => halfOfPath(file) !== 'fast'),
+    trees,
+  );
 };
 
 /**
@@ -124,8 +140,12 @@ export function syncSpawnImportsIn(absFile: string): string[] {
   const source = ts.createSourceFile(absFile, fs.readFileSync(absFile, 'utf-8'), ts.ScriptTarget.Latest, true);
   const found: string[] = [];
   for (const statement of source.statements) {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)
-      || !CHILD_PROCESS.has(statement.moduleSpecifier.text)) continue;
+    if (
+      !ts.isImportDeclaration(statement)
+      || !ts.isStringLiteral(statement.moduleSpecifier)
+      || !CHILD_PROCESS.has(statement.moduleSpecifier.text)
+    )
+      continue;
     const bindings = statement.importClause?.namedBindings;
     if (bindings === undefined || !ts.isNamedImports(bindings)) continue;
     for (const element of bindings.elements) {

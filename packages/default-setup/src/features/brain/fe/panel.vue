@@ -24,17 +24,14 @@
       <div class="px-4 pt-4 pb-3 border-b border-neutral-800 bg-neutral-900/30">
         <div class="flex items-center justify-between">
           <h3 class="text-xs font-semibold tracking-wider uppercase text-neutral-500">Run Events</h3>
-          <span class="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded bg-neutral-700/50 text-neutral-400">Stopped</span>
+          <span class="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded bg-neutral-700/50 text-neutral-400"
+            >Stopped</span
+          >
         </div>
       </div>
       <div class="flex-1 p-4 opacity-50 pointer-events-none overflow-y-auto run-node-scroll">
         <div class="space-y-1">
-          <RunNodeListItem
-            v-for="node in displayedNodes"
-            :key="node.id"
-            :node="node"
-            :depth="0"
-          />
+          <RunNodeListItem v-for="node in displayedNodes" :key="node.id" :node="node" :depth="0" />
         </div>
       </div>
     </div>
@@ -47,9 +44,7 @@
             <template v-if="displayedNodes.length < runNodeTree.length">
               {{ displayedNodes.length }} of {{ runNodeTree.length }} event{{ runNodeTree.length !== 1 ? 's' : '' }}
             </template>
-            <template v-else>
-              {{ runNodeTree.length }} event{{ runNodeTree.length !== 1 ? 's' : '' }}
-            </template>
+            <template v-else> {{ runNodeTree.length }} event{{ runNodeTree.length !== 1 ? 's' : '' }} </template>
           </span>
         </div>
       </div>
@@ -69,7 +64,12 @@
       <div class="px-6 py-8 text-center">
         <div class="flex items-center justify-center w-12 h-12 mx-auto mb-3 rounded-full bg-neutral-800/50">
           <svg class="w-6 h-6 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+            />
           </svg>
         </div>
         <p class="text-sm font-medium text-neutral-400">No event data</p>
@@ -80,12 +80,12 @@
 </template>
 
 <script setup lang="ts">
-import { useState } from '#generated/state-fe.ts'
+import { useState } from '#generated/state-fe.ts';
 
-import { computed, ref, watch } from 'vue'
-import RunNodeListItem from '@apackdev/ui/components/RunNodeListItem'
-import type { RunTree } from '@apackdev/sdk/steps'
-import { tell } from '#generated/events.ts'
+import { computed, ref, watch } from 'vue';
+import RunNodeListItem from '@apackdev/ui/components/RunNodeListItem';
+import type { RunTree } from '@apackdev/sdk/steps';
+import { tell } from '#generated/events.ts';
 
 const { state: brain } = useState('brain');
 
@@ -94,9 +94,12 @@ const PAGE_SIZE = 50;
 const displayCount = ref(PAGE_SIZE);
 
 // Reset display count only on flow navigation (not on every RUN_NODE_SPAWNED)
-watch(() => brain.value.data.flowRunNodeId, () => {
-  displayCount.value = PAGE_SIZE;
-});
+watch(
+  () => brain.value.data.flowRunNodeId,
+  () => {
+    displayCount.value = PAGE_SIZE;
+  },
+);
 
 // Convert normalized tree back to RunTree[] format, reversed (newest first)
 const runNodeTree = computed((): RunTree[] => {
@@ -108,11 +111,14 @@ const runNodeTree = computed((): RunTree[] => {
 
     return {
       ...node,
-      children: childIds.map(childId => buildNode(childId))
+      children: childIds.map((childId) => buildNode(childId)),
     } as RunTree;
   }
 
-  return brain.value.data.normalizedTree.rootIds.slice().reverse().map(id => buildNode(id));
+  return brain.value.data.normalizedTree.rootIds
+    .slice()
+    .reverse()
+    .map((id) => buildNode(id));
 });
 
 // Paginated slice for display

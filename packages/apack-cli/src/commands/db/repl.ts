@@ -28,7 +28,7 @@ export const REPL_USAGE = [
   '',
   'Runs each line you enter as query code (with --write, as transaction code) and prints its result. A line is a',
   'function body: `return query(EARS.Entity.Note).count()`. .exit (or Ctrl+D) closes the database and exits.',
-  'With --write while apack is running, routes each line through the running app\'s local tool socket.',
+  "With --write while apack is running, routes each line through the running app's local tool socket.",
   '',
   'Options:',
   '  --write                Transaction code: the write helpers too. Each line is saved',
@@ -95,7 +95,9 @@ export async function dbRepl(args: string[], io: DbIo, input: NodeJS.ReadableStr
           } catch (error) {
             // The app declared a schema after this session opened, as it may on restarting, or the data was replaced
             // under it: nothing was written, and what it had read is gone
-            const replaced = [error, (error as { cause?: unknown }).cause].some((each) => (each as { code?: unknown } | undefined)?.code === 'DATA_REPLACED');
+            const replaced = [error, (error as { cause?: unknown }).cause].some(
+              (each) => (each as { code?: unknown } | undefined)?.code === 'DATA_REPLACED',
+            );
             const stale = (error as Error).message.includes(SCHEMA_CHANGED_MESSAGE) || replaced;
             if (!stale) throw error;
             dbClosed = true;

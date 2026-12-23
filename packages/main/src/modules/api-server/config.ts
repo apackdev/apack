@@ -2,8 +2,8 @@ import { app } from 'electron';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {getAppEnvironment, shippedPacksDir} from '../../app-environment.ts';
-import type {AppProcessEnv} from '@apackdev/sdk/env';
+import { getAppEnvironment, shippedPacksDir } from '../../app-environment.ts';
+import type { AppProcessEnv } from '@apackdev/sdk/env';
 
 // API Server Configuration
 export const API_CONFIG = {
@@ -20,6 +20,7 @@ export const API_EVENTS = {
   STOPPED: 'api:stopped',
   ERROR: 'api:error',
   RESTARTING: 'api:restarting',
+  FATAL: 'api:fatal',
   LOG: 'api:log',
 } as const;
 
@@ -33,7 +34,7 @@ export const API_PORT_CHANNELS = {
 // Path Configuration
 export const getApiPaths = () => {
   const isDev = !app.isPackaged;
-  
+
   if (isDev) {
     // Development: Use app.getAppPath() to get the project root
     const appPath = app.getAppPath();
@@ -42,7 +43,7 @@ export const getApiPaths = () => {
       serverFile: 'dist/server.js',
     };
   }
-  
+
   // Production: ASAR disabled for API compatibility
   return {
     apiPath: path.join(process.resourcesPath, 'app', 'packages', 'server'),
@@ -51,9 +52,7 @@ export const getApiPaths = () => {
 };
 
 // Environment Configuration
-export const getEnvironment = (
-  options: { startupId?: string; logDir?: string } = {},
-): Record<string, string> => {
+export const getEnvironment = (options: { startupId?: string; logDir?: string } = {}): Record<string, string> => {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined) env[key] = value;
@@ -61,7 +60,7 @@ export const getEnvironment = (
 
   // Production Electron inherits a minimal PATH missing common binary locations.
   // Windows uses "Path" not "PATH"; spread produces a case-sensitive object.
-  const pathKey = Object.keys(env).find(k => k.toLowerCase() === 'path') || 'PATH';
+  const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') || 'PATH';
   if (app.isPackaged && env[pathKey]) {
     const home = os.homedir();
     const extraPaths: string[] = [];
@@ -86,13 +85,16 @@ export const getEnvironment = (
       } else {
         const nvmNodeDir = path.join(home, '.nvm', 'versions', 'node');
         try {
-          const versions = fs.readdirSync(nvmNodeDir)
-            .filter(e => e.startsWith('v'))
+          const versions = fs
+            .readdirSync(nvmNodeDir)
+            .filter((e) => e.startsWith('v'))
             .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
           if (versions.length > 0) {
             extraPaths.unshift(path.join(nvmNodeDir, versions[0], 'bin'));
           }
-        } catch { /* nvm not installed — skip */ }
+        } catch {
+          /* nvm not installed — skip */
+        }
       }
     }
 

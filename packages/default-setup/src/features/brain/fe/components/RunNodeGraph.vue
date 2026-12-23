@@ -10,7 +10,7 @@
       :default-edge-options="{
         type: 'smoothstep',
         style: { strokeWidth: 2 },
-        markerEnd: MarkerType.Arrow
+        markerEnd: MarkerType.Arrow,
       }"
       :nodes-draggable="false"
       :nodes-connectable="false"
@@ -30,7 +30,7 @@
         />
       </template>
       <Background variant="dots" />
-      
+
       <!-- Back button (top left) -->
       <div v-if="canGoBack" class="absolute z-10 top-4 left-4">
         <button
@@ -44,7 +44,7 @@
           Back
         </button>
       </div>
-      
+
       <!-- Fit button (bottom left) -->
       <div class="absolute z-10 bottom-4 left-4 flex gap-2">
         <!-- Fit to View Button -->
@@ -57,7 +57,7 @@
           <Maximize :size="16" />
         </button>
       </div>
-      
+
       <!-- Current RunNode label (top center) -->
       <div v-if="flowRunNodeId" class="absolute z-10 transform -translate-x-1/2 left-1/2 top-4">
         <div class="px-4 py-2 border rounded-md bg-neutral-900/90 border-neutral-800 backdrop-blur-sm">
@@ -70,8 +70,8 @@
 
 <script lang="ts">
 export default {
-  name: 'RunNodeGraph'
-}
+  name: 'RunNodeGraph',
+};
 </script>
 
 <script setup lang="ts">
@@ -113,9 +113,9 @@ const emit = defineEmits<{
 
 // Constants
 const LAYOUT = {
-  HORIZONTAL_GAP: 45,   // Reduced by 2/3 (was 250)
-  VERTICAL_GAP: 40,     // Between sibling nodes in parallel branches
-  TRACK_GAP: 30,        // Between separate tracks (like flow surface's chainGap)
+  HORIZONTAL_GAP: 45, // Reduced by 2/3 (was 250)
+  VERTICAL_GAP: 40, // Between sibling nodes in parallel branches
+  TRACK_GAP: 30, // Between separate tracks (like flow surface's chainGap)
   NODE_WIDTH: 200,
   NODE_HEIGHT: 80,
 } as const;
@@ -129,13 +129,7 @@ const ANIMATION = {
 const ROW_HEIGHT = LAYOUT.NODE_HEIGHT + LAYOUT.VERTICAL_GAP;
 
 // Vue Flow composables
-const {
-  setCenter,
-  getNode,
-  getViewport,
-  onNodeClick,
-  onNodeDoubleClick
-} = useVueFlow();
+const { setCenter, getNode, getViewport, onNodeClick, onNodeDoubleClick } = useVueFlow();
 const { centerNodeInView } = useNodeViewport();
 
 // Click handling state - need to delay single clicks for flow nodes
@@ -167,7 +161,7 @@ const clearStalePan = (event: MouseEvent) => {
 
 // Helper functions
 const createVueFlowNode = (runNode: RunTree, position: { x: number; y: number }): VueFlowNode => {
-  const isTrigger = stepDeclarations.value.some(entry => entry.type === runNode.triggerType && entry.declaration.kind === 'trigger');
+  const isTrigger = stepDeclarations.value.some((entry) => entry.type === runNode.triggerType && entry.declaration.kind === 'trigger');
   return {
     id: runNode.id,
     type: 'run-node',
@@ -175,7 +169,7 @@ const createVueFlowNode = (runNode: RunTree, position: { x: number; y: number })
     position,
     data: {
       label: runNode.label,
-      nodeType: isTrigger ? runNode.triggerType : (runNode.stepNodeType || runNode.kind),
+      nodeType: isTrigger ? runNode.triggerType : runNode.stepNodeType || runNode.kind,
       kind: runNode.kind,
       status: runNode.status,
       eventType: runNode.eventType,
@@ -206,7 +200,7 @@ const calculateNodePositions = (tracks: readonly RunTree[]): VueFlowNode[] => {
       const totalPixelHeight = (totalLeaves - 1) * ROW_HEIGHT;
       let currentY = y - totalPixelHeight / 2;
 
-      runNode.children.forEach(child => {
+      runNode.children.forEach((child) => {
         const childLeaves = subtreeLeafCount(child);
         const childCenterY = currentY + ((childLeaves - 1) * ROW_HEIGHT) / 2;
         traverseTrack(child, childX, childCenterY);
@@ -232,9 +226,7 @@ const calculateNodePositions = (tracks: readonly RunTree[]): VueFlowNode[] => {
 const MAX_CANVAS_TRACKS = 150;
 const recentTracks = computed(() => {
   if (!props.runNodeTree?.length) return [];
-  return props.runNodeTree.length > MAX_CANVAS_TRACKS
-    ? props.runNodeTree.slice(-MAX_CANVAS_TRACKS)
-    : props.runNodeTree;
+  return props.runNodeTree.length > MAX_CANVAS_TRACKS ? props.runNodeTree.slice(-MAX_CANVAS_TRACKS) : props.runNodeTree;
 });
 
 // Convert RunNode tree to VueFlow nodes
@@ -262,7 +254,7 @@ const edges = computed<Edge[]>(() => {
     });
   };
 
-  recentTracks.value.forEach(track => buildEdges(track));
+  recentTracks.value.forEach((track) => buildEdges(track));
 
   return result;
 });
@@ -270,7 +262,7 @@ const edges = computed<Edge[]>(() => {
 // Register node event handlers using Vue Flow composables
 onNodeClick((event: NodeMouseEvent) => {
   const nodeData = event.node.data as { kind?: string };
-  
+
   if (nodeData.kind === 'flow') {
     // For flow nodes, delay single click to allow for double-click detection
     if (clickTimeout) {
@@ -302,7 +294,7 @@ const handleNodeKeydown = (event: KeyboardEvent) => {
 
 onNodeDoubleClick((event: NodeMouseEvent) => {
   const nodeData = event.node.data as { kind?: string };
-  
+
   // Only flow nodes can be navigated into on double click
   if (nodeData.kind === 'flow') {
     // Cancel the pending single-click action
@@ -321,8 +313,11 @@ const panToLatestTrack = () => {
   const tracks = recentTracks.value;
   if (!tracks?.length) return;
 
-  const positions = new Map(nodes.value.map(n => [n.id, n.position]));
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  const positions = new Map(nodes.value.map((n) => [n.id, n.position]));
+  let minX = Infinity,
+    maxX = -Infinity,
+    minY = Infinity,
+    maxY = -Infinity;
 
   const visit = (n: RunTree) => {
     const p = positions.get(n.id);
@@ -355,60 +350,67 @@ const cancelCurrentAnimation = () => {
 const animateToNode = async (nodeId: string, position: { x: number; y: number }, signal: AbortSignal) => {
   const attemptCenter = async (attempt: number = 0): Promise<void> => {
     if (signal.aborted) return;
-    
+
     const flowNode = getNode.value(nodeId);
     if (flowNode?.dimensions) {
       const centerX = position.x + (flowNode.dimensions.width || LAYOUT.NODE_WIDTH) / 2;
       const centerY = position.y + (flowNode.dimensions.height || LAYOUT.NODE_HEIGHT) / 2;
-      
-      await setCenter(centerX, centerY, { 
-        duration: ANIMATION.DURATION, 
-        zoom: 1 
+
+      await setCenter(centerX, centerY, {
+        duration: ANIMATION.DURATION,
+        zoom: 1,
       });
     } else if (attempt < ANIMATION.MAX_RETRY_ATTEMPTS) {
       // Retry after a frame
-      await new Promise(resolve => setTimeout(resolve, ANIMATION.RETRY_DELAY));
+      await new Promise((resolve) => setTimeout(resolve, ANIMATION.RETRY_DELAY));
       return attemptCenter(attempt + 1);
     }
   };
-  
+
   // Wait for next frame to ensure DOM is updated
-  await new Promise(resolve => requestAnimationFrame(resolve));
+  await new Promise((resolve) => requestAnimationFrame(resolve));
   return attemptCenter();
 };
 
 // Watch for node changes — handles both incremental additions and structural changes (sub-flow navigation)
-watch(() => nodes.value, (newNodes) => {
-  const currentIds = new Set(newNodes.map(n => n.id));
-  const newNodeIds = newNodes.map(n => n.id).filter(id => !previousNodeIds.has(id));
-  const removedCount = [...previousNodeIds].filter(id => !currentIds.has(id)).length;
+watch(
+  () => nodes.value,
+  (newNodes) => {
+    const currentIds = new Set(newNodes.map((n) => n.id));
+    const newNodeIds = newNodes.map((n) => n.id).filter((id) => !previousNodeIds.has(id));
+    const removedCount = [...previousNodeIds].filter((id) => !currentIds.has(id)).length;
 
-  const isStructuralChange = previousNodeIds.size > 0 && removedCount > previousNodeIds.size / 2;
+    const isStructuralChange = previousNodeIds.size > 0 && removedCount > previousNodeIds.size / 2;
 
-  if (isStructuralChange) {
-    cancelCurrentAnimation();
-    nextTick(() => {
-      setTimeout(panToLatestTrack, 150);
-    });
-  } else if (newNodeIds.length > 0 && props.animationsEnabled) {
-    cancelCurrentAnimation();
-    const targetNodeId = newNodeIds[newNodeIds.length - 1];
-    const targetNode = newNodes.find(n => n.id === targetNodeId);
-    if (targetNode) {
-      animationController = new AbortController();
-      animateToNode(targetNodeId, targetNode.position, animationController.signal);
+    if (isStructuralChange) {
+      cancelCurrentAnimation();
+      nextTick(() => {
+        setTimeout(panToLatestTrack, 150);
+      });
+    } else if (newNodeIds.length > 0 && props.animationsEnabled) {
+      cancelCurrentAnimation();
+      const targetNodeId = newNodeIds[newNodeIds.length - 1];
+      const targetNode = newNodes.find((n) => n.id === targetNodeId);
+      if (targetNode) {
+        animationController = new AbortController();
+        animateToNode(targetNodeId, targetNode.position, animationController.signal);
+      }
     }
-  }
 
-  previousNodeIds = currentIds;
-}, { immediate: true });
+    previousNodeIds = currentIds;
+  },
+  { immediate: true },
+);
 
 // Watch for selected node changes and center the node in view
-watch(() => props.selectedNodeId, (newSelectedId, oldSelectedId) => {
-  if (newSelectedId && newSelectedId !== oldSelectedId) {
-    setTimeout(() => centerNodeInView(newSelectedId), 100);
-  }
-});
+watch(
+  () => props.selectedNodeId,
+  (newSelectedId, oldSelectedId) => {
+    if (newSelectedId && newSelectedId !== oldSelectedId) {
+      setTimeout(() => centerNodeInView(newSelectedId), 100);
+    }
+  },
+);
 
 onMounted(() => {
   canvasRoot.value?.addEventListener('mouseenter', clearStalePan);
@@ -423,4 +425,4 @@ onUnmounted(() => {
     clearTimeout(clickTimeout);
   }
 });
-</script> 
+</script>

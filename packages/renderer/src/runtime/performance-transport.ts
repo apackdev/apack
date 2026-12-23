@@ -19,7 +19,9 @@ export function createViewTransportObservation(request: ViewRequest) {
             notifyPerformanceView({ request: plain, update, generation, delivery: ++delivered });
           });
         },
-        error<T>(receive: () => T): T { return _withPerformanceCarrier(carrier, receive); },
+        error<T>(receive: () => T): T {
+          return _withPerformanceCarrier(carrier, receive);
+        },
       };
     },
   };

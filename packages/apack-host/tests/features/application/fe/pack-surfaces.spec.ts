@@ -48,7 +48,9 @@ describe('pack surfaces in the application actor', () => {
   it("asks for a pack's startup data once its surface actors exist, after the connection", () => {
     connect();
     let spawnedWhenAsked = false;
-    packClientReady.mockImplementation(async () => { spawnedWhenAsked = app.readSurface('ext/own') !== undefined; });
+    packClientReady.mockImplementation(async () => {
+      spawnedWhenAsked = app.readSurface('ext/own') !== undefined;
+    });
 
     loaded({ type: 'PACK_FRONTEND_LOADED', registrationId: 'runtime', packId: 'ext', surfaces: [surface('ext/own')] });
 
@@ -80,7 +82,10 @@ describe('pack surfaces in the application actor', () => {
     expect(packClientReady).not.toHaveBeenCalled();
     loaded({ type: 'PACK_FRONTEND_LOADED', registrationId: 'runtime', packId: 'ext', surfaces: [surface('ext/own')] });
     loaded({ type: 'PACK_FRONTEND_LOADED', registrationId: 'runtime', packId: 'empty', surfaces: [] });
-    expect(packClientReady.mock.calls).toEqual([['ext', 'runtime'], ['empty', 'runtime']]);
+    expect(packClientReady.mock.calls).toEqual([
+      ['ext', 'runtime'],
+      ['empty', 'runtime'],
+    ]);
   });
 
   it('acknowledges frontend acceptance only while connected', async () => {
@@ -116,7 +121,10 @@ describe('pack surfaces in the application actor', () => {
     const { surfaceIds, packsWithFrontend } = app.read()!.data;
     expect(surfaceIds).toEqual([builtInNotes.id]);
     expect(packsWithFrontend).toEqual(['exported-none', 'empty']);
-    expect(packClientReady.mock.calls).toEqual([['exported-none', 'runtime'], ['empty', 'runtime']]);
+    expect(packClientReady.mock.calls).toEqual([
+      ['exported-none', 'runtime'],
+      ['empty', 'runtime'],
+    ]);
 
     app.send({ type: 'PACK_SURFACES_UNLOADED', packId: 'empty' });
     expect(app.read()!.data.packsWithFrontend).toEqual(['exported-none']);
@@ -153,10 +161,15 @@ describe('pack surfaces in the application actor', () => {
   // The surfaces arrive under the ids they run under, so a pack with a `notes` feature of its own is a
   // second surface beside the built-in one rather than a clash. What this pins is that unloading the pack
   // takes only its own.
-  it("removes only the surfaces the pack added, leaving a built-in surface whose feature it shares", () => {
+  it('removes only the surfaces the pack added, leaving a built-in surface whose feature it shares', () => {
     connect();
     const notesGen = app.read()!.data.surfaceGenerations['notes'];
-    loaded({ type: 'PACK_FRONTEND_LOADED', registrationId: 'runtime', packId: 'ext', surfaces: [surface('ext/notes'), surface('ext/pack-own')] });
+    loaded({
+      type: 'PACK_FRONTEND_LOADED',
+      registrationId: 'runtime',
+      packId: 'ext',
+      surfaces: [surface('ext/notes'), surface('ext/pack-own')],
+    });
 
     app.send({ type: 'PACK_SURFACES_UNLOADED', packId: 'ext' });
 

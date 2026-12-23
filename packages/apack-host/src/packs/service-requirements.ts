@@ -25,12 +25,23 @@ export function packServiceDeclaration(owner: PackServiceOwner): _PackServiceDec
 /** A projection of one committed catalog, never a second inventory or a runtime lookup. */
 export function packServiceContracts(snapshot: PackCatalogSnapshot): readonly PackServiceContract[] {
   return [
-    ...snapshot.native.map(declaration => ({ ...packServiceDeclaration({ origin: 'native', declaration }), origin: 'native' as const, enabled: true })),
-    ...snapshot.packs.map(entry => ({ ...packServiceDeclaration({ origin: 'installed', declaration: entry.snapshot.manifest }),
-      origin: 'installed' as const, enabled: entry.enabled,
-      declarationRevision: entry.snapshot.declarationRevision, buildRevision: entry.buildRevision })),
-    ...snapshot.sourcePacks.map(entry => ({ ...packServiceDeclaration({ origin: 'source', declaration: entry.manifest }),
-      origin: 'source' as const, declarationRevision: entry.declarationRevision })),
+    ...snapshot.native.map((declaration) => ({
+      ...packServiceDeclaration({ origin: 'native', declaration }),
+      origin: 'native' as const,
+      enabled: true,
+    })),
+    ...snapshot.packs.map((entry) => ({
+      ...packServiceDeclaration({ origin: 'installed', declaration: entry.snapshot.manifest }),
+      origin: 'installed' as const,
+      enabled: entry.enabled,
+      declarationRevision: entry.snapshot.declarationRevision,
+      buildRevision: entry.buildRevision,
+    })),
+    ...snapshot.sourcePacks.map((entry) => ({
+      ...packServiceDeclaration({ origin: 'source', declaration: entry.manifest }),
+      origin: 'source' as const,
+      declarationRevision: entry.declarationRevision,
+    })),
   ];
 }
 
@@ -47,18 +58,21 @@ export function assertPackServiceRequirements(snapshot: PackCatalogSnapshot, own
       const refuse = (reason: string): never => {
         throw new Error(`Pack "${consumer.id}" consumes "${ref}", but provider "${id}" ${reason}`);
       };
-      const problem = id === candidate.id ? undefined : snapshot.problems.find(entry => entry.id === id);
+      const problem = id === candidate.id ? undefined : snapshot.problems.find((entry) => entry.id === id);
       if (problem) return refuse(`is unavailable: ${problem.message}`);
-      const candidates = id === candidate.id ? [candidate] : contracts.filter(contract => contract.id === id);
-      const runtime = candidates.filter(contract => contract.origin !== 'source');
+      const candidates = id === candidate.id ? [candidate] : contracts.filter((contract) => contract.id === id);
+      const runtime = candidates.filter((contract) => contract.origin !== 'source');
       const eligible = runtime.length ? runtime : consumer.origin === 'source' ? candidates : [];
       if (eligible.length > 1) return refuse('has ambiguous service declarations');
       const provider = eligible[0];
       if (!provider && candidates.length) return refuse('has only authoring source declarations');
       if (provider?.enabled === false) return refuse('is disabled');
       if (provider) {
-        try { check(provider); }
-        catch (error) { return refuse(`cannot satisfy its requirements: ${errorMessage(error)}`); }
+        try {
+          check(provider);
+        } catch (error) {
+          return refuse(`cannot satisfy its requirements: ${errorMessage(error)}`);
+        }
       }
       return provider;
     });

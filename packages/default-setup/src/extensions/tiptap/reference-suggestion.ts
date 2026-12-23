@@ -1,17 +1,17 @@
-import { Extension, type Editor } from '@tiptap/core'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
-import { getReferenceCategoryDeclarations } from '@apackdev/sdk/fe/references'
+import { Extension, type Editor } from '@tiptap/core';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { getReferenceCategoryDeclarations } from '@apackdev/sdk/fe/references';
 
 export interface ReferenceSuggestionState {
-  active: boolean
-  triggerPos: number
-  query: string
-  level: 'category' | 'items'
-  selectedCategory: string | null
-  categoryQuery: string
+  active: boolean;
+  triggerPos: number;
+  query: string;
+  level: 'category' | 'items';
+  selectedCategory: string | null;
+  categoryQuery: string;
 }
 
-export const referenceSuggestionKey = new PluginKey<ReferenceSuggestionState>('referenceSuggestion')
+export const referenceSuggestionKey = new PluginKey<ReferenceSuggestionState>('referenceSuggestion');
 
 const defaultState: ReferenceSuggestionState = {
   active: false,
@@ -20,7 +20,7 @@ const defaultState: ReferenceSuggestionState = {
   level: 'category',
   selectedCategory: null,
   categoryQuery: '',
-}
+};
 
 function plugin(editor: Editor): Plugin<ReferenceSuggestionState> {
   return new Plugin<ReferenceSuggestionState>({
@@ -28,41 +28,41 @@ function plugin(editor: Editor): Plugin<ReferenceSuggestionState> {
 
     state: {
       init() {
-        return { ...defaultState }
+        return { ...defaultState };
       },
 
       apply(tr, prev) {
-        const meta = tr.getMeta(referenceSuggestionKey)
+        const meta = tr.getMeta(referenceSuggestionKey);
         if (meta) {
-          if (meta.deactivate) return { ...defaultState }
-          return { ...prev, ...meta }
+          if (meta.deactivate) return { ...defaultState };
+          return { ...prev, ...meta };
         }
 
-        if (!editor.isEditable) return { ...defaultState }
+        if (!editor.isEditable) return { ...defaultState };
 
-        if (!tr.docChanged && !tr.selectionSet) return prev
+        if (!tr.docChanged && !tr.selectionSet) return prev;
 
-        const { $head } = tr.selection
-        const textBefore = $head.parent.textBetween(0, $head.parentOffset, undefined, '￼')
+        const { $head } = tr.selection;
+        const textBefore = $head.parent.textBetween(0, $head.parentOffset, undefined, '￼');
 
-        const hashIndex = textBefore.lastIndexOf('#')
+        const hashIndex = textBefore.lastIndexOf('#');
 
         if (hashIndex === -1) {
-          return prev.active ? { ...defaultState } : prev
+          return prev.active ? { ...defaultState } : prev;
         }
 
-        const afterHash = textBefore.slice(hashIndex + 1)
+        const afterHash = textBefore.slice(hashIndex + 1);
 
         if (afterHash.includes(' ')) {
-          return prev.active ? { ...defaultState } : prev
+          return prev.active ? { ...defaultState } : prev;
         }
 
         if (afterHash && !/^[\w:-]*$/i.test(afterHash)) {
-          return prev.active ? { ...defaultState } : prev
+          return prev.active ? { ...defaultState } : prev;
         }
 
-        const start = $head.start()
-        const triggerPos = start + hashIndex
+        const start = $head.start();
+        const triggerPos = start + hashIndex;
 
         if (prev.active && prev.triggerPos !== triggerPos) {
           return {
@@ -72,22 +72,25 @@ function plugin(editor: Editor): Plugin<ReferenceSuggestionState> {
             level: 'category',
             selectedCategory: null,
             categoryQuery: '',
-          }
+          };
         }
 
         if (prev.active && prev.level === 'items' && prev.selectedCategory) {
-          const itemQuery = afterHash.slice(prev.categoryQuery.length)
+          const itemQuery = afterHash.slice(prev.categoryQuery.length);
           return {
             ...prev,
             active: true,
             query: itemQuery,
-          }
+          };
         }
 
         if (!prev.active || prev.level === 'category') {
-          const categoryCheck = afterHash.endsWith(':') ? afterHash.slice(0, -1) : afterHash
-          if (categoryCheck && !getReferenceCategoryDeclarations().some(c => c.declaration.label.toLowerCase().includes(categoryCheck.toLowerCase()))) {
-            return prev.active ? { ...defaultState } : prev
+          const categoryCheck = afterHash.endsWith(':') ? afterHash.slice(0, -1) : afterHash;
+          if (
+            categoryCheck
+            && !getReferenceCategoryDeclarations().some((c) => c.declaration.label.toLowerCase().includes(categoryCheck.toLowerCase()))
+          ) {
+            return prev.active ? { ...defaultState } : prev;
           }
         }
 
@@ -96,11 +99,10 @@ function plugin(editor: Editor): Plugin<ReferenceSuggestionState> {
           active: true,
           triggerPos,
           query: afterHash,
-        }
+        };
       },
     },
-
-  })
+  });
 }
 
 /** Suggestions use the host's reference node without owning the stored document schema. */
@@ -108,6 +110,6 @@ export const ReferenceSuggestion = Extension.create({
   name: 'referenceSuggestion',
 
   addProseMirrorPlugins() {
-    return [plugin(this.editor)]
+    return [plugin(this.editor)];
   },
-})
+});

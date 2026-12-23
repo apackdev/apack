@@ -12,15 +12,15 @@
 </template>
 
 <script setup lang="ts">
-import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor'
+import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import type { MarkdownContent } from '#features/library/be/types.ts';
 
 defineProps<{
-  content: MarkdownContent
-  entityId?: string
-}>()
+  content: MarkdownContent;
+  entityId?: string;
+}>();
 
 const emit = defineEmits<{
-  update: [content: string]
-}>()
+  update: [content: string];
+}>();
 </script>

@@ -11,7 +11,9 @@ import { repository } from '#generated/repository.ts';
 import { claudeState, claudeThread, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
 
 const dirs: string[] = [];
-afterEach(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
 
 const INIT = { type: 'system', subtype: 'init', session_id: 'session-1', model: 'a-model', cwd: '/work' };
 const said = (text: string) => ({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } });
@@ -21,15 +23,23 @@ function threadRunning(body: string) {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'claude-stand-in-')));
   dirs.push(directory);
   const cliPath = path.join(directory, 'claude');
-  fs.writeFileSync(cliPath, `#!${process.execPath}\nconst say = (line) => process.stdout.write(JSON.stringify(line) + '\\n');\n${body}\n`, { mode: 0o755 });
-  const claude = standInClaude({ run: options => claudeCode.query({ ...options, cliPath }) });
+  fs.writeFileSync(cliPath, `#!${process.execPath}\nconst say = (line) => process.stdout.write(JSON.stringify(line) + '\\n');\n${body}\n`, {
+    mode: 0o755,
+  });
+  const claude = standInClaude({ run: (options) => claudeCode.query({ ...options, cliPath }) });
   return { claude, threadId: claudeThread(directory) };
 }
 
-const lastReply = (threadId: any) => repository.chatQueries.threadData(threadId)!.messages!.filter((m: any) => m.sender !== 'user').at(-1) as any;
+const lastReply = (threadId: any) =>
+  repository.chatQueries
+    .threadData(threadId)!
+    .messages!.filter((m: any) => m.sender !== 'user')
+    .at(-1) as any;
 
 it('ends a turn whose process died as one that failed, keeping what it had said', async () => {
-  const { claude, threadId } = threadRunning(`say(${JSON.stringify(INIT)}); say(${JSON.stringify(said('Half of the ans'))}); process.stderr.write('out of memory'); process.exitCode = 137;`);
+  const { claude, threadId } = threadRunning(
+    `say(${JSON.stringify(INIT)}); say(${JSON.stringify(said('Half of the ans'))}); process.stderr.write('out of memory'); process.exitCode = 137;`,
+  );
 
   await sendToClaude(threadId, 'a question');
 
@@ -50,7 +60,9 @@ it('ends a turn whose process was killed by the system as one that failed', asyn
 });
 
 it('does not end a turn the user stopped as one that failed', async () => {
-  const { claude, threadId } = threadRunning(`say(${JSON.stringify(INIT)}); say(${JSON.stringify(said('Half of the ans'))}); setInterval(() => {}, 1000);`);
+  const { claude, threadId } = threadRunning(
+    `say(${JSON.stringify(INIT)}); say(${JSON.stringify(said('Half of the ans'))}); setInterval(() => {}, 1000);`,
+  );
   await sendToClaude(threadId, 'a question');
   await vi.waitFor(() => expect(lastReply(threadId).text).toContain('Half of the ans'));
 
@@ -59,11 +71,15 @@ it('does not end a turn the user stopped as one that failed', async () => {
   await vi.waitFor(() => expect(lastReply(threadId).responseTimestamp).toBeTypeOf('number'));
   expect(lastReply(threadId).text).toBe('Half of the ans');
   expect(claudeState(threadId)).toMatchObject({ chatState: 'idle', sessionId: 'session-1' });
-  expect(claude.completed().filter(event => event.hadErrors)).toEqual([]);
+  expect(claude.completed().filter((event) => event.hadErrors)).toEqual([]);
 });
 
 it('ends a turn whose process died waiting for permission as one that failed, and asks no more', async () => {
-  const request = { type: 'control_request', request_id: 'r1', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'ls' } } };
+  const request = {
+    type: 'control_request',
+    request_id: 'r1',
+    request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'ls' } },
+  };
   const { claude, threadId } = threadRunning(`say(${JSON.stringify(INIT)}); say(${JSON.stringify(request)}); process.exitCode = 1;`);
 
   await sendToClaude(threadId, 'list the files');
@@ -71,13 +87,25 @@ it('ends a turn whose process died waiting for permission as one that failed, an
   await vi.waitFor(() => expect(claude.completed()).toHaveLength(1));
   expect(claude.completed()[0]).toMatchObject({ hadErrors: true });
   expect(claudeState(threadId).pendingControlRequest).toBeUndefined();
-  const asked = repository.chatQueries.threadData(threadId)!.messages!.find((m: any) => m.blocks?.some((b: any) => b.type === 'approval')) as any;
+  const asked = repository.chatQueries
+    .threadData(threadId)!
+    .messages!.find((m: any) => m.blocks?.some((b: any) => b.type === 'approval')) as any;
   expect(asked.blockResponse).toEqual({ cancelled: true });
 });
 
 it('keeps a turn that gave its result a success, however its process then exits', async () => {
-  const result = { type: 'result', subtype: 'success', session_id: 'session-1', result: 'the answer', total_cost_usd: 0.01, duration_ms: 5, is_error: false };
-  const { claude, threadId } = threadRunning(`say(${JSON.stringify(INIT)}); say(${JSON.stringify(result)}); process.stdin.resume(); process.stdin.on('end', () => process.exit(3));`);
+  const result = {
+    type: 'result',
+    subtype: 'success',
+    session_id: 'session-1',
+    result: 'the answer',
+    total_cost_usd: 0.01,
+    duration_ms: 5,
+    is_error: false,
+  };
+  const { claude, threadId } = threadRunning(
+    `say(${JSON.stringify(INIT)}); say(${JSON.stringify(result)}); process.stdin.resume(); process.stdin.on('end', () => process.exit(3));`,
+  );
 
   await sendToClaude(threadId, 'a question');
 

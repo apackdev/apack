@@ -9,25 +9,18 @@
       @click="scrollToStart"
     >
       <svg class="w-3 h-3 text-neutral-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
       </svg>
     </button>
 
     <div ref="scrollContainer" class="flex items-center gap-4 overflow-x-auto text-xs scrollbar-thin" @scroll="updateScrollState">
-      <TransitionGroup
-        name="legend"
-        tag="div"
-        class="flex items-center gap-3"
-      >
-        <div 
-          v-for="(color, type) in colors" 
-          :key="type" 
+      <TransitionGroup name="legend" tag="div" class="flex items-center gap-3">
+        <div
+          v-for="(color, type) in colors"
+          :key="type"
           class="flex items-center gap-1.5 flex-shrink-0 px-2 py-1 rounded hover:bg-neutral-600 dark:hover:bg-gray-800 transition-colors"
         >
-          <div 
-            class="w-3 h-3 rounded-full ring-1 ring-neutral-700 dark:ring-gray-600" 
-            :style="{ backgroundColor: color }"
-          />
+          <div class="w-3 h-3 rounded-full ring-1 ring-neutral-700 dark:ring-gray-600" :style="{ backgroundColor: color }" />
           <span class="text-neutral-400 dark:text-neutral-400">{{ type }}</span>
         </div>
       </TransitionGroup>
@@ -42,7 +35,7 @@
       @click="scrollToEnd"
     >
       <svg class="w-3 h-3 text-neutral-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
       </svg>
     </button>
   </div>
@@ -63,7 +56,7 @@ const canScrollRight = ref(false);
 
 function updateScrollState() {
   if (!scrollContainer.value) return;
-  
+
   const { scrollLeft, scrollWidth, clientWidth } = scrollContainer.value;
   canScrollLeft.value = scrollLeft > 0;
   canScrollRight.value = scrollLeft + clientWidth < scrollWidth - 1;
@@ -75,9 +68,9 @@ function scrollToStart() {
 
 function scrollToEnd() {
   if (!scrollContainer.value) return;
-  scrollContainer.value.scrollTo({ 
-    left: scrollContainer.value.scrollWidth, 
-    behavior: 'smooth' 
+  scrollContainer.value.scrollTo({
+    left: scrollContainer.value.scrollWidth,
+    behavior: 'smooth',
   });
 }
 
@@ -115,4 +108,4 @@ onUnmounted(() => {
   opacity: 0;
   transform: translateX(10px);
 }
-</style> 
+</style>

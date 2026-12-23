@@ -23,43 +23,47 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useFeatureSettings } from '@apackdev/sdk/fe'
-import { useSettingsSaveStatus } from '@/views/settings/save'
-import { useDebounce } from '@apackdev/ui/composables/useDebounce'
-import CliProviderRow from './CliProviderRow.vue'
+import { computed, ref, watch } from 'vue';
+import { useFeatureSettings } from '@apackdev/sdk/fe';
+import { useSettingsSaveStatus } from '@/views/settings/save';
+import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
+import CliProviderRow from './CliProviderRow.vue';
 import { resolveName } from '@apackdev/sdk/ids';
-import { useHostState } from '@apackdev/host/fe'
+import { useHostState } from '@apackdev/host/fe';
 
-const { updateSettings } = useSettingsSaveStatus()
+const { updateSettings } = useSettingsSaveStatus();
 
-const { state: settings, send } = useHostState('settings')
+const { state: settings, send } = useHostState('settings');
 
 const providers = [
   { key: 'copilot', label: 'Copilot CLI', installHint: 'Install via npm', installCmd: 'npm install -g @github/copilot' },
   { key: 'claude-code', label: 'Claude Code CLI', installHint: 'Install via npm', installCmd: 'npm install -g @anthropic-ai/claude-code' },
   { key: 'codex', label: 'Codex CLI', installHint: 'Install via npm', installCmd: 'npm install -g @openai/codex' },
   { key: 'git', label: 'Git', installHint: 'Install from git-scm.com, or via Homebrew', installCmd: 'brew install git' },
-]
+];
 
 const testCliProvider = (provider: string) => {
-  send({ type: 'CLI.TEST', provider })
-}
+  send({ type: 'CLI.TEST', provider });
+};
 
 // CLI path overrides live in the code surface's settings
-const codeSettings = useFeatureSettings<{ cliPaths?: Record<string, string> }>(resolveName('code', 'default-setup'))
-const storedCliPaths = computed(() => codeSettings.value?.cliPaths)
-const cliPathValues = ref<Record<string, string>>({})
+const codeSettings = useFeatureSettings<{ cliPaths?: Record<string, string> }>(resolveName('code', 'default-setup'));
+const storedCliPaths = computed(() => codeSettings.value?.cliPaths);
+const cliPathValues = ref<Record<string, string>>({});
 
-watch(storedCliPaths, (newPaths) => {
-  cliPathValues.value = { ...newPaths }
-}, { immediate: true })
+watch(
+  storedCliPaths,
+  (newPaths) => {
+    cliPathValues.value = { ...newPaths };
+  },
+  { immediate: true },
+);
 
-const { debounced: debouncedSaveCliPaths } = useDebounce(() => {
+const { debounced: debouncedSaveCliPaths } = useDebouncedSave(() => {
   updateSettings({
     target: { kind: 'feature', featureRef: resolveName('code', 'default-setup') },
     path: ['cliPaths'],
-    value: { ...cliPathValues.value }
-  })
-}, 600)
+    value: { ...cliPathValues.value },
+  });
+}, 600);
 </script>

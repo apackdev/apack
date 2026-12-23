@@ -65,12 +65,15 @@ const MODULES = {
 type Module = keyof typeof MODULES;
 
 /** The intersection, because an entry calls only its own module's exports and the harness is generic over all */
-type Lib = typeof realMeasure & typeof realStepBudgets & typeof realChainSchedule
-  & typeof realCoreBudget & typeof realStepTiming;
+type Lib = typeof realMeasure & typeof realStepBudgets & typeof realChainSchedule & typeof realCoreBudget & typeof realStepTiming;
 
-interface Step { readonly name: string; readonly dependsOn: string[]; readonly conflicts?: string[]; readonly cores?: number }
-const sstep = (name: string, dependsOn: string[] = [], extra: Partial<Step> = {}): Step =>
-  ({ name, dependsOn, ...extra });
+interface Step {
+  readonly name: string;
+  readonly dependsOn: string[];
+  readonly conflicts?: string[];
+  readonly cores?: number;
+}
+const sstep = (name: string, dependsOn: string[] = [], extra: Partial<Step> = {}): Step => ({ name, dependsOn, ...extra });
 
 /**
  * What a scheduled run did, as strings — the projection the scheduler's entries compare.
@@ -84,10 +87,15 @@ const sstep = (name: string, dependsOn: string[] = [], extra: Partial<Step> = {}
  * so `spent` is already full when the next candidate is judged, while the handlers that release it are
  * microtasks that cannot run until `await Promise.race`.
  */
-const scheduled = async (lib: Lib, steps: readonly Step[], budget: number, options: {
-  readonly failing?: readonly string[];
-  readonly skipping?: readonly string[];
-} = {}) => {
+const scheduled = async (
+  lib: Lib,
+  steps: readonly Step[],
+  budget: number,
+  options: {
+    readonly failing?: readonly string[];
+    readonly skipping?: readonly string[];
+  } = {},
+) => {
   let live = 0;
   let peak = 0;
   const result = await lib.schedule({
@@ -222,7 +230,7 @@ const MUTATIONS: readonly Mutation[] = [
     // reading a field of `undefined` fails, not that the function refuses
     why: 'budgetMsFor refuses a class the ladder has not got, rather than defaulting to one',
     in: 'step-budgets',
-    from: '    throw new Error(`No such timeout class: ${className} — one of ${BUDGET_CLASSES.join(\', \')}`);',
+    from: "    throw new Error(`No such timeout class: ${className} — one of ${BUDGET_CLASSES.join(', ')}`);",
     to: '    return BUDGET_MS.quick.ms;',
     call: (lib) => lib.budgetMsFor('nonsense'),
   },
@@ -255,10 +263,12 @@ const MUTATIONS: readonly Mutation[] = [
     in: 'step-timing',
     from: 'results.filter((result) => result.timedOut !== true)',
     to: 'results',
-    call: (lib) => [...lib.measurementsFrom([
-      { step: 'build:default-setup', ms: 13_000 },
-      { step: 'test:integration', ms: 300_400, timedOut: true },
-    ])],
+    call: (lib) => [
+      ...lib.measurementsFrom([
+        { step: 'build:default-setup', ms: 13_000 },
+        { step: 'test:integration', ms: 300_400, timedOut: true },
+      ]),
+    ],
   },
   /**
    * `core-budget.ts`'s four. What a step takes of the machine is the chain's admission weight, so a wrong
@@ -330,7 +340,7 @@ const outcome = async (run: () => unknown): Promise<unknown> => {
 };
 
 describe('every decision these modules make is one something can see', () => {
-    const sources = new Map<Module, string>();
+  const sources = new Map<Module, string>();
 
   /** Where the mutants are written. It held a fixture pack tree too, until the module needing one went */
   const mutants: { root: string } = { root: '' };
@@ -347,9 +357,10 @@ describe('every decision these modules make is one something can see', () => {
   it('has mutations to run, since an empty table would report nothing', () => {
     expect(MUTATIONS.length).toBeGreaterThan(10);
     // Every module registered is one some entry names, or it is a mutant nothing writes
-    expect([...new Set(MUTATIONS.map((entry) => entry.in))].sort(),
-      'a registered module no entry names is scaffolding for a case that is gone')
-      .toEqual(Object.keys(MODULES).sort());
+    expect(
+      [...new Set(MUTATIONS.map((entry) => entry.in))].sort(),
+      'a registered module no entry names is scaffolding for a case that is gone',
+    ).toEqual(Object.keys(MODULES).sort());
   });
 
   // Anchors are text, so a refactor turns an entry into a no-op that still passes. Checked first and named,
@@ -361,32 +372,35 @@ describe('every decision these modules make is one something can see', () => {
    */
   // A copy in a temporary directory resolves nothing by name, so its imports are made absolute: its neighbours by
   // path, and `@apackdev/host`'s subpaths through that package's exports map, every entry of which names source
-  const hostExports = (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages/apack-host/package.json'), 'utf8')) as {
-    exports: Record<string, string | { '@apackdev/source'?: string; default?: string }>;
-  }).exports;
+  const hostExports = (
+    JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages/apack-host/package.json'), 'utf8')) as {
+      exports: Record<string, string | { '@apackdev/source'?: string; default?: string }>;
+    }
+  ).exports;
   const hostEntry = (subpath: string): string => {
     const entry = hostExports[`./${subpath}`];
-    const target = typeof entry === 'string' ? entry : entry?.['@apackdev/source'] ?? entry?.default;
+    const target = typeof entry === 'string' ? entry : (entry?.['@apackdev/source'] ?? entry?.default);
     if (target === undefined) throw new Error(`@apackdev/host has no export ./${subpath}, which a mutated module imports`);
     return pathToFileURL(path.join(REPO_ROOT, 'packages/apack-host', target)).href;
   };
-  const absolute = (body: string): string => body
-    .replace(/from '\.\/([\w.-]+)'/g, (_, file: string) => `from '${pathToFileURL(path.join(REPO_ROOT, 'scripts', 'lib', file)).href}'`)
-    .replace(/from '@apackdev\/host\/([\w./-]+)'/g, (_, subpath: string) => `from '${hostEntry(subpath)}'`);
+  const absolute = (body: string): string =>
+    body
+      .replace(/from '\.\/([\w.-]+)'/g, (_, file: string) => `from '${pathToFileURL(path.join(REPO_ROOT, 'scripts', 'lib', file)).href}'`)
+      .replace(/from '@apackdev\/host\/([\w./-]+)'/g, (_, subpath: string) => `from '${hostEntry(subpath)}'`);
 
   it.each(MUTATIONS)('finds the line for: $why', ({ from, in: where }) => {
     const source = sources.get(where)!;
-    expect(source.split(from).length - 1,
-      `this mutation no longer applies; update its \`from\` (or its \`in\`):\n${from}`).toBe(1);
+    expect(source.split(from).length - 1, `this mutation no longer applies; update its \`from\` (or its \`in\`):\n${from}`).toBe(1);
   });
 
   it.each(MUTATIONS)('$why', async ({ from, to, call, in: where }) => {
     const file = path.join(mutants.root, `mutant-${MUTATIONS.findIndex((entry) => entry.from === from)}.ts`);
     fs.writeFileSync(file, absolute(sources.get(where)!.replace(from, to)));
-    const mutant = await import(pathToFileURL(file).href) as Lib;
+    const mutant = (await import(pathToFileURL(file).href)) as Lib;
 
-    expect(await outcome(() => call(mutant)),
-      'breaking this changed nothing the case looks at, so the case is watching something else')
-      .not.toEqual(await outcome(() => call(MODULES[where].real)));
+    expect(
+      await outcome(() => call(mutant)),
+      'breaking this changed nothing the case looks at, so the case is watching something else',
+    ).not.toEqual(await outcome(() => call(MODULES[where].real)));
   });
 });

@@ -58,9 +58,7 @@ function makeNotesSurface(chromeSpy: (snap: unknown) => void): Surface {
         chromeSpy(snap);
         return { label: snap.data.nested.title, target: 'list' };
       },
-      menu: (snap: { data: { nested: { title: string } } }) => [
-        { label: `Action ${snap.data.nested.title}`, event: { type: 'BACK' } },
-      ],
+      menu: (snap: { data: { nested: { title: string } } }) => [{ label: `Action ${snap.data.nested.title}`, event: { type: 'BACK' } }],
       states: {
         detail: {
           breadcrumb: (snap: { data: { nested: { title: string } } }) => ({ label: `Detail: ${snap.data.nested.title}`, target: 'detail' }),

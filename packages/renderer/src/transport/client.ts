@@ -3,30 +3,18 @@ import { createViewTransportObservation } from '@/runtime/performance-transport'
 // The window's client to the API: the SDK's sends, views, and shell subscription over the brokered
 // `MessagePort` (`muxTransport` → `@apackdev/link` + Control Lane) and Electron main's API status events.
 import type { ShellClient, ShellFailure } from '@apackdev/host/fe';
-import type { ViewUpdate } from '@apackdev/sdk/fe';
+import type { _ApiStatusEvent, ViewUpdate } from '@apackdev/sdk/fe';
 import { windowTransport } from '@/transport';
 import { globalToast } from '@/adapters/toast';
 import { windowSettings, connectWindowSettings, disconnectWindowSettings } from '@/runtime/settings';
 import { windowCatalog } from '@/runtime/catalog';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
-/** What the Electron main process reports about the API process */
-type ApiStatusEvent = {
-  type: string;
-  restarting?: boolean;
-  reloaded?: boolean;
-  error?: unknown;
-  message?: string;
-  stack?: string;
-  source?: string;
-};
-
 /** Why the API process stopped or failed: its message and stack apart, which the error page lays out */
-function failureOf(event: ApiStatusEvent): ShellFailure {
-  if (event.type === 'api:fatal') return { message: `[${event.source}] ${event.message}`, stack: event.stack };
-  const error = event.error as { message?: string; stack?: string } | string | undefined;
-  const message = (typeof error === 'object' ? error?.message : error) || 'The backend process stopped unexpectedly.';
-  return { message, stack: typeof error === 'object' ? error?.stack : undefined };
+function failureOf(event: Extract<_ApiStatusEvent, { type: 'api:fatal' | 'api:stopped' | 'api:error' }>): ShellFailure {
+  if (event.type === 'api:fatal') return { message: `[${event.source ?? 'api'}] ${event.message}`, stack: event.stack };
+  const { message, stack } = typeof event.error === 'string' ? { message: event.error } : event.error;
+  return { message: message || 'The backend process stopped unexpectedly.', stack };
 }
 
 /**
@@ -94,7 +82,7 @@ export const feClient: ShellClient = {
     });
 
     // The main process tells this window at once when the API stops or fails fatally
-    const stopStatus = window.electronAPI?.apiStatus?.onEvent((event: ApiStatusEvent) => {
+    const stopStatus = window.electronAPI?.apiStatus?.onEvent((event) => {
       if (stopped) return;
       if (event.type === 'api:stopped' && event.restarting) return;
       if (event.type === 'api:started') return;
@@ -161,8 +149,7 @@ export const feClient: ShellClient = {
     };
   },
 
-  packClientReady: (packId, registrationId) =>
-    windowTransport.controlCall('packs.clientReady', { packId, registrationId }),
+  packClientReady: (packId, registrationId) => windowTransport.controlCall('packs.clientReady', { packId, registrationId }),
 
   loadedPacks: () => windowTransport.controlCall('packs.loaded'),
 
@@ -174,19 +161,25 @@ export const feClient: ShellClient = {
     return Boolean((outcome.value as { exists?: unknown } | undefined)?.exists);
   },
 
-  describeConnection: () => window.electronAPI?.apiStatus?.getStatus()
-    .then((status) => [
-      'The backend did not respond within 30 seconds.',
-      '',
-      `Startup ID: ${status.startupId || window.electronAPI?.startupId || 'unknown'}`,
-      `API running: ${status.running ? 'yes' : 'no'}`,
-      `Restart attempts: ${status.restartAttempts}`,
-      status.error ? `Last backend error: ${typeof status.error === 'string' ? status.error : status.error.message}` : undefined,
-      '',
-      `Main log: ${status.logPath}`,
-      `Renderer log: ${status.rendererLogPath}`,
-      `App events log: ${status.appEventsLogPath}`,
-    ].filter(Boolean).join('\n'))
-    .catch(() => 'The backend did not respond within 30 seconds and API status could not be read.')
+  describeConnection: () =>
+    window.electronAPI?.apiStatus
+      ?.getStatus()
+      .then((status) =>
+        [
+          'The backend did not respond within 30 seconds.',
+          '',
+          `Startup ID: ${status.startupId || window.electronAPI?.startupId || 'unknown'}`,
+          `API running: ${status.running ? 'yes' : 'no'}`,
+          `Restart attempts: ${status.restartAttempts}`,
+          status.error ? `Last backend error: ${typeof status.error === 'string' ? status.error : status.error.message}` : undefined,
+          '',
+          `Main log: ${status.logPath}`,
+          `Renderer log: ${status.rendererLogPath}`,
+          `App events log: ${status.appEventsLogPath}`,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      )
+      .catch(() => 'The backend did not respond within 30 seconds and API status could not be read.')
     ?? Promise.resolve('The backend did not respond within 30 seconds, and this window has no API status to read.'),
 };

@@ -12,7 +12,9 @@ startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
 
 afterEach(() => {
   testPacks.help.delete('help-unit-pack');
-  try { registry.unregisterPack('help-unit-pack'); } catch {}
+  try {
+    registry.unregisterPack('help-unit-pack');
+  } catch {}
 });
 
 describe('host help system (@apackdev/state)', () => {
@@ -24,7 +26,9 @@ describe('host help system (@apackdev/state)', () => {
       using guard = defectGuard();
       using sys = system({ side: 'backend', onDefect: guard.onDefect });
       sys.attach({
-        tell: (to, event) => { sent.push({ to, event: event as typeof sent[number]['event'] }); },
+        tell: (to, event) => {
+          sent.push({ to, event: event as (typeof sent)[number]['event'] });
+        },
         ask: (_to, _name, _args, _progress, done) => {
           done({ ok: false, failure: { kind: 'unavailable', message: 'unused' } });
           return () => {};
@@ -46,9 +50,7 @@ describe('host help system (@apackdev/state)', () => {
       expect(sent[1].to).toBe('host/settings');
       expect(sent[1].event.type).toBe('HELP_CATALOG');
 
-      testPacks.help.set('help-unit-pack', [
-        { packId: 'help-unit-pack', packName: 'Unit', id: 'intro', title: 'Intro', body: 'Body' },
-      ]);
+      testPacks.help.set('help-unit-pack', [{ packId: 'help-unit-pack', packName: 'Unit', id: 'intro', title: 'Intro', body: 'Body' }]);
       registry.registerPack({ id: 'help-unit-pack', features: {} });
       expect(sent).toHaveLength(3);
       expect(sent[2].event.catalog?.articles.some((a) => a.packId === 'help-unit-pack')).toBe(true);

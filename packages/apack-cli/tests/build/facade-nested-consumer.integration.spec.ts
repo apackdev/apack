@@ -27,11 +27,12 @@ const PACK: Record<string, string> = {
   'tsconfig.json': JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'esnext', moduleResolution: 'bundler', strict: true } }),
   // `boundEars()` returns the engine's `Ears`, which EARS declares: inferred, so the pack's source names no EARS type
   'src/engine.ts': "import { boundEars } from '@apackdev/sdk/ears';\nexport const engineService = { engine: () => boundEars() };\n",
-  'src/__generated__/pack-types.ts': "import type { engineService } from '../engine.ts';\nexport type Services = { engine: typeof engineService };\n",
+  'src/__generated__/pack-types.ts':
+    "import type { engineService } from '../engine.ts';\nexport type Services = { engine: typeof engineService };\n",
 };
 
 describe.skipIf(!PACKAGES_BUILT)('a facade built in the workspace, for a nested install', () => {
-  it('names EARS through the SDK, and compiles where only the SDK is the dependent\'s', async () => {
+  it("names EARS through the SDK, and compiles where only the SDK is the dependent's", async () => {
     const pack = path.join(parent!, 'engine-pack');
     for (const [rel, content] of Object.entries(PACK)) {
       fs.mkdirSync(path.dirname(path.join(pack, rel)), { recursive: true });
@@ -48,7 +49,7 @@ describe.skipIf(!PACKAGES_BUILT)('a facade built in the workspace, for a nested 
       'use.ts': [
         "import type { Services } from './engine-facade.js';",
         "export type Engine = ReturnType<Services['engine']['engine']>;",
-        "export const transacts = (engine: Engine): typeof engine.transact => engine.transact;",
+        'export const transacts = (engine: Engine): typeof engine.transact => engine.transact;',
       ],
     });
     expect(result.code, result.output).toBe(0);

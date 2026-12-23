@@ -11,6 +11,6 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{ visible: boolean }>()
-defineEmits<{ click: [] }>()
+defineProps<{ visible: boolean }>();
+defineEmits<{ click: [] }>();
 </script>

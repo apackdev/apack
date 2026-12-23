@@ -274,7 +274,7 @@ Only registered barrel subpaths are externalized. Other SDK modules resolve and 
 
 #### `@apackdev/ui`
 
-Components, editors and UI composables (`@apackdev/ui/design/button`, `@apackdev/ui/components/tiptap/TiptapEditor`, `@apackdev/ui/composables/useDebounce`) come from the separate `@apackdev/ui` package. Add it to your pack's dependencies when your UI uses them; backend-only packs don't install it or its editor libraries. The package ships compiled JS with declarations, so component props typecheck with plain `tsc`.
+Components, editors and UI composables (`@apackdev/ui/design/button`, `@apackdev/ui/components/tiptap/TiptapEditor`, `@apackdev/ui/composables/useDebounce`) come from the separate `@apackdev/ui` package. [Keyboard](keyboard.md) covers the ones that give a surface its keys. Add it to your pack's dependencies when your UI uses them; backend-only packs don't install it or its editor libraries. The package ships compiled JS with declarations, so component props typecheck with plain `tsc`.
 
 At runtime your pack uses the app's copy: `apack pack build` turns `@apackdev/ui` imports into references to the modules the app exposes, the same way it handles the shared SDK modules. Your `fe.js` stays small, and stateful modules (the Monaco configuration, editor extensions) have one instance across the app. `@apackdev/ui` changes follow semver, and your pack's `hostVersion` states which apps it runs in.
 

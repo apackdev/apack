@@ -18,15 +18,18 @@ afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
  */
 async function workerExit(loadsGuard: 'before the channel closes' | 'after the channel closed'): Promise<NodeJS.Signals | null> {
   const script = path.join(dir, `${loadsGuard.startsWith('before') ? 'before' : 'after'}.mts`);
-  fs.writeFileSync(script, loadsGuard.startsWith('before')
-    ? `await import(${JSON.stringify(GUARD)});\nprocess.send!('ready');\nsetTimeout(() => {}, 10_000);\n`
-    : `process.once('disconnect', async () => { await import(${JSON.stringify(GUARD)}); });\nprocess.send!('ready');\nsetTimeout(() => {}, 10_000);\n`);
+  fs.writeFileSync(
+    script,
+    loadsGuard.startsWith('before')
+      ? `await import(${JSON.stringify(GUARD)});\nprocess.send!('ready');\nsetTimeout(() => {}, 10_000);\n`
+      : `process.once('disconnect', async () => { await import(${JSON.stringify(GUARD)}); });\nprocess.send!('ready');\nsetTimeout(() => {}, 10_000);\n`,
+  );
   const worker = fork(script, { execArgv: ['--import', 'tsx'], cwd: PACKAGE_DIR, stdio: 'ignore' });
   try {
     const exited = once(worker, 'exit');
     await once(worker, 'message');
     worker.disconnect();
-    const [, signal] = await exited as [number | null, NodeJS.Signals | null];
+    const [, signal] = (await exited) as [number | null, NodeJS.Signals | null];
     return signal;
   } finally {
     worker.kill('SIGKILL');
@@ -49,20 +52,23 @@ describe('a vitest worker that vitest stops', () => {
   async function stopped(name: string, during: string[] = []) {
     const mark = path.join(dir, `${name}-exit-handlers-ran`);
     const script = path.join(dir, `${name}.mts`);
-    fs.writeFileSync(script, [
-      `import * as fs from 'node:fs';`,
-      `await import(${JSON.stringify(GUARD)});`,
-      `process.once('exit', () => fs.writeFileSync(${JSON.stringify(mark)}, 'ran'));`,
-      ...during,
-      `process.send!('ready');`,
-      `setTimeout(() => {}, 10_000);`,
-    ].join('\n'));
+    fs.writeFileSync(
+      script,
+      [
+        `import * as fs from 'node:fs';`,
+        `await import(${JSON.stringify(GUARD)});`,
+        `process.once('exit', () => fs.writeFileSync(${JSON.stringify(mark)}, 'ran'));`,
+        ...during,
+        `process.send!('ready');`,
+        `setTimeout(() => {}, 10_000);`,
+      ].join('\n'),
+    );
     const worker = fork(script, { execArgv: ['--import', 'tsx'], cwd: PACKAGE_DIR, stdio: 'ignore' });
     try {
       const exited = once(worker, 'exit');
       await once(worker, 'message');
       worker.kill('SIGTERM');
-      const [code, signal] = await exited as [number | null, NodeJS.Signals | null];
+      const [code, signal] = (await exited) as [number | null, NodeJS.Signals | null];
       return { code, signal, handlersRan: fs.existsSync(mark) };
     } finally {
       worker.kill('SIGKILL');

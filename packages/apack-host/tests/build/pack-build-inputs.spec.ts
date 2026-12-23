@@ -5,13 +5,19 @@ import { afterEach, expect, it } from 'vitest';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { createPackCompilerInputView } from '../../src/build/compiler-inputs/index.ts';
 import { readPackageInputs } from '../../src/build/package-inputs.ts';
-import { PACK_BUILD_INPUTS_FILE, writePackBuildInputs, readPackBuildInputs, assertPackBuildInputsCurrent,
-  parsePackBuildInputs, type PackBuildInputs } from '../../src/build/pack-build-inputs.ts';
+import {
+  PACK_BUILD_INPUTS_FILE,
+  writePackBuildInputs,
+  readPackBuildInputs,
+  assertPackBuildInputsCurrent,
+  parsePackBuildInputs,
+  type PackBuildInputs,
+} from '../../src/build/pack-build-inputs.ts';
 import { sealPackBuild, readPackBuild, stagePack, verifyPack, PACK_LAYOUT } from '../../src/packs/layout.ts';
 import { writeInstalledPackFixture } from '../packs/runtime/build-fixture.ts';
 
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true })));
+afterEach(() => roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 function fixture() {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-build-inputs-record-')));
   roots.push(root);
@@ -24,8 +30,17 @@ function fixture() {
   const observations = view.observations().entries;
   view.dispose();
   const owners = [{ id: 'pack', directory: root }];
-  const inputs: PackBuildInputs = { compiler: 'a'.repeat(64), execution: 'b'.repeat(64), options: [],
-    packages: { hash: readPackageInputs(owners, { dependencyContents: 'resolution' }).hash, owners: [{ id: 'pack', directory: '' }], discovered: [] }, observations };
+  const inputs: PackBuildInputs = {
+    compiler: 'a'.repeat(64),
+    execution: 'b'.repeat(64),
+    options: [],
+    packages: {
+      hash: readPackageInputs(owners, { dependencyContents: 'resolution' }).hash,
+      owners: [{ id: 'pack', directory: '' }],
+      discovered: [],
+    },
+    observations,
+  };
   const dist = path.join(root, 'dist');
   writeInstalledPackFixture(dist, manifest);
   fs.writeFileSync(path.join(root, PACK_LAYOUT.manifest), JSON.stringify(manifest));
@@ -64,7 +79,6 @@ it('refuses transplanted or malformed records and preserves source-free installe
   expect(() => parsePackBuildInputs({ ...inputs, execution: 'raw environment' })).toThrow(/Invalid pack build inputs/);
 });
 
-
 it('verifies a completed build and its current inputs without compiler or pack activation', async () => {
   const { root, dist } = fixture();
   const probe = `
@@ -83,11 +97,14 @@ it('verifies a completed build and its current inputs without compiler or pack a
   `;
   let failure: { code?: unknown; stderr?: string } | undefined;
   try {
-    await execFileWhileWorking(process.execPath, ['--conditions=@apackdev/source', '--import', 'tsx',
-      '--input-type=module', '-e', probe, root, dist], {
-      cwd: path.resolve(import.meta.dirname, '../../../..'),
-      env: { ...process.env, NODE_OPTIONS: undefined },
-    });
+    await execFileWhileWorking(
+      process.execPath,
+      ['--conditions=@apackdev/source', '--import', 'tsx', '--input-type=module', '-e', probe, root, dist],
+      {
+        cwd: path.resolve(import.meta.dirname, '../../../..'),
+        env: { ...process.env, NODE_OPTIONS: undefined },
+      },
+    );
   } catch (error) {
     failure = error as { code?: unknown; stderr?: string };
   }

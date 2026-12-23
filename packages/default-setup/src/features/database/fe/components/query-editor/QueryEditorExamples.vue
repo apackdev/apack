@@ -2,12 +2,7 @@
   <div class="h-full overflow-hidden">
     <div class="h-full p-4 overflow-y-auto scrollbar-custom">
       <div class="space-y-3">
-        <ExampleCard
-          v-for="(example, index) in examples"
-          :key="index"
-          :example="example"
-          @select="$emit('select', example.query)"
-        />
+        <ExampleCard v-for="(example, index) in examples" :key="index" :example="example" @select="$emit('select', example.query)" />
       </div>
     </div>
   </div>
@@ -22,9 +17,7 @@ import { transactionExamples } from './transaction-examples.ts';
 
 const { state: database } = useState('database');
 
-const examples = computed(() => 
-  database.value.data.mode === 'query' ? queryExamples : transactionExamples
-);
+const examples = computed(() => (database.value.data.mode === 'query' ? queryExamples : transactionExamples));
 
 defineEmits<{
   select: [query: string];
@@ -68,4 +61,4 @@ defineEmits<{
 :global(.dark) .scrollbar-custom {
   scrollbar-color: rgba(75, 85, 99, 0.5) transparent;
 }
-</style> 
+</style>

@@ -7,12 +7,18 @@ export function currentFrontendIdentity(packId: string) {
   const identity = fePacks.frontendIdentity(packId);
   if (!identity) return undefined;
   const snapshot = windowCatalog.getSnapshot();
-  if (packId === hostDeclaration.id || snapshot?.native.some(pack => pack.id === packId)) {
+  if (packId === hostDeclaration.id || snapshot?.native.some((pack) => pack.id === packId)) {
     return identity.declarationRevision === undefined && identity.registrationId === undefined && identity.buildRevision === undefined
-      ? identity : undefined;
+      ? identity
+      : undefined;
   }
-  const owner = snapshot?.packs.find(pack => pack.snapshot.manifest.id === packId);
-  return windowCatalog.status() === 'ready' && owner?.enabled && identity.registrationId
-    && identity.declarationRevision === owner.snapshot.declarationRevision && identity.buildRevision
-    && identity.buildRevision === owner.buildRevision ? identity : undefined;
+  const owner = snapshot?.packs.find((pack) => pack.snapshot.manifest.id === packId);
+  return windowCatalog.status() === 'ready'
+    && owner?.enabled
+    && identity.registrationId
+    && identity.declarationRevision === owner.snapshot.declarationRevision
+    && identity.buildRevision
+    && identity.buildRevision === owner.buildRevision
+    ? identity
+    : undefined;
 }

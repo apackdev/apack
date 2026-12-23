@@ -32,7 +32,18 @@ function toDTO(note: NoteEntity): NoteDTO {
 }
 
 /** The fields a summary reads: never `content`, `updatedAt` or `lastSeen`, which typing in a note moves */
-const SUMMARY_FIELDS = ['title', 'icon', 'noteType', 'completed', 'hideCompletedChildren', 'displayOrder', 'savedDisplayOrder', 'favorite', 'createdAt', 'trashedAt'] as const;
+const SUMMARY_FIELDS = [
+  'title',
+  'icon',
+  'noteType',
+  'completed',
+  'hideCompletedChildren',
+  'displayOrder',
+  'savedDisplayOrder',
+  'favorite',
+  'createdAt',
+  'trashedAt',
+] as const;
 
 type SummaryRow = Pick<NoteEntity, 'id' | (typeof SUMMARY_FIELDS)[number]> & { trashedAt?: number };
 
@@ -73,7 +84,10 @@ function summaryOf(note: SummaryRow, parentId: EARS.EntityId | null, childCount:
 export const noteQueries = {
   /** One note as the tree shows it */
   summary: (id: EARS.EntityId): NoteSummary | undefined => {
-    const note = query.ids(id).ofType(EARS.Entity.Note).pickOne([...SUMMARY_FIELDS]);
+    const note = query
+      .ids(id)
+      .ofType(EARS.Entity.Note)
+      .pickOne([...SUMMARY_FIELDS]);
     return note ? toSummaries([note as SummaryRow])[0] : undefined;
   },
 
@@ -93,24 +107,34 @@ export const noteQueries = {
 
   /** What the welcome page lists: the `limit` notes seen last, and the favourites */
   recent: (limit: number): { recent: RecentNote[]; favorites: RecentNote[] } => {
-    const notes = query(EARS.Entity.Note).pick(['title', 'icon', 'noteType', 'updatedAt', 'lastSeen', 'favorite']) as Array<Pick<NoteEntity, 'id' | 'title' | 'icon' | 'noteType' | 'updatedAt' | 'lastSeen' | 'favorite'>>;
-    const shown = (note: (typeof notes)[number]): RecentNote => ({ id: note.id, title: note.title, icon: note.icon ?? null, noteType: note.noteType ?? 'document', updatedAt: note.updatedAt });
+    const notes = query(EARS.Entity.Note).pick(['title', 'icon', 'noteType', 'updatedAt', 'lastSeen', 'favorite']) as Array<
+      Pick<NoteEntity, 'id' | 'title' | 'icon' | 'noteType' | 'updatedAt' | 'lastSeen' | 'favorite'>
+    >;
+    const shown = (note: (typeof notes)[number]): RecentNote => ({
+      id: note.id,
+      title: note.title,
+      icon: note.icon ?? null,
+      noteType: note.noteType ?? 'document',
+      updatedAt: note.updatedAt,
+    });
     return {
-      recent: notes.filter((note) => (note.lastSeen ?? 0) > 0).sort((a, b) => b.lastSeen - a.lastSeen).slice(0, limit).map(shown),
+      recent: notes
+        .filter((note) => (note.lastSeen ?? 0) > 0)
+        .sort((a, b) => b.lastSeen - a.lastSeen)
+        .slice(0, limit)
+        .map(shown),
       favorites: notes.filter((note) => note.favorite).map(shown),
     };
   },
 
-  byId: (id: EARS.EntityId): NoteEntity | undefined =>
-    query.ids(id).ofType(EARS.Entity.Note).pickOne() ?? undefined,
+  byId: (id: EARS.EntityId): NoteEntity | undefined => query.ids(id).ofType(EARS.Entity.Note).pickOne() ?? undefined,
 
   byIdDTO: (id: EARS.EntityId): NoteDTO | undefined => {
     const note = query.ids(id).ofType(EARS.Entity.Note).pickOne();
     return note ? toDTO(note) : undefined;
   },
 
-  all: (): NoteEntity[] =>
-    query(EARS.Entity.Note).pickAll(),
+  all: (): NoteEntity[] => query(EARS.Entity.Note).pickAll(),
 
   allDTOs: (): NoteDTO[] => {
     const notes = query(EARS.Entity.Note).pickAll();
@@ -120,7 +144,7 @@ export const noteQueries = {
   children: (parentId: EARS.EntityId): NoteDTO[] => {
     const childIds = query.ids(parentId).out(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
     return childIds
-      .map(id => query.ids(id).ofType(EARS.Entity.Note).pickOne())
+      .map((id) => query.ids(id).ofType(EARS.Entity.Note).pickOne())
       .filter((n): n is NoteEntity => n !== undefined)
       .map(toDTO);
   },
@@ -129,14 +153,13 @@ export const noteQueries = {
   ancestorChain: (noteId: EARS.EntityId): NoteDTO[] =>
     query.ids(noteId).ancestors(EARS.RelKind.CONTAINS, EARS.Entity.Note).pickAll().reverse().map(toDTO),
 
-  referencedBy: (noteId: EARS.EntityId): EARS.EntityId[] =>
-    query.ids(noteId).in(EARS.RelKind.REFERENCES, EARS.Entity.Note).ids(),
+  referencedBy: (noteId: EARS.EntityId): EARS.EntityId[] => query.ids(noteId).in(EARS.RelKind.REFERENCES, EARS.Entity.Note).ids(),
 
   trashedDTOs: (): NoteDTO[] => (query.trashed(EARS.Entity.Note).pickAll() as NoteEntity[]).map(toDTO),
 
   expiredSoftDeleted: (maxAgeDays: number): NoteEntity[] =>
-    query.trashed(EARS.Entity.Note)
+    query
+      .trashed(EARS.Entity.Note)
       .where('trashedAt', (at) => typeof at === 'number' && at < Date.now() - maxAgeDays * 24 * 60 * 60 * 1000)
       .pickAll() as NoteEntity[],
-
 } as const;

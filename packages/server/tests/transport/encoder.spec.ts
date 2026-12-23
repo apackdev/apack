@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { dial, listen, memoryPair, type Frame } from '@apackdev/link';
 import { decodeDiagnosticCause, encodeDiagnosticCause, encodeDiagnosticSending } from '@apackdev/host/transport/link-protocol';
-import { _answer, _SERIALISATION_INPUTS, _SERIALISATION_MATRIX, type _SerialisationInput } from '@apackdev/sdk/testing/serialisation-matrix';
+import {
+  _answer,
+  _SERIALISATION_INPUTS,
+  _SERIALISATION_MATRIX,
+  type _SerialisationInput,
+} from '@apackdev/sdk/testing/serialisation-matrix';
 import { bindHost } from '@apackdev/sdk/runtime';
 import type { LogEvent } from '@apackdev/sdk/logger';
 import { RootEventEmitter } from '../../src/transport/emitter.ts';
@@ -14,9 +19,7 @@ describe('safeJsonCodec & encodeJsonSafely', () => {
   it.each(Object.entries(_SERIALISATION_INPUTS) as Array<[_SerialisationInput, () => unknown]>)(
     'matches _SERIALISATION_MATRIX.encoder for %s',
     (name, make) => {
-      expect(_answer(() => JSON.parse(safeJsonCodec.encode(make()) as string))).toBe(
-        _SERIALISATION_MATRIX.encoder[name],
-      );
+      expect(_answer(() => JSON.parse(safeJsonCodec.encode(make()) as string))).toBe(_SERIALISATION_MATRIX.encoder[name]);
     },
   );
 
@@ -48,7 +51,12 @@ describe('safeJsonCodec & encodeJsonSafely', () => {
     try {
       // Throwing .id getter beside a throwing payload getter
       const hostileId: Record<string, unknown> = {};
-      Object.defineProperty(hostileId, 'id', { enumerable: true, get() { throw new Error('id exploded'); } });
+      Object.defineProperty(hostileId, 'id', {
+        enumerable: true,
+        get() {
+          throw new Error('id exploded');
+        },
+      });
       expect(() => safeJsonCodec.encode(hostileId)).toThrow(TypeError);
       expect(JSON.parse(encodeJsonSafely(hostileId, (reason) => ({ failed: reason })))).toEqual({
         failed: 'id exploded',
@@ -135,7 +143,9 @@ describe('safeJsonCodec & encodeJsonSafely', () => {
 
     const poisoned = Object.defineProperty({}, 'boom', {
       enumerable: true,
-      get() { throw new Error('getter exploded'); },
+      get() {
+        throw new Error('getter exploded');
+      },
     });
 
     expect(() => server.send({ kind: 'tell', to: 'pack/a', event: { type: 'BAD', poisoned } })).toThrow(TypeError);
@@ -151,7 +161,9 @@ describe('safeJsonCodec & encodeJsonSafely', () => {
   it('encodeJsonSafely never throws, falling back to describeFailure for unserialisable values', () => {
     const poisoned = Object.defineProperty({}, 'boom', {
       enumerable: true,
-      get() { throw new Error('getter exploded'); },
+      get() {
+        throw new Error('getter exploded');
+      },
     });
     const out = encodeJsonSafely(poisoned, (reason) => ({ unserialisable: reason }));
     expect(JSON.parse(out)).toEqual({ unserialisable: 'getter exploded' });
@@ -179,10 +191,12 @@ describe('safeJsonCodec & encodeJsonSafely', () => {
     const causes: Array<string | undefined> = [];
     client.onFrame((_frame, receivedCause) => causes.push(receivedCause));
 
-    expect(() => server.send(
-      { kind: 'tell', to: 'pack/a', event: { type: 'TRACE' } },
-      encodeDiagnosticSending({ traceparent, tracestate: nearLimitTracestate }),
-    )).not.toThrow();
+    expect(() =>
+      server.send(
+        { kind: 'tell', to: 'pack/a', event: { type: 'TRACE' } },
+        encodeDiagnosticSending({ traceparent, tracestate: nearLimitTracestate }),
+      ),
+    ).not.toThrow();
 
     await vi.waitFor(() => expect(causes).toHaveLength(1));
     expect(decodeDiagnosticCause(causes[0])).toEqual({ traceparent });

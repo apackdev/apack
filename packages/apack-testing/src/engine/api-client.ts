@@ -85,10 +85,7 @@ export interface ApiClient {
 export const CLAIM_CONFLICT = LINK_CLAIM_CONFLICT;
 
 function refusalError(what: string, message: string, code?: string): Error {
-  return Object.assign(
-    new Error(`${what}: ${message}${code ? ` (${code})` : ''}`),
-    code ? { code } : {},
-  );
+  return Object.assign(new Error(`${what}: ${message}${code ? ` (${code})` : ''}`), code ? { code } : {});
 }
 
 function wrapControlError(what: string, error: unknown): Error {
@@ -96,9 +93,7 @@ function wrapControlError(what: string, error: unknown): Error {
     return refusalError(what, error.message, error.code);
   }
   const message = error instanceof Error ? error.message : String(error);
-  const code = typeof (error as { code?: unknown })?.code === 'string'
-    ? (error as { code: string }).code
-    : undefined;
+  const code = typeof (error as { code?: unknown })?.code === 'string' ? (error as { code: string }).code : undefined;
   return refusalError(what, message, code);
 }
 
@@ -107,9 +102,8 @@ function wrapControlError(what: string, error: unknown): Error {
  * multiplexed Control + Link `ApiClient`.
  */
 export async function connectApiClient(address: ApiAddress): Promise<ApiClient> {
-  const options: ConnectToolClientOptions = address.appDir !== undefined
-    ? { appDir: address.appDir }
-    : { socket: address.socket, token: address.token };
+  const options: ConnectToolClientOptions =
+    address.appDir !== undefined ? { appDir: address.appDir } : { socket: address.socket, token: address.token };
 
   let tool: Awaited<ReturnType<typeof connectToolClient>>;
   try {
@@ -201,15 +195,15 @@ export async function connectApiClient(address: ApiAddress): Promise<ApiClient> 
   };
 
   let settingsCredential: Promise<string> | undefined;
-  const openSettings = (): Promise<string> => (
-    settingsCredential ??= callControl('opening tool settings access', () => tool.control.call('settings.openHost', undefined))
-      .then(({ credential }) => {
+  const openSettings = (): Promise<string> =>
+    (settingsCredential ??= callControl('opening tool settings access', () => tool.control.call('settings.openHost', undefined)).then(
+      ({ credential }) => {
         if (typeof credential !== 'string' || !credential) {
           throw new Error('The app returned no settings credential');
         }
         return credential;
-      })
-  );
+      },
+    ));
 
   const sendSettingsMutation = async (
     credential: string,
@@ -232,11 +226,7 @@ export async function connectApiClient(address: ApiAddress): Promise<ApiClient> 
 
     send: async (message) => {
       const eventType = typeof message.event.type === 'string' ? message.event.type : '';
-      if (
-        message.settingsCredential !== undefined
-        && message.to === HOST.settings
-        && SETTINGS_MUTATIONS.has(eventType)
-      ) {
+      if (message.settingsCredential !== undefined && message.to === HOST.settings && SETTINGS_MUTATIONS.has(eventType)) {
         await sendSettingsMutation(message.settingsCredential, message);
         return;
       }

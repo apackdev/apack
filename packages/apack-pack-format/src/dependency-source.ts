@@ -3,7 +3,9 @@ import { valid, validRange } from 'semver';
 const numeric = '(?:0|[1-9][0-9]*)';
 const prerelease = `(?:${numeric}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)`;
 /** SemVer 2.0 grammar, without normalization of prefixes or whitespace. */
-export const _PACK_VERSION_PATTERN = new RegExp(`^${numeric}\\.${numeric}\\.${numeric}(?:-${prerelease}(?:\\.${prerelease})*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$(?![\\s\\S])`);
+export const _PACK_VERSION_PATTERN = new RegExp(
+  `^${numeric}\\.${numeric}\\.${numeric}(?:-${prerelease}(?:\\.${prerelease})*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$(?![\\s\\S])`,
+);
 
 export function _validPackVersion(value: string): boolean {
   return _PACK_VERSION_PATTERN.test(value) && valid(value) !== null;
@@ -32,7 +34,7 @@ export function parsePackDependency(value: string): PackDependencySource {
   }
   if (value.startsWith('github:')) {
     const match = /^github:([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)(?:\s+(.+))?$/.exec(value);
-    if (!match || match[1]!.split('/').some(part => part === '.' || part === '..')) {
+    if (!match || match[1]!.split('/').some((part) => part === '.' || part === '..')) {
       throw new Error('github: requires owner/repo, optionally followed by a semver range');
     }
     const range = match[2]?.trim() ?? '*';

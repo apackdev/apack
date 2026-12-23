@@ -11,8 +11,9 @@ describe('expandRecord', () => {
   });
 
   it('takes the long form, carrying the fallback the runtime applies', () => {
-    expect(expandRecord({ threadId: { source: '$.event.data.threadId', default: 'general' } }))
-      .toEqual([{ target: 'threadId', source: '$.event.data.threadId', default: 'general' }]);
+    expect(expandRecord({ threadId: { source: '$.event.data.threadId', default: 'general' } })).toEqual([
+      { target: 'threadId', source: '$.event.data.threadId', default: 'general' },
+    ]);
   });
 
   // An absent fallback is absent, not `undefined`: the runtime tests `default !== undefined`, and two of the
@@ -74,22 +75,22 @@ describe('mapProblems', () => {
     ['an object with no source', { default: 'y' }],
     ['an object whose source is not a string', { source: { path: '$.x' } }],
   ])('names %s, at the field that has it', (_form, entry) => {
-    expect(mapProblems({ field: entry }, 'steps[0].map')).toEqual([{
-      path: 'steps[0].map.field',
-      message: 'a "map" entry must be a source string, or { source, default } to give a fallback',
-    }]);
+    expect(mapProblems({ field: entry }, 'steps[0].map')).toEqual([
+      {
+        path: 'steps[0].map.field',
+        message: 'a "map" entry must be a source string, or { source, default } to give a fallback',
+      },
+    ]);
   });
 
   it.each([
     ['a list', ['a']],
     ['a string', 'a'],
   ])('names the map itself when it is %s rather than an object', (_form, map) => {
-    expect(mapProblems(map, 'steps[0].map')).toEqual([
-      { path: 'steps[0].map', message: '"map" must be an object { target: source }' },
-    ]);
+    expect(mapProblems(map, 'steps[0].map')).toEqual([{ path: 'steps[0].map', message: '"map" must be an object { target: source }' }]);
   });
 
-  it('accepts no map at all, since every step\'s map is optional', () => {
+  it("accepts no map at all, since every step's map is optional", () => {
     expect(mapProblems(undefined, 'steps[0].map')).toEqual([]);
   });
 });

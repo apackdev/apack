@@ -5,7 +5,7 @@ import type { IncomingPacksEvents, PacksAsks } from './types.ts';
 import type { OutgoingPacksEvents } from '../../event-contracts.ts';
 
 export type Contract = {
-  incoming: IncomingPacksEvents
-  outgoing: OutgoingPacksEvents
-  asks: PacksAsks
-}
+  incoming: IncomingPacksEvents;
+  outgoing: OutgoingPacksEvents;
+  asks: PacksAsks;
+};

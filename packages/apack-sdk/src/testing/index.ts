@@ -2,7 +2,17 @@ import type { SettingsAdmin } from '../services/settings.ts';
 // The runtime a pack's unit tests run against: the EARS engine on a database in a temporary directory, without the app.
 // @apackdev/testing's harness drives it; it lives in the SDK so tests share the pack's SDK instance
 // (its query, repository and content-writer registries) instead of a copy.
-import { createEarsEngine, type CallCounting, type EarsClock, type EarsDatabase, type EarsEngine, type EngineSchema, type RankDeclaration, type RelationRules, type RowRules } from '@elmdb/ears';
+import {
+  createEarsEngine,
+  type CallCounting,
+  type EarsClock,
+  type EarsDatabase,
+  type EarsEngine,
+  type EngineSchema,
+  type RankDeclaration,
+  type RelationRules,
+  type RowRules,
+} from '@elmdb/ears';
 import { createTemporaryDatabases } from '@elmdb/ears/database';
 import { _bindEars, _EARS_CALL_SITES } from '../ears/index.ts';
 import { _guardBareWrites, _setWriteUnitEnforcement } from '../ears/write-unit-guard.ts';
@@ -20,7 +30,14 @@ import type { OnboardingService } from '../services/onboarding.ts';
 export { testRootEvents, testRunHistory, takeSystemErrors, addTestSecret, type TestRootEvents } from './host.ts';
 export { _openTestRunHistory } from './run-history.ts';
 export { testPacks, type TestPacks } from './packs.ts';
-export { fakeInference, type FakeInference, type FakeInferenceCall, type FakeInferenceReplies, type FakeInferenceReply, type FakeTextCall } from './fake-inference.ts';
+export {
+  fakeInference,
+  type FakeInference,
+  type FakeInferenceCall,
+  type FakeInferenceReplies,
+  type FakeInferenceReply,
+  type FakeTextCall,
+} from './fake-inference.ts';
 // A pack's own tests bind a frontend host for the file and forget it again; bindFeHost is the renderer's,
 // bound once at boot, and its unbind is host-only
 export { startFeTestRuntime, stopFeTestRuntime, type FeTestRuntimeOptions } from './fe-runtime.ts';
@@ -110,7 +127,16 @@ function installFreshEngine(): EarsEngine {
  * the SDK's entity types, relation kinds and roles plus those given, a type held only to the rules given. For host
  * specs that build an engine of their own
  */
-export function _openTestDatabase({ entityTypes: types = [], relationKinds: kinds = [], roles: given = [], rowRules: rules = {}, clock }: Pick<TestRuntimeStartOptions, 'entityTypes' | 'relationKinds' | 'roles' | 'rowRules' | 'clock'> = {}): { database: EarsDatabase; engine: EarsEngine } {
+export function _openTestDatabase({
+  entityTypes: types = [],
+  relationKinds: kinds = [],
+  roles: given = [],
+  rowRules: rules = {},
+  clock,
+}: Pick<TestRuntimeStartOptions, 'entityTypes' | 'relationKinds' | 'roles' | 'rowRules' | 'clock'> = {}): {
+  database: EarsDatabase;
+  engine: EarsEngine;
+} {
   const { database } = databases.open({
     types: Object.fromEntries([...Object.values(SDK_ENTITIES), ...types].map((type) => [type, _withSdkIndexes(rules[type])])),
     relations: Object.fromEntries([...Object.values(SDK_REL_KINDS), ...kinds].map((kind) => [kind, SDK_RELATION_RULES[kind] ?? {}])),
@@ -166,7 +192,14 @@ export function startTestRuntime(options: TestRuntimeStartOptions = {}): void {
     // Still bound: nothing to start. Unbound since (a test unbound the host): bound again, as first started
     if (_isHostBound()) return;
   } else {
-    started = { packs: options.packs, appVersion: options.appVersion, onboarding: options.onboarding, settings: options.settings, serviceOverrides: options.serviceOverrides, clock: options.clock };
+    started = {
+      packs: options.packs,
+      appVersion: options.appVersion,
+      onboarding: options.onboarding,
+      settings: options.settings,
+      serviceOverrides: options.serviceOverrides,
+      clock: options.clock,
+    };
   }
   installFreshEngine();
   bindTestRuntime({ engine: testEngine, resetData: resetTestData, ...started });
@@ -182,7 +215,14 @@ export function waitForIndexBuilds(): void {
 
 /** Registers a pack's content runtime: its entity types, and its repositories and content writers (in `testPacks`) */
 export function registerContentRuntime(runtime: ContentRuntime): void {
-  startTestRuntime({ entityTypes: Object.values(runtime.entities), relationKinds: Object.values(runtime.relKinds), roles: Object.values(runtime.roles), rowRules: runtime.rowRules, ranks: runtime.ranks, relationRules: runtime.relationRules });
+  startTestRuntime({
+    entityTypes: Object.values(runtime.entities),
+    relationKinds: Object.values(runtime.relKinds),
+    roles: Object.values(runtime.roles),
+    rowRules: runtime.rowRules,
+    ranks: runtime.ranks,
+    relationRules: runtime.relationRules,
+  });
   for (const [name, repo] of Object.entries(runtime.repositories)) testPacks.repositories.set(name, repo);
   for (const [entity, hooks] of Object.entries(runtime.contentWriters)) testPacks.contentWriters.set(entity, hooks);
 }

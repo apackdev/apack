@@ -7,8 +7,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BareImports, rewriteDeclarationExtensions } from '../../../scripts/lib/published-imports.ts';
 
 let dir: string;
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'published-declarations-')); });
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'published-declarations-'));
+});
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 
 function rewrite(contents: string): string {
   fs.writeFileSync(path.join(dir, 'index.d.ts'), contents);
@@ -18,16 +22,18 @@ function rewrite(contents: string): string {
 
 describe('rewriteDeclarationExtensions', () => {
   it('rewrites the import forms declarations actually use', () => {
-    const after = rewrite([
-      "import './side.ts';",
-      "import type { A } from './a.ts';",
-      "export { B } from './b.ts';",
-      "export * from './c.ts';",
-      "declare module './aug.ts' { }",
-      "import eq = require('./eq.ts');",
-      "type D = import('./dyn.ts').D;",
-      'export {};',
-    ].join('\n'));
+    const after = rewrite(
+      [
+        "import './side.ts';",
+        "import type { A } from './a.ts';",
+        "export { B } from './b.ts';",
+        "export * from './c.ts';",
+        "declare module './aug.ts' { }",
+        "import eq = require('./eq.ts');",
+        "type D = import('./dyn.ts').D;",
+        'export {};',
+      ].join('\n'),
+    );
     expect(after).not.toMatch(/\.ts'/);
     for (const name of ['side', 'a', 'b', 'c', 'aug', 'eq', 'dyn']) {
       expect(after).toContain(`'./${name}.js'`);

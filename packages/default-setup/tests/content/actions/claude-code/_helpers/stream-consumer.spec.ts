@@ -1,9 +1,11 @@
 // What a Claude Code turn leaves on its thread, from what the CLI printed: the reply, its thinking and its tools, what
 // the user is asked, and what the brain is told when it is over
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
 import { services, type EntityId, type Services } from '#generated/services.ts';
 import { repository } from '#generated/repository.ts';
+import { cliService } from '#features/code/be/services/cli.ts';
+import { killTurn } from '../../../../../src/content/actions/claude-code/_helpers/thread-context.ts';
 import { action as pauseTurn } from '../../../../../src/content/actions/claude-code/pause-turn.ts';
 import { claudeState, claudeThread, messageOf, sendToClaude, standInClaude, type PlayedTurn } from '../../_support/stand-in-claude.ts';
 
@@ -12,12 +14,20 @@ type StandIn = ReturnType<typeof standInClaude>;
 const delta = (value: object) => ({ type: 'stream_event', event: { type: 'content_block_delta', delta: value } });
 const says = (text: string) => delta({ type: 'text_delta', text });
 const thinks = (thinking: string) => delta({ type: 'thinking_delta', thinking });
-const uses = (id: string, name: string, input: object, uuid?: string) =>
-  ({ type: 'assistant', ...(uuid && { uuid }), message: { content: [{ type: 'tool_use', id, name, input }] } });
-const answers = (id: string, content: unknown, is_error = false) =>
-  ({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content, is_error }] } });
-const asks = (tool_name: string | undefined, input: object = {}, request_id = 'request-1') =>
-  ({ type: 'control_request', request_id, request: { subtype: 'can_use_tool', tool_name, input } });
+const uses = (id: string, name: string, input: object, uuid?: string) => ({
+  type: 'assistant',
+  ...(uuid && { uuid }),
+  message: { content: [{ type: 'tool_use', id, name, input }] },
+});
+const answers = (id: string, content: unknown, is_error = false) => ({
+  type: 'user',
+  message: { content: [{ type: 'tool_result', tool_use_id: id, content, is_error }] },
+});
+const asks = (tool_name: string | undefined, input: object = {}, request_id = 'request-1') => ({
+  type: 'control_request',
+  request_id,
+  request: { subtype: 'can_use_tool', tool_name, input },
+});
 const STARTS_MESSAGE = { type: 'stream_event', event: { type: 'message_start' } };
 
 const replies = (threadId: EntityId) =>
@@ -55,20 +65,52 @@ describe('the reply', () => {
     const completed = await over(claude, turn, 'not this: the reply was streamed');
 
     const [reply] = replies(threadId);
-    expect(reply).toMatchObject({ text: 'It is done.', forkable: true, responseTimestamp: expect.any(Number), context: { cliUuid: 'uuid-1' } });
+    expect(reply).toMatchObject({
+      text: 'It is done.',
+      forkable: true,
+      responseTimestamp: expect.any(Number),
+      context: { cliUuid: 'uuid-1' },
+    });
     expect(block(reply, 'thinking').props).toMatchObject({ content: 'Let me look.', state: 'done' });
-    expect(tools(reply)).toMatchObject({ state: 'error', entries: [
-      { id: 'tool-1', tool: 'Edit', summary: 'a.txt', status: 'ok', durationMs: 1500, outputSummary: 'edited' },
-      { id: 'tool-2', tool: 'Bash', summary: 'ls', status: 'error', outputSummary: 'no such command' },
-    ] });
-    expect(completed).toMatchObject({ threadId, sessionId: 'session-1', toolCallCount: 2, mutatedFileCount: 1, mutatedPaths: ['a.txt'], hadErrors: true, userText: 'a question' });
-    expect(claudeState(threadId)).toMatchObject({ sessionId: 'session-1', recentTools: [{ name: 'Edit', summary: 'a.txt' }, { name: 'Bash', summary: 'ls' }] });
+    expect(tools(reply)).toMatchObject({
+      state: 'error',
+      entries: [
+        { id: 'tool-1', tool: 'Edit', summary: 'a.txt', status: 'ok', durationMs: 1500, outputSummary: 'edited' },
+        { id: 'tool-2', tool: 'Bash', summary: 'ls', status: 'error', outputSummary: 'no such command' },
+      ],
+    });
+    expect(completed).toMatchObject({
+      threadId,
+      sessionId: 'session-1',
+      toolCallCount: 2,
+      mutatedFileCount: 1,
+      mutatedPaths: ['a.txt'],
+      hadErrors: true,
+      userText: 'a question',
+    });
+    expect(claudeState(threadId)).toMatchObject({
+      sessionId: 'session-1',
+      recentTools: [
+        { name: 'Edit', summary: 'a.txt' },
+        { name: 'Bash', summary: 'ls' },
+      ],
+    });
   });
 
   it.each([
-    ['a whole message', [{ type: 'assistant', message: { content: [{ type: 'text', text: 'All at once' }] } }], 'and not this', 'All at once'],
+    [
+      'a whole message',
+      [{ type: 'assistant', message: { content: [{ type: 'text', text: 'All at once' }] } }],
+      'and not this',
+      'All at once',
+    ],
     ['its result alone', [], 'All at once', 'All at once'],
-    ['two stretches', [says('One.'), { type: 'stream_event', event: { type: 'content_block_start', content_block: { type: 'text' } } }, says('Two.')], '', 'One.\nTwo.'],
+    [
+      'two stretches',
+      [says('One.'), { type: 'stream_event', event: { type: 'content_block_start', content_block: { type: 'text' } } }, says('Two.')],
+      '',
+      'One.\nTwo.',
+    ],
   ])('is what the CLI said in %s', async (_, lines, result, text) => {
     const claude = standInClaude();
     const { threadId, turn } = await turnOf(claude);
@@ -76,7 +118,49 @@ describe('the reply', () => {
 
     await over(claude, turn, result);
 
-    expect(replies(threadId).map(reply => reply.text)).toEqual([text]);
+    expect(replies(threadId).map((reply) => reply.text)).toEqual([text]);
+  });
+
+  it('holds what the model thought after a tool and after something it said, too', async () => {
+    const claude = standInClaude();
+    const { threadId, turn } = await turnOf(claude);
+    turn.say(thinks('Let me look.'));
+    turn.say(uses('tool-1', 'Bash', { command: 'ls' }));
+    turn.say(answers('tool-1', 'a.txt'));
+    turn.say(thinks('One file.'));
+    turn.say(says('It is there.'));
+    turn.say(thinks('Is it all?'));
+
+    await over(claude, turn);
+
+    expect(block(replies(threadId)[0], 'thinking').props).toMatchObject({
+      content: 'Let me look.\n\nOne file.\n\nIs it all?',
+      state: 'done',
+    });
+  });
+
+  it('says how long the model thought in all, once the message is over', async () => {
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    onTestFinished(() => {
+      clock.mockRestore();
+    });
+    const claude = standInClaude();
+    const { threadId, turn } = await turnOf(claude);
+    const thought = () => block(replies(threadId)[0], 'thinking')?.props;
+    turn.say(thinks('Let me look.'));
+    await vi.waitFor(() => expect(thought()).toBeDefined());
+    now += 2000;
+    turn.say(says('It is there.'));
+    await vi.waitFor(() => expect(thought()).toMatchObject({ label: 'Thought for 2.0s', state: 'done' }));
+    now += 60_000;
+    turn.say(thinks('Is it all?'));
+    await vi.waitFor(() => expect(thought().content).toContain('Is it all?'));
+    now += 3000;
+
+    await over(claude, turn);
+
+    expect(thought()).toMatchObject({ label: 'Thought for 5.0s', state: 'done' });
   });
 
   it('is summed up tool by tool when the CLI sums them up', async () => {
@@ -121,7 +205,13 @@ describe('the reply', () => {
   it('says what went wrong when the CLI ends the turn as an error, and starts the next one afresh', async () => {
     const claude = standInClaude();
     const { threadId, turn } = await turnOf(claude, { sessionId: 'session-0' });
-    turn.say({ type: 'result', subtype: 'error_during_execution', session_id: 'session-1', errors: ['the model is overloaded'], modelUsage: { a: { costUSD: 0.25 }, b: { costUSD: 0.5 } } });
+    turn.say({
+      type: 'result',
+      subtype: 'error_during_execution',
+      session_id: 'session-1',
+      errors: ['the model is overloaded'],
+      modelUsage: { a: { costUSD: 0.25 }, b: { costUSD: 0.5 } },
+    });
 
     await vi.waitFor(() => expect(claude.completed()).toHaveLength(1));
 
@@ -134,7 +224,12 @@ describe('the reply', () => {
 describe('a permission', () => {
   it.each([
     ['the edits of a thread that accepts them', { permissionMode: 'acceptEdits' }, {}, asks('Edit', { file_path: 'a.txt' })],
-    ['the edits the user accepted for this turn', { permissionMode: 'default', autoAcceptEdits: true }, {}, asks('Write', { file_path: 'a.txt' })],
+    [
+      'the edits the user accepted for this turn',
+      { permissionMode: 'default', autoAcceptEdits: true },
+      {},
+      asks('Write', { file_path: 'a.txt' }),
+    ],
     ['every tool of a thread that asks for nothing', { permissionMode: 'bypassPermissions' }, {}, asks('Bash', { command: 'ls' })],
     ['a plan written while planning', { permissionMode: 'default' }, { phase: 'plan' }, asks('Write', { file_path: '.claude/plans/a.md' })],
     ['a question with nothing in it', { permissionMode: 'default' }, {}, asks('AskUserQuestion', { questions: [] })],
@@ -160,15 +255,38 @@ describe('a permission', () => {
   });
 
   it.each([
-    ['a command', { permissionMode: 'acceptEdits' }, asks('Bash', { command: 'ls' }), 'Claude Code wants to run Bash', ['prompt', 'tool-input', 'approval']],
-    ['a plan, whatever the thread accepts', { permissionMode: 'bypassPermissions' }, asks('ExitPlanMode', { plan: '# The plan' }), 'Claude Code is ready to implement — review the plan and approve.', ['markdown', 'prompt', 'approval']],
-    ['a question, whatever the thread accepts', { permissionMode: 'bypassPermissions' }, asks('AskUserQuestion', { questions: [{ question: 'Which one?', header: 'Choice', options: [{ label: 'A' }] }] }), 'Choice', undefined],
+    [
+      'a command',
+      { permissionMode: 'acceptEdits' },
+      asks('Bash', { command: 'ls' }),
+      'Claude Code wants to run Bash',
+      ['prompt', 'tool-input', 'approval'],
+    ],
+    [
+      'a plan, whatever the thread accepts',
+      { permissionMode: 'bypassPermissions' },
+      asks('ExitPlanMode', { plan: '# The plan' }),
+      'Claude Code is ready to implement — review the plan and approve.',
+      ['markdown', 'prompt', 'approval'],
+    ],
+    [
+      'a question, whatever the thread accepts',
+      { permissionMode: 'bypassPermissions' },
+      asks('AskUserQuestion', { questions: [{ question: 'Which one?', header: 'Choice', options: [{ label: 'A' }] }] }),
+      'Choice',
+      undefined,
+    ],
   ])('is asked of the user for %s, and what follows is a message of its own', async (_, state, request, text, blocks) => {
     const claude = standInClaude();
     const { threadId, turn } = await turnOf(claude, state);
     turn.say(says('Before.'));
     turn.say(request);
-    await vi.waitFor(() => expect(claude.brainEvents.at(-1)).toMatchObject({ eventType: 'cc.stream.paused', payload: { threadId, toolName: request.request.tool_name } }));
+    await vi.waitFor(() =>
+      expect(claude.brainEvents.at(-1)).toMatchObject({
+        eventType: 'cc.stream.paused',
+        payload: { threadId, toolName: request.request.tool_name },
+      }),
+    );
 
     expect(turn.responses).toEqual([]);
     const pending = claudeState(threadId).pendingControlRequest;
@@ -181,7 +299,11 @@ describe('a permission', () => {
     turn.say(says('After.'));
     await over(claude, turn);
 
-    expect(replies(threadId).filter(reply => reply.id !== asked.id).map(reply => reply.text)).toEqual(['Before.', 'After.']);
+    expect(
+      replies(threadId)
+        .filter((reply) => reply.id !== asked.id)
+        .map((reply) => reply.text),
+    ).toEqual(['Before.', 'After.']);
   });
 
   it('leaves what the tool then gives with the message that asked, until the CLI starts another', async () => {
@@ -196,7 +318,7 @@ describe('a permission', () => {
     turn.say(says('One file.'));
     await over(claude, turn);
 
-    const asking = replies(threadId).find(reply => tools(reply))!;
+    const asking = replies(threadId).find((reply) => tools(reply))!;
     expect(tools(asking).entries).toMatchObject([{ id: 'tool-1', status: 'ok', outputSummary: 'a.txt' }]);
     expect(asking.text).not.toContain('One file.');
   });
@@ -225,6 +347,33 @@ describe('a permission', () => {
     await over(claude, turn);
   });
 
+  it('is not asked for a plan whose turn is ended before the question could be put', async () => {
+    const claude = standInClaude();
+    const { threadId, turn } = await turnOf(claude, {}, { phase: 'plan' });
+    let readBranch: (branch: string) => void;
+    const reading = vi.spyOn(cliService.git, 'readCurrentBranch').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          readBranch = resolve;
+        }),
+    );
+    onTestFinished(() => {
+      reading.mockRestore();
+    });
+    turn.say(asks('ExitPlanMode', { plan: '# The plan' }));
+    await vi.waitFor(() => expect(reading).toHaveBeenCalled());
+
+    killTurn(services, threadId);
+    readBranch!('main');
+
+    // The turn's own message is closed once all it was doing is done
+    await vi.waitFor(() => expect(replies(threadId)[0].responseTimestamp).toBeDefined());
+    expect(replies(threadId)).toHaveLength(1);
+    expect(repository.chatQueries.threadData(threadId)!.artifacts!.filter((artifact: any) => artifact.type === 'plan')).toEqual([]);
+    expect(claudeState(threadId).pendingControlRequest).toBeUndefined();
+    expect(turn.responses).toEqual([]);
+  });
+
   it('writes the plan down to be approved', async () => {
     const claude = standInClaude();
     const { threadId, turn } = await turnOf(claude, {}, { phase: 'plan' });
@@ -240,7 +389,7 @@ describe('a permission', () => {
 
 describe('when the turn is over', () => {
   const context = (percent: number) => `**Model:** a-model\n**Tokens:** ${percent * 2}k / 200k (${percent}%)`;
-  const notes = (threadId: EntityId) => replies(threadId).filter(message => block(message, 'note'));
+  const notes = (threadId: EntityId) => replies(threadId).filter((message) => block(message, 'note'));
 
   it('keeps how full the context is, and says so once for each mark it passes', async () => {
     const claude = standInClaude({ context: context(76) });
@@ -249,8 +398,14 @@ describe('when the turn is over', () => {
     await over(claude, turn);
 
     await vi.waitFor(() => expect(notes(threadId)).toHaveLength(1));
-    expect(claudeState(threadId)).toMatchObject({ contextUsage: { percentage: 76, totalTokens: 152_000, maxTokens: 200_000 }, alertedThresholds: [25, 50, 75] });
-    expect(block(notes(threadId)[0], 'note').props).toMatchObject({ variant: 'warning', content: 'Context window is 76% full (152.0k / 200.0k tokens).' });
+    expect(claudeState(threadId)).toMatchObject({
+      contextUsage: { percentage: 76, totalTokens: 152_000, maxTokens: 200_000 },
+      alertedThresholds: [25, 50, 75],
+    });
+    expect(block(notes(threadId)[0], 'note').props).toMatchObject({
+      variant: 'warning',
+      content: 'Context window is 76% full (152.0k / 200.0k tokens).',
+    });
   });
 
   it('says so when the message that waited for it could not be sent', async () => {

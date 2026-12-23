@@ -5,7 +5,13 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { findPackRoot, readManifest } from '../utils';
 import { cliDirs, parseHostFlags, resolvePackHost, resolveRepositoryHost, type CliDirs } from '../app/pack-host';
 import {
-  freshProfileName, resolveProfileDir, profileFor, dataDirInUse, parseProfileFlags, removeProfile, PROFILE_USAGE,
+  freshProfileName,
+  resolveProfileDir,
+  profileFor,
+  dataDirInUse,
+  parseProfileFlags,
+  removeProfile,
+  PROFILE_USAGE,
   type ProfileMode,
 } from '../app/profiles';
 import { askAttached, attachableApp, spawnOrAttach, type AttachableApp } from '../app/drive-attach.ts';
@@ -32,9 +38,10 @@ function driveCommands(scope: DriveScope) {
 
 function driveHelp(scope: DriveScope): string {
   const command = driveCommands(scope);
-  const context = scope === 'app'
-    ? 'App contributor tool: run from the root of the apack source monorepo.\nPack authors: run apack pack drive from your pack repository.'
-    : 'Run from your pack repository to automate this pack in an app.';
+  const context =
+    scope === 'app'
+      ? 'App contributor tool: run from the root of the apack source monorepo.\nPack authors: run apack pack drive from your pack repository.'
+      : 'Run from your pack repository to automate this pack in an app.';
   return `
 ${context}
 
@@ -137,11 +144,16 @@ export function takeOneShotFlags(argv: string[]): { ask?: AskName; argument?: st
       continue;
     }
     const asked = ASK_NAMES.find((verb) => name === `--${verb}`);
-    if (asked === undefined) { rest.push(argv[i]!); continue; }
+    if (asked === undefined) {
+      rest.push(argv[i]!);
+      continue;
+    }
     if (ask !== undefined) {
-      throw new Error(ask === asked
-        ? `--${asked} was given twice; a one-shot asks one question.`
-        : `--${asked} can't be combined with --${ask}; a one-shot asks one question.`);
+      throw new Error(
+        ask === asked
+          ? `--${asked} was given twice; a one-shot asks one question.`
+          : `--${asked} can't be combined with --${ask}; a one-shot asks one question.`,
+      );
     }
     ask = asked;
     if (!ASKS_TAKING_A_VALUE.has(asked)) {
@@ -150,8 +162,10 @@ export function takeOneShotFlags(argv: string[]): { ask?: AskName; argument?: st
     }
     argument = inline ?? argv[++i];
     if (argument === undefined) {
-      throw new Error(`--${asked} needs a value. For --eval it is a function *body*, not an expression, so`
-        + ' `return` is required: --eval "return document.title"');
+      throw new Error(
+        `--${asked} needs a value. For --eval it is a function *body*, not an expression, so`
+          + ' `return` is required: --eval "return document.title"',
+      );
     }
   }
   return { ...(ask === undefined ? {} : { ask }), ...(argument === undefined ? {} : { argument }), spawn, rest };
@@ -192,8 +206,9 @@ export function driveScripts(root: string): string[] {
     // Recursive, because the config this scaffolds is `testDir: '.'` with `testMatch: '**/*.ts'` — a
     // shallow read would refuse a pack whose only script sits in a subdirectory, for a file Playwright
     // would have collected and run
-    return fs.readdirSync(path.join(root, DRIVE_DIR), { recursive: true, encoding: 'utf-8' })
-      .filter(name => name.endsWith('.ts') && name !== 'playwright.config.ts');
+    return fs
+      .readdirSync(path.join(root, DRIVE_DIR), { recursive: true, encoding: 'utf-8' })
+      .filter((name) => name.endsWith('.ts') && name !== 'playwright.config.ts');
   } catch {
     return [];
   }
@@ -215,7 +230,11 @@ export function scaffold(root: string, scope: 'app' | 'pack' = 'app'): DriveScaf
   }
   fs.mkdirSync(dir, { recursive: true });
   const readme = driveReadme(scope);
-  for (const [name, body] of [['playwright.config.ts', CONFIG()], ['README.md', readme], ['.gitignore', GITIGNORE]] as const) {
+  for (const [name, body] of [
+    ['playwright.config.ts', CONFIG()],
+    ['README.md', readme],
+    ['.gitignore', GITIGNORE],
+  ] as const) {
     const file = path.join(dir, name);
     if (fs.existsSync(file)) continue;
     fs.writeFileSync(file, body);
@@ -276,10 +295,13 @@ export function askTarget(mode: ProfileMode, withSecrets: boolean, dirs: CliDirs
   return {
     dir: resolveAppEnvironment({ env: 'development', userDataDir: resolveProfileDir(dirs, name) }).userDataDir,
     spawnArgs: ['--profile', name, ...rm, ...secrets],
-    ...(mode.kind === 'fresh' ? {
-      note: `Fresh profile ${name}${mode.rm ? ' — removed when the app closes' : ''}.`
-        + ` \`${driveCommands(scope).drive} --profile ${name}\` asks the next question of it.`,
-    } : {}),
+    ...(mode.kind === 'fresh'
+      ? {
+          note:
+            `Fresh profile ${name}${mode.rm ? ' — removed when the app closes' : ''}.`
+            + ` \`${driveCommands(scope).drive} --profile ${name}\` asks the next question of it.`,
+        }
+      : {}),
   };
 }
 
@@ -296,14 +318,20 @@ interface OneShotOutput {
 
 /** What a one-shot asks of a session, by the flag that was passed. */
 async function answerAttached(
-  live: AttachableApp, root: string, ask: AskName, argument: string | undefined, state: 'attached' | 'spawned',
+  live: AttachableApp,
+  root: string,
+  ask: AskName,
+  argument: string | undefined,
+  state: 'attached' | 'spawned',
 ): Promise<OneShotOutput> {
   const screenshotDir = path.join(root, '.apack', DRIVE_DIR, 'screenshots');
   const notes: string[] = [];
   // Prose only where something was left behind — a process still running, or a write to the user's data.
   // An attach that changed nothing says nothing, because the fields already said it
   if (state === 'spawned') {
-    notes.push(`Started the development app (pid ${live.session.supervisorPid}) and left it running. Use \`apack profiles\` to inspect or stop it.`);
+    notes.push(
+      `Started the development app (pid ${live.session.supervisorPid}) and left it running. Use \`apack profiles\` to inspect or stop it.`,
+    );
   }
   try {
     const answer = await askAttached(live, root, screenshotDir, async (session) => {
@@ -386,34 +414,38 @@ export async function drive(args: string[], scope: 'app' | 'pack' = 'app') {
     if (flags.args.length) throw new Error(`Unexpected live-question arguments: ${flags.args.join(' ')}. See --help.`);
     if (flags.release || flags.prebuilt) throw new Error('Pack build flags belong to script runs, not live questions.');
     const root = scope === 'pack' ? findPackRoot(cwd) : cwd;
-    if (scope === 'app' && flags.host) throw new Error('Repository automation uses its own checkout; host selection belongs to pack commands.');
+    if (scope === 'app' && flags.host)
+      throw new Error('Repository automation uses its own checkout; host selection belongs to pack commands.');
     if (!spawnFlag && flags.host) throw new Error('--host requires --spawn for a live question.');
     if (!spawnFlag && mode.kind === 'fresh') throw new Error('A fresh live question requires --spawn.');
     const needsNewSession = withSecrets || (mode.kind !== 'shared' && mode.rm);
     if (!spawnFlag && needsNewSession) throw new Error('--rm and --with-secrets require --spawn for a live question.');
     const target = askTarget(mode, withSecrets, cliDirs(), scope);
     const selected = spawnFlag
-      ? scope === 'app' ? resolveRepositoryHost(root)
+      ? scope === 'app'
+        ? resolveRepositoryHost(root)
         : await resolvePackHost({ policy: 'development', flags, hostVersion: readManifest(root).hostVersion ?? '*', from: root })
       : undefined;
-    if (selected?.kind === 'packaged') throw new Error('Live questions require a source development host; packaged apps are not attachable.');
+    if (selected?.kind === 'packaged')
+      throw new Error('Live questions require a source development host; packaged apps are not attachable.');
     const expectedRoot = scope === 'app' ? root : selected?.kind === 'source' ? selected.root : undefined;
     const live = attachableApp(target.dir, expectedRoot);
     if (live) {
-      if (needsNewSession) throw new Error('--rm and --with-secrets require a new session; this app is already running. Attach without those flags.');
+      if (needsNewSession)
+        throw new Error('--rm and --with-secrets require a new session; this app is already running. Attach without those flags.');
       return report(await answerAttached(live, root, ask, argument, 'attached'));
     }
     if (spawnFlag) {
       if (target.note !== undefined) console.error(target.note);
-      const spawnArgs = scope === 'pack' && selected?.kind === 'source'
-        ? [...target.spawnArgs, '--host', selected.root] : target.spawnArgs;
+      const spawnArgs = scope === 'pack' && selected?.kind === 'source' ? [...target.spawnArgs, '--host', selected.root] : target.spawnArgs;
       const { app, state } = await spawnOrAttach(root, target.dir, spawnArgs, { scope, expectedRoot, reuse: !needsNewSession });
       return report(await answerAttached(app, root, ask, argument, state));
     }
     return report(noAppHere(target.dir));
   }
 
-  if (scope === 'app' && (flags.host || flags.release || flags.prebuilt)) throw new Error('Repository automation uses its own checkout; pack host and build flags belong to pack commands.');
+  if (scope === 'app' && (flags.host || flags.release || flags.prebuilt))
+    throw new Error('Repository automation uses its own checkout; pack host and build flags belong to pack commands.');
   const target = driveTarget(cwd, scope);
   const root = target.root;
 
@@ -434,8 +466,10 @@ export async function drive(args: string[], scope: 'app' | 'pack' = 'app') {
   }
 
   // Repository scripts own their checkout; packs use the explicit development-host policy.
-  const app = scope === 'app' ? resolveRepositoryHost(target.root)
-    : await resolvePackHost({ policy: 'development', flags, hostVersion: target.hostVersion, from: target.packDir ?? target.root });
+  const app =
+    scope === 'app'
+      ? resolveRepositoryHost(target.root)
+      : await resolvePackHost({ policy: 'development', flags, hostVersion: target.hostVersion, from: target.packDir ?? target.root });
   const profile = profileFor(mode, cliDirs());
 
   /**
@@ -499,7 +533,11 @@ export async function drive(args: string[], scope: 'app' | 'pack' = 'app') {
     }
 
     // With no pack there is nothing resolving `dist`, and the subject is this checkout's own source
-    const env = fixtureEnv(app, target.packDir, process.env, { release: flags.release, prebuilt: flags.prebuilt, keepSourceCondition: target.packDir === undefined });
+    const env = fixtureEnv(app, target.packDir, process.env, {
+      release: flags.release,
+      prebuilt: flags.prebuilt,
+      keepSourceCondition: target.packDir === undefined,
+    });
     // Shown, because the whole point of a script is to watch it. Under Playwright the app hides its
     // windows unless this says otherwise (the guards in packages/main)
     env.PLAYWRIGHT_VISIBLE = '1';
@@ -513,14 +551,10 @@ export async function drive(args: string[], scope: 'app' | 'pack' = 'app') {
     // Spawned rather than spawnSync'd so this process keeps an event loop. With spawnSync a Ctrl-C took
     // the default action and killed this process where it stood, so the teardown below never ran and an
     // ephemeral profile was left on disk — measured, not reasoned about.
-    const playwright = [
-      resolvePlaywrightCli(root), 'test',
-      '--config', path.join(DRIVE_DIR, 'playwright.config.ts'),
-      ...flags.args,
-    ];
+    const playwright = [resolvePlaywrightCli(root), 'test', '--config', path.join(DRIVE_DIR, 'playwright.config.ts'), ...flags.args];
 
     child = spawn(process.execPath, playwright, { cwd: root, env, stdio: 'inherit' });
-    const [code, killedBy] = await new Promise<[number | null, NodeJS.Signals | null]>(resolve => {
+    const [code, killedBy] = await new Promise<[number | null, NodeJS.Signals | null]>((resolve) => {
       child!.on('exit', (exitCode, signal) => resolve([exitCode, signal]));
     });
     // A driving session someone interrupted ended the way they asked, not in failure. Tracked rather than

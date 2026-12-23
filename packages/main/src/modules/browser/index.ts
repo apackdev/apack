@@ -1,1 +1,1 @@
-export {createBrowserModule} from './BrowserManager.ts';
+export { createBrowserModule } from './BrowserManager.ts';

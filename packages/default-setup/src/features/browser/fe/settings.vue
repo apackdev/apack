@@ -4,12 +4,8 @@
       <div class="space-y-4">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <label for="open-links-in-app" class="text-sm font-medium text-neutral-300">
-              Open links in the built-in browser
-            </label>
-            <p class="text-xs text-neutral-500 mt-0.5">
-              When disabled, links open in your default system browser.
-            </p>
+            <label for="open-links-in-app" class="text-sm font-medium text-neutral-300"> Open links in the built-in browser </label>
+            <p class="text-xs text-neutral-500 mt-0.5"> When disabled, links open in your default system browser. </p>
           </div>
           <input
             id="open-links-in-app"
@@ -22,12 +18,8 @@
 
         <div class="flex items-center justify-between gap-3">
           <div>
-            <label for="show-bookmarks-bar" class="text-sm font-medium text-neutral-300">
-              Show bookmarks bar
-            </label>
-            <p class="text-xs text-neutral-500 mt-0.5">
-              Display the bookmarks bar below the address bar
-            </p>
+            <label for="show-bookmarks-bar" class="text-sm font-medium text-neutral-300"> Show bookmarks bar </label>
+            <p class="text-xs text-neutral-500 mt-0.5"> Display the bookmarks bar below the address bar </p>
           </div>
           <input
             id="show-bookmarks-bar"
@@ -67,10 +59,7 @@
               </button>
             </div>
           </div>
-          <p v-if="cacheStatus" :class="[
-            'text-xs mt-3',
-            cacheStatus.kind === 'success' ? 'text-green-500' : 'text-red-400'
-          ]">
+          <p v-if="cacheStatus" :class="['text-xs mt-3', cacheStatus.kind === 'success' ? 'text-green-500' : 'text-red-400']">
             {{ cacheStatus.message }}
           </p>
         </div>
@@ -80,57 +69,57 @@
 </template>
 
 <script setup lang="ts">
-import { useSettingsDraft } from '@apackdev/sdk/fe'
-import { Trash2 } from 'lucide-vue-next'
-import { ref } from 'vue'
-import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts'
+import { useSettingsDraft } from '@apackdev/sdk/fe';
+import { Trash2 } from 'lucide-vue-next';
+import { ref } from 'vue';
+import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
 
-import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection'
+import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 interface Props {
-  settings?: SettingsOf<'browser'>
+  settings?: SettingsOf<'browser'>;
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  settings: undefined
-})
+  settings: undefined,
+});
 
 const emit = defineEmits<{
-  'update-setting': [SettingUpdate<'browser'>]
-}>()
+  'update-setting': [SettingUpdate<'browser'>];
+}>();
 
-const openLinksInApp = useSettingsDraft(() => props.settings?.openLinksInApp ?? true)
-const showBookmarksBar = useSettingsDraft(() => props.settings?.showBookmarksBar ?? true)
+const openLinksInApp = useSettingsDraft(() => props.settings?.openLinksInApp ?? true);
+const showBookmarksBar = useSettingsDraft(() => props.settings?.showBookmarksBar ?? true);
 
 const saveOpenLinksInAppSetting = () => {
   emit('update-setting', {
     path: ['openLinksInApp'],
-    value: openLinksInApp.value
-  })
-}
+    value: openLinksInApp.value,
+  });
+};
 
 const saveShowBookmarksBarSetting = () => {
   emit('update-setting', {
     path: ['showBookmarksBar'],
-    value: showBookmarksBar.value
-  })
-}
+    value: showBookmarksBar.value,
+  });
+};
 
-const confirmingClearCache = ref(false)
-const cacheStatus = ref<{ kind: 'success' | 'error'; message: string } | null>(null)
+const confirmingClearCache = ref(false);
+const cacheStatus = ref<{ kind: 'success' | 'error'; message: string } | null>(null);
 
 async function onClearBrowserCache() {
   try {
-    await window.electronAPI?.browser?.clearCache()
-    cacheStatus.value = { kind: 'success', message: 'Browser cache cleared.' }
+    await window.electronAPI?.browser?.clearCache();
+    cacheStatus.value = { kind: 'success', message: 'Browser cache cleared.' };
   } catch (error) {
     cacheStatus.value = {
       kind: 'error',
-      message: `Failed to clear browser cache: ${errorMessage(error)}`
-    }
+      message: `Failed to clear browser cache: ${errorMessage(error)}`,
+    };
   } finally {
-    confirmingClearCache.value = false
+    confirmingClearCache.value = false;
   }
 }
 </script>

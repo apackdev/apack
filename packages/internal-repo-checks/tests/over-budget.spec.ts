@@ -16,8 +16,9 @@ const run = (overBudget: ReportedRun['modules'][number]['overBudget'], project =
 
 describe('the passes it names', () => {
   it('names a pass past its budget, by its spec and its name', () => {
-    expect(overBudgetPasses(run([{ name: 'refuses copied media', cpuMs: 61_770, budgetMs: 60_000 }]), suites))
-      .toEqual([{ file: 'packages/apack-cli/tests/build/swap.integration.spec.ts', name: 'refuses copied media', cpuMs: 61_770, budgetMs: 60_000 }]);
+    expect(overBudgetPasses(run([{ name: 'refuses copied media', cpuMs: 61_770, budgetMs: 60_000 }]), suites)).toEqual([
+      { file: 'packages/apack-cli/tests/build/swap.integration.spec.ts', name: 'refuses copied media', cpuMs: 61_770, budgetMs: 60_000 },
+    ]);
   });
 
   it('names nothing for a project the run was not asked about', () => {
@@ -29,7 +30,9 @@ describe('the line between the pool and the chain', () => {
   it('reads back what was written, coloured or not', () => {
     const pass = { file: 'packages/apack-cli/tests/a.integration.spec.ts', name: 'a — b > c', cpuMs: 61_770.4, budgetMs: 60_000 };
     const output = `noise\n\u001B[2m${overBudgetLine(pass)}\u001B[22m\n ✓ unrelated 400ms\n`;
-    expect(overBudgetLines(output)).toEqual([{ cpuMs: 61_770, budgetMs: 60_000, test: 'packages/apack-cli/tests/a.integration.spec.ts > a — b > c' }]);
+    expect(overBudgetLines(output)).toEqual([
+      { cpuMs: 61_770, budgetMs: 60_000, test: 'packages/apack-cli/tests/a.integration.spec.ts > a — b > c' },
+    ]);
   });
 
   it('reads nothing from output that names no pass', () => {

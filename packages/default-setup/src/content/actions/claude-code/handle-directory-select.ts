@@ -6,7 +6,8 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
-import { persistClaudeState, setProjectDirectory, updateClaudeState } from './_helpers/thread-context.ts';
+import type { BlockResponse } from '#features/threads/be/types.ts';
+import { persistClaudeState, setProjectDirectory, updateClaudeState, type ClaudeCodeThreadState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Handle Directory Select',
@@ -19,32 +20,18 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
-  const { threadId, response, pendingDirectorySelect } = params as {
-    threadId: string;
-    response: any;
-    pendingDirectorySelect: {
-      pickerMessageId: string;
-      text: string;
-      mode?: string;
-      phase?: string;
-      model?: string;
-      allowedTools?: string[];
-      disallowedTools?: string[];
-      systemPrompt?: string;
-      messageId?: string;
-      references?: any;
-    };
-  };
+interface DirectorySelectParams {
+  threadId: EntityId;
+  /** The picker's answer. It always carries toggles, so the chat wraps the folder picked with what they were left at */
+  response: Extract<BlockResponse, { path: unknown }> | undefined;
+  pendingDirectorySelect: NonNullable<ClaudeCodeThreadState['pendingDirectorySelect']>;
+}
 
-  // The picker message always carries a toggles block, so the chat wraps the
-  // picked path as `{ path, toggles }` (`InteractionContainer.handleSubmitFrom`).
-  const selectedDir: string | undefined =
-    typeof response?.path === 'string' ? response.path : response?.path?.[0];
-  const useWorktree: boolean = response?.toggles?.worktree ?? false;
+export async function action(params: DirectorySelectParams, services: Services) {
+  const { threadId, response, pendingDirectorySelect } = params;
+
+  const selectedDir = typeof response?.path === 'string' ? response.path : response?.path?.[0];
+  const useWorktree = response?.toggles?.worktree ?? false;
 
   if (!selectedDir) {
     return { success: false, error: 'No directory selected' };
@@ -55,7 +42,7 @@ export async function action(
 
   // Persist worktree preference on the session artifact so chat.ts reads it.
   if (useWorktree) {
-    updateClaudeState(services, threadId as EntityId, { useWorktree: true });
+    updateClaudeState(services, threadId, { useWorktree: true });
   }
 
   // Clear pending state.
@@ -65,7 +52,7 @@ export async function action(
   services.chat.updateMessageState(pendingDirectorySelect.pickerMessageId as EntityId, {
     responseTimestamp: Date.now(),
     blockResponse: response,
-  } as any);
+  });
 
   // Re-invoke the chat action with the original params.
   await services.action.executeIfFound('Claude Code Chat', {

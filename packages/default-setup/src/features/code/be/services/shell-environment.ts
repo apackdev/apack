@@ -10,7 +10,7 @@
 // **This file is the agent child's half** (G2). The terminal's half moved to `@apackdev/host` when the broker
 // took the spawn over — hygiene lives where the spawn is, and leaving it here is what left it with no caller
 // for the length of that change.
-import { withoutAppProcessEnv } from '@apackdev/sdk/env'
+import { withoutAppProcessEnv } from '@apackdev/sdk/env';
 
 /**
  * The environment an agent child is spawned with: this process's, minus everything the app set on it.
@@ -18,5 +18,5 @@ import { withoutAppProcessEnv } from '@apackdev/sdk/env'
  * A deny-list written by hand is what this replaced, and it named two of the ten.
  */
 export function agentChildEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return withoutAppProcessEnv(env)
+  return withoutAppProcessEnv(env);
 }

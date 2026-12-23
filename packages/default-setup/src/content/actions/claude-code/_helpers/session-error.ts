@@ -25,11 +25,14 @@ export function finalizeSessionError(
   const isUuidNotFound = /No message found with message\.uuid/i.test(errorText);
   let warning: string;
   if (staleId && context?.isRevert && isUuidNotFound) {
-    warning = '⚠️ Could not revert — the revert point no longer exists in the current session (likely due to compaction). Your conversation history is preserved. Your next message will start a fresh session.';
+    warning =
+      '⚠️ Could not revert — the revert point no longer exists in the current session (likely due to compaction). Your conversation history is preserved. Your next message will start a fresh session.';
   } else if (staleId && context?.isRevert) {
-    warning = '⚠️ Could not revert — the session file was deleted or moved. Your conversation history is preserved but the CLI session cannot be resumed. Your next message will start a fresh session.';
+    warning =
+      '⚠️ Could not revert — the session file was deleted or moved. Your conversation history is preserved but the CLI session cannot be resumed. Your next message will start a fresh session.';
   } else if (staleId) {
-    warning = '⚠️ Session expired — the conversation file was deleted or is invalid. Your next message will start a fresh session in the same project directory. Previous messages are still visible for reference.';
+    warning =
+      '⚠️ Session expired — the conversation file was deleted or is invalid. Your next message will start a fresh session in the same project directory. Previous messages are still visible for reference.';
   } else {
     warning = `⚠️ ${errorText}`;
   }

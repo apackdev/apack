@@ -26,8 +26,7 @@ test('repairs invalid persisted settings in the app and starts packs only after 
   try {
     // Model an existing profile: its installed declaration must be discoverable even when saved
     // preferences make refreshing the shipped pack refuse before startup recovery.
-    await installPackFromLocal(path.join(root, 'packages/default-setup'),
-      resolveAppEnvironment({ env: 'test', userDataDir }).packsDir);
+    await installPackFromLocal(path.join(root, 'packages/default-setup'), resolveAppEnvironment({ env: 'test', userDataDir }).packsDir);
     await writeData(userDataDir, () => {
       untypedCreate('Settings', { id: 'Settings-app' as EARS.EntityId }).set('data', {
         app: { projects: 'invalid' },
@@ -51,8 +50,9 @@ test('repairs invalid persisted settings in the app and starts packs only after 
     const restarted = await launch();
     await waitForAppReady(restarted);
     await expect(restarted.getByRole('heading', { name: 'Settings need attention' })).toHaveCount(0);
-    await expect.poll(() => restarted.evaluate(() => (window as any).applicationState
-      .read().data.acceptedPackRuntimes['default-setup'])).toBeTruthy();
+    await expect
+      .poll(() => restarted.evaluate(() => (window as any).applicationState.read().data.acceptedPackRuntimes['default-setup']))
+      .toBeTruthy();
   } finally {
     await app?.close({ keepProfile: false });
     fs.rmSync(userDataDir, { recursive: true, force: true });

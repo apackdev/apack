@@ -7,8 +7,10 @@ import { BUILD_INPUTS_DIRECTORY_ENV, createCompilerReadTree, removeCompilerReadT
 
 it('reuses only the declared source module and refuses changed captured bytes', () => {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-native-report-')));
-  const sourceRoot = path.join(root, 'pack'), workspace = path.join(root, 'workspace');
-  fs.mkdirSync(sourceRoot); fs.mkdirSync(workspace);
+  const sourceRoot = path.join(root, 'pack'),
+    workspace = path.join(root, 'workspace');
+  fs.mkdirSync(sourceRoot);
+  fs.mkdirSync(workspace);
   const file = path.join(sourceRoot, 'addon.node');
   fs.writeFileSync(file, 'OWNED');
   vi.stubEnv(BUILD_INPUTS_DIRECTORY_ENV, workspace);
@@ -28,7 +30,9 @@ it('reuses only the declared source module and refuses changed captured bytes', 
     fs.writeFileSync(module.captured, 'TAMPERED');
     expect(() => reports.findModule(file)).toThrow(/changed/i);
   } finally {
-    tree.dispose(); vi.unstubAllEnvs(); removeCompilerReadTree(root);
+    tree.dispose();
+    vi.unstubAllEnvs();
+    removeCompilerReadTree(root);
   }
 });
 
@@ -37,25 +41,43 @@ it('refuses a workspace alias whose physical target escapes the owned workspace'
   try {
     const workspace = path.join(root, 'workspace');
     fs.mkdirSync(workspace);
-    const outside = path.join(root, 'outside.node'), captured = path.join(workspace, 'copy.node');
+    const outside = path.join(root, 'outside.node'),
+      captured = path.join(workspace, 'copy.node');
     fs.writeFileSync(outside, 'OUTSIDE');
     fs.symlinkSync(outside, captured, 'file');
     const reports = createCompilerNativeReports(workspace, workspace);
-    reports.write({ source: { root: workspace, entries: [] },
+    reports.write({
+      source: { root: workspace, entries: [] },
       copies: { root: workspace, entries: [[JSON.stringify(['file', 'copy.node']), JSON.stringify('0'.repeat(64))]] },
-      modules: [{ source: path.join(workspace, 'source.node'), captured, packageRoot: workspace }] });
+      modules: [{ source: path.join(workspace, 'source.node'), captured, packageRoot: workspace }],
+    });
     expect(() => reports.read()).toThrow('Cannot read compiler native inputs');
-  } finally { removeCompilerReadTree(root); }
+  } finally {
+    removeCompilerReadTree(root);
+  }
 });
 
-it.each(['source-owner', 'capture-escape', 'missing-copies', 'unobserved-module'] as const)('refuses an invalid native report: %s', invalid => {
-  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-native-report-')));
-  try {
-    const reports = createCompilerNativeReports(root, root);
-    fs.writeFileSync(path.join(root, 'copy.node'), 'UNOBSERVED');
-    reports.write({ source: { root: invalid === 'source-owner' ? path.dirname(root) : root, entries: [] },
-      copies: invalid === 'missing-copies' ? undefined : { root, entries: [] },
-      modules: [{ source: path.join(root, 'source.node'), captured: path.join(invalid === 'capture-escape' ? path.dirname(root) : root, 'copy.node'), packageRoot: root }] });
-    expect(() => reports.read()).toThrow('Cannot read compiler native inputs');
-  } finally { removeCompilerReadTree(root); }
-});
+it.each(['source-owner', 'capture-escape', 'missing-copies', 'unobserved-module'] as const)(
+  'refuses an invalid native report: %s',
+  (invalid) => {
+    const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-native-report-')));
+    try {
+      const reports = createCompilerNativeReports(root, root);
+      fs.writeFileSync(path.join(root, 'copy.node'), 'UNOBSERVED');
+      reports.write({
+        source: { root: invalid === 'source-owner' ? path.dirname(root) : root, entries: [] },
+        copies: invalid === 'missing-copies' ? undefined : { root, entries: [] },
+        modules: [
+          {
+            source: path.join(root, 'source.node'),
+            captured: path.join(invalid === 'capture-escape' ? path.dirname(root) : root, 'copy.node'),
+            packageRoot: root,
+          },
+        ],
+      });
+      expect(() => reports.read()).toThrow('Cannot read compiler native inputs');
+    } finally {
+      removeCompilerReadTree(root);
+    }
+  },
+);

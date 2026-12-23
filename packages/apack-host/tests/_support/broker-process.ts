@@ -29,16 +29,20 @@ export async function startBrokerProcess(binary: string, socket: string, key?: s
   const env = key === undefined ? process.env : { ...process.env, APACK_TERMINAL_KEY: key };
   const child = spawn(binary, [socket], { stdio: ['ignore', 'pipe', 'pipe'], env });
   const said: string[] = [];
-  child.stderr?.on('data', chunk => { said.push(String(chunk)); });
-  const exited = new Promise<void>((resolve) => { child.once('exit', () => resolve()); });
+  child.stderr?.on('data', (chunk) => {
+    said.push(String(chunk));
+  });
+  const exited = new Promise<void>((resolve) => {
+    child.once('exit', () => resolve());
+  });
   const lines = createInterface({ input: child.stdout! });
   await new Promise<void>((resolve, reject) => {
     const why = (text: string) => new Error(`${text}${said.length > 0 ? `: ${said.join('').trim()}` : ''}`);
-    child.once('error', error => reject(why(`the broker could not be started (${error.message})`)));
-    child.once('exit', code => reject(why(`the broker exited with ${code} before it was listening`)));
+    child.once('error', (error) => reject(why(`the broker could not be started (${error.message})`)));
+    child.once('exit', (code) => reject(why(`the broker exited with ${code} before it was listening`)));
     // The reader re-emits its input's errors, and one with no listener is an uncaught exception
-    lines.on('error', error => reject(why(`the broker's output could not be read (${error.message})`)));
-    lines.once('line', line => {
+    lines.on('error', (error) => reject(why(`the broker's output could not be read (${error.message})`)));
+    lines.once('line', (line) => {
       if (line.startsWith('listening ')) resolve();
       else reject(why(`the broker's first line was ${JSON.stringify(line)} rather than its socket`));
     });

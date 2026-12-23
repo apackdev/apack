@@ -40,9 +40,7 @@
     <div class="flex-1 p-6 space-y-4 overflow-y-auto">
       <!-- Common fields for all nodes -->
       <div>
-        <label :for="labelInputId" class="block mb-2 text-xs font-medium tracking-wider uppercase text-neutral-400">
-          LABEL
-        </label>
+        <label :for="labelInputId" class="block mb-2 text-xs font-medium tracking-wider uppercase text-neutral-400"> LABEL </label>
         <input
           :id="labelInputId"
           :value="node.label"
@@ -60,32 +58,32 @@
 </template>
 
 <script setup lang="ts">
-import { inject, useId, type Ref, type ComputedRef, type Component } from 'vue'
-import { X, ArrowRight } from 'lucide-vue-next'
+import { inject, useId, type Ref, type ComputedRef, type Component } from 'vue';
+import { X, ArrowRight } from 'lucide-vue-next';
 
-const labelInputId = useId()
+const labelInputId = useId();
 
-const NodeTypeMenu = inject<Component | null>('BaseFormNodeTypeMenu', null)
+const NodeTypeMenu = inject<Component | null>('BaseFormNodeTypeMenu', null);
 
 interface NextStep {
-  show: ComputedRef<boolean>
-  showMenu: Ref<boolean>
-  handleCreate: (nodeType: string) => void
+  show: ComputedRef<boolean>;
+  showMenu: Ref<boolean>;
+  handleCreate: (nodeType: string) => void;
 }
 
-const nextStep = inject<NextStep | null>('nextStep', null)
+const nextStep = inject<NextStep | null>('nextStep', null);
 
 defineProps<{
   node: {
-    id: string
-    nodeType: string
-    label: string
-  }
-}>()
+    id: string;
+    nodeType: string;
+    label: string;
+  };
+}>();
 
 defineEmits<{
-  'update-node': [updates: Record<string, any>]
-  'update-config': [config: Record<string, any>]
-  'close': []
-}>()
+  'update-node': [updates: Record<string, unknown>];
+  'update-config': [config: Record<string, unknown>];
+  'close': [];
+}>();
 </script>

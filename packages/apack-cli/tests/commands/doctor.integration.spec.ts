@@ -20,10 +20,18 @@ beforeEach(() => {
   const contents = path.join(applications, 'apack.app', 'Contents');
   fs.mkdirSync(path.join(contents, 'MacOS'), { recursive: true });
   fs.writeFileSync(path.join(contents, 'MacOS', 'apack'), '#!/bin/sh\n', { mode: 0o755 });
-  fs.writeFileSync(path.join(contents, 'Info.plist'), '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.apack.app</string><key>CFBundleShortVersionString</key><string>0.4.0</string></dict></plist>');
+  fs.writeFileSync(
+    path.join(contents, 'Info.plist'),
+    '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.apack.app</string><key>CFBundleShortVersionString</key><string>0.4.0</string></dict></plist>',
+  );
   vi.spyOn(console, 'log').mockImplementation(() => {});
 });
-afterEach(() => { process.chdir(cwd); vi.restoreAllMocks(); vi.unstubAllEnvs(); fs.rmSync(root, { recursive: true, force: true }); });
+afterEach(() => {
+  process.chdir(cwd);
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  fs.rmSync(root, { recursive: true, force: true });
+});
 
 // Installed-app diagnostics support macOS only (`doctor.ts` refuses elsewhere), so these run where that app exists
 const macOnly = it.skipIf(process.platform !== 'darwin');
@@ -69,15 +77,20 @@ macOnly('probes the local tool socket when present and fails if unreachable whil
   await inspectApp('production', {
     applications,
     dataDir,
-    probeSocket: async (addr) => { probed.push(addr); return true; },
+    probeSocket: async (addr) => {
+      probed.push(addr);
+      return true;
+    },
   });
   expect(probed).toEqual([socket]);
 
-  await expect(inspectApp('production', {
-    applications,
-    dataDir,
-    probeSocket: async () => false,
-  })).rejects.toThrow('health check failed');
+  await expect(
+    inspectApp('production', {
+      applications,
+      dataDir,
+      probeSocket: async () => false,
+    }),
+  ).rejects.toThrow('health check failed');
   expect(fs.existsSync(runtimeFilePath(context.appDir))).toBe(true);
 });
 
@@ -88,18 +101,37 @@ it('pack doctor fails for missing source files and accepts warnings alone', asyn
   await packDoctor([]);
   fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify({ ...manifest, name: undefined }));
   await expect(packDoctor([])).rejects.toThrow('health check failed');
-  fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify({ ...manifest, migrations: { pack: { '0.4.0': { description: 'Missing', up: 'src/missing.ts#up' } } } }));
+  fs.writeFileSync(
+    path.join(root, 'apack.json'),
+    JSON.stringify({ ...manifest, migrations: { pack: { '0.4.0': { description: 'Missing', up: 'src/missing.ts#up' } } } }),
+  );
   await expect(packDoctor([])).rejects.toThrow('health check failed');
 });
 
 it('checks step function paths independently of migration declarations', async () => {
-  fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify({ id: 'steps', name: 'Steps', version: '1.0.0',
-    extensions: { steps: { example: { node: { label: 'Example' }, build: { compile: 'src/step.ts#compile', validate: 'src/step.ts#validate', getLabel: 'src/step.ts#getLabel' } } } },
-  }));
+  fs.writeFileSync(
+    path.join(root, 'apack.json'),
+    JSON.stringify({
+      id: 'steps',
+      name: 'Steps',
+      version: '1.0.0',
+      extensions: {
+        steps: {
+          example: {
+            node: { label: 'Example' },
+            build: { compile: 'src/step.ts#compile', validate: 'src/step.ts#validate', getLabel: 'src/step.ts#getLabel' },
+          },
+        },
+      },
+    }),
+  );
   process.chdir(root);
   await expect(packDoctor([])).rejects.toThrow('health check failed');
   fs.mkdirSync(path.join(root, 'src'));
-  fs.writeFileSync(path.join(root, 'src/step.ts'), "export const compile = () => ({ entity: {}, relations: [] });\nexport const validate = () => [];\nexport const getLabel = () => '';\n");
+  fs.writeFileSync(
+    path.join(root, 'src/step.ts'),
+    "export const compile = () => ({ entity: {}, relations: [] });\nexport const validate = () => [];\nexport const getLabel = () => '';\n",
+  );
   await packDoctor([]);
 });
 

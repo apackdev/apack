@@ -1,9 +1,10 @@
-import {app, dialog} from 'electron';
-import {execFile} from 'node:child_process';
+import { app, dialog } from 'electron';
+import { execFile, type ExecException } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {promisify} from 'node:util';
-import {getAppEnvironment} from '../app-environment.ts';
+import { promisify } from 'node:util';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { getAppEnvironment } from '../app-environment.ts';
 
 const BIN_DIR = '/usr/local/bin';
 
@@ -21,9 +22,9 @@ function launcherPath(): string {
 function readLink(file: string): string | null | undefined {
   try {
     return fs.readlinkSync(file);
-  } catch (err: any) {
+  } catch (error) {
     // undefined: nothing there; null: a regular file we didn't create
-    return err?.code === 'ENOENT' ? undefined : null;
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : null;
   }
 }
 
@@ -36,8 +37,8 @@ async function linkWithAdminPrivileges(source: string, target: string): Promise<
 }
 
 /** Tells the user the command was not installed, and why */
-const couldNotInstall = (name: string, error: any) =>
-  dialog.showMessageBox({type: 'error', message: `Couldn't install the '${name}' command.`, detail: String(error?.message ?? error)});
+const couldNotInstall = (name: string, error: unknown) =>
+  dialog.showMessageBox({ type: 'error', message: `Couldn't install the '${name}' command.`, detail: errorMessage(error) });
 
 /** "Install 'apack' command in PATH": symlink the app-bundled CLI launcher into /usr/local/bin. */
 export async function installCliCommand(): Promise<void> {
@@ -46,17 +47,17 @@ export async function installCliCommand(): Promise<void> {
   const target = path.join(BIN_DIR, name);
 
   if (!fs.existsSync(source)) {
-    await dialog.showMessageBox({type: 'error', message: `This build of ${app.getName()} doesn't include the '${name}' command.`});
+    await dialog.showMessageBox({ type: 'error', message: `This build of ${app.getName()} doesn't include the '${name}' command.` });
     return;
   }
 
   const existing = readLink(target);
   if (existing === source) {
-    await dialog.showMessageBox({message: `The '${name}' command is already installed in ${BIN_DIR}.`});
+    await dialog.showMessageBox({ message: `The '${name}' command is already installed in ${BIN_DIR}.` });
     return;
   }
   if (existing !== undefined) {
-    const {response} = await dialog.showMessageBox({
+    const { response } = await dialog.showMessageBox({
       type: 'question',
       buttons: ['Replace', 'Cancel'],
       defaultId: 0,
@@ -67,25 +68,27 @@ export async function installCliCommand(): Promise<void> {
   }
 
   try {
-    fs.mkdirSync(BIN_DIR, {recursive: true});
-    fs.rmSync(target, {force: true});
+    fs.mkdirSync(BIN_DIR, { recursive: true });
+    fs.rmSync(target, { force: true });
     fs.symlinkSync(source, target);
-  } catch (err: any) {
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
     // Only a permission refusal is worth asking for an administrator's password; anything else (a read-only volume, a
     // path component that is a file) would fail the same way elevated, so the user is told why now
-    if (err?.code !== 'EACCES' && err?.code !== 'EPERM') {
-      await couldNotInstall(name, err);
+    if (code !== 'EACCES' && code !== 'EPERM') {
+      await couldNotInstall(name, error);
       return;
     }
     try {
       await linkWithAdminPrivileges(source, target);
-    } catch (elevationError: any) {
+    } catch (elevationError) {
+      const { stderr, message } = elevationError as ExecException;
       // -128: the user cancelled the password prompt
-      if (String(elevationError?.stderr ?? elevationError?.message).includes('-128')) return;
+      if ((stderr ?? message).includes('-128')) return;
       await couldNotInstall(name, elevationError);
       return;
     }
   }
 
-  await dialog.showMessageBox({message: `The '${name}' command is installed. Open a new terminal and run '${name} --help'.`});
+  await dialog.showMessageBox({ message: `The '${name}' command is installed. Open a new terminal and run '${name} --help'.` });
 }

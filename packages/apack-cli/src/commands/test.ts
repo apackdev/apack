@@ -83,8 +83,7 @@ export interface ContractRunner {
   (command: string, args: readonly string[], options: { cwd: string; env: NodeJS.ProcessEnv }): number | null;
 }
 
-const spawnContract: ContractRunner = (command, args, options) =>
-  spawnSync(command, [...args], { ...options, stdio: 'inherit' }).status;
+const spawnContract: ContractRunner = (command, args, options) => spawnSync(command, [...args], { ...options, stdio: 'inherit' }).status;
 
 export async function contractTest(cwd: string, args: string[], run: ContractRunner = spawnContract): Promise<void> {
   if (!VITEST_CONFIG_FILES.some((file) => fs.existsSync(path.join(cwd, file)))) {
@@ -120,9 +119,16 @@ export async function test(args: string[], run?: ContractRunner): Promise<void> 
   }
   const cwd = findPackRoot(process.cwd());
 
-  if (args.some(arg => /^--(?:profile|fresh|rm|with-secrets|data-dir)(?:=|$)/.test(arg))) throw new Error('Pack tests always use disposable state; profile and secret-copy flags are unsupported.');
-  if (args.includes('--contract') && args.some(arg => /^--(?:host|app|channel|build)(?:=|$)/.test(arg))) throw new Error('Contract tests launch no app; executable selection is unsupported.');
-  if (args.includes('--contract')) return contractTest(cwd, args.filter((arg) => arg !== '--contract'), run);
+  if (args.some((arg) => /^--(?:profile|fresh|rm|with-secrets|data-dir)(?:=|$)/.test(arg)))
+    throw new Error('Pack tests always use disposable state; profile and secret-copy flags are unsupported.');
+  if (args.includes('--contract') && args.some((arg) => /^--(?:host|app|channel|build)(?:=|$)/.test(arg)))
+    throw new Error('Contract tests launch no app; executable selection is unsupported.');
+  if (args.includes('--contract'))
+    return contractTest(
+      cwd,
+      args.filter((arg) => arg !== '--contract'),
+      run,
+    );
 
   if (!fs.existsSync(path.join(cwd, 'playwright.config.ts'))) {
     throw new Error('No playwright.config.ts found. Run `apack pack init-tests` first.');

@@ -3,7 +3,19 @@
 // their views on top (default-setup's flows repository).
 import { RESERVED_ATTRIBUTES } from '@elmdb/ears';
 import { RepositoryError, RepositoryErrorCode } from './repository-error.ts';
-import { findRelations, nextLabel, now, getRow, getRoles, updateRelation, removeRelation, untypedCreate, untypedWrite, untypedQuery as query, transact } from '../ears/index.ts';
+import {
+  findRelations,
+  nextLabel,
+  now,
+  getRow,
+  getRoles,
+  updateRelation,
+  removeRelation,
+  untypedCreate,
+  untypedWrite,
+  untypedQuery as query,
+  transact,
+} from '../ears/index.ts';
 import { EARS } from '../types/entities.ts';
 import type { FlowEntity, NodeBase } from '../types/sdk-entities.ts';
 import type { CompiledRows } from '../build/compilers/flow-compiler.ts';
@@ -59,11 +71,13 @@ function writeDeclared(row: { id: EARS.EntityId; entityType: string } & Record<s
       if (!(field in fields) && !ENGINE_FIELDS.has(field)) untypedWrite(id).delete(field);
     }
   }
-  const changed = Object.fromEntries(Object.entries(fields)
-    .filter(([field, value]) => !ENGINE_FIELDS.has(field) && JSON.stringify(current[field]) !== JSON.stringify(value)));
+  const changed = Object.fromEntries(
+    Object.entries(fields).filter(
+      ([field, value]) => !ENGINE_FIELDS.has(field) && JSON.stringify(current[field]) !== JSON.stringify(value),
+    ),
+  );
   if (Object.keys(changed).length > 0) untypedWrite(id).setMany(changed);
 }
-
 
 const EDGE_KINDS: readonly string[] = [EARS.RelKind.TRANSITIONS_TO];
 
@@ -74,8 +88,10 @@ type Handles = { sourceHandle?: string; targetHandle?: string };
 
 function handlesMatch(info: unknown, options?: Handles): boolean {
   const handles = info as Handles | undefined;
-  return (handles?.sourceHandle || undefined) === (options?.sourceHandle || undefined)
-    && (handles?.targetHandle || undefined) === (options?.targetHandle || undefined);
+  return (
+    (handles?.sourceHandle || undefined) === (options?.sourceHandle || undefined)
+    && (handles?.targetHandle || undefined) === (options?.targetHandle || undefined)
+  );
 }
 
 /**
@@ -84,7 +100,10 @@ function handlesMatch(info: unknown, options?: Handles): boolean {
  */
 const handleInfo = (handles?: Handles): Handles | undefined =>
   handles?.sourceHandle || handles?.targetHandle
-    ? { ...(handles.sourceHandle && { sourceHandle: handles.sourceHandle }), ...(handles.targetHandle && { targetHandle: handles.targetHandle }) }
+    ? {
+        ...(handles.sourceHandle && { sourceHandle: handles.sourceHandle }),
+        ...(handles.targetHandle && { targetHandle: handles.targetHandle }),
+      }
     : undefined;
 
 /**
@@ -117,9 +136,11 @@ function assertEdgeAllowed(sourceId: EARS.EntityId, targetId: EARS.EntityId, han
 
 function requireStepBinding(nodeType: string): StepBackendBinding {
   const accepted = getStepBinding(nodeType);
-  if (!accepted) throw new RepositoryError(
-    `Step "${nodeType}" has no active backend matching its current declarations`, RepositoryErrorCode.VALIDATION_ERROR,
-  );
+  if (!accepted)
+    throw new RepositoryError(
+      `Step "${nodeType}" has no active backend matching its current declarations`,
+      RepositoryErrorCode.VALIDATION_ERROR,
+    );
   return accepted;
 }
 
@@ -131,7 +152,7 @@ function validateNode(node: FlowNode, accepted: StepBackendBinding): void {
     throw new RepositoryError(`Invalid ${node.nodeType} node: ${result.errors.join(', ')}`, RepositoryErrorCode.VALIDATION_ERROR);
   }
   if (node.nodeType !== nodeType) {
-    throw new RepositoryError('A node\'s type cannot be changed', RepositoryErrorCode.VALIDATION_ERROR);
+    throw new RepositoryError("A node's type cannot be changed", RepositoryErrorCode.VALIDATION_ERROR);
   }
   const current = getStepBinding(nodeType);
   if (!current || current.registrationId !== accepted.registrationId || current.packId !== accepted.packId) {
@@ -157,8 +178,7 @@ function withRelation(node: FlowNode): FlowNode {
   return linkedId ? { ...node, [field]: linkedId } : node;
 }
 
-const flowNodeIds = (flowId: EARS.EntityId): EARS.EntityId[] =>
-  query.ids(flowId).out(EARS.RelKind.CONTAINS, EARS.Entity.Node).ids();
+const flowNodeIds = (flowId: EARS.EntityId): EARS.EntityId[] => query.ids(flowId).out(EARS.RelKind.CONTAINS, EARS.Entity.Node).ids();
 
 /** Reads and writes of flows, their nodes and edges, and the root flow role */
 export const flowRepository = {
@@ -178,8 +198,7 @@ export const flowRepository = {
   },
 
   /** A flow's nodes, each with its related entity's id */
-  flowNodes: (flowId: EARS.EntityId): FlowNode[] =>
-    (query.ids(flowNodeIds(flowId)).pickAll() as unknown as FlowNode[]).map(withRelation),
+  flowNodes: (flowId: EARS.EntityId): FlowNode[] => (query.ids(flowNodeIds(flowId)).pickAll() as unknown as FlowNode[]).map(withRelation),
 
   /** The transitions between a flow's nodes */
   flowEdges: (flowId: EARS.EntityId): FlowEdge[] => {
@@ -191,8 +210,13 @@ export const flowRepository = {
         if (!EDGE_KINDS.includes(details.kind) || !nodeIds.includes(details.target)) continue;
         const handles = details.info as Handles | undefined;
         edges.push({
-          id: details.id, kind: details.kind, source, target: details.target,
-          sourceHandle: handles?.sourceHandle, targetHandle: handles?.targetHandle, info: {},
+          id: details.id,
+          kind: details.kind,
+          source,
+          target: details.target,
+          sourceHandle: handles?.sourceHandle,
+          targetHandle: handles?.targetHandle,
+          info: {},
         });
       }
     }
@@ -262,60 +286,66 @@ export const flowRepository = {
    * Roles are granted, never revoked, on a flow: `root: true` makes it the root flow, and a file that doesn't say
    * so has expressed no choice about which flow is root. A node's roles are the file's, being interior.
    */
-  importFromDSL: (compiled: CompiledRows): { flowIds: EARS.EntityId[] } => transact(() => {
-    const rows = new Map(compiled.entity.map((entity) => {
-      const row = entity as { id: EARS.EntityId; entityType: string } & Record<string, unknown>;
-      return [row.id, row] as const;
-    }));
-    const flowIds = [...rows.values()].filter((row) => row.entityType === EARS.Entity.Flow).map((row) => row.id);
-    for (const relation of compiled.relation) {
-      if (!rows.has(relation.source as EARS.EntityId)) {
-        throw new RepositoryError(`The import links from ${relation.source}, which it doesn't write`, RepositoryErrorCode.VALIDATION_ERROR);
+  importFromDSL: (compiled: CompiledRows): { flowIds: EARS.EntityId[] } =>
+    transact(() => {
+      const rows = new Map(
+        compiled.entity.map((entity) => {
+          const row = entity as { id: EARS.EntityId; entityType: string } & Record<string, unknown>;
+          return [row.id, row] as const;
+        }),
+      );
+      const flowIds = [...rows.values()].filter((row) => row.entityType === EARS.Entity.Flow).map((row) => row.id);
+      for (const relation of compiled.relation) {
+        if (!rows.has(relation.source as EARS.EntityId)) {
+          throw new RepositoryError(
+            `The import links from ${relation.source}, which it doesn't write`,
+            RepositoryErrorCode.VALIDATION_ERROR,
+          );
+        }
       }
-    }
 
-    // Nodes a flow holds now and the file no longer declares go, with their edges
-    const declared = new Set(compiled.relation.filter((r) => r.kind === EARS.RelKind.CONTAINS).map((r) => r.target));
-    for (const flowId of flowIds) {
-      if (!query.ids(flowId).exists()) continue;
-      for (const nodeId of flowNodeIds(flowId)) {
-        if (!declared.has(nodeId)) flowRepository.deleteNode(nodeId);
+      // Nodes a flow holds now and the file no longer declares go, with their edges
+      const declared = new Set(compiled.relation.filter((r) => r.kind === EARS.RelKind.CONTAINS).map((r) => r.target));
+      for (const flowId of flowIds) {
+        if (!query.ids(flowId).exists()) continue;
+        for (const nodeId of flowNodeIds(flowId)) {
+          if (!declared.has(nodeId)) flowRepository.deleteNode(nodeId);
+        }
       }
-    }
 
-    for (const row of rows.values()) writeDeclared(row);
+      for (const row of rows.values()) writeDeclared(row);
 
-    // The relations leaving what the file writes, of the kinds it owns, are exactly the file's
-    const owned = new Set([...INTERIOR_KINDS, ...compiled.relation.map((r) => r.kind)]);
-    const wanted = new Set(compiled.relation.map((r) => relationKey(r.source, r.kind, r.target, r.info)));
-    for (const id of rows.keys()) {
-      for (const details of findRelations({ source: id })) {
-        const key = relationKey(details.source, details.kind, details.target, details.info);
-        if (owned.has(details.kind) && !wanted.has(key)) removeRelation(details.id);
+      // The relations leaving what the file writes, of the kinds it owns, are exactly the file's
+      const owned = new Set([...INTERIOR_KINDS, ...compiled.relation.map((r) => r.kind)]);
+      const wanted = new Set(compiled.relation.map((r) => relationKey(r.source, r.kind, r.target, r.info)));
+      for (const id of rows.keys()) {
+        for (const details of findRelations({ source: id })) {
+          const key = relationKey(details.source, details.kind, details.target, details.info);
+          if (owned.has(details.kind) && !wanted.has(key)) removeRelation(details.id);
+        }
       }
-    }
-    for (const relation of compiled.relation) {
-      untypedWrite(relation.source as EARS.EntityId).link(relation.kind, relation.target as EARS.EntityId, { info: relation.info });
-    }
+      for (const relation of compiled.relation) {
+        untypedWrite(relation.source as EARS.EntityId).link(relation.kind, relation.target as EARS.EntityId, { info: relation.info });
+      }
 
-    const rolesOf = (id: string) => compiled.role.filter((role) => role.entityId === id).map((role) => role.role);
-    for (const row of rows.values()) {
-      if (row.entityType === EARS.Entity.Flow) continue;
-      const keep = rolesOf(row.id);
-      for (const role of getRoles(row.id)) if (!keep.includes(role)) untypedWrite(row.id).revoke(role);
-    }
-    for (const role of compiled.role) {
-      if (role.role === EARS.RoleKind.ROOT_FLOW) flowRepository.grantRootFlowRole(role.entityId as EARS.EntityId);
-      else untypedWrite(role.entityId as EARS.EntityId).grant(role.role);
-    }
-    logger.info('Imported DSL flows', {
-      entityCount: compiled.entity.length,
-      relationCount: compiled.relation.length,
-      roleCount: compiled.role.length,
-      flowIds,
-    });
-    return { flowIds };
-  }),
+      const rolesOf = (id: string) => compiled.role.filter((role) => role.entityId === id).map((role) => role.role);
+      for (const row of rows.values()) {
+        if (row.entityType === EARS.Entity.Flow) continue;
+        const keep = rolesOf(row.id);
+        for (const role of getRoles(row.id)) if (!keep.includes(role)) untypedWrite(row.id).revoke(role);
+      }
+      for (const role of compiled.role) {
+        if (role.role === EARS.RoleKind.ROOT_FLOW) flowRepository.grantRootFlowRole(role.entityId as EARS.EntityId);
+        else untypedWrite(role.entityId as EARS.EntityId).grant(role.role);
+      }
+      logger.info('Imported DSL flows', {
+        entityCount: compiled.entity.length,
+        relationCount: compiled.relation.length,
+        roleCount: compiled.role.length,
+        flowIds,
+      });
+      return { flowIds };
+    }),
 
   // ── Nodes ────────────────────────────────────────────────────────────
 
@@ -353,16 +383,18 @@ export const flowRepository = {
     const [current] = query.ids(nodeId).pickAll() as unknown as FlowNode[];
     if (!current) throw new RepositoryError(`Node ${nodeId} not found`, RepositoryErrorCode.NOT_FOUND);
     if (updates.nodeType !== undefined && updates.nodeType !== current.nodeType) {
-      throw new RepositoryError('A node\'s type cannot be changed', RepositoryErrorCode.VALIDATION_ERROR);
+      throw new RepositoryError("A node's type cannot be changed", RepositoryErrorCode.VALIDATION_ERROR);
     }
     const owner = getStepDeclaration(current.nodeType);
-    if (!owner) throw new RepositoryError(`Step "${current.nodeType}" has no declaration for editing`, RepositoryErrorCode.VALIDATION_ERROR);
+    if (!owner)
+      throw new RepositoryError(`Step "${current.nodeType}" has no declaration for editing`, RepositoryErrorCode.VALIDATION_ERROR);
 
     const field = owner.declaration.build?.relation?.field;
     const { related, fields } = splitRelation(updates, field);
     // The fields a node's edit may write: none the engine owns, and none it leaves undefined
-    const changed = Object.fromEntries(Object.entries(fields)
-      .filter(([key, value]) => value !== undefined && !(RESERVED_ATTRIBUTES as readonly string[]).includes(key)));
+    const changed = Object.fromEntries(
+      Object.entries(fields).filter(([key, value]) => value !== undefined && !(RESERVED_ATTRIBUTES as readonly string[]).includes(key)),
+    );
     if (owner.declaration.trigger?.validate) {
       validateNode({ ...current, ...changed, updatedAt: ts } as FlowNode, requireStepBinding(current.nodeType));
     }
@@ -370,7 +402,10 @@ export const flowRepository = {
     if (field && field in related) {
       const relatedId = related[field];
       untypedWrite(nodeId).unlink(EARS.RelKind.INSTANCE_OF);
-      if (relatedId) untypedWrite(nodeId).set(field, relatedId).link(EARS.RelKind.INSTANCE_OF, relatedId as EARS.EntityId);
+      if (relatedId)
+        untypedWrite(nodeId)
+          .set(field, relatedId)
+          .link(EARS.RelKind.INSTANCE_OF, relatedId as EARS.EntityId);
       else untypedWrite(nodeId).delete(field);
     }
 
@@ -397,8 +432,9 @@ export const flowRepository = {
     assertEdgeAllowed(sourceId, targetId, options);
     untypedWrite(sourceId).link(EARS.RelKind.TRANSITIONS_TO, targetId, { info: handleInfo(options) });
 
-    const relId = findRelations({ source: sourceId, kind: EARS.RelKind.TRANSITIONS_TO, target: targetId })
-      .find((rel) => handlesMatch(rel.info, options))?.id;
+    const relId = findRelations({ source: sourceId, kind: EARS.RelKind.TRANSITIONS_TO, target: targetId }).find((rel) =>
+      handlesMatch(rel.info, options),
+    )?.id;
     if (!relId) throw new RepositoryError('Failed to retrieve created edge ID', RepositoryErrorCode.OPERATION_FAILED);
     return { relId };
   },

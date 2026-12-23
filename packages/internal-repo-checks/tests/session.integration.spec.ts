@@ -24,7 +24,9 @@ beforeEach(async () => {
   await git(repo, 'add', '.');
   await git(repo, 'commit', '-m', 'Base');
 });
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 
 async function branch(name: string, file = `${name}.txt`, value = name) {
   await git(repo, 'switch', '-c', name, 'main');
@@ -39,7 +41,9 @@ async function check(mode = '', args = ['check', 'first']): Promise<{ status: nu
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
   const npm = path.join(bin, 'npm');
-  fs.writeFileSync(npm, `#!${process.execPath}
+  fs.writeFileSync(
+    npm,
+    `#!${process.execPath}
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 fs.appendFileSync(process.env.SESSION_COMMANDS, JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2) }) + '\\n');
@@ -58,13 +62,19 @@ if (process.argv[3] === 'chain') {
   if (process.env.SESSION_MODE === 'drift') fs.writeFileSync('unexpected.txt', 'changed');
   if (process.env.SESSION_MODE === 'advance') execFileSync('git', ['update-ref', 'refs/heads/first', 'main'], { cwd: process.env.SESSION_SOURCE });
 }
-`);
+`,
+  );
   fs.chmodSync(npm, 0o755);
   try {
     const { stdout, stderr } = await execFileAsync(process.execPath, [path.join(REPO_ROOT, 'scripts/session.mjs'), ...args], {
-      cwd: repo, ...RUN, env: {
-        ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`,
-        SESSION_MODE: mode, SESSION_COMMANDS: path.join(dir, 'commands'), SESSION_SOURCE: repo,
+      cwd: repo,
+      ...RUN,
+      env: {
+        ...process.env,
+        PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+        SESSION_MODE: mode,
+        SESSION_COMMANDS: path.join(dir, 'commands'),
+        SESSION_SOURCE: repo,
       },
     });
     return { status: 0, stdout, stderr };
@@ -108,12 +118,9 @@ describe('isolated editing sessions', () => {
   });
 
   it('inserts profile options before the positional delimiter', async () => {
-    expect(withCheckoutProfile(repo, ['export', '--', 'backup'], {}))
-      .toEqual(['export', '--profile', 'development', '--', 'backup']);
-    expect(withCheckoutProfile(repo, ['--', '--profile=filename'], {}))
-      .toEqual(['--profile', 'development', '--', '--profile=filename']);
-    expect(withCheckoutProfile(repo, ['--profile', 'custom', '--', 'backup'], {}))
-      .toEqual(['--profile', 'custom', '--', 'backup']);
+    expect(withCheckoutProfile(repo, ['export', '--', 'backup'], {})).toEqual(['export', '--profile', 'development', '--', 'backup']);
+    expect(withCheckoutProfile(repo, ['--', '--profile=filename'], {})).toEqual(['--profile', 'development', '--', '--profile=filename']);
+    expect(withCheckoutProfile(repo, ['--profile', 'custom', '--', 'backup'], {})).toEqual(['--profile', 'custom', '--', 'backup']);
   });
 
   it('merges committed branches in a detached candidate without touching source branches or indexes', async () => {
@@ -124,7 +131,7 @@ describe('isolated editing sessions', () => {
     expect(fs.readFileSync(path.join(candidate, 'first.txt'), 'utf8')).toBe('first');
     expect(fs.readFileSync(path.join(candidate, 'second.txt'), 'utf8')).toBe('second');
     expect(await git(candidate, 'branch', '--show-current')).toBe('');
-    expect(inputs.map(input => input.ref)).toEqual(['HEAD', 'first', 'second']);
+    expect(inputs.map((input) => input.ref)).toEqual(['HEAD', 'first', 'second']);
     expect(await git(repo, 'show-ref')).toBe(refs);
     expect(await git(repo, 'status', '--porcelain')).toBe('');
   });
@@ -155,18 +162,24 @@ describe('isolated editing sessions', () => {
     const result = await check();
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('Combined validation passed');
-    const commands = fs.readFileSync(path.join(dir, 'commands'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
-    expect(commands.map(command => command.args)).toEqual([
-      ['ci', '--no-audit', '--no-fund'], ['run', 'build:default-setup'], ['run', 'build:runtime'],
+    const commands = fs
+      .readFileSync(path.join(dir, 'commands'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    expect(commands.map((command) => command.args)).toEqual([
+      ['ci', '--no-audit', '--no-fund'],
+      ['run', 'build:default-setup'],
+      ['run', 'build:runtime'],
       ['run', 'chain', '--', '--strict', '--all', '--cores', '2'],
     ]);
-    expect(commands.every(command => command.cwd !== repo)).toBe(true);
+    expect(commands.every((command) => command.cwd !== repo)).toBe(true);
     expect(await git(repo, 'status', '--porcelain')).toBe('');
   });
 
   it('gives a candidate that passed back, keeping what its chain wrote, and keeps one that failed', async () => {
     await branch('first');
-    const candidates = () => fs.readdirSync(path.join(dir, 'repo-worktrees.noindex')).filter(name => name.startsWith('integration-'));
+    const candidates = () => fs.readdirSync(path.join(dir, 'repo-worktrees.noindex')).filter((name) => name.startsWith('integration-'));
 
     const passed = await check('evidence');
     expect(passed.status, passed.stderr).toBe(0);
@@ -182,7 +195,9 @@ describe('isolated editing sessions', () => {
   });
 
   it.each([
-    ['fail', 'failed'], ['drift', 'candidate changed'], ['advance', 'advanced during validation'],
+    ['fail', 'failed'],
+    ['drift', 'candidate changed'],
+    ['advance', 'advanced during validation'],
   ])('never reports success when validation is invalid: %s', async (mode, message) => {
     await branch('first');
     const result = await check(mode);

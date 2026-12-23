@@ -8,11 +8,9 @@
     >
       <ZoomOut class="w-3.5 h-3.5" />
     </button>
-    
-    <span class="px-2 text-xs font-medium text-neutral-400 dark:text-gray-400 select-none">
-      {{ Math.round(zoomLevel * 100) }}%
-    </span>
-    
+
+    <span class="px-2 text-xs font-medium text-neutral-400 dark:text-gray-400 select-none"> {{ Math.round(zoomLevel * 100) }}% </span>
+
     <button
       @click="$emit('zoom-in')"
       :disabled="disabled"
@@ -21,9 +19,9 @@
     >
       <ZoomIn class="w-3.5 h-3.5" />
     </button>
-    
+
     <div class="w-px h-4 mx-1 bg-gray-300 dark:bg-gray-600" />
-    
+
     <button
       @click="$emit('fit-view')"
       :disabled="disabled"
@@ -50,4 +48,4 @@ defineEmits<{
   'zoom-out': [];
   'fit-view': [];
 }>();
-</script> 
+</script>

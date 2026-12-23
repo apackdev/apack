@@ -15,18 +15,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-vue-next'
+import { computed } from 'vue';
+import { ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-vue-next';
 
 const props = defineProps<{
-  column: string
-  sortBy: string
-  sortDirection: string
-}>()
+  column: string;
+  sortBy: string;
+  sortDirection: string;
+}>();
 
 defineEmits<{
-  click: []
-}>()
+  click: [];
+}>();
 
-const active = computed(() => props.column === props.sortBy)
+const active = computed(() => props.column === props.sortBy);
 </script>

@@ -2,9 +2,7 @@
   <div class="space-y-4">
     <!-- Street Address Row -->
     <div>
-      <label for="street" class="block text-xs font-medium text-neutral-400 mb-2.5">
-        Street Address
-      </label>
+      <label for="street" class="block text-xs font-medium text-neutral-400 mb-2.5"> Street Address </label>
       <input
         id="street"
         v-model="localAddress.street"
@@ -33,9 +31,7 @@
     <div class="grid grid-cols-1 sm:grid-cols-[2fr,120px,140px] gap-4 max-w-lg">
       <!-- City -->
       <div>
-        <label for="city" class="block text-xs font-medium text-neutral-400 mb-2.5">
-          City
-        </label>
+        <label for="city" class="block text-xs font-medium text-neutral-400 mb-2.5"> City </label>
         <input
           id="city"
           v-model="localAddress.city"
@@ -47,9 +43,7 @@
 
       <!-- State -->
       <div>
-        <label for="state" class="block text-xs font-medium text-neutral-400 mb-2.5">
-          State
-        </label>
+        <label for="state" class="block text-xs font-medium text-neutral-400 mb-2.5"> State </label>
         <select
           id="state"
           v-model="localAddress.state"
@@ -64,9 +58,7 @@
 
       <!-- ZIP Code -->
       <div>
-        <label for="postalCode" class="block text-xs font-medium text-neutral-400 mb-2.5">
-          ZIP Code
-        </label>
+        <label for="postalCode" class="block text-xs font-medium text-neutral-400 mb-2.5"> ZIP Code </label>
         <input
           id="postalCode"
           v-model="localAddress.postalCode"
@@ -81,9 +73,7 @@
 
     <!-- Country Row -->
     <div>
-      <label for="country" class="block text-xs font-medium text-neutral-400 mb-2.5">
-        Country
-      </label>
+      <label for="country" class="block text-xs font-medium text-neutral-400 mb-2.5"> Country </label>
       <select
         id="country"
         v-model="localAddress.country"
@@ -107,19 +97,19 @@
 </template>
 
 <script setup lang="ts">
-import { watch } from 'vue'
-import { useSettingsDraft } from '@apackdev/sdk/fe'
+import { watch } from 'vue';
+import { useSettingsDraft } from '@apackdev/sdk/fe';
 
-import type { AppAddress } from '@apackdev/sdk/types'
+import type { AppAddress } from '@apackdev/sdk/types';
 
 interface Props {
-  modelValue: AppAddress
+  modelValue: AppAddress;
 }
 
-const props = defineProps<Props>()
+const props = defineProps<Props>();
 const emit = defineEmits<{
-  'update:modelValue': [value: AppAddress]
-}>()
+  'update:modelValue': [value: AppAddress];
+}>();
 
 // US States data
 const usStates = [
@@ -173,8 +163,8 @@ const usStates = [
   { value: 'WV', label: 'WV' },
   { value: 'WI', label: 'WI' },
   { value: 'WY', label: 'WY' },
-  { value: 'DC', label: 'DC' }
-]
+  { value: 'DC', label: 'DC' },
+];
 
 /** The address with every field filled in, so each input is bound to a string */
 const normalizeAddress = (value: AppAddress): AppAddress => {
@@ -184,33 +174,37 @@ const normalizeAddress = (value: AppAddress): AppAddress => {
     city: value.city || '',
     state: value.state || '',
     postalCode: value.postalCode || '',
-    country: value.country || 'US'
-  }
-}
+    country: value.country || 'US',
+  };
+};
 
 // Local address data
-const localAddress = useSettingsDraft(() => normalizeAddress(props.modelValue))
+const localAddress = useSettingsDraft(() => normalizeAddress(props.modelValue));
 
 // Handle ZIP code input with auto-formatting
 const handleZipInput = (event: Event) => {
-  const input = event.target as HTMLInputElement
-  let value = input.value.replace(/\D/g, '') // Remove non-digits
-  
+  const input = event.target as HTMLInputElement;
+  let value = input.value.replace(/\D/g, ''); // Remove non-digits
+
   // Format as XXXXX-XXXX for US ZIP+4
   if (value.length > 5) {
-    value = value.slice(0, 5) + '-' + value.slice(5, 9)
+    value = value.slice(0, 5) + '-' + value.slice(5, 9);
   }
-  
-  localAddress.value.postalCode = value
-  input.value = value
-}
+
+  localAddress.value.postalCode = value;
+  input.value = value;
+};
 
 // Watch for changes and emit updates
-watch(localAddress, (newAddress) => {
-  if (JSON.stringify(normalizeAddress(newAddress)) !== JSON.stringify(normalizeAddress(props.modelValue))) {
-    emit('update:modelValue', { ...newAddress })
-  }
-}, { deep: true })
+watch(
+  localAddress,
+  (newAddress) => {
+    if (JSON.stringify(normalizeAddress(newAddress)) !== JSON.stringify(normalizeAddress(props.modelValue))) {
+      emit('update:modelValue', { ...newAddress });
+    }
+  },
+  { deep: true },
+);
 </script>
 
 <style scoped>

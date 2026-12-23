@@ -4,8 +4,19 @@ import * as path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import {
-  affectedIntegrationSuites, affectedPackSuites, ENSURE_LABEL, exitCodeFor, packBuildEdge, packageOf, planChanged, planTargets, type Run,
-  OWN_FLAGS, splitArgs, specsUnder, verdictOf,
+  affectedIntegrationSuites,
+  affectedPackSuites,
+  ENSURE_LABEL,
+  exitCodeFor,
+  packBuildEdge,
+  packageOf,
+  planChanged,
+  planTargets,
+  type Run,
+  OWN_FLAGS,
+  splitArgs,
+  specsUnder,
+  verdictOf,
 } from '../../../scripts/lib/spec-plan.ts';
 import { INTEGRATION_SUITES } from '../../../scripts/lib/chain-steps.ts';
 import { PACKAGE_DIRS } from '../../../scripts/lib/workspace-deps.ts';
@@ -51,10 +62,7 @@ const changedIn = (...pkgs: string[]): string[] => pkgs.map((pkg) => `packages/$
 describe('what a target plans', () => {
   it('runs every spec covering a source file, in one root run over all projects', () => {
     const runs = plan('packages/apack-sdk/src/types/sdk-entities.ts');
-    expect(runs.map((r) => r.label)).toEqual([
-      ENSURE_LABEL,
-      'every spec covering packages/apack-sdk/src/types/sdk-entities.ts',
-    ]);
+    expect(runs.map((r) => r.label)).toEqual([ENSURE_LABEL, 'every spec covering packages/apack-sdk/src/types/sdk-entities.ts']);
     const [, related] = runs;
     expect(related!.cwd, 'a root run, so vitest resolves the graph across every project at once').toBe(REPO_ROOT);
     expect(related!.args).toEqual(['vitest', 'related', '--run', 'packages/apack-sdk/src/types/sdk-entities.ts']);
@@ -68,8 +76,9 @@ describe('what a target plans', () => {
 
   it('says what a root run does not cover, rather than leaving it to be discovered', () => {
     const [, related] = plan('packages/apack-sdk/src/types/sdk-entities.ts');
-    expect(related!.notes?.join(' '), 'a pack suite resolves dist, so no import edge runs from this file to its specs')
-      .toContain('@app/default-setup');
+    expect(related!.notes?.join(' '), 'a pack suite resolves dist, so no import edge runs from this file to its specs').toContain(
+      '@app/default-setup',
+    );
   });
 
   // The note used to be set on every root run, including for a package no pack depends on. A warning that is
@@ -92,15 +101,17 @@ describe('what a target plans', () => {
    */
   it('partitions every package into those that reach a pack suite and those that do not', () => {
     const reaches = PACKAGE_DIRS.filter((dir) => affectedPackSuites([dir]).length > 0);
-    expect(reaches, 'a dependency edge changed: check the partition is still what you meant, and that no doc '
-      + 'comment states a count').toEqual(['apack-host', 'apack-pack-build', 'apack-pack-format', 'apack-sdk', 'apack-testing', 'apack-ui']);
+    expect(
+      reaches,
+      'a dependency edge changed: check the partition is still what you meant, and that no doc ' + 'comment states a count',
+    ).toEqual(['apack-host', 'apack-pack-build', 'apack-pack-format', 'apack-sdk', 'apack-testing', 'apack-ui']);
     // And the rest genuinely say nothing, rather than being absent from a list
     for (const dir of PACKAGE_DIRS.filter((d) => !reaches.includes(d))) {
       expect(affectedPackSuites([dir]), dir).toEqual([]);
     }
   });
 
-  it('never reaches a pack suite from its own source, that being its own suite\'s job', () => {
+  it("never reaches a pack suite from its own source, that being its own suite's job", () => {
     for (const suite of UNIT_SUITES.filter((s) => s.kind === 'pack')) {
       expect(affectedPackSuites([suite.dir]), suite.workspace).toEqual([]);
     }
@@ -118,7 +129,10 @@ describe('what a target plans', () => {
       const source = someSourceFile(path.join(REPO_ROOT, 'packages', suite.dir, 'src'));
       const runs = plan(path.relative(REPO_ROOT, source));
       // `packages:ensure` first, because going through npx loses the pretest that would have run it
-      expect(runs.map((r) => r.label), suite.workspace).toEqual([
+      expect(
+        runs.map((r) => r.label),
+        suite.workspace,
+      ).toEqual([
         ENSURE_LABEL,
         `${suite.workspace}: every spec covering ${path.relative(path.join(REPO_ROOT, 'packages', suite.dir), source)}`,
       ]);
@@ -156,19 +170,19 @@ describe('what --full adds', () => {
   });
 
   it('adds nothing when no pack suite depends on what changed', () => {
-    expect(full('packages/renderer/src/main.ts').map((r) => r.label))
-      .toEqual([ENSURE_LABEL, 'every spec covering packages/renderer/src/main.ts']);
+    expect(full('packages/renderer/src/main.ts').map((r) => r.label)).toEqual([
+      ENSURE_LABEL,
+      'every spec covering packages/renderer/src/main.ts',
+    ]);
   });
 
   it('adds nothing for a named spec: naming one is asking for exactly it', () => {
-    expect(planTargets(['packages/internal-repo-checks/tests/slow-tests.spec.ts'], [], REPO_ROOT, { full: true }).runs)
-      .toHaveLength(1);
+    expect(planTargets(['packages/internal-repo-checks/tests/slow-tests.spec.ts'], [], REPO_ROOT, { full: true }).runs).toHaveLength(1);
   });
 
   it('is the same plan as without it when the change set touches no pack dependency', () => {
     const args = [changedIn('renderer'), [], REPO_ROOT] as const;
-    expect(planChanged(...args, { full: true }).runs.map((r) => r.label))
-      .toEqual(planChanged(...args).runs.map((r) => r.label));
+    expect(planChanged(...args, { full: true }).runs.map((r) => r.label)).toEqual(planChanged(...args).runs.map((r) => r.label));
   });
 
   it('does not double-run a pack whose own source changed, which is already its own run', () => {
@@ -190,8 +204,10 @@ describe('what --full adds', () => {
   });
 
   it('runs both suites a vitest config decides for: its package, and the checks that read every config', () => {
-    expect(labels('packages/server/vitest.config.ts'))
-      .toEqual(['packages/server: (its config changed)', 'packages/internal-repo-checks: the checks that read every config']);
+    expect(labels('packages/server/vitest.config.ts')).toEqual([
+      'packages/server: (its config changed)',
+      'packages/internal-repo-checks: the checks that read every config',
+    ]);
   });
 
   // `pack` matched 355 of 368 spec files when the whole repo-relative path was searched, because every path
@@ -233,10 +249,15 @@ describe('what --full adds', () => {
 
 describe('what the change set plans', () => {
   it('asks every host project once, and the pack suite only when it changed', () => {
-    expect(planChanged(changedIn('apack-host'), [], REPO_ROOT).runs.map((r) => r.label))
-      .toEqual([ENSURE_LABEL, 'the specs your changes affect']);
-    expect(planChanged(changedIn('default-setup'), [], REPO_ROOT).runs.map((r) => r.label))
-      .toEqual([ENSURE_LABEL, 'the specs your changes affect', 'packages/default-setup: (changed)']);
+    expect(planChanged(changedIn('apack-host'), [], REPO_ROOT).runs.map((r) => r.label)).toEqual([
+      ENSURE_LABEL,
+      'the specs your changes affect',
+    ]);
+    expect(planChanged(changedIn('default-setup'), [], REPO_ROOT).runs.map((r) => r.label)).toEqual([
+      ENSURE_LABEL,
+      'the specs your changes affect',
+      'packages/default-setup: (changed)',
+    ]);
   });
 
   // The command never asks this — it reports "nothing changed" before planning — and the answer still has to
@@ -246,8 +267,10 @@ describe('what the change set plans', () => {
   });
 
   it('does not ask a host project separately, because the root run already covers it', () => {
-    expect(planChanged(changedIn('apack-sdk'), [], REPO_ROOT).runs.map((r) => r.label))
-      .toEqual([ENSURE_LABEL, 'the specs your changes affect']);
+    expect(planChanged(changedIn('apack-sdk'), [], REPO_ROOT).runs.map((r) => r.label)).toEqual([
+      ENSURE_LABEL,
+      'the specs your changes affect',
+    ]);
   });
 });
 
@@ -261,23 +284,48 @@ describe('packageOf', () => {
 
 describe('how the arguments split', () => {
   it('gives vitest everything from the first flag, so a flag keeps its own value', () => {
-    expect(splitArgs(['chain-schedule', '-t', 'a case']))
-      .toEqual({ full: false, bail: true, dry: false, targets: ['chain-schedule'], flags: ['-t', 'a case'] });
-    expect(splitArgs(['--changed', 'HEAD~1']))
-      .toEqual({ full: false, bail: true, dry: false, targets: [], flags: ['--changed', 'HEAD~1'] });
+    expect(splitArgs(['chain-schedule', '-t', 'a case'])).toEqual({
+      full: false,
+      bail: true,
+      dry: false,
+      targets: ['chain-schedule'],
+      flags: ['-t', 'a case'],
+    });
+    expect(splitArgs(['--changed', 'HEAD~1'])).toEqual({
+      full: false,
+      bail: true,
+      dry: false,
+      targets: [],
+      flags: ['--changed', 'HEAD~1'],
+    });
   });
 
   it('consumes its own flags in first position, and nowhere else', () => {
-    expect(splitArgs(['--full', 'packages/apack-sdk/src/x.ts']))
-      .toEqual({ full: true, bail: true, dry: false, targets: ['packages/apack-sdk/src/x.ts'], flags: [] });
-    expect(splitArgs(['--no-bail', 'packages/apack-sdk/src/x.ts']))
-      .toEqual({ full: false, bail: false, dry: false, targets: ['packages/apack-sdk/src/x.ts'], flags: [] });
+    expect(splitArgs(['--full', 'packages/apack-sdk/src/x.ts'])).toEqual({
+      full: true,
+      bail: true,
+      dry: false,
+      targets: ['packages/apack-sdk/src/x.ts'],
+      flags: [],
+    });
+    expect(splitArgs(['--no-bail', 'packages/apack-sdk/src/x.ts'])).toEqual({
+      full: false,
+      bail: false,
+      dry: false,
+      targets: ['packages/apack-sdk/src/x.ts'],
+      flags: [],
+    });
     // Not a target's suffix, and not a flag's value: both stay vitest's to accept or reject, because a
     // command that filtered it out wherever it appeared would eat the second one silently
     expect(splitArgs(['a-spec', '--full'])).toEqual({ full: false, bail: true, dry: false, targets: ['a-spec'], flags: ['--full'] });
     expect(splitArgs(['-t', '--full'])).toEqual({ full: false, bail: true, dry: false, targets: [], flags: ['-t', '--full'] });
-    expect(splitArgs(['a-spec', '--no-bail']), 'the same rule, and the reason it is one rule')
-      .toEqual({ full: false, bail: true, dry: false, targets: ['a-spec'], flags: ['--no-bail'] });
+    expect(splitArgs(['a-spec', '--no-bail']), 'the same rule, and the reason it is one rule').toEqual({
+      full: false,
+      bail: true,
+      dry: false,
+      targets: ['a-spec'],
+      flags: ['--no-bail'],
+    });
   });
 
   // A leading *run* rather than one flag, so the two compose in either order without position mattering
@@ -317,18 +365,21 @@ describe('a change set a spec could not cover', () => {
    * "nothing a spec could cover" — the two routes would contradict each other about the same file.
    */
   it.each(['packages/default-setup/apack.json', 'packages/default-setup/src/content/notes/welcome.md'])(
-    'runs the pack suite for %s, which no extension test would call coverable', (changed) => {
-      expect(planChanged([changed], [], REPO_ROOT).runs.map((r) => r.label))
-        .toEqual([ENSURE_LABEL, 'packages/default-setup: (changed)']);
-    });
+    'runs the pack suite for %s, which no extension test would call coverable',
+    (changed) => {
+      expect(planChanged([changed], [], REPO_ROOT).runs.map((r) => r.label)).toEqual([ENSURE_LABEL, 'packages/default-setup: (changed)']);
+    },
+  );
 
   // And no root run for them: they are in no root project's graph, so asking is the empty vitest this route
   // stopped paying for
   it('asks the root only for what is in its graph', () => {
     const labels = planChanged(['packages/default-setup/apack.json'], [], REPO_ROOT).runs.map((r) => r.label);
     expect(labels).not.toContain('the specs your changes affect');
-    expect(planChanged(['packages/default-setup/apack.json', 'packages/apack-sdk/src/x.ts'], [], REPO_ROOT)
-      .runs.map((r) => r.label), 'and asks it when one of them is').toContain('the specs your changes affect');
+    expect(
+      planChanged(['packages/default-setup/apack.json', 'packages/apack-sdk/src/x.ts'], [], REPO_ROOT).runs.map((r) => r.label),
+      'and asks it when one of them is',
+    ).toContain('the specs your changes affect');
   });
 
   it('still plans everything when one coverable file is among them', () => {
@@ -364,8 +415,10 @@ describe('no plan runs a suite twice', () => {
     for (const suite of UNIT_SUITES.filter((s) => s.kind === 'pack')) {
       for (const dep of PACKAGE_DIRS.filter((d) => affectedPackSuites([d]).includes(suite.workspace))) {
         for (const full of [false, true]) {
-          expect(duplicated(planChanged(changedIn(dep, suite.dir), [], REPO_ROOT, { full }).runs),
-            `${dep} + ${suite.dir}, full=${full}`).toEqual([]);
+          expect(
+            duplicated(planChanged(changedIn(dep, suite.dir), [], REPO_ROOT, { full }).runs),
+            `${dep} + ${suite.dir}, full=${full}`,
+          ).toEqual([]);
         }
       }
     }
@@ -400,9 +453,11 @@ describe('no plan runs a suite twice', () => {
  * one. This fails when that stops being true, which is the moment the two would start disagreeing.
  */
 it('has one pack suite, which is what lets the pool stand in for the affected ones', () => {
-  expect(UNIT_SUITES.filter((s) => s.kind === 'pack').map((s) => s.workspace),
+  expect(
+    UNIT_SUITES.filter((s) => s.kind === 'pack').map((s) => s.workspace),
     "a second pack suite exists: either give test-unit-pool.ts a project filter, or widen packSuiteRun's "
-    + 'label, which names the affected suites while the command runs both').toEqual(['@app/default-setup']);
+      + 'label, which names the affected suites while the command runs both',
+  ).toEqual(['@app/default-setup']);
 });
 
 /**
@@ -424,10 +479,11 @@ it('has one pack suite, which is what lets the pool stand in for the affected on
 describe('which runs claim to have covered something', () => {
   const claims = (target: string): (string | undefined)[] => plan(target).map((r) => r.claimsCoverageOf);
 
-  it('a source file is claimed, by the root route and by a pack\'s own', () => {
+  it("a source file is claimed, by the root route and by a pack's own", () => {
     expect(claims('packages/apack-sdk/src/fe/settings.ts')).toContain('packages/apack-sdk/src/fe/settings.ts');
-    expect(claims('packages/default-setup/src/extensions/steps/fire/runtime.ts'))
-      .toContain('packages/default-setup/src/extensions/steps/fire/runtime.ts');
+    expect(claims('packages/default-setup/src/extensions/steps/fire/runtime.ts')).toContain(
+      'packages/default-setup/src/extensions/steps/fire/runtime.ts',
+    );
   });
 
   // Each of these executes nothing for a reason of its own, and none of them is a hole
@@ -451,21 +507,22 @@ describe('which runs claim to have covered something', () => {
     ['the root route', 'docs/goals/README.md'],
     ['the pack route', 'packages/default-setup/src/env.d.ts'],
   ])('withdraws the label too on %s, so the run does not read as a coverage answer', (_route, target) => {
-    const labels = plan(target).map((r) => r.label).join(' ');
+    const labels = plan(target)
+      .map((r) => r.label)
+      .join(' ');
     expect(labels, 'a run was planned, or this asserts over nothing').toContain(target.split('/').pop()!);
     expect(labels).not.toContain('every spec covering');
   });
 
   it('claims a change set that holds code, and not one that holds only prose', () => {
-    const claimed = (paths: string[]) => planChanged(paths, [], REPO_ROOT).runs
-      .filter((r) => r.claimsCoverageOf !== undefined).length;
+    const claimed = (paths: string[]) => planChanged(paths, [], REPO_ROOT).runs.filter((r) => r.claimsCoverageOf !== undefined).length;
 
     expect(claimed(['packages/apack-sdk/src/fe/settings.ts'])).toBe(1);
     expect(claimed(['docs/goals/README.md', 'CLAUDE.md', 'packages/apack-sdk/README.md'])).toBe(0);
   });
 });
 
-describe('what a run\'s outcome is worth', () => {
+describe("what a run's outcome is worth", () => {
   const claiming = { label: 'x', cwd: '/', command: 'npx', args: [], claimsCoverageOf: 'src/a.ts' } as Run;
   const plain = { label: 'x', cwd: '/', command: 'npx', args: [] } as Run;
 
@@ -539,9 +596,11 @@ describe('what the plan exits with', () => {
 describe("the package's CLAUDE.md names what is here", () => {
   const HERE = path.join(REPO_ROOT, 'packages', 'internal-repo-checks');
   const doc = (): string => fs.readFileSync(path.join(HERE, 'CLAUDE.md'), 'utf-8');
-  const specs = (): string[] => fs.readdirSync(path.join(HERE, 'tests'))
-    .filter((f) => f.endsWith('.spec.ts'))
-    .map((f) => f.replace(/\.(integration\.)?spec\.ts$/, ''));
+  const specs = (): string[] =>
+    fs
+      .readdirSync(path.join(HERE, 'tests'))
+      .filter((f) => f.endsWith('.spec.ts'))
+      .map((f) => f.replace(/\.(integration\.)?spec\.ts$/, ''));
 
   /**
    * The specs the table's rows name — the **rows**, not the file.
@@ -556,18 +615,21 @@ describe("the package's CLAUDE.md names what is here", () => {
    * and the other read the file.
    */
   const namedInTable = (guide: string): string[] =>
-    [...guide.matchAll(/^\| ((?:`[\w-]+`(?:, )?)+) \|/gm)]
-      .flatMap(([, cell]) => [...cell.matchAll(/`([\w-]+)`/g)].map(([, name]) => name));
+    [...guide.matchAll(/^\| ((?:`[\w-]+`(?:, )?)+) \|/gm)].flatMap(([, cell]) => [...cell.matchAll(/`([\w-]+)`/g)].map(([, name]) => name));
 
   it('leaves none of them out', () => {
     const missing = specs().filter((name) => !namedInTable(doc()).includes(name));
-    expect(missing, 'add these to the "What is here" table in packages/internal-repo-checks/CLAUDE.md, with what each '
-      + 'one\'s subject is').toEqual([]);
+    expect(
+      missing,
+      'add these to the "What is here" table in packages/internal-repo-checks/CLAUDE.md, with what each ' + "one's subject is",
+    ).toEqual([]);
   });
 
   it('names none that has gone', () => {
-    expect(namedInTable(doc()).filter((name) => !specs().includes(name)),
-      'these specs are gone or renamed; drop them from the table').toEqual([]);
+    expect(
+      namedInTable(doc()).filter((name) => !specs().includes(name)),
+      'these specs are gone or renamed; drop them from the table',
+    ).toEqual([]);
   });
 
   /**
@@ -602,9 +664,11 @@ describe('a pack file whose specs sit behind a build', () => {
    * than listed here — a copy of that list would agree with it by being written twice, which is what let
    * `package.json` and `tsconfig.json` go unrouted while the manifest beside them was cased four ways.
    */
-  const BUILD_INPUTS = fs.readdirSync(path.join(REPO_ROOT, 'packages', PACK), { withFileTypes: true })
+  const BUILD_INPUTS = fs
+    .readdirSync(path.join(REPO_ROOT, 'packages', PACK), { withFileTypes: true })
     .filter((e) => e.isFile() && packBuildEdge(`packages/${PACK}/${e.name}`, REPO_ROOT)?.specs.length === 0)
-    .map((e) => `packages/${PACK}/${e.name}`).sort();
+    .map((e) => `packages/${PACK}/${e.name}`)
+    .sort();
 
   /**
    * Derived from the tree, not named here: every pack under `packages/` is one with a manifest beside its
@@ -612,14 +676,17 @@ describe('a pack file whose specs sit behind a build', () => {
    * unroutable, which is a thing to fix rather than to discover later from a run that answered nothing.
    */
   it('routes every pack under packages/, so a new one cannot arrive unrouted', () => {
-    const packs = fs.readdirSync(path.join(REPO_ROOT, 'packages'), { withFileTypes: true })
+    const packs = fs
+      .readdirSync(path.join(REPO_ROOT, 'packages'), { withFileTypes: true })
       .filter((e) => e.isDirectory() && fs.existsSync(path.join(REPO_ROOT, 'packages', e.name, 'apack.json')))
       .map((e) => e.name);
     expect(packs.length, 'no pack was derived from the tree, so the cases below prove nothing').toBeGreaterThan(0);
 
     const suites = new Set(UNIT_SUITES.filter((s) => s.kind === 'pack').map((s) => s.dir));
-    expect(packs.filter((p) => !suites.has(p)),
-      'these packs have no unit suite, so nothing can be routed to them — declare one in unit-suites.ts').toEqual([]);
+    expect(
+      packs.filter((p) => !suites.has(p)),
+      'these packs have no unit suite, so nothing can be routed to them — declare one in unit-suites.ts',
+    ).toEqual([]);
     for (const pack of packs) {
       expect(packBuildEdge(`packages/${pack}/apack.json`, REPO_ROOT), `${pack}'s manifest`).toBeDefined();
     }
@@ -636,9 +703,12 @@ describe('a pack file whose specs sit behind a build', () => {
    * the `imports` map those specifiers resolve by, and `tsconfig.json` is what the build compiles with — so
    * every spec in the pack goes through all three.
    */
-  it('sends each of the pack\'s build inputs to the whole suite', () => {
-    expect(BUILD_INPUTS, 'nothing was derived, so every case over this population proves nothing')
-      .toEqual([MANIFEST, `packages/${PACK}/package.json`, `packages/${PACK}/tsconfig.json`]);
+  it("sends each of the pack's build inputs to the whole suite", () => {
+    expect(BUILD_INPUTS, 'nothing was derived, so every case over this population proves nothing').toEqual([
+      MANIFEST,
+      `packages/${PACK}/package.json`,
+      `packages/${PACK}/tsconfig.json`,
+    ]);
     for (const input of BUILD_INPUTS) expect(packBuildEdge(input, REPO_ROOT)?.specs, input).toEqual([]);
   });
 
@@ -651,8 +721,10 @@ describe('a pack file whose specs sit behind a build', () => {
   // The apply half is offered only where the pack has both halves, so a pack with sources and no goldens is
   // not routed at a directory that is not there
   it('offers the apply route only where the specs exist', () => {
-    expect(packBuildEdge(`packages/${PACK}/src/content/x.ts`, path.join(REPO_ROOT, 'packages')),
-      'a root where that pack has no tests/content').toBeUndefined();
+    expect(
+      packBuildEdge(`packages/${PACK}/src/content/x.ts`, path.join(REPO_ROOT, 'packages')),
+      'a root where that pack has no tests/content',
+    ).toBeUndefined();
   });
 
   /**
@@ -699,15 +771,19 @@ describe('a pack file whose specs sit behind a build', () => {
     const doc = `packages/${PACK}/CLAUDE.md`;
     expect(fs.existsSync(path.join(REPO_ROOT, doc)), doc).toBe(true);
     expect(packBuildEdge(doc, REPO_ROOT)).toBeUndefined();
-    expect(planTargets([doc], [], REPO_ROOT).runs.map((r) => r.claimsCoverageOf), 'as a target')
-      .toEqual([undefined, undefined]);
+    expect(
+      planTargets([doc], [], REPO_ROOT).runs.map((r) => r.claimsCoverageOf),
+      'as a target',
+    ).toEqual([undefined, undefined]);
     expect(planChanged([doc], [], REPO_ROOT).runs, 'as a change').toEqual([]);
   });
 
   it('builds the pack and runs those specs under --full', () => {
     const planned = planTargets([CONTENT], [], REPO_ROOT, { full: true });
-    expect(planned.runs.some((r) => r.args.includes('related')),
-      'the walk is subsumed by the specs being run in full').toBe(false);
+    expect(
+      planned.runs.some((r) => r.args.includes('related')),
+      'the walk is subsumed by the specs being run in full',
+    ).toBe(false);
     expect(planned.runs.map((r) => r.args.join(' '))).toEqual([
       'run packages:ensure',
       'run build -w @app/default-setup',
@@ -716,7 +792,7 @@ describe('a pack file whose specs sit behind a build', () => {
   });
 
   // One build and one run for two content sources: the edge is the pack's, not the file's
-  it('plans one build however many of a pack\'s files are named', () => {
+  it("plans one build however many of a pack's files are named", () => {
     const planned = planTargets([CONTENT, `packages/${PACK}/src/content/prompts/index.ts`], [], REPO_ROOT, { full: true });
     expect(planned.runs.filter((r) => r.args.includes('build'))).toHaveLength(1);
     expect(planned.runs.filter((r) => r.args.includes('tests/content'))).toHaveLength(1);
@@ -747,24 +823,35 @@ describe('pricedSpecs', () => {
   // Made at collection, so it is made even by a filtered run that executes none of these — which is how
   // nine of these directories reached $TMPDIR before anything removed one
   afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
-  writeDurations(root, [
-    { dir: 'apack-host', file: 'tests/a.spec.ts', half: 'fast', ms: 1200, overheadMs: 0 },
-    { dir: 'apack-host', file: 'tests/b.spec.ts', half: 'fast', ms: 300, overheadMs: 0 },
-  ], '2026-10-05T21:07:00.000Z');
-  writeDurations(root, [
-    { dir: 'apack-cli', file: 'tests/c.integration.spec.ts', half: 'integration', ms: 40_000, overheadMs: 0 },
-  ], '2026-10-04T09:00:00.000Z');
+  writeDurations(
+    root,
+    [
+      { dir: 'apack-host', file: 'tests/a.spec.ts', half: 'fast', ms: 1200, overheadMs: 0 },
+      { dir: 'apack-host', file: 'tests/b.spec.ts', half: 'fast', ms: 300, overheadMs: 0 },
+    ],
+    '2026-10-05T21:07:00.000Z',
+  );
+  writeDurations(
+    root,
+    [{ dir: 'apack-cli', file: 'tests/c.integration.spec.ts', half: 'integration', ms: 40_000, overheadMs: 0 }],
+    '2026-10-04T09:00:00.000Z',
+  );
 
   it('sums what this machine measured, and reports when it measured it', () => {
     const priced = pricedSpecs(['packages/apack-host/tests/a.spec.ts', 'packages/apack-host/tests/b.spec.ts'], root);
-    expect(priced).toEqual({ ms: 1500, priced: 2, unpriced: [], measuredAt: '2026-10-05T21:07:00.000Z',
+    expect(priced).toEqual({
+      ms: 1500,
+      priced: 2,
+      unpriced: [],
+      measuredAt: '2026-10-05T21:07:00.000Z',
       // One reading apiece, so no trend: `trendOf` has nothing to compare against until a second run
-      trend: new Map() });
+      trend: new Map(),
+    });
   });
 
   // The half is in the key, so a spec is priced from the run that measured *it* rather than from whichever
   // of its suite's two records was written last
-  it('prices a spec from its own half\'s record', () => {
+  it("prices a spec from its own half's record", () => {
     const priced = pricedSpecs(['packages/apack-cli/tests/c.integration.spec.ts'], root);
     expect(priced.ms).toBe(40_000);
     expect(priced.measuredAt, 'the record its own half came from').toBe('2026-10-04T09:00:00.000Z');
@@ -789,8 +876,13 @@ describe('pricedSpecs', () => {
     const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-dry-empty-'));
     try {
       const priced = pricedSpecs(['packages/apack-host/tests/a.spec.ts'], empty);
-      expect(priced).toEqual({ ms: 0, priced: 0, unpriced: ['packages/apack-host/tests/a.spec.ts'],
-        measuredAt: undefined, trend: new Map() });
+      expect(priced).toEqual({
+        ms: 0,
+        priced: 0,
+        unpriced: ['packages/apack-host/tests/a.spec.ts'],
+        measuredAt: undefined,
+        trend: new Map(),
+      });
     } finally {
       fs.rmSync(empty, { recursive: true, force: true });
     }
@@ -807,8 +899,16 @@ describe('pricedSpecs', () => {
   it('reports how a named spec has moved across the window', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-dry-trend-'));
     try {
-      writeDurations(root, [{ dir: 'apack-host', file: 'tests/a.spec.ts', half: 'fast', ms: 1200, overheadMs: 0 }], '2026-10-01T00:00:00.000Z');
-      writeDurations(root, [{ dir: 'apack-host', file: 'tests/a.spec.ts', half: 'fast', ms: 2900, overheadMs: 0 }], '2026-10-02T00:00:00.000Z');
+      writeDurations(
+        root,
+        [{ dir: 'apack-host', file: 'tests/a.spec.ts', half: 'fast', ms: 1200, overheadMs: 0 }],
+        '2026-10-01T00:00:00.000Z',
+      );
+      writeDurations(
+        root,
+        [{ dir: 'apack-host', file: 'tests/a.spec.ts', half: 'fast', ms: 2900, overheadMs: 0 }],
+        '2026-10-02T00:00:00.000Z',
+      );
       const priced = pricedSpecs(['packages/apack-host/tests/a.spec.ts'], root);
       expect(priced.ms, 'the price is still the newest reading').toBe(2900);
       expect(priced.trend.get('packages/apack-host/tests/a.spec.ts')).toEqual({ was: 1200, runs: 2 });
@@ -854,8 +954,7 @@ describe('a source file whose specs sit behind a second config', () => {
 
   it('says so on a target whose integration half covers it', () => {
     const [, related] = planTargets([COVERED], [], REPO_ROOT).runs;
-    expect(related!.notes?.join(' '), 'the run claims to cover it and reaches none of those specs')
-      .toContain('@apackdev/cli');
+    expect(related!.notes?.join(' '), 'the run claims to cover it and reaches none of those specs').toContain('@apackdev/cli');
     // Not "through a build": these specs resolve @apackdev/source like any host project, and spec:full
     // reaches them without building anything
     expect(related!.notes?.join(' ')).toContain('second config');
@@ -865,8 +964,7 @@ describe('a source file whose specs sit behind a second config', () => {
     const planned = planTargets([COVERED], [], REPO_ROOT, { full: true }).runs;
     const pooled = planned.at(-1)!;
     expect(pooled.args).toEqual(['run', 'test:integration']);
-    expect(planned.flatMap((run) => run.notes ?? []).join(' '),
-      'and stops advising the command it is running').not.toContain('spec:full');
+    expect(planned.flatMap((run) => run.notes ?? []).join(' '), 'and stops advising the command it is running').not.toContain('spec:full');
   });
 
   /**
@@ -881,8 +979,8 @@ describe('a source file whose specs sit behind a second config', () => {
     expect(pooled.covers, 'a unit suite run in full is what covers means, and this runs half of three').toBeUndefined();
 
     const derived = INTEGRATION_SUITES.flatMap((suite) =>
-      specsUnder(path.join(REPO_ROOT, 'packages', suite.dir, 'tests'))
-        .filter((spec) => spec.endsWith('.integration.spec.ts')));
+      specsUnder(path.join(REPO_ROOT, 'packages', suite.dir, 'tests')).filter((spec) => spec.endsWith('.integration.spec.ts')),
+    );
     expect(derived.length, 'no integration specs were found, so this compares nothing').toBeGreaterThan(0);
     expect(pooled.specs?.length, 'every integration spec in the pool, and nothing from a fast half').toBe(derived.length);
     expect(pooled.specs?.every((spec) => spec.endsWith('.integration.spec.ts'))).toBe(true);
@@ -898,8 +996,10 @@ describe('a source file whose specs sit behind a second config', () => {
    */
   it('has no pack whose integration half would need naming, which is why the pack route says nothing', () => {
     for (const suite of UNIT_SUITES.filter((s) => s.kind === 'pack')) {
-      expect(affectedIntegrationSuites([suite.dir]), `${suite.workspace} now reaches an integration half: `
-        + 'packRelatedRun has to carry notes before this can be true again').toEqual([]);
+      expect(
+        affectedIntegrationSuites([suite.dir]),
+        `${suite.workspace} now reaches an integration half: ` + 'packRelatedRun has to carry notes before this can be true again',
+      ).toEqual([]);
     }
   });
 
@@ -909,13 +1009,17 @@ describe('a source file whose specs sit behind a second config', () => {
    * spec could cover"* for an integration spec — which covers itself.
    */
   it.each([COVERED, 'packages/apack-cli/tests/commands/release.integration.spec.ts'])(
-    'never omits the half in silence for %s, as a target or as a change', (file) => {
+    'never omits the half in silence for %s, as a target or as a change',
+    (file) => {
       // Either is honest, and the two routes differ honestly: naming an integration spec runs it through
       // its own config, where the same file arriving in a change set can only be pointed at. What neither
       // may do is leave it out and say nothing, which is what both did
-      const answered = (runs: readonly Run[]) => runs.some((run) => run.args.includes('test:integration')
-        || run.args.some((arg) => arg.endsWith('vitest.integration.config.ts')))
-        || runs.flatMap((run) => run.notes ?? []).join(' ').includes('integration half');
+      const answered = (runs: readonly Run[]) =>
+        runs.some((run) => run.args.includes('test:integration') || run.args.some((arg) => arg.endsWith('vitest.integration.config.ts')))
+        || runs
+          .flatMap((run) => run.notes ?? [])
+          .join(' ')
+          .includes('integration half');
 
       for (const [route, runs] of [
         ['target', planTargets([file], [], REPO_ROOT).runs],
@@ -924,7 +1028,8 @@ describe('a source file whose specs sit behind a second config', () => {
         expect(runs, `${route}: nothing planned`).not.toEqual([]);
         expect(answered(runs), `${route}: the integration half is neither run nor named`).toBe(true);
       }
-    });
+    },
+  );
 });
 
 describe('what the plan would list', () => {
@@ -953,13 +1058,11 @@ describe('what the plan would list', () => {
    * what the edge hands it and the expansion is what has to survive the trip.
    */
   it('expands the apply run the edge plans into files rather than the directory it names', () => {
-    const suiteRun = planTargets([CONTENT], [], REPO_ROOT, { full: true }).runs
-      .find((run) => run.specs !== undefined)!;
+    const suiteRun = planTargets([CONTENT], [], REPO_ROOT, { full: true }).runs.find((run) => run.specs !== undefined)!;
 
     expect(suiteRun.specs, 'the directory was expanded').not.toContain(`packages/${PACK}/tests/content`);
     expect(suiteRun.specs!.length, 'every golden under it').toBeGreaterThan(10);
-    expect(checkedSpecs([...suiteRun.specs!].sort()), 'and every one of them is a spec file')
-      .toHaveLength(suiteRun.specs!.length);
+    expect(checkedSpecs([...suiteRun.specs!].sort()), 'and every one of them is a spec file').toHaveLength(suiteRun.specs!.length);
   });
 
   /**
@@ -1018,8 +1121,7 @@ describe('the ordinary run does not collect', () => {
   it('names no collector among its static imports', () => {
     expect(staticImports.length, 'nothing was parsed, so this proves nothing').toBeGreaterThan(3);
     expect(staticImports).not.toContain('vitest/node');
-    expect(staticImports, 'the pricing loads chain-steps, which the ordinary run has no use for')
-      .not.toContain('./lib/spec-dry.ts');
+    expect(staticImports, 'the pricing loads chain-steps, which the ordinary run has no use for').not.toContain('./lib/spec-dry.ts');
   });
 
   it('loads the collector behind an await import, so only --dry pays', () => {
@@ -1060,8 +1162,13 @@ describe('a named spec runs from the config for its half', () => {
   });
 
   it('points the integration half at its own config', () => {
-    expect(argsOf(INTEGRATION))
-      .toEqual(['test', '--', '--config', 'vitest.integration.config.ts', 'tests/import-specifiers.integration.spec.ts']);
+    expect(argsOf(INTEGRATION)).toEqual([
+      'test',
+      '--',
+      '--config',
+      'vitest.integration.config.ts',
+      'tests/import-specifiers.integration.spec.ts',
+    ]);
   });
 
   // Through `npm test` with the config rather than the package's `test:integration` script: that script is

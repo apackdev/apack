@@ -32,10 +32,12 @@ export function fakeClient() {
   };
   const client: ShellClient = {
     ...mocks,
-    loadedPacks: async () => (await mocks.loadedPacks()).map(pack => ({ registrationId: 'runtime', ...pack })) as LoadedPackEntry[],
+    loadedPacks: async () => (await mocks.loadedPacks()).map((pack) => ({ registrationId: 'runtime', ...pack })) as LoadedPackEntry[],
     subscribe: (next) => {
       connection = next;
-      return () => { if (connection === next) connection = undefined; };
+      return () => {
+        if (connection === next) connection = undefined;
+      };
     },
   };
   return {
@@ -67,43 +69,102 @@ export function fakeShell(start: { surfaces: Surface[]; defaultSurface?: Surface
   let savedSizes: ShellPanelSizes | undefined;
   const storage = {
     loadPanelSizes: () => savedSizes,
-    savePanelSizes: vi.fn((sizes: ShellPanelSizes) => { savedSizes = sizes; }),
+    savePanelSizes: vi.fn((sizes: ShellPanelSizes) => {
+      savedSizes = sizes;
+    }),
   };
   const declarations = new Map<string, SurfaceCatalogEntry>();
   const bindings = new Map<string, SurfaceFrontendBinding>();
   const accept = (value: Surface) => {
-    const entry: SurfaceCatalogEntry = { featureRef: value.id as FeatureRef, packId: value.id.split('/')[0]!, origin: 'native', enabled: true,
-      declaration: { label: value.label, state: 'native/state.ts',
-        ...(value.id === (start.defaultSurface ?? start.surfaces[0])?.id && { default: true }) } };
+    const entry: SurfaceCatalogEntry = {
+      featureRef: value.id as FeatureRef,
+      packId: value.id.split('/')[0]!,
+      origin: 'native',
+      enabled: true,
+      declaration: {
+        label: value.label,
+        state: 'native/state.ts',
+        ...(value.id === (start.defaultSurface ?? start.surfaces[0])?.id && { default: true }),
+      },
+    };
     if (!declarations.has(value.id)) declarations.set(value.id, entry);
-    bindings.set(value.id, { packId: entry.packId, declaration: declarations.get(value.id)!.declaration, opens: declarations.get(value.id)!.opens, binding: value });
+    bindings.set(value.id, {
+      packId: entry.packId,
+      declaration: declarations.get(value.id)!.declaration,
+      opens: declarations.get(value.id)!.opens,
+      binding: value,
+    });
   };
   start.surfaces.forEach(accept);
   const catalogListeners = new Set<() => void>();
-  const catalog = { status: vi.fn<() => 'loading' | 'ready'>(() => 'loading'), surfaces: () => [...declarations.values()],
-    subscribe(listener: () => void) { catalogListeners.add(listener); return () => { catalogListeners.delete(listener); }; } };
+  const catalog = {
+    status: vi.fn<() => 'loading' | 'ready'>(() => 'loading'),
+    surfaces: () => [...declarations.values()],
+    subscribe(listener: () => void) {
+      catalogListeners.add(listener);
+      return () => {
+        catalogListeners.delete(listener);
+      };
+    },
+  };
   const pending = new Set<string>();
-  const ready = () => { if (!pending.size) { catalog.status.mockReturnValue('ready'); for (const listener of catalogListeners) listener(); } };
+  const ready = () => {
+    if (!pending.size) {
+      catalog.status.mockReturnValue('ready');
+      for (const listener of catalogListeners) listener();
+    }
+  };
   const options: ShellOptions = {
-    packs: { getRegisteredSurfaces: () => start.surfaces, surfaceBindings: () => bindings, designation: role => start.designations?.[role] },
+    packs: {
+      getRegisteredSurfaces: () => start.surfaces,
+      surfaceBindings: () => bindings,
+      designation: (role) => start.designations?.[role],
+    },
     catalog,
-    client: { ...client.client, async loadedPacks() {
-      const packs = await client.client.loadedPacks();
-      pending.clear(); for (const pack of packs) if (pack.feEntry) pending.add(pack.id);
-      ready(); return packs;
-    } },
+    client: {
+      ...client.client,
+      async loadedPacks() {
+        const packs = await client.client.loadedPacks();
+        pending.clear();
+        for (const pack of packs) if (pack.feEntry) pending.add(pack.id);
+        ready();
+        return packs;
+      },
+    },
     packFrontends: {
       async load(pack) {
-        try { const surfaces = await packFrontends.load(pack); surfaces?.forEach(accept); return surfaces; }
-        finally { pending.delete(pack.id); ready(); }
+        try {
+          const surfaces = await packFrontends.load(pack);
+          surfaces?.forEach(accept);
+          return surfaces;
+        } finally {
+          pending.delete(pack.id);
+          ready();
+        }
       },
-      unload(id) { packFrontends.unload(id); for (const [ref, binding] of bindings) if (binding.packId === id) bindings.delete(ref); },
+      unload(id) {
+        packFrontends.unload(id);
+        for (const [ref, binding] of bindings) if (binding.packId === id) bindings.delete(ref);
+      },
     },
     storage,
     notify,
   };
-  return { options, client, packFrontends, notify, storage, declarations, bindings, catalog, catalogListeners, acceptSurface: accept,
-    publishCatalog() { for (const listener of catalogListeners) listener(); } };
+  return {
+    options,
+    client,
+    packFrontends,
+    notify,
+    storage,
+    declarations,
+    bindings,
+    catalog,
+    catalogListeners,
+    acceptSurface: accept,
+    publishCatalog() {
+      for (const listener of catalogListeners) listener();
+    },
+  };
 }
 
 /** Lets the loader's `outside()` read of the loaded packs and its frontend loads settle across macrotask turns */

@@ -10,7 +10,9 @@ it.each<SettingsTarget>([
 ])('keeps reads, writes and reset bound to %j', (target) => {
   const service: SettingsService = {
     get: vi.fn(() => ({ name: 'Ada' })) as SettingsService['get'],
-    set: vi.fn(), reset: vi.fn(), onChange: vi.fn(),
+    set: vi.fn(),
+    reset: vi.fn(),
+    onChange: vi.fn(),
   };
   const handle = _settingsHandle<{ name: string }>(target, service);
   expect(handle.get()).toEqual({ name: 'Ada' });
@@ -27,8 +29,13 @@ it('reads its target on invalidation and releases its subscription', () => {
   let invalidate: (() => void) | undefined;
   const stop = vi.fn();
   const service: SettingsService = {
-    get: vi.fn(() => value) as SettingsService['get'], set: vi.fn(), reset: vi.fn(),
-    onChange: listener => { invalidate = () => listener('written'); return stop; },
+    get: vi.fn(() => value) as SettingsService['get'],
+    set: vi.fn(),
+    reset: vi.fn(),
+    onChange: (listener) => {
+      invalidate = () => listener('written');
+      return stop;
+    },
   };
   const listener = vi.fn();
   const handle = _settingsHandle<{ name: string }>(target, service);

@@ -6,21 +6,21 @@
  * back out to `keydown`, and so is not one that asks to leave.
  */
 export function createCodeTabExit() {
-  let escaped = false
+  let escaped = false;
   return {
     /** On the way in, ahead of Monaco */
     keydownCapture(event: KeyboardEvent): void {
       // Tab is kept from Monaco, which would indent, and left for the browser to move the focus with
-      if (event.key === 'Tab' && escaped) event.stopPropagation()
+      if (event.key === 'Tab' && escaped) event.stopPropagation();
       // Shift is on its way to Shift+Tab
-      if (event.key !== 'Shift') escaped = false
+      if (event.key !== 'Shift') escaped = false;
     },
     /** On the way out, with what Monaco had no use for */
     keydown(event: KeyboardEvent): void {
-      if (event.key === 'Escape') escaped = true
+      if (event.key === 'Escape') escaped = true;
     },
     mousedown(): void {
-      escaped = false
+      escaped = false;
     },
-  }
+  };
 }

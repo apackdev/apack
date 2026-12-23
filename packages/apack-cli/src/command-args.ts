@@ -12,7 +12,11 @@ export interface CommandArgs {
  * Refuses an argument `command` doesn't declare. One that is ignored reads as one that was obeyed, so a mistyped
  * `--dry-run` would do the real thing.
  */
-export function refuseUndeclaredArgs(args: readonly string[], { flags = [], values = [], words: maxWords = 0 }: CommandArgs, command: string): void {
+export function refuseUndeclaredArgs(
+  args: readonly string[],
+  { flags = [], values = [], words: maxWords = 0 }: CommandArgs,
+  command: string,
+): void {
   const unknown: string[] = [];
   const words: string[] = [];
   for (let i = 0; i < args.length; i++) {
@@ -30,6 +34,8 @@ export function refuseUndeclaredArgs(args: readonly string[], { flags = [], valu
   if (unknown.length > 0) throw new Error(`Unknown option${unknown.length === 1 ? '' : 's'} ${unknown.join(', ')}. See ${command} --help.`);
   const extra = words.slice(maxWords);
   if (extra.length > 0) {
-    throw new Error(`Unexpected argument${extra.length === 1 ? '' : 's'} ${extra.join(', ')}${maxWords === 0 ? `: ${command} takes options only` : ''}. See ${command} --help.`);
+    throw new Error(
+      `Unexpected argument${extra.length === 1 ? '' : 's'} ${extra.join(', ')}${maxWords === 0 ? `: ${command} takes options only` : ''}. See ${command} --help.`,
+    );
   }
 }

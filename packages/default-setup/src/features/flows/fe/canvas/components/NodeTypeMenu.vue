@@ -1,8 +1,5 @@
 <template>
-  <DropdownMenuRoot
-    :open="open"
-    @update:open="$emit('update:open', $event)"
-  >
+  <DropdownMenuRoot :open="open" @update:open="$emit('update:open', $event)">
     <DropdownMenuTrigger as-child>
       <slot name="trigger" />
     </DropdownMenuTrigger>
@@ -51,25 +48,25 @@ import {
   DropdownMenuRoot,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from 'reka-ui'
-import { useNodeStyles } from '@apackdev/ui/components/node-styles'
-import { computed, type Component } from 'vue'
+} from 'reka-ui';
+import { useNodeStyles } from '@apackdev/ui/components/node-styles';
+import { computed, type Component } from 'vue';
 
-const { getConnectableNodeTypes } = useNodeStyles()
+const { getConnectableNodeTypes } = useNodeStyles();
 
 export interface ExtraMenuItem {
-  type: string
-  label: string
-  icon: Component
-  separator?: boolean
+  type: string;
+  label: string;
+  icon: Component;
+  separator?: boolean;
 }
 
 interface Props {
-  open: boolean
-  side?: 'top' | 'right' | 'bottom' | 'left'
-  align?: 'start' | 'center' | 'end'
-  sideOffset?: number
-  extraItems?: ExtraMenuItem[]
+  open: boolean;
+  side?: 'top' | 'right' | 'bottom' | 'left';
+  align?: 'start' | 'center' | 'end';
+  sideOffset?: number;
+  extraItems?: ExtraMenuItem[];
 }
 
 withDefaults(defineProps<Props>(), {
@@ -77,16 +74,16 @@ withDefaults(defineProps<Props>(), {
   align: 'start',
   sideOffset: 8,
   extraItems: () => [],
-})
+});
 
 const emit = defineEmits<{
-  'update:open': [value: boolean]
-  'select': [nodeType: string]
-}>()
+  'update:open': [value: boolean];
+  'select': [nodeType: string];
+}>();
 
-const items = computed(() => getConnectableNodeTypes())
+const items = computed(() => getConnectableNodeTypes());
 
 function selectStep(type: string) {
-  if (getConnectableNodeTypes().some(item => item.type === type)) emit('select', type)
+  if (getConnectableNodeTypes().some((item) => item.type === type)) emit('select', type);
 }
 </script>

@@ -47,11 +47,14 @@ const uncovered = (
   population: readonly string[],
 ): string[] => {
   const read = new Set(steps.flatMap((step) => step.inputs ?? []));
-  return steps.filter((step) => NOT_A_BUILD_STEP[step.name] === undefined)
-    .flatMap((step) => (step.outputs ?? [])
-      .filter((out) => read.has(out))
-      .filter((out) => !population.some((covered) => out === covered || out.startsWith(`${covered}/`)))
-      .map((out) => `${step.name} writes ${out}, which another step reads and this compares nothing of`));
+  return steps
+    .filter((step) => NOT_A_BUILD_STEP[step.name] === undefined)
+    .flatMap((step) =>
+      (step.outputs ?? [])
+        .filter((out) => read.has(out))
+        .filter((out) => !population.some((covered) => out === covered || out.startsWith(`${covered}/`)))
+        .map((out) => `${step.name} writes ${out}, which another step reads and this compares nothing of`),
+    );
 };
 
 describe('what check:repro compares', () => {
@@ -87,25 +90,27 @@ describe('what check:repro compares', () => {
     // Each producer guarded, never a floor under their sum: one of them ceasing to be found leaves the others
     // above any such floor, and then the rule below is asked about a shorter population than it claims
     for (const { name, consumed } of producers) population(`${name}'s outputs that another step reads`, consumed);
-    expect(producers.map(({ name }) => name),
-      'a build step arrived or stopped being found; the rule below is only as wide as this list')
-      .toEqual(['packages:ensure', 'build:default-setup', 'build:runtime']);
-    expect(uncovered(CHAIN_STEPS, reproPaths()),
-      'a build output the chain caches on is compared by nothing, so a second build could change it unnoticed')
-      .toEqual([]);
+    expect(
+      producers.map(({ name }) => name),
+      'a build step arrived or stopped being found; the rule below is only as wide as this list',
+    ).toEqual(['packages:ensure', 'build:default-setup', 'build:runtime']);
+    expect(
+      uncovered(CHAIN_STEPS, reproPaths()),
+      'a build output the chain caches on is compared by nothing, so a second build could change it unnoticed',
+    ).toEqual([]);
   });
 
   // The rule, watched failing: it agrees today, and an assertion over agreement cannot fail on its own
   it('would report a build output that nothing compares', () => {
-    const steps = [{ name: 'build:runtime', outputs: ['packages/renderer/dist', 'packages/elsewhere/dist'] },
-      { name: 'test:smoke', inputs: ['packages/elsewhere/dist'] }];
-    expect(uncovered(steps, reproPaths()))
-      .toEqual([expect.stringContaining('build:runtime writes packages/elsewhere/dist')]);
+    const steps = [
+      { name: 'build:runtime', outputs: ['packages/renderer/dist', 'packages/elsewhere/dist'] },
+      { name: 'test:smoke', inputs: ['packages/elsewhere/dist'] },
+    ];
+    expect(uncovered(steps, reproPaths())).toEqual([expect.stringContaining('build:runtime writes packages/elsewhere/dist')]);
   });
 
   it('would report an exception naming a step the chain does not have', () => {
-    const absent = Object.keys(NOT_A_BUILD_STEP).filter((name) =>
-      !CHAIN_STEPS.some((step) => step.name === name));
+    const absent = Object.keys(NOT_A_BUILD_STEP).filter((name) => !CHAIN_STEPS.some((step) => step.name === name));
     expect(absent, 'an exception for a step that no longer exists is dead text reading as coverage').toEqual([]);
   });
 
@@ -165,22 +170,27 @@ describe('the comparison', () => {
 describe('the recorded irreproducible outputs', () => {
   /** What an entry must satisfy: a path the check actually compares, and a reason worth reading */
   const problems = (table: Record<string, string>, paths: readonly string[]): string[] => [
-    ...Object.keys(table).filter((file) => !paths.some((p) => file === p || file.startsWith(`${p}/`)))
+    ...Object.keys(table)
+      .filter((file) => !paths.some((p) => file === p || file.startsWith(`${p}/`)))
       .map((file) => `${file}: outside the compared trees`),
-    ...Object.entries(table).filter(([, why]) => why.trim().length < 20).map(([file]) => `${file}: no reason given`),
+    ...Object.entries(table)
+      .filter(([, why]) => why.trim().length < 20)
+      .map(([file]) => `${file}: no reason given`),
   ];
 
   it('is empty, because the three it held were fixed rather than accepted', () => {
-    expect(KNOWN_IRREPRODUCIBLE,
+    expect(
+      KNOWN_IRREPRODUCIBLE,
       'an entry here claims an output cannot be made reproducible. The three that were here were `tsc` union '
-      + 'ordering and were fixed at the emitter; a new one needs the measurement that says this one cannot be')
-      .toEqual({});
+        + 'ordering and were fixed at the emitter; a new one needs the measurement that says this one cannot be',
+    ).toEqual({});
   });
 
   // The validator, watched failing — the half the empty table above cannot exercise
   it('would reject an entry naming a path the check never compares', () => {
-    expect(problems({ 'packages/nowhere/dist/ghost.json': 'a reason long enough to pass the other rule' }, reproPaths()))
-      .toEqual(['packages/nowhere/dist/ghost.json: outside the compared trees']);
+    expect(problems({ 'packages/nowhere/dist/ghost.json': 'a reason long enough to pass the other rule' }, reproPaths())).toEqual([
+      'packages/nowhere/dist/ghost.json: outside the compared trees',
+    ]);
   });
 
   it('would reject an entry with no reason, since that is a silenced failure', () => {
@@ -213,9 +223,9 @@ describe('the recorded irreproducible outputs', () => {
  * dropped.
  */
 describe('what the second build would otherwise skip', () => {
-  it.each(["'generate:entries'", "'build', '-w', '@app/default-setup'"])('runs %s forced', command => {
+  it.each(["'generate:entries'", "'build', '-w', '@app/default-setup'"])('runs %s forced', (command) => {
     const script = fs.readFileSync(path.join(REPO_ROOT, 'scripts/repro.ts'), 'utf-8');
-    const call = script.split('\n').find(line => line.includes(command));
+    const call = script.split('\n').find((line) => line.includes(command));
     expect(call, `scripts/repro.ts no longer runs ${command} at all`).toBeDefined();
     expect(call, `${command} runs without --force, so the second round compares files it never wrote again`).toContain('--force');
   });

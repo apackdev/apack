@@ -13,12 +13,12 @@ import { noteUserChange } from '#features/code/be/services/user-changes.ts';
 import type { DiffArtifactContent } from '#features/threads/be/types.ts';
 import { action as takeBackTurn } from '../../../../src/content/actions/git/take-back-turn.ts';
 import { action as turnCompleted } from '../../../../src/content/actions/claude-code/turn-completed.ts';
-import { claudeThread, sendToClaude, standInClaude, type PlayedTurn } from '../_support/stand-in-claude.ts';
+import { claudeThread, sendToClaude, standInClaude, writeWithTool } from '../_support/stand-in-claude.ts';
 
 const dirs: string[] = [];
 let directory: string;
 const file = (name: string) => path.join(directory, name);
-const read = (name: string) => fs.existsSync(file(name)) ? fs.readFileSync(file(name), 'utf8') : undefined;
+const read = (name: string) => (fs.existsSync(file(name)) ? fs.readFileSync(file(name), 'utf8') : undefined);
 const git = (cwd: string, ...args: string[]) =>
   execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd });
 
@@ -37,15 +37,10 @@ beforeEach(async () => {
   directory = await repositoryFolder();
   featureSettings.forFeature('code').set({ path: ['baseDirectory'], value: directory });
 });
-afterEach(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
 
-/** The agent of a turn writing a file with its own tool, as the CLI prints that; `refused` leaves the file alone */
-function writeWithTool(turn: PlayedTurn, at: string, text: string, { refused = false } = {}) {
-  const id = `tool-${at}`;
-  turn.say({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'Write', input: { file_path: at, content: text } }] } });
-  if (!refused) fs.writeFileSync(at, text);
-  turn.say({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: refused ? 'no' : 'ok', is_error: refused }] } });
-}
 type AgentWrites = (name: string, text: string, how?: { refused?: boolean }) => void;
 
 /**
@@ -65,9 +60,13 @@ async function turnDoing(work: (writes: AgentWrites) => unknown, folder = direct
 
 /** The thread's diff artifacts, oldest first */
 const diffsOf = (threadId: EntityId) =>
-  (repository.chatQueries.threadData(threadId)!.artifacts as any[]).filter(each => each.type === 'diff').reverse();
+  repository.chatQueries
+    .threadData(threadId)!
+    .artifacts.filter((each) => each.type === 'diff')
+    .reverse();
 const turnOf = (artifact: { id: string }) => (services.artifact.contentOf(artifact.id as EntityId) as DiffArtifactContent).turn!;
-const takeBack = (artifact: { id: string }, overwrite?: string[]) => takeBackTurn({ artifactId: artifact.id, ...(overwrite && { overwrite }) }, services);
+const takeBack = (artifact: { id: string }, overwrite?: string[]) =>
+  takeBackTurn({ artifactId: artifact.id as EntityId, ...(overwrite && { overwrite }) }, services);
 
 it('lists what a turn changed, and taking it back leaves the files as they were before it', async () => {
   // The user's own work, not committed, as the turn starts
@@ -115,7 +114,10 @@ it('asks before losing what was done to a file since the turn ended, naming it',
   fs.writeFileSync(file('b.txt'), 'and then by the user\n');
 
   expect(await takeBack(artifact)).toEqual({ success: false, changedSince: ['b.txt'] });
-  expect([read('a.txt'), read('b.txt')], 'nothing is put back until the user says so').toEqual(['changed by the agent\n', 'and then by the user\n']);
+  expect([read('a.txt'), read('b.txt')], 'nothing is put back until the user says so').toEqual([
+    'changed by the agent\n',
+    'and then by the user\n',
+  ]);
   expect(turnOf(artifact)).toMatchObject({ changedSince: ['b.txt'] });
 
   expect(await takeBack(artifact, ['b.txt'])).toEqual({ success: true });
@@ -178,8 +180,8 @@ it('keeps the diff of a turn a message was waiting on, and what it can be taken 
   await turnCompleted(claude.completed()[1]!, services);
 
   const [first, second] = diffsOf(threadId);
-  expect([turnOf(first), turnOf(second)].map(turn => turn.changes.map(change => change.path))).toEqual([['a.txt'], ['b.txt']]);
-  expect((services.artifact.contentOf(first.id) as DiffArtifactContent).files.map(each => each.path)).toEqual(['a.txt']);
+  expect([turnOf(first), turnOf(second)].map((turn) => turn.changes.map((change) => change.path))).toEqual([['a.txt'], ['b.txt']]);
+  expect((services.artifact.contentOf(first.id as EntityId) as DiffArtifactContent).files.map((each) => each.path)).toEqual(['a.txt']);
   expect(await takeBack(first)).toEqual({ success: true });
   expect([read('a.txt'), read('b.txt')]).toEqual(['committed\n', 'changed by the second turn\n']);
 });
@@ -188,7 +190,7 @@ describe('a file changed while the turn ran, but not by the agent alone', () => 
   /** What asking to take a turn back asks about first, having put nothing back */
   async function askedAbout(artifact: { id: string }) {
     const before = ['a.txt', 'b.txt'].map(read);
-    const { success, changedDuring } = await takeBack(artifact) as { success: boolean; changedDuring?: string[] };
+    const { success, changedDuring } = (await takeBack(artifact)) as { success: boolean; changedDuring?: string[] };
     if (!success) expect(['a.txt', 'b.txt'].map(read), 'nothing is put back until the user says so').toEqual(before);
     expect(turnOf(artifact).changedDuring).toEqual(changedDuring);
     return changedDuring;

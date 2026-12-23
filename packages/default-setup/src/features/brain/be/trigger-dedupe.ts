@@ -57,7 +57,7 @@ export function dedupeTriggerNodes(
       triggerType: retained.triggerType,
       trackKey,
       retainedNodeId: retained.id,
-      duplicateNodeIds: skipped.map(node => node.id),
+      duplicateNodeIds: skipped.map((node) => node.id),
     };
   });
 

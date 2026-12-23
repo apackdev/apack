@@ -1,128 +1,123 @@
 <template>
   <Teleport to="body">
-    <div
-      v-if="isActive"
-      ref="popupEl"
-      class="reference-suggestion-popup"
-      :style="popupStyle"
-    >
+    <div v-if="isActive" ref="popupEl" class="reference-suggestion-popup" :style="popupStyle">
       <!-- Category Level -->
       <template v-if="level === 'category'">
         <div :id="listId" role="listbox" aria-label="Reference categories">
-        <div
-          v-for="(cat, index) in filteredCategories"
-          :id="optionId(index)"
-          :key="`${cat.featureRef}/${cat.id}`"
-          role="option"
-          tabindex="-1"
-          :aria-selected="index === selectedIndex"
-          class="reference-suggestion-item"
-          :class="{ 'is-selected': index === selectedIndex }"
-          @mousedown.prevent="selectCategory(cat.id)"
-          @mouseenter="selectedIndex = index"
-        >
-          <component :is="getCategoryIcon(cat.id)" class="reference-suggestion-icon" :size="16" />
-          <span>{{ cat.declaration.label }}</span>
+          <div
+            v-for="(cat, index) in filteredCategories"
+            :id="optionId(index)"
+            :key="`${cat.featureRef}/${cat.id}`"
+            role="option"
+            tabindex="-1"
+            :aria-selected="index === selectedIndex"
+            class="reference-suggestion-item"
+            :class="{ 'is-selected': index === selectedIndex }"
+            @mousedown.prevent="selectCategory(cat.id)"
+            @mouseenter="selectedIndex = index"
+          >
+            <component :is="getCategoryIcon(cat.id)" class="reference-suggestion-icon" :size="16" />
+            <span>{{ cat.declaration.label }}</span>
+          </div>
         </div>
-        </div>
-        <div v-if="filteredCategories.length === 0" class="reference-suggestion-empty">
-          No matching categories
-        </div>
+        <div v-if="filteredCategories.length === 0" class="reference-suggestion-empty"> No matching categories </div>
       </template>
 
       <!-- Items Level -->
       <template v-else>
         <!-- From the keyboard, Backspace in the editor goes back -->
-        <div
-          role="presentation"
-          class="reference-suggestion-header"
-          @mousedown.prevent="goBackToCategories"
-        >
+        <div role="presentation" class="reference-suggestion-header" @mousedown.prevent="goBackToCategories">
           <span class="reference-suggestion-back">&larr;</span>
           <span>{{ activeCategoryLabel }}</span>
         </div>
         <div :id="listId" role="listbox" :aria-label="activeCategoryLabel">
-        <div
-          v-for="(item, index) in items"
-          :id="optionId(index)"
-          :key="item.id"
-          role="option"
-          tabindex="-1"
-          :aria-selected="index === selectedIndex"
-          class="reference-suggestion-item"
-          :class="{ 'is-selected': index === selectedIndex }"
-          @mousedown.prevent="insertReference(item)"
-          @mouseenter="selectedIndex = index"
-        >
-          <component :is="getReferenceTypeBinding(item.type)?.binding.icon" class="reference-suggestion-icon" :size="16" />
-          <span class="reference-suggestion-label">{{ item.label }}</span>
-          <span class="reference-suggestion-code" :title="item.shortCode">{{ item.shortCode.length > 12 ? item.shortCode.slice(0, 12) + '…' : item.shortCode }}</span>
+          <div
+            v-for="(item, index) in items"
+            :id="optionId(index)"
+            :key="item.id"
+            role="option"
+            tabindex="-1"
+            :aria-selected="index === selectedIndex"
+            class="reference-suggestion-item"
+            :class="{ 'is-selected': index === selectedIndex }"
+            @mousedown.prevent="insertReference(item)"
+            @mouseenter="selectedIndex = index"
+          >
+            <component :is="getReferenceTypeBinding(item.type)?.binding.icon" class="reference-suggestion-icon" :size="16" />
+            <span class="reference-suggestion-label">{{ item.label }}</span>
+            <span class="reference-suggestion-code" :title="item.shortCode">{{
+              item.shortCode.length > 12 ? item.shortCode.slice(0, 12) + '…' : item.shortCode
+            }}</span>
+          </div>
         </div>
-        </div>
-        <div v-if="items.length === 0" class="reference-suggestion-empty">
-          No matching items
-        </div>
+        <div v-if="items.length === 0" class="reference-suggestion-empty"> No matching items </div>
       </template>
     </div>
   </Teleport>
 </template>
 
 <script setup lang="ts">
-import { ref, shallowRef, computed, watch, onMounted, onBeforeUnmount, nextTick, useId } from 'vue'
-import type { Editor } from '@tiptap/core'
-import { referenceSuggestionKey, type ReferenceSuggestionState } from './reference-suggestion.ts'
-import { useReferenceItems, type ReferenceCategory, type ReferenceItem } from './useReferenceItems.ts'
-import { getReferenceCategoryBinding, getReferenceTypeBinding } from '@apackdev/sdk/fe/references'
+import { ref, shallowRef, computed, watch, onMounted, onBeforeUnmount, nextTick, useId } from 'vue';
+import type { Editor } from '@tiptap/core';
+import { referenceSuggestionKey, type ReferenceSuggestionState } from './reference-suggestion.ts';
+import { useReferenceItems, type ReferenceCategory, type ReferenceItem } from './useReferenceItems.ts';
+import { getReferenceCategoryBinding, getReferenceTypeBinding } from '@apackdev/sdk/fe/references';
 
 const props = defineProps<{
-  editor: Editor
-  variant?: 'full' | 'chat'
-}>()
+  editor: Editor;
+  variant?: 'full' | 'chat';
+}>();
 
-const selectedIndex = ref(0)
-const listId = useId()
-const optionId = (index: number) => `${listId}-${index}`
-const popupEl = ref<HTMLElement | null>(null)
-const popupStyle = ref<Record<string, string>>({ bottom: '0px', left: '0px' })
+const selectedIndex = ref(0);
+const listId = useId();
+const optionId = (index: number) => `${listId}-${index}`;
+const popupEl = ref<HTMLElement | null>(null);
+const popupStyle = ref<Record<string, string>>({ bottom: '0px', left: '0px' });
 
 function getCategoryIcon(id: ReferenceCategory) {
-  return getReferenceCategoryBinding(id)?.binding.icon
+  return getReferenceCategoryBinding(id)?.binding.icon;
 }
 
-const suggestionState = shallowRef<ReferenceSuggestionState>()
-watch(() => props.editor, (editor, _previous, onCleanup) => {
-  const update = () => { suggestionState.value = referenceSuggestionKey.getState(editor.state) }
-  update()
-  editor.on('transaction', update)
-  onCleanup(() => { editor.off('transaction', update) })
-}, { immediate: true })
+const suggestionState = shallowRef<ReferenceSuggestionState>();
+watch(
+  () => props.editor,
+  (editor, _previous, onCleanup) => {
+    const update = () => {
+      suggestionState.value = referenceSuggestionKey.getState(editor.state);
+    };
+    update();
+    editor.on('transaction', update);
+    onCleanup(() => {
+      editor.off('transaction', update);
+    });
+  },
+  { immediate: true },
+);
 
-const isActive = computed(() => suggestionState.value?.active ?? false)
-const level = computed(() => suggestionState.value?.level ?? 'category')
-const query = computed(() => suggestionState.value?.query ?? '')
-const selectedCategory = computed(() => suggestionState.value?.selectedCategory ?? null)
+const isActive = computed(() => suggestionState.value?.active ?? false);
+const level = computed(() => suggestionState.value?.level ?? 'category');
+const query = computed(() => suggestionState.value?.query ?? '');
+const selectedCategory = computed(() => suggestionState.value?.selectedCategory ?? null);
 
 const activeCategoryLabel = computed(() => {
-  const cat = categories.value.find((c) => c.id === selectedCategory.value)
-  return cat?.declaration.label ?? ''
-})
+  const cat = categories.value.find((c) => c.id === selectedCategory.value);
+  return cat?.declaration.label ?? '';
+});
 
 const filteredCategories = computed(() => {
-  const q = query.value.toLowerCase()
-  if (!q) return categories.value
-  return categories.value.filter((c) => c.declaration.label.toLowerCase().includes(q))
-})
+  const q = query.value.toLowerCase();
+  if (!q) return categories.value;
+  return categories.value.filter((c) => c.declaration.label.toLowerCase().includes(q));
+});
 
 watch([query, level], ([q, lvl]) => {
-  if (lvl !== 'category' || !q.endsWith(':')) return
-  const typed = q.slice(0, -1).toLowerCase()
-  const match = categories.value.find(
-    (c) => c.declaration.label.toLowerCase().replace(/\s+/g, '') === typed
-  )
-  if (!match) return
-  const state = suggestionState.value
-  if (!state) return
-  const { tr } = props.editor.state
+  if (lvl !== 'category' || !q.endsWith(':')) return;
+  const typed = q.slice(0, -1).toLowerCase();
+  const match = categories.value.find((c) => c.declaration.label.toLowerCase().replace(/\s+/g, '') === typed);
+  if (!match) return;
+  const state = suggestionState.value;
+  if (!state) return;
+  const { tr } = props.editor.state;
   tr.setMeta(referenceSuggestionKey, {
     active: true,
     triggerPos: state.triggerPos,
@@ -130,49 +125,53 @@ watch([query, level], ([q, lvl]) => {
     level: 'items',
     selectedCategory: match.id,
     categoryQuery: q,
-  })
-  props.editor.view.dispatch(tr)
-  selectedIndex.value = 0
-})
+  });
+  props.editor.view.dispatch(tr);
+  selectedIndex.value = 0;
+});
 
-const itemQuery = computed(() => (level.value === 'items' ? query.value : ''))
-const { items, categories } = useReferenceItems(selectedCategory, itemQuery, isActive)
+const itemQuery = computed(() => (level.value === 'items' ? query.value : ''));
+const { items, categories } = useReferenceItems(selectedCategory, itemQuery, isActive);
 
 watch([filteredCategories, items, level], () => {
-  selectedIndex.value = 0
-})
+  selectedIndex.value = 0;
+});
 
 // The editor keeps the focus, so it is what tells a screen reader which suggestion is highlighted
-watch([isActive, level, filteredCategories, items, selectedIndex], () => {
-  if (props.editor.isDestroyed) return
-  const { dom } = props.editor.view
-  const suggestions = level.value === 'category' ? filteredCategories.value : items.value
-  if (isActive.value && suggestions.length > 0) {
-    dom.setAttribute('aria-controls', listId)
-    dom.setAttribute('aria-activedescendant', optionId(selectedIndex.value))
-  } else {
-    dom.removeAttribute('aria-controls')
-    dom.removeAttribute('aria-activedescendant')
-  }
-}, { flush: 'post' })
+watch(
+  [isActive, level, filteredCategories, items, selectedIndex],
+  () => {
+    if (props.editor.isDestroyed) return;
+    const { dom } = props.editor.view;
+    const suggestions = level.value === 'category' ? filteredCategories.value : items.value;
+    if (isActive.value && suggestions.length > 0) {
+      dom.setAttribute('aria-controls', listId);
+      dom.setAttribute('aria-activedescendant', optionId(selectedIndex.value));
+    } else {
+      dom.removeAttribute('aria-controls');
+      dom.removeAttribute('aria-activedescendant');
+    }
+  },
+  { flush: 'post' },
+);
 
 function updatePosition() {
-  if (!isActive.value || !suggestionState.value) return
+  if (!isActive.value || !suggestionState.value) return;
 
   try {
-    const coords = props.editor.view.coordsAtPos(suggestionState.value.triggerPos)
-    const left = `${coords.left}px`
+    const coords = props.editor.view.coordsAtPos(suggestionState.value.triggerPos);
+    const left = `${coords.left}px`;
 
     if (props.variant === 'full') {
-      const spaceAbove = coords.top
-      const popupHeight = popupEl.value?.offsetHeight ?? 280
+      const spaceAbove = coords.top;
+      const popupHeight = popupEl.value?.offsetHeight ?? 280;
       if (spaceAbove < popupHeight + 8) {
-        popupStyle.value = { top: `${coords.bottom + 4}px`, left }
+        popupStyle.value = { top: `${coords.bottom + 4}px`, left };
       } else {
-        popupStyle.value = { bottom: `${window.innerHeight - coords.top + 4}px`, left }
+        popupStyle.value = { bottom: `${window.innerHeight - coords.top + 4}px`, left };
       }
     } else {
-      popupStyle.value = { bottom: `${window.innerHeight - coords.top + 4}px`, left }
+      popupStyle.value = { bottom: `${window.innerHeight - coords.top + 4}px`, left };
     }
   } catch {
     // Position might be invalid during transitions
@@ -181,124 +180,133 @@ function updatePosition() {
 
 watch(isActive, (active) => {
   if (active) {
-    nextTick(updatePosition)
+    nextTick(updatePosition);
   }
-})
+});
 
-watch(() => suggestionState.value?.triggerPos, () => {
-  if (isActive.value) nextTick(updatePosition)
-})
+watch(
+  () => suggestionState.value?.triggerPos,
+  () => {
+    if (isActive.value) nextTick(updatePosition);
+  },
+);
 
 watch([level, items], () => {
-  if (isActive.value) nextTick(updatePosition)
-})
+  if (isActive.value) nextTick(updatePosition);
+});
 
 onMounted(() => {
-  window.addEventListener('scroll', updatePosition, true)
-  window.addEventListener('resize', updatePosition)
-})
+  window.addEventListener('scroll', updatePosition, true);
+  window.addEventListener('resize', updatePosition);
+});
 
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', updatePosition, true)
-  window.removeEventListener('resize', updatePosition)
-})
+  window.removeEventListener('scroll', updatePosition, true);
+  window.removeEventListener('resize', updatePosition);
+});
 
 function handleClickOutside(event: MouseEvent) {
-  if (!isActive.value) return
-  const target = event.target as Node
-  if (popupEl.value?.contains(target)) return
-  deactivateAndClean()
+  if (!isActive.value) return;
+  const target = event.target as Node;
+  if (popupEl.value?.contains(target)) return;
+  deactivateAndClean();
 }
 
 watch(isActive, (active) => {
   if (active) {
-    document.addEventListener('mousedown', handleClickOutside, true)
+    document.addEventListener('mousedown', handleClickOutside, true);
   } else {
-    document.removeEventListener('mousedown', handleClickOutside, true)
+    document.removeEventListener('mousedown', handleClickOutside, true);
   }
-})
+});
 
 function scrollSelectedIntoView() {
   nextTick(() => {
-    const el = popupEl.value?.querySelector('.is-selected') as HTMLElement | null
-    el?.scrollIntoView({ block: 'nearest' })
-  })
+    const el = popupEl.value?.querySelector('.is-selected') as HTMLElement | null;
+    el?.scrollIntoView({ block: 'nearest' });
+  });
 }
 
 function handleKeyDown(event: KeyboardEvent) {
-  if (!isActive.value) return
+  if (!isActive.value) return;
 
-  const currentList = level.value === 'category' ? filteredCategories.value : items.value
-  const maxIndex = Math.max(0, currentList.length - 1)
+  const currentList = level.value === 'category' ? filteredCategories.value : items.value;
+  const maxIndex = Math.max(0, currentList.length - 1);
 
   switch (event.key) {
     case 'ArrowDown':
-      event.preventDefault()
-      event.stopPropagation()
-      selectedIndex.value = Math.min(selectedIndex.value + 1, maxIndex)
-      scrollSelectedIntoView()
-      break
+      event.preventDefault();
+      event.stopPropagation();
+      selectedIndex.value = Math.min(selectedIndex.value + 1, maxIndex);
+      scrollSelectedIntoView();
+      break;
 
     case 'ArrowUp':
-      event.preventDefault()
-      event.stopPropagation()
-      selectedIndex.value = Math.max(selectedIndex.value - 1, 0)
-      scrollSelectedIntoView()
-      break
+      event.preventDefault();
+      event.stopPropagation();
+      selectedIndex.value = Math.max(selectedIndex.value - 1, 0);
+      scrollSelectedIntoView();
+      break;
 
     case 'Enter':
     case 'Tab':
-      event.preventDefault()
-      event.stopPropagation()
+      event.preventDefault();
+      event.stopPropagation();
       if (level.value === 'category') {
-        const cat = filteredCategories.value[selectedIndex.value]
-        if (cat) selectCategory(cat.id)
+        const cat = filteredCategories.value[selectedIndex.value];
+        if (cat) selectCategory(cat.id);
       } else {
-        const item = items.value[selectedIndex.value]
-        if (item) insertReference(item)
+        const item = items.value[selectedIndex.value];
+        if (item) insertReference(item);
       }
-      break
+      break;
 
     case 'Escape':
-      event.preventDefault()
-      event.stopPropagation()
-      deactivateAndClean()
-      break
+      event.preventDefault();
+      event.stopPropagation();
+      deactivateAndClean();
+      break;
 
     case 'Backspace':
       if (level.value === 'items' && query.value === '') {
-        event.preventDefault()
-        event.stopPropagation()
-        goBackToCategories()
+        event.preventDefault();
+        event.stopPropagation();
+        goBackToCategories();
       }
-      break
+      break;
   }
 }
 
-watch([isActive, () => props.editor], ([active, editor], _previous, onCleanup) => {
-  if (!active) return
-  const dom = editor.view.dom
-  dom.addEventListener('keydown', handleKeyDown, true)
-  onCleanup(() => { dom.removeEventListener('keydown', handleKeyDown, true) })
-}, { immediate: true })
+watch(
+  [isActive, () => props.editor],
+  ([active, editor], _previous, onCleanup) => {
+    if (!active) return;
+    const dom = editor.view.dom;
+    dom.addEventListener('keydown', handleKeyDown, true);
+    onCleanup(() => {
+      dom.removeEventListener('keydown', handleKeyDown, true);
+    });
+  },
+  { immediate: true },
+);
 
 onBeforeUnmount(() => {
-  document.removeEventListener('mousedown', handleClickOutside, true)
-})
+  document.removeEventListener('mousedown', handleClickOutside, true);
+});
 
 function selectCategory(id: ReferenceCategory) {
-  const cat = categories.value.find((c) => c.id === id)
-  if (!cat) return
+  const cat = categories.value.find((c) => c.id === id);
+  if (!cat) return;
 
-  const state = suggestionState.value
-  if (!state) return
+  const state = suggestionState.value;
+  if (!state) return;
 
-  const { tr } = props.editor.state
-  const from = state.triggerPos + 1
-  const to = props.editor.state.selection.head
-  const categoryPrefix = cat.declaration.label.toLowerCase().replace(/\s+/g, '') + ':'
+  const { tr } = props.editor.state;
+  const from = state.triggerPos + 1;
+  const to = props.editor.state.selection.head;
+  const categoryPrefix = cat.declaration.label.toLowerCase().replace(/\s+/g, '') + ':';
 
-  tr.replaceWith(from, to, props.editor.state.schema.text(categoryPrefix))
+  tr.replaceWith(from, to, props.editor.state.schema.text(categoryPrefix));
   tr.setMeta(referenceSuggestionKey, {
     active: true,
     triggerPos: state.triggerPos,
@@ -306,20 +314,20 @@ function selectCategory(id: ReferenceCategory) {
     level: 'items',
     selectedCategory: id,
     categoryQuery: categoryPrefix,
-  })
+  });
 
-  props.editor.view.dispatch(tr)
-  selectedIndex.value = 0
+  props.editor.view.dispatch(tr);
+  selectedIndex.value = 0;
 }
 
 function goBackToCategories() {
-  const state = suggestionState.value
-  if (!state) return
+  const state = suggestionState.value;
+  if (!state) return;
 
-  const { tr } = props.editor.state
-  const from = state.triggerPos + 1
-  const to = props.editor.state.selection.head
-  tr.delete(from, to)
+  const { tr } = props.editor.state;
+  const from = state.triggerPos + 1;
+  const to = props.editor.state.selection.head;
+  tr.delete(from, to);
   tr.setMeta(referenceSuggestionKey, {
     active: true,
     triggerPos: state.triggerPos,
@@ -327,18 +335,18 @@ function goBackToCategories() {
     level: 'category',
     selectedCategory: null,
     categoryQuery: '',
-  })
+  });
 
-  props.editor.view.dispatch(tr)
-  selectedIndex.value = 0
+  props.editor.view.dispatch(tr);
+  selectedIndex.value = 0;
 }
 
 function insertReference(item: ReferenceItem) {
-  const state = suggestionState.value
-  if (!state) return
+  const state = suggestionState.value;
+  if (!state) return;
 
-  const from = state.triggerPos
-  const to = props.editor.state.selection.head
+  const from = state.triggerPos;
+  const to = props.editor.state.selection.head;
 
   props.editor
     .chain()
@@ -356,24 +364,24 @@ function insertReference(item: ReferenceItem) {
       },
       { type: 'text', text: ' ' },
     ])
-    .run()
+    .run();
 
-  const { tr } = props.editor.state
-  tr.setMeta(referenceSuggestionKey, { deactivate: true })
-  props.editor.view.dispatch(tr)
+  const { tr } = props.editor.state;
+  tr.setMeta(referenceSuggestionKey, { deactivate: true });
+  props.editor.view.dispatch(tr);
 }
 
 function deactivateAndClean() {
-  const state = suggestionState.value
-  if (!state) return
+  const state = suggestionState.value;
+  if (!state) return;
 
-  const from = state.triggerPos
-  const to = props.editor.state.selection.head
+  const from = state.triggerPos;
+  const to = props.editor.state.selection.head;
 
-  const { tr } = props.editor.state
-  tr.delete(from, to)
-  tr.setMeta(referenceSuggestionKey, { deactivate: true })
-  props.editor.view.dispatch(tr)
+  const { tr } = props.editor.state;
+  tr.delete(from, to);
+  tr.setMeta(referenceSuggestionKey, { deactivate: true });
+  props.editor.view.dispatch(tr);
 }
 </script>
 

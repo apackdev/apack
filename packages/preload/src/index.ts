@@ -1,10 +1,10 @@
-import {ipcRenderer, contextBridge, webFrame, webUtils} from 'electron';
-import {connect} from 'node:net';
-import type {_HostBridge, SpeechEvent, TerminalViewStream} from '@apackdev/sdk/fe';
-import {createBackendPortBridge, type BackendPortIpc} from './backend-port.ts';
+import { ipcRenderer, contextBridge, webFrame, webUtils } from 'electron';
+import { connect } from 'node:net';
+import type { _ApiStatusEvent, _HostBridge, SpeechEvent, TerminalViewStream } from '@apackdev/sdk/fe';
+import { createBackendPortBridge, type BackendPortIpc } from './backend-port.ts';
 
 function getStartupId(): string | undefined {
-  const startupArg = process.argv.find(arg => arg.startsWith('--startup-id='));
+  const startupArg = process.argv.find((arg) => arg.startsWith('--startup-id='));
   return startupArg?.split('=')[1];
 }
 
@@ -22,10 +22,8 @@ const surfaces = {
 // File utilities
 const fileUtils = {
   selectDirectory: () => ipcRenderer.invoke('dialog:select-directory'),
-  selectPath: (options?: {
-    allowMultiple?: boolean;
-    type: 'file' | 'directory' | 'both';
-  }) => ipcRenderer.invoke('dialog:select-path', options),
+  selectPath: (options?: { allowMultiple?: boolean; type: 'file' | 'directory' | 'both' }) =>
+    ipcRenderer.invoke('dialog:select-path', options),
   readFile: (filePath: string) => ipcRenderer.invoke('file:read', filePath),
   readFileBase64: (filePath: string) => ipcRenderer.invoke('file:read-base64', filePath) as Promise<string>,
   getPathForFile: (file: File) => webUtils.getPathForFile(file),
@@ -56,10 +54,8 @@ const shell = {
 const media = {
   upload: (entityId: string, base64Data: string, mimeType: string) =>
     ipcRenderer.invoke('media:upload', entityId, base64Data, mimeType) as Promise<string>,
-  delete: (entityId: string, filename: string) =>
-    ipcRenderer.invoke('media:delete', entityId, filename) as Promise<void>,
-  deleteAll: (entityId: string) =>
-    ipcRenderer.invoke('media:delete-all', entityId) as Promise<void>,
+  delete: (entityId: string, filename: string) => ipcRenderer.invoke('media:delete', entityId, filename) as Promise<void>,
+  deleteAll: (entityId: string) => ipcRenderer.invoke('media:delete-all', entityId) as Promise<void>,
 } satisfies _HostBridge['media'];
 
 // Speech recognition
@@ -70,7 +66,9 @@ const speechRecognition = {
   onEvent: (callback: (event: SpeechEvent) => void) => {
     const handler = (_: Electron.IpcRendererEvent, event: SpeechEvent) => callback(event);
     ipcRenderer.on('speech:event', handler);
-    return () => { ipcRenderer.removeListener('speech:event', handler); };
+    return () => {
+      ipcRenderer.removeListener('speech:event', handler);
+    };
   },
 } satisfies _HostBridge['speechRecognition'];
 
@@ -82,29 +80,25 @@ const zoom = {
 
 // API status events (backend crash/restart notifications from main process)
 const apiStatus = {
-  getStatus: () => ipcRenderer.invoke('api:get-status') as Promise<{
-    running: boolean;
-    error?: { message: string; stack?: string };
-    restartAttempts: number;
-    startupId: string;
-    logPath: string;
-    rendererLogPath: string;
-    appEventsLogPath: string;
-  }>,
+  getStatus: () =>
+    ipcRenderer.invoke('api:get-status') as Promise<{
+      running: boolean;
+      error?: { message: string; stack?: string };
+      restartAttempts: number;
+      startupId: string;
+      logPath: string;
+      rendererLogPath: string;
+      appEventsLogPath: string;
+    }>,
   relaunch: () => ipcRenderer.invoke('app:relaunch'),
   reload: () => ipcRenderer.invoke('app:reload'),
   openLogFile: () => ipcRenderer.invoke('api:open-log-file'),
-  onEvent: (callback: (event: { type: string; error?: string; attempt?: number; maxAttempts?: number; reloaded?: boolean }) => void) => {
-    const channels = ['api:stopped', 'api:error', 'api:restarting', 'api:started', 'api:fatal'];
-    const handlers = channels.map(channel => {
-      const handler = (_: Electron.IpcRendererEvent, data?: any) => {
-        callback({ type: channel, ...data });
-      };
-      ipcRenderer.on(channel, handler);
-      return { channel, handler };
-    });
+  onEvent: (callback: (event: _ApiStatusEvent) => void) => {
+    const channels = ['api:stopped', 'api:error', 'api:restarting', 'api:started', 'api:fatal'] satisfies _ApiStatusEvent['type'][];
+    const handler = (_: Electron.IpcRendererEvent, event: _ApiStatusEvent) => callback(event);
+    for (const channel of channels) ipcRenderer.on(channel, handler);
     return () => {
-      handlers.forEach(({ channel, handler }) => ipcRenderer.removeListener(channel, handler));
+      for (const channel of channels) ipcRenderer.removeListener(channel, handler);
     };
   },
 } satisfies _HostBridge['apiStatus'];
@@ -149,8 +143,7 @@ const browser = {
   stop: (tabId: number) => ipcRenderer.send('browser:stop', tabId),
 
   // Bounds and visibility
-  setBounds: (bounds: {x: number; y: number; width: number; height: number}) =>
-    ipcRenderer.send('browser:set-bounds', bounds),
+  setBounds: (bounds: { x: number; y: number; width: number; height: number }) => ipcRenderer.send('browser:set-bounds', bounds),
   show: () => ipcRenderer.send('browser:show'),
   hide: () => ipcRenderer.send('browser:hide'),
 
@@ -158,23 +151,30 @@ const browser = {
   onTabCreated: (callback: (tab: TabState) => void) => {
     const handler = (_: Electron.IpcRendererEvent, tab: TabState) => callback(tab);
     ipcRenderer.on('browser:tab-created', handler);
-    return () => { ipcRenderer.removeListener('browser:tab-created', handler); };
+    return () => {
+      ipcRenderer.removeListener('browser:tab-created', handler);
+    };
   },
   onTabRemoved: (callback: (tabId: number) => void) => {
     const handler = (_: Electron.IpcRendererEvent, tabId: number) => callback(tabId);
     ipcRenderer.on('browser:tab-removed', handler);
-    return () => { ipcRenderer.removeListener('browser:tab-removed', handler); };
+    return () => {
+      ipcRenderer.removeListener('browser:tab-removed', handler);
+    };
   },
   onTabUpdated: (callback: (tabId: number, changes: Partial<TabState>) => void) => {
-    const handler = (_: Electron.IpcRendererEvent, tabId: number, changes: Partial<TabState>) =>
-      callback(tabId, changes);
+    const handler = (_: Electron.IpcRendererEvent, tabId: number, changes: Partial<TabState>) => callback(tabId, changes);
     ipcRenderer.on('browser:tab-updated', handler);
-    return () => { ipcRenderer.removeListener('browser:tab-updated', handler); };
+    return () => {
+      ipcRenderer.removeListener('browser:tab-updated', handler);
+    };
   },
   onActiveTabChanged: (callback: (tabId: number) => void) => {
     const handler = (_: Electron.IpcRendererEvent, tabId: number) => callback(tabId);
     ipcRenderer.on('browser:active-tab-changed', handler);
-    return () => { ipcRenderer.removeListener('browser:active-tab-changed', handler); };
+    return () => {
+      ipcRenderer.removeListener('browser:active-tab-changed', handler);
+    };
   },
 
   // DevTools
@@ -184,7 +184,9 @@ const browser = {
   onFocusAddressBar: (callback: () => void) => {
     const handler = () => callback();
     ipcRenderer.on('browser:focus-address-bar', handler);
-    return () => { ipcRenderer.removeListener('browser:focus-address-bar', handler); };
+    return () => {
+      ipcRenderer.removeListener('browser:focus-address-bar', handler);
+    };
   },
 
   // Tab actions
@@ -202,10 +204,11 @@ const browser = {
 // Protocol action listener (apack:// deep link handling)
 const protocolAction = {
   onAction: (callback: (data: { action: string; params: Record<string, string> }) => void) => {
-    const handler = (_: Electron.IpcRendererEvent, data: { action: string; params: Record<string, string> }) =>
-      callback(data);
+    const handler = (_: Electron.IpcRendererEvent, data: { action: string; params: Record<string, string> }) => callback(data);
     ipcRenderer.on('protocol-action', handler);
-    return () => { ipcRenderer.removeListener('protocol-action', handler); };
+    return () => {
+      ipcRenderer.removeListener('protocol-action', handler);
+    };
   },
 } satisfies _HostBridge['protocolAction'];
 
@@ -220,8 +223,8 @@ const protocolAction = {
  * pack authors are pointed at is `PackFacingBridge`'s business, one declaration away.
  */
 const performance = {
-  start: mode => ipcRenderer.invoke('performance:renderer:start', mode),
-  stop: id => ipcRenderer.invoke('performance:renderer:stop', id),
+  start: (mode) => ipcRenderer.invoke('performance:renderer:start', mode),
+  stop: (id) => ipcRenderer.invoke('performance:renderer:stop', id),
 } satisfies _HostBridge['performance'];
 
 /** The longest greeting a broker is given to send before the connection is taken to be something else */
@@ -240,7 +243,11 @@ const GREETING_BYTES = 4096;
  */
 const terminal = {
   views: (target?: string): TerminalViewStream => {
-    const endpoint = ipcRenderer.sendSync('terminal:view-endpoint', target) as {socket: string; greeting: string; proof: string | null} | null;
+    const endpoint = ipcRenderer.sendSync('terminal:view-endpoint', target) as {
+      socket: string;
+      greeting: string;
+      proof: string | null;
+    } | null;
     const data = new Set<(chunk: Uint8Array) => void>();
     const closed = new Set<() => void>();
     let over = false;
@@ -277,11 +284,11 @@ const terminal = {
         return end();
       }
       // A broker that refuses the greeting answers `failed`: there is nothing to draw from it
-      if ((answered as {kind?: unknown} | null)?.kind !== 'hello') return end();
+      if ((answered as { kind?: unknown } | null)?.kind !== 'hello') return end();
       // **And one that cannot prove it is the app's own is not drawn from or typed at.** The address is a name,
       // and on Windows another account can hold that name; main asked the broker a question only the app's
       // own can answer, and said what the answer has to be
-      if (endpoint!.proof !== null && (answered as {proof?: unknown}).proof !== endpoint!.proof) return end();
+      if (endpoint!.proof !== null && (answered as { proof?: unknown }).proof !== endpoint!.proof) return end();
       greeted = true;
       for (const bytes of held.splice(0)) socket.write(bytes);
       hand(greeting.subarray(line + 1));
@@ -290,20 +297,24 @@ const terminal = {
     socket?.on('close', end);
 
     return {
-      send: bytes => {
+      send: (bytes) => {
         if (over || !socket) return;
         if (greeted) socket.write(bytes);
         else held.push(bytes);
       },
-      onData: listener => {
+      onData: (listener) => {
         data.add(listener);
-        return () => { data.delete(listener); };
+        return () => {
+          data.delete(listener);
+        };
       },
-      onClose: listener => {
+      onClose: (listener) => {
         // Already over: said so on the next turn, as it would have been had the listener been there
         if (over) queueMicrotask(listener);
         else closed.add(listener);
-        return () => { closed.delete(listener); };
+        return () => {
+          closed.delete(listener);
+        };
       },
       close: end,
     };

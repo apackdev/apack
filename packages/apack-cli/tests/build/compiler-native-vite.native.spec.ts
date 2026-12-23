@@ -17,7 +17,6 @@ import { cpuBudget } from '@apackdev/testing/vitest';
 import { settles } from '@apackdev/sdk/testing/waiting';
 import { DEV_SERVER_HOST } from '@apackdev/host/packs/dev-server';
 
-
 // The native-library proofs are split by subject so the native half's shards can spread them; this one is
 // retained Vite's native inputs and process ownership.
 
@@ -31,8 +30,12 @@ it('tracks retained Vite ESM preload and loader inputs without freezing Vue sour
   let frontend: PackFrontend | undefined;
   const signal = new AbortController().signal;
   try {
-    packFixture({ at: pack, nodeModules: path.join(REPO_ROOT, 'node_modules'), manifest: { features: {} },
-      files: { 'src/pack-entry-fe.ts': "export { default } from './View.vue';", 'src/View.vue': '<template>VITE_ESM_BEFORE</template>' } });
+    packFixture({
+      at: pack,
+      nodeModules: path.join(REPO_ROOT, 'node_modules'),
+      manifest: { features: {} },
+      files: { 'src/pack-entry-fe.ts': "export { default } from './View.vue';", 'src/View.vue': '<template>VITE_ESM_BEFORE</template>' },
+    });
     const dependency = path.join(root, 'node_modules/preload-dependency');
     fs.mkdirSync(dependency, { recursive: true });
     const metadata = path.join(dependency, 'package.json');
@@ -48,11 +51,14 @@ it('tracks retained Vite ESM preload and loader inputs without freezing Vue sour
     fs.writeFileSync(payload, 'LOADER');
     const proof = path.join(root, 'preload-proof.json');
     const imported = path.join(root, 'preload.mjs');
-    fs.writeFileSync(imported, `import value from './sub/child.mjs'; import fs from 'node:fs';
+    fs.writeFileSync(
+      imported,
+      `import value from './sub/child.mjs'; import fs from 'node:fs';
       import { isMainThread } from 'node:worker_threads';
       if (globalThis[Symbol.for('apack.compiler.frontend')] && isMainThread)
         fs.writeFileSync(${JSON.stringify(proof)}, JSON.stringify({ value, required: globalThis.requiredValue, loader: globalThis.loaderValue,
-          loaderDependency: globalThis.loaderDependency, loaderCommonJS: globalThis.loaderCommonJS, origin: import.meta.url }));`);
+          loaderDependency: globalThis.loaderDependency, loaderCommonJS: globalThis.loaderCommonJS, origin: import.meta.url }));`,
+    );
     const loader = path.join(root, 'loader/sub/loader.mjs');
     fs.mkdirSync(path.dirname(loader), { recursive: true });
     const loaderDependency = path.join(root, 'node_modules/loader-dependency');
@@ -70,7 +76,9 @@ it('tracks retained Vite ESM preload and loader inputs without freezing Vue sour
     };
     declareCommonJS(commonjsDependency, "module.exports = require('loader-cjs-child');");
     declareCommonJS(path.join(root, 'node_modules/loader-cjs-child'), "module.exports = 'LOADER_CJS';");
-    fs.writeFileSync(loader, `import fs from 'node:fs'; import dependency from 'loader-dependency';
+    fs.writeFileSync(
+      loader,
+      `import fs from 'node:fs'; import dependency from 'loader-dependency';
       import { createRequire } from 'node:module'; const commonjs = createRequire(import.meta.url)('loader-cjs-dependency');
       const value = fs.readFileSync(${JSON.stringify(payload)}, 'utf8');
       export async function load(url, context, next) {
@@ -78,7 +86,8 @@ it('tracks retained Vite ESM preload and loader inputs without freezing Vue sour
         return url === ${JSON.stringify(pathToFileURL(imported).href)}
           ? { ...result, source: 'globalThis.loaderValue = ' + JSON.stringify(value) + ';globalThis.loaderDependency = ' + JSON.stringify(dependency)
             + ';globalThis.loaderCommonJS = ' + JSON.stringify(commonjs) + ';\\n' + result.source } : result;
-      }`);
+      }`,
+    );
     const required = path.join(root, 'sub/required');
     fs.mkdirSync(required);
     fs.writeFileSync(path.join(required, 'package.json'), '{"main":"preferred.js"}');
@@ -96,15 +105,29 @@ it('tracks retained Vite ESM preload and loader inputs without freezing Vue sour
     fs.mkdirSync(importEntry);
     fs.writeFileSync(path.join(importEntry, 'package.json'), '{"type":"module","exports":"./index.mjs"}');
     fs.writeFileSync(path.join(importEntry, 'index.mjs'), `import ${JSON.stringify(pathToFileURL(imported).href)};`);
-    await new Promise<void>(resolve => setImmediate(resolve));
+    await new Promise<void>((resolve) => setImmediate(resolve));
     compiler = await sharedCompiler.installation({ cwd: pack });
-    process.env.NODE_OPTIONS = formatNodeOptions([...parseNodeOptions(previous), '--require', 'startup-require-fixture',
-      '--import', 'startup-import-fixture', '--experimental-loader', pathToFileURL(loader).href]);
+    process.env.NODE_OPTIONS = formatNodeOptions([
+      ...parseNodeOptions(previous),
+      '--require',
+      'startup-require-fixture',
+      '--import',
+      'startup-import-fixture',
+      '--experimental-loader',
+      pathToFileURL(loader).href,
+    ]);
     let observed: CompilerWatchPaths = new Map();
-    frontend = await startPackFrontend(pack, compiler, signal, inputs => {
+    frontend = await startPackFrontend(pack, compiler, signal, (inputs) => {
       observed = mergeCompilerWatchPaths(observed, inputs.paths);
     });
-    expect(JSON.parse(fs.readFileSync(proof, 'utf8'))).toEqual({ value: 'FIRST', required: 42, loader: 'LOADER', loaderDependency: 'LOADER_DEP', loaderCommonJS: 'LOADER_CJS', origin: pathToFileURL(imported).href });
+    expect(JSON.parse(fs.readFileSync(proof, 'utf8'))).toEqual({
+      value: 'FIRST',
+      required: 42,
+      loader: 'LOADER',
+      loaderDependency: 'LOADER_DEP',
+      loaderCommonJS: 'LOADER_CJS',
+      origin: pathToFileURL(imported).href,
+    });
     expect(await frontend.isCurrent(signal)).toBe(true);
     for (const [file, original, changed] of [
       [payload, 'LOADER', 'CHANGED'],
@@ -148,14 +171,26 @@ it('tracks retained Vite ESM preload and loader inputs without freezing Vue sour
     declareCommonJS(nearerCommonJS, "module.exports = 'NEARER_CJS';");
     const registration = path.join(root, 'register-loader.mjs');
     fs.writeFileSync(registration, `import { register } from 'node:module'; register(${JSON.stringify(pathToFileURL(loader).href)});`);
-    process.env.NODE_OPTIONS = formatNodeOptions([...parseNodeOptions(previous), '--require', 'startup-require-fixture',
-      '--import', pathToFileURL(registration).href, '--import', 'startup-import-fixture']);
+    process.env.NODE_OPTIONS = formatNodeOptions([
+      ...parseNodeOptions(previous),
+      '--require',
+      'startup-require-fixture',
+      '--import',
+      pathToFileURL(registration).href,
+      '--import',
+      'startup-import-fixture',
+    ]);
     const replacement = await startPackFrontend(pack, compiler, signal);
     try {
-      expect(JSON.parse(fs.readFileSync(proof, 'utf8'))).toMatchObject({ value: 'NEARER', loaderDependency: 'NEARER_LOADER', loaderCommonJS: 'NEARER_CJS' });
+      expect(JSON.parse(fs.readFileSync(proof, 'utf8'))).toMatchObject({
+        value: 'NEARER',
+        loaderDependency: 'NEARER_LOADER',
+        loaderCommonJS: 'NEARER_CJS',
+      });
       expect(await replacement.isCurrent(signal)).toBe(true);
+    } finally {
+      await replacement.close();
     }
-    finally { await replacement.close(); }
     fs.rmSync(path.join(commonjsDependency, 'node_modules'), { recursive: true });
     fs.rmSync(path.join(path.dirname(loader), 'node_modules'), { recursive: true });
     fs.rmSync(path.join(root, 'sub/node_modules'), { recursive: true });
@@ -168,8 +203,12 @@ it('tracks retained Vite ESM preload and loader inputs without freezing Vue sour
   } finally {
     if (previous === undefined) delete process.env.NODE_OPTIONS;
     else process.env.NODE_OPTIONS = previous;
-    try { await frontend?.close(); }
-    finally { await compiler?.dispose(); fs.rmSync(root, { recursive: true, force: true }); }
+    try {
+      await frontend?.close();
+    } finally {
+      await compiler?.dispose();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   }
 });
 
@@ -182,20 +221,31 @@ it('retains independent captured Vite owners through replacement and close', asy
   const frontends: PackFrontend[] = [];
   const signal = new AbortController().signal;
   try {
-    packFixture({ at: pack, nodeModules: path.join(REPO_ROOT, 'node_modules'), manifest: { features: {} },
-      files: { 'src/pack-entry-fe.ts': "export { default } from './View.vue';", 'src/View.vue': '<template>VITE_OWNED</template>' } });
+    packFixture({
+      at: pack,
+      nodeModules: path.join(REPO_ROOT, 'node_modules'),
+      manifest: { features: {} },
+      files: { 'src/pack-entry-fe.ts': "export { default } from './View.vue';", 'src/View.vue': '<template>VITE_OWNED</template>' },
+    });
     const preload = path.join(pack, 'descendant.cjs');
-    fs.writeFileSync(preload, `if (globalThis[Symbol.for('apack.compiler.frontend')] && require('node:worker_threads').isMainThread) {
+    fs.writeFileSync(
+      preload,
+      `if (globalThis[Symbol.for('apack.compiler.frontend')] && require('node:worker_threads').isMainThread) {
       const child = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {stdio:'ignore'});
       child.unref();
       require('node:fs').appendFileSync(${JSON.stringify(proof)}, JSON.stringify({root:process.pid, child:child.pid})+'\\n');
-    }`);
+    }`,
+    );
     compiler = await sharedCompiler.installation({ cwd: pack });
     process.env.NODE_OPTIONS = formatNodeOptions([...parseNodeOptions(previous), '--require', preload]);
     frontends.push(await startPackFrontend(pack, compiler, signal));
     frontends.push(await startPackFrontend(pack, compiler, signal));
-    const children = fs.readFileSync(proof, 'utf8').trim().split('\n').map(line => JSON.parse(line)) as { root: number; child: number }[];
-    expect(children.map(child => child.root)).toEqual(frontends.map(frontend => frontend.address.pid));
+    const children = fs
+      .readFileSync(proof, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line)) as { root: number; child: number }[];
+    expect(children.map((child) => child.root)).toEqual(frontends.map((frontend) => frontend.address.pid));
     await frontends[0]!.close();
     await settles(() => expect(() => process.kill(children[0]!.child, 0)).toThrow());
     expect(frontends[1]!.alive()).toBe(true);
@@ -207,115 +257,153 @@ it('retains independent captured Vite owners through replacement and close', asy
   } finally {
     if (previous === undefined) delete process.env.NODE_OPTIONS;
     else process.env.NODE_OPTIONS = previous;
-    try { await Promise.all(frontends.map(frontend => frontend.close())); }
-    finally { await compiler?.dispose(); fs.rmSync(root, { recursive: true, force: true }); }
+    try {
+      await Promise.all(frontends.map((frontend) => frontend.close()));
+    } finally {
+      await compiler?.dispose();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   }
 });
 
-it.runIf(process.platform === 'darwin')('watches external Vite native changes and repairs a failed generation through newly discovered inputs', { meta: cpuBudget(300_000) }, async ({ onTestFinished }) => {
-  const fixture = await nativeFixture('relative');
-  const builder = createPackBuilder(fixture.pack, { captureCompiler: sharedCompiler.capture });
-  const previous = process.env.NODE_OPTIONS;
-  let watcher: Awaited<ReturnType<typeof startPackBuildWatcher>> | undefined;
-  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const addresses: { port: number; pid: number }[] = [];
-  const publications = vi.fn(async () => {});
-  const builds = vi.spyOn(builder, 'build');
-  const current = vi.spyOn(builder, 'isFrontendCurrent');
-  const proof = path.join(fixture.root, 'watch-native-proof.jsonl');
-  const preload = path.join(fixture.root, 'vite-preload.cjs');
-  const started = performance.now();
-  const checkpoint = (phase: string) => console.info(`Native watch: ${phase} (${Math.round(performance.now() - started)}ms)`);
-  let completed = false;
-  let closing: Promise<void> | undefined;
-  const close = () => closing ??= (async () => {
-    if (previous === undefined) delete process.env.NODE_OPTIONS;
-    else process.env.NODE_OPTIONS = previous;
-    let closed = false;
+it.runIf(process.platform === 'darwin')(
+  'watches external Vite native changes and repairs a failed generation through newly discovered inputs',
+  { meta: cpuBudget(300_000) },
+  async ({ onTestFinished }) => {
+    const fixture = await nativeFixture('relative');
+    const builder = createPackBuilder(fixture.pack, { captureCompiler: sharedCompiler.capture });
+    const previous = process.env.NODE_OPTIONS;
+    let watcher: Awaited<ReturnType<typeof startPackBuildWatcher>> | undefined;
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const addresses: { port: number; pid: number }[] = [];
+    const publications = vi.fn(async () => {});
+    const builds = vi.spyOn(builder, 'build');
+    const current = vi.spyOn(builder, 'isFrontendCurrent');
+    const proof = path.join(fixture.root, 'watch-native-proof.jsonl');
+    const preload = path.join(fixture.root, 'vite-preload.cjs');
+    const started = performance.now();
+    const checkpoint = (phase: string) => console.info(`Native watch: ${phase} (${Math.round(performance.now() - started)}ms)`);
+    let completed = false;
+    let closing: Promise<void> | undefined;
+    const close = () =>
+      (closing ??= (async () => {
+        if (previous === undefined) delete process.env.NODE_OPTIONS;
+        else process.env.NODE_OPTIONS = previous;
+        let closed = false;
+        try {
+          try {
+            await watcher?.close();
+          } finally {
+            await builder.close();
+          }
+          closed = true;
+        } finally {
+          errors.mockRestore();
+          if (completed && closed) fs.rmSync(fixture.root, { recursive: true, force: true });
+          else console.info(`Retained native watch fixture: ${fixture.root}`);
+          checkpoint(closed ? 'owners closed' : 'owner teardown failed');
+        }
+      })());
+    onTestFinished(close);
     try {
-      try { await watcher?.close(); } finally { await builder.close(); }
-      closed = true;
+      packFixture({
+        at: fixture.pack,
+        nodeModules: path.join(REPO_ROOT, 'node_modules'),
+        manifest: { features: {} },
+        files: {
+          'src/pack-entry-fe.ts': "export { default } from './View.vue';",
+          'src/View.vue': '<template>NATIVE_WATCH</template>',
+          'tsconfig.json': JSON.stringify({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', skipLibCheck: true } }),
+        },
+      });
+      fs.writeFileSync(preload, `if (globalThis[Symbol.for('apack.compiler.frontend')]) { ${nativeLoad(fixture, proof)} }`);
+      process.env.NODE_OPTIONS = formatNodeOptions([...parseNodeOptions(previous), '--require', preload]);
+      watcher = await startPackBuildWatcher(fixture.pack, {
+        builder,
+        buildArgs: ['--skip-fe'],
+        onBuilt: publications,
+        place: { env: 'test', userDataDir: path.join(fixture.root, 'profile') },
+      });
+      checkpoint('watch ready');
+      await builder.serveFrontend((address) => {
+        if (address) addresses.push(address);
+      });
+      checkpoint('frontend ready');
+      const view = `http://${DEV_SERVER_HOST}:${addresses[0]!.port}/src/View.vue`;
+      expect(await (await fetch(view)).text()).toContain('NATIVE_WATCH');
+      await settles(() => expect(current).toHaveBeenCalled());
+      await current.mock.results.at(-1)!.value;
+      current.mockClear();
+      const touched = new Date(Date.now() + 2_000);
+      fs.utimesSync(fixture.library, touched, touched);
+      await settles(() => expect(current).toHaveBeenCalled());
+      expect(await current.mock.results.at(-1)!.value).toBe(true);
+      expect(publications).not.toHaveBeenCalled();
+      checkpoint('unchanged touch checked');
+
+      const staging = path.join(fixture.root, 'replacement');
+      const helper = path.join(staging, 'libhelper.dylib');
+      const replacement = path.join(staging, 'libvalue.dylib');
+      await fixture.buildLibrary(helper, 'int helper_value(void) { return 22; }', '@loader_path/new/libhelper.dylib');
+      await fixture.buildLibrary(
+        replacement,
+        'extern int helper_value(void); int native_value(void) { return helper_value(); }',
+        '@loader_path/../lib/libvalue.dylib',
+        [helper],
+      );
+      builds.mockClear();
+      fs.rmSync(fixture.marker);
+      fs.renameSync(replacement, fixture.library);
+      await settles(() => expect(builds).toHaveBeenCalled());
+      // Wait for the detected rebuild itself, rather than timing compilation through a console spy.
+      await expect(builds.mock.results[0]!.value).rejects.toThrow('Pack frontend exited before readiness');
+      expect(errors).toHaveBeenCalledWith(expect.stringContaining('Build/reload failed'));
+      checkpoint('missing dependency refused');
+      expect(fs.existsSync(fixture.marker)).toBe(false);
+      expect(addresses).toHaveLength(1);
+      expect(await (await fetch(view)).text()).toContain('NATIVE_WATCH');
+
+      // Repair only the new dependency, outside the authored pack and the incumbent's inputs.
+      const repaired = path.join(fixture.native, 'lib/new/libhelper.dylib');
+      // A refusal that moved what is watched is followed by one more build. A repair made while that one runs can be what
+      // it loads, and then nothing is left to rebuild, so the repair waits until no build is running.
+      for (let seen = 0; seen < builds.mock.results.length;) {
+        seen = builds.mock.results.length;
+        await Promise.allSettled(builds.mock.results.map((result) => result.value));
+      }
+      builds.mockClear();
+      fs.mkdirSync(path.dirname(repaired), { recursive: true });
+      fs.copyFileSync(helper, repaired);
+      checkpoint('new dependency repaired');
+      await settles(() => expect(builds).toHaveBeenCalled());
+      checkpoint('repair rebuild started');
+      await expect(builds.mock.results[0]!.value).resolves.toBeUndefined();
+      checkpoint('repair rebuild completed');
+      await settles(() => expect(publications).toHaveBeenCalledTimes(1));
+      checkpoint('repair published');
+      expect(addresses).toHaveLength(2);
+      expect(() => process.kill(addresses[0]!.pid, 0)).toThrow();
+      const results = fs
+        .readFileSync(proof, 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+        .filter((row) => row.thread === 0)
+        .map((row) => row.value);
+      expect(results).toEqual([11, 22]);
+      completed = true;
+    } catch (error) {
+      console.info('Native watch refusals:', errors.mock.calls);
+      throw error;
     } finally {
-      errors.mockRestore();
-      if (completed && closed) fs.rmSync(fixture.root, { recursive: true, force: true });
-      else console.info(`Retained native watch fixture: ${fixture.root}`);
-      checkpoint(closed ? 'owners closed' : 'owner teardown failed');
+      await close();
     }
-  })();
-  onTestFinished(close);
-  try {
-    packFixture({ at: fixture.pack, nodeModules: path.join(REPO_ROOT, 'node_modules'), manifest: { features: {} },
-      files: { 'src/pack-entry-fe.ts': "export { default } from './View.vue';", 'src/View.vue': '<template>NATIVE_WATCH</template>',
-        'tsconfig.json': JSON.stringify({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', skipLibCheck: true } }) } });
-    fs.writeFileSync(preload, `if (globalThis[Symbol.for('apack.compiler.frontend')]) { ${nativeLoad(fixture, proof)} }`);
-    process.env.NODE_OPTIONS = formatNodeOptions([...parseNodeOptions(previous), '--require', preload]);
-    watcher = await startPackBuildWatcher(fixture.pack, { builder, buildArgs: ['--skip-fe'], onBuilt: publications,
-      place: { env: 'test', userDataDir: path.join(fixture.root, 'profile') } });
-    checkpoint('watch ready');
-    await builder.serveFrontend(address => { if (address) addresses.push(address); });
-    checkpoint('frontend ready');
-    const view = `http://${DEV_SERVER_HOST}:${addresses[0]!.port}/src/View.vue`;
-    expect(await (await fetch(view)).text()).toContain('NATIVE_WATCH');
-    await settles(() => expect(current).toHaveBeenCalled());
-    await current.mock.results.at(-1)!.value;
-    current.mockClear();
-    const touched = new Date(Date.now() + 2_000);
-    fs.utimesSync(fixture.library, touched, touched);
-    await settles(() => expect(current).toHaveBeenCalled());
-    expect(await current.mock.results.at(-1)!.value).toBe(true);
-    expect(publications).not.toHaveBeenCalled();
-    checkpoint('unchanged touch checked');
-
-    const staging = path.join(fixture.root, 'replacement');
-    const helper = path.join(staging, 'libhelper.dylib');
-    const replacement = path.join(staging, 'libvalue.dylib');
-    await fixture.buildLibrary(helper, 'int helper_value(void) { return 22; }', '@loader_path/new/libhelper.dylib');
-    await fixture.buildLibrary(replacement, 'extern int helper_value(void); int native_value(void) { return helper_value(); }',
-      '@loader_path/../lib/libvalue.dylib', [helper]);
-    builds.mockClear();
-    fs.rmSync(fixture.marker);
-    fs.renameSync(replacement, fixture.library);
-    await settles(() => expect(builds).toHaveBeenCalled());
-    // Wait for the detected rebuild itself, rather than timing compilation through a console spy.
-    await expect(builds.mock.results[0]!.value).rejects.toThrow('Pack frontend exited before readiness');
-    expect(errors).toHaveBeenCalledWith(expect.stringContaining('Build/reload failed'));
-    checkpoint('missing dependency refused');
-    expect(fs.existsSync(fixture.marker)).toBe(false);
-    expect(addresses).toHaveLength(1);
-    expect(await (await fetch(view)).text()).toContain('NATIVE_WATCH');
-
-    // Repair only the new dependency, outside the authored pack and the incumbent's inputs.
-    const repaired = path.join(fixture.native, 'lib/new/libhelper.dylib');
-    // A refusal that moved what is watched is followed by one more build. A repair made while that one runs can be what
-    // it loads, and then nothing is left to rebuild, so the repair waits until no build is running.
-    for (let seen = 0; seen < builds.mock.results.length;) {
-      seen = builds.mock.results.length;
-      await Promise.allSettled(builds.mock.results.map(result => result.value));
-    }
-    builds.mockClear();
-    fs.mkdirSync(path.dirname(repaired), { recursive: true });
-    fs.copyFileSync(helper, repaired);
-    checkpoint('new dependency repaired');
-    await settles(() => expect(builds).toHaveBeenCalled());
-    checkpoint('repair rebuild started');
-    await expect(builds.mock.results[0]!.value).resolves.toBeUndefined();
-    checkpoint('repair rebuild completed');
-    await settles(() => expect(publications).toHaveBeenCalledTimes(1));
-    checkpoint('repair published');
-    expect(addresses).toHaveLength(2);
-    expect(() => process.kill(addresses[0]!.pid, 0)).toThrow();
-    const results = fs.readFileSync(proof, 'utf8').trim().split('\n').map(line => JSON.parse(line))
-      .filter(row => row.thread === 0).map(row => row.value);
-    expect(results).toEqual([11, 22]);
-    completed = true;
-  } catch (error) {
-    console.info('Native watch refusals:', errors.mock.calls);
-    throw error;
-  } finally { await close(); }
-});
+  },
+);
 
 it.runIf(process.platform === 'darwin').each(['preload', 'thread'] as const)(
-  'owns retained Vite native %s inputs while authored Vue sources stay live', async site => {
+  'owns retained Vite native %s inputs while authored Vue sources stay live',
+  async (site) => {
     const fixture = await nativeFixture('relative');
     const refused = await nativeFixture('absolute');
     const previous = process.env.NODE_OPTIONS;
@@ -326,15 +414,30 @@ it.runIf(process.platform === 'darwin').each(['preload', 'thread'] as const)(
       // Put the addon inside the authored pack itself: capturing its whole package would freeze Vue.
       fs.cpSync(fixture.native, fixture.pack, { recursive: true });
       const native = { ...fixture, native: fixture.pack, library: path.join(fixture.pack, 'lib/libvalue.dylib') };
-      packFixture({ at: fixture.pack, nodeModules: path.join(REPO_ROOT, 'node_modules'), manifest: { features: {} },
-        files: { 'src/pack-entry-fe.ts': "export { default } from './View.vue';", 'src/View.vue': '<template>VITE_NATIVE_BEFORE</template>' } });
+      packFixture({
+        at: fixture.pack,
+        nodeModules: path.join(REPO_ROOT, 'node_modules'),
+        manifest: { features: {} },
+        files: {
+          'src/pack-entry-fe.ts': "export { default } from './View.vue';",
+          'src/View.vue': '<template>VITE_NATIVE_BEFORE</template>',
+        },
+      });
       const proof = path.join(fixture.root, 'vite-native-proof.jsonl');
       const preload = path.join(fixture.pack, 'vite-native.cjs');
       const load = nativeLoad(native, proof);
-      const writePreload = (load: string) => fs.writeFileSync(preload, `if (globalThis[Symbol.for('apack.compiler.frontend')] && require('node:worker_threads').isMainThread) {
-        ${site === 'preload' ? load : `const worker = new (require('node:worker_threads').Worker)(${JSON.stringify(load + ';setInterval(() => {}, 1000);')}, { eval: true, execArgv: [] });
-        worker.on('error', error => { console.error(error); process.exit(1); });`}
-      }`);
+      const writePreload = (load: string) =>
+        fs.writeFileSync(
+          preload,
+          `if (globalThis[Symbol.for('apack.compiler.frontend')] && require('node:worker_threads').isMainThread) {
+        ${
+          site === 'preload'
+            ? load
+            : `const worker = new (require('node:worker_threads').Worker)(${JSON.stringify(load + ';setInterval(() => {}, 1000);')}, { eval: true, execArgv: [] });
+        worker.on('error', error => { console.error(error); process.exit(1); });`
+        }
+      }`,
+        );
       writePreload(load);
       compiler = await sharedCompiler.installation({ cwd: fixture.pack });
       process.env.NODE_OPTIONS = formatNodeOptions([...parseNodeOptions(previous), '--require', preload]);
@@ -344,7 +447,7 @@ it.runIf(process.platform === 'darwin').each(['preload', 'thread'] as const)(
       expect(loaded.value).toBe(11);
       expect(loaded.thread > 0).toBe(site === 'thread');
       expect(loaded.libraries).not.toContain(native.library);
-      expect(loaded.libraries.some(file => file.includes('apack-vite-') && file.endsWith('/lib/libvalue.dylib'))).toBe(true);
+      expect(loaded.libraries.some((file) => file.includes('apack-vite-') && file.endsWith('/lib/libvalue.dylib'))).toBe(true);
       expect(await frontend.isCurrent(signal)).toBe(true);
       const initializedPreload = fs.readFileSync(preload, 'utf8');
       fs.appendFileSync(preload, '\n// changed preload bytes');
@@ -367,8 +470,9 @@ it.runIf(process.platform === 'darwin').each(['preload', 'thread'] as const)(
     } finally {
       if (previous === undefined) delete process.env.NODE_OPTIONS;
       else process.env.NODE_OPTIONS = previous;
-      try { await frontend?.close(); }
-      finally {
+      try {
+        await frontend?.close();
+      } finally {
         await compiler?.dispose();
         for (const { root } of [fixture, refused]) fs.rmSync(root, { recursive: true, force: true });
       }

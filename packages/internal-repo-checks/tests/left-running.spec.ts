@@ -14,7 +14,7 @@ const LISTING = [
 ].join('\n');
 
 it('names what is still running in the group, and nothing that has exited or is in another group', () => {
-  expect(leftIn(parsePs(LISTING), 500).map(left => `${left.pid} ${left.command}`)).toEqual([
+  expect(leftIn(parsePs(LISTING), 500).map((left) => `${left.pid} ${left.command}`)).toEqual([
     '510 node /repo/node_modules/vitest/dist/workers/forks.js',
     '511 node server.js --port 0',
   ]);
@@ -23,7 +23,7 @@ it('names what is still running in the group, and nothing that has exited or is 
 // Under some shells the command that led the group is still listed for a moment after it exited
 it('leaves out the command that led the group', () => {
   const rows = parsePs(`${LISTING}  500   500 S    sh -c npm test\n`);
-  expect(leftIn(rows, 500).map(left => left.pid)).toEqual([510, 511]);
+  expect(leftIn(rows, 500).map((left) => left.pid)).toEqual([510, 511]);
 });
 
 it('says how many were left, and what each was running', () => {

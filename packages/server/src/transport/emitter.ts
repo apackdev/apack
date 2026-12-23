@@ -27,10 +27,14 @@ function appendAppEventLog(event: LogEvent) {
   if (!logDir) return;
   const timestamp = new Date().toISOString();
   const startupId = process.env.APACK_STARTUP_ID;
-  const line = encodeJsonSafely(
-    { timestamp, startupId, ...event },
-    (reason) => ({ timestamp, startupId, level: event.level, source: event.source, message: event.message, unserialisable: reason }),
-  );
+  const line = encodeJsonSafely({ timestamp, startupId, ...event }, (reason) => ({
+    timestamp,
+    startupId,
+    level: event.level,
+    source: event.source,
+    message: event.message,
+    unserialisable: reason,
+  }));
   appendCappedLine(logDir, 'app-events.log', `${line}\n`);
 }
 
@@ -39,10 +43,6 @@ function appendAppEventLog(event: LogEvent) {
  * own cases: one about telling the holders needs a bus of its own, not the app's.
  */
 export class RootEventEmitter extends EventEmitter implements RootEvents {
-  override emit<_K>(eventName: string | symbol, ...args: any[]): boolean {
-    return super.emit(eventName, ...args);
-  }
-
   // Log-specific events
   emitLog(event: LogEvent) {
     appendAppEventLog(event);

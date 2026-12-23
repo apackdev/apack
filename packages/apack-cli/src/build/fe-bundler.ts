@@ -3,8 +3,16 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import type { Config as TailwindConfig } from 'tailwindcss';
 import type { InlineConfig, Plugin as VitePlugin } from 'vite';
-import { getSharedFeDeps, unresolvedSubpathPackages, getSdkFeModules, getUiFeModules, sharedFeModules, sharedInstancePackage } from '@apackdev/host/build/shared-deps';
+import {
+  getSharedFeDeps,
+  unresolvedSubpathPackages,
+  getSdkFeModules,
+  getUiFeModules,
+  sharedFeModules,
+  sharedInstancePackage,
+} from '@apackdev/host/build/shared-deps';
 import type { RecordReads } from './build-reads';
 import type { RecordBuildOutput } from './build-outputs.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
@@ -28,7 +36,9 @@ function opaqueDeps(packDir: string): string[] {
     const declared = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')).build?.opaqueDeps;
     return Array.isArray(declared) ? (declared as string[]) : [];
   } catch (err) {
-    throw new Error(`Couldn't read ${manifestPath}, so the FE build can't tell which dependencies this pack declares opaque (build.opaqueDeps): ${errorMessage(err)}`);
+    throw new Error(
+      `Couldn't read ${manifestPath}, so the FE build can't tell which dependencies this pack declares opaque (build.opaqueDeps): ${errorMessage(err)}`,
+    );
   }
 }
 
@@ -73,7 +83,9 @@ function bundlesUi(packDir: string): boolean {
   try {
     return JSON.parse(fs.readFileSync(manifestPath, 'utf-8')).build?.bundleUi === true;
   } catch (err) {
-    throw new Error(`Couldn't read ${manifestPath}, so the FE build can't tell whether this pack bundles @apackdev/ui (build.bundleUi): ${errorMessage(err)}`);
+    throw new Error(
+      `Couldn't read ${manifestPath}, so the FE build can't tell whether this pack bundles @apackdev/ui (build.bundleUi): ${errorMessage(err)}`,
+    );
   }
 }
 
@@ -86,9 +98,11 @@ function bundlesUi(packDir: string): boolean {
  */
 /** Every file under `dir`, at any depth, with this extension */
 function filesWith(dir: string, ext: string): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory()
-    ? filesWith(path.join(dir, entry.name), ext)
-    : entry.name.endsWith(ext) ? [path.join(dir, entry.name)] : []));
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .flatMap((entry) =>
+      entry.isDirectory() ? filesWith(path.join(dir, entry.name), ext) : entry.name.endsWith(ext) ? [path.join(dir, entry.name)] : [],
+    );
 }
 
 /**
@@ -166,7 +180,13 @@ export function packExternalsPlugin(packDir: string): VitePlugin {
   // SDK modules resolve through Vite (this.resolve), so the build's conditions apply: a pack
   // linked to a checkout's workspace SDK gets its source, an installed SDK its dist.
   const packImporter = path.join(packDir, 'package.json');
-  type ResolveContext = { resolve: (source: string, importer?: string, options?: { skipSelf?: boolean }) => Promise<{ id: string; external?: boolean | string } | null> };
+  type ResolveContext = {
+    resolve: (
+      source: string,
+      importer?: string,
+      options?: { skipSelf?: boolean },
+    ) => Promise<{ id: string; external?: boolean | string } | null>;
+  };
   async function resolveSdkFile(ctx: ResolveContext, specifier: string): Promise<string | undefined> {
     const resolved = await ctx.resolve(specifier, packImporter, { skipSelf: true });
     const file = resolved && !resolved.external ? resolved.id.split('?')[0] : undefined;
@@ -181,7 +201,7 @@ export function packExternalsPlugin(packDir: string): VitePlugin {
     if (!runtimeIndex) return [];
     // Workspace source, or the published package's compiled modules
     return ['host-runtime', 'backend-port', 'fe-host'].flatMap((name) => {
-      const file = ['ts', 'js'].map(ext => path.join(path.dirname(runtimeIndex), `${name}.${ext}`)).find(f => fs.existsSync(f));
+      const file = ['ts', 'js'].map((ext) => path.join(path.dirname(runtimeIndex), `${name}.${ext}`)).find((f) => fs.existsSync(f));
       return file ? [fs.realpathSync(file)] : [];
     });
   }
@@ -210,9 +230,9 @@ export function packExternalsPlugin(packDir: string): VitePlugin {
 
     async generateBundle(_options, bundle) {
       // Only code that survives tree-shaking matters (e.g. generated files re-export BE modules)
-      const hostId = (await resolveHostBindingPaths(this)).find((file) => Object.values(bundle).some(
-        (out) => out.type === 'chunk' && (out.modules[file]?.renderedLength ?? 0) > 0,
-      ));
+      const hostId = (await resolveHostBindingPaths(this)).find((file) =>
+        Object.values(bundle).some((out) => out.type === 'chunk' && (out.modules[file]?.renderedLength ?? 0) > 0),
+      );
       if (!hostId) return;
       const sdkRoot = path.dirname(path.dirname(hostId));
 
@@ -221,23 +241,21 @@ export function packExternalsPlugin(packDir: string): VitePlugin {
       const seen = new Set(chain);
       let current = hostId;
       while (current.startsWith(sdkRoot)) {
-        const next = this.getModuleInfo(current)?.importers.find(i => !seen.has(i));
+        const next = this.getModuleInfo(current)?.importers.find((i) => !seen.has(i));
         if (!next) break;
         chain.push(next);
         seen.add(next);
         current = next;
       }
       const packRoot = fs.realpathSync(packDir);
-      const rel = (id: string) => id.startsWith(sdkRoot)
-        ? `@apackdev/sdk/${path.relative(sdkRoot, id)}`
-        : path.relative(packRoot, id);
+      const rel = (id: string) => (id.startsWith(sdkRoot) ? `@apackdev/sdk/${path.relative(sdkRoot, id)}` : path.relative(packRoot, id));
 
       this.error(
-        'Pack FE code inlines an @apackdev/sdk module that reaches the app through its host binding, ' +
-        'which would fail at runtime with "No host is bound".\n' +
-        `  Import chain: ${chain.reverse().map(rel).join(' → ')}\n` +
-        `  Only these SDK modules are shared with the host in the renderer: ${Object.keys(sdkModules).join(', ')}.\n` +
-        '  Import from one of those instead, or add the module to SDK_FE_MODULES in @apackdev/host/build/shared-deps.',
+        'Pack FE code inlines an @apackdev/sdk module that reaches the app through its host binding, '
+          + 'which would fail at runtime with "No host is bound".\n'
+          + `  Import chain: ${chain.reverse().map(rel).join(' → ')}\n`
+          + `  Only these SDK modules are shared with the host in the renderer: ${Object.keys(sdkModules).join(', ')}.\n`
+          + '  Import from one of those instead, or add the module to SDK_FE_MODULES in @apackdev/host/build/shared-deps.',
       );
     },
 
@@ -325,7 +343,10 @@ function keepExternalsBarePlugin(packDir: string): VitePlugin {
               // Length-preserving by construction (see `wrapped`), so nothing already sent about the size
               // of this body has gone stale. Asserted rather than assumed: a replacement that stopped
               // preserving it would otherwise truncate the module against a Content-Length set upstream.
-              if (body.length !== chunk.length) throw new Error(`pack-externals-stay-bare changed a response's length (${chunk.length} to ${body.length}); the sourcemap Vite appended no longer lines up`);
+              if (body.length !== chunk.length)
+                throw new Error(
+                  `pack-externals-stay-bare changed a response's length (${chunk.length} to ${body.length}); the sourcemap Vite appended no longer lines up`,
+                );
               return (end as (c: unknown, ...r: unknown[]) => unknown)(body, ...rest);
             }
           }
@@ -373,9 +394,13 @@ export async function packDevServerConfig(root: string, feEntry: string): Promis
       },
     ],
     server: {
-      host: DEV_SERVER_HOST, port: 5199, strictPort: false, cors: true, hmr: { protocol: 'ws', host: DEV_SERVER_HOST },
+      host: DEV_SERVER_HOST,
+      port: 5199,
+      strictPort: false,
+      cors: true,
+      hmr: { protocol: 'ws', host: DEV_SERVER_HOST },
       // Scanning private build candidates can prevent their publication on Windows.
-      watch: { ignored: file => relativeCompilerPath(root, file).split(path.sep)[0] === '.apack' },
+      watch: { ignored: (file) => relativeCompilerPath(root, file).split(path.sep)[0] === '.apack' },
     },
     logLevel: 'info',
     optimizeDeps: { exclude: packSharedSpecifiers(root) },
@@ -386,16 +411,22 @@ export async function packDevServerConfig(root: string, feEntry: string): Promis
 export function readPackDevServerInputs(root: string): string {
   const manifest = fs.readFileSync(path.join(root, 'apack.json'), 'utf8');
   const metadata = [path.join(root, 'package.json')];
-  const packages = new Set(Object.keys(getSdkFeModules()).flatMap(specifier => sharedInstancePackage(specifier) ?? []));
+  const packages = new Set(Object.keys(getSdkFeModules()).flatMap((specifier) => sharedInstancePackage(specifier) ?? []));
   packages.add('@apackdev/ui');
   for (const name of packages) {
     const directory = findPackageDirectory(root, name)?.directory;
     if (directory) metadata.push(path.join(directory, 'package.json'));
   }
   const directories = sharedResolveDirs(root);
-  return JSON.stringify([manifest, findFEEntry(root), directories, sharedFeModules(...directories), compilerEnvironmentIdentity(),
+  return JSON.stringify([
+    manifest,
+    findFEEntry(root),
+    directories,
+    sharedFeModules(...directories),
+    compilerEnvironmentIdentity(),
     parseNodeOptions(withoutSourceCondition(process.env.NODE_OPTIONS)),
-    metadata.map(file => [file, fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null])]);
+    metadata.map((file) => [file, fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null]),
+  ]);
 }
 
 export interface BundleFEOptions {
@@ -424,9 +455,18 @@ function inputReportPlugin(options: BundleFEOptions, directories: Set<string>, v
       for (const file of this.getWatchFiles()) observedFiles.add(file);
       const files = [...observedFiles];
       options.recordReads?.({ bundler: 'vite', version, files });
-      if (options.onInputs) await options.onInputs({ files: [...new Set(files.filter(file => !file.includes('\0'))
-        .map(file => path.resolve(options.packDir, fs.existsSync(file) ? file : file.replace(/[?#].*$/, ''))))],
-        directories: [...directories], successful: !error });
+      if (options.onInputs)
+        await options.onInputs({
+          files: [
+            ...new Set(
+              files
+                .filter((file) => !file.includes('\0'))
+                .map((file) => path.resolve(options.packDir, fs.existsSync(file) ? file : file.replace(/[?#].*$/, ''))),
+            ),
+          ],
+          directories: [...directories],
+          successful: !error,
+        });
     },
   };
 }
@@ -468,23 +508,30 @@ export function findFEEntry(packDir: string): string | null {
  * failing the build over — it is the behaviour every such pack already had — so it degrades to the
  * warning below and the pack can still ship.
  */
-async function uiTailwindPresets(packDir: string): Promise<unknown[]> {
+async function uiTailwindPresets(packDir: string): Promise<Partial<TailwindConfig>[]> {
   const require = createRequire(path.join(packDir, 'package.json'));
   let resolved: string;
   try {
     resolved = require.resolve('@apackdev/ui/tailwind-preset');
   } catch {
-    console.warn("! FE bundle: this @apackdev/ui has no tailwind-preset export, so @apackdev/ui's own theme (primary-*) gets no CSS. Upgrade @apackdev/ui, or define those colours in this pack's tailwind config.");
+    console.warn(
+      "! FE bundle: this @apackdev/ui has no tailwind-preset export, so @apackdev/ui's own theme (primary-*) gets no CSS. Upgrade @apackdev/ui, or define those colours in this pack's tailwind config.",
+    );
     return [];
   }
-  const mod = await import(pathToFileURL(resolved).href) as { uiTailwindPreset?: unknown; default?: unknown };
+  const mod = (await import(pathToFileURL(resolved).href)) as {
+    uiTailwindPreset?: Partial<TailwindConfig>;
+    default?: Partial<TailwindConfig>;
+  };
   const preset = mod.uiTailwindPreset ?? mod.default;
   return preset ? [preset] : [];
 }
 
-async function tailwindPostcssPlugins(packDir: string, compilation?: CompilationInputs): Promise<any[]> {
-  const packTwConfig = [path.join(packDir, 'tailwind.config.ts'), path.join(packDir, 'tailwind.config.js')]
-    .find((f) => fs.existsSync(f));
+/** A PostCSS plugin as Vite's `css.postcss.plugins` takes one */
+type PostcssPlugin = NonNullable<Exclude<NonNullable<NonNullable<InlineConfig['css']>['postcss']>, string>['plugins']>[number];
+
+async function tailwindPostcssPlugins(packDir: string, compilation?: CompilationInputs): Promise<PostcssPlugin[]> {
+  const packTwConfig = [path.join(packDir, 'tailwind.config.ts'), path.join(packDir, 'tailwind.config.js')].find((f) => fs.existsSync(f));
   const bundleUi = bundlesUi(packDir);
   // Why a failure to load Tailwind can't be shrugged off for this pack, if it can't
   const needsTailwind = packTwConfig
@@ -493,17 +540,19 @@ async function tailwindPostcssPlugins(packDir: string, compilation?: Compilation
       ? 'This pack sets build.bundleUi, so it bundles @apackdev/ui, whose components are Tailwind classes'
       : undefined;
 
-  let tailwindcss: (config: unknown) => unknown;
-  let autoprefixer: () => unknown;
+  let tailwindcss: typeof import('tailwindcss');
+  let autoprefixer: typeof import('autoprefixer');
   try {
-    tailwindcss = (await import('tailwindcss')).default as unknown as (config: unknown) => unknown;
-    autoprefixer = (await import('autoprefixer')).default as unknown as () => unknown;
+    tailwindcss = (await import('tailwindcss')).default;
+    autoprefixer = (await import('autoprefixer')).default;
   } catch (err) {
     const reason = `Tailwind CSS couldn't be loaded: ${errorMessage(err)}`;
     if (needsTailwind) {
       throw new Error(`${reason}\n  ${needsTailwind}, so the bundle would have no styles at all. Install tailwindcss and autoprefixer.`);
     }
-    console.warn(`! FE bundle: ${reason}\n  The bundle is built without Tailwind, so any Tailwind classes in this pack's templates get no styles.`);
+    console.warn(
+      `! FE bundle: ${reason}\n  The bundle is built without Tailwind, so any Tailwind classes in this pack's templates get no styles.`,
+    );
     return [];
   }
 
@@ -512,7 +561,7 @@ async function tailwindPostcssPlugins(packDir: string, compilation?: Compilation
   // only in a Tailwind config, so without its preset those classes match nothing and Tailwind emits
   // no CSS for them — the component renders with its accent silently missing.
   const uiPresets = bundleUi ? await uiTailwindPresets(packDir) : [];
-  let twConfig: unknown = {
+  let twConfig: string | TailwindConfig = {
     content: [path.join(packDir, 'src/**/*.{vue,js,ts,jsx,tsx}'), ...uiContent],
     ...(uiPresets.length > 0 && { presets: uiPresets }),
   };
@@ -522,20 +571,22 @@ async function tailwindPostcssPlugins(packDir: string, compilation?: Compilation
     twConfig = packTwConfig;
     if (uiContent.length > 0) {
       const loadConfig = (await import('tailwindcss/loadConfig.js')).default;
-      let config: { content?: unknown };
+      let config: TailwindConfig;
       try {
-        config = loadConfig(packTwConfig) as { content?: unknown };
+        config = loadConfig(packTwConfig);
       } catch (err) {
-        throw new Error(`${path.basename(packTwConfig)} couldn't be loaded, and build.bundleUi needs @apackdev/ui's files added to its \`content\`: ${errorMessage(err)}`);
+        throw new Error(
+          `${path.basename(packTwConfig)} couldn't be loaded, and build.bundleUi needs @apackdev/ui's files added to its \`content\`: ${errorMessage(err)}`,
+        );
       }
-      const content = Array.isArray(config.content) ? { files: config.content } : config.content as { files?: unknown } | undefined;
+      const content = Array.isArray(config.content) ? { files: config.content } : (config.content as { files?: unknown } | undefined);
       if (!content || !Array.isArray(content.files)) {
         throw new Error(
           `${path.basename(packTwConfig)} must set \`content\` to an array of globs or to { files: [...] }, so that build.bundleUi can add @apackdev/ui's files to it; got ${JSON.stringify(config.content)}`,
         );
       }
       // The pack's own presets stay first, so it can still override the theme it inherits
-      const presets = Array.isArray((config as { presets?: unknown[] }).presets) ? (config as { presets: unknown[] }).presets : [];
+      const presets = Array.isArray(config.presets) ? config.presets : [];
       twConfig = {
         ...config,
         content: { ...content, files: [...content.files, ...uiContent] },
@@ -559,7 +610,7 @@ async function bundleFrontend(options: BundleFEOptions): Promise<{ success: bool
   const vite = await import('vite');
   const vue = (await import('@vitejs/plugin-vue')).default;
 
-  let postcssPlugins: any[];
+  let postcssPlugins: PostcssPlugin[];
   try {
     postcssPlugins = await tailwindPostcssPlugins(packDir, compilation);
   } catch (err) {
@@ -573,23 +624,28 @@ async function bundleFrontend(options: BundleFEOptions): Promise<{ success: bool
   // Workers compile in separate Rollup builds. The final report must retain their inputs too.
   const observedFiles = new Set<string>();
   const inputPlugins = () => [
-    ...((recordReads || options.onInputs) ? [inputReportPlugin(options, directories, vite.version, observedFiles)] : []),
+    ...(recordReads || options.onInputs ? [inputReportPlugin(options, directories, vite.version, observedFiles)] : []),
     ...(options.onInputs ? [globWatchPlugin(packDir, directories)] : []),
   ];
-  if (options.onInputs) postcssPlugins.push({
-    postcssPlugin: 'apack-watch-inputs',
-    OnceExit(_root: unknown, { result }: { result: { opts: { from?: string }; messages: Record<string, unknown>[] } }) {
-      for (const message of result.messages) {
-        if (message.type === 'dir-dependency' && typeof message.dir === 'string') {
-          directories.add(path.resolve(path.dirname(result.opts.from ?? entryFile), message.dir));
+  if (options.onInputs)
+    postcssPlugins.push({
+      postcssPlugin: 'apack-watch-inputs',
+      OnceExit(_root: unknown, { result }: { result: { opts: { from?: string }; messages: Record<string, unknown>[] } }) {
+        for (const message of result.messages) {
+          if (message.type === 'dir-dependency' && typeof message.dir === 'string') {
+            directories.add(path.resolve(path.dirname(result.opts.from ?? entryFile), message.dir));
+          }
         }
-      }
-    },
-  });
+      },
+    });
   const tailwindInjectPlugin: VitePlugin = {
     name: 'tailwind-inject',
-    resolveId(id) { if (id === 'virtual:tailwind-utils.css') return '\0virtual:tailwind-utils.css'; },
-    load(id) { if (id === '\0virtual:tailwind-utils.css') return '@tailwind utilities;'; },
+    resolveId(id) {
+      if (id === 'virtual:tailwind-utils.css') return '\0virtual:tailwind-utils.css';
+    },
+    load(id) {
+      if (id === '\0virtual:tailwind-utils.css') return '@tailwind utilities;';
+    },
     transform(code, id) {
       if (id === entryFile || id === entryPoint || id === path.resolve(packDir, entryPoint)) {
         return `import 'virtual:tailwind-utils.css';\n${code}`;
@@ -624,29 +680,33 @@ async function bundleFrontend(options: BundleFEOptions): Promise<{ success: bool
         ...(opaque.length > 0 ? [opaqueVendorPlugin(opaque)] : []),
         vue(),
         ...inputPlugins(),
-        ...(compilation || options.recordOutput ? [{
-          name: 'captured-public-files',
-          generateBundle() {
-            // Vite has copied public files before generation; owned inputs are read-only.
-            const publicFiles = publicDir ?? path.join(packDir, 'public');
-            const capturePublic = (directory: string) => {
-              if (!fs.existsSync(directory)) return;
-              for (const name of fs.readdirSync(directory)) {
-                const file = path.join(directory, name);
-                if (fs.statSync(file).isDirectory()) capturePublic(file);
-                else {
-                  const target = path.join(outputDir, path.relative(publicFiles, file));
-                  options.recordOutput?.(target, fs.readFileSync(file));
-                  if (compilation) {
-                    const stat = compilation.readMetadata('stat', compilation.sourcePath(file), []) as fs.Stats;
-                    fs.chmodSync(target, stat.mode);
-                  }
-                }
-              }
-            };
-            capturePublic(publicFiles);
-          },
-        }] : []),
+        ...(compilation || options.recordOutput
+          ? [
+              {
+                name: 'captured-public-files',
+                generateBundle() {
+                  // Vite has copied public files before generation; owned inputs are read-only.
+                  const publicFiles = publicDir ?? path.join(packDir, 'public');
+                  const capturePublic = (directory: string) => {
+                    if (!fs.existsSync(directory)) return;
+                    for (const name of fs.readdirSync(directory)) {
+                      const file = path.join(directory, name);
+                      if (fs.statSync(file).isDirectory()) capturePublic(file);
+                      else {
+                        const target = path.join(outputDir, path.relative(publicFiles, file));
+                        options.recordOutput?.(target, fs.readFileSync(file));
+                        if (compilation) {
+                          const stat = compilation.readMetadata('stat', compilation.sourcePath(file), []) as fs.Stats;
+                          fs.chmodSync(target, stat.mode);
+                        }
+                      }
+                    }
+                  };
+                  capturePublic(publicFiles);
+                },
+              },
+            ]
+          : []),
       ],
       worker: { plugins: inputPlugins },
       css: {
@@ -689,8 +749,8 @@ async function bundleFrontend(options: BundleFEOptions): Promise<{ success: bool
     });
     for (const output of Array.isArray(built) ? built : [built]) {
       if (!('output' in output)) throw new Error('Frontend build did not return its written output');
-      for (const file of output.output) options.recordOutput?.(path.join(outputDir, file.fileName),
-        file.type === 'chunk' ? file.code : file.source);
+      for (const file of output.output)
+        options.recordOutput?.(path.join(outputDir, file.fileName), file.type === 'chunk' ? file.code : file.source);
     }
     return { success: true };
   } catch (err) {

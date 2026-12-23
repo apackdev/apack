@@ -6,9 +6,9 @@
  * and handle management to compiled actions via `services.codex`.
  */
 
-import { CodexAppServer } from './app-server.ts'
-import { claimTurn, hasTurn, holdsTurn, storeHandle, getHandle, releaseTurn, endTurn, forgetAllTurns } from './handle-store.ts'
-import * as codexSessions from './sessions.ts'
+import { CodexAppServer } from './app-server.ts';
+import { claimTurn, hasTurn, holdsTurn, storeHandle, getHandle, releaseTurn, endTurn, forgetAllTurns } from './handle-store.ts';
+import * as codexSessions from './sessions.ts';
 import type {
   ServerStatus,
   ThreadRunning,
@@ -24,12 +24,26 @@ import type {
   ConsumerHandlers,
   CodexTurnHandle,
   ListMcpServersParams,
-} from './types.ts'
+} from './types.ts';
 
-export type { ServerStatus, ThreadRunning, ThreadStartParams, ThreadReadParams, ThreadForkParams, ThreadRollbackParams, ThreadListParams, ConfigReadParams, ConfigValueWriteParams, TurnStartParams, ApprovalDecision, ConsumerHandlers, CodexTurnHandle }
-export { claimTurn, hasTurn, holdsTurn, storeHandle, getHandle, releaseTurn, endTurn }
+export type {
+  ServerStatus,
+  ThreadRunning,
+  ThreadStartParams,
+  ThreadReadParams,
+  ThreadForkParams,
+  ThreadRollbackParams,
+  ThreadListParams,
+  ConfigReadParams,
+  ConfigValueWriteParams,
+  TurnStartParams,
+  ApprovalDecision,
+  ConsumerHandlers,
+  CodexTurnHandle,
+};
+export { claimTurn, hasTurn, holdsTurn, storeHandle, getHandle, releaseTurn, endTurn };
 
-const server = new CodexAppServer()
+const server = new CodexAppServer();
 
 /**
  * Stops the app server and with it every turn running in it: for the pack's backend stopping. The server is a
@@ -37,16 +51,20 @@ const server = new CodexAppServer()
  * otherwise leave it running with nobody to talk to it, and start another beside it.
  */
 export function stopCodex(): void {
-  forgetAllTurns()
+  forgetAllTurns();
   // Its exit is not waited for: whoever stops the pack does not wait, and the server ends on its input closing
-  void server.stop().catch(() => { /* already gone */ })
+  void server.stop().catch(() => {
+    /* already gone */
+  });
 }
 
 export const codexService = {
   // Lifecycle
   start: () => server.start(),
   stop: () => server.stop(),
-  get status(): ServerStatus { return server.status },
+  get status(): ServerStatus {
+    return server.status;
+  },
 
   // Thread management
   startThread: (params: ThreadStartParams) => server.startThread(params),
@@ -89,4 +107,4 @@ export const codexService = {
   // Session listing (reads ~/.codex/sessions/ JSONL files)
   listAllSessions: codexSessions.listAll,
   viewSessionByFile: codexSessions.viewByFile,
-}
+};

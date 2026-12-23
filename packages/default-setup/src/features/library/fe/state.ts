@@ -17,6 +17,7 @@ import type { EARS } from '#generated/ears.ts';
 import { state, type PackNet } from '#generated/state.ts';
 import type { DocumentDTO, DocumentItem, FolderContents, LibraryIndex, LibraryItem } from '#generated/types.ts';
 import type { ContentSection, OutgoingLibraryEvents } from '#features/library/be/types.ts';
+import { pathOnDisk } from './utils/naming.ts';
 import type { Contract, LibraryContext, LibraryInboxEvent } from './contract.ts';
 import { tagStorage } from './services/tagStorage.ts';
 
@@ -53,9 +54,7 @@ function parseSymlinkId(itemId: string): { rootId: string; relPath: string } | n
   if (!itemId.startsWith('symlink:')) return null;
   const rest = itemId.slice('symlink:'.length);
   const slashIdx = rest.indexOf('/');
-  return slashIdx === -1
-    ? { rootId: rest, relPath: '' }
-    : { rootId: rest.slice(0, slashIdx), relPath: rest.slice(slashIdx + 1) };
+  return slashIdx === -1 ? { rootId: rest, relPath: '' } : { rootId: rest.slice(0, slashIdx), relPath: rest.slice(slashIdx + 1) };
 }
 
 function findItemById(
@@ -63,10 +62,10 @@ function findItemById(
   expandedFolderChildren: Read<Record<EARS.EntityId, LibraryItem[]>>,
   itemId: string,
 ): Read<LibraryItem> | undefined {
-  const top = items.find(i => i.id === itemId);
+  const top = items.find((i) => i.id === itemId);
   if (top) return top;
   for (const children of Object.values(expandedFolderChildren)) {
-    const found = children.find(i => i.id === itemId);
+    const found = children.find((i) => i.id === itemId);
     if (found) return found;
   }
   return undefined;
@@ -74,7 +73,7 @@ function findItemById(
 
 /** The folders this window shows: the one open, and each one expanded in the tree */
 function shownFolders(data: Read<LibraryData>): (EARS.EntityId | null)[] {
-  return [data.currentFolderId, ...data.expandedFolderIds.filter(each => each !== data.currentFolderId)];
+  return [data.currentFolderId, ...data.expandedFolderIds.filter((each) => each !== data.currentFolderId)];
 }
 
 /**
@@ -87,9 +86,10 @@ function selectionAfter(
   newItemId: EARS.EntityId | null | undefined,
   currentSelected: readonly EARS.EntityId[],
 ): Pick<LibraryContext, 'selectedItems' | 'selectedDocument'> {
-  const selectedItems = newItemId && findItemById(items, expandedFolderChildren, newItemId)
-    ? [newItemId]
-    : currentSelected.filter(each => findItemById(items, expandedFolderChildren, each));
+  const selectedItems =
+    newItemId && findItemById(items, expandedFolderChildren, newItemId)
+      ? [newItemId]
+      : currentSelected.filter((each) => findItemById(items, expandedFolderChildren, each));
   const only = selectedItems.length === 1 ? findItemById(items, expandedFolderChildren, selectedItems[0]) : undefined;
   return { selectedItems, selectedDocument: only?.type === 'document' ? documentItemToDTO(only) : null };
 }
@@ -107,18 +107,16 @@ function folderShown(context: Read<LibraryData>, data: Read<FolderContents>): Pa
   if (folderId && context.expandedFolderIds.includes(folderId)) {
     expandedFolderChildren = { ...expandedFolderChildren, [folderId]: items };
     shown.expandedFolderChildren = expandedFolderChildren;
-    shown.loadingFolderIds = context.loadingFolderIds.filter(each => each !== folderId);
+    shown.loadingFolderIds = context.loadingFolderIds.filter((each) => each !== folderId);
   }
   if (folderId !== context.currentFolderId) return shown;
 
-  const documents = items
-    .filter((item): item is DocumentItem => item.type === 'document')
-    .map(documentItemToDTO);
+  const documents = items.filter((item): item is DocumentItem => item.type === 'document').map(documentItemToDTO);
   tagStorage.updateTagsFromDocuments(documents);
 
   const isBroken = data.isBroken ?? false;
   const lastKnownPath = data.lastKnownPath ?? null;
-  const hasSymlinkedItems = items.some(item => item.isSymlinked);
+  const hasSymlinkedItems = items.some((item) => item.isSymlinked);
   const isInSymlinkContext = isBroken || hasSymlinkedItems || (folderId?.startsWith('symlink:') ?? false);
 
   let currentSymlinkRootId: string | null = null;
@@ -129,9 +127,9 @@ function folderShown(context: Read<LibraryData>, data: Read<FolderContents>): Pa
 
   let symlinkBasePath: string | null = null;
   if (isInSymlinkContext && items.length > 0) {
-    const symlinkItem = items.find(item => item.isSymlinked);
+    const symlinkItem = items.find((item) => item.isSymlinked);
     if (symlinkItem) {
-      const fullPath = symlinkItem.type === 'folder' ? symlinkItem.symlinkPath : symlinkItem.filePath;
+      const fullPath = pathOnDisk(symlinkItem);
       if (fullPath && symlinkItem.name) {
         const parsed = parseSymlinkId(symlinkItem.id);
         if (parsed) {
@@ -163,7 +161,7 @@ function folderShown(context: Read<LibraryData>, data: Read<FolderContents>): Pa
 
 /** The symlinked folders among a folder's contents: whether each still reaches its folder on disk no view can see, so it is asked */
 const symlinksIn = (data: Read<FolderContents>): EARS.EntityId[] =>
-  (data.items || []).filter(item => item.type === 'folder' && item.isSymlink).map(item => item.id);
+  (data.items || []).filter((item) => item.type === 'folder' && item.isSymlink).map((item) => item.id);
 
 /** The key a fetch of a folder on disk is made under: its folder */
 const contentsKey = (folderId: EARS.EntityId | null): string => `${folderId}`;
@@ -208,7 +206,15 @@ export type LibraryEvents =
 
 type LibraryData = Omit<
   LibraryContext,
-  'editingDocument' | 'editingDocumentId' | 'editingItem' | 'itemToEdit' | 'newItemId' | 'editingIndexId' | 'editingIndex' | 'testingIndexId' | 'testingIndex'
+  | 'editingDocument'
+  | 'editingDocumentId'
+  | 'editingItem'
+  | 'itemToEdit'
+  | 'newItemId'
+  | 'editingIndexId'
+  | 'editingIndex'
+  | 'testingIndexId'
+  | 'testingIndex'
 > & {
   editingDocument: DocumentDTO | undefined;
   editingDocumentId: EARS.EntityId | undefined;
@@ -359,7 +365,7 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
         const folderId = data.currentFolderId;
         if (!update.ok) {
           if (folderId && data.loadingFolderIds.includes(folderId)) {
-            return { data: { loadingFolderIds: data.loadingFolderIds.filter(each => each !== folderId) } };
+            return { data: { loadingFolderIds: data.loadingFolderIds.filter((each) => each !== folderId) } };
           }
           return;
         }
@@ -377,9 +383,7 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
         if (symlinks.length > 0) call('symlinks', { ids: symlinks });
         return {
           data: {
-            ...(data.diskFolderIds.includes(folderId)
-              ? { diskFolderIds: data.diskFolderIds.filter(each => each !== folderId) }
-              : {}),
+            ...(data.diskFolderIds.includes(folderId) ? { diskFolderIds: data.diskFolderIds.filter((each) => each !== folderId) } : {}),
             ...folderShown(data, folder.contents),
           },
         };
@@ -392,7 +396,7 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
         const folderId = key as EARS.EntityId;
         if (!update.ok) {
           if (data.loadingFolderIds.includes(folderId)) {
-            return { data: { loadingFolderIds: data.loadingFolderIds.filter(each => each !== folderId) } };
+            return { data: { loadingFolderIds: data.loadingFolderIds.filter((each) => each !== folderId) } };
           }
           return;
         }
@@ -415,9 +419,7 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
         if (symlinks.length > 0) call('symlinks', { ids: symlinks });
         return {
           data: {
-            ...(data.diskFolderIds.includes(folderId)
-              ? { diskFolderIds: data.diskFolderIds.filter(each => each !== folderId) }
-              : {}),
+            ...(data.diskFolderIds.includes(folderId) ? { diskFolderIds: data.diskFolderIds.filter((each) => each !== folderId) } : {}),
             ...folderShown(data, folder.contents),
           },
         };
@@ -439,7 +441,7 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
         if (!outcome.ok) {
           return {
             data: {
-              loadingFolderIds: data.loadingFolderIds.filter(eachId => eachId !== key),
+              loadingFolderIds: data.loadingFolderIds.filter((eachId) => eachId !== key),
               writeError: outcome.failure.message,
             },
           };
@@ -455,7 +457,7 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
         if (!outcome.ok) return { data: { writeError: outcome.failure.message } };
         const { ids, broken } = outcome.value;
         const mark = (items: readonly Read<LibraryItem>[]): LibraryItem[] =>
-          items.map(item =>
+          items.map((item) =>
             item.type === 'folder' && ids.includes(item.id)
               ? { ...(item as LibraryItem & { type: 'folder' }), isBroken: broken.includes(item.id) }
               : (item as LibraryItem),
@@ -621,7 +623,7 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
     SORT_BY: (event, { data }) => ({
       data: {
         sortBy: event.column,
-        sortDirection: data.sortBy === event.column && data.sortDirection === 'asc' ? 'desc' as const : 'asc' as const,
+        sortDirection: data.sortBy === event.column && data.sortDirection === 'asc' ? ('desc' as const) : ('asc' as const),
       },
     }),
     DELETE_SELECTED_ITEMS: (_event, { data, call }) => {
@@ -651,11 +653,11 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
       };
     },
     COLLAPSE_FOLDER: (event, { data }) => {
-      const expandedFolderIds = data.expandedFolderIds.filter(each => each !== event.folderId);
+      const expandedFolderIds = data.expandedFolderIds.filter((each) => each !== event.folderId);
       return {
         data: {
           expandedFolderIds,
-          loadingFolderIds: data.loadingFolderIds.filter(each => each !== event.folderId),
+          loadingFolderIds: data.loadingFolderIds.filter((each) => each !== event.folderId),
         },
       };
     },
@@ -778,8 +780,8 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
           if (data.editingDocument) {
             const oldTags = data.editingDocument.tags || [];
             const newTags = event.tags || [];
-            const removed = oldTags.filter(tag => !newTags.includes(tag));
-            const added = newTags.filter(tag => !oldTags.includes(tag));
+            const removed = oldTags.filter((tag) => !newTags.includes(tag));
+            const added = newTags.filter((tag) => !oldTags.includes(tag));
             if (removed.length) tagStorage.removeTags(removed);
             if (added.length) tagStorage.addTags(added);
 

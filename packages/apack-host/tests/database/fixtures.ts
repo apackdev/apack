@@ -33,21 +33,35 @@ function writeJSON(file: string, value: unknown): void {
  * given. Every pack is installed, so they are all written the same way: one manifest per pack under
  * `packs/<id>/`, which is the data dir's one account of itself.
  */
-export function dataDirWithPacks({ external = [] as Array<{ id: string; entities: Record<string, string>; enabled?: boolean }> } = {}): string {
+export function dataDirWithPacks({
+  external = [] as Array<{ id: string; entities: Record<string, string>; enabled?: boolean }>,
+} = {}): string {
   const dir = tempDir('host-database-');
   writeInstalledPackFixture(path.join(_appDirOf(dir), 'packs', 'core'), {
-    id: 'core', name: 'Core', version: '1.0.0',
+    id: 'core',
+    name: 'Core',
+    version: '1.0.0',
     data: { entities: { Note: {}, Trace: {} }, relations: { mentions: {} }, roles: ['pinned'] },
   });
   for (const pack of external) {
     writeInstalledPackFixture(path.join(_appDirOf(dir), 'packs', pack.id), {
-      id: pack.id, name: pack.id, version: '1.0.0', data: { entities: Object.fromEntries(Object.keys(pack.entities).map(name => [name, {}])) },
+      id: pack.id,
+      name: pack.id,
+      version: '1.0.0',
+      data: { entities: Object.fromEntries(Object.keys(pack.entities).map((name) => [name, {}])) },
     });
   }
   const listed = external.filter((pack) => pack.enabled !== undefined);
   if (listed.length > 0) {
     writeJSON(path.join(_appDirOf(dir), 'installed-packs.json'), {
-      packs: listed.map((pack) => ({ id: pack.id, name: pack.id, version: '1.0.0', dir: path.join(_appDirOf(dir), 'packs', pack.id), enabled: pack.enabled, installedAt: '' })),
+      packs: listed.map((pack) => ({
+        id: pack.id,
+        name: pack.id,
+        version: '1.0.0',
+        dir: path.join(_appDirOf(dir), 'packs', pack.id),
+        enabled: pack.enabled,
+        installedAt: '',
+      })),
     });
   }
   return dir;
@@ -84,7 +98,11 @@ export function schemaWith(schema: DatabaseSchema, types: readonly string[]): Da
 export function openWithTypes(dir: string, types: readonly string[]) {
   return openDatabaseStore({
     path: dir,
-    schema: { getRegisteredEntityTypes: () => new Set(types), getRegisteredRelationKinds: () => new Set(), getRegisteredRoles: () => new Set() },
+    schema: {
+      getRegisteredEntityTypes: () => new Set(types),
+      getRegisteredRelationKinds: () => new Set(),
+      getRegisteredRoles: () => new Set(),
+    },
   });
 }
 

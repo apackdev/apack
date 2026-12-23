@@ -48,15 +48,23 @@ export function createCompilerModuleLoader(compilation: CompilationInputs) {
     });
     const ownedHooks: Parameters<typeof registerHooks>[0] = {
       resolve(specifier, context, next) {
-        if (isBuiltin(specifier) || (!context.parentURL?.startsWith(root) && !specifier.startsWith(root)
-          && !scoped(context.parentURL) && !scoped(specifier))) return next(specifier, context);
+        if (
+          isBuiltin(specifier)
+          || (!context.parentURL?.startsWith(root) && !specifier.startsWith(root) && !scoped(context.parentURL) && !scoped(specifier))
+        )
+          return next(specifier, context);
         return withoutCompilerFileReads(() => {
-          if (!path.isAbsolute(specifier) && /^[a-z][\w+.-]*:/i.test(specifier) && !specifier.startsWith('file:')) return next(specifier, context);
+          if (!path.isAbsolute(specifier) && /^[a-z][\w+.-]*:/i.test(specifier) && !specifier.startsWith('file:'))
+            return next(specifier, context);
           const require = Array.from(context.conditions).includes('require');
           // tsx carries its CommonJS scope in a path suffix; it is not part of the filename.
-          const commonjsScope = require && new URLSearchParams(splitCompilerModulePath(specifier)[1].slice(1)).get('namespace') === namespace;
-          const url = specifier.startsWith('file:') ? new URL(specifier)
-            : path.isAbsolute(specifier) && (!require || commonjsScope) ? new URL(specifier, context.parentURL) : undefined;
+          const commonjsScope =
+            require && new URLSearchParams(splitCompilerModulePath(specifier)[1].slice(1)).get('namespace') === namespace;
+          const url = specifier.startsWith('file:')
+            ? new URL(specifier)
+            : path.isAbsolute(specifier) && (!require || commonjsScope)
+              ? new URL(specifier, context.parentURL)
+              : undefined;
           const target = url ? fileURLToPath(url) : specifier;
           const source = path.isAbsolute(target) ? compilation.sourcePath(target) : target;
           const parent = context.parentURL?.startsWith('file:') ? fileURLToPath(context.parentURL) : source;
@@ -77,7 +85,11 @@ export function createCompilerModuleLoader(compilation: CompilationInputs) {
           logical.hash = url?.hash ?? (specifier.startsWith('.') ? new URL(specifier, context.parentURL).hash : owned.hash);
           // Keep raw query spelling and terminate tsx's namespace before any fragment.
           const marker = `tsx-namespace=${namespace}`;
-          const query = owned.search.slice(1).split('&').filter(field => field !== marker).join('&');
+          const query = owned.search
+            .slice(1)
+            .split('&')
+            .filter((field) => field !== marker)
+            .join('&');
           logical.search = `?${marker}${query || logical.hash ? `&${query}` : ''}`;
           return { ...result, url: logical.href };
         });
@@ -91,7 +103,9 @@ export function createCompilerModuleLoader(compilation: CompilationInputs) {
     };
     const [esm, cjs] = await withoutCompilerFileReads(() => Promise.all([import('tsx/esm/api'), import('tsx/cjs/api')]));
     const tsconfig = writeCompilerModuleConfiguration(compilation.configuration ?? compilation.declarationConfiguration, tree);
-    const importCompilerSource = createRequire(import.meta.url)(path.join(cliPackageDirectory(), 'bin/compiler-import.cjs')) as (url: string) => Promise<Record<string, unknown>>;
+    const importCompilerSource = createRequire(import.meta.url)(path.join(cliPackageDirectory(), 'bin/compiler-import.cjs')) as (
+      url: string,
+    ) => Promise<Record<string, unknown>>;
     await using stack = new AsyncDisposableStack();
     const commonjs = cjs.register({ namespace });
     stack.defer(() => commonjs.unregister());
@@ -127,12 +141,14 @@ export function createCompilerModuleLoader(compilation: CompilationInputs) {
       const extension = path.extname(file);
       const packageFile = findPackageJSON(pathToFileURL(owned));
       const metadata = packageFile && compilation.readFile(compilation.sourcePath(packageFile));
-      const cjs = extension === '.cjs' || extension === '.cts'
+      const cjs =
+        extension === '.cjs'
+        || extension === '.cts'
         || (!['.mjs', '.mts'].includes(extension) && (!metadata || JSON.parse(metadata.toString('utf8')).type !== 'module'));
       if (cjs) {
         // Avoid ESM loaders rewriting CommonJS response URLs back to shared source cache keys.
         const value = commonjs.require(owned, import.meta.url) as unknown;
-        const exports = value && (typeof value === 'object' || typeof value === 'function') ? value as Record<string, unknown> : {};
+        const exports = value && (typeof value === 'object' || typeof value === 'function') ? (value as Record<string, unknown>) : {};
         return { ...exports, default: exports.__esModule ? exports.default : value };
       }
       // Enter through the checked native resolver; tsx's scoped import protocol bypasses it.

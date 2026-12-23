@@ -7,6 +7,10 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
+import type { AgentThreadData } from '#features/threads/be/types.ts';
+import type { CommandParams } from '../_helpers/slash-command.ts';
+import type { ToolActivityBlockProps } from './_helpers/tool-activity-types.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Recap',
@@ -19,10 +23,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
+export async function action(params: CommandParams, services: Services) {
   const { threadId } = params;
 
   if (!threadId) {
@@ -36,28 +37,25 @@ export async function action(
   });
 
   try {
-    const recapText = await generateRecap(services, threadId as EntityId);
-    services.chat.updateMessageState(progressMsgId as any, { text: recapText });
+    const recapText = await generateRecap(services, threadId);
+    services.chat.updateMessageState(progressMsgId, { text: recapText });
     return { success: true, command: 'cc-recap', text: recapText };
-  } catch (error: any) {
-    const errText = `cc-recap failed: ${error?.message || 'Unknown error'}`;
-    services.chat.updateMessageState(progressMsgId as any, { text: errText });
+  } catch (error) {
+    const errText = `cc-recap failed: ${messageOf(error)}`;
+    services.chat.updateMessageState(progressMsgId, { text: errText });
     return { success: false, command: 'cc-recap', text: errText };
   }
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
-function serializeMessages(messages: any[]): string {
+function serializeMessages(messages: NonNullable<AgentThreadData['messages']>): string {
   const lines: string[] = [];
 
   for (const msg of messages) {
     if (msg.compacted || msg.status === 'cancelled') continue;
 
-    const role = msg.sender === 'user' ? 'User'
-      : msg.sender === 'assistant' ? 'Assistant'
-      : msg.sender === 'marker' ? 'Marker'
-      : 'System';
+    const role = msg.sender === 'user' ? 'User' : msg.sender === 'assistant' ? 'Assistant' : msg.sender === 'marker' ? 'Marker' : 'System';
 
     // Command messages
     if (msg.isCommand && msg.command) {
@@ -69,10 +67,9 @@ function serializeMessages(messages: any[]): string {
     // Tool activity blocks
     if (msg.blocks?.length) {
       for (const block of msg.blocks) {
-        if (block.type === 'tool-activity' && block.props?.entries?.length) {
-          const tools = block.props.entries
-            .map((e: any) => `  - ${e.tool}: ${e.summary} (${e.status})`)
-            .join('\n');
+        const { entries } = (block.type === 'tool-activity' ? (block.props ?? {}) : {}) as Partial<ToolActivityBlockProps>;
+        if (entries?.length) {
+          const tools = entries.map((e) => `  - ${e.tool}: ${e.summary} (${e.status})`).join('\n');
           lines.push(`[Tools]\n${tools}`);
         }
       }
@@ -82,10 +79,7 @@ function serializeMessages(messages: any[]): string {
   return lines.join('\n\n');
 }
 
-async function generateRecap(
-  services: Services,
-  threadId: EntityId,
-): Promise<string> {
+async function generateRecap(services: Services, threadId: EntityId): Promise<string> {
   const threadData = services.repository.chatQueries.threadData(threadId);
   const messages = threadData?.messages ?? [];
 
@@ -110,7 +104,9 @@ async function generateRecap(
   });
 
   // Drain events
-  for await (const _ev of handle.events) { /* no-op */ }
+  for await (const _ev of handle.events) {
+    /* no-op */
+  }
 
   const result = await handle.result;
   return result.text || '(empty recap)';

@@ -5,14 +5,7 @@ import * as fs from 'fs';
 import { randomUUID } from 'crypto';
 import { AppModule } from '../../AppModule.ts';
 import { MainModuleScope } from '../../MainModuleScope.ts';
-import {
-  API_CONFIG,
-  API_EVENTS,
-  API_PORT_CHANNELS,
-  getApiPaths,
-  getEnvironment,
-  getUtilityExecArgv,
-} from './config.ts';
+import { API_CONFIG, API_EVENTS, API_PORT_CHANNELS, getApiPaths, getEnvironment, getUtilityExecArgv } from './config.ts';
 import { ProcessManager, broadcastEvent } from './process-manager.ts';
 import { PortBroker } from './port-broker.ts';
 import { logInfo, logError, logWarn, getLogger, logStartupBanner } from './logger.ts';
@@ -85,7 +78,9 @@ export class ApiServer implements AppModule {
     }
 
     // Direct MessagePort handoff between app windows and the API UtilityProcess
-    ipcMain.on(API_PORT_CHANNELS.REQUEST, (event) => { this.portBroker.handleRequest(event); });
+    ipcMain.on(API_PORT_CHANNELS.REQUEST, (event) => {
+      this.portBroker.handleRequest(event);
+    });
 
     // Let renderer query current API status on startup (avoids IPC race condition)
     ipcMain.handle('api:get-status', () => ({
@@ -119,11 +114,11 @@ export class ApiServer implements AppModule {
       powerMonitor.on('resume', () => this.processManager.setPowerState('active'));
       return this.startApiServer();
     });
-    
+
     // The quit waits for the API to have gone, and then finishes whatever the wait ended in. Nothing asks for a
     // quit twice — not a harness, not the OS — so one cancelled for good leaves the app up and idle. An API that
     // outlived it is ended by the next launch, which kills an orphaned one before starting its own.
-    app.on('before-quit', event => {
+    app.on('before-quit', (event) => {
       if (this.shutdownComplete) return;
       event.preventDefault();
       this.isShuttingDown = true;
@@ -132,13 +127,14 @@ export class ApiServer implements AppModule {
       this.portBroker.onBackendStopped();
       const stopProcess = () => this.processManager.stop(API_CONFIG.SHUTDOWN_TIMEOUT);
       this.shutdown ??= (this.starting ? this.starting.catch(() => {}).then(stopProcess) : stopProcess())
-        .catch(error => { logError('[MAIN] API shutdown failed; quitting without it:', error); })
+        .catch((error) => {
+          logError('[MAIN] API shutdown failed; quitting without it:', error);
+        })
         .then(() => {
           this.shutdownComplete = true;
           app.quit();
         });
     });
-
   }
 
   private clearRestartTimer(): void {
@@ -159,7 +155,7 @@ export class ApiServer implements AppModule {
         // A launch after the last one settled starts a new startup; a restart after a crash continues the current one
         if (!this.serverReadyResolve) this.serverReady = this.createReadyPromise();
         logInfo('[MAIN] Starting API server...');
-        broadcastEvent(API_EVENTS.STARTING);
+        broadcastEvent({ type: API_EVENTS.STARTING });
 
         const paths = getApiPaths();
         await this.cleanupOrphanedApiChildren(paths.apiPath);
@@ -222,7 +218,7 @@ export class ApiServer implements AppModule {
     if (!fs.existsSync(apiPath)) {
       const error = `API path does not exist: ${apiPath}`;
       logError(`[MAIN] ${error}`);
-      broadcastEvent(API_EVENTS.ERROR, { error });
+      broadcastEvent({ type: API_EVENTS.ERROR, error });
       this.serverReadyReject?.(new Error(error));
       return;
     }
@@ -232,7 +228,7 @@ export class ApiServer implements AppModule {
     if (!fs.existsSync(serverPath)) {
       const error = `Server file does not exist: ${serverPath}`;
       logError(`[MAIN] ${error}`);
-      broadcastEvent(API_EVENTS.ERROR, { error });
+      broadcastEvent({ type: API_EVENTS.ERROR, error });
       this.serverReadyReject?.(new Error(error));
       return;
     }
@@ -271,8 +267,8 @@ export class ApiServer implements AppModule {
     if (activeProcess) this.portBroker.onBackendReady(activeProcess);
     const reloaded = this.announceReload;
     this.announceReload = false;
-    broadcastEvent(API_EVENTS.STARTED, { startupId: this.startupId, ...(reloaded && { reloaded: true }) });
-    
+    broadcastEvent({ type: API_EVENTS.STARTED, startupId: this.startupId, ...(reloaded && { reloaded: true }) });
+
     if (this.serverReadyResolve) {
       this.serverReadyResolve();
       this.serverReadyResolve = undefined;
@@ -290,7 +286,7 @@ export class ApiServer implements AppModule {
     if (errors.length > 0) {
       this.lastError = {
         message: errors[0].message,
-        stack: errors.map(e => e.stack || e.message).join('\n\n'),
+        stack: errors.map((e) => e.stack || e.message).join('\n\n'),
       };
     } else if (stderr) {
       this.lastError = { message: stderr };
@@ -298,7 +294,7 @@ export class ApiServer implements AppModule {
       this.lastError = { message: `Backend process exited unexpectedly (code ${code})` };
     }
     const willRestart = !this.isShuttingDown && this.restartAttempts < API_CONFIG.MAX_RESTART_ATTEMPTS;
-    broadcastEvent(API_EVENTS.STOPPED, { error: this.lastError, restarting: willRestart });
+    broadcastEvent({ type: API_EVENTS.STOPPED, error: this.lastError, restarting: willRestart });
 
     // Reset state
     this.actualSocket = undefined;
@@ -307,7 +303,8 @@ export class ApiServer implements AppModule {
     if (willRestart) {
       this.restartAttempts++;
       logWarn(`[MAIN] Restarting API server (attempt ${this.restartAttempts}/${API_CONFIG.MAX_RESTART_ATTEMPTS})...`);
-      broadcastEvent(API_EVENTS.RESTARTING, {
+      broadcastEvent({
+        type: API_EVENTS.RESTARTING,
         attempt: this.restartAttempts,
         maxAttempts: API_CONFIG.MAX_RESTART_ATTEMPTS,
         startupId: this.startupId,
@@ -322,7 +319,7 @@ export class ApiServer implements AppModule {
       // What the API said as it exited is what the user is shown: an unreadable database names its fix there
       const failure = this.lastError.message;
       logError(`[MAIN] Max restart attempts reached: ${failure}`);
-      broadcastEvent(API_EVENTS.ERROR, { error: failure });
+      broadcastEvent({ type: API_EVENTS.ERROR, error: failure });
       this.serverReadyReject?.(new Error(failure));
       this.serverReadyResolve = undefined;
       this.serverReadyReject = undefined;
@@ -335,7 +332,7 @@ export class ApiServer implements AppModule {
     // Avoid broadcasting terminal `api:error` while automatic restarts can still recover; `handleProcessExit`
     // drives recovery or broadcasts terminal `api:error` once restart attempts are exhausted.
     if (!this.isShuttingDown && this.restartAttempts >= API_CONFIG.MAX_RESTART_ATTEMPTS) {
-      broadcastEvent(API_EVENTS.ERROR, { error: error.message });
+      broadcastEvent({ type: API_EVENTS.ERROR, error: error.message });
     }
   }
 

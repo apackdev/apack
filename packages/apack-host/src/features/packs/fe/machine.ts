@@ -24,7 +24,8 @@ export interface PacksContext {
   error: string | null;
 }
 
-type PacksEvent = OutgoingPacksEvents
+type PacksEvent =
+  | OutgoingPacksEvents
   | { type: 'CLIENT_CONNECTED' }
   | { type: 'UI.INSTALL'; packSlug: string; sourceKind?: string }
   | { type: 'UI.REVIEW_INSTALL'; request: PackInstallRequest }
@@ -134,9 +135,7 @@ const packsState = hostState<PacksShape, PacksEvent>()({
     }),
     PACK_ENABLED_CHANGED: (event, { data }) => ({
       data: {
-        packs: data.packs.map(p =>
-          p.id === event.packId ? { ...p, enabled: event.enabled } : p,
-        ),
+        packs: data.packs.map((p) => (p.id === event.packId ? { ...p, enabled: event.enabled } : p)),
       },
     }),
     // The application actor owns pack frontend loading — it loads the packs it hasn't yet, this one
@@ -162,7 +161,12 @@ const packsState = hostState<PacksShape, PacksEvent>()({
       const request = data.reviewingInstall;
       if (!request) return;
       if (snapshot.pending.install || snapshot.pending.replace || snapshot.pending.restore) {
-        return { data: { reviewingInstall: null, error: `${request.packSlug} was not installed: another pack is being installed. Open the link again once it is done.` } };
+        return {
+          data: {
+            reviewingInstall: null,
+            error: `${request.packSlug} was not installed: another pack is being installed. Open the link again once it is done.`,
+          },
+        };
       }
       call('install', request);
       return { data: { reviewingInstall: null, installing: request.packSlug, error: null } };

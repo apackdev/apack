@@ -3,19 +3,12 @@
     <!-- Table Container -->
     <div class="flex-1 overflow-auto custom-scrollbar">
       <!-- State displays -->
-      <ResultStates 
-        v-if="currentState !== 'data'"
-        :state="currentState"
-        :error="database.data.error"
-      />
+      <ResultStates v-if="currentState !== 'data'" :state="currentState" :error="database.data.error" />
 
       <!-- Data displays -->
       <template v-else>
         <!-- Array of Primitives -->
-        <PrimitivesTable 
-          v-if="isArrayOfPrimitives && resultCount > 0"
-          :values="primitives"
-        />
+        <PrimitivesTable v-if="isArrayOfPrimitives && resultCount > 0" :values="primitives" />
 
         <!-- Array of Objects -->
         <ObjectsTable
@@ -26,22 +19,13 @@
         />
 
         <!-- A query's explain(): its plan's stages -->
-        <ExplainDisplay
-          v-else-if="isExplanation(queryResult)"
-          :explanation="queryResult"
-        />
+        <ExplainDisplay v-else-if="isExplanation(queryResult)" :explanation="queryResult" />
 
         <!-- Single Object -->
-        <JsonDisplay
-          v-else-if="resultType === 'object'"
-          :data="queryResult"
-        />
+        <JsonDisplay v-else-if="resultType === 'object'" :data="queryResult" />
 
         <!-- Primitive Value -->
-        <PrimitiveDisplay
-          v-else
-          :value="queryResult"
-        />
+        <PrimitiveDisplay v-else :value="queryResult" />
       </template>
     </div>
 
@@ -68,7 +52,7 @@ import JsonDisplay from './components/JsonDisplay.vue';
 import ExplainDisplay from './components/ExplainDisplay.vue';
 import { isExplanation } from './composables/explanation.ts';
 import PrimitiveDisplay from './components/PrimitiveDisplay.vue';
-import { isRunningCode } from '../../state.ts'
+import { isRunningCode } from '../../state.ts';
 
 // State Management
 const { state: database, send } = useState('database');
@@ -76,13 +60,7 @@ const queryResult = computed(() => database.value.data.queryResult);
 const isLoading = computed(() => isRunningCode(database.value.pending));
 
 // Result Analysis
-const { 
-  resultType, 
-  isArrayOfPrimitives, 
-  resultCount, 
-  tableHeaders, 
-  tableData 
-} = useResultAnalysis(queryResult);
+const { resultType, isArrayOfPrimitives, resultCount, tableHeaders, tableData } = useResultAnalysis(queryResult);
 
 // Computed Properties
 const primitives = computed((): unknown[] => (Array.isArray(queryResult.value) ? queryResult.value : []));
@@ -138,9 +116,9 @@ function handleDeleteEntity(entityId: string) {
   .custom-scrollbar::-webkit-scrollbar-track {
     background-color: transparent;
   }
-  
+
   .custom-scrollbar::-webkit-scrollbar-corner {
     background-color: transparent;
   }
 }
-</style> 
+</style>

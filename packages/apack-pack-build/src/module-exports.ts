@@ -24,7 +24,10 @@ export interface ModuleExports {
    * (`types`): its TypeScript type mapped to one of elmdb's, and `any` where it maps to none, so a field is never held
    * more narrowly than its shape says
    */
-  rowRulesOf(file: string, name: string): { required: string[]; declaresShortCode: boolean; fields: string[]; types: Record<string, FieldRule> };
+  rowRulesOf(
+    file: string,
+    name: string,
+  ): { required: string[]; declaresShortCode: boolean; fields: string[]; types: Record<string, FieldRule> };
   /** The export `name` of `file` (an absolute path the reader was created with); undefined when it has none */
   exportOf(file: string, name: string): ModuleExport | undefined;
   /**
@@ -60,7 +63,6 @@ export interface ModuleExports {
   inboxEventTypesOf(file: string, name: string): string[];
   /** Literal entity names in a surface contract's optional `opens` field; never evaluates its module. */
   openedEntityTypesOf(file: string, name: string): string[];
-
 }
 
 /**
@@ -75,25 +77,38 @@ function loadTypeScript(): typeof TS {
     return createRequire(import.meta.url)('typescript') as typeof TS;
   } catch (err) {
     if ((err as { code?: string }).code !== 'MODULE_NOT_FOUND') throw err;
-    throw new Error('Generating pack entries reads module exports with the TypeScript compiler, and "typescript" is not installed. Install it next to @apackdev/sdk (npm install --save-dev typescript).');
+    throw new Error(
+      'Generating pack entries reads module exports with the TypeScript compiler, and "typescript" is not installed. Install it next to @apackdev/sdk (npm install --save-dev typescript).',
+    );
   }
 }
 
 function compilerOptions(ts: typeof TS, packRoot: string): TS.CompilerOptions {
   const configPath = path.join(packRoot, 'tsconfig.json');
   if (!fs.existsSync(configPath)) {
-    return { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, allowImportingTsExtensions: true };
+    return {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      allowImportingTsExtensions: true,
+    };
   }
-  const parsed = ts.getParsedCommandLineOfConfigFile(configPath, {}, {
-    ...ts.sys,
-    onUnRecoverableConfigFileDiagnostic: (diagnostic) => {
-      throw new Error(`${configPath}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')}`);
+  const parsed = ts.getParsedCommandLineOfConfigFile(
+    configPath,
+    {},
+    {
+      ...ts.sys,
+      onUnRecoverableConfigFileDiagnostic: (diagnostic) => {
+        throw new Error(`${configPath}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')}`);
+      },
     },
-  });
+  );
   if (!parsed) throw new Error(`${configPath} could not be read`);
-  const errors = parsed.errors.filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error && diagnostic.code !== 18003);
-  if (errors.length) throw new Error(`${configPath}: ${errors.map(diagnostic =>
-    ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')).join('; ')}`);
+  const errors = parsed.errors.filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error && diagnostic.code !== 18003);
+  if (errors.length)
+    throw new Error(
+      `${configPath}: ${errors.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')).join('; ')}`,
+    );
   return parsed.options;
 }
 
@@ -110,7 +125,7 @@ export function createModuleExports(packRoot: string, files: string[], sources: 
   const options = { ...compilerOptions(ts, packRoot), allowJs: true, types: [], noEmit: true };
   const host = ts.createCompilerHost(options);
   if (sources.size) {
-    const canonical = (file: string) => ts.sys.useCaseSensitiveFileNames ? path.resolve(file) : path.resolve(file).toLowerCase();
+    const canonical = (file: string) => (ts.sys.useCaseSensitiveFileNames ? path.resolve(file) : path.resolve(file).toLowerCase());
     const virtualSources = new Map([...sources].map(([file, source]) => [canonical(file), source]));
     const directories = new Set<string>();
     for (const file of virtualSources.keys()) {
@@ -120,13 +135,12 @@ export function createModuleExports(packRoot: string, files: string[], sources: 
       }
     }
     const { getSourceFile, readFile, fileExists, directoryExists } = host;
-    host.readFile = file => virtualSources.get(canonical(file)) ?? readFile(file);
-    host.fileExists = file => virtualSources.has(canonical(file)) || fileExists(file);
-    host.directoryExists = dir => directories.has(canonical(dir)) || directoryExists?.(dir) === true;
+    host.readFile = (file) => virtualSources.get(canonical(file)) ?? readFile(file);
+    host.fileExists = (file) => virtualSources.has(canonical(file)) || fileExists(file);
+    host.directoryExists = (dir) => directories.has(canonical(dir)) || directoryExists?.(dir) === true;
     host.getSourceFile = (file, version, onError, fresh) => {
       const source = virtualSources.get(canonical(file));
-      return source === undefined ? getSourceFile(file, version, onError, fresh)
-        : ts.createSourceFile(file, source, version, true);
+      return source === undefined ? getSourceFile(file, version, onError, fresh) : ts.createSourceFile(file, source, version, true);
     };
   }
   const program = ts.createProgram({ rootNames: files, options, host });
@@ -137,18 +151,26 @@ export function createModuleExports(packRoot: string, files: string[], sources: 
     const sourceFile = program.getSourceFile(file);
     if (!sourceFile) throw new Error(`${file} is not part of the program reading pack exports`);
     const syntax = program.getSyntacticDiagnostics(sourceFile);
-    if (syntax.length) throw new Error(`${path.basename(file)}: invalid TypeScript syntax: ${ts.flattenDiagnosticMessageText(syntax[0]!.messageText, '\n')}`);
+    if (syntax.length)
+      throw new Error(
+        `${path.basename(file)}: invalid TypeScript syntax: ${ts.flattenDiagnosticMessageText(syntax[0]!.messageText, '\n')}`,
+      );
 
     const moduleSymbol = checker.getSymbolAtLocation(sourceFile);
     if (!moduleSymbol) return undefined;
     const exported = checker.getExportsOfModule(moduleSymbol).find((symbol) => symbol.name === name);
     if (exported || name !== 'default') return exported;
     // CommonJS default imports take module.exports itself; named ESM exports do not imply a default.
-    const exportEquals = sourceFile.statements.some(statement => ts.isExportAssignment(statement) && statement.isExportEquals);
+    const exportEquals = sourceFile.statements.some((statement) => ts.isExportAssignment(statement) && statement.isExportEquals);
     const javascript = ['.js', '.jsx', '.cjs'].includes(path.extname(file));
-    const esm = sourceFile.statements.some(statement => ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)
-      || (ts.isExportAssignment(statement) && !statement.isExportEquals)
-      || (ts.canHaveModifiers(statement) && ts.getModifiers(statement)?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)));
+    const esm = sourceFile.statements.some(
+      (statement) =>
+        ts.isImportDeclaration(statement)
+        || ts.isExportDeclaration(statement)
+        || (ts.isExportAssignment(statement) && !statement.isExportEquals)
+        || (ts.canHaveModifiers(statement)
+          && ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)),
+    );
     return exportEquals || (javascript && !esm) ? moduleSymbol : undefined;
   }
 
@@ -271,7 +293,9 @@ export function createModuleExports(packRoot: string, files: string[], sources: 
     // `typeToString` prints the alias as written (`SurfaceInbox<{ pack: NotesInbox }>`), which reads as though it
     // resolved, so name what it collapsed to first and show the written form as corroboration
     const collapsed = type.flags & ts.TypeFlags.Any ? 'any' : 'unknown';
-    throw new Error(`${path.basename(file)}: ${what} resolves to \`${collapsed}\` — written as \`${checker.typeToString(type)}\` — so a type it names didn't resolve: an uninstalled dependency, or a name its module doesn't export${generatedCause(file)}. Required type inspection cannot use an unresolved type`);
+    throw new Error(
+      `${path.basename(file)}: ${what} resolves to \`${collapsed}\` — written as \`${checker.typeToString(type)}\` — so a type it names didn't resolve: an uninstalled dependency, or a name its module doesn't export${generatedCause(file)}. Required type inspection cannot use an unresolved type`,
+    );
   }
 
   /**
@@ -285,8 +309,12 @@ export function createModuleExports(packRoot: string, files: string[], sources: 
    */
   function generatedCause(file: string): string {
     const source = program.getSourceFile(file);
-    const generated = source?.statements.some((statement) => ts.isImportDeclaration(statement)
-      && ts.isStringLiteralLike(statement.moduleSpecifier) && /^#generated\/|__generated__\//.test(statement.moduleSpecifier.text));
+    const generated = source?.statements.some(
+      (statement) =>
+        ts.isImportDeclaration(statement)
+        && ts.isStringLiteralLike(statement.moduleSpecifier)
+        && /^#generated\/|__generated__\//.test(statement.moduleSpecifier.text),
+    );
     return generated
       ? ", or — since this module imports the pack's own generated code — a generated module codegen has not written yet, which it cannot: it writes them after reading every contract, so the types it reads out of one may never come from them"
       : '';
@@ -314,7 +342,12 @@ export function createModuleExports(packRoot: string, files: string[], sources: 
           ...(nullable ? { nullable: true } : {}),
         };
       }
-      return { required, declaresShortCode: shape.getProperty('shortCode') !== undefined, fields: properties.map((property) => property.name), types };
+      return {
+        required,
+        declaresShortCode: shape.getProperty('shortCode') !== undefined,
+        fields: properties.map((property) => property.name),
+        types,
+      };
     },
     exportOf(file, name) {
       const exported = exportedSymbol(file, name);
@@ -336,11 +369,13 @@ export function createModuleExports(packRoot: string, files: string[], sources: 
       if (!opens) return [];
       checkResolved(opens, file, `${name}'s opens`);
       const members = opens.isUnion() ? opens.types : [opens];
-      if (contract.getProperty('opens')!.flags & ts.SymbolFlags.Optional
-        || members.some(member => !member.isStringLiteral() || !member.value.trim())) {
+      if (
+        contract.getProperty('opens')!.flags & ts.SymbolFlags.Optional
+        || members.some((member) => !member.isStringLiteral() || !member.value.trim())
+      ) {
         throw new Error(`${path.basename(file)}: ${name}.opens must name one or more literal entity types`);
       }
-      return [...new Set(members.flatMap(member => member.isStringLiteral() ? [member.value] : []))].sort();
+      return [...new Set(members.flatMap((member) => (member.isStringLiteral() ? [member.value] : [])))].sort();
     },
     incomingEventTypesOf(file, name) {
       const contract = declaredTypeOf(file, name);
@@ -357,22 +392,30 @@ export function createModuleExports(packRoot: string, files: string[], sources: 
       if (!asks) return {};
       checkResolved(asks, file, `${name}'s asks`);
       const names = (type: TS.Type) => type.getProperties().map((property) => property.name);
-      return Object.fromEntries(names(asks).sort().map((ask) => {
-        const declaration = propertyType(asks, ask)!;
-        checkResolved(declaration, file, `${name}'s ask "${ask}"`);
-        const refuses = propertyType(declaration, 'refuses');
-        if (refuses) checkResolved(refuses, file, `${name}'s ask "${ask}"'s refuses`);
-        return [ask, refuses ? names(refuses).sort() : []];
-      }));
+      return Object.fromEntries(
+        names(asks)
+          .sort()
+          .map((ask) => {
+            const declaration = propertyType(asks, ask)!;
+            checkResolved(declaration, file, `${name}'s ask "${ask}"`);
+            const refuses = propertyType(declaration, 'refuses');
+            if (refuses) checkResolved(refuses, file, `${name}'s ask "${ask}"'s refuses`);
+            return [ask, refuses ? names(refuses).sort() : []];
+          }),
+      );
     },
     outgoingEventTypesOf(file, name) {
       const contract = declaredTypeOf(file, name);
       if (!contract) {
-        throw new Error(`${path.basename(file)}: it declares no type "${name}". A system's contract is a declared type — \`export type ${name} = { context?: …; incoming?: …; internal?: …; outgoing: … }\` — named in apack.json at features[].system.contract`);
+        throw new Error(
+          `${path.basename(file)}: it declares no type "${name}". A system's contract is a declared type — \`export type ${name} = { context?: …; incoming?: …; internal?: …; outgoing: … }\` — named in apack.json at features[].system.contract`,
+        );
       }
       const declared = propertyType(contract, 'outgoing');
       if (!declared) {
-        throw new Error(`${path.basename(file)}: ${name} declares no \`outgoing\` events. A system with none omits features[].system.contract rather than declaring an empty one`);
+        throw new Error(
+          `${path.basename(file)}: ${name} declares no \`outgoing\` events. A system with none omits features[].system.contract rather than declaring an empty one`,
+        );
       }
       checkResolved(declared, file, `${name}'s \`outgoing\` events`);
       return eventTypeLiterals(declared, file, "its system's outgoing events");
@@ -380,7 +423,9 @@ export function createModuleExports(packRoot: string, files: string[], sources: 
     inboxEventTypesOf(file, name) {
       const contract = declaredTypeOf(file, name);
       if (!contract) {
-        throw new Error(`${path.basename(file)}: it declares no type "${name}". A surface's contract is a declared type — \`export type ${name} = { state: …; inbox: … }\` — named in apack.json at features[].surface.contract`);
+        throw new Error(
+          `${path.basename(file)}: it declares no type "${name}". A surface's contract is a declared type — \`export type ${name} = { state: …; inbox: … }\` — named in apack.json at features[].surface.contract`,
+        );
       }
       const inbox = propertyType(contract, 'inbox');
       // A contract may publish state alone; its own system's events still reach it
@@ -389,7 +434,9 @@ export function createModuleExports(packRoot: string, files: string[], sources: 
       const audiences = inbox.getProperties();
       const unknown = audiences.filter((audience) => !(INBOX_AUDIENCES as readonly string[]).includes(audience.name));
       if (unknown.length > 0) {
-        throw new Error(`${path.basename(file)}: ${name}'s inbox names ${unknown.map((a) => `"${a.name}"`).join(', ')}, which ${unknown.length > 1 ? 'are not audiences' : 'is not an audience'}: an inbox opens to ${INBOX_AUDIENCES.map((a) => `\`${a}\``).join(' or ')}. Declaring it with \`SurfaceInbox<…>\` would have caught this at the declaration`);
+        throw new Error(
+          `${path.basename(file)}: ${name}'s inbox names ${unknown.map((a) => `"${a.name}"`).join(', ')}, which ${unknown.length > 1 ? 'are not audiences' : 'is not an audience'}: an inbox opens to ${INBOX_AUDIENCES.map((a) => `\`${a}\``).join(' or ')}. Declaring it with \`SurfaceInbox<…>\` would have caught this at the declaration`,
+        );
       }
       return audiences.flatMap((audience) => {
         const declared = propertyType(inbox, audience.name);
@@ -404,9 +451,11 @@ export function createModuleExports(packRoot: string, files: string[], sources: 
         // build carry on while `#generated/` is unresolved. What is refused is only an audience someone wrote down
         // and left empty.
         if (events.length === 0) {
-          throw new Error(`${path.basename(file)}: ${name}'s inbox declares \`${audience.name}\` and it accepts no events. `
-            + 'An audience with none is left out rather than declared empty, and a surface that accepts nothing from '
-            + "anyone omits `inbox` altogether — its own system's outgoing events still reach it");
+          throw new Error(
+            `${path.basename(file)}: ${name}'s inbox declares \`${audience.name}\` and it accepts no events. `
+              + 'An audience with none is left out rather than declared empty, and a surface that accepts nothing from '
+              + "anyone omits `inbox` altogether — its own system's outgoing events still reach it",
+          );
         }
         return events;
       });
@@ -429,7 +478,9 @@ export function createModuleExports(packRoot: string, files: string[], sources: 
       // the union is expanded here and every constituent still has to be a literal.
       const literals = declaredType?.isUnion() ? declaredType.types : declaredType ? [declaredType] : [];
       if (literals.length === 0 || !literals.every((t) => t.isStringLiteral())) {
-        throw new Error(`${path.basename(file)}: ${what} have a member whose \`type\` is ${declaredType ? checker.typeToString(declaredType) : 'missing'}, not a string literal or a union of them: the event maps are read from these, and a member without one would leave them short`);
+        throw new Error(
+          `${path.basename(file)}: ${what} have a member whose \`type\` is ${declaredType ? checker.typeToString(declaredType) : 'missing'}, not a string literal or a union of them: the event maps are read from these, and a member without one would leave them short`,
+        );
       }
       return literals.map((t) => (t as TS.StringLiteralType).value);
     });

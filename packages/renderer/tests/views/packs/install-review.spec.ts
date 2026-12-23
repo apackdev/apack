@@ -16,10 +16,15 @@ async function render(request: PackInstallRequest): Promise<HTMLElement> {
   // The dialog is drawn in the body, outside where the component is mounted
   return document.querySelector<HTMLElement>('[role="dialog"]')!;
 }
-afterEach(() => { app?.unmount(); document.body.replaceChildren(); confirm.mockClear(); decline.mockClear(); });
+afterEach(() => {
+  app?.unmount();
+  document.body.replaceChildren();
+  confirm.mockClear();
+  decline.mockClear();
+});
 
 const press = (dialog: HTMLElement, label: string) =>
-  [...dialog.querySelectorAll('button')].find(button => button.textContent?.trim() === label)!.click();
+  [...dialog.querySelectorAll('button')].find((button) => button.textContent?.trim() === label)!.click();
 
 describe('the question a link raises', () => {
   it('names the publisher, the repository and the version of a GitHub pack', async () => {
@@ -32,7 +37,8 @@ describe('the question a link raises', () => {
   it('shows the whole address and checksum of an archive', async () => {
     const dialog = await render({ packSlug: 'https://example.com/packs/memos-1.0.0.tgz', sourceKind: 'url', sha256: 'a'.repeat(64) });
 
-    for (const fact of ['example.com', 'https://example.com/packs/memos-1.0.0.tgz', 'a'.repeat(64)]) expect(dialog.textContent).toContain(fact);
+    for (const fact of ['example.com', 'https://example.com/packs/memos-1.0.0.tgz', 'a'.repeat(64)])
+      expect(dialog.textContent).toContain(fact);
   });
 
   it('answers yes and no apart', async () => {

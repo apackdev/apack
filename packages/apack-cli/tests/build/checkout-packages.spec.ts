@@ -21,9 +21,14 @@ it('scopes a selected compiler binary to the pack rather than checkout setup', (
   fs.writeFileSync(path.join(sdk, 'package.json'), JSON.stringify({ name: '@apackdev/sdk' }));
   fs.mkdirSync(path.dirname(path.join(checkout, CHECKOUT_MARKER)), { recursive: true });
   fs.writeFileSync(path.join(checkout, CHECKOUT_MARKER), '');
-  fs.writeFileSync(path.join(checkout, 'package.json'), JSON.stringify({ scripts: {
-    'packages:ensure': `node -e "require('node:fs').writeFileSync('environment.json', JSON.stringify({binary:process.env.ESBUILD_BINARY_PATH, marker:process.env.APACK_TEST_BOOTSTRAP_MARKER}))"`,
-  } }));
+  fs.writeFileSync(
+    path.join(checkout, 'package.json'),
+    JSON.stringify({
+      scripts: {
+        'packages:ensure': `node -e "require('node:fs').writeFileSync('environment.json', JSON.stringify({binary:process.env.ESBUILD_BINARY_PATH, marker:process.env.APACK_TEST_BOOTSTRAP_MARKER}))"`,
+      },
+    }),
+  );
   const modules = path.join(dir, 'node_modules/@apackdev');
   fs.mkdirSync(modules, { recursive: true });
   fs.symlinkSync(sdk, path.join(modules, 'sdk'), 'dir');
@@ -45,14 +50,19 @@ function pack(link: 'checkout' | 'installed' | 'none'): string {
   } else if (link === 'installed') {
     // What npm delivers: a real directory under node_modules, with no checkout above it
     fs.mkdirSync(path.join(modules, 'sdk'), { recursive: true });
-    fs.writeFileSync(path.join(modules, 'sdk', 'package.json'), JSON.stringify({
-      name: '@apackdev/sdk', version: '0.1.0', exports: { './package.json': './package.json' },
-    }));
+    fs.writeFileSync(
+      path.join(modules, 'sdk', 'package.json'),
+      JSON.stringify({
+        name: '@apackdev/sdk',
+        version: '0.1.0',
+        exports: { './package.json': './package.json' },
+      }),
+    );
   }
   return dir;
 }
 
-describe('the checkout a pack\'s @apackdev packages come from', () => {
+describe("the checkout a pack's @apackdev packages come from", () => {
   it('is the apack checkout when the packages are linked to one', () => {
     expect(checkoutFor(pack('checkout'))).toBe(REPO_ROOT);
   });
@@ -65,10 +75,10 @@ describe('the checkout a pack\'s @apackdev packages come from', () => {
     expect(checkoutFor(pack('none'))).toBeUndefined();
   });
 
-  it('gives a linked pack its checkout\'s build units once, however many directories lead there', () => {
+  it("gives a linked pack its checkout's build units once, however many directories lead there", () => {
     const units = checkoutBuildUnits([pack('checkout'), pack('checkout')]);
     expect(units).toHaveLength(Object.keys(BUILD_UNITS).length);
-    expect(units.flatMap(unit => unit.inputs)).toEqual(expect.arrayContaining(Object.values(BUILD_UNITS).flatMap(unit => unit.inputs)));
+    expect(units.flatMap((unit) => unit.inputs)).toEqual(expect.arrayContaining(Object.values(BUILD_UNITS).flatMap((unit) => unit.inputs)));
   });
 
   it('gives an installed pack no build units, so its watcher subscribes to nothing extra', () => {
@@ -100,13 +110,12 @@ describe('the commands that refresh a checkout before loading its packages', () 
 
     const launcher = fs.readFileSync(path.join(REPO_ROOT, 'packages/dev-mode.js'), 'utf-8');
     expect(launcher).toContain("['run', 'build:dev', '-w', '@app/default-setup']");
-    expect(launcher, 'npm run dev reaches packages:ensure through apack pack build')
-      .not.toContain('packages:ensure');
+    expect(launcher, 'npm run dev reaches packages:ensure through apack pack build').not.toContain('packages:ensure');
     expect(script('packages/default-setup', 'build:dev')).toMatch(/^apack pack build\b/);
   });
 });
 
-describe('the checkout a pack\'s @apackdev packages come from', () => {
+describe("the checkout a pack's @apackdev packages come from", () => {
   // Asking only the SDK would miss this: the linked package's dist is built on demand and would be used
   // stale, with nothing saying so
   it('is the checkout when any one package is linked to it, not only @apackdev/sdk', () => {

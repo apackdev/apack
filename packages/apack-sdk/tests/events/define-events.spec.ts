@@ -31,8 +31,9 @@ function incoming(send: () => void): unknown[] {
 // absent is a sender with nothing to declare rather than a fault.
 describe('a send made outside a pack', () => {
   it('carries no sender', () => {
-    expect(incoming(() => untypedTell('memo-pack/memos', { type: 'ADD_MEMO', text: 'x' })))
-      .toEqual([{ to: 'memo-pack/memos', call: expect.any(String), event: { type: 'ADD_MEMO', text: 'x' } }]);
+    expect(incoming(() => untypedTell('memo-pack/memos', { type: 'ADD_MEMO', text: 'x' }))).toEqual([
+      { to: 'memo-pack/memos', call: expect.any(String), event: { type: 'ADD_MEMO', text: 'x' } },
+    ]);
   });
 });
 
@@ -40,13 +41,15 @@ describe('defineEvents', () => {
   const events = defineEvents<Surfaces, Systems>('memo-pack');
 
   it("sends to the pack's own system at its address", () => {
-    expect(incoming(() => events.tell('memos', { type: 'ADD_MEMO', text: 'x' })))
-      .toEqual([{ to: 'memo-pack/memos', call: expect.any(String), event: { type: 'ADD_MEMO', text: 'x' }, from: 'memo-pack' }]);
+    expect(incoming(() => events.tell('memos', { type: 'ADD_MEMO', text: 'x' }))).toEqual([
+      { to: 'memo-pack/memos', call: expect.any(String), event: { type: 'ADD_MEMO', text: 'x' }, from: 'memo-pack' },
+    ]);
   });
 
   it("sends to another pack's system, named <pack>/<feature>, at its address", () => {
-    expect(incoming(() => events.tell('default-setup/settings', { type: 'GET_SETTINGS' })))
-      .toEqual([{ to: 'default-setup/settings', call: expect.any(String), event: { type: 'GET_SETTINGS' }, from: 'memo-pack' }]);
+    expect(incoming(() => events.tell('default-setup/settings', { type: 'GET_SETTINGS' }))).toEqual([
+      { to: 'default-setup/settings', call: expect.any(String), event: { type: 'GET_SETTINGS' }, from: 'memo-pack' },
+    ]);
   });
 
   it('broadcasts to a surface at its ref', () => {

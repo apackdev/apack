@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { SettingsDefinition } from '@apackdev/sdk/framework';
 import { compileSettingsDefinition } from '../../../src/features/settings/compile.ts';
 
-const features = JSON.parse(readFileSync(new URL('../../../../default-setup/apack.json', import.meta.url), 'utf8')).features as Record<string, { settings: SettingsDefinition }>;
+const features = JSON.parse(readFileSync(new URL('../../../../default-setup/apack.json', import.meta.url), 'utf8')).features as Record<
+  string,
+  { settings: SettingsDefinition }
+>;
 
 /** Protect the real constraints preserved when the shipped feature schemas moved out of executable modules. */
 describe('shipped feature settings declarations', () => {

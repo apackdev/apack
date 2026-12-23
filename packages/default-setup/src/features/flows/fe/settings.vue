@@ -2,15 +2,11 @@
   <div class="max-w-3xl">
     <!-- Root Flow Selection Section -->
     <CollapsibleSection label="Root Flow" :default-open="true" class="mb-8">
-      <p class="text-sm text-neutral-500 mb-4">
-        Select which flow should be the root flow for dialog execution
-      </p>
+      <p class="text-sm text-neutral-500 mb-4"> Select which flow should be the root flow for dialog execution </p>
 
       <div class="space-y-4">
         <div class="flex items-center gap-3">
-          <label :for="rootFlowSelectId" class="text-sm font-medium text-neutral-300 min-w-[120px]">
-            Root Flow:
-          </label>
+          <label :for="rootFlowSelectId" class="text-sm font-medium text-neutral-300 min-w-[120px]"> Root Flow: </label>
           <select
             :id="rootFlowSelectId"
             data-onboarding-id="settings-root-flow"
@@ -19,11 +15,7 @@
             class="flex-1 px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
           >
             <option value="">None</option>
-            <option
-              v-for="flow in flows"
-              :key="flow.id"
-              :value="flow.id"
-            >
+            <option v-for="flow in flows" :key="flow.id" :value="flow.id">
               {{ flow.label || flow.id }}
             </option>
           </select>
@@ -34,9 +26,7 @@
           <div class="flex items-start gap-3">
             <AlertTriangle class="w-5 h-5 text-amber-500 mt-0.5" />
             <div class="flex-1">
-              <h4 class="text-sm font-medium text-amber-400 mb-1">
-                Root flow changed - Brain restart required
-              </h4>
+              <h4 class="text-sm font-medium text-amber-400 mb-1"> Root flow changed - Brain restart required </h4>
               <p class="text-sm text-neutral-400 mb-3">
                 The root flow has been updated. Please restart the application from Brain settings to apply the changes.
               </p>
@@ -55,9 +45,7 @@
 
     <!-- Flow Preview Section -->
     <CollapsibleSection label="Flow Preview" :default-open="true" class="mb-8">
-      <p class="text-sm text-neutral-500 mb-4">
-        Configure how flows are opened when clicking from the list
-      </p>
+      <p class="text-sm text-neutral-500 mb-4"> Configure how flows are opened when clicking from the list </p>
 
       <div class="space-y-4">
         <label class="flex items-start gap-3 cursor-pointer group">
@@ -72,7 +60,8 @@
               Enable flow preview on single click
             </div>
             <div class="text-xs text-neutral-500 mt-0.5">
-              When enabled, single-click previews a flow with overlay. Double-click or click overlay to edit. When disabled, single-click opens the editor directly.
+              When enabled, single-click previews a flow with overlay. Double-click or click overlay to edit. When disabled, single-click
+              opens the editor directly.
             </div>
           </div>
         </label>
@@ -81,9 +70,7 @@
 
     <!-- Import Flows Section -->
     <CollapsibleSection label="Import Flows" :default-open="true" class="mb-8">
-      <p class="text-sm text-neutral-500 mb-4">
-        Import flows from an exported DSL JSON file
-      </p>
+      <p class="text-sm text-neutral-500 mb-4"> Import flows from an exported DSL JSON file </p>
 
       <div class="space-y-4">
         <button
@@ -101,7 +88,9 @@
             <CheckCircle class="w-5 h-5 text-emerald-500 mt-0.5" />
             <div class="flex-1">
               <h4 class="text-sm font-medium text-emerald-400 mb-1">
-                Successfully imported {{ flowsMachine.data.dslImport.importedFlowNames.length }} flow{{ flowsMachine.data.dslImport.importedFlowNames.length !== 1 ? 's' : '' }}
+                Successfully imported {{ flowsMachine.data.dslImport.importedFlowNames.length }} flow{{
+                  flowsMachine.data.dslImport.importedFlowNames.length !== 1 ? 's' : ''
+                }}
               </h4>
               <ul v-if="flowsMachine.data.dslImport.importedFlowNames.length > 0" class="text-sm text-neutral-400 list-disc list-inside">
                 <li v-for="name in flowsMachine.data.dslImport.importedFlowNames" :key="name">{{ name }}</li>
@@ -115,9 +104,7 @@
           <div class="flex items-start gap-3">
             <XCircle class="w-5 h-5 text-red-500 mt-0.5" />
             <div class="flex-1">
-              <h4 class="text-sm font-medium text-red-400 mb-1">
-                Import failed
-              </h4>
+              <h4 class="text-sm font-medium text-red-400 mb-1"> Import failed </h4>
               <ul class="text-sm text-neutral-400 list-disc list-inside">
                 <li v-for="(error, idx) in flowsMachine.data.dslImport.errors" :key="idx">{{ error }}</li>
               </ul>
@@ -129,9 +116,7 @@
 
     <!-- Export Flows Section -->
     <CollapsibleSection label="Export Flows" :default-open="false" class="mb-8">
-      <p class="text-sm text-neutral-500 mb-4">
-        Export all flows to a DSL JSON file
-      </p>
+      <p class="text-sm text-neutral-500 mb-4"> Export all flows to a DSL JSON file </p>
 
       <div class="space-y-4">
         <!-- Directory picker row -->
@@ -169,7 +154,9 @@
             <CheckCircle class="w-5 h-5 text-emerald-500 mt-0.5" />
             <div class="flex-1">
               <h4 class="text-sm font-medium text-emerald-400 mb-1">
-                Successfully exported {{ flowsMachine.data.dslExport.flowCount }} flow{{ flowsMachine.data.dslExport.flowCount !== 1 ? 's' : '' }}
+                Successfully exported {{ flowsMachine.data.dslExport.flowCount }} flow{{
+                  flowsMachine.data.dslExport.flowCount !== 1 ? 's' : ''
+                }}
               </h4>
               <p class="text-sm text-neutral-400">{{ flowsMachine.data.dslExport.filePath }}</p>
               <!-- A flow with no trigger cannot be written as DSL, so it is named here rather than missing from the file -->
@@ -185,9 +172,7 @@
           <div class="flex items-start gap-3">
             <XCircle class="w-5 h-5 text-red-500 mt-0.5" />
             <div class="flex-1">
-              <h4 class="text-sm font-medium text-red-400 mb-1">
-                Export failed
-              </h4>
+              <h4 class="text-sm font-medium text-red-400 mb-1"> Export failed </h4>
               <ul class="text-sm text-neutral-400 list-disc list-inside">
                 <li v-for="(error, idx) in flowsMachine.data.dslExport.errors" :key="idx">{{ error }}</li>
               </ul>
@@ -200,146 +185,146 @@
 </template>
 
 <script setup lang="ts">
-import { AlertTriangle, Brain, Upload, Download, FolderOpen, CheckCircle, XCircle } from 'lucide-vue-next'
-import { useSettingsDraft } from '@apackdev/sdk/fe'
-import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts'
-import { untypedOpenSurface } from '@apackdev/sdk/fe'
-import { resolveName } from '@apackdev/sdk/ids'
+import { AlertTriangle, Brain, Upload, Download, FolderOpen, CheckCircle, XCircle } from 'lucide-vue-next';
+import { useSettingsDraft } from '@apackdev/sdk/fe';
+import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
+import { untypedOpenSurface } from '@apackdev/sdk/fe';
+import { resolveName } from '@apackdev/sdk/ids';
 
-const HOST_SETTINGS = resolveName('settings', 'host')
-import { ref, computed, watch, useId } from 'vue'
-import { useView } from '#generated/fe.ts'
-import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection'
+const HOST_SETTINGS = resolveName('settings', 'host');
+import { ref, computed, watch, useId } from 'vue';
+import { useView } from '#generated/fe.ts';
+import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 
-import { useState } from '#generated/state-fe.ts'
-import { ref as featureRef } from '#generated/ref.ts'
+import { useState } from '#generated/state-fe.ts';
+import { ref as featureRef } from '#generated/ref.ts';
 
 interface Props {
-  settings?: SettingsOf<'flows'>
+  settings?: SettingsOf<'flows'>;
 }
 
-const rootFlowSelectId = useId()
+const rootFlowSelectId = useId();
 
 const props = withDefaults(defineProps<Props>(), {
-  settings: undefined
-})
+  settings: undefined,
+});
 
 const emit = defineEmits<{
-  'update-setting': [SettingUpdate<'flows'>]
-}>()
+  'update-setting': [SettingUpdate<'flows'>];
+}>();
 
 // State
-const enableFlowPreview = useSettingsDraft(() => props.settings?.enableFlowPreview ?? true)
+const enableFlowPreview = useSettingsDraft(() => props.settings?.enableFlowPreview ?? true);
 
 // Get flows actor and state via selectors
-const { state: flowsMachine, send } = useState('flows')
+const { state: flowsMachine, send } = useState('flows');
 // The flows, and the root flow among them (the flow with the root role, not a setting): the list view
-const flowList = useView('flows', 'list')
-const flows = computed(() => flowList.data?.flows ?? [])
-const rootFlowId = computed(() => flowList.data?.rootFlowId)
-const selectedRootFlowId = ref<string>(rootFlowId.value || '')
-const isImporting = computed(() => flowsMachine.value.data.dslImport.status === 'importing')
+const flowList = useView('flows', 'list');
+const flows = computed(() => flowList.data?.flows ?? []);
+const rootFlowId = computed(() => flowList.data?.rootFlowId);
+const selectedRootFlowId = ref<string>(rootFlowId.value || '');
+const isImporting = computed(() => flowsMachine.value.data.dslImport.status === 'importing');
 
 // Export state
-const exportDirectory = ref<string>('')
-const isExporting = computed(() => flowsMachine.value.data.dslExport.status === 'exporting')
+const exportDirectory = ref<string>('');
+const isExporting = computed(() => flowsMachine.value.data.dslExport.status === 'exporting');
 
-const { state: brain } = useState('brain')
-const runningRootFlowId = computed(() => brain.value.data.runningRootFlowId)
+const { state: brain } = useState('brain');
+const runningRootFlowId = computed(() => brain.value.data.runningRootFlowId);
 
 // Check if restart is needed by comparing root flow IDs
 const needsRestart = computed(() => {
-  const flowsRootId = rootFlowId.value
-  const brainRunningId = runningRootFlowId.value
+  const flowsRootId = rootFlowId.value;
+  const brainRunningId = runningRootFlowId.value;
 
   // Need restart if:
   // 1. Brain is running (not dead/undefined) AND
   // 2. Flows has a root ID AND
   // 3. It's different from what's running
-  return brainRunningId !== undefined && flowsRootId && flowsRootId !== brainRunningId
-})
+  return brainRunningId !== undefined && flowsRootId && flowsRootId !== brainRunningId;
+});
 
 const currentRootFlow = computed(() => {
-  if (!selectedRootFlowId.value) return null
-  return flows.value.find(f => f.id === selectedRootFlowId.value)
-})
+  if (!selectedRootFlowId.value) return null;
+  return flows.value.find((f) => f.id === selectedRootFlowId.value);
+});
 
 // Follow the root flow the flows system reports
 watch(rootFlowId, (newValue) => {
-  selectedRootFlowId.value = newValue || ''
-})
+  selectedRootFlowId.value = newValue || '';
+});
 
 // Methods
 const handleFlowPreviewChange = () => {
   emit('update-setting', {
     path: ['enableFlowPreview'],
-    value: enableFlowPreview.value
-  })
-}
+    value: enableFlowPreview.value,
+  });
+};
 
 const handleRootFlowChange = () => {
-  send({ type: 'ROOT_FLOW.SET', flowId: selectedRootFlowId.value || null })
-}
+  send({ type: 'ROOT_FLOW.SET', flowId: selectedRootFlowId.value || null });
+};
 
 const goToBrainSettings = () => {
   // Show the brain's settings beside these, in the settings surface
-  untypedOpenSurface(HOST_SETTINGS, { type: 'FEATURE.SELECT', featureId: featureRef('brain') })
-}
+  untypedOpenSurface(HOST_SETTINGS, { type: 'FEATURE.SELECT', featureId: featureRef('brain') });
+};
 
 // DSL Import - file picker and emit to state machine
 const selectAndImportDSL = async () => {
   // Reset status first
-  send({ type: 'DSL.RESET_STATUS' })
+  send({ type: 'DSL.RESET_STATUS' });
 
   // Open file picker (Electron API is OK in component)
   const filePath = await window.electronAPI?.fileUtils.selectPath({
-    type: 'file'
-  })
+    type: 'file',
+  });
 
-  if (!filePath || Array.isArray(filePath)) return
+  if (!filePath || Array.isArray(filePath)) return;
 
   // Only accept .json files
   if (!filePath.endsWith('.json')) {
     // For simple validation errors, we can't send to state machine
     // because this happens before we have DSL. Just return silently.
-    return
+    return;
   }
 
   try {
     // Read file content (Electron API is OK in component)
-    const content = await window.electronAPI?.fileUtils.readFile(filePath)
+    const content = await window.electronAPI?.fileUtils.readFile(filePath);
     if (!content) {
-      return
+      return;
     }
 
     // Parse JSON (simple transform is OK in component)
-    let dsl: any
+    let dsl: unknown;
     try {
-      dsl = JSON.parse(content)
+      dsl = JSON.parse(content);
     } catch {
-      return
+      return;
     }
 
     // Extract flow names and emit to state machine - state machine handles the rest
     send({
       type: 'DSL.IMPORT',
       dsl,
-      flowNames: Object.keys(dsl)
-    })
+      flowNames: typeof dsl === 'object' && dsl ? Object.keys(dsl) : [],
+    });
   } catch {
     // Silently fail for file reading errors - no state to update
   }
-}
+};
 
 // DSL Export
 const selectExportDirectory = async () => {
-  const dir = await window.electronAPI?.fileUtils.selectPath({ type: 'directory' })
-  if (dir && typeof dir === 'string') exportDirectory.value = dir
-}
+  const dir = await window.electronAPI?.fileUtils.selectPath({ type: 'directory' });
+  if (dir && typeof dir === 'string') exportDirectory.value = dir;
+};
 
 const exportFlows = () => {
-  if (!exportDirectory.value) return
-  send({ type: 'DSL.RESET_EXPORT_STATUS' })
-  send({ type: 'DSL.EXPORT', directory: exportDirectory.value })
-}
+  if (!exportDirectory.value) return;
+  send({ type: 'DSL.RESET_EXPORT_STATUS' });
+  send({ type: 'DSL.EXPORT', directory: exportDirectory.value });
+};
 </script>

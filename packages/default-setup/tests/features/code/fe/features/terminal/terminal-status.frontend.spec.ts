@@ -20,8 +20,18 @@ const { useStatusSeen } = await import('#features/code/fe/features/terminal/useS
 
 /** A record as the backend tells one, working as `codex` and confirmed, but for what a case says of it */
 const record = (over: Partial<TerminalStatus> = {}): TerminalStatus => ({
-  id: '', state: 'working', kind: null, progress: null, app: 'codex', title: null, message: null,
-  changed: 1, sinceMs: 0, confirmed: 'matched', seen: false, ...over,
+  id: '',
+  state: 'working',
+  kind: null,
+  progress: null,
+  app: 'codex',
+  title: null,
+  message: null,
+  changed: 1,
+  sinceMs: 0,
+  confirmed: 'matched',
+  seen: false,
+  ...over,
 });
 
 const running: Array<{ stop(): void }> = [];
@@ -64,13 +74,13 @@ async function aWindow(settings: Record<string, unknown> = {}) {
   return {
     sys,
     tells: askPort.tells,
-    clearTells: () => { askPort.tells.length = 0; },
+    clearTells: () => {
+      askPort.tells.length = 0;
+    },
     told: (terminalId: string, statuses: TerminalStatus[]) =>
       sys.send(terminalHandle, { type: 'terminal.STATUS', data: { terminalId, statuses } }),
-    statuses: (terminalId: string) =>
-      sys.read(terminalHandle)?.data.terminals.find((terminal) => terminal.id === terminalId)?.statuses,
-    looks: (terminalId: string) =>
-      sys.send(terminalHandle, { type: 'terminal.SEEN', terminalId }),
+    statuses: (terminalId: string) => sys.read(terminalHandle)?.data.terminals.find((terminal) => terminal.id === terminalId)?.statuses,
+    looks: (terminalId: string) => sys.send(terminalHandle, { type: 'terminal.SEEN', terminalId }),
   };
 }
 
@@ -116,14 +126,28 @@ describe('the one record a tab shows', () => {
     expect(statusSays(record({ state: 'blocked', kind: 'question' }))).toBe('Has a question');
     expect(statusSays(record({ state: 'blocked', kind: 'auth' }))).toBe('Needs you to sign in');
     expect(statusSays(record({ state: 'blocked' }))).toBe('Waiting on you');
-    expect(['idle', 'working', 'done', 'error'].map((s) => statusSays(record({ state: s as TerminalStatus['state'] }))))
-      .toEqual(['Idle', 'Working', 'Finished', 'Failed']);
-    expect([0, 4_999, 5_000, 59_999, 60_000, 3_599_999, 3_600_000, 86_400_000].map((ms) => waited(0, ms)))
-      .toEqual(['now', 'now', '5s', '59s', '1m', '59m', '1h', '1d']);
-    expect(statusTitle(record({ state: 'blocked', kind: 'permission', message: 'Apply?', progress: 40, sinceMs: 0 }), 240_000))
-      .toBe('codex · Needs permission · Apply?, 40%, for 4m');
-    expect(statusTitle(record({ confirmed: 'mismatched', sinceMs: 0 }), 0))
-      .toBe('codex · Working — reported by a program other than the one in front');
+    expect(['idle', 'working', 'done', 'error'].map((s) => statusSays(record({ state: s as TerminalStatus['state'] })))).toEqual([
+      'Idle',
+      'Working',
+      'Finished',
+      'Failed',
+    ]);
+    expect([0, 4_999, 5_000, 59_999, 60_000, 3_599_999, 3_600_000, 86_400_000].map((ms) => waited(0, ms))).toEqual([
+      'now',
+      'now',
+      '5s',
+      '59s',
+      '1m',
+      '59m',
+      '1h',
+      '1d',
+    ]);
+    expect(statusTitle(record({ state: 'blocked', kind: 'permission', message: 'Apply?', progress: 40, sinceMs: 0 }), 240_000)).toBe(
+      'codex · Needs permission · Apply?, 40%, for 4m',
+    );
+    expect(statusTitle(record({ confirmed: 'mismatched', sinceMs: 0 }), 0)).toBe(
+      'codex · Working — reported by a program other than the one in front',
+    );
   });
 });
 
@@ -217,11 +241,18 @@ describe("a terminal's status on the window", () => {
 
 describe('a terminal on screen', () => {
   const apps: Array<ReturnType<typeof createApp>> = [];
-  afterEach(() => { for (const app of apps.splice(0)) app.unmount(); });
+  afterEach(() => {
+    for (const app of apps.splice(0)) app.unmount();
+  });
   /** A window with a component mounted that shows `terminalId`, as a tab or the panel does */
   const showing = async (terminalId: string) => {
     const w = await aWindow();
-    const app = createApp({ setup() { useStatusSeen(() => terminalId); return () => null; } });
+    const app = createApp({
+      setup() {
+        useStatusSeen(() => terminalId);
+        return () => null;
+      },
+    });
     providePackState(app, w.sys);
     apps.push(app);
     app.mount(document.createElement('div'));
@@ -268,15 +299,19 @@ describe('a terminal on screen', () => {
 
 describe('the notification', () => {
   it('leads with the terminal, so a program cannot pass itself off as one running elsewhere', async () => {
-    expect(statusNotification('api', record({ state: 'error', title: 'deploy', message: 'exit 2' })))
-      .toEqual({ title: 'api — codex', body: 'Failed · deploy · exit 2' });
+    expect(statusNotification('api', record({ state: 'error', title: 'deploy', message: 'exit 2' }))).toEqual({
+      title: 'api — codex',
+      body: 'Failed · deploy · exit 2',
+    });
     expect(statusNotification('api', record({ state: 'done', app: null }))).toEqual({ title: 'api', body: 'Finished' });
   });
 });
 
 describe('the mark on a tab', () => {
   const apps: Array<ReturnType<typeof createApp>> = [];
-  afterEach(() => { for (const app of apps.splice(0)) app.unmount(); });
+  afterEach(() => {
+    for (const app of apps.splice(0)) app.unmount();
+  });
   const marked = (status: TerminalStatus | undefined): HTMLElement | null => {
     const host = document.createElement('div');
     const app = createApp({ render: () => h(TerminalActivityBadge, { activity: undefined, kept: false, status }) });
@@ -292,7 +327,9 @@ describe('the mark on a tab', () => {
   it('says the state and what a blocked program needs', async () => {
     const blocked = marked(record({ state: 'blocked', kind: 'permission' }))!;
     expect({ ...blocked.dataset }).toMatchObject({
-      terminalStatusState: 'blocked', terminalStatusKind: 'permission', terminalStatusConfirmed: 'matched',
+      terminalStatusState: 'blocked',
+      terminalStatusKind: 'permission',
+      terminalStatusConfirmed: 'matched',
     });
     for (const s of ['idle', 'working', 'done', 'error'] as const) {
       const mark = marked(record({ state: s }))!;

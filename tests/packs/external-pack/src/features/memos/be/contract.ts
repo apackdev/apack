@@ -4,6 +4,6 @@
 import type { IncomingMemosEvents, OutgoingMemosEvents } from './types.ts';
 
 export type Contract = {
-  incoming: IncomingMemosEvents
-  outgoing: OutgoingMemosEvents
-}
+  incoming: IncomingMemosEvents;
+  outgoing: OutgoingMemosEvents;
+};

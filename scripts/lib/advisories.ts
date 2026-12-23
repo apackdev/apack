@@ -31,10 +31,13 @@ export interface Advisory {
 /** The part of `npm audit --json` (report version 2) read here. A `via` that is a string names a package this one brings */
 interface AuditReport {
   auditReportVersion?: number;
-  vulnerabilities?: Record<string, {
-    nodes?: string[];
-    via?: (string | { url: string; name: string; severity: string; title: string; range: string })[];
-  }>;
+  vulnerabilities?: Record<
+    string,
+    {
+      nodes?: string[];
+      via?: (string | { url: string; name: string; severity: string; title: string; range: string })[];
+    }
+  >;
   metadata?: { dependencies?: { total?: number } };
 }
 
@@ -44,10 +47,15 @@ export class NoAuditAnswer extends Error {}
 /** Every advisory in `npm audit --json`'s output, each once per package it is about */
 export function readAdvisories(text: string): Advisory[] {
   let report: AuditReport;
-  try { report = JSON.parse(text) as AuditReport; }
-  catch { throw new NoAuditAnswer('npm audit printed no JSON'); }
+  try {
+    report = JSON.parse(text) as AuditReport;
+  } catch {
+    throw new NoAuditAnswer('npm audit printed no JSON');
+  }
   if (report.auditReportVersion !== 2 || !report.vulnerabilities) {
-    throw new NoAuditAnswer(`npm audit gave no report: ${JSON.stringify((report as { message?: string; error?: unknown }).message ?? (report as { error?: unknown }).error ?? report).slice(0, 300)}`);
+    throw new NoAuditAnswer(
+      `npm audit gave no report: ${JSON.stringify((report as { message?: string; error?: unknown }).message ?? (report as { error?: unknown }).error ?? report).slice(0, 300)}`,
+    );
   }
   // An audit of nothing finds nothing, which reads as a clean one
   if (!report.metadata?.dependencies?.total) throw new NoAuditAnswer('npm audit looked at no packages');
@@ -57,7 +65,12 @@ export function readAdvisories(text: string): Advisory[] {
       if (typeof advisory === 'string') continue;
       const id = advisory.url.split('/').pop()!;
       found.set(`${id} ${advisory.name} ${advisory.range}`, {
-        id, package: advisory.name, severity: advisory.severity, title: advisory.title, range: advisory.range, copies: nodes,
+        id,
+        package: advisory.name,
+        severity: advisory.severity,
+        title: advisory.title,
+        range: advisory.range,
+        copies: nodes,
       });
     }
   }

@@ -20,6 +20,23 @@ export interface _BackendPortTransport {
 }
 
 /**
+ * What the main process tells every window about the API process, each on the channel its `type` names
+ * (`broadcastEvent`, `packages/main`).
+ *
+ * @internal
+ */
+export type _ApiStatusEvent =
+  /** Up and answering. `reloaded` marks one whose predecessor was replaced on purpose: a development rebuild, not a crash */
+  | { type: 'api:started'; startupId: string; reloaded?: boolean }
+  /** Exited, with why; `restarting` says whether main starts it again */
+  | { type: 'api:stopped'; error: { message: string; stack?: string }; restarting: boolean }
+  | { type: 'api:restarting'; attempt: number; maxAttempts: number; startupId: string }
+  /** Not started again: it can't be, or its restarts are used up */
+  | { type: 'api:error'; error: string }
+  /** A fatal error the process wrote before it exited; `source` is the part of it that caught the error */
+  | { type: 'api:fatal'; message: string; stack?: string; source?: string };
+
+/**
  * **The whole bridge, which is the one declaration of it.**
  *
  * `packages/preload` builds an object and asserts it `satisfies` this, so the compiler holds the exposed
@@ -52,10 +69,7 @@ export interface _HostBridge {
   };
   fileUtils: {
     selectDirectory: () => Promise<string | null>;
-    selectPath: (options?: {
-      allowMultiple?: boolean;
-      type: 'file' | 'directory' | 'both';
-    }) => Promise<string | string[] | null>;
+    selectPath: (options?: { allowMultiple?: boolean; type: 'file' | 'directory' | 'both' }) => Promise<string | string[] | null>;
     readFile: (filePath: string) => Promise<string>;
     readFileBase64: (filePath: string) => Promise<string>;
     /**
@@ -127,11 +141,7 @@ export interface _HostBridge {
      * blocks renderer-initiated navigation, so `location.reload()` returns having done nothing.
      */
     reload: () => Promise<void>;
-    /**
-     * `reloaded` marks an `api:started` whose predecessor was replaced on purpose — a development rebuild
-     * rather than a crash.
-     */
-    onEvent: (callback: (event: { type: string; error?: string; attempt?: number; maxAttempts?: number; reloaded?: boolean }) => void) => () => void;
+    onEvent: (callback: (event: _ApiStatusEvent) => void) => () => void;
   };
   rendererLog: {
     write: (entry: {
@@ -144,7 +154,10 @@ export interface _HostBridge {
     }) => Promise<void>;
   };
   browser: {
-    createTab: (url?: string, options?: { lazy?: boolean; title?: string; favicon?: string; activate?: boolean; persistedId?: string }) => Promise<BrowserTabState | null>;
+    createTab: (
+      url?: string,
+      options?: { lazy?: boolean; title?: string; favicon?: string; activate?: boolean; persistedId?: string },
+    ) => Promise<BrowserTabState | null>;
     loadTab: (tabId: number) => Promise<void>;
     closeTab: (tabId: number) => void;
     selectTab: (tabId: number) => void;
@@ -153,7 +166,7 @@ export interface _HostBridge {
     goForward: (tabId: number) => void;
     reload: (tabId: number) => void;
     stop: (tabId: number) => void;
-    setBounds: (bounds: {x: number; y: number; width: number; height: number}) => void;
+    setBounds: (bounds: { x: number; y: number; width: number; height: number }) => void;
     show: () => void;
     hide: () => void;
     onTabCreated: (callback: (tab: BrowserTabState) => void) => () => void;
@@ -218,4 +231,3 @@ declare global {
     isMuted: boolean;
   }
 }
-

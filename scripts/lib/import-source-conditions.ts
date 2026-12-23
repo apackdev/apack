@@ -18,7 +18,8 @@ import { CLI_TEMPLATE_PACK, readJsonFile, repoRelative, repoRoot, SKIPPED_DIRS }
  * a dash (`tsconfig.build.json`, `tsconfig-build.json`); a bundler config may carry a suffix on
  * either side of `config` (`vitest.node.config.ts`, `vite.config.prod.ts`, `rollup-defs.config.mjs`).
  */
-const CONFIG_FILE = /^(?:tsconfig(?:[.-][\w.-]+)?\.json|(?:vite|vitest|tsup|tsdown|rollup|esbuild|build)(?:[.-][\w.-]+)?\.config(?:\.[\w.-]+)?\.[cm]?[jt]s)$/;
+const CONFIG_FILE =
+  /^(?:tsconfig(?:[.-][\w.-]+)?\.json|(?:vite|vitest|tsup|tsdown|rollup|esbuild|build)(?:[.-][\w.-]+)?\.config(?:\.[\w.-]+)?\.[cm]?[jt]s)$/;
 /** Files a config compiles or bundles. Declarations included: tsc resolves their imports too */
 const CODE_FILE = /\.(?:[cm]?[jt]sx?|vue)$/;
 
@@ -77,7 +78,10 @@ export const RESOLVES_DIST_BY_DESIGN = new Map<string, string>([
   // declarations; with the source condition tsc would analyse the dependency's .ts instead and report
   // diagnostics for source the report never covers.
   ['packages/apack-ui/tsconfig.api-extractor.json', 'API Extractor analyses .d.ts: @apackdev/sdk resolves to its built declarations'],
-  ['packages/apack-testing/tsconfig.api-extractor.json', 'API Extractor analyses .d.ts: @apackdev/sdk and /host resolve to their built declarations'],
+  [
+    'packages/apack-testing/tsconfig.api-extractor.json',
+    'API Extractor analyses .d.ts: @apackdev/sdk and /host resolve to their built declarations',
+  ],
   // tsdown keeps every dependency and peer external (deps.neverBundle), so it never resolves
   // @apackdev/sdk at all; vue-tsc emits the declarations under tsconfig.package.json, which declares it.
   ['packages/apack-ui/tsdown.config.ts', 'every @apackdev dependency stays external (deps.neverBundle), so nothing is resolved'],
@@ -93,7 +97,8 @@ function conditionOption(file: string): string {
 export function sourceConditionPackages(root = repoRoot): string[] {
   const dir = path.join(root, 'packages');
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir, { withFileTypes: true })
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(dir, entry.name, 'package.json')))
     .map((entry) => readJsonFile<{ name?: string; exports?: unknown }>(path.join(dir, entry.name, 'package.json')))
     .filter((manifest) => manifest.name !== undefined && JSON.stringify(manifest.exports ?? {}).includes(`"${SOURCE_CONDITION}"`))
@@ -204,7 +209,8 @@ function configSource(file: string, scan: ConditionScan): ts.SourceFile {
 /** An expression with its parentheses and its `as`/`satisfies` assertions stripped */
 function unwrap(expression: ts.Expression): ts.Expression {
   return ts.isParenthesizedExpression(expression) || ts.isAsExpression(expression) || ts.isSatisfiesExpression(expression)
-    ? unwrap(expression.expression) : expression;
+    ? unwrap(expression.expression)
+    : expression;
 }
 
 /** A property name as written, for identifiers and string literals alike */
@@ -307,7 +313,8 @@ function configuredRoots(file: string, scan: ConditionScan): string[] {
   return configObjects(configSource(file, scan)).flatMap((object) => {
     const root = ownProperty(object, 'root');
     return root !== undefined && ts.isPropertyAssignment(root) && ts.isStringLiteralLike(root.initializer)
-      ? [path.resolve(path.dirname(file), root.initializer.text)] : [];
+      ? [path.resolve(path.dirname(file), root.initializer.text)]
+      : [];
   });
 }
 
@@ -327,9 +334,8 @@ function configScope(file: string, scan: ConditionScan): ConfigScope {
   const emptyList = (value: unknown) => Array.isArray(value) && value.length === 0;
   // A solution file (`files: []` with only references) and an explicit `include: []` compile nothing.
   // `files: []` beside an `include` still compiles that include, so it is not one of them.
-  const listsNothing = raw.include === undefined
-    ? emptyList(raw.files)
-    : emptyList(raw.include) && (raw.files === undefined || emptyList(raw.files));
+  const listsNothing =
+    raw.include === undefined ? emptyList(raw.files) : emptyList(raw.include) && (raw.files === undefined || emptyList(raw.files));
   if (listsNothing) return { kind: 'none' };
   if (parsed.fileNames.length > 0) return { kind: 'files', files: parsed.fileNames };
   // Its specs name files that aren't on disk in this state (a generated .temp/api-types, an unbuilt
@@ -341,8 +347,9 @@ function configScope(file: string, scan: ConditionScan): ConfigScope {
 function resolveConfig(from: string, specifier: string): string | undefined {
   if (!/^\.\.?\//.test(specifier)) return undefined;
   const base = path.resolve(path.dirname(from), specifier);
-  return CONFIG_EXTENSIONS.map((ext) => `${base}${ext}`)
-    .find((candidate) => /\.[cm]?[jt]s$/.test(candidate) && fs.existsSync(candidate) && fs.statSync(candidate).isFile());
+  return CONFIG_EXTENSIONS.map((ext) => `${base}${ext}`).find(
+    (candidate) => /\.[cm]?[jt]s$/.test(candidate) && fs.existsSync(candidate) && fs.statSync(candidate).isFile(),
+  );
 }
 
 /** Whether a config declares the condition: yes, no, or an option this check can't read */
@@ -374,16 +381,22 @@ function conditionValues(source: ts.SourceFile): ts.Expression[] {
   return collect(source, (node) => {
     if (ts.isPropertyAssignment(node) && propertyName(node.name) === 'conditions') return node.initializer;
     if (ts.isShorthandPropertyAssignment(node) && node.name.text === 'conditions') return node.name;
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
-      && ts.isPropertyAccessExpression(node.left) && node.left.name.text === 'conditions') return node.right;
+    if (
+      ts.isBinaryExpression(node)
+      && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      && ts.isPropertyAccessExpression(node.left)
+      && node.left.name.text === 'conditions'
+    )
+      return node.right;
     return undefined;
   });
 }
 
 /** The initializers of every `const`/`let` declaration of `name` in the file */
 function declarationsOf(source: ts.SourceFile, name: string): ts.Expression[] {
-  return collect(source, (node) => (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name
-    ? node.initializer : undefined));
+  return collect(source, (node) =>
+    ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name ? node.initializer : undefined,
+  );
 }
 
 /** Whether an expression yields a condition list holding the source condition, or can't be read here */
@@ -404,13 +417,19 @@ function yieldsCondition(raw: ts.Expression, source: ts.SourceFile, seen: Set<ts
   }
   // A computed list says nothing either way: every config that needs the condition names it outright
   if (ts.isCallExpression(value)) {
-    const callee = ts.isIdentifier(value.expression) ? value.expression.text
-      : ts.isPropertyAccessExpression(value.expression) ? value.expression.name.text : undefined;
+    const callee = ts.isIdentifier(value.expression)
+      ? value.expression.text
+      : ts.isPropertyAccessExpression(value.expression)
+        ? value.expression.name.text
+        : undefined;
     return { unreadable: `its condition list is built by ${callee ?? 'a call'}()` };
   }
   // Both branches of a conditional must carry it: one that doesn't resolves dist
   if (ts.isConditionalExpression(value)) {
-    return combine([value.whenTrue, value.whenFalse].map((branch) => yieldsCondition(branch, source, seen)), true);
+    return combine(
+      [value.whenTrue, value.whenFalse].map((branch) => yieldsCondition(branch, source, seen)),
+      true,
+    );
   }
   return { unreadable: 'its condition list is an expression this check cannot read' };
 }
@@ -479,7 +498,12 @@ export function findMissingSourceConditions(
 ): string[] {
   const scan: ConditionScan = {
     packages: sourceConditionPackages(root),
-    configs: [], code: [], packs: [], imports: new Map(), tsconfigs: new Map(), sources: new Map(),
+    configs: [],
+    code: [],
+    packs: [],
+    imports: new Map(),
+    tsconfigs: new Map(),
+    sources: new Map(),
   };
   walkTree(root, scan, new Set());
   // The scaffold's templates are a pack with no manifest — `apack.json` is built in code, from an object with
@@ -498,29 +522,46 @@ export function findMissingSourceConditions(
     // declare nothing. The rule is the other way round for the repo's own code, below.
     if (inPack(file)) {
       if (verdict === false) continue;
-      if (packExceptions.has(relative)) { packApplied.add(relative); continue; }
-      problems.push(`${relative}: a pack resolves the @apackdev packages' published dist, so it must not declare "${SOURCE_CONDITION}" in ${conditionOption(file)}`
-        + '; move a host-side config out of the pack tree, or add it to DECLARES_SOURCE_BY_DESIGN saying why it belongs there');
+      if (packExceptions.has(relative)) {
+        packApplied.add(relative);
+        continue;
+      }
+      problems.push(
+        `${relative}: a pack resolves the @apackdev packages' published dist, so it must not declare "${SOURCE_CONDITION}" in ${conditionOption(file)}`
+          + '; move a host-side config out of the pack tree, or add it to DECLARES_SOURCE_BY_DESIGN saying why it belongs there',
+      );
       continue;
     }
     const scope = configScope(file, scan);
     if (verdict === true || !compilesImportingCode(scope, scan)) continue;
-    if (exceptions.has(relative)) { applied.add(relative); continue; }
+    if (exceptions.has(relative)) {
+      applied.add(relative);
+      continue;
+    }
     const notes = [verdict === false ? undefined : verdict.unreadable, scope.kind === 'trees' ? scope.hint : undefined];
-    problems.push(`${relative}: needs ${conditionOption(file)} with "${SOURCE_CONDITION}", or an entry in RESOLVES_DIST_BY_DESIGN saying why it resolves dist`
-      + notes.filter((note) => note !== undefined).map((note) => `; ${note}`).join(''));
+    problems.push(
+      `${relative}: needs ${conditionOption(file)} with "${SOURCE_CONDITION}", or an entry in RESOLVES_DIST_BY_DESIGN saying why it resolves dist`
+        + notes
+          .filter((note) => note !== undefined)
+          .map((note) => `; ${note}`)
+          .join(''),
+    );
   }
   const present = new Set(scan.configs.map((file) => repoRelative(root, file)));
   for (const [relative, reason] of exceptions) {
     if (!applied.has(relative)) {
-      problems.push(`${relative}: listed in RESOLVES_DIST_BY_DESIGN (${reason}) but ${present.has(relative) ? 'it already declares the condition or compiles no such code' : 'the config is gone'}`);
+      problems.push(
+        `${relative}: listed in RESOLVES_DIST_BY_DESIGN (${reason}) but ${present.has(relative) ? 'it already declares the condition or compiles no such code' : 'the config is gone'}`,
+      );
     }
   }
   // An exception that stopped applying is itself a problem: the reason it records is no longer true of
   // anything, and a row nobody revisits is how a table like this grows past what it can justify
   for (const [relative, reason] of packExceptions) {
     if (!packApplied.has(relative)) {
-      problems.push(`${relative}: listed in DECLARES_SOURCE_BY_DESIGN (${reason}) but ${present.has(relative) ? 'it declares no condition, so it needs no exception' : 'the config is gone'}`);
+      problems.push(
+        `${relative}: listed in DECLARES_SOURCE_BY_DESIGN (${reason}) but ${present.has(relative) ? 'it declares no condition, so it needs no exception' : 'the config is gone'}`,
+      );
     }
   }
   return problems;

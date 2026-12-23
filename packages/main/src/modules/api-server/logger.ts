@@ -52,17 +52,17 @@ export function initializeMainLogCapture(): void {
   };
 }
 
-export function logInfo(...args: any[]): void {
+export function logInfo(...args: unknown[]): void {
   appendStructuredLog('main.jsonl', 'info', args);
   log.info(...args);
 }
 
-export function logError(...args: any[]): void {
+export function logError(...args: unknown[]): void {
   appendStructuredLog('main.jsonl', 'error', args);
   log.error(...args);
 }
 
-export function logWarn(...args: any[]): void {
+export function logWarn(...args: unknown[]): void {
   appendStructuredLog('main.jsonl', 'warn', args);
   log.warn(...args);
 }
@@ -82,13 +82,17 @@ function formatRendererArg(arg: unknown): string {
 }
 
 function appendStructuredLog(fileName: string, level: string, args: unknown[]): void {
-  appendCappedLine(logDir(), fileName, JSON.stringify({
-    timestamp: new Date().toISOString(),
-    startupId: process.env.APACK_STARTUP_ID,
-    level,
-    message: args.map(formatRendererArg).join(' '),
-    args,
-  }) + '\n');
+  appendCappedLine(
+    logDir(),
+    fileName,
+    JSON.stringify({
+      timestamp: new Date().toISOString(),
+      startupId: process.env.APACK_STARTUP_ID,
+      level,
+      message: args.map(formatRendererArg).join(' '),
+      args,
+    }) + '\n',
+  );
 }
 
 /** Where the app's log files go, electron-log's own included */

@@ -4,12 +4,14 @@ export { expect } from '@playwright/test';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
-import { execFile, execFileSync } from 'child_process';
+import { execFile, execFileSync, type SpawnSyncReturns } from 'child_process';
 import { createRequire } from 'module';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { resolveName } from '@apackdev/sdk/ids';
 import { answerWhileWorking, fromNow, processWork } from '@apackdev/sdk/progress';
+import type { ShellRuntime } from '@apackdev/host/fe';
 import { installPackFromLocal, PACK_LOAD_MESSAGES } from '@apackdev/host/packs';
+import type { PackManifest } from '@apackdev/pack-format';
 import { resolveTestHost, type AppLaunch, type TestHostOptions } from './test-host.ts';
 import { appVersion } from './app-version.ts';
 import { appLaunchEnv, pinsViewport } from './launch-env.ts';
@@ -70,13 +72,20 @@ export interface AppDriver {
 /** An event to or from a backend system */
 export type SystemEvent = { type: string; [key: string]: unknown };
 
-/** What the fixture calls of the renderer's door to the backend's systems (`packages/renderer/src/transport/e2e-door.ts`) */
-type E2eWindow = {
+/** What the fixture reads and calls on an app window's page: what the renderer puts there (`packages/renderer/src/main.ts`), and its own collector */
+type AppWindow = typeof window & {
+  /** The app shell; absent until the page has started it */
+  applicationState?: ShellRuntime;
+  __disableOnboardingUI?: () => void;
+  /** The renderer's door to the backend's systems (`packages/renderer/src/transport/e2e-door.ts`) */
   __e2eSystems?: { send(to: string, event: SystemEvent): Promise<void>; ask(to: string, event: SystemEvent): Promise<SystemEvent> };
+  /** The sends the bus dropped since the fixture began listening */
+  __droppedSends?: string[];
 };
 
 /** The door, or a failure naming why there is none: an app built before it existed */
-const E2E_DOOR_MISSING = 'This app has no window.__e2eSystems, the door app.send and app.ask reach its systems through; '
+const E2E_DOOR_MISSING =
+  'This app has no window.__e2eSystems, the door app.send and app.ask reach its systems through; '
   + 'it was built before the door existed. Rebuild the renderer (npm run build -w @app/renderer), or test a newer app.';
 
 export interface CreateTestOptions extends TestHostOptions {
@@ -110,21 +119,29 @@ function resolveApackBin(app: AppLaunch, packDir: string): string {
       return path.join(path.dirname(createRequire(base).resolve('@apackdev/cli/package.json')), 'bin', 'apack.mjs');
     } catch {}
   }
-  throw new Error('Could not find the apack CLI to build the pack. Install it in the pack (npm i -D @apackdev/cli) or run the tests with `apack pack test`.');
+  throw new Error(
+    'Could not find the apack CLI to build the pack. Install it in the pack (npm i -D @apackdev/cli) or run the tests with `apack pack test`.',
+  );
 }
 
 let _packManifest: { id: string; surfaceIds: string[] } | null | undefined;
 function getPackManifest(): { id: string; surfaceIds: string[] } | null {
   if (_packManifest !== undefined) return _packManifest;
-  if (!process.env.PACK_DIR) { _packManifest = null; return null; }
+  if (!process.env.PACK_DIR) {
+    _packManifest = null;
+    return null;
+  }
   const manifestPath = path.join(path.resolve(process.env.PACK_DIR), 'apack.json');
-  if (!fs.existsSync(manifestPath)) { _packManifest = null; return null; }
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+  if (!fs.existsSync(manifestPath)) {
+    _packManifest = null;
+    return null;
+  }
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as Pick<PackManifest, 'id' | 'features'>;
   _packManifest = {
     id: manifest.id,
     // The ids the surfaces run under: a surface runs at `<packId>/<featureId>`, as a system does
     surfaceIds: Object.entries(manifest.features ?? {})
-      .filter(([, f]: [string, any]) => f.surface)
+      .filter(([, feature]) => feature.surface)
       .map(([id]) => resolveName(id, manifest.id)),
   };
   return _packManifest;
@@ -143,11 +160,12 @@ const consoleErrors = new WeakMap<ElectronApplication, { early: string[] | undef
 function recordConsoleErrors(app: ElectronApplication): void {
   const record = { early: [] as string[] | undefined, listeners: new Set<(text: string) => void>() };
   consoleErrors.set(app, record);
-  const watch = (page: Page) => page.on('console', (message) => {
-    if (message.type() !== 'error') return;
-    if (record.early) record.early.push(message.text());
-    for (const listener of record.listeners) listener(message.text());
-  });
+  const watch = (page: Page) =>
+    page.on('console', (message) => {
+      if (message.type() !== 'error') return;
+      if (record.early) record.early.push(message.text());
+      for (const listener of record.listeners) listener(message.text());
+    });
   app.windows().forEach(watch);
   app.on('window', watch);
 }
@@ -160,7 +178,9 @@ function hearConsoleErrors(app: ElectronApplication, listener: (text: string) =>
   record.early = undefined;
   for (const text of early) listener(text);
   record.listeners.add(listener);
-  return () => { record.listeners.delete(listener); };
+  return () => {
+    record.listeners.delete(listener);
+  };
 }
 
 /**
@@ -175,7 +195,9 @@ function readPackLastError(packId: string, userDataDir: string): string | undefi
   } catch (error) {
     // A test app that never installed a pack has no registry, which is nothing to report
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      console.warn(`[e2e] couldn't read the installed packs registry to look for ${packId}'s apply error: ${error instanceof Error ? error.message : String(error)}`);
+      console.warn(
+        `[e2e] couldn't read the installed packs registry to look for ${packId}'s apply error: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
     return undefined;
   }
@@ -241,7 +263,13 @@ function captureOutput(app: ElectronApplication, logFile?: string): void {
   // chunk can beat it.
   if (logFile) fs.mkdirSync(path.dirname(logFile), { recursive: true });
   const onData = (data: Buffer) => {
-    if (logFile) { try { fs.appendFileSync(logFile, data); } catch { /* a log is never worth failing a run */ } }
+    if (logFile) {
+      try {
+        fs.appendFileSync(logFile, data);
+      } catch {
+        /* a log is never worth failing a run */
+      }
+    }
     for (const line of data.toString().split('\n')) {
       if (!line.trim()) continue;
       tail.push(line);
@@ -290,7 +318,7 @@ async function watchQuitSequence(app: ElectronApplication): Promise<QuitSequence
   }
   let willQuit = false;
   let capturedHelperPids: readonly number[] = [];
-  const done = new Promise<void>(resolve => {
+  const done = new Promise<void>((resolve) => {
     let buffer = '';
     let settled = false;
     const finish = () => {
@@ -321,18 +349,24 @@ async function watchQuitSequence(app: ElectronApplication): Promise<QuitSequence
       finish();
     });
   });
-  await app.evaluate(({ app }, { marker, apiServiceName }) => {
-    app.once('will-quit', () => {
-      // Exclude the API server utility process so `closeApp`'s post-close API liveness check can never be masked.
-      let pids: number[] = [];
-      try {
-        pids = app.getAppMetrics()
-          .filter((metric) => !(metric.type === 'Utility' && (metric.name === apiServiceName || metric.serviceName === apiServiceName)))
-          .map((metric) => metric.pid);
-      } catch { /* always emit the will-quit marker even if metrics are unavailable */ }
-      process.stdout.write(`${marker} ${JSON.stringify(pids)}\n`);
-    });
-  }, { marker: WILL_QUIT_MARKER, apiServiceName: API_UTILITY_SERVICE_NAME });
+  await app.evaluate(
+    ({ app }, { marker, apiServiceName }) => {
+      app.once('will-quit', () => {
+        // Exclude the API server utility process so `closeApp`'s post-close API liveness check can never be masked.
+        let pids: number[] = [];
+        try {
+          pids = app
+            .getAppMetrics()
+            .filter((metric) => !(metric.type === 'Utility' && (metric.name === apiServiceName || metric.serviceName === apiServiceName)))
+            .map((metric) => metric.pid);
+        } catch {
+          /* always emit the will-quit marker even if metrics are unavailable */
+        }
+        process.stdout.write(`${marker} ${JSON.stringify(pids)}\n`);
+      });
+    },
+    { marker: WILL_QUIT_MARKER, apiServiceName: API_UTILITY_SERVICE_NAME },
+  );
   // Wrapped, since an async function returning a promise would hand back its settlement instead
   const sequence: QuitSequence = {
     done,
@@ -348,9 +382,15 @@ async function snapshotLiveHelperPids(app: ElectronApplication): Promise<readonl
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      app.evaluate(({ app }, apiServiceName) => app.getAppMetrics()
-        .filter((metric) => !(metric.type === 'Utility' && (metric.name === apiServiceName || metric.serviceName === apiServiceName)))
-        .map((metric) => metric.pid), API_UTILITY_SERVICE_NAME)
+      app
+        .evaluate(
+          ({ app }, apiServiceName) =>
+            app
+              .getAppMetrics()
+              .filter((metric) => !(metric.type === 'Utility' && (metric.name === apiServiceName || metric.serviceName === apiServiceName)))
+              .map((metric) => metric.pid),
+          API_UTILITY_SERVICE_NAME,
+        )
         .catch(() => [] as number[]),
       new Promise<number[]>((resolve) => {
         timer = setTimeout(() => resolve([]), 1000);
@@ -394,10 +434,10 @@ export interface LaunchedApp {
 function electronLaunch(host: AppLaunch): { executablePath: string; args: string[]; cwd?: string } {
   return host.kind === 'source'
     ? {
-      executablePath: createRequire(path.join(host.root, 'package.json'))('electron') as unknown as string,
-      args: [path.join(host.root, '.')],
-      cwd: host.root,
-    }
+        executablePath: createRequire(path.join(host.root, 'package.json'))('electron') as unknown as string,
+        args: [path.join(host.root, '.')],
+        cwd: host.root,
+      }
     : { executablePath: host.executable, args: [] };
 }
 
@@ -425,8 +465,9 @@ export async function launchApp({ userDataDir, environment = 'test', args = [], 
   // From the launch, as the fixture's: a quit the app starts itself is seen too
   await watchQuitSequence(app);
   let page: Page;
-  try { page = await findMainWindow(app); }
-  catch (error) {
+  try {
+    page = await findMainWindow(app);
+  } catch (error) {
     await closeApp(app, { userDataDir, keepProfile: false }).catch(() => {});
     throw error;
   }
@@ -453,7 +494,7 @@ export interface CloseAppOptions {
  * since deleting the data dir would then race the API's last writes. Either way nothing of the app is left running.
  */
 export async function closeApp(app: ElectronApplication, { userDataDir, keepProfile }: CloseAppOptions): Promise<void> {
-  const quitSequence = quitSequences.get(app) ?? await watchQuitSequence(app);
+  const quitSequence = quitSequences.get(app) ?? (await watchQuitSequence(app));
   const apiPid = apiPidIn(userDataDir);
   // Capture the ChildProcess handle before `app.close()`: Playwright clears its internal `_process` once Electron
   // finishes exiting, which would make a subsequent `app.process()` call throw `Cannot read properties of undefined`.
@@ -463,9 +504,12 @@ export async function closeApp(app: ElectronApplication, { userDataDir, keepProf
   // writing the profile for a moment after the process that started them has gone. If the process had
   // already exited before we attached `'close'`, resolve immediately so we do not wait forever on a
   // missed event.
-  const gone = !proc || proc.exitCode !== null || proc.signalCode !== null
-    ? Promise.resolve()
-    : new Promise<void>((resolve) => { proc.once('close', () => resolve()); });
+  const gone =
+    !proc || proc.exitCode !== null || proc.signalCode !== null
+      ? Promise.resolve()
+      : new Promise<void>((resolve) => {
+          proc.once('close', () => resolve());
+        });
   const closing = app.close();
   const closed = (async () => {
     if (!keepProfile) {
@@ -500,14 +544,22 @@ export async function closeApp(app: ElectronApplication, { userDataDir, keepProf
     const sample = running && pid !== undefined ? await sampleStuckApp(pid, log) : undefined;
     const liveHelperPids = running ? await snapshotLiveHelperPids(app) : [];
     if (running && proc) proc.kill('SIGKILL');
-    terminateHelperPids(chromiumHelperPidsToKill(
-      liveHelperPids.length > 0 ? liveHelperPids : quitSequence.helperPids(),
-      { mainPid: pid, apiPid },
-    ));
-    if (apiPid !== undefined) { try { process.kill(apiPid, 'SIGKILL'); } catch { /* it had exited */ } }
-    throw new Error(`${error instanceof Error ? error.message : String(error)}: ${stage}.`
-      + (log ? ` Full Electron and API output: ${log}` : '')
-      + (sample ? ` Where its main process was stuck: ${sample}` : ''), { cause: error });
+    terminateHelperPids(
+      chromiumHelperPidsToKill(liveHelperPids.length > 0 ? liveHelperPids : quitSequence.helperPids(), { mainPid: pid, apiPid }),
+    );
+    if (apiPid !== undefined) {
+      try {
+        process.kill(apiPid, 'SIGKILL');
+      } catch {
+        /* it had exited */
+      }
+    }
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}: ${stage}.`
+        + (log ? ` Full Electron and API output: ${log}` : '')
+        + (sample ? ` Where its main process was stuck: ${sample}` : ''),
+      { cause: error },
+    );
   }
   // Electron close must include its API child; otherwise deleting storage races the final writes.
   // Allow a brief kernel reap window after Electron exits so an already-exiting API child isn't flagged as leaked.
@@ -536,9 +588,9 @@ export async function closeApp(app: ElectronApplication, { userDataDir, keepProf
 function sampleStuckApp(pid: number, log: string | undefined): Promise<string | undefined> {
   if (process.platform !== 'darwin') return Promise.resolve(undefined);
   const output = `${log ?? path.join(os.tmpdir(), `apack-e2e-${pid}`)}.close.sample.txt`;
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     // `sample` runs the 2s it is asked for; the clock bounds only a `sample` that hangs itself
-    execFile('/usr/bin/sample', [String(pid), '2', '-file', output], { timeout: 10_000 }, error => resolve(error ? undefined : output));
+    execFile('/usr/bin/sample', [String(pid), '2', '-file', output], { timeout: 10_000 }, (error) => resolve(error ? undefined : output));
   });
 }
 
@@ -567,7 +619,7 @@ async function waitForPackBackend(app: ElectronApplication, packId: string, time
     if (Date.now() >= deadline) {
       throw describeFailure(`Pack ${packId} was not loaded by the app within ${timeoutMs / 1000}s (the loader never reached it)`, app);
     }
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
 
@@ -587,22 +639,23 @@ const ERROR_LINE = /error|exception|failed|cannot|not found|no machine export/i;
 function describeFailure(message: string, app: ElectronApplication, rendererErrors: string[] = []): Error {
   const sections = [message];
   if (rendererErrors.length > 0) {
-    sections.push('Renderer errors:\n' + rendererErrors.map(e => `  ${e}`).join('\n'));
+    sections.push('Renderer errors:\n' + rendererErrors.map((e) => `  ${e}`).join('\n'));
   }
-  const errorLines = (outputTails.get(app) ?? []).filter(l => ERROR_LINE.test(l)).slice(-30);
+  const errorLines = (outputTails.get(app) ?? []).filter((l) => ERROR_LINE.test(l)).slice(-30);
   if (errorLines.length > 0) {
-    sections.push('Electron/API output (error lines):\n' + errorLines.map(l => `  ${l}`).join('\n'));
+    sections.push('Electron/API output (error lines):\n' + errorLines.map((l) => `  ${l}`).join('\n'));
   }
   const logFile = appLogs.get(app);
-  sections.push(logFile
-    ? `Full Electron and API output: ${logFile}`
-    : 'Re-run with DEBUG_E2E=1 for full Electron output.');
+  sections.push(logFile ? `Full Electron and API output: ${logFile}` : 'Re-run with DEBUG_E2E=1 for full Electron output.');
   return new Error(sections.join('\n\n'));
 }
 
 async function findMainWindow(electronApp: ElectronApplication): Promise<Page> {
-  try { return await waitForApplicationWindow(electronApp, 45_000); }
-  catch { throw describeFailure('Main window with applicationState did not appear within timeout', electronApp); }
+  try {
+    return await waitForApplicationWindow(electronApp, 45_000);
+  } catch {
+    throw describeFailure('Main window with applicationState did not appear within timeout', electronApp);
+  }
 }
 
 /** What `awaitShell` waits for. A descriptor rather than a predicate, because a function cannot cross into the page. */
@@ -621,41 +674,44 @@ type ShellCondition = { kind: 'surface'; ref: string } | { kind: 'state'; path: 
  * global and nothing else. Give the renderer a readiness event and that half goes too.
  */
 async function awaitShell(page: Page, condition: ShellCondition, timeout: number): Promise<void> {
-  await page.waitForFunction(() => (window as any).applicationState !== undefined, null, { timeout });
-  await page.evaluate(([what, ms]) => new Promise<void>((resolve, reject) => {
-    const actor = (window as any).applicationState;
-    /** The dot-path match `waitForState` has always used: a nested value, or a leaf equal to the segment. */
-    const atPath = (value: unknown, path: string): boolean => {
-      if (typeof value === 'string') return value === path || value.startsWith(`${path}.`);
-      if (typeof value !== 'object' || value === null) return value === path;
-      let current: any = value;
-      for (const part of path.split('.')) {
-        if (typeof current === 'object' && current !== null && part in current) current = current[part];
-        else return current === part;
-      }
-      return true;
-    };
-    const holds = (): boolean => {
-      const snapshot = actor.read();
-      return what.kind === 'surface'
-        ? (snapshot?.data?.surfaceIds ?? []).includes(what.ref)
-        : atPath(snapshot?.at, what.path);
-    };
-    const describe = (): string => what.kind === 'surface'
-      ? `no surface at ${what.ref}; the app has ${JSON.stringify(actor.read()?.data?.surfaceIds ?? [])}`
-      : `the shell is ${JSON.stringify(actor.read()?.at)}, waiting for ${what.path}`;
-    if (holds()) return resolve();
-    const timer = setTimeout(() => {
-      unsubscribe();
-      reject(new Error(`after ${ms}ms: ${describe()}`));
-    }, ms);
-    const unsubscribe = actor.system.subscribe(() => {
-      if (!holds()) return;
-      clearTimeout(timer);
-      unsubscribe();
-      resolve();
-    });
-  }), [condition, timeout] as [ShellCondition, number]);
+  await page.waitForFunction(() => (window as AppWindow).applicationState !== undefined, null, { timeout });
+  await page.evaluate(
+    ([what, ms]) =>
+      new Promise<void>((resolve, reject) => {
+        const actor = (window as AppWindow).applicationState!;
+        /** The dot-path match `waitForState` has always used: a nested value, or a leaf equal to the segment. */
+        const atPath = (value: unknown, path: string): boolean => {
+          if (typeof value === 'string') return value === path || value.startsWith(`${path}.`);
+          if (typeof value !== 'object' || value === null) return value === path;
+          let current: unknown = value;
+          for (const part of path.split('.')) {
+            if (typeof current === 'object' && current !== null && part in current) current = (current as Record<string, unknown>)[part];
+            else return current === part;
+          }
+          return true;
+        };
+        const holds = (): boolean => {
+          const snapshot = actor.read();
+          return what.kind === 'surface' ? (snapshot?.data?.surfaceIds ?? []).includes(what.ref) : atPath(snapshot?.at, what.path);
+        };
+        const describe = (): string =>
+          what.kind === 'surface'
+            ? `no surface at ${what.ref}; the app has ${JSON.stringify(actor.read()?.data?.surfaceIds ?? [])}`
+            : `the shell is ${JSON.stringify(actor.read()?.at)}, waiting for ${what.path}`;
+        if (holds()) return resolve();
+        const timer = setTimeout(() => {
+          unsubscribe();
+          reject(new Error(`after ${ms}ms: ${describe()}`));
+        }, ms);
+        const unsubscribe = actor.system.subscribe(() => {
+          if (!holds()) return;
+          clearTimeout(timer);
+          unsubscribe();
+          resolve();
+        });
+      }),
+    [condition, timeout] as [ShellCondition, number],
+  );
 }
 
 /** The state a ready app is in, as the dot-path `waitForState` takes. */
@@ -678,17 +734,18 @@ export const APP_READY_STATE = 'running.connected';
  * would make that a rewrite rather than an argument.
  */
 export function waitForAppReady(page: Page, { state = APP_READY_STATE, timeout = 45_000 } = {}): Promise<unknown> {
-  return page.waitForFunction(({ path: want, dismiss }) => {
-    const win = window as unknown as {
-      applicationState?: { read(): { at?: string } | undefined };
-      __disableOnboardingUI?: () => void;
-    };
-    const value = win.applicationState?.read()?.at;
-    if (typeof value !== 'string') return false;
-    // Dismissed from inside the poll because it can arrive at any point during the boot
-    if (dismiss && (value === 'onboarding' || value.startsWith('onboarding.'))) win.__disableOnboardingUI?.();
-    return value === want || value.startsWith(`${want}.`);
-  }, { path: state, dismiss: state === 'running.connected' }, { timeout });
+  return page.waitForFunction(
+    ({ path: want, dismiss }) => {
+      const win = window as AppWindow;
+      const value = win.applicationState?.read()?.at;
+      if (typeof value !== 'string') return false;
+      // Dismissed from inside the poll because it can arrive at any point during the boot
+      if (dismiss && value.startsWith('onboarding.')) win.__disableOnboardingUI?.();
+      return value === want || value.startsWith(`${want}.`);
+    },
+    { path: state, dismiss: state === 'running.connected' },
+    { timeout },
+  );
 }
 
 /**
@@ -709,26 +766,26 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
   const app: AppDriver = {
     sendEvent: async (event) => {
       await page.evaluate((e) => {
-        (window as any).applicationState.send(e);
+        (window as AppWindow).applicationState!.send(e as Parameters<ShellRuntime['send']>[0]);
       }, event);
     },
-  
+
     getState: async () => {
       return page.evaluate(() => {
-        return (window as any).applicationState?.read()?.at;
+        return (window as AppWindow).applicationState?.read()?.at;
       });
     },
-  
+
     getContext: async () => {
       return page.evaluate(() => {
-        const snap = (window as any).applicationState?.read();
+        const snap = (window as AppWindow).applicationState?.read();
         return {
           activeSurfaceId: snap?.data?.activeSurfaceId ?? '',
           surfaceIds: [...(snap?.data?.surfaceIds ?? [])],
         };
       });
     },
-  
+
     screenshot: async (name) => {
       // Made on first use, not at fixture setup: every run of every spec used to leave an empty
       // `.apack/tests/screenshots/` behind, including suites that screenshot nothing
@@ -736,7 +793,7 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
       const filePath = path.join(screenshotDir, `${name}.png`);
       return page.screenshot({ path: filePath });
     },
-  
+
     report: async (name, value) => {
       // Made on first use, as the screenshot dir is: a run that reports nothing leaves nothing behind
       const reportDir = resolveReportDir();
@@ -746,44 +803,52 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
       console.log(`[drive:report] ${name} ${JSON.stringify(value)}`);
       return filePath;
     },
-  
+
     navigate: async (surfaceId) => {
       const id0 = resolveFeature(surfaceId);
       await page.evaluate((id) => {
-        (window as any).applicationState.send({ type: 'SELECT_SURFACE', surface: id });
+        (window as AppWindow).applicationState!.send({ type: 'SELECT_SURFACE', surface: id });
       }, id0);
-      await page.waitForFunction((id) => {
-        const snap = (window as any).applicationState?.read();
-        if (snap?.data?.activeSurfaceId !== id) return false;
-        // The state switching is not the canvas being on screen: Vue renders on the next flush, and a
-        // test that clicks or screenshots straight after a navigate needs that flush to have happened.
-        // data-active-surface (WebApp.vue) is written in the flush that swaps the canvas.
-        return document.querySelector(`[data-active-surface="${id}"]`) !== null;
-      // The suite's assertion backstop (`definePackE2EConfig`'s `expect`): a busy machine swaps a canvas late, not never
-      }, id0, { timeout: 30_000 });
+      await page.waitForFunction(
+        (id) => {
+          const snap = (window as AppWindow).applicationState?.read();
+          if (snap?.data?.activeSurfaceId !== id) return false;
+          // The state switching is not the canvas being on screen: Vue renders on the next flush, and a
+          // test that clicks or screenshots straight after a navigate needs that flush to have happened.
+          // data-active-surface (WebApp.vue) is written in the flush that swaps the canvas.
+          return document.querySelector(`[data-active-surface="${id}"]`) !== null;
+          // The suite's assertion backstop (`definePackE2EConfig`'s `expect`): a busy machine swaps a canvas late, not never
+        },
+        id0,
+        { timeout: 30_000 },
+      );
     },
-  
-    waitForSurface: async (surfaceId, timeout = 30_000) =>
-      awaitShell(page, { kind: 'surface', ref: resolveFeature(surfaceId) }, timeout),
 
-    waitForState: async (check, timeout = 30_000) =>
-      awaitShell(page, { kind: 'state', path: check }, timeout),
+    waitForSurface: async (surfaceId, timeout = 30_000) => awaitShell(page, { kind: 'surface', ref: resolveFeature(surfaceId) }, timeout),
+
+    waitForState: async (check, timeout = 30_000) => awaitShell(page, { kind: 'state', path: check }, timeout),
 
     send: async (system, event) => {
-      await page.evaluate(async ({ to, event, missing }) => {
-        const door = (window as unknown as E2eWindow).__e2eSystems;
-        if (!door) throw new Error(missing);
-        await door.send(to, event);
-      }, { to: resolveFeature(system), event, missing: E2E_DOOR_MISSING });
+      await page.evaluate(
+        async ({ to, event, missing }) => {
+          const door = (window as AppWindow).__e2eSystems;
+          if (!door) throw new Error(missing);
+          await door.send(to, event);
+        },
+        { to: resolveFeature(system), event, missing: E2E_DOOR_MISSING },
+      );
     },
 
     ask: async (system, event) => {
       const to = resolveFeature(system);
-      const answer = page.evaluate(({ to, event, missing }) => {
-        const door = (window as unknown as E2eWindow).__e2eSystems;
-        if (!door) throw new Error(missing);
-        return door.ask(to, event);
-      }, { to, event, missing: E2E_DOOR_MISSING });
+      const answer = page.evaluate(
+        ({ to, event, missing }) => {
+          const door = (window as AppWindow).__e2eSystems;
+          if (!door) throw new Error(missing);
+          return door.ask(to, event);
+        },
+        { to, event, missing: E2E_DOOR_MISSING },
+      );
       if (appPid === undefined) return answer;
       return answerWhileWorking(answer, { work: fromNow(processWork(appPid)), what: `${to}, asked ${event.type},` });
     },
@@ -794,152 +859,159 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
 export function createTest(options: CreateTestOptions = {}) {
   const screenshotDir = resolveScreenshotDir(options.screenshotDir);
 
-  const test = base.extend<
-    { appPage: Page; app: AppDriver; connection: AppConnection },
-    { electronApp: ElectronApplication }
-  >({
-    // Playwright's signature for a fixture that depends on no other fixture. It always passes an object, and
-    // dropping the parameter would change the fixture's arity.
-    // eslint-disable-next-line no-empty-pattern
-    electronApp: [async ({}, use, workerInfo) => {
-      const appLaunch = resolveTestHost(options);
-      // From a checkout this fixture is built on demand, and a stale build tests the previous app
-      assertCheckoutPackagesFresh();
-      // Every worker gets a fresh data dir: no data, installed packs or onboarding state leak
-      // between runs or from other packs, and nothing touches the developer's apack-test dir
-      // E2E_DATA_DIR overrides that with one the caller owns and keeps, which is how `npm run dev:drive --`
-      // runs against a profile whose state survives the session. An environment variable rather than a
-      // `createTest` option because the `test` every spec imports is built at module scope with no
-      // options, so an option could never reach it.
-      const givenDataDir = process.env.E2E_DATA_DIR;
-      const userDataDir = givenDataDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'apack-e2e-'));
-      // Removed however the worker ends, including a failed pack build or launch
-      try {
-        if (process.env.PACK_DIR) {
-          const packDir = path.resolve(process.env.PACK_DIR);
-          const manifest = getPackManifest();
-          if (!manifest) throw new Error(`No apack.json found in PACK_DIR: ${packDir}`);
-          // PACK_ARCHIVE names a packed .tgz to install as it is, so a run can exercise the build a
-          // release ships rather than another build of the same source. Everything else — the surface ids
-          // the fixture waits for, the screenshot directory — still comes from PACK_DIR.
-          const archive = process.env.PACK_ARCHIVE ? path.resolve(process.env.PACK_ARCHIVE) : undefined;
-          const acceptArchive = archive ? packArchiveAcceptance(packDir, !!process.env.APACK_PACK_RELEASE) : undefined;
-          if (!archive && process.env.APACK_PACK_PREBUILT) {
-            // Reuse the caller's build without silently testing changed inputs or altered output.
-            assertPrebuiltPackCurrent(packDir, !!process.env.APACK_PACK_RELEASE);
-          } else if (!archive) {
-            // Always rebuild: installing an existing dist would silently test stale code
-            const apackBin = resolveApackBin(appLaunch, packDir);
-            // A release run tests what it ships: without this the rebuild below replaces the release
-            // build with a development one, and the archive is cut from that.
-            const buildArgs = process.env.APACK_PACK_RELEASE ? ['pack', 'build', '--release'] : ['pack', 'build'];
-            console.log(`[pack] Building ${manifest.id} from ${packDir}${process.env.APACK_PACK_RELEASE ? ' (release)' : ''}...`);
-            try {
-              execFileSync(process.execPath, [apackBin, ...buildArgs], { cwd: packDir, stdio: 'pipe' });
-            } catch (e: any) {
-              const output = [e.stdout?.toString(), e.stderr?.toString()].filter(Boolean).join('\n') || e.message;
-              throw new Error(`Pack build failed for ${manifest.id}:\n${output}`);
+  const test = base.extend<{ appPage: Page; app: AppDriver; connection: AppConnection }, { electronApp: ElectronApplication }>({
+    electronApp: [
+      // Playwright's signature for a fixture that depends on no other fixture. It always passes an object, and
+      // dropping the parameter would change the fixture's arity.
+      // eslint-disable-next-line no-empty-pattern
+      async ({}, use, workerInfo) => {
+        const appLaunch = resolveTestHost(options);
+        // From a checkout this fixture is built on demand, and a stale build tests the previous app
+        assertCheckoutPackagesFresh();
+        // Every worker gets a fresh data dir: no data, installed packs or onboarding state leak
+        // between runs or from other packs, and nothing touches the developer's apack-test dir
+        // E2E_DATA_DIR overrides that with one the caller owns and keeps, which is how `npm run dev:drive --`
+        // runs against a profile whose state survives the session. An environment variable rather than a
+        // `createTest` option because the `test` every spec imports is built at module scope with no
+        // options, so an option could never reach it.
+        const givenDataDir = process.env.E2E_DATA_DIR;
+        const userDataDir = givenDataDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'apack-e2e-'));
+        // Removed however the worker ends, including a failed pack build or launch
+        try {
+          if (process.env.PACK_DIR) {
+            const packDir = path.resolve(process.env.PACK_DIR);
+            const manifest = getPackManifest();
+            if (!manifest) throw new Error(`No apack.json found in PACK_DIR: ${packDir}`);
+            // PACK_ARCHIVE names a packed .tgz to install as it is, so a run can exercise the build a
+            // release ships rather than another build of the same source. Everything else — the surface ids
+            // the fixture waits for, the screenshot directory — still comes from PACK_DIR.
+            const archive = process.env.PACK_ARCHIVE ? path.resolve(process.env.PACK_ARCHIVE) : undefined;
+            const acceptArchive = archive ? packArchiveAcceptance(packDir, !!process.env.APACK_PACK_RELEASE) : undefined;
+            if (!archive && process.env.APACK_PACK_PREBUILT) {
+              // Reuse the caller's build without silently testing changed inputs or altered output.
+              assertPrebuiltPackCurrent(packDir, !!process.env.APACK_PACK_RELEASE);
+            } else if (!archive) {
+              // Always rebuild: installing an existing dist would silently test stale code
+              const apackBin = resolveApackBin(appLaunch, packDir);
+              // A release run tests what it ships: without this the rebuild below replaces the release
+              // build with a development one, and the archive is cut from that.
+              const buildArgs = process.env.APACK_PACK_RELEASE ? ['pack', 'build', '--release'] : ['pack', 'build'];
+              console.log(`[pack] Building ${manifest.id} from ${packDir}${process.env.APACK_PACK_RELEASE ? ' (release)' : ''}...`);
+              try {
+                execFileSync(process.execPath, [apackBin, ...buildArgs], { cwd: packDir, stdio: 'pipe' });
+              } catch (error) {
+                const { stdout, stderr, message } = error as Error & Partial<SpawnSyncReturns<Buffer>>;
+                const output = [stdout?.toString(), stderr?.toString()].filter(Boolean).join('\n') || message;
+                throw new Error(`Pack build failed for ${manifest.id}:\n${output}`);
+              }
+            }
+            // Install through the same bundle path users get (stage → verify → place)
+            const { packsDir } = resolveAppEnvironment({ env: 'test', userDataDir });
+            console.log(`[pack] Installing ${manifest.id} from ${archive ?? packDir} into an isolated test data dir...`);
+            // `hostVersion` is the launched app's own (its package.json), so this is that app's answer rather than a
+            // second opinion. No `packFormat`: whether this app can read the pack's build is the app's to decide, and
+            // it does, at boot, naming which side is older. Nothing here can tell — the CLI that runs the fixture
+            // needn't be the app's, and inferring the app's format from a build it ships refuses good packs
+            // whenever that build is the stale one. `waitForPackBackend` reports the app's verdict within 15s.
+            await installPackFromLocal(archive ?? packDir, packsDir, {
+              hostVersion: appVersion(appLaunch),
+              accept: acceptArchive,
+              beforePlace: (installed) => {
+                if (installed.id !== manifest.id) throw new Error(`Expected pack ${manifest.id}, received ${installed.id}`);
+              },
+            });
+          }
+
+          // A checkout runs its sources with its own electron, so packs don't need electron installed
+          const launch = electronLaunch(appLaunch);
+
+          const monotonicStart = performance.now();
+          reportLaunchPhase('requested', monotonicStart);
+          const app = await _electron.launch({
+            ...launch,
+            env: appLaunchEnv(process.env, userDataDir),
+          });
+
+          launches.set(app, { started: monotonicStart, connected: false });
+          reportLaunchPhase('process-attached', monotonicStart, app.process().pid);
+          userDataDirs.set(app, userDataDir);
+          captureOutput(app, appLogPath(workerInfo));
+          recordConsoleErrors(app);
+          // From the launch rather than the close, so a quit the app starts itself is seen too; `closeApp` reads it
+          await watchQuitSequence(app);
+          if (process.env.DEBUG_E2E) {
+            app.process().once('exit', (code, signal) => console.log('[e2e shutdown] process exited', { code, signal }));
+            app.once('close', () => console.log('[e2e shutdown] Playwright application closed'));
+            if (process.env.DEBUG_E2E !== 'shutdown')
+              await app.evaluate(({ app, BrowserWindow }) => {
+                const observe = (window: Electron.BrowserWindow) => {
+                  const id = window.id;
+                  window.on('close', () => console.log('[e2e shutdown] window closing', id));
+                  window.on('closed', () => console.log('[e2e shutdown] window closed', id));
+                };
+                BrowserWindow.getAllWindows().forEach(observe);
+                app.on('browser-window-created', (_event, window) => observe(window));
+                app.on('before-quit', () => console.log('[e2e shutdown] before-quit'));
+                app.on('will-quit', () => console.log('[e2e shutdown] will-quit'));
+                app.on('quit', () => console.log('[e2e shutdown] quit'));
+              });
+            if (process.env.DEBUG_E2E !== 'shutdown') {
+              app.process().stdout?.on('data', (data: Buffer) => {
+                process.stdout.write(`[electron] ${data}`);
+              });
+              app.process().stderr?.on('data', (data: Buffer) => {
+                process.stderr.write(`[electron] ${data}`);
+              });
             }
           }
-          // Install through the same bundle path users get (stage → verify → place)
-          const { packsDir } = resolveAppEnvironment({ env: 'test', userDataDir });
-          console.log(`[pack] Installing ${manifest.id} from ${archive ?? packDir} into an isolated test data dir...`);
-          // `hostVersion` is the launched app's own (its package.json), so this is that app's answer rather than a
-          // second opinion. No `packFormat`: whether this app can read the pack's build is the app's to decide, and
-          // it does, at boot, naming which side is older. Nothing here can tell — the CLI that runs the fixture
-          // needn't be the app's, and inferring the app's format from a build it ships refuses good packs
-          // whenever that build is the stale one. `waitForPackBackend` reports the app's verdict within 15s.
-          await installPackFromLocal(archive ?? packDir, packsDir, {
-            hostVersion: appVersion(appLaunch), accept: acceptArchive,
-            beforePlace: installed => {
-              if (installed.id !== manifest.id) throw new Error(`Expected pack ${manifest.id}, received ${installed.id}`);
-            },
-          });
-        }
 
-        // A checkout runs its sources with its own electron, so packs don't need electron installed
-        const launch = electronLaunch(appLaunch);
-
-        const monotonicStart = performance.now();
-        reportLaunchPhase('requested', monotonicStart);
-        const app = await _electron.launch({
-          ...launch,
-          env: appLaunchEnv(process.env, userDataDir),
-        });
-
-        launches.set(app, { started: monotonicStart, connected: false });
-        reportLaunchPhase('process-attached', monotonicStart, app.process().pid);
-        userDataDirs.set(app, userDataDir);
-        captureOutput(app, appLogPath(workerInfo));
-        recordConsoleErrors(app);
-        // From the launch rather than the close, so a quit the app starts itself is seen too; `closeApp` reads it
-        await watchQuitSequence(app);
-        if (process.env.DEBUG_E2E) {
-          app.process().once('exit', (code, signal) => console.log('[e2e shutdown] process exited', { code, signal }));
-          app.once('close', () => console.log('[e2e shutdown] Playwright application closed'));
-          if (process.env.DEBUG_E2E !== 'shutdown') await app.evaluate(({ app, BrowserWindow }) => {
-            const observe = (window: Electron.BrowserWindow) => {
-              const id = window.id;
-              window.on('close', () => console.log('[e2e shutdown] window closing', id));
-              window.on('closed', () => console.log('[e2e shutdown] window closed', id));
-            };
-            BrowserWindow.getAllWindows().forEach(observe);
-            app.on('browser-window-created', (_event, window) => observe(window));
-            app.on('before-quit', () => console.log('[e2e shutdown] before-quit'));
-            app.on('will-quit', () => console.log('[e2e shutdown] will-quit'));
-            app.on('quit', () => console.log('[e2e shutdown] quit'));
-          });
-          if (process.env.DEBUG_E2E !== 'shutdown') {
-            app.process().stdout?.on('data', (data: Buffer) => {
-              process.stdout.write(`[electron] ${data}`);
-            });
-            app.process().stderr?.on('data', (data: Buffer) => {
-              process.stderr.write(`[electron] ${data}`);
-            });
+          await use(app);
+          if (process.env.DEBUG_E2E) console.log('[e2e shutdown] calling close');
+          const inspectShutdown = process.env.DEBUG_E2E
+            ? setTimeout(() => {
+                console.log('[e2e shutdown] still waiting', {
+                  pid: app.process().pid,
+                  exitCode: app.process().exitCode,
+                  signalCode: app.process().signalCode,
+                  stdoutEnded: app.process().stdout?.readableEnded,
+                  stderrEnded: app.process().stderr?.readableEnded,
+                  windows: app.windows().map((page) => ({ closed: page.isClosed() })),
+                });
+                const pid = app.process().pid;
+                if (process.env.DEBUG_E2E === 'sample' && process.platform === 'darwin' && pid && app.process().exitCode === null) {
+                  const output = `${appLogPath(workerInfo)}.shutdown.sample.txt`;
+                  execFile('/usr/bin/sample', [String(pid), '2', '-file', output], { timeout: 10_000 }, (error) => {
+                    console.log('[e2e shutdown] sample', error ? error.message : output);
+                  });
+                }
+              }, 5000)
+            : undefined;
+          try {
+            // A data dir this fixture made is deleted below, so Chromium writing its profile is work nobody
+            // reads; a dir the caller gave is relaunched on, so its profile is waited for
+            await closeApp(app, { userDataDir, keepProfile: givenDataDir !== undefined });
+          } finally {
+            clearTimeout(inspectShutdown);
+          }
+          if (process.env.DEBUG_E2E) console.log('[e2e shutdown] close resolved');
+        } finally {
+          // A dir the caller gave is the caller's to remove; this owns only the one it made
+          if (givenDataDir !== undefined) {
+            console.log(`[e2e] left the data dir it was given: ${userDataDir}`);
+          } else if (process.env.E2E_KEEP_DATA) {
+            console.log(`[e2e] kept test data dir: ${userDataDir}`);
+          } else {
+            // Tried again while the system refuses, for a helper's last write landing as its folder is emptied. The
+            // promise form, whose retries wait what they are told to: the synchronous one's wait a thousandth of it
+            await fs.promises.rm(userDataDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
           }
         }
-
-        await use(app);
-        if (process.env.DEBUG_E2E) console.log('[e2e shutdown] calling close');
-        const inspectShutdown = process.env.DEBUG_E2E ? setTimeout(() => {
-          console.log('[e2e shutdown] still waiting', {
-            pid: app.process().pid,
-            exitCode: app.process().exitCode,
-            signalCode: app.process().signalCode,
-            stdoutEnded: app.process().stdout?.readableEnded,
-            stderrEnded: app.process().stderr?.readableEnded,
-            windows: app.windows().map(page => ({ closed: page.isClosed() })),
-          });
-          const pid = app.process().pid;
-          if (process.env.DEBUG_E2E === 'sample' && process.platform === 'darwin' && pid && app.process().exitCode === null) {
-            const output = `${appLogPath(workerInfo)}.shutdown.sample.txt`;
-            execFile('/usr/bin/sample', [String(pid), '2', '-file', output], { timeout: 10_000 }, error => {
-              console.log('[e2e shutdown] sample', error ? error.message : output);
-            });
-          }
-        }, 5000) : undefined;
-        try {
-          // A data dir this fixture made is deleted below, so Chromium writing its profile is work nobody
-          // reads; a dir the caller gave is relaunched on, so its profile is waited for
-          await closeApp(app, { userDataDir, keepProfile: givenDataDir !== undefined });
-        } finally { clearTimeout(inspectShutdown); }
-        if (process.env.DEBUG_E2E) console.log('[e2e shutdown] close resolved');
-      } finally {
-        // A dir the caller gave is the caller's to remove; this owns only the one it made
-        if (givenDataDir !== undefined) {
-          console.log(`[e2e] left the data dir it was given: ${userDataDir}`);
-        } else if (process.env.E2E_KEEP_DATA) {
-          console.log(`[e2e] kept test data dir: ${userDataDir}`);
-        } else {
-          // Tried again while the system refuses, for a helper's last write landing as its folder is emptied. The
-          // promise form, whose retries wait what they are told to: the synchronous one's wait a thousandth of it
-          await fs.promises.rm(userDataDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
-        }
-      }
-    // No clock of Playwright's on it: what starts the app is bounded by Playwright's own wait for a launch, and
-    // what closes it, its quit sequence included, by the app's work (above). Left to inherit the test's, a
-    // close that was only slow failed the worker once its test had passed
-    }, { scope: 'worker', timeout: 0 }],
+        // No clock of Playwright's on it: what starts the app is bounded by Playwright's own wait for a launch, and
+        // what closes it, its quit sequence included, by the app's work (above). Left to inherit the test's, a
+        // close that was only slow failed the worker once its test had passed
+      },
+      { scope: 'worker', timeout: 0 },
+    ],
 
     appPage: async ({ electronApp }, use, testInfo) => {
       const page = await findMainWindow(electronApp);
@@ -951,7 +1023,9 @@ export function createTest(options: CreateTestOptions = {}) {
       if (!launch.connected) reportLaunchPhase('viewport-ready', launch.started, electronApp.process().pid);
       const rendererErrors: string[] = [];
       let rejectPackFeFailed: (err: Error) => void = () => {};
-      const packFeFailed = new Promise<never>((_, reject) => { rejectPackFeFailed = reject; });
+      const packFeFailed = new Promise<never>((_, reject) => {
+        rejectPackFeFailed = reject;
+      });
       packFeFailed.catch(() => {}); // only observed while waiting for pack surfaces
       const onPageError = (error: Error) => {
         console.error('[page error]', error);
@@ -994,13 +1068,13 @@ export function createTest(options: CreateTestOptions = {}) {
        * counterpart for a running app.
        */
       await page.evaluate(() => {
-        const win = window as any;
+        const win = window as AppWindow;
         if (win.__droppedSends) return;
         win.__droppedSends = [];
-        win.applicationState?.onEvent?.((record: any) => {
-          const event = record?.event;
-          if (event?.type !== 'SYSTEM_ERROR') return;
-          if (event.operation === 'broadcast') win.__droppedSends.push(String(event.message ?? ''));
+        win.applicationState?.onEvent?.(({ event }) => {
+          if (event.type !== 'SYSTEM_ERROR' || event.operation !== 'broadcast') return;
+          // Read each time: a drive session takes the array and leaves an empty one (`drainDrops`)
+          (win.__droppedSends ??= []).push(String(event.message ?? ''));
         });
       });
 
@@ -1015,13 +1089,20 @@ export function createTest(options: CreateTestOptions = {}) {
         if (manifest && manifest.surfaceIds.length > 0) {
           for (const surfaceId of manifest.surfaceIds) {
             // Fail on the captured loader error as soon as it appears instead of timing out later
-            await waitOrDescribe(`Pack surface "${surfaceId}" did not load within 30s`, Promise.race([
-              packFeFailed,
-              page.waitForFunction((id) => {
-                const snap = (window as any).applicationState?.read();
-                return snap?.data?.surfaceIds?.includes(id);
-              }, surfaceId, { timeout: 30_000 }),
-            ]));
+            await waitOrDescribe(
+              `Pack surface "${surfaceId}" did not load within 30s`,
+              Promise.race([
+                packFeFailed,
+                page.waitForFunction(
+                  (id) => {
+                    const snap = (window as AppWindow).applicationState?.read();
+                    return snap?.data?.surfaceIds?.includes(id);
+                  },
+                  surfaceId,
+                  { timeout: 30_000 },
+                ),
+              ]),
+            );
           }
         }
       }
@@ -1034,9 +1115,11 @@ export function createTest(options: CreateTestOptions = {}) {
       // describes that restart rather than the code under test. A test that passed through one is left alone.
       const apiPidAtEnd = apiPidOf(electronApp);
       if (testInfo.status !== testInfo.expectedStatus && apiPidAtStart !== undefined && apiPidAtEnd !== apiPidAtStart) {
-        const description = `The app's API restarted during this test (pid ${apiPidAtStart} → ${apiPidAtEnd ?? 'none'}). `
-          + 'A reconnect replaces every surface\'s actor, which resets what its components held; see '
-          + (appLogs.get(electronApp) ?? 'the app output') + ' for why the API exited.';
+        const description =
+          `The app's API restarted during this test (pid ${apiPidAtStart} → ${apiPidAtEnd ?? 'none'}). `
+          + "A reconnect replaces every surface's actor, which resets what its components held; see "
+          + (appLogs.get(electronApp) ?? 'the app output')
+          + ' for why the API exited.';
         testInfo.annotations.push({ type: 'api-restarted', description });
         console.error(`[e2e] ${description}`);
       }
@@ -1046,7 +1129,7 @@ export function createTest(options: CreateTestOptions = {}) {
 
       // Read after the test rather than during it, so a drop fails the test that caused it. A page that
       // navigated away loses the collector, which is a miss rather than a false alarm.
-      const dropped: string[] = await page.evaluate(() => (window as any).__droppedSends ?? []).catch(() => []);
+      const dropped: string[] = await page.evaluate(() => (window as AppWindow).__droppedSends ?? []).catch(() => []);
       if (dropped.length > 0) {
         throw describeFailure(
           `The bus dropped ${dropped.length} send(s) to surfaces during this test:\n  ${[...new Set(dropped)].join('\n  ')}`,

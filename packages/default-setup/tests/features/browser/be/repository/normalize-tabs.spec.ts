@@ -21,8 +21,24 @@ describe('normalizeSavedTabs', () => {
     const result = normalizeSavedTabs([
       { id: 'BrowserTab-a', url: 'http://localhost:5180/', title: 'First', favicon: 'a.ico', displayOrder: 0, isMuted: false },
       { id: 'BrowserTab-b', url: 'http://localhost:5180/', title: 'Duplicate', favicon: 'b.ico', displayOrder: 1, isMuted: true },
-      { id: 'BrowserTab-c', url: 'http://localhost:5180/', title: 'Grouped', favicon: 'c.ico', displayOrder: 2, isMuted: false, groupId: 'group-1' },
-      { id: 'BrowserTab-d', url: 'http://localhost:5180/', title: 'Grouped duplicate', favicon: 'd.ico', displayOrder: 3, isMuted: false, groupId: 'group-1' },
+      {
+        id: 'BrowserTab-c',
+        url: 'http://localhost:5180/',
+        title: 'Grouped',
+        favicon: 'c.ico',
+        displayOrder: 2,
+        isMuted: false,
+        groupId: 'group-1',
+      },
+      {
+        id: 'BrowserTab-d',
+        url: 'http://localhost:5180/',
+        title: 'Grouped duplicate',
+        favicon: 'd.ico',
+        displayOrder: 3,
+        isMuted: false,
+        groupId: 'group-1',
+      },
     ]);
 
     expect(result.invalidCount).toBe(0);
@@ -30,8 +46,24 @@ describe('normalizeSavedTabs', () => {
     expect(result.tabs).toEqual([
       { id: 'BrowserTab-a', url: 'http://localhost:5180/', title: 'First', favicon: 'a.ico', displayOrder: 0, isMuted: false },
       { id: 'BrowserTab-b', url: 'http://localhost:5180/', title: 'Duplicate', favicon: 'b.ico', displayOrder: 1, isMuted: true },
-      { id: 'BrowserTab-c', url: 'http://localhost:5180/', title: 'Grouped', favicon: 'c.ico', displayOrder: 2, isMuted: false, groupId: 'group-1' },
-      { id: 'BrowserTab-d', url: 'http://localhost:5180/', title: 'Grouped duplicate', favicon: 'd.ico', displayOrder: 3, isMuted: false, groupId: 'group-1' },
+      {
+        id: 'BrowserTab-c',
+        url: 'http://localhost:5180/',
+        title: 'Grouped',
+        favicon: 'c.ico',
+        displayOrder: 2,
+        isMuted: false,
+        groupId: 'group-1',
+      },
+      {
+        id: 'BrowserTab-d',
+        url: 'http://localhost:5180/',
+        title: 'Grouped duplicate',
+        favicon: 'd.ico',
+        displayOrder: 3,
+        isMuted: false,
+        groupId: 'group-1',
+      },
     ]);
   });
 

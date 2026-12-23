@@ -71,11 +71,7 @@
         <TerminalRewind :terminal-info="terminalInfo" />
         <ContextMenuPortal>
           <ContextMenuContent :class="MENU_CONTENT_CLASS" :side-offset="5">
-            <ContextMenuItem
-              v-if="hasSelection"
-              @select="copySelection"
-              :class="MENU_ITEM_CLASS"
-            >
+            <ContextMenuItem v-if="hasSelection" @select="copySelection" :class="MENU_ITEM_CLASS">
               <Copy class="w-4 h-4" />
               Copy
             </ContextMenuItem>
@@ -110,193 +106,211 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
+import { ref, onMounted, onBeforeUnmount, computed } from 'vue';
 
-import ScrollToBottomFob from '@apackdev/ui/design/ScrollToBottomFob'
-import TrackedContextMenuRoot from '@apackdev/ui/design/TrackedContextMenuRoot'
+import ScrollToBottomFob from '@apackdev/ui/design/ScrollToBottomFob';
+import TrackedContextMenuRoot from '@apackdev/ui/design/TrackedContextMenuRoot';
+import { ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuSeparator } from 'reka-ui';
 import {
-  ContextMenuTrigger,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuPortal,
-  ContextMenuSeparator,
-} from 'reka-ui'
-import { MENU_ITEM_CLASS, MENU_ITEM_DANGER_CLASS, MENU_CONTENT_CLASS, MENU_SEPARATOR_CLASS } from '#features/code/fe/features/explorer/constants.ts'
-import { Copy, ClipboardPaste, TextSelect, Eraser, RotateCcw, Trash2 } from 'lucide-vue-next'
-import type { TerminalInfo } from '#features/code/fe/features/terminal/state.ts'
-import { terminalPool, type TerminalAttachment, type Command } from '#features/code/fe/utils/terminal-pool.ts'
-import TerminalMenuExtras from '#features/code/fe/features/terminal/TerminalMenuExtras.vue'
-import TerminalRewind from '#features/code/fe/features/terminal/TerminalRewind.vue'
-import { useState } from '#generated/state-fe.ts'
-import { useStatusSeen } from '../features/terminal/useStatusSeen.ts'
+  MENU_ITEM_CLASS,
+  MENU_ITEM_DANGER_CLASS,
+  MENU_CONTENT_CLASS,
+  MENU_SEPARATOR_CLASS,
+} from '#features/code/fe/features/explorer/constants.ts';
+import { Copy, ClipboardPaste, TextSelect, Eraser, RotateCcw, Trash2 } from 'lucide-vue-next';
+import type { TerminalInfo } from '#features/code/fe/features/terminal/state.ts';
+import { terminalPool, type TerminalAttachment, type Command } from '#features/code/fe/utils/terminal-pool.ts';
+import TerminalMenuExtras from '#features/code/fe/features/terminal/TerminalMenuExtras.vue';
+import TerminalRewind from '#features/code/fe/features/terminal/TerminalRewind.vue';
+import { useState } from '#generated/state-fe.ts';
+import { useStatusSeen } from '../features/terminal/useStatusSeen.ts';
 import { dropShellOf, dropText } from '../utils/drop-text.ts';
 
 /* --------------------------------------------------------------------------
  * Props & state ------------------------------------------------------------ */
 const props = defineProps<{
-  terminalInfo: TerminalInfo
-}>()
+  terminalInfo: TerminalInfo;
+}>();
 
 defineEmits<{
-  'kill-terminal': []
-  'restart-terminal': []
-}>()
+  'kill-terminal': [];
+  'restart-terminal': [];
+}>();
 
-const { send: sendCode, child } = useState('code')
-const { state: terminals, send } = useState(() => child('terminal'))
-const { send: sendExplorer } = useState(() => child('explorer'))
-useStatusSeen(() => props.terminalInfo.id)
+const { send: sendCode, child } = useState('code');
+const { state: terminals, send } = useState(() => child('terminal'));
+const { send: sendExplorer } = useState(() => child('explorer'));
+useStatusSeen(() => props.terminalInfo.id);
 // Whether this terminal's bell is flashing now, which the state starts and ends
-const bellFlashing = computed(() => terminals.value?.data.bells[props.terminalInfo.id] === 'flashing')
+const bellFlashing = computed(() => terminals.value?.data.bells[props.terminalInfo.id] === 'flashing');
 
 /* --------------------------------------------------------------------------
  * Refs --------------------------------------------------------------------- */
-const container = ref<HTMLElement>()
+const container = ref<HTMLElement>();
 // **The whole of this host's reach into the terminal.** No emulator type crosses it: the pool owns the
 // instance, its listeners and its size observer, so this component holds a terminal id and a container.
-let attachment: TerminalAttachment | null = null
+let attachment: TerminalAttachment | null = null;
 // Whether the session is following its output. The pool owns the value — it survives the unmount a tab
 // switch causes — and this is the reactive mirror the scroll control is drawn from.
-const isFollowingOutput = ref(true)
-const showScrollFob = computed(() => !isFollowingOutput.value)
-const hasSelection = ref(false)
+const isFollowingOutput = ref(true);
+const showScrollFob = computed(() => !isFollowingOutput.value);
+const hasSelection = ref(false);
 // The commands the shell has marked, as the pool last heard them, and whether their list is open
-const commands = ref<readonly Command[]>([])
-const showCommands = ref(false)
-const newestFirst = computed(() => [...commands.value].reverse())
+const commands = ref<readonly Command[]>([]);
+const showCommands = ref(false);
+const newestFirst = computed(() => [...commands.value].reverse());
 /** A command that ended with a non-zero status, which is what its row is highlighted for */
-const failed = (command: Command) => (command.outcome.kind === 'exited' || command.outcome.kind === 'claimed')
-  && command.outcome.code !== null && command.outcome.code !== 0
+const failed = (command: Command) =>
+  (command.outcome.kind === 'exited' || command.outcome.kind === 'claimed') && command.outcome.code !== null && command.outcome.code !== 0;
 const statusOf = (command: Command): string => {
-  const outcome = command.outcome
-  if (outcome.kind === 'running') return 'running'
-  if (outcome.kind === 'exited') return `exit ${outcome.code}`
-  if (outcome.kind === 'claimed') return outcome.code === null ? 'finished' : `exit ${outcome.code} (claimed)`
-  return 'status unknown'
-}
+  const outcome = command.outcome;
+  if (outcome.kind === 'running') return 'running';
+  if (outcome.kind === 'exited') return `exit ${outcome.code}`;
+  if (outcome.kind === 'claimed') return outcome.code === null ? 'finished' : `exit ${outcome.code} (claimed)`;
+  return 'status unknown';
+};
 
 /* --------------------------------------------------------------------------
  * Command blocks ----------------------------------------------------------- */
-const copyOutput = (command: Command) => { void attachment?.copyCommand(command) }
+const copyOutput = (command: Command) => {
+  void attachment?.copyCommand(command);
+};
 /** Runs the command again, in the terminal it was run in: the shell decides what that means */
-const rerun = (command: Command) => { if (command.command !== null) attachment?.rerun(command.command) }
+const rerun = (command: Command) => {
+  if (command.command !== null) attachment?.rerun(command.command);
+};
 /** Which commands' output is folded: the pool keeps it, and this mirrors it for the rows to show */
-const folded = ref<ReadonlySet<number>>(new Set())
-const isFolded = (command: Command) => folded.value.has(command.id)
+const folded = ref<ReadonlySet<number>>(new Set());
+const isFolded = (command: Command) => folded.value.has(command.id);
 const toggleFold = (command: Command) => {
-  attachment?.setFolded(command, !isFolded(command))
-  folded.value = new Set([...folded.value].filter((id) => id !== command.id).concat(isFolded(command) ? [] : [command.id]))
-}
+  attachment?.setFolded(command, !isFolded(command));
+  folded.value = new Set([...folded.value].filter((id) => id !== command.id).concat(isFolded(command) ? [] : [command.id]));
+};
 
 /* --------------------------------------------------------------------------
  * Context menu actions ----------------------------------------------------- */
-const scrollToBottom = () => attachment?.followOutput()
+const scrollToBottom = () => attachment?.followOutput();
 
-const copySelection = () => { void attachment?.copy() }
+const copySelection = () => {
+  void attachment?.copy();
+};
 
 const pasteClipboard = () => {
   // As a paste rather than as input: the program is told it is one, and one that could run a command is
   // shown to the person first
-  void navigator.clipboard.readText().then(text => {
-    if (text) attachment?.paste(text)
-  }).catch(() => {})
-}
+  void navigator.clipboard
+    .readText()
+    .then((text) => {
+      if (text) attachment?.paste(text);
+    })
+    .catch(() => {});
+};
 
-const selectAll = () => attachment?.selectAll()
+const selectAll = () => attachment?.selectAll();
 
 /* --------------------------------------------------------------------------
  * Drops ---------------------------------------------------------------------
  * Files dropped on the terminal insert their paths as a paste, quoted for the shell it runs (D9). Only a
  * drag that carries files is taken: text dragged in is left to the browser, and nothing here takes focus. */
-const carriesFiles = (event: DragEvent): boolean => Array.from(event.dataTransfer?.types ?? []).includes('Files')
+const carriesFiles = (event: DragEvent): boolean => Array.from(event.dataTransfer?.types ?? []).includes('Files');
 
 const onDragOver = (event: DragEvent) => {
-  if (!carriesFiles(event)) return
-  event.preventDefault()
-  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
-}
+  if (!carriesFiles(event)) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+};
 
 const onDrop = (event: DragEvent) => {
-  if (!carriesFiles(event)) return
+  if (!carriesFiles(event)) return;
   // Taken even when nothing is inserted: a file dropped on the page would otherwise open in the window
-  event.preventDefault()
-  const shell = dropShellOf(props.terminalInfo.shell)
-  const getPath = window.electronAPI?.fileUtils?.getPathForFile
-  if (shell === undefined || !getPath || !attachment) return
-  const paths: string[] = []
+  event.preventDefault();
+  const shell = dropShellOf(props.terminalInfo.shell);
+  const getPath = window.electronAPI?.fileUtils?.getPathForFile;
+  if (shell === undefined || !getPath || !attachment) return;
+  const paths: string[] = [];
   for (const file of Array.from(event.dataTransfer?.files ?? [])) {
-    const path: string = getPath(file)
-    if (path) paths.push(path)
+    const path: string = getPath(file);
+    if (path) paths.push(path);
   }
-  const text = dropText(paths, shell)
-  if (text) attachment.paste(text)
-}
+  const text = dropText(paths, shell);
+  if (text) attachment.paste(text);
+};
 
-const clearTerminal = () => attachment?.clear()
+const clearTerminal = () => attachment?.clear();
 
 /** The person is looking at this terminal, so what was waiting for them to has been seen */
-const seen = () => send({ type: 'terminal.SEEN', terminalId: props.terminalInfo.id })
+const seen = () => send({ type: 'terminal.SEEN', terminalId: props.terminalInfo.id });
 
 /* --------------------------------------------------------------------------
  * Lifecycle ---------------------------------------------------------------- */
 /** Whether this host is still the one mounted */
-let mounted = false
+let mounted = false;
 
 onMounted(() => {
-  if (!container.value) return
-  mounted = true
+  if (!container.value) return;
+  mounted = true;
 
   // The view is the pool's: this never makes or disposes one, and what is typed goes from the view to
   // its session without passing through here
-  terminalPool.ensure(props.terminalInfo)
-  if (!mounted || !container.value) return
+  terminalPool.ensure(props.terminalInfo);
+  if (!mounted || !container.value) return;
 
   attachment = terminalPool.attach(props.terminalInfo.id, container.value, {
     onResize: ({ cols, rows, cellWidth, cellHeight }) => {
-      send({ type: 'terminal.RESIZE', terminalId: props.terminalInfo.id, cols, rows, cellWidth, cellHeight })
+      send({ type: 'terminal.RESIZE', terminalId: props.terminalInfo.id, cols, rows, cellWidth, cellHeight });
     },
-    onSelectionChange: has => { hasSelection.value = has },
-    onFollowingChange: following => { isFollowingOutput.value = following },
-    onCommands: list => { commands.value = list },
+    onSelectionChange: (has) => {
+      hasSelection.value = has;
+    },
+    onFollowingChange: (following) => {
+      isFollowingOutput.value = following;
+    },
+    onCommands: (list) => {
+      commands.value = list;
+    },
     // A path a program printed opens as the file it names, where the explorer opens every other
     onOpenPath: (path, at) => {
-      sendExplorer({ type: 'explorer.OPEN_FILE', path })
+      sendExplorer({ type: 'explorer.OPEN_FILE', path });
       // Shown at the line the program named, once the file is the one showing
-      if (at) sendCode({ type: 'REVEAL_LINE', filePath: path, line: at.line, column: at.column })
+      if (at) sendCode({ type: 'REVEAL_LINE', filePath: path, line: at.line, column: at.column });
     },
-  })
+  });
   // The pool's view outlives this component, so what it already knows is shown now rather than at the next command
   if (attachment) {
-    const held = attachment
-    commands.value = [...held.commands()]
-    folded.value = new Set(held.commands().filter(command => held.isFolded(command)).map(command => command.id))
+    const held = attachment;
+    commands.value = [...held.commands()];
+    folded.value = new Set(
+      held
+        .commands()
+        .filter((command) => held.isFolded(command))
+        .map((command) => command.id),
+    );
   }
-  seen()
+  seen();
 
   // **Not focused on mount** (F15). A terminal mounts on a tab switch, a panel drag and an actor
   // replacement, none of which is the user asking for it — and taking focus from what they were typing in
   // is the whole defect. The view exposes `focus()` for the cases that *are* a request.
-})
+});
 
 onBeforeUnmount(() => {
-  mounted = false
+  mounted = false;
   // The view is not disposed — it survives in the pool until `terminal.CLOSED`. Releasing is also how a
   // host that another has already taken over from detaches nothing (F1): during a remount the new host
   // attaches before this one unmounts.
-  const letGo = attachment?.release() ?? false
+  const letGo = attachment?.release() ?? false;
   // The backend holds the grid to the smallest fit of the windows showing it, so a window that stops
   // showing one says so. Only when this host is what let go — during a remount the new host has already
   // attached (F1), and this would drop the fit it just recorded.
-  if (letGo && attachment) send({ type: 'terminal.DETACHED', terminalId: attachment.terminalId })
-  attachment = null
-})
+  if (letGo && attachment) send({ type: 'terminal.DETACHED', terminalId: attachment.terminalId });
+  attachment = null;
+});
 
 /* --------------------------------------------------------------------------
  * Public API (exposed to parent via refs) ---------------------------------- */
 function focus() {
-  attachment?.focus()
+  attachment?.focus();
 }
 
-defineExpose({ focus })
+defineExpose({ focus });
 </script>
-

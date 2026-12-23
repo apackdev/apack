@@ -14,8 +14,12 @@ function fakeStorage(initial: Record<string, string> = {}) {
   const items = new Map(Object.entries(initial));
   const storage: WindowStorage = {
     getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => { items.set(key, value); },
-    removeItem: (key) => { items.delete(key); },
+    setItem: (key, value) => {
+      items.set(key, value);
+    },
+    removeItem: (key) => {
+      items.delete(key);
+    },
   };
   return { storage, items };
 }
@@ -41,7 +45,7 @@ describe("a window's storage migrations", () => {
     expect(items.get('host/packs:tab')).toBe('installed');
   });
 
-  it("writes the version for storage that named none, so a first migration has a baseline", () => {
+  it('writes the version for storage that named none, so a first migration has a baseline', () => {
     const { storage, items } = fakeStorage({ 'apack-panel-sizes': '{}' });
 
     runWindowStorageMigrations(storage, '0.5.0');

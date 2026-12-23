@@ -7,12 +7,26 @@ import { createRequire } from 'node:module';
 import { createPackBuilder } from '../build/build-process.ts';
 import { findPackRoot, readManifest } from '../utils';
 import {
-  debugPortArgsFor, lastAttachedAt, publishSession, readDevToolsPort, readSession, startedByFromEnv,
+  debugPortArgsFor,
+  lastAttachedAt,
+  publishSession,
+  readDevToolsPort,
+  readSession,
+  startedByFromEnv,
   type DevSession,
 } from '@apackdev/host/dev-session';
 import { installPackInApp, type AppPlace, type DevDelivery } from '../app/app-api.ts';
 import { startPackBuildWatcher } from '../build/watch.ts';
-import { cliDirs, parseHostFlags, resolvePackHost, resolveRepositoryHost, packagedHostChannel, hostLabel, setHostHandoff, type PackHost } from '../app/pack-host';
+import {
+  cliDirs,
+  parseHostFlags,
+  resolvePackHost,
+  resolveRepositoryHost,
+  packagedHostChannel,
+  hostLabel,
+  setHostHandoff,
+  type PackHost,
+} from '../app/pack-host';
 import { endAppHolding, profileFor, parseProfileFlags, removeProfile, PROFILE_USAGE } from '../app/profiles';
 import { verifySessionHost } from '../app/drive-attach';
 import { copySecretsInto } from '../app/profile-secrets.ts';
@@ -67,8 +81,12 @@ export function hostEnvironment(app: PackHost): AppEnv {
 /** Live pack development never touches production; packaged non-production hosts need isolated data. */
 export function developmentHostEnv(app: PackHost, isolated: boolean): AppEnv {
   const env = hostEnvironment(app);
-  if (env === 'production') throw new Error('This bundle is production, regardless of its release tag. Use a checkout for development, or apack pack test for isolated release verification.');
-  if (app.kind === 'packaged' && !isolated) throw new Error('Pack development on a packaged app requires --profile <name> or --fresh to isolate release data.');
+  if (env === 'production')
+    throw new Error(
+      'This bundle is production, regardless of its release tag. Use a checkout for development, or apack pack test for isolated release verification.',
+    );
+  if (app.kind === 'packaged' && !isolated)
+    throw new Error('Pack development on a packaged app requires --profile <name> or --fresh to isolate release data.');
   return env;
 }
 
@@ -80,7 +98,10 @@ export function developmentHostEnv(app: PackHost, isolated: boolean): AppEnv {
 export function installToApp(root: string, place: AppPlace = { env: 'development' }) {
   const { packsDir, userDataDir, installedPacksFile } = resolveAppEnvironment(place);
   const { version: hostVersion, packFormat } = readHostCompatibility(userDataDir);
-  return installPackFromLocal(root, packsDir, { hostVersion, packFormat, installedPacksFile,
+  return installPackFromLocal(root, packsDir, {
+    hostVersion,
+    packFormat,
+    installedPacksFile,
     settingsOverrides: () => readSettingsOverrides(userDataDir),
   });
 }
@@ -91,8 +112,14 @@ export function installToApp(root: string, place: AppPlace = { env: 'development
  */
 export function backendRevision(root: string): string {
   const { files } = JSON.parse(fs.readFileSync(path.join(root, 'dist', 'integrity.json'), 'utf-8')) as { files: Record<string, string> };
-  const backend = Object.entries(files).filter(([file]) => file === 'apack.json' || file === 'runtime/index.cjs'
-    || file.startsWith('runtime/content/') || file.startsWith('build/') || file.startsWith('types/'));
+  const backend = Object.entries(files).filter(
+    ([file]) =>
+      file === 'apack.json'
+      || file === 'runtime/index.cjs'
+      || file.startsWith('runtime/content/')
+      || file.startsWith('build/')
+      || file.startsWith('types/'),
+  );
   return hash('sha256', JSON.stringify(backend.sort(([a], [b]) => a.localeCompare(b))), 'hex');
 }
 
@@ -231,8 +258,15 @@ function apiIsLive(appDir: string): boolean {
 async function waitForApi(appDir: string, child: ChildProcess): Promise<'ours' | 'other'> {
   // For as long as the app is working to start: a cold start on a busy machine is slow, and only a stall is a failure
   let stalled: string | undefined;
-  const watch = child.pid === undefined ? undefined
-    : watchWork({ work: processWork(child.pid), onRefused: (refusal) => { stalled = describeRefusal(refusal); } });
+  const watch =
+    child.pid === undefined
+      ? undefined
+      : watchWork({
+          work: processWork(child.pid),
+          onRefused: (refusal) => {
+            stalled = describeRefusal(refusal);
+          },
+        });
   try {
     for (;;) {
       if (child.exitCode !== null || child.signalCode !== null) {
@@ -241,7 +275,7 @@ async function waitForApi(appDir: string, child: ChildProcess): Promise<'ours' |
       }
       if (apiIsLive(appDir)) return 'ours';
       if (stalled !== undefined) throw new Error(`The app did not publish ${runtimeFilePath(appDir)}: it ${stalled}`);
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await new Promise((resolve) => setTimeout(resolve, 200));
     }
   } finally {
     watch?.stop();
@@ -278,10 +312,13 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
 
   // The command path selects the subject; the current directory never turns an app session into a pack session.
   const root = target === 'pack' ? findPackRoot(process.cwd()) : undefined;
-  const pack = root === undefined ? undefined : {
-    root,
-    manifest: readManifest(root),
-  };
+  const pack =
+    root === undefined
+      ? undefined
+      : {
+          root,
+          manifest: readManifest(root),
+        };
 
   const { mode, withSecrets, rest } = parseProfileFlags(args);
   const flags = parseHostFlags(rest);
@@ -291,13 +328,18 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
   // is how a removed or misspelled flag reads as having been obeyed.
   const unknown = flags.args;
   if (unknown.length > 0) {
-    throw new Error(`Unknown option${unknown.length === 1 ? '' : 's'} ${unknown.join(', ')}. See ${target === 'pack' ? 'apack pack dev' : 'npm run dev:open --'} --help.`);
+    throw new Error(
+      `Unknown option${unknown.length === 1 ? '' : 's'} ${unknown.join(', ')}. See ${target === 'pack' ? 'apack pack dev' : 'npm run dev:open --'} --help.`,
+    );
   }
   if (target === 'app' && flags.host) throw new Error('Repository launch uses its own checkout; host selection belongs to pack commands.');
-  const app = target === 'app' ? resolveRepositoryHost(process.cwd())
-    : await resolvePackHost({ policy: 'development', flags, hostVersion: pack!.manifest.hostVersion ?? '*', from: pack!.root });
+  const app =
+    target === 'app'
+      ? resolveRepositoryHost(process.cwd())
+      : await resolvePackHost({ policy: 'development', flags, hostVersion: pack!.manifest.hostVersion ?? '*', from: pack!.root });
   const sharedDevelopment = mode.kind === 'named' && mode.name === 'development';
-  if (sharedDevelopment && (app.kind !== 'source' || mode.rm || withSecrets)) throw new Error('The development profile requires a source host and cannot use --rm or --with-secrets.');
+  if (sharedDevelopment && (app.kind !== 'source' || mode.rm || withSecrets))
+    throw new Error('The development profile requires a source host and cannot use --rm or --with-secrets.');
   if (sharedDevelopment) delete process.env.APACK_USER_DATA_DIR;
   const env = developmentHostEnv(app, mode.kind !== 'shared' && !sharedDevelopment);
   setHostHandoff(app, process.env);
@@ -313,13 +355,15 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
    * there used to be left on disk. Each resource is handed over as it arrives.
    */
   const hold = createDevHold({
-    removeMarker: packId => removeDevServerMarker(userDataDir, packId),
-    ...(profile?.ephemeral ? {
-      removeProfile: () => {
-        removeProfile(cliDirs(), profile.dir);
-        console.log(`\nRemoved the ephemeral profile ${profile.name}.`);
-      },
-    } : {}),
+    removeMarker: (packId) => removeDevServerMarker(userDataDir, packId),
+    ...(profile?.ephemeral
+      ? {
+          removeProfile: () => {
+            removeProfile(cliDirs(), profile.dir);
+            console.log(`\nRemoved the ephemeral profile ${profile.name}.`);
+          },
+        }
+      : {}),
   });
   const buildLifetime = new AbortController();
   const builder = pack ? createPackBuilder(pack.root) : undefined;
@@ -328,17 +372,29 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
   // Startup failures are reported by the session; release must still drain their cleanup.
   hold.holdsWatcher(async () => {
     await building?.catch(() => {});
-    await watching?.then(watcher => watcher.close(), () => {});
+    await watching?.then(
+      (watcher) => watcher.close(),
+      () => {},
+    );
     await builder?.close();
   });
-  const releaseNow = () => { buildLifetime.abort(); hold.releaseNow(); };
-  const release = () => { buildLifetime.abort(); return hold.release(); };
+  const releaseNow = () => {
+    buildLifetime.abort();
+    hold.releaseNow();
+  };
+  const release = () => {
+    buildLifetime.abort();
+    return hold.release();
+  };
   /** The app this command started and holds now; a restart replaces it */
   let held: ChildProcess | undefined;
   /** The backend of the build last copied into a packaged app (`backendRevision`) */
   let installedBackend: string | undefined;
   /** The session ends with the app it holds, unless that app was closed to restart it */
-  const endWith = (child: ChildProcess) => child.once('exit', () => { if (child === held) void release().then(() => process.exit(0)); });
+  const endWith = (child: ChildProcess) =>
+    child.once('exit', () => {
+      if (child === held) void release().then(() => process.exit(0));
+    });
 
   /**
    * Publishes `<dataDir>/session.json`, so something can attach to the app this command holds.
@@ -357,14 +413,16 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
       if (spawned.pid === undefined) return;
       // For as long as the app is working to start: it writes the port once Chromium is up
       const debugPort = await readDevToolsPort(userDataDir, { after: launchedAt, work: processWork(spawned.pid) });
-      hold.holdsSession(publishSession({
-        host: { kind: 'source', root: app.root },
-        env: 'development',
-        debugPort,
-        dataDir: userDataDir,
-        supervisorPid: process.pid,
-        startedBy: startedByFromEnv(),
-      }));
+      hold.holdsSession(
+        publishSession({
+          host: { kind: 'source', root: app.root },
+          env: 'development',
+          debugPort,
+          dataDir: userDataDir,
+          supervisorPid: process.pid,
+          startedBy: startedByFromEnv(),
+        }),
+      );
       console.log(`  attachable on debug port ${debugPort} — \`apack pack drive\` can reach it`);
       armIdleReap({ startedBy: startedByFromEnv() });
       console.log('');
@@ -441,7 +499,8 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
    * developer now has.
    */
   function verifyRunningSession(): void {
-    if (app.kind !== 'source') throw new Error('A packaged host cannot verify the app already using this profile. Close it or choose another profile.');
+    if (app.kind !== 'source')
+      throw new Error('A packaged host cannot verify the app already using this profile. Close it or choose another profile.');
     const session = readSession(userDataDir);
     if (!session) throw new Error('The running app has no development session. Close it and restart its development launcher.');
     verifySessionHost(session, app.root);
@@ -508,7 +567,9 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
     const installed = await installPackInApp(pack.root, place);
     // A pack that fails to load is the author's to fix, so the watcher keeps running and the next save retries
     if (installed.status !== 'delivered') {
-      console.warn(`  The app did not install the pack (${'detail' in installed ? installed.detail : installed.status}). Fix it and save; the watcher keeps running.`);
+      console.warn(
+        `  The app did not install the pack (${'detail' in installed ? installed.detail : installed.status}). Fix it and save; the watcher keeps running.`,
+      );
     }
     console.log('');
   }
@@ -531,12 +592,14 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
     try {
       await installToApp(pack!.root, place);
       installedBackend = revision;
-    } catch (error) { failure = error; }
+    } catch (error) {
+      failure = error;
+    }
     if (buildLifetime.signal.aborted) return { status: 'failed', detail: 'the session is closing' };
     const next = launchApp(app, place);
     hold.holdsApp(next);
     held = next;
-    if (await waitForApi(appDir, next) === 'other') {
+    if ((await waitForApi(appDir, next)) === 'other') {
       hold.forgetApp();
       held = undefined;
       throw new Error('Another app took the data dir while this one restarted');
@@ -551,14 +614,17 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
       place,
       signal: buildLifetime.signal,
       builder: builder!,
-      ...(app.kind === 'packaged'
-        ? { onBuilt: restartWithBuild }
-        : { onBuilt: () => installPackInApp(pack.root, place) }),
+      ...(app.kind === 'packaged' ? { onBuilt: restartWithBuild } : { onBuilt: () => installPackInApp(pack.root, place) }),
     });
-    try { await (await watching).done; }
-    finally { await release(); }
+    try {
+      await (
+        await watching
+      ).done;
+    } finally {
+      await release();
+    }
   };
-  const address = await builder!.serveFrontend(address => {
+  const address = await builder!.serveFrontend((address) => {
     if (address) {
       writeDevServerMarker(userDataDir, pack.manifest.id, address);
       hold.holdsMarker(pack.manifest.id);

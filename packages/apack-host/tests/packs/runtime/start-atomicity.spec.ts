@@ -15,7 +15,7 @@ import { eventContractsFixture, sealBuild } from './build-fixture.ts';
 import { registry } from './test-host.ts';
 
 const failing = vi.hoisted(() => ({ apply: false }));
-vi.mock('../../../src/packs/runtime/apply.ts', async importOriginal => {
+vi.mock('../../../src/packs/runtime/apply.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../src/packs/runtime/apply.ts')>();
   return {
     ...actual,
@@ -45,7 +45,9 @@ beforeEach(() => {
   resetTestData();
   failing.apply = false;
   bus.send.mockReset();
-  bus.send.mockImplementation(event => { if (typeof event.afterStop === 'function') event.afterStop(); });
+  bus.send.mockImplementation((event) => {
+    if (typeof event.afterStop === 'function') event.afterStop();
+  });
   // What the pack's onInit writes: a row of the app's, since the fixture declares no entities of its own
   Object.assign(globalThis, { atomicPackInit: () => appState.update({ lastActiveSurface: INIT_MARK }) });
 });
@@ -65,7 +67,9 @@ const packsDir = () => path.join(_appDirOf(tmpDir), 'packs');
 function writeSource(): string {
   const source = path.join(tmpDir, 'source');
   const manifest = {
-    id: PACK_ID, name: 'Atomic Pack', version: '1.0.0',
+    id: PACK_ID,
+    name: 'Atomic Pack',
+    version: '1.0.0',
     lifecycle: { onInit: 'hooks.ts#onInit' },
     content: { sources: { memos: { applier: 'memos.ts' } } },
     migrations: { pack: { '1.0.0': { description: 'memos', up: 'migration.ts#up' } } },
@@ -77,16 +81,27 @@ function writeSource(): string {
     fs.writeFileSync(path.join(source, 'dist', rel), content);
   };
   const declarationRevision = _declarationRevision(manifest as never);
-  write('runtime/index.cjs', `module.exports = { registration: { id: '${PACK_ID}', features: {}, declarationRevision: '${declarationRevision}', `
-    + 'lifecycle: { onInit() { globalThis.atomicPackInit(); } }, '
-    + "appliers: [{ key: 'memos', apply: () => ({ created: 1, updated: 0, skipped: 0 }) }], "
-    + "migrations: { pack: [{ target: '1.0.0', description: 'memos', up: () => {} }] } } };");
+  write(
+    'runtime/index.cjs',
+    `module.exports = { registration: { id: '${PACK_ID}', features: {}, declarationRevision: '${declarationRevision}', `
+      + 'lifecycle: { onInit() { globalThis.atomicPackInit(); } }, '
+      + "appliers: [{ key: 'memos', apply: () => ({ created: 1, updated: 0, skipped: 0 }) }], "
+      + "migrations: { pack: [{ target: '1.0.0', description: 'memos', up: () => {} }] } } };",
+  );
   write('runtime/content/memos.content.json', '[]');
   write('runtime/content/content.json', JSON.stringify({ version: 1, packId: PACK_ID, entries: [] }));
-  write('types/snapshot.json', JSON.stringify({
-    declarationRevision, format: PACK_SNAPSHOT_FORMAT, manifest, eventContracts: eventContractsFixture(manifest as never),
-    types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {},
-  }));
+  write(
+    'types/snapshot.json',
+    JSON.stringify({
+      declarationRevision,
+      format: PACK_SNAPSHOT_FORMAT,
+      manifest,
+      eventContracts: eventContractsFixture(manifest as never),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
   sealBuild(source);
   return source;
 }
@@ -102,9 +117,11 @@ const written = () => ({
 /** Accept an install as the packs system does, then start it in a step's unit as `COMMIT_INSTALL` does */
 async function installAndStart(): Promise<boolean> {
   let start!: () => boolean;
-  await installPackFromLocal(writeSource(), packsDir(), { accept: candidate => {
-    start = acceptInstalledPack(registry, candidate.id, bus);
-  } });
+  await installPackFromLocal(writeSource(), packsDir(), {
+    accept: (candidate) => {
+      start = acceptInstalledPack(registry, candidate.id, bus);
+    },
+  });
   return boundEars().transact(() => runPackCommit(bus, () => start()));
 }
 
@@ -125,7 +142,7 @@ describe("a pack's start is one unit", () => {
   it('an enable whose start fails leaves none of its rows either', async () => {
     await installPackFromLocal(writeSource(), packsDir());
     failing.apply = true;
-    expect(boundEars().transact(() => runPackCommit(bus, b => activatePack(registry, PACK_ID, b)))).toBe(false);
+    expect(boundEars().transact(() => runPackCommit(bus, (b) => activatePack(registry, PACK_ID, b)))).toBe(false);
     expect(written()).toEqual({ init: false, migrated: undefined, applied: undefined });
   });
 });

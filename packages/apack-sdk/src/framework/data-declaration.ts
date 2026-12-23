@@ -96,7 +96,10 @@ export function _packEntities(declaration: PackDataDeclarations): _PackEntityDec
   const result = new Map<string, _PackEntityDeclaration>();
   const homes: Array<[string, DeclarationBlock]> = [
     ['data', declaration.data],
-    ...Object.entries(declaration.features ?? {}).map(([id, feature]): [string, DeclarationBlock] => [`features.${id}`, feature as DeclarationBlock]),
+    ...Object.entries(declaration.features ?? {}).map(([id, feature]): [string, DeclarationBlock] => [
+      `features.${id}`,
+      feature as DeclarationBlock,
+    ]),
   ];
   const prefixOwners = new Map<string, string>();
   for (const [owner, block] of homes) {
@@ -105,15 +108,22 @@ export function _packEntities(declaration: PackDataDeclarations): _PackEntityDec
       if (previous) throw new Error(`Entity "${name}" is declared by both "${previous.owner}" and "${owner}"`);
       const { shape, shortCode, indexes, search, embed, substrings, changeOrder } = entry ?? {};
       if (shortCode !== undefined) {
-        if (!_SHORT_CODE_PATTERN.test(shortCode)) throw new Error(`The short code prefix of "${name}" is "${shortCode}": a prefix is three uppercase letters`);
+        if (!_SHORT_CODE_PATTERN.test(shortCode))
+          throw new Error(`The short code prefix of "${name}" is "${shortCode}": a prefix is three uppercase letters`);
         const taken = prefixOwners.get(shortCode);
         if (taken) throw new Error(`The short code prefix "${shortCode}" is declared for both "${taken}" and "${name}"`);
         prefixOwners.set(shortCode, name);
       }
       result.set(name, {
-        name, owner, shape: shape ?? null,
-        ...(shortCode !== undefined && { shortCode }), ...(indexes?.length && { indexes }), ...(search && { search }), ...(embed && { embed }),
-        ...(substrings?.length && { substrings }), ...(changeOrder === true && { changeOrder: true as const }),
+        name,
+        owner,
+        shape: shape ?? null,
+        ...(shortCode !== undefined && { shortCode }),
+        ...(indexes?.length && { indexes }),
+        ...(search && { search }),
+        ...(embed && { embed }),
+        ...(substrings?.length && { substrings }),
+        ...(changeOrder === true && { changeOrder: true as const }),
       });
     }
   }
@@ -127,7 +137,9 @@ export function _packEntityTypes(declaration: PackDataDeclarations): Record<stri
 
 /** @internal Each of the pack's numbered entity types and the prefix its manifest declares */
 export function _packShortCodes(declaration: PackDataDeclarations): Record<string, string> {
-  return Object.fromEntries(_packEntities(declaration).flatMap(({ name, shortCode }) => (shortCode === undefined ? [] : [[name, shortCode]])));
+  return Object.fromEntries(
+    _packEntities(declaration).flatMap(({ name, shortCode }) => (shortCode === undefined ? [] : [[name, shortCode]])),
+  );
 }
 
 /**
@@ -149,7 +161,26 @@ export function _shortCodeTypes(rules: ReadonlyArray<readonly [string, Partial<R
 }
 
 /** The languages a text index stems in: Snowball's, as elmdb names them (ISO 639-1) */
-export const SEARCH_STEM_LANGUAGES = ['ar', 'da', 'de', 'el', 'en', 'es', 'fi', 'fr', 'hu', 'it', 'nl', 'no', 'pt', 'ro', 'ru', 'sv', 'ta', 'tr'] as const;
+export const SEARCH_STEM_LANGUAGES = [
+  'ar',
+  'da',
+  'de',
+  'el',
+  'en',
+  'es',
+  'fi',
+  'fr',
+  'hu',
+  'it',
+  'nl',
+  'no',
+  'pt',
+  'ro',
+  'ru',
+  'sv',
+  'ta',
+  'tr',
+] as const;
 
 /** @internal An entity type's name: PascalCase, as the database holds a type's */
 export const _ENTITY_NAME_PATTERN = /^[A-Z][A-Za-z0-9]*$/;
@@ -180,7 +211,11 @@ export function _packRelationTypes(declaration: PackDataDeclarations): Record<st
 /** @internal The pack's relation kinds declared `weighted`, as EARS constants, a subset of `_packRelationTypes` */
 export function _packWeightedKinds(declaration: PackDataDeclarations): Record<string, string> {
   const relations = declaration.data?.relations ?? {};
-  return wireConstants(Object.keys(relations).filter((wire) => relations[wire]?.weighted), 'Relation', 'relations');
+  return wireConstants(
+    Object.keys(relations).filter((wire) => relations[wire]?.weighted),
+    'Relation',
+    'relations',
+  );
 }
 
 /** @internal What each of the pack's relation kinds that declares a rule holds its edges to, by wire name */

@@ -9,7 +9,10 @@ afterEach(() => {
   for (const h of running.splice(0)) h.stop();
 });
 
-const trust = { repository: '/work/one/.git', asks: [{ kind: 'hook' as const, name: 'pre-commit', file: '/work/one/.git/hooks/pre-commit' }] };
+const trust = {
+  repository: '/work/one/.git',
+  asks: [{ kind: 'hook' as const, name: 'pre-commit', file: '/work/one/.git/hooks/pre-commit' }],
+};
 
 /** A panel over `/work/one` holding a refusal and an undone discard that left a file */
 async function held() {
@@ -39,7 +42,11 @@ it('drops the refusal and the discard of one folder when the surface starts over
   h.send({ type: 'CODE_STARTED', directory: '/work/two' });
 
   expect(h.open().data).toMatchObject({
-    gitStatus: [], gitError: null, gitFailure: null, gitBranch: '', hasUpstream: true,
+    gitStatus: [],
+    gitError: null,
+    gitFailure: null,
+    gitBranch: '',
+    hasUpstream: true,
   });
   expect(h.recovery().data).toMatchObject({ discardLeft: [], lastDiscard: null });
   expect(h.remotes().data.availableBranches).toEqual([]);

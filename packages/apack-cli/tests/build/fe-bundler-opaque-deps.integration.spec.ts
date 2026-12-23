@@ -12,10 +12,7 @@ const USED = 'USED_EXPORT_MARKER';
 /** A dependency whose unused export is pure, so nothing but the shake decides whether it survives */
 const VENDOR = {
   'node_modules/vendor-blob/package.json': JSON.stringify({ name: 'vendor-blob', version: '1.0.0', type: 'module', main: 'index.js' }),
-  'node_modules/vendor-blob/index.js': [
-    `export const used = '${USED}';`,
-    `export const unused = '${UNUSED}';`,
-  ].join('\n'),
+  'node_modules/vendor-blob/index.js': [`export const used = '${USED}';`, `export const unused = '${UNUSED}';`].join('\n'),
 };
 
 const tmpDirs: string[] = [];
@@ -33,7 +30,8 @@ async function bundle(build?: Record<string, unknown>): Promise<string> {
   const { packDir, entry } = makePack(build);
   const result = await bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry });
   expect(result.error, result.error).toBeUndefined();
-  return fs.readdirSync(path.join(packDir, 'dist'), { recursive: true })
+  return fs
+    .readdirSync(path.join(packDir, 'dist'), { recursive: true })
     .filter((f): f is string => typeof f === 'string' && f.endsWith('.js'))
     .map((f) => fs.readFileSync(path.join(packDir, 'dist', f), 'utf-8'))
     .join('\n');

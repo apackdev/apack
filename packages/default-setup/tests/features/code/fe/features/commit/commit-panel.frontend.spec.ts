@@ -6,13 +6,25 @@ import { state, system, type AnyEvent } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { bindSettings } from '#generated/settings-fe.ts';
 import { provide as providePackState } from '#generated/state-fe.ts';
-import { commitState, type CommitEvent, type HistoryEvent, type RemotesEvent, type StashesEvent } from '#features/code/fe/features/commit/state.ts';
+import {
+  commitState,
+  type CommitEvent,
+  type HistoryEvent,
+  type RemotesEvent,
+  type StashesEvent,
+} from '#features/code/fe/features/commit/state.ts';
 import CommitPanel from '#features/code/fe/features/commit/CommitPanel.vue';
 import { createAskPort, type AskPort } from '../../_support/asks.ts';
 import { press } from '../../../../../_support/page.ts';
 
 const CODE_SURFACE = 'default-setup/code';
-type File = { path: string; status: string; staged: boolean; nameNotText?: true; submodule?: { commit: boolean; modified: boolean; untracked: boolean } };
+type File = {
+  path: string;
+  status: string;
+  staged: boolean;
+  nameNotText?: true;
+  submodule?: { commit: boolean; modified: boolean; untracked: boolean };
+};
 
 let app: App | undefined;
 let sys: ReturnType<typeof system> | undefined;
@@ -30,18 +42,27 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const settle = async () => { await nextTick(); await nextTick(); };
+const settle = async () => {
+  await nextTick();
+  await nextTick();
+};
 
 /** The panel, over a commit machine that has read `status` from the repository, with the code settings `codeSettings` */
-async function panel(status: { files?: File[]; commitsAhead?: number; hasUpstream?: boolean; operation?: unknown } = {}, codeSettings: Record<string, unknown> = {}) {
+async function panel(
+  status: { files?: File[]; commitsAhead?: number; hasUpstream?: boolean; operation?: unknown } = {},
+  codeSettings: Record<string, unknown> = {},
+) {
   askPort = createAskPort();
   sys = system({ side: 'window' });
   sys.attach(askPort.port);
 
-  const fakeCode = state<{
-    data: { baseDirectory: string; openFiles: unknown[]; settings: Record<string, unknown> };
-    starts: { commit: typeof commitState };
-  }, AnyEvent>()({
+  const fakeCode = state<
+    {
+      data: { baseDirectory: string; openFiles: unknown[]; settings: Record<string, unknown> };
+      starts: { commit: typeof commitState };
+    },
+    AnyEvent
+  >()({
     data: { baseDirectory: '/work/repo', openFiles: [], settings: { showStashes: true, showCommits: true, ...codeSettings } },
     starts: () => ({ commit: commitState }),
     on: {
@@ -71,8 +92,14 @@ async function panel(status: { files?: File[]; commitsAhead?: number; hasUpstrea
 
   sys.send(commitHandle, { type: 'CODE_STARTED', directory: '/work/repo' });
   await askPort.latestAsk('commit.GET_GIT_STATUS').answer({
-    files: status.files ?? [], truncated: false, branch: 'main', hasUpstream: status.hasUpstream ?? true,
-    commitsAhead: status.commitsAhead ?? 0, commitsBehind: 0, watching: true, ...(status.operation ? { operation: status.operation } : {}),
+    files: status.files ?? [],
+    truncated: false,
+    branch: 'main',
+    hasUpstream: status.hasUpstream ?? true,
+    commitsAhead: status.commitsAhead ?? 0,
+    commitsBehind: 0,
+    watching: true,
+    ...(status.operation ? { operation: status.operation } : {}),
   });
 
   app = createApp({ render: () => h(CommitPanel) });
@@ -105,7 +132,10 @@ it('lists the trailers git read under the message, marks those the settings leav
   await typeMessage('feat\n\nCo-authored-by: A\nSigned-off-by: B');
   await askPort!.latestAsk('commit.READ_TRAILERS').answer({
     message: 'feat\n\nCo-authored-by: A\nSigned-off-by: B',
-    trailers: [{ key: 'Co-authored-by', value: 'A' }, { key: 'Signed-off-by', value: 'B' }],
+    trailers: [
+      { key: 'Co-authored-by', value: 'A' },
+      { key: 'Signed-off-by', value: 'B' },
+    ],
   });
   await settle();
 
@@ -113,13 +143,23 @@ it('lists the trailers git read under the message, marks those the settings leav
   expect(chips.map((chip) => chip.textContent?.includes('removed on commit'))).toEqual([true, false]);
 
   chips[1]!.querySelector('button')!.click();
-  expect(askPort!.asksOf('commit.REMOVE_TRAILER').map((ask) => ask.event))
-    .toEqual([{ type: 'commit.REMOVE_TRAILER', message: 'feat\n\nCo-authored-by: A\nSigned-off-by: B', trailer: { key: 'Signed-off-by', value: 'B' } }]);
+  expect(askPort!.asksOf('commit.REMOVE_TRAILER').map((ask) => ask.event)).toEqual([
+    {
+      type: 'commit.REMOVE_TRAILER',
+      message: 'feat\n\nCo-authored-by: A\nSigned-off-by: B',
+      trailer: { key: 'Signed-off-by', value: 'B' },
+    },
+  ]);
 });
 
 it('offers to update a submodule on another commit, one at a time, saying how far along it is, until it is answered', async () => {
   const moved: File = { path: 'lib', status: 'modified', staged: false, submodule: { commit: true, modified: false, untracked: false } };
-  const edited: File = { path: 'vendor', status: 'modified', staged: false, submodule: { commit: false, modified: true, untracked: false } };
+  const edited: File = {
+    path: 'vendor',
+    status: 'modified',
+    staged: false,
+    submodule: { commit: false, modified: true, untracked: false },
+  };
   await panel({ files: [moved, edited, unstaged] });
   const updates = () => [...document.querySelectorAll<HTMLButtonElement>('[data-testid="update-submodule"]')];
   expect(updates()).toHaveLength(1);
@@ -168,7 +208,9 @@ it('shows an untrusted repository the trust request alone, not the error again b
   const commit = await panel();
   commit.send({ type: 'commit.REFRESH_STATUS' });
   await askPort!.latestAsk('commit.GET_GIT_STATUS').refuse('This repository has hooks that make git run programs.', {
-    kind: 'git', code: 'untrusted', trust: { repository: '/work/repo/.git', asks: [{ kind: 'hook', name: 'pre-commit', file: '/work/repo/.git/hooks/pre-commit' }] },
+    kind: 'git',
+    code: 'untrusted',
+    trust: { repository: '/work/repo/.git', asks: [{ kind: 'hook', name: 'pre-commit', file: '/work/repo/.git/hooks/pre-commit' }] },
   });
   await settle();
 
@@ -254,7 +296,9 @@ it('pushes a tag only once the push is confirmed, shows it busy, and says when i
 it('opens a stash row to its files on a click, and applies it only from its own button', async () => {
   const commit = await panel();
   commit.sendStashes({ type: 'STASH_LIST' });
-  await askPort!.latestAsk('commit.STASH_LIST').answer({ stashes: [{ index: 0, ref: 'stash@{0}', message: 'On main: wip', date: '2026-11-14T00:00:00Z' }] });
+  await askPort!
+    .latestAsk('commit.STASH_LIST')
+    .answer({ stashes: [{ index: 0, ref: 'stash@{0}', message: 'On main: wip', date: '2026-11-14T00:00:00Z' }] });
   await settle();
   const stashes = [...document.querySelectorAll<HTMLElement>('div.cursor-pointer')].find((d) => d.textContent?.includes('STASHES'));
   stashes?.click();
@@ -271,7 +315,15 @@ it('opens a stash row to its files on a click, and applies it only from its own 
 it('resets to a commit only once that is confirmed, shows it busy, and says a revert can be taken back', async () => {
   const commit = await panel();
   commit.sendHistory({ type: 'LOG_LIST' });
-  const entry = (hash: string, parents: string[]) => ({ hash, parents, subject: `commit ${hash}`, authorName: 'A', authorEmail: 'a@example.com', date: '2026-11-14T00:00:00Z', refs: [] });
+  const entry = (hash: string, parents: string[]) => ({
+    hash,
+    parents,
+    subject: `commit ${hash}`,
+    authorName: 'A',
+    authorEmail: 'a@example.com',
+    date: '2026-11-14T00:00:00Z',
+    refs: [],
+  });
   await askPort!.latestAsk('commit.LOG_LIST').answer({ commits: [entry('bbbbbbb2', ['aaaaaaa1']), entry('aaaaaaa1', [])] });
   await settle();
   [...document.querySelectorAll<HTMLElement>('div.cursor-pointer')].find((d) => d.textContent?.includes('COMMITS'))!.click();
@@ -319,7 +371,7 @@ it('commits on Cmd+Enter or Ctrl+Enter in the message box, only where Commit cou
   expect(commits(), 'one commit at a time').toBe(1);
 });
 
-it("reaches what can be done with a branch from the branch box: Tab on the branch the arrows are on, and Escape back", async () => {
+it('reaches what can be done with a branch from the branch box: Tab on the branch the arrows are on, and Escape back', async () => {
   const commit = await panel();
   commit.sendRemotes({ type: 'GET_ALL_BRANCHES' });
   await askPort!.latestAsk('commit.GET_ALL_BRANCHES').answer({ branches: ['main', 'feature'], tags: [] });
@@ -331,9 +383,20 @@ it("reaches what can be done with a branch from the branch box: Tab on the branc
 
   await press('Tab');
   expect(document.activeElement).toBe(byTestId('merge-branch'));
-  await press('Escape');
+  expect(await press('Escape'), 'used here, so nothing else in the window acts on it').toBe(true);
   expect(document.activeElement).toBe(box);
   expect(box.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('closes the stash actions on Escape, and leaves Escape to the rest of the window when they are closed', async () => {
+  await panel({ files: [staged] });
+  const more = document.querySelector<HTMLElement>('[title="More actions"]')!;
+  more.focus();
+  await press('Enter');
+  expect(more.getAttribute('aria-expanded')).toBe('true');
+  expect(await press('Escape')).toBe(true);
+  expect(more.getAttribute('aria-expanded')).toBe('false');
+  expect(await press('Escape')).toBe(false);
 });
 
 it('goes on renaming a branch after the Enter that asked to, held down or let go', async () => {

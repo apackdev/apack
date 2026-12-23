@@ -1,5 +1,5 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { EntityId, Services } from '#generated/services.ts';
 
 export const meta: ActionMeta = {
   label: 'Ignore Onboarding Message',
@@ -11,10 +11,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
+export async function action(params: { threadId: EntityId; messageId: EntityId }, services: Services) {
   // If onboarding is already complete, do nothing
   if (services.onboarding.isComplete()) {
     return { success: true, skipped: true };
@@ -23,7 +20,7 @@ export async function action(
   // Only cancel messages on the birth thread — never touch other threads
   const { threadId, messageId } = params;
   if (threadId) {
-    const thread = services.repository.threadQueries.byId(threadId) as any;
+    const thread = services.repository.threadQueries.byId(threadId);
     if (thread?.forcedMode !== 'Birth') {
       return { success: true, skipped: true };
     }

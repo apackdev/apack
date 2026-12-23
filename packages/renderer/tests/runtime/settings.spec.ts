@@ -10,15 +10,22 @@ const { linkSend, openHost, openPack, close, mutate, sessionOpen, dispatchContro
   const openHost = vi.fn(async () => ({ credential: 'host-access' }));
   const openPack = vi.fn(async (_input?: unknown) => ({ credential: 'pack-access' }));
   const close = vi.fn(async (_input: { credential: string }) => {});
-  const mutate = vi.fn(async (_input: { credential: string; event: Record<string, unknown>; sender?: string; call?: string; from?: string }) => {});
+  const mutate = vi.fn(
+    async (_input: { credential: string; event: Record<string, unknown>; sender?: string; call?: string; from?: string }) => {},
+  );
   const sessionOpen = { current: true };
   const dispatchControl = (method: string, input?: unknown) => {
     switch (method) {
-      case 'settings.openHost': return openHost();
-      case 'settings.openPack': return openPack(input as never);
-      case 'settings.close': return close(input as never);
-      case 'settings.mutate': return mutate(input as never);
-      default: return Promise.reject(new Error(`Unexpected method: ${method}`));
+      case 'settings.openHost':
+        return openHost();
+      case 'settings.openPack':
+        return openPack(input as never);
+      case 'settings.close':
+        return close(input as never);
+      case 'settings.mutate':
+        return mutate(input as never);
+      default:
+        return Promise.reject(new Error(`Unexpected method: ${method}`));
     }
   };
   return { linkSend, openHost, openPack, close, mutate, sessionOpen, dispatchControl };
@@ -33,17 +40,34 @@ vi.mock('@/transport', () => ({
 }));
 import { windowSettings, settingsPort, connectWindowSettings, disconnectWindowSettings, settingsForPack } from '../../src/runtime/settings';
 
-afterEach(async () => { sessionOpen.current = true; disconnectWindowSettings(); await flush(); vi.clearAllMocks(); });
+afterEach(async () => {
+  sessionOpen.current = true;
+  disconnectWindowSettings();
+  await flush();
+  vi.clearAllMocks();
+});
 const snapshot: SettingsSnapshot = {
-  runId: 'test-run', revision: 0, status: 'ready',
-  values: { app: { hotkeys: {}, personal: {}, projects: [] }, packs: { example: { assistant: { name: 'Ada' } } }, features: { 'example/code': { limit: 3 } } },
+  runId: 'test-run',
+  revision: 0,
+  status: 'ready',
+  values: {
+    app: { hotkeys: {}, personal: {}, projects: [] },
+    packs: { example: { assistant: { name: 'Ada' } } },
+    features: { 'example/code': { limit: 3 } },
+  },
   catalog: { revision: 0, app: { schema: { type: 'object' }, defaults: {} }, packs: {}, features: {}, dependencies: {} },
 };
-const flush = async () => { for (let index = 0; index < 6; index++) await Promise.resolve(); };
+const flush = async () => {
+  for (let index = 0; index < 6; index++) await Promise.resolve();
+};
 async function connect() {
   const ready = connectWindowSettings();
   await flush();
-  windowSettings.receive({ to: 'host/settings', answering: linkSend.mock.calls.at(-1)![0].call, event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot } } });
+  windowSettings.receive({
+    to: 'host/settings',
+    answering: linkSend.mock.calls.at(-1)![0].call,
+    event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot } },
+  });
   expect(await ready).toBe(true);
 }
 
@@ -70,26 +94,47 @@ it('writes through the Control Lane settings.mutate RPC and resolves only the co
     sender: 'host/settings',
     event: { type: 'UPDATE_SETTINGS', target: { kind: 'app' }, path: ['personal', 'name'], value: 'Grace' },
   });
-  windowSettings.receive({ to: 'host/settings', answering: request.call, event: { type: 'ASK_FAILED', asked: 'UPDATE_SETTINGS', failure: { kind: 'refused', message: 'refused', problems: ['invalid'] } } });
+  windowSettings.receive({
+    to: 'host/settings',
+    answering: request.call,
+    event: { type: 'ASK_FAILED', asked: 'UPDATE_SETTINGS', failure: { kind: 'refused', message: 'refused', problems: ['invalid'] } },
+  });
   expect(await write).toEqual({ status: 'refused', problems: ['invalid'] });
   expect(settingsPort.get({ kind: 'app' })).toEqual(snapshot.values.app);
 });
 
-const acceptedPack = { registrationId: 'runtime', id: 'example', name: 'Example', version: '1.0.0', declarationRevision: 'declarations', buildRevision: 'build' };
+const acceptedPack = {
+  registrationId: 'runtime',
+  id: 'example',
+  name: 'Example',
+  version: '1.0.0',
+  declarationRevision: 'declarations',
+  buildRevision: 'build',
+};
 
 it('issues loader-bound pack access from accepted identities and sends its credential outside the event', async () => {
   await connect();
   const binding = await settingsForPack(acceptedPack);
-  expect(openPack).toHaveBeenCalledWith({ id: 'example', registrationId: 'runtime', declarationRevision: 'declarations', buildRevision: 'build' });
+  expect(openPack).toHaveBeenCalledWith({
+    id: 'example',
+    registrationId: 'runtime',
+    declarationRevision: 'declarations',
+    buildRevision: 'build',
+  });
   const write = binding.port.reset({ kind: 'feature', featureRef: 'example/code' });
   await flush();
   const request = mutate.mock.calls.at(-1)![0];
   expect(request.credential).toBe('pack-access');
   expect(request.event).not.toHaveProperty('settingsCredential');
   expect(request.event).not.toHaveProperty('credential');
-  windowSettings.receive({ to: 'host/settings', answering: request.call, event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: windowSettings.getSnapshot() } } });
+  windowSettings.receive({
+    to: 'host/settings',
+    answering: request.call,
+    event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: windowSettings.getSnapshot() } },
+  });
   expect(await write).toEqual({ status: 'saved' });
-  binding.dispose(); binding.dispose();
+  binding.dispose();
+  binding.dispose();
   expect(close).toHaveBeenCalledTimes(1);
   expect(close).toHaveBeenCalledWith({ credential: 'pack-access' });
   expect((await binding.port.reset({ kind: 'app' })).status).toBe('refused');
@@ -105,7 +150,11 @@ it('requires installed build identity and never falls back to host access', asyn
 it('discards a provisional pack credential if its connection changes during issuance', async () => {
   await connect();
   let release!: (result: { credential: string }) => void;
-  openPack.mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
+  openPack.mockReturnValueOnce(
+    new Promise((resolve) => {
+      release = resolve;
+    }),
+  );
   const loading = settingsForPack(acceptedPack);
   await flush();
   disconnectWindowSettings();
@@ -117,15 +166,25 @@ it('discards a provisional pack credential if its connection changes during issu
 it('keeps bootstrap pending until a validated correlated snapshot arrives', async () => {
   const ready = connectWindowSettings();
   let settled = false;
-  void ready.then(() => { settled = true; });
+  void ready.then(() => {
+    settled = true;
+  });
   await flush();
   expect(settled).toBe(false);
   expect(openHost).toHaveBeenCalledOnce();
   const call = linkSend.mock.calls.at(-1)![0].call;
-  windowSettings.receive({ to: 'host/settings', answering: 'other-read', event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot } } });
+  windowSettings.receive({
+    to: 'host/settings',
+    answering: 'other-read',
+    event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot } },
+  });
   await flush();
   expect(settled).toBe(false);
-  windowSettings.receive({ to: 'host/settings', answering: call, event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot } } });
+  windowSettings.receive({
+    to: 'host/settings',
+    answering: call,
+    event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot } },
+  });
   expect(await ready).toBe(true);
 });
 

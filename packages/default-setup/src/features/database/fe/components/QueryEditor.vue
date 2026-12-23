@@ -63,10 +63,7 @@
         class="h-full"
       />
 
-      <QueryEditorExamples
-        v-else
-        @select="handleExampleSelect"
-      />
+      <QueryEditorExamples v-else @select="handleExampleSelect" />
 
       <!-- Loading overlay for AI query generation -->
       <Transition
@@ -120,14 +117,17 @@ const aiPromptContainer = ref<HTMLElement | null>(null);
 const editorQuery = ref(database.value.data.currentQuery);
 
 // Sync editor query with state
-watch(() => database.value.data.currentQuery, (newQuery) => {
-  editorQuery.value = newQuery;
-});
+watch(
+  () => database.value.data.currentQuery,
+  (newQuery) => {
+    editorQuery.value = newQuery;
+  },
+);
 
 watch(editorQuery, (newQuery) => {
   send({
     type: 'QUERY.UPDATE',
-    code: newQuery
+    code: newQuery,
   });
 });
 
@@ -152,15 +152,18 @@ onMounted(() => document.addEventListener('mousedown', handleOutsideClick));
 onUnmounted(() => document.removeEventListener('mousedown', handleOutsideClick));
 
 // Close prompt bar when generation starts
-watch(() => database.value.data.isAiQueryLoading, (loading) => {
-  if (loading) {
-    showAiPrompt.value = false;
-  }
-});
+watch(
+  () => database.value.data.isAiQueryLoading,
+  (loading) => {
+    if (loading) {
+      showAiPrompt.value = false;
+    }
+  },
+);
 
 const SUCCESS_MESSAGES = {
   query: 'Query executed successfully',
-  transaction: 'Transaction executed successfully'
+  transaction: 'Transaction executed successfully',
 } as const;
 
 const SUCCESS_MESSAGE_DELAY = 100;
@@ -170,7 +173,7 @@ function handleExecute() {
   if (!isLoading.value && editorQuery.value.trim()) {
     send({
       type: database.value.data.mode === 'query' ? 'QUERY.EXECUTE' : 'TRANSACTION.EXECUTE',
-      code: editorQuery.value
+      code: editorQuery.value,
     });
 
     setTimeout(() => {
@@ -227,7 +230,7 @@ function handleExampleSelect(query: string) {
 
 function handleToggleMode() {
   send({
-    type: 'MODE.TOGGLE'
+    type: 'MODE.TOGGLE',
   });
 }
 </script>

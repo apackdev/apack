@@ -32,10 +32,17 @@ interface ExportCase {
 const CASES: ExportCase[] = [
   {
     name: 'actions',
-    run: (dir) => { const result = exportActions(dir); return { filePath: result.filePath, count: result.actionCount }; },
+    run: (dir) => {
+      const result = exportActions(dir);
+      return { filePath: result.filePath, count: result.actionCount };
+    },
     fixtures: actionFixtures as unknown as readonly Row[],
-    apply: () => { for (const fixture of actionFixtures) repository.actionCommands.create(fixture); },
-    create: (item) => { repository.actionCommands.create(item as unknown as Parameters<typeof repository.actionCommands.create>[0]); },
+    apply: () => {
+      for (const fixture of actionFixtures) repository.actionCommands.create(fixture);
+    },
+    create: (item) => {
+      repository.actionCommands.create(item as unknown as Parameters<typeof repository.actionCommands.create>[0]);
+    },
     all: () => repository.actionQueries.all() as unknown as readonly Row[],
     file: /exported-actions\.json$/,
     portable: ['label', 'actionFn', 'input'],
@@ -43,10 +50,17 @@ const CASES: ExportCase[] = [
   },
   {
     name: 'prompts',
-    run: (dir) => { const result = exportPrompts(dir); return { filePath: result.filePath, count: result.promptCount }; },
+    run: (dir) => {
+      const result = exportPrompts(dir);
+      return { filePath: result.filePath, count: result.promptCount };
+    },
     fixtures: promptFixtures as unknown as readonly Row[],
-    apply: () => { for (const fixture of promptFixtures) repository.promptCommands.create(fixture); },
-    create: (item) => { repository.promptCommands.create(item as unknown as Parameters<typeof repository.promptCommands.create>[0]); },
+    apply: () => {
+      for (const fixture of promptFixtures) repository.promptCommands.create(fixture);
+    },
+    create: (item) => {
+      repository.promptCommands.create(item as unknown as Parameters<typeof repository.promptCommands.create>[0]);
+    },
     all: () => repository.promptQueries.all() as unknown as readonly Row[],
     file: /exported-prompts\.json$/,
     portable: ['label', 'templateFn', 'inputs'],

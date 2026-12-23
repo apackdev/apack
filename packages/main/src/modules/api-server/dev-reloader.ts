@@ -53,7 +53,10 @@ export function coalescing(work: () => Promise<void>, delayMs: number = DEBOUNCE
     running = true;
     try {
       // Cleared before the run, not after: a request arriving during it is for the next one
-      do { pending = false; await work(); } while (pending);
+      do {
+        pending = false;
+        await work();
+      } while (pending);
     } finally {
       running = false;
     }

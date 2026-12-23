@@ -113,7 +113,10 @@ const formUpdateHandlers = {
   'FORM.UPDATE_LABEL': (event: Extract<PromptsEvents, { type: 'FORM.UPDATE_LABEL' }>, { data }: { data: Read<PromptsData> }) => ({
     data: { formData: { ...data.formData, label: event.label } },
   }),
-  'FORM.UPDATE_DESCRIPTION': (event: Extract<PromptsEvents, { type: 'FORM.UPDATE_DESCRIPTION' }>, { data }: { data: Read<PromptsData> }) => ({
+  'FORM.UPDATE_DESCRIPTION': (
+    event: Extract<PromptsEvents, { type: 'FORM.UPDATE_DESCRIPTION' }>,
+    { data }: { data: Read<PromptsData> },
+  ) => ({
     data: { formData: { ...data.formData, description: event.description } },
   }),
   'FORM.UPDATE_INPUTS': (event: Extract<PromptsEvents, { type: 'FORM.UPDATE_INPUTS' }>, { data }: { data: Read<PromptsData> }) => ({
@@ -122,7 +125,10 @@ const formUpdateHandlers = {
   'FORM.UPDATE_TEMPLATE': (event: Extract<PromptsEvents, { type: 'FORM.UPDATE_TEMPLATE' }>, { data }: { data: Read<PromptsData> }) => ({
     data: { formData: { ...data.formData, templateFn: event.templateFn } },
   }),
-  'FORM.UPDATE_OUTPUT_SCHEMA': (event: Extract<PromptsEvents, { type: 'FORM.UPDATE_OUTPUT_SCHEMA' }>, { data }: { data: Read<PromptsData> }) => ({
+  'FORM.UPDATE_OUTPUT_SCHEMA': (
+    event: Extract<PromptsEvents, { type: 'FORM.UPDATE_OUTPUT_SCHEMA' }>,
+    { data }: { data: Read<PromptsData> },
+  ) => ({
     data: { formData: { ...data.formData, outputSchema: event.outputSchema } },
   }),
   'FORM.UPDATE_CATEGORY': (event: Extract<PromptsEvents, { type: 'FORM.UPDATE_CATEGORY' }>, { data }: { data: Read<PromptsData> }) => ({
@@ -243,7 +249,7 @@ const promptsState = state<PromptsShape, PromptsEvents>()({
       return {
         data: {
           selectedCategories: isSelected
-            ? data.selectedCategories.filter(c => c !== categoryName)
+            ? data.selectedCategories.filter((c) => c !== categoryName)
             : [...data.selectedCategories, categoryName],
           ...(snapshot.at === 'list' ? { listLoading: true } : {}),
         },

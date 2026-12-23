@@ -1,18 +1,12 @@
 import { windowPerformance, startStartupRecording } from './runtime/performance.ts';
-import {
-  hostDeclaration,
-  installFromProtocol,
-  provideHostState,
-  runWindowStorageMigrations,
-  type ShellRuntime,
-} from '@apackdev/host/fe';
-import { createApp } from 'vue'
-import App from './views/App.vue'
-import './style.css'
+import { hostDeclaration, installFromProtocol, provideHostState, runWindowStorageMigrations, type ShellRuntime } from '@apackdev/host/fe';
+import { createApp } from 'vue';
+import App from './views/App.vue';
+import './style.css';
 import './boot/monaco';
 // highlight.js's stylesheet is global (.hljs, pre code.hljs), so the app owns it: imported from
 // @apackdev/ui it would ship again inside every build.bundleUi pack and restyle code everywhere.
-import 'highlight.js/styles/github-dark.css'
+import 'highlight.js/styles/github-dark.css';
 import { hostFrontend } from '@/views/packs/surface';
 import { createAppShell } from '@/runtime/shell';
 import 'virtual:host-shared-modules';
@@ -47,7 +41,7 @@ if (query.has('performanceStartup')) {
   }
 }
 const isSurfacePopout = query.get('popout') === 'surface';
-const initialSurfaceId = isSurfacePopout ? query.get('surfaceId') ?? undefined : undefined;
+const initialSurfaceId = isSurfacePopout ? (query.get('surfaceId') ?? undefined) : undefined;
 
 // --- Pre-actor initialization ---
 window.appVersion = __APP_VERSION__;
@@ -77,10 +71,7 @@ export const applicationState = createAppShell(
     const error = defect.error ?? new Error(defect.message);
     console.error('Application State Error:', error);
     reportRendererError('application-state', error);
-    window.__showErrorPage?.(
-      'Something went wrong',
-      error instanceof Error ? error.stack || error.message : String(error),
-    );
+    window.__showErrorPage?.('Something went wrong', error instanceof Error ? error.stack || error.message : String(error));
   },
 );
 

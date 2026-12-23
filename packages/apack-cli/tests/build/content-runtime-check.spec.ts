@@ -15,7 +15,10 @@ describe('checkContentRuntimeLoads', () => {
     const tmpDir = path.join(root, 'tmp');
     fs.mkdirSync(tmpDir);
     const result = await checkContentRuntimeLoads(root, path.join(root, 'dist/build/content-runtime.mjs'), { tmpDir });
-    expect(result).toEqual({ success: false, error: expect.stringContaining(`dist/build/content-runtime.mjs can't be checked: @apackdev/sdk doesn't resolve from ${root}`) });
+    expect(result).toEqual({
+      success: false,
+      error: expect.stringContaining(`dist/build/content-runtime.mjs can't be checked: @apackdev/sdk doesn't resolve from ${root}`),
+    });
     expect(fs.readdirSync(tmpDir)).toEqual([]);
   });
 });

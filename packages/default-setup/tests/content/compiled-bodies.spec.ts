@@ -16,8 +16,7 @@ const DIST = path.join(path.resolve(import.meta.dirname, '../..'), 'dist', 'runt
 /** Parses a body without running it; `AsyncFunction` so `await` inside one is allowed */
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (...args: string[]) => unknown;
 
-const records = (file: string): Record<string, unknown>[] =>
-  JSON.parse(fs.readFileSync(path.join(DIST, file), 'utf-8')).records;
+const records = (file: string): Record<string, unknown>[] => JSON.parse(fs.readFileSync(path.join(DIST, file), 'utf-8')).records;
 
 describe.each([
   { what: 'actions', file: 'actions.content.json', body: 'actionFn', params: ['params', 'services'] },
@@ -37,7 +36,7 @@ describe.each([
   // The other half of what the content-parity golden used to cover by digesting the row: that every record carries a
   // hash for change tracking to run on. notes-change-tracking.spec.ts asserts the same of every written note; the
   // rule a missing hash triggers is the applier's, covered once in @apackdev/sdk's applier.spec.ts.
-  it('each carry a contentHash of the compiler\'s shape', () => {
+  it("each carry a contentHash of the compiler's shape", () => {
     const wrong = all.filter((r) => typeof r.contentHash !== 'string' || !/^[0-9a-f]{16}$/.test(r.contentHash as string));
     expect(wrong.map((r) => `${r.label as string}: ${String(r.contentHash)}`)).toEqual([]);
   });

@@ -54,7 +54,9 @@ function trackSocket(socket: net.Socket): net.Socket {
 function readAll(socket: net.Socket, initialBytes: Buffer = Buffer.alloc(0)): Promise<Buffer> {
   return new Promise<Buffer>((resolve, reject) => {
     const parts: Buffer[] = initialBytes.length > 0 ? [initialBytes] : [];
-    const onData = (chunk: Buffer) => { parts.push(chunk); };
+    const onData = (chunk: Buffer) => {
+      parts.push(chunk);
+    };
     const onDone = () => {
       socket.off('data', onData);
       socket.off('error', onError);
@@ -98,7 +100,10 @@ afterEach(async () => {
   }
   for (const raw of activeRawServers.splice(0)) {
     await new Promise<void>((resolve) => {
-      if (!raw.listening) { resolve(); return; }
+      if (!raw.listening) {
+        resolve();
+        return;
+      }
       raw.close(() => resolve());
     });
   }
@@ -209,14 +214,7 @@ describe('api-runtime.json discovery record', () => {
 
 describe('toolSocketAddress', () => {
   it('keeps POSIX socket paths strictly under 100 bytes even for a 150+ char appDir', () => {
-    const longAppDir = path.join(
-      os.tmpdir(),
-      'apack-e2e-playwright-worker-0',
-      'a'.repeat(60),
-      'b'.repeat(60),
-      'user-data',
-      'apack',
-    );
+    const longAppDir = path.join(os.tmpdir(), 'apack-e2e-playwright-worker-0', 'a'.repeat(60), 'b'.repeat(60), 'user-data', 'apack');
     expect(longAppDir.length).toBeGreaterThan(150);
 
     const addr = toolSocketAddress(longAppDir, { platform: 'darwin', uid: 501 });
@@ -248,17 +246,19 @@ describe('startToolSocketServer and connectToolSocket', () => {
     const token = crypto.randomBytes(24).toString('base64url');
     let serverReceivedPromise: Promise<Buffer> | undefined;
 
-    const server = trackServer(await startToolSocketServer({
-      appDir,
-      token,
-      onConnection: (socket, initialBytes) => {
-        trackSocket(socket);
-        expect(initialBytes.length).toBe(0);
-        serverReceivedPromise = readAll(socket, initialBytes);
-        socket.write(Buffer.from('hello-from-server'));
-        socket.end();
-      },
-    }));
+    const server = trackServer(
+      await startToolSocketServer({
+        appDir,
+        token,
+        onConnection: (socket, initialBytes) => {
+          trackSocket(socket);
+          expect(initialBytes.length).toBe(0);
+          serverReceivedPromise = readAll(socket, initialBytes);
+          socket.write(Buffer.from('hello-from-server'));
+          socket.end();
+        },
+      }),
+    );
 
     const { socket: client, initialBytes } = await connectToolSocket({ socket: server.address, token });
     trackSocket(client);
@@ -280,18 +280,20 @@ describe('startToolSocketServer and connectToolSocket', () => {
     let capturedInitial: Buffer = Buffer.alloc(0);
     let capturedFullPromise: Promise<Buffer> | undefined;
 
-    const server = trackServer(await startToolSocketServer({
-      appDir,
-      token,
-      onConnection: (socket, initialBytes) => {
-        trackSocket(socket);
-        capturedInitial = Buffer.from(initialBytes);
-        // Plug into a consumer that expects all post-handshake bytes via `socket.on('data')` (like `@apackdev/link`'s `stream(socket)`)
-        if (initialBytes.length > 0) socket.unshift(initialBytes);
-        capturedFullPromise = readAll(socket);
-        socket.write(Buffer.from('server-ready\n'));
-      },
-    }));
+    const server = trackServer(
+      await startToolSocketServer({
+        appDir,
+        token,
+        onConnection: (socket, initialBytes) => {
+          trackSocket(socket);
+          capturedInitial = Buffer.from(initialBytes);
+          // Plug into a consumer that expects all post-handshake bytes via `socket.on('data')` (like `@apackdev/link`'s `stream(socket)`)
+          if (initialBytes.length > 0) socket.unshift(initialBytes);
+          capturedFullPromise = readAll(socket);
+          socket.write(Buffer.from('server-ready\n'));
+        },
+      }),
+    );
 
     const rawClient = trackSocket(net.connect(server.address));
 
@@ -316,10 +318,7 @@ describe('startToolSocketServer and connectToolSocket', () => {
 
     // Send auth JSON + first payload chunk in a single write, wait for server ack so the second chunk cannot coalesce with the handshake.
     const pipelined = Buffer.from([0x01, 0x00, 0x00, 0x00, 0x04, 0xde, 0xad, 0xbe, 0xef]);
-    const authAndPayload = Buffer.concat([
-      Buffer.from(`${JSON.stringify({ toolToken: token })}\n`, 'utf-8'),
-      pipelined,
-    ]);
+    const authAndPayload = Buffer.concat([Buffer.from(`${JSON.stringify({ toolToken: token })}\n`, 'utf-8'), pipelined]);
     rawClient.write(authAndPayload);
 
     const ackText = await ackReceived;
@@ -335,14 +334,16 @@ describe('startToolSocketServer and connectToolSocket', () => {
     const token = 'server-pipeline-token';
     const immediatePayload = Buffer.from('immediate-frame-1|immediate-frame-2');
 
-    const server = trackServer(await startToolSocketServer({
-      appDir,
-      token,
-      onConnection: (socket) => {
-        trackSocket(socket);
-        socket.end(immediatePayload);
-      },
-    }));
+    const server = trackServer(
+      await startToolSocketServer({
+        appDir,
+        token,
+        onConnection: (socket) => {
+          trackSocket(socket);
+          socket.end(immediatePayload);
+        },
+      }),
+    );
 
     const { socket: client, initialBytes } = await connectToolSocket({ socket: server.address, token });
     trackSocket(client);
@@ -359,11 +360,13 @@ describe('startToolSocketServer and connectToolSocket', () => {
       socket.end(Buffer.concat([Buffer.from('ok:'), initialBytes]));
     });
 
-    const server = trackServer(await startToolSocketServer({
-      appDir,
-      token,
-      onConnection,
-    }));
+    const server = trackServer(
+      await startToolSocketServer({
+        appDir,
+        token,
+        onConnection,
+      }),
+    );
 
     const raw = trackSocket(net.connect(server.address));
     const replyPromise = readAll(raw);
@@ -388,12 +391,14 @@ describe('startToolSocketServer and connectToolSocket', () => {
     const token = 'correct-token-value';
     const onConnection = vi.fn();
 
-    const server = trackServer(await startToolSocketServer({
-      appDir,
-      token,
-      maxHandshakeBytes: 128,
-      onConnection,
-    }));
+    const server = trackServer(
+      await startToolSocketServer({
+        appDir,
+        token,
+        maxHandshakeBytes: 128,
+        onConnection,
+      }),
+    );
 
     // Wrong token via connectToolSocket (different length + same length)
     await expect(connectToolSocket({ socket: server.address, token: 'short' })).rejects.toThrow();
@@ -429,12 +434,14 @@ describe('startToolSocketServer and connectToolSocket', () => {
     const appDir = makeTempDir();
     const onConnection = vi.fn();
 
-    const server = trackServer(await startToolSocketServer({
-      appDir,
-      token: 'timeout-token',
-      handshakeTimeoutMs: 50,
-      onConnection,
-    }));
+    const server = trackServer(
+      await startToolSocketServer({
+        appDir,
+        token: 'timeout-token',
+        handshakeTimeoutMs: 50,
+        onConnection,
+      }),
+    );
 
     const silent = trackSocket(net.connect(server.address));
     const closed = waitForClose(silent);
@@ -464,9 +471,7 @@ describe('startToolSocketServer and connectToolSocket', () => {
       rawServer.listen(silentAddr, resolve);
     });
 
-    await expect(
-      connectToolSocket({ socket: silentAddr, token: 'tok', timeoutMs: 50 }),
-    ).rejects.toThrow(/timed out/i);
+    await expect(connectToolSocket({ socket: silentAddr, token: 'tok', timeoutMs: 50 })).rejects.toThrow(/timed out/i);
   });
 
   it('enforces POSIX 0700 directory & 0600 socket permissions, binds long appDirs, cleans stale sockets, and cleans up on close()', async () => {
@@ -495,16 +500,18 @@ describe('startToolSocketServer and connectToolSocket', () => {
       expect(fs.lstatSync(expectedAddr).isSocket()).toBe(true);
     }
 
-    const server = trackServer(await startToolSocketServer({
-      appDir: longAppDir,
-      tmpDir: shortTmp,
-      token,
-      onConnection: (socket) => {
-        trackSocket(socket);
-        // Keep connection open until server.close() destroys active sockets
-        socket.resume();
-      },
-    }));
+    const server = trackServer(
+      await startToolSocketServer({
+        appDir: longAppDir,
+        tmpDir: shortTmp,
+        token,
+        onConnection: (socket) => {
+          trackSocket(socket);
+          // Keep connection open until server.close() destroys active sockets
+          socket.resume();
+        },
+      }),
+    );
 
     expect(server.address).toBe(expectedAddr);
     expect(server.runtimeFile).toBe(runtimeFilePath(longAppDir));
@@ -524,12 +531,14 @@ describe('startToolSocketServer and connectToolSocket', () => {
 
     // Starting a second server on the same live socket refuses with EADDRINUSE without removing the first socket
     if (isPosix) {
-      await expect(startToolSocketServer({
-        appDir: longAppDir,
-        tmpDir: shortTmp,
-        token: 'other',
-        onConnection: () => {},
-      })).rejects.toMatchObject({ code: 'EADDRINUSE' });
+      await expect(
+        startToolSocketServer({
+          appDir: longAppDir,
+          tmpDir: shortTmp,
+          token: 'other',
+          onConnection: () => {},
+        }),
+      ).rejects.toMatchObject({ code: 'EADDRINUSE' });
       expect(fs.existsSync(server.address)).toBe(true);
     }
 
@@ -558,12 +567,14 @@ describe('startToolSocketServer and connectToolSocket', () => {
     fs.mkdirSync(path.dirname(addr), { recursive: true, mode: 0o700 });
     fs.writeFileSync(addr, 'not a socket', 'utf-8');
 
-    await expect(startToolSocketServer({
-      appDir,
-      tmpDir: shortTmp,
-      token: 'tok',
-      onConnection: () => {},
-    })).rejects.toThrow(/non-socket/i);
+    await expect(
+      startToolSocketServer({
+        appDir,
+        tmpDir: shortTmp,
+        token: 'tok',
+        onConnection: () => {},
+      }),
+    ).rejects.toThrow(/non-socket/i);
     expect(fs.readFileSync(addr, 'utf-8')).toBe('not a socket');
   });
 
@@ -623,7 +634,9 @@ describe('startToolSocketServer and connectToolSocket', () => {
       conn.socket.destroy();
       let transportClosed = false;
       const transport = toolSocketTransport(conn.socket, conn.initialBytes);
-      transport.onClose(() => { transportClosed = true; });
+      transport.onClose(() => {
+        transportClosed = true;
+      });
       expect(transportClosed).toBe(true);
       expect(unhandled).toEqual([]);
     } finally {

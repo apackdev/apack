@@ -20,16 +20,38 @@ import { reportRendererError } from '@/boot/errors';
 import { currentFrontendIdentity } from './contribution-owner';
 
 const props = defineProps<{
-  packId: string; owner: string; area: string; current: () => boolean; resetKey?: string;
+  packId: string;
+  owner: string;
+  area: string;
+  current: () => boolean;
+  resetKey?: string;
 }>();
 const revision = shallowRef(0);
-onScopeDispose(fePacks.onChanged(packId => { if (packId === props.packId) revision.value++; }));
-onScopeDispose(windowCatalog.subscribe(() => { revision.value++; }));
-const identity = computed(() => { void revision.value; return currentFrontendIdentity(props.packId); });
+onScopeDispose(
+  fePacks.onChanged((packId) => {
+    if (packId === props.packId) revision.value++;
+  }),
+);
+onScopeDispose(
+  windowCatalog.subscribe(() => {
+    revision.value++;
+  }),
+);
+const identity = computed(() => {
+  void revision.value;
+  return currentFrontendIdentity(props.packId);
+});
 const eligible = computed(() => !!identity.value && props.current());
 const failure = shallowRef<{ message: string; identity: typeof identity.value }>();
 const attempt = ref(0);
-watch([identity, () => props.owner, () => props.resetKey], () => { failure.value = undefined; attempt.value++; }, { flush: 'sync' });
+watch(
+  [identity, () => props.owner, () => props.resetKey],
+  () => {
+    failure.value = undefined;
+    attempt.value++;
+  },
+  { flush: 'sync' },
+);
 onErrorCaptured((error, _instance, info) => {
   if (isRecoverableMonacoError(error)) return false;
   if (props.packId === hostDeclaration.id) return;
@@ -38,8 +60,7 @@ onErrorCaptured((error, _instance, info) => {
   return false;
 });
 function retry() {
-  if (!failure.value || !props.current() || !identity.value
-    || currentFrontendIdentity(props.packId) !== failure.value.identity) return;
+  if (!failure.value || !props.current() || !identity.value || currentFrontendIdentity(props.packId) !== failure.value.identity) return;
   failure.value = undefined;
   attempt.value++;
 }

@@ -8,12 +8,18 @@ describe('manifest formatting', () => {
       checks: { allow: ['backend-console', 'untyped-sends'] },
       extensions: { services: { zeta: 'z.ts#service', alpha: 'a.ts#service' } },
       features: {
-        zeta: { types: 'z.ts', settings: { defaults: { zeta: 1, alpha: 2 }, schema: { properties: { zeta: {}, alpha: {} } } }, description: 'Zeta purpose.' },
+        zeta: {
+          types: 'z.ts',
+          settings: { defaults: { zeta: 1, alpha: 2 }, schema: { properties: { zeta: {}, alpha: {} } } },
+          description: 'Zeta purpose.',
+        },
         alpha: { description: 'Alpha purpose.' },
       },
       dependencies: { zeta: '*', alpha: '*' },
       data: { entities: { Zeta: {}, Alpha: {} }, relations: { zeta: {}, alpha: { key: ['page'] } } },
-      version: '1.0.0', name: 'Fixture', id: 'fixture',
+      version: '1.0.0',
+      name: 'Fixture',
+      id: 'fixture',
     };
     const before = structuredClone(manifest);
     const text = formatManifest(manifest);

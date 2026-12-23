@@ -26,10 +26,15 @@ export function surfaceStorage(ref: FeatureRef, storage: Storage = localStorage)
   const prefix = `${ref}:`;
   return {
     get: (name) => storage.getItem(prefix + name),
-    set: (name, value) => { storage.setItem(prefix + name, value); },
-    remove: (name) => { storage.removeItem(prefix + name); },
-    names: () => Array.from({ length: storage.length }, (_, i) => storage.key(i))
-      .filter((key): key is string => key !== null && key.startsWith(prefix))
-      .map((key) => key.slice(prefix.length)),
+    set: (name, value) => {
+      storage.setItem(prefix + name, value);
+    },
+    remove: (name) => {
+      storage.removeItem(prefix + name);
+    },
+    names: () =>
+      Array.from({ length: storage.length }, (_, i) => storage.key(i))
+        .filter((key): key is string => key !== null && key.startsWith(prefix))
+        .map((key) => key.slice(prefix.length)),
   };
 }

@@ -2,6 +2,8 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
+import type { ApprovalDecision } from '#features/code/be/services/codex/types.ts';
+import type { ApprovalResponse } from './_helpers/approval-requests.ts';
 import { persistCodexState, getCodexState, updateChatState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
@@ -16,9 +18,12 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(params: Record<string, any>, services: Services) {
-  const { threadId, response } = params as {
-    threadId: string; requestId?: number; decision?: string; response?: any;
+export async function action(params: Record<string, unknown>, services: Services) {
+  const { threadId, response, ...given } = params as {
+    threadId: string;
+    requestId?: number;
+    decision?: ApprovalDecision;
+    response?: ApprovalResponse;
   };
 
   if (!threadId) return { success: false, reason: 'missing threadId' };
@@ -27,11 +32,7 @@ export async function action(params: Record<string, any>, services: Services) {
   const pending = state?.pendingApproval;
   if (!pending) return { success: false, reason: 'no pending approval' };
 
-  // Extract decision from response flags or params
-  const decision = params.decision
-    || response?.decision
-    || (response?.flags?.decision)
-    || 'accept';
+  const decision = given.decision || response?.decision || 'accept';
 
   // Mark approval block as responded
   const asideText = `✓ Approved — ${pending.summary || 'tool request'}`;
@@ -39,7 +40,7 @@ export async function action(params: Record<string, any>, services: Services) {
     responseTimestamp: Date.now(),
     blockResponse: { approved: true, decision },
     asideText,
-  } as any);
+  });
 
   // Plan approval — start a new execute turn instead of responding to app-server
   if (pending.method === 'plan/approval') {
@@ -63,9 +64,9 @@ export async function action(params: Record<string, any>, services: Services) {
 
   // Tool approval — respond to the app-server's approval request
   try {
-    (services.codex as any).respondToApproval(pending.requestId, decision);
-  } catch (err: any) {
-    services.logger.warn('[codex] failed to send approval — app-server may have crashed', { error: err?.message });
+    services.codex.respondToApproval(pending.requestId, decision);
+  } catch (err) {
+    services.logger.warn('[codex] failed to send approval — app-server may have crashed', { error: (err as Error)?.message });
     return { success: false, reason: 'app-server unavailable' };
   }
 

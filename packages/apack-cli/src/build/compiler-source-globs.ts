@@ -17,9 +17,11 @@ export function compilerGlobDirectories(source: ts.SourceFile): string[] {
     return { text: '', complete: false };
   }
   function visit(node: ts.Node) {
-    if (ts.isCallExpression(node) && node.arguments.length === 1
-      && (node.expression.kind === ts.SyntaxKind.ImportKeyword
-        || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) {
+    if (
+      ts.isCallExpression(node)
+      && node.arguments.length === 1
+      && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
+    ) {
       const value = prefix(node.arguments[0]!);
       if (!value.complete && /^\.\.?\//.test(value.text)) {
         const directory = value.text.endsWith('/') ? value.text : path.dirname(value.text);

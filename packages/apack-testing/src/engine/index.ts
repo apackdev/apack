@@ -47,25 +47,27 @@ type AppWindow = {
 
 async function reloadWindow(page: Page): Promise<void> {
   await page.reload();
-  await page.waitForFunction(() => {
-    const app = window as unknown as AppWindow;
-    const value = app.applicationState?.read()?.at;
-    if (typeof value !== 'string') return false;
-    // The fixture dismisses onboarding once, as the app launches, so a reloaded window comes back sitting
-    // in it. Dismissed from inside the poll because it can arrive at any point during the boot
-    if (value === 'onboarding' || value.startsWith('onboarding.')) app.__disableOnboardingUI?.();
-    return value === 'running.connected';
-  }, null, { timeout: 60_000 });
+  await page.waitForFunction(
+    () => {
+      const app = window as unknown as AppWindow;
+      const value = app.applicationState?.read()?.at;
+      if (typeof value !== 'string') return false;
+      // The fixture dismisses onboarding once, as the app launches, so a reloaded window comes back sitting
+      // in it. Dismissed from inside the poll because it can arrive at any point during the boot
+      if (value.startsWith('onboarding.')) app.__disableOnboardingUI?.();
+      return value === 'running.connected';
+    },
+    null,
+    { timeout: 60_000 },
+  );
 }
-
 
 export const asSessionPage = (page: Page, app: EngineAppDriver, window?: EngineWindow): SessionPage => ({
   evaluateExpression: (source) => page.evaluate(source),
   // Playwright's argument type is `Unboxed<A>`, which unwraps a `JSHandle` into what it points at. The
   // engine never passes one — every argument here is a plain JSON value from a request body — so the two
   // are the same type at every call, and the cast is where that is stated rather than inferred
-  evaluateWith: (fn, arg) =>
-    page.evaluate(fn as (value: unknown) => unknown, arg as unknown),
+  evaluateWith: (fn, arg) => page.evaluate(fn as (value: unknown) => unknown, arg as unknown),
   exposeFunction: (name, callback) => page.exposeFunction(name, callback),
   reload: () => reloadWindow(page),
   click: (selector) => page.click(selector),
@@ -103,16 +105,16 @@ export const asSessionPage = (page: Page, app: EngineAppDriver, window?: EngineW
  *
  * @internal
  */
-export async function _attachRollback<T>(
-  work: (deferClose: (close: () => Promise<void> | void) => void) => Promise<T>,
-): Promise<T> {
+export async function _attachRollback<T>(work: (deferClose: (close: () => Promise<void> | void) => void) => Promise<T>): Promise<T> {
   await using unwind = new AsyncDisposableStack();
   const result = await work((close) => {
     unwind.defer(async () => {
       // Dropped, never rethrown: see above — a close that fails must not become the reason the caller is given
       try {
         await close();
-      } catch { /* the handle is gone, which is what closing wanted */ }
+      } catch {
+        /* the handle is gone, which is what closing wanted */
+      }
     });
   });
   unwind.move();

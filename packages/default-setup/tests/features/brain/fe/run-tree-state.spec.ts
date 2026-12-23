@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { applyRunNodeSpawn, denormalizeRunNodeTree, normalizeRunNodeTree, type NormalizedRunNodeTree } from '#features/brain/fe/run-tree.ts';
+import {
+  applyRunNodeSpawn,
+  denormalizeRunNodeTree,
+  normalizeRunNodeTree,
+  type NormalizedRunNodeTree,
+} from '#features/brain/fe/run-tree.ts';
 import type { RunNode, RunTree } from '@apackdev/sdk/steps';
 
 function runNode(id: string, label = id): RunNode {

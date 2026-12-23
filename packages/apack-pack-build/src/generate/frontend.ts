@@ -10,13 +10,15 @@ import { contractsOf, depTypeImports } from './targets.ts';
 
 export function generateRef(context: GenerationContext): string {
   const { manifest, depSnapshots } = context;
-  const names = [...new Set([
-    ...packFeatures(manifest).flatMap((f) => [f.id, `${manifest.id}/${f.id}`]),
-    ...[...depSnapshots].flatMap(([depId, snap]) => packFeatures(snap.manifest).map((f) => `${depId}/${f.id}`)),
-    ...Object.keys(_mergeProvenance('surfaces', [...depSnapshots])),
-    ...Object.keys(HOST_SURFACE_EVENT_TYPES),
-    ...Object.keys(HOST_SYSTEM_EVENT_TYPES),
-  ])];
+  const names = [
+    ...new Set([
+      ...packFeatures(manifest).flatMap((f) => [f.id, `${manifest.id}/${f.id}`]),
+      ...[...depSnapshots].flatMap(([depId, snap]) => packFeatures(snap.manifest).map((f) => `${depId}/${f.id}`)),
+      ...Object.keys(_mergeProvenance('surfaces', [...depSnapshots])),
+      ...Object.keys(HOST_SURFACE_EVENT_TYPES),
+      ...Object.keys(HOST_SYSTEM_EVENT_TYPES),
+    ]),
+  ];
   return `${HEADER}
 import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
 
@@ -96,25 +98,29 @@ export function useView<Feature extends ViewFeatureName, View extends keyof Pack
 export function generateFe(context: GenerationContext): string {
   const { manifest, depSnapshots, root, depsWithSurfaces } = context;
   const features = packFeatures(manifest);
-  const surfaceFeatures = features.filter(f => f.surface);
+  const surfaceFeatures = features.filter((f) => f.surface);
   const views = viewsFe(context);
   if (!publishesSurfaceState(manifest, manifest.id)) {
-    return views ? `${HEADER}
+    return views
+      ? `${HEADER}
 ${views.imports}
 import { ref } from './ref.ts';
-${views.code}` : '';
+${views.code}`
+      : '';
   }
-  const own = surfaceFeatures.map(f => f.id);
-  const surfaces = [...own, ...Object.keys(_mergeProvenance('surfaces', [...depSnapshots])).sort()].map(name => `'${name}'`);
+  const own = surfaceFeatures.map((f) => f.id);
+  const surfaces = [...own, ...Object.keys(_mergeProvenance('surfaces', [...depSnapshots])).sort()].map((name) => `'${name}'`);
 
   // Each own surface's published state, from the same contract the inbox is read from. A feature that declares no
   // contract publishes nothing, and `never` is what a selector for it gets.
   const contracts = contractsOf(context, surfaceFeatures, 'surface');
   const stateImports = [...contracts]
-    .map(([id, contract]) => `import type { ${contract.exportName} as __state_contract_${id} } from '${toImportPath(root, contract.source)}';`)
+    .map(
+      ([id, contract]) => `import type { ${contract.exportName} as __state_contract_${id} } from '${toImportPath(root, contract.source)}';`,
+    )
     .join('\n');
   const ownState = surfaceFeatures
-    .map(f => `  '${f.id}': ${contracts.has(f.id) ? `SurfaceStateOf<__state_contract_${f.id}>` : 'never'};`)
+    .map((f) => `  '${f.id}': ${contracts.has(f.id) ? `SurfaceStateOf<__state_contract_${f.id}>` : 'never'};`)
     .join('\n');
   const depState = depTypeImports(context, 'PackSurfaceState', depsWithSurfaces);
   const qualifiedState = depsWithSurfaces.map((depId) => `Qualified<'${depId}', ${depAlias(depId, 'PackSurfaceState')}>`);
@@ -142,11 +148,15 @@ ${ownState}
 
 /** A surface of this pack, whose actor is running whenever this pack's frontend is */
 export type OwnSurfaceName = keyof PackSurfaceState & string;
-${qualifiedState.length > 0 ? `
+${
+  qualifiedState.length > 0
+    ? `
 /** A dependency's surface, whose frontend may still be loading */
 type DependencySurfaceState = ${qualifiedState.join(' & ')};
 export type DependencySurfaceName = keyof DependencySurfaceState & string;
-` : ''}
+`
+    : ''
+}
 /**
  * Opens a surface and hands its actor \`event\` once it's running; throws if no such surface is registered.
  *
@@ -162,7 +172,7 @@ export function openSurface<Name extends SurfaceName>(
   untypedOpenSurface(ref(name), event);
 }
 
-const OWN_SURFACES = new Set<string>([${own.map(id => `'${id}'`).join(', ')}]);
+const OWN_SURFACES = new Set<string>([${own.map((id) => `'${id}'`).join(', ')}]);
 
 /**
  * The ref to read at, checked where this pack's own surfaces are concerned. Their overloads say the value is never
@@ -192,15 +202,23 @@ function ownSurface(name: SurfaceName): string {
  * value is never \`undefined\` (retaining its last value across reload/teardown). A dependency's frontend may still be
  * loading, so reading one of its surfaces gives \`undefined\` until it arrives — that is a state to render, not an error.
  */
-export function useSurfaceState<Name extends OwnSurfaceName, TSelected>(name: Name, selector: (state: PackSurfaceState[Name]) => TSelected): Readonly<Ref<TSelected>>;${qualifiedState.length > 0 ? `
-export function useSurfaceState<Name extends DependencySurfaceName, TSelected>(name: Name, selector: (state: DependencySurfaceState[Name]) => TSelected): Readonly<Ref<TSelected | undefined>>;` : ''}
+export function useSurfaceState<Name extends OwnSurfaceName, TSelected>(name: Name, selector: (state: PackSurfaceState[Name]) => TSelected): Readonly<Ref<TSelected>>;${
+    qualifiedState.length > 0
+      ? `
+export function useSurfaceState<Name extends DependencySurfaceName, TSelected>(name: Name, selector: (state: DependencySurfaceState[Name]) => TSelected): Readonly<Ref<TSelected | undefined>>;`
+      : ''
+  }
 export function useSurfaceState(name: SurfaceName, selector: (state: never) => unknown): Readonly<Ref<unknown>> {
   return _useSurfaceData(ownSurface(name), selector, { retainOnStop: OWN_SURFACES.has(name) });
 }
 
 /** The same read, once, for code outside a reactive scope — a machine's action, an event handler. */
-export function readSurfaceState<Name extends OwnSurfaceName, TSelected>(name: Name, selector: (state: PackSurfaceState[Name]) => TSelected): TSelected;${qualifiedState.length > 0 ? `
-export function readSurfaceState<Name extends DependencySurfaceName, TSelected>(name: Name, selector: (state: DependencySurfaceState[Name]) => TSelected): TSelected | undefined;` : ''}
+export function readSurfaceState<Name extends OwnSurfaceName, TSelected>(name: Name, selector: (state: PackSurfaceState[Name]) => TSelected): TSelected;${
+    qualifiedState.length > 0
+      ? `
+export function readSurfaceState<Name extends DependencySurfaceName, TSelected>(name: Name, selector: (state: DependencySurfaceState[Name]) => TSelected): TSelected | undefined;`
+      : ''
+  }
 export function readSurfaceState(name: SurfaceName, selector: (state: never) => unknown): unknown {
   return _readSurfaceData(ownSurface(name), selector);
 }

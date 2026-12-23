@@ -1,5 +1,16 @@
 import type { AnyEvent, Matches } from '@apackdev/state';
-import { ASK_ANSWER_TYPES, ASK_CANCELLED, type AskAnswered, type AskDeclaration, type AskFailed, type AskProgressed, type AskEventsOf, type ContractAsks, type IncomingOnlyEventsOf, type NormalizeAsks } from '../events/index.ts';
+import {
+  ASK_ANSWER_TYPES,
+  ASK_CANCELLED,
+  type AskAnswered,
+  type AskDeclaration,
+  type AskFailed,
+  type AskProgressed,
+  type AskEventsOf,
+  type ContractAsks,
+  type IncomingOnlyEventsOf,
+  type NormalizeAsks,
+} from '../events/index.ts';
 import type { ArrayChanges } from '../utils/change-detection.ts';
 import { eventTypes } from '../events/event-types.ts';
 
@@ -65,7 +76,16 @@ export type SystemEvents =
  * The event types every system accepts, as a value: a send of one to a feature that runs no system is nobody's, and
  * dropped without a warning.
  */
-export const SYSTEM_EVENT_TYPES = eventTypes<SystemEvents>()('SEND_STATE', 'CLIENT_CONNECTED', 'PACK_CHANGED', 'FEATURE_SETTINGS_UPDATED', 'DATA_REPLACED', 'DATA_CHANGED_ELSEWHERE', ...ASK_ANSWER_TYPES, ASK_CANCELLED);
+export const SYSTEM_EVENT_TYPES = eventTypes<SystemEvents>()(
+  'SEND_STATE',
+  'CLIENT_CONNECTED',
+  'PACK_CHANGED',
+  'FEATURE_SETTINGS_UPDATED',
+  'DATA_REPLACED',
+  'DATA_CHANGED_ELSEWHERE',
+  ...ASK_ANSWER_TYPES,
+  ASK_CANCELLED,
+);
 
 /**
  * What a system's contract declares. A feature exports one as `Contract` from its `be/contract.ts`, and `apack.json`

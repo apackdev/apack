@@ -162,7 +162,16 @@ describe('state snapshot plain-data purity', () => {
       sys.send(databaseHandle, { type: 'RUNS.EXPAND_NODE', nodeId: 'node-1' });
       sys.send(browserHandle, {
         type: 'IPC.TAB_CREATED',
-        tab: { id: 1, url: 'https://example.com', title: 'Example', favicon: '', isLoading: false, canGoBack: false, canGoForward: false, isMuted: false },
+        tab: {
+          id: 1,
+          url: 'https://example.com',
+          title: 'Example',
+          favicon: '',
+          isLoading: false,
+          canGoBack: false,
+          canGoForward: false,
+          isMuted: false,
+        },
       });
       sys.send(browserHandle, {
         type: 'IPC.TAB_UPDATED',
@@ -204,7 +213,12 @@ describe('state snapshot plain-data purity', () => {
 
   it('cancels pullRequestSystem postWriteFetch cleanly when stopped mid-fetch', async () => {
     let resolveFetch!: () => void;
-    const fetch = vi.fn(() => new Promise<void>((resolve) => { resolveFetch = resolve; }));
+    const fetch = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
     const api = await startGitHubApiStandIn({
       rest: {
         'PUT /repos/octo/repo/pulls/42/merge': async () => ({ body: { merged: true } }),
@@ -223,10 +237,7 @@ describe('state snapshot plain-data purity', () => {
 
     const repoHandle = registerRepository(fakeRepo);
     const reports: PullRequestReport[] = [];
-    const parent = state<
-      { starts: { pr: typeof pullRequestSystem } },
-      PullRequestReport & { from?: string }
-    >()({
+    const parent = state<{ starts: { pr: typeof pullRequestSystem } }, PullRequestReport & { from?: string }>()({
       starts: (s) => ({ pr: s(pullRequestSystem, { given: () => ({ gitRepository: repoHandle, githubRuntime: null }) }) }),
       on: {
         COMMIT_GIT_STATUS_CHANGED: () => {
@@ -267,11 +278,20 @@ describe('state snapshot plain-data purity', () => {
 
   it('cancels in-flight and mid-ask postWriteFetch when pr.UPDATE_BASE_DIRECTORY switches repositories', async () => {
     let markMergeEntered!: () => void;
-    const mergeEntered = new Promise<void>((resolve) => { markMergeEntered = resolve; });
+    const mergeEntered = new Promise<void>((resolve) => {
+      markMergeEntered = resolve;
+    });
     let releaseMerge!: () => void;
-    const mergeGate = new Promise<void>((resolve) => { releaseMerge = resolve; });
+    const mergeGate = new Promise<void>((resolve) => {
+      releaseMerge = resolve;
+    });
     let resolveInFlightFetch!: () => void;
-    const fetchA = vi.fn(() => new Promise<void>((resolve) => { resolveInFlightFetch = resolve; }));
+    const fetchA = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveInFlightFetch = resolve;
+        }),
+    );
     const fetchB = vi.fn(async () => {});
     const fetchC = vi.fn(async () => {});
     const api = await startGitHubApiStandIn({
@@ -313,10 +333,7 @@ describe('state snapshot plain-data purity', () => {
     const handleB = registerRepository(repoB);
     const handleC = registerRepository(repoC);
     const reports: PullRequestReport[] = [];
-    const parent = state<
-      { starts: { pr: typeof pullRequestSystem } },
-      PullRequestReport & { from?: string }
-    >()({
+    const parent = state<{ starts: { pr: typeof pullRequestSystem } }, PullRequestReport & { from?: string }>()({
       starts: (s) => ({ pr: s(pullRequestSystem, { given: () => ({ gitRepository: handleA, githubRuntime: null }) }) }),
       on: {
         COMMIT_GIT_STATUS_CHANGED: () => {

@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 140,
+  "semi": true,
+  "singleQuote": true,
+  "quoteProps": "preserve",
+  "trailingComma": "all",
+  "arrowParens": "always",
+  "objectWrap": "preserve",
+  "experimentalOperatorPosition": "start",
+  "htmlWhitespaceSensitivity": "strict",
+  "bracketSameLine": false,
+  "singleAttributePerLine": false,
+  "vueIndentScriptAndStyle": false,
+  "sortPackageJson": false,
+  "overrides": [{ "files": ["**/*.{ts,mts,cts,js,mjs,cjs}"], "options": { "embeddedLanguageFormatting": "off" } }]
+}

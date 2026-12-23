@@ -8,6 +8,8 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services } from '#generated/services.ts';
+import { isSignedIn } from './_helpers/signed-in.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'Claude Code Auth Status',
@@ -16,23 +18,20 @@ export const meta: ActionMeta = {
   input: {},
 };
 
-export async function action(
-  _params: Record<string, any>,
-  services: Services,
-) {
+export async function action(_params: Record<string, never>, services: Services) {
   try {
     const status = await services.cli.claudeCode.authStatus();
     return {
       success: true,
-      authenticated: Boolean(status?.authenticated),
-      source: status?.source,
+      authenticated: isSignedIn(status),
+      source: status.source,
       raw: status,
     };
-  } catch (err: any) {
+  } catch (err) {
     return {
       success: false,
       authenticated: false,
-      error: err?.message || 'Failed to check Claude Code auth status',
+      error: messageOf(err, 'Failed to check Claude Code auth status'),
     };
   }
 }

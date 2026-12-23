@@ -3,9 +3,11 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { EntityId, Services } from '#generated/services.ts';
+import type { CommandParams, CommandReply } from '../_helpers/slash-command.ts';
 import { getClaudeState } from './_helpers/thread-context.ts';
 import { parseContextMarkdown } from './_helpers/context-parser.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Context',
@@ -19,18 +21,15 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
+export async function action(params: CommandParams, services: Services) {
   const { threadId } = params;
 
-  let result: { text: string; data?: any; blocks?: any[] };
+  let result: CommandReply;
 
   try {
     result = await handleContext(services, threadId);
-  } catch (error: any) {
-    result = { text: `cc-context failed: ${error?.message || 'Unknown error'}` };
+  } catch (error) {
+    result = { text: `cc-context failed: ${messageOf(error)}` };
   }
 
   if (threadId) {
@@ -46,10 +45,7 @@ export async function action(
 
 // ── Handler ─────────────────────────────────────────────────────────
 
-async function handleContext(
-  services: Services,
-  threadId?: string,
-): Promise<{ text: string; data?: any; blocks?: any[] }> {
+async function handleContext(services: Services, threadId?: EntityId): Promise<CommandReply> {
   if (!threadId) return { text: 'No active thread — run a Claude Code turn first.' };
 
   const ccState = getClaudeState(services, threadId);

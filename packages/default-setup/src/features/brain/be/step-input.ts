@@ -8,10 +8,7 @@ import { extractValueByPath } from '@apackdev/sdk/utils';
  * Field Mapping Utilities
  *─────────────────────────────────────────────────────────────*/
 
-function extractValue(
-  context: ExecutionContext,
-  source: SourceResolver
-): unknown {
+function extractValue(context: ExecutionContext, source: SourceResolver): unknown {
   if (typeof source === 'function') {
     try {
       return source(context);
@@ -35,10 +32,7 @@ function extractValue(
   return source;
 }
 
-function mapTemplateFields(
-  mappings: FieldMapping[],
-  context: ExecutionContext
-): Record<string, unknown> {
+function mapTemplateFields(mappings: FieldMapping[], context: ExecutionContext): Record<string, unknown> {
   const result: Record<string, unknown> = {};
 
   brainLogger.debug('Applying field mappings:', {
@@ -47,7 +41,7 @@ function mapTemplateFields(
     eventData: context.event.data,
     stepsCount: context.steps.length,
     lastStepLabel: context.lastStep?.label,
-    mappingsCount: mappings.length
+    mappingsCount: mappings.length,
   });
 
   for (const mapping of mappings) {
@@ -63,7 +57,7 @@ function mapTemplateFields(
 
       brainLogger.debug(`Mapped ${mapping.target}:`, {
         source: typeof mapping.source === 'function' ? '[Function]' : mapping.source,
-        value
+        value,
       });
     } catch (error) {
       brainLogger.error(`Failed to apply mapping for ${mapping.target}:`, { error, mapping });
@@ -87,8 +81,8 @@ const COMMON_ATTRIBUTES_TO_EXCLUDE = new Set([
   'final',
   'createdAt',
   'updatedAt',
-  'fieldMappings'
-  
+  'fieldMappings',
+
   // A step's own settings (actionId, model, eventType, ...) stay: they are what it runs on
 ]);
 
@@ -109,10 +103,7 @@ function extractAttributes(node: NodeEntity): Record<string, unknown> {
 /** A node with what the steps that map their input add to it: their mappings, and the params they are mapped over */
 type MappedNode = NodeEntity & { fieldMappings?: FieldMapping[] | FieldMapping; params?: Record<string, unknown> };
 
-function applyFieldMappingsIfSupported(
-  node: MappedNode,
-  context: ExecutionContext
-): Record<string, unknown> | undefined {
+function applyFieldMappingsIfSupported(node: MappedNode, context: ExecutionContext): Record<string, unknown> | undefined {
   // if (!MAPPING_NODE_TYPES.has(node.nodeType)) return undefined;
 
   const fm = node.fieldMappings;
@@ -123,7 +114,7 @@ function applyFieldMappingsIfSupported(
 
   brainLogger.debug(`Applying field mappings for ${node.nodeType} node: ${node.label}`, {
     mappingsCount: mappings.length,
-    isArray: Array.isArray(fm)
+    isArray: Array.isArray(fm),
   });
 
   return mapTemplateFields(mappings, context);
@@ -140,7 +131,7 @@ function applyFieldMappingsIfSupported(
  */
 export function prepareStepInput(
   node: NodeEntity,
-  executionContext: ExecutionContext
+  executionContext: ExecutionContext,
 ): { settings: Record<string, unknown>; params: Record<string, unknown> } {
   const mappedParams = applyFieldMappingsIfSupported(node as MappedNode, executionContext);
   return {

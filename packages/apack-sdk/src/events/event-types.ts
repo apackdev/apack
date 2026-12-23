@@ -8,5 +8,7 @@ type Missing<E, T extends readonly string[]> = Exclude<TypeOfEvent<E>, T[number]
  * enumerated at runtime: `eventTypes<MyEvents>()('A', 'B')`. The list fails to compile unless it names every type of
  * `E` and nothing else, so it can't drift from the union.
  */
-export const eventTypes = <E extends { type: string }>() =>
-  <const T extends readonly TypeOfEvent<E>[]>(...types: T & ([Missing<E, T>] extends [never] ? unknown : { missing: Missing<E, T> })): T => types;
+export const eventTypes =
+  <E extends { type: string }>() =>
+  <const T extends readonly TypeOfEvent<E>[]>(...types: T & ([Missing<E, T>] extends [never] ? unknown : { missing: Missing<E, T> })): T =>
+    types;

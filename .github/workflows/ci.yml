@@ -93,10 +93,10 @@ jobs:
       - name: Install dependencies
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        # **This job launches no app, so it fetches no 180MB Electron binary.** `scripts/postinstall.mjs` is
-        # the only thing in the tree that downloads it, and it honours this variable because Electron 44's
-        # own package does not. A `504` from the release CDN failed this job on 2026-11-08 for a binary it
-        # never uses; nothing here can fail that way again.
+          # **This job launches no app, so it fetches no 180MB Electron binary.** `scripts/postinstall.mjs` is
+          # the only thing in the tree that downloads it, and it honours this variable because Electron 44's
+          # own package does not. A `504` from the release CDN failed this job on 2026-11-08 for a binary it
+          # never uses; nothing here can fail that way again.
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
         run: npm ci
 

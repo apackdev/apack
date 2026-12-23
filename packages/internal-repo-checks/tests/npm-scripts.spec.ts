@@ -26,7 +26,7 @@ describe('reachableText', () => {
    * belonging to an earlier command's script name — so `npm run b && npm run c -w ws` reported `ws:b`,
    * never walked root `b`, and never found `ws:c`. Both halves of that reach a cache key.
    */
-  it('does not read one command\'s workspace flag as another command\'s', () => {
+  it("does not read one command's workspace flag as another command's", () => {
     const all = { a: 'npm run b && npm run c -w @app/renderer', b: 'echo b', c: 'echo c' };
     expect([...reachableText('a', all).invoked]).toEqual(['a', 'b', '@app/renderer:c']);
   });
@@ -45,9 +45,11 @@ describe('reachableText', () => {
    */
   it('names only workspace scripts that exist', () => {
     const all = rootScripts();
-    const scoped = CHAIN_STEPS.flatMap((step) => [...reachableText(step.name, all).invoked]
-      .filter((entry) => entry.includes(':@') || /^@[\w/-]+:/.test(entry))
-      .map((entry) => ({ step: step.name, entry })));
+    const scoped = CHAIN_STEPS.flatMap((step) =>
+      [...reachableText(step.name, all).invoked]
+        .filter((entry) => entry.includes(':@') || /^@[\w/-]+:/.test(entry))
+        .map((entry) => ({ step: step.name, entry })),
+    );
 
     expect(population('workspace-scoped invocations', scoped).length).toBeGreaterThan(2);
     const absent = scoped.filter(({ entry }) => {
@@ -56,7 +58,6 @@ describe('reachableText', () => {
       const script = entry.slice(at + 1);
       return workspaceScripts(workspace)?.[script] === undefined;
     });
-    expect(absent, 'a step\'s key names a workspace script that does not exist, so the call was misread')
-      .toEqual([]);
+    expect(absent, "a step's key names a workspace script that does not exist, so the call was misread").toEqual([]);
   });
 });

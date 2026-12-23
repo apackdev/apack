@@ -18,8 +18,7 @@ export const threadViews = defineViews({
   /** A thread as its detail page shows it, `null` once it is gone */
   detail: ({ id }: { id: string }) => repository.threadQueries.detail(id as EARS.EntityId),
   /** A thread as the chat shows it, with the ids of its last `limit` messages and its queued ones; `null` once gone */
-  chat: ({ threadId, limit }: { threadId: string; limit: number }) =>
-    repository.chatQueries.chatPage(threadId as EARS.EntityId, limit),
+  chat: ({ threadId, limit }: { threadId: string; limit: number }) => repository.chatQueries.chatPage(threadId as EARS.EntityId, limit),
   /**
    * The full details of one block's tool entries, by entry id — what a hover reveals.
    *

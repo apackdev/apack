@@ -38,8 +38,12 @@ export function parseContextMarkdown(md: string): ContextUsageData | null {
     categories.push({ name, tokens: parseTokenCount(m[2]), percentage: parseFloat(m[3]) });
   }
 
-  const memoryFiles = parseDetailSection(md, 'Memory Files', ['type', 'path', 'tokens']);
-  const skills = parseDetailSection(md, 'Skills', ['name', 'source', 'tokens']);
+  const memoryFiles = parseDetailSection(md, 'Memory Files').map(([type, path, tokens]) => ({
+    type,
+    path,
+    tokens: parseTokenCount(tokens),
+  }));
+  const skills = parseDetailSection(md, 'Skills').map(([name, source, tokens]) => ({ name, source, tokens: parseTokenCount(tokens) }));
 
   return {
     model: modelMatch?.[1]?.trim() || '',
@@ -52,23 +56,12 @@ export function parseContextMarkdown(md: string): ContextUsageData | null {
   };
 }
 
-function parseDetailSection(md: string, heading: string, columns: string[]): any[] {
+/** The rows of a section's three-column table, without its two header lines */
+function parseDetailSection(md: string, heading: string): string[][] {
   const sectionRegex = new RegExp(`### ${heading}[\\s\\S]*?(?=###|$)`);
   const section = md.match(sectionRegex)?.[0];
   if (!section) return [];
 
-  const rows: any[] = [];
   const rowRegex = /\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|/g;
-  let m;
-  let skipCount = 0;
-  while ((m = rowRegex.exec(section)) !== null) {
-    if (skipCount < 2) { skipCount++; continue; }
-    const entry: any = {};
-    for (let i = 0; i < columns.length; i++) {
-      const val = m[i + 1]?.trim() || '';
-      entry[columns[i]] = columns[i] === 'tokens' ? parseTokenCount(val) : val;
-    }
-    rows.push(entry);
-  }
-  return rows;
+  return [...section.matchAll(rowRegex)].slice(2).map((row) => row.slice(1).map((cell) => cell.trim()));
 }

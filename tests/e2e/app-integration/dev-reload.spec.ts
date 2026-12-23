@@ -19,7 +19,11 @@ const PACK_ID = 'default-setup';
 const WRITTEN_DOCUMENT = 'Codex commands';
 const REBUILT_DOCUMENT = 'Codex commands after a rebuild';
 
-interface LibraryRecord { entity?: string; name?: string; children?: LibraryRecord[] }
+interface LibraryRecord {
+  entity?: string;
+  name?: string;
+  children?: LibraryRecord[];
+}
 
 /** Renames a compiled record, as recompiling the pack's content sources after an edit would */
 function renameWrittenDocument(records: LibraryRecord[], from: string, to: string): boolean {
@@ -54,8 +58,12 @@ test.afterEach(async ({ appPage, connection }) => {
   await connection.reloadPack(PACK_ID);
   // A reloaded frontend's stylesheet is linked from the build the window accepted, so this is the window on the
   // restored build rather than the API alone
-  await expect.poll(() => appPage.evaluate((base) => document.querySelector(`link[href^="${base}"]`) !== null,
-    `pack://${PACK_ID}/builds/${revision}/`), `the window loads ${PACK_ID} from its restored build`).toBe(true);
+  await expect
+    .poll(
+      () => appPage.evaluate((base) => document.querySelector(`link[href^="${base}"]`) !== null, `pack://${PACK_ID}/builds/${revision}/`),
+      `the window loads ${PACK_ID} from its restored build`,
+    )
+    .toBe(true);
 });
 
 test('a rebuilt built-in pack reloads with the content the rebuild changed', async ({ app, appPage, electronApp, connection }) => {
@@ -74,7 +82,9 @@ test('a rebuilt built-in pack reloads with the content the rebuild changed', asy
     originalFiles.set(file, fs.readFileSync(file));
   }
   const content = JSON.parse(originalFiles.get(contentFile)!.toString()) as { records: LibraryRecord[] };
-  expect(renameWrittenDocument(content.records, WRITTEN_DOCUMENT, REBUILT_DOCUMENT), `${contentFile} holds "${WRITTEN_DOCUMENT}"`).toBe(true);
+  expect(renameWrittenDocument(content.records, WRITTEN_DOCUMENT, REBUILT_DOCUMENT), `${contentFile} holds "${WRITTEN_DOCUMENT}"`).toBe(
+    true,
+  );
   fs.writeFileSync(contentFile, JSON.stringify(content, null, 2));
   // Model completed output: a real build seals its changed content before reload can admit it.
   // Preserve the authored declaration and its key order; the parsed snapshot is normalized.

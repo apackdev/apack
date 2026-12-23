@@ -30,8 +30,11 @@ export function relativeSpecifiers(absFile: string): string[] {
   const visit = (node: ts.Node): void => {
     // `import x from './a'`, `import './a'` and `export * from './a'` all hang their specifier here
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) add(node.moduleSpecifier);
-    if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword
-      || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) add(node.arguments[0]);
+    if (
+      ts.isCallExpression(node)
+      && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
+    )
+      add(node.arguments[0]);
     ts.forEachChild(node, visit);
   };
   visit(source);
@@ -45,8 +48,7 @@ export function relativeSpecifiers(absFile: string): string[] {
  * (`rewriteRelativeImportExtensions`). A directory that shares a module's name resolves to its `index`,
  * which is why the bare candidate is checked for being a file rather than for existing.
  */
-export function resolveRelative(fromFile: string, specifier: string,
-  suffixes: readonly string[] = CANDIDATE_SUFFIXES): string | undefined {
+export function resolveRelative(fromFile: string, specifier: string, suffixes: readonly string[] = CANDIDATE_SUFFIXES): string | undefined {
   const base = path.resolve(path.dirname(fromFile), specifier);
   const candidates = [...suffixes.map((suffix) => base + suffix), base.replace(/\.js$/, '.ts')];
   return candidates.find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
@@ -66,7 +68,10 @@ export function reachableFrom(entries: readonly string[], within: readonly strin
     const file = stack.pop()!;
     for (const specifier of relativeSpecifiers(file)) {
       const next = resolveRelative(file, specifier);
-      if (next !== undefined && inside(next) && !seen.has(next)) { seen.add(next); stack.push(next); }
+      if (next !== undefined && inside(next) && !seen.has(next)) {
+        seen.add(next);
+        stack.push(next);
+      }
     }
   }
   return [...seen].sort();

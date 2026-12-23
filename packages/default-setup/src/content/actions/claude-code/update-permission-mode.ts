@@ -6,7 +6,13 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
-import { getClaudeState, persistClaudeState, updateChatState } from './_helpers/thread-context.ts';
+import {
+  getClaudeState,
+  persistClaudeState,
+  updateChatState,
+  type ClaudeCodeThreadState,
+  type PermissionMode,
+} from './_helpers/thread-context.ts';
 import { DONT_BYPASS } from './_helpers/auto-approve.ts';
 
 export const meta: ActionMeta = {
@@ -19,44 +25,41 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
-  const { threadId, mode } = params as { threadId: string; mode: string };
+export async function action(params: { threadId: EntityId; mode: PermissionMode }, services: Services) {
+  const { threadId, mode } = params;
   if (!threadId || !mode) return { success: false, reason: 'missing threadId or mode' };
 
   const prior = getClaudeState(services, threadId);
   if (!prior) return { success: false, reason: 'no claude state on thread' };
 
-  const updates: Record<string, unknown> = { permissionMode: mode };
+  const updates: ClaudeCodeThreadState = { permissionMode: mode };
   let resumed = false;
 
   // If switching to bypass and there's a paused control request, auto-approve it.
   if (mode === 'bypassPermissions') {
     const pending = prior.pendingControlRequest;
     if (pending?.requestId && !DONT_BYPASS.has(pending.toolName)) {
-      const handle = (services.cli as any).claudeCode.getHandle(threadId);
+      const handle = services.cli.claudeCode.getHandle(threadId);
       if (handle) {
         handle.respond(pending.requestId, {
           behavior: 'allow',
           updatedInput: pending.originalInput ?? {},
         });
-        services.chat.updateMessageState(pending.approvalMessageId as any, {
+        services.chat.updateMessageState(pending.approvalMessageId as EntityId, {
           responseTimestamp: Date.now(),
           blockResponse: { approved: true },
-        } as any);
+        });
         updates.pendingControlRequest = undefined;
         resumed = true;
       }
     }
   }
 
-  persistClaudeState(services, threadId, updates as any);
+  persistClaudeState(services, threadId, updates);
 
   // If bypass auto-approved a paused turn, transition chat state immediately.
   if (resumed) {
-    updateChatState(services, threadId as EntityId, 'working');
+    updateChatState(services, threadId, 'working');
   }
 
   return { success: true };

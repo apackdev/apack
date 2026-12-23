@@ -15,11 +15,7 @@ type HelpShape = {
   internal: { type: 'CATALOG_CHANGED' };
 };
 
-export const helpSystem = hostState<
-  HelpShape,
-  IncomingOnlyEventsOf<Contract>,
-  {}
->()({
+export const helpSystem = hostState<HelpShape, IncomingOnlyEventsOf<Contract>, {}>()({
   setup: ({ raise }) => onPackCatalogChanged(() => raise({ type: 'CATALOG_CHANGED' })),
   on: {
     GET_HELP: (_event, { broadcast }) => {

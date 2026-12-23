@@ -12,6 +12,9 @@ it('maps captured inputs to their source origins without rewriting neighboring p
   expect(compilerSourcePath(neighbor, mappings)).toBe(neighbor);
 });
 
-it.each(['null', '{}', '[null]', '[{"captured":"relative","source":"/absolute"}]', '[{"captured":"/absolute","source":"relative"}]'])('refuses invalid private compiler path data: %s', value => {
-  expect(() => parseCompilerPaths(JSON.parse(value))).toThrow('Invalid captured compiler path mappings');
-});
+it.each(['null', '{}', '[null]', '[{"captured":"relative","source":"/absolute"}]', '[{"captured":"/absolute","source":"relative"}]'])(
+  'refuses invalid private compiler path data: %s',
+  (value) => {
+    expect(() => parseCompilerPaths(JSON.parse(value))).toThrow('Invalid captured compiler path mappings');
+  },
+);

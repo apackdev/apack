@@ -11,7 +11,7 @@ const roots: string[] = [];
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true }));
+  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
 });
 
 it('rebuilds an idle session on actual tooling filesystem events', async () => {
@@ -19,14 +19,23 @@ it('rebuilds an idle session on actual tooling filesystem events', async () => {
   fs.writeFileSync(path.join(pack, 'apack.json'), JSON.stringify({ id: 'watch-tooling', name: 'Watch tooling', version: '1.0.0' }));
   vi.spyOn(reload, 'reloadPack').mockResolvedValue({ status: 'not-running', detail: 'fixture has no app' });
   let builds = 0;
-  const watcher = await startPackBuildWatcher(pack, { builder: {
-    build: async () => { builds++; }, ensurePackages: async () => {}, subscribeFrontendInputs: () => () => {}, isFrontendCurrent: async () => true,
-  } });
+  const watcher = await startPackBuildWatcher(pack, {
+    builder: {
+      build: async () => {
+        builds++;
+      },
+      ensurePackages: async () => {},
+      subscribeFrontendInputs: () => () => {},
+      isFrontendCurrent: async () => true,
+    },
+  });
   try {
     expect(builds).toBe(1);
     for (const [index, file] of [entry, executable, override].entries()) {
       fs.writeFileSync(file, `changed tooling ${index}`);
       await settles(() => expect(builds).toBe(index + 2));
     }
-  } finally { await watcher.close(); }
+  } finally {
+    await watcher.close();
+  }
 });

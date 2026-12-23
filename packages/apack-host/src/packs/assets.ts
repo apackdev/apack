@@ -10,20 +10,34 @@ function sha256(content: string | Buffer): string {
 
 /** The receipt's content identity, shared by admission and revisioned asset delivery. */
 export function packBuildRevision(integrity: PackIntegrity): string {
-  const files = Object.entries(integrity.files).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  const files = Object.entries(integrity.files).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return sha256(JSON.stringify({ formatVersion: integrity.formatVersion, files }));
 }
 
 /** Serve exactly the requested accepted bytes; never renew a receipt or return a path to read later. */
 export function readPackAsset(dir: string, packId: string, revision: string, file: string): Buffer {
-  if (!/^[a-f0-9]{64}$/.test(revision) || !file || file.includes('\\')
-    || file.split('/').some(part => !part || part === '.' || part === '..')) throw new Error('Invalid pack asset request');
-  if (fs.lstatSync(dir).isSymbolicLink() || !fs.lstatSync(path.join(dir, PACK_LAYOUT.integrity)).isFile()) throw new Error('Pack asset receipt is not a regular installed file');
+  if (
+    !/^[a-f0-9]{64}$/.test(revision)
+    || !file
+    || file.includes('\\')
+    || file.split('/').some((part) => !part || part === '.' || part === '..')
+  )
+    throw new Error('Invalid pack asset request');
+  if (fs.lstatSync(dir).isSymbolicLink() || !fs.lstatSync(path.join(dir, PACK_LAYOUT.integrity)).isFile())
+    throw new Error('Pack asset receipt is not a regular installed file');
   const integrity = readPackIntegrity(dir);
-  if (!integrity || integrity.id !== packId || typeof integrity.formatVersion !== 'number'
-    || !Number.isFinite(integrity.formatVersion) || integrity.formatVersion !== PACK_LAYOUT_VERSION
-    || !integrity.files || typeof integrity.files !== 'object' || Array.isArray(integrity.files)
-    || packBuildRevision(integrity) !== revision) throw new Error(`Pack "${packId}" build changed; reload its frontend`);
+  if (
+    !integrity
+    || integrity.id !== packId
+    || typeof integrity.formatVersion !== 'number'
+    || !Number.isFinite(integrity.formatVersion)
+    || integrity.formatVersion !== PACK_LAYOUT_VERSION
+    || !integrity.files
+    || typeof integrity.files !== 'object'
+    || Array.isArray(integrity.files)
+    || packBuildRevision(integrity) !== revision
+  )
+    throw new Error(`Pack "${packId}" build changed; reload its frontend`);
   const expected = Object.hasOwn(integrity.files, file) && !isSystemFile(path.posix.basename(file)) ? integrity.files[file] : undefined;
   if (!expected || !/^[a-f0-9]{64}$/.test(expected)) throw new Error(`Pack "${packId}" does not declare asset "${file}"`);
   const root = fs.realpathSync(dir);
@@ -36,7 +50,9 @@ export function readPackAsset(dir: string, packId: string, revision: string, fil
     const bytes = fs.readFileSync(fd);
     if (sha256(bytes) !== expected) throw new Error(`Pack "${packId}" asset "${file}" changed; rebuild and reinstall the complete pack`);
     return bytes;
-  } finally { fs.closeSync(fd); }
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 export function readPackIntegrity(dir: string): PackIntegrity {
@@ -72,8 +88,11 @@ export function listPackFiles(dir: string, base = dir, rejectLinks = false): str
  * excluded from it.
  */
 export function packFileHashes(layoutDir: string): Record<string, string> {
-  return Object.fromEntries(listPackFiles(layoutDir).filter(rel => rel !== PACK_LAYOUT.integrity)
-    .map(rel => [rel, sha256File(path.join(layoutDir, rel))]));
+  return Object.fromEntries(
+    listPackFiles(layoutDir)
+      .filter((rel) => rel !== PACK_LAYOUT.integrity)
+      .map((rel) => [rel, sha256File(path.join(layoutDir, rel))]),
+  );
 }
 
 /** Check format version and that the files on disk are exactly the ones recorded. */
@@ -82,29 +101,49 @@ export function verifyPack(dir: string): PackIntegrity {
 }
 
 /** Retain requested bytes from the verification pass so their consumers never reread mutable paths. */
-export function readVerifiedPackFiles(dir: string, capture: readonly string[]): { integrity: PackIntegrity; files: ReadonlyMap<string, Buffer> } {
+export function readVerifiedPackFiles(
+  dir: string,
+  capture: readonly string[],
+): { integrity: PackIntegrity; files: ReadonlyMap<string, Buffer> } {
   const files = new Map<string, Buffer>();
   const receipt = fs.lstatSync(path.join(dir, PACK_LAYOUT.integrity), { throwIfNoEntry: false });
   if (!receipt) throw new Error(`Not a pack layout: no ${PACK_LAYOUT.integrity} in ${dir}; rebuild the complete pack`);
   if (receipt.isSymbolicLink()) throw new Error('integrity.json must be a file, not a symbolic link');
   if (!receipt.isFile()) throw new Error('integrity.json must be a regular file');
   const integrity = readPackIntegrity(dir);
-  if (!integrity || typeof integrity !== 'object' || Array.isArray(integrity)
-    || typeof integrity.id !== 'string' || !integrity.id
-    || typeof integrity.version !== 'string' || !integrity.version
-    || typeof integrity.formatVersion !== 'number' || !Number.isFinite(integrity.formatVersion)
-    || !integrity.files || typeof integrity.files !== 'object' || Array.isArray(integrity.files)) {
+  if (
+    !integrity
+    || typeof integrity !== 'object'
+    || Array.isArray(integrity)
+    || typeof integrity.id !== 'string'
+    || !integrity.id
+    || typeof integrity.version !== 'string'
+    || !integrity.version
+    || typeof integrity.formatVersion !== 'number'
+    || !Number.isFinite(integrity.formatVersion)
+    || !integrity.files
+    || typeof integrity.files !== 'object'
+    || Array.isArray(integrity.files)
+  ) {
     throw new Error('Invalid integrity.json: expected layout version, pack id/version and file checksums');
   }
   if (integrity.formatVersion !== PACK_LAYOUT_VERSION) {
-    throw new Error(`Pack ${integrity.id} uses format ${integrity.formatVersion}; this host supports format ${PACK_LAYOUT_VERSION}. Update apack or rebuild the pack.`);
+    throw new Error(
+      `Pack ${integrity.id} uses format ${integrity.formatVersion}; this host supports format ${PACK_LAYOUT_VERSION}. Update apack or rebuild the pack.`,
+    );
   }
   const problems: string[] = [];
   let manifestBytes: Buffer | undefined;
-  const onDisk = new Set(listPackFiles(dir, dir, true).filter(f => f !== PACK_LAYOUT.integrity));
+  const onDisk = new Set(listPackFiles(dir, dir, true).filter((f) => f !== PACK_LAYOUT.integrity));
   for (const [rel, expected] of Object.entries(integrity.files)) {
-    if (!rel || rel.includes('\\') || rel.split('/').some(part => !part || part === '.' || part === '..')
-      || rel === PACK_LAYOUT.integrity || typeof expected !== 'string' || !/^[a-f0-9]{64}$/.test(expected)) {
+    if (
+      !rel
+      || rel.includes('\\')
+      || rel.split('/').some((part) => !part || part === '.' || part === '..')
+      || rel === PACK_LAYOUT.integrity
+      || typeof expected !== 'string'
+      || !/^[a-f0-9]{64}$/.test(expected)
+    ) {
       problems.push(`invalid checksum entry ${rel}`);
       continue;
     }
@@ -119,7 +158,7 @@ export function readVerifiedPackFiles(dir: string, capture: readonly string[]): 
   }
   for (const extra of onDisk) problems.push(`unexpected ${extra}`);
   if (problems.length > 0) {
-    throw new Error(`Pack ${integrity.id}@${integrity.version} failed verification:\n${problems.map(p => `  - ${p}`).join('\n')}`);
+    throw new Error(`Pack ${integrity.id}@${integrity.version} failed verification:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
   }
   if (!manifestBytes) throw new Error(`Pack is missing ${PACK_LAYOUT.manifest}`);
   const manifest = JSON.parse(manifestBytes.toString('utf8'));

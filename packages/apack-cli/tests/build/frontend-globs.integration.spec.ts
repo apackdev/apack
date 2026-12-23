@@ -15,13 +15,20 @@ it.each([
   'import.meta.glob("#pages/**/*.js", { eager: true })',
   'name => import(`../../pages/nested/${name}.js`)',
   'name => import(`../../pages/nested/new${name}.js`)',
-])('reports an initially empty external glob as an input, and builds what appears in it: %s', async expression => {
+])('reports an initially empty external glob as an input, and builds what appears in it: %s', async (expression) => {
   const { pack, entryPoint, page } = externalGlobConsumer(fixture, expression);
   let reported: readonly string[] = [];
   const compile = () => {
     const outputDir = path.join(pack, 'dist/runtime');
     fs.rmSync(outputDir, { recursive: true, force: true });
-    return bundlePackFE({ packDir: pack, entryPoint, outputDir, onInputs: async inputs => { reported = inputs.directories; } });
+    return bundlePackFE({
+      packDir: pack,
+      entryPoint,
+      outputDir,
+      onInputs: async (inputs) => {
+        reported = inputs.directories;
+      },
+    });
   };
   const first = await compile();
   expect(first.success, first.error).toBe(true);
@@ -42,11 +49,19 @@ it.each([
 it('leaves explicitly ignored variable imports outside compiler subscriptions', async () => {
   const { pack } = consumer();
   const entryPoint = path.join(pack, 'src/canvas.vue');
-  fs.writeFileSync(entryPoint, '<script setup>const load = name => import(/* @vite-ignore */ `../../pages/${name}.js`);</script><template><div>{{ load }}</div></template>');
+  fs.writeFileSync(
+    entryPoint,
+    '<script setup>const load = name => import(/* @vite-ignore */ `../../pages/${name}.js`);</script><template><div>{{ load }}</div></template>',
+  );
   let directories: readonly string[] = [];
-  const result = await bundlePackFE({ packDir: pack, entryPoint, outputDir: path.join(pack, 'dist/runtime'),
-    onInputs: async inputs => { directories = inputs.directories; } });
+  const result = await bundlePackFE({
+    packDir: pack,
+    entryPoint,
+    outputDir: path.join(pack, 'dist/runtime'),
+    onInputs: async (inputs) => {
+      directories = inputs.directories;
+    },
+  });
   expect(result.success, result.error).toBe(true);
   expect(directories).toEqual([]);
 });
-

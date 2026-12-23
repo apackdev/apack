@@ -36,7 +36,11 @@ export function forgetInGit(token: string, web: string, environment: NodeJS.Proc
   const { protocol, host } = new URL(web);
   const run = execFileWhileWorking(resolveGitPath(), ['credential', 'reject'], { env: environment });
   run.child.stdin?.end(`protocol=${protocol.replace(':', '')}\nhost=${host}\nusername=${GITHUB_TOKEN_USERNAME}\npassword=${token}\n\n`);
-  return run.then(() => undefined, (error: unknown) => logger.warn('Git could not be asked to forget the GitHub sign-in', { error: error instanceof Error ? error.message : String(error) }));
+  return run.then(
+    () => undefined,
+    (error: unknown) =>
+      logger.warn('Git could not be asked to forget the GitHub sign-in', { error: error instanceof Error ? error.message : String(error) }),
+  );
 }
 
 /** What is kept: the token, the scopes GitHub granted with it, and whose it is */
@@ -46,9 +50,7 @@ export interface StoredSignIn {
   account: GitHubAccount;
 }
 
-export type Event =
-  | { type: 'github.SIGN_OUT' }
-  | { type: 'SECRETS_CHANGED' };
+export type Event = { type: 'github.SIGN_OUT' } | { type: 'SECRETS_CHANGED' };
 
 /**
  * Per-instance non-serializable runtime holding the cached GitHub sign-in (so raw OAuth tokens never enter state
@@ -94,7 +96,7 @@ function clearGitHubRuntime(runtimeId: string | null | undefined): void {
 function readStoredSignInDirect(): StoredSignIn | null {
   try {
     const stored = services.secrets.own.get(SECRET);
-    return stored === undefined ? null : JSON.parse(stored) as StoredSignIn;
+    return stored === undefined ? null : (JSON.parse(stored) as StoredSignIn);
   } catch (error) {
     logger.warn('The GitHub sign-in could not be read; sign in again', { error: error instanceof Error ? error.message : String(error) });
     return null;
@@ -177,8 +179,10 @@ export async function gitHubOf(repository: AppGitRepository, runtimeId?: string 
   const parent = await parentOf(signedIn(head, head, runtimeId), runtimeId);
   if (!parent) return { github: signedIn(head, head, runtimeId), remote: remote.name, baseRemote: remote.name };
   const remotes = await repository.readRemotes();
-  const named = await Promise.all(remotes.map(async other => sameRepo(await gitHubRepoOf(other.url, web), parent) ? other.name : undefined));
-  const baseRemote = named.find(name => name !== undefined);
+  const named = await Promise.all(
+    remotes.map(async (other) => (sameRepo(await gitHubRepoOf(other.url, web), parent) ? other.name : undefined)),
+  );
+  const baseRemote = named.find((name) => name !== undefined);
   return { github: signedIn(parent, head, runtimeId), remote: remote.name, ...(baseRemote && { baseRemote }) };
 }
 
@@ -197,11 +201,7 @@ function signedIn(repo: GitHubRepo, head: GitHubRepo = repo, runtimeId?: string 
 const signInFailureOf = (error: unknown): GitHubSignInError =>
   error instanceof GitHubSignInError ? error : new GitHubSignInError('failed', error instanceof Error ? error.message : String(error));
 
-export const githubSystem = state<
-  { data: { githubRuntime: string | null } },
-  Event,
-  NormalizeAsks<GitHubAsks>
->()({
+export const githubSystem = state<{ data: { githubRuntime: string | null } }, Event, NormalizeAsks<GitHubAsks>>()({
   data: {
     githubRuntime: given,
   },

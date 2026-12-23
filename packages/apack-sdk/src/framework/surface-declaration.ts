@@ -31,15 +31,18 @@ export function _surfaceTargets(surface: SurfaceDeclaration): [string, string][]
     ...(canvas && typeof canvas === 'object' && 'routes' in canvas
       ? Object.entries(canvas.routes).flatMap(([route, target]) => component(`canvas.routes.${route}`, target))
       : component('canvas', canvas)),
-    ...component('panel', surface.panel), ...component('chat', surface.chat),
+    ...component('panel', surface.panel),
+    ...component('chat', surface.chat),
     ...(surface.fallbackPanel ? [['fallbackPanel.isShown', surface.fallbackPanel.isShown] as [string, string]] : []),
   ];
 }
 
-
 /** @internal Check compiled destination data without importing contracts or machines. */
-export function _entityDestinationsProblem(destinations: Readonly<Record<string, string>>,
-  features: Readonly<Record<string, { readonly surface?: unknown }>> | undefined, entities?: ReadonlySet<string>): string | undefined {
+export function _entityDestinationsProblem(
+  destinations: Readonly<Record<string, string>>,
+  features: Readonly<Record<string, { readonly surface?: unknown }>> | undefined,
+  entities?: ReadonlySet<string>,
+): string | undefined {
   for (const [entity, feature] of Object.entries(destinations)) {
     if (!Object.hasOwn(features ?? {}, feature) || !features![feature].surface) {
       return `Entity destination "${entity}" names feature "${feature}" without a declared surface`;

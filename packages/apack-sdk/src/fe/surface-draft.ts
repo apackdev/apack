@@ -23,9 +23,9 @@ const drafts = new WeakMap<object, Map<string, Ref<unknown>>>();
 export function useSurfaceDraft<T>(surface: FeatureRef, name: string, initial: T): Ref<T> {
   const host = boundFeHost();
   let held = drafts.get(host);
-  if (!held) drafts.set(host, held = new Map());
+  if (!held) drafts.set(host, (held = new Map()));
   const key = `${surface}:${name}`;
   let draft = held.get(key) as Ref<T> | undefined;
-  if (!draft) held.set(key, draft = ref(initial) as Ref<T>);
+  if (!draft) held.set(key, (draft = ref(initial) as Ref<T>));
   return draft;
 }

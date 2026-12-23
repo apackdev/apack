@@ -37,21 +37,33 @@ export function warnStaleDepTypes(root: string, runtimeVersions: Map<string, str
     if (!fs.existsSync(file)) continue;
     const typesVersion = _depTypesVersion(fs.readFileSync(file, 'utf-8'), depId);
     if (typesVersion === runtimeVersion) continue;
-    console.warn(`\nWarning: ${_depTypesFile(depId)} has the types of ${depId}@${typesVersion ?? 'an unknown version'}, but the pack builds with ${depId}@${runtimeVersion}. Code checked against these types may not match the dependency at runtime: run "apack pack generate-entries --force" (or build without --skip-generate).`);
+    console.warn(
+      `\nWarning: ${_depTypesFile(depId)} has the types of ${depId}@${typesVersion ?? 'an unknown version'}, but the pack builds with ${depId}@${runtimeVersion}. Code checked against these types may not match the dependency at runtime: run "apack pack generate-entries --force" (or build without --skip-generate).`,
+    );
   }
 }
 
 /** Inputs and exact output bytes from a successful generation. */
-interface InputsStamp { hash: string; files: Record<string, string> }
+interface InputsStamp {
+  hash: string;
+  files: Record<string, string>;
+}
 const digest = (content: string | Buffer): string => cryptoHash('sha256', content, 'hex');
 
 function readStamp(hashPath: string): InputsStamp | null {
   try {
     const parsed = JSON.parse(fs.readFileSync(hashPath, 'utf-8')) as InputsStamp;
     if (typeof parsed?.hash !== 'string' || !parsed.files || typeof parsed.files !== 'object' || Array.isArray(parsed.files)) return null;
-    return Object.keys(parsed.files).length > 0 && Object.entries(parsed.files).every(([file, hash]) =>
-      file.startsWith('src/__generated__/') && !file.split('/').some(part => part === '..')
-      && typeof hash === 'string' && /^[a-f0-9]{64}$/.test(hash)) ? parsed : null;
+    return Object.keys(parsed.files).length > 0
+      && Object.entries(parsed.files).every(
+        ([file, hash]) =>
+          file.startsWith('src/__generated__/')
+          && !file.split('/').some((part) => part === '..')
+          && typeof hash === 'string'
+          && /^[a-f0-9]{64}$/.test(hash),
+      )
+      ? parsed
+      : null;
   } catch {
     return null;
   }
@@ -70,7 +82,12 @@ function staleReason(hashPath: string, root: string, currentHash: string): strin
 }
 
 /** Skipping generation requires the same evidence that permits normal generation to reuse its files. */
-export function assertGeneratedCurrent(root: string, manifest: PackManifest, dependencies: ResolvedDeps, compilation?: CompilationInputs): void {
+export function assertGeneratedCurrent(
+  root: string,
+  manifest: PackManifest,
+  dependencies: ResolvedDeps,
+  compilation?: CompilationInputs,
+): void {
   if (compilation) compilation.assertCurrent();
   assertGeneratedStampCurrent(root, manifest, dependencies, compilation ?? captureCompilationInputs(root));
 }
@@ -79,17 +96,18 @@ export function assertGeneratedCurrent(root: string, manifest: PackManifest, dep
  * The generated files and the stamp of the inputs they were generated from, without re-checking the compilation's
  * captured inputs: for a caller that runs `compilation.assertCurrent()` itself before publishing.
  */
-export function assertGeneratedStampCurrent(root: string, manifest: PackManifest, dependencies: ResolvedDeps, compilation: CompilationInputs): void {
+export function assertGeneratedStampCurrent(
+  root: string,
+  manifest: PackManifest,
+  dependencies: ResolvedDeps,
+  compilation: CompilationInputs,
+): void {
   const problem = staleReason(path.join(root, STAMP_FILE), root, computeInputsHash(root, manifest, dependencies, compilation));
-  if (problem) throw new Error(`Generated pack files are stale: ${problem}. Run "apack pack generate-entries" or build without --skip-generate.`);
+  if (problem)
+    throw new Error(`Generated pack files are stale: ${problem}. Run "apack pack generate-entries" or build without --skip-generate.`);
 }
 
-export async function generateEntries(
-  _args: string[],
-  packRoot?: string,
-  dependencies?: ResolvedDeps,
-  compilation?: CompilationInputs,
-) {
+export async function generateEntries(_args: string[], packRoot?: string, dependencies?: ResolvedDeps, compilation?: CompilationInputs) {
   const root = packRoot ?? findPackRoot(process.cwd());
   const outDir = path.join(root, 'src/__generated__');
   const hashPath = path.join(root, STAMP_FILE);
@@ -116,10 +134,11 @@ export async function generateEntries(
   using _lock = holdExclusiveLock({
     file: path.join(outDir, GENERATE_LOCK),
     what: 'apack pack generate-entries',
-    refuse: (holder) => new Error(
-      `Another run is generating ${path.relative(process.cwd(), outDir) || 'src/__generated__'}: ${holder}. `
-      + `Wait for it to finish. If none is running, delete ${path.join(outDir, GENERATE_LOCK)} and try again.`,
-    ),
+    refuse: (holder) =>
+      new Error(
+        `Another run is generating ${path.relative(process.cwd(), outDir) || 'src/__generated__'}: ${holder}. `
+          + `Wait for it to finish. If none is running, delete ${path.join(outDir, GENERATE_LOCK)} and try again.`,
+      ),
   });
   await writeGenerated(root, outDir, hashPath, currentHash, manifest, dependencies, compilation);
 }
@@ -155,7 +174,7 @@ async function writeGenerated(
   }
   // Generated files this codegen no longer emits (renamed or removed outputs) would keep
   // compiling into the pack with stale content; hand-written files are never touched
-  const produced = new Set(Object.keys(files).map(f => path.resolve(root, f)));
+  const produced = new Set(Object.keys(files).map((f) => path.resolve(root, f)));
   for (const name of fs.readdirSync(outDir)) {
     if (name === GENERATE_LOCK) continue;
     const file = path.join(outDir, name);
@@ -166,7 +185,21 @@ async function writeGenerated(
 
   // Compiler-specific cache metadata is not a generated module consumed by subsequent builds.
   fs.mkdirSync(path.dirname(hashPath), { recursive: true });
-  fs.writeFileSync(hashPath, JSON.stringify({ hash: currentHash, files: Object.fromEntries(Object.keys(files).sort().map(file => [file, digest(files[file])])) }, null, 2) + '\n');
+  fs.writeFileSync(
+    hashPath,
+    JSON.stringify(
+      {
+        hash: currentHash,
+        files: Object.fromEntries(
+          Object.keys(files)
+            .sort()
+            .map((file) => [file, digest(files[file])]),
+        ),
+      },
+      null,
+      2,
+    ) + '\n',
+  );
 
   console.log('Generated:');
   for (const filePath of Object.keys(files)) {

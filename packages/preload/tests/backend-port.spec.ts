@@ -57,7 +57,10 @@ function fakeHarness() {
       ipcListeners.set(channel, [...(ipcListeners.get(channel) ?? []), listener]);
     },
     removeListener(channel, listener) {
-      ipcListeners.set(channel, (ipcListeners.get(channel) ?? []).filter((each) => each !== listener));
+      ipcListeners.set(
+        channel,
+        (ipcListeners.get(channel) ?? []).filter((each) => each !== listener),
+      );
     },
   };
 
@@ -112,7 +115,9 @@ describe('backendPort preload bridge', () => {
 
     const received: Array<string | Uint8Array> = [];
     let closedCount = 0;
-    ports[0]!.transport.onClose(() => { closedCount += 1; });
+    ports[0]!.transport.onClose(() => {
+      closedCount += 1;
+    });
     expect(closedCount).toBe(0);
 
     ports[0]!.transport.onData((msg) => received.push(msg));
@@ -121,7 +126,9 @@ describe('backendPort preload bridge', () => {
 
     // Late onClose registration fires immediately once closed
     let lateClosed = 0;
-    ports[0]!.transport.onClose(() => { lateClosed += 1; });
+    ports[0]!.transport.onClose(() => {
+      lateClosed += 1;
+    });
     expect(lateClosed).toBe(1);
 
     unsubscribe();
@@ -141,7 +148,9 @@ describe('backendPort preload bridge', () => {
     const received: Array<string | Uint8Array> = [];
     let t1Closed = 0;
     t1.onData((msg) => received.push(msg));
-    t1.onClose(() => { t1Closed += 1; });
+    t1.onClose(() => {
+      t1Closed += 1;
+    });
     expect(p1.isStarted()).toBe(true);
 
     t1.send('hello');
@@ -166,7 +175,9 @@ describe('backendPort preload bridge', () => {
     h.emitIpc('api:port', { ports: [p2.port] }, { generation: 2 });
     const t2 = seen[1]!;
     let t2Closed = 0;
-    t2.onClose(() => { t2Closed += 1; });
+    t2.onClose(() => {
+      t2Closed += 1;
+    });
     t2.close();
     t2.close();
     t2.send('after-close');
@@ -187,7 +198,9 @@ describe('backendPort preload bridge', () => {
     const p2 = fakeDomPort();
     h.emitIpc('api:port', { ports: [p1.port] }, { generation: 1 });
     let t1Closed = 0;
-    seen[0]!.onClose(() => { t1Closed += 1; });
+    seen[0]!.onClose(() => {
+      t1Closed += 1;
+    });
 
     // A fresh generation arriving while t1 is open closes t1 first
     h.emitIpc('api:port', { ports: [p2.port] }, { generation: 2 });
@@ -195,7 +208,9 @@ describe('backendPort preload bridge', () => {
     expect(p1.isClosed()).toBe(true);
 
     let t2Closed = 0;
-    seen[1]!.onClose(() => { t2Closed += 1; });
+    seen[1]!.onClose(() => {
+      t2Closed += 1;
+    });
     h.emitPageHide();
     expect(t2Closed).toBe(1);
     expect(p2.isClosed()).toBe(true);

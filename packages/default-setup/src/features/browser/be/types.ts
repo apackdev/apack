@@ -48,9 +48,7 @@ export interface SavedBookmark {
 // Its own shape, which the app stores without knowing: the app owns the document, each feature its slice.
 export type BrowserSettings = import('#generated/settings.ts').SettingsOf<'browser'>;
 
-export type IncomingBrowserEvents =
-  | { type: 'SYNC_TABS'; tabs: SavedTab[] }
-  | { type: 'SYNC_BOOKMARKS'; bookmarks: SavedBookmark[] };
+export type IncomingBrowserEvents = { type: 'SYNC_TABS'; tabs: SavedTab[] } | { type: 'SYNC_BOOKMARKS'; bookmarks: SavedBookmark[] };
 
 /**
  * What the browser system answers: the tabs and bookmarks a window restores as it starts. It is a snapshot the window

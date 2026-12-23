@@ -48,7 +48,9 @@ export function bindRendererHost(stateSystem: () => System | undefined): void {
   try {
     bindFeHost({
       catalog: windowCatalog.catalog,
-      get diagnostics() { return windowPerformance.execution; },
+      get diagnostics() {
+        return windowPerformance.execution;
+      },
       get stateSystem() {
         const sys = stateSystem();
         if (!sys) throw new Error("The frontend state system isn't created yet: SDK code reached it while the renderer was starting");

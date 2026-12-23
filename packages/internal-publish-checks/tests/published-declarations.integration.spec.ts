@@ -36,13 +36,15 @@ afterAll(() => {
  * A `dist` that is not there throws naming the path, where skipping it quietly made the check smaller.
  */
 function publishedDeclarations(root: string): string[] {
-  const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return walk(full);
-    return entry.name.endsWith('.d.ts') || entry.name.endsWith('.d.vue.ts') ? [full] : [];
-  });
-  return ['sdk', 'ui'].flatMap((pkg) =>
-    [...population(`@apackdev/${pkg}'s published declarations`, walk(path.join(root, 'node_modules', '@apackdev', pkg, 'dist')))]);
+  const walk = (dir: string): string[] =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) return walk(full);
+      return entry.name.endsWith('.d.ts') || entry.name.endsWith('.d.vue.ts') ? [full] : [];
+    });
+  return ['sdk', 'ui'].flatMap((pkg) => [
+    ...population(`@apackdev/${pkg}'s published declarations`, walk(path.join(root, 'node_modules', '@apackdev', pkg, 'dist'))),
+  ]);
 }
 
 describe.skipIf(!PACKAGES_BUILT)('the published declarations', () => {
@@ -67,10 +69,13 @@ describe.skipIf(!PACKAGES_BUILT)('the published declarations', () => {
 
     // Ours only: a third-party package's own declaration errors are not this repo's to fix
     const ours = new Set(declarations.map((f) => fs.realpathSync(f)));
-    const problems = program.getSourceFiles()
+    const problems = program
+      .getSourceFiles()
       .filter((file) => ours.has(fs.realpathSync(file.fileName)))
       .flatMap((file) => program.getSemanticDiagnostics(file))
-      .map((d) => `${path.relative(consumer!, d.file?.fileName ?? '')}: TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
+      .map(
+        (d) => `${path.relative(consumer!, d.file?.fileName ?? '')}: TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`,
+      );
 
     expect(problems).toEqual([]);
   });

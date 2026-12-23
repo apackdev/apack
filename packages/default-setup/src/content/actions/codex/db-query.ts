@@ -19,10 +19,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
+export async function action(params: { prompt?: string; client?: string }, services: Services) {
   const { prompt: userPrompt, client } = params;
   // The window that asked: a flow run has no return address, so the ask carried its connection. With none, no
   // window asked, and there is nobody to tell what this would make
@@ -59,7 +56,11 @@ export async function action(
       { timeoutMs: 60_000, cwd: '/tmp' },
     );
 
-    const query = result.stdout.trim().replace(/^```(?:typescript|ts|javascript|js)?\n?/, '').replace(/\n?```$/, '').trim();
+    const query = result.stdout
+      .trim()
+      .replace(/^```(?:typescript|ts|javascript|js)?\n?/, '')
+      .replace(/\n?```$/, '')
+      .trim();
 
     if (!query) {
       services.emitter.sendToWindow(client, 'default-setup/database', {
@@ -75,7 +76,7 @@ export async function action(
     });
 
     return { success: true };
-  } catch (error: any) {
+  } catch (error) {
     const errorMessage = formatProviderError(error, 'Codex');
     services.emitter.sendToWindow(client, 'default-setup/database', {
       type: 'AI_QUERY_ERROR',

@@ -27,7 +27,7 @@ const hotkeyText = computed(() => {
   const { key, modifiers } = props.executeQuery;
 
   // Format modifiers
-  const formattedModifiers = modifiers.map(mod => {
+  const formattedModifiers = modifiers.map((mod) => {
     switch (mod.toLowerCase()) {
       case 'cmd':
       case 'command':

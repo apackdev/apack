@@ -1,63 +1,67 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { ChevronRight, Palette, FolderOpen, Trash2, Pin } from 'lucide-vue-next'
-import type { TabGroupColor } from '@apackdev/sdk/fe'
+import { ref, watch, type Component } from 'vue';
+import { ChevronRight, Palette, FolderOpen, Trash2, Pin } from 'lucide-vue-next';
+import type { TabGroupColor } from '@apackdev/sdk/fe';
 
 const props = defineProps<{
-  name: string
-  isPinned?: boolean
-  ItemComponent: any
-  SeparatorComponent: any
-  SubComponent: any
-  SubTriggerComponent: any
-  SubContentComponent: any
-  PortalComponent: any
-}>()
+  name: string;
+  isPinned?: boolean;
+  ItemComponent: Component;
+  SeparatorComponent: Component;
+  SubComponent: Component;
+  SubTriggerComponent: Component;
+  SubContentComponent: Component;
+  PortalComponent: Component;
+}>();
 
 const emit = defineEmits<{
-  rename: [name: string]
-  'change-color': [color: TabGroupColor]
-  'ungroup-all': []
-  'close-all': []
-  'pin-group': []
-  'unpin-group': []
-  'request-close': []
-}>()
+  rename: [name: string];
+  'change-color': [color: TabGroupColor];
+  'ungroup-all': [];
+  'close-all': [];
+  'pin-group': [];
+  'unpin-group': [];
+  'request-close': [];
+}>();
 
 // Local state for editing
-const editingName = ref(props.name)
+const editingName = ref(props.name);
 // The menu's arrow keys walk its items alone, so the field gives the focus to the first and takes it back from it
-const nameInput = ref<HTMLInputElement | null>(null)
+const nameInput = ref<HTMLInputElement | null>(null);
 
 // Watch for prop changes from parent
-watch(() => props.name, (newName) => {
-  editingName.value = newName
-})
+watch(
+  () => props.name,
+  (newName) => {
+    editingName.value = newName;
+  },
+);
 
 // Emit rename only on blur or Enter
 const handleRename = () => {
   if (editingName.value.trim() !== props.name) {
-    emit('rename', editingName.value.trim())
+    emit('rename', editingName.value.trim());
   }
-}
+};
 
 // Cancel editing on Escape
 const handleKeydown = (event: KeyboardEvent) => {
   if (event.key === 'Enter') {
-    (event.target as HTMLInputElement).blur()
-    emit('request-close')
+    (event.target as HTMLInputElement).blur();
+    emit('request-close');
   } else if (event.key === 'Escape') {
-    editingName.value = props.name
-    ;(event.target as HTMLInputElement).blur()
-    emit('request-close')
+    editingName.value = props.name;
+    (event.target as HTMLInputElement).blur();
+    emit('request-close');
   } else if (event.key === 'ArrowDown') {
-    event.preventDefault()
-    ;(event.target as HTMLElement).closest('[role="menu"]')?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    event.preventDefault();
+    (event.target as HTMLElement).closest('[role="menu"]')?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
   }
-}
+};
 
-const colors: TabGroupColor[] = ['blue', 'orange', 'purple', 'green', 'red', 'teal', 'yellow', 'pink', 'gray']
-const ITEM_CLASS = "flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
+const colors: TabGroupColor[] = ['blue', 'orange', 'purple', 'green', 'red', 'teal', 'yellow', 'pink', 'gray'];
+const ITEM_CLASS =
+  'flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none';
 </script>
 
 <template>
@@ -78,7 +82,13 @@ const ITEM_CLASS = "flex items-center gap-2 px-3 py-2 text-sm transition-colors 
 
   <component :is="SeparatorComponent" class="h-px my-1 bg-neutral-700" />
 
-  <component :is="ItemComponent" v-if="isPinned" @select="$emit('unpin-group')" @keydown.up.prevent.stop="nameInput?.focus()" :class="ITEM_CLASS">
+  <component
+    :is="ItemComponent"
+    v-if="isPinned"
+    @select="$emit('unpin-group')"
+    @keydown.up.prevent.stop="nameInput?.focus()"
+    :class="ITEM_CLASS"
+  >
     <Pin class="w-4 h-4" />
     Unpin Group
   </component>
@@ -119,7 +129,11 @@ const ITEM_CLASS = "flex items-center gap-2 px-3 py-2 text-sm transition-colors 
     Ungroup
   </component>
 
-  <component :is="ItemComponent" @select="$emit('close-all')" class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-red-400 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none">
+  <component
+    :is="ItemComponent"
+    @select="$emit('close-all')"
+    class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-red-400 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
+  >
     <Trash2 class="w-4 h-4" />
     Close Group
   </component>

@@ -7,15 +7,51 @@ export type { PackConfig, PackBuildDefinitions, CompilePackOptions, CompilePackR
 
 // Content compiler framework
 export { _clearCompiledContent, compilePack, CONTENT_INDEX_FILE } from './content-compiler.ts';
-export { compileMarkdownTree, parseMarkdownFile, toDisplayName, type MarkdownItem, type MarkdownTreeOptions } from './content/markdown-tree.ts';
 export {
-  compileBuiltinFormat, checkRecordEntities, itemLabel, formatEntities, withContentHashes, defaultSourceHash, RECORD_KEYS,
-  type ContentItem, type CompiledContentFile, type ContentFieldSource, type ContentFieldSpec, type ContentTreeSpec,
-  type ContentCompileContext, type ContentCompilerModule,
+  compileMarkdownTree,
+  parseMarkdownFile,
+  toDisplayName,
+  type MarkdownItem,
+  type MarkdownTreeOptions,
+} from './content/markdown-tree.ts';
+export {
+  compileBuiltinFormat,
+  checkRecordEntities,
+  itemLabel,
+  formatEntities,
+  withContentHashes,
+  defaultSourceHash,
+  RECORD_KEYS,
+  type ContentItem,
+  type CompiledContentFile,
+  type ContentFieldSource,
+  type ContentFieldSpec,
+  type ContentTreeSpec,
+  type ContentCompileContext,
+  type ContentCompilerModule,
 } from './content/items.ts';
-export { resolveContentSources, type ResolvedContentSource, type ContentDependency, type ContentCompilerModuleRef } from './content/resolve.ts';
-export type { SpecialtyCompiler, SpecialtyCompileContext, CompilationContext, ValidationError, ValidationResult, ContentIndex, ContentIndexEntry } from './content-compiler.ts';
-export { inspectContentReferences, findContentDependents, type ContentReference, type ContentItemIdentity, type ContentReferenceInspection } from './content-references.ts';
+export {
+  resolveContentSources,
+  type ResolvedContentSource,
+  type ContentDependency,
+  type ContentCompilerModuleRef,
+} from './content/resolve.ts';
+export type {
+  SpecialtyCompiler,
+  SpecialtyCompileContext,
+  CompilationContext,
+  ValidationError,
+  ValidationResult,
+  ContentIndex,
+  ContentIndexEntry,
+} from './content-compiler.ts';
+export {
+  inspectContentReferences,
+  findContentDependents,
+  type ContentReference,
+  type ContentItemIdentity,
+  type ContentReferenceInspection,
+} from './content-references.ts';
 
 // Compile utilities
 export { compileSourceDir, bundleFile, contentHash } from './compile-utils.ts';
@@ -23,16 +59,29 @@ export type { CompileConfig, CompiledEntry, CompileResult } from './compile-util
 
 // Compilers: standard instances, build utilities, types
 export {
-  actionsCompiler, promptsCompiler, flowsCompiler, SPECIALTY_COMPILERS,
-  loadFlowsFromDir, validateFlows, hashFlows,
-  isFlowConfig, resolveTracks,
+  actionsCompiler,
+  promptsCompiler,
+  flowsCompiler,
+  SPECIALTY_COMPILERS,
+  loadFlowsFromDir,
+  validateFlows,
+  hashFlows,
+  isFlowConfig,
+  resolveTracks,
   validateFlowDSL,
   compileFlowDSL,
   exportFlowsToDSL,
 } from './compilers/index.ts';
 export type {
-  FlowDSL, FlowConfig, Track, DSLNodeBase, DSLStepNode,
-  CompilerContext, CompiledRows, ExportFlowsOptions, CompiledContentEntry,
+  FlowDSL,
+  FlowConfig,
+  Track,
+  DSLNodeBase,
+  DSLStepNode,
+  CompilerContext,
+  CompiledRows,
+  ExportFlowsOptions,
+  CompiledContentEntry,
 } from './compilers/index.ts';
 
 // Manifest bridge
@@ -40,8 +89,17 @@ export { buildPackConfigFromManifest } from './manifest-bridge.ts';
 
 // Entry codegen
 export {
-  generatePackFiles, GENERATED_ENTITY_DESTINATIONS_FILE, GENERATED_EVENT_CONTRACTS_FILE, emitEARS, mergeRegistries, entitiesWithoutShapes, PACK_TYPES_FACADE, STEPS_BUILD_MODULE, WORKERS_DIR,
-  _depTypesFile, _depTypesVersion,
+  generatePackFiles,
+  GENERATED_ENTITY_DESTINATIONS_FILE,
+  GENERATED_EVENT_CONTRACTS_FILE,
+  emitEARS,
+  mergeRegistries,
+  entitiesWithoutShapes,
+  PACK_TYPES_FACADE,
+  STEPS_BUILD_MODULE,
+  WORKERS_DIR,
+  _depTypesFile,
+  _depTypesVersion,
 } from './generate-entries.ts';
 export type { GenerateEntriesOptions } from './generate-entries.ts';
 

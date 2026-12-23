@@ -22,7 +22,9 @@ function startThreads() {
   const views: ViewHost = (_feature, view, args, updated) => {
     const entry: WatchedView = { view, args, open: true, push: updated };
     watched.push(entry);
-    return () => { entry.open = false; };
+    return () => {
+      entry.open = false;
+    };
   };
   const guard = defectGuard();
   const sys = system({ side: 'window', views, onDefect: guard.onDefect });
@@ -42,9 +44,9 @@ function startThreads() {
   const catalog = sys.child(handle, 'catalog');
   const tabBar = sys.child(handle, 'tabBar');
   const detail = sys.child(handle, 'detail');
-  const asked = (view: string) => watched.filter(w => w.view === view).map(w => w.args);
-  const following = (view: string) => watched.filter(w => w.view === view && w.open).map(w => w.args);
-  const latest = (view: string) => watched.filter(w => w.view === view).at(-1)!;
+  const asked = (view: string) => watched.filter((w) => w.view === view).map((w) => w.args);
+  const following = (view: string) => watched.filter((w) => w.view === view && w.open).map((w) => w.args);
+  const latest = (view: string) => watched.filter((w) => w.view === view).at(-1)!;
   const pushPage = (threadId: string, messageIds: string[], hasMore: boolean) => {
     latest('chat').push({ ok: true, value: { id: threadId, messageIds, hasMore } });
   };
@@ -90,7 +92,10 @@ it('asks once for a longer page, and not again while that page is loading', () =
     ctx.pushPage('Thread-t1', ['m-2'], true);
     ctx.sendChat({ type: 'LOAD_MORE_MESSAGES' });
     ctx.sendChat({ type: 'LOAD_MORE_MESSAGES' });
-    expect(ctx.asked('chat')).toEqual([{ threadId: 'Thread-t1', limit: 50 }, { threadId: 'Thread-t1', limit: 100 }]);
+    expect(ctx.asked('chat')).toEqual([
+      { threadId: 'Thread-t1', limit: 50 },
+      { threadId: 'Thread-t1', limit: 100 },
+    ]);
     expect(ctx.readChat().data.messagePagination.isLoading).toBe(true);
   } finally {
     ctx.cleanup();
@@ -114,11 +119,11 @@ it("grows a message's own thread's page until the page lists it", async () => {
   try {
     ctx.sendChat({ type: 'OPEN_MESSAGE', threadId: 'Thread-t1', messageId: 'm-old' });
     ctx.pushPage('Thread-t1', ['m-new'], true);
-    await waitFor(ctx.sys, ctx.activeChat, v => within(v, 'open.page') && v.data.chatLimit === 100);
+    await waitFor(ctx.sys, ctx.activeChat, (v) => within(v, 'open.page') && v.data.chatLimit === 100);
     ctx.pushPage('Thread-t1', ['m-mid', 'm-new'], true);
-    await waitFor(ctx.sys, ctx.activeChat, v => within(v, 'open.page') && v.data.chatLimit === 150);
+    await waitFor(ctx.sys, ctx.activeChat, (v) => within(v, 'open.page') && v.data.chatLimit === 150);
     ctx.pushPage('Thread-t1', ['m-old', 'm-mid', 'm-new'], true);
-    expect(ctx.asked('chat').map(args => (args as { limit: number }).limit)).toEqual([50, 100, 150]);
+    expect(ctx.asked('chat').map((args) => (args as { limit: number }).limit)).toEqual([50, 100, 150]);
     expect(ctx.readChat().data.focusMessage).toEqual({ threadId: 'Thread-t1', messageId: 'm-old' });
   } finally {
     ctx.cleanup();
@@ -143,7 +148,10 @@ it('stops seeking when another thread opens in its place', () => {
     ctx.sendChat({ type: 'OPEN_MESSAGE', threadId: 'Thread-t1', messageId: 'm-old' });
     ctx.send({ type: 'OPEN_THREAD_CHAT', threadId: 'Thread-t2' });
     ctx.pushPage('Thread-t2', ['n-1'], true);
-    expect(ctx.asked('chat')).toEqual([{ threadId: 'Thread-t1', limit: 50 }, { threadId: 'Thread-t2', limit: 50 }]);
+    expect(ctx.asked('chat')).toEqual([
+      { threadId: 'Thread-t1', limit: 50 },
+      { threadId: 'Thread-t2', limit: 50 },
+    ]);
     expect(ctx.readChat().data.focusMessage).toBeNull();
   } finally {
     ctx.cleanup();
@@ -176,13 +184,13 @@ it('drops a deleted open thread tab and switches to the next tab without a cycle
   try {
     ctx.send({ type: 'OPEN_THREAD_CHAT', threadId: 'Thread-t1' });
     ctx.send({ type: 'OPEN_THREAD_CHAT', threadId: 'Thread-t2' });
-    expect(ctx.readTabBar().data.tabs.map(t => t.id)).toEqual(['Thread-t1', 'Thread-t2']);
+    expect(ctx.readTabBar().data.tabs.map((t) => t.id)).toEqual(['Thread-t1', 'Thread-t2']);
     expect(ctx.readTabBar().data.activeTabId).toBe('Thread-t2');
 
     // Server signals Thread-t2 was deleted while open
     ctx.latest('chat').push({ ok: true, value: null });
-    await waitFor(ctx.sys, ctx.activeChat, v => within(v, 'open') && v.data.threadId === 'Thread-t1');
-    expect(ctx.readTabBar().data.tabs.map(t => t.id)).toEqual(['Thread-t1']);
+    await waitFor(ctx.sys, ctx.activeChat, (v) => within(v, 'open') && v.data.threadId === 'Thread-t1');
+    expect(ctx.readTabBar().data.tabs.map((t) => t.id)).toEqual(['Thread-t1']);
     expect(ctx.readTabBar().data.activeTabId).toBe('Thread-t1');
   } finally {
     ctx.cleanup();
@@ -208,11 +216,13 @@ it('reconciles held server views on write refusal without re-subscribing views',
     expect(ctx.readTabBar().data.tabs[0]?.label).toBe('Optimistic Title');
 
     // Refused write unlocks and restores cached server snapshots without re-subscribing
-    ctx.asks.find(a => a.name === 'UPDATE_THREAD_FIELD')!.done({
-      ok: false,
-      failure: { kind: 'failed', message: 'Denied' },
-    });
-    await waitFor(ctx.sys, ctx.catalog, v => Object.keys(v.pending.fieldWrite).length === 0);
+    ctx.asks
+      .find((a) => a.name === 'UPDATE_THREAD_FIELD')!
+      .done({
+        ok: false,
+        failure: { kind: 'failed', message: 'Denied' },
+      });
+    await waitFor(ctx.sys, ctx.catalog, (v) => Object.keys(v.pending.fieldWrite).length === 0);
 
     expect(ctx.readCatalog().data.threadMap['Thread-t1']?.topic).toBe('Server Title');
     expect(ctx.readChat().data.currentThread.topic).toBe('Server Title');
@@ -231,7 +241,7 @@ it('drops multiple tabs that become null while writes are locked without resurre
     ctx.send({ type: 'OPEN_THREAD_CHAT', threadId: 'Thread-a' });
     ctx.send({ type: 'OPEN_THREAD_CHAT', threadId: 'Thread-b' });
     ctx.send({ type: 'OPEN_THREAD_CHAT', threadId: 'Thread-a' });
-    const tabSub = (id: string) => ctx.watched.filter(w => w.view === 'tab' && (w.args as { threadId: string }).threadId === id).at(-1)!;
+    const tabSub = (id: string) => ctx.watched.filter((w) => w.view === 'tab' && (w.args as { threadId: string }).threadId === id).at(-1)!;
 
     // Lock writes via an in-flight rename on another thread
     ctx.sendCatalog({ type: 'RENAME_THREAD', threadId: 'Thread-c', topic: 'Locked' });
@@ -239,11 +249,11 @@ it('drops multiple tabs that become null while writes are locked without resurre
     // Both open tabs become null while writes are locked
     tabSub('Thread-a').push({ ok: true, value: null });
     tabSub('Thread-b').push({ ok: true, value: null });
-    expect(ctx.readTabBar().data.tabs.map(t => t.id)).toEqual(['Thread-a', 'Thread-b']);
+    expect(ctx.readTabBar().data.tabs.map((t) => t.id)).toEqual(['Thread-a', 'Thread-b']);
 
     // Unlock on write settlement: both deleted tabs drop, neither is resurrected, and activeChat empties
-    ctx.asks.find(a => a.name === 'UPDATE_THREAD_FIELD')!.done({ ok: true, value: undefined });
-    await waitFor(ctx.sys, ctx.catalog, v => Object.keys(v.pending.fieldWrite).length === 0);
+    ctx.asks.find((a) => a.name === 'UPDATE_THREAD_FIELD')!.done({ ok: true, value: undefined });
+    await waitFor(ctx.sys, ctx.catalog, (v) => Object.keys(v.pending.fieldWrite).length === 0);
 
     expect(ctx.readTabBar().data.tabs).toEqual([]);
     expect(ctx.readTabBar().data.activeTabId).toBe('');
@@ -275,11 +285,13 @@ it('rolls back refused optional-field writes (pinned absent from server snapshot
     expect(within(pinnedRoot, 'view') && pinnedRoot.data.viewHeader.pinned).toBe(true);
 
     // Server refuses PIN_THREAD; cached detail/chat omit `pinned`, and every view must roll back to unpinned
-    ctx.asks.find(a => a.name === 'UPDATE_THREAD_FIELD')!.done({
-      ok: false,
-      failure: { kind: 'failed', message: 'Pin denied' },
-    });
-    await waitFor(ctx.sys, ctx.catalog, v => Object.keys(v.pending.fieldWrite).length === 0);
+    ctx.asks
+      .find((a) => a.name === 'UPDATE_THREAD_FIELD')!
+      .done({
+        ok: false,
+        failure: { kind: 'failed', message: 'Pin denied' },
+      });
+    await waitFor(ctx.sys, ctx.catalog, (v) => Object.keys(v.pending.fieldWrite).length === 0);
 
     expect(ctx.readCatalog().data.threadMap['Thread-t1']?.pinned).toBeFalsy();
     expect(ctx.readTabBar().data.tabs[0]?.pinned).toBe(false);

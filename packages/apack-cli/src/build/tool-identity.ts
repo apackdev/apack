@@ -6,8 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { packInputFiles, packInputsHash } from '@apackdev/host/build/pack-inputs';
 import { dependencyClosure, packageIdentity } from '@apackdev/host/build/package-identity';
 
-const defaultModuleUrl = (): string =>
-  (typeof __filename === 'string' ? pathToFileURL(__filename).href : import.meta.url);
+const defaultModuleUrl = (): string => (typeof __filename === 'string' ? pathToFileURL(__filename).href : import.meta.url);
 
 function packageRoot(entry: string): string {
   const manifest = findPackageJSON(pathToFileURL(entry));
@@ -41,9 +40,8 @@ export function buildToolHash(moduleUrl = defaultModuleUrl()): string {
       ['@apackdev/sdk', '@apackdev/sdk/build'],
     ] as const) {
       // Exported metadata identifies the workspace owner, rather than its nested published dist.
-      const owner = name === '@apackdev/sdk'
-        ? path.dirname(require.resolve(`${name}/package.json`))
-        : packageRoot(require.resolve(specifier));
+      const owner =
+        name === '@apackdev/sdk' ? path.dirname(require.resolve(`${name}/package.json`)) : packageRoot(require.resolve(specifier));
       scopes.push({ name, root: owner, directory: 'src' });
     }
     // What the SDK has linked from a checkout (`npm run deps:local`: EARS from elmdb's) changes without its version or

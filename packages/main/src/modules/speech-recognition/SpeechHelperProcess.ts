@@ -94,9 +94,12 @@ export class SpeechHelperProcess {
       // whose duration is unpredictable — rely on onEarlyExit alone. Elsewhere a helper that is alive and not
       // ready is waited for while it works, never for a fixed time: a slow start on a busy machine is not a hang
       if (process.platform !== 'darwin' && this.process.pid !== undefined) {
-        const ready = new Promise<void>((settle) => { answered = settle; });
-        answerWhileWorking(ready, { work: processWork(this.process.pid), what: 'The speech helper' })
-          .catch((error: Error) => fail(new Error(`Speech helper did not become ready: ${error.message}`)));
+        const ready = new Promise<void>((settle) => {
+          answered = settle;
+        });
+        answerWhileWorking(ready, { work: processWork(this.process.pid), what: 'The speech helper' }).catch((error: Error) =>
+          fail(new Error(`Speech helper did not become ready: ${error.message}`)),
+        );
       }
 
       this.process.on('error', (err) => {

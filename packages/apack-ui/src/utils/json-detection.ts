@@ -1,12 +1,12 @@
-export function isJsonString(value: any): boolean {
+export function isJsonString(value: unknown): boolean {
   if (typeof value !== 'string') return false;
-  
+
   // Check if string starts with { or [ which indicates JSON
   const trimmed = value.trim();
   if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
     return false;
   }
-  
+
   try {
     JSON.parse(value);
     return true;
@@ -15,23 +15,20 @@ export function isJsonString(value: any): boolean {
   }
 }
 
-export function isJsonObject(value: any): boolean {
-  return value !== null && 
-         typeof value === 'object' && 
-         !Array.isArray(value) &&
-         !(value instanceof Date);
+export function isJsonObject(value: unknown): boolean {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date);
 }
 
-export function isJsonArray(value: any): boolean {
+export function isJsonArray(value: unknown): boolean {
   return Array.isArray(value);
 }
 
-export function isJsonLike(value: any): boolean {
+export function isJsonLike(value: unknown): boolean {
   return isJsonString(value) || isJsonObject(value) || isJsonArray(value);
 }
 
-export function formatJsonValue(value: any): string {
-  if (isJsonString(value)) {
+export function formatJsonValue(value: unknown): string {
+  if (typeof value === 'string' && isJsonString(value)) {
     try {
       const parsed = JSON.parse(value);
       return JSON.stringify(parsed, null, 2);
@@ -39,7 +36,7 @@ export function formatJsonValue(value: any): string {
       return value;
     }
   }
-  
+
   if (isJsonObject(value) || isJsonArray(value)) {
     return JSON.stringify(value, null, 2);
   }
@@ -47,7 +44,7 @@ export function formatJsonValue(value: any): string {
   return String(value);
 }
 
-export function getJsonPreview(value: any, maxLength: number = 50): string {
+export function getJsonPreview(value: unknown, maxLength: number = 50): string {
   const formatted = formatJsonValue(value);
   if (formatted.length <= maxLength) {
     return formatted;

@@ -19,11 +19,11 @@ function isRouteComponents(x: Component | RouteComponents | undefined): x is Rou
   // RouteComponents is an object with string keys mapping to components
   // A Vue component won't have string keys like this
   return (
-    typeof x === 'object' &&
-    x !== null &&
-    !('render' in x || 'setup' in x || '__file' in x) &&
-    Object.keys(x).length > 0 &&
-    typeof Object.keys(x)[0] === 'string'
+    typeof x === 'object'
+    && x !== null
+    && !('render' in x || 'setup' in x || '__file' in x)
+    && Object.keys(x).length > 0
+    && typeof Object.keys(x)[0] === 'string'
   );
 }
 
@@ -37,9 +37,9 @@ const resolved = computed<Component | undefined>(() => {
     const target: string = props.target || '';
 
     return (
-      props.views[target as keyof typeof props['views']] ??
-      Object.values(props.views)[0] ?? // safe fallback
-      undefined
+      props.views[target as keyof (typeof props)['views']]
+      ?? Object.values(props.views)[0] // safe fallback
+      ?? undefined
     );
   }
 

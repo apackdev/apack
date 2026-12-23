@@ -122,13 +122,17 @@ describe('round-trip', () => {
 
   describe('switch node', () => {
     it('single condition with inline step: condition expression + steps preserved', () => {
-      const dsl = wrapInFlow([{
-        type: 'switch',
-        conditions: [{
-          if: '$.status == active',
-          steps: [{ type: 'action', action: 'activate' }],
-        }],
-      }]);
+      const dsl = wrapInFlow([
+        {
+          type: 'switch',
+          conditions: [
+            {
+              if: '$.status == active',
+              steps: [{ type: 'action', action: 'activate' }],
+            },
+          ],
+        },
+      ]);
       const exported = rt.roundTrip(dsl);
       const sw = asSwitch(resolveTracks(exported['F'])[0].exits[0][0]);
 
@@ -141,14 +145,18 @@ describe('round-trip', () => {
     });
 
     it('condition + else: both branches preserved with correct steps', () => {
-      const dsl = wrapInFlow([{
-        type: 'switch',
-        conditions: [{
-          if: '$.x == 1',
-          steps: [{ type: 'action', action: 'onTrue' }],
-        }],
-        else: [{ type: 'action', action: 'onFalse' }],
-      }]);
+      const dsl = wrapInFlow([
+        {
+          type: 'switch',
+          conditions: [
+            {
+              if: '$.x == 1',
+              steps: [{ type: 'action', action: 'onTrue' }],
+            },
+          ],
+          else: [{ type: 'action', action: 'onFalse' }],
+        },
+      ]);
       const exported = rt.roundTrip(dsl);
       const sw = asSwitch(resolveTracks(exported['F'])[0].exits[0][0]);
 
@@ -160,14 +168,16 @@ describe('round-trip', () => {
     });
 
     it('multiple conditions: all preserved in order', () => {
-      const dsl = wrapInFlow([{
-        type: 'switch',
-        conditions: [
-          { if: '$.x == 1', steps: [{ type: 'action', action: 'case1' }] },
-          { if: '$.x == 2', steps: [{ type: 'action', action: 'case2' }] },
-          { if: '$.x == 3', steps: [{ type: 'action', action: 'case3' }] },
-        ],
-      }]);
+      const dsl = wrapInFlow([
+        {
+          type: 'switch',
+          conditions: [
+            { if: '$.x == 1', steps: [{ type: 'action', action: 'case1' }] },
+            { if: '$.x == 2', steps: [{ type: 'action', action: 'case2' }] },
+            { if: '$.x == 3', steps: [{ type: 'action', action: 'case3' }] },
+          ],
+        },
+      ]);
       const exported = rt.roundTrip(dsl);
       const sw = asSwitch(resolveTracks(exported['F'])[0].exits[0][0]);
 
@@ -181,17 +191,21 @@ describe('round-trip', () => {
     });
 
     it('nested inline chain (multi-step branch): all steps preserved', () => {
-      const dsl = wrapInFlow([{
-        type: 'switch',
-        conditions: [{
-          if: '$.x == 1',
-          steps: [
-            { type: 'action', action: 'step1' },
-            { type: 'action', action: 'step2' },
-            { type: 'action', action: 'step3' },
+      const dsl = wrapInFlow([
+        {
+          type: 'switch',
+          conditions: [
+            {
+              if: '$.x == 1',
+              steps: [
+                { type: 'action', action: 'step1' },
+                { type: 'action', action: 'step2' },
+                { type: 'action', action: 'step3' },
+              ],
+            },
           ],
-        }],
-      }]);
+        },
+      ]);
       const exported = rt.roundTrip(dsl);
       const branch = asSwitch(resolveTracks(exported['F'])[0].exits[0][0]).conditions[0].steps;
 
@@ -202,13 +216,13 @@ describe('round-trip', () => {
     });
 
     it('switch as only step (no continuation): no orphan edges', () => {
-      const dsl = wrapInFlow([{
-        type: 'switch',
-        conditions: [
-          { if: '$.x == 1', steps: [{ type: 'action', action: 'a' }] },
-        ],
-        else: [{ type: 'action', action: 'b' }],
-      }]);
+      const dsl = wrapInFlow([
+        {
+          type: 'switch',
+          conditions: [{ if: '$.x == 1', steps: [{ type: 'action', action: 'a' }] }],
+          else: [{ type: 'action', action: 'b' }],
+        },
+      ]);
       const exported = rt.roundTrip(dsl);
 
       expect(resolveTracks(exported['F'])[0].exits[0]).toHaveLength(1);
@@ -216,14 +230,16 @@ describe('round-trip', () => {
     });
 
     it('varied operators: !=, contains, is_empty all round-trip', () => {
-      const dsl = wrapInFlow([{
-        type: 'switch',
-        conditions: [
-          { if: '$.x != 5', steps: [{ type: 'action', action: 'notFive' }] },
-          { if: '$.name contains admin', steps: [{ type: 'action', action: 'isAdmin' }] },
-          { if: '$.field is_empty', steps: [{ type: 'action', action: 'empty' }] },
-        ],
-      }]);
+      const dsl = wrapInFlow([
+        {
+          type: 'switch',
+          conditions: [
+            { if: '$.x != 5', steps: [{ type: 'action', action: 'notFive' }] },
+            { if: '$.name contains admin', steps: [{ type: 'action', action: 'isAdmin' }] },
+            { if: '$.field is_empty', steps: [{ type: 'action', action: 'empty' }] },
+          ],
+        },
+      ]);
       const exported = rt.roundTrip(dsl);
       const sw = asSwitch(resolveTracks(exported['F'])[0].exits[0][0]);
 
@@ -234,11 +250,13 @@ describe('round-trip', () => {
     });
 
     it('switch with explicit label: preserved', () => {
-      const dsl = wrapInFlow([{
-        type: 'switch',
-        label: 'Route Decision',
-        conditions: [{ if: '$.x == 1', steps: [{ type: 'action', action: 'a' }] }],
-      }]);
+      const dsl = wrapInFlow([
+        {
+          type: 'switch',
+          label: 'Route Decision',
+          conditions: [{ if: '$.x == 1', steps: [{ type: 'action', action: 'a' }] }],
+        },
+      ]);
       const exported = rt.roundTrip(dsl);
       const sw = asSwitch(resolveTracks(exported['F'])[0].exits[0][0]);
 
@@ -249,9 +267,7 @@ describe('round-trip', () => {
       const dsl = wrapInFlow([
         {
           type: 'switch',
-          conditions: [
-            { if: '$.x == 1', steps: [{ type: 'action', action: 'branchA' }] },
-          ],
+          conditions: [{ if: '$.x == 1', steps: [{ type: 'action', action: 'branchA' }] }],
         },
         { type: 'action', action: 'after' },
       ]);
@@ -261,11 +277,7 @@ describe('round-trip', () => {
       expect(exportedSteps[0].type).toBe('switch');
       expect(asSwitch(exportedSteps[0]).conditions[0].steps[0].action).toBe('branchA');
 
-      const allActions = exportedSteps.flatMap((s: any) =>
-        s.type === 'switch'
-          ? s.conditions.flatMap((c: any) => c.steps || [])
-          : [s]
-      );
+      const allActions = exportedSteps.flatMap((s: any) => (s.type === 'switch' ? s.conditions.flatMap((c: any) => c.steps || []) : [s]));
       const hasAfter = allActions.some((s: any) => s.action === 'after');
       expect(hasAfter).toBe(true);
     });
@@ -433,7 +445,7 @@ describe('round-trip', () => {
       expect(entry.tracks[1].event).toBe('manual.start');
 
       const recompiled = compile(exported);
-      expect(recompiled.role.find(role => role.role === 'entry_event')).toBeUndefined();
+      expect(recompiled.role.find((role) => role.role === 'entry_event')).toBeUndefined();
     });
   });
 
@@ -449,12 +461,12 @@ describe('round-trip', () => {
 
   describe('edge cases', () => {
     it('switch with empty condition steps: condition present, no inline steps', () => {
-      const dsl = wrapInFlow([{
-        type: 'switch',
-        conditions: [
-          { if: '$.x == 1', steps: [] },
-        ],
-      }]);
+      const dsl = wrapInFlow([
+        {
+          type: 'switch',
+          conditions: [{ if: '$.x == 1', steps: [] }],
+        },
+      ]);
       const exported = rt.roundTrip(dsl);
       const sw = asSwitch(resolveTracks(exported['F'])[0].exits[0][0]);
 

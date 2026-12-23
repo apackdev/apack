@@ -62,7 +62,10 @@ const RUN_ID = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z-\d+$/;
  * out here, and silently so.
  */
 export function runId(startedAt: Date, pid: number): string {
-  const when = startedAt.toISOString().replace(/\.\d+Z$/, 'Z').replace(/:/g, '-');
+  const when = startedAt
+    .toISOString()
+    .replace(/\.\d+Z$/, 'Z')
+    .replace(/:/g, '-');
   return `${when}-${pid}`;
 }
 
@@ -87,15 +90,18 @@ export interface EvidenceResult {
  * A bare log does not say how its step ended, and the summary that would have said so is the thing not in
  * scrollback tomorrow. So each file answers that for itself.
  */
-const DEADLINE_WORDS = new RegExp([
-  String.raw`(?:Test|Hook) timed out in \d+ms`,
-  String.raw`Test timeout of \d+ms exceeded`,
-  String.raw`Worker teardown timeout of \d+ms exceeded`,
-  String.raw`Fixture "[^"]+" timeout of \d+ms exceeded`,
-  String.raw`"[^"]+" hook timeout of \d+ms exceeded`,
-  String.raw`Tearing down "[^"]+" exceeded the test timeout of \d+ms`,
-  String.raw`running past the \d+ms ceiling`,
-].join('|'), 'g');
+const DEADLINE_WORDS = new RegExp(
+  [
+    String.raw`(?:Test|Hook) timed out in \d+ms`,
+    String.raw`Test timeout of \d+ms exceeded`,
+    String.raw`Worker teardown timeout of \d+ms exceeded`,
+    String.raw`Fixture "[^"]+" timeout of \d+ms exceeded`,
+    String.raw`"[^"]+" hook timeout of \d+ms exceeded`,
+    String.raw`Tearing down "[^"]+" exceeded the test timeout of \d+ms`,
+    String.raw`running past the \d+ms ceiling`,
+  ].join('|'),
+  'g',
+);
 
 export function evidenceHeader(label: string, result: EvidenceResult): string {
   const ended = result.timedOut === true ? 'timed out' : `exit ${result.code}`;
@@ -124,7 +130,8 @@ export function deadlinesNote(result: EvidenceResult): string | undefined {
  * name, which is what keeps it from being deleted and also what leaves it to this.
  */
 export function runsToPrune(entries: readonly string[], keep: number): string[] {
-  return entries.filter((entry) => RUN_ID.test(entry))
+  return entries
+    .filter((entry) => RUN_ID.test(entry))
     .sort()
     .reverse()
     .slice(keep);

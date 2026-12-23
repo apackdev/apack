@@ -2,13 +2,7 @@ import { type Read } from '@apackdev/state';
 import { freshKey } from '@apackdev/sdk/fe';
 import type { EARS } from '@apackdev/sdk';
 import { state } from '#generated/state.ts';
-import type {
-  MessageEntity,
-  ThreadDetailView,
-  ThreadEditFields,
-  ThreadEntity,
-  ThreadViewData,
-} from '#generated/types.ts';
+import type { MessageEntity, ThreadDetailView, ThreadEditFields, ThreadEntity, ThreadViewData } from '#generated/types.ts';
 import { finishedRun } from '../message-text.ts';
 import {
   applyMessageUpdate,
@@ -104,9 +98,7 @@ function headerOf(view: { id?: string; topic?: string; pinned?: boolean; archive
   };
 }
 
-type ApplyDetailResult =
-  | { readonly at: 'closed' }
-  | { readonly at?: never; readonly data: Partial<DetailOpenData> };
+type ApplyDetailResult = { readonly at: 'closed' } | { readonly at?: never; readonly data: Partial<DetailOpenData> };
 
 function applyServerDetail(
   data: Read<DetailOpenData>,

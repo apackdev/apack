@@ -25,7 +25,7 @@ describe('whether a command is known to have succeeded', () => {
     for (const outcome of others) expect(commandSucceeded({ outcome }), JSON.stringify(outcome)).toBe(false);
   });
 
-  it('is asked of anything that carries an outcome: a command, an event, a session\'s facts', () => {
+  it("is asked of anything that carries an outcome: a command, an event, a session's facts", () => {
     const exited: CommandOutcome = { kind: 'exited', code: 0 };
     const command = { id: 1, command: 'make', cwd: '/src', startedMs: 1, finishedMs: 2, outcome: exited };
     const event = { kind: 'commandFinished' as const, outcome: exited };

@@ -7,10 +7,13 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
-import { getClaudeState, persistClaudeState, updateChatState } from './_helpers/thread-context.ts';
+import type { EntityId, Services } from '#generated/services.ts';
+import { getClaudeState, persistClaudeState, updateChatState, type ClaudeCodeThreadState } from './_helpers/thread-context.ts';
 import { threadFolder } from '../_helpers/working-folder.ts';
+import { commandArgs, type CommandParams, type CommandReply } from '../_helpers/slash-command.ts';
 import { DONT_BYPASS } from './_helpers/auto-approve.ts';
+import { isSignedIn } from './_helpers/signed-in.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Run Command',
@@ -24,11 +27,7 @@ export const meta: ActionMeta = {
   },
 };
 
-type Handler = (
-  args: string[],
-  services: Services,
-  threadId?: string,
-) => Promise<{ text: string; data?: any }>;
+type Handler = (args: string[], services: Services, threadId?: EntityId) => Promise<CommandReply>;
 
 // ── Passthrough commands ─────────────────────────────────────────────
 // Commands that map directly to `claude <subcommand> [...args]` and
@@ -38,13 +37,13 @@ type Handler = (
 
 const PASSTHROUGH: Record<string, { cmd: string; defaultArgs?: string[] }> = {
   doctor: { cmd: 'doctor' },
-  mcp:    { cmd: 'mcp', defaultArgs: ['list'] },
+  mcp: { cmd: 'mcp', defaultArgs: ['list'] },
   agents: { cmd: 'agents' },
 };
 
 function makePassthroughHandler(spec: { cmd: string; defaultArgs?: string[] }): Handler {
   return async (args, services) => {
-    const fullArgs = [spec.cmd, ...(args.length > 0 ? args : spec.defaultArgs ?? [])];
+    const fullArgs = [spec.cmd, ...(args.length > 0 ? args : (spec.defaultArgs ?? []))];
     const result = await services.cli.claudeCode.exec(fullArgs);
     const output = (result.stdout + result.stderr).trim();
     return { text: output || `(no output from cc-${spec.cmd})` };
@@ -64,33 +63,30 @@ const handlers: Record<string, Handler> = {
   rename: handleRename,
   bypass: handleBypass,
   // Passthrough commands — exec and relay stdout
-  ...Object.fromEntries(
-    Object.entries(PASSTHROUGH).map(([name, spec]) => [name, makePassthroughHandler(spec)]),
-  ),
+  ...Object.fromEntries(Object.entries(PASSTHROUGH).map(([name, spec]) => [name, makePassthroughHandler(spec)])),
 };
 
 // ── Dispatcher ──────────────────────────────────────────────────────
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
+export async function action(params: CommandParams, services: Services) {
   const { command, text, threadId } = params;
-  const name = (command as string).replace(/^cc-/, '');
-  const args = text?.trim() ? text.trim().split(/\s+/) : [];
+  const name = command.replace(/^cc-/, '');
+  const args = commandArgs(text);
 
   const handler = handlers[name];
 
-  let result: { text: string; data?: any; blocks?: any[]; skipMessage?: boolean };
+  let result: CommandReply;
 
   if (handler) {
     try {
       result = await handler(args, services, threadId);
-    } catch (error: any) {
-      result = { text: `cc-${name} failed: ${error?.message || 'Unknown error'}` };
+    } catch (error) {
+      result = { text: `cc-${name} failed: ${messageOf(error)}` };
     }
   } else {
-    const available = Object.keys(handlers).map(k => `cc-${k}`).join(', ');
+    const available = Object.keys(handlers)
+      .map((k) => `cc-${k}`)
+      .join(', ');
     result = { text: `Unknown command: cc-${name}\nAvailable: ${available}` };
   }
 
@@ -107,11 +103,7 @@ export async function action(
 
 // ── Handlers ────────────────────────────────────────────────────────
 
-async function handleSessions(
-  args: string[],
-  services: Services,
-  threadId?: string,
-): Promise<{ text: string; data?: any; blocks?: any[] }> {
+async function handleSessions(args: string[], services: Services, threadId?: EntityId): Promise<CommandReply> {
   // Resolve effective cwd from thread context so sessions are scoped to the
   // correct project directory (e.g. thread created via "+ new thread" menu).
   const prior = threadId ? getClaudeState(services, threadId) : undefined;
@@ -121,11 +113,11 @@ async function handleSessions(
   const [sessionId] = args;
 
   if (sessionId) {
-    const entries = await services.cli.claudeCode.viewSession(sessionId);
+    const entries = await services.cli.claudeCode.viewSession(sessionId, cwdOpts);
     const summary = entries
-      .filter(e => e.type === 'user' || e.type === 'assistant')
+      .filter((e) => e.type === 'user' || e.type === 'assistant')
       .slice(0, 10)
-      .map(e => `[${e.type}] ${typeof e.message === 'string' ? e.message : JSON.stringify(e.message)}`)
+      .map((e) => `[${e.type}] ${typeof e.message === 'string' ? e.message : JSON.stringify(e.message)}`)
       .join('\n');
     return {
       text: summary || `Session ${sessionId}: no messages found`,
@@ -136,11 +128,11 @@ async function handleSessions(
   const sessions = await services.cli.claudeCode.listSessions(cwdOpts);
   if (!sessions.length) return { text: 'No sessions found.' };
 
-  const items = sessions.map(s => ({
+  const items = sessions.map((s) => ({
     id: s.id,
     title: s.title || '(untitled)',
-    modifiedAt: s.modifiedAt ? new Date(s.modifiedAt).toISOString() : '',
-    size: s.size ?? 0,
+    modifiedAt: s.modifiedAt.toISOString(),
+    size: s.size,
   }));
 
   return {
@@ -150,10 +142,7 @@ async function handleSessions(
   };
 }
 
-async function handleConfig(
-  args: string[],
-  services: Services,
-): Promise<{ text: string; data?: any }> {
+async function handleConfig(args: string[], services: Services): Promise<CommandReply> {
   const [subcommand, key, ...rest] = args;
 
   if (!subcommand) {
@@ -173,8 +162,12 @@ async function handleConfig(
     case 'set': {
       if (!key || !rest.length) return { text: 'Usage: /cc-config set <key> <value>' };
       const raw = rest.join(' ');
-      let parsed: any = raw;
-      try { parsed = JSON.parse(raw); } catch { /* keep as string */ }
+      let parsed: unknown = raw;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        /* keep as string */
+      }
       settings[key] = parsed;
       await services.cli.claudeCode.writeSettings(settings);
       return { text: `Set ${key} = ${raw}` };
@@ -184,10 +177,7 @@ async function handleConfig(
   }
 }
 
-async function handleModel(
-  args: string[],
-  services: Services,
-): Promise<{ text: string; data?: any }> {
+async function handleModel(args: string[], services: Services): Promise<CommandReply> {
   const settings = await services.cli.claudeCode.readSettings();
   if (args.length === 0) {
     return { text: settings.model || '(using default model)' };
@@ -197,57 +187,41 @@ async function handleModel(
   return { text: `Model set to: ${args[0]}` };
 }
 
-async function handleMemory(
-  args: string[],
-  services: Services,
-): Promise<{ text: string; data?: any }> {
+async function handleMemory(args: string[], services: Services): Promise<CommandReply> {
   if (args[0] === 'add' || args[0] === 'remove') {
     return { text: `Memory add/remove is only available in the Claude Code terminal. Use /memory ${args[0]} there.` };
   }
   const files = await services.cli.claudeCode.listMemoryFiles();
   if (!files.length) return { text: 'No memory files found.' };
-  const lines = files.map((f: any) => {
+  const lines = files.map((f) => {
     const scope = f.scope ? ` [${f.scope}]` : '';
     return `${f.name}${scope}  ${f.path}`;
   });
   return { text: lines.join('\n'), data: files };
 }
 
-async function handleSkills(
-  _args: string[],
-  services: Services,
-): Promise<{ text: string; data?: any }> {
+async function handleSkills(_args: string[], services: Services): Promise<CommandReply> {
   const skills = await services.cli.claudeCode.listSkills();
   if (!skills.length) return { text: 'No skills installed.' };
-  const lines = skills.map((s: any) => {
+  const lines = skills.map((s) => {
     const scope = s.scope ? ` [${s.scope}]` : '';
     return `${s.name}${scope}`;
   });
   return { text: lines.join('\n'), data: skills };
 }
 
-async function handleStats(
-  _args: string[],
-  services: Services,
-): Promise<{ text: string; data?: any }> {
+async function handleStats(_args: string[], services: Services): Promise<CommandReply> {
   const [version, auth, settings] = await Promise.all([
     services.cli.claudeCode.version(),
     services.cli.claudeCode.authStatus(),
     services.cli.claudeCode.readSettings(),
   ]);
-  const lines = [
-    `Version: ${version.trim()}`,
-    `Auth: ${auth.authenticated ? 'authenticated' : 'not authenticated'}`,
-  ];
+  const lines = [`Version: ${version.trim()}`, `Auth: ${isSignedIn(auth) ? 'authenticated' : 'not authenticated'}`];
   if (settings.model) lines.push(`Model: ${settings.model}`);
   return { text: lines.join('\n'), data: { version, auth, settings } };
 }
 
-async function handleRename(
-  args: string[],
-  services: Services,
-  threadId?: string,
-): Promise<{ text: string; data?: any }> {
+async function handleRename(args: string[], services: Services, threadId?: EntityId): Promise<CommandReply> {
   if (!threadId) return { text: 'No active thread — run a Claude Code turn first.' };
 
   const ccState = getClaudeState(services, threadId);
@@ -267,22 +241,21 @@ async function handleRename(
     ...(ccState.cwd && { cwd: ccState.cwd }),
   });
 
-  services.repository.threadCommands.update(threadId as any, { topic: newTitle });
+  services.repository.threadCommands.update(threadId, { topic: newTitle });
 
   return { text: `Renamed to: ${newTitle}` };
 }
 
-async function generateTitle(services: Services, threadId: string): Promise<string> {
-  const threadData = services.repository.chatQueries.threadData(threadId as any);
+async function generateTitle(services: Services, threadId: EntityId): Promise<string> {
+  const threadData = services.repository.chatQueries.threadData(threadId);
   const messages = threadData?.messages ?? [];
 
   if (messages.length === 0) return 'Untitled';
 
   const serialized = messages
-    .filter((m: any) => !m.compacted && m.status !== 'cancelled' && m.text
-      && !(m.sender === 'user' && /^\/\S+/.test(m.text)))
+    .filter((m) => !m.compacted && m.status !== 'cancelled' && m.text && !(m.sender === 'user' && /^\/\S+/.test(m.text)))
     .slice(-10)
-    .map((m: any) => {
+    .map((m) => {
       const role = m.sender === 'user' ? 'User' : 'Assistant';
       return `[${role}] ${m.text}`;
     })
@@ -298,7 +271,9 @@ async function generateTitle(services: Services, threadId: string): Promise<stri
     maxTurns: 1,
   });
 
-  for await (const _ev of handle.events) { /* drain */ }
+  for await (const _ev of handle.events) {
+    /* drain */
+  }
   const result = await handle.result;
   const title = result.text?.trim().replace(/^["']|["']$/g, '') || '';
 
@@ -307,11 +282,7 @@ async function generateTitle(services: Services, threadId: string): Promise<stri
   return title;
 }
 
-async function handleBypass(
-  _args: string[],
-  services: Services,
-  threadId?: string,
-): Promise<{ text: string; data?: any }> {
+async function handleBypass(_args: string[], services: Services, threadId?: EntityId): Promise<CommandReply> {
   if (!threadId) return { text: 'No active thread — run a Claude Code turn first.' };
 
   const prior = getClaudeState(services, threadId);
@@ -320,33 +291,33 @@ async function handleBypass(
   const current = prior.permissionMode ?? 'default';
   const enabling = current !== 'bypassPermissions';
   const mode = enabling ? 'bypassPermissions' : 'default';
-  const updates: Record<string, unknown> = { permissionMode: mode };
+  const updates: ClaudeCodeThreadState = { permissionMode: mode };
   let resumed = false;
 
   // Auto-approve pending control request when enabling bypass
   if (enabling) {
     const pending = prior.pendingControlRequest;
     if (pending?.requestId && !DONT_BYPASS.has(pending.toolName)) {
-      const handle = (services.cli as any).claudeCode.getHandle(threadId);
+      const handle = services.cli.claudeCode.getHandle(threadId);
       if (handle) {
         handle.respond(pending.requestId, {
           behavior: 'allow',
           updatedInput: pending.originalInput ?? {},
         });
-        services.chat.updateMessageState(pending.approvalMessageId as any, {
+        services.chat.updateMessageState(pending.approvalMessageId as EntityId, {
           responseTimestamp: Date.now(),
           blockResponse: { approved: true },
-        } as any);
+        });
         updates.pendingControlRequest = undefined;
         resumed = true;
       }
     }
   }
 
-  persistClaudeState(services, threadId, updates as any);
+  persistClaudeState(services, threadId, updates);
 
   if (resumed) {
-    updateChatState(services, threadId as any, 'working');
+    updateChatState(services, threadId, 'working');
   }
 
   return { text: enabling ? 'Bypass enabled' : 'Bypass disabled' };

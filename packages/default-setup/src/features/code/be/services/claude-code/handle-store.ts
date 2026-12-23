@@ -1,9 +1,9 @@
-import type { QueryHandle } from './query.ts'
-import { createTurnSlots } from './turn-slots.ts'
+import type { QueryHandle } from './query.ts';
+import { createTurnSlots } from './turn-slots.ts';
 
 /** The threads with a Claude turn. Each turn's handle is a `claude` process of its own */
-const slots = createTurnSlots<QueryHandle>((handle) => handle.kill())
-export const { claimTurn, hasTurn, holdsTurn, storeHandle, getHandle, releaseTurn, endTurn } = slots
+const slots = createTurnSlots<QueryHandle>((handle) => handle.kill());
+export const { claimTurn, hasTurn, holdsTurn, storeHandle, getHandle, releaseTurn, endTurn } = slots;
 
 /**
  * Ends every turn under way and holds none of them: for the pack's backend stopping, after which nothing here
@@ -15,6 +15,10 @@ export const { claimTurn, hasTurn, holdsTurn, storeHandle, getHandle, releaseTur
  */
 export function endAllTurns(): void {
   for (const handle of slots.takeAll()) {
-    try { handle.kill() } catch { /* already gone */ }
+    try {
+      handle.kill();
+    } catch {
+      /* already gone */
+    }
   }
 }

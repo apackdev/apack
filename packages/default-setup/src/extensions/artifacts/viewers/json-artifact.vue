@@ -15,7 +15,7 @@
 import { computed } from 'vue';
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
 import DataRenderer from '@apackdev/ui/components/DataRenderer';
-import CopyButton from '@apackdev/ui/design/CopyButton'
+import CopyButton from '@apackdev/ui/design/CopyButton';
 
 const props = defineProps<{
   artifact: ArtifactItem;
@@ -33,8 +33,6 @@ const parsedContent = computed(() => {
 });
 
 const copyText = computed(() =>
-  typeof parsedContent.value === 'string'
-    ? parsedContent.value
-    : JSON.stringify(parsedContent.value, null, 2)
-)
+  typeof parsedContent.value === 'string' ? parsedContent.value : JSON.stringify(parsedContent.value, null, 2),
+);
 </script>

@@ -10,19 +10,33 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { STAMP_DIR } from '../../../scripts/lib/chain-stamps.ts';
 import {
-  KEEP_RUNS, RUNS_DIR, deadlinesNote, evidenceFile, evidenceHeader, evidenceLine, openRunEvidence, runId, runsToPrune,
+  KEEP_RUNS,
+  RUNS_DIR,
+  deadlinesNote,
+  evidenceFile,
+  evidenceHeader,
+  evidenceLine,
+  openRunEvidence,
+  runId,
+  runsToPrune,
 } from '../../../scripts/lib/chain-evidence.ts';
 
 const temps: string[] = [];
-afterEach(() => { for (const dir of temps.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const dir of temps.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
 const tempDir = (): string => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chain-evidence-'));
   temps.push(dir);
   return dir;
 };
 
-const ended = (over: Partial<{ code: number; ms: number; output: string }> = {}) =>
-  ({ code: 0, ms: 1_000, output: 'what the step said', ...over });
+const ended = (over: Partial<{ code: number; ms: number; output: string }> = {}) => ({
+  code: 0,
+  ms: 1_000,
+  output: 'what the step said',
+  ...over,
+});
 
 describe('where a chain run keeps its evidence', () => {
   /**
@@ -87,7 +101,7 @@ describe('where a chain run keeps its evidence', () => {
     });
   });
 
-  it('names a step\'s file as its stamp is spelled', () => {
+  it("names a step's file as its stamp is spelled", () => {
     expect(path.basename(evidenceFile('/runs/one', 'test:unit:host'))).toBe('test-unit-host.log');
   });
 
@@ -95,16 +109,15 @@ describe('where a chain run keeps its evidence', () => {
   it('heads each file with how that step ended', () => {
     expect(evidenceHeader('build:default-setup', ended({ code: 0, ms: 23_700 }))).toBe('# build:default-setup — exit 0 after 23.7s');
     expect(evidenceHeader('test:smoke', ended({ code: 1, ms: 6_000 }))).toBe('# test:smoke — exit 1 after 6.0s');
-    expect(evidenceHeader('build:runtime', { ...ended({ ms: 300_000 }), timedOut: true }))
-      .toBe('# build:runtime — timed out after 300.0s');
-    expect(evidenceHeader('build:default-setup', { ...ended({ code: 0, ms: 304_000 }), cpuMs: 181_250 }))
-      .toBe('# build:default-setup — exit 0 after 304.0s (181.3s CPU)');
+    expect(evidenceHeader('build:runtime', { ...ended({ ms: 300_000 }), timedOut: true })).toBe('# build:runtime — timed out after 300.0s');
+    expect(evidenceHeader('build:default-setup', { ...ended({ code: 0, ms: 304_000 }), cpuMs: 181_250 })).toBe(
+      '# build:default-setup — exit 0 after 304.0s (181.3s CPU)',
+    );
   });
 
   describe('what it writes, and when', () => {
     /** Under a temp root, because the suite holding this spec is itself a chain step */
-    const opened = () =>
-      openRunEvidence({ startedAt: new Date('2026-10-10T08:00:00Z'), pid: 1, root: tempDir() });
+    const opened = () => openRunEvidence({ startedAt: new Date('2026-10-10T08:00:00Z'), pid: 1, root: tempDir() });
 
     it('creates nothing until something is kept, so a cached run leaves no directory', () => {
       const run = opened();
@@ -115,8 +128,9 @@ describe('where a chain run keeps its evidence', () => {
     it('writes the header above the step output, and counts what it kept', () => {
       const run = opened();
       run.keep('build:default-setup', ended({ code: 1, ms: 2_000, output: 'the compiler said this' }));
-      expect(fs.readFileSync(evidenceFile(run.dir, 'build:default-setup'), 'utf-8'))
-        .toBe('# build:default-setup — exit 1 after 2.0s\nthe compiler said this');
+      expect(fs.readFileSync(evidenceFile(run.dir, 'build:default-setup'), 'utf-8')).toBe(
+        '# build:default-setup — exit 1 after 2.0s\nthe compiler said this',
+      );
       expect(run.kept()).toBe(1);
     });
 
@@ -134,8 +148,9 @@ describe('where a chain run keeps its evidence', () => {
       const target = path.relative(REPO_ROOT, left);
       fs.writeFileSync(path.join(left, 'kept-probe.log'), 'what the app said');
       expect(run.keepFiles('test:smoke', [target])).toEqual([target]);
-      expect(fs.readFileSync(path.join(run.dir, 'test-smoke.files', path.basename(left), 'kept-probe.log'), 'utf-8'))
-        .toBe('what the app said');
+      expect(fs.readFileSync(path.join(run.dir, 'test-smoke.files', path.basename(left), 'kept-probe.log'), 'utf-8')).toBe(
+        'what the app said',
+      );
     });
 
     /** A step can fail before writing anything, which is not a second failure to report */
@@ -170,7 +185,7 @@ describe('a failure on a deadline', () => {
     ['a vitest hook', 'Error: Hook timed out in 240000ms.'],
     ['Playwright', 'Test timeout of 60000ms exceeded.'],
     ['runCommand', 'node apack.mjs: running past the 900000ms ceiling'],
-    ['a Playwright worker\'s teardown', 'Worker teardown timeout of 30000ms exceeded.'],
+    ["a Playwright worker's teardown", 'Worker teardown timeout of 30000ms exceeded.'],
     ['a Playwright fixture', 'Fixture "app" timeout of 60000ms exceeded during setup.'],
     ['a Playwright hook', '"beforeAll" hook timeout of 60000ms exceeded.'],
     ['a Playwright tear-down', 'Tearing down "app" exceeded the test timeout of 60000ms.'],
@@ -186,6 +201,8 @@ describe('a failure on a deadline', () => {
   });
 
   it('counts each message', () => {
-    expect(deadlinesNote(failed('Test timed out in 1ms\nTest timed out in 2ms\nHook timed out in 3ms'))).toBe('3 deadline messages in its output');
+    expect(deadlinesNote(failed('Test timed out in 1ms\nTest timed out in 2ms\nHook timed out in 3ms'))).toBe(
+      '3 deadline messages in its output',
+    );
   });
 });

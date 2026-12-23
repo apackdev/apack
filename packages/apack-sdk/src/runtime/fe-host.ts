@@ -107,6 +107,7 @@ export function _isFeHostBound(): boolean {
 
 /** @internal The bound frontend host; throws, naming bindFeHost, when none is */
 export function boundFeHost(): FeHostRuntime {
-  if (!bound) throw new Error('No frontend host is bound: the renderer binds one at boot with bindFeHost(runtime) from @apackdev/sdk/runtime');
+  if (!bound)
+    throw new Error('No frontend host is bound: the renderer binds one at boot with bindFeHost(runtime) from @apackdev/sdk/runtime');
   return bound;
 }

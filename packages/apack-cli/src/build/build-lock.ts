@@ -22,7 +22,13 @@
 // the default is to queue, and the bound is for a holder that is wedged rather than working.
 import * as path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { findLockHolder, holdExclusiveLockWaiting, waitWhileHeld, type ExclusiveLock, type HolderWatchOptions } from '@apackdev/host/exclusive-lock';
+import {
+  findLockHolder,
+  holdExclusiveLockWaiting,
+  waitWhileHeld,
+  type ExclusiveLock,
+  type HolderWatchOptions,
+} from '@apackdev/host/exclusive-lock';
 
 /**
  * The lock, inside the pack.
@@ -34,16 +40,17 @@ import { findLockHolder, holdExclusiveLockWaiting, waitWhileHeld, type Exclusive
  */
 export const packBuildLock = (packRoot: string): string => path.join(packRoot, '.apack', 'build.lock');
 
-
 /** Thrown when another build of this pack holds the lock and stopped working while it did */
 export class PackBuildLockHeld extends Error {
   readonly holder: string;
   constructor(holder: string, packId: string, file: string) {
     const where = path.relative(process.cwd(), file);
-    super(`another build of ${packId} holds ${where}:\n  ${holder}\n\n`
-      + 'Two builds of one pack stage into the same directory and each clears it first, so they would\n'
-      + 'overwrite each other and leave `dist` as half of either.\n'
-      + `If no build is running, delete ${where} and try again.`);
+    super(
+      `another build of ${packId} holds ${where}:\n  ${holder}\n\n`
+        + 'Two builds of one pack stage into the same directory and each clears it first, so they would\n'
+        + 'overwrite each other and leave `dist` as half of either.\n'
+        + `If no build is running, delete ${where} and try again.`,
+    );
     this.holder = holder;
   }
 }
@@ -57,7 +64,17 @@ export class PackBuildLockHeld extends Error {
  */
 export async function holdPackBuildLock(
   packRoot: string,
-  { packId, what, wait = true, onWait, now, pause, signal, idleMs, readWork }: {
+  {
+    packId,
+    what,
+    wait = true,
+    onWait,
+    now,
+    pause,
+    signal,
+    idleMs,
+    readWork,
+  }: {
     packId: string;
     what: string;
     signal?: AbortSignal;
@@ -85,7 +102,7 @@ export async function holdPackBuildLock(
     ...(readWork && { readWork }),
     ...(onWait && { onWait }),
     ...(now && { now }),
-    pause: async ms => {
+    pause: async (ms) => {
       signal?.throwIfAborted();
       if (pause) await pause(ms);
       else await delay(ms, undefined, { signal });

@@ -26,17 +26,11 @@ const appHotkeys = (document: SettingsDocument): ApplicationHotkeys =>
 const logger = createLogger('settings');
 
 /** Each surface's settings as they apply: what features were last told */
-const appliedFeatureSettings = (): Record<string, unknown> => preferences().getRecovery() ? {} : { ...preferences().getAll().features };
+const appliedFeatureSettings = (): Record<string, unknown> => (preferences().getRecovery() ? {} : { ...preferences().getAll().features });
 
-type SettingsBroadcast = <K extends 'settings' | 'application'>(
-  to: K,
-  event: Read<HostNet['surfaces'][K]['events']>,
-) => void;
+type SettingsBroadcast = <K extends 'settings' | 'application'>(to: K, event: Read<HostNet['surfaces'][K]['events']>) => void;
 
-type SettingsFeatureTell = (
-  to: { readonly peer: 'feature' },
-  event: Read<HostNet['peers']['feature']['events']>,
-) => void;
+type SettingsFeatureTell = (to: { readonly peer: 'feature' }, event: Read<HostNet['peers']['feature']['events']>) => void;
 
 type RefuseSettings = (kind: 'refused', message: string, data: { problems: string[] }) => Error;
 
@@ -73,7 +67,10 @@ function busyReason(at: 'idle' | 'replacingData' | 'resetting'): string | undefi
  */
 function broadcastSettings(type: 'SETTINGS_LOADED' | 'SETTINGS_UPDATED' | 'SETTINGS_RESET', broadcast: SettingsBroadcast): void {
   const recovery = preferences().getRecovery();
-  if (recovery) { broadcast('settings', { type: 'SETTINGS_RECOVERY', recovery }); return; }
+  if (recovery) {
+    broadcast('settings', { type: 'SETTINGS_RECOVERY', recovery });
+    return;
+  }
   const snapshot = preferences().getSnapshot();
   broadcast('settings', { type, snapshot });
   const data = snapshot.values;
@@ -89,10 +86,7 @@ function sendSecrets(broadcast: SettingsBroadcast): void {
  * Tells each feature whose settings now differ from what it was last told, whatever changed them: a setting, the
  * settings replaced or reset, a pack's defaults coming or going, its keys moved when it registered
  */
-function tellChangedFeatures(
-  previous: Readonly<Record<string, unknown>>,
-  tell: SettingsFeatureTell,
-): Record<string, unknown> {
+function tellChangedFeatures(previous: Readonly<Record<string, unknown>>, tell: SettingsFeatureTell): Record<string, unknown> {
   const now = appliedFeatureSettings();
   for (const feature of new Set([...Object.keys(previous), ...Object.keys(now)])) {
     const [before, after] = [previous[feature], now[feature]];
@@ -100,16 +94,22 @@ function tellChangedFeatures(
     // Any pack's feature has settings: its system gets the changes too, and one it doesn't run is nobody's
     const settings = after ?? {};
     const to = feature as FeatureRef;
-    tell({ peer: 'feature' }, {
-      type: 'TELL',
-      to,
-      event: { type: 'FEATURE_SETTINGS_UPDATED', settings, changes: detectAllArrayChanges(before ?? {}, settings) },
-    });
-    tell({ peer: 'feature' }, {
-      type: 'BROADCAST',
-      to,
-      event: { type: 'FEATURE_SETTINGS_UPDATED', settings },
-    });
+    tell(
+      { peer: 'feature' },
+      {
+        type: 'TELL',
+        to,
+        event: { type: 'FEATURE_SETTINGS_UPDATED', settings, changes: detectAllArrayChanges(before ?? {}, settings) },
+      },
+    );
+    tell(
+      { peer: 'feature' },
+      {
+        type: 'BROADCAST',
+        to,
+        event: { type: 'FEATURE_SETTINGS_UPDATED', settings },
+      },
+    );
   }
   return now;
 }
@@ -124,23 +124,33 @@ function tellEveryFeature(tell: SettingsFeatureTell): Record<string, unknown> {
   for (const [feature, settings] of Object.entries(now)) {
     if (!splitRef(feature)) continue;
     const to = feature as FeatureRef;
-    tell({ peer: 'feature' }, {
-      type: 'TELL',
-      to,
-      event: { type: 'FEATURE_SETTINGS_UPDATED', settings: settings ?? {}, changes: null },
-    });
-    tell({ peer: 'feature' }, {
-      type: 'BROADCAST',
-      to,
-      event: { type: 'FEATURE_SETTINGS_UPDATED', settings: settings ?? {} },
-    });
+    tell(
+      { peer: 'feature' },
+      {
+        type: 'TELL',
+        to,
+        event: { type: 'FEATURE_SETTINGS_UPDATED', settings: settings ?? {}, changes: null },
+      },
+    );
+    tell(
+      { peer: 'feature' },
+      {
+        type: 'BROADCAST',
+        to,
+        event: { type: 'FEATURE_SETTINGS_UPDATED', settings: settings ?? {} },
+      },
+    );
   }
   return now;
 }
 
 function canResetApp(event: object): boolean {
-  try { settingsRequestAdmin(event); return true; }
-  catch { return false; }
+  try {
+    settingsRequestAdmin(event);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 type SettingsShape = {
@@ -155,15 +165,9 @@ type SettingsShape = {
   };
 };
 
-type SettingsEvent =
-  | IncomingOnlyEventsOf<Contract>
-  | Extract<HostLifecycleEvents, { type: 'SEND_STATE' | 'PACK_CHANGED' }>;
+type SettingsEvent = IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'SEND_STATE' | 'PACK_CHANGED' }>;
 
-export const settingsSystem = hostState<
-  SettingsShape,
-  SettingsEvent,
-  NormalizeAsks<ContractAsks<Contract>>
->()({
+export const settingsSystem = hostState<SettingsShape, SettingsEvent, NormalizeAsks<ContractAsks<Contract>>>()({
   data: { applied: {} },
   initial: 'idle',
   run: () => ({ data: { applied: appliedFeatureSettings() } }),
@@ -194,27 +198,32 @@ export const settingsSystem = hostState<
       const recovery = preferences().getRecovery();
       return recovery ? { recovery } : stored();
     },
-    RECOVER_SETTINGS: (args, { snapshot, refuse }) => change("The settings weren't repaired", busyReason(snapshot.at), refuse, () => {
-      settingsRequestAdmin(args).recover(args.request);
-      return { recovery: preferences().getRecovery()! };
-    }),
+    RECOVER_SETTINGS: (args, { snapshot, refuse }) =>
+      change("The settings weren't repaired", busyReason(snapshot.at), refuse, () => {
+        settingsRequestAdmin(args).recover(args.request);
+        return { recovery: preferences().getRecovery()! };
+      }),
     // A surface's settings are keyed by its ref, which the frontend resolves before sending and the store checks
-    UPDATE_SETTINGS: (args, { snapshot, refuse }) => change("The settings weren't saved", busyReason(snapshot.at), refuse, () => {
-      settingsRequestAccess(args).service.set(args.target, args.path, args.value, args.condition);
-      return stored();
-    }),
-    REPLACE_SETTINGS: (args, { snapshot, refuse }) => change("The settings weren't replaced", busyReason(snapshot.at), refuse, () => {
-      settingsRequestAdmin(args).replaceAll(args.data, args.condition);
-      return stored();
-    }),
-    RESET_SETTINGS: (args, { snapshot, refuse }) => change("The settings weren't reset", busyReason(snapshot.at), refuse, () => {
-      settingsRequestAccess(args).service.reset(args.target);
-      return stored();
-    }),
-    RESET_ALL_SETTINGS: (args, { snapshot, refuse }) => change("The settings weren't reset", busyReason(snapshot.at), refuse, () => {
-      settingsRequestAdmin(args).resetAll();
-      return stored();
-    }),
+    UPDATE_SETTINGS: (args, { snapshot, refuse }) =>
+      change("The settings weren't saved", busyReason(snapshot.at), refuse, () => {
+        settingsRequestAccess(args).service.set(args.target, args.path, args.value, args.condition);
+        return stored();
+      }),
+    REPLACE_SETTINGS: (args, { snapshot, refuse }) =>
+      change("The settings weren't replaced", busyReason(snapshot.at), refuse, () => {
+        settingsRequestAdmin(args).replaceAll(args.data, args.condition);
+        return stored();
+      }),
+    RESET_SETTINGS: (args, { snapshot, refuse }) =>
+      change("The settings weren't reset", busyReason(snapshot.at), refuse, () => {
+        settingsRequestAccess(args).service.reset(args.target);
+        return stored();
+      }),
+    RESET_ALL_SETTINGS: (args, { snapshot, refuse }) =>
+      change("The settings weren't reset", busyReason(snapshot.at), refuse, () => {
+        settingsRequestAdmin(args).resetAll();
+        return stored();
+      }),
   },
   on: {
     // The stored keys changed: the view shows what there is now. What else acts on it hears the same event.

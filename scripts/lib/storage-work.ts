@@ -50,7 +50,7 @@ for (const size of [10, 40]) {
 for (const phase of ['live', 'folded']) cases.set(`direct.${phase}-60`, { counts: common, maxBytes: 60 * 400, tools: 60 });
 for (const name of ['open', 'second-window', 'load-more', 'append-text']) cases.set(`chat.${name}`, { counts: chat });
 for (const n of [10, 50, 100]) {
-  cases.set(`tools.append-${n}`, { counts: tools, maxBytes: 1024 * n + 440 * n * (n - 1) / 2, tools: n });
+  cases.set(`tools.append-${n}`, { counts: tools, maxBytes: 1024 * n + (440 * n * (n - 1)) / 2, tools: n });
   cases.set(`tools.update-${n}`, { counts: tools, maxBytes: 1500 });
   cases.set(`writer.open-${n}`, { counts: common, maxBytes: 1500 });
   cases.set(`writer.pause-${n}`, { counts: common, maxBytes: 3400 * n, tools: n });
@@ -59,8 +59,13 @@ for (const n of [10, 50, 100]) {
   cases.set(`writer.finalise-${n}`, { counts: common, maxBytes: 3000 * n, tools: n });
 }
 for (const [phase, maxBytes] of Object.entries({
-  'append-31': 7000, 'append-32': 21000, 'append-33': 500, finalise: 700, turn: 135000,
-})) cases.set(`text.${phase}`, { counts: common, maxBytes });
+  'append-31': 7000,
+  'append-32': 21000,
+  'append-33': 500,
+  finalise: 700,
+  turn: 135000,
+}))
+  cases.set(`text.${phase}`, { counts: common, maxBytes });
 cases.set('history.start', { counts: ['starts', 'startsInsideAppUnit'] });
 export const STORAGE_CASES: ReadonlyMap<string, Workload> = cases;
 
@@ -111,7 +116,7 @@ export function readBudgets({ readResponseBytes }: StorageReport): string[] {
 
 /** The native tarball is a platform-specific optional dependency of elmdb. */
 export function verifyReleases({ dependencies, platform, arch }: Pick<StorageReport, 'dependencies' | 'platform' | 'arch'>) {
-  const binding = Object.keys(dependencies).find(name => name.startsWith('@elmdb/binding-'));
+  const binding = Object.keys(dependencies).find((name) => name.startsWith('@elmdb/binding-'));
   const prefix = `@elmdb/binding-${platform}-${arch}`;
   const targets = platform === 'linux' ? [prefix + '-gnu', prefix + '-musl'] : [platform === 'win32' ? prefix + '-msvc' : prefix];
   if (!binding || !targets.includes(binding) || Object.keys(dependencies).length !== 4) {
@@ -119,10 +124,14 @@ export function verifyReleases({ dependencies, platform, arch }: Pick<StorageRep
   }
   const engine = releaseOf(dependencies.elmdb)?.commit;
   const state = releaseOf(dependencies['@apackdev/state'])?.commit;
-  if (!engine || !state || dependencies.elmdb !== releaseUrl('elmdb', engine, 'elmdb')
+  if (
+    !engine
+    || !state
+    || dependencies.elmdb !== releaseUrl('elmdb', engine, 'elmdb')
     || dependencies['@elmdb/ears'] !== releaseUrl('elmdb', engine, '@elmdb/ears')
     || dependencies['@apackdev/state'] !== releaseUrl('apack-state', state, '@apackdev/state')
-    || dependencies[binding] !== dependencies.elmdb.replace('/elmdb-', `/elmdb-${binding.slice('@elmdb/'.length)}-`)) {
+    || dependencies[binding] !== dependencies.elmdb.replace('/elmdb-', `/elmdb-${binding.slice('@elmdb/'.length)}-`)
+  ) {
     throw new Error('Expected released State and matching elmdb, EARS and native binding releases');
   }
 }
@@ -137,8 +146,13 @@ export function validateReport(value: unknown): asserts value is StorageReport {
   for (const key of ['at', 'revision', 'node', 'platform', 'arch']) {
     if (typeof value[key] !== 'string' || !value[key].trim()) throw new Error(`Invalid report ${key}`);
   }
-  if (typeof value.dirty !== 'boolean' || !/^[0-9a-f]{40}$/.test(String(value.revision))
-    || !Number.isFinite(Date.parse(String(value.at))) || !record(value.dependencies)) throw new Error('Invalid report metadata');
+  if (
+    typeof value.dirty !== 'boolean'
+    || !/^[0-9a-f]{40}$/.test(String(value.revision))
+    || !Number.isFinite(Date.parse(String(value.at)))
+    || !record(value.dependencies)
+  )
+    throw new Error('Invalid report metadata');
   const report = value as unknown as StorageReport;
   verifyReleases(report);
   if (!record(value.work) || !record(value.readResponseBytes)) throw new Error('Missing storage work or read observations');
@@ -180,7 +194,7 @@ export function byteTable(current: StorageReport, previous?: StorageReport) {
   for (const [name, { maxBytes, tools }] of cases) {
     const bytes = current.readResponseBytes[name];
     if (bytes === undefined) continue;
-    const format = (value: number) => tools ? `${value} (${(value / tools).toFixed(1)}/tool)` : String(value);
+    const format = (value: number) => (tools ? `${value} (${(value / tools).toFixed(1)}/tool)` : String(value));
     const before = previous ? format(previous.readResponseBytes[name]!) + ' → ' : '';
     lines.push(`${name}  ${before}${format(bytes)}${maxBytes === undefined ? '' : '  ceiling ' + maxBytes}`);
   }

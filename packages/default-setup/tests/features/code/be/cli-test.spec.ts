@@ -21,7 +21,10 @@ describe('TEST_CLI_PROVIDER', () => {
     await app.send('code', { type: 'TEST_CLI_PROVIDER', provider: 'not-a-cli' });
 
     expect(await app.nextEmit('host/settings', 'CLI_TEST_RESULT')).toMatchObject({
-      type: 'CLI_TEST_RESULT', provider: 'not-a-cli', success: false, error: 'Unknown CLI provider: not-a-cli',
+      type: 'CLI_TEST_RESULT',
+      provider: 'not-a-cli',
+      success: false,
+      error: 'Unknown CLI provider: not-a-cli',
     });
     expect(cliPaths()['not-a-cli']).toBeUndefined();
   });
@@ -35,7 +38,10 @@ describe('TEST_CLI_PROVIDER', () => {
     await app.send('code', { type: 'TEST_CLI_PROVIDER', provider: 'codex' });
 
     expect(await app.nextEmit('host/settings', 'CLI_TEST_RESULT')).toMatchObject({
-      type: 'CLI_TEST_RESULT', provider: 'codex', success: true, resolvedPath: process.execPath,
+      type: 'CLI_TEST_RESULT',
+      provider: 'codex',
+      success: true,
+      resolvedPath: process.execPath,
     });
     expect(app.emitted('code').filter((e) => e.type === 'CLI_TEST_RESULT')).toEqual([]);
     expect(cliPaths().codex).toBe(process.execPath);

@@ -10,8 +10,12 @@ import { applyFixes, spliceFile, type Fix } from '../../../scripts/lib/specifier
  * that overlap, and a file it has no business opening.
  */
 let root: string;
-beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'specifier-fixes-')); });
-afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'specifier-fixes-'));
+});
+afterEach(() => {
+  fs.rmSync(root, { recursive: true, force: true });
+});
 
 const write = (file: string, text: string): string => {
   fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -29,24 +33,26 @@ const fixFor = (file: string, text: string, specifier: string, named: string, fr
 describe('spliceFile', () => {
   it('replaces right to left, so three spans on one line all land', () => {
     const text = "import './a.js'; import './b.js'; import './c.js';";
-    const fixes = ['./a.js', './b.js', './c.js'].map((specifier) =>
-      fixFor('f.ts', text, specifier, specifier.replace('.js', '.ts')));
+    const fixes = ['./a.js', './b.js', './c.js'].map((specifier) => fixFor('f.ts', text, specifier, specifier.replace('.js', '.ts')));
     expect(spliceFile(text, fixes)).toEqual({ text: "import './a.ts'; import './b.ts'; import './c.ts';" });
   });
 
   /** The reader and the disk disagreeing makes every offset suspect, not just this one */
   it('refuses the whole file when a span does not hold the specifier it was told about', () => {
     const text = "import './a.ts';";
-    expect(spliceFile(text, [{ start: 8, end: 14, specifier: './b.js', named: './b.ts' }]))
-      .toEqual({ refused: expect.stringContaining('the file changed since it was read') as unknown as string });
+    expect(spliceFile(text, [{ start: 8, end: 14, specifier: './b.js', named: './b.ts' }])).toEqual({
+      refused: expect.stringContaining('the file changed since it was read') as unknown as string,
+    });
   });
 
   it('refuses two findings that overlap', () => {
     const text = "import './a.js';";
-    expect(spliceFile(text, [
-      { start: 8, end: 14, specifier: './a.js', named: './a.ts' },
-      { start: 10, end: 15, specifier: 'a.js\'', named: 'x' },
-    ])).toEqual({ refused: expect.stringContaining('overlap') as unknown as string });
+    expect(
+      spliceFile(text, [
+        { start: 8, end: 14, specifier: './a.js', named: './a.ts' },
+        { start: 10, end: 15, specifier: "a.js'", named: 'x' },
+      ]),
+    ).toEqual({ refused: expect.stringContaining('overlap') as unknown as string });
   });
 
   it('refuses a file with nothing to do rather than rewriting identical bytes', () => {
@@ -59,10 +65,14 @@ describe('applyFixes', () => {
     const text = write('src/f.ts', "import './a.js';\nimport './b.js';\n");
     write('src/clean.ts', 'export const x = 1;\n');
     const writes: string[] = [];
-    const { written, refused } = applyFixes(root, [
-      fixFor('src/f.ts', text, './a.js', './a.ts'),
-      fixFor('src/f.ts', text, './b.js', './b.ts'),
-    ], (file, next) => { writes.push(file); fs.writeFileSync(file, next); });
+    const { written, refused } = applyFixes(
+      root,
+      [fixFor('src/f.ts', text, './a.js', './a.ts'), fixFor('src/f.ts', text, './b.js', './b.ts')],
+      (file, next) => {
+        writes.push(file);
+        fs.writeFileSync(file, next);
+      },
+    );
     expect(writes).toHaveLength(1);
     expect(written).toEqual([{ file: 'src/f.ts', count: 2 }]);
     expect(refused).toEqual([]);

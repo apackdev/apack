@@ -158,8 +158,7 @@ function reportFailure(
   failure: { kind: string; message: string; code?: string; path?: string },
   report: (event: CodeExplorerReport) => void,
 ): void {
-  const notFoundPath =
-    failure.kind === 'file' && failure.code === 'NOT_FOUND' && failure.path ? failure.path : undefined;
+  const notFoundPath = failure.kind === 'file' && failure.code === 'NOT_FOUND' && failure.path ? failure.path : undefined;
   report({ type: 'EXPLORER_ERROR', message: failure.message, ...(notFoundPath ? { notFoundPath } : {}) });
 }
 

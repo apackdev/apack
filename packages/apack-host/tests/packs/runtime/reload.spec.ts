@@ -37,10 +37,34 @@ function writeRebuild(runtimeSource: string, manifestExtra: Record<string, unkno
   const packDir = path.join(_appDirOf(tmpDir), 'packs', PACK_ID);
   fs.mkdirSync(path.join(packDir, 'runtime', 'content'), { recursive: true });
   fs.mkdirSync(path.join(packDir, 'types'), { recursive: true });
-  fs.writeFileSync(path.join(packDir, 'apack.json'), JSON.stringify({ id: PACK_ID, name: PACK_ID, version: '1.0.1', features: { widget: { description: 'Feature declaration fixture.', system: { entry: 'system.ts' } } }, ...manifestExtra }));
-  fs.writeFileSync(path.join(packDir, PACK_LAYOUT.snapshot), JSON.stringify({ declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8'))), format: PACK_SNAPSHOT_FORMAT, manifest: JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, eventContracts, facades: {} }));
-  fs.writeFileSync(path.join(packDir, 'runtime', 'index.cjs'), (runtimeSource) + `
-if (module.exports.registration) module.exports.registration.declarationRevision = '${_declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')))}';`);
+  fs.writeFileSync(
+    path.join(packDir, 'apack.json'),
+    JSON.stringify({
+      id: PACK_ID,
+      name: PACK_ID,
+      version: '1.0.1',
+      features: { widget: { description: 'Feature declaration fixture.', system: { entry: 'system.ts' } } },
+      ...manifestExtra,
+    }),
+  );
+  fs.writeFileSync(
+    path.join(packDir, PACK_LAYOUT.snapshot),
+    JSON.stringify({
+      declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8'))),
+      format: PACK_SNAPSHOT_FORMAT,
+      manifest: JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      eventContracts,
+      facades: {},
+    }),
+  );
+  fs.writeFileSync(
+    path.join(packDir, 'runtime', 'index.cjs'),
+    runtimeSource
+      + `
+if (module.exports.registration) module.exports.registration.declarationRevision = '${_declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')))}';`,
+  );
   sealPack(packDir);
 }
 
@@ -70,20 +94,30 @@ beforeEach(() => {
   // The incumbent is an installed pack, not a host-native contribution with the same ID.
   registry.refreshCatalog(resolveAppEnvironment().packsDir);
   registerPack(running, {
-    id: PACK_ID, name: PACK_ID, version: '1.0.0',
+    id: PACK_ID,
+    name: PACK_ID,
+    version: '1.0.0',
     eventContracts,
-    dir: path.join(resolveAppEnvironment().packsDir, PACK_ID), declarationRevision: 'fixture-revision',
+    dir: path.join(resolveAppEnvironment().packsDir, PACK_ID),
+    declarationRevision: 'fixture-revision',
   });
   registerShutdownHook(shutdown, PACK_ID);
 });
 
 afterEach(() => {
   for (const id of [PACK_ID, 'service-owner']) {
-    try { unregisterPack(id); } catch { /* not registered */ }
+    try {
+      unregisterPack(id);
+    } catch {
+      /* not registered */
+    }
   }
   removeShutdownHooksForKey(PACK_ID);
   testPacks.appliers.delete('built-in-pack');
-  for (const [key, value] of [['APACK_ENV', origEnv.env], ['APACK_USER_DATA_DIR', origEnv.userDataDir]] as const) {
+  for (const [key, value] of [
+    ['APACK_ENV', origEnv.env],
+    ['APACK_USER_DATA_DIR', origEnv.userDataDir],
+  ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
@@ -102,12 +136,38 @@ describe('reloading a pack the app ships', () => {
     const packDir = path.join(_appDirOf(tmpDir), 'packs', SHIPPED_ID);
     fs.mkdirSync(path.join(packDir, 'runtime'), { recursive: true });
     fs.mkdirSync(path.join(packDir, 'types'), { recursive: true });
-    fs.writeFileSync(path.join(packDir, 'apack.json'), JSON.stringify({ id: SHIPPED_ID, name: SHIPPED_ID, version: '1.0.0', lifecycle: { onInit: 'hooks.ts#onInit' }, features: { widget: { description: 'Feature declaration fixture.', system: { entry: 'system.ts' } } }, ...manifest }));
-    fs.writeFileSync(path.join(packDir, PACK_LAYOUT.snapshot), JSON.stringify({ declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8'))), format: PACK_SNAPSHOT_FORMAT, manifest: JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, eventContracts, facades: {} }));
+    fs.writeFileSync(
+      path.join(packDir, 'apack.json'),
+      JSON.stringify({
+        id: SHIPPED_ID,
+        name: SHIPPED_ID,
+        version: '1.0.0',
+        lifecycle: { onInit: 'hooks.ts#onInit' },
+        features: { widget: { description: 'Feature declaration fixture.', system: { entry: 'system.ts' } } },
+        ...manifest,
+      }),
+    );
+    fs.writeFileSync(
+      path.join(packDir, PACK_LAYOUT.snapshot),
+      JSON.stringify({
+        declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8'))),
+        format: PACK_SNAPSHOT_FORMAT,
+        manifest: JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')),
+        types: { entities: {}, relKinds: {}, roles: {} },
+        entityDestinations: {},
+        eventContracts,
+        facades: {},
+      }),
+    );
     writeContent('[{ "label": "first" }]');
     // The index naming the pack, and the runtime built beside it
-    fs.writeFileSync(path.join(packDir, PACK_LAYOUT.contentDir, 'content.json'), JSON.stringify({ version: 1, packId: SHIPPED_ID, entries: [] }));
-    fs.writeFileSync(path.join(packDir, 'runtime', 'index.cjs'), (`
+    fs.writeFileSync(
+      path.join(packDir, PACK_LAYOUT.contentDir, 'content.json'),
+      JSON.stringify({ version: 1, packId: SHIPPED_ID, entries: [] }),
+    );
+    fs.writeFileSync(
+      path.join(packDir, 'runtime', 'index.cjs'),
+      `
       let compiledDir = '';
       module.exports = {
         setCompiledDir(dir) { compiledDir = dir; },
@@ -124,8 +184,10 @@ describe('reloading a pack the app ships', () => {
           },
         },
       };
-    `) + `
-if (module.exports.registration) module.exports.registration.declarationRevision = '${_declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')))}';`);
+    `
+        + `
+if (module.exports.registration) module.exports.registration.declarationRevision = '${_declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')))}';`,
+    );
     sealPack(packDir);
     return packDir;
   }
@@ -139,8 +201,10 @@ if (module.exports.registration) module.exports.registration.declarationRevision
   }
 
   /** The pack as `applyPacks` takes it: a pack the app ships, with the policy its registration declares */
-  const contentTarget = (packId: string = SHIPPED_ID) =>
-    ({ manifest: { id: packId }, dir: path.join(_appDirOf(tmpDir), 'packs', SHIPPED_ID) });
+  const contentTarget = (packId: string = SHIPPED_ID) => ({
+    manifest: { id: packId },
+    dir: path.join(_appDirOf(tmpDir), 'packs', SHIPPED_ID),
+  });
 
   /** Records an applier reports for the next content instead of importing them (an invalid flow, say) */
   let recordsThatFail: string[] = [];
@@ -164,15 +228,22 @@ if (module.exports.registration) module.exports.registration.declarationRevision
     // AppState, where the boot apply records what it last applyed, starts empty
     resetTestData();
     // The appliers the built-in pack's registration carries
-    testPacks.appliers.set(SHIPPED_ID, [{
-      key: 'actions',
-      // An applier reports the records it couldn't write in its counts; it doesn't throw
-      apply: ({ compiledDir }) => {
-        if (applyFailure) throw applyFailure;
-        written.push(compiledDir);
-        return { created: 1, updated: 0, skipped: recordsThatFail.length, ...(recordsThatFail.length > 0 && { errors: recordsThatFail }) };
+    testPacks.appliers.set(SHIPPED_ID, [
+      {
+        key: 'actions',
+        // An applier reports the records it couldn't write in its counts; it doesn't throw
+        apply: ({ compiledDir }) => {
+          if (applyFailure) throw applyFailure;
+          written.push(compiledDir);
+          return {
+            created: 1,
+            updated: 0,
+            skipped: recordsThatFail.length,
+            ...(recordsThatFail.length > 0 && { errors: recordsThatFail }),
+          };
+        },
       },
-    }]);
+    ]);
   });
 
   it('points the rebuilt runtime at its compiled content, so onInit can read them', async () => {
@@ -196,7 +267,7 @@ if (module.exports.registration) module.exports.registration.declarationRevision
     const current = registry.getPackRuntime(SHIPPED_ID)!;
     expect(current.registrationId).not.toBe(previous.registrationId);
     expect(current.origin.buildRevision).toBe(previous.origin.buildRevision);
-    expect(getLoadedPackEntries(registry).find(pack => pack.id === SHIPPED_ID)?.registrationId).toBe(current.registrationId);
+    expect(getLoadedPackEntries(registry).find((pack) => pack.id === SHIPPED_ID)?.registrationId).toBe(current.registrationId);
     unregisterPack(SHIPPED_ID);
     expect(registry.getPackRuntime(SHIPPED_ID)).toBeNull();
   });
@@ -276,10 +347,12 @@ if (module.exports.registration) module.exports.registration.declarationRevision
     const dir = writeShipped();
     loadAppPacks(registry);
     const entry = path.join(dir, PACK_LAYOUT.runtimeEntry);
-    fs.writeFileSync(entry, fs.readFileSync(entry, 'utf-8').replace(
-      'module.exports.compiledDirAtInit = module.exports.getCompiledDir();',
-      "throw new Error('initialization failed');",
-    ));
+    fs.writeFileSync(
+      entry,
+      fs
+        .readFileSync(entry, 'utf-8')
+        .replace('module.exports.compiledDirAtInit = module.exports.getCompiledDir();', "throw new Error('initialization failed');"),
+    );
     sealPack(dir);
     bus.send.mockClear();
     await reloadPackById(registry, SHIPPED_ID, bus as never);
@@ -317,7 +390,11 @@ if (module.exports.registration) module.exports.registration.declarationRevision
   afterEach(() => {
     stopLogging?.();
     stopLogging = undefined;
-    try { unregisterPack(SHIPPED_ID); } catch { /* not registered */ }
+    try {
+      unregisterPack(SHIPPED_ID);
+    } catch {
+      /* not registered */
+    }
   });
 });
 
@@ -332,20 +409,39 @@ describe('reloading a pack', () => {
   it('retains incumbent generated handles and origin after a late candidate binding failure', async () => {
     const listeners = new Set<() => void>();
     const source: SettingsService = {
-      get: <T,>() => ({ retained: true }) as T,
-      set() {}, reset() {},
-      onChange(listener) { const notify = () => listener('written'); listeners.add(notify); return () => { listeners.delete(notify); }; },
+      get: <T>() => ({ retained: true }) as T,
+      set() {},
+      reset() {},
+      onChange(listener) {
+        const notify = () => listener('written');
+        listeners.add(notify);
+        return () => {
+          listeners.delete(notify);
+        };
+      },
     };
     const isolated = createNativePackTestRegistry({ settingsForPack: () => source });
     const generated = _createPackServices();
     const handle = generated.settingsHandle({ kind: 'app' });
-    const manifest = { id: PACK_ID, name: PACK_ID, version: '1.0.0', features: {
-      widget: { description: 'Reload authority fixture.', system: { entry: 'system.ts', events: { incoming: ['PING'] } } },
-    } };
+    const manifest = {
+      id: PACK_ID,
+      name: PACK_ID,
+      version: '1.0.0',
+      features: {
+        widget: { description: 'Reload authority fixture.', system: { entry: 'system.ts', events: { incoming: ['PING'] } } },
+      },
+    };
     const declarationRevision = _declarationRevision(manifest);
     const old = { ...running, declarationRevision, bindServices: generated.bindServices };
-    const origin = { eventContracts, manifest, id: PACK_ID, name: PACK_ID, version: '1.0.0', declarationRevision,
-      dir: path.join(resolveAppEnvironment().packsDir, PACK_ID) };
+    const origin = {
+      eventContracts,
+      manifest,
+      id: PACK_ID,
+      name: PACK_ID,
+      version: '1.0.0',
+      declarationRevision,
+      dir: path.join(resolveAppEnvironment().packsDir, PACK_ID),
+    };
     isolated.registerPack(old, origin);
     const acceptedOrigin = isolated.packOrigin(PACK_ID);
     const acceptedRuntime = isolated.getPackRuntime(PACK_ID);
@@ -361,7 +457,9 @@ describe('reloading a pack', () => {
       for (const notify of listeners) notify();
       expect(heard).toHaveBeenCalledOnce();
       expect(bus.send).not.toHaveBeenCalled();
-    } finally { isolated.unregisterPack(PACK_ID); }
+    } finally {
+      isolated.unregisterPack(PACK_ID);
+    }
     expect(listeners.size).toBe(0);
     expect(() => handle.get()).toThrow('revoked');
   });
@@ -380,7 +478,14 @@ describe('reloading a pack', () => {
 
   // Its origin too: without it the registry forgets where the pack came from, and a built-in's next reload can't find it
   it('restores the running registration, and where it came from, when the rebuilt one is refused', async () => {
-    const origin = { eventContracts, declarationRevision: 'fixture-revision', id: PACK_ID, name: PACK_ID, version: '1.0.0', dir: path.join(_appDirOf(tmpDir), 'packs', PACK_ID) };
+    const origin = {
+      eventContracts,
+      declarationRevision: 'fixture-revision',
+      id: PACK_ID,
+      name: PACK_ID,
+      version: '1.0.0',
+      dir: path.join(_appDirOf(tmpDir), 'packs', PACK_ID),
+    };
     unregisterPack(PACK_ID);
     registerPack(running, origin);
     const previous = registry.getPackRuntime(PACK_ID);
@@ -407,10 +512,13 @@ describe('reloading a pack', () => {
   // A first apply has no installed-packs row yet; execution failures must still create its error record.
   it("records a first-time pack's apply failure", async () => {
     resetTestData();
-    writeRebuild(runtime(`appliers: [{ key: 'custom', apply() { throw new Error('content apply failed'); } }],`),
-      { content: { sources: { custom: { applier: 'src/custom.ts' } } } });
-    fs.writeFileSync(path.join(_appDirOf(tmpDir), 'packs', PACK_ID, 'runtime', 'content', 'content.json'),
-      JSON.stringify({ version: 1, packId: PACK_ID, entries: [] }));
+    writeRebuild(runtime(`appliers: [{ key: 'custom', apply() { throw new Error('content apply failed'); } }],`), {
+      content: { sources: { custom: { applier: 'src/custom.ts' } } },
+    });
+    fs.writeFileSync(
+      path.join(_appDirOf(tmpDir), 'packs', PACK_ID, 'runtime', 'content', 'content.json'),
+      JSON.stringify({ version: 1, packId: PACK_ID, entries: [] }),
+    );
     sealPack(path.join(_appDirOf(tmpDir), 'packs', PACK_ID));
     await reloadPackById(registry, PACK_ID, bus as never);
 
@@ -444,7 +552,16 @@ describe('reloading a pack', () => {
     appState.update({ packVersions: { [PACK_ID]: '1.0.0' } });
     const ran: string[] = [];
     Object.assign(globalThis, { reloadPackRuns: ran });
-    writeRebuild(runtime(`migrations: { pack: ['1.0.0', '1.0.1'].map((target) => ({ target, description: target, up: () => globalThis.reloadPackRuns.push(target) })) },`), { migrations: { pack: { '1.0.0': { description: '1.0.0', up: 'migration.ts#first' }, '1.0.1': { description: '1.0.1', up: 'migration.ts#next' } } } });
+    writeRebuild(
+      runtime(
+        `migrations: { pack: ['1.0.0', '1.0.1'].map((target) => ({ target, description: target, up: () => globalThis.reloadPackRuns.push(target) })) },`,
+      ),
+      {
+        migrations: {
+          pack: { '1.0.0': { description: '1.0.0', up: 'migration.ts#first' }, '1.0.1': { description: '1.0.1', up: 'migration.ts#next' } },
+        },
+      },
+    );
 
     await reloadPackById(registry, PACK_ID, bus as never);
 

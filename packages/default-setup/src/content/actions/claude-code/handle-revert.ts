@@ -28,10 +28,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId, messageId } = params as {
     threadId: string;
     messageId: string;

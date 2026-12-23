@@ -30,12 +30,7 @@
           <button
             @click="removePath(index)"
             :disabled="disabled || isLoading"
-            :class="[
-              'p-1 rounded transition-colors',
-              disabled || isLoading
-                ? 'cursor-not-allowed opacity-50'
-                : 'hover:bg-neutral-600'
-            ]"
+            :class="['p-1 rounded transition-colors', disabled || isLoading ? 'cursor-not-allowed opacity-50' : 'hover:bg-neutral-600']"
             title="Remove"
           >
             <X class="w-4 h-4 text-neutral-400" />
@@ -52,7 +47,7 @@
             'px-4 py-2 rounded-lg border border-neutral-600 transition-colors text-sm flex items-center gap-2',
             disabled || isLoading
               ? 'bg-neutral-700/50 text-neutral-500 cursor-not-allowed opacity-50'
-              : 'bg-neutral-700 hover:bg-neutral-600 text-neutral-200'
+              : 'bg-neutral-700 hover:bg-neutral-600 text-neutral-200',
           ]"
         >
           <Loader2 v-if="isLoading" class="w-4 h-4 animate-spin" />
@@ -65,71 +60,64 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { FolderOpen, File, Folder, X, Check, Loader2 } from 'lucide-vue-next'
+import { ref, computed, watch } from 'vue';
+import { FolderOpen, File, Folder, X, Check, Loader2 } from 'lucide-vue-next';
+import type { BlockResponse } from '#features/threads/be/types.ts';
 
 interface Props {
-  fileType?: 'file' | 'directory' | 'both'
-  allowMultiple?: boolean
-  modelValue?: string | string[]
-  disabled?: boolean
-  response?: any
-  displayText?: string
+  fileType?: 'file' | 'directory' | 'both';
+  allowMultiple?: boolean;
+  modelValue?: string | string[];
+  disabled?: boolean;
+  response?: BlockResponse | null;
+  displayText?: string;
 }
 
 interface Emits {
-  (e: 'update:modelValue', value: string | string[]): void
-  (e: 'submit', value: string | string[]): void
-  (e: 'cancel'): void
+  (e: 'update:modelValue', value: string | string[]): void;
+  (e: 'submit', value: string | string[]): void;
+  (e: 'cancel'): void;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   fileType: 'both',
   allowMultiple: false,
-  disabled: false
-})
+  disabled: false,
+});
 
-const emit = defineEmits<Emits>()
+const emit = defineEmits<Emits>();
 
 // Internal loading state
-const isLoading = ref(false)
+const isLoading = ref(false);
 
 // Response display handling — supports both string and { path, toggles } shapes
 const fileList = computed(() => {
-  const r = props.response
-  if (!r) return []
-  if (typeof r === 'string') return [r]
-  if (Array.isArray(r)) return r
-  if (r.path) return Array.isArray(r.path) ? r.path : [r.path]
-  return []
-})
+  const r = props.response;
+  if (!r) return [];
+  if (typeof r === 'string') return [r];
+  if (Array.isArray(r)) return r;
+  if (!('path' in r)) return [];
+  return Array.isArray(r.path) ? r.path : [r.path];
+});
 
 // Initialize from modelValue
-const selectedPaths = ref<string[]>(
-  props.modelValue
-    ? (Array.isArray(props.modelValue) ? props.modelValue : [props.modelValue])
-    : []
-)
+const selectedPaths = ref<string[]>(props.modelValue ? (Array.isArray(props.modelValue) ? props.modelValue : [props.modelValue]) : []);
 
 // Computed current value (single string or array based on allowMultiple)
 const currentValue = computed(() => {
-  return props.allowMultiple
-    ? selectedPaths.value
-    : selectedPaths.value[0] || ''
-})
+  return props.allowMultiple ? selectedPaths.value : selectedPaths.value[0] || '';
+});
 
 const browseButtonText = computed(() => {
-  const typeText = props.fileType === 'file' ? 'File' :
-                  props.fileType === 'directory' ? 'Directory' :
-                  'File/Directory';
+  const typeText = props.fileType === 'file' ? 'File' : props.fileType === 'directory' ? 'Directory' : 'File/Directory';
   return `Browse ${typeText}${props.allowMultiple ? 's' : ''}`;
-})
+});
 
 const getFileIcon = (path: string) => {
   // Simple heuristic: if path has an extension, it's likely a file
   const hasExtension = /\.[^/.]+$/.test(path);
   return hasExtension ? File : Folder;
-}
+};
 
 const openFileDialog = async () => {
   if (props.disabled || isLoading.value) return;
@@ -138,7 +126,7 @@ const openFileDialog = async () => {
     // Use native Electron dialog for file/directory selection
     const result = await window.electronAPI?.fileUtils.selectPath({
       type: props.fileType || 'file',
-      allowMultiple: props.allowMultiple
+      allowMultiple: props.allowMultiple,
     });
 
     if (!result) return; // User cancelled
@@ -163,21 +151,24 @@ const openFileDialog = async () => {
   } catch (error) {
     console.error('Error opening file dialog:', error);
   }
-}
+};
 
 const removePath = (index: number) => {
   selectedPaths.value.splice(index, 1);
   emitUpdate();
-}
+};
 
 // Clear loading state when disabled (backend responded)
-watch(() => props.disabled, (newDisabled) => {
-  if (newDisabled) {
-    isLoading.value = false;
-  }
-})
+watch(
+  () => props.disabled,
+  (newDisabled) => {
+    if (newDisabled) {
+      isLoading.value = false;
+    }
+  },
+);
 
 const emitUpdate = () => {
   emit('update:modelValue', currentValue.value);
-}
+};
 </script>

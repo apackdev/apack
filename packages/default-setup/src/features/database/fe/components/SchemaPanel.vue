@@ -25,14 +25,10 @@
         </div>
       </div>
     </div>
-    
+
     <!-- Schema Tree -->
     <div class="flex-1 p-2 overflow-y-auto">
-      <div
-        v-for="category in filteredCategories"
-        :key="category.id"
-        class="mb-2"
-      >
+      <div v-for="category in filteredCategories" :key="category.id" class="mb-2">
         <!-- Category header -->
         <button
           type="button"
@@ -44,16 +40,10 @@
             v-if="category.children.length > 0"
             :class="[
               'w-4 h-4 mr-2 transition-transform duration-200 text-neutral-400 group-hover:text-neutral-300',
-              expandedItems.includes(category.id) && 'rotate-90'
+              expandedItems.includes(category.id) && 'rotate-90',
             ]"
           />
-          <component
-            :is="getCategoryIcon(category.id)"
-            :class="[
-              'w-4 h-4 mr-2.5',
-              getCategoryColor(category.id)
-            ]"
-          />
+          <component :is="getCategoryIcon(category.id)" :class="['w-4 h-4 mr-2.5', getCategoryColor(category.id)]" />
           <span class="flex-1 text-sm font-medium text-neutral-300">
             {{ category.label }}
           </span>
@@ -61,7 +51,7 @@
             {{ category.children.length }}
           </span>
         </button>
-        
+
         <!-- Category items -->
         <Transition
           enter-active-class="transition-all duration-200 ease-out"
@@ -71,10 +61,7 @@
           leave-from-class="translate-y-0 opacity-100"
           leave-to-class="-translate-y-1 opacity-0"
         >
-          <div
-            v-if="expandedItems.includes(category.id) && category.children.length > 0"
-            class="ml-3 mt-1 space-y-0.5"
-          >
+          <div v-if="expandedItems.includes(category.id) && category.children.length > 0" class="ml-3 mt-1 space-y-0.5">
             <button
               v-for="child in category.children"
               :key="child.id"
@@ -82,9 +69,9 @@
               :aria-current="selectedItemId === child.id ? 'true' : undefined"
               :class="[
                 'group flex items-center w-full py-1.5 px-3 rounded-lg text-left cursor-pointer text-sm transition-all duration-150',
-                selectedItemId === child.id 
-                  ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300' 
-                  : 'hover:bg-neutral-700/50 text-neutral-400 dark:text-neutral-400'
+                selectedItemId === child.id
+                  ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+                  : 'hover:bg-neutral-700/50 text-neutral-400 dark:text-neutral-400',
               ]"
               @click="selectItem(child)"
               :title="child.description || child.label"
@@ -93,38 +80,28 @@
                 :is="getItemIcon(category.id)"
                 :class="[
                   'w-3 h-3 mr-2.5 transition-colors',
-                  selectedItemId === child.id 
-                    ? 'text-blue-500 dark:text-blue-400' 
-                    : 'text-neutral-400 dark:text-neutral-500 group-hover:group-hover:text-neutral-400'
+                  selectedItemId === child.id
+                    ? 'text-blue-500 dark:text-blue-400'
+                    : 'text-neutral-400 dark:text-neutral-500 group-hover:group-hover:text-neutral-400',
                 ]"
               />
               <span class="flex-1 truncate">{{ child.label }}</span>
-              <ChevronRight 
-                :class="[
-                  'w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity',
-                  selectedItemId === child.id && 'opacity-100'
-                ]" 
+              <ChevronRight
+                :class="['w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity', selectedItemId === child.id && 'opacity-100']"
               />
             </button>
           </div>
         </Transition>
       </div>
-      
+
       <!-- Empty state -->
       <div v-if="filteredCategories.length === 0" class="flex flex-col items-center justify-center py-8 text-center">
         <Search class="w-12 h-12 mb-3 text-neutral-300 dark:text-neutral-400" />
-        <p class="text-sm text-neutral-400">
-          No results found for "{{ searchQuery }}"
-        </p>
-        <button
-          @click="searchQuery = ''"
-          class="mt-2 text-xs text-blue-600 dark:text-blue-400 hover:underline"
-        >
-          Clear search
-        </button>
+        <p class="text-sm text-neutral-400"> No results found for "{{ searchQuery }}" </p>
+        <button @click="searchQuery = ''" class="mt-2 text-xs text-blue-600 dark:text-blue-400 hover:underline"> Clear search </button>
       </div>
     </div>
-    
+
     <!-- Footer Actions -->
     <div class="p-1 border-t border-neutral-800">
       <button
@@ -140,17 +117,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { 
-  ChevronRight, 
-  Database, 
-  Tag, 
-  Link, 
-  Box, 
-  Hash, 
-  Network, 
-  Search, 
-  X,
-  FoldVertical,} from 'lucide-vue-next';
+import { ChevronRight, Database, Tag, Link, Box, Hash, Network, Search, X, FoldVertical } from 'lucide-vue-next';
 import { useState } from '#generated/state-fe.ts';
 
 const { state: database, send } = useState('database');
@@ -177,48 +144,47 @@ const treeCategories = computed<TreeCategory[]>(() => [
   {
     id: 'entities',
     label: 'Entities',
-    children: database.value.data.schema.entities.map(entity => ({
+    children: database.value.data.schema.entities.map((entity) => ({
       id: `entity:${entity.type}`,
       label: entity.type,
       type: 'entity' as const,
-      value: entity.type
-    }))
+      value: entity.type,
+    })),
   },
   {
     id: 'attributes',
     label: 'Attributes',
-    children: database.value.data.schema.attributes.map(attr => ({
+    children: database.value.data.schema.attributes.map((attr) => ({
       id: `attribute:${attr.kind}`,
       label: attr.kind,
       type: 'attribute' as const,
-      value: attr.kind
-    }))
+      value: attr.kind,
+    })),
   },
   {
     id: 'relations',
     label: 'Relations',
-    children: database.value.data.schema.relations.map(rel => ({
+    children: database.value.data.schema.relations.map((rel) => ({
       id: `relation:${rel.kind}`,
       label: rel.kind,
       type: 'relation' as const,
-      value: rel.kind
-    }))
-  }
+      value: rel.kind,
+    })),
+  },
 ]);
 
 const filteredCategories = computed(() => {
   if (!searchQuery.value) return treeCategories.value;
-  
+
   const query = searchQuery.value.toLowerCase();
   return treeCategories.value
-    .map(category => ({
+    .map((category) => ({
       ...category,
-      children: category.children.filter(child => 
-        child.label.toLowerCase().includes(query) ||
-        (child.description && child.description.toLowerCase().includes(query))
-      )
+      children: category.children.filter(
+        (child) => child.label.toLowerCase().includes(query) || (child.description && child.description.toLowerCase().includes(query)),
+      ),
     }))
-    .filter(category => category.children.length > 0);
+    .filter((category) => category.children.length > 0);
 });
 
 function toggleExpanded(id: string) {
@@ -275,12 +241,11 @@ function getItemIcon(categoryId: string) {
 
 function selectItem(item: TreeItem) {
   selectedItemId.value = item.id;
-  
+
   send({
     type: 'SCHEMA.SELECT',
     itemType: item.type,
-    value: item.value
+    value: item.value,
   });
 }
-
-</script> 
+</script>

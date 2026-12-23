@@ -18,16 +18,12 @@ type FlowCompletionContext = {
 };
 
 export function isPersistentTriggerFlow(triggerNodes: TriggerDescriptor[]): boolean {
-  return triggerNodes.some(node => {
+  return triggerNodes.some((node) => {
     const triggerFacet = stepRegistry.getTrigger(node.triggerType);
     return triggerFacet?.persistent === true;
   });
 }
 
-export function shouldCompleteFlow({
-  final,
-  allTracksDrained,
-  hasPersistentTriggers,
-}: FlowCompletionContext): boolean {
+export function shouldCompleteFlow({ final, allTracksDrained, hasPersistentTriggers }: FlowCompletionContext): boolean {
   return final || (!hasPersistentTriggers && allTracksDrained);
 }

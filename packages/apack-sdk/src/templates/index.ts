@@ -15,19 +15,11 @@ export interface TemplateResolver {
  * The function body receives `params` and an optional `resolve` function
  * for nested template lookups.
  */
-export function executeTemplate(
-  fnBody: string,
-  params: Record<string, unknown>,
-  resolver?: TemplateResolver
-): string {
+export function executeTemplate(fnBody: string, params: Record<string, unknown>, resolver?: TemplateResolver): string {
   try {
-    const wrappedFunction = resolver
-      ? new Function('params', 'usePrompt', fnBody)
-      : new Function('params', fnBody);
+    const wrappedFunction = resolver ? new Function('params', 'usePrompt', fnBody) : new Function('params', fnBody);
 
-    const result = resolver
-      ? wrappedFunction(params, resolver.resolve.bind(resolver))
-      : wrappedFunction(params);
+    const result = resolver ? wrappedFunction(params, resolver.resolve.bind(resolver)) : wrappedFunction(params);
 
     if (typeof result !== 'string') {
       throw new Error('Template function must return a string');
@@ -54,7 +46,9 @@ export function createTemplateResolver(
     resolve(name: string, params: Record<string, unknown>): string | undefined {
       if (currentDepth >= maxDepth) {
         logger.error('Maximum template resolution depth exceeded', {
-          name, currentDepth, maxDepth,
+          name,
+          currentDepth,
+          maxDepth,
         });
         throw new Error(`Maximum template resolution depth (${maxDepth}) exceeded. Possible circular reference detected.`);
       }

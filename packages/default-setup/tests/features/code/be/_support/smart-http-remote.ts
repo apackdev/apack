@@ -81,7 +81,10 @@ export async function startSmartHttpRemote({ tokens, repository = 'repo' }: { to
     directory,
     signIns,
     close: async () => {
-      await new Promise<void>((resolve, reject) => { server.closeAllConnections(); server.close((error) => error ? reject(error) : resolve()); });
+      await new Promise<void>((resolve, reject) => {
+        server.closeAllConnections();
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
       fs.rmSync(root, { recursive: true, force: true });
     },
   };

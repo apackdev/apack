@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COMMANDS, runCommand } from '../../src/command-tree';
 
-afterEach(() => { vi.restoreAllMocks(); });
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('explicit app and pack command routing', () => {
   it('advertises export in pack help without loading its handler', async () => {
@@ -26,7 +28,7 @@ describe('explicit app and pack command routing', () => {
     await expect(runCommand(['pack', 'archive'])).rejects.toThrow('Unknown command: apack pack archive.');
   });
 
-  it.each(['dev', 'drive', 'test', 'build', 'init', 'clean'])('rejects removed root %s', async name => {
+  it.each(['dev', 'drive', 'test', 'build', 'init', 'clean'])('rejects removed root %s', async (name) => {
     await expect(runCommand([name])).rejects.toThrow('Unknown command');
   });
 
@@ -41,12 +43,18 @@ describe('explicit app and pack command routing', () => {
     expect(pack).toHaveBeenCalledWith([]);
   });
 
-  it.each(['init-tests', 'build', 'facade-report', 'init', 'replace', 'restore'])('does not execute %s when --help is requested', async name => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    const scaffold = vi.spyOn((COMMANDS.pack.children as Record<string, { load: () => Promise<(args: string[]) => Promise<void>> }>)[name]!, 'load');
-    await runCommand(['pack', name, '--help']);
-    expect(scaffold).not.toHaveBeenCalled();
-  });
+  it.each(['init-tests', 'build', 'facade-report', 'init', 'replace', 'restore'])(
+    'does not execute %s when --help is requested',
+    async (name) => {
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+      const scaffold = vi.spyOn(
+        (COMMANDS.pack.children as Record<string, { load: () => Promise<(args: string[]) => Promise<void>> }>)[name]!,
+        'load',
+      );
+      await runCommand(['pack', name, '--help']);
+      expect(scaffold).not.toHaveBeenCalled();
+    },
+  );
 
   it('says what each option of pack build does, and leaves none out', async () => {
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});

@@ -14,12 +14,7 @@ import { connectToolClient, inspectApiRuntime, readApiRuntime } from '@apackdev/
 import { runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 import type { Message } from '@apackdev/sdk/events';
 import { bindHost } from '@apackdev/sdk/runtime';
-import {
-  createLifecycleBridge,
-  type LifecycleProcess,
-  type UtilityMessagePort,
-  type UtilityParentPort,
-} from '../../src/boot/lifecycle.ts';
+import { createLifecycleBridge, type LifecycleProcess, type UtilityMessagePort, type UtilityParentPort } from '../../src/boot/lifecycle.ts';
 import type { HostControlServerDeps } from '../../src/transport/control-rpc.ts';
 import { RootEventEmitter } from '../../src/transport/emitter.ts';
 import {
@@ -59,7 +54,9 @@ function createMessagePortPair(): [UtilityMessagePort, UtilityMessagePort] {
   let closedB = false;
 
   const portA: UtilityMessagePort = {
-    on(event, listener) { emitterA.on(event, listener); },
+    on(event, listener) {
+      emitterA.on(event, listener);
+    },
     postMessage(data) {
       if (closedA || closedB) return;
       queueMicrotask(() => {
@@ -75,7 +72,9 @@ function createMessagePortPair(): [UtilityMessagePort, UtilityMessagePort] {
   };
 
   const portB: UtilityMessagePort = {
-    on(event, listener) { emitterB.on(event, listener); },
+    on(event, listener) {
+      emitterB.on(event, listener);
+    },
     postMessage(data) {
       if (closedA || closedB) return;
       queueMicrotask(() => {
@@ -97,11 +96,15 @@ function createFakeLifecycle() {
   const procEmitter = new EventEmitter();
   const portEmitter = new EventEmitter();
   const parentPort: UtilityParentPort = {
-    on(event, listener) { portEmitter.on(event, listener); },
+    on(event, listener) {
+      portEmitter.on(event, listener);
+    },
     postMessage() {},
   };
   const proc: LifecycleProcess = {
-    on(event, listener) { procEmitter.on(event, listener); },
+    on(event, listener) {
+      procEmitter.on(event, listener);
+    },
     parentPort,
   };
   const bridge = createLifecycleBridge(proc);
@@ -172,7 +175,9 @@ function createHarnessDeps(options: { enableDev?: boolean } = {}) {
       }),
       onCatalogChanged: (listener) => {
         catalogListeners.add(listener);
-        return () => { catalogListeners.delete(listener); };
+        return () => {
+          catalogListeners.delete(listener);
+        };
       },
       loaded: () => [
         {
@@ -218,7 +223,9 @@ function createHarnessDeps(options: { enableDev?: boolean } = {}) {
     mutations,
     reloads,
     installs,
-    setBusyPack: (packId: string | undefined) => { busyPackId = packId; },
+    setBusyPack: (packId: string | undefined) => {
+      busyPackId = packId;
+    },
     emitCatalogChange,
   };
 }
@@ -239,14 +246,16 @@ describe('startHostTransport end-to-end wiring', () => {
       const { bridge } = createFakeLifecycle();
       const harness = createHarnessDeps({ enableDev: false });
 
-      const transport = trackTransport(await startHostTransport({
-        appDir,
-        appEnv,
-        env: {},
-        token: 'unused-prod-token',
-        lifecycle: bridge,
-        createControlDeps: harness.factory,
-      }));
+      const transport = trackTransport(
+        await startHostTransport({
+          appDir,
+          appEnv,
+          env: {},
+          token: 'unused-prod-token',
+          lifecycle: bridge,
+          createControlDeps: harness.factory,
+        }),
+      );
 
       expect(transport.socket).toBeUndefined();
       expect(transport.runtimeFile).toBe(runtimeFilePath(appDir));
@@ -269,15 +278,17 @@ describe('startHostTransport end-to-end wiring', () => {
     const { bridge } = createFakeLifecycle();
     const harness = createHarnessDeps({ enableDev: true });
 
-    const transport = trackTransport(await startHostTransport({
-      appDir,
-      appEnv: 'development',
-      env: {},
-      tmpDir: shortTmp,
-      token: 'dev-secret-token',
-      lifecycle: bridge,
-      createControlDeps: harness.factory,
-    }));
+    const transport = trackTransport(
+      await startHostTransport({
+        appDir,
+        appEnv: 'development',
+        env: {},
+        tmpDir: shortTmp,
+        token: 'dev-secret-token',
+        lifecycle: bridge,
+        createControlDeps: harness.factory,
+      }),
+    );
 
     expect(transport.socket).toBeTruthy();
     expect(readApiRuntime(appDir)).toEqual({
@@ -300,7 +311,9 @@ describe('startHostTransport end-to-end wiring', () => {
       // packs.catalog subscription: initial snapshot + live FIFO updates
       const frames: PackCatalogFrame[] = [];
       let resolveLatest!: () => void;
-      const gotLatest = new Promise<void>((resolve) => { resolveLatest = resolve; });
+      const gotLatest = new Promise<void>((resolve) => {
+        resolveLatest = resolve;
+      });
       const sub = client.control.subscribe('packs.catalog', undefined, {
         onData: (frame) => {
           frames.push(frame);
@@ -347,10 +360,12 @@ describe('startHostTransport end-to-end wiring', () => {
       });
       expect(harness.mutations).toHaveLength(1);
       await client.control.call('settings.close', { credential: cred1 });
-      await expect(client.control.call('settings.mutate', {
-        credential: cred1,
-        event: { type: 'UPDATE_SETTINGS' },
-      })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      await expect(
+        client.control.call('settings.mutate', {
+          credential: cred1,
+          event: { type: 'UPDATE_SETTINGS' },
+        }),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
       const { credential: leakedCred } = await client.control.call('settings.openHost');
       expect(harness.leases.has(leakedCred)).toBe(true);
@@ -380,15 +395,17 @@ describe('startHostTransport end-to-end wiring', () => {
     const harness = createHarnessDeps({ enableDev: false });
     const goneWindows: number[] = [];
 
-    const transport = trackTransport(await startHostTransport({
-      appDir,
-      appEnv: 'production',
-      env: {},
-      token: 'tok',
-      lifecycle: bridge,
-      createControlDeps: harness.factory,
-      onWindowGone: (windowId) => goneWindows.push(windowId),
-    }));
+    const transport = trackTransport(
+      await startHostTransport({
+        appDir,
+        appEnv: 'production',
+        env: {},
+        token: 'tok',
+        lifecycle: bridge,
+        createControlDeps: harness.factory,
+        onWindowGone: (windowId) => goneWindows.push(windowId),
+      }),
+    );
 
     const [serverPort, rendererPort] = createMessagePortPair();
     portEmitter.emit('message', {
@@ -425,14 +442,16 @@ describe('startHostTransport end-to-end wiring', () => {
     const { bridge, portEmitter } = createFakeLifecycle();
     const harness = createHarnessDeps({ enableDev: false });
 
-    const transport = trackTransport(await startHostTransport({
-      appDir,
-      appEnv: 'production',
-      env: {},
-      token: 'tok',
-      lifecycle: bridge,
-      createControlDeps: harness.factory,
-    }));
+    const transport = trackTransport(
+      await startHostTransport({
+        appDir,
+        appEnv: 'production',
+        env: {},
+        token: 'tok',
+        lifecycle: bridge,
+        createControlDeps: harness.factory,
+      }),
+    );
 
     const [serverPort1, rendererPort1] = createMessagePortPair();
     portEmitter.emit('message', {
@@ -473,14 +492,16 @@ describe('startHostTransport end-to-end wiring', () => {
     const { bridge, portEmitter } = createFakeLifecycle();
     const harness = createHarnessDeps({ enableDev: false });
 
-    const transport = trackTransport(await startHostTransport({
-      appDir,
-      appEnv: 'production',
-      env: {},
-      token: 'tok',
-      lifecycle: bridge,
-      createControlDeps: harness.factory,
-    }));
+    const transport = trackTransport(
+      await startHostTransport({
+        appDir,
+        appEnv: 'production',
+        env: {},
+        token: 'tok',
+        lifecycle: bridge,
+        createControlDeps: harness.factory,
+      }),
+    );
 
     const [serverPort1, rendererPort1] = createMessagePortPair();
     portEmitter.emit('message', {
@@ -527,12 +548,8 @@ describe('startHostTransport end-to-end wiring', () => {
 
     const claims = createParticipantClaims();
     const packs = {
-      getEventValidationMap: () => new Map([
-        [HOST.settings, new Set(['GET_SETTINGS', 'UPDATE_SETTINGS', 'RESET_SETTINGS', 'RESET_APP'])],
-      ]),
-      getSurfaceEventValidationMap: () => new Map([
-        [HOST.settings, new Set(['SETTINGS_LOADED'])],
-      ]),
+      getEventValidationMap: () => new Map([[HOST.settings, new Set(['GET_SETTINGS', 'UPDATE_SETTINGS', 'RESET_SETTINGS', 'RESET_APP'])]]),
+      getSurfaceEventValidationMap: () => new Map([[HOST.settings, new Set(['SETTINGS_LOADED'])]]),
       askKinds: () => undefined,
     };
     const fakeService = {
@@ -547,41 +564,49 @@ describe('startHostTransport end-to-end wiring', () => {
     const harness = createHarnessDeps({ enableDev: false });
     const liveSettings = createRuntimeSettingsControlDeps({ packs, claims, access });
 
-    trackTransport(await startHostTransport({
-      appDir,
-      appEnv: 'development',
-      env: {},
-      tmpDir: shortTmp,
-      token: 'settings-token',
-      lifecycle: bridge,
-      createControlDeps: (connectionId) => ({
-        ...harness.factory(connectionId),
-        settings: liveSettings,
+    trackTransport(
+      await startHostTransport({
+        appDir,
+        appEnv: 'development',
+        env: {},
+        tmpDir: shortTmp,
+        token: 'settings-token',
+        lifecycle: bridge,
+        createControlDeps: (connectionId) => ({
+          ...harness.factory(connectionId),
+          settings: liveSettings,
+        }),
       }),
-    }));
+    );
 
     await using client = await connectToolClient({ appDir });
     const { credential } = await client.control.call('settings.openHost');
 
     // Allowlist rejection (GET_SETTINGS is not in SETTINGS_MUTATIONS)
-    await expect(client.control.call('settings.mutate', {
-      credential,
-      event: { type: 'GET_SETTINGS' },
-    })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(
+      client.control.call('settings.mutate', {
+        credential,
+        event: { type: 'GET_SETTINGS' },
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 
     // Invalid meta.sender rejection
-    await expect(client.control.call('settings.mutate', {
-      credential,
-      event: { type: 'UPDATE_SETTINGS', target: { kind: 'app' }, path: ['personal', 'name'], value: 'Ada' },
-      sender: 'no-pack/ghost',
-    })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(
+      client.control.call('settings.mutate', {
+        credential,
+        event: { type: 'UPDATE_SETTINGS', target: { kind: 'app' }, path: ['personal', 'name'], value: 'Ada' },
+        sender: 'no-pack/ghost',
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 
     // Invalid credential refusal
-    await expect(client.control.call('settings.mutate', {
-      credential: 'forged-credential',
-      event: { type: 'UPDATE_SETTINGS', target: { kind: 'app' }, path: ['personal', 'name'], value: 'Ada' },
-      sender: HOST.settings,
-    })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(
+      client.control.call('settings.mutate', {
+        credential: 'forged-credential',
+        event: { type: 'UPDATE_SETTINGS', target: { kind: 'app' }, path: ['personal', 'name'], value: 'Ada' },
+        sender: HOST.settings,
+      }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
     // Valid mutation binds settings request authority onto the delivered event and routes to HOST.settings
     await client.control.call('settings.mutate', {
@@ -609,15 +634,17 @@ describe('startHostTransport end-to-end wiring', () => {
     const { bridge } = createFakeLifecycle();
     const harness = createHarnessDeps({ enableDev: false });
 
-    const transport = trackTransport(await startHostTransport({
-      appDir,
-      appEnv: 'production',
-      env: { APACK_TOOL_SOCKET: '1' },
-      tmpDir: shortTmp,
-      token: 'optin-token',
-      lifecycle: bridge,
-      createControlDeps: harness.factory,
-    }));
+    const transport = trackTransport(
+      await startHostTransport({
+        appDir,
+        appEnv: 'production',
+        env: { APACK_TOOL_SOCKET: '1' },
+        tmpDir: shortTmp,
+        token: 'optin-token',
+        lifecycle: bridge,
+        createControlDeps: harness.factory,
+      }),
+    );
 
     expect(transport.socket).toBeTruthy();
     expect(readApiRuntime(appDir)).toEqual({
@@ -643,9 +670,10 @@ describe('startHostTransport end-to-end wiring', () => {
     const harness = createHarnessDeps({ enableDev: false });
 
     const asked: Array<{ to: string; name: string; args: unknown; client?: string }> = [];
-    let nextOutcome:
-      | { ok: true; value: unknown }
-      | { ok: false; failure: { kind: string; message: string } } = { ok: true, value: { ok: true } };
+    let nextOutcome: { ok: true; value: unknown } | { ok: false; failure: { kind: string; message: string } } = {
+      ok: true,
+      value: { ok: true },
+    };
 
     const fakeBus = {
       ask(opts: {
@@ -661,18 +689,20 @@ describe('startHostTransport end-to-end wiring', () => {
       },
     };
 
-    trackTransport(await startHostTransport({
-      appDir,
-      appEnv: 'development',
-      env: {},
-      tmpDir: shortTmp,
-      token: 'dev-packs-token',
-      lifecycle: bridge,
-      createControlDeps: (connectionId) => ({
-        ...harness.factory(connectionId),
-        dev: createRuntimeDevControlDeps({ bus: fakeBus as never, connectionId }),
+    trackTransport(
+      await startHostTransport({
+        appDir,
+        appEnv: 'development',
+        env: {},
+        tmpDir: shortTmp,
+        token: 'dev-packs-token',
+        lifecycle: bridge,
+        createControlDeps: (connectionId) => ({
+          ...harness.factory(connectionId),
+          dev: createRuntimeDevControlDeps({ bus: fakeBus as never, connectionId }),
+        }),
       }),
-    }));
+    );
 
     await using client = await connectToolClient({ appDir });
 
@@ -732,30 +762,36 @@ describe('startHostTransport end-to-end wiring', () => {
 
     const packs = createPackRegistry({ nativeDeclarations: [hostDeclaration] });
     const packsDef = createPacksSystem(packs);
-    packs.registerPack(hostRegistration({
-      packs: { machine: packsDef, receives: packsEvents },
-    }));
+    packs.registerPack(
+      hostRegistration({
+        packs: { machine: packsDef, receives: packsEvents },
+      }),
+    );
     const bus = createBus({
       registry: packs,
       listen: () => () => {},
       onOutgoing: () => {},
-      onDefect: (defect) => { throw new Error(`Unexpected state defect: ${defect.message}`); },
+      onDefect: (defect) => {
+        throw new Error(`Unexpected state defect: ${defect.message}`);
+      },
     });
 
     try {
       bus.start();
-      trackTransport(await startHostTransport({
-        appDir,
-        appEnv: 'development',
-        env: {},
-        tmpDir: shortTmp,
-        token: 'real-dev-token',
-        lifecycle: bridge,
-        createControlDeps: (connectionId) => ({
-          ...harness.factory(connectionId),
-          dev: createRuntimeDevControlDeps({ bus, connectionId }),
+      trackTransport(
+        await startHostTransport({
+          appDir,
+          appEnv: 'development',
+          env: {},
+          tmpDir: shortTmp,
+          token: 'real-dev-token',
+          lifecycle: bridge,
+          createControlDeps: (connectionId) => ({
+            ...harness.factory(connectionId),
+            dev: createRuntimeDevControlDeps({ bus, connectionId }),
+          }),
         }),
-      }));
+      );
 
       await using client = await connectToolClient({ appDir });
 

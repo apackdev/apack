@@ -1,4 +1,10 @@
-import type { StepCompileResult, StepValidationError, StepValidationContext, StepCompileContext, StepDecompileContext } from '@apackdev/sdk/steps';
+import type {
+  StepCompileResult,
+  StepValidationError,
+  StepValidationContext,
+  StepCompileContext,
+  StepDecompileContext,
+} from '@apackdev/sdk/steps';
 import { EARS } from '@apackdev/sdk';
 import { isModelId } from '@apackdev/sdk/models';
 
@@ -30,7 +36,10 @@ export function validate(s: Record<string, unknown>, path: string, _ctx: StepVal
     errors.push({ path: `${path}.as`, message: `"as" must be a non-empty string other than "query", got ${JSON.stringify(s.as)}` });
   }
   if (s.model !== undefined && (typeof s.model !== 'string' || !isModelId(s.model))) {
-    errors.push({ path: `${path}.model`, message: `"model" must be a provider:model id (e.g. "anthropic:claude-opus-5"), got ${JSON.stringify(s.model)}` });
+    errors.push({
+      path: `${path}.model`,
+      message: `"model" must be a provider:model id (e.g. "anthropic:claude-opus-5"), got ${JSON.stringify(s.model)}`,
+    });
   }
   return errors;
 }

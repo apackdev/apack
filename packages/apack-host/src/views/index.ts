@@ -91,7 +91,10 @@ export function createViewHost({ ears, packs, observe }: ViewHostOptions): ViewH
     const declared = registration.features?.[shared.featureId]?.views;
     if (!declared) return `No view "${view}" at "${ref}": the feature declares no views (apack.json features.${shared.featureId}.views)`;
     const read = Object.prototype.hasOwnProperty.call(declared, view) ? declared[view] : undefined;
-    if (typeof read !== 'function') return `No view "${view}" at "${ref}": its views are ${Object.keys(declared).map(name => `"${name}"`).join(', ')}`;
+    if (typeof read !== 'function')
+      return `No view "${view}" at "${ref}": its views are ${Object.keys(declared)
+        .map((name) => `"${name}"`)
+        .join(', ')}`;
     return read;
   };
 
@@ -107,7 +110,9 @@ export function createViewHost({ ears, packs, observe }: ViewHostOptions): ViewH
           deliver(shared, { ok: false, error: read, commit: ears().lastCommit() });
         }
       });
-      shared.stop = () => { stopped = true; };
+      shared.stop = () => {
+        stopped = true;
+      };
       shared.caughtUp = (then) => {
         if (stopped || delivered) then();
         else queueMicrotask(then);
@@ -122,10 +127,14 @@ export function createViewHost({ ears, packs, observe }: ViewHostOptions): ViewH
     const deliverRead = observation
       ? (update: ViewUpdate) => observation.deliver(update.commit, () => deliver(shared, update))
       : (update: ViewUpdate) => deliver(shared, update);
-    const watching = ears().watch(runRead, {
-      next: (value, commit) => deliverRead({ ok: true, value, commit }),
-      error: (error, commit) => deliverRead({ ok: false, error: errorMessage(error), commit }),
-    }, { label: `${shared.request.ref} · ${shared.request.view}`, recordCauses: observation?.recordCauses });
+    const watching = ears().watch(
+      runRead,
+      {
+        next: (value, commit) => deliverRead({ ok: true, value, commit }),
+        error: (error, commit) => deliverRead({ ok: false, error: errorMessage(error), commit }),
+      },
+      { label: `${shared.request.ref} · ${shared.request.view}`, recordCauses: observation?.recordCauses },
+    );
     shared.stop = () => watching.stop();
     shared.caughtUp = (then, soon) => {
       void watching.caughtUp({ soon }).then(then, then);
@@ -162,7 +171,11 @@ export function createViewHost({ ears, packs, observe }: ViewHostOptions): ViewH
           const unaddressable = shared;
           queueMicrotask(() => {
             delivered = true;
-            deliver(unaddressable, { ok: false, error: `"${request.ref}" doesn't name a feature: a view is asked for at "<packId>/<featureId>"`, commit: ears().lastCommit() });
+            deliver(unaddressable, {
+              ok: false,
+              error: `"${request.ref}" doesn't name a feature: a view is asked for at "<packId>/<featureId>"`,
+              commit: ears().lastCommit(),
+            });
           });
           shared.caughtUp = (then) => {
             if (delivered) then();

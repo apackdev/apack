@@ -6,11 +6,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing/waiting';
 import { createFileWatches, createInputSubscriptions, type InputSubscription } from '../../src/build/input-subscriptions.ts';
 
-const opened = vi.hoisted(() => [] as Array<{ directory: string; deliver: (event: string, file: string) => void; watcher: EventEmitter & { close: ReturnType<typeof vi.fn> } }>);
-vi.mock('node:fs', async importOriginal => {
+const opened = vi.hoisted(
+  () =>
+    [] as Array<{
+      directory: string;
+      deliver: (event: string, file: string) => void;
+      watcher: EventEmitter & { close: ReturnType<typeof vi.fn> };
+    }>,
+);
+vi.mock('node:fs', async (importOriginal) => {
   const { EventEmitter } = await import('node:events');
   return {
-    ...await importOriginal<typeof import('node:fs')>(),
+    ...(await importOriginal<typeof import('node:fs')>()),
     watch: vi.fn((directory: string, _options: unknown, deliver: (event: string, file: string) => void) => {
       const watcher = Object.assign(new EventEmitter(), { close: vi.fn() });
       opened.push({ directory, deliver, watcher });
@@ -19,10 +26,18 @@ vi.mock('node:fs', async importOriginal => {
   };
 });
 
-const subscription = (key: string, receive: InputSubscription['receive'] = () => {}): InputSubscription => ({ key, path: `/${key}`, recursive: false, receive });
+const subscription = (key: string, receive: InputSubscription['receive'] = () => {}): InputSubscription => ({
+  key,
+  path: `/${key}`,
+  recursive: false,
+  receive,
+});
 const refused = (directory: string, error: unknown) => new Error(`refused ${directory}`, { cause: error });
 
-beforeEach(() => { opened.length = 0; vi.mocked(fs.watch).mockClear(); });
+beforeEach(() => {
+  opened.length = 0;
+  vi.mocked(fs.watch).mockClear();
+});
 
 it('opens and closes only the difference, and says so', () => {
   const held = createInputSubscriptions(refused);
@@ -31,7 +46,7 @@ it('opens and closes only the difference, and says so', () => {
   expect(opened).toHaveLength(2);
 
   expect(held.hold([subscription('b'), subscription('c')])).toBe(true);
-  expect(opened.map(entry => entry.directory)).toEqual(['/a', '/b', '/c']);
+  expect(opened.map((entry) => entry.directory)).toEqual(['/a', '/b', '/c']);
   expect(opened[0]!.watcher.close).toHaveBeenCalledTimes(1);
   expect(opened[1]!.watcher.close).not.toHaveBeenCalled();
 });
@@ -53,7 +68,9 @@ it('keeps what it held when a new watch cannot open', () => {
   const receive = vi.fn();
   held.hold([subscription('a', receive)]);
   const refusal = new Error('watch limit');
-  vi.mocked(fs.watch).mockImplementationOnce(() => { throw refusal; });
+  vi.mocked(fs.watch).mockImplementationOnce(() => {
+    throw refusal;
+  });
 
   expect(() => held.hold([subscription('b')])).toThrow('refused /b');
   expect(report).toHaveBeenCalledWith('/b', refusal);
@@ -76,18 +93,32 @@ it('reports a held watch failing and ignores a retired one', () => {
 
 describe('file watches', () => {
   let temporary: string;
-  beforeEach(() => { temporary = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-file-watches-'))); });
-  afterEach(() => { fs.rmSync(temporary, { recursive: true, force: true }); });
-  const known = (name: string, text = name) => { const file = path.join(temporary, name); fs.writeFileSync(file, text); return file; };
+  beforeEach(() => {
+    temporary = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-file-watches-')));
+  });
+  afterEach(() => {
+    fs.rmSync(temporary, { recursive: true, force: true });
+  });
+  const known = (name: string, text = name) => {
+    const file = path.join(temporary, name);
+    fs.writeFileSync(file, text);
+    return file;
+  };
 
   it('reopens only the watch whose file was replaced', async () => {
     const [a, b] = [known('a.ts'), known('b.ts')];
     const watches = createFileWatches(() => {}, 'darwin');
-    watches.hold([{ file: a, receive() {} }, { file: b, receive() {} }]);
+    watches.hold([
+      { file: a, receive() {} },
+      { file: b, receive() {} },
+    ]);
     fs.writeFileSync(`${b}.tmp`, 'replaced');
     fs.renameSync(`${b}.tmp`, b);
-    watches.hold([{ file: a, receive() {} }, { file: b, receive() {} }]);
-    expect(opened.map(entry => path.basename(entry.directory))).toEqual(['a.ts', 'b.ts', 'b.ts']);
+    watches.hold([
+      { file: a, receive() {} },
+      { file: b, receive() {} },
+    ]);
+    expect(opened.map((entry) => path.basename(entry.directory))).toEqual(['a.ts', 'b.ts', 'b.ts']);
     expect(opened[0]!.watcher.close).not.toHaveBeenCalled();
     expect(opened[1]!.watcher.close).toHaveBeenCalledTimes(1);
     watches.close();
@@ -97,7 +128,10 @@ describe('file watches', () => {
     const [replaced, deleted] = [known('replaced.ts'), known('deleted.ts')];
     const receive = { replaced: vi.fn(), deleted: vi.fn() };
     const watches = createFileWatches(() => {}, 'darwin');
-    watches.hold([{ file: replaced, receive: receive.replaced }, { file: deleted, receive: receive.deleted }]);
+    watches.hold([
+      { file: replaced, receive: receive.replaced },
+      { file: deleted, receive: receive.deleted },
+    ]);
     fs.writeFileSync(`${replaced}.tmp`, 'replaced');
     fs.renameSync(`${replaced}.tmp`, replaced);
     fs.rmSync(deleted);
@@ -123,7 +157,10 @@ describe('file watches', () => {
     const [edited, untouched] = [known('edited.ts'), known('untouched.ts')];
     const receive = { edited: vi.fn(), untouched: vi.fn() };
     const watches = createFileWatches(() => {}, 'darwin');
-    watches.hold([{ file: edited, receive: receive.edited }, { file: untouched, receive: receive.untouched }]);
+    watches.hold([
+      { file: edited, receive: receive.edited },
+      { file: untouched, receive: receive.untouched },
+    ]);
     fs.writeFileSync(edited, 'a longer edit than before');
     await settles(() => expect(receive.edited).toHaveBeenCalledTimes(1));
     expect(receive.untouched).not.toHaveBeenCalled();
@@ -139,7 +176,9 @@ describe('file watches', () => {
   it('warns once and stands down when a watch cannot open', () => {
     const warn = vi.fn();
     const watches = createFileWatches(warn, 'darwin');
-    vi.mocked(fs.watch).mockImplementationOnce(() => { throw Object.assign(new Error('too many open files'), { code: 'EMFILE' }); });
+    vi.mocked(fs.watch).mockImplementationOnce(() => {
+      throw Object.assign(new Error('too many open files'), { code: 'EMFILE' });
+    });
     expect(() => watches.hold([{ file: known('a.ts'), receive() {} }])).not.toThrow();
     watches.hold([{ file: known('b.ts'), receive() {} }]);
     expect(warn).toHaveBeenCalledTimes(1);

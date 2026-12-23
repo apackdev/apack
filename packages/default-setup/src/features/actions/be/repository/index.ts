@@ -18,7 +18,8 @@ export const actionQueries = {
    */
   list: (limit: number | null, categories: readonly string[]): { actions: ActionEntity[]; totalCount: number } => {
     const wanted = new Set(categories);
-    const matching = wanted.size === 0 ? actionQueries.all() : actionQueries.all().filter((a) => a.category !== undefined && wanted.has(a.category));
+    const matching =
+      wanted.size === 0 ? actionQueries.all() : actionQueries.all().filter((a) => a.category !== undefined && wanted.has(a.category));
     return { actions: limit === null ? matching : matching.slice(0, limit), totalCount: matching.length };
   },
 } as const;

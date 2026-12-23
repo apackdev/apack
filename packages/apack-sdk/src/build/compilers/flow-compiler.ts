@@ -66,7 +66,7 @@ function simpleHash(str: string): number {
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
     const char = str.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
+    hash = (hash << 5) - hash + char;
     hash = hash & hash;
   }
   return Math.abs(hash);
@@ -238,14 +238,7 @@ export function compile(dsl: FlowDSL, options: CompileOptions = {}): CompiledRow
   for (const [flowName, entry] of Object.entries(dsl)) {
     const tracks = resolveTracks(entry);
     const flowId = ctx.flows.get(flowName)!;
-    const { flowEntity, nodeEntities, flowRelations, flowRoles } = compileFlow(
-      steps,
-      flowName,
-      tracks,
-      flowId,
-      ts,
-      ctx,
-    );
+    const { flowEntity, nodeEntities, flowRelations, flowRoles } = compileFlow(steps, flowName, tracks, flowId, ts, ctx);
 
     const contentHash = isFlowConfig(entry) ? entry.contentHash : undefined;
     entities.push(contentHash ? { ...flowEntity, contentHash } : flowEntity);
@@ -303,7 +296,9 @@ function compileFlow(
         const stepLabel = getStepLabel(steps, step, stepIdx);
         const stepId = generateId(EARS.Entity.Node, `${flowName}-${stepLabel}-t${trackIdx}-e${exitIdx}-s${stepIdx}`);
         if (globalLabelMap.has(stepLabel)) {
-          throw new Error(`Duplicate step label "${stepLabel}" in flow "${flowName}" (track ${trackIdx}, exit ${exitIdx}, step ${stepIdx}). Use explicit labels to disambiguate.`);
+          throw new Error(
+            `Duplicate step label "${stepLabel}" in flow "${flowName}" (track ${trackIdx}, exit ${exitIdx}, step ${stepIdx}). Use explicit labels to disambiguate.`,
+          );
         }
         globalLabelMap.set(stepLabel, stepId);
 
@@ -318,14 +313,7 @@ function compileFlow(
     const track = tracks[trackIdx];
     const isFirstTrack = trackIdx === 0;
 
-    const { listenerEntity, trackRoles } = compileTrack(
-      track,
-      trackIdx,
-      isFirstTrack,
-      fCtx,
-      nodeEntities,
-      flowRelations,
-    );
+    const { listenerEntity, trackRoles } = compileTrack(track, trackIdx, isFirstTrack, fCtx, nodeEntities, flowRelations);
 
     nodeEntities.push(listenerEntity);
     flowRoles.push(...trackRoles);
@@ -344,7 +332,7 @@ function resolveTrackLabel(steps: StepLookup, track: Track, trackIdx: number): s
 
 function resolveTriggerFromTrack(steps: StepLookup, track: Track): StepDefinition | null {
   for (const def of steps.triggers()) {
-    if (def.trigger?.trackField && (track as any)[def.trigger.trackField] !== undefined) {
+    if (def.trigger?.trackField && track[def.trigger.trackField] !== undefined) {
       return def;
     }
   }
@@ -366,8 +354,13 @@ function compileTrack(
 
   const triggerDef = resolveTriggerFromTrack(fCtx.steps, track);
   if (!triggerDef?.trigger) {
-    const knownFields = fCtx.steps.triggers().map(d => `"${d.trigger!.trackField}"`).join(', ');
-    throw new Error(`No trigger definition found for track ${trackIdx} in flow "${fCtx.flowName}". Track must have a recognized trigger field (${knownFields}).`);
+    const knownFields = fCtx.steps
+      .triggers()
+      .map((d) => `"${d.trigger!.trackField}"`)
+      .join(', ');
+    throw new Error(
+      `No trigger definition found for track ${trackIdx} in flow "${fCtx.flowName}". Track must have a recognized trigger field (${knownFields}).`,
+    );
   }
   const listenerLabel = resolveTrackLabel(fCtx.steps, track, trackIdx);
   const listenerId = fCtx.globalLabelMap.get(listenerLabel)!;

@@ -11,7 +11,9 @@ async function runAction(actionFn: string) {
   const sent: Array<{ type: string; result?: unknown; error?: { message?: string } }> = [];
   const node = { id: 'Node-action', label: 'Classify', nodeType: 'action', mode: 'code', actionFn };
   const ctx = { event: { type: 'issue.opened' }, steps: {}, runtime: { servicesForAction } } as unknown as ExecutionContext;
-  await handler({ runNodeId: 'RunNode-action', settings: {}, params: {} } satisfies StepInput, node, ctx, { send: (event: (typeof sent)[number]) => sent.push(event) });
+  await handler({ runNodeId: 'RunNode-action', settings: {}, params: {} } satisfies StepInput, node, ctx, {
+    send: (event: (typeof sent)[number]) => sent.push(event),
+  });
   return sent;
 }
 
@@ -41,9 +43,11 @@ describe('actions calling services.inference', () => {
   });
 
   it('run tools given as plain objects, stopping with a stopWhen function', async () => {
-    const inference = mockInference((call) => call.messages.some((m) => m.role === 'tool')
-      ? 'It is a bug'
-      : { toolCalls: [{ toolName: 'searchIssues', input: { query: 'crash' } }] });
+    const inference = mockInference((call) =>
+      call.messages.some((m) => m.role === 'tool')
+        ? 'It is a bug'
+        : { toolCalls: [{ toolName: 'searchIssues', input: { query: 'crash' } }] },
+    );
 
     const sent = await runAction(`
       const searched = [];

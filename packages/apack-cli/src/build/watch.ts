@@ -5,7 +5,16 @@ import { withBuildSignals } from './build-signals.ts';
 import { readValidManifest } from '../utils.ts';
 import { isPackInputPath, packInputFiles, packInputWatchTargets, packInputsHash } from '@apackdev/host/build/pack-inputs';
 import { reloadPack, type AppPlace, type DevDelivery } from '../app/app-api.ts';
-import { compilerWatchPaths, createCompilerWatchTools, compilerWatchTargets, createCompilerWatchMatcher, mergeCompilerWatchPaths, additionalCompilerObservations, packageInputWatchPaths, type CompilerWatchPaths } from './compiler-watch.ts';
+import {
+  compilerWatchPaths,
+  createCompilerWatchTools,
+  compilerWatchTargets,
+  createCompilerWatchMatcher,
+  mergeCompilerWatchPaths,
+  additionalCompilerObservations,
+  packageInputWatchPaths,
+  type CompilerWatchPaths,
+} from './compiler-watch.ts';
 import { checkoutBuildUnits } from './checkout-packages.ts';
 import { cliPackageDirectory } from './tool-identity.ts';
 import { createFrontendWatcher, type FrontendInputSnapshot } from './frontend-watch.ts';
@@ -56,7 +65,10 @@ export interface WatchOptions {
  * `run` is awaited and must not throw — `rebuild` reports instead, so that a syntax error doesn't end the
  * loop.
  */
-export function coalescingRunner(run: () => Promise<void>, delayMs: number = DEBOUNCE_MS): { request: () => void; close: () => Promise<void> } {
+export function coalescingRunner(
+  run: () => Promise<void>,
+  delayMs: number = DEBOUNCE_MS,
+): { request: () => void; close: () => Promise<void> } {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let running = false;
   let pending = false;
@@ -67,19 +79,30 @@ export function coalescingRunner(run: () => Promise<void>, delayMs: number = DEB
     running = true;
     try {
       // Cleared before the run, not after: a request that arrives during it is for the next one
-      do { pending = false; await run(); } while (pending && !closed);
+      do {
+        pending = false;
+        await run();
+      } while (pending && !closed);
     } finally {
       running = false;
     }
   }
 
   return {
-    close() { closed = true; pending = false; if (timer) clearTimeout(timer); return active ?? Promise.resolve(); },
+    close() {
+      closed = true;
+      pending = false;
+      if (timer) clearTimeout(timer);
+      return active ?? Promise.resolve();
+    },
     request() {
       if (closed) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        if (running) { pending = true; return; }
+        if (running) {
+          pending = true;
+          return;
+        }
         active = drain();
       }, delayMs);
     },
@@ -91,7 +114,10 @@ export function coalescingRunner(run: () => Promise<void>, delayMs: number = DEB
  * the pack doesn't build against refreshes that package's `dist` and publishes nothing. done reports terminal failure
  * after cleanup; close drains disposal.
  */
-export async function startPackBuildWatcher(root: string, options: WatchOptions = {}): Promise<{ close: () => Promise<void>; readonly done: Promise<void> }> {
+export async function startPackBuildWatcher(
+  root: string,
+  options: WatchOptions = {},
+): Promise<{ close: () => Promise<void>; readonly done: Promise<void> }> {
   const controller = new AbortController();
   const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
   signal.throwIfAborted();
@@ -103,7 +129,10 @@ export async function startPackBuildWatcher(root: string, options: WatchOptions 
   let failure: Error | undefined;
   let resolveDone!: () => void;
   let rejectDone!: (error: unknown) => void;
-  const done = new Promise<void>((resolve, reject) => { resolveDone = resolve; rejectDone = reject; });
+  const done = new Promise<void>((resolve, reject) => {
+    resolveDone = resolve;
+    rejectDone = reject;
+  });
   // Startup may fail before the caller receives the handle; done still reports the same failure later.
   void done.catch(() => {});
   let ready = false;
@@ -117,8 +146,12 @@ export async function startPackBuildWatcher(root: string, options: WatchOptions 
   let acceptedObservations: CompilerInputObservations | undefined;
   const observedInputsCurrent = () => {
     if (!acceptedObservations) return true;
-    try { assertNativeCompilerObservations(acceptedObservations); return true; }
-    catch { return false; }
+    try {
+      assertNativeCompilerObservations(acceptedObservations);
+      return true;
+    } catch {
+      return false;
+    }
   };
   let matchesCompilerInput = createCompilerWatchMatcher(compilerPaths);
   let compilerSignature: string | undefined;
@@ -130,8 +163,14 @@ export async function startPackBuildWatcher(root: string, options: WatchOptions 
     frontendSignature = undefined;
   };
   const dataDirectory = options.place?.userDataDir ?? (options.place ? resolveAppEnvironment(options.place).userDataDir : undefined);
-  const frontend = createFrontendWatcher(root, dataDirectory,
-    file => request(path.relative(root, file)), fail, checkoutBuildUnits([root, cliPackageDirectory()]).flatMap(unit => unit.outputs), recheck);
+  const frontend = createFrontendWatcher(
+    root,
+    dataDirectory,
+    (file) => request(path.relative(root, file)),
+    fail,
+    checkoutBuildUnits([root, cliPackageDirectory()]).flatMap((unit) => unit.outputs),
+    recheck,
+  );
   const publish = async (): Promise<boolean> => {
     // First, so the signature below already includes what this rewrites and the build isn't followed by a second
     await builder.ensurePackages();
@@ -140,8 +179,14 @@ export async function startPackBuildWatcher(root: string, options: WatchOptions 
     const compiler = refreshInputs();
     const authored = packInputsHash(root) + JSON.stringify(compiler.authored);
     const beforeFrontend = frontend.snapshot();
-    if (compiler.signature === compilerSignature && authored === authoredSignature && beforeFrontend.hash === frontendSignature
-      && observedInputsCurrent() && await builder.isFrontendCurrent(signal)) return false;
+    if (
+      compiler.signature === compilerSignature
+      && authored === authoredSignature
+      && beforeFrontend.hash === frontendSignature
+      && observedInputsCurrent()
+      && (await builder.isFrontendCurrent(signal))
+    )
+      return false;
     compilerSignature = compiler.signature;
     authoredSignature = authored;
     frontendSignature = beforeFrontend.hash;
@@ -150,14 +195,30 @@ export async function startPackBuildWatcher(root: string, options: WatchOptions 
     let observed: CompilerWatchPaths = new Map();
     let nativeReported = false;
     try {
-      await builder.build({ args: options.buildArgs, signal, packagesEnsured: true, onInputs: async inputs => {
-        if (inputs.probes) { nativeReported = true; observed = mergeCompilerWatchPaths(observed, new Map(inputs.probes)); return; }
-        reported = { inputs, snapshot: await frontend.observe(inputs) };
-      } });
+      await builder.build({
+        args: options.buildArgs,
+        signal,
+        packagesEnsured: true,
+        onInputs: async (inputs) => {
+          if (inputs.probes) {
+            nativeReported = true;
+            observed = mergeCompilerWatchPaths(observed, new Map(inputs.probes));
+            return;
+          }
+          reported = { inputs, snapshot: await frontend.observe(inputs) };
+        },
+      });
       if (closed) return false;
-      acceptedObservations = nativeReported ? additionalCompilerObservations({
-        root: fs.realpathSync(root), entries: readPackBuildInputs(path.join(root, 'dist')).observations,
-      }, observed, compiler.staticPaths) : undefined;
+      acceptedObservations = nativeReported
+        ? additionalCompilerObservations(
+            {
+              root: fs.realpathSync(root),
+              entries: readPackBuildInputs(path.join(root, 'dist')).observations,
+            },
+            observed,
+            compiler.staticPaths,
+          )
+        : undefined;
       observedPaths = observed;
     } catch (error) {
       // Failed workers can discover absent inputs. Subscribe before waiting for their repair.
@@ -172,12 +233,17 @@ export async function startPackBuildWatcher(root: string, options: WatchOptions 
     await frontend.accept(accepted);
     if (closed) return false;
     const frontendChanged = !beforeFrontend.current() || (reported && !reported.snapshot.current());
-    frontendSignature = frontendChanged ? beforeFrontend.hash : reported?.snapshot.hash ?? frontend.snapshot().hash;
+    frontendSignature = frontendChanged ? beforeFrontend.hash : (reported?.snapshot.hash ?? frontend.snapshot().hash);
     // Close the discovery/subscription window before retaining the initial tooling inventory.
     if (!ready) tools.changed(undefined, 'rename');
     const after = refreshInputs(true);
     tools.digests.save();
-    if (frontendChanged || !observedInputsCurrent() || after.signature !== compiler.signature || packInputsHash(root) + JSON.stringify(after.authored) !== authored) {
+    if (
+      frontendChanged
+      || !observedInputsCurrent()
+      || after.signature !== compiler.signature
+      || packInputsHash(root) + JSON.stringify(after.authored) !== authored
+    ) {
       request('inputs changed during the build');
     }
     return true;
@@ -186,11 +252,11 @@ export async function startPackBuildWatcher(root: string, options: WatchOptions 
     if (closed) return;
     const changed = lastChange;
     try {
-      if (!await publish()) return;
+      if (!(await publish())) return;
       if (closed) return;
       const delivered = await options.onBuilt?.();
       if (closed) return;
-      const outcome = delivered ?? await reloadPack(packId, options.place);
+      const outcome = delivered ?? (await reloadPack(packId, options.place));
       if (outcome.status === 'delivered') console.log(`[watch] ${changed} — delivered to the app`);
       else if (outcome.status === 'current') console.log(`[watch] ${changed} — built; the backend is unchanged`);
       else {
@@ -222,9 +288,11 @@ export async function startPackBuildWatcher(root: string, options: WatchOptions 
     return refused;
   });
   const holdDirectories = (wanted: InputSubscription[]) => inputs.hold(options.directoryWatches === false ? [] : wanted);
-  const fileWatches = createFileWatches(message => console.warn(message), options.platform);
+  const fileWatches = createFileWatches((message) => console.warn(message), options.platform);
   const rootSubscription: InputSubscription = {
-    key: 'root', path: root, recursive: true,
+    key: 'root',
+    path: root,
+    recursive: true,
     // The authored root stays subscribed across replacement of linked/compiler inputs.
     receive(event, filename) {
       if (closed) return;
@@ -235,13 +303,19 @@ export async function startPackBuildWatcher(root: string, options: WatchOptions 
   };
   function refreshInputs(replace = false) {
     const packagePaths = packageInputWatchPaths(checkoutBuildUnits([root, cliPackageDirectory()]));
-    const compiler = compilerWatchPaths(root, tools, mergeCompilerWatchPaths(mergeCompilerWatchPaths(observedPaths, frontendPaths), packagePaths));
+    const compiler = compilerWatchPaths(
+      root,
+      tools,
+      mergeCompilerWatchPaths(mergeCompilerWatchPaths(observedPaths, frontendPaths), packagePaths),
+    );
     const paths = replace && compiler.complete ? compiler.paths : mergeCompilerWatchPaths(compilerPaths, compiler.paths);
     const authored = packInputWatchTargets(root);
     const wanted: InputSubscription[] = [rootSubscription];
     for (const target of authored.slice(1)) {
       wanted.push({
-        key: `authored:${target.directory}:${target.child ?? ''}`, path: target.directory, recursive: true,
+        key: `authored:${target.directory}:${target.child ?? ''}`,
+        path: target.directory,
+        recursive: true,
         receive(_event, filename) {
           if (closed || (target.child && filename && filename !== target.child)) return;
           const relative = target.child ? target.relative : path.join(target.relative, filename ?? '');
@@ -252,7 +326,9 @@ export async function startPackBuildWatcher(root: string, options: WatchOptions 
     for (const [directory, target] of compilerWatchTargets(paths, root)) {
       const matches = createCompilerWatchMatcher(target.paths);
       wanted.push({
-        key: `compiler:${directory}:${target.recursive}`, path: directory, recursive: target.recursive,
+        key: `compiler:${directory}:${target.recursive}`,
+        path: directory,
+        recursive: target.recursive,
         receive(event, filename) {
           if (closed || (filename && !matches(path.resolve(directory, filename), event))) return;
           tools.changed(filename ? path.resolve(directory, filename) : undefined, event);
@@ -262,9 +338,18 @@ export async function startPackBuildWatcher(root: string, options: WatchOptions 
     }
     if (holdDirectories(wanted)) recheck();
     // A file watch opening or closing restarts no stream, so a change to this set needs no recheck
-    const known = [...packInputFiles(root).map(file => path.join(root, file)),
-      ...[...packagePaths].flatMap(([file, kind]) => kind === 'file' ? [file] : [])];
-    fileWatches.hold([...new Set(known)].map(file => ({ file, receive: () => { if (!closed) request(path.relative(root, file)); } })));
+    const known = [
+      ...packInputFiles(root).map((file) => path.join(root, file)),
+      ...[...packagePaths].flatMap(([file, kind]) => (kind === 'file' ? [file] : [])),
+    ];
+    fileWatches.hold(
+      [...new Set(known)].map((file) => ({
+        file,
+        receive: () => {
+          if (!closed) request(path.relative(root, file));
+        },
+      })),
+    );
     compilerPaths = paths;
     matchesCompilerInput = createCompilerWatchMatcher(paths);
     return { ...compiler, authored };
@@ -274,15 +359,21 @@ export async function startPackBuildWatcher(root: string, options: WatchOptions 
       signal.removeEventListener('abort', abort);
       closed = true;
       const cleanup: Array<() => unknown> = [
-        () => inputs.close(), () => fileWatches.close(),
-        () => unsubscribe?.(), () => frontend.close(), () => runs.close(), () => ownedBuilder?.close(),
+        () => inputs.close(),
+        () => fileWatches.close(),
+        () => unsubscribe?.(),
+        () => frontend.close(),
+        () => runs.close(),
+        () => ownedBuilder?.close(),
       ];
-      stopping = Promise.allSettled(cleanup.map(stop => Promise.resolve().then(stop))).then(results => {
-        const errors = results.flatMap(result => result.status === 'rejected' ? [result.reason] : []);
+      stopping = Promise.allSettled(cleanup.map((stop) => Promise.resolve().then(stop))).then((results) => {
+        const errors = results.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
         if (errors.length) throw new AggregateError(errors, 'Could not close pack watcher');
       });
-      void stopping.then(() => failure ? rejectDone(failure) : resolveDone(), error => rejectDone(failure
-        ? new AggregateError([failure, error], failure.message, { cause: failure }) : error));
+      void stopping.then(
+        () => (failure ? rejectDone(failure) : resolveDone()),
+        (error) => rejectDone(failure ? new AggregateError([failure, error], failure.message, { cause: failure }) : error),
+      );
       controller.abort(failure);
     }
     return stopping;
@@ -293,7 +384,9 @@ export async function startPackBuildWatcher(root: string, options: WatchOptions 
     void close().catch(() => {});
   }
   // Startup and the returned close promise report cleanup errors to the owner.
-  const abort = () => { void close().catch(() => {}); };
+  const abort = () => {
+    void close().catch(() => {});
+  };
   signal.addEventListener('abort', abort, { once: true });
   try {
     signal.throwIfAborted();
@@ -302,8 +395,12 @@ export async function startPackBuildWatcher(root: string, options: WatchOptions 
       if (closed) return;
       if (paths.size !== frontendPaths.size || [...paths].some(([file, kind]) => frontendPaths.get(file) !== kind)) {
         frontendPaths = paths;
-        try { refreshInputs(true); }
-        catch (error) { fail(error instanceof Error ? error : new Error(String(error), { cause: error })); return; }
+        try {
+          refreshInputs(true);
+        } catch (error) {
+          fail(error instanceof Error ? error : new Error(String(error), { cause: error }));
+          return;
+        }
       }
       if (changed) request('frontend compiler inputs discovered');
     });
@@ -316,14 +413,17 @@ export async function startPackBuildWatcher(root: string, options: WatchOptions 
     return { close, done };
   } catch (error) {
     failure ??= error instanceof Error ? error : new Error(String(error), { cause: error });
-    try { await close(); }
-    catch (cleanup) { throw new AggregateError([failure, cleanup], failure.message, { cause: failure }); }
+    try {
+      await close();
+    } catch (cleanup) {
+      throw new AggregateError([failure, cleanup], failure.message, { cause: failure });
+    }
     throw failure;
   }
 }
 
 export async function watchPackBuild(root: string, options: WatchOptions = {}): Promise<void> {
-  await withBuildSignals(async stoppedByProcess => {
+  await withBuildSignals(async (stoppedByProcess) => {
     const signal = options.signal ? AbortSignal.any([options.signal, stoppedByProcess]) : stoppedByProcess;
     let watcher: Awaited<ReturnType<typeof startPackBuildWatcher>> | undefined;
     try {

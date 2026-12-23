@@ -29,17 +29,37 @@ let origEnv: { env?: string; userDataDir?: string };
 function installDeclaringPack(received: string[]) {
   const packDir = path.join(_appDirOf(tmpDir), 'packs', PACK_ID);
   fs.mkdirSync(path.join(packDir, 'runtime'), { recursive: true });
-  fs.writeFileSync(path.join(packDir, 'apack.json'), JSON.stringify({
-    id: PACK_ID, name: 'Declaring Pack', version: '1.0.0',
-    features: { memos: { description: 'Feature declaration fixture.', surface: { label: 'Fixture', state: 'fe/surface.ts' } } },
-  }));
+  fs.writeFileSync(
+    path.join(packDir, 'apack.json'),
+    JSON.stringify({
+      id: PACK_ID,
+      name: 'Declaring Pack',
+      version: '1.0.0',
+      features: { memos: { description: 'Feature declaration fixture.', surface: { label: 'Fixture', state: 'fe/surface.ts' } } },
+    }),
+  );
   fs.mkdirSync(path.join(packDir, 'types'), { recursive: true });
-  fs.writeFileSync(path.join(packDir, PACK_LAYOUT.snapshot), JSON.stringify({ declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8'))), format: PACK_SNAPSHOT_FORMAT, manifest: JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, eventContracts: { memos: { surface: { receives: received } } }, facades: {} }));
-  fs.writeFileSync(path.join(packDir, 'runtime', 'index.cjs'), (`module.exports = { registration: ${JSON.stringify({
-    id: PACK_ID,
-    features: { memos: { surface: { receives: received } } },
-  })} };`) + `
-if (module.exports.registration) module.exports.registration.declarationRevision = '${_declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')))}';`);
+  fs.writeFileSync(
+    path.join(packDir, PACK_LAYOUT.snapshot),
+    JSON.stringify({
+      declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8'))),
+      format: PACK_SNAPSHOT_FORMAT,
+      manifest: JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      eventContracts: { memos: { surface: { receives: received } } },
+      facades: {},
+    }),
+  );
+  fs.writeFileSync(
+    path.join(packDir, 'runtime', 'index.cjs'),
+    `module.exports = { registration: ${JSON.stringify({
+      id: PACK_ID,
+      features: { memos: { surface: { receives: received } } },
+    })} };`
+      + `
+if (module.exports.registration) module.exports.registration.declarationRevision = '${_declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')))}';`,
+  );
   fs.writeFileSync(path.join(packDir, 'runtime', 'fe.js'), 'export default {};');
   sealPack(packDir);
 }
@@ -52,8 +72,15 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  try { registry.unregisterPack(PACK_ID); } catch { /* not registered */ }
-  for (const [key, value] of [['APACK_ENV', origEnv.env], ['APACK_USER_DATA_DIR', origEnv.userDataDir]] as const) {
+  try {
+    registry.unregisterPack(PACK_ID);
+  } catch {
+    /* not registered */
+  }
+  for (const [key, value] of [
+    ['APACK_ENV', origEnv.env],
+    ['APACK_USER_DATA_DIR', origEnv.userDataDir],
+  ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
@@ -64,7 +91,7 @@ afterEach(() => {
 // see neither its `apack.json` nor the directory it was installed into. The registry keeps it beside the
 // registration so both come and go together.
 describe('where the registry says a pack came from', () => {
-  it('records an external pack\'s manifest and directory, and drops them when it unregisters', () => {
+  it("records an external pack's manifest and directory, and drops them when it unregisters", () => {
     installDeclaringPack(RECEIVED);
 
     expect(registerExternalPacks(registry, loadExternalPacks(registry))).toHaveLength(1);

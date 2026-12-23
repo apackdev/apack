@@ -34,7 +34,7 @@ export interface DatabaseSchemaInfo {
 export type DatabaseSettings = import('#generated/settings.ts').SettingsOf<'database'>;
 
 /** What a query or a transaction answers with: its result, and how long it took */
-type Ran = { result: unknown; executionTime: number }
+type Ran = { result: unknown; executionTime: number };
 
 /**
  * What a window asks the database feature, each answered once. A query or a transaction is answered with its result
@@ -43,28 +43,34 @@ type Ran = { result: unknown; executionTime: number }
  * and generating a query with only that it started: the query comes from the flow it starts.
  */
 export type DatabaseAsks = {
-  EXECUTE_QUERY: { args: { code: string }; answer: Ran }
-  EXECUTE_TRANSACTION: { args: { code: string }; answer: Ran; refuses: { busy: {} } }
-  GET_FLOW_RUNS: { answer: { flows: RunNode[] } }
+  EXECUTE_QUERY: { args: { code: string }; answer: Ran };
+  EXECUTE_TRANSACTION: { args: { code: string }; answer: Ran; refuses: { busy: {} } };
+  GET_FLOW_RUNS: { answer: { flows: RunNode[] } };
   /** A page of a flow run's events: \`offset\` is which page, which tells two pages of one flow apart */
-  GET_FLOW_EVENTS: { args: { flowId: string; offset?: number; limit?: number }; answer: { flowId: string; events: RunTree[]; hasMore: boolean; offset: number } }
-  GET_NODE_DETAILS: { args: { nodeId: string }; answer: { nodeId: string; details: RunNode | null } }
-  GET_BACKUP_INFO: { args: { path: string }; answer: { info: { timestamp: number; databases: string[]; size: number; hasMedia?: boolean } | null } }
+  GET_FLOW_EVENTS: {
+    args: { flowId: string; offset?: number; limit?: number };
+    answer: { flowId: string; events: RunTree[]; hasMore: boolean; offset: number };
+  };
+  GET_NODE_DETAILS: { args: { nodeId: string }; answer: { nodeId: string; details: RunNode | null } };
+  GET_BACKUP_INFO: {
+    args: { path: string };
+    answer: { info: { timestamp: number; databases: string[]; size: number; hasMedia?: boolean } | null };
+  };
   /** Refused for an empty prompt; otherwise the flow that writes the query has started */
-  GENERATE_AI_QUERY: { args: { prompt: string; mode?: 'query' | 'transaction' }; refuses: { invalid: {} } }
+  GENERATE_AI_QUERY: { args: { prompt: string; mode?: 'query' | 'transaction' }; refuses: { invalid: {} } };
   /** Answered with the backup's path */
-  EXPORT_DATABASE: { args: { path: string; name?: string; databases: ('lmdb' | 'runHistory')[] }; answer: { path: string } }
+  EXPORT_DATABASE: { args: { path: string; name?: string; databases: ('lmdb' | 'runHistory')[] }; answer: { path: string } };
   /**
    * Answered with what to tell the user. A backup holding databases this app cannot is refused as
    * `unknown-databases`, naming them, for the user to decide whether to import it without them
    */
   IMPORT_DATABASE: {
-    args: { path: string; skipUnknownDatabases?: boolean }
-    answer: { message: string }
-    refuses: { 'unknown-databases': { unknownDatabases: string[] }; busy: {} }
-  }
-  RESET_DATABASE: { answer: { message: string }; refuses: { busy: {} } }
-}
+    args: { path: string; skipUnknownDatabases?: boolean };
+    answer: { message: string };
+    refuses: { 'unknown-databases': { unknownDatabases: string[] }; busy: {} };
+  };
+  RESET_DATABASE: { answer: { message: string }; refuses: { busy: {} } };
+};
 
 /**
  * What the database system sends beside its answers: `DATABASE_REPLACED`, which is news for every window, and the

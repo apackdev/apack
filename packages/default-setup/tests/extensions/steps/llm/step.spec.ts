@@ -8,7 +8,7 @@ import { registration } from '#generated/pack-entry.ts';
 import { validate } from '#extensions/steps/llm/build.ts';
 import { availableModels } from '@apackdev/sdk/models';
 
-const llmStepNode = registration.steps!.find(step => step.type === 'llm')!.node!;
+const llmStepNode = registration.steps!.find((step) => step.type === 'llm')!.node!;
 
 function run(settings: Record<string, unknown>) {
   const sent: Array<{ type: string; result?: { text?: string }; error?: { message?: string } }> = [];
@@ -23,7 +23,13 @@ describe('llm step', () => {
 
     const sent = await run({ model: 'openai:gpt-4o-mini', prompt: 'Summarize the memo', systemPrompt: 'Be brief', temperature: 0.2 });
 
-    expect(inference.calls).toEqual([expect.objectContaining({ model: 'openai:gpt-4o-mini', instructions: 'Be brief', messages: [{ role: 'user', text: 'Summarize the memo' }] })]);
+    expect(inference.calls).toEqual([
+      expect.objectContaining({
+        model: 'openai:gpt-4o-mini',
+        instructions: 'Be brief',
+        messages: [{ role: 'user', text: 'Summarize the memo' }],
+      }),
+    ]);
     expect(sent).toEqual([expect.objectContaining({ type: 'COMPLETE', result: expect.objectContaining({ text: 'A short summary' }) })]);
   });
 
@@ -52,7 +58,7 @@ describe('llm step', () => {
     expect(sent).toEqual([expect.objectContaining({ type: 'COMPLETE', result: expect.objectContaining({ text: 'ok', warnings }) })]);
   });
 
-  it("sends no temperature for a node that sets none, and a new node sets none", async () => {
+  it('sends no temperature for a node that sets none, and a new node sets none', async () => {
     const inference = mockInference('ok');
     const options: Array<Record<string, unknown>> = [];
     mockService('inference', {
@@ -65,7 +71,9 @@ describe('llm step', () => {
     const sent = await run({ prompt: 'Summarize the memo' });
 
     expect(options[0].temperature).toBeUndefined();
-    expect(sent).toEqual([expect.objectContaining({ type: 'COMPLETE', result: expect.not.objectContaining({ warnings: expect.anything() }) })]);
+    expect(sent).toEqual([
+      expect.objectContaining({ type: 'COMPLETE', result: expect.not.objectContaining({ warnings: expect.anything() }) }),
+    ]);
     expect(llmStepNode.defaults).not.toHaveProperty('temperature');
   });
 
@@ -74,7 +82,12 @@ describe('llm step', () => {
 
     const sent = await run({ model: 'gpt-4-turbo', prompt: 'Summarize the memo' });
 
-    expect(sent).toEqual([expect.objectContaining({ type: 'ERROR', error: expect.objectContaining({ message: expect.stringContaining('LLM node "Summarize" names model "gpt-4-turbo"') }) })]);
+    expect(sent).toEqual([
+      expect.objectContaining({
+        type: 'ERROR',
+        error: expect.objectContaining({ message: expect.stringContaining('LLM node "Summarize" names model "gpt-4-turbo"') }),
+      }),
+    ]);
     expect(inference.calls).toEqual([]);
   });
 });
@@ -103,10 +116,13 @@ describe('llm default model', () => {
 });
 
 describe('llm step validation', () => {
-  const errors = (step: Record<string, unknown>) => validate({ prompt: 'Summary', ...step }, 'flows.Memo[0]', { prompts: new Set(['Summary']) } as never);
+  const errors = (step: Record<string, unknown>) =>
+    validate({ prompt: 'Summary', ...step }, 'flows.Memo[0]', { prompts: new Set(['Summary']) } as never);
 
   it("rejects a model that isn't provider:model when the flow builds, instead of when it runs", () => {
-    expect(errors({ model: 'gpt-4' })).toEqual([{ path: 'flows.Memo[0].model', message: '"model" must be a provider:model id (e.g. "anthropic:claude-opus-5"), got "gpt-4"' }]);
+    expect(errors({ model: 'gpt-4' })).toEqual([
+      { path: 'flows.Memo[0].model', message: '"model" must be a provider:model id (e.g. "anthropic:claude-opus-5"), got "gpt-4"' },
+    ]);
     expect(errors({ model: 42 })).toHaveLength(1);
   });
 

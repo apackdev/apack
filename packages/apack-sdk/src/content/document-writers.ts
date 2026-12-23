@@ -44,7 +44,7 @@ function namedIn(
 }
 
 const named = (entity: EARS.Entity, name: string): Array<{ id: EARS.EntityId; contentHash?: string }> =>
-  (query(entity).where('name', name).pick(['contentHash']) as Array<{ id: EARS.EntityId; contentHash?: string }>);
+  query(entity).where('name', name).pick(['contentHash']) as Array<{ id: EARS.EntityId; contentHash?: string }>;
 
 export const documentContentWriter: ContentWriter<DocumentItem> = {
   find(record, { parentId }) {
@@ -53,15 +53,22 @@ export const documentContentWriter: ContentWriter<DocumentItem> = {
 
   create(record, { parentId }) {
     return documentRepository.create({
-      name: record.name, content: record.content, tags: record.tags ?? [], parentId,
-      documentType: record.documentType, contentHash: record.contentHash as string | undefined,
+      name: record.name,
+      content: record.content,
+      tags: record.tags ?? [],
+      parentId,
+      documentType: record.documentType,
+      contentHash: record.contentHash as string | undefined,
     }).id as EARS.EntityId;
   },
 
   update(id, record) {
     documentRepository.update(id, {
-      name: record.name, content: record.content, tags: record.tags ?? [],
-      documentType: record.documentType, contentHash: record.contentHash as string | undefined,
+      name: record.name,
+      content: record.content,
+      tags: record.tags ?? [],
+      documentType: record.documentType,
+      contentHash: record.contentHash as string | undefined,
     });
   },
 
@@ -80,7 +87,9 @@ export const collectionContentWriter: ContentWriter<CollectionItem> = {
 
   create(record, { parentId }) {
     return collectionRepository.create({
-      name: record.name, description: record.description, parentId,
+      name: record.name,
+      description: record.description,
+      parentId,
       contentHash: record.contentHash as string | undefined,
     }).id as EARS.EntityId;
   },

@@ -19,11 +19,14 @@ export interface ButtonConfig {
   id: string;
   label: string;
   state: string;
-  states?: Record<string, {
-    label: string;
-    variant?: ButtonVariant;
-    disabled?: boolean;
-  }>;
+  states?: Record<
+    string,
+    {
+      label: string;
+      variant?: ButtonVariant;
+      disabled?: boolean;
+    }
+  >;
   toggleStates?: {
     on: { label: string; variant?: ButtonVariant; disabled?: boolean };
     off: { label: string; variant?: ButtonVariant; disabled?: boolean };

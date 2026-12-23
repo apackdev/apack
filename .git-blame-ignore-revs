@@ -1,0 +1,5 @@
+# Commits `git blame` passes over. GitHub and the app read this file by themselves; git does once told, per checkout:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# The whole source written by oxfmt, with nothing but its layout changed
+1180c8185f3f70ce336aa561e3d3771ec418c4bc

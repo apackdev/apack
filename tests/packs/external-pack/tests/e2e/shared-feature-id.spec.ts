@@ -13,8 +13,7 @@ test('this pack and default-setup each get their own notes surface', async ({ ap
   await app.waitForSurface('notes');
 
   const ids = await appPage.evaluate(() => {
-    const surfaceIds: readonly string[] =
-      (window as any).applicationState.read().data.surfaceIds;
+    const surfaceIds: readonly string[] = (window as any).applicationState.read().data.surfaceIds;
     return surfaceIds.filter((id) => id.endsWith('/notes')).sort();
   });
   expect(ids).toEqual(['default-setup/notes', 'e2e-fixture/notes']);

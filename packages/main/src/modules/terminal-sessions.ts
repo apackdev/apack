@@ -1,6 +1,6 @@
-import {ipcMain} from 'electron';
-import {holdTerminalSessions, terminalViewEndpoint} from '@apackdev/host/services';
-import type {AppModule} from '../AppModule.ts';
+import { ipcMain } from 'electron';
+import { holdTerminalSessions, terminalViewEndpoint } from '@apackdev/host/services';
+import type { AppModule } from '../AppModule.ts';
 
 /**
  * Holds every terminal session open for as long as the app is running, and ends them when it stops.
@@ -28,7 +28,7 @@ import type {AppModule} from '../AppModule.ts';
  */
 export function holdTerminalSessionsForTheApp(): AppModule {
   return {
-    async enable({app}) {
+    async enable({ app }) {
       // **Where a window finds the broker, and what it says to it first.** A window draws its terminals
       // from the broker directly, so it has to be told the socket; it is told the greeting too, so the
       // one place that knows the protocol's version stays the host. Asked as the window opens a

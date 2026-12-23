@@ -64,19 +64,25 @@ function install(switchedSpecs) {
   const parts = version.split('.').map(Number);
   const older = NPM_FLOOR.findIndex((floor, at) => parts[at] !== floor);
   if (older >= 0 && parts[older] < NPM_FLOOR[older]) {
-    refuse(`npm ${version} does not apply a changed override to a locked package; this needs npm ${NPM_FLOOR.join('.')} or later `
-      + `(npm install -g npm@${NPM_FLOOR.join('.')}). package.json is rewritten: run npm install with it.`);
+    refuse(
+      `npm ${version} does not apply a changed override to a locked package; this needs npm ${NPM_FLOOR.join('.')} or later `
+        + `(npm install -g npm@${NPM_FLOOR.join('.')}). package.json is rewritten: run npm install with it.`,
+    );
   }
   const pruned = pruneNestedOverrides(ROOT, Object.keys(switchedSpecs));
   if (pruned.length > 0) console.log(`Removed ${pruned.length} stale override path(s): ${pruned.join(', ')}`);
   const npm = spawnSync(npmCommand, ['install', '--no-audit', '--no-fund'], {
-    cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32',
+    cwd: ROOT,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
   });
   if ((npm.status ?? 1) !== 0) process.exit(npm.status ?? 1);
   const problems = verifyHoistedOverrides(ROOT, switchedSpecs);
   if (problems.length > 0) {
-    refuse(`Override install verification failed:\n  - ${problems.join('\n  - ')}\n`
-      + 'Check that the target checkout is built or re-run `npm install` after cleaning node_modules.');
+    refuse(
+      `Override install verification failed:\n  - ${problems.join('\n  - ')}\n`
+        + 'Check that the target checkout is built or re-run `npm install` after cleaning node_modules.',
+    );
   }
   process.exit(0);
 }
@@ -93,11 +99,14 @@ function pin(repo, commit) {
 /** @param {string} repo @param {string | undefined} given @returns {Record<string, string>} */
 function local(repo, given) {
   const checkout = path.resolve(given ?? path.join(path.dirname(primaryWorktree(ROOT)), repo));
-  const specs = Object.fromEntries(Object.entries(REPOSITORIES[repo].packages).map(([name, { dir }]) => {
-    const packageDir = path.join(checkout, dir);
-    if (!existsSync(path.join(packageDir, 'package.json'))) refuse(`${packageDir} holds no package.json: is ${checkout} a checkout of ${repo}?`);
-    return [name, `file:${path.relative(ROOT, packageDir).split(path.sep).join('/')}`];
-  }));
+  const specs = Object.fromEntries(
+    Object.entries(REPOSITORIES[repo].packages).map(([name, { dir }]) => {
+      const packageDir = path.join(checkout, dir);
+      if (!existsSync(path.join(packageDir, 'package.json')))
+        refuse(`${packageDir} holds no package.json: is ${checkout} a checkout of ${repo}?`);
+      return [name, `file:${path.relative(ROOT, packageDir).split(path.sep).join('/')}`];
+    }),
+  );
   writeOverrides(specs);
   console.log(`${repo}: the checkout at ${checkout}, which has to be built (npm run deps:released undoes this)`);
   return specs;
@@ -105,14 +114,17 @@ function local(repo, given) {
 
 /** @param {string[]} repos @returns {Record<string, string>} */
 function released(repos) {
-  const committed = /** @type {{ overrides?: Record<string, string> }} */ (
-    JSON.parse(execFileSync('git', ['show', 'HEAD:package.json'], { cwd: ROOT, encoding: 'utf8' }))).overrides ?? {};
+  const committed =
+    /** @type {{ overrides?: Record<string, string> }} */ (
+      JSON.parse(execFileSync('git', ['show', 'HEAD:package.json'], { cwd: ROOT, encoding: 'utf8' }))
+    ).overrides ?? {};
   /** @type {Record<string, string>} */
   const specs = {};
   for (const repo of repos) {
     for (const name of Object.keys(REPOSITORIES[repo].packages)) {
       const spec = committed[name];
-      if (spec === undefined || releaseOf(spec)?.repo !== repo) refuse(`HEAD's package.json does not name a release of ${repo} for ${name}: ${spec}`);
+      if (spec === undefined || releaseOf(spec)?.repo !== repo)
+        refuse(`HEAD's package.json does not name a release of ${repo} for ${name}: ${spec}`);
       specs[name] = spec;
     }
   }

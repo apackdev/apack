@@ -97,7 +97,10 @@
   color: rgb(180 185 190);
   cursor: pointer;
   opacity: 0;
-  transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
   z-index: 2;
 }
 
@@ -153,25 +156,25 @@
 }
 
 /* Task list */
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type="taskList"] {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type='taskList'] {
   list-style: none;
   padding-left: 0;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type="taskList"] li {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type='taskList'] li {
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type="taskList"] li label {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type='taskList'] li label {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   height: 1.5em;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type="taskList"] li label input[type="checkbox"] {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type='taskList'] li label input[type='checkbox'] {
   appearance: none;
   width: 0.9em;
   height: 0.9em;
@@ -182,10 +185,12 @@
   vertical-align: middle;
   display: grid;
   place-content: center;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type="taskList"] li label input[type="checkbox"]::before {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type='taskList'] li label input[type='checkbox']::before {
   content: '';
   width: 0.55em;
   height: 0.55em;
@@ -195,21 +200,21 @@
   background: white;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type="taskList"] li label input[type="checkbox"]:checked {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type='taskList'] li label input[type='checkbox']:checked {
   background: rgb(96 165 250);
   border-color: rgb(96 165 250);
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type="taskList"] li label input[type="checkbox"]:checked::before {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type='taskList'] li label input[type='checkbox']:checked::before {
   transform: scale(1);
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type="taskList"] li > div {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type='taskList'] li > div {
   padding-left: 1px;
   flex: 1;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type="taskList"] li[data-checked="true"] > div {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type='taskList'] li[data-checked='true'] > div {
   text-decoration: line-through;
   color: rgb(115 115 115);
 }
@@ -341,7 +346,9 @@
   border-radius: 0.5rem;
   margin: 0.5em 0;
   border: 1px solid rgb(38 38 38); /* border-neutral-800 */
-  transition: filter 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    filter 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .tiptap-editor .ProseMirror img:hover {
@@ -355,8 +362,8 @@
   transition: box-shadow 0.15s ease;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body)[contenteditable="false"] img.ProseMirror-selectednode,
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body)[contenteditable="false"] img.image-in-selection {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body)[contenteditable='false'] img.ProseMirror-selectednode,
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body)[contenteditable='false'] img.image-in-selection {
   box-shadow: none;
 }
 
@@ -366,7 +373,7 @@
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) h2.ProseMirror-selectednode,
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) h3.ProseMirror-selectednode,
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) blockquote.ProseMirror-selectednode,
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type="details"].ProseMirror-selectednode,
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'].ProseMirror-selectednode,
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul.ProseMirror-selectednode,
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) ol.ProseMirror-selectednode {
   outline: none;
@@ -377,14 +384,14 @@
 }
 
 /* Details (collapsible) */
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type="details"] {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'] {
   list-style: none;
   display: flex;
   align-items: flex-start;
   gap: 0.6rem;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type="details"] > button {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'] > button {
   background: none;
   border: none;
   cursor: pointer;
@@ -397,33 +404,33 @@
 }
 
 /* Triangle arrow for toggle */
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type="details"] > button::before {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'] > button::before {
   content: '▶';
   display: inline-block;
   transition: transform 0.2s ease;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type="details"].is-open > button::before {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'].is-open > button::before {
   transform: rotate(90deg);
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type="details"] > div {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'] > div {
   flex: 1;
   min-width: 0;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type="details"]:not(.is-open) [data-type="detailsContent"] {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details']:not(.is-open) [data-type='detailsContent'] {
   display: none;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type="details"] summary {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'] summary {
   cursor: pointer;
   font-weight: 600;
   color: rgb(212 212 212);
   user-select: none;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type="details"].is-open summary {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'].is-open summary {
   margin-bottom: 0.5rem;
 }
 
@@ -522,34 +529,34 @@
   display: none;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type="thread"] {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='thread'] {
   background: rgb(96 165 250 / 0.15);
   color: rgb(147 197 253);
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type="document"] {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='document'] {
   background: rgb(168 85 247 / 0.15);
   color: rgb(196 148 255);
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type="folder"] {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='folder'] {
   background: rgb(96 165 250 / 0.15);
   color: rgb(147 197 253);
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type="note"],
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type="task"],
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type="tasklist"] {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='note'],
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='task'],
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='tasklist'] {
   background: rgb(34 197 94 / 0.15);
   color: rgb(134 239 172);
 }
 
-.tiptap-wrapper .ProseMirror[contenteditable="true"] .reference-pill.ProseMirror-selectednode {
+.tiptap-wrapper .ProseMirror[contenteditable='true'] .reference-pill.ProseMirror-selectednode {
   outline: none;
   box-shadow: 0 0 0 2px rgb(96 165 250);
 }
 
-.tiptap-wrapper :is(.ProseMirror[contenteditable="false"], .tiptap-body) .reference-pill.ProseMirror-selectednode {
+.tiptap-wrapper :is(.ProseMirror[contenteditable='false'], .tiptap-body) .reference-pill.ProseMirror-selectednode {
   outline: none;
   box-shadow: none;
 }
@@ -592,7 +599,9 @@
 }
 
 @keyframes spinner-rotate {
-  to { transform: translate(-50%, -50%) rotate(360deg); }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
 }
 
 /* Floating menu entrance animation */
@@ -606,8 +615,14 @@
 }
 
 @keyframes bubble-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* ─── Chat viewer — breathing room for streamed prose ─────────────────────

@@ -28,7 +28,9 @@ export function _useSurfaceData<TData, TSelected>(
   options?: { readonly retainOnStop?: boolean },
 ): Readonly<Ref<TSelected | undefined>> {
   if (!getCurrentScope()) {
-    throw new Error(`useSurfaceState("${ref}") runs in a component's setup or an effect scope: its ref follows the surface until that scope is disposed. Outside one, read it once with readSurfaceState()`);
+    throw new Error(
+      `useSurfaceState("${ref}") runs in a component's setup or an effect scope: its ref follows the surface until that scope is disposed. Outside one, read it once with readSurfaceState()`,
+    );
   }
   assertSurfaceRef(ref);
   const sys = boundFeHost().stateSystem;
@@ -46,10 +48,7 @@ export function _useSurfaceData<TData, TSelected>(
 }
 
 /** @internal One-shot read of a surface's `data` from the window's `@apackdev/state` system. */
-export function _readSurfaceData<TData, TSelected>(
-  ref: string,
-  selector: (data: TData) => TSelected,
-): TSelected | undefined {
+export function _readSurfaceData<TData, TSelected>(ref: string, selector: (data: TData) => TSelected): TSelected | undefined {
   assertSurfaceRef(ref);
   const current = readFromSystem<TData>(boundFeHost().stateSystem, ref);
   return current.running ? selector(current.data) : undefined;

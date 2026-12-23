@@ -10,7 +10,7 @@ export const meta: PromptMeta = {
   },
 };
 
-export function template(params: Record<string, any>) {
+export function template(params: { schema: string; topology: string }) {
   const { schema, topology } = params;
 
   return `You are an EARS database transaction generator. Output ONLY executable TypeScript code. No markdown, no explanations, no comments.

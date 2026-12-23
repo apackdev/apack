@@ -13,9 +13,10 @@ const WRITTEN_DOCUMENT = 'Codex commands';
 const CHANGED_DOCUMENT = 'Codex commands from a terminal';
 
 /** `apack db <args>` on the data dir, as a real process */
-const apackDb = (dataDir: string, ...args: string[]) => promisify(execFile)(process.execPath, [CLI, 'db', ...args, '--data-dir', dataDir], {
-  env: { ...process.env, APACK_ENV: 'test' },
-});
+const apackDb = (dataDir: string, ...args: string[]) =>
+  promisify(execFile)(process.execPath, [CLI, 'db', ...args, '--data-dir', dataDir], {
+    env: { ...process.env, APACK_ENV: 'test' },
+  });
 
 test('a write from apack db exec shows in the running app, without a restart', async ({ app, appPage, electronApp }) => {
   await app.waitForSurface('default-setup/library');
@@ -35,11 +36,14 @@ test('a write from apack db exec shows in the running app, without a restart', a
 test('an invalid settings row from apack db exec is refused, and the app carries on', async ({ app, electronApp }) => {
   await app.waitForState('running.connected');
   const dataDir = await electronApp.evaluate(() => process.env.APACK_USER_DATA_DIR);
-  const stored = async () => (await apackDb(dataDir!, 'query', "return JSON.stringify(getRow('Settings-app')?.data ?? null)")).stdout.trim();
+  const stored = async () =>
+    (await apackDb(dataDir!, 'query', "return JSON.stringify(getRow('Settings-app')?.data ?? null)")).stdout.trim();
   const before = await stored();
 
-  const refused = await apackDb(dataDir!, 'exec', "upsert(EARS.Entity.Settings, { id: 'Settings-app', data: 'not settings' })")
-    .then(() => null, (error: { code?: number; stderr?: string }) => error);
+  const refused = await apackDb(dataDir!, 'exec', "upsert(EARS.Entity.Settings, { id: 'Settings-app', data: 'not settings' })").then(
+    () => null,
+    (error: { code?: number; stderr?: string }) => error,
+  );
   expect(refused?.code).toBe(1);
   expect(refused?.stderr).toContain('Nothing it wrote was kept');
 
@@ -54,16 +58,25 @@ test('a tool killed right after committing is heard, with nothing committed in t
   const dataDir = await electronApp.evaluate(() => process.env.APACK_USER_DATA_DIR);
 
   const script = path.join(dataDir!, 'killed.mjs');
-  fs.writeFileSync(script, `export default ({ db, EARS }) => {
+  fs.writeFileSync(
+    script,
+    `export default ({ db, EARS }) => {
     const [id] = db.ears.query(EARS.Entity.Document).where('name', 'Chat commands').ids();
     db.ears.write(id).set('name', 'Chat commands from a killed tool');
     process.kill(process.pid, 'SIGKILL');
-  };`);
-  const refused = await apackDb(dataDir!, 'script', script).then(() => null, (error: { code?: number; stderr?: string }) => error);
+  };`,
+  );
+  const refused = await apackDb(dataDir!, 'script', script).then(
+    () => null,
+    (error: { code?: number; stderr?: string }) => error,
+  );
   expect(refused?.code, 'writable script refuses while the app runs without --allow-running-app').toBe(1);
   expect(refused?.stderr).toContain('--allow-running-app');
 
-  const killed = await apackDb(dataDir!, 'script', script, '--allow-running-app').then(() => null, (error: { signal?: string }) => error);
+  const killed = await apackDb(dataDir!, 'script', script, '--allow-running-app').then(
+    () => null,
+    (error: { signal?: string }) => error,
+  );
   expect(killed?.signal, 'the tool died as soon as it had committed').toBe('SIGKILL');
 
   await expect.poll(() => libraryDocuments(appPage)).toContain('Chat commands from a killed tool');
@@ -75,7 +88,11 @@ test('a reset from apack db starts the running app over, and it goes on working'
   await expect.poll(() => libraryDocuments(appPage)).toContain('Claude Code commands');
   const dataDir = (await electronApp.evaluate(() => process.env.APACK_USER_DATA_DIR))!;
 
-  await apackDb(dataDir, 'exec', "write(query(EARS.Entity.Document).where('name', 'Claude Code commands').ids()[0]).set('name', 'Renamed before the reset')");
+  await apackDb(
+    dataDir,
+    'exec',
+    "write(query(EARS.Entity.Document).where('name', 'Claude Code commands').ids()[0]).set('name', 'Renamed before the reset')",
+  );
   const nameCount = (name: string) => `return query(EARS.Entity.Document).where('name', ${JSON.stringify(name)}).count()`;
   const { stdout } = await apackDb(dataDir, 'reset', '--force', '--keep-keys');
   expect(stdout).toContain('running apack starts over');
@@ -85,8 +102,9 @@ test('a reset from apack db starts the running app over, and it goes on working'
   expect(await app.getState()).toBe('running.connected');
 
   await appPage.evaluate(() => {
-    (window as { applicationState?: { sendToSurface(id: string, event: { type: 'CREATE_FOLDER'; name: string }): void } })
-      .applicationState?.sendToSurface('default-setup/library', { type: 'CREATE_FOLDER', name: 'Made after the reset' });
+    (
+      window as { applicationState?: { sendToSurface(id: string, event: { type: 'CREATE_FOLDER'; name: string }): void } }
+    ).applicationState?.sendToSurface('default-setup/library', { type: 'CREATE_FOLDER', name: 'Made after the reset' });
   });
   const folders = "return query(EARS.Entity.Collection).where('name', 'Made after the reset').count()";
   await expect.poll(async () => (await apackDb(dataDir, 'query', folders)).stdout.trim()).toBe('1');

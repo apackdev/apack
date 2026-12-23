@@ -9,7 +9,7 @@ const manifest = { id: 'editor-fixture', name: 'Editor fixture', version: '1.0.0
 
 function editor(text: string) {
   const service = getLanguageService({
-    schemaRequestService: async uri => {
+    schemaRequestService: async (uri) => {
       if (uri === 'http://json-schema.org/draft-07/schema') {
         return readFileSync(require.resolve('ajv/dist/refs/json-schema-draft-07.json'), 'utf8');
       }
@@ -40,7 +40,7 @@ describe('shipped manifest schema in a JSON editor', () => {
       }
       if (typeof node.additionalProperties === 'object') visit(node.additionalProperties, [...path, '*']);
       for (const child of Array.isArray(node.items) ? node.items : node.items ? [node.items] : []) visit(child, [...path, '*']);
-      for (const child of [...node.anyOf ?? [], ...node.oneOf ?? [], ...node.allOf ?? []]) visit(child, path);
+      for (const child of [...(node.anyOf ?? []), ...(node.oneOf ?? []), ...(node.allOf ?? [])]) visit(child, path);
     };
     visit(schema, []);
     expect(missing).toEqual([]);
@@ -49,25 +49,29 @@ describe('shipped manifest schema in a JSON editor', () => {
 
   it('offers root and feature declarations with useful field documentation', async () => {
     const root = await complete('{ | }');
-    expect(root.map(item => item.label)).toEqual(expect.arrayContaining(['features', 'data', 'lifecycle', 'checks']));
+    expect(root.map((item) => item.label)).toEqual(expect.arrayContaining(['features', 'data', 'lifecycle', 'checks']));
     const feature = await complete('{ "features": { "memos": { | } } }');
-    expect(feature.map(item => item.label)).toEqual(expect.arrayContaining(['description', 'entities', 'settings', 'types', 'surface']));
-    expect(feature.find(item => item.label === 'entities')!.documentation).toContain('untyped');
+    expect(feature.map((item) => item.label)).toEqual(expect.arrayContaining(['description', 'entities', 'settings', 'types', 'surface']));
+    expect(feature.find((item) => item.label === 'entities')!.documentation).toContain('untyped');
   });
 
   it('offers static build and trigger data alongside explicit callable references', async () => {
     const build = await complete('{ "extensions": { "steps": { "memo": { "build": { | } } } } }');
-    expect(build.map(item => item.label)).toEqual(expect.arrayContaining(['compile', 'validate', 'getLabel', 'decompile', 'branches', 'relation']));
+    expect(build.map((item) => item.label)).toEqual(
+      expect.arrayContaining(['compile', 'validate', 'getLabel', 'decompile', 'branches', 'relation']),
+    );
     const trigger = await complete('{ "extensions": { "steps": { "pulse": { "kind": "trigger", "trigger": { | } } } } }');
-    expect(trigger.map(item => item.label)).toEqual(expect.arrayContaining(['trackField', 'persistent', 'queryFields', 'compile', 'decompile', 'validate', 'register']));
-    expect(trigger.find(item => item.label === 'trackField')!.documentation).toContain('generated flow helper');
+    expect(trigger.map((item) => item.label)).toEqual(
+      expect.arrayContaining(['trackField', 'persistent', 'queryFields', 'compile', 'decompile', 'validate', 'register']),
+    );
+    expect(trigger.find((item) => item.label === 'trackField')!.documentation).toContain('generated flow helper');
   });
 
   it('completes policy values and component loading modes', async () => {
     const policy = await complete('{ "features": { "memos": { "settings": { "access": | } } } }');
-    expect(policy.map(item => item.label)).toEqual(expect.arrayContaining(['"shared"', '"owner"']));
+    expect(policy.map((item) => item.label)).toEqual(expect.arrayContaining(['"shared"', '"owner"']));
     const loading = await complete('{ "features": { "memos": { "surface": { "panel": { "load": | } } } } }');
-    expect(loading.map(item => item.label)).toContain('"lazy"');
+    expect(loading.map((item) => item.label)).toContain('"lazy"');
   });
 
   it('shows behavior-specific hover help for component loading', async () => {
@@ -78,9 +82,14 @@ describe('shipped manifest schema in a JSON editor', () => {
   });
 
   it('accepts typed and untyped entity declarations without reading their source modules', async () => {
-    const { service, document, parsed } = editor(JSON.stringify({ ...manifest, features: {
-      memos: { description: 'Manage memos.', entities: { Memo: { shape: 'src/missing-types.ts#Memo' }, Index: {} } },
-    } }));
+    const { service, document, parsed } = editor(
+      JSON.stringify({
+        ...manifest,
+        features: {
+          memos: { description: 'Manage memos.', entities: { Memo: { shape: 'src/missing-types.ts#Memo' }, Index: {} } },
+        },
+      }),
+    );
     expect(await service.doValidation(document, parsed)).toEqual([]);
   });
 
@@ -94,6 +103,6 @@ describe('shipped manifest schema in a JSON editor', () => {
     const { service, document, parsed } = editor(JSON.stringify({ ...manifest, ...fields }));
     const diagnostics = await service.doValidation(document, parsed);
     expect(diagnostics.length).toBeGreaterThan(0);
-    expect(diagnostics.some(issue => document.getText(issue.range).includes(badValue))).toBe(true);
+    expect(diagnostics.some((issue) => document.getText(issue.range).includes(badValue))).toBe(true);
   });
 });

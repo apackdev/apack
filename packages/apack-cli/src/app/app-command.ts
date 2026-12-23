@@ -23,14 +23,23 @@ export function parseAppCommand(action: Action, args: string[]): AppCommandOptio
   if (positional.length > (action === 'uninstall' ? 0 : 1)) throw new Error(`Unexpected arguments for apack ${action}. See --help.`);
   const requested = positional[0];
   const version = requested && requested !== 'latest' ? semver.valid(requested.replace(/^v/, '')) : undefined;
-  if (version === null) throw new Error(`Invalid version: ${requested}. Use a full version such as 0.4.0. For packs, use apack pack install <source>.`);
-  if (version && channel === 'production' && semver.prerelease(version)) throw new Error('A prerelease needs --channel beta; production installs stable releases only.');
-  return { action, channel, version, replace: rest.includes('--replace'), force: rest.includes('--force'), relaunch: rest.includes('--relaunch') };
+  if (version === null)
+    throw new Error(`Invalid version: ${requested}. Use a full version such as 0.4.0. For packs, use apack pack install <source>.`);
+  if (version && channel === 'production' && semver.prerelease(version))
+    throw new Error('A prerelease needs --channel beta; production installs stable releases only.');
+  return {
+    action,
+    channel,
+    version,
+    replace: rest.includes('--replace'),
+    force: rest.includes('--force'),
+    relaunch: rest.includes('--relaunch'),
+  };
 }
 
 export async function appCommand(action: Action, args: string[]): Promise<void> {
   if (args.includes('--help') || args.includes('-h')) {
-    console.log(`Usage: apack ${action}${action === 'uninstall' ? '' : ' [version]'} [--channel production|beta] ${FLAGS[action].map(flag => `[${flag}]`).join(' ')}
+    console.log(`Usage: apack ${action}${action === 'uninstall' ? '' : ' [version]'} [--channel production|beta] ${FLAGS[action].map((flag) => `[${flag}]`).join(' ')}
 
 ${action === 'uninstall' ? 'Remove the app from /Applications. User data and settings are kept.' : 'Download a specific release or the latest production release into /Applications.'}
 ${action === 'install' ? 'An existing app requires --replace, even if its version cannot be read.' : action === 'upgrade' ? 'Requires an installed app. --force allows reinstalling or downgrading.' : ''}

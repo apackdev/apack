@@ -25,11 +25,7 @@ export function addStep(manifest: PackManifest, type: string, entry: StepEntry):
 }
 
 /** Adds an artifact type: `icon` is a lucide-vue-next export name, `component` the path to its viewer */
-export function addArtifact(
-  manifest: PackManifest,
-  type: string,
-  entry: { icon: string; component: string },
-): void {
+export function addArtifact(manifest: PackManifest, type: string, entry: { icon: string; component: string }): void {
   const ext = extensions(manifest);
   ext.artifacts ??= {};
   if (hasOwn(ext.artifacts, type)) throw new Error(`Artifact "${type}" already exists in manifest`);
@@ -37,11 +33,7 @@ export function addArtifact(
 }
 
 /** Adds a message block: `component` is the path to the `.vue` file that draws it */
-export function addBlock(
-  manifest: PackManifest,
-  type: string,
-  entry: { kind?: 'input'; component: string },
-): void {
+export function addBlock(manifest: PackManifest, type: string, entry: { kind?: 'input'; component: string }): void {
   const ext = extensions(manifest);
   ext.blocks ??= {};
   if (hasOwn(ext.blocks, type)) throw new Error(`Block "${type}" already exists in manifest`);

@@ -39,7 +39,11 @@ async function codeOverRepository() {
 }
 
 /** What each announcement so far said changed */
-const announced = () => app!.emitted('code').filter(event => event.type === 'commit.REPOSITORY_CHANGED').map(event => event.changed as object);
+const announced = () =>
+  app!
+    .emitted('code')
+    .filter((event) => event.type === 'commit.REPOSITORY_CHANGED')
+    .map((event) => event.changed as object);
 /** A check as a window that gained focus asks for one: no window here asks for the status each announcement names */
 async function checked() {
   await app!.send('code', { type: 'CHECK_FOR_EXTERNAL_CHANGES', by: 'window' });
@@ -50,10 +54,12 @@ async function checked() {
  * the watcher's or the one asked for here, so it is looked for among everything announced since.
  */
 function announcedSince(mark: number, change: object) {
-  return expect.poll(async () => {
-    await checked();
-    return announced().slice(mark);
-  }).toContainEqual(expect.objectContaining(change));
+  return expect
+    .poll(async () => {
+      await checked();
+      return announced().slice(mark);
+    })
+    .toContainEqual(expect.objectContaining(change));
 }
 /**
  * Waits for the watcher to announce a change made after `mark`, asking for no check of its own.
@@ -75,7 +81,7 @@ async function changed(change: object, make: () => unknown) {
 }
 async function diffOf(file: string, staged: boolean) {
   const call = app!.ask('code', { type: 'commit.GET_GIT_DIFF', path: file, staged }, { client: 'c-main' });
-  const { originalContent, modifiedContent } = await answered(call) as { originalContent?: string; modifiedContent?: string };
+  const { originalContent, modifiedContent } = (await answered(call)) as { originalContent?: string; modifiedContent?: string };
   return { originalContent, modifiedContent };
 }
 
@@ -97,6 +103,9 @@ it('answers a file that has no change left on a side with what it holds now on b
 
   await changed({ status: true, diffs: true, files: ['a.txt'] }, () => git(directory, 'add', 'a.txt'));
 
-  expect(await diffOf('a.txt', false), 'nothing is unstaged any more').toEqual({ originalContent: 'edited\n', modifiedContent: 'edited\n' });
+  expect(await diffOf('a.txt', false), 'nothing is unstaged any more').toEqual({
+    originalContent: 'edited\n',
+    modifiedContent: 'edited\n',
+  });
   expect(await diffOf('a.txt', true)).toEqual({ originalContent: 'committed\n', modifiedContent: 'edited\n' });
 });

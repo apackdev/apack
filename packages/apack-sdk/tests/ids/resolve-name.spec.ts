@@ -8,7 +8,7 @@ describe('resolveName', () => {
     expect(resolveName('memos', 'memo-pack')).toBe('memo-pack/memos');
   });
 
-  it('takes any other feature, the host\'s too, named <pack>/<feature>, as it is', () => {
+  it("takes any other feature, the host's too, named <pack>/<feature>, as it is", () => {
     expect(resolveName('default-setup/notes', 'memo-pack')).toBe('default-setup/notes');
     expect(resolveName('host/application', 'memo-pack')).toBe('host/application');
   });
@@ -24,7 +24,12 @@ describe('resolveName', () => {
 
   // What it makes is a ref splitRef reads back, or nothing
   it('throws for a name or pack id that makes no ref', () => {
-    for (const [name, packId] of [['', 'memo-pack'], ['a.b', 'memo-pack'], ['my-feature', 'memo-pack'], ['notes', 'Memo_Pack']]) {
+    for (const [name, packId] of [
+      ['', 'memo-pack'],
+      ['a.b', 'memo-pack'],
+      ['my-feature', 'memo-pack'],
+      ['notes', 'Memo_Pack'],
+    ]) {
       expect(() => resolveName(name, packId), `${packId}/${name}`).toThrow("isn't a feature's ref");
     }
   });
@@ -59,10 +64,12 @@ describe('resolveRegistered', () => {
   });
 
   it("throws for what isn't registered, naming the ref it would be and the feature it probably meant", () => {
-    expect(() => resolveRegistered('surface', 'threads', { packId: 'memo-pack', registered }))
-      .toThrow('No registered surface is named "threads" (it would be "memo-pack/threads"): name this pack\'s own surfaces by feature id and another pack\'s as "<packId>/<featureId>" — did you mean "default-setup/threads"? Registered: memo-pack/memos, default-setup/threads, host/application');
-    expect(() => resolveRegistered('system', 'threads', { registered, form: 'actions name a system "<packId>/<featureId>"' }))
-      .toThrow('No registered system is named "threads": actions name a system "<packId>/<featureId>" — did you mean "default-setup/threads"?');
+    expect(() => resolveRegistered('surface', 'threads', { packId: 'memo-pack', registered })).toThrow(
+      'No registered surface is named "threads" (it would be "memo-pack/threads"): name this pack\'s own surfaces by feature id and another pack\'s as "<packId>/<featureId>" — did you mean "default-setup/threads"? Registered: memo-pack/memos, default-setup/threads, host/application',
+    );
+    expect(() => resolveRegistered('system', 'threads', { registered, form: 'actions name a system "<packId>/<featureId>"' })).toThrow(
+      'No registered system is named "threads": actions name a system "<packId>/<featureId>" — did you mean "default-setup/threads"?',
+    );
   });
 });
 
@@ -78,7 +85,7 @@ describe('refProblem', () => {
   it('names the refs by what they are among, and the one a name probably meant', () => {
     expect(refProblem('feature with settings', 'threads', { registered: installed, among: 'installed' })).toBe(
       'No installed feature with settings is named "threads": name a feature with settings as "<packId>/<featureId>"'
-      + ' — did you mean "default-setup/threads"? Installed: memo-pack/memos, default-setup/threads',
+        + ' — did you mean "default-setup/threads"? Installed: memo-pack/memos, default-setup/threads',
     );
   });
 
@@ -86,4 +93,3 @@ describe('refProblem', () => {
     expect(refProblem('surface', 'Not An Id', { packId: 'memo-pack', registered: installed })).toContain(`isn't a feature's ref`);
   });
 });
-

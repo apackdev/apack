@@ -71,23 +71,31 @@ export interface PackBuilderOptions {
 }
 
 /** A pack retains its accepted compiler and frontend until a replacement is ready. */
-export function createPackBuilder(root: string, {
-  captureCompiler,
-  refreshPackages = () => {
-    ensureCheckoutPackages(root);
-    const cli = cliPackageDirectory();
-    if (checkoutFor(cli) !== checkoutFor(root)) ensureCheckoutPackages(cli);
-  },
-  packagesState = () => packageBuildState(checkoutBuildUnits([root, cliPackageDirectory()])),
-  frontendInputCheckIdleMs,
-}: PackBuilderOptions = {}): PackBuilder {
-  interface Generation { compiler: CompilerInstallation; frontend?: PackFrontend; configuration?: string; inputs?: CompilerWatchPaths }
+export function createPackBuilder(
+  root: string,
+  {
+    captureCompiler,
+    refreshPackages = () => {
+      ensureCheckoutPackages(root);
+      const cli = cliPackageDirectory();
+      if (checkoutFor(cli) !== checkoutFor(root)) ensureCheckoutPackages(cli);
+    },
+    packagesState = () => packageBuildState(checkoutBuildUnits([root, cliPackageDirectory()])),
+    frontendInputCheckIdleMs,
+  }: PackBuilderOptions = {},
+): PackBuilder {
+  interface Generation {
+    compiler: CompilerInstallation;
+    frontend?: PackFrontend;
+    configuration?: string;
+    inputs?: CompilerWatchPaths;
+  }
   let current: Generation | undefined;
   const owned = new Set<Generation>();
   const inputListeners = new Set<(inputs: FrontendInputUpdate) => void>();
   let failedInputs: CompilerWatchPaths = new Map();
-  const frontendInputs = () => [...owned].reduce((paths, generation) =>
-    mergeCompilerWatchPaths(paths, generation.inputs ?? new Map()), failedInputs);
+  const frontendInputs = () =>
+    [...owned].reduce((paths, generation) => mergeCompilerWatchPaths(paths, generation.inputs ?? new Map()), failedInputs);
   const publishInputs = (changed = false) => {
     const paths = frontendInputs();
     for (const listener of inputListeners) listener({ paths, changed });
@@ -105,14 +113,18 @@ export function createPackBuilder(root: string, {
       return operation();
     });
     // A failed operation must not prevent a later build or cleanup.
-    active = result.then(() => {}, () => {});
+    active = result.then(
+      () => {},
+      () => {},
+    );
     return result;
   };
   const dispose = async (generation: Generation) => {
-    try { await generation.frontend?.close(); }
-    finally {
+    try {
+      await generation.frontend?.close();
+    } finally {
       owned.delete(generation);
-      if (![...owned].some(other => other.compiler === generation.compiler)) await generation.compiler.dispose();
+      if (![...owned].some((other) => other.compiler === generation.compiler)) await generation.compiler.dispose();
     }
   };
   const ensureFrontend = async (generation: Generation, signal: AbortSignal) => {
@@ -129,17 +141,23 @@ export function createPackBuilder(root: string, {
       if (generation.configuration !== configuration) {
         throw new Error('Pack frontend configuration changed; build the pack before serving it again');
       }
-      if (!await generation.frontend.isCurrent(signal)) {
+      if (!(await generation.frontend.isCurrent(signal))) {
         throw new Error('Pack frontend inputs could not be verified; build the pack before serving it again');
       }
       return generation.frontend.address;
     }
     await generation.frontend?.close();
-    generation.frontend = await startPackFrontend(root, generation.compiler, signal, inputs => {
-      if (!owned.has(generation)) return;
-      generation.inputs = mergeCompilerWatchPaths(generation.inputs ?? new Map(), inputs.paths);
-      publishInputs(inputs.changed && generation === current);
-    }, { inputCheckIdleMs: frontendInputCheckIdleMs });
+    generation.frontend = await startPackFrontend(
+      root,
+      generation.compiler,
+      signal,
+      (inputs) => {
+        if (!owned.has(generation)) return;
+        generation.inputs = mergeCompilerWatchPaths(generation.inputs ?? new Map(), inputs.paths);
+        publishInputs(inputs.changed && generation === current);
+      },
+      { inputCheckIdleMs: frontendInputCheckIdleMs },
+    );
     if (readPackDevServerInputs(root) !== configuration) {
       await generation.frontend.close();
       generation.frontend = undefined;
@@ -176,27 +194,39 @@ export function createPackBuilder(root: string, {
         const directory = compilerPackageDirectory();
         const configuration = frontendChanged ? readPackDevServerInputs(root) : undefined;
         const compiler = current?.compiler.isCurrent(directory, { cwd: root }) ? current.compiler : undefined;
-        const reusable = compiler && (!current?.frontend
-          || (current.configuration === configuration && await current.frontend.isCurrent(options.signal)));
-        const candidate: Generation = current && reusable ? current
-          : { compiler: compiler ?? await (captureCompiler ?? captureCompilerInstallation)(directory, { cwd: root, signal: options.signal }) };
+        const reusable =
+          compiler
+          && (!current?.frontend || (current.configuration === configuration && (await current.frontend.isCurrent(options.signal))));
+        const candidate: Generation =
+          current && reusable
+            ? current
+            : {
+                compiler:
+                  compiler ?? (await (captureCompiler ?? captureCompilerInstallation)(directory, { cwd: root, signal: options.signal })),
+              };
         owned.add(candidate);
         try {
           options.signal.throwIfAborted();
           // A replacement must be ready before its backend can replace the accepted build.
           if (frontendChanged && candidate !== current && current?.frontend) await ensureFrontend(candidate, options.signal);
           const lock = await holdPackBuildLock(root, {
-            packId: readValidManifest(root).id, what: ['apack pack build', ...args].join(' '), signal: options.signal,
-            onWait: holder => console.log(`Waiting for ${holder} to finish...`),
+            packId: readValidManifest(root).id,
+            what: ['apack pack build', ...args].join(' '),
+            signal: options.signal,
+            onWait: (holder) => console.log(`Waiting for ${holder} to finish...`),
           });
-          try { await buildWithCompiler(root, candidate.compiler, options); }
-          finally { lock.release(); }
+          try {
+            await buildWithCompiler(root, candidate.compiler, options);
+          } finally {
+            lock.release();
+          }
           if (frontendChanged) {
             const before = current?.frontend?.address;
             let address: PackFrontendAddress | undefined;
             let retired: Generation['frontend'];
-            try { address = await ensureFrontend(candidate, options.signal); }
-            catch (error) {
+            try {
+              address = await ensureFrontend(candidate, options.signal);
+            } catch (error) {
               // The build is already published, so a dev server that cannot be re-verified is restarted rather
               // than turning a published build into a reported failure. The old server keeps serving until its
               // replacement is ready, and stays when the replacement fails, so the dev-server marker never
@@ -204,11 +234,13 @@ export function createPackBuilder(root: string, {
               options.signal.throwIfAborted();
               const stale = candidate.frontend;
               candidate.frontend = undefined;
-              try { address = await ensureFrontend(candidate, options.signal); }
-              catch (restart) {
+              try {
+                address = await ensureFrontend(candidate, options.signal);
+              } catch (restart) {
                 candidate.frontend = stale;
-                throw new Error(`The build was published, but its dev server could not restart: ${errorMessage(restart)}`,
-                  { cause: new AggregateError([error, restart]) });
+                throw new Error(`The build was published, but its dev server could not restart: ${errorMessage(restart)}`, {
+                  cause: new AggregateError([error, restart]),
+                });
               }
               retired = stale;
             }
@@ -222,8 +254,9 @@ export function createPackBuilder(root: string, {
           publishInputs();
         } catch (error) {
           if (candidate !== current) {
-            try { await dispose(candidate); }
-            finally {
+            try {
+              await dispose(candidate);
+            } finally {
               failedInputs = mergeCompilerWatchPaths(failedInputs, candidate.inputs ?? new Map());
               publishInputs();
             }
@@ -244,18 +277,29 @@ export function createPackBuilder(root: string, {
     subscribeFrontendInputs(listener) {
       stopped.signal.throwIfAborted();
       inputListeners.add(listener);
-      try { listener({ paths: frontendInputs(), changed: false }); }
-      catch (error) { inputListeners.delete(listener); throw error; }
-      return () => { inputListeners.delete(listener); };
+      try {
+        listener({ paths: frontendInputs(), changed: false });
+      } catch (error) {
+        inputListeners.delete(listener);
+        throw error;
+      }
+      return () => {
+        inputListeners.delete(listener);
+      };
     },
     isFrontendCurrent(signal) {
-      return enqueue(() => current?.frontend?.isCurrent(signal ? AbortSignal.any([signal, stopped.signal]) : stopped.signal) ?? Promise.resolve(true));
+      return enqueue(
+        () => current?.frontend?.isCurrent(signal ? AbortSignal.any([signal, stopped.signal]) : stopped.signal) ?? Promise.resolve(true),
+      );
     },
     close() {
       if (!stopping) {
         stopped.abort();
         inputListeners.clear();
-        stopping = active.then(async () => { await Promise.all([...owned].map(dispose)); current = undefined; });
+        stopping = active.then(async () => {
+          await Promise.all([...owned].map(dispose));
+          current = undefined;
+        });
       }
       return stopping;
     },
@@ -264,11 +308,18 @@ export function createPackBuilder(root: string, {
 
 export async function runPackBuild(root: string, options: PackBuildOptions = {}): Promise<void> {
   const builder = createPackBuilder(root);
-  try { await builder.build(options); }
-  finally { await builder.close(); }
+  try {
+    await builder.build(options);
+  } finally {
+    await builder.close();
+  }
 }
 
-async function buildWithCompiler(root: string, compiler: CompilerInstallation, { args = [], onInputs, signal }: PackBuildOptions): Promise<void> {
+async function buildWithCompiler(
+  root: string,
+  compiler: CompilerInstallation,
+  { args = [], onInputs, signal }: PackBuildOptions,
+): Promise<void> {
   const inputsDirectory = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-build-inputs-')));
   try {
     assertCompilerLibraryEnvironment();
@@ -281,52 +332,92 @@ async function buildWithCompiler(root: string, compiler: CompilerInstallation, {
       let escalation: ReturnType<typeof setTimeout> | undefined;
       const grouped = process.platform !== 'win32';
       const nodeOptions = compilerStartupOptions(compiler.bin, process.env.NODE_OPTIONS);
-      const child = spawnCompilerWorker(compiler, [
-        ...compilationConditions().map(condition => `--conditions=${condition}`),
-        compiler.bin, 'pack', 'build', ...args,
-      ], {
-        cwd: root, stdio: ['ignore', 'inherit', 'inherit', 'ipc'], signal, detached: grouped,
-        // Transform with this captured compiler, rather than reuse another installation's tsx cache.
-        env: { ...process.env, ...compiler.environment, APACK_FRONTEND_WORKER: undefined, [COMPILER_PROCESS_GROUP_ENV]: grouped ? '1' : undefined, TSX_DISABLE_CACHE: '1', APACK_BUILD_WORKER: '1', [COMPILER_INPUTS_ENV]: compiler.inputsFile,
-          [BUILD_INPUTS_DIRECTORY_ENV]: inputsDirectory,
-          [BUILD_INPUTS_IPC_ENV]: onInputs ? '1' : '0', [COMPILER_NODE_OPTIONS_ENV]: nodeOptions.user,
-          NODE_OPTIONS: nodeOptions.worker, ELECTRON_RUN_AS_NODE: '1' },
-      }, inputsDirectory);
+      const child = spawnCompilerWorker(
+        compiler,
+        [...compilationConditions().map((condition) => `--conditions=${condition}`), compiler.bin, 'pack', 'build', ...args],
+        {
+          cwd: root,
+          stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+          signal,
+          detached: grouped,
+          // Transform with this captured compiler, rather than reuse another installation's tsx cache.
+          env: {
+            ...process.env,
+            ...compiler.environment,
+            APACK_FRONTEND_WORKER: undefined,
+            [COMPILER_PROCESS_GROUP_ENV]: grouped ? '1' : undefined,
+            TSX_DISABLE_CACHE: '1',
+            APACK_BUILD_WORKER: '1',
+            [COMPILER_INPUTS_ENV]: compiler.inputsFile,
+            [BUILD_INPUTS_DIRECTORY_ENV]: inputsDirectory,
+            [BUILD_INPUTS_IPC_ENV]: onInputs ? '1' : '0',
+            [COMPILER_NODE_OPTIONS_ENV]: nodeOptions.user,
+            NODE_OPTIONS: nodeOptions.worker,
+            ELECTRON_RUN_AS_NODE: '1',
+          },
+        },
+        inputsDirectory,
+      );
       const stop = () => {
         if (stopping) return;
-        stopping = grouped && child.pid ? stopCompilerProcessGroup(child.pid)
-          : Promise.resolve().then(() => { child.kill('SIGKILL'); });
+        stopping =
+          grouped && child.pid
+            ? stopCompilerProcessGroup(child.pid)
+            : Promise.resolve().then(() => {
+                child.kill('SIGKILL');
+              });
         // close awaits this result; observe rejection even if inherited pipes delay close.
         void stopping.catch(() => {});
       };
-      const abort = () => { escalation = setTimeout(stop, STOP_GRACE_MS); };
-      const clearStop = () => { clearTimeout(escalation); signal?.removeEventListener('abort', abort); };
+      const abort = () => {
+        escalation = setTimeout(stop, STOP_GRACE_MS);
+      };
+      const clearStop = () => {
+        clearTimeout(escalation);
+        signal?.removeEventListener('abort', abort);
+      };
       signal?.addEventListener('abort', abort, { once: true });
       if (signal?.aborted) abort();
-      child.on('message', message => {
+      child.on('message', (message) => {
         try {
           const reported = readPackBuildCandidate(message);
           if (reported) {
             if (candidate) throw new Error('Build worker reported more than one candidate');
             candidate = reported;
           }
-        } catch (error) { observationError ??= error instanceof Error ? error : new Error(String(error)); }
+        } catch (error) {
+          observationError ??= error instanceof Error ? error : new Error(String(error));
+        }
         const inputs = readBuildWatchInputs(message);
         if (inputs && onInputs) {
-          observing = observing.then(() => onInputs(inputs)).catch(error => {
-            observationError ??= error instanceof Error ? error : new Error(String(error));
-          });
+          observing = observing
+            .then(() => onInputs(inputs))
+            .catch((error) => {
+              observationError ??= error instanceof Error ? error : new Error(String(error));
+            });
         }
       });
-      child.once('error', error => { processError = error; });
-      child.once('exit', () => { clearStop(); if (grouped) stop(); });
+      child.once('error', (error) => {
+        processError = error;
+      });
+      child.once('exit', () => {
+        clearStop();
+        if (grouped) stop();
+      });
       child.once('close', async (code, exitSignal) => {
         clearStop();
-        try { await stopping; } catch (error) { reject(error); return; }
+        try {
+          await stopping;
+        } catch (error) {
+          reject(error);
+          return;
+        }
         await observing;
         try {
           if (onInputs) for (const inputs of readCompilerWatchReports(inputsDirectory)) await onInputs(inputs);
-        } catch (error) { observationError ??= error instanceof Error ? error : new Error(String(error)); }
+        } catch (error) {
+          observationError ??= error instanceof Error ? error : new Error(String(error));
+        }
         if (processError || observationError) reject(processError ?? observationError);
         else if (code === 0 && candidate) resolve(candidate);
         else if (code === 0) reject(new Error('Build worker exited without a completed candidate'));

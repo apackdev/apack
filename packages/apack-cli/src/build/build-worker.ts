@@ -14,8 +14,11 @@ delete process.env[COMPILER_PROCESS_GROUP_ENV];
 const disconnected = () => {
   // With no parent left to reap the group, stop inherited subprocesses along with this worker.
   if (grouped) {
-    try { process.kill(-process.pid, 'SIGKILL'); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ESRCH') console.error(errorMessage(error)); }
+    try {
+      process.kill(-process.pid, 'SIGKILL');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') console.error(errorMessage(error));
+    }
   }
   process.exit(1);
 };
@@ -36,7 +39,7 @@ try {
 
 // End pack-created timers/tasks before the parent verifies and publishes the candidate. Drain diagnostics
 // first; natural event-loop shutdown would let arbitrary background tasks retain this compiler forever.
-await new Promise<void>(resolve => process.stdout.write('', () => resolve()));
-await new Promise<void>(resolve => process.stderr.write('', () => resolve()));
+await new Promise<void>((resolve) => process.stdout.write('', () => resolve()));
+await new Promise<void>((resolve) => process.stderr.write('', () => resolve()));
 process.removeListener('disconnect', disconnected);
 process.exit(process.exitCode ?? 0);

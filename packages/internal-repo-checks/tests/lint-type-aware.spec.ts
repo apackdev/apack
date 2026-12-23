@@ -20,35 +20,39 @@ describe('type-aware oxlint boundary', () => {
   it('catches floating promises, misused promises, and await-thenable with the repo config', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-oxlint-ta-'));
     tempDirs.push(dir);
-    fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({
-      compilerOptions: {
-        target: 'ES2024',
-        module: 'NodeNext',
-        moduleResolution: 'NodeNext',
-        strict: true,
-        noEmit: true,
-      },
-      include: ['bad.ts'],
-    }));
-    fs.writeFileSync(path.join(dir, 'bad.ts'), [
-      'async function work(): Promise<number> { return 1; }',
-      'export async function bad(): Promise<void> {',
-      '  work();',
-      '  const p = work();',
-      '  if (p) { /* misused promise in condition */ }',
-      '  await 42;',
-      '}',
-      '',
-    ].join('\n'));
+    fs.writeFileSync(
+      path.join(dir, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: {
+          target: 'ES2024',
+          module: 'NodeNext',
+          moduleResolution: 'NodeNext',
+          strict: true,
+          noEmit: true,
+        },
+        include: ['bad.ts'],
+      }),
+    );
+    fs.writeFileSync(
+      path.join(dir, 'bad.ts'),
+      [
+        'async function work(): Promise<number> { return 1; }',
+        'export async function bad(): Promise<void> {',
+        '  work();',
+        '  const p = work();',
+        '  if (p) { /* misused promise in condition */ }',
+        '  await 42;',
+        '}',
+        '',
+      ].join('\n'),
+    );
 
     let stdout = '';
     let stderr = '';
     try {
-      ({ stdout, stderr } = await execFileWhileWorking(
-        OXLINT,
-        ['--type-aware', '-c', CONFIG, '-f', 'json', path.join(dir, 'bad.ts')],
-        { cwd: dir },
-      ));
+      ({ stdout, stderr } = await execFileWhileWorking(OXLINT, ['--type-aware', '-c', CONFIG, '-f', 'json', path.join(dir, 'bad.ts')], {
+        cwd: dir,
+      }));
     } catch (error) {
       stdout = (error as { stdout?: string }).stdout ?? '';
       stderr = (error as { stderr?: string }).stderr ?? '';

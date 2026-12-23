@@ -34,8 +34,7 @@ describe('json', () => {
 
 describe('csv', () => {
   it('writes a date as its ISO string, not as a quoted JSON string', () => {
-    expect(toCSV([{ id: 'Note-1', createdAt: new Date('2020-01-02T03:04:05Z') }]))
-      .toBe('id,createdAt\nNote-1,2020-01-02T03:04:05.000Z\n');
+    expect(toCSV([{ id: 'Note-1', createdAt: new Date('2020-01-02T03:04:05Z') }])).toBe('id,createdAt\nNote-1,2020-01-02T03:04:05.000Z\n');
   });
 
   it('writes nothing for an empty result, rather than a line with no columns', () => {
@@ -43,8 +42,12 @@ describe('csv', () => {
   });
 
   it('gives every row a column any row has, and escapes what needs it', () => {
-    expect(toCSV([{ id: 'Note-1', title: 'Beta, "quoted"' }, { id: 'Note-2', tags: ['a', 'b'] }]))
-      .toBe('id,title,tags\nNote-1,"Beta, ""quoted""",\nNote-2,,"[""a"",""b""]"\n');
+    expect(
+      toCSV([
+        { id: 'Note-1', title: 'Beta, "quoted"' },
+        { id: 'Note-2', tags: ['a', 'b'] },
+      ]),
+    ).toBe('id,title,tags\nNote-1,"Beta, ""quoted""",\nNote-2,,"[""a"",""b""]"\n');
   });
 
   it('keeps an object in a cell on one line, and copes with values JSON has no form for', () => {
@@ -94,10 +97,7 @@ describe('the chosen format', () => {
  * asserted from the three suites that can each reach their own.
  */
 describe('the row it answers in the serialisation matrix', () => {
-  it.each(Object.entries(_SERIALISATION_INPUTS) as Array<[_SerialisationInput, () => unknown]>)(
-    'for %s',
-    (name, make) => {
-      expect(_answer(() => JSON.parse(toJSON(make())))).toBe(_SERIALISATION_MATRIX.cliJson[name]);
-    },
-  );
+  it.each(Object.entries(_SERIALISATION_INPUTS) as Array<[_SerialisationInput, () => unknown]>)('for %s', (name, make) => {
+    expect(_answer(() => JSON.parse(toJSON(make())))).toBe(_SERIALISATION_MATRIX.cliJson[name]);
+  });
 });

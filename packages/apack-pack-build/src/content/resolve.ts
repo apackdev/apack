@@ -1,6 +1,12 @@
 import * as path from 'node:path';
 import { hasOwn } from '@apackdev/sdk/utils/pure';
-import { DECLARED_COMMANDS_KEY, SPECIALTY_CONTENT_KEYS, type ContentEditPolicy, type ContentFormatConfig, type PackManifest } from '@apackdev/sdk/framework';
+import {
+  DECLARED_COMMANDS_KEY,
+  SPECIALTY_CONTENT_KEYS,
+  type ContentEditPolicy,
+  type ContentFormatConfig,
+  type PackManifest,
+} from '@apackdev/sdk/framework';
 import { CONTENT_COMPILERS_FILE } from '@apackdev/pack-format';
 
 /** What resolving a dependency's formats needs: its manifest, and its build dir for compiler modules */
@@ -25,26 +31,26 @@ export type ResolvedContentSource =
    * Synthesized under `DECLARED_COMMANDS_KEY` — the pack writes no `content.sources` entry for it.
    */
   | {
-    kind: 'declared';
-    /** The document the commands are written into, named here because this is where the pack id is known */
-    documentName: string;
-    commands: Array<{ name: string; placeholder: string }>;
-    onUserEdit?: ContentEditPolicy;
-  }
+      kind: 'declared';
+      /** The document the commands are written into, named here because this is where the pack id is known */
+      documentName: string;
+      commands: Array<{ name: string; placeholder: string }>;
+      onUserEdit?: ContentEditPolicy;
+    }
   | { kind: 'applier'; applier: string }
   | {
-    kind: 'format';
-    onUserEdit?: ContentEditPolicy;
-    /** Source path, relative to the writing pack */
-    path: string;
-    /** The format reference as written: `name` or `pack:name` */
-    formatRef: string;
-    format: ContentFormatConfig;
-    /** Set when the format compiles with a compiler module */
-    compiler?: ContentCompilerModuleRef;
-    /** The pack module writing the compiled items instead of the format applier */
-    applier?: string;
-  };
+      kind: 'format';
+      onUserEdit?: ContentEditPolicy;
+      /** Source path, relative to the writing pack */
+      path: string;
+      /** The format reference as written: `name` or `pack:name` */
+      formatRef: string;
+      format: ContentFormatConfig;
+      /** Set when the format compiles with a compiler module */
+      compiler?: ContentCompilerModuleRef;
+      /** The pack module writing the compiled items instead of the format applier */
+      applier?: string;
+    };
 
 /** Why a source or dataset can't compile when nothing is at its path */
 export const missingSourceMessage = (key: string, sourcePath: string) => `Content "${key}": source path does not exist: ${sourcePath}`;
@@ -69,18 +75,25 @@ export function resolveContentSources(
   }
   for (const [key, entry] of Object.entries(manifest.content?.[section] ?? {})) {
     if (key === DECLARED_COMMANDS_KEY) {
-      throw new Error(`Content "${key}" is the key the commands in extensions.commands compile under: declare them there, or name this source something else`);
+      throw new Error(
+        `Content "${key}" is the key the commands in extensions.commands compile under: declare them there, or name this source something else`,
+      );
     }
     if (SPECIALTY_CONTENT_KEYS.includes(key)) {
       const sourcePath = typeof entry === 'string' ? entry : entry.path;
       if (!sourcePath) throw new Error(`Content "${key}": give its source as a path`);
-      resolved[key] = { kind: 'specialty', path: sourcePath, ...(typeof entry === 'object' && entry.onUserEdit && { onUserEdit: entry.onUserEdit }) };
+      resolved[key] = {
+        kind: 'specialty',
+        path: sourcePath,
+        ...(typeof entry === 'object' && entry.onUserEdit && { onUserEdit: entry.onUserEdit }),
+      };
     } else if (typeof entry === 'string') {
       throw new Error(`Unknown content key "${key}": only ${SPECIALTY_CONTENT_KEYS.join(', ')} take a path`);
     } else if (entry.applier && entry.path === undefined && entry.format === undefined) {
       resolved[key] = { kind: 'applier', applier: entry.applier };
     } else {
-      if (!entry.path || !entry.format) throw new Error(`Content "${key}" must be { "path", "format" }, optionally with "applier", or { "applier" }`);
+      if (!entry.path || !entry.format)
+        throw new Error(`Content "${key}" must be { "path", "format" }, optionally with "applier", or { "applier" }`);
       const found = resolveFormat(key, entry.format, manifest, packDir, dependencies);
       /**
        * **A source whose format writes no entity is a dataset, and says so.** Compiled, indexed, given an
@@ -89,13 +102,19 @@ export function resolveContentSources(
        */
       const writesNothing = found.format.entity === undefined;
       if (section === 'sources' && !entry.applier && writesNothing) {
-        throw new Error(`Content "${key}": format "${entry.format}" declares no entity, so nothing is written — declare it under content.datasets instead`);
+        throw new Error(
+          `Content "${key}": format "${entry.format}" declares no entity, so nothing is written — declare it under content.datasets instead`,
+        );
       }
       if (section === 'datasets' && !writesNothing) {
-        throw new Error(`Dataset "${key}": format "${entry.format}" declares an entity, so it is content — declare it under content.sources instead`);
+        throw new Error(
+          `Dataset "${key}": format "${entry.format}" declares an entity, so it is content — declare it under content.sources instead`,
+        );
       }
       resolved[key] = {
-        kind: 'format', path: entry.path, formatRef: entry.format,
+        kind: 'format',
+        path: entry.path,
+        formatRef: entry.format,
         ...(entry.onUserEdit && { onUserEdit: entry.onUserEdit }),
         ...found,
         ...(entry.applier && { applier: entry.applier }),
@@ -128,7 +147,10 @@ function resolveFormat(
   const format = hasOwn(formats, name) ? formats[name] : undefined;
   if (!format) throw new Error(`Content "${key}": dependency "${pack}" has no format "${name}"`);
   if (!format.compiler) return { format };
-  return { format, compiler: { ...(dependency.buildDir && { module: path.join(dependency.buildDir, CONTENT_COMPILERS_FILE) }), exportName: name } };
+  return {
+    format,
+    compiler: { ...(dependency.buildDir && { module: path.join(dependency.buildDir, CONTENT_COMPILERS_FILE) }), exportName: name },
+  };
 }
 
 /**
@@ -158,7 +180,9 @@ function declaredCommands(
   const commands = Object.entries(list).map(([name, value]) => {
     const owner = fromDependencies.get(name);
     if (owner !== undefined) {
-      throw new Error(`Command "${name}": dependency "${owner}" already declares it — a dependency's commands are already in the app, so rename yours`);
+      throw new Error(
+        `Command "${name}": dependency "${owner}" already declares it — a dependency's commands are already in the app, so rename yours`,
+      );
     }
     return { name, placeholder: (value as { placeholder: string }).placeholder };
   });

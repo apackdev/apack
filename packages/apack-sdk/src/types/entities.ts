@@ -21,7 +21,7 @@ export const EARS = {
 
 export namespace EARS {
   // ─── Entity ────────────────────────────────────────────────────────────
-  export type Entity = typeof EARS.Entity[keyof typeof EARS.Entity] | (string & {});
+  export type Entity = (typeof EARS.Entity)[keyof typeof EARS.Entity] | (string & {});
   export type EntityId<E extends string = string> = Core.EntityId<E>;
   export type RelationId = Core.RelationId;
 

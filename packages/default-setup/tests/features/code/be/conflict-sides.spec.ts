@@ -18,9 +18,11 @@ afterEach(async () => {
 });
 const asWindow = { client: 'c-main' };
 const git = async (cwd: string, ...args: string[]) =>
-  String((await execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd })).stdout).trim();
+  String(
+    (await execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd })).stdout,
+  ).trim();
 
-it('sends a conflicted file\'s three sides with its diff, and taking theirs resolves it', async () => {
+it("sends a conflicted file's three sides with its diff, and taking theirs resolves it", async () => {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-conflict-')));
   dirs.push(directory);
   const write = (content: string) => fs.writeFileSync(path.join(directory, 'a.txt'), content);

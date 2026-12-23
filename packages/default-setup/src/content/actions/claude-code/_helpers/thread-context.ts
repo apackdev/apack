@@ -14,6 +14,8 @@
  */
 
 import type { Services, EntityId } from '#generated/services.ts';
+import type { MessageReferences } from '#features/threads/be/types.ts';
+import type { ContextUsageData } from './context-parser.ts';
 import { resolvePlanDraft } from './plan-artifact.ts';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -23,13 +25,7 @@ import { resolvePlanDraft } from './plan-artifact.ts';
  * the backend). Duplicated here so helper files in this folder can typecheck
  * without reaching across package boundaries.
  */
-export type PermissionMode =
-  | 'default'
-  | 'acceptEdits'
-  | 'plan'
-  | 'bypassPermissions'
-  | 'dontAsk'
-  | 'auto';
+export type PermissionMode = 'default' | 'acceptEdits' | 'plan' | 'bypassPermissions' | 'dontAsk' | 'auto';
 
 /** Unified chat state used in backend events and on the frontend. */
 export type ChatState = 'idle' | 'working' | 'paused' | 'error' | 'success';
@@ -41,7 +37,7 @@ export interface QueuedMessage {
   /** User message entity ID — for clearing the 'queued' status indicator on drain. */
   messageId?: string;
   /** Attached references (images, files, context) — preserved so they survive queuing. */
-  references?: any;
+  references?: MessageReferences;
 }
 
 export interface PendingControlRequest {
@@ -89,11 +85,16 @@ export interface ClaudeCodeThreadState {
   /** Threshold percentages that have already fired an alert (avoids re-alerting). */
   alertedThresholds?: number[];
   /** Full context usage breakdown from CLI `/context` query. */
-  contextUsage?: any;
+  contextUsage?: ContextUsageData;
 
   // ─── Ephemeral coordination state ──────────────────────────────────
   /** Message waiting to be processed after the current turn ends. */
   queuedMessage?: QueuedMessage;
+  /**
+   * Set while a turn's output is read, by the consumer that will end it: `stopping` once the user has stopped the
+   * turn, which has the thread until its process is gone. A compaction has none: nothing it leaves is read.
+   */
+  turnStage?: 'running' | 'stopping';
   /**
    * Set when the CLI emits a `control_request` and we've sent an approval
    * block to the user. "CC: Route Response" reads this to match the user's
@@ -116,7 +117,7 @@ export interface ClaudeCodeThreadState {
     disallowedTools?: string[];
     systemPrompt?: string;
     messageId?: string;
-    references?: any;
+    references?: MessageReferences;
   };
   /**
    * Set mid-turn when the user checks "Auto-accept file edits" on an
@@ -171,7 +172,7 @@ export function setProjectDirectory(services: Services, directory: string): void
 
 /** Read the Claude Code state stashed on a thread. Returns `undefined` if none. */
 export function getClaudeState(services: Services, threadId: string): ClaudeCodeThreadState | undefined {
-  const thread = services.repository.threadQueries.byId(threadId as any) as any;
+  const thread = services.repository.threadQueries.byId(threadId as EntityId);
   return thread?.context?.claudeCode as ClaudeCodeThreadState | undefined;
 }
 
@@ -179,15 +180,11 @@ export function getClaudeState(services: Services, threadId: string): ClaudeCode
  * Persist a sessionId onto a thread (merging with any existing `context`)
  * and add the `claude-code` tag if missing. Idempotent.
  */
-export function persistClaudeState(
-  services: Services,
-  threadId: string,
-  state: ClaudeCodeThreadState,
-): void {
-  const thread = services.repository.threadQueries.byId(threadId as any) as any;
+export function persistClaudeState(services: Services, threadId: string, state: ClaudeCodeThreadState): void {
+  const thread = services.repository.threadQueries.byId(threadId as EntityId);
   if (!thread) return;
 
-  const existing = (thread.context?.claudeCode || {}) as ClaudeCodeThreadState;
+  const existing = (thread.context?.claudeCode ?? {}) as ClaudeCodeThreadState;
 
   // Auto-track session history when sessionId changes (compact/fork/revert).
   if (state.sessionId && existing.sessionId && state.sessionId !== existing.sessionId) {
@@ -202,12 +199,10 @@ export function persistClaudeState(
     claudeCode: { ...existing, ...state },
   };
 
-  const existingTags: string[] = Array.isArray(thread.tags) ? thread.tags : [];
-  const nextTags = existingTags.includes(CLAUDE_CODE_TAG)
-    ? existingTags
-    : [...existingTags, CLAUDE_CODE_TAG];
+  const existingTags = thread.tags ?? [];
+  const nextTags = existingTags.includes(CLAUDE_CODE_TAG) ? existingTags : [...existingTags, CLAUDE_CODE_TAG];
 
-  services.repository.threadCommands.update(threadId as any, {
+  services.repository.threadCommands.update(threadId as EntityId, {
     context: nextContext,
     tags: nextTags,
   });
@@ -230,10 +225,7 @@ export function updateClaudeState(
   const state = getClaudeState(services, threadId as string);
   if (!state) return false;
 
-  const prev = state as ClaudeCodeThreadState;
-  const delta = typeof patch === 'function' ? patch(prev) : patch;
-
-  persistClaudeState(services, threadId as string, delta as any);
+  persistClaudeState(services, threadId as string, typeof patch === 'function' ? patch(state) : patch);
   return true;
 }
 
@@ -243,11 +235,11 @@ export function updateClaudeState(
  * This marker makes the artifact list show a session card in the UI.
  */
 export function ensureSessionMarker(services: Services, threadId: EntityId): EntityId {
-  const { artifactId } = services.artifact.findOrCreateByType(
-    threadId,
-    'claude-session',
-    { title: 'Claude Code session', content: {}, color: 'purple' },
-  );
+  const { artifactId } = services.artifact.findOrCreateByType(threadId, 'claude-session', {
+    title: 'Claude Code session',
+    content: {},
+    color: 'purple',
+  });
   return artifactId;
 }
 
@@ -256,11 +248,7 @@ export function ensureSessionMarker(services: Services, threadId: EntityId): Ent
  * frontend threads surface. This is the single call site for chat state
  * transitions.
  */
-export function updateChatState(
-  services: Services,
-  threadId: EntityId,
-  chatState: ChatState,
-): void {
+export function updateChatState(services: Services, threadId: EntityId, chatState: ChatState): void {
   persistClaudeState(services, threadId as string, { chatState });
   services.threads.updateChatState(threadId, chatState);
 }
@@ -288,11 +276,7 @@ export function extractStaleSessionId(errorMessage: string): string | undefined 
  * Mark the session as broken: set chatState to 'error', store the error
  * message, and clear the sessionId so the next turn starts fresh.
  */
-export function markSessionBroken(
-  services: Services,
-  threadId: EntityId,
-  errorMessage: string,
-): void {
+export function markSessionBroken(services: Services, threadId: EntityId, errorMessage: string): void {
   persistClaudeState(services, threadId as string, {
     sessionError: errorMessage,
     sessionId: undefined,
@@ -308,11 +292,7 @@ export function markSessionBroken(
  * goal status (met/failed — kept for UI display) or remove it entirely
  * (explicit clear).
  */
-export function endGoal(
-  services: Services,
-  threadId: string,
-  status: 'met' | 'failed' | undefined,
-): void {
+export function endGoal(services: Services, threadId: string, status: 'met' | 'failed' | undefined): void {
   const state = getClaudeState(services, threadId);
   if (!state?.goal) return;
   const restore = state.goal.prevPermissionMode ?? 'default';
@@ -345,7 +325,7 @@ export function enqueueMessage(services: Services, threadId: string, msg: Queued
   const prior = getClaudeState(services, threadId);
   const prevMessageId = prior?.queuedMessage?.messageId;
   if (prevMessageId && prevMessageId !== msg.messageId) {
-    services.chat.updateMessageState(prevMessageId as any, { status: 'cancelled' } as any);
+    services.chat.updateMessageState(prevMessageId as EntityId, { status: 'cancelled' });
   }
   persistClaudeState(services, threadId, { queuedMessage: msg });
 }
@@ -368,36 +348,66 @@ export function withdrawControlRequest(services: Services, threadId: string): vo
   const pending = getClaudeState(services, threadId)?.pendingControlRequest;
   if (!pending) return;
   services.logger.info('withdrawing the pending control request', {
-    threadId, toolName: pending.toolName, approvalMessageId: pending.approvalMessageId,
+    threadId,
+    toolName: pending.toolName,
+    approvalMessageId: pending.approvalMessageId,
   });
   if (pending.toolName === 'ExitPlanMode') resolvePlanDraft(services, threadId as EntityId, 'rejected');
-  services.chat.updateMessageState(pending.approvalMessageId as any, {
+  services.chat.updateMessageState(pending.approvalMessageId as EntityId, {
     responseTimestamp: Date.now(),
     blockResponse: { cancelled: true },
-  } as any);
+  });
   persistClaudeState(services, threadId, { pendingControlRequest: undefined });
 }
 
 /**
- * End the thread's turn, starting or running, withdraw what it is asking,
- * and clear all mid-turn flags. Shared by pause-turn, deny-tool, revert,
- * summarize and the message that replaces a turn parked on a prompt.
+ * Stop the thread's turn for the user: its process is told to end, and the turn
+ * has the thread until it has. Its consumer then reads what it changed and ends
+ * it, so no other turn is under way in its folder meanwhile, and a message sent
+ * by then waits. A turn no consumer reads, one being started or a compaction,
+ * has changed nothing and is ended here. Shared by pause-turn, deny-tool and
+ * the message that replaces a turn parked on a prompt.
+ */
+export function stopTurn(services: Services, threadId: string): void {
+  const handle = services.cli.claudeCode.getHandle(threadId);
+  if (!handle || !getClaudeState(services, threadId)?.turnStage) {
+    killTurn(services, threadId);
+    return;
+  }
+  services.logger.info('stopping the turn', { threadId });
+  clearTurnState(services, threadId);
+  persistClaudeState(services, threadId, { turnStage: 'stopping' });
+  handle.kill();
+}
+
+/**
+ * End the thread's turn, starting or running, and give its thread back at once,
+ * with what it changed left unread. Shared by revert and summarize, which have
+ * taken the turn's messages off the thread.
  */
 export function killTurn(services: Services, threadId: string): void {
   services.logger.info('ending the turn', { threadId, hasTurn: services.cli.claudeCode.hasTurn(threadId) });
   services.cli.claudeCode.endTurn(threadId);
-  withdrawControlRequest(services, threadId);
+  clearTurnState(services, threadId);
+}
 
-  // Invalidate queued message so the user knows to resend.
+/** Withdraw what the thread's turn is asking and the message waiting for it, and clear all mid-turn flags */
+function clearTurnState(services: Services, threadId: string): void {
+  withdrawControlRequest(services, threadId);
+  forgetTurn(services, threadId);
+}
+
+/** Cancels the message waiting for a turn that is over, which the user then knows to send again, and clears the turn's flags */
+export function forgetTurn(services: Services, threadId: string): void {
   const queued = dequeueMessage(services, threadId);
   if (queued?.messageId) {
-    services.chat.updateMessageState(queued.messageId as any, { status: 'cancelled' } as any);
+    services.chat.updateMessageState(queued.messageId as EntityId, { status: 'cancelled' });
   }
 
-  // Clear all mid-turn flags.
   persistClaudeState(services, threadId, {
     pendingDirectorySelect: undefined,
     autoAcceptEdits: undefined,
+    turnStage: undefined,
   });
 }
 
@@ -406,16 +416,16 @@ export function killTurn(services: Services, threadId: string): void {
  * Used by the reset action.
  */
 export function clearClaudeState(services: Services, threadId: string): void {
-  const thread = services.repository.threadQueries.byId(threadId as any) as any;
+  const thread = services.repository.threadQueries.byId(threadId as EntityId);
   if (!thread) return;
 
   const nextContext = { ...thread.context };
   delete nextContext.claudeCode;
 
-  const existingTags: string[] = Array.isArray(thread.tags) ? thread.tags : [];
+  const existingTags = thread.tags ?? [];
   const nextTags = existingTags.filter((t) => t !== CLAUDE_CODE_TAG);
 
-  services.repository.threadCommands.update(threadId as any, {
+  services.repository.threadCommands.update(threadId as EntityId, {
     context: nextContext,
     tags: nextTags,
   });

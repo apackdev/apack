@@ -1,4 +1,4 @@
-import type {Session} from 'electron';
+import type { Session } from 'electron';
 
 /**
  * What any site open in the in-app browser may do without the user being asked. Everything else is refused, and

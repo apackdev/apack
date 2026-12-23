@@ -24,18 +24,27 @@ export function discoverDevPackFrontends(
   warn: (message: string) => void = (message) => console.warn(message),
 ): DevPackFrontend[] {
   const scanned = fs.existsSync(packagesRoot)
-    ? fs.readdirSync(packagesRoot, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => path.resolve(packagesRoot, entry.name))
+    ? fs
+        .readdirSync(packagesRoot, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => path.resolve(packagesRoot, entry.name))
     : [];
-  const named = (extraDirs ?? '').split(/[:,]/).filter(Boolean).map((dir) => path.resolve(cwd, dir));
+  const named = (extraDirs ?? '')
+    .split(/[:,]/)
+    .filter(Boolean)
+    .map((dir) => path.resolve(cwd, dir));
   const found: DevPackFrontend[] = [];
   for (const dir of [...scanned, ...named]) {
     // A scanned directory that is not a pack is ordinary; one the caller named by hand and that yields
     // nothing is a typo they would otherwise find by wondering why their edits do nothing
-    const reject = (why: string) => { if (named.includes(dir)) warn(`[dev-pack-frontends] APACK_DEV_PACK_DIRS names ${dir}, which ${why}`); };
+    const reject = (why: string) => {
+      if (named.includes(dir)) warn(`[dev-pack-frontends] APACK_DEV_PACK_DIRS names ${dir}, which ${why}`);
+    };
     const manifestPath = path.join(dir, 'apack.json');
-    if (!fs.existsSync(manifestPath)) { reject('has no apack.json'); continue; }
+    if (!fs.existsSync(manifestPath)) {
+      reject('has no apack.json');
+      continue;
+    }
     let id: unknown;
     try {
       ({ id } = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as { id?: unknown });
@@ -43,9 +52,15 @@ export function discoverDevPackFrontends(
       reject('has an apack.json this cannot read');
       continue;
     }
-    if (typeof id !== 'string' || !id) { reject('has no id in its apack.json'); continue; }
+    if (typeof id !== 'string' || !id) {
+      reject('has no id in its apack.json');
+      continue;
+    }
     const feEntry = path.join(dir, 'src', '__generated__', 'pack-entry-fe.ts');
-    if (!fs.existsSync(feEntry)) { reject(`has no ${path.relative(dir, feEntry)} — run apack pack generate-entries in it`); continue; }
+    if (!fs.existsSync(feEntry)) {
+      reject(`has no ${path.relative(dir, feEntry)} — run apack pack generate-entries in it`);
+      continue;
+    }
     if (found.some((pack) => pack.id === id)) continue;
     found.push({ id, feEntry });
   }

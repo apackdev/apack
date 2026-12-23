@@ -10,20 +10,21 @@ export function saved(storage: ShellStorage, sizes: ShellPanelSizes): ShellPanel
   return sizes;
 }
 
-export const panelHandlers = ({ storage }: ShellScope) => ({
-  RESIZE_PANEL: (event, { data }) => ({
-    data: { panelSizes: saved(storage, resized(data.panelSizes, event.panel, event.size)) },
-  }),
+export const panelHandlers = ({ storage }: ShellScope) =>
+  ({
+    RESIZE_PANEL: (event, { data }) => ({
+      data: { panelSizes: saved(storage, resized(data.panelSizes, event.panel, event.size)) },
+    }),
 
-  TOGGLE_INSPECTION_PANEL: (_event, { data }) => ({
-    data: { panelSizes: saved(storage, inspectionToggled(data.panelSizes)) },
-  }),
+    TOGGLE_INSPECTION_PANEL: (_event, { data }) => ({
+      data: { panelSizes: saved(storage, inspectionToggled(data.panelSizes)) },
+    }),
 
-  MAXIMIZE_CHAT: (_event, { data }) => ({
-    data: { panelSizes: saved(storage, chatMaximized(data.panelSizes)) },
-  }),
+    MAXIMIZE_CHAT: (_event, { data }) => ({
+      data: { panelSizes: saved(storage, chatMaximized(data.panelSizes)) },
+    }),
 
-  RESTORE_CHAT: (_event, { data }) => ({
-    data: { panelSizes: saved(storage, chatRestored(data.panelSizes)) },
-  }),
-} satisfies ShellHandlers);
+    RESTORE_CHAT: (_event, { data }) => ({
+      data: { panelSizes: saved(storage, chatRestored(data.panelSizes)) },
+    }),
+  }) satisfies ShellHandlers;

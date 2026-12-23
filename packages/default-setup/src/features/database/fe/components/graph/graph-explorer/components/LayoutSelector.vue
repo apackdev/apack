@@ -10,7 +10,7 @@
         modelValue === layout.type
           ? 'bg-neutral-800 dark:bg-gray-700 text-neutral-100 dark:text-gray-100 shadow-sm'
           : 'text-neutral-400 dark:text-gray-400 hover:text-neutral-100 dark:hover:text-gray-200',
-        disabled && 'opacity-50 cursor-not-allowed'
+        disabled && 'opacity-50 cursor-not-allowed',
       ]"
       :title="layout.description"
     >
@@ -44,4 +44,4 @@ function handleChange(value: string) {
   emit('update:modelValue', value);
   emit('change', value);
 }
-</script> 
+</script>

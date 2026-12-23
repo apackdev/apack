@@ -11,32 +11,41 @@ import { runPackBuild } from '../../src/build/build-process.ts';
 import { BUILD_INPUTS_IPC_ENV } from '../../src/build/build-watch-inputs.ts';
 
 const fixture = vi.hoisted(() => ({ root: '' }));
-vi.mock('../../src/app/pack-host', async importOriginal => ({
-  ...await importOriginal<typeof import('../../src/app/pack-host')>(),
+vi.mock('../../src/app/pack-host', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/app/pack-host')>()),
   cliDirs: () => ({ cache: path.join(fixture.root, 'cache'), data: path.join(fixture.root, 'data') }),
-  resolvePackHost: () => ({ kind: 'packaged', executable: path.join(fixture.root, 'apack Beta.app/Contents/MacOS/apack Beta'), version: '0.4.0' }),
+  resolvePackHost: () => ({
+    kind: 'packaged',
+    executable: path.join(fixture.root, 'apack Beta.app/Contents/MacOS/apack Beta'),
+    version: '0.4.0',
+  }),
 }));
-vi.mock('@apackdev/host/transport/tool-client', async importOriginal => ({
-  ...await importOriginal<typeof import('@apackdev/host/transport/tool-client')>(),
+vi.mock('@apackdev/host/transport/tool-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@apackdev/host/transport/tool-client')>()),
   readApiRuntime: () => ({ pid: process.pid }),
 }));
 vi.mock('../../src/commands/build', () => ({
-  build: vi.fn(() => { throw new Error('Supervisor retained its old compiler'); }),
+  build: vi.fn(() => {
+    throw new Error('Supervisor retained its old compiler');
+  }),
 }));
 import { build } from '../../src/commands/build';
 import { dev } from '../../src/commands/dev';
 import { settles } from '@apackdev/sdk/testing/waiting';
-
 
 it('builds with a fresh compiler before attempting to reuse the host', async () => {
   fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-dev-build-'));
   const root = path.join(fixture.root, 'pack');
   const exitListeners = new Set(process.listeners('exit'));
   const signals = ['SIGINT', 'SIGTERM'] as const;
-  const listeners = signals.map(event => ({ event, before: new Set(process.listeners(event)) }));
+  const listeners = signals.map((event) => ({ event, before: new Set(process.listeners(event)) }));
   try {
-    packFixture({ at: root, nodeModules: path.join(REPO_ROOT, 'node_modules'),
-      manifest: { id: 'fresh-dev-build', name: 'Fresh dev build', features: {} }, files: {} });
+    packFixture({
+      at: root,
+      nodeModules: path.join(REPO_ROOT, 'node_modules'),
+      manifest: { id: 'fresh-dev-build', name: 'Fresh dev build', features: {} },
+      files: {},
+    });
     const resources = path.join(fixture.root, 'apack Beta.app/Contents/Resources/app');
     fs.mkdirSync(resources, { recursive: true });
     fs.writeFileSync(path.join(resources, 'build-manifest.json'), JSON.stringify({ channel: 'beta' }));
@@ -71,12 +80,24 @@ it('cancels its build child and disables inherited input reporting without an ob
     fs.mkdirSync(path.join(root, 'dist'));
     // This fake compiler exercises parent cancellation; real bootstrap admission has its own checks.
     fs.writeFileSync(path.join(root, 'dist/compiler-startup.cjs'), '');
-    fs.writeFileSync(script, `import fs from 'node:fs'; process.on('message', () => {}); fs.writeFileSync(${JSON.stringify(ready)}, JSON.stringify({ pid: process.pid, reporting: process.env.${BUILD_INPUTS_IPC_ENV}, cacheDisabled: process.env.TSX_DISABLE_CACHE }));`);
+    fs.writeFileSync(
+      script,
+      `import fs from 'node:fs'; process.on('message', () => {}); fs.writeFileSync(${JSON.stringify(ready)}, JSON.stringify({ pid: process.pid, reporting: process.env.${BUILD_INPUTS_IPC_ENV}, cacheDisabled: process.env.TSX_DISABLE_CACHE }));`,
+    );
     const dispose = vi.fn(async () => {
       const { pid } = JSON.parse(fs.readFileSync(ready, 'utf8'));
       expect(() => process.kill(pid, 0)).toThrow();
     });
-    vi.spyOn(compiler, 'captureCompilerInstallation').mockResolvedValue({ executable: process.execPath, runtimeDirectory: path.dirname(process.execPath), bin: script, hash: '0'.repeat(64), inputsFile: path.join(root, 'compiler-inputs.json'), environment: { ESBUILD_BINARY_PATH: undefined }, isCurrent: () => true, dispose });
+    vi.spyOn(compiler, 'captureCompilerInstallation').mockResolvedValue({
+      executable: process.execPath,
+      runtimeDirectory: path.dirname(process.execPath),
+      bin: script,
+      hash: '0'.repeat(64),
+      inputsFile: path.join(root, 'compiler-inputs.json'),
+      environment: { ESBUILD_BINARY_PATH: undefined },
+      isCurrent: () => true,
+      dispose,
+    });
     vi.spyOn(checkout, 'ensureCheckoutPackages').mockImplementation(() => {});
     vi.stubEnv(BUILD_INPUTS_IPC_ENV, '1');
     running = runPackBuild(root, { signal: controller.signal });

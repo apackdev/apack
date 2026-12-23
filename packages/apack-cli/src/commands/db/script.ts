@@ -33,7 +33,7 @@ export const SCRIPT_USAGE = [
   'Usage: apack db script <file> [options] [-- <script arguments>]',
   '',
   'Runs a script file (.ts, .mts, .js or .mjs) against the database. The file default-exports a function, which is',
-  'called with the open database and returns its result, printed like a query\'s:',
+  "called with the open database and returns its result, printed like a query's:",
   '',
   '  export default async ({ db, EARS, args, log }) => {',
   '    const notes = db.ears.query(EARS.Entity.Note).ids();',
@@ -44,11 +44,11 @@ export const SCRIPT_USAGE = [
   '  db     the open database: ears (query, create, upsert, write, the finders), schema, paths',
   '  EARS   the entity types and relation kinds of the packs installed in the data dir',
   '  args   what follows -- on the command line',
-  '  log    prints a line, like the script\'s own output',
+  "  log    prints a line, like the script's own output",
   '',
   'Options:',
   '  --read-only            Open the database without writing',
-  '  --admin                Also db.admin and db.database, for schema changes and resets: holds the data dir\'s lock, and needs apack closed on it',
+  "  --admin                Also db.admin and db.database, for schema changes and resets: holds the data dir's lock, and needs apack closed on it",
   ALLOW_RUNNING_APP_USAGE,
   '  -o, --output <format>  pretty (default), json or csv, for what the script returns',
   '  --out <file>           Write that result to a file',
@@ -93,27 +93,29 @@ async function importScript(scriptFile: string): Promise<{ default?: unknown }> 
       'import.meta.filename': JSON.stringify(scriptFile),
       'import.meta.dirname': JSON.stringify(path.dirname(scriptFile)),
     },
-    plugins: [{
-      name: 'packages-from-the-script',
-      setup(bundler) {
-        bundler.onResolve({ filter: /^[^./]/ }, ({ path: specifier }) => {
-          if (specifier.startsWith('node:') || builtinModules.includes(specifier)) return { path: specifier, external: true };
-          try {
-            // Kept out of the bundle, at the path it has next to the script, so the compiled copy finds it too
-            return { path: resolveFromScript.resolve(specifier), external: true };
-          } catch {
-            // Not installed there: left as it is, so Node reports it against the name the script used
-            return { path: specifier, external: true };
-          }
-        });
+    plugins: [
+      {
+        name: 'packages-from-the-script',
+        setup(bundler) {
+          bundler.onResolve({ filter: /^[^./]/ }, ({ path: specifier }) => {
+            if (specifier.startsWith('node:') || builtinModules.includes(specifier)) return { path: specifier, external: true };
+            try {
+              // Kept out of the bundle, at the path it has next to the script, so the compiled copy finds it too
+              return { path: resolveFromScript.resolve(specifier), external: true };
+            } catch {
+              // Not installed there: left as it is, so Node reports it against the name the script used
+              return { path: specifier, external: true };
+            }
+          });
+        },
       },
-    }],
+    ],
   });
 
   const compiled = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-db-script-')), `${path.basename(scriptFile)}.mjs`);
   try {
     fs.writeFileSync(compiled, outputFiles[0].text);
-    return await import(pathToFileURL(compiled).href) as { default?: unknown };
+    return (await import(pathToFileURL(compiled).href)) as { default?: unknown };
   } finally {
     fs.rmSync(path.dirname(compiled), { recursive: true, force: true });
   }
@@ -141,11 +143,18 @@ export async function dbScript(args: string[], io: DbIo): Promise<void> {
   const db = await openTarget(target, { changes, command: 'script', allowRunningApp }, io);
   try {
     const result = await withDatabase(db, async () => {
-      const module = await importScript(scriptFile).catch((error: unknown) => { throw scriptFailure(scriptFile, error); });
+      const module = await importScript(scriptFile).catch((error: unknown) => {
+        throw scriptFailure(scriptFile, error);
+      });
       if (typeof module.default !== 'function') {
         throw new Error(`${scriptFile} exports no function to run: export default ({ db, EARS, args, log }) => { ... }`);
       }
-      const context: DbScriptContext = { db: values.admin ? db : withoutAdmin(db), EARS: consoleScope(db).EARS, args: scriptArgs, log: io.out };
+      const context: DbScriptContext = {
+        db: values.admin ? db : withoutAdmin(db),
+        EARS: consoleScope(db).EARS,
+        args: scriptArgs,
+        log: io.out,
+      };
       try {
         // Awaited here, inside withDatabase: the script's own work — its writes, an interactive question — finishes
         // before the database is closed, and what it throws or rejects with fails the command rather than being lost

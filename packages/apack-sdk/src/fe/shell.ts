@@ -55,7 +55,17 @@ export type HostShellEvent =
    * frontend is still loading is waited for, and one no pack provides is reported once loading settles — but the
    * surface the user has open doesn't change: a send is not a navigation.
    */
-  | { type: 'SEND_TO_SURFACE'; diagnostics?: PerformanceCarrier; surface: string; events: SurfaceEvent[]; from?: string; via?: string; asker?: _Asker; answering?: string; call?: string }
+  | {
+      type: 'SEND_TO_SURFACE';
+      diagnostics?: PerformanceCarrier;
+      surface: string;
+      events: SurfaceEvent[];
+      from?: string;
+      via?: string;
+      asker?: _Asker;
+      answering?: string;
+      call?: string;
+    }
   | { type: 'RESIZE_PANEL'; panel: 'canvas' | 'inspection'; size: number }
   | { type: 'RESTORE_CHAT' }
   | { type: 'SET_SURFACE_VISIBILITY'; surface: string; visible: boolean }
@@ -105,7 +115,9 @@ function sameSurfaces(a: readonly Surface[], b: readonly Surface[]): boolean {
  */
 export function useShell(): Shell {
   if (!getCurrentScope()) {
-    throw new Error("useShell() runs in a component's setup or an effect scope (effectScope().run(() => useShell())): its refs follow the shell until that scope is disposed");
+    throw new Error(
+      "useShell() runs in a component's setup or an effect scope (effectScope().run(() => useShell())): its refs follow the shell until that scope is disposed",
+    );
   }
   const host = boundFeHost();
   const sys = host.stateSystem;

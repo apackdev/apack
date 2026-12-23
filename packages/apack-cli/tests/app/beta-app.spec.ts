@@ -103,7 +103,8 @@ describe.skipIf(process.platform !== 'darwin' || process.arch !== 'arm64')('ensu
   });
 
   it('says so when no beta satisfies the pack hostVersion', async () => {
-    await expect(ensureBetaApp({ ...options(), hostVersion: '>=1.0.0' }))
-      .rejects.toThrow(/No apack Beta release satisfies this pack's hostVersion \(>=1\.0\.0\)/);
+    await expect(ensureBetaApp({ ...options(), hostVersion: '>=1.0.0' })).rejects.toThrow(
+      /No apack Beta release satisfies this pack's hostVersion \(>=1\.0\.0\)/,
+    );
   });
 });

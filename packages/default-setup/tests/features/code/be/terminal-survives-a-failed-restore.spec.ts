@@ -8,67 +8,74 @@
 // survives per terminal. The `onError` branch that was added beside it has no firing case, and the source
 // says which edit would give it one: everything `restoreAll` does per terminal is inside a `try`, and what
 // is left outside is a settings read and a query.
-import { describe, expect, it } from 'vitest'
-import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness'
-import { recordingBroker } from './_support/recording-broker.ts'
-import { repository } from '#generated/repository.ts'
-import { EARS, newId } from '#generated/ears.ts'
-import { defaultShell } from '#features/code/be/services/known-shells.ts'
-import { answered } from './_support/answered.ts'
-import type { TerminalInfo } from '#features/code/be/types.ts'
+import { describe, expect, it } from 'vitest';
+import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
+import { recordingBroker } from './_support/recording-broker.ts';
+import { repository } from '#generated/repository.ts';
+import { EARS, newId } from '#generated/ears.ts';
+import { defaultShell } from '#features/code/be/services/known-shells.ts';
+import { answered } from './_support/answered.ts';
+import type { TerminalInfo } from '#features/code/be/types.ts';
 
-const WINDOW = 'c-main'
+const WINDOW = 'c-main';
 
 describe('a restore that fails', () => {
   it('reports it and leaves the system able to open a terminal', async () => {
     // A row to restore, and a broker that refuses the first open and allows the rest
-    recordingBroker({ pidBase: 3000 }).refuseOpen(1)
-    const id = newId(EARS.Entity.Terminal)
-    repository.terminalCommands.create({ id, title: 'from last time', shell: defaultShell(), cwd: process.cwd(), cols: 80, rows: 24 })
+    recordingBroker({ pidBase: 3000 }).refuseOpen(1);
+    const id = newId(EARS.Entity.Terminal);
+    repository.terminalCommands.create({ id, title: 'from last time', shell: defaultShell(), cwd: process.cwd(), cols: 80, rows: 24 });
 
-    const app = await startApp({ systems: ['code'] })
-    await app.connect()
-    await app.settle()
+    const app = await startApp({ systems: ['code'] });
+    await app.connect();
+    await app.settle();
 
     // The system is past initializing and answers the window that asks
-    const opened = answered<TerminalInfo>(await app.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'after the failure' }, { client: WINDOW }))
-    await app.settle()
+    const opened = answered<TerminalInfo>(
+      await app.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'after the failure' }, { client: WINDOW }),
+    );
+    await app.settle();
 
-    expect(opened, 'the system never left initializing, so nothing answered').toBeDefined()
-    await app.stop()
-    resetTestData()
+    expect(opened, 'the system never left initializing, so nothing answered').toBeDefined();
+    await app.stop();
+    resetTestData();
     // The restore's failure is reported rather than swallowed; clearing it is what keeps the harness honest
-    takeSystemErrors()
-  })
+    takeSystemErrors();
+  });
 
   it('keeps every saved terminal when no shell can be started, and starts one again when it is asked to', async () => {
-    const broker = recordingBroker({ pidBase: 3100 })
-    broker.refuseOpen(1)
-    broker.refuseOpen(2)
+    const broker = recordingBroker({ pidBase: 3100 });
+    broker.refuseOpen(1);
+    broker.refuseOpen(2);
     const [first, second] = ['first', 'second'].map((title) => {
-      const id = newId(EARS.Entity.Terminal)
-      repository.terminalCommands.create({ id, title, shell: defaultShell(), cwd: process.cwd(), cols: 80, rows: 24 })
-      return id
-    })
+      const id = newId(EARS.Entity.Terminal);
+      repository.terminalCommands.create({ id, title, shell: defaultShell(), cwd: process.cwd(), cols: 80, rows: 24 });
+      return id;
+    });
 
-    const app = await startApp({ systems: ['code'] })
+    const app = await startApp({ systems: ['code'] });
     try {
-      await app.connect()
-      await app.settle()
+      await app.connect();
+      await app.settle();
 
-      expect(repository.terminalQueries.all().map(row => row.id).sort()).toEqual([first, second].sort())
-      const shown = async () => answered<TerminalInfo[]>(await app.ask('code', { type: 'terminal.REFRESH_LIST' }, { client: WINDOW }))
+      expect(
+        repository.terminalQueries
+          .all()
+          .map((row) => row.id)
+          .sort(),
+      ).toEqual([first, second].sort());
+      const shown = async () => answered<TerminalInfo[]>(await app.ask('code', { type: 'terminal.REFRESH_LIST' }, { client: WINDOW }));
       expect((await shown()).map(({ id, active, exited }) => ({ id, active, exited }))).toEqual(
-        expect.arrayContaining([first, second].map(id => ({ id, active: false, exited: { code: null, unreached: true } }))),
-      )
+        expect.arrayContaining([first, second].map((id) => ({ id, active: false, exited: { code: null, unreached: true } }))),
+      );
 
-      answered(await app.ask('code', { type: 'terminal.RESTART_TERMINAL', terminalId: first }, { client: WINDOW }))
-      expect((await shown()).find(({ id }) => id === first)).toMatchObject({ title: 'first', active: true })
-      expect(broker.opened.map(({ options }) => options.cwd)).toEqual([process.cwd()])
+      answered(await app.ask('code', { type: 'terminal.RESTART_TERMINAL', terminalId: first }, { client: WINDOW }));
+      expect((await shown()).find(({ id }) => id === first)).toMatchObject({ title: 'first', active: true });
+      expect(broker.opened.map(({ options }) => options.cwd)).toEqual([process.cwd()]);
     } finally {
-      await app.stop()
-      resetTestData()
-      takeSystemErrors()
+      await app.stop();
+      resetTestData();
+      takeSystemErrors();
     }
-  })
-})
+  });
+});

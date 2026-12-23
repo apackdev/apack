@@ -30,9 +30,14 @@ describe('apack pack build rejects @apackdev/host imports', () => {
   });
 
   it('in step build code and content compiler modules', async () => {
-    const dir = pack({ 'src/__generated__/steps-build.ts': HOST_IMPORT, 'src/content/compilers/memos.ts': `${HOST_IMPORT}export default () => [];\n` });
+    const dir = pack({
+      'src/__generated__/steps-build.ts': HOST_IMPORT,
+      'src/content/compilers/memos.ts': `${HOST_IMPORT}export default () => [];\n`,
+    });
     expect((await bundlePackStepBuild(dir, path.join(dir, 'dist'))).error).toMatch(HOST_ERROR);
-    expect((await bundlePackContentCompilers(dir, path.join(dir, 'dist'), { memos: 'src/content/compilers/memos.ts' })).error).toMatch(HOST_ERROR);
+    expect((await bundlePackContentCompilers(dir, path.join(dir, 'dist'), { memos: 'src/content/compilers/memos.ts' })).error).toMatch(
+      HOST_ERROR,
+    );
   });
 
   it('in the frontend bundle', async () => {
@@ -43,28 +48,49 @@ describe('apack pack build rejects @apackdev/host imports', () => {
   });
 
   it('rejects an export only the app loads, the elmdb databases', async () => {
-    const dir = pack({ 'src/__generated__/pack-entry.ts': "import { openDatabase } from '@elmdb/ears/database';\nexport const registration = { openDatabase };\n" });
+    const dir = pack({
+      'src/__generated__/pack-entry.ts':
+        "import { openDatabase } from '@elmdb/ears/database';\nexport const registration = { openDatabase };\n",
+    });
     const result = await bundlePackRuntime(dir, path.join(dir, 'dist'));
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/@elmdb\/ears\/database is only for the app[\s\S]*packs can't import it/);
   });
 
   it('rejects private @apackdev/pack-format and @apackdev/pack-build imports in backend and frontend bundles', async () => {
-    const beFormatDir = pack({ 'src/__generated__/pack-entry.ts': "import { parseManifest } from '@apackdev/pack-format';\nexport const registration = { parseManifest };\n" });
-    expect((await bundlePackRuntime(beFormatDir, path.join(beFormatDir, 'dist'))).error)
-      .toMatch(/@apackdev\/pack-format is a private apack tooling package/);
+    const beFormatDir = pack({
+      'src/__generated__/pack-entry.ts':
+        "import { parseManifest } from '@apackdev/pack-format';\nexport const registration = { parseManifest };\n",
+    });
+    expect((await bundlePackRuntime(beFormatDir, path.join(beFormatDir, 'dist'))).error).toMatch(
+      /@apackdev\/pack-format is a private apack tooling package/,
+    );
 
-    const beBuildDir = pack({ 'src/__generated__/pack-entry.ts': "import { compilePack } from '@apackdev/pack-build';\nexport const registration = { compilePack };\n" });
-    expect((await bundlePackRuntime(beBuildDir, path.join(beBuildDir, 'dist'))).error)
-      .toMatch(/@apackdev\/pack-build is a private apack tooling package/);
+    const beBuildDir = pack({
+      'src/__generated__/pack-entry.ts':
+        "import { compilePack } from '@apackdev/pack-build';\nexport const registration = { compilePack };\n",
+    });
+    expect((await bundlePackRuntime(beBuildDir, path.join(beBuildDir, 'dist'))).error).toMatch(
+      /@apackdev\/pack-build is a private apack tooling package/,
+    );
 
     const feFormatDir = pack({ 'src/entry.ts': "import { parseManifest } from '@apackdev/pack-format';\nexport default parseManifest;\n" });
-    expect((await bundlePackFE({ packDir: feFormatDir, outputDir: path.join(feFormatDir, 'dist'), entryPoint: path.join(feFormatDir, 'src', 'entry.ts') })).error)
-      .toMatch(/@apackdev\/pack-format is a private apack tooling package/);
+    expect(
+      (
+        await bundlePackFE({
+          packDir: feFormatDir,
+          outputDir: path.join(feFormatDir, 'dist'),
+          entryPoint: path.join(feFormatDir, 'src', 'entry.ts'),
+        })
+      ).error,
+    ).toMatch(/@apackdev\/pack-format is a private apack tooling package/);
   });
 
   it('still bundles pack code that imports @apackdev/sdk', async () => {
-    const dir = pack({ 'src/__generated__/pack-entry.ts': "import { findRelations } from '@apackdev/sdk/ears';\nexport const registration = { findRelations };\n" });
+    const dir = pack({
+      'src/__generated__/pack-entry.ts':
+        "import { findRelations } from '@apackdev/sdk/ears';\nexport const registration = { findRelations };\n",
+    });
     expect(await bundlePackRuntime(dir, path.join(dir, 'dist'))).toEqual({ success: true });
   });
 });
@@ -83,8 +109,12 @@ describe('apack pack build rejects frontend-only packages in backend code', () =
   });
 
   it('fails a subpath of one too', async () => {
-    const dir = pack({ 'src/__generated__/steps-build.ts': "import * as icons from 'lucide-vue-next/dist/esm/icons';\nexport default icons;\n" });
-    expect((await bundlePackStepBuild(dir, path.join(dir, 'dist'))).error).toMatch(/lucide-vue-next\/dist\/esm\/icons is only for a pack's frontend/);
+    const dir = pack({
+      'src/__generated__/steps-build.ts': "import * as icons from 'lucide-vue-next/dist/esm/icons';\nexport default icons;\n",
+    });
+    expect((await bundlePackStepBuild(dir, path.join(dir, 'dist'))).error).toMatch(
+      /lucide-vue-next\/dist\/esm\/icons is only for a pack's frontend/,
+    );
   });
 
   it('still stubs a component a definition names by path', async () => {

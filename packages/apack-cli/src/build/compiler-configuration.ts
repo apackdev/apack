@@ -8,38 +8,53 @@ export interface PackCompilerConfiguration {
   readonly rootFiles: readonly string[];
 }
 
-
 /** Resolve current configuration inheritance before compiling or hashing; never infer defaults from errors. */
 export function readPackCompilerConfiguration(root: string, fileSystem = ts.sys): PackCompilerConfiguration | undefined {
   const config = path.join(root, 'tsconfig.json');
   if (!fileSystem.fileExists(config)) return undefined;
   const files = new Map<string, string>();
   const diagnostics: ts.Diagnostic[] = [];
-  const parsed = ts.getParsedCommandLineOfConfigFile(config, {}, {
-    ...fileSystem,
-    readFile(file) {
-      const text = fileSystem.readFile(file);
-      if (text !== undefined) files.set(path.resolve(file), text);
-      return text;
+  const parsed = ts.getParsedCommandLineOfConfigFile(
+    config,
+    {},
+    {
+      ...fileSystem,
+      readFile(file) {
+        const text = fileSystem.readFile(file);
+        if (text !== undefined) files.set(path.resolve(file), text);
+        return text;
+      },
+      onUnRecoverableConfigFileDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
     },
-    onUnRecoverableConfigFileDiagnostic: diagnostic => diagnostics.push(diagnostic),
-  });
+  );
   diagnostics.push(...(parsed?.errors ?? []));
   // Empty source sets are legitimate for metadata inspection and entry-driven declaration bundles.
-  const errors = diagnostics.filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error && diagnostic.code !== 18003);
-  if (errors.length || !parsed) throw new Error(`tsconfig.json could not be read: ${errors.map(diagnostic =>
-    ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')).join('; ') || 'TypeScript returned no configuration'}`);
+  const errors = diagnostics.filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error && diagnostic.code !== 18003);
+  if (errors.length || !parsed)
+    throw new Error(
+      `tsconfig.json could not be read: ${
+        errors.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')).join('; ')
+        || 'TypeScript returned no configuration'
+      }`,
+    );
   return { options: parsed.options, files, rootFiles: parsed.fileNames };
 }
 
 /** esbuild's supported options from the same resolved configuration the input view consumed. */
-export function esbuildTsconfig({ options }: PackCompilerConfiguration, resolveInputPath: (file: string) => string = file => file): TsconfigRaw {
+export function esbuildTsconfig(
+  { options }: PackCompilerConfiguration,
+  resolveInputPath: (file: string) => string = (file) => file,
+): TsconfigRaw {
   const jsx: Record<number, NonNullable<TsconfigRaw['compilerOptions']>['jsx']> = {
-    [ts.JsxEmit.Preserve]: 'preserve', [ts.JsxEmit.React]: 'react', [ts.JsxEmit.ReactNative]: 'react-native',
-    [ts.JsxEmit.ReactJSX]: 'react-jsx', [ts.JsxEmit.ReactJSXDev]: 'react-jsxdev',
+    [ts.JsxEmit.Preserve]: 'preserve',
+    [ts.JsxEmit.React]: 'react',
+    [ts.JsxEmit.ReactNative]: 'react-native',
+    [ts.JsxEmit.ReactJSX]: 'react-jsx',
+    [ts.JsxEmit.ReactJSXDev]: 'react-jsxdev',
   };
   const imports = {
-    [ts.ImportsNotUsedAsValues.Remove]: 'remove', [ts.ImportsNotUsedAsValues.Preserve]: 'preserve',
+    [ts.ImportsNotUsedAsValues.Remove]: 'remove',
+    [ts.ImportsNotUsedAsValues.Preserve]: 'preserve',
     [ts.ImportsNotUsedAsValues.Error]: 'error',
   } as const;
   // Keep every option in esbuild's declared contract accounted for when upgrading the compiler.
@@ -51,7 +66,12 @@ export function esbuildTsconfig({ options }: PackCompilerConfiguration, resolveI
     jsxFactory: options.jsxFactory,
     jsxFragmentFactory: options.jsxFragmentFactory,
     jsxImportSource: options.jsxImportSource,
-    target: options.target === undefined ? undefined : options.target === ts.ScriptTarget.ESNext ? 'esnext' : ts.ScriptTarget[options.target]?.toLowerCase(),
+    target:
+      options.target === undefined
+        ? undefined
+        : options.target === ts.ScriptTarget.ESNext
+          ? 'esnext'
+          : ts.ScriptTarget[options.target]?.toLowerCase(),
     useDefineForClassFields: options.useDefineForClassFields,
     verbatimModuleSyntax: options.verbatimModuleSyntax,
     importsNotUsedAsValues: options.importsNotUsedAsValues === undefined ? undefined : imports[options.importsNotUsedAsValues],
@@ -68,8 +88,9 @@ function compilerAliasPaths(options: ts.CompilerOptions, resolveInputPath: (file
   // also change unrelated bare imports, so resolve targets without inventing one.
   const base = options.baseUrl ?? options.pathsBasePath;
   if (typeof base !== 'string') throw new Error('Missing declaring directory for tsconfig paths');
-  return Object.fromEntries(Object.entries(options.paths)
-    .map(([name, targets]) => [name, targets.map(target => resolveInputPath(path.resolve(base, target)))]));
+  return Object.fromEntries(
+    Object.entries(options.paths).map(([name, targets]) => [name, targets.map((target) => resolveInputPath(path.resolve(base, target)))]),
+  );
 }
 
 /** Project TypeScript's file locations while retaining semantic compiler options. */

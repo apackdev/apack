@@ -21,7 +21,11 @@ Options:
 export function gitProvenance(root: string): PackIntegrity['provenance'] | undefined {
   const git = (...args: string[]) => {
     try {
-      return execFileSync('git', args, { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || undefined;
+      return (
+        execFileSync('git', args, { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] })
+          .toString()
+          .trim() || undefined
+      );
     } catch {
       return undefined;
     }

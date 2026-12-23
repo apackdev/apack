@@ -6,9 +6,15 @@ export type TurnMessage = ReturnType<typeof createTurnMessage>;
 
 export function createTurnMessage({ services }: TurnContext, { messageId, writer, toolActivity, thinking }: MessageWriters) {
   let placeholderCleared = false;
-  let activeItemId: string | undefined;
+  /** Which of the turn's messages, and of its trains of thought, the text so far ends in */
+  let sayingIn: string | undefined;
+  let thinkingIn: string | undefined;
+  /** The messages the app server sent the text of as it was written */
+  const streamed = new Set<string>();
 
-  const finaliseThinking = () => { if (thinking.isStreaming) thinking.finalise(); };
+  const finaliseThinking = () => {
+    if (thinking.isStreaming) thinking.finalise();
+  };
 
   /**
    * Drops the `Thinking…` placeholder, once, and **only while the reply is still empty**.
@@ -20,7 +26,7 @@ export function createTurnMessage({ services }: TurnContext, { messageId, writer
   const clearPlaceholder = () => {
     if (placeholderCleared || writer.text) return;
     placeholderCleared = true;
-    services.chat.updateMessageState(messageId as any, { text: '' });
+    services.chat.updateMessageState(messageId, { text: '' });
   };
 
   const say = (text: string) => {
@@ -29,26 +35,35 @@ export function createTurnMessage({ services }: TurnContext, { messageId, writer
     writer.push(text);
   };
 
+  /** Text of one of the turn's messages, each set apart from the one before it */
+  const sayIn = (itemId: string, text: string) => {
+    if (!text) return;
+    const isAnother = sayingIn !== undefined && itemId !== sayingIn && writer.text.trim();
+    sayingIn = itemId;
+    streamed.add(itemId);
+    say(isAnother ? `${writer.text.endsWith('\n') ? '\n' : '\n\n'}${text}` : text);
+  };
+
   return {
     toolActivity,
-    get text() { return writer.text; },
+    get text() {
+      return writer.text;
+    },
     say,
+    sayIn,
 
-    think(text: string) {
+    think(itemId: string, text: string) {
       clearPlaceholder();
-      thinking.push(text);
+      const isAnother = thinkingIn !== undefined && itemId !== thinkingIn && thinking.hasContent;
+      thinkingIn = itemId;
+      thinking.push(isAnother ? `\n\n${text}` : text);
     },
 
-    /** Text of one of the turn's messages, each set apart from the one before it */
-    sayIn(itemId: string | undefined, text: string) {
-      const isAnother = itemId && activeItemId && itemId !== activeItemId && writer.text.trim();
-      if (itemId) activeItemId = itemId;
-      say(isAnother ? `${writer.text.endsWith('\n') ? '\n' : '\n\n'}${text}` : text);
-    },
-    messageSaid() {
+    /** One of the turn's messages, whole: a model that does not stream says it here and nowhere before */
+    messageSaid(itemId: string, text: string) {
+      if (!streamed.has(itemId)) sayIn(itemId, text);
       finaliseThinking();
       writer.flush();
-      activeItemId = undefined;
     },
 
     /** What was said so far is before a tool that starts now */
@@ -62,12 +77,12 @@ export function createTurnMessage({ services }: TurnContext, { messageId, writer
     },
 
     finalise(tools: 'done' | 'error') {
-      finaliseThinking();
+      thinking.end();
       // `|| undefined` so an empty buffer reaches the writer's guard as "nothing to say" rather than as an
       // explicit empty reply: a turn that produced no prose would otherwise blank the `Thinking…` placeholder
       writer.finalize(writer.text || undefined);
       toolActivity.finalise(tools);
-      services.chat.updateMessageState(messageId as any, { forkable: true } as any);
+      services.chat.updateMessageState(messageId, { forkable: true, ...(!writer.text && { responseTimestamp: Date.now() }) });
     },
   };
 }

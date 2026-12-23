@@ -1,13 +1,13 @@
-import { appBuildOutput, recordBundledPackages } from '../../build/build-metadata.ts'
-import { rollupBundledPackages } from '@apackdev/host/build/bundled-packages'
-import { fileURLToPath } from 'node:url'
-import { readFileSync } from 'node:fs'
-import { delimiter, dirname, resolve } from 'node:path'
-import { defineConfig, defaultClientConditions, defaultServerConditions, type Plugin, type Rollup, type ViteDevServer } from 'vite'
-import vue from '@vitejs/plugin-vue'
-import vueDevTools from 'vite-plugin-vue-devtools'
-import { sharedFeModules } from '@apackdev/host/build/shared-deps'
-import { devPackFrontendsModule, discoverDevPackFrontends } from '@apackdev/host/build/discover'
+import { appBuildOutput, recordBundledPackages } from '../../build/build-metadata.ts';
+import { rollupBundledPackages } from '@apackdev/host/build/bundled-packages';
+import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { delimiter, dirname, resolve } from 'node:path';
+import { defineConfig, defaultClientConditions, defaultServerConditions, type Plugin, type Rollup, type ViteDevServer } from 'vite';
+import vue from '@vitejs/plugin-vue';
+import vueDevTools from 'vite-plugin-vue-devtools';
+import { sharedFeModules } from '@apackdev/host/build/shared-deps';
+import { devPackFrontendsModule, discoverDevPackFrontends } from '@apackdev/host/build/discover';
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf-8'));
 const packagesRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
@@ -114,20 +114,24 @@ function hostSharedModulesPlugin(): Plugin {
   const RESOLVED_VIRTUAL = '\0' + VIRTUAL_ID;
   const indexOf = new Map(SHARED_ENTRIES.map((specifier, i) => [specifier, i]));
 
-  const virtualContent = SHARED_ENTRIES
-    .map((specifier, i) => `import * as __m${i} from ${JSON.stringify(specifier)};\nvoid __m${i};`)
-    .join('\n') + '\n';
+  const virtualContent =
+    SHARED_ENTRIES.map((specifier, i) => `import * as __m${i} from ${JSON.stringify(specifier)};\nvoid __m${i};`).join('\n') + '\n';
 
   function mapFromBundle(bundle: Rollup.OutputBundle): Record<string, string> {
     const emitted = new Map<string, string>();
     for (const output of Object.values(bundle)) {
       if (output.type === 'chunk' && output.isEntry) emitted.set(output.name, output.fileName);
     }
-    return Object.fromEntries(Object.entries(SHARED_MODULES).map(([specifier, module]) => {
-      const file = emitted.get(entryName(module));
-      if (file === undefined) throw new Error(`The build emitted no entry chunk for the shared module ${module}; a pack importing ${specifier} would have nothing to resolve to`);
-      return [specifier, `./${file}`];
-    }));
+    return Object.fromEntries(
+      Object.entries(SHARED_MODULES).map(([specifier, module]) => {
+        const file = emitted.get(entryName(module));
+        if (file === undefined)
+          throw new Error(
+            `The build emitted no entry chunk for the shared module ${module}; a pack importing ${specifier} would have nothing to resolve to`,
+          );
+        return [specifier, `./${file}`];
+      }),
+    );
   }
 
   /**
@@ -168,7 +172,9 @@ function hostSharedModulesPlugin(): Plugin {
     // Pairing by the variable's own number rather than by position, so this reads what Vite wrote even if
     // it ever reorders. A short answer means the module did not transform, which the map must not paper over.
     if (served.size !== SHARED_ENTRIES.length) {
-      throw new Error(`Vite rewrote ${served.size} of ${SHARED_ENTRIES.length} shared imports in ${VIRTUAL_ID}; the import map would leave the rest unresolvable`);
+      throw new Error(
+        `Vite rewrote ${served.size} of ${SHARED_ENTRIES.length} shared imports in ${VIRTUAL_ID}; the import map would leave the rest unresolvable`,
+      );
     }
     return Object.fromEntries(Object.entries(SHARED_MODULES).map(([specifier, module]) => [specifier, served.get(indexOf.get(module)!)!]));
   }
@@ -176,8 +182,12 @@ function hostSharedModulesPlugin(): Plugin {
   return {
     name: 'host-shared-modules',
     enforce: 'pre',
-    resolveId(source) { if (source === VIRTUAL_ID) return RESOLVED_VIRTUAL; },
-    load(id) { if (id === RESOLVED_VIRTUAL) return virtualContent; },
+    resolveId(source) {
+      if (source === VIRTUAL_ID) return RESOLVED_VIRTUAL;
+    },
+    load(id) {
+      if (id === RESOLVED_VIRTUAL) return virtualContent;
+    },
     transformIndexHtml: {
       order: 'post',
       async handler(_html, ctx) {
@@ -197,7 +207,7 @@ export default defineConfig(({ command }) => ({
     modulePreload: false,
     rollupOptions: {
       // Preserve vendor provenance in cancellation stacks without hiding application errors.
-      output: { manualChunks: id => id.includes('/node_modules/monaco-editor/') ? 'monaco' : undefined },
+      output: { manualChunks: (id) => (id.includes('/node_modules/monaco-editor/') ? 'monaco' : undefined) },
       // **Only when building.** Naming `build.rollupOptions.input` also tells the dev server to crawl those
       // entries for dependency discovery in place of index.html, and a bare specifier is not something it
       // can crawl — dev would then discover nothing and pre-bundle nothing.
@@ -228,7 +238,10 @@ export default defineConfig(({ command }) => ({
     vueDevTools(),
     // What the bundle inlined, for the app's third-party notices (scripts/lib/third-party-notices.ts). Tailwind is
     // named because its preflight reaches the CSS through PostCSS, which no module id records
-    rollupBundledPackages((packages) => recordBundledPackages('renderer', packages), { fromDir: import.meta.dirname, named: ['tailwindcss'] }),
+    rollupBundledPackages((packages) => recordBundledPackages('renderer', packages), {
+      fromDir: import.meta.dirname,
+      named: ['tailwindcss'],
+    }),
   ],
   // Each `?worker` import is a bundle of its own, built with these plugins rather than the ones above: monaco's
   // editor and language workers inline monaco
@@ -242,7 +255,7 @@ export default defineConfig(({ command }) => ({
   ssr: { resolve: { conditions: ['@apackdev/source', ...defaultServerConditions] } },
   optimizeDeps: {
     include: [
-      ...SHARED_ENTRIES.filter(module => module.startsWith('prosemirror-')),
+      ...SHARED_ENTRIES.filter((module) => module.startsWith('prosemirror-')),
       'monaco-editor',
       'lucide-vue-next',
       'reka-ui',
@@ -281,6 +294,6 @@ export default defineConfig(({ command }) => ({
       'vidstack/player',
       'vidstack/player/layouts/default',
       'vidstack/player/ui',
-    ]
+    ],
   },
-}))
+}));

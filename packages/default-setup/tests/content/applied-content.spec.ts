@@ -18,7 +18,11 @@ import { PACK_DIR, applyAfter } from './harness.ts';
 /** This pack's compiled content, as its build wrote them */
 const BUILT = path.join(PACK_DIR, 'dist', 'runtime', 'content');
 
-interface IndexEntry { key: string; written?: boolean; count?: number }
+interface IndexEntry {
+  key: string;
+  written?: boolean;
+  count?: number;
+}
 const index = (): { entries: IndexEntry[] } => JSON.parse(fs.readFileSync(path.join(BUILT, CONTENT_INDEX_FILE), 'utf-8'));
 
 /** The keys the build says it writes, and how many items each holds — the declaration this spec derives from */
@@ -59,9 +63,8 @@ function vary(file: string, body: string, { bump, change, drop }: Variant): stri
   if (drop && file === `${drop}.content.json`) return JSON.stringify({ records: [] });
   if (change && file === 'actions.content.json' && parsed.records?.[0]) parsed.records[0][change[0]] = change[1];
   return JSON.stringify(parsed, (key, value) =>
-    bump && key === 'contentHash' && typeof value === 'string'
-      ? `${value}-${bump === true ? 'bumped' : bump}`
-      : value);
+    bump && key === 'contentHash' && typeof value === 'string' ? `${value}-${bump === true ? 'bumped' : bump}` : value,
+  );
 }
 
 function apply(dir: string, previous?: ApplyRecord) {
@@ -70,8 +73,8 @@ function apply(dir: string, previous?: ApplyRecord) {
   return { record, counts };
 }
 
-const attr = <T,>(id: EARS.EntityId, name: string): T | null =>
-  (query.ids([id]).pickAll()[0] as Record<string, unknown> | undefined)?.[name] as T | null ?? null;
+const attr = <T>(id: EARS.EntityId, name: string): T | null =>
+  ((query.ids([id]).pickAll()[0] as Record<string, unknown> | undefined)?.[name] as T | null) ?? null;
 
 const isFlow = (item: AppliedItem) => item.entityType === 'Flow';
 
@@ -82,7 +85,8 @@ function moved(before: Map<string, AppliedItem>, after: Map<string, AppliedItem>
     const was = before.get(key);
     if (!was) continue;
     const parts = [...new Set([...Object.keys(item.parts), ...Object.keys(was.parts)])]
-      .filter((path) => item.parts[path] !== was.parts[path]).sort();
+      .filter((path) => item.parts[path] !== was.parts[path])
+      .sort();
     if (parts.length > 0) out[key] = parts;
   }
   return out;
@@ -108,12 +112,19 @@ describe('the applied content over this pack’s real content', () => {
     const entries = writtenEntries();
     const declared = entries.reduce((total, entry) => total + (entry.count ?? 0), 0);
 
-    expect(entries.map((entry) => entry.key).sort(), 'the pack stopped applying a key this spec covers')
-      .toEqual(['actions', 'commands', 'flows', 'notes', 'prompts']);
+    expect(entries.map((entry) => entry.key).sort(), 'the pack stopped applying a key this spec covers').toEqual([
+      'actions',
+      'commands',
+      'flows',
+      'notes',
+      'prompts',
+    ]);
     expect(declared, 'the index declares nothing, so every case here would pass over nothing').toBeGreaterThan(50);
     expect(first.record.written.size, 'an entry per declared item').toBe(declared);
-    expect([...first.record.written].filter(([, item]) => Object.keys(item.parts).length === 0), 'an entry with no parts')
-      .toEqual([]);
+    expect(
+      [...first.record.written].filter(([, item]) => Object.keys(item.parts).length === 0),
+      'an entry with no parts',
+    ).toEqual([]);
   });
 
   /**
@@ -154,7 +165,10 @@ describe('the applied content over this pack’s real content', () => {
     for (const [key, item] of flows) {
       const id = contentEntity(item.entityType, key)!.id;
       const nodes = Object.keys(item.parts).filter((part) => part.startsWith('node:'));
-      const live = query.ids(id).out('contains' as string, 'Node' as EARS.Entity).ids();
+      const live = query
+        .ids(id)
+        .out('contains' as string, 'Node' as EARS.Entity)
+        .ids();
       expect(nodes.map((part) => part.slice('node:'.length)).sort(), `${key}'s node parts`).toEqual([...live].sort());
       expect(item.parts.fields, `${key} records its own fields`).toBeDefined();
       expect(item.parts.edges, `${key} records its wiring`).toBeDefined();
@@ -210,11 +224,11 @@ describe('the applied content over this pack’s real content', () => {
 
     // The item is an action, whose entry declares `onUserEdit: 'offer'`, so the edit is a decision to put
     // to the user rather than their own writing — which is what makes it appear here at all
-    expect(Object.fromEntries(again.record.offers), 'the edited item, and the part that differs')
-      .toEqual({ [key]: { kind: 'update', parts: ['description'], contentHash: expect.any(String) } });
+    expect(Object.fromEntries(again.record.offers), 'the edited item, and the part that differs').toEqual({
+      [key]: { kind: 'update', parts: ['description'], contentHash: expect.any(String) },
+    });
     expect(attr<string>(id, 'description'), 'the user’s value was overwritten').toBe('mine');
-    expect(again.record.written.size, 'the rest of the pack was held back by one edit')
-      .toBe(first.record.written.size - 1);
+    expect(again.record.written.size, 'the rest of the pack was held back by one edit').toBe(first.record.written.size - 1);
   });
 
   /**

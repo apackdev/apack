@@ -6,9 +6,10 @@
         role="presentation"
         class="flex items-center gap-1.5 px-2 py-0 min-h-[2.5rem] cursor-pointer group-label flex-shrink-0 transition-all hover:brightness-110"
         :style="{
-          backgroundColor: (isDragOver || !isCollapsed) ? `var(--color-${color})` : `color-mix(in srgb, var(--color-${color}) 10%, transparent)`,
+          backgroundColor:
+            isDragOver || !isCollapsed ? `var(--color-${color})` : `color-mix(in srgb, var(--color-${color}) 10%, transparent)`,
           borderBottom: !isCollapsed ? `2px solid var(--color-${color})` : 'none',
-          '--text-color': (isDragOver || !isCollapsed) ? `var(--color-${color}-text)` : 'rgb(156, 163, 175)'
+          '--text-color': isDragOver || !isCollapsed ? `var(--color-${color}-text)` : 'rgb(156, 163, 175)',
         }"
         :data-group-id="groupId"
         @click.stop="$emit('toggle')"
@@ -101,8 +102,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { MoreHorizontal, Pin } from 'lucide-vue-next'
+import { ref } from 'vue';
+import { MoreHorizontal, Pin } from 'lucide-vue-next';
 import {
   ContextMenuRoot,
   ContextMenuTrigger,
@@ -122,41 +123,41 @@ import {
   DropdownMenuSub,
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
-} from 'reka-ui'
-import type { TabGroupColor } from '@apackdev/sdk/fe'
-import GroupMenuItems from './GroupMenuItems.vue'
+} from 'reka-ui';
+import type { TabGroupColor } from '@apackdev/sdk/fe';
+import GroupMenuItems from './GroupMenuItems.vue';
 
 defineProps<{
-  name: string
-  color: TabGroupColor
-  isCollapsed: boolean
-  tabCount: number
-  groupId: string
-  isPinned?: boolean
-  isDragOver?: boolean
-}>()
+  name: string;
+  color: TabGroupColor;
+  isCollapsed: boolean;
+  tabCount: number;
+  groupId: string;
+  isPinned?: boolean;
+  isDragOver?: boolean;
+}>();
 
 defineEmits<{
-  toggle: []
-  rename: [name: string]
-  'change-color': [color: TabGroupColor]
-  'ungroup-all': []
-  'close-all': []
-  'pin-group': []
-  'unpin-group': []
-  'group-drag-over': [event: DragEvent]
-  'group-drag-leave': [event: DragEvent]
-  'group-drop': [event: DragEvent]
-}>()
+  toggle: [];
+  rename: [name: string];
+  'change-color': [color: TabGroupColor];
+  'ungroup-all': [];
+  'close-all': [];
+  'pin-group': [];
+  'unpin-group': [];
+  'group-drag-over': [event: DragEvent];
+  'group-drag-leave': [event: DragEvent];
+  'group-drop': [event: DragEvent];
+}>();
 
 // Control menu open state
-const dropdownOpen = ref(false)
-const contextMenuOpen = ref(false)
+const dropdownOpen = ref(false);
+const contextMenuOpen = ref(false);
 
 const closeMenus = () => {
-  dropdownOpen.value = false
-  contextMenuOpen.value = false
-}
+  dropdownOpen.value = false;
+  contextMenuOpen.value = false;
+};
 </script>
 
 <style scoped>

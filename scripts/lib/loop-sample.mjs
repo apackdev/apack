@@ -42,27 +42,36 @@ if (out) {
   const write = () => {
     try {
       worstGapMs = Math.max(worstGapMs, Date.now() - tickedAt);
-      appendFileSync(out, `${JSON.stringify({
-        pid: process.pid,
-        ppid: process.ppid,
-        // Set by tinypool in the worker's own env, so everything a worker spawns inherits it — which is
-        // what makes a worker the topmost process carrying one, rather than anything named in advance
-        worker: process.env.TINYPOOL_WORKER_ID ?? null,
-        // Vitest's own state, read defensively: absent in every process that is not running a test file
-        file: vitestState()?.filepath ?? null,
-        argv: process.argv.slice(1, 3).map((arg) => arg.split('/').pop()).join(' '),
-        wallMs: Date.now() - startedAt,
-        eluPct: Math.round(performance.eventLoopUtilization(from).utilization * 100),
-        loopMaxMs: Math.round(delay.max / 1e6),
-        worstGapMs,
-        p99Ms: Math.round(delay.percentile(99) / 1e6),
-      })}\n`);
+      appendFileSync(
+        out,
+        `${JSON.stringify({
+          pid: process.pid,
+          ppid: process.ppid,
+          // Set by tinypool in the worker's own env, so everything a worker spawns inherits it — which is
+          // what makes a worker the topmost process carrying one, rather than anything named in advance
+          worker: process.env.TINYPOOL_WORKER_ID ?? null,
+          // Vitest's own state, read defensively: absent in every process that is not running a test file
+          file: vitestState()?.filepath ?? null,
+          argv: process.argv
+            .slice(1, 3)
+            .map((arg) => arg.split('/').pop())
+            .join(' '),
+          wallMs: Date.now() - startedAt,
+          eluPct: Math.round(performance.eventLoopUtilization(from).utilization * 100),
+          loopMaxMs: Math.round(delay.max / 1e6),
+          worstGapMs,
+          p99Ms: Math.round(delay.percentile(99) / 1e6),
+        })}\n`,
+      );
     } catch {
       // A probe that fails the run it is watching is worse than no probe
     }
   };
 
   // Written before the tick is recorded, so the sample carries the gap it just observed
-  setInterval(() => { write(); tickedAt = Date.now(); }, TICK_MS).unref();
+  setInterval(() => {
+    write();
+    tickedAt = Date.now();
+  }, TICK_MS).unref();
   process.on('exit', write);
 }

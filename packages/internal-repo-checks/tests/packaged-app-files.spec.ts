@@ -45,7 +45,10 @@ let patterns: string[];
 
 const stage = createBuildSession({ APACK_ENV: 'production' });
 completeBuildFixture(stage);
-afterAll(() => { vi.unstubAllEnvs(); fs.rmSync(stage, { recursive: true, force: true }); });
+afterAll(() => {
+  vi.unstubAllEnvs();
+  fs.rmSync(stage, { recursive: true, force: true });
+});
 beforeAll(async () => {
   vi.stubEnv('APACK_BUILD_ROOT', stage);
   // Load the same config the packaging command uses.
@@ -83,14 +86,20 @@ const without = (...dropped: string[]) => patterns.filter((pattern) => !dropped.
 // The function is exported but marked `@internal`, so app-builder-lib's declarations leave it out: its shape here is
 // the one `platformPackager.js` calls it with.
 const { getNodeModuleFileMatcher } = fileMatcher as unknown as {
-  getNodeModuleFileMatcher(appDir: string, destination: string, macroExpander: (pattern: string) => string,
-    platformSpecificBuildOptions: object, packager: never): FileMatcher;
+  getNodeModuleFileMatcher(
+    appDir: string,
+    destination: string,
+    macroExpander: (pattern: string) => string,
+    platformSpecificBuildOptions: object,
+    packager: never,
+  ): FileMatcher;
 };
 const nodeModuleFilters = new Map<readonly string[], (file: string, stat: never) => boolean>();
 function nodeModuleFilterFor(used: string[]): (file: string, stat: never) => boolean {
   // A copy, because the merge normalizes the array it is given in place
   const packager = { config: doMergeConfigs([{ files: [...used] }]), debugLogger: { isEnabled: false } };
-  const known = nodeModuleFilters.get(used)
+  const known =
+    nodeModuleFilters.get(used)
     ?? getNodeModuleFileMatcher(REPO_ROOT, 'app', (pattern: string) => pattern, {}, packager as never).createFilter();
   nodeModuleFilters.set(used, known);
   return known;
@@ -109,7 +118,8 @@ const dependencyShipsUnder = (used: string[], relative: string): boolean =>
 function filesUnder(dir: string): string[] {
   const root = path.join(REPO_ROOT, dir);
   if (!fs.existsSync(root)) return [];
-  return fs.readdirSync(root, { recursive: true, withFileTypes: true })
+  return fs
+    .readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => path.relative(REPO_ROOT, path.join(entry.parentPath, entry.name)));
 }
@@ -133,15 +143,23 @@ const isDirectory = (dir: string, entry: fs.Dirent): boolean =>
  */
 function dependencyRootFiles(): string[] {
   const nodeModules = path.join(REPO_ROOT, 'node_modules');
-  const packageDirs = fs.readdirSync(nodeModules, { withFileTypes: true })
+  const packageDirs = fs
+    .readdirSync(nodeModules, { withFileTypes: true })
     .filter((entry) => isDirectory(nodeModules, entry) && !entry.name.startsWith('.'))
-    .flatMap((entry) => entry.name.startsWith('@')
-      ? fs.readdirSync(path.join(nodeModules, entry.name), { withFileTypes: true })
-        .filter((scoped) => isDirectory(path.join(nodeModules, entry.name), scoped)).map((scoped) => path.join(entry.name, scoped.name))
-      : [entry.name]);
-  return packageDirs.flatMap((dir) => fs.readdirSync(path.join(nodeModules, dir), { withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => path.join('node_modules', dir, entry.name)));
+    .flatMap((entry) =>
+      entry.name.startsWith('@')
+        ? fs
+            .readdirSync(path.join(nodeModules, entry.name), { withFileTypes: true })
+            .filter((scoped) => isDirectory(path.join(nodeModules, entry.name), scoped))
+            .map((scoped) => path.join(entry.name, scoped.name))
+        : [entry.name],
+    );
+  return packageDirs.flatMap((dir) =>
+    fs
+      .readdirSync(path.join(nodeModules, dir), { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.join('node_modules', dir, entry.name)),
+  );
 }
 
 /**
@@ -152,8 +170,7 @@ function dependencyRootFiles(): string[] {
 const packageShips = (file: string): boolean => dependencyShipsUnder(patterns, path.join(path.dirname(file), 'package.json'));
 
 /** Every `packages/<pkg>/<part>` that exists: the populations below are per-package, and derived */
-const perPackage = (part: string): string[] =>
-  PACKAGE_DIRS.flatMap((pkg) => filesUnder(path.join('packages', pkg, part)));
+const perPackage = (part: string): string[] => PACKAGE_DIRS.flatMap((pkg) => filesUnder(path.join('packages', pkg, part)));
 
 const TEMPLATES = 'packages/apack-cli/templates';
 const PACKED_TEMPLATES = 'packages/apack-cli/dist/package/templates';
@@ -165,8 +182,7 @@ describe("the packaged app's file list", () => {
    * checks it against the built tree when there is one.
    */
   const packedTemplates = () =>
-    population('the scaffold templates', filesUnder(TEMPLATES))
-      .map((file) => path.join(PACKED_TEMPLATES, path.relative(TEMPLATES, file)));
+    population('the scaffold templates', filesUnder(TEMPLATES)).map((file) => path.join(PACKED_TEMPLATES, path.relative(TEMPLATES, file)));
 
   it("keeps every one of the CLI's scaffold templates", () => {
     expect(packedTemplates().filter((file) => !ships(file))).toEqual([]);
@@ -195,14 +211,23 @@ describe("the packaged app's file list", () => {
   it('carries the terminal broker where the packaged app resolves it', () => {
     const platformPackage = `node_modules/@apackdev/terminal-${process.platform}-${process.arch}`;
     // Declarations aside, which the app carries of no package
-    const installed = population('the terminal broker packages', [...filesUnder('node_modules/@apackdev/terminal'), ...filesUnder(platformPackage)]
-      .filter((file) => !file.endsWith('.d.ts')));
-    expect(population('the broker binary', installed.filter((file) => /\/apack-terminal(\.exe)?$/.test(file)))
-      .filter((file) => !dependencyShipsUnder(patterns, file))).toEqual([]);
+    const installed = population(
+      'the terminal broker packages',
+      [...filesUnder('node_modules/@apackdev/terminal'), ...filesUnder(platformPackage)].filter((file) => !file.endsWith('.d.ts')),
+    );
+    expect(
+      population(
+        'the broker binary',
+        installed.filter((file) => /\/apack-terminal(\.exe)?$/.test(file)),
+      ).filter((file) => !dependencyShipsUnder(patterns, file)),
+    ).toEqual([]);
     expect(installed.filter((file) => !dependencyShipsUnder(patterns, file))).toEqual([]);
     // And the case can fail: an exclusion naming the platform package takes the binary
-    expect(installed.filter((file) => file.startsWith(platformPackage))
-      .filter((file) => dependencyShipsUnder([...patterns, '!**/node_modules/@apackdev/terminal-*/**'], file))).toEqual([]);
+    expect(
+      installed
+        .filter((file) => file.startsWith(platformPackage))
+        .filter((file) => dependencyShipsUnder([...patterns, '!**/node_modules/@apackdev/terminal-*/**'], file)),
+    ).toEqual([]);
   });
 
   /**
@@ -228,11 +253,15 @@ describe("the packaged app's file list", () => {
    */
   it('would carry them without the one pattern that excludes them', () => {
     const found = workDirs();
-    expect(found.length, `no pack has a ${PACK_WORK_DIR} directory here, so this case proves nothing: run npm run build:default-setup`)
-      .toBeGreaterThan(0);
+    expect(
+      found.length,
+      `no pack has a ${PACK_WORK_DIR} directory here, so this case proves nothing: run npm run build:default-setup`,
+    ).toBeGreaterThan(0);
     const stripped = without(`!packages/*/${PACK_WORK_DIR}/**`);
-    expect(found.filter((file) => shipsUnder(stripped, file)).length,
-      'nothing came back, so this pattern is not what keeps the working directories out').toBeGreaterThan(0);
+    expect(
+      found.filter((file) => shipsUnder(stripped, file)).length,
+      'nothing came back, so this pattern is not what keeps the working directories out',
+    ).toBeGreaterThan(0);
   });
 
   /**
@@ -240,23 +269,31 @@ describe("the packaged app's file list", () => {
    * redistribution to carry: the population is what is installed here, so a dependency added later is asked about
    * without anyone naming it.
    */
-  const dependencyLicenses = () => population('the dependencies\' license and notice files',
-    dependencyRootFiles().filter((file) => LICENSE_LIKE.test(path.basename(file)) && packageShips(file)));
+  const dependencyLicenses = () =>
+    population(
+      "the dependencies' license and notice files",
+      dependencyRootFiles().filter((file) => LICENSE_LIKE.test(path.basename(file)) && packageShips(file)),
+    );
 
   it("ships every dependency's license and notice files", () => {
     expect(dependencyLicenses().filter((file) => !dependencyShipsUnder(patterns, file))).toEqual([]);
   });
 
   it("ships the app's own license", () => {
-    const own = population("the app's own license files", fs.readdirSync(REPO_ROOT).filter((name) => LICENSE_LIKE.test(name)));
+    const own = population(
+      "the app's own license files",
+      fs.readdirSync(REPO_ROOT).filter((name) => LICENSE_LIKE.test(name)),
+    );
     expect(own.filter((file) => !ships(file))).toEqual([]);
   });
 
   /** The mutation: an exclusion of `LICENSE*` takes nearly all of them */
   it('would lose them to an exclusion of LICENSE*', () => {
     const stripped = [...patterns, '!**/LICENSE*'];
-    expect(dependencyLicenses().filter((file) => !dependencyShipsUnder(stripped, file)).length,
-      'nothing was dropped, so the case cannot tell a list that keeps them from one that does not').toBeGreaterThan(0);
+    expect(
+      dependencyLicenses().filter((file) => !dependencyShipsUnder(stripped, file)).length,
+      'nothing was dropped, so the case cannot tell a list that keeps them from one that does not',
+    ).toBeGreaterThan(0);
   });
 
   /**
@@ -272,10 +309,15 @@ describe("the packaged app's file list", () => {
 
   it('ships license files written in Markdown, and leaves out other Markdown', () => {
     const markdown = dependencyRootFiles().filter((file) => file.toLowerCase().endsWith('.md') && packageShips(file));
-    const licenses = population('the license files in Markdown', markdown.filter((file) => LICENSE_LIKE.test(path.basename(file))));
+    const licenses = population(
+      'the license files in Markdown',
+      markdown.filter((file) => LICENSE_LIKE.test(path.basename(file))),
+    );
     // README and CHANGELOG files electron-builder drops by itself whatever the list says, so they say nothing of it
-    const others = population('the other Markdown files', markdown.filter((file) =>
-      !LICENSE_LIKE.test(path.basename(file)) && !/^(readme|changelog)\.md$/i.test(path.basename(file))));
+    const others = population(
+      'the other Markdown files',
+      markdown.filter((file) => !LICENSE_LIKE.test(path.basename(file)) && !/^(readme|changelog)\.md$/i.test(path.basename(file))),
+    );
     expect(licenses.filter((file) => !dependencyShipsUnder(patterns, file))).toEqual([]);
     expect(others.filter((file) => dependencyShipsUnder(patterns, file))).toEqual([]);
     // The mutation: a plain `*.md` exclusion drops the Markdown licenses
@@ -308,8 +350,10 @@ describe("the packaged app's file list", () => {
     it('would carry them without the one pattern that excludes them', () => {
       const stripped = without('!packages/*/publish/**');
       const staged = population('the staged trees', perPackage('publish'));
-      expect(staged.filter((file) => shipsUnder(stripped, file)).length,
-        'nothing came back, so this pattern is not what keeps the staged trees out').toBeGreaterThan(0);
+      expect(
+        staged.filter((file) => shipsUnder(stripped, file)).length,
+        'nothing came back, so this pattern is not what keeps the staged trees out',
+      ).toBeGreaterThan(0);
     });
 
     it("ships every file of a package's compiled output", () => {
@@ -318,8 +362,7 @@ describe("the packaged app's file list", () => {
 
     /** The mapping the templates cases derive: what `bundle-package` copied is what they assumed it would */
     it('carries the templates at the path the build copies them to', () => {
-      const packed = population('the packed templates', filesUnder(PACKED_TEMPLATES))
-        .map((file) => path.relative(PACKED_TEMPLATES, file));
+      const packed = population('the packed templates', filesUnder(PACKED_TEMPLATES)).map((file) => path.relative(PACKED_TEMPLATES, file));
       const source = filesUnder(TEMPLATES).map((file) => path.relative(TEMPLATES, file));
       expect(packed.sort()).toEqual(source.sort());
     });

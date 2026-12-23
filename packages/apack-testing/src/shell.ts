@@ -55,7 +55,7 @@ const running = new Set<TestShell>();
  */
 function backendFirst(frontend: FePackRegistryView, backend: PackExtensionsView): FePackRegistryView {
   return {
-    onChanged: listener => frontend.onChanged(listener),
+    onChanged: (listener) => frontend.onChanged(listener),
     surfaces: () => frontend.surfaces(),
     textEditor: () => frontend.textEditor(),
     stepBindings: () => frontend.stepBindings(),
@@ -101,11 +101,16 @@ export function stopRunningShells(): void {
  * Lookups the backend shares with it (roles, artifacts, blocks) read `backend` first. Resolves once the shell
  * is connected and has read the (empty) loaded packs, as a window is once the app is up.
  */
-export async function startShell(packId: string, options: StartShellOptions, backend: PackExtensionsView, entityDestinations: Readonly<Record<string, string>>): Promise<TestShell> {
+export async function startShell(
+  packId: string,
+  options: StartShellOptions,
+  backend: PackExtensionsView,
+  entityDestinations: Readonly<Record<string, string>>,
+): Promise<TestShell> {
   if (_isFeHostBound()) {
     throw new Error(
       'A frontend host is already bound in this test file: startShell() binds its own, so use it in place of '
-      + 'startFeTestRuntime(), and start one shell per test (the harness stops it after each)',
+        + 'startFeTestRuntime(), and start one shell per test (the harness stops it after each)',
     );
   }
   const ids = Object.keys(options.surfaces);
@@ -116,24 +121,39 @@ export async function startShell(packId: string, options: StartShellOptions, bac
   const packs = createFePackRegistry();
   const registration: PackFERegistration = {
     id: packId,
-    features: Object.fromEntries(ids.map((id) => [id, {
-      surface: { label: id, icon: {}, canvas: {}, ...options.surfaces[id] },
-      ...(options.designations?.[id] && { designation: options.designations[id] }),
-      ...(id === defaultSurface && { default: true as const }),
-    }])),
+    features: Object.fromEntries(
+      ids.map((id) => [
+        id,
+        {
+          surface: { label: id, icon: {}, canvas: {}, ...options.surfaces[id] },
+          ...(options.designations?.[id] && { designation: options.designations[id] }),
+          ...(id === defaultSurface && { default: true as const }),
+        },
+      ]),
+    ),
   };
-  packs.registerPackFE({ kind: 'native', declaration: { ...nativeFrontendDeclarationFixture(registration),
-    entityDestinations: Object.fromEntries(Object.entries(entityDestinations).filter(([, feature]) => ids.includes(feature))) } }, registration);
+  packs.registerPackFE(
+    {
+      kind: 'native',
+      declaration: {
+        ...nativeFrontendDeclarationFixture(registration),
+        entityDestinations: Object.fromEntries(Object.entries(entityDestinations).filter(([, feature]) => ids.includes(feature))),
+      },
+    },
+    registration,
+  );
 
   using stops = new DisposableStack();
   // What the systems send while the shell is starting (a surface asking for its data as it's spawned is answered at
   // once over the in-memory bus) is held until the shell subscribes, as a socket would deliver it later
   let connection: ShellConnection | undefined;
   const held: Message[] = [];
-  stops.defer(testRootEvents.onOutgoing((message) => {
-    if (connection) connection.onMessage(message);
-    else held.push(message);
-  }));
+  stops.defer(
+    testRootEvents.onOutgoing((message) => {
+      if (connection) connection.onMessage(message);
+      else held.push(message);
+    }),
+  );
   const client: ShellClient = {
     send: (message) => testRootEvents.emitIncoming(message),
     subscribe: (next) => {
@@ -144,36 +164,60 @@ export async function startShell(packId: string, options: StartShellOptions, bac
         next.onMessage({ to: HOST.application, event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {} } });
         for (const message of held.splice(0)) next.onMessage(message);
       });
-      return () => { if (connection === next) connection = undefined; };
+      return () => {
+        if (connection === next) connection = undefined;
+      };
     },
     packClientReady: async (id) => testRootEvents.emitPackClientConnected(id),
     // The test's surfaces are registered up front, as a built-in pack's are: no external pack frontends to load
     loadedPacks: async () => [],
-    entityExists: async (id, signal) => { signal.throwIfAborted(); return boundEars().query.ids(id).exists(); },
+    entityExists: async (id, signal) => {
+      signal.throwIfAborted();
+      return boundEars().query.ids(id).exists();
+    },
     // The test file's views, which a test app's watchView shares: a component's useView is one more subscriber
     watchView: (request, observer) => {
       const sub = testViews().watch(request, observer);
       return () => sub.stop();
     },
-    describeConnection: async () => 'A unit test\'s shell: its client is the harness\'s in-memory bus',
+    describeConnection: async () => "A unit test's shell: its client is the harness's in-memory bus",
   };
 
   const notices: TestShell['notices'] = [];
-  const runtime = createShell({
-    packs,
-    catalog: { status: () => 'ready', subscribe: () => () => {}, surfaces: () => [...packs.surfaceBindings()].map(([featureRef, accepted]) => ({
-      featureRef: featureRef as FeatureRef, packId: accepted.packId, origin: 'native' as const, enabled: true, declaration: accepted.declaration, opens: accepted.opens,
-    })) },
-    client,
-    packFrontends: { load: async () => null, unload: () => {} },
-    storage: { loadPanelSizes: () => undefined, savePanelSizes: () => {} },
-    notify: {
-      error: (title, detail) => { notices.push({ title, detail }); },
-      errorPage: (title, detail) => { notices.push({ title, detail: describeFailure(detail) }); },
-      // A page taken down is no longer something the user was told: its notice goes with it
-      clearErrorPage: (title) => { for (let at = notices.length - 1; at >= 0; at--) if (notices[at]!.title === title) notices.splice(at, 1); },
+  const runtime = createShell(
+    {
+      packs,
+      catalog: {
+        status: () => 'ready',
+        subscribe: () => () => {},
+        surfaces: () =>
+          [...packs.surfaceBindings()].map(([featureRef, accepted]) => ({
+            featureRef: featureRef as FeatureRef,
+            packId: accepted.packId,
+            origin: 'native' as const,
+            enabled: true,
+            declaration: accepted.declaration,
+            opens: accepted.opens,
+          })),
+      },
+      client,
+      packFrontends: { load: async () => null, unload: () => {} },
+      storage: { loadPanelSizes: () => undefined, savePanelSizes: () => {} },
+      notify: {
+        error: (title, detail) => {
+          notices.push({ title, detail });
+        },
+        errorPage: (title, detail) => {
+          notices.push({ title, detail: describeFailure(detail) });
+        },
+        // A page taken down is no longer something the user was told: its notice goes with it
+        clearErrorPage: (title) => {
+          for (let at = notices.length - 1; at >= 0; at--) if (notices[at]!.title === title) notices.splice(at, 1);
+        },
+      },
     },
-  }, { ownsLastActiveSurface: false });
+    { ownsLastActiveSurface: false },
+  );
   // Bound before the shell starts: starting it starts the surfaces' states, which may reach the frontend host
   stops.defer(startFeTestRuntime({ stateSystem: runtime.system, client, packs: backendFirst(packs, backend) }));
   const started = runtime.start();

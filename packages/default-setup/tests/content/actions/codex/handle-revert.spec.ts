@@ -12,14 +12,20 @@ import { codexState, codexThread, sendToCodex, standInCodex } from '../_support/
 function slowRollback() {
   let done!: () => void;
   let fail!: (error: Error) => void;
-  const rolledBack = new Promise<void>((resolve, reject) => { done = resolve; fail = reject; });
+  const rolledBack = new Promise<void>((resolve, reject) => {
+    done = resolve;
+    fail = reject;
+  });
   const rollback = vi.fn(() => rolledBack);
   return { codex: standInCodex({ rollback }), rollback, done, fail };
 }
 
 const params = (threadId: EntityId) => ({ threadId, messageId: 'ChatMessage-1', deletedTurnCount: 1 });
 
-describe.each([['reverting', revert], ['reverting, where files are not', revertWithoutFiles]])('a message sent while %s', (_what, action) => {
+describe.each([
+  ['reverting', revert],
+  ['reverting, where files are not', revertWithoutFiles],
+])('a message sent while %s', (_what, action) => {
   it('waits for the conversation to be turned back, and then runs', async () => {
     const { codex, rollback, done } = slowRollback();
     const threadId = codexThread({ threadId: 'codex-1' });
@@ -31,7 +37,7 @@ describe.each([['reverting', revert], ['reverting, where files are not', revertW
 
     done();
     expect(await reverting).toMatchObject({ success: true });
-    expect(codex.started.map(turn => turn.text)).toEqual([expect.stringContaining('and now this')]);
+    expect(codex.started.map((turn) => turn.text)).toEqual([expect.stringContaining('and now this')]);
     turns.endTurn(threadId);
   });
 
@@ -71,6 +77,7 @@ describe('a summary, while the turns after it are taken off', () => {
     expect(await summarizing).toMatchObject({ success: true, compacting: true });
     expect(codex.started).toEqual([]);
 
+    codex.begin('turn-1');
     codex.say('item/agentMessage/delta', { itemId: 'said-1', delta: 'The summary' });
     codex.complete('turn-1');
     await vi.waitFor(() => expect(codex.started).toHaveLength(1));
@@ -80,7 +87,12 @@ describe('a summary, while the turns after it are taken off', () => {
   it('is not asked for once the user stopped it', async () => {
     const compact = vi.fn(async () => {});
     let done!: () => void;
-    const rollback = vi.fn(() => new Promise<void>((resolve) => { done = resolve; }));
+    const rollback = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          done = resolve;
+        }),
+    );
     standInCodex({ compact, rollback });
     const threadId = codexThread({ threadId: 'codex-1' });
     const summarizing = summarize(params(threadId), services);

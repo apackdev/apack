@@ -16,7 +16,13 @@ const NOTHING = { status: false, diffs: false, history: false, stashes: false, w
 
 const status = (h: CommitHarness, files: GitStatusFile[]) =>
   h.latestAsk('commit.GET_GIT_STATUS').answer({
-    files, truncated: false, branch: 'main', hasUpstream: false, commitsAhead: 0, commitsBehind: 0, watching: true,
+    files,
+    truncated: false,
+    branch: 'main',
+    hasUpstream: false,
+    commitsAhead: 0,
+    commitsBehind: 0,
+    watching: true,
   });
 
 async function panelShowingAnEdit() {
@@ -92,9 +98,25 @@ it('shows the answer to the latest status it asked for, and stops waiting on an 
   const [earlier, latest] = h.asksOf('commit.GET_GIT_STATUS').slice(-2);
 
   expect(earlier!.stopped).toBe(true);
-  await earlier!.answer({ files: [], truncated: false, branch: 'main', hasUpstream: false, commitsAhead: 0, commitsBehind: 0, watching: true });
+  await earlier!.answer({
+    files: [],
+    truncated: false,
+    branch: 'main',
+    hasUpstream: false,
+    commitsAhead: 0,
+    commitsBehind: 0,
+    watching: true,
+  });
   expect(listed(), 'the earlier answer is not shown').toEqual([edited]);
 
-  await latest!.answer({ files: [staged], truncated: false, branch: 'main', hasUpstream: false, commitsAhead: 0, commitsBehind: 0, watching: true });
+  await latest!.answer({
+    files: [staged],
+    truncated: false,
+    branch: 'main',
+    hasUpstream: false,
+    commitsAhead: 0,
+    commitsBehind: 0,
+    watching: true,
+  });
   expect(listed()).toEqual([staged]);
 });

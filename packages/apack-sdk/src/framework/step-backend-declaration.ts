@@ -10,8 +10,10 @@ function buildParts(declaration: NonNullable<BackendDeclaration['build']>) {
 
 function triggerParts(declaration: NonNullable<BackendDeclaration['trigger']>) {
   const { trackField, persistent, queryFields, ...callbacks } = declaration;
-  return { data: { trackField, ...(persistent !== undefined && { persistent }),
-    ...(queryFields !== undefined && { queryFields }) }, callbacks };
+  return {
+    data: { trackField, ...(persistent !== undefined && { persistent }), ...(queryFields !== undefined && { queryFields }) },
+    callbacks,
+  };
 }
 
 /** @internal Separate declared data from callable slots without importing implementations. */

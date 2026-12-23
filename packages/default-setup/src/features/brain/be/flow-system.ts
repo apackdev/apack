@@ -197,11 +197,11 @@ function spawnChildNode(
   const execCtx = toExecutionContext(trackCtx);
 
   if (spawnsSubflow) {
-    const { flowRunNode, flowId: referencedFlowId, input } = repository.brainCommands.createFlowRunNode(
-      stepOrFlowNode.id,
-      spawnParent,
-      execCtx,
-    );
+    const {
+      flowRunNode,
+      flowId: referencedFlowId,
+      input,
+    } = repository.brainCommands.createFlowRunNode(stepOrFlowNode.id, spawnParent, execCtx);
     const entry = subflowEntry(input, trackCtx);
     const { nodes: eventNodes, hasPersistentTriggers } = loadFlowTriggers(referencedFlowId, flowRunNode.id);
 
@@ -235,11 +235,7 @@ function spawnChildNode(
     return;
   }
 
-  const { runNode, step, input } = repository.brainCommands.createStepRunNode(
-    stepOrFlowNode.id,
-    spawnParent,
-    execCtx,
-  );
+  const { runNode, step, input } = repository.brainCommands.createStepRunNode(stepOrFlowNode.id, spawnParent, execCtx);
 
   broadcast('brain', {
     type: 'RUN_NODE_SPAWNED',
@@ -261,12 +257,7 @@ function spawnChildNode(
   };
 }
 
-function completeFlow(
-  spec: Read<BrainFlowSpec>,
-  finalResult: unknown,
-  broadcast: BrainBroadcast,
-  report: FlowReporter,
-): void {
+function completeFlow(spec: Read<BrainFlowSpec>, finalResult: unknown, broadcast: BrainBroadcast, report: FlowReporter): void {
   brainLogger.debug(`Flow ${spec.flowRunNodeId} completed (isFinalStep: ${spec.isFinalStep})`);
   stopActiveSubtree(spec.flowRunNodeId, broadcast, {
     includeSelf: false,
@@ -395,9 +386,10 @@ function handleChildCompletion(
     brainLogger.debug(`Flow ${flowRunNodeId} received child completion with final=true from ${ev.stepId || ev.runNodeId}`);
   }
 
-  const resultObj = ev.result !== null && typeof ev.result === 'object'
-    ? (ev.result as { error?: unknown; sourceHandle?: string; noMatch?: boolean })
-    : undefined;
+  const resultObj =
+    ev.result !== null && typeof ev.result === 'object'
+      ? (ev.result as { error?: unknown; sourceHandle?: string; noMatch?: boolean })
+      : undefined;
   const childFailed = ev.failed === true || resultObj?.error !== undefined;
 
   if (!ev.eventRunNodeId) {
@@ -407,11 +399,12 @@ function handleChildCompletion(
 
   const sourceHandle = resultObj?.sourceHandle;
   const noMatch = resultObj?.noMatch === true;
-  const nextNode = ev.stepId && !noMatch && !childFailed
-    ? sourceHandle
-      ? repository.brainQueries.nextNodeForBranch(ev.stepId, sourceHandle)
-      : repository.brainQueries.nextNodeInFlowTrack(ev.stepId)
-    : null;
+  const nextNode =
+    ev.stepId && !noMatch && !childFailed
+      ? sourceHandle
+        ? repository.brainQueries.nextNodeForBranch(ev.stepId, sourceHandle)
+        : repository.brainQueries.nextNodeInFlowTrack(ev.stepId)
+      : null;
 
   const trackExecutionContext = data.eventTrackContexts[ev.eventRunNodeId];
   if (!trackExecutionContext) {
@@ -450,11 +443,13 @@ function handleChildCompletion(
   };
 
   const allTracksDrained = Object.values(nextTrackCounts).every((c) => c === 0);
-  const shouldComplete = !childFailed && shouldCompleteFlow({
-    final: ev.final,
-    allTracksDrained,
-    hasPersistentTriggers: data.spec.hasPersistentTriggers,
-  });
+  const shouldComplete =
+    !childFailed
+    && shouldCompleteFlow({
+      final: ev.final,
+      allTracksDrained,
+      hasPersistentTriggers: data.spec.hasPersistentTriggers,
+    });
 
   if (eventTrackCompleted && finishIfActive(ev.eventRunNodeId, 'completed')) {
     broadcast('brain', {
@@ -503,16 +498,7 @@ function handleChildCompletion(
 
   if (nextNode) {
     try {
-      spawnChildNode(
-        nextNode,
-        flowRunNodeId,
-        ev.eventRunNodeId,
-        updatedContext,
-        ev.runNodeId,
-        nextSteps,
-        broadcast,
-        report,
-      );
+      spawnChildNode(nextNode, flowRunNodeId, ev.eventRunNodeId, updatedContext, ev.runNodeId, nextSteps, broadcast, report);
     } catch (err) {
       reportError({
         error: err,
@@ -818,16 +804,7 @@ export const flowState = state<FlowShape, FlowEvent>()({
             let spawnedCount = 0;
             for (const step of allSteps) {
               try {
-                spawnChildNode(
-                  step,
-                  flowRunNodeId,
-                  eventRunNode.id,
-                  eventTrackContext,
-                  undefined,
-                  nextSteps,
-                  broadcast,
-                  report,
-                );
+                spawnChildNode(step, flowRunNodeId, eventRunNode.id, eventTrackContext, undefined, nextSteps, broadcast, report);
                 spawnedCount++;
               } catch (err) {
                 reportError({
@@ -858,8 +835,7 @@ export const flowState = state<FlowShape, FlowEvent>()({
             },
           };
         },
-        STEP_COMPLETED: (ev, { data, broadcast, report, now }) =>
-          handleChildCompletion(ev, true, data, broadcast, report, now),
+        STEP_COMPLETED: (ev, { data, broadcast, report, now }) => handleChildCompletion(ev, true, data, broadcast, report, now),
         SUBFLOW_COMPLETED: (ev, { data, broadcast, report, now }) =>
           handleChildCompletion(
             {

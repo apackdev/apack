@@ -5,8 +5,13 @@ import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import StepNodeDetails from '#features/brain/fe/components/StepNodeDetails.vue';
 import { mount, unmountAll } from '../../../_support/page.ts';
 
-beforeEach(() => { startFeTestRuntime(); });
-afterEach(() => { unmountAll(); stopFeTestRuntime(); });
+beforeEach(() => {
+  startFeTestRuntime();
+});
+afterEach(() => {
+  unmountAll();
+  stopFeTestRuntime();
+});
 
 /** The node the panel is opened from, as the canvas draws one, and somewhere else the user may be typing */
 function page() {

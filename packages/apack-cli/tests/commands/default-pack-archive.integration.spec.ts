@@ -17,7 +17,9 @@ beforeAll(async () => {
   archive = await buildPackArchive(root, output);
 });
 
-afterAll(() => { if (output) fs.rmSync(output, { recursive: true, force: true }); });
+afterAll(() => {
+  if (output) fs.rmSync(output, { recursive: true, force: true });
+});
 
 // Exercises the real built pack's complete input replay, staging and compressed archive.
 it('archives the real default-setup build as a verified pack without a manifest privilege', async () => {

@@ -28,7 +28,9 @@ async function createServices(viewSessionResult: unknown[] | Error = [], sendBlo
   mockService<Services, 'chat'>('chat', { updateMessageState: vi.fn(), sendBlockMessage });
   const updateChatState = vi.fn();
   mockService<Services, 'threads'>('threads', { updateChatState });
-  mockService<Services, 'artifact'>('artifact', { findOrCreateByType: vi.fn(() => ({ artifactId: 'Artifact-art-1' as EARS.EntityId, created: true })) });
+  mockService<Services, 'artifact'>('artifact', {
+    findOrCreateByType: vi.fn(() => ({ artifactId: 'Artifact-art-1' as EARS.EntityId, created: true })),
+  });
   const warn = vi.fn();
   mockService<Services, 'logger'>('logger', { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() });
   return { threadId, messageId: assistant.id, updateChatState, warn };
@@ -36,9 +38,7 @@ async function createServices(viewSessionResult: unknown[] | Error = [], sendBlo
 
 describe('CC: Handle Revert', () => {
   it('reverts with valid cliUuid when viewSession confirms it', async () => {
-    const { threadId, messageId, updateChatState } = await createServices([
-      { type: 'assistant', uuid: 'uuid-1' },
-    ]);
+    const { threadId, messageId, updateChatState } = await createServices([{ type: 'assistant', uuid: 'uuid-1' }]);
 
     const result = await handleRevert({ threadId, messageId }, services);
 
@@ -81,7 +81,9 @@ describe('a message sent while a thread is turned back', () => {
   /** What the CLI is asked, answered once it is let go */
   function slowly<T>(answer: T) {
     let open!: () => void;
-    const opened = new Promise<void>((resolve) => { open = resolve; });
+    const opened = new Promise<void>((resolve) => {
+      open = resolve;
+    });
     return { asked: vi.fn(() => opened.then(() => answer)), open };
   }
 
@@ -91,7 +93,12 @@ describe('a message sent while a thread is turned back', () => {
     const files = slowly({ exitCode: 0, stdout: 'Files rewound to state at message uuid-0', stderr: '' });
     const claude = standInClaude({ cli: { viewSession: session.asked, exec: files.asked } as never });
     const threadId = claudeThread('/project', { sessionId: 'session-1' });
-    const { id: messageId } = repository.chatCommands.addMessage({ threadId, sender: 'user', text: 'hello', context: { cliUuid: 'uuid-0' } });
+    const { id: messageId } = repository.chatCommands.addMessage({
+      threadId,
+      sender: 'user',
+      text: 'hello',
+      context: { cliUuid: 'uuid-0' },
+    });
     repository.chatCommands.addMessage({ threadId, sender: 'assistant', text: 'hi', context: { cliUuid: 'uuid-1' } });
     return { claude, session, files, params: { threadId, messageId, userCliUuid: 'uuid-0' }, threadId };
   }
@@ -106,7 +113,7 @@ describe('a message sent while a thread is turned back', () => {
 
     session.open();
     expect(await reverting).toMatchObject({ success: true, cliUuid: 'uuid-1' });
-    expect(claude.turns.map(turn => turn.options)).toEqual([expect.objectContaining({ resumeSessionAt: 'uuid-1', forkSession: true })]);
+    expect(claude.turns.map((turn) => turn.options)).toEqual([expect.objectContaining({ resumeSessionAt: 'uuid-1', forkSession: true })]);
     turns.endTurn(threadId);
   });
 
@@ -121,7 +128,7 @@ describe('a message sent while a thread is turned back', () => {
 
     files.open();
     expect(await rewinding).toEqual({ success: true, filesRestored: true });
-    expect(claude.turns.map(turn => turn.options)).toEqual([expect.objectContaining({ resumeSessionAt: 'uuid-1', forkSession: true })]);
+    expect(claude.turns.map((turn) => turn.options)).toEqual([expect.objectContaining({ resumeSessionAt: 'uuid-1', forkSession: true })]);
     turns.endTurn(threadId);
   });
 

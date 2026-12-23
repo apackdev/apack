@@ -73,7 +73,12 @@ describe('compile', () => {
         'My Flow': [
           {
             event: 'start',
-            exits: [[{ type: 'action', action: 'doA' }, { type: 'action', action: 'doB' }]],
+            exits: [
+              [
+                { type: 'action', action: 'doA' },
+                { type: 'action', action: 'doB' },
+              ],
+            ],
           },
         ],
       };
@@ -199,8 +204,9 @@ describe('compile', () => {
       const result = c(dsl);
       const listener = findEntity(result.entity, (e: any) => e.nodeType === 'listener');
       const action = findEntity(result.entity, (e: any) => e.nodeType === 'action');
-      const edge = filterRelations(result.relation, (r) =>
-        r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === listener.id && r.target === action.id
+      const edge = filterRelations(
+        result.relation,
+        (r) => r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === listener.id && r.target === action.id,
       );
 
       expect(edge).toHaveLength(1);
@@ -210,9 +216,7 @@ describe('compile', () => {
       const dsl = wrapInFlow([{ type: 'action', action: 'only' }]);
       const result = c(dsl);
       const action = findEntity(result.entity, (e: any) => e.nodeType === 'action');
-      const outgoing = filterRelations(result.relation, (r) =>
-        r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === action.id
-      );
+      const outgoing = filterRelations(result.relation, (r) => r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === action.id);
 
       expect(outgoing).toHaveLength(0);
     });
@@ -229,16 +233,12 @@ describe('compile', () => {
       const nodeC = findEntity(result.entity, (e: any) => e.label === 'target');
 
       // a -> target (not a -> b)
-      const aEdges = filterRelations(result.relation, (r) =>
-        r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === nodeA.id
-      );
+      const aEdges = filterRelations(result.relation, (r) => r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === nodeA.id);
       expect(aEdges).toHaveLength(1);
       expect(aEdges[0].target).toBe(nodeC.id);
 
       // b -> c still wired sequentially
-      const bEdges = filterRelations(result.relation, (r) =>
-        r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === nodeB.id
-      );
+      const bEdges = filterRelations(result.relation, (r) => r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === nodeB.id);
       expect(bEdges).toHaveLength(1);
       expect(bEdges[0].target).toBe(nodeC.id);
     });
@@ -246,9 +246,7 @@ describe('compile', () => {
 
   describe('switch node', () => {
     it('entity conditions array has predicate with correct key/operator/value', () => {
-      const dsl = makeSwitchDSL([
-        { if: '$.status == active', steps: [{ type: 'action', action: 'a' }] },
-      ]);
+      const dsl = makeSwitchDSL([{ if: '$.status == active', steps: [{ type: 'action', action: 'a' }] }]);
       const result = c(dsl);
       const switchNode = findEntity(result.entity, (e: any) => e.nodeType === 'switch');
 
@@ -261,10 +259,7 @@ describe('compile', () => {
     });
 
     it('else appended as condition with undefined predicate', () => {
-      const dsl = makeSwitchDSL(
-        [{ if: '$.x == 1', steps: [{ type: 'action', action: 'a' }] }],
-        [{ type: 'action', action: 'fallback' }],
-      );
+      const dsl = makeSwitchDSL([{ if: '$.x == 1', steps: [{ type: 'action', action: 'a' }] }], [{ type: 'action', action: 'fallback' }]);
       const result = c(dsl);
       const switchNode = findEntity(result.entity, (e: any) => e.nodeType === 'switch');
 
@@ -274,9 +269,7 @@ describe('compile', () => {
     });
 
     it('no else -> no extra condition', () => {
-      const dsl = makeSwitchDSL([
-        { if: '$.x == 1', steps: [{ type: 'action', action: 'a' }] },
-      ]);
+      const dsl = makeSwitchDSL([{ if: '$.x == 1', steps: [{ type: 'action', action: 'a' }] }]);
       const result = c(dsl);
       const switchNode = findEntity(result.entity, (e: any) => e.nodeType === 'switch');
 
@@ -293,37 +286,28 @@ describe('compile', () => {
 
       expect(switchNode.conditions).toHaveLength(2);
 
-      const branchEdges = filterRelations(result.relation, (r) =>
-        r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === switchNode.id,
-      );
+      const branchEdges = filterRelations(result.relation, (r) => r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === switchNode.id);
       expect(branchEdges).toHaveLength(1);
       expect((branchEdges[0] as any).info?.sourceHandle).toBe('branch-1');
     });
 
     it('empty else -> no TRANSITIONS_TO edge for the else branch', () => {
-      const dsl = makeSwitchDSL(
-        [{ if: '$.x == 1', steps: [{ type: 'action', action: 'a' }] }],
-        [],
-      );
+      const dsl = makeSwitchDSL([{ if: '$.x == 1', steps: [{ type: 'action', action: 'a' }] }], []);
       const result = c(dsl);
       const switchNode = findEntity(result.entity, (e: any) => e.nodeType === 'switch');
 
-      const branchEdges = filterRelations(result.relation, (r) =>
-        r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === switchNode.id,
-      );
+      const branchEdges = filterRelations(result.relation, (r) => r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === switchNode.id);
       expect(branchEdges).toHaveLength(1);
       expect((branchEdges[0] as any).info?.sourceHandle).toBe('branch-0');
     });
 
     it('edge to condition branch has sourceHandle: "branch-0"', () => {
-      const dsl = makeSwitchDSL([
-        { if: '$.x == 1', steps: [{ type: 'action', action: 'branchA' }] },
-      ]);
+      const dsl = makeSwitchDSL([{ if: '$.x == 1', steps: [{ type: 'action', action: 'branchA' }] }]);
       const result = c(dsl);
       const switchNode = findEntity(result.entity, (e: any) => e.nodeType === 'switch');
-      const branchEdge = filterRelations(result.relation, (r) =>
-        r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === switchNode.id
-      ).find((r: any) => r.info?.sourceHandle === 'branch-0');
+      const branchEdge = filterRelations(result.relation, (r) => r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === switchNode.id).find(
+        (r: any) => r.info?.sourceHandle === 'branch-0',
+      );
 
       expect(branchEdge).toBeDefined();
     });
@@ -338,24 +322,21 @@ describe('compile', () => {
       );
       const result = c(dsl);
       const switchNode = findEntity(result.entity, (e: any) => e.nodeType === 'switch');
-      const elseEdge = filterRelations(result.relation, (r) =>
-        r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === switchNode.id
-      ).find((r: any) => r.info?.sourceHandle === 'branch-2');
+      const elseEdge = filterRelations(result.relation, (r) => r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === switchNode.id).find(
+        (r: any) => r.info?.sourceHandle === 'branch-2',
+      );
 
       expect(elseEdge).toBeDefined();
     });
 
     it('inline steps: CONTAINS relation links them to flow', () => {
-      const dsl = makeSwitchDSL([
-        { if: '$.x == 1', steps: [{ type: 'action', action: 'inline1' }] },
-      ]);
+      const dsl = makeSwitchDSL([{ if: '$.x == 1', steps: [{ type: 'action', action: 'inline1' }] }]);
       const result = c(dsl);
       const flow = findEntity(result.entity, (e: any) => e.entityType === EARS.Entity.Flow);
-      const inlineNode = findEntity(result.entity, (e: any) =>
-        e.nodeType === 'action' && e.label === 'inline1'
-      );
-      const containsRel = filterRelations(result.relation, (r) =>
-        r.kind === EARS.RelKind.CONTAINS && r.source === flow.id && r.target === inlineNode.id
+      const inlineNode = findEntity(result.entity, (e: any) => e.nodeType === 'action' && e.label === 'inline1');
+      const containsRel = filterRelations(
+        result.relation,
+        (r) => r.kind === EARS.RelKind.CONTAINS && r.source === flow.id && r.target === inlineNode.id,
       );
 
       expect(containsRel).toHaveLength(1);
@@ -374,24 +355,25 @@ describe('compile', () => {
       const result = c(dsl);
       const step1 = findEntity(result.entity, (e: any) => e.label === 'step1');
       const step2 = findEntity(result.entity, (e: any) => e.label === 'step2');
-      const edge = filterRelations(result.relation, (r) =>
-        r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === step1.id && r.target === step2.id
+      const edge = filterRelations(
+        result.relation,
+        (r) => r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === step1.id && r.target === step2.id,
       );
 
       expect(edge).toHaveLength(1);
     });
 
     it('convergence: last inline step wires to continuation (next step after switch)', () => {
-      const dsl = makeSwitchDSL(
-        [{ if: '$.x == 1', steps: [{ type: 'action', action: 'branchStep' }] }],
-        undefined,
-        { type: 'action', action: 'afterSwitch' },
-      );
+      const dsl = makeSwitchDSL([{ if: '$.x == 1', steps: [{ type: 'action', action: 'branchStep' }] }], undefined, {
+        type: 'action',
+        action: 'afterSwitch',
+      });
       const result = c(dsl);
       const branchStep = findEntity(result.entity, (e: any) => e.label === 'branchStep');
       const afterSwitch = findEntity(result.entity, (e: any) => e.label === 'afterSwitch');
-      const convergeEdge = filterRelations(result.relation, (r) =>
-        r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === branchStep.id && r.target === afterSwitch.id
+      const convergeEdge = filterRelations(
+        result.relation,
+        (r) => r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === branchStep.id && r.target === afterSwitch.id,
       );
 
       expect(convergeEdge).toHaveLength(1);
@@ -405,9 +387,7 @@ describe('compile', () => {
       ]);
       const result = c(dsl);
       const switchNode = findEntity(result.entity, (e: any) => e.nodeType === 'switch');
-      const switchEdges = filterRelations(result.relation, (r) =>
-        r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === switchNode.id
-      );
+      const switchEdges = filterRelations(result.relation, (r) => r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === switchNode.id);
 
       const handles = switchEdges.map((e: any) => e.info?.sourceHandle).sort();
       expect(handles).toEqual(['branch-0', 'branch-1', 'branch-2']);
@@ -428,7 +408,7 @@ describe('compile', () => {
       const result = c(flows.scheduleFlow);
       const scheduleNode = findEntity(result.entity, (e: any) => e.nodeType === 'schedule');
 
-      const entryRole = result.role.find(r => r.entityId === scheduleNode.id && r.role === 'entry_event');
+      const entryRole = result.role.find((r) => r.entityId === scheduleNode.id && r.role === 'entry_event');
       expect(entryRole).toBeUndefined();
     });
 
@@ -436,8 +416,9 @@ describe('compile', () => {
       const result = c(flows.scheduleFlow);
       const scheduleNode = findEntity(result.entity, (e: any) => e.nodeType === 'schedule');
       const actionNode = findEntity(result.entity, (e: any) => e.nodeType === 'action');
-      const edge = filterRelations(result.relation, (r) =>
-        r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === scheduleNode.id && r.target === actionNode.id
+      const edge = filterRelations(
+        result.relation,
+        (r) => r.kind === EARS.RelKind.TRANSITIONS_TO && r.source === scheduleNode.id && r.target === actionNode.id,
       );
 
       expect(edge).toHaveLength(1);
@@ -452,7 +433,7 @@ describe('compile', () => {
       expect(result.role[0].entityId).toBe(listenerNode.id);
       expect(result.role[0].role).toBe('entry_event');
 
-      const scheduleRole = result.role.find(r => r.entityId === scheduleNode.id);
+      const scheduleRole = result.role.find((r) => r.entityId === scheduleNode.id);
       expect(scheduleRole).toBeUndefined();
     });
 
@@ -460,16 +441,14 @@ describe('compile', () => {
       const result = c({
         'Scheduled Root': {
           root: true,
-          tracks: [
-            { schedule: '0 * * * *', exits: [[{ type: 'action', action: 'report' }]] },
-          ],
+          tracks: [{ schedule: '0 * * * *', exits: [[{ type: 'action', action: 'report' }]] }],
         },
       } as FlowDSL);
       const rootFlow = findEntity(result.entity, (e: any) => e.label === 'Scheduled Root');
       const scheduleNode = findEntity(result.entity, (e: any) => e.nodeType === 'schedule');
 
       expect(result.role).toContainEqual({ entityId: rootFlow.id, role: 'root_flow' });
-      expect(result.role.find(r => r.role === 'entry_event')).toBeUndefined();
+      expect(result.role.find((r) => r.role === 'entry_event')).toBeUndefined();
       expect(scheduleNode).toBeDefined();
     });
 
@@ -484,7 +463,7 @@ describe('compile', () => {
         },
       } as FlowDSL);
 
-      expect(result.role.find(r => r.role === 'entry_event')).toBeUndefined();
+      expect(result.role.find((r) => r.role === 'entry_event')).toBeUndefined();
     });
   });
 
@@ -564,7 +543,7 @@ describe('compile', () => {
       expect(pred.value).toBe('value');
     });
 
-    it('=== parsed before == (longest match first, regression for stray `= \'…\'`)', () => {
+    it("=== parsed before == (longest match first, regression for stray `= '…'`)", () => {
       const pred = parsedPredicate("$.event.data.payload.mode === 'claude-code'");
       expect(pred.value).toBe('claude-code');
       expect(pred.value).not.toContain('=');
@@ -576,10 +555,12 @@ describe('compile', () => {
     });
 
     it('empty expression -> undefined predicate (else branch)', () => {
-      const dsl = wrapInFlow([{
-        type: 'switch',
-        conditions: [{ if: '', steps: [{ type: 'action', action: 'x' }] }],
-      }]);
+      const dsl = wrapInFlow([
+        {
+          type: 'switch',
+          conditions: [{ if: '', steps: [{ type: 'action', action: 'x' }] }],
+        },
+      ]);
       const result = c(dsl);
       const switchNode = findEntity(result.entity, (e: any) => e.nodeType === 'switch');
       expect(switchNode.conditions[0].predicate).toBeUndefined();

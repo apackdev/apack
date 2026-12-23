@@ -27,30 +27,24 @@
  *     `{subtype:'error'}` control_responses so the conversation continues
  */
 
-import { createLogger } from '@apackdev/sdk/logger'
-import type {
-  CanUseToolRequest,
-  ControlRequestHandler,
-  ControlRequestLine,
-  PermissionDecision,
-  PermissionHandler,
-} from './types.ts'
+import { createLogger } from '@apackdev/sdk/logger';
+import type { CanUseToolRequest, ControlRequestHandler, ControlRequestLine, PermissionDecision, PermissionHandler } from './types.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
-const logger = createLogger('claude-code-control')
+const logger = createLogger('claude-code-control');
 
 export interface ControlRouter {
   /** Dispatch one control_request line. Returns the response value to send. */
-  handle(line: ControlRequestLine): Promise<unknown>
+  handle(line: ControlRequestLine): Promise<unknown>;
 }
 
 export interface ControlRouterOptions {
-  onPermissionRequest?: PermissionHandler
-  onControlRequest?: ControlRequestHandler
+  onPermissionRequest?: PermissionHandler;
+  onControlRequest?: ControlRequestHandler;
 }
 
 /** Max entries in the dedupe LRU. A single turn rarely tops a few dozen. */
-const DEDUPE_LIMIT = 500
+const DEDUPE_LIMIT = 500;
 
 /**
  * Build a control router that dispatches to caller hooks.
@@ -60,65 +54,61 @@ const DEDUPE_LIMIT = 500
  * and `{subtype:'error', error}` on failure.
  */
 export function createControlRouter(opts: ControlRouterOptions = {}): ControlRouter {
-  const handled = new BoundedSet(DEDUPE_LIMIT)
+  const handled = new BoundedSet(DEDUPE_LIMIT);
 
   return {
     async handle(line: ControlRequestLine): Promise<unknown> {
-      const requestId = line.request_id
-      const subtype = line.request.subtype
+      const requestId = line.request_id;
+      const subtype = line.request.subtype;
 
       // Dedupe — the CLI may resend on reconnect and we must answer once.
       if (handled.has(requestId)) {
-        return success(requestId, {})
+        return success(requestId, {});
       }
-      handled.add(requestId)
+      handled.add(requestId);
 
       try {
-        const response = await dispatch(subtype, line.request, opts)
-        return success(requestId, response)
+        const response = await dispatch(subtype, line.request, opts);
+        return success(requestId, response);
       } catch (err) {
-        const message = errorMessage(err)
-        return error(requestId, message)
+        const message = errorMessage(err);
+        return error(requestId, message);
       }
     },
-  }
+  };
 }
 
-async function dispatch(
-  subtype: string,
-  request: ControlRequestLine['request'],
-  opts: ControlRouterOptions,
-): Promise<unknown> {
+async function dispatch(subtype: string, request: ControlRequestLine['request'], opts: ControlRouterOptions): Promise<unknown> {
   if (subtype === 'can_use_tool') {
-    const req = request as unknown as CanUseToolRequest
+    const req = request as unknown as CanUseToolRequest;
     if (!req.tool_name || !req.tool_use_id) {
-      logger.warn('malformed can_use_tool request — missing tool_name or tool_use_id', { request })
-      return { behavior: 'deny', message: 'Malformed request: missing tool_name or tool_use_id' }
+      logger.warn('malformed can_use_tool request — missing tool_name or tool_use_id', { request });
+      return { behavior: 'deny', message: 'Malformed request: missing tool_name or tool_use_id' };
     }
     logger.debug('dispatching can_use_tool', {
       tool_name: req.tool_name,
       tool_use_id: req.tool_use_id,
       hasHandler: !!opts.onPermissionRequest,
-    })
+    });
     const decision: PermissionDecision = opts.onPermissionRequest
       ? await opts.onPermissionRequest(req)
-      : { behavior: 'deny', message: 'No permission handler configured' }
+      : { behavior: 'deny', message: 'No permission handler configured' };
     logger.debug('can_use_tool decision resolved', {
       tool_name: req.tool_name,
       behavior: decision.behavior,
-    })
-    return decision
+    });
+    return decision;
   }
 
   // All other CLI → client subtypes (hook_callback, mcp_message, elicitation,
   // …) are forwarded to the generic hook so callers can extend without
   // patching this file.
   if (opts.onControlRequest) {
-    logger.debug('dispatching generic control_request', { subtype })
-    return await opts.onControlRequest(request as { subtype: string } & Record<string, unknown>)
+    logger.debug('dispatching generic control_request', { subtype });
+    return await opts.onControlRequest(request as { subtype: string } & Record<string, unknown>);
   }
-  logger.warn('unhandled control_request subtype', { subtype })
-  throw new Error(`unhandled control_request subtype "${subtype}"`)
+  logger.warn('unhandled control_request subtype', { subtype });
+  throw new Error(`unhandled control_request subtype "${subtype}"`);
 }
 
 // ─── Bounded dedupe set ──────────────────────────────────────────────────────
@@ -132,26 +122,26 @@ async function dispatch(
  * Exported for tests.
  */
 export class BoundedSet {
-  private readonly order: string[] = []
-  private readonly set = new Set<string>()
+  private readonly order: string[] = [];
+  private readonly set = new Set<string>();
   constructor(private readonly limit: number) {}
 
   has(key: string): boolean {
-    return this.set.has(key)
+    return this.set.has(key);
   }
 
   add(key: string): void {
-    if (this.set.has(key)) return
-    this.set.add(key)
-    this.order.push(key)
+    if (this.set.has(key)) return;
+    this.set.add(key);
+    this.order.push(key);
     while (this.order.length > this.limit) {
-      const evicted = this.order.shift()!
-      this.set.delete(evicted)
+      const evicted = this.order.shift()!;
+      this.set.delete(evicted);
     }
   }
 
   get size(): number {
-    return this.set.size
+    return this.set.size;
   }
 }
 
@@ -161,12 +151,12 @@ function success(requestId: string, response: unknown): object {
   return {
     type: 'control_response',
     response: { subtype: 'success', request_id: requestId, response },
-  }
+  };
 }
 
 function error(requestId: string, message: string): object {
   return {
     type: 'control_response',
     response: { subtype: 'error', request_id: requestId, error: message },
-  }
+  };
 }

@@ -22,14 +22,26 @@ const logWrite = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const { bindRendererHost, disposeRendererRuntime, onRendererDispose, rendererClock } = await import('@/runtime');
 const { fePacks } = await import('@/runtime/packs');
 const { resolveName } = await import('@apackdev/sdk/ids');
-const { hostClock, onHostDispose, secretsClient, untypedOpenSurface, getStepFrontendBindings, getDesignated, textEditorExtensionsRegistry } = await import('@apackdev/sdk/fe');
+const {
+  hostClock,
+  onHostDispose,
+  secretsClient,
+  untypedOpenSurface,
+  getStepFrontendBindings,
+  getDesignated,
+  textEditorExtensionsRegistry,
+} = await import('@apackdev/sdk/fe');
 const { untypedTell } = await import('@apackdev/sdk/events');
 const { unbindFeHost } = await import('@apackdev/sdk/runtime/internals');
 
 const stateSystem = {
   read: () => ({
     at: 'running.connected',
-    data: { surfaceIds: ['default-setup/notes', 'default-setup/settings'], activeSurfaceId: 'default-setup/notes', defaultToggles: { canvas: false } },
+    data: {
+      surfaceIds: ['default-setup/notes', 'default-setup/settings'],
+      activeSurfaceId: 'default-setup/notes',
+      defaultToggles: { canvas: false },
+    },
   }),
   subscribe: () => () => {},
   send: vi.fn(),
@@ -48,10 +60,16 @@ const settingsAddress = resolveName('default-setup/settings');
 it("gives the SDK's frontend lookups the window's registered pack frontends", () => {
   const mentions = { extensions: {} };
   const icon = vi.fn();
-  const note = { type: 'note', node: { label: 'Note' }, fe: { nodeConfig: { icon, category: 'data', connectionRules: { inputs: 1, outputs: 1 } } } } satisfies StepDefinition;
+  const note = {
+    type: 'note',
+    node: { label: 'Note' },
+    fe: { nodeConfig: { icon, category: 'data', connectionRules: { inputs: 1, outputs: 1 } } },
+  } satisfies StepDefinition;
   const registration = {
     id: 'fe-host-pack',
-    features: { notebookMain: { surface: { label: 'Notebook', state: state<Record<string, never>, never>()({}) }, designation: 'notebook' } },
+    features: {
+      notebookMain: { surface: { label: 'Notebook', state: state<Record<string, never>, never>()({}) }, designation: 'notebook' },
+    },
     steps: [note],
     textEditor: { mentions },
   };
@@ -78,14 +96,20 @@ it('binds before the application system exists, naming it when SDK code reaches 
   expect(() => untypedOpenSurface(settingsAddress)).toThrow(/isn't created yet/);
   created = stateSystem;
   untypedOpenSurface(settingsAddress);
-  expect(stateSystem.send).toHaveBeenCalledWith({ ref: 'host/application' }, { type: 'OPEN_SURFACE', surface: 'default-setup/settings', events: [] });
+  expect(stateSystem.send).toHaveBeenCalledWith(
+    { ref: 'host/application' },
+    { type: 'OPEN_SURFACE', surface: 'default-setup/settings', events: [] },
+  );
 });
 
 it('gives secretsClient the API client and untypedOpenSurface the application system', async () => {
   bindRendererHost(() => stateSystem as never);
   await expect(secretsClient.list()).resolves.toMatchObject({ secrets: [] });
   untypedOpenSurface(settingsAddress);
-  expect(stateSystem.send).toHaveBeenCalledWith({ ref: 'host/application' }, { type: 'OPEN_SURFACE', surface: 'default-setup/settings', events: [] });
+  expect(stateSystem.send).toHaveBeenCalledWith(
+    { ref: 'host/application' },
+    { type: 'OPEN_SURFACE', surface: 'default-setup/settings', events: [] },
+  );
 });
 
 // Whether a ref names a registered surface is the shell's to answer, once pack frontends have loaded; a string that
@@ -103,7 +127,7 @@ it("sends to systems over the API client, reporting a rejected send to the conso
   mutate.mockRejectedValue(new Error('socket closed'));
 
   untypedTell('notes', { type: 'SAVE_NOTE', body: 'secret text' });
-  await new Promise(resolve => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
 
   expect(mutate).toHaveBeenCalledWith({ to: 'notes', call: expect.any(String), event: { type: 'SAVE_NOTE', body: 'secret text' } });
   expect(unhandled).not.toHaveBeenCalled();
@@ -170,10 +194,14 @@ it('runs remaining dispose hooks and closes the clock even when one hook throws'
   bindRendererHost(() => stateSystem as never);
   const controller = rendererClock()!;
   const cancel = hostClock()!.after(60_000, () => {});
-  const secondRan = vi.fn(() => { cancel(); });
+  const secondRan = vi.fn(() => {
+    cancel();
+  });
 
   onHostDispose(secondRan);
-  onHostDispose(() => { throw new Error('boom'); });
+  onHostDispose(() => {
+    throw new Error('boom');
+  });
 
   expect(() => disposeRendererRuntime()).toThrow('boom');
   expect(secondRan).toHaveBeenCalledTimes(1);

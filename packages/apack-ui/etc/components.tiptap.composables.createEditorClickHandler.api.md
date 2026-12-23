@@ -5,7 +5,7 @@
 ```ts
 
 // @public (undocumented)
-export function createEditorClickHandler(emit: ClickEmit): (_view: any, _pos: any, event: MouseEvent) => boolean;
+export function createEditorClickHandler(emit: ClickEmit): (_view: unknown, _pos: number, event: MouseEvent) => boolean;
 
 // @public (undocumented)
 export function createViewerClickHandler(emit: {

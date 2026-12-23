@@ -16,16 +16,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { Editor } from '@tiptap/vue-3'
-import { Bold, Italic, Underline, Strikethrough, Code, Link } from 'lucide-vue-next'
+import { computed } from 'vue';
+import type { Editor } from '@tiptap/vue-3';
+import { Bold, Italic, Underline, Strikethrough, Code, Link } from 'lucide-vue-next';
 
-const props = defineProps<{ editor: Editor }>()
-const emit = defineEmits<{ (e: 'toggle-link'): void }>()
+const props = defineProps<{ editor: Editor }>();
+const emit = defineEmits<{ (e: 'toggle-link'): void }>();
 
 const items = computed(() => {
-  const e = props.editor
-  if (!e) return []
+  const e = props.editor;
+  if (!e) return [];
 
   const allItems = [
     {
@@ -70,9 +70,9 @@ const items = computed(() => {
       isActive: () => e.isActive('link'),
       command: () => {},
     },
-  ]
+  ];
 
-  const loaded = new Set(e.extensionManager.extensions.map(ext => ext.name))
-  return allItems.filter(i => loaded.has(i.action))
-})
+  const loaded = new Set(e.extensionManager.extensions.map((ext) => ext.name));
+  return allItems.filter((i) => loaded.has(i.action));
+});
 </script>

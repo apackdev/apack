@@ -48,7 +48,9 @@ exitOnEpipe();
 packagesBuiltOrRefuse('npm run packages:build');
 
 const trees: PublishedTree[] = Object.entries(publishedTreeDirs()).map(([pkg, dir]) => ({
-  pkg, dir, manifest: JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf-8')) as Record<string, unknown>,
+  pkg,
+  dir,
+  manifest: JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf-8')) as Record<string, unknown>,
 }));
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-packages-check-'));

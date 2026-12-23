@@ -19,29 +19,38 @@ import { recordInstalled, setPackEnabled, readInstalledPacks } from '../../../sr
 import { _appDirOf } from '@apackdev/sdk/env';
 import { PACK_LAYOUT, PACK_LAYOUT_VERSION, readPackBuild } from '../../../src/packs/layout.ts';
 
-
 /** The features of a loaded pack that have a system */
 const systemFeatures = (pack: LoadedPack) =>
-  Object.entries(pack.registration.features ?? {}).filter(([, feature]) => feature.system).map(([featureId]) => featureId);
-
+  Object.entries(pack.registration.features ?? {})
+    .filter(([, feature]) => feature.system)
+    .map(([featureId]) => featureId);
 
 let tmpDir: string;
 let origEnv: { env?: string; userDataDir?: string };
 
 /** An installed pack: its manifest, integrity.json and a runtime/index.cjs registering `featuresSource` */
-function makePack(
-  packsDir: string,
-  id: string,
-  manifest: Record<string, unknown>,
-  featuresSource = '{}',
-) {
+function makePack(packsDir: string, id: string, manifest: Record<string, unknown>, featuresSource = '{}') {
   const declarationRevision = _declarationRevision(manifest as unknown as PackManifest);
   const packDir = path.join(packsDir, id);
   fs.mkdirSync(path.join(packDir, 'runtime'), { recursive: true });
   fs.writeFileSync(path.join(packDir, 'apack.json'), JSON.stringify(manifest));
   fs.mkdirSync(path.join(packDir, 'types'), { recursive: true });
-  fs.writeFileSync(path.join(packDir, PACK_LAYOUT.snapshot), JSON.stringify({ declarationRevision, format: PACK_SNAPSHOT_FORMAT, manifest, eventContracts: eventContractsFixture(manifest as unknown as PackManifest), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
-  fs.writeFileSync(path.join(packDir, 'runtime', 'index.cjs'), `module.exports = { registration: { id: ${JSON.stringify(manifest.id)}, declarationRevision: '${declarationRevision}', features: ${featuresSource} } };`);
+  fs.writeFileSync(
+    path.join(packDir, PACK_LAYOUT.snapshot),
+    JSON.stringify({
+      declarationRevision,
+      format: PACK_SNAPSHOT_FORMAT,
+      manifest,
+      eventContracts: eventContractsFixture(manifest as unknown as PackManifest),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
+  fs.writeFileSync(
+    path.join(packDir, 'runtime', 'index.cjs'),
+    `module.exports = { registration: { id: ${JSON.stringify(manifest.id)}, declarationRevision: '${declarationRevision}', features: ${featuresSource} } };`,
+  );
   fs.writeFileSync(path.join(packDir, 'runtime', 'fe.js'), 'export default {};');
   sealPack(packDir);
   return packDir;
@@ -57,7 +66,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const [key, value] of [['APACK_ENV', origEnv.env], ['APACK_USER_DATA_DIR', origEnv.userDataDir]] as const) {
+  for (const [key, value] of [
+    ['APACK_ENV', origEnv.env],
+    ['APACK_USER_DATA_DIR', origEnv.userDataDir],
+  ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
@@ -82,34 +94,51 @@ describe('pack-loader', () => {
       const dir = makePack(path.join(_appDirOf(tmpDir), 'packs'), 'broken-data', { id: 'broken-data', name: 'Broken', version: '1.0.0' });
       const marker = path.join(tmpDir, 'runtime-executed');
       fs.writeFileSync(path.join(dir, 'runtime', 'index.cjs'), `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'executed');`);
-      fs.writeFileSync(path.join(dir, PACK_LAYOUT.snapshot), JSON.stringify({ format: PACK_SNAPSHOT_FORMAT, manifest: { id: 'broken-data' } }));
+      fs.writeFileSync(
+        path.join(dir, PACK_LAYOUT.snapshot),
+        JSON.stringify({ format: PACK_SNAPSHOT_FORMAT, manifest: { id: 'broken-data' } }),
+      );
       sealPack(dir);
       const warnings: string[] = [];
-      const unsubscribe = rootEvents.onLog(event => {
+      const unsubscribe = rootEvents.onLog((event) => {
         if (event.level === 'warn' && event.source === 'pack-loader') warnings.push(event.message);
       });
       try {
         expect(loadExternalPacks(registry)).toEqual([]);
-        expect(warnings.some(message => message.includes('snapshot.json manifest.name'))).toBe(true);
+        expect(warnings.some((message) => message.includes('snapshot.json manifest.name'))).toBe(true);
         expect(fs.existsSync(marker)).toBe(false);
-      } finally { unsubscribe(); }
+      } finally {
+        unsubscribe();
+      }
     });
 
-    it.each(['missing', 'disabled', 'wrong-owner'] as const)('refuses a %s required service before executing pack code', condition => {
+    it.each(['missing', 'disabled', 'wrong-owner'] as const)('refuses a %s required service before executing pack code', (condition) => {
       const packsDir = path.join(_appDirOf(tmpDir), 'packs');
-      const dir = makePack(packsDir, 'consumer', { id: 'consumer', name: 'Consumer', version: '1.0.0',
-        dependencies: { provider: '*' }, consumes: { services: ['provider/search'] } });
+      const dir = makePack(packsDir, 'consumer', {
+        id: 'consumer',
+        name: 'Consumer',
+        version: '1.0.0',
+        dependencies: { provider: '*' },
+        consumes: { services: ['provider/search'] },
+      });
       if (condition !== 'missing') {
-        makePack(packsDir, 'provider', { id: 'provider', name: 'Provider', version: '1.0.0',
-          ...(condition === 'disabled' && { extensions: { services: { search: 'unavailable.ts#search' } } }) });
+        makePack(packsDir, 'provider', {
+          id: 'provider',
+          name: 'Provider',
+          version: '1.0.0',
+          ...(condition === 'disabled' && { extensions: { services: { search: 'unavailable.ts#search' } } }),
+        });
         if (condition === 'disabled') setPackEnabled('provider', false);
       }
       const marker = path.join(tmpDir, 'consumer-executed');
-      fs.writeFileSync(path.join(dir, PACK_LAYOUT.runtimeEntry), `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'yes'); throw new Error('Must not execute');`);
+      fs.writeFileSync(
+        path.join(dir, PACK_LAYOUT.runtimeEntry),
+        `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'yes'); throw new Error('Must not execute');`,
+      );
       sealPack(dir);
       const recordLoadProblem = vi.fn();
       const loaded = loadExternalPacks({ ...registry, recordLoadProblem });
-      expect(loaded.some(pack => pack.origin.id === 'consumer')).toBe(false);
+      expect(loaded.some((pack) => pack.origin.id === 'consumer')).toBe(false);
       expect(recordLoadProblem).toHaveBeenCalledWith('consumer', expect.stringContaining('provider "provider"'));
       expect(fs.existsSync(marker)).toBe(false);
     });
@@ -125,17 +154,22 @@ describe('pack-loader', () => {
       expect(fs.existsSync(marker)).toBe(false);
     });
 
-    it.each(['.kept-pack.placing.json', '.kept-pack.previous-42-deadbeef'])('keeps a decision while %s may still restore a missing directory', name => {
-      const packsDir = path.join(_appDirOf(tmpDir), 'packs');
-      fs.mkdirSync(packsDir, { recursive: true });
-      recordInstalled('kept-pack', 'owner/kept-pack');
-      setPackEnabled('kept-pack', false);
-      recordInstalled('removed-pack', 'owner/removed-pack');
-      if (name.endsWith('.json')) fs.writeFileSync(path.join(packsDir, name), '{');
-      else fs.mkdirSync(path.join(packsDir, name));
-      expect(loadExternalPacks(registry)).toEqual([]);
-      expect(readInstalledPacks()).toEqual([expect.objectContaining({ id: 'kept-pack', enabled: false, installedFrom: 'owner/kept-pack' })]);
-    });
+    it.each(['.kept-pack.placing.json', '.kept-pack.previous-42-deadbeef'])(
+      'keeps a decision while %s may still restore a missing directory',
+      (name) => {
+        const packsDir = path.join(_appDirOf(tmpDir), 'packs');
+        fs.mkdirSync(packsDir, { recursive: true });
+        recordInstalled('kept-pack', 'owner/kept-pack');
+        setPackEnabled('kept-pack', false);
+        recordInstalled('removed-pack', 'owner/removed-pack');
+        if (name.endsWith('.json')) fs.writeFileSync(path.join(packsDir, name), '{');
+        else fs.mkdirSync(path.join(packsDir, name));
+        expect(loadExternalPacks(registry)).toEqual([]);
+        expect(readInstalledPacks()).toEqual([
+          expect.objectContaining({ id: 'kept-pack', enabled: false, installedFrom: 'owner/kept-pack' }),
+        ]);
+      },
+    );
 
     it('retains a disabled choice and update provenance while an installed manifest is unreadable', () => {
       const packsDir = path.join(_appDirOf(tmpDir), 'packs');
@@ -147,7 +181,9 @@ describe('pack-loader', () => {
       fs.writeFileSync(path.join(dir, PACK_LAYOUT.manifest), '{');
       const problems = vi.fn();
       expect(loadExternalPacks({ ...registry, recordLoadProblem: problems })).toEqual([]);
-      expect(readInstalledPacks()).toEqual([expect.objectContaining({ id: manifest.id, enabled: false, installedFrom: 'owner/kept-pack' })]);
+      expect(readInstalledPacks()).toEqual([
+        expect.objectContaining({ id: manifest.id, enabled: false, installedFrom: 'owner/kept-pack' }),
+      ]);
       makePack(packsDir, manifest.id, manifest);
       expect(loadExternalPacks(registry)).toEqual([]);
       expect(readInstalledPacks()[0].enabled).toBe(false);
@@ -155,14 +191,22 @@ describe('pack-loader', () => {
 
     it('discovers and loads a valid pack, with the system events its manifest adds', () => {
       const packsDir = path.join(_appDirOf(tmpDir), 'packs');
-      makePack(packsDir, 'test-pack', {
-        id: 'test-pack',
-        name: 'Test Pack',
-        version: '1.0.0',
-        features: {
-          myFeature: { description: 'Feature declaration fixture.', system: { entry: 'src/features/myFeature/be/system.ts', events: { incoming: ['DO_THING'] } } },
+      makePack(
+        packsDir,
+        'test-pack',
+        {
+          id: 'test-pack',
+          name: 'Test Pack',
+          version: '1.0.0',
+          features: {
+            myFeature: {
+              description: 'Feature declaration fixture.',
+              system: { entry: 'src/features/myFeature/be/system.ts', events: { incoming: ['DO_THING'] } },
+            },
+          },
         },
-      }, "{ myFeature: { system: { machine: { id: 'test-system' }, receives: ['DO_THING'] } } }");
+        "{ myFeature: { system: { machine: { id: 'test-system' }, receives: ['DO_THING'] } } }",
+      );
 
       const result = loadExternalPacks(registry);
 
@@ -173,32 +217,52 @@ describe('pack-loader', () => {
 
     it('refuses undeclared features despite a matching stamp, before initializing compiled content', () => {
       const marker = path.join(tmpDir, 'compiled-content-initialized');
-      const dir = makePack(path.join(_appDirOf(tmpDir), 'packs'), 'undeclared', {
-        id: 'undeclared', name: 'Undeclared', version: '1.0.0',
-      }, '{ ghost: {} }');
-      fs.appendFileSync(path.join(dir, PACK_LAYOUT.runtimeEntry), `\nmodule.exports.setCompiledDir = () => require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'initialized');`);
+      const dir = makePack(
+        path.join(_appDirOf(tmpDir), 'packs'),
+        'undeclared',
+        {
+          id: 'undeclared',
+          name: 'Undeclared',
+          version: '1.0.0',
+        },
+        '{ ghost: {} }',
+      );
+      fs.appendFileSync(
+        path.join(dir, PACK_LAYOUT.runtimeEntry),
+        `\nmodule.exports.setCompiledDir = () => require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'initialized');`,
+      );
       sealPack(dir);
       expect(loadExternalPacks(registry)).toEqual([]);
       expect(fs.existsSync(marker)).toBe(false);
     });
 
-    it("refuses an unsealed pack directory with its build diagnostic", () => {
-      const packDir = makePack(path.join(_appDirOf(tmpDir), 'packs'), 'unbundled', { id: 'unbundled', name: 'Unbundled', version: '1.0.0' });
+    it('refuses an unsealed pack directory with its build diagnostic', () => {
+      const packDir = makePack(path.join(_appDirOf(tmpDir), 'packs'), 'unbundled', {
+        id: 'unbundled',
+        name: 'Unbundled',
+        version: '1.0.0',
+      });
       fs.rmSync(path.join(packDir, PACK_LAYOUT.integrity));
       const warnings: string[] = [];
-      const unsubscribe = rootEvents.onLog(event => {
+      const unsubscribe = rootEvents.onLog((event) => {
         if (event.level === 'warn' && event.source === 'pack-loader') warnings.push(event.message);
       });
       try {
         expect(loadExternalPacks(registry)).toEqual([]);
-        expect(warnings).toEqual([expect.stringMatching(/^Skipping unbundled: Not a pack layout: no integrity\.json in .*; rebuild the complete pack$/)]);
+        expect(warnings).toEqual([
+          expect.stringMatching(/^Skipping unbundled: Not a pack layout: no integrity\.json in .*; rebuild the complete pack$/),
+        ]);
       } finally {
         unsubscribe();
       }
     });
 
     it('skips a pack without runtime/index.cjs', () => {
-      const packDir = makePack(path.join(_appDirOf(tmpDir), 'packs'), 'no-runtime', { id: 'no-runtime', name: 'No Runtime', version: '1.0.0' });
+      const packDir = makePack(path.join(_appDirOf(tmpDir), 'packs'), 'no-runtime', {
+        id: 'no-runtime',
+        name: 'No Runtime',
+        version: '1.0.0',
+      });
       fs.rmSync(path.join(packDir, 'runtime', 'index.cjs'));
       expect(loadExternalPacks(registry)).toEqual([]);
     });
@@ -254,14 +318,17 @@ describe('pack-loader', () => {
       const packDir = makePack(path.join(_appDirOf(tmpDir), 'packs'), 'zod-pack', { id: 'zod-pack', name: 'Zod', version: '1.0.0' });
       // An installed pack has no node_modules: the host's copy is the only one there is, subpaths included, and
       // no list of them exists — the bridge resolves whatever the pack asks for
-      fs.writeFileSync(path.join(packDir, 'runtime', 'index.cjs'), [
-        "const zod = require('zod');",
-        "const { z } = require('zod/v4');",
-        "const { state } = require('@apackdev/state');",
-        `module.exports = { registration: { id: 'zod-pack', declarationRevision: '${_declarationRevision({ id: 'zod-pack', name: 'Zod', version: '1.0.0' })}' }, parsed: z.string().parse('ok'),`,
-        "  sameZod: require('zod/v4') === require('zod/v4'), hostZod: zod === require('zod'),",
-        "  stateFn: typeof state };",
-      ].join('\n'));
+      fs.writeFileSync(
+        path.join(packDir, 'runtime', 'index.cjs'),
+        [
+          "const zod = require('zod');",
+          "const { z } = require('zod/v4');",
+          "const { state } = require('@apackdev/state');",
+          `module.exports = { registration: { id: 'zod-pack', declarationRevision: '${_declarationRevision({ id: 'zod-pack', name: 'Zod', version: '1.0.0' })}' }, parsed: z.string().parse('ok'),`,
+          "  sameZod: require('zod/v4') === require('zod/v4'), hostZod: zod === require('zod'),",
+          '  stateFn: typeof state };',
+        ].join('\n'),
+      );
       sealPack(packDir);
       const [pack] = loadExternalPacks(registry);
       expect(pack?.origin.id).toBe('zod-pack');
@@ -282,9 +349,7 @@ describe('pack-loader', () => {
       expect(result).toHaveLength(1);
       expect(systemFeatures(result[0])).toEqual([]);
     });
-
   });
-
 });
 
 describe('loadAppPacks deterministic registration', () => {
@@ -306,18 +371,43 @@ describe('loadAppPacks deterministic registration', () => {
     const selected = makePack(path.join(_appDirOf(tmpDir), 'packs'), 'a-custom', { id: 'a-custom', name: 'User fork', version: '2.0.0' });
     const accepted = readPackBuild(selected);
     loadAppPacks(registry);
-    expect(registry.packOrigin('a-custom')).toMatchObject({ name: 'User fork', version: '2.0.0', dir: selected,
-      buildRevision: accepted.revision, buildFiles: accepted.integrity.files });
+    expect(registry.packOrigin('a-custom')).toMatchObject({
+      name: 'User fork',
+      version: '2.0.0',
+      dir: selected,
+      buildRevision: accepted.revision,
+      buildFiles: accepted.integrity.files,
+    });
     expect(registry.catalog.getSnapshot().appPackSources[0].snapshot.manifest.name).toBe('App default');
   });
 
   it('orders by pack id and reports both owners when a designation conflicts', () => {
     const packs = path.join(_appDirOf(tmpDir), 'packs');
-    makePack(packs, 'z-default', { id: 'z-default', name: 'Default', version: '1.0.0', features: { owner: { description: 'Feature declaration fixture.', designation: 'loader-spec-role' } } }, "{ owner: { designation: 'loader-spec-role' } }");
-    makePack(packs, 'a-custom', { id: 'a-custom', name: 'Custom', version: '1.0.0', features: { taker: { description: 'Feature declaration fixture.', designation: 'loader-spec-role' } } }, "{ taker: { designation: 'loader-spec-role' } }");
+    makePack(
+      packs,
+      'z-default',
+      {
+        id: 'z-default',
+        name: 'Default',
+        version: '1.0.0',
+        features: { owner: { description: 'Feature declaration fixture.', designation: 'loader-spec-role' } },
+      },
+      "{ owner: { designation: 'loader-spec-role' } }",
+    );
+    makePack(
+      packs,
+      'a-custom',
+      {
+        id: 'a-custom',
+        name: 'Custom',
+        version: '1.0.0',
+        features: { taker: { description: 'Feature declaration fixture.', designation: 'loader-spec-role' } },
+      },
+      "{ taker: { designation: 'loader-spec-role' } }",
+    );
     const { loaded } = loadAppPacks(registry);
     expect(registry.designation('loader-spec-role')).toBe('a-custom/taker');
-    expect(loaded.map(pack => pack.origin.id)).toEqual(['a-custom']);
+    expect(loaded.map((pack) => pack.origin.id)).toEqual(['a-custom']);
     expect(registry.loadProblem('z-default')).toContain('a-custom');
     expect(registry.loadProblem('z-default')).toContain('z-default');
     expect(registry.packOrigin('a-custom')?.buildRevision).toMatch(/^[a-f0-9]{64}$/);
@@ -325,15 +415,48 @@ describe('loadAppPacks deterministic registration', () => {
 });
 
 describe('pack-loader: bundled runtime (runtime/index.cjs)', () => {
-  function makeBundledPack(id: string, registrationSource: string, manifestExtra: Record<string, unknown> = {}, incoming = ['PING', 'EXTRA']) {
+  function makeBundledPack(
+    id: string,
+    registrationSource: string,
+    manifestExtra: Record<string, unknown> = {},
+    incoming = ['PING', 'EXTRA'],
+  ) {
     const packDir = path.join(_appDirOf(tmpDir), 'packs', id);
     fs.mkdirSync(path.join(packDir, 'runtime', 'content'), { recursive: true });
     fs.mkdirSync(path.join(packDir, 'types'), { recursive: true });
-    const manifest = { id, name: id, version: '1.0.0', data: { entities: { Widget: {} } }, lifecycle: { onInit: 'hooks.ts#onInit' }, features: { widget: { description: 'Feature declaration fixture.', system: { entry: 'system.ts' } } }, extensions: { services: { hello: 'hello.ts#hello' } }, ...manifestExtra };
+    const manifest = {
+      id,
+      name: id,
+      version: '1.0.0',
+      data: { entities: { Widget: {} } },
+      lifecycle: { onInit: 'hooks.ts#onInit' },
+      features: { widget: { description: 'Feature declaration fixture.', system: { entry: 'system.ts' } } },
+      extensions: { services: { hello: 'hello.ts#hello' } },
+      ...manifestExtra,
+    };
     fs.writeFileSync(path.join(packDir, 'apack.json'), JSON.stringify(manifest));
     const declarationRevision = _declarationRevision(manifest);
-    fs.writeFileSync(path.join(packDir, PACK_LAYOUT.snapshot), JSON.stringify({ declarationRevision, format: PACK_SNAPSHOT_FORMAT, manifest, eventContracts: eventContractsFixture(manifest as PackManifest, { widget: { system: { incoming, outgoing: [] }, ...((manifest as PackManifest).features?.widget?.surface && { surface: { receives: [] } }) } }), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
-    fs.writeFileSync(path.join(packDir, 'runtime', 'index.cjs'), `${registrationSource}\nif (module.exports.registration) module.exports.registration.declarationRevision = '${declarationRevision}';`);
+    fs.writeFileSync(
+      path.join(packDir, PACK_LAYOUT.snapshot),
+      JSON.stringify({
+        declarationRevision,
+        format: PACK_SNAPSHOT_FORMAT,
+        manifest,
+        eventContracts: eventContractsFixture(manifest as PackManifest, {
+          widget: {
+            system: { incoming, outgoing: [] },
+            ...((manifest as PackManifest).features?.widget?.surface && { surface: { receives: [] } }),
+          },
+        }),
+        types: { entities: {}, relKinds: {}, roles: {} },
+        entityDestinations: {},
+        facades: {},
+      }),
+    );
+    fs.writeFileSync(
+      path.join(packDir, 'runtime', 'index.cjs'),
+      `${registrationSource}\nif (module.exports.registration) module.exports.registration.declarationRevision = '${declarationRevision}';`,
+    );
     fs.writeFileSync(path.join(packDir, 'runtime', 'fe.js'), 'export default {};');
     sealPack(packDir);
     return packDir;
@@ -388,10 +511,28 @@ describe('pack-loader: bundled runtime (runtime/index.cjs)', () => {
     const { registerExternalPacks } = await import('../../../src/packs/runtime/loader.ts');
     const { getSettingsCatalog } = await import('@apackdev/sdk/framework');
     const { _contentWriterRegistry } = await import('@apackdev/sdk/content');
-    makeBundledPack('settings-pack', registration('settings-pack', `
+    makeBundledPack(
+      'settings-pack',
+      registration(
+        'settings-pack',
+        `
       contentWriters: { Widget: { find() { return undefined; } } },
       features: { widget: { system: { machine, receives: ['PING'] }, surface: { receives: [] }, settings: { defaults: { size: 3 }, schema: { type: 'object' } } } },
-    `), { features: { widget: { description: 'Exercise the widget system.', system: { entry: 'system.ts' }, surface: { label: 'Fixture', state: 'surface.ts', defaultVisible: false }, settings: { defaults: { size: 3 }, schema: { type: 'object' } } } }, content: { writers: { Widget: 'writer.ts#writer' } } }, ['PING']);
+    `,
+      ),
+      {
+        features: {
+          widget: {
+            description: 'Exercise the widget system.',
+            system: { entry: 'system.ts' },
+            surface: { label: 'Fixture', state: 'surface.ts', defaultVisible: false },
+            settings: { defaults: { size: 3 }, schema: { type: 'object' } },
+          },
+        },
+        content: { writers: { Widget: 'writer.ts#writer' } },
+      },
+      ['PING'],
+    );
 
     registry.refreshCatalog(path.join(_appDirOf(tmpDir), 'packs'));
     const [pack] = loadExternalPacks(registry);
@@ -418,10 +559,10 @@ describe('pack-loader: bundled runtime (runtime/index.cjs)', () => {
   });
 
   it('refuses undeclared boot hooks before registration or startup effects', () => {
-    const dir = makeBundledPack('smuggle-pack', registration('smuggle-pack').replace(
-      'onInit() {},',
-      'onInit() {}, apply() { module.exports.bootApplyCalls = 1; },',
-    ));
+    const dir = makeBundledPack(
+      'smuggle-pack',
+      registration('smuggle-pack').replace('onInit() {},', 'onInit() {}, apply() { module.exports.bootApplyCalls = 1; },'),
+    );
     const problems = { recordLoadProblem: vi.fn() };
     expect(loadExternalPacks({ ...registry, ...problems })).toEqual([]);
     expect(problems.recordLoadProblem).toHaveBeenCalledWith('smuggle-pack', expect.stringContaining('lifecycle'));
@@ -432,13 +573,17 @@ describe('pack-loader: bundled runtime (runtime/index.cjs)', () => {
   it('refuses a runtime built against an @apackdev/sdk module this app no longer provides, saying to rebuild it', async () => {
     const { onLog } = await import('@apackdev/sdk/logger');
     const errors: string[] = [];
-    const stop = onLog((entry) => { if (entry.level === 'error') errors.push(entry.message); });
+    const stop = onLog((entry) => {
+      if (entry.level === 'error') errors.push(entry.message);
+    });
     try {
       makeBundledPack('stale-pack', `require('@apackdev/sdk/rpc');\n${registration('stale-pack')}`);
       makeBundledPack('current-pack', registration('current-pack'));
 
-      expect(loadExternalPacks(registry).map(p => p.origin.id)).toEqual(['current-pack']);
-      expect(errors).toEqual([expect.stringContaining("@apackdev/sdk/rpc isn't provided by this apack: rebuild the pack with the current @apackdev/cli")]);
+      expect(loadExternalPacks(registry).map((p) => p.origin.id)).toEqual(['current-pack']);
+      expect(errors).toEqual([
+        expect.stringContaining("@apackdev/sdk/rpc isn't provided by this apack: rebuild the pack with the current @apackdev/cli"),
+      ]);
     } finally {
       stop();
     }
@@ -446,9 +591,14 @@ describe('pack-loader: bundled runtime (runtime/index.cjs)', () => {
 
   it('reverifies a later pack after an earlier runtime changes its bytes', () => {
     const target = makeBundledPack('z-target', registration('z-target'));
-    makeBundledPack('a-mutator', `require('node:fs').appendFileSync(${JSON.stringify(path.join(target, PACK_LAYOUT.runtimeEntry))}, '\\n// changed');\n${registration('a-mutator')}`);
+    makeBundledPack(
+      'a-mutator',
+      `require('node:fs').appendFileSync(${JSON.stringify(path.join(target, PACK_LAYOUT.runtimeEntry))}, '\\n// changed');\n${registration('a-mutator')}`,
+    );
     const problems = new Map<string, string>();
-    expect(loadExternalPacks({ ...registry, recordLoadProblem: (id, problem) => problems.set(id, problem) }).map(pack => pack.origin.id)).toEqual(['a-mutator']);
+    expect(
+      loadExternalPacks({ ...registry, recordLoadProblem: (id, problem) => problems.set(id, problem) }).map((pack) => pack.origin.id),
+    ).toEqual(['a-mutator']);
     expect(problems.get('z-target')).toContain('checksum mismatch runtime/index.cjs');
   });
 
@@ -489,36 +639,52 @@ describe('pack-loader: bundled runtime (runtime/index.cjs)', () => {
     expect(problems.get('changed-pack')).toContain('manifest does not match');
   });
 
-  it.each(['runtime/index.cjs', 'runtime/fe.js', 'runtime/content/settings.json'])('refuses changed build bytes before runtime execution: %s', file => {
-    const dir = makeBundledPack('changed-bytes', 'globalThis.apackBuildExecuted = true;');
-    const target = path.join(dir, file);
-    fs.writeFileSync(target, 'original bytes');
-    // A valid descriptor for these bytes, then an edit without a new build.
-    sealPack(dir);
-    fs.writeFileSync(target, 'globalThis.apackBuildExecuted = true;');
-    const problems = new Map<string, string>();
-    expect(loadExternalPacks({ ...registry, recordLoadProblem: (id, problem) => problems.set(id, problem) })).toEqual([]);
-    expect(problems.get('changed-bytes')).toContain(`checksum mismatch ${file}`);
-    expect(Reflect.get(globalThis, 'apackBuildExecuted')).toBeUndefined();
-  });
+  it.each(['runtime/index.cjs', 'runtime/fe.js', 'runtime/content/settings.json'])(
+    'refuses changed build bytes before runtime execution: %s',
+    (file) => {
+      const dir = makeBundledPack('changed-bytes', 'globalThis.apackBuildExecuted = true;');
+      const target = path.join(dir, file);
+      fs.writeFileSync(target, 'original bytes');
+      // A valid descriptor for these bytes, then an edit without a new build.
+      sealPack(dir);
+      fs.writeFileSync(target, 'globalThis.apackBuildExecuted = true;');
+      const problems = new Map<string, string>();
+      expect(loadExternalPacks({ ...registry, recordLoadProblem: (id, problem) => problems.set(id, problem) })).toEqual([]);
+      expect(problems.get('changed-bytes')).toContain(`checksum mismatch ${file}`);
+      expect(Reflect.get(globalThis, 'apackBuildExecuted')).toBeUndefined();
+    },
+  );
 
   it('refuses a layout version this host does not support', () => {
     const dir = makeBundledPack('future-format', registration('future-format'));
-    fs.writeFileSync(path.join(dir, PACK_LAYOUT.integrity), JSON.stringify({ formatVersion: PACK_LAYOUT_VERSION + 1, id: 'future-format', version: '1.0.0', files: {} }));
+    fs.writeFileSync(
+      path.join(dir, PACK_LAYOUT.integrity),
+      JSON.stringify({ formatVersion: PACK_LAYOUT_VERSION + 1, id: 'future-format', version: '1.0.0', files: {} }),
+    );
     expect(loadExternalPacks(registry)).toEqual([]);
   });
 
   // The layout's format is written by whoever staged the pack; the snapshot's by the CLI that built its runtime, whose
   // registration the loader is about to load. A pack an older CLI built fails in ways that name nothing to act on.
   it.each([
-    ['an older', undefined, `its snapshot is format (none), written by an older apack CLI (SDK 0.1.0); this apack reads format ${PACK_SNAPSHOT_FORMAT}. Rebuild it with the apack CLI that matches this apack`],
-    ['a newer', PACK_SNAPSHOT_FORMAT + 1, `its snapshot is format ${PACK_SNAPSHOT_FORMAT + 1}, written by a newer apack CLI (SDK 0.1.0); this apack reads format ${PACK_SNAPSHOT_FORMAT}. Update apack to use it`],
+    [
+      'an older',
+      undefined,
+      `its snapshot is format (none), written by an older apack CLI (SDK 0.1.0); this apack reads format ${PACK_SNAPSHOT_FORMAT}. Rebuild it with the apack CLI that matches this apack`,
+    ],
+    [
+      'a newer',
+      PACK_SNAPSHOT_FORMAT + 1,
+      `its snapshot is format ${PACK_SNAPSHOT_FORMAT + 1}, written by a newer apack CLI (SDK 0.1.0); this apack reads format ${PACK_SNAPSHOT_FORMAT}. Update apack to use it`,
+    ],
   ])('skips a pack %s apack CLI built, before loading its runtime, saying which side to move', (_side, format, reason) => {
     const dir = makeBundledPack('other-build', 'throw new Error("its runtime was loaded")');
     fs.writeFileSync(path.join(dir, PACK_LAYOUT.snapshot), JSON.stringify({ format, sdkVersion: '0.1.0' }));
     sealPack(dir);
     const warnings: string[] = [];
-    const unsubscribe = rootEvents.onLog((event) => { if (event.level === 'warn') warnings.push(event.message); });
+    const unsubscribe = rootEvents.onLog((event) => {
+      if (event.level === 'warn') warnings.push(event.message);
+    });
     try {
       expect(loadExternalPacks(registry)).toEqual([]);
       expect(warnings).toContain(`Skipping other-build: ${reason}`);
@@ -526,7 +692,6 @@ describe('pack-loader: bundled runtime (runtime/index.cjs)', () => {
       unsubscribe();
     }
   });
-
 });
 
 describe('applyPacks: failures', () => {
@@ -542,9 +707,12 @@ describe('applyPacks: failures', () => {
     return registry.packs.find((p: any) => p.id === id);
   }
   function writeRegistry(ids: string[]) {
-    fs.writeFileSync(path.join(_appDirOf(tmpDir), 'installed-packs.json'), JSON.stringify({
-      packs: ids.map(id => ({ id, name: id, version: '1.0.0', dir: '', enabled: true, installedAt: '' })),
-    }));
+    fs.writeFileSync(
+      path.join(_appDirOf(tmpDir), 'installed-packs.json'),
+      JSON.stringify({
+        packs: ids.map((id) => ({ id, name: id, version: '1.0.0', dir: '', enabled: true, installedAt: '' })),
+      }),
+    );
   }
 
   const failingContent = () => ({ flows: { created: 0, updated: 0, skipped: 0, errors: ['Flow "X" is invalid: missing event'] } });
@@ -657,9 +825,14 @@ describe('applyPacks: failures', () => {
   it("clears an earlier version's lastError when the pack no longer has content", () => {
     const pack = installedPack('no-more-content');
     fs.rmSync(path.join(pack.dir, 'runtime', 'content'), { recursive: true });
-    fs.writeFileSync(path.join(_appDirOf(tmpDir), 'installed-packs.json'), JSON.stringify({
-      packs: [{ id: 'no-more-content', name: 'n', version: '1.0.1', dir: '', enabled: true, installedAt: '', lastError: 'v1.0.0 failure' }],
-    }));
+    fs.writeFileSync(
+      path.join(_appDirOf(tmpDir), 'installed-packs.json'),
+      JSON.stringify({
+        packs: [
+          { id: 'no-more-content', name: 'n', version: '1.0.1', dir: '', enabled: true, installedAt: '', lastError: 'v1.0.0 failure' },
+        ],
+      }),
+    );
 
     applyPacks([pack], vi.fn());
 
@@ -675,9 +848,15 @@ describe('applyPacks: failures', () => {
     fs.writeFileSync(path.join(pack.dir, 'runtime', 'content', 'settings.content.json'), '{"surfaces": {}}');
     const settingsContent = vi.fn(() => ({ created: 0, updated: 1, skipped: 0 }));
     const actionsContent = vi.fn(() => ({ created: 1, updated: 0, skipped: 0 }));
-    fs.writeFileSync(path.join(pack.dir, 'runtime', 'content', 'content.json'), JSON.stringify({ version: 1, packId: 'with-settings', entries: [] }));
+    fs.writeFileSync(
+      path.join(pack.dir, 'runtime', 'content', 'content.json'),
+      JSON.stringify({ version: 1, packId: 'with-settings', entries: [] }),
+    );
     // The appliers its registration carries
-    testPacks.appliers.set('with-settings', [{ key: 'settings', apply: settingsContent }, { key: 'actions', apply: actionsContent }]);
+    testPacks.appliers.set('with-settings', [
+      { key: 'settings', apply: settingsContent },
+      { key: 'actions', apply: actionsContent },
+    ]);
 
     try {
       applyPacks([pack], importCompiledContent);
@@ -692,23 +871,29 @@ describe('applyPacks: failures', () => {
   it('records a thrown applier as a failure too', () => {
     const pack = installedPack('throws');
     writeRegistry(['throws']);
-    const failures = applyPacks([pack], () => { throw new Error('boom'); });
+    const failures = applyPacks([pack], () => {
+      throw new Error('boom');
+    });
     expect(failures).toEqual([{ packId: 'throws', errors: ['boom'] }]);
     expect(registryEntry('throws').lastError).toBe('boom');
   });
 
   it('clears lastError after a successful apply', () => {
     const pack = installedPack('recovered');
-    fs.writeFileSync(path.join(_appDirOf(tmpDir), 'installed-packs.json'), JSON.stringify({
-      packs: [{ id: 'recovered', name: 'r', version: '1.0.0', dir: '', enabled: true, installedAt: '', lastError: 'old failure' }],
-    }));
+    fs.writeFileSync(
+      path.join(_appDirOf(tmpDir), 'installed-packs.json'),
+      JSON.stringify({
+        packs: [{ id: 'recovered', name: 'r', version: '1.0.0', dir: '', enabled: true, installedAt: '', lastError: 'old failure' }],
+      }),
+    );
     const failures = applyPacks([pack], () => ({ flows: { created: 1, updated: 0, skipped: 0 } }));
     expect(failures).toEqual([]);
     expect(registryEntry('recovered')).not.toHaveProperty('lastError');
   });
 
   /** A writer that declares the given keys, writes them, and reports what it was told to */
-  const contentDefining = (keys: string[], counts = { created: 1, updated: 0, skipped: 0 }) =>
+  const contentDefining =
+    (keys: string[], counts = { created: 1, updated: 0, skipped: 0 }) =>
     (options: { applied?: ApplyRecord }) => {
       seenBefore.push([...(options.applied?.before.keys() ?? [])]);
       for (const key of keys) {
@@ -718,7 +903,9 @@ describe('applyPacks: failures', () => {
       return { notes: counts };
     };
   let seenBefore: string[][] = [];
-  beforeEach(() => { seenBefore = []; });
+  beforeEach(() => {
+    seenBefore = [];
+  });
 
   /**
    * **What the last apply wrote is what the next one is handed**, which is the half `applyPacks` owns: the
@@ -778,7 +965,8 @@ describe('applyPacks: failures', () => {
   });
 
   /** A writer that reports having written the given items, as the real writers report what they stamped */
-  const contentWriting = (items: Record<string, Record<string, string>>, counts = { created: 1, updated: 0, skipped: 0 }) =>
+  const contentWriting =
+    (items: Record<string, Record<string, string>>, counts = { created: 1, updated: 0, skipped: 0 }) =>
     (options: { applied?: ApplyRecord }) => {
       for (const [key, parts] of Object.entries(items)) options.applied?.written.set(key, { entityType: 'Note', parts });
       return { notes: counts };
@@ -823,7 +1011,9 @@ describe('applyPacks: failures', () => {
     writeRegistry(['conflicted']);
     const key = `${'conflicted'}:actions/${encodeURIComponent(JSON.stringify(['Action', 'Echo']))}`;
     const logged: Array<{ message: string; meta?: unknown }> = [];
-    const stop = onLog((event) => { logged.push({ message: event.message, ...(event.meta !== undefined && { meta: event.meta }) }); });
+    const stop = onLog((event) => {
+      logged.push({ message: event.message, ...(event.meta !== undefined && { meta: event.meta }) });
+    });
 
     try {
       applyPacks([pack], (options: { applied?: ApplyRecord }) => {
@@ -835,8 +1025,9 @@ describe('applyPacks: failures', () => {
     }
 
     const entry = logged.find((event) => event.message.includes('have your edits'));
-    expect(entry?.message, 'the item, by name, with the parts that differ')
-      .toBe('1 of conflicted\'s items have your edits and a newer version waiting:\n  actions / Action "Echo" (actionFn, inputs)');
+    expect(entry?.message, 'the item, by name, with the parts that differ').toBe(
+      '1 of conflicted\'s items have your edits and a newer version waiting:\n  actions / Action "Echo" (actionFn, inputs)',
+    );
     expect(entry?.meta).toMatchObject({
       packId: 'conflicted',
       items: { [key]: { kind: 'update', parts: ['actionFn', 'inputs'], contentHash: 'echo-v2' } },
@@ -871,7 +1062,15 @@ describe('applyPacks: failures', () => {
     const pack = installedPack('partial');
     writeRegistry(['partial']);
 
-    applyPacks([pack], contentWriting({ 'partial:notes/a': { title: 'h1' } }, { created: 1, updated: 0, skipped: 1, errors: ['the next one failed'] } as never));
+    applyPacks(
+      [pack],
+      contentWriting({ 'partial:notes/a': { title: 'h1' } }, {
+        created: 1,
+        updated: 0,
+        skipped: 1,
+        errors: ['the next one failed'],
+      } as never),
+    );
 
     expect(appliedContent.get('partial').items).toEqual({ 'partial:notes/a': { entityType: 'Note', parts: { title: 'h1' } } });
   });
@@ -898,17 +1097,18 @@ describe('applyPacks: failures', () => {
 });
 
 describe('applyPacks', () => {
-  function makePackWithContent(
-    packsDir: string,
-    id: string,
-    contentFiles?: Record<string, any>,
-  ) {
+  function makePackWithContent(packsDir: string, id: string, contentFiles?: Record<string, any>) {
     const packDir = path.join(packsDir, id);
     const distDir = path.join(packDir, 'runtime', 'content');
     fs.mkdirSync(distDir, { recursive: true });
-    fs.writeFileSync(path.join(packDir, 'apack.json'), JSON.stringify({
-      id, name: id, version: '1.0.0',
-    }));
+    fs.writeFileSync(
+      path.join(packDir, 'apack.json'),
+      JSON.stringify({
+        id,
+        name: id,
+        version: '1.0.0',
+      }),
+    );
     if (contentFiles) {
       for (const [name, data] of Object.entries(contentFiles)) {
         fs.writeFileSync(path.join(distDir, name), JSON.stringify(data));
@@ -939,8 +1139,11 @@ describe('applyPacks', () => {
       compiledDir: path.join(pack.dir, 'runtime', 'content'),
       mode: 'replace-on-collision',
       applied: {
-        before: new Map(), defined: new Set(), written: new Map(),
-        removed: new Set(), offers: new Map(),
+        before: new Map(),
+        defined: new Set(),
+        written: new Map(),
+        removed: new Set(),
+        offers: new Map(),
       },
     });
   });
@@ -948,9 +1151,14 @@ describe('applyPacks', () => {
   it('skips packs without runtime/content', () => {
     const packDir = path.join(_appDirOf(tmpDir), 'packs', 'no-dist');
     fs.mkdirSync(packDir, { recursive: true });
-    fs.writeFileSync(path.join(packDir, 'apack.json'), JSON.stringify({
-      id: 'no-dist', name: 'No Dist', version: '1.0.0',
-    }));
+    fs.writeFileSync(
+      path.join(packDir, 'apack.json'),
+      JSON.stringify({
+        id: 'no-dist',
+        name: 'No Dist',
+        version: '1.0.0',
+      }),
+    );
 
     const pack = {
       manifest: { id: 'no-dist', name: 'No Dist', version: '1.0.0' },
@@ -1085,7 +1293,17 @@ describe('contentRevision', () => {
     fs.writeFileSync(path.join(source, 'dist', 'runtime', 'index.cjs'), 'module.exports = {};');
     fs.mkdirSync(path.join(source, 'dist', 'types'), { recursive: true });
     const manifest = JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf8'));
-    fs.writeFileSync(path.join(source, 'dist', PACK_LAYOUT.snapshot), JSON.stringify({ format: PACK_SNAPSHOT_FORMAT, manifest, declarationRevision: _declarationRevision(manifest), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
+    fs.writeFileSync(
+      path.join(source, 'dist', PACK_LAYOUT.snapshot),
+      JSON.stringify({
+        format: PACK_SNAPSHOT_FORMAT,
+        manifest,
+        declarationRevision: _declarationRevision(manifest),
+        types: { entities: {}, relKinds: {}, roles: {} },
+        entityDestinations: {},
+        facades: {},
+      }),
+    );
     fs.writeFileSync(path.join(source, 'dist', 'runtime', 'content', contentFile('actions')), '[{"label":"same"}]');
 
     sealBuild(source);
@@ -1150,31 +1368,74 @@ describe('loaded packs: accepted frontend assets', () => {
     const [accepted] = loadExternalPacks(registry);
     expect(accepted.origin.buildRevision).toMatch(/^[a-f0-9]{64}$/);
     expect(accepted.origin.buildFiles?.[PACK_LAYOUT.feEntry]).toMatch(/^[a-f0-9]{64}$/);
-    expect(getLoadedPackEntries({ loadedPacks: () => [accepted.origin], getPackRuntime: () => ({ origin: accepted.origin, registrationId: 'runtime' }) })[0]).toMatchObject({
-      id: 'identity', declarationRevision: accepted.origin.declarationRevision, buildRevision: accepted.origin.buildRevision,
+    expect(
+      getLoadedPackEntries({
+        loadedPacks: () => [accepted.origin],
+        getPackRuntime: () => ({ origin: accepted.origin, registrationId: 'runtime' }),
+      })[0],
+    ).toMatchObject({
+      id: 'identity',
+      declarationRevision: accepted.origin.declarationRevision,
+      buildRevision: accepted.origin.buildRevision,
       feEntry: PACK_LAYOUT.feEntry,
     });
   });
 
   it('lists every runtime using admitted membership, without reading the current filesystem', () => {
     const revision = 'a'.repeat(64);
-    const pack = (id: string, files: string[]) => ({ declarationRevision: 'fixture-revision', buildRevision: revision,
-      buildFiles: Object.fromEntries(files.map(file => [file, 'b'.repeat(64)])),
+    const pack = (id: string, files: string[]) => ({
+      declarationRevision: 'fixture-revision',
+      buildRevision: revision,
+      buildFiles: Object.fromEntries(files.map((file) => [file, 'b'.repeat(64)])),
       manifest: { id, name: id, version: '2.0.0' },
-      id, name: id, version: '2.0.0', dir: '/not-an-installed-directory' });
+      id,
+      name: id,
+      version: '2.0.0',
+      dir: '/not-an-installed-directory',
+    });
     const origins = [pack('with-fe', [PACK_LAYOUT.feEntry, PACK_LAYOUT.feStyles]), pack('be-only', [])];
-    const loaded = { loadedPacks: () => origins, getPackRuntime: (id: string) => { const origin = origins.find(pack => pack.id === id); return origin ? { origin, registrationId: 'runtime' } : null; } };
+    const loaded = {
+      loadedPacks: () => origins,
+      getPackRuntime: (id: string) => {
+        const origin = origins.find((pack) => pack.id === id);
+        return origin ? { origin, registrationId: 'runtime' } : null;
+      },
+    };
     expect(getLoadedPackEntries(loaded)).toEqual([
-      { id: 'with-fe', registrationId: 'runtime', declarationRevision: 'fixture-revision', buildRevision: revision, name: 'with-fe', version: '2.0.0', manifest: { id: 'with-fe', name: 'with-fe', version: '2.0.0' }, feEntry: PACK_LAYOUT.feEntry, feStyles: PACK_LAYOUT.feStyles },
-      { id: 'be-only', registrationId: 'runtime', declarationRevision: 'fixture-revision', buildRevision: revision, name: 'be-only', version: '2.0.0' },
+      {
+        id: 'with-fe',
+        registrationId: 'runtime',
+        declarationRevision: 'fixture-revision',
+        buildRevision: revision,
+        name: 'with-fe',
+        version: '2.0.0',
+        manifest: { id: 'with-fe', name: 'with-fe', version: '2.0.0' },
+        feEntry: PACK_LAYOUT.feEntry,
+        feStyles: PACK_LAYOUT.feStyles,
+      },
+      {
+        id: 'be-only',
+        registrationId: 'runtime',
+        declarationRevision: 'fixture-revision',
+        buildRevision: revision,
+        name: 'be-only',
+        version: '2.0.0',
+      },
     ]);
   });
 
   it('hands the renderer an owned declaration copy rather than a mutable backend origin', () => {
     const manifest = { id: 'copy', name: 'Copy', version: '1.0.0' };
-    const origin = { id: manifest.id, name: manifest.name, version: manifest.version, manifest,
-      declarationRevision: _declarationRevision(manifest), buildRevision: 'a'.repeat(64),
-      buildFiles: { [PACK_LAYOUT.feEntry]: 'b'.repeat(64) }, dir: '/packs/copy' };
+    const origin = {
+      id: manifest.id,
+      name: manifest.name,
+      version: manifest.version,
+      manifest,
+      declarationRevision: _declarationRevision(manifest),
+      buildRevision: 'a'.repeat(64),
+      buildFiles: { [PACK_LAYOUT.feEntry]: 'b'.repeat(64) },
+      dir: '/packs/copy',
+    };
     const loaded = { loadedPacks: () => [origin], getPackRuntime: () => ({ origin, registrationId: 'runtime' }) };
     getLoadedPackEntries(loaded)[0].manifest!.name = 'Changed by reader';
     expect(manifest.name).toBe('Copy');
@@ -1194,7 +1455,12 @@ describe('loaded packs: accepted frontend assets', () => {
     sealPack(dir);
     const [replacement] = loadExternalPacks(registry);
     expect(replacement.origin.buildRevision).not.toBe(accepted.origin.buildRevision);
-    expect(getLoadedPackEntries({ loadedPacks: () => [replacement.origin], getPackRuntime: () => ({ origin: replacement.origin, registrationId: 'replacement' }) })[0].feStyles).toBe(PACK_LAYOUT.feStyles);
+    expect(
+      getLoadedPackEntries({
+        loadedPacks: () => [replacement.origin],
+        getPackRuntime: () => ({ origin: replacement.origin, registrationId: 'replacement' }),
+      })[0].feStyles,
+    ).toBe(PACK_LAYOUT.feStyles);
     fs.rmSync(path.join(dir, PACK_LAYOUT.feEntry));
     expect(getLoadedPackEntries(loaded)).toEqual(previous);
   });

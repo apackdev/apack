@@ -91,15 +91,12 @@ export function lastPerPid(samples: readonly Sample[]): Sample[] {
  */
 export function roleOf(rows: readonly Sample[]): Process[] {
   const byPid = new Map(rows.map((row) => [row.pid, row]));
-  const isWorker = (row: Sample): boolean =>
-    row.worker !== null && byPid.get(row.ppid)?.worker !== row.worker;
+  const isWorker = (row: Sample): boolean => row.worker !== null && byPid.get(row.ppid)?.worker !== row.worker;
   const mains = new Set(rows.filter(isWorker).map((row) => row.ppid));
   return rows.map((row) => ({
     ...row,
     blockMs: blockFrom(row),
-    role: isWorker(row) ? 'worker'
-      : row.worker !== null ? 'spawned'
-        : mains.has(row.pid) ? 'main' : 'process',
+    role: isWorker(row) ? 'worker' : row.worker !== null ? 'spawned' : mains.has(row.pid) ? 'main' : 'process',
   }));
 }
 
@@ -113,8 +110,7 @@ export function roleOf(rows: readonly Sample[]): Process[] {
 export const headroom = (blockMs: number): number => (blockMs <= 0 ? Infinity : RPC_WINDOW_MS / blockMs);
 
 /** Worst block first: the only order in which the first line is the answer. */
-export const ranked = (rows: readonly Process[]): Process[] =>
-  [...rows].sort((a, b) => b.blockMs - a.blockMs);
+export const ranked = (rows: readonly Process[]): Process[] => [...rows].sort((a, b) => b.blockMs - a.blockMs);
 
 /**
  * What the run is worth saying out loud: the worst block, and whatever has already breached.
@@ -184,13 +180,17 @@ export const factorText = (blockMs: number): string => {
 export function verdictLine(rows: readonly Process[]): string {
   const { worst, breached } = verdict(rows);
   if (breached.length > 0) {
-    return `${breached.length} past the ${(RPC_WINDOW_MS / 1000).toFixed(0)}s window — these fail as `
-      + '"[vitest-worker]: Timeout calling", whatever their tests did.';
+    return (
+      `${breached.length} past the ${(RPC_WINDOW_MS / 1000).toFixed(0)}s window — these fail as `
+      + '"[vitest-worker]: Timeout calling", whatever their tests did.'
+    );
   }
   const factor = worst === undefined ? '' : factorText(worst.blockMs);
   if (factor === '') {
     return 'No pool worker blocked its event loop near the window, and no plausible slowdown brings one there.';
   }
-  return `Worst worker block ${(worst!.blockMs / 1000).toFixed(1)}s: a run ${factor} slower breaches. `
-    + 'A clean run measures the room left; it is not evidence the flake is gone.';
+  return (
+    `Worst worker block ${(worst!.blockMs / 1000).toFixed(1)}s: a run ${factor} slower breaches. `
+    + 'A clean run measures the room left; it is not evidence the flake is gone.'
+  );
 }

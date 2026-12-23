@@ -23,7 +23,11 @@ const received: string[] = [];
 /** A system that records each CLIENT_CONNECTED it receives */
 function recorder(label: string) {
   return state<{}, { type: 'CLIENT_CONNECTED' }>()({
-    on: { CLIENT_CONNECTED: () => { received.push(label); } },
+    on: {
+      CLIENT_CONNECTED: () => {
+        received.push(label);
+      },
+    },
   });
 }
 
@@ -40,7 +44,9 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 beforeEach(() => {
   received.length = 0;
   outgoing.length = 0;
-  stopOutgoing = testRootEvents.onOutgoing((event) => { outgoing.push(event); });
+  stopOutgoing = testRootEvents.onOutgoing((event) => {
+    outgoing.push(event);
+  });
   // The app's own surfaces, as the API registers them: the application surface gets the shell's state
   registerPack(hostRegistration());
   registerRecorderPack('local-pack');
@@ -48,12 +54,25 @@ beforeEach(() => {
   packDir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-bus-'));
   fs.mkdirSync(path.join(packDir, 'runtime'));
   fs.writeFileSync(path.join(packDir, 'runtime', 'fe.js'), '');
-  registry.registerPack({ id: 'fe-pack', features: { feature: { system: { machine: recorder('fe-pack'), receives: ['CLIENT_CONNECTED'] } } } }, { declarationRevision: 'fixture-revision',
-    buildRevision: 'a'.repeat(64), buildFiles: { 'runtime/fe.js': 'b'.repeat(64) },
-    eventContracts: { feature: { system: { incoming: [], outgoing: [] } } },
-    id: 'fe-pack', name: 'fe-pack', version: '1.0.0', dir: packDir,
-    manifest: { id: 'fe-pack', name: 'fe-pack', version: '1.0.0', features: { feature: { description: 'Feature declaration fixture.', system: { entry: 'system.ts' } } } },
-  });
+  registry.registerPack(
+    { id: 'fe-pack', features: { feature: { system: { machine: recorder('fe-pack'), receives: ['CLIENT_CONNECTED'] } } } },
+    {
+      declarationRevision: 'fixture-revision',
+      buildRevision: 'a'.repeat(64),
+      buildFiles: { 'runtime/fe.js': 'b'.repeat(64) },
+      eventContracts: { feature: { system: { incoming: [], outgoing: [] } } },
+      id: 'fe-pack',
+      name: 'fe-pack',
+      version: '1.0.0',
+      dir: packDir,
+      manifest: {
+        id: 'fe-pack',
+        name: 'fe-pack',
+        version: '1.0.0',
+        features: { feature: { description: 'Feature declaration fixture.', system: { entry: 'system.ts' } } },
+      },
+    },
+  );
   bus = createAppBus(registry).start();
 });
 
@@ -75,7 +94,12 @@ describe('createAppBus', () => {
 
     expect(outgoing).toContainEqual({
       to: 'host/application',
-      event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: { 'local-pack/feature': false }, lastActiveSurface: 'local-pack/feature' },
+      event: {
+        type: 'CLIENT_CONNECTED',
+        hasOnboarded: true,
+        surfaceVisibility: { 'local-pack/feature': false },
+        lastActiveSurface: 'local-pack/feature',
+      },
     });
   });
 
@@ -83,7 +107,10 @@ describe('createAppBus', () => {
     testRootEvents.emitConnected();
     await flush();
     expect(received).toEqual(['local-pack']);
-    expect(outgoing).toContainEqual({ to: 'host/application', event: expect.objectContaining({ type: 'CLIENT_CONNECTED', hasOnboarded: true }) });
+    expect(outgoing).toContainEqual({
+      to: 'host/application',
+      event: expect.objectContaining({ type: 'CLIENT_CONNECTED', hasOnboarded: true }),
+    });
 
     testRootEvents.emitPackClientConnected('fe-pack');
     await flush();
@@ -96,7 +123,16 @@ describe('createAppBus', () => {
       id: 'ping-pack',
       features: {
         feature: {
-          system: { machine: state<{}, { type: 'PING' }>()({ on: { PING: () => { pings.push('ping'); } } }), receives: ['PING'] },
+          system: {
+            machine: state<{}, { type: 'PING' }>()({
+              on: {
+                PING: () => {
+                  pings.push('ping');
+                },
+              },
+            }),
+            receives: ['PING'],
+          },
           // The bus drops a send to a surface that declares no such event, so this case declares the two it sends
           surface: { receives: ['EARLY', 'LATE'] },
         },
@@ -120,7 +156,16 @@ describe('createAppBus', () => {
       id: 'ping-pack',
       features: {
         feature: {
-          system: { machine: state<{}, { type: 'PING' }>()({ on: { PING: () => { pings.push('ping'); } } }), receives: ['PING'] },
+          system: {
+            machine: state<{}, { type: 'PING' }>()({
+              on: {
+                PING: () => {
+                  pings.push('ping');
+                },
+              },
+            }),
+            receives: ['PING'],
+          },
           // The bus drops a send to a surface that declares no such event, so this case declares the two it sends
           surface: { receives: ['EARLY', 'LATE'] },
         },

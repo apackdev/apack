@@ -4,7 +4,7 @@
 import type { IncomingNoteEvents, NoteAsks, OutgoingNotesEvents } from './types.ts';
 
 export type Contract = {
-  incoming: IncomingNoteEvents
-  outgoing: OutgoingNotesEvents
-  asks: NoteAsks
-}
+  incoming: IncomingNoteEvents;
+  outgoing: OutgoingNotesEvents;
+  asks: NoteAsks;
+};

@@ -29,14 +29,33 @@
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import {
-  asNumber, awaitQuiet, citation, conditions, coresBusySince, cpuNow, groupBySignature, idleNow, IDLE_FLOOR,
-  pairedDelta, parseFlags, QUIET_POLL_MS, rateOf, runOrder, startBurners, summarise, upperBound,
-  workCitation, workOf, type Trial, type Work,
+  asNumber,
+  awaitQuiet,
+  citation,
+  conditions,
+  coresBusySince,
+  cpuNow,
+  groupBySignature,
+  idleNow,
+  IDLE_FLOOR,
+  pairedDelta,
+  parseFlags,
+  QUIET_POLL_MS,
+  rateOf,
+  runOrder,
+  startBurners,
+  summarise,
+  upperBound,
+  workCitation,
+  workOf,
+  type Trial,
+  type Work,
 } from './lib/measure.ts';
 import { boundedSpawn } from './lib/bounded-spawn.ts';
 import { expensiveSteps } from './lib/machine-lock.ts';
 
-const USAGE = 'usage: npm run measure -- [--runs N | --trials N] [--latency] [--idle PERCENT] [--busy N] [--force] '
+const USAGE =
+  'usage: npm run measure -- [--runs N | --trials N] [--latency] [--idle PERCENT] [--busy N] [--force] '
   + '[--against "<command B>"] "<command>"';
 
 /** A bound, because a run that can hang cannot fail. Wide enough that nothing here has come near it. */
@@ -59,7 +78,10 @@ function workWrapper(): readonly string[] | undefined {
   return undefined;
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 /**
  * A latency run's gate: the machine lock, which other chains' expensive steps queue behind rather than land in, and
@@ -75,8 +97,11 @@ async function holdQuietBox(floor: number): Promise<{ readonly idle: number; rea
   const release = () => lock.leave(step);
   try {
     const idle = await awaitQuiet({
-      floor, idle: idleNow, pause: () => sleep(QUIET_POLL_MS),
-      onWait: (reading) => console.log(`  waiting for the box to reach ${Math.round(floor * 100)}% idle (${Math.round(reading * 100)}% now)`),
+      floor,
+      idle: idleNow,
+      pause: () => sleep(QUIET_POLL_MS),
+      onWait: (reading) =>
+        console.log(`  waiting for the box to reach ${Math.round(floor * 100)}% idle (${Math.round(reading * 100)}% now)`),
     });
     return { idle, release };
   } catch (error) {
@@ -164,9 +189,11 @@ async function main(): Promise<void> {
       for (let i = 0; i < trials; i += 1) results.push(await measure(command));
       const failures = results.filter((trial) => trial.code !== 0).length;
       console.log(`\n  ${command}`);
-      console.log(`  ${failures} of ${results.length} failed (${Math.round(rateOf(results) * 100)}%, at most `
-        + `${Math.round(upperBound(failures, results.length) * 100)}% at 95% confidence), `
-        + `${conditions(taken())}, ${on}`);
+      console.log(
+        `  ${failures} of ${results.length} failed (${Math.round(rateOf(results) * 100)}%, at most `
+          + `${Math.round(upperBound(failures, results.length) * 100)}% at 95% confidence), `
+          + `${conditions(taken())}, ${on}`,
+      );
       // One group per distinct failure, with the text verbatim: the grouping is a convenience and the
       // exemplar is the evidence. Whether these are one bug or three is the reader's call, not this tool's
       for (const group of groupBySignature(results)) {
@@ -189,8 +216,12 @@ async function main(): Promise<void> {
     const lines = (arm: 'a' | 'b', indent: string): string => {
       const instructions = counted(arm, 'instructions');
       const cpu = counted(arm, 'cpuMs');
-      const work = instructions === undefined && cpu === undefined ? []
-        : [`${indent}work     ${workCitation({ instructions: instructions && summarise(instructions), cpu: cpu && summarise(cpu), on })}`];
+      const work =
+        instructions === undefined && cpu === undefined
+          ? []
+          : [
+              `${indent}work     ${workCitation({ instructions: instructions && summarise(instructions), cpu: cpu && summarise(cpu), on })}`,
+            ];
       // The conditions are the series', not each arm's: both arms ran through the same window
       return [...work, `${indent}latency  ${citation({ ...taken(), summary: summarise(ms(arm)), on })}`].join('\n');
     };
@@ -208,8 +239,11 @@ async function main(): Promise<void> {
       const signed = (fraction: number): string => `${fraction >= 0 ? '+' : ''}${Math.round(fraction * 1000) / 10}%`;
       const wall = pairedDelta(ms('a'), ms('b'));
       const [instructionsA, instructionsB] = [counted('a', 'instructions'), counted('b', 'instructions')];
-      const workDelta = instructionsA && instructionsB ? `, instructions ${signed(pairedDelta(instructionsA, instructionsB).fraction)}` : '';
-      console.log(`\n  B - A: ${wall.ms >= 0 ? '+' : ''}${(wall.ms / 1000).toFixed(1)}s (${signed(wall.fraction)} of A) wall${workDelta}, paired over ${runs}`);
+      const workDelta =
+        instructionsA && instructionsB ? `, instructions ${signed(pairedDelta(instructionsA, instructionsB).fraction)}` : '';
+      console.log(
+        `\n  B - A: ${wall.ms >= 0 ? '+' : ''}${(wall.ms / 1000).toFixed(1)}s (${signed(wall.fraction)} of A) wall${workDelta}, paired over ${runs}`,
+      );
     }
   } finally {
     // Whatever happened above, including a throw: the burners stop and the lock goes back before this returns

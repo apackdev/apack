@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { isHostCompatible } from '../../src/packs/installer.ts';
 
-describe('a pack\'s hostVersion against the running app', () => {
+describe("a pack's hostVersion against the running app", () => {
   it('takes any app when the pack names no range', () => {
     expect(isHostCompatible(undefined, '0.4.0-beta.2')).toBe(true);
   });

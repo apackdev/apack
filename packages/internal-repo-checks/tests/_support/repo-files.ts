@@ -25,9 +25,9 @@ import * as path from 'node:path';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 
 export function repoFiles(...patterns: string[]): string[] {
-  const found = execFileSync('git', ['ls-files', '-co', '--exclude-standard', ...patterns],
-    { cwd: REPO_ROOT, maxBuffer: 64 * 1024 * 1024 })
-    .toString().split('\n')
+  const found = execFileSync('git', ['ls-files', '-co', '--exclude-standard', ...patterns], { cwd: REPO_ROOT, maxBuffer: 64 * 1024 * 1024 })
+    .toString()
+    .split('\n')
     .filter((file) => file !== '' && fs.existsSync(path.join(REPO_ROOT, file)));
   // **Empty is refused here rather than by each caller**, because every check built on this asserts that a
   // *derived* set is empty — "no spec outside this package imports repo tooling", "no tracked file names a
@@ -38,8 +38,10 @@ export function repoFiles(...patterns: string[]): string[] {
   // six green checks that looked at nothing. `population()` is the same guard at the other end; this is the
   // one place that serves all of them.
   if (found.length === 0) {
-    throw new Error(`repoFiles(${patterns.map((p) => `'${p}'`).join(', ')}): git listed no file that exists — `
-      + 'anything asserted over this population would pass for the wrong reason');
+    throw new Error(
+      `repoFiles(${patterns.map((p) => `'${p}'`).join(', ')}): git listed no file that exists — `
+        + 'anything asserted over this population would pass for the wrong reason',
+    );
   }
   return found;
 }

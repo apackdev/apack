@@ -12,9 +12,9 @@ export function namedBindings(actual: unknown, key: string, expected: readonly s
 }
 
 export function sameNames(actual: unknown, expected: readonly string[]): boolean {
-  if (!Array.isArray(actual) || actual.some(name => typeof name !== 'string')) return false;
+  if (!Array.isArray(actual) || actual.some((name) => typeof name !== 'string')) return false;
   const names = new Set(actual);
-  return names.size === actual.length && names.size === expected.length && expected.every(name => names.has(name));
+  return names.size === actual.length && names.size === expected.length && expected.every((name) => names.has(name));
 }
 
 export function sameKeys(actual: unknown, expected: readonly string[]): boolean {

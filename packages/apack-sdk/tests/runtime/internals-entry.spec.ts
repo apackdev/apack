@@ -11,5 +11,4 @@ describe('@apackdev/sdk/runtime/internals', () => {
     expect(Object.keys(runtime).filter((name) => HOST_ONLY.includes(name))).toEqual([]);
     expect(Object.keys(internals)).toEqual(expect.arrayContaining([...HOST_ONLY]));
   });
-
 });

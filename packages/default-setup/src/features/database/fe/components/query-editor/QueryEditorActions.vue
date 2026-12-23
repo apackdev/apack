@@ -3,15 +3,17 @@
     <button
       @click="$emit('toggleMode')"
       class="flex items-center gap-1.5 px-2 @xl:px-3 py-1.5 text-sm font-medium rounded transition-colors"
-      :class="mode === 'query' ? 'bg-blue-900/30 text-blue-400 hover:bg-blue-900/50' : 'bg-orange-900/30 text-orange-400 hover:bg-orange-900/50'"
+      :class="
+        mode === 'query' ? 'bg-blue-900/30 text-blue-400 hover:bg-blue-900/50' : 'bg-orange-900/30 text-orange-400 hover:bg-orange-900/50'
+      "
       :title="`Switch to ${mode === 'query' ? 'Transaction' : 'Query'} mode`"
     >
       <component :is="mode === 'query' ? Database : Edit3" class="w-3.5 h-3.5" />
       <span class="hidden @xl:inline">{{ mode === 'query' ? 'Query' : 'Transaction' }}</span>
     </button>
-    
+
     <div class="w-px h-5 bg-neutral-200 dark:bg-neutral-700"></div>
-    
+
     <button
       @click="$emit('execute')"
       :aria-label="isLoading ? 'Running' : 'Execute'"

@@ -1,11 +1,31 @@
 import {
-  _packEntityTypes, _packRanks, _packRelationTypes, _packWeightedKinds, _packRoles,
-  type ContentFormatConfig, type ContentSourceConfig, type DslEntry, type FrontendDeclaration,
-  type PackDataDeclarations, type PackDependencySnapshot, type PackEntityDeclaration,
-  type PackFeatureEntry, type PackFlowHelpers, type PackLifecycleConfig, type PackManifest,
-  type PackMigrationDeclaration, type PackPermission, type PackProvenance, type PackSnapshot,
-  type PackSurfaceEntry, type PackSystemEntry, type PackTypeManifest, type ProvenanceKind,
-  type ReferenceDeclarations, type StepDSLMeta, type StepEntry,
+  _packEntityTypes,
+  _packRanks,
+  _packRelationTypes,
+  _packWeightedKinds,
+  _packRoles,
+  type ContentFormatConfig,
+  type ContentSourceConfig,
+  type DslEntry,
+  type FrontendDeclaration,
+  type PackDataDeclarations,
+  type PackDependencySnapshot,
+  type PackEntityDeclaration,
+  type PackFeatureEntry,
+  type PackFlowHelpers,
+  type PackLifecycleConfig,
+  type PackManifest,
+  type PackMigrationDeclaration,
+  type PackPermission,
+  type PackProvenance,
+  type PackSnapshot,
+  type PackSurfaceEntry,
+  type PackSystemEntry,
+  type PackTypeManifest,
+  type ProvenanceKind,
+  type ReferenceDeclarations,
+  type StepDSLMeta,
+  type StepEntry,
 } from '@apackdev/sdk/framework';
 import { resolveName } from '@apackdev/sdk/ids';
 
@@ -13,9 +33,24 @@ import { resolveName } from '@apackdev/sdk/ids';
 export type PackFeature = PackFeatureEntry & { id: string };
 
 export type {
-  ContentFormatConfig, ContentSourceConfig, DslEntry, PackDependencySnapshot, PackFeatureEntry,
-  PackFlowHelpers, PackLifecycleConfig, PackManifest, PackMigrationDeclaration, PackPermission, PackProvenance,
-  PackSnapshot, PackSurfaceEntry, PackSystemEntry, PackTypeManifest, ProvenanceKind, StepDSLMeta, StepEntry,
+  ContentFormatConfig,
+  ContentSourceConfig,
+  DslEntry,
+  PackDependencySnapshot,
+  PackFeatureEntry,
+  PackFlowHelpers,
+  PackLifecycleConfig,
+  PackManifest,
+  PackMigrationDeclaration,
+  PackPermission,
+  PackProvenance,
+  PackSnapshot,
+  PackSurfaceEntry,
+  PackSystemEntry,
+  PackTypeManifest,
+  ProvenanceKind,
+  StepDSLMeta,
+  StepEntry,
 };
 
 /**
@@ -96,16 +131,23 @@ export const PROVENANCE_KINDS = {
   weightedKinds: (m: ProvenanceManifest) => Object.keys(_packWeightedKinds(m)),
   roles: (m: ProvenanceManifest) => Object.keys(_packRoles(m)),
   rankIndexes: (m: ProvenanceManifest) => Object.keys(_packRanks(m)),
-  referenceTypes: (m: ProvenanceManifest) => Object.values(m.features ?? {}).flatMap(f => Object.keys(f.references?.types ?? {})),
-  referenceCategories: (m: ProvenanceManifest) => Object.values(m.features ?? {}).flatMap(f => Object.keys(f.references?.categories ?? {})),
-  tiptapExtensions: (m: ProvenanceManifest) => Object.values(m.extensions?.textEditor ?? {}).flatMap(surface => Object.keys(surface.extensions ?? {})),
-  surfaces: (m: ProvenanceManifest, packId: string) => Object.entries(m.features ?? {}).filter(([, f]) => f.surface).map(([id]) => resolveName(id, packId)),
+  referenceTypes: (m: ProvenanceManifest) => Object.values(m.features ?? {}).flatMap((f) => Object.keys(f.references?.types ?? {})),
+  referenceCategories: (m: ProvenanceManifest) =>
+    Object.values(m.features ?? {}).flatMap((f) => Object.keys(f.references?.categories ?? {})),
+  tiptapExtensions: (m: ProvenanceManifest) =>
+    Object.values(m.extensions?.textEditor ?? {}).flatMap((surface) => Object.keys(surface.extensions ?? {})),
+  surfaces: (m: ProvenanceManifest, packId: string) =>
+    Object.entries(m.features ?? {})
+      .filter(([, f]) => f.surface)
+      .map(([id]) => resolveName(id, packId)),
 } as const satisfies Record<ProvenanceKind, (m: ProvenanceManifest, packId: string) => string[]>;
 
 type _Asserted<T extends true> = T;
 export type _ProvenanceKindsExact = _Asserted<
   Exclude<keyof typeof PROVENANCE_KINDS, ProvenanceKind> extends never
-    ? (Exclude<ProvenanceKind, keyof typeof PROVENANCE_KINDS> extends never ? true : false)
+    ? Exclude<ProvenanceKind, keyof typeof PROVENANCE_KINDS> extends never
+      ? true
+      : false
     : false
 >;
 

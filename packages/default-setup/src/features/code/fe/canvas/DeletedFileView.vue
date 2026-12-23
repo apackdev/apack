@@ -24,13 +24,13 @@
 </template>
 
 <script setup lang="ts">
-import { FileX } from 'lucide-vue-next'
+import { FileX } from 'lucide-vue-next';
 
 defineProps<{
-  filePath: string
-}>()
+  filePath: string;
+}>();
 
 const emit = defineEmits<{
-  close: []
-}>()
+  close: [];
+}>();
 </script>

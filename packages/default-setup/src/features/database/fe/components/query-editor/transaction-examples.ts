@@ -9,9 +9,8 @@ export const transactionExamples: TransactionExample[] = [
   {
     title: 'Reset Settings',
     description: 'Reset all settings by destroying all entries in the Settings collection',
-    query: `return query('Settings').ids().forEach(id => write(id).destroy());`
+    query: `return query('Settings').ids().forEach(id => write(id).destroy());`,
   },
-
 
   // Updates
   {
@@ -34,7 +33,7 @@ write(threadId)
 
 const after = query.ids(threadId).pickOne(['status', 'updatedAt', 'resolvedBy']);
 
-return { threadId, before, after };`
+return { threadId, before, after };`,
   },
 
   // Roles
@@ -48,7 +47,7 @@ if (!next) return { current, moved: false };
 
 write(next).grantExclusive(EARS.RoleKind.ROOT_FLOW, query.all().withRole(EARS.RoleKind.ROOT_FLOW).ids());
 
-return { previous: current, current: next, roles: getRoles(next) };`
+return { previous: current, current: next, roles: getRoles(next) };`,
   },
 
   // Complex Operations
@@ -69,14 +68,13 @@ const flowId = create(EARS.Entity.Flow, {
   .link(EARS.RelKind.CONTAINS, actionId)
   .id();
 
-return query.ids(flowId).pickAll();`
+return query.ids(flowId).pickAll();`,
   },
-
 
   // Numbered rows
   {
     title: 'Create a Numbered Row',
-    description: "A row whose type declares a short code is numbered when it brings none",
+    description: 'A row whose type declares a short code is numbered when it brings none',
     query: `// A Document's shortCode is numbered by create: DOC-<n>
 const docId = create(EARS.Entity.Document, { name: 'Smart Doc', content: [] }).id();
 
@@ -84,7 +82,7 @@ const docId = create(EARS.Entity.Document, { name: 'Smart Doc', content: [] }).i
 write(docId).setMany({ tags: ['ai'] });
 write(docId, { touch: false }).set('displayOrder', 0);
 
-return query.ids(docId).pick(['shortCode', 'name', 'tags']);`
+return query.ids(docId).pick(['shortCode', 'name', 'tags']);`,
   },
 
   // Safe Operations
@@ -116,6 +114,6 @@ try {
   };
 }
 
-return { error: 'Cycle prevention did not work as expected' };`
-  }
+return { error: 'Cycle prevention did not work as expected' };`,
+  },
 ];

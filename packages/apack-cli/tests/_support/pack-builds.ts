@@ -60,16 +60,25 @@ export async function callCli(dir: string, command: keyof typeof COMMANDS, args:
   const cwd = process.cwd();
   const console_ = { log: console.log, error: console.error, warn: console.warn, info: console.info };
   const exit = process.exit;
-  const capture = (...parts: unknown[]) => { chunks.push(`${parts.map(String).join(' ')}\n`); };
+  const capture = (...parts: unknown[]) => {
+    chunks.push(`${parts.map(String).join(' ')}\n`);
+  };
   class Exited extends Error {
     readonly code: number;
-    constructor(code: number) { super(`process.exit(${code})`); this.code = code; }
+    constructor(code: number) {
+      super(`process.exit(${code})`);
+      this.code = code;
+    }
   }
   try {
     process.chdir(dir);
     Object.assign(console, { log: capture, error: capture, warn: capture, info: capture });
-    process.exit = ((code?: number) => { throw new Exited(code ?? 0); }) as typeof process.exit;
-    await (await COMMANDS[command]())(args);
+    process.exit = ((code?: number) => {
+      throw new Exited(code ?? 0);
+    }) as typeof process.exit;
+    await (
+      await COMMANDS[command]()
+    )(args);
     return { code: 0, output: chunks.join('') };
   } catch (err) {
     return { code: err instanceof Exited ? err.code : 1, output: `${chunks.join('')}${err instanceof Exited ? '' : String(err)}` };
@@ -78,7 +87,9 @@ export async function callCli(dir: string, command: keyof typeof COMMANDS, args:
     Object.assign(console, console_);
     process.exit = exit;
     // Receive runner updates between completed compiler operations, after restoring process globals.
-    await new Promise<void>(resolve => { setImmediate(resolve); });
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
   }
 }
 
@@ -94,7 +105,12 @@ export async function callCli(dir: string, command: keyof typeof COMMANDS, args:
 export async function typecheckPack(dir: string, tsconfigName = 'tsconfig.json'): Promise<{ code: number; output: string }> {
   const ts = await import('typescript');
   const configPath = path.join(dir, tsconfigName);
-  const host = { ...ts.sys, onUnRecoverableConfigFileDiagnostic: (d: import('typescript').Diagnostic) => { throw new Error(ts.flattenDiagnosticMessageText(d.messageText, ' ')); } };
+  const host = {
+    ...ts.sys,
+    onUnRecoverableConfigFileDiagnostic: (d: import('typescript').Diagnostic) => {
+      throw new Error(ts.flattenDiagnosticMessageText(d.messageText, ' '));
+    },
+  };
   const config = ts.getParsedCommandLineOfConfigFile(configPath, {}, host);
   if (!config) return { code: 1, output: `could not read ${configPath}` };
   const program = ts.createProgram({ rootNames: config.fileNames, options: { ...config.options, noEmit: true } });
@@ -104,13 +120,18 @@ export async function typecheckPack(dir: string, tsconfigName = 'tsconfig.json')
     ...program.getSemanticDiagnostics(),
     ...program.getGlobalDiagnostics(),
   ];
-  const output = diagnostics.map((d) => {
-    const where = d.file && d.start !== undefined
-      ? `${path.relative(dir, d.file.fileName)}(${d.file.getLineAndCharacterOfPosition(d.start).line + 1})`
-      : '';
-    return `${where}: error TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`;
-  }).join('\n');
-  await new Promise<void>(resolve => { setImmediate(resolve); });
+  const output = diagnostics
+    .map((d) => {
+      const where =
+        d.file && d.start !== undefined
+          ? `${path.relative(dir, d.file.fileName)}(${d.file.getLineAndCharacterOfPosition(d.start).line + 1})`
+          : '';
+      return `${where}: error TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`;
+    })
+    .join('\n');
+  await new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
   return { code: diagnostics.length > 0 ? 1 : 0, output };
 }
 
@@ -123,8 +144,7 @@ export function write(dir: string, files: Record<string, string>): void {
 }
 
 /** A pack's package.json: the `#generated/*` subpath imports are what its generated code is reached by */
-export const packageJson = (name: string) =>
-  JSON.stringify({ name, type: 'module', imports: { '#generated/*': './src/__generated__/*' } });
+export const packageJson = (name: string) => JSON.stringify({ name, type: 'module', imports: { '#generated/*': './src/__generated__/*' } });
 
 /**
  * A pack's tsconfig: the scaffold's, unchanged, so a test pack compiles the same way a scaffolded one does.

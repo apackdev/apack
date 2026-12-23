@@ -2,7 +2,7 @@
 // window is not focused, and the notification is the main process's: a window cannot show one while it is unfocused,
 // which is the case this exists for. The title and body come from a program, so they are untrusted whatever asked, and
 // their length is the one rule decided here.
-import {Notification, type IpcMain} from 'electron';
+import { Notification, type IpcMain } from 'electron';
 
 /** The longest title a notification may carry. Longer text is refused rather than cut, since a cut title is another title. */
 export const MAX_NOTIFICATION_TITLE = 200;
@@ -31,7 +31,7 @@ export function notificationProblem(title: unknown, body: unknown, tag?: unknown
 export function showNotification(title: unknown, body: unknown): boolean {
   if (notificationProblem(title, body) !== undefined) return false;
   if (!Notification.isSupported()) return false;
-  new Notification({title: title as string, body: body as string}).show();
+  new Notification({ title: title as string, body: body as string }).show();
   return true;
 }
 

@@ -16,9 +16,9 @@ import { INTERRUPTS } from '../../src/exclusive-lock.ts';
 
 // Windows child.kill()/process.kill() force termination rather than delivering catchable POSIX events.
 // Console Ctrl-C/Break delivery needs a real console harness; it is not qualified by these process kills.
-const POSIX_INTERRUPTS = INTERRUPTS.filter(signal => signal !== 'SIGBREAK' && signal in os.constants.signals);
-const FORCED_INTERRUPTS: readonly NodeJS.Signals[] = process.platform === 'win32'
-  ? ['SIGINT', 'SIGTERM', 'SIGQUIT', 'SIGKILL'] : ['SIGKILL'];
+const POSIX_INTERRUPTS = INTERRUPTS.filter((signal) => signal !== 'SIGBREAK' && signal in os.constants.signals);
+const FORCED_INTERRUPTS: readonly NodeJS.Signals[] =
+  process.platform === 'win32' ? ['SIGINT', 'SIGTERM', 'SIGQUIT', 'SIGKILL'] : ['SIGKILL'];
 import { removeTempDirs, tempDir } from './fixtures.ts';
 import { _appDirOf } from '@apackdev/sdk/env';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
@@ -59,15 +59,14 @@ const TSX = createRequire(import.meta.url).resolve('tsx/esm');
  * three runs. `process.ppid` moving is the exact signal, since a child is reparented only once the process
  * that spawned it has gone.
  */
-const EXITS_WHEN_ORPHANED =
-  "const parent = Number(process.env.SPEC_PARENT_PID);" +
-  "const orphaned = () => process.ppid !== parent;";
+const EXITS_WHEN_ORPHANED = 'const parent = Number(process.env.SPEC_PARENT_PID);' + 'const orphaned = () => process.ppid !== parent;';
 
 // `node -e` has no script slot, so the arguments start at argv[1]
-const HOLD_UNTIL_SIGNALLED = EXITS_WHEN_ORPHANED +
-  "const [, dir, src] = process.argv;" +
-  "import(src).then(({ holdDatabaseWriteLock }) => { holdDatabaseWriteLock(dir, 'apack db import');" +
-  "  setInterval(() => { if (orphaned()) process.exit(0); }, 250); process.stderr.write('HOLDER_READY'); });";
+const HOLD_UNTIL_SIGNALLED =
+  EXITS_WHEN_ORPHANED
+  + 'const [, dir, src] = process.argv;'
+  + "import(src).then(({ holdDatabaseWriteLock }) => { holdDatabaseWriteLock(dir, 'apack db import');"
+  + "  setInterval(() => { if (orphaned()) process.exit(0); }, 250); process.stderr.write('HOLDER_READY'); });";
 
 /**
  * Takes the lock as soon as `<dir>/GO` appears, and says whether it got it. Spinning on the file is what
@@ -76,16 +75,17 @@ const HOLD_UNTIL_SIGNALLED = EXITS_WHEN_ORPHANED +
  *
  * The orphan check goes inside the loop rather than on a timer, because the spin blocks the event loop.
  */
-const RACE_FOR_LOCK = EXITS_WHEN_ORPHANED +
-  "const [, dir, start, src] = process.argv;" +
-  "const fs = require('node:fs');" +
-  "import(src).then(({ holdDatabaseWriteLock }) => {" +
-  "  process.stderr.write('READY');" +
-  "  while (!fs.existsSync(start)) { if (orphaned()) process.exit(0); }" +
-  "  try { holdDatabaseWriteLock(dir, 'a racer'); process.stdout.write('ACQUIRED'); }" +
-  "  catch { process.stdout.write('refused'); }" +
-  "  setTimeout(() => {}, 500);" +
-  "});";
+const RACE_FOR_LOCK =
+  EXITS_WHEN_ORPHANED
+  + 'const [, dir, start, src] = process.argv;'
+  + "const fs = require('node:fs');"
+  + 'import(src).then(({ holdDatabaseWriteLock }) => {'
+  + "  process.stderr.write('READY');"
+  + '  while (!fs.existsSync(start)) { if (orphaned()) process.exit(0); }'
+  + "  try { holdDatabaseWriteLock(dir, 'a racer'); process.stdout.write('ACQUIRED'); }"
+  + "  catch { process.stdout.write('refused'); }"
+  + '  setTimeout(() => {}, 500);'
+  + '});';
 
 /** A child that cannot outlive this run: reaped in `afterEach`, and self-reaping if that is never reached */
 function spawnChild(body: string, args: readonly string[], stdio: StdioOptions): ChildProcess {
@@ -117,19 +117,29 @@ async function startHolder(dir: string): Promise<ChildProcess> {
   const holder = spawnChild(HOLD_UNTIL_SIGNALLED, [dir, SRC], ['ignore', 'ignore', 'pipe']);
   // A holder that dies on boot would otherwise be indistinguishable from a slow one until the timeout,
   // and its reason — an import this checkout's dist can't resolve, say — would be thrown away with it
-  let stderr = '', ready = false;
+  let stderr = '',
+    ready = false;
   holder.stderr!.setEncoding('utf-8');
-  holder.stderr!.on('data', (chunk: string) => { stderr += chunk; ready = stderr.includes('HOLDER_READY'); });
+  holder.stderr!.on('data', (chunk: string) => {
+    stderr += chunk;
+    ready = stderr.includes('HOLDER_READY');
+  });
   let died: string | null = null;
-  holder.on('exit', (code) => { died = `the holder exited with code ${code}${stderr && `:\n${stderr}`}`; });
+  holder.on('exit', (code) => {
+    died = `the holder exited with code ${code}${stderr && `:\n${stderr}`}`;
+  });
   // The holder compiles this package's source through tsx, which takes seconds when the whole unit suite
   // is running beside it. The release it is asked for afterwards is immediate, and is the thing under
   // test, so only the boot gets the long budget. The claim file is visible before holdDatabaseWriteLock
   // returns: wait for the explicit ready witness after handler installation before sending a signal.
-  await waitFor('the holder to take the lock', () => {
-    if (died) throw new Error(died);
-    return ready && fs.existsSync(lockFile(dir));
-  }, 9_000);
+  await waitFor(
+    'the holder to take the lock',
+    () => {
+      if (died) throw new Error(died);
+      return ready && fs.existsSync(lockFile(dir));
+    },
+    9_000,
+  );
   return holder;
 }
 
@@ -163,8 +173,8 @@ describe('the database write lock', () => {
     expect(findDatabaseWriter(dir)).toBe(`apack db reset (pid ${process.pid})`);
     // A lock a killed tool left, whose pid something else now has, would otherwise leave no way forward
     expect(() => assertNoDatabaseWriter(dir)).toThrow(
-      `The database in ${dir} is being changed by apack db reset (pid ${process.pid}). Wait for it to finish, then try again. `+
-      `If no tool is running, delete ${lockFile(dir)} and try again.`,
+      `The database in ${dir} is being changed by apack db reset (pid ${process.pid}). Wait for it to finish, then try again. `
+        + `If no tool is running, delete ${lockFile(dir)} and try again.`,
     );
     lock.release();
     expect(findDatabaseWriter(dir)).toBeNull();
@@ -174,7 +184,7 @@ describe('the database write lock', () => {
     expect(findDatabaseWriter(dir)).toBeNull();
   });
 
-  it("releases only its own lock, never the one another tool holds", () => {
+  it('releases only its own lock, never the one another tool holds', () => {
     const dir = tempDir('write-lock-');
     const lock = hold(dir);
     // Another tool took the lock over (this one's file was removed by hand, say)
@@ -187,8 +197,8 @@ describe('the database write lock', () => {
     const dir = tempDir('write-lock-');
     hold(dir, 'apack db import');
     expect(() => holdDatabaseWriteLock(dir, 'apack db exec')).toThrow(
-      `Another tool is changing the database in ${dir}: apack db import (pid ${process.pid}). If no tool is running, ` +
-      `delete ${lockFile(dir)} and try again.`,
+      `Another tool is changing the database in ${dir}: apack db import (pid ${process.pid}). If no tool is running, `
+        + `delete ${lockFile(dir)} and try again.`,
     );
   });
 
@@ -201,18 +211,23 @@ describe('the database write lock', () => {
       expect(fs.readFileSync(lockFile(dir), 'utf8')).toBe(before);
       expect(findDatabaseWriter(dir)).toBe(`incumbent (pid ${process.pid})`);
     }
-    first.release(); expect(findDatabaseWriter(dir)).toBeNull();
+    first.release();
+    expect(findDatabaseWriter(dir)).toBeNull();
   });
 
   it('does not release a later acquisition in the same PID even with an identical timestamp', () => {
-    const dir = tempDir('write-lock-'), first = hold(dir, 'first');
+    const dir = tempDir('write-lock-'),
+      first = hold(dir, 'first');
     const before = JSON.parse(fs.readFileSync(lockFile(dir), 'utf8'));
     fs.rmSync(lockFile(dir));
     const second = hold(dir, 'second');
-    const current = JSON.parse(fs.readFileSync(lockFile(dir), 'utf8')); current.since = before.since;
+    const current = JSON.parse(fs.readFileSync(lockFile(dir), 'utf8'));
+    current.since = before.since;
     fs.writeFileSync(lockFile(dir), JSON.stringify(current));
-    first.release(); expect(findDatabaseWriter(dir)).toBe(`second (pid ${process.pid})`);
-    second.release(); expect(findDatabaseWriter(dir)).toBeNull();
+    first.release();
+    expect(findDatabaseWriter(dir)).toBe(`second (pid ${process.pid})`);
+    second.release();
+    expect(findDatabaseWriter(dir)).toBeNull();
   });
 
   it('takes over a lock whose process has exited', async () => {
@@ -224,7 +239,11 @@ describe('the database write lock', () => {
   });
 
   it('refuses a lock it cannot read, which is one missing what would resolve it', () => {
-    for (const body of ['not json', JSON.stringify({ machine: os.hostname(), what: 'a tool' }), JSON.stringify({ pid: 1, what: 'a tool' })]) {
+    for (const body of [
+      'not json',
+      JSON.stringify({ machine: os.hostname(), what: 'a tool' }),
+      JSON.stringify({ pid: 1, what: 'a tool' }),
+    ]) {
       const unreadable = tempDir('write-lock-');
       fs.writeFileSync(lockFile(unreadable), body);
       expect(findDatabaseWriter(unreadable)).toBe("a tool whose lock can't be read");
@@ -237,20 +256,27 @@ describe('the database write lock', () => {
   // Node runs no `exit` handler for a signal, so without the interrupt handlers Ctrl-C on any `apack db`
   // command left the lock behind and the next reader had to work out that its holder was gone. Only SIGKILL
   // can still do that, and nothing can catch it.
-  it.skipIf(process.platform === 'win32').each(POSIX_INTERRUPTS)('releases the lock when the tool is interrupted with POSIX %s', async (signal) => {
-    const dir = tempDir('write-lock-');
-    const holder = await startHolder(dir);
-    process.kill(holder.pid!, signal);
-    await waitFor(`the ${signal} handler to release the lock`, () => !fs.existsSync(lockFile(dir)), 3_000);
-    expect(fs.existsSync(lockFile(dir))).toBe(false);
-  });
+  it.skipIf(process.platform === 'win32').each(POSIX_INTERRUPTS)(
+    'releases the lock when the tool is interrupted with POSIX %s',
+    async (signal) => {
+      const dir = tempDir('write-lock-');
+      const holder = await startHolder(dir);
+      process.kill(holder.pid!, signal);
+      await waitFor(`the ${signal} handler to release the lock`, () => !fs.existsSync(lockFile(dir)), 3_000);
+      expect(fs.existsSync(lockFile(dir))).toBe(false);
+    },
+  );
 
-  it.each(FORCED_INTERRUPTS)('reclaims the lock after forced %s termination', async signal => {
-    const dir = tempDir('write-lock-'), holder = await startHolder(dir);
+  it.each(FORCED_INTERRUPTS)('reclaims the lock after forced %s termination', async (signal) => {
+    const dir = tempDir('write-lock-'),
+      holder = await startHolder(dir);
     const exited = once(holder, 'exit');
     expect(holder.kill(signal)).toBe(true);
-    await waitFor(`forced ${signal} exit (pid ${holder.pid}, killed=${holder.killed})`,
-      () => holder.exitCode !== null || holder.signalCode !== null, 3_000);
+    await waitFor(
+      `forced ${signal} exit (pid ${holder.pid}, killed=${holder.killed})`,
+      () => holder.exitCode !== null || holder.signalCode !== null,
+      3_000,
+    );
     await exited;
     // No handler ran: preserve the witness, then prove the next holder can reclaim the dead process's lock.
     expect(fs.existsSync(lockFile(dir))).toBe(true);
@@ -276,7 +302,9 @@ describe('the database write lock', () => {
         if (chunk.includes('READY')) spinning.add(index);
         else died = `a racer wrote to stderr:\n${chunk}`;
       });
-      racer.on('exit', (code) => { if (!said.length) died ??= `a racer exited with code ${code} before answering`; });
+      racer.on('exit', (code) => {
+        if (!said.length) died ??= `a racer exited with code ${code} before answering`;
+      });
     });
 
     const booted = (): boolean => {

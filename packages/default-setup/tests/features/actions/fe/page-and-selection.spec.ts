@@ -37,14 +37,16 @@ function start(nextOutcome?: () => Outcome<unknown> | undefined) {
     follow: (feature, view, args, updated) => {
       const sub: FollowSub = { feature, view, args, updated, stopped: false };
       follows.push(sub);
-      return { stop: () => { sub.stopped = true; } };
+      return {
+        stop: () => {
+          sub.stopped = true;
+        },
+      };
     },
   });
   const handle = sys.start('default-setup/actions', actionsState);
   const pushById = (actionId: string, action: ActionEntity | null) => {
-    const sub = [...follows].reverse().find(
-      (f) => f.view === 'byId' && (f.args as { id?: string } | undefined)?.id === actionId,
-    );
+    const sub = [...follows].reverse().find((f) => f.view === 'byId' && (f.args as { id?: string } | undefined)?.id === actionId);
     if (!sub) throw new Error(`No actions/byId follow registered for ${actionId}`);
     sub.updated({ ok: true, value: action });
   };
@@ -254,9 +256,10 @@ it('tracks import/export pending state and exposes declarative chrome for each v
 
     ctx.send({ type: 'ACTION.SELECT', actionId: id('Action-p1') });
     ctx.pushById('Action-p1', aAction('Action-p1', 'My Action'));
-    const detailCrumb = typeof actionsChrome.states?.detail?.breadcrumb === 'function'
-      ? actionsChrome.states.detail.breadcrumb(ctx.read())
-      : actionsChrome.states?.detail?.breadcrumb;
+    const detailCrumb =
+      typeof actionsChrome.states?.detail?.breadcrumb === 'function'
+        ? actionsChrome.states.detail.breadcrumb(ctx.read())
+        : actionsChrome.states?.detail?.breadcrumb;
     expect(detailCrumb).toEqual({ label: 'My Action', target: 'detail' });
 
     ctx.send({ type: 'TRAIL_CLICK', target: 'list' });

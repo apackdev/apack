@@ -5,7 +5,13 @@ import module, { syncBuiltinESMExports, type ResolveHookContext } from 'node:mod
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isInternalThread } from 'node:worker_threads';
 import { openCapturedDirectory } from './compiler-directories.ts';
-import { capturedDescriptor, descriptorStats, releaseDescriptor, instrumentFileHandle, rememberDescriptor } from './compiler-descriptors.ts';
+import {
+  capturedDescriptor,
+  descriptorStats,
+  releaseDescriptor,
+  instrumentFileHandle,
+  rememberDescriptor,
+} from './compiler-descriptors.ts';
 import { compilerMetadataOperations, type CompilerMetadataKind } from './compiler-metadata.ts';
 import type { CompilerDirectoryCursor } from './compiler-directories.ts';
 import type { CompilerDirectoryResult } from './compiler-file-view.ts';
@@ -42,13 +48,14 @@ interface CompilerReadState {
 // The native bootstrap and ESM compiler bundle must share interception, including cached preload APIs.
 const READS = Symbol.for('apack.compiler.file-reads');
 const state: CompilerReadState = Reflect.get(globalThis, READS) ?? {
-  scopes: new AsyncLocalStorage<CompilerFileReadScope | null>(), installed: false,
+  scopes: new AsyncLocalStorage<CompilerFileReadScope | null>(),
+  installed: false,
 };
 if (!Reflect.has(globalThis, READS)) Object.defineProperty(globalThis, READS, { value: state });
 const scopes = state.scopes;
 const currentScope = () => {
   const scope = scopes.getStore();
-  return scope === undefined ? state.startup : scope ?? undefined;
+  return scope === undefined ? state.startup : (scope ?? undefined);
 };
 
 function readScope(file: fs.PathOrFileDescriptor) {
@@ -89,21 +96,37 @@ function readOnly(flags: unknown): boolean {
   return typeof flags === 'number' && (flags & mutating) === 0;
 }
 
-function callbackRead<T extends (...args: never[]) => unknown>(operation: T,
-  file: fs.PathOrFileDescriptor, args: unknown[], capture = true, opened?: (fd: number) => void): unknown {
+function callbackRead<T extends (...args: never[]) => unknown>(
+  operation: T,
+  file: fs.PathOrFileDescriptor,
+  args: unknown[],
+  capture = true,
+  opened?: (fd: number) => void,
+): unknown {
   const callback = args.pop();
   if (typeof callback !== 'function') return Reflect.apply(operation, fs, [file, ...args, callback]);
   let captured: fs.PathOrFileDescriptor;
-  try { captured = capture ? readPath(file) : file; }
-  catch (error) { queueMicrotask(() => callback(sourceError(error))); return; }
-  return Reflect.apply(operation, fs, [captured, ...args,
+  try {
+    captured = capture ? readPath(file) : file;
+  } catch (error) {
+    queueMicrotask(() => callback(sourceError(error)));
+    return;
+  }
+  return Reflect.apply(operation, fs, [
+    captured,
+    ...args,
     (error: unknown, data: unknown) => {
       if (!error && opened) {
-        try { opened(data as number); }
-        catch (error) { callback(sourceError(error)); return; }
+        try {
+          opened(data as number);
+        } catch (error) {
+          callback(sourceError(error));
+          return;
+        }
       }
       callback(error ? sourceError(error) : null, data);
-    }]);
+    },
+  ]);
 }
 
 function metadataRead(kind: CompilerMetadataKind, file: fs.PathLike, args: readonly unknown[]) {
@@ -115,8 +138,11 @@ function metadataRead(kind: CompilerMetadataKind, file: fs.PathLike, args: reado
 
 function metadataSync(kind: CompilerMetadataKind) {
   return (file: fs.PathLike, ...args: unknown[]) => {
-    try { return metadataRead(kind, file, args); }
-    catch (error) { throw sourceError(error); }
+    try {
+      return metadataRead(kind, file, args);
+    } catch (error) {
+      throw sourceError(error);
+    }
   };
 }
 
@@ -129,14 +155,20 @@ function metadataCallback(kind: CompilerMetadataKind) {
     try {
       const value = metadataRead(kind, file, args);
       queueMicrotask(() => callback(null, value));
-    } catch (error) { queueMicrotask(() => callback(sourceError(error))); }
+    } catch (error) {
+      queueMicrotask(() => callback(sourceError(error)));
+    }
   };
 }
 
 function descriptorInput(file: fs.PathLike, flags: unknown) {
   const input = readOnly(flags) ? readScope(file) : undefined;
-  return input && { readStats: (args: readonly unknown[]) =>
-    withoutCompilerFileReads(() => input.scope.compilation.readMetadata('stat', input.absolute, args)) };
+  return (
+    input && {
+      readStats: (args: readonly unknown[]) =>
+        withoutCompilerFileReads(() => input.scope.compilation.readMetadata('stat', input.absolute, args)),
+    }
+  );
 }
 
 function capturedDirectory(file: fs.PathLike, options: unknown) {
@@ -144,7 +176,9 @@ function capturedDirectory(file: fs.PathLike, options: unknown) {
   if (!input) return;
   return withoutCompilerFileReads(() => {
     const cursor = input.scope.compilation.openDirectory(input.absolute, options);
-    return openCapturedDirectory(input.scope.compilation.readDataPath(input.absolute), input.absolute, file, options, index => withoutCompilerFileReads(() => cursor.read(index)));
+    return openCapturedDirectory(input.scope.compilation.readDataPath(input.absolute), input.absolute, file, options, (index) =>
+      withoutCompilerFileReads(() => cursor.read(index)),
+    );
   });
 }
 
@@ -156,36 +190,52 @@ function install() {
   process.dlopen = (module, filename, ...flags) => {
     const scope = currentScope();
     try {
-      const target = withoutCompilerFileReads(() => scope?.compilation.nativeModule?.(filename)
-        ?? state.nativeModule?.(filename) ?? filename);
+      const target = withoutCompilerFileReads(
+        () => scope?.compilation.nativeModule?.(filename) ?? state.nativeModule?.(filename) ?? filename,
+      );
       return Reflect.apply(dlopen, process, [module, target, ...flags]);
-    } catch (error) { throw sourceError(error); }
+    } catch (error) {
+      throw sourceError(error);
+    }
   };
-  const readSync = fs.readFileSync, read = fs.readFile, readPromise = fs.promises.readFile;
+  const readSync = fs.readFileSync,
+    read = fs.readFile,
+    readPromise = fs.promises.readFile;
   fs.readFileSync = ((file: fs.PathOrFileDescriptor, ...args: unknown[]) => {
-    try { return Reflect.apply(readSync, fs, [readPath(file), ...args]); }
-    catch (error) { throw sourceError(error); }
+    try {
+      return Reflect.apply(readSync, fs, [readPath(file), ...args]);
+    } catch (error) {
+      throw sourceError(error);
+    }
   }) as typeof fs.readFileSync;
   fs.readFile = ((file: fs.PathOrFileDescriptor, ...args: unknown[]) => callbackRead(read, file, args)) as typeof fs.readFile;
   fs.promises.readFile = (async (file: fs.PathLike | fs.promises.FileHandle, ...args: unknown[]) => {
     // A FileHandle already owns its descriptor; its lifetime belongs to the opening operation.
-    if (typeof file === 'object' && !(file instanceof URL) && !Buffer.isBuffer(file)) return Reflect.apply(readPromise, fs.promises, [file, ...args]);
-    try { return await Reflect.apply(readPromise, fs.promises, [readPath(file), ...args]); }
-    catch (error) { throw sourceError(error); }
+    if (typeof file === 'object' && !(file instanceof URL) && !Buffer.isBuffer(file))
+      return Reflect.apply(readPromise, fs.promises, [file, ...args]);
+    try {
+      return await Reflect.apply(readPromise, fs.promises, [readPath(file), ...args]);
+    } catch (error) {
+      throw sourceError(error);
+    }
   }) as typeof fs.promises.readFile;
-  const openSync = fs.openSync, open = fs.open, openPromise = fs.promises.open;
+  const openSync = fs.openSync,
+    open = fs.open,
+    openPromise = fs.promises.open;
   fs.openSync = ((file: fs.PathLike, flags: fs.OpenMode, ...args: unknown[]) => {
     try {
       const owner = descriptorInput(file, flags);
       const fd = Reflect.apply(openSync, fs, [readOnly(flags) ? readPath(file) : file, flags, ...args]);
       rememberDescriptor(fd, owner);
       return fd;
-    } catch (error) { throw sourceError(error); }
+    } catch (error) {
+      throw sourceError(error);
+    }
   }) as typeof fs.openSync;
   fs.open = ((file: fs.PathLike, ...args: unknown[]) => {
     const flags = typeof args[0] === 'function' ? undefined : args[0];
     const owner = descriptorInput(file, flags);
-    return callbackRead(open, file, args, readOnly(flags), fd => rememberDescriptor(fd, owner));
+    return callbackRead(open, file, args, readOnly(flags), (fd) => rememberDescriptor(fd, owner));
   }) as typeof fs.open;
   fs.promises.open = (async (file, flags, ...args) => {
     try {
@@ -193,41 +243,71 @@ function install() {
       const handle = await Reflect.apply(openPromise, fs.promises, [readOnly(flags) ? readPath(file) : file, flags, ...args]);
       rememberDescriptor(handle.fd, owner);
       return owner ? instrumentFileHandle(handle) : handle;
-    } catch (error) { throw sourceError(error); }
+    } catch (error) {
+      throw sourceError(error);
+    }
   }) as typeof fs.promises.open;
-  const fstatSync = fs.fstatSync, fstat = fs.fstat, closeSync = fs.closeSync, close = fs.close;
+  const fstatSync = fs.fstatSync,
+    fstat = fs.fstat,
+    closeSync = fs.closeSync,
+    close = fs.close;
   fs.fstatSync = ((fd: number, ...args: unknown[]) => {
     const captured = capturedDescriptor(fd);
-    try { return descriptorStats(fd, Reflect.apply(fstatSync, fs, [fd, ...args]), args, captured); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code === 'EBADF') releaseDescriptor(fd, captured); throw sourceError(error); }
+    try {
+      return descriptorStats(fd, Reflect.apply(fstatSync, fs, [fd, ...args]), args, captured);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EBADF') releaseDescriptor(fd, captured);
+      throw sourceError(error);
+    }
   }) as typeof fs.fstatSync;
   fs.fstat = ((fd: number, ...args: unknown[]) => {
-    const callback = args.pop(), captured = capturedDescriptor(fd);
+    const callback = args.pop(),
+      captured = capturedDescriptor(fd);
     if (typeof callback !== 'function') return Reflect.apply(fstat, fs, [fd, ...args, callback]);
-    return Reflect.apply(fstat, fs, [fd, ...args, (error: NodeJS.ErrnoException | null, actual: fs.Stats | fs.BigIntStats) => {
-      if (error) {
-        if (error.code === 'EBADF') releaseDescriptor(fd, captured);
-        callback(sourceError(error));
-      } else {
-        let value: unknown;
-        try { value = descriptorStats(fd, actual, args, captured); }
-        catch (error) { callback(sourceError(error)); return; }
-        callback(null, value);
-      }
-    }]);
+    return Reflect.apply(fstat, fs, [
+      fd,
+      ...args,
+      (error: NodeJS.ErrnoException | null, actual: fs.Stats | fs.BigIntStats) => {
+        if (error) {
+          if (error.code === 'EBADF') releaseDescriptor(fd, captured);
+          callback(sourceError(error));
+        } else {
+          let value: unknown;
+          try {
+            value = descriptorStats(fd, actual, args, captured);
+          } catch (error) {
+            callback(sourceError(error));
+            return;
+          }
+          callback(null, value);
+        }
+      },
+    ]);
   }) as typeof fs.fstat;
-  fs.closeSync = (fd => { const captured = capturedDescriptor(fd); closeSync(fd); releaseDescriptor(fd, captured); }) as typeof fs.closeSync;
+  fs.closeSync = ((fd) => {
+    const captured = capturedDescriptor(fd);
+    closeSync(fd);
+    releaseDescriptor(fd, captured);
+  }) as typeof fs.closeSync;
   fs.close = ((fd: number, callback: (error: NodeJS.ErrnoException | null) => void) => {
     const captured = capturedDescriptor(fd);
     if (typeof callback !== 'function') return close(fd, callback);
-    return close(fd, error => { if (!error || error.code === 'EBADF') releaseDescriptor(fd, captured); callback(error); });
+    return close(fd, (error) => {
+      if (!error || error.code === 'EBADF') releaseDescriptor(fd, captured);
+      callback(error);
+    });
   }) as typeof fs.close;
-  const readdirSync = fs.readdirSync, readdir = fs.readdir, readdirPromise = fs.promises.readdir;
+  const readdirSync = fs.readdirSync,
+    readdir = fs.readdir,
+    readdirPromise = fs.promises.readdir;
   fs.readdirSync = ((file: fs.PathLike, options: unknown) => {
     const input = readScope(file);
     if (!input) return Reflect.apply(readdirSync, fs, [file, options]);
-    try { return withoutCompilerFileReads(() => input.scope.compilation.readDirectory(input.absolute, options)); }
-    catch (error) { throw sourceError(error); }
+    try {
+      return withoutCompilerFileReads(() => input.scope.compilation.readDirectory(input.absolute, options));
+    } catch (error) {
+      throw sourceError(error);
+    }
   }) as typeof fs.readdirSync;
   fs.readdir = ((file: fs.PathLike, ...args: unknown[]) => {
     const callback = args.pop();
@@ -236,18 +316,28 @@ function install() {
     try {
       const result = withoutCompilerFileReads(() => input.scope.compilation.readDirectory(input.absolute, args[0]));
       queueMicrotask(() => callback(null, result));
-    } catch (error) { queueMicrotask(() => callback(sourceError(error))); }
+    } catch (error) {
+      queueMicrotask(() => callback(sourceError(error)));
+    }
   }) as typeof fs.readdir;
   fs.promises.readdir = (async (file, options) => {
     const input = readScope(file);
     if (!input) return Reflect.apply(readdirPromise, fs.promises, [file, options]);
-    try { return withoutCompilerFileReads(() => input.scope.compilation.readDirectory(input.absolute, options)); }
-    catch (error) { throw sourceError(error); }
+    try {
+      return withoutCompilerFileReads(() => input.scope.compilation.readDirectory(input.absolute, options));
+    } catch (error) {
+      throw sourceError(error);
+    }
   }) as typeof fs.promises.readdir;
-  const opendirSync = fs.opendirSync, opendir = fs.opendir, opendirPromise = fs.promises.opendir;
+  const opendirSync = fs.opendirSync,
+    opendir = fs.opendir,
+    opendirPromise = fs.promises.opendir;
   fs.opendirSync = ((file: fs.PathLike, options: unknown) => {
-    try { return capturedDirectory(file, options) ?? Reflect.apply(opendirSync, fs, [file, options]); }
-    catch (error) { throw sourceError(error); }
+    try {
+      return capturedDirectory(file, options) ?? Reflect.apply(opendirSync, fs, [file, options]);
+    } catch (error) {
+      throw sourceError(error);
+    }
   }) as typeof fs.opendirSync;
   fs.opendir = ((file: fs.PathLike, ...args: unknown[]) => {
     const callback = args.pop();
@@ -256,11 +346,16 @@ function install() {
       const directory = capturedDirectory(file, args[0]);
       if (!directory) return Reflect.apply(opendir, fs, [file, ...args, callback]);
       queueMicrotask(() => callback(null, directory));
-    } catch (error) { queueMicrotask(() => callback(sourceError(error))); }
+    } catch (error) {
+      queueMicrotask(() => callback(sourceError(error)));
+    }
   }) as typeof fs.opendir;
   fs.promises.opendir = (async (file, options) => {
-    try { return capturedDirectory(file, options) ?? await Reflect.apply(opendirPromise, fs.promises, [file, options]); }
-    catch (error) { throw sourceError(error); }
+    try {
+      return capturedDirectory(file, options) ?? (await Reflect.apply(opendirPromise, fs.promises, [file, options]));
+    } catch (error) {
+      throw sourceError(error);
+    }
   }) as typeof fs.promises.opendir;
   const builtins = fs as unknown as Record<string, unknown>;
   const promises = fs.promises as unknown as Record<string, unknown>;
@@ -269,16 +364,20 @@ function install() {
     builtins[kind] = metadataCallback(kind);
     promises[kind] = async (file: fs.PathLike, ...args: unknown[]) => {
       if (!currentScope()) return Reflect.apply(compilerMetadataOperations[kind].promise!, fs.promises, [file, ...args]);
-      try { return metadataRead(kind, file, args); }
-      catch (error) { throw sourceError(error); }
+      try {
+        return metadataRead(kind, file, args);
+      } catch (error) {
+        throw sourceError(error);
+      }
     };
   }
   fs.realpathSync.native = metadataSync('realpathNative') as typeof fs.realpathSync.native;
   fs.realpath.native = metadataCallback('realpathNative') as typeof fs.realpath.native;
   const exists = compilerMetadataOperations.exists.sync;
   fs.existsSync = ((file: fs.PathLike) => {
-    try { return metadataRead('exists', file, []); }
-    catch (error) {
+    try {
+      return metadataRead('exists', file, []);
+    } catch (error) {
       if (error instanceof TypeError) return Reflect.apply(exists, fs, [file]);
       throw sourceError(error);
     }
@@ -294,18 +393,18 @@ function install() {
   }
   fs.exists = capturedExists;
   const createRequire = module.createRequire;
-  module.createRequire = (filename => {
+  module.createRequire = ((filename) => {
     const scope = currentScope();
     if (!scope) return createRequire(filename);
-    const url = filename instanceof URL ? filename : typeof filename === 'string' && filename.startsWith('file:') ? new URL(filename) : undefined;
+    const url =
+      filename instanceof URL ? filename : typeof filename === 'string' && filename.startsWith('file:') ? new URL(filename) : undefined;
     if (url ? url.protocol !== 'file:' : typeof filename !== 'string' || !path.isAbsolute(filename)) return createRequire(filename);
-    const file = url ? fileURLToPath(url) : filename as string;
+    const file = url ? fileURLToPath(url) : (filename as string);
     return withoutCompilerFileReads(() => {
       // Existing owned module/compiler paths already have their correct native resolution context.
       if (scope.compilation.sourcePath(file) !== file) return createRequire(filename);
       // Match Node's directory-parent convention without admitting the directory above it.
-      const parent = file.endsWith('/') || (process.platform === 'win32' && file.endsWith('\\'))
-        ? path.join(file, 'noop.js') : file;
+      const parent = file.endsWith('/') || (process.platform === 'win32' && file.endsWith('\\')) ? path.join(file, 'noop.js') : file;
       return createRequire(scope.compilation.requireParent(parent));
     });
   }) as typeof module.createRequire;
@@ -332,27 +431,38 @@ export function beginCompilerStartupReads(scope: CompilerFileReadScope): () => v
   const observeResolution = (specifier: string, context: ResolveHookContext) => {
     const current = currentScope();
     if (current && current === state.startup && !Array.from(context.conditions).includes('require')) {
-      withoutCompilerFileReads(() => observeCompilerModuleResolution(current.compilation, specifier, {
-        parentURL: context.parentURL ?? preloadParent, conditions: context.conditions,
-      }));
+      withoutCompilerFileReads(() =>
+        observeCompilerModuleResolution(current.compilation, specifier, {
+          parentURL: context.parentURL ?? preloadParent,
+          conditions: context.conditions,
+        }),
+      );
     }
   };
   state.observeResolution = observeResolution;
   // Async loader hooks omit createRequire; this native CJS lookup also supplies resolve({ paths }).
   const commonjs = module as typeof module & {
-    _findPath: (...args: unknown[]) => unknown; _resolveFilename: (...args: unknown[]) => unknown;
+    _findPath: (...args: unknown[]) => unknown;
+    _resolveFilename: (...args: unknown[]) => unknown;
   };
   const findPath = commonjs._findPath;
   const findObserved = new Proxy(findPath, {
     apply(target, receiver, args) {
       const [specifier, lookupPaths] = args;
       const current = currentScope();
-      if (current && current === state.startup && typeof specifier === 'string'
-        && (lookupPaths == null || (Array.isArray(lookupPaths) && lookupPaths.every(file => typeof file === 'string')))) {
-        withoutCompilerFileReads(() => observeCompilerModuleResolution(current.compilation, specifier, {
-          parentURL: preloadParent, conditions: ['require'],
-          lookupPaths: path.isAbsolute(specifier) ? [process.cwd()] : lookupPaths ?? [],
-        }));
+      if (
+        current
+        && current === state.startup
+        && typeof specifier === 'string'
+        && (lookupPaths == null || (Array.isArray(lookupPaths) && lookupPaths.every((file) => typeof file === 'string')))
+      ) {
+        withoutCompilerFileReads(() =>
+          observeCompilerModuleResolution(current.compilation, specifier, {
+            parentURL: preloadParent,
+            conditions: ['require'],
+            lookupPaths: path.isAbsolute(specifier) ? [process.cwd()] : (lookupPaths ?? []),
+          }),
+        );
       }
       return Reflect.apply(target, receiver, args);
     },
@@ -364,10 +474,12 @@ export function beginCompilerStartupReads(scope: CompilerFileReadScope): () => v
       const [specifier, parent] = args as [unknown, { filename?: unknown } | undefined];
       const current = currentScope();
       if (current && current === state.startup && typeof specifier === 'string') {
-        withoutCompilerFileReads(() => observeCompilerModuleResolution(current.compilation, specifier, {
-          parentURL: typeof parent?.filename === 'string' ? pathToFileURL(parent.filename).href : preloadParent,
-          conditions: ['require'],
-        }));
+        withoutCompilerFileReads(() =>
+          observeCompilerModuleResolution(current.compilation, specifier, {
+            parentURL: typeof parent?.filename === 'string' ? pathToFileURL(parent.filename).href : preloadParent,
+            conditions: ['require'],
+          }),
+        );
       }
       return Reflect.apply(target, receiver, args);
     },
@@ -377,17 +489,22 @@ export function beginCompilerStartupReads(scope: CompilerFileReadScope): () => v
   // Node reads package declarations internally, bypassing the public fs adapters.
   // Observe lookup candidates, including missing nearer packages, without replacing resolution.
   // Node's asynchronous loader worker has no synchronous resolve implementation.
-  const hooks = !isInternalThread ? module.registerHooks({
-    resolve(specifier, context, next) {
-      observeResolution(specifier, context);
-      return next(specifier, context);
-    },
-  }) : undefined;
+  const hooks = !isInternalThread
+    ? module.registerHooks({
+        resolve(specifier, context, next) {
+          observeResolution(specifier, context);
+          return next(specifier, context);
+        },
+      })
+    : undefined;
   const register = module.register;
   const loader = scope.asyncLoader;
   let observingLoader = !!loader && [...process.execArgv, ...parseNodeOptions(process.env.NODE_OPTIONS)].includes(loader);
   const registerObserved: typeof register = (...args) => {
-    if (state.startup === scope && loader && !observingLoader) { register(loader); observingLoader = true; }
+    if (state.startup === scope && loader && !observingLoader) {
+      register(loader);
+      observingLoader = true;
+    }
     return Reflect.apply(register, module, args);
   };
   if (loader && !isInternalThread) {
@@ -402,7 +519,10 @@ export function beginCompilerStartupReads(scope: CompilerFileReadScope): () => v
       if (commonjs._findPath === findObserved) commonjs._findPath = findPath;
       if (commonjs._resolveFilename === resolveObserved) commonjs._resolveFilename = resolveFilename;
       hooks?.deregister();
-      if (module.register === registerObserved) { module.register = register; syncBuiltinESMExports(); }
+      if (module.register === registerObserved) {
+        module.register = register;
+        syncBuiltinESMExports();
+      }
     }
   };
 }
@@ -412,5 +532,7 @@ export function beginCompilerNativeModules(admit: (file: string) => string): () 
   if (state.nativeModule) throw new Error('Compiler native modules already have an owner');
   install();
   state.nativeModule = admit;
-  return () => { if (state.nativeModule === admit) state.nativeModule = undefined; };
+  return () => {
+    if (state.nativeModule === admit) state.nativeModule = undefined;
+  };
 }

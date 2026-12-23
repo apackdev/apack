@@ -25,7 +25,10 @@ const EARS_FILES = {
 
 const sdkFiles = (ears: string) => ({
   'package.json': JSON.stringify({
-    name: '@apackdev/sdk', version: '0.1.0', exports: { './ears': { types: './ears.d.ts' } }, dependencies: { '@elmdb/ears': '0.0.0' },
+    name: '@apackdev/sdk',
+    version: '0.1.0',
+    exports: { './ears': { types: './ears.d.ts' } },
+    dependencies: { '@elmdb/ears': '0.0.0' },
   }),
   'ears.d.ts': `${ears}\nexport declare function boundThing(): void;\n`,
 });
@@ -35,7 +38,8 @@ const PACK_FILES = {
   'tsconfig.json': JSON.stringify({ compilerOptions: { target: 'es2022', module: 'esnext', moduleResolution: 'bundler', strict: true } }),
   // The return type is inferred: the pack's source names no EARS type, and nothing but the SDK
   'src/thing.ts': "import { openThing } from '@apackdev/sdk/ears';\nexport const thingService = { open: () => openThing() };\n",
-  'src/__generated__/pack-types.ts': "import type { thingService } from '../thing.ts';\nexport type Services = { thing: typeof thingService };\n",
+  'src/__generated__/pack-types.ts':
+    "import type { thingService } from '../thing.ts';\nexport type Services = { thing: typeof thingService };\n",
 };
 
 function write(dir: string, files: Record<string, string>): void {
@@ -51,7 +55,10 @@ async function facade(name: string, layout: 'hoisted' | 'nested', ears = "export
   write(dir, PACK_FILES);
   const sdk = path.join(dir, 'node_modules', '@apackdev', 'sdk');
   write(sdk, sdkFiles(ears));
-  write(layout === 'hoisted' ? path.join(dir, 'node_modules', '@elmdb', 'ears') : path.join(sdk, 'node_modules', '@elmdb', 'ears'), EARS_FILES);
+  write(
+    layout === 'hoisted' ? path.join(dir, 'node_modules', '@elmdb', 'ears') : path.join(sdk, 'node_modules', '@elmdb', 'ears'),
+    EARS_FILES,
+  );
   const outFile = path.join(dir, 'dist', 'types', 'pack-types.d.ts');
   const bundled = await bundlePackTypes(dir, outFile);
   return { bundled, problems: bundled.success ? facadeProblems(dir, outFile) : [] };
@@ -79,8 +86,10 @@ describe('a facade whose type comes from EARS', () => {
   // Written as the entry, the facade would name a type the entry doesn't export: refused, naming the entry
   it("refuses the rewrite when the SDK's entry re-exports EARS by name", async () => {
     const { bundled } = await facade('named', 'hoisted', "export { openThing } from '@elmdb/ears';");
-    expect(bundled).toEqual({ success: false, error: expect.stringContaining(
-      "names @elmdb/ears, which a pack's facade writes as @apackdev/sdk/ears, but @apackdev/sdk/ears (") });
+    expect(bundled).toEqual({
+      success: false,
+      error: expect.stringContaining("names @elmdb/ears, which a pack's facade writes as @apackdev/sdk/ears, but @apackdev/sdk/ears ("),
+    });
     expect(bundled.success === false && bundled.error).toContain("doesn't say export * from '@elmdb/ears'");
   });
 

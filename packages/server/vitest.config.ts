@@ -20,9 +20,13 @@ export default defineConfig({
   /* Vitest‑specific options -------------------------------------------- */
   test: {
     // A worker exits when its vitest does, rather than running on orphaned
-    setupFiles: ['../apack-testing/src/vitest-exit-with-parent.ts', '../apack-testing/src/vitest-progress-guard.ts', '../apack-testing/src/vitest-git-config.ts'],
-    globals: true,                   // use `describe/it/expect` without imports
-    environment: 'node',             // happy in pure Node (no jsdom needed here)
+    setupFiles: [
+      '../apack-testing/src/vitest-exit-with-parent.ts',
+      '../apack-testing/src/vitest-progress-guard.ts',
+      '../apack-testing/src/vitest-git-config.ts',
+    ],
+    globals: true, // use `describe/it/expect` without imports
+    environment: 'node', // happy in pure Node (no jsdom needed here)
     // Specs live where the source they cover does (`CLAUDE.md`, Tests), so one pattern covers every one of
     // them. `runtime/` boots the composed app over a temp data dir and costs 100-1120ms a file, the rest are
     // in-process at 4-22ms; all of it is this one suite, and it needs no app (the in-memory runtime is what

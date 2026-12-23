@@ -11,7 +11,24 @@ import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseCLI } from 'vitest/node';
 import { declaredPaths, diffableStamp } from '@apackdev/host/build/packages-built';
-import { DIAGNOSTIC_RUN_ENV, CHAIN_CORES_ENV, holdPoolLock, poolWorkers, poolWorkerLimit, POOLS, livePoolStamps, poolLockFor, measureCommandFor, poolStampFor, poolUnitFor, projectsThatDidNotRun, recordRun, recordsVerdict, whyItRuns, type Pool } from '../../../scripts/lib/unit-pool.ts';
+import {
+  DIAGNOSTIC_RUN_ENV,
+  CHAIN_CORES_ENV,
+  holdPoolLock,
+  poolWorkers,
+  poolWorkerLimit,
+  POOLS,
+  livePoolStamps,
+  poolLockFor,
+  measureCommandFor,
+  poolStampFor,
+  poolUnitFor,
+  projectsThatDidNotRun,
+  recordRun,
+  recordsVerdict,
+  whyItRuns,
+  type Pool,
+} from '../../../scripts/lib/unit-pool.ts';
 import type { ReportedRun } from '../../../scripts/lib/spec-durations-reporter.ts';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { unitFor } from '../../../scripts/lib/chain-stamps.ts';
@@ -52,7 +69,7 @@ describe('the chain budget bounds actual Vitest pools', () => {
     for (const pool of pools) expect(poolWorkers(pool, { [CHAIN_CORES_ENV]: '1000' })).toBe(poolWorkerLimit(pool));
   });
 
-  it.each(['0', '-1', '1.5', 'NaN', '9007199254740992'])('refuses invalid budget handoff %s', value => {
+  it.each(['0', '-1', '1.5', 'NaN', '9007199254740992'])('refuses invalid budget handoff %s', (value) => {
     expect(() => poolWorkers('integration', { [CHAIN_CORES_ENV]: value })).toThrow(CHAIN_CORES_ENV);
   });
 
@@ -60,7 +77,7 @@ describe('the chain budget bounds actual Vitest pools', () => {
     for (const pool of pools) {
       const workers = poolWorkers(pool, { [CHAIN_CORES_ENV]: '1' });
       for (const run of POOLS[pool].run(POOLS[pool].suites(), workers)) {
-        const args = run.args.filter(arg => arg.startsWith('--maxWorkers'));
+        const args = run.args.filter((arg) => arg.startsWith('--maxWorkers'));
         const { options } = parseCLI(['vitest', 'run', ...args]);
         expect(Number(options.maxWorkers), pool).toBe(1);
       }
@@ -69,16 +86,14 @@ describe('the chain budget bounds actual Vitest pools', () => {
 
   it('keys both cache layers by the worker configuration that actually ran', () => {
     for (const pool of pools) {
-      const step = CHAIN_STEPS.find(step => step.name === poolStepName(pool))!;
+      const step = CHAIN_STEPS.find((step) => step.name === poolStepName(pool))!;
       const suite = POOLS[pool].suites()[0]!;
-      expect(unitFor(step, 2).command === unitFor(step, 10).command, pool)
-        .toBe(poolWorkerLimit(pool, 2) === poolWorkerLimit(pool, 10));
+      expect(unitFor(step, 2).command === unitFor(step, 10).command, pool).toBe(poolWorkerLimit(pool, 2) === poolWorkerLimit(pool, 10));
       expect(unitFor(step, 1000).command, pool).toBe(unitFor(step).command);
-      expect(poolUnitFor(suite, pool, 'chain', 1).command, pool)
-        .not.toBe(poolUnitFor(suite, pool, 'chain', 5).command);
+      expect(poolUnitFor(suite, pool, 'chain', 1).command, pool).not.toBe(poolUnitFor(suite, pool, 'chain', 5).command);
       expect(measureCommandFor(step.name, 1), pool).toContain('--maxWorkers=1');
     }
-    const build = CHAIN_STEPS.find(step => step.name === 'build:runtime')!;
+    const build = CHAIN_STEPS.find((step) => step.name === 'build:runtime')!;
     expect(unitFor(build, 2).command).toBe(unitFor(build, 10).command);
   });
 });
@@ -86,7 +101,7 @@ describe('the chain budget bounds actual Vitest pools', () => {
 describe('a pass under the chain and a pass alone are different records', () => {
   const suite = UNIT_SUITES.find((one) => one.kind === 'host')!;
 
-  it('reads the chain\'s own signal, and calls everything else alone', () => {
+  it("reads the chain's own signal, and calls everything else alone", () => {
     expect(provenanceOf({ [CHAIN_RUN_ENV]: '1' })).toBe('chain');
     expect(provenanceOf({})).toBe('alone');
     // Only the exact signal, as `recordsVerdict` treats its own: a stray value is not the chain
@@ -122,8 +137,7 @@ describe('a pass under the chain and a pass alone are different records', () => 
   it('spares both from a prune', () => {
     const live = livePoolStamps();
     for (const provenance of PROVENANCES) {
-      expect(live, `${provenance} records would be pruned on every run`)
-        .toContain(path.basename(poolStampFor(suite, 'fast', provenance)));
+      expect(live, `${provenance} records would be pruned on every run`).toContain(path.basename(poolStampFor(suite, 'fast', provenance)));
     }
     expect(live.size, 'one record per suite, half and provenance').toBe(
       (Object.keys(POOLS) as Pool[]).reduce((sum, name) => sum + POOLS[name].suites().length, 0) * PROVENANCES.length,
@@ -155,7 +169,10 @@ describe('a unit suite is never run without the durations reporter', () => {
       const runs = POOLS[pool].run(POOLS[pool].suites());
       expect(runs.length, `${pool} builds no run`).toBeGreaterThan(0);
       for (const { args } of runs) {
-        expect(args.some((arg) => arg.includes(REPORTER)), `${pool}: ${args.join(' ')}`).toBe(true);
+        expect(
+          args.some((arg) => arg.includes(REPORTER)),
+          `${pool}: ${args.join(' ')}`,
+        ).toBe(true);
         // Naming any reporter replaces the human output, so the default has to be asked for back
         expect(args, `${pool} would lose vitest's own output`).toContain('--reporter=default');
       }
@@ -171,18 +188,20 @@ describe('a unit suite is never run without the durations reporter', () => {
    * different question (which specs cover a change) and carry their own counting reporter.
    */
   const LAUNCHES_VITEST_BY_DESIGN: Record<string, string> = {
-    'lib/spec-plan.ts': 'the runs `npm run spec` builds — a different question from a pool, and they carry '
-      + "spec-count-reporter.ts, whose count is what tells a covered run from one that did nothing",
+    'lib/spec-plan.ts':
+      'the runs `npm run spec` builds — a different question from a pool, and they carry '
+      + 'spec-count-reporter.ts, whose count is what tells a covered run from one that did nothing',
     'lib/unit-pool.ts': 'the pools themselves, whose args the case above checks',
   };
 
   const launchers = (): string[] => {
     const root = path.join(REPO_ROOT, 'scripts');
-    const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) return walk(full);
-      return entry.name.endsWith('.ts') ? [full] : [];
-    });
+    const walk = (dir: string): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) return walk(full);
+        return entry.name.endsWith('.ts') ? [full] : [];
+      });
     // `'vitest'` as an argument, which is how a spawn names the binary — not the word in a comment or a
     // path like `vitest.config.ts`, which every chain step declares
     return walk(root)
@@ -192,21 +211,25 @@ describe('a unit suite is never run without the durations reporter', () => {
   };
 
   it('finds the launchers, so this is not vacuous', () => {
-    expect(launchers().length, 'no script names vitest as a spawn, so the rule below sees nothing')
-      .toBeGreaterThan(0);
+    expect(launchers().length, 'no script names vitest as a spawn, so the rule below sees nothing').toBeGreaterThan(0);
   });
 
   it('leaves no script launching one outside the pools', () => {
     const stray = launchers().filter((file) => !(file in LAUNCHES_VITEST_BY_DESIGN));
-    expect(stray, 'run the suites through scripts/test-unit-pool.ts, or add a reason here: a launcher of '
-      + 'its own gets no durations reporter, so it checks no @slow: marker and records nothing').toEqual([]);
+    expect(
+      stray,
+      'run the suites through scripts/test-unit-pool.ts, or add a reason here: a launcher of '
+        + 'its own gets no durations reporter, so it checks no @slow: marker and records nothing',
+    ).toEqual([]);
   });
 
   // A list of exceptions is honest only while each entry is still one
   it('lists no exception that has stopped launching one', () => {
     const live = new Set(launchers());
-    expect(Object.keys(LAUNCHES_VITEST_BY_DESIGN).filter((file) => !live.has(file)),
-      'drop these from LAUNCHES_VITEST_BY_DESIGN').toEqual([]);
+    expect(
+      Object.keys(LAUNCHES_VITEST_BY_DESIGN).filter((file) => !live.has(file)),
+      'drop these from LAUNCHES_VITEST_BY_DESIGN',
+    ).toEqual([]);
   });
 });
 
@@ -268,7 +291,7 @@ describe('measureCommandFor', () => {
   });
 
   // Derived rather than copied: it runs whatever the pool runs, so a change to a pool's command carries
-  it("runs what the pool runs, down to the executable", () => {
+  it('runs what the pool runs, down to the executable', () => {
     for (const pool of pools()) {
       const [first] = POOLS[pool].run(POOLS[pool].suites());
       expect(first, `${pool} builds no run`).toBeDefined();
@@ -289,7 +312,7 @@ describe('measureCommandFor', () => {
     }
   });
 
-  it("gives every other step its npm script, since nothing else caches inside itself", () => {
+  it('gives every other step its npm script, since nothing else caches inside itself', () => {
     const poolSteps = new Set(pools().map(poolStepName));
     const others = CHAIN_STEPS.filter((step) => !poolSteps.has(step.name));
     expect(others.length, 'no other steps, so this passes over nothing').toBeGreaterThan(0);
@@ -361,8 +384,7 @@ describe('whyItRuns', () => {
   const stamped = { fingerprint: 'abc', declared: ['packages/x/src'], files: { 'packages/x/src/a.ts': 'd' } };
 
   it('names what moved, which is the whole of what the line adds', () => {
-    expect(whyItRuns(read(stamped), () => 'changed packages/x/src/a.ts (and 2 more)'))
-      .toBe('changed packages/x/src/a.ts (and 2 more)');
+    expect(whyItRuns(read(stamped), () => 'changed packages/x/src/a.ts (and 2 more)')).toBe('changed packages/x/src/a.ts (and 2 more)');
   });
 
   /**
@@ -370,8 +392,7 @@ describe('whyItRuns', () => {
    * the digests were recorded, and `node_modules/.cache` is never cleared, so it is what a machine has today.
    */
   it('says so when the stamp predates the digests, rather than guessing', () => {
-    expect(whyItRuns(read({ fingerprint: 'abc' }), () => 'changed a.ts'))
-      .toBe('its last run recorded no per-file digests');
+    expect(whyItRuns(read({ fingerprint: 'abc' }), () => 'changed a.ts')).toBe('its last run recorded no per-file digests');
   });
 
   it('distinguishes a project that has never run from one whose inputs moved', () => {
@@ -396,12 +417,15 @@ describe('whyItRuns', () => {
   it('never computes the diff for a stamp it may not compare', () => {
     let asked = false;
     const unreadable = read({ ...stamped, files: { 'packages/x/src/a.ts': 7 } });
-    expect(whyItRuns(unreadable, () => { asked = true; return 'changed packages/x/src/a.ts'; }))
-      .toBe('its record of what it read is in a shape this cannot read');
+    expect(
+      whyItRuns(unreadable, () => {
+        asked = true;
+        return 'changed packages/x/src/a.ts';
+      }),
+    ).toBe('its record of what it read is in a shape this cannot read');
     expect(asked, 'it diffed digests whose shape says nothing about the tree').toBe(false);
   });
 });
-
 
 // What a pool is, and what two of them may not share.
 //
@@ -421,8 +445,9 @@ describe('the pools', () => {
    * established alone is not a pass under the chain — the rule the chain already applies to its own retry —
    * so the two keep separate stamps, and nothing but a distinct preimage makes that true.
    */
-  const entries = names.flatMap((name) => POOLS[name].suites().flatMap((suite) =>
-    PROVENANCES.map((provenance) => ({ name, suite, provenance, half: POOLS[name].half }))));
+  const entries = names.flatMap((name) =>
+    POOLS[name].suites().flatMap((suite) => PROVENANCES.map((provenance) => ({ name, suite, provenance, half: POOLS[name].half }))),
+  );
 
   it('there are some, and none of them is empty', () => {
     expect(names).not.toEqual([]);
@@ -432,8 +457,7 @@ describe('the pools', () => {
   it('give no two of their projects the same stamp', () => {
     const keys = entries.map(({ suite, half, provenance }) => poolStampFor(suite, half, provenance));
     const duplicated = keys.filter((key, index) => keys.indexOf(key) !== index);
-    expect(duplicated, 'two pools would write one stamp, so running either would mark the other fresh')
-      .toEqual([]);
+    expect(duplicated, 'two pools would write one stamp, so running either would mark the other fresh').toEqual([]);
   });
 
   /**
@@ -455,8 +479,7 @@ describe('the pools', () => {
       return JSON.stringify([declaredPaths(unit), unit.command]);
     });
     const duplicated = identity.filter((key, index) => identity.indexOf(key) !== index);
-    expect(duplicated, 'two units hash the same preimage, so either one\'s stamp reads as fresh for the other')
-      .toEqual([]);
+    expect(duplicated, "two units hash the same preimage, so either one's stamp reads as fresh for the other").toEqual([]);
   });
 
   /**
@@ -469,21 +492,23 @@ describe('the pools', () => {
   it('record what each pool would run, as its command', () => {
     // Counted over pools, not entries: every suite has an entry per provenance, so counting those called
     // each one "in two pools" and picked a suite that is in one
-    const [both] = entries.filter(({ suite }) =>
-      (Object.keys(POOLS) as Pool[]).filter((name) => POOLS[name].suites().some((one) => one.dir === suite.dir)).length > 1);
+    const [both] = entries.filter(
+      ({ suite }) => (Object.keys(POOLS) as Pool[]).filter((name) => POOLS[name].suites().some((one) => one.dir === suite.dir)).length > 1,
+    );
     expect(both, 'no suite is in two pools, so this case has nothing to be about').toBeDefined();
     const commands = (Object.keys(POOLS) as Pool[])
       .filter((name) => POOLS[name].suites().some((suite) => suite.dir === both!.suite.dir))
       .map((name) => poolUnitFor(both!.suite, name, 'chain').command ?? '');
-    expect(commands.filter((command) => command.includes('vitest.integration.config.ts')).length,
-      'no command names the config that makes it the expensive half').toBe(1);
+    expect(
+      commands.filter((command) => command.includes('vitest.integration.config.ts')).length,
+      'no command names the config that makes it the expensive half',
+    ).toBe(1);
     expect(new Set(commands).size, 'two pools run this suite and their commands do not differ').toBe(commands.length);
   });
 
   it('reach every unit suite, each in exactly one of the fast pools', () => {
     // One provenance, since the question is which pool covers a suite and not how many records it keeps
-    const fast = entries.filter(({ half, provenance }) => half === 'fast' && provenance === 'chain')
-      .map(({ suite }) => suite.dir);
+    const fast = entries.filter(({ half, provenance }) => half === 'fast' && provenance === 'chain').map(({ suite }) => suite.dir);
     expect(fast.sort()).toEqual(UNIT_SUITES.map((suite) => suite.dir).sort());
   });
 
@@ -497,9 +522,10 @@ describe('the pools', () => {
     const live = livePoolStamps();
     expect(live.size).toBe(entries.length);
     const shape = new RegExp(`\\.(${HALVES.join('|')})\\.(${PROVENANCES.join('|')})\\.json$`);
-    expect([...live].filter((file) => !shape.test(file)),
-      'a stamp keyed by less than the suite, half and provenance is an earlier shape, which prune must drop')
-      .toEqual([]);
+    expect(
+      [...live].filter((file) => !shape.test(file)),
+      'a stamp keyed by less than the suite, half and provenance is an earlier shape, which prune must drop',
+    ).toEqual([]);
   });
 });
 
@@ -530,15 +556,25 @@ describe('a diagnostic run', () => {
   it('does the work and records none of it, where an ordinary run records what it covered', async () => {
     const ordinary = fixture();
     let ran = 0;
-    await recordRun([{ label: 'ordinary', unit: ordinary.unit, stamp: ordinary.stamp }], () => { ran += 1; }, {});
+    await recordRun(
+      [{ label: 'ordinary', unit: ordinary.unit, stamp: ordinary.stamp }],
+      () => {
+        ran += 1;
+      },
+      {},
+    );
     expect(fs.existsSync(ordinary.stamp), 'an ordinary run must still stamp, or nothing is ever cached').toBe(true);
 
     const diagnostic = fixture();
-    await recordRun([{ label: 'diagnostic', unit: diagnostic.unit, stamp: diagnostic.stamp }],
-      () => { ran += 1; }, { [DIAGNOSTIC_RUN_ENV]: '1' });
+    await recordRun(
+      [{ label: 'diagnostic', unit: diagnostic.unit, stamp: diagnostic.stamp }],
+      () => {
+        ran += 1;
+      },
+      { [DIAGNOSTIC_RUN_ENV]: '1' },
+    );
     expect(ran, 'a diagnostic run still does the work').toBe(2);
-    expect(fs.existsSync(diagnostic.stamp),
-      'a diagnostic run recorded a verdict it did not establish for the whole suite').toBe(false);
+    expect(fs.existsSync(diagnostic.stamp), 'a diagnostic run recorded a verdict it did not establish for the whole suite').toBe(false);
   });
 
   /**
@@ -583,7 +619,11 @@ describe('poolDurationLines', () => {
       fs.mkdirSync(path.join(root, 'packages', suite.dir, 'tests'), { recursive: true });
     }
     for (const [dir, files] of Object.entries(perSuite)) {
-      writeDurations(root, files.map((f) => ({ dir, half: 'fast' as const, ...f })), new Date().toISOString());
+      writeDurations(
+        root,
+        files.map((f) => ({ dir, half: 'fast' as const, ...f })),
+        new Date().toISOString(),
+      );
     }
     return root;
   };
@@ -594,8 +634,7 @@ describe('poolDurationLines', () => {
   const whole = (files: Record<string, { file: string; ms: number; overheadMs: number }[]>) =>
     planted({ ...Object.fromEntries(hostSuites.map((dir) => [dir, one(10, 10)])), ...files });
 
-  const lines = (root: string, workers = 10): string[] =>
-    poolDurationLines('host', 6, new Date(0), { root, workers });
+  const lines = (root: string, workers = 10): string[] => poolDurationLines('host', 6, new Date(0), { root, workers });
 
   it('leads with the half it measured, and what it cost around the tests', () => {
     const root = whole({ 'apack-sdk': [{ file: 'tests/a.spec.ts', ms: 4000, overheadMs: 1000 }] });
@@ -605,8 +644,11 @@ describe('poolDurationLines', () => {
   // The figure whose absence let an 18.3s floor read as binding: `work/cores` against the floor, and which wins
   it('says which of the floor and the work bounds the run', () => {
     // Work-bound: many files of middling cost, so the total over ten cores beats any one of them
-    const work = planted(Object.fromEntries(hostSuites.map((dir) =>
-      [dir, Array.from({ length: 20 }, (_, n) => ({ file: `tests/a${n}.spec.ts`, ms: 3000, overheadMs: 500 }))])));
+    const work = planted(
+      Object.fromEntries(
+        hostSuites.map((dir) => [dir, Array.from({ length: 20 }, (_, n) => ({ file: `tests/a${n}.spec.ts`, ms: 3000, overheadMs: 500 }))]),
+      ),
+    );
     expect(lines(work)[1]).toMatch(/work\/cores against a .* floor — work-bound/);
     // Floor-bound: one file larger than everything else put together
     const floor = whole({ 'apack-sdk': [{ file: 'tests/big.spec.ts', ms: 60_000, overheadMs: 1000 }] });
@@ -642,12 +684,12 @@ describe('poolDurationLines', () => {
     expect(bound, 'the fixture is floor-bound on its one big file').toContain('20.0s floor');
 
     const measured = poolDurationLines('host', 6, new Date(0), { root, workers: 10, wallMs: 32_000 });
-    expect(measured.find((line) => line.includes('is neither figure')),
-      "the step's 32s over a 20s bound leaves 12s")
-      .toMatch(/12\.0s\s+of the step's 32\.0s is neither figure/);
+    expect(
+      measured.find((line) => line.includes('is neither figure')),
+      "the step's 32s over a 20s bound leaves 12s",
+    ).toMatch(/12\.0s\s+of the step's 32\.0s is neither figure/);
 
-    expect(lines(root).join('\n'), 'and nothing of the sort without a wall to compare against')
-      .not.toContain('is neither figure');
+    expect(lines(root).join('\n'), 'and nothing of the sort without a wall to compare against').not.toContain('is neither figure');
   });
 
   /**
@@ -674,16 +716,24 @@ describe('poolDurationLines', () => {
   });
 
   it('names none from a half it measured in part, however wide the gap', () => {
-    const root = planted({ 'apack-sdk': [{ file: 'tests/big.spec.ts', ms: 30_000, overheadMs: 1000 },
-      { file: 'tests/small.spec.ts', ms: 100, overheadMs: 100 }] });
+    const root = planted({
+      'apack-sdk': [
+        { file: 'tests/big.spec.ts', ms: 30_000, overheadMs: 1000 },
+        { file: 'tests/small.spec.ts', ms: 100, overheadMs: 100 },
+      ],
+    });
     expect(lines(root).join('\n'), 'one suite of eleven is not a half').not.toMatch(/out of line with its half/);
   });
 
   // An outlier is judged on what a file cost, so the ranking beside it is ordered the same way — otherwise
   // the line can name a file the list does not show
   it('ranks by cost, so the file it names is the one listed first', () => {
-    const root = whole({ 'apack-sdk': [{ file: 'tests/setup-heavy.spec.ts', ms: 100, overheadMs: 30_000 },
-      { file: 'tests/test-heavy.spec.ts', ms: 5000, overheadMs: 100 }] });
+    const root = whole({
+      'apack-sdk': [
+        { file: 'tests/setup-heavy.spec.ts', ms: 100, overheadMs: 30_000 },
+        { file: 'tests/test-heavy.spec.ts', ms: 5000, overheadMs: 100 },
+      ],
+    });
     const printed = lines(root);
     // Indexed from the end, because the ranking is the trailing block and the verdicts above it vary in
     // number — the outlier, the unmarked tail and the marker reach each appear only when they apply. Five
@@ -717,8 +767,12 @@ describe('poolDurationLines', () => {
    * rather than the `too few files` branch the two-file fixture above lands on.
    */
   it('checks no marker on a partial run, and says which run it was', () => {
-    const root = planted({ 'apack-sdk': [{ file: 'tests/big.spec.ts', ms: 30_000, overheadMs: 100 },
-      ...Array.from({ length: 19 }, (_, n) => ({ file: `tests/small${n}.spec.ts`, ms: 100, overheadMs: 10 }))] });
+    const root = planted({
+      'apack-sdk': [
+        { file: 'tests/big.spec.ts', ms: 30_000, overheadMs: 100 },
+        ...Array.from({ length: 19 }, (_, n) => ({ file: `tests/small${n}.spec.ts`, ms: 100, overheadMs: 10 })),
+      ],
+    });
     expect(lines(root).join('\n')).toMatch(/no @slow: marker checked here — this run covered 1 of \d+ project\(s\)/);
   });
 
@@ -731,15 +785,19 @@ describe('poolDurationLines', () => {
    */
   it('counts the markers whose package has nowhere to move a spec', () => {
     const root = whole({});
-    fs.writeFileSync(path.join(root, 'packages', 'apack-sdk', 'tests', 'a.spec.ts'),
-      '// @slow: it builds a program per case\nimport x from \'y\';\n');
+    fs.writeFileSync(
+      path.join(root, 'packages', 'apack-sdk', 'tests', 'a.spec.ts'),
+      "// @slow: it builds a program per case\nimport x from 'y';\n",
+    );
     expect(lines(root).join('\n')).toMatch(/1\s+of 1 @slow: marker\(s\) sit in a package with no second half/);
   });
 
   it('says nothing of reach once the marked package has a half to move to', () => {
     const root = whole({});
-    fs.writeFileSync(path.join(root, 'packages', 'apack-sdk', 'tests', 'a.spec.ts'),
-      '// @slow: it builds a program per case\nimport x from \'y\';\n');
+    fs.writeFileSync(
+      path.join(root, 'packages', 'apack-sdk', 'tests', 'a.spec.ts'),
+      "// @slow: it builds a program per case\nimport x from 'y';\n",
+    );
     // Both configs, which is what `hasSplit` reads — the line is about what the repo makes possible
     for (const config of Object.values(CONFIG_BY_HALF)) {
       fs.writeFileSync(path.join(root, 'packages', 'apack-sdk', config), '');
@@ -761,14 +819,13 @@ describe('poolDurationLines', () => {
   it.skipIf(os.availableParallelism() < 3)("divides the work by the pool's workers, not the machine's cores", () => {
     const root = whole({ 'apack-sdk': [{ file: 'tests/a.spec.ts', ms: 80_000, overheadMs: 10_000 }] });
     const declared = coresFor(poolStepName('host'));
-    expect(declared, 'an uncapped pool is the box less one, so there is something to tell apart')
-      .toBeLessThan(os.availableParallelism());
+    expect(declared, 'an uncapped pool is the box less one, so there is something to tell apart').toBeLessThan(os.availableParallelism());
 
     const byDefault = poolDurationLines('host', 6, new Date(0), { root })[1];
-    expect(byDefault, 'the default is the declared width')
-      .toBe(poolDurationLines('host', 6, new Date(0), { root, workers: declared })[1]);
-    expect(byDefault, "and the machine's cores are a different answer, which is what this replaced")
-      .not.toBe(poolDurationLines('host', 6, new Date(0), { root, workers: os.availableParallelism() })[1]);
+    expect(byDefault, 'the default is the declared width').toBe(poolDurationLines('host', 6, new Date(0), { root, workers: declared })[1]);
+    expect(byDefault, "and the machine's cores are a different answer, which is what this replaced").not.toBe(
+      poolDurationLines('host', 6, new Date(0), { root, workers: os.availableParallelism() })[1],
+    );
   });
 
   it('says nothing at all where no run has measured anything', () => {
@@ -797,7 +854,7 @@ describe('one run per pool', () => {
   });
 
   // The partition the per-pool lock rests on: no two pools can write one stamp file
-  it('keeps every pool\'s stamps disjoint from every other pool\'s', () => {
+  it("keeps every pool's stamps disjoint from every other pool's", () => {
     const byPool = pools.map((pool) => new Set(POOLS[pool].suites().map((suite) => poolStampFor(suite, POOLS[pool].half, 'chain'))));
     const all = byPool.flatMap((set) => [...set]);
 
@@ -813,7 +870,9 @@ describe('one run per pool', () => {
       // Asked once, and that is not fussiness: a refused take releases before it throws, and in *this* process
       // the holder's pid is ours — so a second `toThrow` finds the file gone, takes the lock, and passes
       // having tested nothing. Between two real processes the pid differs and the holder's lock is untouched.
-      expect(() => holdPoolLock('host', file)).toThrow(/another host pool run holds[\s\S]*would stamp the projects the other is still running/);
+      expect(() => holdPoolLock('host', file)).toThrow(
+        /another host pool run holds[\s\S]*would stamp the projects the other is still running/,
+      );
 
       held.release();
       expect(fs.existsSync(file), 'released, so the next run may take it').toBe(false);

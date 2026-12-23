@@ -57,8 +57,16 @@ const optedOut = (): boolean => process.env[OPT_OUT] === '1';
  * ones with no bundler to ask — codegen, the content compilation, the feature settings load, the pack rules.
  */
 export const BUILD_PHASES = [
-  'types', 'flowHelperTypes', 'flowHelpersModule', 'dslDefs',
-  'contentCompilers', 'contentRuntime', 'stepBuild', 'runtime', 'workers', 'fe',
+  'types',
+  'flowHelperTypes',
+  'flowHelpersModule',
+  'dslDefs',
+  'contentCompilers',
+  'contentRuntime',
+  'stepBuild',
+  'runtime',
+  'workers',
+  'fe',
 ] as const;
 
 /** One bundle of `apack pack build`. Derived from the list, which is the declaration. */
@@ -148,9 +156,9 @@ export function buildReads(packDir: string, sourcePath?: (file: string) => strin
     const root = fs.realpathSync(packDir);
     const written: BuildReadsRecord = {
       bundlers: Object.fromEntries([...bundlers].sort(([a], [b]) => a.localeCompare(b))),
-      phases: Object.fromEntries(BUILD_PHASES
-        .filter((phase) => phases.has(phase))
-        .map((phase) => [phase, relativeReads(phases.get(phase)!, cwd, root, sourcePath)])),
+      phases: Object.fromEntries(
+        BUILD_PHASES.filter((phase) => phases.has(phase)).map((phase) => [phase, relativeReads(phases.get(phase)!, cwd, root, sourcePath)]),
+      ),
     };
     const file = path.join(packDir, PACK_READS_FILE);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -202,8 +210,9 @@ export function buildReads(packDir: string, sourcePath?: (file: string) => strin
       try {
         record();
       } catch (err) {
-        console.warn(`Could not record what this build read (${errorMessage(err)}). `
-          + `The build itself is unaffected; set ${OPT_OUT}=1 to skip it.`);
+        console.warn(
+          `Could not record what this build read (${errorMessage(err)}). ` + `The build itself is unaffected; set ${OPT_OUT}=1 to skip it.`,
+        );
       }
     },
   };

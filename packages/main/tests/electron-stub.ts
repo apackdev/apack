@@ -111,7 +111,7 @@ export const powerMonitor = {
   listeners: new Map<string, Set<() => void>>(),
   on(event: string, listener: () => void): void {
     let set = powerMonitor.listeners.get(event);
-    if (!set) powerMonitor.listeners.set(event, set = new Set());
+    if (!set) powerMonitor.listeners.set(event, (set = new Set()));
     set.add(listener);
   },
   emit(event: string): void {

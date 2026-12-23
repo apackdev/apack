@@ -34,13 +34,32 @@ beforeEach(() => fs.rmSync(resolveAppEnvironment().packsDir, { recursive: true, 
 /** An installed pack that plays `role`, as `apack pack install` leaves one */
 async function installPackPlaying(id: string, role: string): Promise<void> {
   const source = fs.mkdtempSync(path.join(os.tmpdir(), `${id}-`));
-  fs.writeFileSync(path.join(source, 'apack.json'), JSON.stringify({ id, name: id, version: '1.0.0', features: { taker: { description: 'Feature declaration fixture.', designation: role } } }));
+  fs.writeFileSync(
+    path.join(source, 'apack.json'),
+    JSON.stringify({
+      id,
+      name: id,
+      version: '1.0.0',
+      features: { taker: { description: 'Feature declaration fixture.', designation: role } },
+    }),
+  );
   fs.mkdirSync(path.join(source, 'dist', 'runtime'), { recursive: true });
   fs.mkdirSync(path.join(source, 'dist', 'types'), { recursive: true });
-  fs.writeFileSync(path.join(source, 'dist', PACK_LAYOUT.snapshot), JSON.stringify({ declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8'))), format: PACK_SNAPSHOT_FORMAT, manifest: JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8')), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
+  fs.writeFileSync(
+    path.join(source, 'dist', PACK_LAYOUT.snapshot),
+    JSON.stringify({
+      declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8'))),
+      format: PACK_SNAPSHOT_FORMAT,
+      manifest: JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8')),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
   fs.writeFileSync(
     path.join(source, 'dist', 'runtime', 'index.cjs'),
-    (`module.exports = { registration: { id: ${JSON.stringify(id)}, features: { taker: { designation: ${JSON.stringify(role)} } } } };`) + `
+    `module.exports = { registration: { id: ${JSON.stringify(id)}, features: { taker: { designation: ${JSON.stringify(role)} } } } };`
+      + `
 if (module.exports.registration) module.exports.registration.declarationRevision = '${_declarationRevision(JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8')))}';`,
   );
   fs.writeFileSync(path.join(source, 'dist', PACK_LAYOUT.feEntry), 'export {};');
@@ -54,7 +73,9 @@ if (module.exports.registration) module.exports.registration.declarationRevision
  * loaded through the same admission path, without advertisement-based registration priority
  */
 async function bootPacks(app: ReturnType<typeof openAppStore>) {
-  await installShippedPacks(PACKAGES_DIR, resolveAppEnvironment().packsDir, { installedPacksFile: resolveAppEnvironment().installedPacksFile });
+  await installShippedPacks(PACKAGES_DIR, resolveAppEnvironment().packsDir, {
+    installedPacksFile: resolveAppEnvironment().installedPacksFile,
+  });
   return loadAppPacks(app.packs);
 }
 
@@ -72,7 +93,7 @@ async function packagedBoot(run: (app: ReturnType<typeof openAppStore>) => Promi
   }
 }
 
-it("installs each shipped pack and loads its built runtime, with its systems and surfaces", async () => {
+it('installs each shipped pack and loads its built runtime, with its systems and surfaces', async () => {
   await packagedBoot(async (app) => {
     const { loaded } = await bootPacks(app);
 

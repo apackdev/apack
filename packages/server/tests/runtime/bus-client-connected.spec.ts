@@ -11,7 +11,7 @@ import type { Message } from '@apackdev/sdk/events';
 import { _openTestRunHistory } from '@apackdev/sdk/testing';
 
 vi.mock('@apackdev/host/app-state', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@apackdev/host/app-state')>(),
+  ...(await importOriginal<typeof import('@apackdev/host/app-state')>()),
   appState: { get: () => ({ hasOnboarded: true }) },
 }));
 
@@ -28,7 +28,16 @@ const { createHostRuntime } = await import('@apackdev/host/services');
 const { _createTestEngine } = await import('@apackdev/sdk/testing');
 const { untypedBroadcast } = await import('@apackdev/sdk/events');
 type EarsDatabase = import('@elmdb/ears').EarsDatabase;
-bindHost(createHostRuntime({ runHistory: _openTestRunHistory(), database: { isOpen: true } as EarsDatabase, engine: _createTestEngine(), transport: { rootEvents }, appVersion: '1.0.0', packs: registry }));
+bindHost(
+  createHostRuntime({
+    runHistory: _openTestRunHistory(),
+    database: { isOpen: true } as EarsDatabase,
+    engine: _createTestEngine(),
+    transport: { rootEvents },
+    appVersion: '1.0.0',
+    packs: registry,
+  }),
+);
 
 const received: string[] = [];
 
@@ -36,8 +45,12 @@ const received: string[] = [];
 function recorder(label: string) {
   return state<{}, { type: 'CLIENT_CONNECTED' } | { type: 'PACK_CHANGED'; packId: string }>()({
     on: {
-      CLIENT_CONNECTED: () => { received.push(label); },
-      PACK_CHANGED: (event) => { received.push(`${label}: changed ${event.packId}`); },
+      CLIENT_CONNECTED: () => {
+        received.push(label);
+      },
+      PACK_CHANGED: (event) => {
+        received.push(`${label}: changed ${event.packId}`);
+      },
     },
   });
 }
@@ -49,14 +62,30 @@ function pack(id: string, label = id) {
 const packDirs: string[] = [];
 
 /** An installed pack's origin, with the frontend files `files` names (runtime/fe.js, runtime/fe.css) on disk */
-function loaded(id: string, files: string[], features: Record<string, { description: string; system: { entry: string } }> = { feature: { description: 'Record client connections.', system: { entry: 'system.ts' } } }) {
+function loaded(
+  id: string,
+  files: string[],
+  features: Record<string, { description: string; system: { entry: string } }> = {
+    feature: { description: 'Record client connections.', system: { entry: 'system.ts' } },
+  },
+) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `bus-client-connected-${id}-`));
   packDirs.push(dir);
   for (const file of files) {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     fs.writeFileSync(path.join(dir, file), '');
   }
-  return { eventContracts: Object.fromEntries(Object.keys(features).map(id => [id, { system: { incoming: [], outgoing: [] } }])), declarationRevision: 'fixture-revision', buildRevision: 'a'.repeat(64), buildFiles: Object.fromEntries(files.map(file => [file, 'b'.repeat(64)])), id, name: id, version: '1.0.0', dir, manifest: { id, name: id, version: '1.0.0', features } };
+  return {
+    eventContracts: Object.fromEntries(Object.keys(features).map((id) => [id, { system: { incoming: [], outgoing: [] } }])),
+    declarationRevision: 'fixture-revision',
+    buildRevision: 'a'.repeat(64),
+    buildFiles: Object.fromEntries(files.map((file) => [file, 'b'.repeat(64)])),
+    id,
+    name: id,
+    version: '1.0.0',
+    dir,
+    manifest: { id, name: id, version: '1.0.0', features },
+  };
 }
 
 const withFrontend = ['runtime/fe.js'];
@@ -73,7 +102,11 @@ beforeEach(() => {
 afterEach(() => {
   bus.stop();
   for (const id of ['first-pack', 'second-pack', 'external-pack', 'notes-pack']) {
-    try { unregisterPack(id); } catch { /* not registered */ }
+    try {
+      unregisterPack(id);
+    } catch {
+      /* not registered */
+    }
   }
   for (const dir of packDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -121,13 +154,19 @@ describe('CLIENT_CONNECTED on the bus', () => {
 
   it('holds back every system of a pack with frontend code until a client tried loading it', async () => {
     bus.stop();
-    registerPack({
-      id: 'external-pack',
-      features: {
-        feature: { system: { machine: recorder('with surface'), receives: ['CLIENT_CONNECTED'] } },
-        background: { system: { machine: recorder('without surface'), receives: ['CLIENT_CONNECTED'] } },
+    registerPack(
+      {
+        id: 'external-pack',
+        features: {
+          feature: { system: { machine: recorder('with surface'), receives: ['CLIENT_CONNECTED'] } },
+          background: { system: { machine: recorder('without surface'), receives: ['CLIENT_CONNECTED'] } },
+        },
       },
-    }, loaded('external-pack', withFrontend, { feature: { description: 'Publish client state.', system: { entry: 'system.ts' } }, background: { description: 'Run background work.', system: { entry: 'background.ts' } } }));
+      loaded('external-pack', withFrontend, {
+        feature: { description: 'Publish client state.', system: { entry: 'system.ts' } },
+        background: { description: 'Run background work.', system: { entry: 'background.ts' } },
+      }),
+    );
     registerPack(pack('second-pack'), loaded('second-pack', withFrontend));
     bus = createAppBus(registry).start();
 
@@ -153,7 +192,7 @@ describe('CLIENT_CONNECTED on the bus', () => {
     expect(received).toEqual(['first-pack (reloaded)']);
   });
 
-  it("reaches only the running systems of a reloaded pack that dropped a feature", async () => {
+  it('reaches only the running systems of a reloaded pack that dropped a feature', async () => {
     unregisterPack('first-pack');
     registerPack({
       id: 'first-pack',
@@ -192,7 +231,9 @@ describe('untypedBroadcast on the bus', () => {
 
   it('reaches clients only once one has connected', async () => {
     const outgoing: Message[] = [];
-    const stop = rootEvents.onOutgoing((message) => { outgoing.push(message); });
+    const stop = rootEvents.onOutgoing((message) => {
+      outgoing.push(message);
+    });
     try {
       untypedBroadcast('notes-pack/notes', { type: 'BEFORE_CONNECT' });
       await flush();
@@ -202,7 +243,9 @@ describe('untypedBroadcast on the bus', () => {
       await flush();
       untypedBroadcast('notes-pack/notes', { type: 'AFTER_CONNECT' });
       await flush();
-      expect(outgoing.filter(({ event }) => event.type !== 'CLIENT_CONNECTED' && event.type !== 'SYSTEM_ERROR')).toEqual([{ to: 'notes-pack/notes', call: expect.any(String), event: { type: 'AFTER_CONNECT' } }]);
+      expect(outgoing.filter(({ event }) => event.type !== 'CLIENT_CONNECTED' && event.type !== 'SYSTEM_ERROR')).toEqual([
+        { to: 'notes-pack/notes', call: expect.any(String), event: { type: 'AFTER_CONNECT' } },
+      ]);
     } finally {
       stop();
     }
@@ -341,16 +384,29 @@ describe('pack lifecycle before a client connects', () => {
 });
 
 it('waits for frontend readiness before requesting state from a reloaded frontend-bearing pack', async () => {
-  const publishing = (label: string) => ({ id: 'first-pack', features: { feature: { system: {
-    machine: state<{}, { type: 'CLIENT_CONNECTED' } | { type: 'SEND_STATE' } | { type: 'PACK_CHANGED' }>()({
-      on: {
-        CLIENT_CONNECTED: () => { received.push(`${label}: connected`); },
-        SEND_STATE: () => { received.push(`${label}: state`); },
-        PACK_CHANGED: () => { received.push(`${label}: changed`); },
+  const publishing = (label: string) => ({
+    id: 'first-pack',
+    features: {
+      feature: {
+        system: {
+          machine: state<{}, { type: 'CLIENT_CONNECTED' } | { type: 'SEND_STATE' } | { type: 'PACK_CHANGED' }>()({
+            on: {
+              CLIENT_CONNECTED: () => {
+                received.push(`${label}: connected`);
+              },
+              SEND_STATE: () => {
+                received.push(`${label}: state`);
+              },
+              PACK_CHANGED: () => {
+                received.push(`${label}: changed`);
+              },
+            },
+          }),
+          receives: ['CLIENT_CONNECTED'],
+        },
       },
-    }),
-    receives: ['CLIENT_CONNECTED'],
-  } } } });
+    },
+  });
   unregisterPack('first-pack');
   const origin = loaded('first-pack', withFrontend);
   registerPack(publishing('initial'), origin);

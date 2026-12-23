@@ -6,12 +6,13 @@ import { readInstalledPacks } from '@apackdev/host/packs';
 import { readValidManifest } from '../utils';
 
 export function packInventory(context: Pick<AppEnvironment, 'packsDir' | 'installedPacksFile'>) {
-  const records = new Map(readInstalledPacks(context.installedPacksFile, { strict: true }).map(record => [record.id, record]));
+  const records = new Map(readInstalledPacks(context.installedPacksFile, { strict: true }).map((record) => [record.id, record]));
   if (!fs.existsSync(context.packsDir)) return [];
-  return fs.readdirSync(context.packsDir, { withFileTypes: true })
-    .filter(entry => entry.isDirectory() && !entry.name.startsWith('.'))
+  return fs
+    .readdirSync(context.packsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map(entry => {
+    .map((entry) => {
       const dir = path.join(context.packsDir, entry.name);
       try {
         const manifest = readValidManifest(dir);
@@ -22,4 +23,3 @@ export function packInventory(context: Pick<AppEnvironment, 'packsDir' | 'instal
       }
     });
 }
-

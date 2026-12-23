@@ -9,27 +9,17 @@
         <DialogDescription v-if="props.description" class="dialog-description">
           {{ props.description }}
         </DialogDescription>
-        
+
         <div v-if="$slots.default" class="dialog-body">
           <slot />
         </div>
 
         <div v-if="$slots.actions || props.showDefaultActions" class="dialog-actions">
           <slot name="actions">
-            <button
-              v-if="props.showDefaultActions"
-              type="button"
-              class="dialog-button cancel"
-              @click="handleCancel"
-            >
+            <button v-if="props.showDefaultActions" type="button" class="dialog-button cancel" @click="handleCancel">
               {{ props.cancelText || 'Cancel' }}
             </button>
-            <button
-              v-if="props.showDefaultActions"
-              type="submit"
-              class="dialog-button submit"
-              @click="handleConfirm"
-            >
+            <button v-if="props.showDefaultActions" type="submit" class="dialog-button submit" @click="handleConfirm">
               {{ props.confirmText || 'Confirm' }}
             </button>
           </slot>
@@ -44,47 +34,39 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import {
-  DialogRoot,
-  DialogPortal,
-  DialogOverlay,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-  DialogClose,
-} from 'reka-ui'
-import { X } from 'lucide-vue-next'
+import { computed } from 'vue';
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription, DialogClose } from 'reka-ui';
+import { X } from 'lucide-vue-next';
 
 const props = defineProps<{
-  modelValue?: boolean
-  title?: string
-  description?: string
-  showDefaultActions?: boolean
-  cancelText?: string
-  confirmText?: string
-  showCloseButton?: boolean
-  contentClass?: string
-}>()
+  modelValue?: boolean;
+  title?: string;
+  description?: string;
+  showDefaultActions?: boolean;
+  cancelText?: string;
+  confirmText?: string;
+  showCloseButton?: boolean;
+  contentClass?: string;
+}>();
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: boolean): void
-  (e: 'confirm'): void
-  (e: 'cancel'): void
-}>()
+  (e: 'update:modelValue', value: boolean): void;
+  (e: 'confirm'): void;
+  (e: 'cancel'): void;
+}>();
 
 const isOpen = computed({
   get: () => props.modelValue ?? false,
-  set: (value) => emit('update:modelValue', value)
-})
+  set: (value) => emit('update:modelValue', value),
+});
 
 function handleConfirm() {
-  emit('confirm')
+  emit('confirm');
 }
 
 function handleCancel() {
-  emit('cancel')
-  isOpen.value = false
+  emit('cancel');
+  isOpen.value = false;
 }
 </script>
 
@@ -111,7 +93,9 @@ function handleCancel() {
   max-height: 85vh;
   z-index: 51;
   animation: contentShow 150ms cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 10px 38px -10px rgba(0, 0, 0, 0.75), 0 10px 20px -15px rgba(0, 0, 0, 0.4);
+  box-shadow:
+    0 10px 38px -10px rgba(0, 0, 0, 0.75),
+    0 10px 20px -15px rgba(0, 0, 0, 0.4);
 }
 
 .dialog-title {
@@ -214,4 +198,4 @@ function handleCancel() {
     transform: translate(-50%, -50%) scale(1);
   }
 }
-</style> 
+</style>

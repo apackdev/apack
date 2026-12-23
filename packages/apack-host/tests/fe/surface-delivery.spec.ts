@@ -23,16 +23,19 @@ import { notifySurfaceActor, sendToSurfaceActor } from '../../src/fe/surface-del
 function recording() {
   const seen: Array<(Omit<_Delivery, 'event'> & { event?: unknown }) | undefined> = [];
   const sys = system({ side: 'window' });
-  const handle = sys.start('pack/receiver', state<{ data: Record<string, never> }, { type: 'PING' }>()({
-    data: {},
-    // What was being handled, and whether the event the handler sees is the one that delivery delivered
-    on: {
-      PING: (event) => {
-        const delivery = _currentDelivery();
-        seen.push(delivery && { ...delivery, event: delivery.event === event ? 'this one' : delivery.event });
+  const handle = sys.start(
+    'pack/receiver',
+    state<{ data: Record<string, never> }, { type: 'PING' }>()({
+      data: {},
+      // What was being handled, and whether the event the handler sees is the one that delivery delivered
+      on: {
+        PING: (event) => {
+          const delivery = _currentDelivery();
+          seen.push(delivery && { ...delivery, event: delivery.event === event ? 'this one' : delivery.event });
+        },
       },
-    },
-  }));
+    }),
+  );
   return { seen, actor: { send: (event: { type: string }) => sys.send(handle, event as { type: 'PING' }) } };
 }
 
@@ -96,7 +99,7 @@ describe('handing an actor an event someone is waiting on', () => {
    * direction: an asker reaches the receiver only by being passed, so one the caller happens to be holding
    * does not come along.
    */
-  it("carries that address and not the one the sender was holding", () => {
+  it('carries that address and not the one the sender was holding', () => {
     const { seen, actor } = recording();
 
     _runDelivery(HANDLING, () => {

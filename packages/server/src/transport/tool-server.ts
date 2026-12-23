@@ -16,12 +16,7 @@ import { authorizeDevPackRequest } from '@apackdev/host/features';
 import type { PackRegistry } from '@apackdev/host/packs';
 import { secretsSnapshot, secretsStore } from '@apackdev/host/secrets';
 import { bindSettingsRequest, SETTINGS_MUTATIONS, type createSettingsAccess } from '@apackdev/host/settings';
-import {
-  ControlRpcError,
-  muxTransport,
-  type ControlServer,
-  type MuxedTransport,
-} from '@apackdev/host/transport/mux';
+import { ControlRpcError, muxTransport, type ControlServer, type MuxedTransport } from '@apackdev/host/transport/mux';
 import { toolSocketTransport } from '@apackdev/host/transport/tool-client';
 import {
   removeApiRuntimeFile,
@@ -40,15 +35,7 @@ import {
   type UtilityMessagePort,
   type WindowPortInfo,
 } from '../boot/lifecycle.ts';
-import {
-  appClaims,
-  appPacks,
-  appPerformance,
-  appSettingsAccess,
-  appStartupPerformance,
-  appViews,
-  backendActor,
-} from '../runtime/index.ts';
+import { appClaims, appPacks, appPerformance, appSettingsAccess, appStartupPerformance, appViews, backendActor } from '../runtime/index.ts';
 import {
   createHostControlServer,
   createHostPerformanceControl,
@@ -140,7 +127,7 @@ export function createRuntimeDevControlDeps(deps: {
   readonly bus: Pick<typeof backendActor, 'ask'>;
   readonly connectionId: string;
 }): HostControlDevDeps {
-  const askPacksDev = <T>(name: 'DEV_RELOAD' | 'DEV_INSTALL', args: Record<string, unknown>): Promise<T> => (
+  const askPacksDev = <T>(name: 'DEV_RELOAD' | 'DEV_INSTALL', args: Record<string, unknown>): Promise<T> =>
     new Promise<T>((resolve, reject) => {
       deps.bus.ask({
         to: HOST.packs,
@@ -164,8 +151,7 @@ export function createRuntimeDevControlDeps(deps: {
           reject(new Error(outcome.failure.message));
         },
       });
-    })
-  );
+    });
 
   return {
     async reload(packId) {
@@ -186,11 +172,8 @@ export function createRuntimeControlDepsFactory(appEnv: AppEnv): HostControlDeps
     ? createHostPerformanceControl(appPerformance, appStartupPerformance)
     : undefined;
 
-  const devFor = (connectionId: string): HostControlDevDeps | undefined => (
-    appEnv === 'development' || appEnv === 'test'
-      ? createRuntimeDevControlDeps({ bus: backendActor, connectionId })
-      : undefined
-  );
+  const devFor = (connectionId: string): HostControlDevDeps | undefined =>
+    appEnv === 'development' || appEnv === 'test' ? createRuntimeDevControlDeps({ bus: backendActor, connectionId }) : undefined;
 
   return (connectionId) => {
     const dev = devFor(connectionId);
@@ -237,9 +220,11 @@ function createRuntimeLinkBus(): Accepting<string> {
 }
 
 function isAccepting(value: Accepting<string> | LinkBusDeps): value is Accepting<string> {
-  return typeof (value as Accepting<string>).take === 'function'
+  return (
+    typeof (value as Accepting<string>).take === 'function'
     && typeof (value as Accepting<string>).gone === 'function'
-    && typeof (value as Accepting<string>).close === 'function';
+    && typeof (value as Accepting<string>).close === 'function'
+  );
 }
 
 interface ActiveSession {
@@ -253,19 +238,18 @@ interface ActiveSession {
  * Electron window `MessagePort` / `window-gone` lifecycle wiring, Control RPC, and `@apackdev/link` bus.
  */
 export async function startHostTransport(options: StartHostTransportOptions = {}): Promise<HostTransport> {
-  const environment = options.appDir === undefined || options.appEnv === undefined
-    ? resolveAppEnvironment()
-    : undefined;
+  const environment = options.appDir === undefined || options.appEnv === undefined ? resolveAppEnvironment() : undefined;
   const appDir = options.appDir ?? environment!.appDir;
   const appEnv = options.appEnv ?? environment!.env;
   const env = options.env ?? process.env;
   const token = options.token ?? randomBytes(32).toString('base64url');
   const createControlDeps = options.createControlDeps ?? createRuntimeControlDepsFactory(appEnv);
-  const linkBus: Accepting<string> = options.linkBus === undefined
-    ? createRuntimeLinkBus()
-    : isAccepting(options.linkBus)
-      ? options.linkBus
-      : createLinkBus(options.linkBus);
+  const linkBus: Accepting<string> =
+    options.linkBus === undefined
+      ? createRuntimeLinkBus()
+      : isAccepting(options.linkBus)
+        ? options.linkBus
+        : createLinkBus(options.linkBus);
   const registerPort = options.lifecycle?.registerWindowPortHandler ?? registerWindowPortHandler;
   const registerGone = options.lifecycle?.registerWindowGoneHandler ?? registerWindowGoneHandler;
 
@@ -329,7 +313,11 @@ export async function startHostTransport(options: StartHostTransportOptions = {}
 
   const attachWindowPort = (messagePort: UtilityMessagePort, info: WindowPortInfo): void => {
     if (closed) {
-      try { messagePort.close(); } catch { /* already closed */ }
+      try {
+        messagePort.close();
+      } catch {
+        /* already closed */
+      }
       return;
     }
     const previous = activeWindows.get(info.windowId);

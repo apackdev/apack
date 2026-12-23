@@ -3,10 +3,9 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import ts from 'typescript';
 import * as esbuild from 'esbuild';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 
-const DISALLOWED_GLOBALS = new Set([
-  'require', 'process', '__dirname', '__filename', 'Buffer', 'global',
-]);
+const DISALLOWED_GLOBALS = new Set(['require', 'process', '__dirname', '__filename', 'Buffer', 'global']);
 
 const GLOBAL_LABELS: Record<string, string> = { require: 'require()' };
 
@@ -53,7 +52,7 @@ function createValidatorPlugin(): esbuild.Plugin {
     setup(build) {
       build.onResolve({ filter: /^[^./]/ }, (args) => {
         if (/^[a-zA-Z]:/.test(args.path)) return undefined;
-        if (INLINABLE_PACKAGE_IMPORTS.some(re => re.test(args.path))) return undefined;
+        if (INLINABLE_PACKAGE_IMPORTS.some((re) => re.test(args.path))) return undefined;
         return {
           errors: [{ text: `Bare package imports are disallowed: '${args.path}'` }],
         };
@@ -75,6 +74,10 @@ function formatMessage(message: esbuild.Message): string {
   const loc = message.location;
   return loc ? `${message.text} (${loc.file}:${loc.line}:${loc.column})` : message.text;
 }
+
+/** What `esbuild.build` rejects with when a source doesn't build: the messages it would have printed */
+const isBuildFailure = (error: unknown): error is esbuild.BuildFailure =>
+  error instanceof Error && 'errors' in error && Array.isArray(error.errors) && 'warnings' in error && Array.isArray(error.warnings);
 
 export async function bundleFile(filePath: string): Promise<BundleResult> {
   try {
@@ -102,12 +105,13 @@ export async function bundleFile(filePath: string): Promise<BundleResult> {
     }
 
     return { bundledJs: result.outputFiles[0].text, errors, warnings };
-  } catch (e: any) {
-    const errors: string[] = Array.isArray(e?.errors) && e.errors.length > 0
-      ? e.errors.map(formatMessage)
-      : [e?.message || String(e)];
-    const warnings: string[] = Array.isArray(e?.warnings) ? e.warnings.map(formatMessage) : [];
-    return { bundledJs: '', errors, warnings };
+  } catch (error) {
+    if (!isBuildFailure(error)) return { bundledJs: '', errors: [errorMessage(error)], warnings: [] };
+    return {
+      bundledJs: '',
+      errors: error.errors.length > 0 ? error.errors.map(formatMessage) : [error.message],
+      warnings: error.warnings.map(formatMessage),
+    };
   }
 }
 
@@ -123,15 +127,28 @@ function isGlobalReference(node: ts.Identifier): boolean {
   if (ts.isQualifiedName(parent) && parent.right === node) return false;
 
   // { process: ... } and { process() {} } — a key, not the global
-  if ((ts.isPropertyAssignment(parent) || ts.isPropertySignature(parent) ||
-       ts.isMethodDeclaration(parent) || ts.isGetAccessorDeclaration(parent) ||
-       ts.isSetAccessorDeclaration(parent)) && parent.name === node) return false;
+  if (
+    (ts.isPropertyAssignment(parent)
+      || ts.isPropertySignature(parent)
+      || ts.isMethodDeclaration(parent)
+      || ts.isGetAccessorDeclaration(parent)
+      || ts.isSetAccessorDeclaration(parent))
+    && parent.name === node
+  )
+    return false;
 
   // A local declaration of that name shadows the global
-  if ((ts.isVariableDeclaration(parent) || ts.isParameter(parent) ||
-       ts.isFunctionDeclaration(parent) || ts.isFunctionExpression(parent) ||
-       ts.isClassDeclaration(parent) || ts.isClassExpression(parent) ||
-       ts.isBindingElement(parent)) && parent.name === node) return false;
+  if (
+    (ts.isVariableDeclaration(parent)
+      || ts.isParameter(parent)
+      || ts.isFunctionDeclaration(parent)
+      || ts.isFunctionExpression(parent)
+      || ts.isClassDeclaration(parent)
+      || ts.isClassExpression(parent)
+      || ts.isBindingElement(parent))
+    && parent.name === node
+  )
+    return false;
 
   // const { process: own } = value — a key, not the global
   if (ts.isBindingElement(parent) && parent.propertyName === node) return false;
@@ -147,9 +164,7 @@ function isGlobalReference(node: ts.Identifier): boolean {
  * previous process" or a `description` that happens to use the word.
  */
 function validateBundledOutput(bundledJs: string, filePath: string): string[] {
-  const sourceFile = ts.createSourceFile(
-    'bundle.js', bundledJs, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS,
-  );
+  const sourceFile = ts.createSourceFile('bundle.js', bundledJs, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
 
   const found = new Set<string>();
   function visit(node: ts.Node) {
@@ -160,9 +175,7 @@ function validateBundledOutput(bundledJs: string, filePath: string): string[] {
   }
   ts.forEachChild(sourceFile, visit);
 
-  return [...found].map(
-    name => `${filePath}: contains disallowed pattern: ${GLOBAL_LABELS[name] ?? name}`,
-  );
+  return [...found].map((name) => `${filePath}: contains disallowed pattern: ${GLOBAL_LABELS[name] ?? name}`);
 }
 
 // --- TS AST Extraction ---
@@ -182,7 +195,7 @@ function exportedName(jsSource: string, exportName: string): string | undefined 
   return undefined;
 }
 
-function extractMeta(jsSource: string, metaName: string | undefined): Record<string, any> | null {
+function extractMeta(jsSource: string, metaName: string | undefined): Record<string, unknown> | null {
   const sourceFile = ts.createSourceFile('temp.js', jsSource, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
 
   for (const statement of sourceFile.statements) {
@@ -210,23 +223,25 @@ function extractFunctionBody(jsSource: string, functionName: string | undefined,
 
   for (const statement of sourceFile.statements) {
     if (
-      ts.isFunctionDeclaration(statement) &&
-      statement.name?.text === functionName &&
-      (!isAsync || statement.modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword)) &&
-      statement.body
+      ts.isFunctionDeclaration(statement)
+      && statement.name?.text === functionName
+      && (!isAsync || statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword))
+      && statement.body
     ) {
       const bodyText = jsSource.substring(statement.body.getStart() + 1, statement.body.getEnd() - 1);
       const lines = bodyText.split('\n');
-      const nonEmptyLines = lines.filter(l => l.trim().length > 0);
+      const nonEmptyLines = lines.filter((l) => l.trim().length > 0);
       if (nonEmptyLines.length === 0) return '';
 
-      const minIndent = Math.min(...nonEmptyLines.map(l => {
-        const match = l.match(/^(\s*)/);
-        return match ? match[1].length : 0;
-      }));
+      const minIndent = Math.min(
+        ...nonEmptyLines.map((l) => {
+          const match = l.match(/^(\s*)/);
+          return match ? match[1].length : 0;
+        }),
+      );
 
       return lines
-        .map(l => l.length >= minIndent ? l.substring(minIndent) : l)
+        .map((l) => (l.length >= minIndent ? l.substring(minIndent) : l))
         .join('\n')
         .trim();
     }
@@ -254,9 +269,7 @@ function extractInlinedHelpers(jsSource: string, functionName: string, metaName:
 
   for (const statement of sourceFile.statements) {
     if (ts.isVariableStatement(statement)) {
-      const hasMeta = statement.declarationList.declarations.some(
-        d => ts.isIdentifier(d.name) && d.name.text === metaName
-      );
+      const hasMeta = statement.declarationList.declarations.some((d) => ts.isIdentifier(d.name) && d.name.text === metaName);
       if (hasMeta && !isReferenced(sourceFile, metaName)) continue;
     }
     if (ts.isFunctionDeclaration(statement) && statement.name?.text === functionName && !isReferenced(sourceFile, functionName)) continue;
@@ -271,10 +284,7 @@ function extractInlinedHelpers(jsSource: string, functionName: string, metaName:
 
 // --- Services parameter stripping ---
 
-function computeRemovalRange(
-  items: ts.NodeArray<ts.Node>,
-  index: number,
-): { start: number; end: number } | null {
+function computeRemovalRange(items: ts.NodeArray<ts.Node>, index: number): { start: number; end: number } | null {
   if (index < 0 || index >= items.length) return null;
   const target = items[index];
   if (items.length === 1) return { start: target.getStart(), end: target.getEnd() };
@@ -283,11 +293,9 @@ function computeRemovalRange(
     : { start: items[index - 1].getEnd(), end: target.getEnd() };
 }
 
-function getFunctionServicesInfo(
-  stmt: ts.Statement,
-): { name: string; params: ts.NodeArray<ts.ParameterDeclaration>; idx: number } | null {
+function getFunctionServicesInfo(stmt: ts.Statement): { name: string; params: ts.NodeArray<ts.ParameterDeclaration>; idx: number } | null {
   if (ts.isFunctionDeclaration(stmt) && stmt.name) {
-    const idx = stmt.parameters.findIndex(p => ts.isIdentifier(p.name) && p.name.text === 'services');
+    const idx = stmt.parameters.findIndex((p) => ts.isIdentifier(p.name) && p.name.text === 'services');
     if (idx >= 0) return { name: stmt.name.text, params: stmt.parameters, idx };
   }
   if (ts.isVariableStatement(stmt)) {
@@ -295,7 +303,7 @@ function getFunctionServicesInfo(
       if (!ts.isIdentifier(decl.name) || !decl.initializer) continue;
       const init = decl.initializer;
       if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) {
-        const idx = init.parameters.findIndex(p => ts.isIdentifier(p.name) && p.name.text === 'services');
+        const idx = init.parameters.findIndex((p) => ts.isIdentifier(p.name) && p.name.text === 'services');
         if (idx >= 0) return { name: decl.name.text, params: init.parameters, idx };
       }
     }
@@ -427,29 +435,23 @@ async function compileSourceFile(
   const rawFnBody = inlinedHelpers ? `${inlinedHelpers}\n\n${body}` : body;
   const fnBody = stripServicesParam(rawFnBody);
 
-  const compiled: Record<string, any> = {
+  const compiled: Record<string, unknown> = {
     label: meta.label,
-    ...(meta.description && { description: meta.description }),
-    ...(meta.category && { category: meta.category }),
+    ...(!!meta.description && { description: meta.description }),
+    ...(!!meta.category && { category: meta.category }),
     [config.fields.metaInput]: meta[config.fields.metaInput] || {},
     [config.fields.fnBody]: fnBody,
-    ...(meta[config.fields.output] && { [config.fields.output]: meta[config.fields.output] }),
+    ...(!!meta[config.fields.output] && { [config.fields.output]: meta[config.fields.output] }),
   };
 
-  const contentHash = crypto.createHash('sha256')
-    .update(JSON.stringify(compiled))
-    .digest('hex')
-    .slice(0, 16);
+  const contentHash = crypto.createHash('sha256').update(JSON.stringify(compiled)).digest('hex').slice(0, 16);
 
   return { entry: { ...compiled, contentHash } as CompiledEntry, errors: [], warnings };
 }
 
 // --- Pure compilation (returns results, no file I/O for output) ---
 
-export async function compileSourceDir(
-  sourceDir: string,
-  config: Omit<CompileConfig, 'sourceDir' | 'outputFile'>,
-): Promise<CompileResult> {
+export async function compileSourceDir(sourceDir: string, config: Omit<CompileConfig, 'sourceDir' | 'outputFile'>): Promise<CompileResult> {
   const { sourceFiles } = scanSourceFiles(sourceDir);
   const allWarnings: string[] = [];
   const allErrors: string[] = [];
@@ -472,8 +474,5 @@ export async function compileSourceDir(
 }
 
 export function contentHash(data: object): string {
-  return crypto.createHash('sha256')
-    .update(JSON.stringify(data))
-    .digest('hex')
-    .slice(0, 16);
+  return crypto.createHash('sha256').update(JSON.stringify(data)).digest('hex').slice(0, 16);
 }

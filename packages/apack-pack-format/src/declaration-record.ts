@@ -12,17 +12,20 @@ const nested = { error: _namingRefusedValue };
  * Validate dictionary entries without Zod's record dropping an own __proto__ key. Enum keys are each
  * optional, as a dictionary's are.
  */
-export function declarationRecord<K extends z.ZodEnum, V extends z.ZodType>(key: K, value: V):
-  z.ZodType<z.output<z.ZodRecord<K & z.core.$partial, V>>, z.input<z.ZodRecord<K & z.core.$partial, V>>>;
-export function declarationRecord<K extends StringKey, V extends z.ZodType>(key: K, value: V):
-  z.ZodType<z.output<z.ZodRecord<K, V>>, z.input<z.ZodRecord<K, V>>>;
-export function declarationRecord<V extends z.ZodType>(value: V):
-  z.ZodType<z.output<z.ZodRecord<z.ZodString, V>>, z.input<z.ZodRecord<z.ZodString, V>>>;
+export function declarationRecord<K extends z.ZodEnum, V extends z.ZodType>(
+  key: K,
+  value: V,
+): z.ZodType<z.output<z.ZodRecord<K & z.core.$partial, V>>, z.input<z.ZodRecord<K & z.core.$partial, V>>>;
+export function declarationRecord<K extends StringKey, V extends z.ZodType>(
+  key: K,
+  value: V,
+): z.ZodType<z.output<z.ZodRecord<K, V>>, z.input<z.ZodRecord<K, V>>>;
+export function declarationRecord<V extends z.ZodType>(
+  value: V,
+): z.ZodType<z.output<z.ZodRecord<z.ZodString, V>>, z.input<z.ZodRecord<z.ZodString, V>>>;
 export function declarationRecord(keyOrValue: z.ZodType, value?: z.ZodType): z.ZodType {
   const key = (value === undefined ? z.string() : keyOrValue) as StringKey;
-  const grammar = key instanceof z.ZodEnum
-    ? z.partialRecord(key, value ?? keyOrValue)
-    : z.record(key, value ?? keyOrValue);
+  const grammar = key instanceof z.ZodEnum ? z.partialRecord(key, value ?? keyOrValue) : z.record(key, value ?? keyOrValue);
   const entry = z.tuple([key, value ?? keyOrValue]);
   const schema = z.unknown().transform((raw, ctx) => {
     if (!isDictionary(raw)) {
@@ -50,8 +53,15 @@ export function declarationRecord(keyOrValue: z.ZodType, value?: z.ZodType): z.Z
 
 /** Any object but the kinds a record refuses: an array, a promise, a map, a set or a date */
 function isDictionary(raw: unknown): raw is object {
-  return typeof raw === 'object' && raw !== null && !Array.isArray(raw) && typeof (raw as { then?: unknown }).then !== 'function'
-    && !(raw instanceof Map) && !(raw instanceof Set) && !(raw instanceof Date);
+  return (
+    typeof raw === 'object'
+    && raw !== null
+    && !Array.isArray(raw)
+    && typeof (raw as { then?: unknown }).then !== 'function'
+    && !(raw instanceof Map)
+    && !(raw instanceof Set)
+    && !(raw instanceof Date)
+  );
 }
 
 /** An issue a nested parse finalized, raised again from the dictionary; its message is already written */

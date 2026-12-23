@@ -339,8 +339,8 @@ export function summarizeUrl(url: string): string;
 // @public (undocumented)
 export function toDisplayName(str: string): string;
 
-// @public (undocumented)
-export const toIdentifierSet: <T = unknown>(removed?: Array<T | string>, keyExtractor?: (item: T) => string) => Set<string>;
+// @public
+export const toIdentifierSet: <T = unknown>(removed: Array<T | string> | undefined, keyExtractor: (item: T) => string) => Set<string>;
 
 // @public (undocumented)
 export const toMap: (r?: Rename[]) => Map<string, string>;

@@ -20,17 +20,35 @@ interface FollowSub {
 }
 
 const document = (id: `Document-${string}`): DocumentDTO => ({
-  id, name: id, shortCode: 'DOC-1',
-  content: [], tags: [], displayOrder: 0, createdAt: '2026-10-16', updatedAt: '2026-10-16',
+  id,
+  name: id,
+  shortCode: 'DOC-1',
+  content: [],
+  tags: [],
+  displayOrder: 0,
+  createdAt: '2026-10-16',
+  updatedAt: '2026-10-16',
 });
 const folderItem = (id: string, extra: Partial<FolderItem> = {}): FolderItem => ({
-  id: id as FolderItem['id'], type: 'folder', name: id,
-  parentId: null, childCount: 0, size: '--', kind: 'Folder', displayOrder: 0, createdAt: '', updatedAt: '', ...extra,
+  id: id as FolderItem['id'],
+  type: 'folder',
+  name: id,
+  parentId: null,
+  childCount: 0,
+  size: '--',
+  kind: 'Folder',
+  displayOrder: 0,
+  createdAt: '',
+  updatedAt: '',
+  ...extra,
 });
-const contents = (folderId: string | null, items: FolderItem[]): FolderContents =>
-  ({ items, currentFolderId: folderId as FolderContents['currentFolderId'], currentPath: [], breadcrumbs: [] });
-const storedFolder = (folderId: string | null, items: FolderItem[]): FolderView =>
-  ({ onDisk: false, contents: contents(folderId, items) });
+const contents = (folderId: string | null, items: FolderItem[]): FolderContents => ({
+  items,
+  currentFolderId: folderId as FolderContents['currentFolderId'],
+  currentPath: [],
+  breadcrumbs: [],
+});
+const storedFolder = (folderId: string | null, items: FolderItem[]): FolderView => ({ onDisk: false, contents: contents(folderId, items) });
 const fetched = (id: `Document-${string}`): Outcome<unknown> => ({ ok: true, value: { document: document(id) } });
 
 function view() {
@@ -43,28 +61,32 @@ function view() {
     ask: (_to, name, args, _progress, done) => {
       const entry: RecordedAsk = { name, args: (args ?? {}) as Record<string, unknown>, stopped: false, done };
       asks.push(entry);
-      return () => { entry.stopped = true; };
+      return () => {
+        entry.stopped = true;
+      };
     },
     follow: (feature, viewName, args, updated) => {
       const sub: FollowSub = { feature, view: viewName, args, updated, stopped: false };
       follows.push(sub);
-      return { stop: () => { sub.stopped = true; } };
+      return {
+        stop: () => {
+          sub.stopped = true;
+        },
+      };
     },
   });
   const handle = sys.start('default-setup/library', libraryState);
   const send = (event: EventsOf<typeof libraryState>) => sys.send(handle, event);
 
   const pushFolder = (folderId: string | null, folder: FolderView) => {
-    const sub = [...follows].reverse().find(
-      (f) => f.view === 'folder' && (f.args as { folderId?: string | null } | undefined)?.folderId === folderId,
-    );
+    const sub = [...follows]
+      .reverse()
+      .find((f) => f.view === 'folder' && (f.args as { folderId?: string | null } | undefined)?.folderId === folderId);
     if (!sub) throw new Error(`No library/folder follow registered for ${folderId}`);
     sub.updated({ ok: true, value: folder });
   };
   const pushDocument = (documentId: string, doc: DocumentView) => {
-    const sub = [...follows].reverse().find(
-      (f) => f.view === 'document' && (f.args as { id?: string } | undefined)?.id === documentId,
-    );
+    const sub = [...follows].reverse().find((f) => f.view === 'document' && (f.args as { id?: string } | undefined)?.id === documentId);
     if (!sub) throw new Error(`No library/document follow registered for ${documentId}`);
     sub.updated({ ok: true, value: doc });
   };
@@ -74,10 +96,10 @@ function view() {
     follows,
     pushFolder,
     pushDocument,
-    sent: (name: string) => asks.filter(each => each.name === name).map(each => ({ type: name, ...each.args })),
-    fetching: () => asks.filter(each => each.name === 'GET_DOCUMENT').map(each => each.args.id),
+    sent: (name: string) => asks.filter((each) => each.name === name).map((each) => ({ type: name, ...each.args })),
+    fetching: () => asks.filter((each) => each.name === 'GET_DOCUMENT').map((each) => each.args.id),
     end: async (name: string, outcome: Outcome<unknown>) => {
-      const ask = asks.filter(each => each.name === name).at(-1)!;
+      const ask = asks.filter((each) => each.name === name).at(-1)!;
       if (!ask.stopped) ask.done(outcome);
       await Promise.resolve();
     },
@@ -86,7 +108,7 @@ function view() {
       pushDocument(id, { onDisk: true });
     },
     settleFetch: async (id: string, outcome: Outcome<unknown>) => {
-      const ask = asks.find(each => each.name === 'GET_DOCUMENT' && each.args.id === id)!;
+      const ask = asks.find((each) => each.name === 'GET_DOCUMENT' && each.args.id === id)!;
       if (!ask.stopped) ask.done(outcome);
       await Promise.resolve();
     },
@@ -117,7 +139,14 @@ it('does not apply a fetch for a document the window has left', async () => {
 it('opens cached document data without a fetch', () => {
   const ctx = view();
   try {
-    const item = { ...document('Document-cached'), type: 'document', parentId: null, size: '0 B', kind: 'Document', displayOrder: 7 } satisfies DocumentItem;
+    const item = {
+      ...document('Document-cached'),
+      type: 'document',
+      parentId: null,
+      size: '0 B',
+      kind: 'Document',
+      displayOrder: 7,
+    } satisfies DocumentItem;
     ctx.pushFolder(null, { onDisk: false, contents: { items: [item], currentFolderId: null, currentPath: [], breadcrumbs: [] } });
     ctx.send({ type: 'OPEN_ENTITY', id: 'Document-cached' });
     expect(ctx.read().data.editingDocument).toMatchObject({ id: 'Document-cached', displayOrder: 7 });
@@ -166,7 +195,7 @@ it("shows the open folder's view, and writes nothing for a folder it has left", 
     ctx.pushFolder(null, storedFolder(null, [folderItem('Collection-left-behind')]));
     expect(ctx.read().data.items).toEqual([]);
     ctx.pushFolder('Collection-b', storedFolder('Collection-b', [folderItem('Collection-in-b')]));
-    expect(ctx.read().data.items.map(item => item.id)).toEqual(['Collection-in-b']);
+    expect(ctx.read().data.items.map((item) => item.id)).toEqual(['Collection-in-b']);
   } finally {
     ctx.cleanup();
   }
@@ -201,7 +230,7 @@ it('fetches a folder on disk, and again when the system says it changed, and fil
     ctx.send({ type: 'EXPAND_FOLDER', folderId: 'Collection-tree' });
     ctx.pushFolder('Collection-tree', { onDisk: true });
     await ctx.end('GET_FOLDER_CONTENTS', { ok: true, value: contents('Collection-tree', [folderItem('Collection-child')]) });
-    expect(ctx.read().data.expandedFolderChildren['Collection-tree'].map(item => item.id)).toEqual(['Collection-child']);
+    expect(ctx.read().data.expandedFolderChildren['Collection-tree'].map((item) => item.id)).toEqual(['Collection-child']);
     expect(ctx.read().data.loadingFolderIds).toEqual([]);
   } finally {
     ctx.cleanup();
@@ -215,7 +244,7 @@ it('asks whether its symlinked folders still reach their disk, and marks the one
     expect(ctx.sent('CHECK_SYMLINKS')).toEqual([{ type: 'CHECK_SYMLINKS', ids: ['Collection-linked'] }]);
     const linked = 'Collection-linked' as const;
     await ctx.end('CHECK_SYMLINKS', { ok: true, value: { ids: [linked], broken: [linked] } });
-    expect(ctx.read().data.items.find(item => item.id === 'Collection-linked')).toMatchObject({ isBroken: true });
+    expect(ctx.read().data.items.find((item) => item.id === 'Collection-linked')).toMatchObject({ isBroken: true });
   } finally {
     ctx.cleanup();
   }
@@ -296,18 +325,22 @@ it('re-follows and loads items when navigating into a folder that was already ex
     ctx.pushFolder(null, storedFolder(null, [folderItem('Collection-b')]));
     ctx.send({ type: 'EXPAND_FOLDER', folderId: 'Collection-b' });
     ctx.pushFolder('Collection-b', storedFolder('Collection-b', [folderItem('Collection-child')]));
-    expect(ctx.read().data.items.map(i => i.id)).toEqual(['Collection-b']);
-    expect(ctx.read().data.expandedFolderChildren['Collection-b']?.map(i => i.id)).toEqual(['Collection-child']);
+    expect(ctx.read().data.items.map((i) => i.id)).toEqual(['Collection-b']);
+    expect(ctx.read().data.expandedFolderChildren['Collection-b']?.map((i) => i.id)).toEqual(['Collection-child']);
 
     // Navigating into Collection-b must start a fresh `currentFolder` follow for Collection-b
-    const subCountBefore = ctx.follows.filter(f => f.view === 'folder' && !f.stopped && (f.args as { folderId?: string | null })?.folderId === 'Collection-b').length;
+    const subCountBefore = ctx.follows.filter(
+      (f) => f.view === 'folder' && !f.stopped && (f.args as { folderId?: string | null })?.folderId === 'Collection-b',
+    ).length;
     ctx.send({ type: 'NAVIGATE_TO_FOLDER', folderId: 'Collection-b' });
-    const activeSubs = ctx.follows.filter(f => f.view === 'folder' && !f.stopped && (f.args as { folderId?: string | null })?.folderId === 'Collection-b');
+    const activeSubs = ctx.follows.filter(
+      (f) => f.view === 'folder' && !f.stopped && (f.args as { folderId?: string | null })?.folderId === 'Collection-b',
+    );
     expect(activeSubs.length).toBeGreaterThan(subCountBefore);
 
     ctx.pushFolder('Collection-b', storedFolder('Collection-b', [folderItem('Collection-child')]));
     expect(ctx.read().data.currentFolderId).toBe('Collection-b');
-    expect(ctx.read().data.items.map(i => i.id)).toEqual(['Collection-child']);
+    expect(ctx.read().data.items.map((i) => i.id)).toEqual(['Collection-child']);
   } finally {
     ctx.cleanup();
   }
@@ -318,9 +351,9 @@ it('clears loadingFolderIds when an expanded folder view delivers an error updat
   try {
     ctx.send({ type: 'EXPAND_FOLDER', folderId: 'Collection-err' });
     expect(ctx.read().data.loadingFolderIds).toContain('Collection-err');
-    const sub = [...ctx.follows].reverse().find(
-      f => f.view === 'folder' && !f.stopped && (f.args as { folderId?: string | null })?.folderId === 'Collection-err',
-    )!;
+    const sub = [...ctx.follows]
+      .reverse()
+      .find((f) => f.view === 'folder' && !f.stopped && (f.args as { folderId?: string | null })?.folderId === 'Collection-err')!;
     sub.updated({ ok: false, failure: { kind: 'failed', message: 'view failed' } });
     expect(ctx.read().data.loadingFolderIds).not.toContain('Collection-err');
   } finally {

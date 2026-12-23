@@ -1,5 +1,6 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { EntityId, Services } from '#generated/services.ts';
+import type { GhPRComment, GhPullRequest, GhReviewThread } from '#features/code/be/types.ts';
 
 export const meta: ActionMeta = {
   label: 'PR to Markdown',
@@ -34,21 +35,22 @@ function formatDate(iso: string): string {
   return iso.slice(0, 10);
 }
 
-function formatReviewThreads(threads: any[]): string {
+function formatReviewThreads(threads: GhReviewThread[]): string {
   if (threads.length === 0) return '';
 
   const lines: string[] = [`## Review Threads (${threads.length})`];
 
   for (const thread of threads) {
     const status = thread.isResolved ? 'resolved' : 'active';
-    const location = thread.startLine && thread.line
-      ? `${thread.path}:${thread.startLine}-${thread.line}`
-      : thread.line
-        ? `${thread.path}:${thread.line}`
-        : thread.path;
+    const location =
+      thread.startLine && thread.line
+        ? `${thread.path}:${thread.startLine}-${thread.line}`
+        : thread.line
+          ? `${thread.path}:${thread.line}`
+          : thread.path;
     lines.push(`### ${location} (${status})`);
 
-    const diffHunk = thread.diffHunk || thread.comments?.find((c: any) => c.diffHunk)?.diffHunk;
+    const diffHunk = thread.diffHunk || thread.comments?.find((c) => c.diffHunk)?.diffHunk;
     if (diffHunk) {
       lines.push('', '```diff', diffHunk, '```', '');
     }
@@ -60,7 +62,12 @@ function formatReviewThreads(threads: any[]): string {
         lines.push(c.body);
       } else {
         lines.push(`> **@${c.author.login}** — ${formatDate(c.createdAt)}`);
-        lines.push(c.body.split('\n').map((l: string) => `> ${l}`).join('\n'));
+        lines.push(
+          c.body
+            .split('\n')
+            .map((l) => `> ${l}`)
+            .join('\n'),
+        );
       }
       lines.push('');
     }
@@ -69,7 +76,7 @@ function formatReviewThreads(threads: any[]): string {
   return lines.join('\n');
 }
 
-function formatPRMarkdown(pr: any, comments: any[], threads: any[]): string {
+function formatPRMarkdown(pr: GhPullRequest, comments: GhPRComment[], threads: GhReviewThread[]): string {
   const lines: string[] = [
     `# PR #${pr.number}: ${pr.title}`,
     `**Branch:** ${pr.headRefName} → ${pr.baseRefName} | **Author:** @${pr.author.login} | **Status:** ${pr.state}${pr.isDraft ? ' (Draft)' : ''}`,
@@ -97,15 +104,12 @@ function formatPRMarkdown(pr: any, comments: any[], threads: any[]): string {
   return lines.join('\n');
 }
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
+export async function action(params: { text?: string; threadId?: EntityId }, services: Services) {
   const { text, threadId } = params;
 
   try {
     const parsed = text ? parseArg(text) : null;
-    let pr: any;
+    let pr: GhPullRequest & { comments: GhPRComment[] };
     let repo: { owner: string; name: string } | undefined;
 
     if (parsed) {
@@ -135,7 +139,7 @@ export async function action(
         artifactType: 'markdown',
         title: `PR #${pr.number}: ${pr.title}`,
         content: markdown,
-        threadId: threadId as any,
+        threadId,
       });
       services.chat.sendBlockMessage({
         threadId,
@@ -145,8 +149,8 @@ export async function action(
     }
 
     return { success: true, prNumber: pr.number };
-  } catch (error: any) {
-    const errorMsg = error?.message || 'Failed to fetch PR';
+  } catch (error) {
+    const errorMsg = (error as Error | undefined)?.message || 'Failed to fetch PR';
     if (threadId) {
       services.chat.sendBlockMessage({
         threadId,

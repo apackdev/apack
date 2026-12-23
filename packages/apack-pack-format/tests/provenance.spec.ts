@@ -10,9 +10,10 @@ import { PROVENANCE_KINDS, _buildProvenance, _mergeProvenance, type ProvenanceSo
 const dep = (id: string, source: ProvenanceSource) => [id, source] as const;
 
 describe('_mergeProvenance', () => {
-  it('attributes a dependency\'s own names to that dependency', () => {
-    expect(_mergeProvenance('entities', [dep('base-pack', { manifest: { data: { entities: { note: {} } } } })]))
-      .toEqual({ note: 'base-pack' });
+  it("attributes a dependency's own names to that dependency", () => {
+    expect(_mergeProvenance('entities', [dep('base-pack', { manifest: { data: { entities: { note: {} } } } })])).toEqual({
+      note: 'base-pack',
+    });
   });
 
   // The whole reason a snapshot carries more than its own pack's names
@@ -41,7 +42,7 @@ describe('_mergeProvenance', () => {
    * redeclares a name it also inherited is credited with it. Nothing else in these fixtures can tell
    * the two passes apart: a dependency that only inherits, or only declares, reads the same either way.
    */
-  it("credits a dependency for a name it redeclares over the one it inherited it from", () => {
+  it('credits a dependency for a name it redeclares over the one it inherited it from', () => {
     const merged = _mergeProvenance('entities', [
       dep('mid-pack', { manifest: { data: { entities: { note: {} } } }, provenance: { entities: { note: 'deep-pack' } } }),
     ]);
@@ -49,11 +50,10 @@ describe('_mergeProvenance', () => {
   });
 
   it('lets the pack being built win over everything it depends on', () => {
-    const merged = _mergeProvenance(
-      'entities',
-      [dep('base-pack', { manifest: { features: { notes: { entities: { Note: {} } } } } })],
-      { id: 'app-pack', manifest: { features: { notes: { entities: { Note: {} } } } } },
-    );
+    const merged = _mergeProvenance('entities', [dep('base-pack', { manifest: { features: { notes: { entities: { Note: {} } } } } })], {
+      id: 'app-pack',
+      manifest: { features: { notes: { entities: { Note: {} } } } },
+    });
     expect(merged).toEqual({ Note: 'app-pack' });
   });
 
@@ -65,13 +65,24 @@ describe('_mergeProvenance', () => {
   // One table entry per kind, so a new kind is a line rather than a type pair and a reader
   describe('reads every kind off a manifest', () => {
     const manifest = {
-      data: { entities: { Note: {} }, relations: { tagged: {}, cites: { weighted: true } }, roles: ['starred'], ranks: { noteRank: { types: ['Note'], relations: ['cites'] } } },
+      data: {
+        entities: { Note: {} },
+        relations: { tagged: {}, cites: { weighted: true } },
+        roles: ['starred'],
+        ranks: { noteRank: { types: ['Note'], relations: ['cites'] } },
+      },
 
       extensions: { textEditor: { suggestions: { extensions: { mention: 'src/editor.ts#Mention' } } } },
-      features: { memos: { surface: {}, references: {
-        types: { memo: { category: 'memos', icon: 'NotebookText', svgElements: [] } },
-        categories: { memos: { label: 'Memos', icon: 'NotebookText', useItems: 'src/ref.ts#useItems' } },
-      } }, headless: {} },
+      features: {
+        memos: {
+          surface: {},
+          references: {
+            types: { memo: { category: 'memos', icon: 'NotebookText', svgElements: [] } },
+            categories: { memos: { label: 'Memos', icon: 'NotebookText', useItems: 'src/ref.ts#useItems' } },
+          },
+        },
+        headless: {},
+      },
     };
     const cases: Array<[keyof typeof PROVENANCE_KINDS, Record<string, string>]> = [
       ['entities', { Note: 'base-pack' }],
@@ -114,7 +125,7 @@ describe('a name that means something to an ordinary object', () => {
 
   // `record['__proto__'] = id` on an ordinary object sets the prototype and adds no entry, so the name
   // vanished from the snapshot — and a dependent then fell back to the pack it arrived through
-  it("keeps an entity named __proto__, which assignment to an ordinary object would drop", () => {
+  it('keeps an entity named __proto__, which assignment to an ordinary object would drop', () => {
     const merged = _mergeProvenance('entities', [dep('base-pack', { manifest: { data: { entities: { ['__proto__']: {}, Memo: {} } } } })]);
     expect(Object.keys(merged).sort()).toEqual(['Memo', '__proto__']);
     expect(merged['__proto__']).toBe('base-pack');
@@ -134,10 +145,10 @@ describe('a name that means something to an ordinary object', () => {
 
 describe('_buildProvenance', () => {
   it('records every kind that declared something', () => {
-    const provenance = _buildProvenance(
-      [dep('base-pack', { manifest: { data: { entities: { Note: {} } } } })],
-      { id: 'app-pack', manifest: { features: { app: { surface: {} } } } },
-    );
+    const provenance = _buildProvenance([dep('base-pack', { manifest: { data: { entities: { Note: {} } } } })], {
+      id: 'app-pack',
+      manifest: { features: { app: { surface: {} } } },
+    });
     expect(provenance).toEqual({ entities: { Note: 'base-pack' }, surfaces: { 'app-pack/app': 'app-pack' } });
   });
 

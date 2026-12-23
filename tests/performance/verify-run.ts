@@ -14,7 +14,17 @@ else {
   if (left.scenario !== right.scenario) throw Error('Incompatible scenarios');
   const baseline = left.summary.medianMs!;
   const candidate = right.summary.medianMs!;
-  console.log(JSON.stringify({ baseline: left.summary, candidate: right.summary,
-    medianDifferenceMs: candidate - baseline, medianChangePercent: baseline === 0 ? null : (candidate / baseline - 1) * 100,
-    limitation: 'Report compatibility alone does not certify balanced execution order or quiet resources' }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        baseline: left.summary,
+        candidate: right.summary,
+        medianDifferenceMs: candidate - baseline,
+        medianChangePercent: baseline === 0 ? null : (candidate / baseline - 1) * 100,
+        limitation: 'Report compatibility alone does not certify balanced execution order or quiet resources',
+      },
+      null,
+      2,
+    ),
+  );
 }

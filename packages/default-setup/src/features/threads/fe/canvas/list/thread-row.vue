@@ -11,14 +11,9 @@
         @rename-input="$emit('rename-input', $event)"
         @rename-confirm="$emit('rename-confirm', thread.id)"
         @rename-cancel="$emit('rename-cancel')"
-        :class="[
-          'cursor-pointer group thread-row',
-          { 'animate-highlight': thread.isNew },
-          { 'selected': isSelected },
-          dragClass,
-        ]"
+        :class="['cursor-pointer group thread-row', { 'animate-highlight': thread.isNew }, { 'selected': isSelected }, dragClass]"
         @click="handleRowClick"
-        @select="$emit('select', thread.id)"
+        @select="handleNameClick"
         @status-change="(id, status) => $emit('status-change', id, status)"
         @drag-start="(e, id) => $emit('drag-start', e, id)"
         @drag-over="(e, id) => $emit('drag-over', e, id)"
@@ -37,7 +32,7 @@
                   aria-label="Unpin thread"
                   title="Unpin thread"
                 >
-                  <Pin class="w-4 h-4"/>
+                  <Pin class="w-4 h-4" />
                 </button>
                 <button
                   v-if="!thread.pinned"
@@ -47,7 +42,7 @@
                   aria-label="Pin thread"
                   title="Pin thread"
                 >
-                  <Pin class="w-4 h-4"/>
+                  <Pin class="w-4 h-4" />
                 </button>
               </template>
               <button
@@ -59,7 +54,7 @@
                 aria-label="Edit details"
                 title="Edit details"
               >
-                <SquarePen class="w-4 h-4"/>
+                <SquarePen class="w-4 h-4" />
               </button>
               <button
                 v-else
@@ -70,7 +65,7 @@
                 aria-label="View chat"
                 title="View chat"
               >
-                <MessageCircleMore class="w-4 h-4"/>
+                <MessageCircleMore class="w-4 h-4" />
               </button>
               <template v-if="showArchived">
                 <button
@@ -80,7 +75,7 @@
                   aria-label="Unarchive thread"
                   title="Unarchive thread"
                 >
-                  <ArchiveRestore class="w-4 h-4"/>
+                  <ArchiveRestore class="w-4 h-4" />
                 </button>
               </template>
               <template v-else>
@@ -94,7 +89,7 @@
                       aria-label="Archive thread"
                       title="Archive thread (right-click for more)"
                     >
-                      <Archive class="w-4 h-4"/>
+                      <Archive class="w-4 h-4" />
                     </button>
                   </ContextMenuTrigger>
                   <ContextMenuPortal>
@@ -131,19 +126,11 @@
       @delete="$emit('delete-click', thread.id)"
     >
       <template #before="{ itemClass }">
-        <ContextMenuItem
-          v-if="settings?.clickToChat"
-          :class="itemClass"
-          @select="$emit('select', thread.id)"
-        >
+        <ContextMenuItem v-if="settings?.clickToChat" :class="itemClass" @select="$emit('select', thread.id)">
           <SquarePen :size="14" class="text-blue-400" />
           Edit Details
         </ContextMenuItem>
-        <ContextMenuItem
-          v-else
-          :class="itemClass"
-          @select="$emit('chat-click', thread.id)"
-        >
+        <ContextMenuItem v-else :class="itemClass" @select="$emit('chat-click', thread.id)">
           <MessageCircleMore :size="14" class="text-blue-400" />
           Chat
         </ContextMenuItem>
@@ -151,17 +138,18 @@
           <PanelLeft :size="14" class="text-neutral-400" />
           Open in Dashboard
         </ContextMenuItem>
+        <ContextMenuItem v-if="selectedElsewhere" :class="itemClass" @select="$emit('adopt-selected', thread.id)">
+          <CornerDownRight :size="14" class="text-neutral-400" />
+          Move {{ selectedElsewhere }} Selected Under This
+        </ContextMenuItem>
       </template>
     </ThreadContextMenu>
   </ContextMenuRoot>
 </template>
 
 <script setup lang="ts">
-import { Archive, ArchiveRestore, MessageCircleMore, PanelLeft, Pin, SquarePen, Trash2 } from 'lucide-vue-next'
-import {
-  ContextMenuContent, ContextMenuItem, ContextMenuPortal,
-  ContextMenuRoot, ContextMenuTrigger,
-} from 'reka-ui'
+import { Archive, ArchiveRestore, CornerDownRight, MessageCircleMore, PanelLeft, Pin, SquarePen, Trash2 } from 'lucide-vue-next';
+import { ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuRoot, ContextMenuTrigger } from 'reka-ui';
 import type { ThreadListItem } from '#features/threads/fe/state.ts';
 import type { ThreadTagOption, ThreadsSettings } from '#generated/types.ts';
 import BaseThreadRow from '../components/base-thread-row.vue';
@@ -174,45 +162,54 @@ const props = defineProps<{
   chatStates?: Record<string, string>;
   chatStateOverrides?: Record<string, { id: string; expiresAt: number }>;
   isSelected?: boolean;
+  /** How many other threads are selected, which the menu offers to put under this one as dropping them on it does */
+  selectedElsewhere?: number;
   dragClass?: string;
   showArchived?: boolean;
   renamingName?: string | null;
 }>();
 
 const emit = defineEmits<{
-  select: [id: string]
-  'multi-select': [id: string, event: MouseEvent]
-  'status-change': [id: string, status: string]
-  'chat-click': [id: string]
-  'archive-click': [id: string]
-  'unarchive-click': [id: string]
-  'delete-click': [id: string]
-  'unpin-click': [id: string]
-  'pin-click': [id: string]
-  'rename-click': [id: string]
-  'rename-input': [value: string]
-  'rename-confirm': [id: string]
-  'rename-cancel': []
-  'drag-start': [e: DragEvent, id: string]
-  'drag-over': [e: DragEvent, id: string]
-  'drag-leave': [e: DragEvent]
-  'drop': [e: DragEvent, id: string]
+  select: [id: string];
+  'multi-select': [id: string, event: MouseEvent];
+  'adopt-selected': [id: string];
+  'status-change': [id: string, status: string];
+  'chat-click': [id: string];
+  'archive-click': [id: string];
+  'unarchive-click': [id: string];
+  'delete-click': [id: string];
+  'unpin-click': [id: string];
+  'pin-click': [id: string];
+  'rename-click': [id: string];
+  'rename-input': [value: string];
+  'rename-confirm': [id: string];
+  'rename-cancel': [];
+  'drag-start': [e: DragEvent, id: string];
+  'drag-over': [e: DragEvent, id: string];
+  'drag-leave': [e: DragEvent];
+  'drop': [e: DragEvent, id: string];
 }>();
 
+const selectsSeveral = (event: MouseEvent) => event.metaKey || event.ctrlKey || event.shiftKey;
+
+function handleNameClick(id: string, event: MouseEvent) {
+  if (selectsSeveral(event)) emit('multi-select', id, event);
+  else emit('select', id);
+}
+
 function handleRowClick(event: MouseEvent) {
-  if (event.metaKey || event.ctrlKey || event.shiftKey) {
+  if (selectsSeveral(event)) {
     // Modifier key: toggle/range selection only
-    emit('multi-select', props.thread.id, event)
+    emit('multi-select', props.thread.id, event);
   } else {
     // Plain click: navigate (no selection change)
     if (props.settings?.clickToChat) {
-      emit('chat-click', props.thread.id)
+      emit('chat-click', props.thread.id);
     } else {
-      emit('select', props.thread.id)
+      emit('select', props.thread.id);
     }
   }
 }
-
 </script>
 
 <style lang="scss">

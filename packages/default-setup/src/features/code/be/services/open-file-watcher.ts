@@ -78,10 +78,7 @@ function withoutKey<T>(record: Readonly<Record<string, T>>, key: string): Record
   return next;
 }
 
-export type OpenFileWatcherEvent =
-  | { type: 'OPEN'; path: string }
-  | { type: 'CLOSE'; path: string }
-  | { type: 'CHECK_ALL' };
+export type OpenFileWatcherEvent = { type: 'OPEN'; path: string } | { type: 'CLOSE'; path: string } | { type: 'CHECK_ALL' };
 
 export type OpenFileWatcherReport = { type: 'FILE_CHANGED'; change: FileChangeInfo };
 
@@ -165,11 +162,7 @@ function applyFileSignature(
  * Each file is watched on its own, by its own descriptor, whatever directory it is in: a file under a
  * directory git ignores is watched like any other, and no tree is ever walked to watch one file.
  */
-export const openFileWatcherState = standaloneState<
-  OpenFileWatcherShape,
-  OpenFileWatcherEvent,
-  OpenFileWatcherAsks
->()({
+export const openFileWatcherState = standaloneState<OpenFileWatcherShape, OpenFileWatcherEvent, OpenFileWatcherAsks>()({
   data: {
     instanceId: '',
     files: {},
@@ -299,9 +292,7 @@ export const openFileWatcherState = standaloneState<
   answers: {
     CHECK: async (_args, { data, raise, signal }) => {
       const paths = Object.keys(data.files);
-      const results = await Promise.all(
-        paths.map(async (resolved) => ({ resolved, signature: await signatureOf(resolved) })),
-      );
+      const results = await Promise.all(paths.map(async (resolved) => ({ resolved, signature: await signatureOf(resolved) })));
       if (signal.aborted) return;
       for (const { resolved, signature } of results) {
         raise({ type: 'APPLY_SIGNATURE', resolved, signature });

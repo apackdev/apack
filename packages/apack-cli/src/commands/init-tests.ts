@@ -12,7 +12,6 @@ import { npmUpgradeStep, scaffoldUnitTestSetup } from './init';
  */
 export const PLAYWRIGHT_VERSION = '1.55.1';
 
-
 /**
  * Two files rather than one template with a placeholder: the difference is two *statements* — real calls when
  * the pack has a surface, commented-out ones when it does not — and a placeholder in a statement slot would stop
@@ -60,7 +59,7 @@ export async function initTests(_args: string[]): Promise<void> {
   const gitignoreEntries = ['.apack/'];
   if (fs.existsSync(gitignorePath)) {
     const existing = fs.readFileSync(gitignorePath, 'utf-8');
-    const toAdd = gitignoreEntries.filter(e => !existing.includes(e));
+    const toAdd = gitignoreEntries.filter((e) => !existing.includes(e));
     if (toAdd.length > 0) {
       fs.appendFileSync(gitignorePath, '\n# Test output\n' + toAdd.join('\n') + '\n');
       console.log('Updated .gitignore with test output paths');
@@ -84,9 +83,9 @@ export async function initTests(_args: string[]): Promise<void> {
       '@playwright/test': PLAYWRIGHT_VERSION,
       'playwright-core': PLAYWRIGHT_VERSION,
     };
-    const missing = Object.keys(wanted).filter(name => !pkg.devDependencies?.[name] && !pkg.dependencies?.[name]);
+    const missing = Object.keys(wanted).filter((name) => !pkg.devDependencies?.[name] && !pkg.dependencies?.[name]);
     if (missing.length > 0) {
-      pkg.devDependencies = { ...pkg.devDependencies, ...Object.fromEntries(missing.map(name => [name, wanted[name]])) };
+      pkg.devDependencies = { ...pkg.devDependencies, ...Object.fromEntries(missing.map((name) => [name, wanted[name]])) };
       fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
       console.log(`Added ${missing.join(', ')} to devDependencies. Run: npm install`);
     }
@@ -98,7 +97,9 @@ export async function initTests(_args: string[]): Promise<void> {
     const { keptConfig, addedDependencies, upgrades } = scaffoldUnitTestSetup(cwd);
     console.log('Created tests/setup.ts for the contract half (@apackdev/testing/harness)');
     if (keptConfig) {
-      console.log(`  ${keptConfig} already exists: give its test options isolatedDataDir()'s env and globalSetup, and setupFiles: [...dataDir.setupFiles, './tests/setup.ts'] (@apackdev/testing/vitest)`);
+      console.log(
+        `  ${keptConfig} already exists: give its test options isolatedDataDir()'s env and globalSetup, and setupFiles: [...dataDir.setupFiles, './tests/setup.ts'] (@apackdev/testing/vitest)`,
+      );
     } else {
       console.log('Created vitest.config.ts');
     }
@@ -112,6 +113,6 @@ export async function initTests(_args: string[]): Promise<void> {
   }
 
   console.log('\nTo run tests:');
-  console.log('  apack pack test --contract   # the pack\'s vitest, no app');
+  console.log("  apack pack test --contract   # the pack's vitest, no app");
   console.log('  apack pack test              # Playwright, in apack');
 }

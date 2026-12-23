@@ -14,12 +14,12 @@
 
 <script setup lang="ts">
 defineProps<{
-  size?: number
-}>()
+  size?: number;
+}>();
 </script>
 
 <script lang="ts">
 export default {
-  name: 'PauseIcon'
-}
+  name: 'PauseIcon',
+};
 </script>

@@ -3,9 +3,7 @@ import type { SettingsAdmin, SettingsService } from '@apackdev/sdk/services';
 import type { PackRegistry } from '../../../packs/registry.ts';
 import { SettingsRefusedError } from '../document.ts';
 
-export type SettingsAccess =
-  | { kind: 'host'; service: SettingsAdmin }
-  | { kind: 'pack'; service: SettingsService };
+export type SettingsAccess = { kind: 'host'; service: SettingsAdmin } | { kind: 'pack'; service: SettingsService };
 
 const requests = new WeakMap<object, () => SettingsAccess>();
 
@@ -32,7 +30,14 @@ export function settingsRequestAdmin(event: object): SettingsAdmin {
   return access.service;
 }
 
-export const SETTINGS_MUTATIONS = new Set(['RECOVER_SETTINGS', 'UPDATE_SETTINGS', 'RESET_SETTINGS', 'REPLACE_SETTINGS', 'RESET_ALL_SETTINGS', 'RESET_APP']);
+export const SETTINGS_MUTATIONS = new Set([
+  'RECOVER_SETTINGS',
+  'UPDATE_SETTINGS',
+  'RESET_SETTINGS',
+  'REPLACE_SETTINGS',
+  'RESET_ALL_SETTINGS',
+  'RESET_APP',
+]);
 
 interface Lease {
   client: string;
@@ -55,21 +60,42 @@ export function createSettingsAccess(settings: SettingsAdmin, runtimeFor: PackRe
     issueHost(client: string): string {
       return issue({ client, access: { kind: 'host', service: settings } });
     },
-    issuePack(client: string, expected: { id: string; registrationId: string; declarationRevision: string; buildRevision: string }): string {
+    issuePack(
+      client: string,
+      expected: { id: string; registrationId: string; declarationRevision: string; buildRevision: string },
+    ): string {
       const runtime = runtimeFor(expected.id);
       const origin = runtime?.origin;
-      if (!runtime || runtime.registrationId !== expected.registrationId || !origin || origin.id !== expected.id || !expected.declarationRevision || !expected.buildRevision
-        || origin.declarationRevision !== expected.declarationRevision || origin.buildRevision !== expected.buildRevision) throw refusal();
-      return issue({ client, runtime: { ...runtime, declarationRevision: expected.declarationRevision, buildRevision: expected.buildRevision },
-        access: { kind: 'pack', service: settings.forPack(origin.id) } });
+      if (
+        !runtime
+        || runtime.registrationId !== expected.registrationId
+        || !origin
+        || origin.id !== expected.id
+        || !expected.declarationRevision
+        || !expected.buildRevision
+        || origin.declarationRevision !== expected.declarationRevision
+        || origin.buildRevision !== expected.buildRevision
+      )
+        throw refusal();
+      return issue({
+        client,
+        runtime: { ...runtime, declarationRevision: expected.declarationRevision, buildRevision: expected.buildRevision },
+        access: { kind: 'pack', service: settings.forPack(origin.id) },
+      });
     },
     resolve(client: string, credential: string): SettingsAccess {
       const lease = leases.get(credential);
       if (!lease || lease.client !== client) throw refusal();
       const runtime = lease.runtime;
       const current = runtime && runtimeFor(runtime.origin.id);
-      if (runtime && (!current || current.origin !== runtime.origin || current.registrationId !== runtime.registrationId
-        || runtime.origin.declarationRevision !== runtime.declarationRevision || runtime.origin.buildRevision !== runtime.buildRevision)) {
+      if (
+        runtime
+        && (!current
+          || current.origin !== runtime.origin
+          || current.registrationId !== runtime.registrationId
+          || runtime.origin.declarationRevision !== runtime.declarationRevision
+          || runtime.origin.buildRevision !== runtime.buildRevision)
+      ) {
         leases.delete(credential);
         throw refusal();
       }

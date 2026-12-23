@@ -15,7 +15,7 @@
 
 <script setup lang="ts">
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
-import CopyButton from '@apackdev/ui/design/CopyButton'
+import CopyButton from '@apackdev/ui/design/CopyButton';
 
 defineProps<{
   artifact: ArtifactItem;

@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  defineDriveConfig,
-  definePerformanceConfig,
-  definePackE2EConfig,
-  e2eWorkers,
-} from '../src/playwright.ts';
+import { defineDriveConfig, definePerformanceConfig, definePackE2EConfig, e2eWorkers } from '../src/playwright.ts';
 
 /** Config helpers keep suite, driving and manual qualification policies in their owning test toolkit. */
 
@@ -63,21 +58,21 @@ describe('a driving config', () => {
   });
 
   it("keeps a pack's own testIgnore beside the config, rather than replacing it", () => {
-    expect(defineDriveConfig({ testIgnore: 'scratch.ts' }).testIgnore)
-      .toEqual(['playwright.config.ts', 'scratch.ts']);
+    expect(defineDriveConfig({ testIgnore: 'scratch.ts' }).testIgnore).toEqual(['playwright.config.ts', 'scratch.ts']);
   });
 
   it('takes a testIgnore in any of the shapes Playwright accepts', () => {
-    expect(defineDriveConfig({ testIgnore: ['a.ts', 'b.ts'] }).testIgnore)
-      .toEqual(['playwright.config.ts', 'a.ts', 'b.ts']);
-    expect(defineDriveConfig({ testIgnore: /scratch/ }).testIgnore)
-      .toEqual(['playwright.config.ts', /scratch/]);
+    expect(defineDriveConfig({ testIgnore: ['a.ts', 'b.ts'] }).testIgnore).toEqual(['playwright.config.ts', 'a.ts', 'b.ts']);
+    expect(defineDriveConfig({ testIgnore: /scratch/ }).testIgnore).toEqual(['playwright.config.ts', /scratch/]);
   });
 });
 
-
-
 it('qualifies performance serially without retries, screenshots or tracing overhead by default', () => {
-  expect(definePerformanceConfig()).toMatchObject({ workers: 1, retries: 0,
-    testDir: '.', testMatch: '*.spec.ts', use: { trace: 'off', screenshot: 'off' } });
+  expect(definePerformanceConfig()).toMatchObject({
+    workers: 1,
+    retries: 0,
+    testDir: '.',
+    testMatch: '*.spec.ts',
+    use: { trace: 'off', screenshot: 'off' },
+  });
 });

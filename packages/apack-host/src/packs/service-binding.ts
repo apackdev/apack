@@ -1,4 +1,10 @@
-import { _captureHostServices, type SecretsAdmin, type SecretsService, type SettingsService, type PackServiceAccess } from '@apackdev/sdk/services';
+import {
+  _captureHostServices,
+  type SecretsAdmin,
+  type SecretsService,
+  type SettingsService,
+  type PackServiceAccess,
+} from '@apackdev/sdk/services';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { SettingsTarget } from '@apackdev/sdk/types';
 import type { _packServiceSelection } from '@apackdev/pack-format';
@@ -10,7 +16,14 @@ interface ProviderService {
 }
 
 /** One admitted caller owns authority and subscriptions, including when its generated hook misbehaves. */
-export function createPackServiceBinding({ caller, selection, settings, provider, overrides, bind }: {
+export function createPackServiceBinding({
+  caller,
+  selection,
+  settings,
+  provider,
+  overrides,
+  bind,
+}: {
   caller: string;
   selection: Selection;
   settings: SettingsService;
@@ -23,7 +36,10 @@ export function createPackServiceBinding({ caller, selection, settings, provider
   const subscriptions = new Set<() => void>();
   const live = () => status === 'active' && host.current();
   const assertCaller = () => {
-    if (!live()) throw new Error(`Pack "${caller}" services ${status === 'pending' ? 'are unavailable until the host accepts this runtime' : status === 'revoked' ? 'have been revoked' : 'belong to a retired runtime or host'}`);
+    if (!live())
+      throw new Error(
+        `Pack "${caller}" services ${status === 'pending' ? 'are unavailable until the host accepts this runtime' : status === 'revoked' ? 'have been revoked' : 'belong to a retired runtime or host'}`,
+      );
   };
   // A pack's settings write commits as a unit of its own, nested in the step that made it when there is one. The store
   // is the one writer and refuses a pack's write while the app's data is being replaced; the settings system hears
@@ -33,14 +49,26 @@ export function createPackServiceBinding({ caller, selection, settings, provider
     host.ears().transact(write);
   };
   const scopedSettings: SettingsService = {
-    get<T>(target: SettingsTarget) { assertCaller(); return settings.get<T>(target); },
-    set(target, path, value, condition) { writeSettings(() => settings.set(target, path, value, condition)); },
-    reset(target) { writeSettings(() => settings.reset(target)); },
+    get<T>(target: SettingsTarget) {
+      assertCaller();
+      return settings.get<T>(target);
+    },
+    set(target, path, value, condition) {
+      writeSettings(() => settings.set(target, path, value, condition));
+    },
+    reset(target) {
+      writeSettings(() => settings.reset(target));
+    },
     onChange(listener) {
       assertCaller();
-      const stop = settings.onChange(change => { if (live()) listener(change); });
-      const unsubscribe = () => { if (subscriptions.delete(unsubscribe)) stop(); };
-      if (live()) subscriptions.add(unsubscribe); else stop();
+      const stop = settings.onChange((change) => {
+        if (live()) listener(change);
+      });
+      const unsubscribe = () => {
+        if (subscriptions.delete(unsubscribe)) stop();
+      };
+      if (live()) subscriptions.add(unsubscribe);
+      else stop();
       return unsubscribe;
     },
   };
@@ -58,14 +86,15 @@ export function createPackServiceBinding({ caller, selection, settings, provider
       const previous = methods.get(key);
       if (previous && previous.source === result) return previous.bound;
       // Native invocation helpers retain the facade, including functions returned by bind.
-      const receiver = callable && (key === 'call' || key === 'apply' || key === 'bind')
-        && result === Reflect.get(Function.prototype, key) ? facade : value;
+      const receiver =
+        callable && (key === 'call' || key === 'apply' || key === 'bind') && result === Reflect.get(Function.prototype, key)
+          ? facade
+          : value;
       const bound = (...args: unknown[]) => {
         check();
         const output = Reflect.apply(result, receiver, args);
         // Agent methods start new model calls. Started calls/streams may settle on their original implementation.
-        return inference && key === 'createAgent'
-          ? Promise.resolve(output).then(agent => guard(agent, check)) : output;
+        return inference && key === 'createAgent' ? Promise.resolve(output).then((agent) => guard(agent, check)) : output;
       };
       methods.set(key, { source: result, bound });
       return bound;
@@ -73,15 +102,24 @@ export function createPackServiceBinding({ caller, selection, settings, provider
     // A bound target preserves call/construct capability without the source's frozen own properties.
     const target = callable ? Function.prototype.bind.call(callable, undefined) : Array.isArray(value) ? [] : Object.create(null);
     const facade: object = new Proxy(target, {
-      apply(_, receiver, args) { check(); return Reflect.apply(callable!, receiver, args); },
+      apply(_, receiver, args) {
+        check();
+        return Reflect.apply(callable!, receiver, args);
+      },
       construct(_, args, constructor) {
         check();
         return Reflect.construct(callable!, args, constructor === facade ? callable! : constructor);
       },
       // Promise assimilation must be able to deliver a non-thenable, already-retired agent.
-      get: (_, key) => key === 'then' && !Reflect.has(value, key) ? undefined : member(key),
-      has(_, key) { check(); return Reflect.has(value, key); },
-      ownKeys() { check(); return Reflect.ownKeys(value); },
+      get: (_, key) => (key === 'then' && !Reflect.has(value, key) ? undefined : member(key)),
+      has(_, key) {
+        check();
+        return Reflect.has(value, key);
+      },
+      ownKeys() {
+        check();
+        return Reflect.ownKeys(value);
+      },
       getOwnPropertyDescriptor(_, key) {
         check();
         // Array targets must retain their non-configurable length descriptor.
@@ -89,11 +127,26 @@ export function createPackServiceBinding({ caller, selection, settings, provider
         const descriptor = Reflect.getOwnPropertyDescriptor(value, key);
         return descriptor && { configurable: true, enumerable: descriptor.enumerable, value: member(key), writable: false };
       },
-      set() { check(); return false; },
-      defineProperty() { check(); return false; },
-      deleteProperty() { check(); return false; },
-      setPrototypeOf() { check(); return false; },
-      preventExtensions() { check(); return false; },
+      set() {
+        check();
+        return false;
+      },
+      defineProperty() {
+        check();
+        return false;
+      },
+      deleteProperty() {
+        check();
+        return false;
+      },
+      setPrototypeOf() {
+        check();
+        return false;
+      },
+      preventExtensions() {
+        check();
+        return false;
+      },
     });
     cache.set(value, facade);
     return facade;
@@ -104,35 +157,45 @@ export function createPackServiceBinding({ caller, selection, settings, provider
     if (name !== 'secrets' || value === undefined) return value;
     const admin = value as SecretsAdmin;
     let bound = ownSecrets.get(admin);
-    if (!bound) ownSecrets.set(admin, bound = admin.forPack(caller));
+    if (!bound) ownSecrets.set(admin, (bound = admin.forPack(caller)));
     return bound;
   };
   const createServices = (attributed?: ReturnType<typeof host.forAction>) => {
     const resolve = (packId: string, name: string): ProviderService | undefined => {
-      const source = packId === 'host' ? { generation: host, value: boundToCaller(name, attributed && Object.hasOwn(attributed, name) ? Reflect.get(attributed, name) : host.get(name)) } : provider(packId, name);
+      const source =
+        packId === 'host'
+          ? {
+              generation: host,
+              value: boundToCaller(name, attributed && Object.hasOwn(attributed, name) ? Reflect.get(attributed, name) : host.get(name)),
+            }
+          : provider(packId, name);
       return source && { generation: source.generation, value: overrides?.has(name) ? overrides.get(name) : source.value };
     };
     const supplied = Object.create(null) as Record<string, unknown>;
     const handles = new Map<string, { generation: object; value: unknown; facade: unknown }>();
     for (const { packId, name, ref } of selection) {
-      Object.defineProperty(supplied, name, { enumerable: true, get() {
-        assertCaller();
-        if (packId === 'host' && name === 'settings') return scopedSettings;
-        const source = resolve(packId, name);
-        if (!source || source.value === undefined) throw new Error(`Pack "${caller}" consumes "${ref}", but provider "${packId}" is not ready`);
-        const cached = handles.get(ref);
-        if (cached?.generation === source.generation && cached.value === source.value) return cached.facade;
-        const check = () => {
+      Object.defineProperty(supplied, name, {
+        enumerable: true,
+        get() {
           assertCaller();
-          const next = resolve(packId, name);
-          if (!next || next.generation !== source.generation || next.value !== source.value) {
-            throw new Error(`Pack "${caller}" service "${ref}" belongs to a retired provider runtime`);
-          }
-        };
-        const facade = guard(source.value, check, ref === 'host/inference');
-        handles.set(ref, { ...source, facade });
-        return facade;
-      } });
+          if (packId === 'host' && name === 'settings') return scopedSettings;
+          const source = resolve(packId, name);
+          if (!source || source.value === undefined)
+            throw new Error(`Pack "${caller}" consumes "${ref}", but provider "${packId}" is not ready`);
+          const cached = handles.get(ref);
+          if (cached?.generation === source.generation && cached.value === source.value) return cached.facade;
+          const check = () => {
+            assertCaller();
+            const next = resolve(packId, name);
+            if (!next || next.generation !== source.generation || next.value !== source.value) {
+              throw new Error(`Pack "${caller}" service "${ref}" belongs to a retired provider runtime`);
+            }
+          };
+          const facade = guard(source.value, check, ref === 'host/inference');
+          handles.set(ref, { ...source, facade });
+          return facade;
+        },
+      });
     }
     return new Proxy(Object.freeze(supplied), {
       get(target, key, receiver) {
@@ -149,7 +212,11 @@ export function createPackServiceBinding({ caller, selection, settings, provider
     status = 'revoked';
     const failures: string[] = [];
     for (const stop of subscriptions) {
-      try { stop(); } catch (error) { failures.push(errorMessage(error)); }
+      try {
+        stop();
+      } catch (error) {
+        failures.push(errorMessage(error));
+      }
     }
     return failures;
   };
@@ -161,7 +228,10 @@ export function createPackServiceBinding({ caller, selection, settings, provider
   try {
     cleanup = bind(Object.freeze({ services: createServices(), servicesForAction }));
     if (typeof cleanup !== 'function') throw new Error('Pack service binding must return cleanup');
-  } catch (error) { revoke(); throw error; }
+  } catch (error) {
+    revoke();
+    throw error;
+  }
   return {
     servicesForAction,
     activate(): void {
@@ -171,7 +241,11 @@ export function createPackServiceBinding({ caller, selection, settings, provider
     dispose(): string[] {
       if (status === 'revoked') return [];
       const failures = revoke();
-      try { cleanup(); } catch (error) { failures.push(errorMessage(error)); }
+      try {
+        cleanup();
+      } catch (error) {
+        failures.push(errorMessage(error));
+      }
       return failures;
     },
   };

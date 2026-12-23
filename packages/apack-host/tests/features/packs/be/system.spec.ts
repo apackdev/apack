@@ -67,9 +67,24 @@ function packSource(version: string, { failsImport = false, id = PACK_ID, runtim
   fs.mkdirSync(path.join(dir, 'dist', 'runtime'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'dist', 'types'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'apack.json'), JSON.stringify({ id, name: 'Reinstall Pack', version, ...manifest }));
-  fs.writeFileSync(path.join(dir, 'dist', 'runtime', 'index.cjs'), (`module.exports = { registration: { id: ${JSON.stringify(id)} } };\n${runtime}`) + `
-if (module.exports.registration) module.exports.registration.declarationRevision = '${_declarationRevision(JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8')))}';`);
-  fs.writeFileSync(path.join(dir, 'dist', PACK_LAYOUT.snapshot), JSON.stringify({ declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8'))), format: PACK_SNAPSHOT_FORMAT, manifest: JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8')), eventContracts: eventContractsFixture(JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8'))), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
+  fs.writeFileSync(
+    path.join(dir, 'dist', 'runtime', 'index.cjs'),
+    `module.exports = { registration: { id: ${JSON.stringify(id)} } };\n${runtime}`
+      + `
+if (module.exports.registration) module.exports.registration.declarationRevision = '${_declarationRevision(JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8')))}';`,
+  );
+  fs.writeFileSync(
+    path.join(dir, 'dist', PACK_LAYOUT.snapshot),
+    JSON.stringify({
+      declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8'))),
+      format: PACK_SNAPSHOT_FORMAT,
+      manifest: JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8')),
+      eventContracts: eventContractsFixture(JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8'))),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
   fs.writeFileSync(path.join(dir, 'dist', PACK_LAYOUT.feEntry), 'export {};');
   if (failsImport) {
     // Compiled data with no content.json: the applier can't tell whose records these are, so applying fails
@@ -91,11 +106,14 @@ async function stubRelease(source: string) {
     { name, browser_download_url: `https://example.test/${name}` },
     { name: `${name}.sha256`, browser_download_url: `https://example.test/${name}.sha256` },
   ];
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    if (url.startsWith('https://api.github.com/')) return new Response(JSON.stringify({ assets }), { status: 200 });
-    if (url.endsWith('.sha256')) return new Response(`${sha256}  ${name}\n`, { status: 200 });
-    return new Response(fs.readFileSync(file), { status: 200 });
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url.startsWith('https://api.github.com/')) return new Response(JSON.stringify({ assets }), { status: 200 });
+      if (url.endsWith('.sha256')) return new Response(`${sha256}  ${name}\n`, { status: 200 });
+      return new Response(fs.readFileSync(file), { status: 200 });
+    }),
+  );
   return sha256;
 }
 
@@ -123,7 +141,9 @@ function runPacksSystem({ deferStops = false } = {}) {
     },
   });
   sys.attach({
-    tell: (to, event) => { sent.push({ type: 'OUTGOING', message: { to, event } }); },
+    tell: (to, event) => {
+      sent.push({ type: 'OUTGOING', message: { to, event } });
+    },
     ask: (_to, _name, _args, _progress, done) => {
       done({ ok: false, failure: { kind: 'unavailable', message: 'unused' } });
       return () => {};
@@ -145,7 +165,9 @@ function runPacksSystem({ deferStops = false } = {}) {
     },
   });
   sys.peer('role:brain', {
-    tell: (_peer, event) => { sent.push(event as AnyEventObject); },
+    tell: (_peer, event) => {
+      sent.push(event as AnyEventObject);
+    },
   });
   const stateDef = createPacksSystem(registry);
   expect(isState(stateDef)).toBe(true);
@@ -168,8 +190,16 @@ function runPacksSystem({ deferStops = false } = {}) {
       >,
     askCancellable: <K extends string>(name: K, args: Record<string, unknown>) => {
       let resolve!: (outcome: unknown) => void;
-      const promise = new Promise<unknown>((r) => { resolve = r; });
-      const cancel = sys.port.ask(HOST.packs, name, args, () => {}, (outcome) => resolve(outcome));
+      const promise = new Promise<unknown>((r) => {
+        resolve = r;
+      });
+      const cancel = sys.port.ask(
+        HOST.packs,
+        name,
+        args,
+        () => {},
+        (outcome) => resolve(outcome),
+      );
       return { promise, cancel };
     },
     stop,
@@ -177,10 +207,11 @@ function runPacksSystem({ deferStops = false } = {}) {
 }
 
 /** The pack-scoped events the system emitted, unwrapped from the bus envelope */
-const emitted = (sent: AnyEventObject[]) => sent.flatMap(e => {
-  const inner = (e as { message?: { event: AnyEventObject } }).message?.event;
-  return inner ? [inner] : [];
-});
+const emitted = (sent: AnyEventObject[]) =>
+  sent.flatMap((e) => {
+    const inner = (e as { message?: { event: AnyEventObject } }).message?.event;
+    return inner ? [inner] : [];
+  });
 
 describe('installing over a pack that is already running', () => {
   it('replaces the registered copy without a deactivation window', async () => {
@@ -193,9 +224,9 @@ describe('installing over a pack that is already running', () => {
       const outcome = await system.ask('INSTALL_PACK', { packSlug: packSource('2.0.0'), sourceKind: 'local' });
 
       expect(outcome).toMatchObject({ ok: true, value: { packId: PACK_ID, version: '2.0.0' } });
-      expect(emitted(system.sent).map(e => e.type)).not.toContain('PACK_DEACTIVATED');
-      expect(emitted(system.sent).map(e => e.type)).toContain('PACK_ACTIVATED');
-      expect(system.sent.map(e => e.type)).toContain('RELOAD_PACK');
+      expect(emitted(system.sent).map((e) => e.type)).not.toContain('PACK_DEACTIVATED');
+      expect(emitted(system.sent).map((e) => e.type)).toContain('PACK_ACTIVATED');
+      expect(system.sent.map((e) => e.type)).toContain('RELOAD_PACK');
       // Registered once, by the copy that was just installed
       expect(registry.getPackRegistration(PACK_ID)).not.toBeNull();
     } finally {
@@ -217,7 +248,7 @@ describe('install provenance for updates', () => {
     try {
       const outcome = await system.ask('INSTALL_PACK', { packSlug, sourceKind, sha256 });
       expect(outcome.ok).toBe(true);
-      expect(readInstalledPacks().find(pack => pack.id === PACK_ID)?.installedFrom).toBe(installedFrom);
+      expect(readInstalledPacks().find((pack) => pack.id === PACK_ID)?.installedFrom).toBe(installedFrom);
     } finally {
       system.stop();
       vi.unstubAllGlobals();
@@ -227,8 +258,14 @@ describe('install provenance for updates', () => {
 
 describe('the installation record at publication', () => {
   const incumbent = {
-    id: PACK_ID, enabled: false, installedAt: new Date(0).toISOString(), installedFrom: 'old/source',
-    updatesWith: 'user' as const, availableVersion: '2.0.0', availableTag: 'v2.0.0', lastError: 'content failed',
+    id: PACK_ID,
+    enabled: false,
+    installedAt: new Date(0).toISOString(),
+    installedFrom: 'old/source',
+    updatesWith: 'user' as const,
+    availableVersion: '2.0.0',
+    availableTag: 'v2.0.0',
+    lastError: 'content failed',
   };
   const other = { id: 'other-pack', enabled: false, installedFrom: 'other/source' };
 
@@ -246,40 +283,50 @@ describe('the installation record at publication', () => {
     return { packId: PACK_ID };
   }
 
-  it.each(['INSTALL_PACK', 'REPLACE_PACK', 'UPDATE_PACK'])('publishes the final %s row before retiring the incumbent', async operation => {
-    const { packsDir, installedPacksFile } = resolveAppEnvironment();
-    await installPackFromLocal(packSource('1.0.0'));
-    writeInstalledPacks([incumbent, other]);
-    const args = await request(operation);
-    const system = runPacksSystem();
-    const rename = fs.renameSync;
-    let atRetirement: ReturnType<typeof readInstalledPacks> | undefined;
-    vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
-      rename(from, to);
-      if (path.basename(String(to)).startsWith(`.${PACK_ID}.retired-`)) {
-        atRetirement = readInstalledPacks(installedPacksFile, { strict: true });
+  it.each(['INSTALL_PACK', 'REPLACE_PACK', 'UPDATE_PACK'])(
+    'publishes the final %s row before retiring the incumbent',
+    async (operation) => {
+      const { packsDir, installedPacksFile } = resolveAppEnvironment();
+      await installPackFromLocal(packSource('1.0.0'));
+      writeInstalledPacks([incumbent, other]);
+      const args = await request(operation);
+      const system = runPacksSystem();
+      const rename = fs.renameSync;
+      let atRetirement: ReturnType<typeof readInstalledPacks> | undefined;
+      vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+        rename(from, to);
+        if (path.basename(String(to)).startsWith(`.${PACK_ID}.retired-`)) {
+          atRetirement = readInstalledPacks(installedPacksFile, { strict: true });
+        }
+      });
+      syncBuiltinESMExports();
+      try {
+        expect(await system.ask(operation, args)).toMatchObject({ ok: true, value: { packId: PACK_ID, version: '2.0.0' } });
+        const expected = {
+          id: PACK_ID,
+          enabled: operation !== 'UPDATE_PACK',
+          installedAt: incumbent.installedAt,
+          updatesWith: 'user',
+          ...(operation !== 'INSTALL_PACK' && { installedFrom: operation === 'UPDATE_PACK' ? 'old/source' : 'new/source' }),
+        };
+        // Only the successful content apply after publication can clear the previous error.
+        const beforeApply = { ...expected, lastError: incumbent.lastError };
+        expect(atRetirement).toEqual([beforeApply, other]);
+        expect(recoverStagingDirs(packsDir)).toMatchObject({ restored: [], failed: [] });
+        expect(readPackBuild(path.join(packsDir, PACK_ID)).snapshot.manifest.version).toBe('2.0.0');
+        expect(readInstalledPacks()).toEqual([expected.enabled ? expected : beforeApply, other]);
+        expect(registry.getPackRegistration(PACK_ID) !== null).toBe(expected.enabled);
+      } finally {
+        system.stop();
       }
-    });
-    syncBuiltinESMExports();
-    try {
-      expect(await system.ask(operation, args)).toMatchObject({ ok: true, value: { packId: PACK_ID, version: '2.0.0' } });
-      const expected = {
-        id: PACK_ID, enabled: operation !== 'UPDATE_PACK', installedAt: incumbent.installedAt,
-        updatesWith: 'user',
-        ...(operation !== 'INSTALL_PACK' && { installedFrom: operation === 'UPDATE_PACK' ? 'old/source' : 'new/source' }),
-      };
-      // Only the successful content apply after publication can clear the previous error.
-      const beforeApply = { ...expected, lastError: incumbent.lastError };
-      expect(atRetirement).toEqual([beforeApply, other]);
-      expect(recoverStagingDirs(packsDir)).toMatchObject({ restored: [], failed: [] });
-      expect(readPackBuild(path.join(packsDir, PACK_ID)).snapshot.manifest.version).toBe('2.0.0');
-      expect(readInstalledPacks()).toEqual([expected.enabled ? expected : beforeApply, other]);
-      expect(registry.getPackRegistration(PACK_ID) !== null).toBe(expected.enabled);
-    } finally { system.stop(); }
-  });
+    },
+  );
 
   it.each([
-    ['INSTALL_PACK', 'rename'], ['REPLACE_PACK', 'rename'], ['UPDATE_PACK', 'rename'], ['UPDATE_PACK', 'sync'],
+    ['INSTALL_PACK', 'rename'],
+    ['REPLACE_PACK', 'rename'],
+    ['UPDATE_PACK', 'rename'],
+    ['UPDATE_PACK', 'sync'],
   ])('keeps the running build and row when the final %s record fails at %s', async (operation, fault) => {
     const { packsDir, installedPacksFile } = resolveAppEnvironment();
     await installPackFromLocal(packSource('1.0.0'));
@@ -293,13 +340,16 @@ describe('the installation record at publication', () => {
     const sync = fs.fsyncSync;
     let published = false;
     vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
-      if (to === installedPacksFile && !readInstalledPacks(String(from), { strict: true }).find(row => row.id === PACK_ID)?.availableTag) {
+      if (
+        to === installedPacksFile
+        && !readInstalledPacks(String(from), { strict: true }).find((row) => row.id === PACK_ID)?.availableTag
+      ) {
         if (fault === 'rename') throw new Error('cannot publish final row');
         published = true;
       }
       rename(from, to);
     });
-    vi.spyOn(fs, 'fsyncSync').mockImplementation(fd => {
+    vi.spyOn(fs, 'fsyncSync').mockImplementation((fd) => {
       if (published && fs.fstatSync(fd).isDirectory()) {
         published = false;
         throw new Error('cannot sync final row');
@@ -314,51 +364,62 @@ describe('the installation record at publication', () => {
       expect(readInstalledPacks()).toHaveLength(rows.length);
       expect(readInstalledPacks()).toEqual(expect.arrayContaining(rows));
       expect(registry.getPackRuntime(PACK_ID)).toEqual(previous);
-      expect(system.sent.map(event => event.type)).not.toContain('TEARDOWN_PACK');
-    } finally { system.stop(); }
+      expect(system.sent.map((event) => event.type)).not.toContain('TEARDOWN_PACK');
+    } finally {
+      system.stop();
+    }
   });
 
-  it.each(['INSTALL_PACK', 'REPLACE_PACK', 'UPDATE_PACK', 'UNINSTALL_PACK'])('reconciles %s if syncing the journal removal fails', async operation => {
-    const { packsDir } = resolveAppEnvironment();
-    await installPackFromLocal(packSource('1.0.0'));
-    writeInstalledPacks([{ ...incumbent, enabled: true, lastError: undefined }, other]);
-    expect(activatePack(registry, PACK_ID, { send: () => {} })).toBe(true);
-    const args = operation === 'UNINSTALL_PACK' ? { packId: PACK_ID } : await request(operation);
-    const system = runPacksSystem();
-    const journal = path.join(packsDir, `.${PACK_ID}.placing.json`);
-    const sync = fs.fsyncSync;
-    let published = false, failed = false;
-    vi.spyOn(fs, 'fsyncSync').mockImplementation(fd => {
-      if (!failed && fs.fstatSync(fd).isDirectory()) {
-        if (fs.existsSync(journal)) published = true;
-        else if (published) {
-          failed = true;
-          throw new Error('journal directory sync refused');
+  it.each(['INSTALL_PACK', 'REPLACE_PACK', 'UPDATE_PACK', 'UNINSTALL_PACK'])(
+    'reconciles %s if syncing the journal removal fails',
+    async (operation) => {
+      const { packsDir } = resolveAppEnvironment();
+      await installPackFromLocal(packSource('1.0.0'));
+      writeInstalledPacks([{ ...incumbent, enabled: true, lastError: undefined }, other]);
+      expect(activatePack(registry, PACK_ID, { send: () => {} })).toBe(true);
+      const args = operation === 'UNINSTALL_PACK' ? { packId: PACK_ID } : await request(operation);
+      const system = runPacksSystem();
+      const journal = path.join(packsDir, `.${PACK_ID}.placing.json`);
+      const sync = fs.fsyncSync;
+      let published = false,
+        failed = false;
+      vi.spyOn(fs, 'fsyncSync').mockImplementation((fd) => {
+        if (!failed && fs.fstatSync(fd).isDirectory()) {
+          if (fs.existsSync(journal)) published = true;
+          else if (published) {
+            failed = true;
+            throw new Error('journal directory sync refused');
+          }
         }
+        sync(fd);
+      });
+      syncBuiltinESMExports();
+      try {
+        const outcome = await system.ask(operation, args);
+        expect(failed).toBe(true);
+        expect(outcome).toMatchObject({
+          ok: false,
+          failure: { kind: 'refused', message: expect.stringContaining('journal directory sync refused') },
+        });
+        const removed = operation === 'UNINSTALL_PACK';
+        expect(registry.getPackRegistration(PACK_ID) === null).toBe(removed);
+        expect(emitted(system.sent).map((event) => event.type)).toContain(removed ? 'PACK_DEACTIVATED' : 'PACK_ACTIVATED');
+        expect(emitted(system.sent).map((event) => event.type)).toContain('PACKS_LIST');
+        expect(recoverStagingDirs(packsDir)).toMatchObject({ restored: [], failed: [] });
+        const row = readInstalledPacks().find((row) => row.id === PACK_ID);
+        if (removed) {
+          expect(row?.suppressAppInstall).toBe(true);
+          expect(fs.existsSync(path.join(packsDir, PACK_ID))).toBe(false);
+        } else {
+          expect(readPackBuild(path.join(packsDir, PACK_ID)).snapshot.manifest.version).toBe('2.0.0');
+          expect(row?.availableTag).toBeUndefined();
+          expect(system.sent.map((event) => event.type)).toContain('RELOAD_PACK');
+        }
+      } finally {
+        system.stop();
       }
-      sync(fd);
-    });
-    syncBuiltinESMExports();
-    try {
-      const outcome = await system.ask(operation, args);
-      expect(failed).toBe(true);
-      expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringContaining('journal directory sync refused') } });
-      const removed = operation === 'UNINSTALL_PACK';
-      expect(registry.getPackRegistration(PACK_ID) === null).toBe(removed);
-      expect(emitted(system.sent).map(event => event.type)).toContain(removed ? 'PACK_DEACTIVATED' : 'PACK_ACTIVATED');
-      expect(emitted(system.sent).map(event => event.type)).toContain('PACKS_LIST');
-      expect(recoverStagingDirs(packsDir)).toMatchObject({ restored: [], failed: [] });
-      const row = readInstalledPacks().find(row => row.id === PACK_ID);
-      if (removed) {
-        expect(row?.suppressAppInstall).toBe(true);
-        expect(fs.existsSync(path.join(packsDir, PACK_ID))).toBe(false);
-      } else {
-        expect(readPackBuild(path.join(packsDir, PACK_ID)).snapshot.manifest.version).toBe('2.0.0');
-        expect(row?.availableTag).toBeUndefined();
-        expect(system.sent.map(event => event.type)).toContain('RELOAD_PACK');
-      }
-    } finally { system.stop(); }
-  });
+    },
+  );
 });
 
 describe('a community release checksum pin', () => {
@@ -393,27 +454,34 @@ describe('app-default installation intent and lifecycle', () => {
     try {
       const outcome = await system.ask('UNINSTALL_PACK', { packId: 'host' });
       expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringContaining('part of apack') } });
-      expect(emitted(system.sent).map(e => e.type)).not.toContain('PACK_DEACTIVATED');
-    } finally { system.stop(); }
+      expect(emitted(system.sent).map((e) => e.type)).not.toContain('PACK_DEACTIVATED');
+    } finally {
+      system.stop();
+    }
   });
 
-  it.each(['absent', 'disabled', 'activation-failed', 'invalid-source'])('requires explicit replacement of an advertised id: %s', async kind => {
-    const dir = packSource('1.0.0');
-    if (kind !== 'absent' && kind !== 'invalid-source') await installPackFromLocal(dir);
-    if (kind === 'disabled') setPackEnabled(PACK_ID, false);
-    if (kind === 'activation-failed') registry.recordLoadProblem(PACK_ID, 'runtime refused');
-    if (kind === 'invalid-source') fs.rmSync(path.join(dir, 'dist'), { recursive: true });
-    registry.catalog.setAppPackSources(readAppPackSources(tmpDir));
-    const system = runPacksSystem();
-    try {
-      const outcome = await system.ask('INSTALL_PACK', { packSlug: packSource('2.0.0'), sourceKind: 'local' });
-      expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringContaining('Use Replace') } });
-      expect(emitted(system.sent).map(e => e.type)).not.toContain('PACK_DEACTIVATED');
-      const installed = path.join(resolveAppEnvironment().packsDir, PACK_ID);
-      if (kind === 'absent' || kind === 'invalid-source') expect(fs.existsSync(installed)).toBe(false);
-      else expect(readPackBuild(installed).snapshot.manifest.version).toBe('1.0.0');
-    } finally { system.stop(); }
-  });
+  it.each(['absent', 'disabled', 'activation-failed', 'invalid-source'])(
+    'requires explicit replacement of an advertised id: %s',
+    async (kind) => {
+      const dir = packSource('1.0.0');
+      if (kind !== 'absent' && kind !== 'invalid-source') await installPackFromLocal(dir);
+      if (kind === 'disabled') setPackEnabled(PACK_ID, false);
+      if (kind === 'activation-failed') registry.recordLoadProblem(PACK_ID, 'runtime refused');
+      if (kind === 'invalid-source') fs.rmSync(path.join(dir, 'dist'), { recursive: true });
+      registry.catalog.setAppPackSources(readAppPackSources(tmpDir));
+      const system = runPacksSystem();
+      try {
+        const outcome = await system.ask('INSTALL_PACK', { packSlug: packSource('2.0.0'), sourceKind: 'local' });
+        expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringContaining('Use Replace') } });
+        expect(emitted(system.sent).map((e) => e.type)).not.toContain('PACK_DEACTIVATED');
+        const installed = path.join(resolveAppEnvironment().packsDir, PACK_ID);
+        if (kind === 'absent' || kind === 'invalid-source') expect(fs.existsSync(installed)).toBe(false);
+        else expect(readPackBuild(installed).snapshot.manifest.version).toBe('1.0.0');
+      } finally {
+        system.stop();
+      }
+    },
+  );
 
   it('disables an app-owned pack without deleting its declarations, then removes it deliberately', async () => {
     await restoreShippedPack(PACK_ID, packSource('1.0.0'), resolveAppEnvironment().packsDir, {
@@ -424,17 +492,19 @@ describe('app-default installation intent and lifecycle', () => {
     try {
       const disabled = await system.ask('TOGGLE_PACK_ENABLED', { packId: PACK_ID });
       expect(disabled).toMatchObject({ ok: true, value: { packId: PACK_ID, enabled: false } });
-      expect(readInstalledPacks().find(record => record.id === PACK_ID)?.enabled).toBe(false);
+      expect(readInstalledPacks().find((record) => record.id === PACK_ID)?.enabled).toBe(false);
       expect(registry.catalog.get(PACK_ID)?.enabled).toBe(false);
       expect(registry.getPackRegistration(PACK_ID)).toBeNull();
       expect(fs.existsSync(path.join(resolveAppEnvironment().packsDir, PACK_ID))).toBe(true);
-      expect(emitted(system.sent).map(e => e.type)).toContain('PACKS_LIST');
+      expect(emitted(system.sent).map((e) => e.type)).toContain('PACKS_LIST');
       const uninstalled = await system.ask('UNINSTALL_PACK', { packId: PACK_ID });
       expect(uninstalled).toMatchObject({ ok: true, value: { packId: PACK_ID } });
       expect(fs.existsSync(path.join(resolveAppEnvironment().packsDir, PACK_ID))).toBe(false);
-      expect(readInstalledPacks().find(record => record.id === PACK_ID)?.suppressAppInstall).toBe(true);
+      expect(readInstalledPacks().find((record) => record.id === PACK_ID)?.suppressAppInstall).toBe(true);
       expect(registry.catalog.get(PACK_ID)).toBeUndefined();
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 
   it('publishes the list without reading the packs directory, and reads it when asked', async () => {
@@ -442,12 +512,14 @@ describe('app-default installation intent and lifecycle', () => {
     try {
       const refresh = vi.spyOn(registry, 'refreshCatalog');
       system.send({ type: 'SEND_STATE' });
-      await vi.waitFor(() => expect(emitted(system.sent).map(e => e.type)).toContain('PACKS_LIST'));
+      await vi.waitFor(() => expect(emitted(system.sent).map((e) => e.type)).toContain('PACKS_LIST'));
       expect(refresh, 'no row change can alter this list').not.toHaveBeenCalled();
       system.send({ type: 'GET_INSTALLED_PACKS' });
       expect(refresh).toHaveBeenCalledOnce();
       refresh.mockRestore();
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 
   it('restores a missing default, replaces it with a user fork, then restores the selected app revision', async () => {
@@ -458,18 +530,20 @@ describe('app-default installation intent and lifecycle', () => {
     try {
       const restored1 = await system.ask('RESTORE_PACK', { packId: PACK_ID, sourceRevision: source.sourceRevision });
       expect(restored1).toMatchObject({ ok: true, value: { packId: PACK_ID, version: '1.0.0' } });
-      expect(readInstalledPacks().find(record => record.id === PACK_ID)).toMatchObject({ updatesWith: 'app', enabled: true });
+      expect(readInstalledPacks().find((record) => record.id === PACK_ID)).toMatchObject({ updatesWith: 'app', enabled: true });
       const initialRevision = registry.getPackRuntime(PACK_ID)!.registrationId;
       const replaced = await system.ask('REPLACE_PACK', { packId: PACK_ID, packSlug: packSource('2.0.0'), sourceKind: 'local' });
       expect(replaced).toMatchObject({ ok: true, value: { packId: PACK_ID, version: '2.0.0' } });
-      expect(readInstalledPacks().find(record => record.id === PACK_ID)?.updatesWith).toBe('user');
+      expect(readInstalledPacks().find((record) => record.id === PACK_ID)?.updatesWith).toBe('user');
       expect(registry.getPackRuntime(PACK_ID)!.registrationId).not.toBe(initialRevision);
       expect(readPackBuild(path.join(resolveAppEnvironment().packsDir, PACK_ID)).snapshot.manifest.version).toBe('2.0.0');
       const restored2 = await system.ask('RESTORE_PACK', { packId: PACK_ID, sourceRevision: source.sourceRevision });
       expect(restored2).toMatchObject({ ok: true, value: { packId: PACK_ID, version: '1.0.0' } });
-      expect(readInstalledPacks().find(record => record.id === PACK_ID)).toMatchObject({ updatesWith: 'app', enabled: true });
+      expect(readInstalledPacks().find((record) => record.id === PACK_ID)).toMatchObject({ updatesWith: 'app', enabled: true });
       expect(readPackBuild(path.join(resolveAppEnvironment().packsDir, PACK_ID)).snapshot.manifest.version).toBe('1.0.0');
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 
   it('refuses stale restore selections and replacement id mismatches before changing the incumbent', async () => {
@@ -482,13 +556,19 @@ describe('app-default installation intent and lifecycle', () => {
     try {
       const stale = await system.ask('RESTORE_PACK', { packId: PACK_ID, sourceRevision: '0'.repeat(64) });
       expect(stale).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringContaining('changed; refresh') } });
-      const mismatched = await system.ask('REPLACE_PACK', { packId: PACK_ID, packSlug: packSource('2.0.0', { id: 'other-pack' }), sourceKind: 'local' });
+      const mismatched = await system.ask('REPLACE_PACK', {
+        packId: PACK_ID,
+        packSlug: packSource('2.0.0', { id: 'other-pack' }),
+        sourceKind: 'local',
+      });
       expect(mismatched).toMatchObject({ ok: false, failure: { kind: 'refused' } });
       expect(registry.getPackRuntime(PACK_ID)).toEqual(before);
       expect(readInstalledPacks()).toEqual(record);
       expect(registry.catalog.getSnapshot().appPackSources[0].sourceRevision).toBe(source.sourceRevision);
       expect(readPackBuild(path.join(resolveAppEnvironment().packsDir, PACK_ID)).snapshot.manifest.version).toBe('1.0.0');
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 });
 
@@ -501,7 +581,7 @@ describe('the packs system asked to publish', () => {
     try {
       system.send({ type: 'SEND_STATE' });
 
-      expect(emitted(system.sent).map(e => e.type)).toEqual(['PACKS_LIST']);
+      expect(emitted(system.sent).map((e) => e.type)).toEqual(['PACKS_LIST']);
     } finally {
       system.stop();
     }
@@ -520,10 +600,8 @@ describe('a pack with nothing recorded about it', () => {
 
       system.send({ type: 'GET_INSTALLED_PACKS' });
 
-      const list = emitted(system.sent).find(e => e.type === 'PACKS_LIST');
-      expect(list?.packs).toContainEqual(
-        expect.objectContaining({ id: PACK_ID, version: '1.0.0', enabled: true, updatesWith: 'user' }),
-      );
+      const list = emitted(system.sent).find((e) => e.type === 'PACKS_LIST');
+      expect(list?.packs).toContainEqual(expect.objectContaining({ id: PACK_ID, version: '1.0.0', enabled: true, updatesWith: 'user' }));
     } finally {
       system.stop();
     }
@@ -534,9 +612,9 @@ describe('pack information without activation', () => {
   const list = (system: ReturnType<typeof runPacksSystem>) => {
     system.sent.length = 0;
     system.send({ type: 'GET_INSTALLED_PACKS' });
-    const event = emitted(system.sent).find(event => event.type === 'PACKS_LIST');
+    const event = emitted(system.sent).find((event) => event.type === 'PACKS_LIST');
     expect(event).toBeDefined();
-    return (event!.packs as InstalledPackSummary[]).find(pack => pack.id === PACK_ID)!;
+    return (event!.packs as InstalledPackSummary[]).find((pack) => pack.id === PACK_ID)!;
   };
 
   it('reports the named provider’s status and clears the diagnostic when it is restored', () => {
@@ -545,7 +623,9 @@ describe('pack information without activation', () => {
     const alternate = path.join(packsDir, 'starter-b');
     const feature = { welcome: { description: 'Alternate starter feature.', designation: 'starter' } };
     writeInstalledPackFixture(path.join(packsDir, PACK_ID), {
-      id: PACK_ID, name: 'Dependent pack', version: '1.0.0',
+      id: PACK_ID,
+      name: 'Dependent pack',
+      version: '1.0.0',
       dependencies: { 'starter-a': 'github:owner/starter ^1.0.0' },
     });
     writeInstalledPackFixture(alternate, { id: 'starter-b', name: 'Alternate starter', version: '1.0.0', features: feature });
@@ -560,7 +640,9 @@ describe('pack information without activation', () => {
       expect(list(system).dependencyProblems).toEqual(['Requires starter-a (^1.0.0). Enable the installed pack.']);
       expect(setPackEnabled('starter-a', true)).toBe(true);
       registry.recordLoadProblem('starter-a', 'Its engine failed to initialize.');
-      expect(list(system).dependencyProblems).toEqual(['Requires starter-a (^1.0.0). The installed pack failed to load. Its engine failed to initialize.']);
+      expect(list(system).dependencyProblems).toEqual([
+        'Requires starter-a (^1.0.0). The installed pack failed to load. Its engine failed to initialize.',
+      ]);
       registry.clearLoadProblem('starter-a');
       expect(list(system).dependencyProblems).toEqual([]);
       fs.rmSync(path.join(provider, PACK_LAYOUT.integrity));
@@ -571,22 +653,48 @@ describe('pack information without activation', () => {
     }
   });
 
-  it.each(['disabled', 'activation-failed'])('lists %s declarations without activating backend or frontend code', kind => {
+  it.each(['disabled', 'activation-failed'])('lists %s declarations without activating backend or frontend code', (kind) => {
     const dir = path.join(resolveAppEnvironment().packsDir, PACK_ID);
-    const manifest = { id: PACK_ID, name: 'Declared pack', version: '1.0.0',
+    const manifest = {
+      id: PACK_ID,
+      name: 'Declared pack',
+      version: '1.0.0',
       data: { relations: { parent: {} } },
-      features: { notes: { description: 'Feature declaration fixture.', entities: { Memo: {} }, designation: 'notes', system: { entry: 'src/system.ts' },
-        surface: { label: 'Fixture', state: 'src/surface.ts' }, references: referenceDeclarations, services: { notesApi: 'src/api.ts#notesApi' } } },
+      features: {
+        notes: {
+          description: 'Feature declaration fixture.',
+          entities: { Memo: {} },
+          designation: 'notes',
+          system: { entry: 'src/system.ts' },
+          surface: { label: 'Fixture', state: 'src/surface.ts' },
+          references: referenceDeclarations,
+          services: { notesApi: 'src/api.ts#notesApi' },
+        },
+      },
       extensions: { services: { packApi: 'src/api.ts#packApi' }, artifacts: { memo: { icon: 'File' } } },
       migrations: { pack: { '1.0.0': { description: 'Create notes', up: 'src/migration.ts#up' } } },
-      lifecycle: { onInit: 'src/hooks.ts#onInit' } };
+      lifecycle: { onInit: 'src/hooks.ts#onInit' },
+    };
     fs.mkdirSync(path.join(dir, 'runtime'), { recursive: true });
     fs.mkdirSync(path.join(dir, 'types'));
     fs.writeFileSync(path.join(dir, PACK_LAYOUT.manifest), JSON.stringify(manifest));
-    fs.writeFileSync(path.join(dir, PACK_LAYOUT.snapshot), JSON.stringify({ format: PACK_SNAPSHOT_FORMAT,
-      declarationRevision: _declarationRevision(manifest), manifest, eventContracts: eventContractsFixture(manifest), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
+    fs.writeFileSync(
+      path.join(dir, PACK_LAYOUT.snapshot),
+      JSON.stringify({
+        format: PACK_SNAPSHOT_FORMAT,
+        declarationRevision: _declarationRevision(manifest),
+        manifest,
+        eventContracts: eventContractsFixture(manifest),
+        types: { entities: {}, relKinds: {}, roles: {} },
+        entityDestinations: {},
+        facades: {},
+      }),
+    );
     const marker = path.join(tmpDir, 'executed');
-    fs.writeFileSync(path.join(dir, PACK_LAYOUT.runtimeEntry), `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'yes'); throw new Error('Do not activate');`);
+    fs.writeFileSync(
+      path.join(dir, PACK_LAYOUT.runtimeEntry),
+      `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'yes'); throw new Error('Do not activate');`,
+    );
     fs.writeFileSync(path.join(dir, PACK_LAYOUT.feEntry), 'throw new Error("Do not activate frontend");');
     sealPack(dir);
     expect(() => readPackBuild(dir)).not.toThrow();
@@ -598,14 +706,37 @@ describe('pack information without activation', () => {
     registry.refreshCatalog(resolveAppEnvironment().packsDir);
     const system = runPacksSystem();
     try {
-      expect(list(system)).toMatchObject({ name: 'Declared pack', version: '1.0.0', enabled: kind !== 'disabled',
-        entities: { Memo: 'Memo' }, entityCount: 1, relKinds: { PARENT: 'parent' }, roles: {}, hasFrontend: true,
-        systems: [`${PACK_ID}/notes`], services: ['packApi', 'notesApi'], artifacts: ['memo'],
-        migrationCount: 1, lifecycleHooks: ['onInit'],
-        features: [{ id: 'notes', description: manifest.features.notes.description, designation: 'notes', hasSystem: true, surface: manifest.features.notes.surface, references: referenceDeclarations, services: ['notesApi'] }] });
+      expect(list(system)).toMatchObject({
+        name: 'Declared pack',
+        version: '1.0.0',
+        enabled: kind !== 'disabled',
+        entities: { Memo: 'Memo' },
+        entityCount: 1,
+        relKinds: { PARENT: 'parent' },
+        roles: {},
+        hasFrontend: true,
+        systems: [`${PACK_ID}/notes`],
+        services: ['packApi', 'notesApi'],
+        artifacts: ['memo'],
+        migrationCount: 1,
+        lifecycleHooks: ['onInit'],
+        features: [
+          {
+            id: 'notes',
+            description: manifest.features.notes.description,
+            designation: 'notes',
+            hasSystem: true,
+            surface: manifest.features.notes.surface,
+            references: referenceDeclarations,
+            services: ['notesApi'],
+          },
+        ],
+      });
       expect(registry.getPackRegistration(PACK_ID)).toBeNull();
       expect(fs.existsSync(marker)).toBe(kind === 'activation-failed');
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 
   it('retains accepted metadata and publishes a replacement refusal before notifying readers', async () => {
@@ -618,9 +749,16 @@ describe('pack information without activation', () => {
     const system = runPacksSystem();
     try {
       const pack = list(system);
-      expect(pack).toMatchObject({ name: 'Reinstall Pack', version: '1.0.0', loadProblem: expect.stringContaining('declarations were refused') });
+      expect(pack).toMatchObject({
+        name: 'Reinstall Pack',
+        version: '1.0.0',
+        loadProblem: expect.stringContaining('declarations were refused'),
+      });
       expect(observations).toEqual([pack.loadProblem]);
-    } finally { stop(); system.stop(); }
+    } finally {
+      stop();
+      system.stop();
+    }
   });
 
   it('can remove an unreadable installation without treating its manifest as authority', async () => {
@@ -632,7 +770,9 @@ describe('pack information without activation', () => {
       const outcome = await system.ask('UNINSTALL_PACK', { packId: PACK_ID });
       expect(outcome).toMatchObject({ ok: true, value: { packId: PACK_ID } });
       expect(fs.existsSync(dir)).toBe(false);
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 
   it('shows unreadable installations without trusting their manifest metadata', () => {
@@ -641,10 +781,16 @@ describe('pack information without activation', () => {
     fs.writeFileSync(path.join(dir, PACK_LAYOUT.manifest), '{');
     const system = runPacksSystem();
     try {
-      expect(list(system)).toMatchObject({ id: PACK_ID, name: PACK_ID, enabled: true,
-        loadProblem: expect.stringContaining('declarations were refused') });
+      expect(list(system)).toMatchObject({
+        id: PACK_ID,
+        name: PACK_ID,
+        enabled: true,
+        loadProblem: expect.stringContaining('declarations were refused'),
+      });
       expect(list(system).version).toBeUndefined();
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 });
 
@@ -654,11 +800,11 @@ describe('an installed pack the app could not load', () => {
   const listed = (system: ReturnType<typeof runPacksSystem>) => {
     system.sent.length = 0;
     system.send({ type: 'GET_INSTALLED_PACKS' });
-    const list = emitted(system.sent).find(e => e.type === 'PACKS_LIST');
+    const list = emitted(system.sent).find((e) => e.type === 'PACKS_LIST');
     // Named rather than dereferenced through `?.`: no PACKS_LIST is the regression this helper exists to
     // catch, and a truncated chain reports it as a TypeError on the next line instead of by name
     expect(list, 'the system emitted no PACKS_LIST').toBeDefined();
-    return (list!.packs as InstalledPackSummary[]).find(p => p.id === PACK_ID);
+    return (list!.packs as InstalledPackSummary[]).find((p) => p.id === PACK_ID);
   };
   const snapshotFile = () => path.join(resolveAppEnvironment().packsDir, PACK_ID, PACK_LAYOUT.snapshot);
 
@@ -677,7 +823,22 @@ describe('an installed pack the app could not load', () => {
         loadProblem: `its declarations were refused: its snapshot is format ${PACK_SNAPSHOT_FORMAT + 1}, written by a newer apack CLI; this apack reads format ${PACK_SNAPSHOT_FORMAT}. Update apack to use it`,
       });
 
-      fs.writeFileSync(snapshotFile(), JSON.stringify({ declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(resolveAppEnvironment().packsDir, PACK_ID, 'apack.json'), 'utf-8'))), format: PACK_SNAPSHOT_FORMAT, manifest: JSON.parse(fs.readFileSync(path.join(resolveAppEnvironment().packsDir, PACK_ID, 'apack.json'), 'utf-8')), eventContracts: eventContractsFixture(JSON.parse(fs.readFileSync(path.join(resolveAppEnvironment().packsDir, PACK_ID, 'apack.json'), 'utf-8'))), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
+      fs.writeFileSync(
+        snapshotFile(),
+        JSON.stringify({
+          declarationRevision: _declarationRevision(
+            JSON.parse(fs.readFileSync(path.join(resolveAppEnvironment().packsDir, PACK_ID, 'apack.json'), 'utf-8')),
+          ),
+          format: PACK_SNAPSHOT_FORMAT,
+          manifest: JSON.parse(fs.readFileSync(path.join(resolveAppEnvironment().packsDir, PACK_ID, 'apack.json'), 'utf-8')),
+          eventContracts: eventContractsFixture(
+            JSON.parse(fs.readFileSync(path.join(resolveAppEnvironment().packsDir, PACK_ID, 'apack.json'), 'utf-8')),
+          ),
+          types: { entities: {}, relKinds: {}, roles: {} },
+          entityDestinations: {},
+          facades: {},
+        }),
+      );
       sealPack(path.join(resolveAppEnvironment().packsDir, PACK_ID));
       await reloadPackById(registry, PACK_ID, { send: () => {} } as never);
 
@@ -696,7 +857,9 @@ describe('an installed pack the app could not load', () => {
 
     const system = runPacksSystem();
     try {
-      expect(listed(system)?.loadProblem).toMatch(/^its declarations were refused: its snapshot is format \(none\), written by an older apack CLI/);
+      expect(listed(system)?.loadProblem).toMatch(
+        /^its declarations were refused: its snapshot is format \(none\), written by an older apack CLI/,
+      );
 
       const toggled = await system.ask('TOGGLE_PACK_ENABLED', { packId: PACK_ID });
       expect(toggled).toMatchObject({ ok: true, value: { packId: PACK_ID, enabled: false } });
@@ -723,7 +886,10 @@ describe('a decision that could not be saved', () => {
   it('refuses to infer a toggle from a failed read of a disabled pack', async () => {
     await installPackFromLocal(packSource('1.0.0'));
     const { installedPacksFile } = resolveAppEnvironment();
-    const rows = [{ id: PACK_ID, enabled: false }, { id: 'other-pack', enabled: false, installedFrom: 'other/pack' }];
+    const rows = [
+      { id: PACK_ID, enabled: false },
+      { id: 'other-pack', enabled: false, installedFrom: 'other/pack' },
+    ];
     writeInstalledPacks(rows);
     registry.refreshCatalog();
     const system = runPacksSystem();
@@ -739,11 +905,16 @@ describe('a decision that could not be saved', () => {
     syncBuiltinESMExports();
     try {
       const outcome = await system.ask('TOGGLE_PACK_ENABLED', { packId: PACK_ID });
-      expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringContaining('failed to read preferences') } });
+      expect(outcome).toMatchObject({
+        ok: false,
+        failure: { kind: 'refused', message: expect.stringContaining('failed to read preferences') },
+      });
       expect(readInstalledPacks()).toEqual(rows);
-      expect(emitted(system.sent).map(event => event.type)).not.toContain('PACK_DEACTIVATED');
+      expect(emitted(system.sent).map((event) => event.type)).not.toContain('PACK_DEACTIVATED');
       expect(registry.getPackRegistration(PACK_ID)).toBeNull();
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 
   it('refuses to toggle a pack awaiting recovery without touching its row', async () => {
@@ -757,11 +928,13 @@ describe('a decision that could not be saved', () => {
       const outcome = await system.ask('TOGGLE_PACK_ENABLED', { packId: PACK_ID });
       expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringContaining('interrupted') } });
       expect(readInstalledPacks()).toEqual(rows);
-      expect(emitted(system.sent).map(event => event.type)).not.toContain('PACK_ENABLED_CHANGED');
-    } finally { system.stop(); }
+      expect(emitted(system.sent).map((event) => event.type)).not.toContain('PACK_ENABLED_CHANGED');
+    } finally {
+      system.stop();
+    }
   });
 
-  it.each([true, false])('reconciles a visible toggle to enabled=%s and reports failed directory sync', async enabled => {
+  it.each([true, false])('reconciles a visible toggle to enabled=%s and reports failed directory sync', async (enabled) => {
     await installPackFromLocal(packSource('1.0.0'));
     writeInstalledPacks([{ id: PACK_ID, enabled: !enabled }]);
     if (!enabled) expect(activatePack(registry, PACK_ID, { send: () => {} })).toBe(true);
@@ -770,7 +943,7 @@ describe('a decision that could not be saved', () => {
     takeSystemErrors();
     const sync = fs.fsyncSync;
     let fail = true;
-    vi.spyOn(fs, 'fsyncSync').mockImplementation(fd => {
+    vi.spyOn(fs, 'fsyncSync').mockImplementation((fd) => {
       if (fail && fs.fstatSync(fd).isDirectory()) {
         fail = false;
         throw new Error('directory sync refused');
@@ -783,10 +956,16 @@ describe('a decision that could not be saved', () => {
       expect(readInstalledPacks()).toEqual([{ id: PACK_ID, enabled }]);
       expect(registry.getPackRegistration(PACK_ID) !== null).toBe(enabled);
       expect(emitted(system.sent)).toContainEqual({ type: 'PACK_ENABLED_CHANGED', packId: PACK_ID, enabled });
-      expect(emitted(system.sent).map(event => event.type)).toContain(enabled ? 'PACK_ACTIVATED' : 'PACK_DEACTIVATED');
+      expect(emitted(system.sent).map((event) => event.type)).toContain(enabled ? 'PACK_ACTIVATED' : 'PACK_DEACTIVATED');
       expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringMatching(/may not survive/i) } });
-      expect(takeSystemErrors().map(error => error.message).join(' ')).toMatch(/may not survive/i);
-    } finally { system.stop(); }
+      expect(
+        takeSystemErrors()
+          .map((error) => error.message)
+          .join(' '),
+      ).toMatch(/may not survive/i);
+    } finally {
+      system.stop();
+    }
   });
 
   it('says which one, rather than letting the toggle look like it worked', async () => {
@@ -805,13 +984,19 @@ describe('a decision that could not be saved', () => {
       syncBuiltinESMExports();
 
       const outcome = await system.ask('TOGGLE_PACK_ENABLED', { packId: PACK_ID });
-      expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringMatching(new RegExp(`Couldn't save that ${PACK_ID} is disabled`)) } });
+      expect(outcome).toMatchObject({
+        ok: false,
+        failure: { kind: 'refused', message: expect.stringMatching(new RegExp(`Couldn't save that ${PACK_ID} is disabled`)) },
+      });
 
-      expect(takeSystemErrors().map(e => e.message).join('\n'))
-        .toMatch(new RegExp(`Couldn't save that ${PACK_ID} is disabled`));
+      expect(
+        takeSystemErrors()
+          .map((e) => e.message)
+          .join('\n'),
+      ).toMatch(new RegExp(`Couldn't save that ${PACK_ID} is disabled`));
       expect(registry.getPackRegistration(PACK_ID)).not.toBeNull();
-      expect(emitted(system.sent).map(event => event.type)).not.toContain('PACK_DEACTIVATED');
-      expect(emitted(system.sent).find(event => event.type === 'PACK_ENABLED_CHANGED')).toMatchObject({ enabled: true });
+      expect(emitted(system.sent).map((event) => event.type)).not.toContain('PACK_DEACTIVATED');
+      expect(emitted(system.sent).find((event) => event.type === 'PACK_ENABLED_CHANGED')).toMatchObject({ enabled: true });
     } finally {
       system.stop();
     }
@@ -826,7 +1011,7 @@ describe('a decision that could not be saved', () => {
       const outcome = await system.ask('INSTALL_PACK', { packSlug: source, sourceKind: 'local' });
 
       expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused' } });
-      expect(emitted(system.sent).map(event => event.type)).not.toContain('PACK_ACTIVATED');
+      expect(emitted(system.sent).map((event) => event.type)).not.toContain('PACK_ACTIVATED');
       expect(registry.getPackRegistration(PACK_ID)).toBeNull();
     } finally {
       system.stop();
@@ -870,11 +1055,16 @@ describe('a pack that is gone', () => {
 
       const outcome = await system.ask('UNINSTALL_PACK', { packId: PACK_ID });
 
-      expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringContaining('cannot move the installed pack') } });
+      expect(outcome).toMatchObject({
+        ok: false,
+        failure: { kind: 'refused', message: expect.stringContaining('cannot move the installed pack') },
+      });
       expect(registry.getPackRuntime(PACK_ID)).toEqual(accepted);
-      expect(emitted(system.sent).map(event => event.type)).not.toContain('PACK_DEACTIVATED');
+      expect(emitted(system.sent).map((event) => event.type)).not.toContain('PACK_DEACTIVATED');
       system.send({ type: 'GET_INSTALLED_PACKS' });
-      const list = emitted(system.sent).filter(e => e.type === 'PACKS_LIST').pop();
+      const list = emitted(system.sent)
+        .filter((e) => e.type === 'PACKS_LIST')
+        .pop();
       expect(list?.packs).toContainEqual(expect.objectContaining({ id: PACK_ID }));
     } finally {
       vi.restoreAllMocks();
@@ -913,11 +1103,13 @@ describe('installing over a pack that is already running', () => {
       expect(registry.getPackRuntime(PACK_ID)).toEqual(previous);
       expect(readPackBuild(installed.dir)).toEqual(build);
       expect(readInstalledPacks()).toEqual(records);
-      expect(emitted(system.sent).map(e => e.type)).not.toContain('PACK_DEACTIVATED');
-      expect(system.sent.map(e => e.type)).not.toContain('TEARDOWN_PACK');
-      expect(system.sent.map(e => e.type)).not.toContain('RELOAD_PACK');
+      expect(emitted(system.sent).map((e) => e.type)).not.toContain('PACK_DEACTIVATED');
+      expect(system.sent.map((e) => e.type)).not.toContain('TEARDOWN_PACK');
+      expect(system.sent.map((e) => e.type)).not.toContain('RELOAD_PACK');
       expect(registry.loadProblem(PACK_ID)).toBeUndefined();
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 
   it('reserves the resolved owner across installs from different sources', async () => {
@@ -938,7 +1130,9 @@ describe('installing over a pack that is already running', () => {
       });
       expect(registry.packOrigin(PACK_ID)?.version).toBe('2.0.0');
       expect(readPackBuild(path.join(resolveAppEnvironment().packsDir, PACK_ID)).integrity.version).toBe('2.0.0');
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 
   it('retains accepted files but stops runtime after initialization fails', async () => {
@@ -958,8 +1152,10 @@ describe('installing over a pack that is already running', () => {
       expect(registry.getPackRegistration(PACK_ID)).toBeNull();
       expect(registry.settingsCatalog().dependencies).toHaveProperty(PACK_ID);
       expect(readPackBuild(path.join(resolveAppEnvironment().packsDir, PACK_ID)).integrity.version).toBe('2.0.0');
-      expect(system.sent.map(e => e.type)).toContain('PACK_CHANGED');
-    } finally { system.stop(); }
+      expect(system.sent.map((e) => e.type)).toContain('PACK_CHANGED');
+    } finally {
+      system.stop();
+    }
   });
 
   it('refuses a second install of the same slug while one is in flight', async () => {
@@ -1005,7 +1201,9 @@ describe('what a reinstall does not redo', () => {
 // Unchanged content gets no second apply. The installation row must retain its last error so
 // activationProblem can still explain the failure.
 describe('reinstalling a pack whose content failed to apply', () => {
-  beforeEach(() => { resetTestData(); });
+  beforeEach(() => {
+    resetTestData();
+  });
 
   it('reports a failed apply even when reading the record to save the error fails once', async () => {
     const { installedPacksFile } = resolveAppEnvironment();
@@ -1025,7 +1223,7 @@ describe('reinstalling a pack whose content failed to apply', () => {
       const install = () => system.ask('INSTALL_PACK', { packSlug: source, sourceKind: 'local' });
       const first = await install();
       expect(failed).toBe(true);
-      expect(readInstalledPacks().find(row => row.id === PACK_ID)?.lastError).toBeUndefined();
+      expect(readInstalledPacks().find((row) => row.id === PACK_ID)?.lastError).toBeUndefined();
       const refusal = { ok: false, failure: { kind: 'refused', message: expect.stringContaining('content failed to apply') } };
       expect(first).toMatchObject(refusal);
       expect(await install()).toMatchObject(refusal);
@@ -1043,7 +1241,7 @@ describe('reinstalling a pack whose content failed to apply', () => {
     try {
       const firstOutcome = await first.ask('INSTALL_PACK', { packSlug: source, sourceKind: 'local' });
       expect(firstOutcome).toMatchObject({ ok: false, failure: { kind: 'refused' } });
-      expect(readInstalledPacks().find(r => r.id === PACK_ID)?.lastError).toBeTruthy();
+      expect(readInstalledPacks().find((r) => r.id === PACK_ID)?.lastError).toBeTruthy();
     } finally {
       first.stop();
     }
@@ -1054,8 +1252,10 @@ describe('reinstalling a pack whose content failed to apply', () => {
       const secondOutcome = await second.ask('INSTALL_PACK', { packSlug: source, sourceKind: 'local' });
 
       expect(secondOutcome).toMatchObject({ ok: false, failure: { kind: 'refused' } });
-      expect(readInstalledPacks().find(r => r.id === PACK_ID)?.lastError,
-        'the reinstall erased the earlier failure, which is the only sign the data never written').toBeTruthy();
+      expect(
+        readInstalledPacks().find((r) => r.id === PACK_ID)?.lastError,
+        'the reinstall erased the earlier failure, which is the only sign the data never written',
+      ).toBeTruthy();
     } finally {
       second.stop();
     }
@@ -1071,7 +1271,7 @@ describe('uninstalling by an id that is not an installed pack', () => {
       const outcome = await system.ask('UNINSTALL_PACK', { packId });
 
       expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused', message: `"${packId}" is not an installed pack` } });
-      expect(emitted(system.sent).map(e => e.type)).not.toContain('PACK_DEACTIVATED');
+      expect(emitted(system.sent).map((e) => e.type)).not.toContain('PACK_DEACTIVATED');
       expect(fs.existsSync(path.join(_appDirOf(tmpDir), 'packs', PACK_ID, 'apack.json'))).toBe(true);
     } finally {
       system.stop();
@@ -1090,20 +1290,30 @@ describe('live updates preserve availability and enablement', () => {
     const previous = registry.getPackRuntime(PACK_ID);
     const records = readInstalledPacks();
     let respond!: (response: Response) => void;
-    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { respond = resolve; })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            respond = resolve;
+          }),
+      ),
+    );
     const system = runPacksSystem();
     try {
       const pending = system.ask('UPDATE_PACK', { packId: PACK_ID });
       await vi.waitFor(() => expect(respond).toBeTypeOf('function'));
       expect(registry.getPackRuntime(PACK_ID)).toEqual(previous);
-      expect(system.sent.map(e => e.type)).not.toContain('TEARDOWN_PACK');
+      expect(system.sent.map((e) => e.type)).not.toContain('TEARDOWN_PACK');
       respond(new Response('missing', { status: 404 }));
       const outcome = await pending;
       expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused' } });
       expect(registry.getPackRuntime(PACK_ID)).toEqual(previous);
       expect(readInstalledPacks()).toEqual(records);
-      expect(emitted(system.sent).map(e => e.type)).not.toContain('PACK_DEACTIVATED');
-    } finally { system.stop(); }
+      expect(emitted(system.sent).map((e) => e.type)).not.toContain('PACK_DEACTIVATED');
+    } finally {
+      system.stop();
+    }
   });
 
   it('updates a disabled build without activating it', async () => {
@@ -1118,11 +1328,15 @@ describe('live updates preserve availability and enablement', () => {
       const outcome = await system.ask('UPDATE_PACK', { packId: PACK_ID });
       expect(outcome).toMatchObject({ ok: true, value: { packId: PACK_ID, version: '2.0.0' } });
       expect(registry.getPackRegistration(PACK_ID)).toBeNull();
-      expect(readInstalledPacks().find(entry => entry.id === PACK_ID)?.enabled).toBe(false);
-      expect(registry.catalog.getSnapshot().packs.find(pack => pack.snapshot.manifest.id === PACK_ID))
-        .toMatchObject({ enabled: false, snapshot: { manifest: { version: '2.0.0' } } });
-      expect(emitted(system.sent).map(e => e.type)).not.toContain('PACK_ACTIVATED');
-    } finally { system.stop(); }
+      expect(readInstalledPacks().find((entry) => entry.id === PACK_ID)?.enabled).toBe(false);
+      expect(registry.catalog.getSnapshot().packs.find((pack) => pack.snapshot.manifest.id === PACK_ID)).toMatchObject({
+        enabled: false,
+        snapshot: { manifest: { version: '2.0.0' } },
+      });
+      expect(emitted(system.sent).map((e) => e.type)).not.toContain('PACK_ACTIVATED');
+    } finally {
+      system.stop();
+    }
   });
 });
 
@@ -1141,30 +1355,43 @@ describe('app-source update offers and acceptance', () => {
     return input.sources[0];
   }
 
-  it.each([true, false])('updates selected app-owned bytes while preserving enablement: %s', async enabled => {
+  it.each([true, false])('updates selected app-owned bytes while preserving enablement: %s', async (enabled) => {
     await ownDefault(enabled);
     const marker = path.join(tmpDir, 'activated');
-    packSource('2.0.0', { runtime: enabled ? '' : `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'activated'); throw new Error('Disabled update executed');` });
+    packSource('2.0.0', {
+      runtime: enabled
+        ? ''
+        : `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'activated'); throw new Error('Disabled update executed');`,
+    });
     const source = offer();
     const system = runPacksSystem();
     try {
       system.send({ type: 'GET_INSTALLED_PACKS' });
-      expect(emitted(system.sent).find(event => event.type === 'PACKS_LIST')?.packs)
-        .toContainEqual(expect.objectContaining({ id: PACK_ID, appUpdate: expect.objectContaining({ sourceRevision: source.sourceRevision }) }));
+      expect(emitted(system.sent).find((event) => event.type === 'PACKS_LIST')?.packs).toContainEqual(
+        expect.objectContaining({ id: PACK_ID, appUpdate: expect.objectContaining({ sourceRevision: source.sourceRevision }) }),
+      );
       const outcome = await system.ask('UPDATE_APP_PACK', { packId: PACK_ID, sourceRevision: source.sourceRevision });
       expect(outcome).toMatchObject({ ok: true, value: { packId: PACK_ID, version: '2.0.0' } });
-      expect(readInstalledPacks().find(record => record.id === PACK_ID)).toMatchObject({ enabled, updatesWith: 'app', shippedRevision: source.sourceRevision });
+      expect(readInstalledPacks().find((record) => record.id === PACK_ID)).toMatchObject({
+        enabled,
+        updatesWith: 'app',
+        shippedRevision: source.sourceRevision,
+      });
       expect(readPackBuild(installed()).snapshot.manifest.version).toBe('2.0.0');
       expect(registry.catalog.get(PACK_ID)?.enabled).toBe(enabled);
       if (!enabled) {
         expect(registry.getPackRegistration(PACK_ID)).toBeNull();
         expect(fs.existsSync(marker)).toBe(false);
-        expect(emitted(system.sent).map(event => event.type)).not.toContain('PACK_ACTIVATED');
+        expect(emitted(system.sent).map((event) => event.type)).not.toContain('PACK_ACTIVATED');
       }
       system.send({ type: 'GET_INSTALLED_PACKS' });
-      const last = emitted(system.sent).filter(event => event.type === 'PACKS_LIST').pop();
-      expect((last?.packs as InstalledPackSummary[] | undefined)?.find(pack => pack.id === PACK_ID)?.appUpdate).toBeUndefined();
-    } finally { system.stop(); }
+      const last = emitted(system.sent)
+        .filter((event) => event.type === 'PACKS_LIST')
+        .pop();
+      expect((last?.packs as InstalledPackSummary[] | undefined)?.find((pack) => pack.id === PACK_ID)?.appUpdate).toBeUndefined();
+    } finally {
+      system.stop();
+    }
   });
 
   it('offers a changed build with the same version, while user-owned forks get no app update', async () => {
@@ -1176,31 +1403,46 @@ describe('app-source update offers and acceptance', () => {
     const system = runPacksSystem();
     try {
       system.send({ type: 'GET_INSTALLED_PACKS' });
-      expect((emitted(system.sent).filter(event => event.type === 'PACKS_LIST').pop()?.packs as InstalledPackSummary[] | undefined)?.[0]?.appUpdate)
-        .toMatchObject({ version: '1.0.0', sourceRevision: source.sourceRevision });
+      expect(
+        (
+          emitted(system.sent)
+            .filter((event) => event.type === 'PACKS_LIST')
+            .pop()?.packs as InstalledPackSummary[] | undefined
+        )?.[0]?.appUpdate,
+      ).toMatchObject({ version: '1.0.0', sourceRevision: source.sourceRevision });
       await installPackFromLocal(dir, undefined, { installedPacksFile: resolveAppEnvironment().installedPacksFile });
       system.send({ type: 'GET_INSTALLED_PACKS' });
-      expect((emitted(system.sent).filter(event => event.type === 'PACKS_LIST').pop()?.packs as InstalledPackSummary[] | undefined)?.[0]?.appUpdate).toBeUndefined();
+      expect(
+        (
+          emitted(system.sent)
+            .filter((event) => event.type === 'PACKS_LIST')
+            .pop()?.packs as InstalledPackSummary[] | undefined
+        )?.[0]?.appUpdate,
+      ).toBeUndefined();
       const outcome = await system.ask('UPDATE_APP_PACK', { packId: PACK_ID, sourceRevision: source.sourceRevision });
       expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringContaining('user-managed') } });
-      expect(readInstalledPacks().find(record => record.id === PACK_ID)?.updatesWith).toBe('user');
-    } finally { system.stop(); }
+      expect(readInstalledPacks().find((record) => record.id === PACK_ID)?.updatesWith).toBe('user');
+    } finally {
+      system.stop();
+    }
   });
 
   it('keeps an invalid app source visible and refuses the remote route for app-owned records', async () => {
     await ownDefault(false);
     const records = readInstalledPacks();
     const { writeInstalledPacks } = await import('../../../../src/packs/installed.ts');
-    writeInstalledPacks(records.map(record => ({ ...record, installedFrom: 'acme/pack', availableVersion: '9.0.0' })));
+    writeInstalledPacks(records.map((record) => ({ ...record, installedFrom: 'acme/pack', availableVersion: '9.0.0' })));
     const dir = packSource('2.0.0');
     fs.rmSync(path.join(dir, 'dist'), { recursive: true });
     offer();
-    const fetch = vi.fn(() => { throw new Error('No remote fetch permitted'); });
+    const fetch = vi.fn(() => {
+      throw new Error('No remote fetch permitted');
+    });
     vi.stubGlobal('fetch', fetch);
     const system = runPacksSystem();
     try {
       system.send({ type: 'GET_INSTALLED_PACKS' });
-      const pack = (emitted(system.sent).find(event => event.type === 'PACKS_LIST')?.packs as InstalledPackSummary[] | undefined)?.[0];
+      const pack = (emitted(system.sent).find((event) => event.type === 'PACKS_LIST')?.packs as InstalledPackSummary[] | undefined)?.[0];
       expect(pack?.appUpdate).toBeUndefined();
       expect(pack?.availableVersion).toBeUndefined();
       expect(pack?.appSourceProblem).toContain('not built');
@@ -1208,7 +1450,10 @@ describe('app-source update offers and acceptance', () => {
       expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringContaining('app-source') } });
       expect(fetch).not.toHaveBeenCalled();
       expect(readPackBuild(installed()).snapshot.manifest.version).toBe('1.0.0');
-    } finally { system.stop(); vi.unstubAllGlobals(); }
+    } finally {
+      system.stop();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('refuses stale selections without replacing the incumbent build, runtime or record', async () => {
@@ -1225,7 +1470,9 @@ describe('app-source update offers and acceptance', () => {
       expect(readPackBuild(installed()).revision).toBe(before);
       expect(registry.getPackRuntime(PACK_ID)).toEqual(runtime);
       expect(readInstalledPacks()).toEqual(records);
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 });
 
@@ -1248,7 +1495,7 @@ describe('updating to a release that holds another pack', () => {
     try {
       const outcome = await system.ask('UPDATE_PACK', { packId: PACK_ID });
       expect(registry.getPackRuntime(PACK_ID)).toEqual(previous);
-      expect(system.sent.map(e => e.type)).not.toContain('TEARDOWN_PACK');
+      expect(system.sent.map((e) => e.type)).not.toContain('TEARDOWN_PACK');
       return { outcome, sent: emitted(system.sent) };
     } finally {
       system.stop();
@@ -1259,26 +1506,35 @@ describe('updating to a release that holds another pack', () => {
 
   // Refused for the same reason as any other id, and worded the same: the release is for a different pack
   // than the one being updated. A shipped pack gets no refusal of its own — it is installed like any other
-  it("is refused the same way when that pack is one the app ships, and the incumbent keeps running", async () => {
-    registry.registerPack({ id: 'shipped-pack' }, { declarationRevision: 'fixture-revision', id: 'shipped-pack', name: 'Shipped', version: '1.0.0', dir: 'packs/shipped-pack' });
+  it('is refused the same way when that pack is one the app ships, and the incumbent keeps running', async () => {
+    registry.registerPack(
+      { id: 'shipped-pack' },
+      { declarationRevision: 'fixture-revision', id: 'shipped-pack', name: 'Shipped', version: '1.0.0', dir: 'packs/shipped-pack' },
+    );
 
     const { outcome, sent } = await updateTo('shipped-pack');
 
-    expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringContaining('holds the pack "shipped-pack", not "reinstall-pack"') } });
+    expect(outcome).toMatchObject({
+      ok: false,
+      failure: { kind: 'refused', message: expect.stringContaining('holds the pack "shipped-pack", not "reinstall-pack"') },
+    });
     expect(fs.existsSync(path.join(_appDirOf(tmpDir), 'packs', 'shipped-pack'))).toBe(false);
     expect(installedVersion()).toBe('1.0.0');
-    expect(sent.map(e => e.type)).not.toContain('PACK_ACTIVATED');
-    expect(sent.map(e => e.type)).not.toContain('PACK_DEACTIVATED');
+    expect(sent.map((e) => e.type)).not.toContain('PACK_ACTIVATED');
+    expect(sent.map((e) => e.type)).not.toContain('PACK_DEACTIVATED');
   });
 
   it('is refused when that pack is any other, and the incumbent keeps running', async () => {
     const { outcome, sent } = await updateTo('other-pack');
 
-    expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringContaining('holds the pack "other-pack", not "reinstall-pack"') } });
+    expect(outcome).toMatchObject({
+      ok: false,
+      failure: { kind: 'refused', message: expect.stringContaining('holds the pack "other-pack", not "reinstall-pack"') },
+    });
     expect(fs.existsSync(path.join(_appDirOf(tmpDir), 'packs', 'other-pack'))).toBe(false);
     expect(installedVersion()).toBe('1.0.0');
-    expect(sent.map(e => e.type)).not.toContain('PACK_ACTIVATED');
-    expect(sent.map(e => e.type)).not.toContain('PACK_DEACTIVATED');
+    expect(sent.map((e) => e.type)).not.toContain('PACK_ACTIVATED');
+    expect(sent.map((e) => e.type)).not.toContain('PACK_DEACTIVATED');
   });
 });
 
@@ -1293,12 +1549,20 @@ describe('importing a pack’s content', () => {
   function compiledMemos(): string {
     const dir = path.join(tmpDir, 'compiled');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'content.json'), JSON.stringify({
-      version: 1, packId: PACK_ID, entries: [{ key: 'memos', written: true, count: 1, identity: ['name'], items: [{ key: 'Intro' }] }],
-    }));
-    fs.writeFileSync(path.join(dir, 'memos.content.json'), JSON.stringify({
-      records: [{ entity: 'Memo', name: 'Intro', body: 'Hello', contentHash: 'intro-v1' }],
-    }));
+    fs.writeFileSync(
+      path.join(dir, 'content.json'),
+      JSON.stringify({
+        version: 1,
+        packId: PACK_ID,
+        entries: [{ key: 'memos', written: true, count: 1, identity: ['name'], items: [{ key: 'Intro' }] }],
+      }),
+    );
+    fs.writeFileSync(
+      path.join(dir, 'memos.content.json'),
+      JSON.stringify({
+        records: [{ entity: 'Memo', name: 'Intro', body: 'Hello', contentHash: 'intro-v1' }],
+      }),
+    );
     return dir;
   }
 
@@ -1318,10 +1582,10 @@ describe('importing a pack’s content', () => {
       });
 
       const content = appliedContent.get(PACK_ID);
-      expect(Object.values(content.items), 'the item the import wrote, with a part per field')
-        .toEqual([{ entityType: 'Memo', contentHash: 'intro-v1', parts: { body: expect.any(String), name: expect.any(String) } }]);
-      expect(content.revision, 'asking for the data again is not a change to what the pack declares')
-        .toBe('the-revision');
+      expect(Object.values(content.items), 'the item the import wrote, with a part per field').toEqual([
+        { entityType: 'Memo', contentHash: 'intro-v1', parts: { body: expect.any(String), name: expect.any(String) } },
+      ]);
+      expect(content.revision, 'asking for the data again is not a change to what the pack declares').toBe('the-revision');
 
       /**
        * **And the record it wrote is not one it reads.** The user destroys the entity and asks for the
@@ -1367,21 +1631,49 @@ describe('a user answering for one of a pack’s content items', () => {
     const content = path.join(dir, PACK_LAYOUT.contentDir);
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(content, { recursive: true });
-    writeInstalledPackFixture(dir, { id: CONTENT_PACK, name: 'Content Pack', version: '1.0.0',
+    writeInstalledPackFixture(dir, {
+      id: CONTENT_PACK,
+      name: 'Content Pack',
+      version: '1.0.0',
       data: { entities: { PackPrompt: {} } },
-      content: { sources: { actions: 'src/actions', 'pack-prompts': { path: 'src/prompts', format: 'pack-prompts', onUserEdit: 'offer' } },
+      content: {
+        sources: { actions: 'src/actions', 'pack-prompts': { path: 'src/prompts', format: 'pack-prompts', onUserEdit: 'offer' } },
         formats: { 'pack-prompts': { format: 'json', entity: 'PackPrompt', identity: ['label'] } },
-        writers: { PackPrompt: 'src/writers.ts#promptWriter' } } });
-    fs.writeFileSync(path.join(content, 'content.json'), JSON.stringify({ version: 1, packId: CONTENT_PACK, entries: [
-      { key: 'actions', written: true, count: 1, identity: ['label'], items: [{ key: 'Echo' }] },
-      { key: 'pack-prompts', written: true, count: 1, identity: ['label'], items: [{ key: 'Greet' }] },
-    ] }));
-    fs.writeFileSync(path.join(content, 'actions.content.json'), JSON.stringify({
-      records: [{ entity: 'Action', label: 'Echo', description: `theirs ${version}`, input: {}, actionFn: 'return params', contentHash: `echo-${version}` }],
-    }));
-    fs.writeFileSync(path.join(content, 'pack-prompts.content.json'), JSON.stringify({
-      records: [{ entity: 'PackPrompt', label: 'Greet', description: `theirs ${version}`, contentHash: `greet-${version}` }],
-    }));
+        writers: { PackPrompt: 'src/writers.ts#promptWriter' },
+      },
+    });
+    fs.writeFileSync(
+      path.join(content, 'content.json'),
+      JSON.stringify({
+        version: 1,
+        packId: CONTENT_PACK,
+        entries: [
+          { key: 'actions', written: true, count: 1, identity: ['label'], items: [{ key: 'Echo' }] },
+          { key: 'pack-prompts', written: true, count: 1, identity: ['label'], items: [{ key: 'Greet' }] },
+        ],
+      }),
+    );
+    fs.writeFileSync(
+      path.join(content, 'actions.content.json'),
+      JSON.stringify({
+        records: [
+          {
+            entity: 'Action',
+            label: 'Echo',
+            description: `theirs ${version}`,
+            input: {},
+            actionFn: 'return params',
+            contentHash: `echo-${version}`,
+          },
+        ],
+      }),
+    );
+    fs.writeFileSync(
+      path.join(content, 'pack-prompts.content.json'),
+      JSON.stringify({
+        records: [{ entity: 'PackPrompt', label: 'Greet', description: `theirs ${version}`, contentHash: `greet-${version}` }],
+      }),
+    );
     sealPack(dir);
     return dir;
   }
@@ -1393,24 +1685,35 @@ describe('a user answering for one of a pack’s content items', () => {
     const dir = path.join(resolveAppEnvironment().packsDir, CONTENT_PACK);
     const { snapshot, integrity, revision } = readPackBuild(dir);
     const manifest = snapshot.manifest;
-    registry.registerPack({
-      declarationRevision: snapshot.declarationRevision,
-      ears: { entities: { ..._packEntityTypes(manifest) }, relKinds: {}, roles: {} },
-      id: CONTENT_PACK,
-      appliers: [
-        createFormatApplier({ key: 'actions', entities: ['Action'], identity: ['label'], onUserEdit: 'offer' }),
-        createFormatApplier({ key: 'pack-prompts', entities: ['PackPrompt'], identity: ['label'], onUserEdit: 'offer' }),
-      ],
-      contentWriters: {
-        PackPrompt: {
-          remove(id) {
-            removed.push(id);
-            untypedWrite(id).set('deleted', true);
+    registry.registerPack(
+      {
+        declarationRevision: snapshot.declarationRevision,
+        ears: { entities: { ..._packEntityTypes(manifest) }, relKinds: {}, roles: {} },
+        id: CONTENT_PACK,
+        appliers: [
+          createFormatApplier({ key: 'actions', entities: ['Action'], identity: ['label'], onUserEdit: 'offer' }),
+          createFormatApplier({ key: 'pack-prompts', entities: ['PackPrompt'], identity: ['label'], onUserEdit: 'offer' }),
+        ],
+        contentWriters: {
+          PackPrompt: {
+            remove(id) {
+              removed.push(id);
+              untypedWrite(id).set('deleted', true);
+            },
           },
         },
       },
-    }, { id: manifest.id, name: manifest.name, version: manifest.version, manifest, dir,
-      declarationRevision: snapshot.declarationRevision, buildRevision: revision, buildFiles: integrity.files });
+      {
+        id: manifest.id,
+        name: manifest.name,
+        version: manifest.version,
+        manifest,
+        dir,
+        declarationRevision: snapshot.declarationRevision,
+        buildRevision: revision,
+        buildFiles: integrity.files,
+      },
+    );
   }
 
   const describedBy = (id: string) => untypedQuery.ids(id as EARS.EntityId).pickOne(['description'])?.description as string | undefined;
@@ -1517,26 +1820,32 @@ describe('a user answering for one of a pack’s content items', () => {
       system.send({ type: 'GET_INSTALLED_PACKS' });
       const lists = emitted(system.sent).filter((e) => e.type === 'PACKS_LIST');
       const listed = lists[lists.length - 1]?.packs as InstalledPackSummary[];
-      const pack = listed.find(p => p.id === CONTENT_PACK);
+      const pack = listed.find((p) => p.id === CONTENT_PACK);
       expect(pack?.contentOffers, 'nothing outstanding').toEqual([]);
-      expect(pack?.contentKept.map(k => k.key), 'and an item to reset to factory').toEqual([ACTION_KEY]);
+      expect(
+        pack?.contentKept.map((k) => k.key),
+        'and an item to reset to factory',
+      ).toEqual([ACTION_KEY]);
     } finally {
       system.stop();
     }
   });
 });
 
-
 it('refuses a conflicting destination before saving enablement or importing its runtime', async () => {
   const feature = { description: 'Open actions', surface: { label: 'Actions', state: 'missing.ts' } };
   const marker = path.join(tmpDir, 'conflicting-runtime-imported');
   for (const id of ['incumbent', PACK_ID]) {
-    const source = packSource('1.0.0', { id, manifest: { features: { view: feature } },
-      runtime: `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'executed');` });
+    const source = packSource('1.0.0', {
+      id,
+      manifest: { features: { view: feature } },
+      runtime: `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'executed');`,
+    });
     const file = path.join(source, 'dist', PACK_LAYOUT.snapshot);
     const snapshot = JSON.parse(fs.readFileSync(file, 'utf8'));
     snapshot.entityDestinations = { Action: 'view' };
-    fs.writeFileSync(file, JSON.stringify(snapshot)); sealBuild(source);
+    fs.writeFileSync(file, JSON.stringify(snapshot));
+    sealBuild(source);
     await installPackFromLocal(source);
   }
   setPackEnabled(PACK_ID, false);
@@ -1547,28 +1856,35 @@ it('refuses a conflicting destination before saving enablement or importing its 
     takeSystemErrors();
     const outcome = await system.ask('TOGGLE_PACK_ENABLED', { packId: PACK_ID });
     expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused' } });
-    expect(readInstalledPacks().find(entry => entry.id === PACK_ID)?.enabled).toBe(false);
+    expect(readInstalledPacks().find((entry) => entry.id === PACK_ID)?.enabled).toBe(false);
     expect(registry.catalog.getSnapshot()).toBe(before);
     expect(registry.getPackRegistration(PACK_ID)).toBeNull();
     expect(fs.existsSync(marker)).toBe(false);
-    expect(takeSystemErrors().map(error => error.message).join(' ')).toMatch(/Action.*incumbent\/view.*reinstall-pack\/view/);
-    expect(emitted(system.sent).find(event => event.type === 'PACK_ENABLED_CHANGED')).toMatchObject({ enabled: false });
-  } finally { system.stop(); }
+    expect(
+      takeSystemErrors()
+        .map((error) => error.message)
+        .join(' '),
+    ).toMatch(/Action.*incumbent\/view.*reinstall-pack\/view/);
+    expect(emitted(system.sent).find((event) => event.type === 'PACK_ENABLED_CHANGED')).toMatchObject({ enabled: false });
+  } finally {
+    system.stop();
+  }
 });
 
-
 describe('catalog refresh refusal after a completed pack mutation', () => {
-  it.each(['disable', 'uninstall'] as const)('reports a failed refresh once and still publishes the completed %s', async operation => {
+  it.each(['disable', 'uninstall'] as const)('reports a failed refresh once and still publishes the completed %s', async (operation) => {
     await installPackFromLocal(packSource('1.0.0'));
     expect(activatePack(registry, PACK_ID, { send: () => {} } as never)).toBe(true);
     const system = runPacksSystem();
-    const refresh = vi.spyOn(registry, 'refreshCatalog').mockImplementation(() => { throw new Error('Refresh refused'); });
+    const refresh = vi.spyOn(registry, 'refreshCatalog').mockImplementation(() => {
+      throw new Error('Refresh refused');
+    });
     takeSystemErrors();
     try {
       const outcome = await system.ask(operation === 'disable' ? 'TOGGLE_PACK_ENABLED' : 'UNINSTALL_PACK', { packId: PACK_ID });
       expect(outcome.ok).toBe(true);
       const events = emitted(system.sent);
-      expect(events.map(event => event.type)).toContain('PACKS_LIST');
+      expect(events.map((event) => event.type)).toContain('PACKS_LIST');
       if (operation === 'disable') {
         expect(events).toContainEqual(expect.objectContaining({ type: 'PACK_ENABLED_CHANGED', packId: PACK_ID, enabled: false }));
       } else {
@@ -1576,14 +1892,16 @@ describe('catalog refresh refusal after a completed pack mutation', () => {
       }
       expect(registry.getPackRegistration(PACK_ID)).toBeNull();
       expect(refresh).toHaveBeenCalledTimes(1);
-      expect(takeSystemErrors().map(error => error.message)).toEqual(['Refresh refused']);
+      expect(takeSystemErrors().map((error) => error.message)).toEqual(['Refresh refused']);
       system.send({ type: 'GET_INSTALLED_PACKS' });
-      expect(emitted(system.sent).filter(event => event.type === 'PACKS_LIST')).toHaveLength(2);
-      expect(takeSystemErrors().map(error => error.message)).toEqual(['Refresh refused']);
-    } finally { refresh.mockRestore(); system.stop(); }
+      expect(emitted(system.sent).filter((event) => event.type === 'PACKS_LIST')).toHaveLength(2);
+      expect(takeSystemErrors().map((error) => error.message)).toEqual(['Refresh refused']);
+    } finally {
+      refresh.mockRestore();
+      system.stop();
+    }
   });
 });
-
 
 describe('the claim on a pack', () => {
   /** Whether a claim is free now, taking nothing */
@@ -1596,7 +1914,7 @@ describe('the claim on a pack', () => {
     runtime: "module.exports.registration.features = { widget: { system: { machine: { id: 'widget', config: {} }, receives: [] } } };",
   };
 
-  it.each(['disable', 'uninstall'] as const)('is held until the bus has torn the pack down after %s', async operation => {
+  it.each(['disable', 'uninstall'] as const)('is held until the bus has torn the pack down after %s', async (operation) => {
     await installPackFromLocal(packSource('1.0.0', withSystem));
     expect(activatePack(registry, PACK_ID, { send: () => {} } as never)).toBe(true);
     const system = runPacksSystem({ deferStops: true });
@@ -1604,21 +1922,23 @@ describe('the claim on a pack', () => {
       const pending = system.ask(operation === 'disable' ? 'TOGGLE_PACK_ENABLED' : 'UNINSTALL_PACK', { packId: PACK_ID });
       await vi.waitFor(() => expect(system.stops).toHaveLength(1));
       // Drain queued continuations while the bus completion remains explicitly held.
-      await new Promise<void>(resolve => setImmediate(resolve));
+      await new Promise<void>((resolve) => setImmediate(resolve));
       // The pack is still registered until the bus finishes, so another operation may not start on it yet
       expect(registry.getPackRegistration(PACK_ID)).not.toBeNull();
       expect(probeClaim(PACK_ID)).toBe(false);
       // PACK_DEACTIVATED must not be broadcast until teardownPack finishes (after afterStop)
-      expect(emitted(system.sent).map(e => e.type)).not.toContain('PACK_DEACTIVATED');
-      const listsBeforeFinish = emitted(system.sent).filter(e => e.type === 'PACKS_LIST').length;
-      system.stops.splice(0).forEach(finish => finish());
+      expect(emitted(system.sent).map((e) => e.type)).not.toContain('PACK_DEACTIVATED');
+      const listsBeforeFinish = emitted(system.sent).filter((e) => e.type === 'PACKS_LIST').length;
+      system.stops.splice(0).forEach((finish) => finish());
       const outcome = await pending;
       expect(outcome.ok).toBe(true);
       expect(probeClaim(PACK_ID)).toBe(true);
       expect(registry.getPackRegistration(PACK_ID)).toBeNull();
-      expect(emitted(system.sent).map(e => e.type)).toContain('PACK_DEACTIVATED');
-      expect(emitted(system.sent).filter(e => e.type === 'PACKS_LIST').length).toBeGreaterThan(listsBeforeFinish);
-    } finally { system.stop(); }
+      expect(emitted(system.sent).map((e) => e.type)).toContain('PACK_DEACTIVATED');
+      expect(emitted(system.sent).filter((e) => e.type === 'PACKS_LIST').length).toBeGreaterThan(listsBeforeFinish);
+    } finally {
+      system.stop();
+    }
   });
 
   it("turns a pack back on when the toggle comes while the pack's disable is still tearing it down", async () => {
@@ -1629,17 +1949,27 @@ describe('the claim on a pack', () => {
       const first = system.ask('TOGGLE_PACK_ENABLED', { packId: PACK_ID });
       await vi.waitFor(() => expect(system.stops).toHaveLength(1));
       const second = system.ask('TOGGLE_PACK_ENABLED', { packId: PACK_ID });
-      await new Promise<void>(resolve => setImmediate(resolve));
-      expect(emitted(system.sent).filter(e => e.type === 'PACK_ENABLED_CHANGED').map(e => e.enabled)).toEqual([false]);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(
+        emitted(system.sent)
+          .filter((e) => e.type === 'PACK_ENABLED_CHANGED')
+          .map((e) => e.enabled),
+      ).toEqual([false]);
 
-      system.stops.splice(0).forEach(finish => finish());
+      system.stops.splice(0).forEach((finish) => finish());
       const [firstOutcome, secondOutcome] = await Promise.all([first, second]);
       expect(firstOutcome).toMatchObject({ ok: true, value: { packId: PACK_ID, enabled: false } });
       expect(secondOutcome).toMatchObject({ ok: true, value: { packId: PACK_ID, enabled: true } });
-      expect(emitted(system.sent).filter(e => e.type === 'PACK_ENABLED_CHANGED').map(e => e.enabled)).toEqual([false, true]);
-      expect(readInstalledPacks().find(record => record.id === PACK_ID)?.enabled).toBe(true);
+      expect(
+        emitted(system.sent)
+          .filter((e) => e.type === 'PACK_ENABLED_CHANGED')
+          .map((e) => e.enabled),
+      ).toEqual([false, true]);
+      expect(readInstalledPacks().find((record) => record.id === PACK_ID)?.enabled).toBe(true);
       expect(registry.getPackRegistration(PACK_ID)).not.toBeNull();
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 
   it('refused for another operation is reported, and the state that holds broadcast', async () => {
@@ -1651,15 +1981,21 @@ describe('the claim on a pack', () => {
     try {
       const outcome = await system.ask('TOGGLE_PACK_ENABLED', { packId: PACK_ID });
       expect(outcome).toMatchObject({ ok: false, failure: { kind: 'busy', message: expect.stringContaining('in progress') } });
-      expect(takeSystemErrors().map(e => e.message).join('\n')).toContain('in progress');
-      expect(emitted(system.sent).filter(e => e.type === 'PACK_ENABLED_CHANGED')).toEqual([
+      expect(
+        takeSystemErrors()
+          .map((e) => e.message)
+          .join('\n'),
+      ).toContain('in progress');
+      expect(emitted(system.sent).filter((e) => e.type === 'PACK_ENABLED_CHANGED')).toEqual([
         { type: 'PACK_ENABLED_CHANGED', packId: PACK_ID, enabled: true },
       ]);
-      expect(readInstalledPacks().find(record => record.id === PACK_ID)?.enabled ?? true).toBe(true);
-    } finally { system.stop(); }
+      expect(readInstalledPacks().find((record) => record.id === PACK_ID)?.enabled ?? true).toBe(true);
+    } finally {
+      system.stop();
+    }
   });
 
-  it.each(['uninstall', 'update'] as const)('refused for %s returns a typed busy failure', async operation => {
+  it.each(['uninstall', 'update'] as const)('refused for %s returns a typed busy failure', async (operation) => {
     await installPackFromLocal(packSource('1.0.0'));
     // An update needs a source to update from before it asks for the claim
     recordUserInstall(resolveAppEnvironment().installedPacksFile, PACK_ID, 'owner/repo');
@@ -1669,7 +2005,9 @@ describe('the claim on a pack', () => {
     try {
       const outcome = await system.ask(operation === 'uninstall' ? 'UNINSTALL_PACK' : 'UPDATE_PACK', { packId: PACK_ID });
       expect(outcome).toMatchObject({ ok: false, failure: { kind: 'busy', message: expect.stringContaining('in progress') } });
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 
   it('still commits and broadcasts INSTALL_PACK inside a step transaction when the asking client disconnects mid-install', async () => {
@@ -1689,9 +2027,9 @@ describe('the claim on a pack', () => {
       cancel();
 
       await vi.waitFor(() => {
-        expect(emitted(system.sent).map(e => e.type)).toContain('PACK_ACTIVATED');
+        expect(emitted(system.sent).map((e) => e.type)).toContain('PACK_ACTIVATED');
       });
-      expect(emitted(system.sent).map(e => e.type)).toContain('PACKS_LIST');
+      expect(emitted(system.sent).map((e) => e.type)).toContain('PACKS_LIST');
       expect(registry.getPackRegistration(PACK_ID)).not.toBeNull();
       expect(initInTx).toEqual([true]);
       expect(system.transactCount()).toBeGreaterThan(txBefore);
@@ -1714,19 +2052,21 @@ describe('the claim on a pack', () => {
 
       // Second toggle waits on teardown gate, then its caller disconnects before teardown completes
       const second = system.askCancellable('TOGGLE_PACK_ENABLED', { packId: PACK_ID });
-      await new Promise<void>(resolve => setImmediate(resolve));
+      await new Promise<void>((resolve) => setImmediate(resolve));
       second.cancel();
 
       // Finish the first disable's teardown
-      system.stops.splice(0).forEach(finish => finish());
+      system.stops.splice(0).forEach((finish) => finish());
       const firstOutcome = await first;
       expect(firstOutcome).toMatchObject({ ok: true, value: { packId: PACK_ID, enabled: false } });
-      await new Promise<void>(resolve => setImmediate(resolve));
+      await new Promise<void>((resolve) => setImmediate(resolve));
 
       // Pack stays disabled on disk and unregistered — cancelled second toggle did NOT flip it back on
-      expect(readInstalledPacks().find(record => record.id === PACK_ID)?.enabled).toBe(false);
+      expect(readInstalledPacks().find((record) => record.id === PACK_ID)?.enabled).toBe(false);
       expect(registry.getPackRegistration(PACK_ID)).toBeNull();
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 });
 
@@ -1738,7 +2078,9 @@ describe('dev pack asks (DEV_RELOAD and DEV_INSTALL)', () => {
       expect(reloadOutcome).toMatchObject({ ok: false, failure: { kind: 'forbidden' } });
       const installOutcome = await system.ask('DEV_INSTALL', { root: packSource('1.0.0') });
       expect(installOutcome).toMatchObject({ ok: false, failure: { kind: 'forbidden' } });
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 
   it('installs and reloads an authorized dev pack through packsSystem steps and refuses busy packs', async () => {
@@ -1763,7 +2105,9 @@ describe('dev pack asks (DEV_RELOAD and DEV_INSTALL)', () => {
       expect(busyReload).toMatchObject({ ok: false, failure: { kind: 'busy' } });
       const busyInstall = await system.ask('DEV_INSTALL', authorizeDevPackRequest({ root: packSource('3.0.0') }));
       expect(busyInstall).toMatchObject({ ok: false, failure: { kind: 'busy' } });
-    } finally { system.stop(); }
+    } finally {
+      system.stop();
+    }
   });
 
   it('settles commit and releases claim without tripping kernel DEFECT if post-commit publishPacksList throws', async () => {
@@ -1789,10 +2133,12 @@ describe('dev pack asks (DEV_RELOAD and DEV_INSTALL)', () => {
       }
       const reloaded = await system.ask('DEV_RELOAD', authorizeDevPackRequest({ packId: PACK_ID }));
       expect(reloaded).toMatchObject({ ok: true, value: { ok: true } });
-      expect(takeSystemErrors()).toContainEqual(expect.objectContaining({
-        source: 'packs',
-        operation: 'commitDevNotify',
-      }));
+      expect(takeSystemErrors()).toContainEqual(
+        expect.objectContaining({
+          source: 'packs',
+          operation: 'commitDevNotify',
+        }),
+      );
     } finally {
       spy.mockRestore();
       errSpy.mockRestore();

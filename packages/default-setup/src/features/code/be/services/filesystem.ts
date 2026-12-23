@@ -1,19 +1,19 @@
-import * as fs from 'fs/promises'
-import * as path from 'path'
-import { spawn, execFile } from 'child_process'
-import { rgPath } from '@vscode/ripgrep'
-import type { FileInfo, DirectoryContent, FileContent, CodeSystemError, SearchOptions, SearchResult, QuickOpenResult } from '../types.ts'
-import { createLogger } from '@apackdev/sdk/logger'
-import { decodeNdjson } from './claude-code/ndjson.ts'
-import { openGitRepository } from './app-git-repository.ts'
-import { agentChildEnvironment } from './shell-environment.ts'
-import { resolveGitPath } from '../utils/resolve-cli.ts'
+import * as fs from 'fs/promises';
+import * as path from 'path';
+import { spawn, execFile } from 'child_process';
+import { rgPath } from '@vscode/ripgrep';
+import type { FileInfo, DirectoryContent, FileContent, CodeSystemError, SearchOptions, SearchResult, QuickOpenResult } from '../types.ts';
+import { createLogger } from '@apackdev/sdk/logger';
+import { decodeNdjson } from './claude-code/ndjson.ts';
+import { openGitRepository } from './app-git-repository.ts';
+import { agentChildEnvironment } from './shell-environment.ts';
+import { resolveGitPath } from '../utils/resolve-cli.ts';
 
-const logger = createLogger('filesystem')
+const logger = createLogger('filesystem');
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
-const VIDEO_EXTENSIONS = new Set(['mp4', 'webm', 'mkv', 'avi', 'mov', 'wmv', 'flv', 'm4v'])
+const VIDEO_EXTENSIONS = new Set(['mp4', 'webm', 'mkv', 'avi', 'mov', 'wmv', 'flv', 'm4v']);
 
 const IMAGE_MIME_TYPES: Record<string, string> = {
   png: 'image/png',
@@ -26,28 +26,38 @@ const IMAGE_MIME_TYPES: Record<string, string> = {
   tiff: 'image/tiff',
   tif: 'image/tiff',
   bmp: 'image/bmp',
+};
+
+/** A value of ripgrep's JSON: its text, or where that is not UTF-8 its bytes */
+interface RipgrepValue {
+  text?: string;
+  bytes?: string;
 }
 
-/** A value of ripgrep's JSON: its text, or where that is not UTF-8 its bytes, read with what cannot be read replaced */
-const ripgrepText = (value: { text?: string; bytes?: string }): string =>
-  value.text ?? Buffer.from(value.bytes ?? '', 'base64').toString('utf-8')
+/** What `rg --json` writes a line of: a line that matched, with where in it, among what it says of files and of itself */
+type RipgrepMessage =
+  | {
+      type: 'match';
+      data: { path: RipgrepValue; lines: RipgrepValue; line_number: number; submatches: Array<{ start: number; end: number }> };
+    }
+  | { type: 'begin' | 'context' | 'end' | 'summary' };
+
+/** A value's text, with what cannot be read of its bytes replaced */
+const ripgrepText = (value: RipgrepValue): string => value.text ?? Buffer.from(value.bytes ?? '', 'base64').toString('utf-8');
 
 /** Whether two paths are one spelled two ways, on a disk that tells neither case nor how an accent is written apart */
-const sameSpelling = (one: string, other: string): boolean =>
-  one.normalize('NFC').toLowerCase() === other.normalize('NFC').toLowerCase()
+const sameSpelling = (one: string, other: string): boolean => one.normalize('NFC').toLowerCase() === other.normalize('NFC').toLowerCase();
 
 export class FileSystemRepository {
-  private projectRoot: string
-  
+  private projectRoot: string;
+
   constructor(projectRoot: string) {
-    this.projectRoot = projectRoot
+    this.projectRoot = projectRoot;
   }
   private validatePath(filePath: string): string {
-    const normalizedPath = path.normalize(filePath)
-    const absolutePath = path.isAbsolute(normalizedPath) 
-      ? normalizedPath 
-      : path.join(this.projectRoot, normalizedPath)
-    
+    const normalizedPath = path.normalize(filePath);
+    const absolutePath = path.isAbsolute(normalizedPath) ? normalizedPath : path.join(this.projectRoot, normalizedPath);
+
     // const relativePath = path.relative(PROJECT_ROOT, absolutePath)
 
     // if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
@@ -55,35 +65,38 @@ export class FileSystemRepository {
     // }
 
     // Allow access to any path on the system
-    return absolutePath
+    return absolutePath;
   }
 
   private createError(code: CodeSystemError['code'], message: string, filePath?: string): Error {
-    const error = new Error(message) as Error & { code: string; path?: string }
-    error.code = code
-    if (filePath) error.path = filePath
-    return error
+    const error = new Error(message) as Error & { code: string; path?: string };
+    error.code = code;
+    if (filePath) error.path = filePath;
+    return error;
   }
 
   async listDirectory(dirPath: string): Promise<DirectoryContent> {
     try {
-      const validPath = this.validatePath(dirPath)
-      const entries = await fs.readdir(validPath, { withFileTypes: true })
-      
+      const validPath = this.validatePath(dirPath);
+      const entries = await fs.readdir(validPath, { withFileTypes: true });
+
       const files: FileInfo[] = await Promise.all(
         entries.map(async (entry) => {
-          const fullPath = path.join(validPath, entry.name)
-          
+          const fullPath = path.join(validPath, entry.name);
+
           if (entry.isDirectory()) {
             return {
               name: entry.name,
               path: fullPath,
               type: 'directory' as const,
-            }
+            };
           } else {
             // A link that leads nowhere has only itself to be read, and an entry that went since has nothing: one
             // entry that cannot be read is no reason to list none
-            const stats = await fs.stat(fullPath).catch(() => fs.lstat(fullPath)).catch(() => undefined)
+            const stats = await fs
+              .stat(fullPath)
+              .catch(() => fs.lstat(fullPath))
+              .catch(() => undefined);
             return {
               name: entry.name,
               path: fullPath,
@@ -91,46 +104,47 @@ export class FileSystemRepository {
               size: stats?.size,
               modifiedAt: stats?.mtime,
               extension: path.extname(entry.name).slice(1),
-            }
+            };
           }
-        })
-      )
-      
+        }),
+      );
+
       files.sort((a, b) => {
         if (a.type !== b.type) {
-          return a.type === 'directory' ? -1 : 1
+          return a.type === 'directory' ? -1 : 1;
         }
-        return a.name.localeCompare(b.name)
-      })
-      
+        return a.name.localeCompare(b.name);
+      });
+
       return {
         path: validPath,
         files,
+      };
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException;
+      if (code === 'ENOENT') {
+        throw this.createError('NOT_FOUND', 'Directory not found', dirPath);
       }
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
-        throw this.createError('NOT_FOUND', 'Directory not found', dirPath)
+      if (code === 'EACCES') {
+        throw this.createError('PERMISSION_DENIED', 'Permission denied', dirPath);
       }
-      if (error.code === 'EACCES') {
-        throw this.createError('PERMISSION_DENIED', 'Permission denied', dirPath)
+      if (code === 'INVALID_PATH') {
+        throw error;
       }
-      if (error.code === 'INVALID_PATH') {
-        throw error
-      }
-      throw this.createError('IO_ERROR', error.message, dirPath)
+      throw this.createError('IO_ERROR', message, dirPath);
     }
   }
 
   async readFile(filePath: string): Promise<FileContent> {
     try {
-      const validPath = this.validatePath(filePath)
-      const stats = await fs.stat(validPath)
-      
+      const validPath = this.validatePath(filePath);
+      const stats = await fs.stat(validPath);
+
       if (stats.isDirectory()) {
-        throw this.createError('IO_ERROR', 'Cannot read directory as file', filePath)
+        throw this.createError('IO_ERROR', 'Cannot read directory as file', filePath);
       }
-      
-      const ext = path.extname(validPath).slice(1).toLowerCase()
+
+      const ext = path.extname(validPath).slice(1).toLowerCase();
 
       if (VIDEO_EXTENSIONS.has(ext)) {
         return {
@@ -139,28 +153,28 @@ export class FileSystemRepository {
           encoding: 'utf-8',
           size: stats.size,
           isVideo: true,
-        }
+        };
       }
 
       if (stats.size > MAX_FILE_SIZE) {
-        throw this.createError('FILE_TOO_LARGE', `File size exceeds ${MAX_FILE_SIZE} bytes`, filePath)
+        throw this.createError('FILE_TOO_LARGE', `File size exceeds ${MAX_FILE_SIZE} bytes`, filePath);
       }
 
-      const mimeType = IMAGE_MIME_TYPES[ext]
+      const mimeType = IMAGE_MIME_TYPES[ext];
 
       if (mimeType) {
-        const buffer = await fs.readFile(validPath)
-        const base64 = buffer.toString('base64')
+        const buffer = await fs.readFile(validPath);
+        const base64 = buffer.toString('base64');
         return {
           path: validPath,
           content: `data:${mimeType};base64,${base64}`,
           encoding: 'base64',
           size: stats.size,
-        }
+        };
       }
 
-      const content = await fs.readFile(validPath, 'utf-8')
-      const isBinary = content.includes('\0')
+      const content = await fs.readFile(validPath, 'utf-8');
+      const isBinary = content.includes('\0');
 
       return {
         path: validPath,
@@ -168,76 +182,80 @@ export class FileSystemRepository {
         encoding: 'utf-8',
         size: stats.size,
         ...(isBinary && { isBinary: true }),
+      };
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException;
+      if (code === 'ENOENT') {
+        throw this.createError('NOT_FOUND', 'File not found', filePath);
       }
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
-        throw this.createError('NOT_FOUND', 'File not found', filePath)
+      if (code === 'EACCES') {
+        throw this.createError('PERMISSION_DENIED', 'Permission denied', filePath);
       }
-      if (error.code === 'EACCES') {
-        throw this.createError('PERMISSION_DENIED', 'Permission denied', filePath)
+      if (code === 'EISDIR') {
+        throw this.createError('IO_ERROR', 'Path is a directory, not a file', filePath);
       }
-      if (error.code === 'EISDIR') {
-        throw this.createError('IO_ERROR', 'Path is a directory, not a file', filePath)
+      if (code === 'FILE_TOO_LARGE' || code === 'INVALID_PATH' || code === 'IO_ERROR') {
+        throw error;
       }
-      if (error.code === 'FILE_TOO_LARGE' || error.code === 'INVALID_PATH' || error.code === 'IO_ERROR') {
-        throw error
-      }
-      throw this.createError('IO_ERROR', error.message, filePath)
+      throw this.createError('IO_ERROR', message, filePath);
     }
   }
 
   async writeFile(filePath: string, content: string): Promise<void> {
     try {
-      const validPath = this.validatePath(filePath)
-      await fs.mkdir(path.dirname(validPath), { recursive: true })
-      await fs.writeFile(validPath, content, 'utf-8')
-    } catch (error: any) {
-      if (error.code === 'EACCES') {
-        throw this.createError('PERMISSION_DENIED', 'Permission denied', filePath)
+      const validPath = this.validatePath(filePath);
+      await fs.mkdir(path.dirname(validPath), { recursive: true });
+      await fs.writeFile(validPath, content, 'utf-8');
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException;
+      if (code === 'EACCES') {
+        throw this.createError('PERMISSION_DENIED', 'Permission denied', filePath);
       }
-      if (error.code === 'INVALID_PATH') {
-        throw error
+      if (code === 'INVALID_PATH') {
+        throw error;
       }
-      throw this.createError('IO_ERROR', error.message, filePath)
+      throw this.createError('IO_ERROR', message, filePath);
     }
   }
 
   async createDirectory(dirPath: string): Promise<void> {
     try {
-      const validPath = this.validatePath(dirPath)
-      await fs.mkdir(validPath, { recursive: true })
-    } catch (error: any) {
-      if (error.code === 'EACCES') {
-        throw this.createError('PERMISSION_DENIED', 'Permission denied', dirPath)
+      const validPath = this.validatePath(dirPath);
+      await fs.mkdir(validPath, { recursive: true });
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException;
+      if (code === 'EACCES') {
+        throw this.createError('PERMISSION_DENIED', 'Permission denied', dirPath);
       }
-      if (error.code === 'INVALID_PATH') {
-        throw error
+      if (code === 'INVALID_PATH') {
+        throw error;
       }
-      throw this.createError('IO_ERROR', error.message, dirPath)
+      throw this.createError('IO_ERROR', message, dirPath);
     }
   }
 
   async deleteFile(filePath: string): Promise<void> {
     try {
-      const validPath = this.validatePath(filePath)
-      const stats = await fs.stat(validPath)
-      
+      const validPath = this.validatePath(filePath);
+      const stats = await fs.stat(validPath);
+
       if (stats.isDirectory()) {
-        await fs.rm(validPath, { recursive: true, force: true })
+        await fs.rm(validPath, { recursive: true, force: true });
       } else {
-        await fs.unlink(validPath)
+        await fs.unlink(validPath);
       }
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
-        throw this.createError('NOT_FOUND', 'File not found', filePath)
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException;
+      if (code === 'ENOENT') {
+        throw this.createError('NOT_FOUND', 'File not found', filePath);
       }
-      if (error.code === 'EACCES') {
-        throw this.createError('PERMISSION_DENIED', 'Permission denied', filePath)
+      if (code === 'EACCES') {
+        throw this.createError('PERMISSION_DENIED', 'Permission denied', filePath);
       }
-      if (error.code === 'INVALID_PATH') {
-        throw error
+      if (code === 'INVALID_PATH') {
+        throw error;
       }
-      throw this.createError('IO_ERROR', error.message, filePath)
+      throw this.createError('IO_ERROR', message, filePath);
     }
   }
 
@@ -247,122 +265,127 @@ export class FileSystemRepository {
    * another case finds that file.
    */
   private async refuseTaken(source: string, target: string): Promise<void> {
-    const there = await fs.lstat(target).catch(() => undefined)
-    if (!there) return
-    const moving = await fs.lstat(source)
-    if (sameSpelling(source, target) && there.dev === moving.dev && there.ino === moving.ino) return
-    throw this.createError('IO_ERROR', `${target} already exists`, target)
+    const there = await fs.lstat(target).catch(() => undefined);
+    if (!there) return;
+    const moving = await fs.lstat(source);
+    if (sameSpelling(source, target) && there.dev === moving.dev && there.ino === moving.ino) return;
+    throw this.createError('IO_ERROR', `${target} already exists`, target);
   }
 
   async renameFile(oldPath: string, newPath: string): Promise<void> {
     try {
-      const validOldPath = this.validatePath(oldPath)
-      const validNewPath = this.validatePath(newPath)
-      await this.refuseTaken(validOldPath, validNewPath)
-      await fs.rename(validOldPath, validNewPath)
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
-        throw this.createError('NOT_FOUND', 'File not found', oldPath)
+      const validOldPath = this.validatePath(oldPath);
+      const validNewPath = this.validatePath(newPath);
+      await this.refuseTaken(validOldPath, validNewPath);
+      await fs.rename(validOldPath, validNewPath);
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException;
+      if (code === 'ENOENT') {
+        throw this.createError('NOT_FOUND', 'File not found', oldPath);
       }
-      if (error.code === 'EACCES') {
-        throw this.createError('PERMISSION_DENIED', 'Permission denied', oldPath)
+      if (code === 'EACCES') {
+        throw this.createError('PERMISSION_DENIED', 'Permission denied', oldPath);
       }
-      if (error.code === 'INVALID_PATH' || error.code === 'IO_ERROR') {
-        throw error
+      if (code === 'INVALID_PATH' || code === 'IO_ERROR') {
+        throw error;
       }
-      throw this.createError('IO_ERROR', error.message, oldPath)
+      throw this.createError('IO_ERROR', message, oldPath);
     }
+  }
+
+  /** Refuses to move a folder into itself or a folder in it, which leaves it nowhere to be */
+  private refuseIntoItself(source: string, target: string): void {
+    if (!(path.normalize(target) + path.sep).startsWith(path.normalize(source) + path.sep)) return;
+    throw this.createError('IO_ERROR', 'Cannot move a directory into itself or its descendants', source);
   }
 
   /**
    * Refuses a move of several files into one folder when any would land on a name that is taken, another of them
-   * included: asked before the first is moved, so a move that is refused has moved nothing.
+   * included, or in itself: asked before the first is moved, so a move that is refused has moved nothing.
    */
   async refuseTakenMoves(sourcePaths: readonly string[], targetDir: string): Promise<void> {
-    const landing = new Set<string>()
+    const landing = new Set<string>();
     for (const sourcePath of sourcePaths) {
-      const source = this.validatePath(sourcePath)
-      const target = path.join(this.validatePath(targetDir), path.basename(source))
-      if (landing.has(target)) throw this.createError('IO_ERROR', `More than one of these would be ${target}`, target)
-      landing.add(target)
-      await this.refuseTaken(source, target)
+      const source = this.validatePath(sourcePath);
+      const target = path.join(this.validatePath(targetDir), path.basename(source));
+      if (landing.has(target)) throw this.createError('IO_ERROR', `More than one of these would be ${target}`, target);
+      landing.add(target);
+      this.refuseIntoItself(source, target);
+      await this.refuseTaken(source, target);
     }
   }
 
   async moveFile(sourcePath: string, targetDir: string): Promise<string> {
     try {
-      const validSource = this.validatePath(sourcePath)
-      const validTarget = this.validatePath(targetDir)
-      const fileName = path.basename(validSource)
-      const destPath = path.join(validTarget, fileName)
+      const validSource = this.validatePath(sourcePath);
+      const validTarget = this.validatePath(targetDir);
+      const fileName = path.basename(validSource);
+      const destPath = path.join(validTarget, fileName);
 
-      // Prevent moving a directory into itself or its descendants
-      const normalizedSource = path.normalize(validSource) + path.sep
-      const normalizedDest = path.normalize(destPath) + path.sep
-      if (normalizedDest.startsWith(normalizedSource)) {
-        throw this.createError('IO_ERROR', 'Cannot move a directory into itself or its descendants', sourcePath)
-      }
+      this.refuseIntoItself(validSource, destPath);
 
-      await fs.mkdir(validTarget, { recursive: true })
-      await this.refuseTaken(validSource, destPath)
-      await fs.rename(validSource, destPath)
-      return destPath
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
-        throw this.createError('NOT_FOUND', 'File not found', sourcePath)
+      await fs.mkdir(validTarget, { recursive: true });
+      await this.refuseTaken(validSource, destPath);
+      await fs.rename(validSource, destPath);
+      return destPath;
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException;
+      if (code === 'ENOENT') {
+        throw this.createError('NOT_FOUND', 'File not found', sourcePath);
       }
-      if (error.code === 'EACCES') {
-        throw this.createError('PERMISSION_DENIED', 'Permission denied', sourcePath)
+      if (code === 'EACCES') {
+        throw this.createError('PERMISSION_DENIED', 'Permission denied', sourcePath);
       }
-      if (error.code === 'INVALID_PATH' || error.code === 'IO_ERROR') {
-        throw error
+      if (code === 'INVALID_PATH' || code === 'IO_ERROR') {
+        throw error;
       }
-      throw this.createError('IO_ERROR', error.message, sourcePath)
+      throw this.createError('IO_ERROR', message, sourcePath);
     }
   }
 
   async copyFileInto(sourcePath: string, targetDir: string): Promise<string> {
     try {
-      const validTarget = this.validatePath(targetDir)
-      const fileName = path.basename(sourcePath)
-      let destPath = path.join(validTarget, fileName)
+      const validTarget = this.validatePath(targetDir);
+      const fileName = path.basename(sourcePath);
+      let destPath = path.join(validTarget, fileName);
 
       // Handle name conflicts by appending (1), (2), etc.
-      const ext = path.extname(fileName)
-      const baseName = path.basename(fileName, ext)
-      let counter = 1
+      const ext = path.extname(fileName);
+      const baseName = path.basename(fileName, ext);
+      let counter = 1;
       while (true) {
         try {
-          await fs.access(destPath)
-          destPath = path.join(validTarget, `${baseName} (${counter})${ext}`)
-          counter++
+          await fs.access(destPath);
+          destPath = path.join(validTarget, `${baseName} (${counter})${ext}`);
+          counter++;
         } catch {
-          break // File doesn't exist, safe to use
+          break; // File doesn't exist, safe to use
         }
       }
 
-      await fs.copyFile(sourcePath, destPath)
-      return destPath
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
-        throw this.createError('NOT_FOUND', 'File not found', sourcePath)
+      await fs.copyFile(sourcePath, destPath);
+      return destPath;
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException;
+      if (code === 'ENOENT') {
+        throw this.createError('NOT_FOUND', 'File not found', sourcePath);
       }
-      if (error.code === 'EACCES') {
-        throw this.createError('PERMISSION_DENIED', 'Permission denied', sourcePath)
+      if (code === 'EACCES') {
+        throw this.createError('PERMISSION_DENIED', 'Permission denied', sourcePath);
       }
-      if (error.code === 'INVALID_PATH') {
-        throw error
+      if (code === 'INVALID_PATH') {
+        throw error;
       }
-      throw this.createError('IO_ERROR', error.message, sourcePath)
+      throw this.createError('IO_ERROR', message, sourcePath);
     }
   }
 
   async getFileInfo(filePath: string): Promise<FileInfo> {
     try {
-      const validPath = this.validatePath(filePath)
-      const stats = await fs.stat(validPath)
-      const name = path.basename(validPath)
-      
+      const validPath = this.validatePath(filePath);
+      const stats = await fs.stat(validPath);
+      const name = path.basename(validPath);
+
       return {
         name,
         path: validPath,
@@ -370,18 +393,19 @@ export class FileSystemRepository {
         size: stats.size,
         modifiedAt: stats.mtime,
         extension: stats.isFile() ? path.extname(name).slice(1) : undefined,
+      };
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException;
+      if (code === 'ENOENT') {
+        throw this.createError('NOT_FOUND', 'File not found', filePath);
       }
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
-        throw this.createError('NOT_FOUND', 'File not found', filePath)
+      if (code === 'EACCES') {
+        throw this.createError('PERMISSION_DENIED', 'Permission denied', filePath);
       }
-      if (error.code === 'EACCES') {
-        throw this.createError('PERMISSION_DENIED', 'Permission denied', filePath)
+      if (code === 'INVALID_PATH') {
+        throw error;
       }
-      if (error.code === 'INVALID_PATH') {
-        throw error
-      }
-      throw this.createError('IO_ERROR', error.message, filePath)
+      throw this.createError('IO_ERROR', message, filePath);
     }
   }
 
@@ -390,86 +414,92 @@ export class FileSystemRepository {
     onProgress?: (filesSearched: number, totalFiles: number, currentFile?: string) => void,
     onResult?: (result: SearchResult) => void,
     /** Ends the search when it aborts: ripgrep is stopped, and the search rejects with the signal's reason */
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<SearchResult[]> {
     try {
-      const validPath = this.validatePath(options.path)
-      const results: SearchResult[] = []
-      
+      const validPath = this.validatePath(options.path);
+      const results: SearchResult[] = [];
+
       // Build ripgrep command arguments
-      const args: string[] = []
-      
+      const args: string[] = [];
+
       // Add search pattern, named as one (`-e`) so text that begins with a dash is not read as an option
-      if (!options.useRegex) args.push('-F')
-      args.push('-e', options.query)
-      
+      if (!options.useRegex) args.push('-F');
+      args.push('-e', options.query);
+
       // Add options
-      if (!options.caseSensitive) args.push('-i')
-      if (options.wholeWord) args.push('-w')
-      
+      if (!options.caseSensitive) args.push('-i');
+      if (options.wholeWord) args.push('-w');
+
       // Add line numbers and column info
-      args.push('--line-number', '--column', '--with-filename')
-      
+      args.push('--line-number', '--column', '--with-filename');
+
       // JSON output for easier parsing
-      args.push('--json')
-      
+      args.push('--json');
+
       // Include/exclude patterns - support comma-separated values
       if (options.includePattern) {
-        const patterns = options.includePattern.split(',').map(p => p.trim()).filter(Boolean)
+        const patterns = options.includePattern
+          .split(',')
+          .map((p) => p.trim())
+          .filter(Boolean);
         for (const pattern of patterns) {
-          const glob = pattern.includes('/') && !pattern.includes('*') ? `${pattern}/**` : pattern
-          args.push('-g', glob)
+          const glob = pattern.includes('/') && !pattern.includes('*') ? `${pattern}/**` : pattern;
+          args.push('-g', glob);
         }
       }
       if (options.excludePattern) {
-        const patterns = options.excludePattern.split(',').map(p => p.trim()).filter(Boolean)
+        const patterns = options.excludePattern
+          .split(',')
+          .map((p) => p.trim())
+          .filter(Boolean);
         for (const pattern of patterns) {
-          const glob = pattern.includes('/') && !pattern.includes('*') ? `${pattern}/**` : pattern
-          args.push('-g', `!${glob}`)
+          const glob = pattern.includes('/') && !pattern.includes('*') ? `${pattern}/**` : pattern;
+          args.push('-g', `!${glob}`);
         }
       }
-      
+
       // Limit results if specified
       if (options.maxResults) {
-        args.push('--max-count', options.maxResults.toString())
+        args.push('--max-count', options.maxResults.toString());
       }
-      
+
       // Search path
-      args.push(validPath)
-      
+      args.push(validPath);
+
       return new Promise((resolve, reject) => {
-        const rg = spawn(rgPath, args, { signal })
-        
-        let currentResult: SearchResult | null = null
-        let filesSearched = 0
-        let errorOutput = ''
-        
+        const rg = spawn(rgPath, args, { signal });
+
+        let currentResult: SearchResult | null = null;
+        let filesSearched = 0;
+        let errorOutput = '';
+
         // One JSON value a line, read as lines: a read ends wherever the pipe did, in the middle of a line and
         // of a character as often as not, so what is parsed is what the decoder has put back together
         const read = (async () => {
           for await (const line of decodeNdjson(rg.stdout)) {
-            if (!line.ok) continue
-            const json = line.value as { type?: string; data?: any }
-            if (json.type !== 'match') continue
+            if (!line.ok) continue;
+            const message = line.value as RipgrepMessage;
+            if (message.type !== 'match') continue;
 
-            const filePath = ripgrepText(json.data.path)
-            const lineNum = json.data.line_number
-            const lineText = ripgrepText(json.data.lines).trimEnd()
-            const match = json.data.submatches[0]
+            const filePath = ripgrepText(message.data.path);
+            const lineNum = message.data.line_number;
+            const lineText = ripgrepText(message.data.lines).trimEnd();
+            const match = message.data.submatches[0];
 
             if (!currentResult || currentResult.path !== filePath) {
               if (currentResult) {
-                results.push(currentResult)
-                onResult?.(currentResult)
+                results.push(currentResult);
+                onResult?.(currentResult);
               }
 
               currentResult = {
                 path: filePath,
-                matches: []
-              }
+                matches: [],
+              };
 
-              filesSearched++
-              onProgress?.(filesSearched, -1, filePath)
+              filesSearched++;
+              onProgress?.(filesSearched, -1, filePath);
             }
 
             currentResult.matches.push({
@@ -477,74 +507,80 @@ export class FileSystemRepository {
               column: match.start + 1,
               lineText: lineText,
               matchStart: match.start,
-              matchEnd: match.end
-            })
+              matchEnd: match.end,
+            });
           }
-        })()
+        })();
         // What it failed with is answered when ripgrep has gone, which is later, and never where the search was stopped
-        read.catch(() => {})
+        read.catch(() => {});
 
         rg.stderr.on('data', (data) => {
-          errorOutput += data.toString()
-        })
-        
+          errorOutput += data.toString();
+        });
+
         rg.on('close', async (code) => {
           // The process is gone, and what it wrote may still be on its way through the decoder
           // Stopped by its caller: whatever it had found is not an answer to anything still asked
-          if (signal?.aborted) { reject(signal.reason); return }
-          try { await read } catch (error) {
-            reject(this.createError('SEARCH_ERROR', `Search output could not be read: ${(error as Error).message}`))
-            return
+          if (signal?.aborted) {
+            reject(signal.reason);
+            return;
+          }
+          try {
+            await read;
+          } catch (error) {
+            reject(this.createError('SEARCH_ERROR', `Search output could not be read: ${(error as Error).message}`));
+            return;
           }
           if (currentResult) {
-            results.push(currentResult)
-            onResult?.(currentResult)
+            results.push(currentResult);
+            onResult?.(currentResult);
           }
-          
+
           if (code === 0 || code === 1) {
             // Code 0: matches found, Code 1: no matches found
-            resolve(results)
+            resolve(results);
           } else {
             // Check if ripgrep is not installed
             if (errorOutput.includes('command not found') || errorOutput.includes('not recognized')) {
-              reject(this.createError('SEARCH_ERROR', 'ripgrep (rg) is not installed. Please install it to use search functionality.'))
+              reject(this.createError('SEARCH_ERROR', 'ripgrep (rg) is not installed. Please install it to use search functionality.'));
             } else {
-              reject(this.createError('SEARCH_ERROR', `Search failed: ${errorOutput}`))
+              reject(this.createError('SEARCH_ERROR', `Search failed: ${errorOutput}`));
             }
           }
-        })
-        
+        });
+
         rg.on('error', (err) => {
           // The abort itself, which the exit that follows it answers
-          if (signal?.aborted) return
+          if (signal?.aborted) return;
           if (err.message.includes('ENOENT')) {
-            reject(this.createError('SEARCH_ERROR', 'ripgrep (rg) is not installed. Please install it to use search functionality.'))
+            reject(this.createError('SEARCH_ERROR', 'ripgrep (rg) is not installed. Please install it to use search functionality.'));
           } else {
-            reject(this.createError('SEARCH_ERROR', `Failed to start search: ${err.message}`))
+            reject(this.createError('SEARCH_ERROR', `Failed to start search: ${err.message}`));
           }
-        })
-      })
-    } catch (error: any) {
-      if (error.code === 'SEARCH_ERROR' || signal?.aborted) {
-        throw error
+        });
+      });
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException;
+      if (code === 'SEARCH_ERROR' || signal?.aborted) {
+        throw error;
       }
-      throw this.createError('SEARCH_ERROR', error.message)
+      throw this.createError('SEARCH_ERROR', message);
     }
   }
 
   // Get all files for quick open, respecting .gitignore
   async getAllFiles(rootPath: string): Promise<QuickOpenResult[]> {
-    const validPath = this.validatePath(rootPath)
+    const validPath = this.validatePath(rootPath);
 
     // Try git ls-files first (respects all gitignore rules)
     try {
-      const files = await this.getFilesViaGit(validPath)
-      if (files.length > 0) return files
+      const files = await this.getFilesViaGit(validPath);
+      if (files.length > 0) return files;
     } catch {
       // Not a git repo, git not available, or a repository that is not trusted — fall back
     }
 
-    return this.getFilesViaWalk(validPath)
+    return this.getFilesViaWalk(validPath);
   }
 
   /**
@@ -553,9 +589,9 @@ export class FileSystemRepository {
    * asked about, since listing files runs none.
    */
   private async getFilesViaGit(rootPath: string): Promise<QuickOpenResult[]> {
-    const repository = openGitRepository(rootPath)
-    const { trusted, asks } = await repository.readTrust().finally(() => repository.close())
-    if (!trusted && asks.some(ask => ask.kind !== 'hook')) throw new Error(`${rootPath} is in a repository that is not trusted`)
+    const repository = openGitRepository(rootPath);
+    const { trusted, asks } = await repository.readTrust().finally(() => repository.close());
+    if (!trusted && asks.some((ask) => ask.kind !== 'hook')) throw new Error(`${rootPath} is in a repository that is not trusted`);
 
     return new Promise((resolve, reject) => {
       execFile(
@@ -564,77 +600,86 @@ export class FileSystemRepository {
         ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
         { cwd: rootPath, maxBuffer: 10 * 1024 * 1024, env: { ...agentChildEnvironment(process.env), GIT_OPTIONAL_LOCKS: '0' } },
         (error, stdout) => {
-          if (error) return reject(error)
+          if (error) return reject(error);
 
           const results: QuickOpenResult[] = stdout
             .split('\0')
             .filter(Boolean)
-            .map(relativePath => ({
+            .map((relativePath) => ({
               path: path.join(rootPath, relativePath),
               relativePath,
               name: path.basename(relativePath),
               type: 'file' as const,
               extension: path.extname(relativePath).slice(1),
-            }))
+            }));
 
-          resolve(results)
+          resolve(results);
         },
-      )
-    })
+      );
+    });
   }
 
   private async getFilesViaWalk(
     rootPath: string,
     excludePatterns: string[] = [
-      'node_modules', '.git', '.next', 'dist', 'build', 'coverage',
-      '.turbo', '.cache', '.vscode', '.idea', '*.log', '*.lock',
+      'node_modules',
+      '.git',
+      '.next',
+      'dist',
+      'build',
+      'coverage',
+      '.turbo',
+      '.cache',
+      '.vscode',
+      '.idea',
+      '*.log',
+      '*.lock',
     ],
   ): Promise<QuickOpenResult[]> {
-    const results: QuickOpenResult[] = []
+    const results: QuickOpenResult[] = [];
 
     const shouldExclude = (filePath: string): boolean => {
-      const relativePath = path.relative(rootPath, filePath)
-      return excludePatterns.some(pattern => {
+      const relativePath = path.relative(rootPath, filePath);
+      return excludePatterns.some((pattern) => {
         if (pattern.includes('*')) {
-          const regex = new RegExp(pattern.replace(/\*/g, '.*'))
-          return regex.test(relativePath)
+          const regex = new RegExp(pattern.replace(/\*/g, '.*'));
+          return regex.test(relativePath);
         }
-        return relativePath.split(path.sep).some(part => part === pattern)
-      })
-    }
+        return relativePath.split(path.sep).some((part) => part === pattern);
+      });
+    };
 
     const walk = async (dir: string) => {
-      if (shouldExclude(dir)) return
+      if (shouldExclude(dir)) return;
 
       try {
-        const entries = await fs.readdir(dir, { withFileTypes: true })
+        const entries = await fs.readdir(dir, { withFileTypes: true });
 
         for (const entry of entries) {
-          const fullPath = path.join(dir, entry.name)
-          if (shouldExclude(fullPath)) continue
+          const fullPath = path.join(dir, entry.name);
+          if (shouldExclude(fullPath)) continue;
 
           if (entry.isDirectory()) {
-            await walk(fullPath)
+            await walk(fullPath);
           } else {
-            const relativePath = path.relative(rootPath, fullPath)
+            const relativePath = path.relative(rootPath, fullPath);
             results.push({
               path: fullPath,
               relativePath,
               name: entry.name,
               type: 'file',
               extension: path.extname(entry.name).slice(1),
-            })
+            });
           }
         }
       } catch (error) {
-        if ((error as any).code !== 'EACCES') {
-          logger.error(`Error reading directory ${dir}`, { error })
+        if ((error as NodeJS.ErrnoException).code !== 'EACCES') {
+          logger.error(`Error reading directory ${dir}`, { error });
         }
       }
-    }
+    };
 
-    await walk(rootPath)
-    return results
+    await walk(rootPath);
+    return results;
   }
-
 }

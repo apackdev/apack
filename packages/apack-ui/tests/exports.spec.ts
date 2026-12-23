@@ -21,10 +21,16 @@ function write(file: string, content = ''): void {
 describe('computeEntries', () => {
   it('publishes .ts modules but not specs, tests, declarations or internal modules', () => {
     for (const file of [
-      'src/design/button.ts', 'src/design/button.vue', 'src/composables/useDebounce.ts',
-      'src/composables/useDebounce.spec.ts', 'src/composables/useDebounce.test.ts', 'src/env.d.ts',
-      'src/components/internal/layout.ts', 'src/components/tiptap/internal/helpers.ts',
-    ]) write(file);
+      'src/design/button.ts',
+      'src/design/button.vue',
+      'src/composables/useDebounce.ts',
+      'src/composables/useDebounce.spec.ts',
+      'src/composables/useDebounce.test.ts',
+      'src/env.d.ts',
+      'src/components/internal/layout.ts',
+      'src/components/tiptap/internal/helpers.ts',
+    ])
+      write(file);
     expect(computeEntries(path.join(root, 'src'))).toEqual({
       'composables/useDebounce': 'src/composables/useDebounce.ts',
       'design/button': 'src/design/button.ts',
@@ -53,15 +59,21 @@ describe('findComponentsWithoutEntry', () => {
     write('src/design/dialog.vue');
     write('src/internal/Panel.vue');
     write('src/internal/Panel.ts');
-    write('consumer/app.ts', [
-      "import Button from '@apackdev/ui/design/button';",
-      "import Dialog from '@apackdev/ui/design/dialog';",
-      "import Panel from '@apackdev/ui/internal/Panel';",
-      // The component itself, not its entry module
-      "import Dialog2 from '@apackdev/ui/design/dialog.vue';",
-      "import Button2 from '@apackdev/ui/design/button.vue';",
-    ].join('\n'));
-    expect(findComponentsWithoutEntry([path.join(root, 'consumer')], path.join(root, 'src')).map((line) => line.split(': ')[1]))
-      .toEqual(['@apackdev/ui/design/dialog', '@apackdev/ui/internal/Panel', '@apackdev/ui/design/dialog.vue']);
+    write(
+      'consumer/app.ts',
+      [
+        "import Button from '@apackdev/ui/design/button';",
+        "import Dialog from '@apackdev/ui/design/dialog';",
+        "import Panel from '@apackdev/ui/internal/Panel';",
+        // The component itself, not its entry module
+        "import Dialog2 from '@apackdev/ui/design/dialog.vue';",
+        "import Button2 from '@apackdev/ui/design/button.vue';",
+      ].join('\n'),
+    );
+    expect(findComponentsWithoutEntry([path.join(root, 'consumer')], path.join(root, 'src')).map((line) => line.split(': ')[1])).toEqual([
+      '@apackdev/ui/design/dialog',
+      '@apackdev/ui/internal/Panel',
+      '@apackdev/ui/design/dialog.vue',
+    ]);
   });
 });

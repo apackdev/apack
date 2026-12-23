@@ -14,8 +14,13 @@ export function createStartupPerformance(env: AppEnv, input: string | undefined)
   let available = true;
   return {
     controller,
-    run<T>(fn: () => T): T { return span ? span.within(fn) : fn(); },
-    finish(outcome: 'ok' | 'error' = 'ok') { span?.end(outcome); span = undefined; },
+    run<T>(fn: () => T): T {
+      return span ? span.within(fn) : fn();
+    },
+    finish(outcome: 'ok' | 'error' = 'ok') {
+      span?.end(outcome);
+      span = undefined;
+    },
     adopt(mode: RecordingMode) {
       if (!available || mode !== config.mode) throw new Error('No matching startup recording is available');
       available = false;
@@ -24,9 +29,17 @@ export function createStartupPerformance(env: AppEnv, input: string | undefined)
 }
 
 /** Admission is a startup observation; pack loading keeps its own result and original error. */
-export function observeIndexAdmission<T>(recording: Pick<ReturnType<typeof createNodePerformanceController>, 'begin'> | undefined, load: () => T): T {
+export function observeIndexAdmission<T>(
+  recording: Pick<ReturnType<typeof createNodePerformanceController>, 'begin'> | undefined,
+  load: () => T,
+): T {
   const span = recording?.begin('app.index.admission', { 'app.process': 'backend' });
-  try { return span ? span.within(load) : load(); }
-  catch (error) { span?.end('error'); throw error; }
-  finally { span?.end(); }
+  try {
+    return span ? span.within(load) : load();
+  } catch (error) {
+    span?.end('error');
+    throw error;
+  } finally {
+    span?.end();
+  }
 }

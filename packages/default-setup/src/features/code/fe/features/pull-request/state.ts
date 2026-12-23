@@ -22,8 +22,7 @@ type CodeAsks = PackNet['systems']['code']['asks'];
 export const refKey = (base: string, head?: string): string => `${base}...${head ?? ''}`;
 
 /** The same, for one file within that comparison: what a file's diff is asked under */
-export const fileKey = (base: string, head: string | undefined, path: string): string =>
-  `${refKey(base, head)}#${path}`;
+export const fileKey = (base: string, head: string | undefined, path: string): string => `${refKey(base, head)}#${path}`;
 
 /** A change to the discussion, shown before GitHub has answered it */
 type CommentChange =
@@ -97,9 +96,7 @@ const applyThread = (threads: readonly Read<GhReviewThread>[], change: Read<Thre
           : t,
       );
     case 'resolve':
-      return (threads as GhReviewThread[]).map((t) =>
-        t.id === change.threadId ? { ...t, isResolved: change.resolved } : t,
-      );
+      return (threads as GhReviewThread[]).map((t) => (t.id === change.threadId ? { ...t, isResolved: change.resolved } : t));
     case 'edit':
       return (threads as GhReviewThread[]).map((t) => ({
         ...t,
@@ -113,10 +110,8 @@ const applyThread = (threads: readonly Read<GhReviewThread>[], change: Read<Thre
   }
 };
 
-const commentChangeOf = (write: Read<DiscussionWrite>): Read<CommentChange> | undefined =>
-  'comment' in write ? write.comment : undefined;
-const threadChangeOf = (write: Read<DiscussionWrite>): Read<ThreadChange> | undefined =>
-  'thread' in write ? write.thread : undefined;
+const commentChangeOf = (write: Read<DiscussionWrite>): Read<CommentChange> | undefined => ('comment' in write ? write.comment : undefined);
+const threadChangeOf = (write: Read<DiscussionWrite>): Read<ThreadChange> | undefined => ('thread' in write ? write.thread : undefined);
 
 const shown = (
   confirmedComments: readonly Read<GhPRComment>[],
@@ -199,9 +194,7 @@ const settled = <T>(asks: Readonly<Record<string, T>>, key: string): { recorded:
 
 export type PRAuthReport = { type: 'AUTH_ERROR'; failure: AskFailure };
 
-export type PRAuthEvent =
-  | { type: 'CHECK' }
-  | { type: 'ACCESS_FAILED'; reason: GitHubApiFailure; message: string };
+export type PRAuthEvent = { type: 'CHECK' } | { type: 'ACCESS_FAILED'; reason: GitHubApiFailure; message: string };
 
 type PRAuthShape = {
   reports: PRAuthReport;
@@ -340,13 +333,9 @@ export const prListState = state<PRListShape, PRListEvent>()({
   on: {
     'pr.LIST_SHOWN': () => ({ at: 'loading' }),
     'pr.SET_LIST_STATE': ({ state: nextState }, { data }) =>
-      nextState === data.state
-        ? undefined
-        : { at: 'loading', data: { state: nextState, prs: [], next: null, read: false } },
+      nextState === data.state ? undefined : { at: 'loading', data: { state: nextState, prs: [], next: null, read: false } },
     'pr.SET_LIST_QUERY': ({ query }, { data }) =>
-      query.trim() === data.query.trim()
-        ? undefined
-        : { at: 'loading', data: { query, prs: [], next: null, read: false } },
+      query.trim() === data.query.trim() ? undefined : { at: 'loading', data: { query, prs: [], next: null, read: false } },
   },
 });
 
@@ -377,7 +366,6 @@ export interface CodePullRequestCreateData {
   createTitle: string;
   createBody: string;
   createBaseBranch: string;
-  createDraft: boolean;
 }
 
 /** What the user typed of a pull request GitHub does not have yet */
@@ -419,7 +407,6 @@ const createStart = ({ title = '', body = '', baseBranch = '' }: CreateDraft = {
   createTitle: title,
   createBody: body,
   createBaseBranch: baseBranch,
-  createDraft: false,
 });
 
 const selectedStart = (
@@ -464,7 +451,7 @@ export type CodePullRequestEvent =
   | { type: 'pr.REFRESH_PR'; number: number }
   | { type: 'pr.SET_VIEW_MODE'; mode: 'files' | 'pr' }
   | { type: 'pr.NEW_PR'; draft?: CreateDraft }
-  | { type: 'pr.UPDATE_CREATE_FIELD'; field: string; value: any }
+  | { type: 'pr.UPDATE_CREATE_FIELD'; field: keyof CreateDraft; value: string }
   | { type: 'pr.SUBMIT_CREATE' }
   | { type: 'pr.SUBMIT_CREATE_DRAFT' }
   | { type: 'pr.MERGE'; method?: 'merge' | 'squash' | 'rebase' }
@@ -565,11 +552,7 @@ type AuthHandle = HandleOf<typeof prAuthState>;
 type AuthTell = (target: AuthHandle, event: PRAuthEvent) => void;
 type AuthChild = (name: 'auth') => AuthHandle;
 
-const routeFailure = (
-  failure: AskFailure,
-  tell: AuthTell,
-  child: AuthChild,
-): Partial<CodePullRequestOpenData> => {
+const routeFailure = (failure: AskFailure, tell: AuthTell, child: AuthChild): Partial<CodePullRequestOpenData> => {
   const reason = accessFailureReason(failure);
   if (reason) {
     tell(child('auth'), { type: 'ACCESS_FAILED', reason, message: failure.message });
@@ -701,7 +684,7 @@ const handleFileDiffDone = (
     isDiff: true,
     isPrDiff: true,
     gitDiff: diff,
-    gitFile: selected as GitStatusFile,
+    gitFile: { path: selected.path, staged: selected.staged },
   };
   report({ type: 'PR_OPEN_DIFF_TAB', tab: diffTab });
   return undefined;
@@ -718,8 +701,8 @@ const handleBranchPRResult = (
     return { data: { branchPR: incoming } };
   }
   if (
-    within(snapshot as { at: string; data: { selectionMode?: 'branch' | 'manual' } }, 'open.selected') &&
-    ((snapshot.data as Read<CodePullRequestSelectedData>).selectionMode === 'manual' || snapshot.pending.details)
+    within(snapshot as { at: string; data: { selectionMode?: 'branch' | 'manual' } }, 'open.selected')
+    && ((snapshot.data as Read<CodePullRequestSelectedData>).selectionMode === 'manual' || snapshot.pending.details)
   ) {
     return { data: { branchPR: incoming } };
   }
@@ -742,8 +725,8 @@ const handleBranchPRResult = (
   }
   const prBaseBranch = incoming.baseRefName;
   if (
-    within(snapshot as { at: string }, 'open.selected') &&
-    (snapshot.data as Read<CodePullRequestSelectedData>).selectedPR.number === incoming.number
+    within(snapshot as { at: string }, 'open.selected')
+    && (snapshot.data as Read<CodePullRequestSelectedData>).selectedPR.number === incoming.number
   ) {
     const unchanged = (snapshot.data as Read<CodePullRequestSelectedData>).selectedPR.updatedAt === incoming.updatedAt;
     return {
@@ -775,9 +758,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
     closed: {
       on: {
         SYNC_BASE_DIRECTORY: ({ baseDirectory }) =>
-          baseDirectory
-            ? { at: 'open', data: { baseDirectory, ...openStart(false) } }
-            : { data: { baseDirectory: '' } },
+          baseDirectory ? { at: 'open', data: { baseDirectory, ...openStart(false) } } : { data: { baseDirectory: '' } },
         CODE_STARTED: (event, { data }) => {
           const baseDirectory = event.baseDirectory !== undefined ? event.baseDirectory : data.baseDirectory;
           if (!baseDirectory) return { data: { baseDirectory: '' } };
@@ -875,8 +856,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
             fileDiff: each('code', 'pr.GET_BRANCH_FILE_DIFF', {
               whenPending: 'restart',
               args: (_key, input) => input,
-              done: (outcome, { data, tell, child, report }) =>
-                handleFileDiffDone(outcome, data, tell, child, report),
+              done: (outcome, { data, tell, child, report }) => handleFileDiffDone(outcome, data, tell, child, report),
             }),
           }),
           on: {
@@ -1006,7 +986,6 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 createTitle: field === 'title' ? value : data.createTitle,
                 createBody: field === 'body' ? value : data.createBody,
                 createBaseBranch: field === 'baseBranch' ? value : data.createBaseBranch,
-                createDraft: field === 'draft' ? value : data.createDraft,
               },
             }),
             'pr.SUBMIT_CREATE': (_event, { data, snapshot, call }) => {
@@ -1015,7 +994,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 title: data.createTitle,
                 body: data.createBody,
                 base: data.createBaseBranch || data.prBaseBranch || undefined,
-                draft: data.createDraft,
+                draft: false,
               });
               return { data: { prError: null } };
             },
@@ -1044,10 +1023,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 };
               }
               const needsBranchCheck =
-                snapshot.pending.branchPR ||
-                data.diffStale ||
-                data.branchPR !== null ||
-                !data.diffsByRef[refKey(data.prBaseBranch)];
+                snapshot.pending.branchPR || data.diffStale || data.branchPR !== null || !data.diffsByRef[refKey(data.prBaseBranch)];
               if (needsBranchCheck) {
                 cancel('branchPR');
                 return {
@@ -1118,8 +1094,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
             fileDiff: each('code', 'pr.GET_BRANCH_FILE_DIFF', {
               whenPending: 'restart',
               args: (_key, input) => input,
-              done: (outcome, { data, tell, child, report }) =>
-                handleFileDiffDone(outcome, data, tell, child, report),
+              done: (outcome, { data, tell, child, report }) => handleFileDiffDone(outcome, data, tell, child, report),
             }),
             checkoutBase: single('code', 'commit.CHECKOUT_BRANCH', {
               whenPending: 'ignore',
@@ -1134,22 +1109,15 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
             checkout: single('code', 'pr.CHECKOUT_PR', {
               whenPending: 'ignore',
               done: (outcome, { tell, child }) =>
-                outcome.ok
-                  ? { data: { lastCheckout: outcome.value } }
-                  : { data: routeFailure(outcome.failure, tell, child) },
+                outcome.ok ? { data: { lastCheckout: outcome.value } } : { data: routeFailure(outcome.failure, tell, child) },
             }),
             merge: single('code', 'pr.MERGE_PR', {
               whenPending: 'ignore',
               done: (outcome, { data, call, reload, tell, child }) => {
                 if (!outcome.ok) {
-                  const details =
-                    outcome.failure.kind === 'github' && 'details' in outcome.failure
-                      ? outcome.failure.details
-                      : undefined;
+                  const details = outcome.failure.kind === 'github' && 'details' in outcome.failure ? outcome.failure.details : undefined;
                   const detailsPatch =
-                    details && details.pr.number === data.selectedPR.number
-                      ? applySamePrDetails(data, details, call, reload)
-                      : undefined;
+                    details && details.pr.number === data.selectedPR.number ? applySamePrDetails(data, details, call, reload) : undefined;
                   return {
                     data: {
                       ...detailsPatch,
@@ -1159,9 +1127,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 }
                 const { number } = outcome.value;
                 const donePr = (pr: Read<GhPullRequest> | null) =>
-                  pr?.number === number
-                    ? { ...(pr as GhPullRequest), state: 'MERGED' as const }
-                    : (pr as GhPullRequest | null);
+                  pr?.number === number ? { ...(pr as GhPullRequest), state: 'MERGED' as const } : (pr as GhPullRequest | null);
                 call('branchPR');
                 return {
                   data: {
@@ -1177,9 +1143,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 if (!outcome.ok) return { data: routeFailure(outcome.failure, tell, child) };
                 const { number } = outcome.value;
                 const donePr = (pr: Read<GhPullRequest> | null) =>
-                  pr?.number === number
-                    ? { ...(pr as GhPullRequest), state: 'CLOSED' as const }
-                    : (pr as GhPullRequest | null);
+                  pr?.number === number ? { ...(pr as GhPullRequest), state: 'CLOSED' as const } : (pr as GhPullRequest | null);
                 call('branchPR');
                 return {
                   data: {
@@ -1201,9 +1165,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                       : (data.selectedPR as GhPullRequest),
                 };
                 if (details && details.pr.number === data.selectedPR.number) {
-                  const afterDraft = { ...data, ...withDraft } as Read<
-                    CodePullRequestOpenData & CodePullRequestSelectedData
-                  >;
+                  const afterDraft = { ...data, ...withDraft } as Read<CodePullRequestOpenData & CodePullRequestSelectedData>;
                   const detailsPatch = applySamePrDetails(afterDraft, details, call, reload);
                   return { data: { ...withDraft, ...detailsPatch } };
                 }
@@ -1247,9 +1209,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 };
                 call('branchPR');
                 if (details && details.pr.number === data.selectedPR.number) {
-                  const afterUpdated = { ...data, ...withUpdated } as Read<
-                    CodePullRequestOpenData & CodePullRequestSelectedData
-                  >;
+                  const afterUpdated = { ...data, ...withUpdated } as Read<CodePullRequestOpenData & CodePullRequestSelectedData>;
                   const detailsPatch = applySamePrDetails(afterUpdated, details, call, reload);
                   return { data: { ...withUpdated, ...detailsPatch } };
                 }

@@ -12,6 +12,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services } from '#generated/services.ts';
+import type { CodexThreadState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Reconcile State',
@@ -20,18 +21,15 @@ export const meta: ActionMeta = {
   input: {},
 };
 
-export async function action(_params: Record<string, any>, services: Services) {
-  const threads = (services.repository.threadQueries as any).allUnfiltered() as any[];
+export async function action(_params: Record<string, unknown>, services: Services) {
+  const threads = services.repository.threadQueries.allUnfiltered();
   let fixed = 0;
 
   for (const thread of threads) {
-    const cdx = thread.context?.codex;
+    const cdx = thread.context?.codex as CodexThreadState | undefined;
     if (!cdx || services.codex.hasTurn(thread.id)) continue;
 
-    const needsRepair =
-      cdx.chatState === 'working' ||
-      cdx.pendingApproval !== undefined ||
-      cdx.queuedMessage !== undefined;
+    const needsRepair = cdx.chatState === 'working' || cdx.pendingApproval !== undefined || cdx.queuedMessage !== undefined;
 
     if (!needsRepair) continue;
 
@@ -42,7 +40,7 @@ export async function action(_params: Record<string, any>, services: Services) {
       queuedMessage: undefined,
     };
 
-    const updates: Record<string, any> = {
+    const updates: Parameters<typeof services.repository.threadCommands.update>[1] = {
       context: { ...thread.context, codex: nextCdx },
     };
 

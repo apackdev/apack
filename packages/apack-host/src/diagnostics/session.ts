@@ -1,5 +1,14 @@
 import type { EarsAdmin, WatchReadContext } from '@elmdb/ears';
-import { ROOT_CONTEXT, SpanStatusCode, trace, type Context, type ContextManager, type Span, type SpanContext, type Attributes } from '@opentelemetry/api';
+import {
+  ROOT_CONTEXT,
+  SpanStatusCode,
+  trace,
+  type Context,
+  type ContextManager,
+  type Span,
+  type SpanContext,
+  type Attributes,
+} from '@opentelemetry/api';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { SamplingDecision, TracerProvider, type SpanProcessor } from '@opentelemetry/sdk-trace';
 import { createSpanRecording } from './spans.ts';
@@ -59,7 +68,6 @@ export interface PerformanceRecordingReport {
   complete: boolean;
 }
 
-
 /** The composition root supplies a fresh context manager for this recording's lifetime. */
 export function createTraceSession(options: {
   mode: RecordingMode;
@@ -89,7 +97,9 @@ export function createTraceSession(options: {
   const attachments = new Map<'app' | 'runHistory', () => void>();
   const manager = options.mode === 'disabled' ? undefined : options.contextManager().enable();
   const processor: SpanProcessor = {
-    onStart(span) { active.set(span.spanContext().spanId, span); },
+    onStart(span) {
+      active.set(span.spanContext().spanId, span);
+    },
     onEnd(span) {
       active.delete(span.spanContext().spanId);
       recording.processor.onEnd(span);
@@ -97,22 +107,24 @@ export function createTraceSession(options: {
     forceFlush: () => recording.processor.forceFlush(),
     shutdown: () => recording.processor.shutdown(),
   };
-  const provider = !manager ? undefined : new TracerProvider({
-    spanProcessors: [processor],
-    spanLimits: { attributeCountLimit: 32, attributeValueLengthLimit: 128, eventCountLimit: 0, linkCountLimit: 32 },
-    sampler: {
-      shouldSample() {
-        if (stopped) return { decision: SamplingDecision.NOT_RECORD };
-        if (started >= limits.observations) {
-          droppedStarts++;
-          return { decision: SamplingDecision.NOT_RECORD };
-        }
-        started++;
-        return { decision: SamplingDecision.RECORD_AND_SAMPLED };
-      },
-      toString: () => 'Apack bounded development recording',
-    },
-  });
+  const provider = !manager
+    ? undefined
+    : new TracerProvider({
+        spanProcessors: [processor],
+        spanLimits: { attributeCountLimit: 32, attributeValueLengthLimit: 128, eventCountLimit: 0, linkCountLimit: 32 },
+        sampler: {
+          shouldSample() {
+            if (stopped) return { decision: SamplingDecision.NOT_RECORD };
+            if (started >= limits.observations) {
+              droppedStarts++;
+              return { decision: SamplingDecision.NOT_RECORD };
+            }
+            started++;
+            return { decision: SamplingDecision.RECORD_AND_SAMPLED };
+          },
+          toString: () => 'Apack bounded development recording',
+        },
+      });
   const tracer = provider?.getTracer('apack.performance');
   const propagator = new W3CTraceContextPropagator();
   const current = (): Context => {
@@ -123,9 +135,11 @@ export function createTraceSession(options: {
   };
   const inject = (context: Context): PerformanceCarrier => {
     const carrier: PerformanceCarrier = {};
-    propagator.inject(context, carrier, { set(target, key, value) {
-      if (key === 'traceparent' || key === 'tracestate') target[key] = value;
-    } });
+    propagator.inject(context, carrier, {
+      set(target, key, value) {
+        if (key === 'traceparent' || key === 'tracestate') target[key] = value;
+      },
+    });
     return carrier;
   };
   const extract = (input: unknown): Context => {
@@ -136,11 +150,12 @@ export function createTraceSession(options: {
       const parent = value.traceparent;
       const state = value.tracestate;
       if (parent === undefined && state === undefined && Object.keys(value).length === 0) return ROOT_CONTEXT;
-      if (typeof parent !== 'string' || parent.length > 512 || state !== undefined && (typeof state !== 'string' || state.length > 512)) throw new Error('invalid carrier');
+      if (typeof parent !== 'string' || parent.length > 512 || (state !== undefined && (typeof state !== 'string' || state.length > 512)))
+        throw new Error('invalid carrier');
       const carrier: PerformanceCarrier = { traceparent: parent, ...(state !== undefined && { tracestate: state }) };
       const context = propagator.extract(ROOT_CONTEXT, carrier, {
-        keys: target => Object.keys(target),
-        get: (target, key) => key === 'traceparent' || key === 'tracestate' ? target[key] : undefined,
+        keys: (target) => Object.keys(target),
+        get: (target, key) => (key === 'traceparent' || key === 'tracestate' ? target[key] : undefined),
       });
       if (!trace.getSpanContext(context)) throw new Error('invalid trace parent');
       return context;
@@ -152,8 +167,12 @@ export function createTraceSession(options: {
   const runContext = <T>(context: Context, fn: () => T): T => {
     if (!manager || stopped) return fn();
     let invoked = false;
-    try { return manager.with(context, () => { invoked = true; return fn(); }); }
-    catch (error) {
+    try {
+      return manager.with(context, () => {
+        invoked = true;
+        return fn();
+      });
+    } catch (error) {
       if (invoked) throw error;
       contextFailures++;
       return fn();
@@ -161,32 +180,66 @@ export function createTraceSession(options: {
   };
   const snapshot = (): PerformanceRecordingReport => {
     const report = recording.snapshot();
-    return { ...report, mode: options.mode, active: active.size, unfinished, droppedStarts, invalidCarriers, detachFailures, droppedEvents, contextFailures, rejectedStarts, invalidAttributes,
-      complete: report.complete && active.size === 0 && unfinished === 0 && droppedStarts === 0 && invalidCarriers === 0 && detachFailures === 0 && droppedEvents === 0 && contextFailures === 0 && rejectedStarts === 0 && invalidAttributes === 0 };
+    return {
+      ...report,
+      mode: options.mode,
+      active: active.size,
+      unfinished,
+      droppedStarts,
+      invalidCarriers,
+      detachFailures,
+      droppedEvents,
+      contextFailures,
+      rejectedStarts,
+      invalidAttributes,
+      complete:
+        report.complete
+        && active.size === 0
+        && unfinished === 0
+        && droppedStarts === 0
+        && invalidCarriers === 0
+        && detachFailures === 0
+        && droppedEvents === 0
+        && contextFailures === 0
+        && rejectedStarts === 0
+        && invalidAttributes === 0,
+    };
   };
   return {
     attach(engine: { admin: Pick<EarsAdmin, 'observe'> }, database: 'app' | 'runHistory') {
       if (!tracer || stopped) return () => {};
       attachments.get(database)?.();
       for (const key of commits.keys()) if (key.startsWith(`${database}:`)) commits.delete(key);
-      const unobserve = engine.admin.observe(createEarsOperationObserver(tracer, current, database, (sequence, context) => {
-        const key = `${database}:${sequence}`;
-        if (!commits.has(key) && commits.size >= limits.observations) { recording.dropMetadata(1); return; }
-        commits.set(key, { ...context });
-      }));
+      const unobserve = engine.admin.observe(
+        createEarsOperationObserver(tracer, current, database, (sequence, context) => {
+          const key = `${database}:${sequence}`;
+          if (!commits.has(key) && commits.size >= limits.observations) {
+            recording.dropMetadata(1);
+            return;
+          }
+          commits.set(key, { ...context });
+        }),
+      );
       let attached = true;
       const detach = () => {
         if (!attached) return;
         attached = false;
         if (attachments.get(database) === detach) attachments.delete(database);
-        try { unobserve(); } catch { detachFailures++; }
+        try {
+          unobserve();
+        } catch {
+          detachFailures++;
+        }
       };
       attachments.set(database, detach);
       return detach;
     },
     carryEvent(event: object, carrier: unknown) {
       if (!manager || stopped) return;
-      if (!events.has(event) && carriedEvents >= limits.observations) { droppedEvents++; return; }
+      if (!events.has(event) && carriedEvents >= limits.observations) {
+        droppedEvents++;
+        return;
+      }
       if (!events.has(event)) carriedEvents++;
       events.set(event, extract(carrier));
     },
@@ -194,7 +247,7 @@ export function createTraceSession(options: {
       const context = events.get(event);
       return context ? runContext(context, fn) : fn();
     },
-    capture: (): PerformanceCarrier => stopped || !manager ? {} : inject(current()),
+    capture: (): PerformanceCarrier => (stopped || !manager ? {} : inject(current())),
     withCarrier<T>(carrier: unknown, fn: () => T): T {
       if (!manager || stopped) return fn();
       return runContext(extract(carrier), fn);
@@ -207,10 +260,16 @@ export function createTraceSession(options: {
           try {
             const value = supplied[key];
             if (value === undefined) continue;
-            if (typeof value === 'boolean' || typeof value === 'number' && Number.isFinite(value)
-              || typeof value === 'string' && value.length <= 128) selected[key] = value;
+            if (
+              typeof value === 'boolean'
+              || (typeof value === 'number' && Number.isFinite(value))
+              || (typeof value === 'string' && value.length <= 128)
+            )
+              selected[key] = value;
             else invalidAttributes++;
-          } catch { invalidAttributes++; }
+          } catch {
+            invalidAttributes++;
+          }
         }
         if (!names.has(name)) rejectedStarts++;
       }
@@ -221,7 +280,8 @@ export function createTraceSession(options: {
         let unattributed = 0;
         for (const sequence of retained) {
           const context = commits.get(`${causes.database}:${sequence}`);
-          if (context) links.push({ context }); else unattributed++;
+          if (context) links.push({ context });
+          else unattributed++;
         }
         selected['app.coalesced_commits'] = causes.sequences.length + causes.dropped;
         selected['app.unattributed_commits'] = unattributed;
@@ -232,8 +292,10 @@ export function createTraceSession(options: {
       const context = span ? trace.setSpan(current(), span) : ROOT_CONTEXT;
       let ended = false;
       return {
-        carrier: (): PerformanceCarrier => stopped || ended || !span ? {} : inject(context),
-        within<T>(fn: () => T): T { return runContext(ended ? ROOT_CONTEXT : context, fn); },
+        carrier: (): PerformanceCarrier => (stopped || ended || !span ? {} : inject(context)),
+        within<T>(fn: () => T): T {
+          return runContext(ended ? ROOT_CONTEXT : context, fn);
+        },
         end(outcome: 'ok' | 'error' | 'cancelled' = 'ok') {
           if (ended || stopped) return;
           ended = true;
@@ -249,7 +311,11 @@ export function createTraceSession(options: {
         stopped = true;
         for (const detach of attachments.values()) detach();
         unfinished = active.size;
-        for (const span of active.values()) { span.setAttribute('diagnostics.outcome', 'incomplete'); span.setStatus({ code: SpanStatusCode.ERROR }); span.end(); }
+        for (const span of active.values()) {
+          span.setAttribute('diagnostics.outcome', 'incomplete');
+          span.setStatus({ code: SpanStatusCode.ERROR });
+          span.end();
+        }
         events = new WeakMap();
         commits.clear();
         manager?.disable();

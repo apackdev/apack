@@ -28,9 +28,14 @@ import { getDslDeclarations } from '../../src/fe/dsl-reader.ts';
 import { textEditorExtensionsRegistry } from '../../src/fe/text-editor-extensions.ts';
 import { testPacksView } from '../../src/testing/packs.ts';
 
-const serviceAccess = (settings: SettingsService): PackServiceAccess => ({ services: { settings }, servicesForAction: () => ({ settings }) });
+const serviceAccess = (settings: SettingsService): PackServiceAccess => ({
+  services: { settings },
+  servicesForAction: () => ({ settings }),
+});
 
-const unused = () => { throw new Error('unused'); };
+const unused = () => {
+  throw new Error('unused');
+};
 const engine = _createTestEngine({ entityTypes: ['Memo'] });
 const runtime: HostRuntime = {
   transport: { rootEvents: _rootEvents },
@@ -40,23 +45,59 @@ const runtime: HostRuntime = {
   services: {
     onboarding: { isComplete: unused, complete: unused },
     appData: { reset: unused, exportBackup: unused, importBackup: unused, readBackupSummary: unused },
-    runHistory: { start: unused, finish: unused, update: unused, get: unused, findChildren: unused, tree: unused, findRuns: unused, stopActive: unused, prune: unused },
+    runHistory: {
+      start: unused,
+      finish: unused,
+      update: unused,
+      get: unused,
+      findChildren: unused,
+      tree: unused,
+      findRuns: unused,
+      stopActive: unused,
+      prune: unused,
+    },
     inference: {
-      generateText: unused, streamText: unused, createAgent: unused, embed: unused, embedMany: unused,
-      generateImage: unused, generateSpeech: unused, transcribe: unused, rerank: unused,
+      generateText: unused,
+      streamText: unused,
+      createAgent: unused,
+      embed: unused,
+      embedMany: unused,
+      generateImage: unused,
+      generateSpeech: unused,
+      transcribe: unused,
+      rerank: unused,
     },
     secrets: { status: unused, list: unused, select: unused, rename: unused, delete: unused, forPack: unused },
-    filesystem: { writeFile: unused, readFile: unused, exists: unused, mkdir: unused, readDir: unused, remove: unused, rename: unused, stat: unused },
+    filesystem: {
+      writeFile: unused,
+      readFile: unused,
+      exists: unused,
+      mkdir: unused,
+      readDir: unused,
+      remove: unused,
+      rename: unused,
+      stat: unused,
+    },
     terminal: { open: unused, adopt: unused, sessions: unused, rewind: unused, at: unused },
     settings: {
-      get: unused, set: unused, reset: unused, getAll: unused, getSnapshot: unused, getOverrides: unused,
-      enterRecovery: unused, getRecovery: unused, recover: unused,
-      replaceAll: unused, removeOverrides: unused, resetAll: unused, whileReplacingData: unused,
-      forPack: unused, onChange: unused,
+      get: unused,
+      set: unused,
+      reset: unused,
+      getAll: unused,
+      getSnapshot: unused,
+      getOverrides: unused,
+      enterRecovery: unused,
+      getRecovery: unused,
+      recover: unused,
+      replaceAll: unused,
+      removeOverrides: unused,
+      resetAll: unused,
+      whileReplacingData: unused,
+      forPack: unused,
+      onChange: unused,
     },
   },
 };
-
 
 afterEach(() => {
   unbindHost();
@@ -82,7 +123,10 @@ describe('with no app bound', () => {
       ['services.filesystem', () => boundHost().services.filesystem.readFile('/tmp/x')],
       ['repository', () => repository.memoQueries],
     ];
-    for (const [name, use] of [['untypedQuery', () => untypedQuery('Memo')], ['untypedCreate', () => untypedCreate('Memo')]] as const) {
+    for (const [name, use] of [
+      ['untypedQuery', () => untypedQuery('Memo')],
+      ['untypedCreate', () => untypedCreate('Memo')],
+    ] as const) {
       expect(use, name).toThrow('No EARS engine is bound');
     }
     for (const [name, use] of needsApp) expect(use, name).toThrow('bindHost');
@@ -115,7 +159,10 @@ describe('with no app bound', () => {
       ['getCommands', () => getCommands()],
     ];
     for (const [name, use] of backendLookups) expect(use, name).toThrow('bindHost(runtime)');
-    for (const [name, use] of [['getDslDeclarations', () => getDslDeclarations()], ['textEditorExtensionsRegistry.getAll', () => textEditorExtensionsRegistry.getAll()]] as const) {
+    for (const [name, use] of [
+      ['getDslDeclarations', () => getDslDeclarations()],
+      ['textEditorExtensionsRegistry.getAll', () => textEditorExtensionsRegistry.getAll()],
+    ] as const) {
       expect(use, name).toThrow('bindFeHost(runtime)');
     }
   });
@@ -133,7 +180,10 @@ describe('with no app bound', () => {
 describe('bindHost', () => {
   it('preserves the draft comparison through the caller-bound services facade', () => {
     const preferences: SettingsService = {
-      get: vi.fn() as SettingsService['get'], set: vi.fn(), reset: vi.fn(), onChange: vi.fn(),
+      get: vi.fn() as SettingsService['get'],
+      set: vi.fn(),
+      reset: vi.fn(),
+      onChange: vi.fn(),
     };
 
     bindHost(runtime);
@@ -169,18 +219,24 @@ describe('bindHost', () => {
   });
 });
 
-
 describe('generated settings authority', () => {
   const target = { kind: 'app' } as const;
   const preferences = (): SettingsService => ({
-    get: vi.fn() as SettingsService['get'], set: vi.fn(), reset: vi.fn(), onChange: () => vi.fn(),
+    get: vi.fn() as SettingsService['get'],
+    set: vi.fn(),
+    reset: vi.fn(),
+    onChange: () => vi.fn(),
   });
 
   it('accepts a predeclared handle once and permanently revokes it across rebind', () => {
     const generated = _createPackServices();
     const handle = generated.settingsHandle(target);
-    for (const operation of [() => handle.get(), () => handle.set({ path: [], value: {} }),
-      () => handle.reset(), () => handle.onChange(() => {})]) {
+    for (const operation of [
+      () => handle.get(),
+      () => handle.set({ path: [], value: {} }),
+      () => handle.reset(),
+      () => handle.onChange(() => {}),
+    ]) {
       expect(operation).toThrow('until the host accepts');
     }
     const first = preferences();
@@ -190,8 +246,12 @@ describe('generated settings authority', () => {
     revoke();
     const next = preferences();
     generated.bindServices(serviceAccess(next));
-    for (const operation of [() => handle.get(), () => handle.set({ path: [], value: {} }),
-      () => handle.reset(), () => handle.onChange(() => {})]) {
+    for (const operation of [
+      () => handle.get(),
+      () => handle.set({ path: [], value: {} }),
+      () => handle.reset(),
+      () => handle.onChange(() => {}),
+    ]) {
       expect(operation).toThrow('revoked');
     }
     generated.settingsHandle(target).reset();
@@ -212,9 +272,15 @@ describe('generated settings authority', () => {
     const next = preferences();
     const revokeNext = generated.bindServices(serviceAccess(next));
     revoke();
-    for (const call of [() => retained.get(target), () => retained.set(target, [], {}),
-      () => retained.reset(target), () => retained.onChange(() => {}),
-      () => handle.get(), () => handle.set({ path: [], value: {} }), () => handle.reset()]) {
+    for (const call of [
+      () => retained.get(target),
+      () => retained.set(target, [], {}),
+      () => retained.reset(target),
+      () => retained.onChange(() => {}),
+      () => handle.get(),
+      () => handle.set({ path: [], value: {} }),
+      () => handle.reset(),
+    ]) {
       expect(call).toThrow('revoked');
     }
     generated.services.settings.reset(target);
@@ -224,11 +290,16 @@ describe('generated settings authority', () => {
 
   it('attempts every unsubscribe, suppresses late notifications and makes revocation idempotent', () => {
     const generated = _createPackServices();
-    const stopFirst = vi.fn(() => { throw new Error('broken unsubscribe'); });
+    const stopFirst = vi.fn(() => {
+      throw new Error('broken unsubscribe');
+    });
     const stopSecond = vi.fn();
     const callbacks: Array<Parameters<SettingsService['onChange']>[0]> = [];
     const first = preferences();
-    first.onChange = listener => { callbacks.push(listener); return callbacks.length === 1 ? stopFirst : stopSecond; };
+    first.onChange = (listener) => {
+      callbacks.push(listener);
+      return callbacks.length === 1 ? stopFirst : stopSecond;
+    };
     const revoke = generated.bindServices(serviceAccess(first));
     const listener = vi.fn();
     const stop = generated.services.settings.onChange(listener);
@@ -240,7 +311,8 @@ describe('generated settings authority', () => {
     expect(stopSecond).toHaveBeenCalledOnce();
     expect(stop).not.toThrow();
     expect(revoke).not.toThrow();
-    callbacks[0]('written'); callbacks[1]('written');
+    callbacks[0]('written');
+    callbacks[1]('written');
     expect(listener).toHaveBeenCalledOnce();
     expect(() => generated.services.settings).toThrow('until the host accepts');
     generated.bindServices(serviceAccess(preferences()))();

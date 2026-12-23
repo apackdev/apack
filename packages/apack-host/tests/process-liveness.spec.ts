@@ -9,7 +9,9 @@ import { lockIsHeld, recordIsStale } from '../src/process-liveness.ts';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 
 let dir: string;
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'liveness-')); });
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'liveness-'));
+});
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const record = (name: string, { preBoot = false } = {}) => {

@@ -8,16 +8,17 @@ export class SplashScreen implements AppModule {
   private splashWindow: BrowserWindow | null = null;
   private isQuitting = false;
 
-
   async enable({ app }: MainModuleScope): Promise<void> {
-    app.on('before-quit', () => { this.isQuitting = true; });
+    app.on('before-quit', () => {
+      this.isQuitting = true;
+    });
     await app.whenReady();
     this.createSplashWindow();
   }
 
   private createSplashWindow(): void {
     const __dirname = import.meta.dirname;
-    
+
     this.splashWindow = new BrowserWindow({
       width: SPLASH_CONFIG.WIDTH,
       height: SPLASH_CONFIG.HEIGHT,
@@ -37,8 +38,7 @@ export class SplashScreen implements AppModule {
 
     // Load the splash HTML file from assets
     const splashPath = join(__dirname, 'assets', 'splash.html');
-    this.splashWindow.loadFile(splashPath)
-      .catch((err) => console.error('[SPLASH] Failed to load splash HTML:', err));
+    this.splashWindow.loadFile(splashPath).catch((err) => console.error('[SPLASH] Failed to load splash HTML:', err));
 
     this.splashWindow.once('ready-to-show', () => {
       if (this.isValid() && (process.env.PLAYWRIGHT_TEST !== 'true' || process.env.PLAYWRIGHT_VISIBLE === '1')) {
@@ -69,7 +69,7 @@ export class SplashScreen implements AppModule {
 
   public updateStatus(message: string): void {
     if (!this.isValid()) return;
-    
+
     this.splashWindow!.webContents.executeJavaScript(`
       const statusElement = document.getElementById('status');
       if (statusElement) {
@@ -86,13 +86,13 @@ export class SplashScreen implements AppModule {
     try {
       // Fade out animation using Electron's setOpacity
       let opacity = 1.0;
-      
+
       while (opacity > 0 && this.isValid()) {
         this.splashWindow!.setOpacity(opacity);
         opacity -= SPLASH_CONFIG.FADE_STEP;
-        await new Promise(resolve => setTimeout(resolve, SPLASH_CONFIG.FADE_INTERVAL));
+        await new Promise((resolve) => setTimeout(resolve, SPLASH_CONFIG.FADE_INTERVAL));
       }
-      
+
       if (this.isValid()) {
         this.splashWindow!.destroy();
       }

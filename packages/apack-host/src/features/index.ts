@@ -2,7 +2,14 @@
 // registration from here in one import, rather than from the runtime folders the halves used to live in.
 export { hostRegistration } from './registration.ts';
 export { hostState, type HostNet } from '../state.ts';
-export { PACKS_SURFACE_EVENT_TYPES, SETTINGS_SURFACE_EVENT_TYPES, APPLICATION_SYSTEM_EVENTS, packsEvents, settingsEvents, type OutgoingPacksEvents } from './event-contracts.ts';
+export {
+  PACKS_SURFACE_EVENT_TYPES,
+  SETTINGS_SURFACE_EVENT_TYPES,
+  APPLICATION_SYSTEM_EVENTS,
+  packsEvents,
+  settingsEvents,
+  type OutgoingPacksEvents,
+} from './event-contracts.ts';
 export { hostDeclaration } from './declaration.ts';
 export { createApplicationSystem, surfaceVisibility } from './application/be/system.ts';
 export { createOnboarding } from '../services/onboarding.ts';

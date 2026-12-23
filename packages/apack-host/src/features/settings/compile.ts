@@ -19,7 +19,7 @@ let metaSchemaChecker: Ajv | undefined;
 export class SettingsDefaultsError extends Error {
   readonly problems: readonly SettingsProblem[];
   constructor(problems: readonly SettingsProblem[]) {
-    super(`Invalid settings defaults: ${problems.map(problem => `${problem.path.join('.') || 'root'}: ${problem.message}`).join('; ')}`);
+    super(`Invalid settings defaults: ${problems.map((problem) => `${problem.path.join('.') || 'root'}: ${problem.message}`).join('; ')}`);
     this.problems = problems;
   }
 }
@@ -31,7 +31,7 @@ export class SettingsDefaultsError extends Error {
 export function compileSettingsDefinition(definition: SettingsDefinition): SettingsValidator {
   _assertSettingsDefinitionStructure(definition);
   const schema = structuredClone(definition.schema);
-  const checker = metaSchemaChecker ??= new Ajv(ajvOptions);
+  const checker = (metaSchemaChecker ??= new Ajv(ajvOptions));
   if (!checker.validateSchema(schema)) throw new Error(`schema is invalid: ${checker.errorsText()}`);
   // Preserve independent reference resolution and strict compilation for every definition. Only the
   // already-performed meta-schema check is skipped here, avoiding its recompilation per definition.
@@ -55,8 +55,19 @@ export function compileSettingsDefinition(definition: SettingsDefinition): Setti
 }
 
 function settingsProblem(error: ErrorObject): SettingsProblem {
-  const path = error.instancePath === '' ? [] : error.instancePath.slice(1).split('/').map(part => part.replace(/~1/g, '/').replace(/~0/g, '~'));
-  const property: unknown = error.keyword === 'required' ? error.params.missingProperty : error.keyword === 'additionalProperties' ? error.params.additionalProperty : undefined;
+  const path =
+    error.instancePath === ''
+      ? []
+      : error.instancePath
+          .slice(1)
+          .split('/')
+          .map((part) => part.replace(/~1/g, '/').replace(/~0/g, '~'));
+  const property: unknown =
+    error.keyword === 'required'
+      ? error.params.missingProperty
+      : error.keyword === 'additionalProperties'
+        ? error.params.additionalProperty
+        : undefined;
   if (typeof property === 'string') path.push(property);
   return { path, keyword: error.keyword, message: error.message ?? 'Invalid setting' };
 }
@@ -75,7 +86,13 @@ export interface SettingsDeclarationContainer {
  */
 export function settingsDeclarationDiagnostics(
   declaration: SettingsDeclarationContainer,
-  options?: { readonly packId?: string; readonly source?: string; readonly codePrefix?: string; readonly label?: string; readonly pathPrefix?: readonly string[] },
+  options?: {
+    readonly packId?: string;
+    readonly source?: string;
+    readonly codePrefix?: string;
+    readonly label?: string;
+    readonly pathPrefix?: readonly string[];
+  },
 ): PackDiagnostic[] {
   const diagnostics: PackDiagnostic[] = [];
   const packId = options?.packId ?? declaration.id;

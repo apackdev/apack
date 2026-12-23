@@ -22,57 +22,59 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import UnifiedMonacoEditor from '@apackdev/ui/components/UnifiedMonacoEditor'
-import type { editor } from 'monaco-editor'
+import { ref, watch } from 'vue';
+import UnifiedMonacoEditor from '@apackdev/ui/components/UnifiedMonacoEditor';
+import type { editor } from 'monaco-editor';
 
 const props = defineProps<{
-  modelValue: string
-  filePath?: string
-  language?: string
-  readOnly?: boolean
-  theme?: string
-  diffMode?: boolean
-  originalContent?: string
-  modifiedContent?: string
-  dslParams?: Record<string, { type: string }>
+  modelValue: string;
+  filePath?: string;
+  language?: string;
+  readOnly?: boolean;
+  theme?: string;
+  diffMode?: boolean;
+  originalContent?: string;
+  modifiedContent?: string;
+  dslParams?: Record<string, { type: string }>;
   /** Who last changed each line, drawn before it: by line from 1 */
-  blame?: { line: number; label: string; title: string }[]
-}>()
+  blame?: { line: number; label: string; title: string }[];
+}>();
 
 const emit = defineEmits<{
-  'update:modelValue': [value: string]
-  'change': [value: string]
-  'mount': [editor: editor.IStandaloneCodeEditor]
-  'fileReady': []
-}>()
+  'update:modelValue': [value: string];
+  'change': [value: string];
+  'mount': [editor: editor.IStandaloneCodeEditor];
+  'fileReady': [];
+}>();
 
-const unifiedEditorRef = ref<InstanceType<typeof UnifiedMonacoEditor>>()
+const unifiedEditorRef = ref<InstanceType<typeof UnifiedMonacoEditor>>();
 
 /** The blame labels drawn in the editor, replaced whenever what blame says or the editor changes */
-let blameDrawn: editor.IEditorDecorationsCollection | undefined
+let blameDrawn: editor.IEditorDecorationsCollection | undefined;
 const drawBlame = () => {
-  const shown = unifiedEditorRef.value?.getEditor() as editor.IStandaloneCodeEditor | undefined
-  blameDrawn?.clear()
-  if (!shown || !props.blame?.length || props.diffMode) return
-  blameDrawn = shown.createDecorationsCollection(props.blame.map(({ line, label, title }) => ({
-    range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },
-    options: { before: { content: label, inlineClassName: 'blame-label' }, hoverMessage: { value: title } },
-  })))
-}
-watch(() => [props.blame, props.diffMode, props.filePath], drawBlame)
+  const shown = unifiedEditorRef.value?.getEditor() as editor.IStandaloneCodeEditor | undefined;
+  blameDrawn?.clear();
+  if (!shown || !props.blame?.length || props.diffMode) return;
+  blameDrawn = shown.createDecorationsCollection(
+    props.blame.map(({ line, label, title }) => ({
+      range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },
+      options: { before: { content: label, inlineClassName: 'blame-label' }, hoverMessage: { value: title } },
+    })),
+  );
+};
+watch(() => [props.blame, props.diffMode, props.filePath], drawBlame);
 const onMount = (mounted: editor.IStandaloneCodeEditor) => {
-  emit('mount', mounted)
-  drawBlame()
-}
+  emit('mount', mounted);
+  drawBlame();
+};
 
 // Expose methods for external use
 defineExpose({
   getEditor: () => unifiedEditorRef.value?.getEditor(),
   switchToFile: (filePath: string, content: string) => unifiedEditorRef.value?.switchToFile(filePath, content),
   getValue: () => unifiedEditorRef.value?.getValue(),
-  setValue: (value: string) => unifiedEditorRef.value?.setValue(value)
-})
+  setValue: (value: string) => unifiedEditorRef.value?.setValue(value),
+});
 </script>
 
 <style>

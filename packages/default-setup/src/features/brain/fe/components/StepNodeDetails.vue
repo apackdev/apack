@@ -45,9 +45,7 @@
         <div class="flex-1 p-4">
           <!-- Runtime Error -->
           <section v-if="runtimeError" class="mb-4">
-            <h4 class="mb-2 text-xs font-semibold uppercase tracking-wider text-red-300">
-              Runtime Error
-            </h4>
+            <h4 class="mb-2 text-xs font-semibold uppercase tracking-wider text-red-300"> Runtime Error </h4>
             <div class="rounded border border-red-800/60 bg-red-950/30 p-3">
               <div class="text-sm text-red-100">{{ runtimeError.message }}</div>
               <div v-if="runtimeError.source || runtimeError.phase" class="mt-2 flex gap-2 text-[11px] text-red-200/70">
@@ -59,9 +57,7 @@
 
           <!-- Input Parameters -->
           <section v-if="hasInputParams" class="mb-4">
-            <h4 class="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-400">
-              Input Parameters
-            </h4>
+            <h4 class="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-400"> Input Parameters </h4>
             <div class="rounded bg-black/30 border border-white/5 p-3">
               <DataRenderer :data="inputParams" :default-expanded="true" />
             </div>
@@ -69,9 +65,7 @@
 
           <!-- Output Result -->
           <section v-if="hasOutput" class="mb-4">
-            <h4 class="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-400">
-              Output Result
-            </h4>
+            <h4 class="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-400"> Output Result </h4>
             <div class="rounded bg-black/30 border border-white/5 p-3">
               <DataRenderer :data="outputResult" :default-expanded="true" />
             </div>
@@ -99,9 +93,7 @@
 
         <!-- Execution Info (sticky at bottom) -->
         <section v-if="node.startedAt || duration" class="border-t border-neutral-800/50 bg-neutral-900/50 px-4 py-3">
-          <h4 class="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-400">
-            Execution Info
-          </h4>
+          <h4 class="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-400"> Execution Info </h4>
           <div class="flex items-baseline gap-4 text-xs">
             <div v-if="node.startedAt" class="flex items-baseline gap-2">
               <span class="text-neutral-500">Started:</span>
@@ -121,7 +113,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { X, ExternalLink } from 'lucide-vue-next';
-import type { RunNode } from '@apackdev/sdk/steps';
+import type { RunNode, StepRuntimeError } from '@apackdev/sdk/steps';
 import type { EARS } from '@apackdev/sdk';
 type EntityId = EARS.EntityId;
 import DataRenderer from '@apackdev/ui/components/DataRenderer';
@@ -142,18 +134,21 @@ const closeButton = ref<HTMLButtonElement | null>(null);
 
 // Opened from the keyboard, the panel takes the focus, and gives it back to the node it was opened from
 let openedFrom: HTMLElement | null = null;
-watch(() => props.node, (node, previous) => {
-  if (node && !previous) {
-    const focused = document.activeElement as HTMLElement | null;
-    openedFrom = focused?.matches('.vue-flow__node:focus-visible') ? focused : null;
-    if (openedFrom) nextTick(() => closeButton.value?.focus());
-  } else if (!node) {
-    // The panel also closes when its node goes, while the user may be typing somewhere else
-    const active = document.activeElement;
-    if (active === document.body || panel.value?.contains(active)) openedFrom?.focus();
-    openedFrom = null;
-  }
-});
+watch(
+  () => props.node,
+  (node, previous) => {
+    if (node && !previous) {
+      const focused = document.activeElement as HTMLElement | null;
+      openedFrom = focused?.matches('.vue-flow__node:focus-visible') ? focused : null;
+      if (openedFrom) nextTick(() => closeButton.value?.focus());
+    } else if (!node) {
+      // The panel also closes when its node goes, while the user may be typing somewhere else
+      const active = document.activeElement;
+      if (active === document.body || panel.value?.contains(active)) openedFrom?.focus();
+      openedFrom = null;
+    }
+  },
+);
 
 const openBlueprint = () => {
   const revealIn = props.node?.revealIn;
@@ -187,9 +182,13 @@ const inputParams = computed(() => {
 
 const outputResult = computed(() => props.node?.result);
 
-const runtimeError = computed(() => {
-  const result = outputResult.value as any;
-  return result?.error && typeof result.error === 'object' ? result.error : undefined;
+// A step that reported its error left where it came from too; one that threw left the message alone. A step that ended
+// well may answer with an `error` of its own, which is its result
+const runtimeError = computed((): Partial<Pick<StepRuntimeError, 'message' | 'source' | 'phase'>> | undefined => {
+  const result = outputResult.value;
+  if (typeof result !== 'object' || result === null || !('error' in result) || !result.error) return undefined;
+  if (typeof result.error === 'object') return result.error;
+  return props.node?.status === 'failed' ? { message: String(result.error) } : undefined;
 });
 
 const hasInputParams = computed(() => Object.keys(inputParams.value).length > 0);
@@ -202,11 +201,11 @@ const hasContent = computed(() => {
 const duration = computed(() => {
   if (!props.node?.startedAt) return null;
   const start = props.node.startedAt;
-  
+
   // Use completedAt for completed nodes, otherwise use current time
   const end = props.node?.completedAt || Date.now();
   const ms = end - start;
-  
+
   if (ms < 1000) return `${ms}ms`;
   if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
   return `${Math.floor(ms / 60000)}m ${Math.floor((ms % 60000) / 1000)}s`;

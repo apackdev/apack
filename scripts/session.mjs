@@ -36,8 +36,12 @@ export function createSession(root, name, base = 'HEAD') {
 /** Pin the exact inputs and merge them in a detached candidate without changing any source branch. @param {string} root @param {string[]} refs */
 export function prepareIntegration(root, refs) {
   if (!refs.length) throw new Error('Name at least one committed branch to combine with this checkout’s HEAD.');
-  if (git(root, ['status', '--porcelain'])) throw new Error('Commit your changes before checking integration; only committed code is merged.');
-  const inputs = ['HEAD', ...refs].map(ref => ({ ref, commit: git(root, ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`]) }));
+  if (git(root, ['status', '--porcelain']))
+    throw new Error('Commit your changes before checking integration; only committed code is merged.');
+  const inputs = ['HEAD', ...refs].map((ref) => ({
+    ref,
+    commit: git(root, ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`]),
+  }));
   const dir = mkdtempSync(path.join(worktreesRoot(root), 'integration-'));
   git(root, ['worktree', 'add', '--detach', dir, inputs[0].commit]);
   console.log(`Integration checkout: ${dir}`);
@@ -97,7 +101,11 @@ async function npm(dir, args) {
   // and the wait. A class is a budget of CPU, which is what the install below is given
   const budget = chain ? CHAIN_WALL_MS + MACHINE_WAIT_MS : BUDGET_MS.suite.ms;
   const result = await boundedSpawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, budget, {
-    cwd: dir, stream: true, ...(chain ? { idleMs: false } : {}), shell: process.platform === 'win32', env: { ...process.env, NODE_ENV: 'development' },
+    cwd: dir,
+    stream: true,
+    ...(chain ? { idleMs: false } : {}),
+    shell: process.platform === 'win32',
+    env: { ...process.env, NODE_ENV: 'development' },
   });
   if (result.code !== 0) {
     const why = result.timedOut ? 'timed out' : `failed (exit ${result.code})`;
@@ -129,7 +137,9 @@ npm run session:check -- <branch> [branch...]
     const dir = createSession(root, args[0], args[1]);
     console.log(`Session checkout: ${dir}`);
     await setup(dir);
-    console.log(`Ready. Continue your editing session in ${dir}.\nRun npm run dev there; its app and driver default to this worktree's profile.`);
+    console.log(
+      `Ready. Continue your editing session in ${dir}.\nRun npm run dev there; its app and driver default to this worktree's profile.`,
+    );
   } else if (operation === 'check') {
     const candidate = prepareIntegration(root, args);
     await setup(candidate.dir);
@@ -143,10 +153,15 @@ npm run session:check -- <branch> [branch...]
       }
     }
     const evidence = settleCandidate(root, candidate);
-    console.log(`Combined validation passed: ${candidate.commit}\nChain evidence: ${evidence}\nThe candidate checkout was removed. Source branches are unchanged. Merge these exact inputs, or rerun if they advance.`);
+    console.log(
+      `Combined validation passed: ${candidate.commit}\nChain evidence: ${evidence}\nThe candidate checkout was removed. Source branches are unchanged. Merge these exact inputs, or rerun if they advance.`,
+    );
   } else throw new Error('Use session:new -- <name> [base-ref] or session:check -- <branch> [branch...].');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  main().catch(error => { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; });
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
 }

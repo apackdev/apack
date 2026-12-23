@@ -3,7 +3,11 @@ import { state, system, type Clock, type Read, type System } from '@apackdev/sta
 import { commitSystem, type CommitReport, type Event as CommitEvent } from '../../../../src/features/code/be/features/commit.ts';
 import type { NormalizeAsks } from '@apackdev/sdk/events';
 import type { CommitAsks } from '../../../../src/features/code/be/contract.ts';
-import { registerRepository, unregisterRepository, type AppGitRepository } from '../../../../src/features/code/be/services/app-git-repository.ts';
+import {
+  registerRepository,
+  unregisterRepository,
+  type AppGitRepository,
+} from '../../../../src/features/code/be/services/app-git-repository.ts';
 import type { RepositoryChange, RepositoryHandle } from '../../../../src/features/code/be/types.ts';
 
 type Asks = NormalizeAsks<CommitAsks>;
@@ -39,10 +43,7 @@ function startCommit(options: { baseDirectory: string | null; gitRepository?: Ap
   const reported = vi.fn<(event: CommitReport) => void>();
   const initialRepoHandle = handleFor(options.gitRepository);
 
-  const parent = state<
-    { starts: { commit: typeof commitSystem } },
-    CommitEvent | (CommitReport & { from?: string })
-  >()({
+  const parent = state<{ starts: { commit: typeof commitSystem } }, CommitEvent | (CommitReport & { from?: string })>()({
     starts: (s) => ({
       commit: s(commitSystem, {
         given: () => ({
@@ -358,8 +359,18 @@ it('resets statusRefresh on UPDATE_BASE_DIRECTORY and never refreshes repo B for
   let resolveCheckA!: (changed: typeof NOTHING) => void;
   const repoA = {
     whenFetchDue: () => {},
-    stageFiles: vi.fn(() => new Promise<void>((resolve) => { resolveStageA = resolve; })),
-    refreshSnapshot: vi.fn(() => new Promise<typeof NOTHING>((resolve) => { resolveCheckA = resolve; })),
+    stageFiles: vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveStageA = resolve;
+        }),
+    ),
+    refreshSnapshot: vi.fn(
+      () =>
+        new Promise<typeof NOTHING>((resolve) => {
+          resolveCheckA = resolve;
+        }),
+    ),
     fetchIfDue: async () => false,
     isAutoFetchSuspended: false,
   } as unknown as AppGitRepository;

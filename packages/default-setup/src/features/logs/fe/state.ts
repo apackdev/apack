@@ -48,10 +48,7 @@ const logsState = state<LogsShape, LogsEvents>()({
   calls: ({ single }) => ({
     getLogs: single('logs', 'GET_LOGS', {
       // A buffer that could not be read leaves what is shown as it is
-      done: (outcome) =>
-        outcome.ok
-          ? { data: { logs: outcome.value.logs, settings: outcome.value.settings } }
-          : undefined,
+      done: (outcome) => (outcome.ok ? { data: { logs: outcome.value.logs, settings: outcome.value.settings } } : undefined),
     }),
   }),
   on: {
@@ -67,9 +64,7 @@ const logsState = state<LogsShape, LogsEvents>()({
       return { data: { settings: event.settings } };
     },
     LOG_ADDED: (event, { data }) =>
-      data.logs.some(log => log.id === event.log.id)
-        ? undefined
-        : { data: { logs: [event.log, ...data.logs] } },
+      data.logs.some((log) => log.id === event.log.id) ? undefined : { data: { logs: [event.log, ...data.logs] } },
     LOGS_CLEARED: () => ({ data: { logs: [] } }),
     SET_FILTER_LEVEL: (event, { data }) => ({
       data: { filter: { ...data.filter, level: event.level } },

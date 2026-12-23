@@ -1,7 +1,14 @@
 import { isAskAnswer, newCall, type AskFailure, type Message, type UntypedAskOutcome } from '@apackdev/sdk/events';
 import { _settingsJsonProblems } from '@apackdev/sdk/framework';
 import type { SettingsPort } from '@apackdev/sdk/fe';
-import { settingsTargetPath, type SettingsSnapshot, type SettingsRecovery, type SettingsRecoveryRequest, type SettingsWriteCondition, type SettingsWriteResult } from '@apackdev/sdk/types';
+import {
+  settingsTargetPath,
+  type SettingsSnapshot,
+  type SettingsRecovery,
+  type SettingsRecoveryRequest,
+  type SettingsWriteCondition,
+  type SettingsWriteResult,
+} from '@apackdev/sdk/types';
 import type { SettingsChange } from '../features/settings/be/types.ts';
 import { getIn } from '../features/settings/document.ts';
 import { authorizeSettings } from '../features/settings/authorization.ts';
@@ -28,13 +35,19 @@ export function createWindowSettingsRuntime(io: WindowSettingsIO) {
   let readCall: string | undefined;
   let readTimer: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
-  const pending = new Map<string, { resolve: (result: SettingsWriteResult) => void; timer: ReturnType<typeof setTimeout>; owner?: object; repair: boolean }>();
+  const pending = new Map<
+    string,
+    { resolve: (result: SettingsWriteResult) => void; timer: ReturnType<typeof setTimeout>; owner?: object; repair: boolean }
+  >();
   const bindings = new Set<() => void>();
   const report = (error: unknown) => logger.error('Settings window failed', error instanceof Error ? error : new Error(String(error)));
   const tell = () => {
     for (const listener of listeners) {
-      try { listener(); }
-      catch (error) { report(error); }
+      try {
+        listener();
+      } catch (error) {
+        report(error);
+      }
     }
   };
   const timeout = io.timeoutMs ?? 30_000;
@@ -65,27 +78,30 @@ export function createWindowSettingsRuntime(io: WindowSettingsIO) {
   }
 
   function change(event: SettingsChange, transport = io.send, owner?: object): Promise<SettingsWriteResult> {
-    if (status !== 'ready' && !(status === 'recovery' && event.type === 'RECOVER_SETTINGS' && !owner)) return Promise.resolve(refused('Settings are not ready. Wait for the backend to reconnect.'));
+    if (status !== 'ready' && !(status === 'recovery' && event.type === 'RECOVER_SETTINGS' && !owner))
+      return Promise.resolve(refused('Settings are not ready. Wait for the backend to reconnect.'));
     let request: SettingsChange;
     try {
       if (_settingsJsonProblems(event).length) return Promise.resolve(refused('Settings changes must contain ordinary JSON data.'));
       request = structuredClone(event);
+    } catch {
+      return Promise.resolve(refused('Settings changes must contain serializable data.'));
     }
-    catch { return Promise.resolve(refused('Settings changes must contain serializable data.')); }
     const call = newCall();
-    return new Promise(resolve => {
+    return new Promise((resolve) => {
       const timer = setTimeout(() => settle(call, refused('The backend did not answer this settings change.')), timeout);
       pending.set(call, { resolve, timer, owner, repair: request.type === 'RECOVER_SETTINGS' });
-      Promise.resolve().then(() => pending.has(call)
-        ? send(request, call, transport) : undefined)
-        .catch(error => settle(call, refused(String(error))));
+      Promise.resolve()
+        .then(() => (pending.has(call) ? send(request, call, transport) : undefined))
+        .catch((error) => settle(call, refused(String(error))));
     });
   }
 
   function acceptSnapshot(value: unknown): boolean {
     let next: SettingsSnapshot;
-    try { next = readSnapshot(value, snapshot); }
-    catch (error) {
+    try {
+      next = readSnapshot(value, snapshot);
+    } catch (error) {
       report(error);
       if (!snapshot) end('disconnected', 'The backend returned an invalid settings snapshot.');
       return false;
@@ -113,8 +129,9 @@ export function createWindowSettingsRuntime(io: WindowSettingsIO) {
     if (status === 'disposed' || status === 'disconnected') return true;
     if (!snapshot && !recovery && (!readCall || answering !== readCall)) return true;
     let next: SettingsRecovery;
-    try { next = readSettingsRecovery(value); }
-    catch (error) {
+    try {
+      next = readSettingsRecovery(value);
+    } catch (error) {
       report(error);
       if (!snapshot && !recovery) end('disconnected', 'The backend returned invalid settings recovery data.');
       return true;
@@ -139,7 +156,8 @@ export function createWindowSettingsRuntime(io: WindowSettingsIO) {
   /** The problems a failed ask carries for the form to show: the store's own, else the failure's message */
   function refusalOf(failure: AskFailure | undefined): SettingsWriteResult {
     const { problems, message } = (failure ?? {}) as { problems?: unknown; message?: unknown };
-    if (Array.isArray(problems) && problems.length > 0 && problems.every(problem => typeof problem === 'string')) return { status: 'refused', problems: [...problems] };
+    if (Array.isArray(problems) && problems.length > 0 && problems.every((problem) => typeof problem === 'string'))
+      return { status: 'refused', problems: [...problems] };
     return typeof message === 'string' ? refused(message) : refused('The backend returned an invalid settings refusal.');
   }
 
@@ -151,7 +169,10 @@ export function createWindowSettingsRuntime(io: WindowSettingsIO) {
   function answered(call: string | undefined, outcome: UntypedAskOutcome): void {
     if (call === undefined) return;
     if (call === readCall) {
-      if (!outcome.ok) { end('disconnected', 'The backend refused the settings read.'); return; }
+      if (!outcome.ok) {
+        end('disconnected', 'The backend refused the settings read.');
+        return;
+      }
       const answer = (outcome.value ?? {}) as { snapshot?: unknown; recovery?: unknown };
       if ('recovery' in answer) takeRecovery(answer.recovery, call);
       else acceptSnapshot(answer.snapshot);
@@ -159,21 +180,33 @@ export function createWindowSettingsRuntime(io: WindowSettingsIO) {
     }
     const request = pending.get(call);
     if (!request) return;
-    if (!outcome.ok) { settle(call, refusalOf(outcome.failure)); return; }
+    if (!outcome.ok) {
+      settle(call, refusalOf(outcome.failure));
+      return;
+    }
     const answer = (outcome.value ?? {}) as { snapshot?: unknown; recovery?: unknown };
     // A repair is answered with the recovery as it now stands, which settles it
     if (request.repair) takeRecovery(answer.recovery, call);
-    else settle(call, acceptSnapshot(answer.snapshot) ? { status: 'saved' } : refused('The backend returned an invalid settings save snapshot.'));
+    else
+      settle(
+        call,
+        acceptSnapshot(answer.snapshot) ? { status: 'saved' } : refused('The backend returned an invalid settings save snapshot.'),
+      );
   }
 
   function createPort(write: (event: SettingsChange) => Promise<SettingsWriteResult>, caller?: string): SettingsPort {
     return {
-      get: <T,>(target: import('@apackdev/sdk/types').SettingsTarget) => {
+      get: <T>(target: import('@apackdev/sdk/types').SettingsTarget) => {
         if (snapshot && caller !== undefined) authorizeSettings(snapshot.catalog, target, caller);
         return structuredClone(getIn(snapshot?.values, settingsTargetPath(target))) as T | undefined;
       },
-      status: () => status === 'recovery' ? 'loading' : status,
-      subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+      status: () => (status === 'recovery' ? 'loading' : status),
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
       update(target, path, value, condition) {
         if (!snapshot) return Promise.resolve(refused('Settings have not loaded.'));
         const previous = getIn(snapshot.values, [...settingsTargetPath(target), ...path]);
@@ -183,7 +216,7 @@ export function createWindowSettingsRuntime(io: WindowSettingsIO) {
         };
         return write({ type: 'UPDATE_SETTINGS', target, path: [...path], value, condition: comparison });
       },
-      reset: target => write({ type: 'RESET_SETTINGS', target }),
+      reset: (target) => write({ type: 'RESET_SETTINGS', target }),
     };
   }
   const port = createPort(change);
@@ -196,8 +229,10 @@ export function createWindowSettingsRuntime(io: WindowSettingsIO) {
       const owner = {};
       let active = true;
       const subscriptions = new Map<() => void, () => void>();
-      const bound = createPort(event => active ? change(event, transport, owner)
-        : Promise.resolve(refused('This frontend settings binding was unloaded.')), caller);
+      const bound = createPort(
+        (event) => (active ? change(event, transport, owner) : Promise.resolve(refused('This frontend settings binding was unloaded.'))),
+        caller,
+      );
       const dispose = () => {
         if (!active) return;
         active = false;
@@ -206,8 +241,11 @@ export function createWindowSettingsRuntime(io: WindowSettingsIO) {
           if (request.owner === owner) settle(call, refused('This frontend settings binding was unloaded.'));
         }
         for (const [stop, listener] of subscriptions) {
-          try { listener(); }
-          catch (error) { report(error); }
+          try {
+            listener();
+          } catch (error) {
+            report(error);
+          }
           stop();
         }
       };
@@ -215,12 +253,14 @@ export function createWindowSettingsRuntime(io: WindowSettingsIO) {
       return {
         port: {
           ...bound,
-          get: <T,>(target: import('@apackdev/sdk/types').SettingsTarget) => active ? bound.get<T>(target) : undefined,
-          status: () => active ? bound.status() : 'disposed',
+          get: <T>(target: import('@apackdev/sdk/types').SettingsTarget) => (active ? bound.get<T>(target) : undefined),
+          status: () => (active ? bound.status() : 'disposed'),
           subscribe(listener) {
             if (!active) throw new Error('This frontend settings binding was unloaded.');
             const stop = port.subscribe(listener);
-            const unsubscribe = () => { if (subscriptions.delete(unsubscribe)) stop(); };
+            const unsubscribe = () => {
+              if (subscriptions.delete(unsubscribe)) stop();
+            };
             subscriptions.set(unsubscribe, listener);
             return unsubscribe;
           },
@@ -242,9 +282,11 @@ export function createWindowSettingsRuntime(io: WindowSettingsIO) {
         if (readCall === call) end('disconnected', 'The backend did not provide settings.');
       }, timeout);
       tell();
-      Promise.resolve().then(() => readCall === call ? send({ type: 'GET_SETTINGS' }, call) : undefined).catch(error => {
-        if (readCall === call) end('disconnected', String(error));
-      });
+      Promise.resolve()
+        .then(() => (readCall === call ? send({ type: 'GET_SETTINGS' }, call) : undefined))
+        .catch((error) => {
+          if (readCall === call) end('disconnected', String(error));
+        });
     },
     disconnected: () => end('disconnected', 'The backend disconnected before this settings change was answered.'),
     dispose(): void {
@@ -260,7 +302,10 @@ export function createWindowSettingsRuntime(io: WindowSettingsIO) {
       // other is an ask somebody else in the window made, and goes on to them
       if (isAskAnswer(event)) {
         if (message.answering === undefined || (message.answering !== readCall && !pending.has(message.answering))) return false;
-        answered(message.answering, event.type === 'ASK_ANSWERED' ? { ok: true, value: event.answer } : { ok: false, failure: event.failure as AskFailure });
+        answered(
+          message.answering,
+          event.type === 'ASK_ANSWERED' ? { ok: true, value: event.answer } : { ok: false, failure: event.failure as AskFailure },
+        );
         return true;
       }
       if (!['SETTINGS_LOADED', 'SETTINGS_UPDATED', 'SETTINGS_RESET'].includes(event.type)) return false;

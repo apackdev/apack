@@ -2,19 +2,10 @@
   <div class="max-w-3xl">
     <!-- Tags Management Section -->
     <CollapsibleSection label="Document Tags" :default-open="true" class="mb-8">
-      <p class="text-sm text-neutral-500 mb-4">
-        Manage the tags available for organizing documents
-      </p>
+      <p class="text-sm text-neutral-500 mb-4"> Manage the tags available for organizing documents </p>
       <div class="space-y-3">
-        <div
-          v-for="(tag, index) in tags"
-          :key="`tag-${index}`"
-          class="group flex items-center gap-3"
-        >
-          <ColorPicker
-            v-model="tag.color"
-            @change="saveTags"
-          />
+        <div v-for="(tag, index) in tags" :key="`tag-${index}`" class="group flex items-center gap-3">
+          <ColorPicker v-model="tag.color" @change="saveTags" />
 
           <!-- Tag Name -->
           <input
@@ -50,9 +41,7 @@
 
     <!-- Import Library Section -->
     <CollapsibleSection label="Import Library" :default-open="true" class="mb-8">
-      <p class="text-sm text-neutral-500 mb-4">
-        Import library items from an export folder
-      </p>
+      <p class="text-sm text-neutral-500 mb-4"> Import library items from an export folder </p>
 
       <div class="space-y-4">
         <button
@@ -84,9 +73,7 @@
           <div class="flex items-start gap-3">
             <XCircle class="w-5 h-5 text-red-500 mt-0.5" />
             <div class="flex-1">
-              <h4 class="text-sm font-medium text-red-400 mb-1">
-                Import failed
-              </h4>
+              <h4 class="text-sm font-medium text-red-400 mb-1"> Import failed </h4>
               <ul class="text-sm text-neutral-400 list-disc list-inside">
                 <li v-for="(error, idx) in applyErrors" :key="idx">{{ error }}</li>
               </ul>
@@ -99,9 +86,10 @@
     <!-- Export Library Section -->
     <CollapsibleSection label="Export Library" :default-open="false" class="mb-8">
       <p class="text-sm text-neutral-500 mb-4">
-        {{ exportFormat === 'markdown'
-          ? 'Export library as flat markdown files with a media/ folder'
-          : 'Export all library items to a JSON file (full-fidelity round-trip)'
+        {{
+          exportFormat === 'markdown'
+            ? 'Export library as flat markdown files with a media/ folder'
+            : 'Export all library items to a JSON file (full-fidelity round-trip)'
         }}
       </p>
 
@@ -112,9 +100,7 @@
             @click="exportFormat = 'markdown'"
             :class="[
               'px-3 py-1.5 text-sm rounded-md transition-all',
-              exportFormat === 'markdown'
-                ? 'bg-neutral-700 text-white font-medium'
-                : 'text-neutral-400 hover:text-neutral-300'
+              exportFormat === 'markdown' ? 'bg-neutral-700 text-white font-medium' : 'text-neutral-400 hover:text-neutral-300',
             ]"
           >
             Markdown
@@ -123,9 +109,7 @@
             @click="exportFormat = 'json'"
             :class="[
               'px-3 py-1.5 text-sm rounded-md transition-all',
-              exportFormat === 'json'
-                ? 'bg-neutral-700 text-white font-medium'
-                : 'text-neutral-400 hover:text-neutral-300'
+              exportFormat === 'json' ? 'bg-neutral-700 text-white font-medium' : 'text-neutral-400 hover:text-neutral-300',
             ]"
           >
             JSON
@@ -179,9 +163,7 @@
           <div class="flex items-start gap-3">
             <XCircle class="w-5 h-5 text-red-500 mt-0.5" />
             <div class="flex-1">
-              <h4 class="text-sm font-medium text-red-400 mb-1">
-                Export failed
-              </h4>
+              <h4 class="text-sm font-medium text-red-400 mb-1"> Export failed </h4>
               <ul class="text-sm text-neutral-400 list-disc list-inside">
                 <li v-for="(error, idx) in exportErrors" :key="idx">{{ error }}</li>
               </ul>
@@ -190,118 +172,117 @@
         </div>
       </div>
     </CollapsibleSection>
-
   </div>
 </template>
 
 <script setup lang="ts">
-import { Plus, X, Upload, Download, FolderOpen, CheckCircle, XCircle } from 'lucide-vue-next'
-import { useSettingsDraft } from '@apackdev/sdk/fe'
-import { useState } from '#generated/state-fe.ts'
-import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts'
+import { Plus, X, Upload, Download, FolderOpen, CheckCircle, XCircle } from 'lucide-vue-next';
+import { useSettingsDraft } from '@apackdev/sdk/fe';
+import { useState } from '#generated/state-fe.ts';
+import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
 
-import { computed, ref } from 'vue'
+import { computed, ref } from 'vue';
 
-import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection'
-import ColorPicker, { DEFAULT_COLORS } from '@apackdev/ui/design/ColorPicker'
-import { useDebounce } from '@apackdev/ui/composables/useDebounce'
+import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
+import ColorPicker, { DEFAULT_COLORS } from '@apackdev/ui/design/ColorPicker';
+import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 
 interface LibraryTagOption {
-  name: string
-  color?: string
+  name: string;
+  color?: string;
 }
 
 interface Props {
-  settings?: SettingsOf<'library'>
+  settings?: SettingsOf<'library'>;
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  settings: undefined
-})
+  settings: undefined,
+});
 
 const emit = defineEmits<{
-  'update-setting': [SettingUpdate<'library'>]
-}>()
+  'update-setting': [SettingUpdate<'library'>];
+}>();
 
-const tags = useSettingsDraft(() => props.settings?.tags ?? [])
+const tags = useSettingsDraft(() => props.settings?.tags ?? []);
 
 // Save function
 const saveTags = () => {
   emit('update-setting', {
     path: ['tags'],
-    value: tags.value
-  })
-}
+    value: tags.value,
+  });
+};
 
 // Use the debounce composable for text input
-const { debounced: debouncedSave } = useDebounce(() => {
-  saveTags()
-}, 500)
+const { debounced: debouncedSave } = useDebouncedSave(() => {
+  saveTags();
+}, 500);
 
 // Tag management
 const addTag = () => {
   const newTag: LibraryTagOption = {
     name: `New Tag ${Date.now()}`,
-    color: DEFAULT_COLORS[tags.value.length % DEFAULT_COLORS.length]
-  }
-  tags.value.push(newTag)
-  saveTags()
-}
+    color: DEFAULT_COLORS[tags.value.length % DEFAULT_COLORS.length],
+  };
+  tags.value.push(newTag);
+  saveTags();
+};
 
 const removeTag = (index: number) => {
   if (tags.value.length > 1) {
-    tags.value.splice(index, 1)
-    saveTags()
+    tags.value.splice(index, 1);
+    saveTags();
   }
-}
+};
 
 // The import and the export are the surface's machine's: it makes each, and holds how the last one ended. What an
 // earlier visit to this form left is not shown again
-const { state: surface, send } = useState('library')
-send({ type: 'FORGET_IMPORT' })
-send({ type: 'FORGET_EXPORT' })
+const { state: surface, send } = useState('library');
+send({ type: 'FORGET_IMPORT' });
+send({ type: 'FORGET_EXPORT' });
 
 // How the last import ended, shown until another is picked
-const imported = computed(() => surface.value.data.imported)
-const isImporting = computed(() => surface.value.pending.importLibrary)
-const importStatus = computed(() => (imported.value === undefined ? 'idle' : imported.value.ok ? 'success' : 'error'))
+const imported = computed(() => surface.value.data.imported);
+const isImporting = computed(() => surface.value.pending.importLibrary);
+const importStatus = computed(() => (imported.value === undefined ? 'idle' : imported.value.ok ? 'success' : 'error'));
 const applyErrors = computed(() => {
-  if (imported.value === undefined) return []
-  return imported.value.ok ? imported.value.value.errors ?? [] : imported.value.failure.message.split('\n')
-})
-const importedCount = computed(() => (imported.value?.ok ? imported.value.value.count : 0))
+  if (imported.value === undefined) return [];
+  return imported.value.ok ? (imported.value.value.errors ?? []) : imported.value.failure.message.split('\n');
+});
+const importedCount = computed(() => (imported.value?.ok ? imported.value.value.count : 0));
 
 // How the last export ended, shown until another is made
-const exportFormat = ref<'markdown' | 'json'>('markdown')
-const exportDirectory = ref<string>('')
-const exported = computed(() => surface.value.data.exported)
-const isExporting = computed(() => surface.value.pending.exportLibrary)
-const exportStatus = computed(() => (exported.value === undefined ? 'idle' : exported.value.ok ? 'success' : 'error'))
-const exportErrors = computed(() => (exported.value?.ok === false ? [exported.value.failure.message] : []))
-const exportedFilePath = computed(() => (exported.value?.ok ? exported.value.value.filePath : ''))
-const exportedItemCount = computed(() => (exported.value?.ok ? exported.value.value.itemCount : 0))
+const exportFormat = ref<'markdown' | 'json'>('markdown');
+const exportDirectory = ref<string>('');
+const exported = computed(() => surface.value.data.exported);
+const isExporting = computed(() => surface.value.pending.exportLibrary);
+const exportStatus = computed(() => (exported.value === undefined ? 'idle' : exported.value.ok ? 'success' : 'error'));
+const exportErrors = computed(() => (exported.value?.ok === false ? [exported.value.failure.message] : []));
+const exportedFilePath = computed(() => (exported.value?.ok ? exported.value.value.filePath : ''));
+const exportedItemCount = computed(() => (exported.value?.ok ? exported.value.value.itemCount : 0));
 
 // Import - directory picker, then the machine's ask
 const selectAndImportLibrary = async () => {
-  send({ type: 'FORGET_IMPORT' })
+  send({ type: 'FORGET_IMPORT' });
 
   const directory = await window.electronAPI?.fileUtils.selectPath({
-    type: 'directory'
-  })
+    type: 'directory',
+  });
 
-  if (!directory || Array.isArray(directory)) return
+  if (!directory || Array.isArray(directory)) return;
 
-  send({ type: 'IMPORT', directory })
-}
+  send({ type: 'IMPORT', directory });
+};
 
 // Export
 const selectExportDirectory = async () => {
-  const dir = await window.electronAPI?.fileUtils.selectPath({ type: 'directory' })
-  if (dir && typeof dir === 'string') exportDirectory.value = dir
-}
+  const dir = await window.electronAPI?.fileUtils.selectPath({ type: 'directory' });
+  if (dir && typeof dir === 'string') exportDirectory.value = dir;
+};
 
 const exportLibraryToFile = async () => {
-  if (!exportDirectory.value) return
-  send({ type: 'EXPORT', directory: exportDirectory.value, format: exportFormat.value })
-}
+  if (!exportDirectory.value) return;
+  send({ type: 'EXPORT', directory: exportDirectory.value, format: exportFormat.value });
+};
 </script>

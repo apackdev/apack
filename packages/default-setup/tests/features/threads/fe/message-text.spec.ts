@@ -45,7 +45,11 @@ describe('what a window shows while a reply is streaming', () => {
   it('is monotonic as a reply arrives, which is the property a reader actually feels', () => {
     const row = 'Hello';
     let shown = messageStreamText(row, undefined) ?? '';
-    for (const run of [{ at: 5, text: ',' }, { at: 5, text: ', wo' }, { at: 5, text: ', world' }]) {
+    for (const run of [
+      { at: 5, text: ',' },
+      { at: 5, text: ', wo' },
+      { at: 5, text: ', world' },
+    ]) {
       const next = messageStreamText(row, run) ?? '';
       expect(next.startsWith(shown), `${shown} -> ${next}`).toBe(true);
       shown = next;
@@ -123,10 +127,9 @@ describe('what a window shows while a block is growing', () => {
     expect(blockRunCaughtUp([thinking('Thinking on')], undefined)).toBe(false);
     expect(blockRunCaughtUp(undefined, { blockId: 'block-1', at: 0, text: 'x' })).toBe(false);
     // And it asks the row the run names: a caught-up namesake must not drop another block's run
-    expect(blockRunCaughtUp(
-      [thinking('Thinking on', 'block-1'), thinking('Think', 'block-2')],
-      { blockId: 'block-2', at: 5, text: 'ing on' },
-    )).toBe(false);
+    expect(
+      blockRunCaughtUp([thinking('Thinking on', 'block-1'), thinking('Think', 'block-2')], { blockId: 'block-2', at: 5, text: 'ing on' }),
+    ).toBe(false);
   });
 });
 
@@ -135,8 +138,7 @@ describe('what a run becomes when its stream ends', () => {
     // The writer writes the row and then sends what it had not fed yet. The row travels by the message's
     // view and this by the bus, so a window that dropped the run rendered the row as it last knew it —
     // without this tail — until the view caught up
-    expect(finishedRun({ at: 0, text: 'Hello' }, { at: 5, text: ', world' }))
-      .toEqual({ at: 0, text: 'Hello, world' });
+    expect(finishedRun({ at: 0, text: 'Hello' }, { at: 5, text: ', world' })).toEqual({ at: 0, text: 'Hello, world' });
   });
 
   it('drops the run when the last event carries nothing', () => {

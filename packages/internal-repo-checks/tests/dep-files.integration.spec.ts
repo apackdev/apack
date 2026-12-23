@@ -25,7 +25,9 @@ import { population } from '@apackdev/sdk/testing';
  * defect nobody's change caused. Inside a chain run it refuses instead, since that is the run which both
  * produces the evidence and is the gate — `_support/evidence.ts` has the whole of that split.
  */
-const tsVersion = (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'node_modules/typescript/package.json'), 'utf-8')) as { version: string }).version;
+const tsVersion = (
+  JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'node_modules/typescript/package.json'), 'utf-8')) as { version: string }
+).version;
 
 /**
  * What one step declares, as a question about a file — and the one place case is folded.
@@ -48,9 +50,9 @@ const tsVersion = (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'node_modules
 const onDisk = (file: string): boolean => fs.existsSync(path.join(REPO_ROOT, file));
 
 const coverageOf = (step: { inputs: readonly string[]; excludes?: readonly string[] } | undefined) => {
-  const declared = new Set((step?.inputs ?? [])
-    .flatMap((input) => inputFiles(path.join(REPO_ROOT, input)))
-    .map((file) => file.toLowerCase()));
+  const declared = new Set(
+    (step?.inputs ?? []).flatMap((input) => inputFiles(path.join(REPO_ROOT, input))).map((file) => file.toLowerCase()),
+  );
   const skips = (step?.excludes ?? []).map((skip) => skip.toLowerCase());
   return (file: string): boolean => {
     const folded = file.toLowerCase();
@@ -60,9 +62,8 @@ const coverageOf = (step: { inputs: readonly string[]; excludes?: readonly strin
 
 /** Where the renderer's leg leaves its build infos, and which of them are there */
 const RENDERER_TMP = path.join(REPO_ROOT, 'packages/renderer/node_modules/.tmp');
-const rendererBuildInfos = (): string[] => (fs.existsSync(RENDERER_TMP)
-  ? fs.readdirSync(RENDERER_TMP).filter((file) => file.endsWith('.tsbuildinfo'))
-  : []);
+const rendererBuildInfos = (): string[] =>
+  fs.existsSync(RENDERER_TMP) ? fs.readdirSync(RENDERER_TMP).filter((file) => file.endsWith('.tsbuildinfo')) : [];
 
 /**
  * The three observations this file reads, each named with the run that writes it.
@@ -103,24 +104,30 @@ describe('the compiler says what it read', () => {
    */
   it('says which legs it can speak for, so the gate is not wider than its evidence', (ctx) => {
     DEP_FILES.orSkip(ctx);
-    const owners = new Set(depFileNames()
-      .map((file) => PACKAGE_DIRS.find((dir) => file === dir)
-        ?? PACKAGE_DIRS.filter((dir) => file.startsWith(`${dir}-`)).sort((a, b) => b.length - a.length)[0])
-      .filter((dir): dir is string => dir !== undefined));
+    const owners = new Set(
+      depFileNames()
+        .map(
+          (file) =>
+            PACKAGE_DIRS.find((dir) => file === dir)
+            ?? PACKAGE_DIRS.filter((dir) => file.startsWith(`${dir}-`)).sort((a, b) => b.length - a.length)[0],
+        )
+        .filter((dir): dir is string => dir !== undefined),
+    );
     const legs = TYPECHECK_LEGS.filter((leg) => leg.name !== 'packages:ensure');
     const uncovered = legs
-      .filter((leg) => { const scope = scopeOf(leg); return scope !== 'repo' && !scope.some((dir) => owners.has(dir)); })
+      .filter((leg) => {
+        const scope = scopeOf(leg);
+        return scope !== 'repo' && !scope.some((dir) => owners.has(dir));
+      })
       .map((leg) => leg.name)
       .sort();
-    expect(uncovered, 'the legs no dep file speaks for — change this list only with the reason why')
-      .toEqual(['typecheck:renderer']);
+    expect(uncovered, 'the legs no dep file speaks for — change this list only with the reason why').toEqual(['typecheck:renderer']);
   });
 
   it('reads dep files with reads in them, or says which run would have left them', (ctx) => {
     DEP_FILES.orSkip(ctx);
     const found = depFileNames();
-    expect(found.flatMap((name) => readsOf(name) ?? []).length, 'every dep file is empty of repo files')
-      .toBeGreaterThan(100);
+    expect(found.flatMap((name) => readsOf(name) ?? []).length, 'every dep file is empty of repo files').toBeGreaterThan(100);
   });
 
   /**
@@ -138,8 +145,10 @@ describe('the compiler says what it read', () => {
     const declared = CHAIN_STEPS.flatMap((step) => step.inputs).flatMap((input) => inputFiles(path.join(REPO_ROOT, input)));
     const byFolded = new Map<string, Set<string>>();
     for (const file of declared) byFolded.set(file.toLowerCase(), (byFolded.get(file.toLowerCase()) ?? new Set()).add(file));
-    expect([...byFolded.values()].filter((group) => group.size > 1).map((group) => [...group]),
-      'these collide when case is folded').toEqual([]);
+    expect(
+      [...byFolded.values()].filter((group) => group.size > 1).map((group) => [...group]),
+      'these collide when case is folded',
+    ).toEqual([]);
   });
 
   /**
@@ -165,13 +174,19 @@ describe('the compiler says what it read', () => {
     DEP_FILES.orSkip(ctx);
     const placed = depFileNames().map((depFile) => ({ depFile, source: sourceOf(depFile) }));
     expect(placed.length, 'no dep files, so this would pass over nothing').toBeGreaterThan(10);
-    expect(placed.filter(({ source }) => source === undefined).map(({ depFile }) => depFile),
+    expect(
+      placed.filter(({ source }) => source === undefined).map(({ depFile }) => depFile),
       'no tsconfig under a workspace or at the repo level declares these names, so their reads answer for '
-      + 'nobody. `npm run typecheck` prunes a dep file whose tsconfig has gone, so one that survives it was '
-      + 'written by something other than a declared leg').toEqual([]);
+        + 'nobody. `npm run typecheck` prunes a dep file whose tsconfig has gone, so one that survives it was '
+        + 'written by something other than a declared leg',
+    ).toEqual([]);
     // The ones with no workspace are exactly the repo-level configs, which is what licenses the fallback
-    expect(placed.filter(({ source }) => source?.workspace === undefined).map(({ source }) => source?.config).sort())
-      .toEqual([path.join('scripts', 'tsconfig.json'), path.join('tests', 'tsconfig.json')]);
+    expect(
+      placed
+        .filter(({ source }) => source?.workspace === undefined)
+        .map(({ source }) => source?.config)
+        .sort(),
+    ).toEqual([path.join('scripts', 'tsconfig.json'), path.join('tests', 'tsconfig.json')]);
   });
 
   /**
@@ -194,8 +209,7 @@ describe('the compiler says what it read', () => {
       fs.writeFileSync(path.join(cache, 'not-a-dep-file.json'), '{}');
 
       expect(pruneOrphanDepFiles(cache, (name) => name === 'owned')).toEqual(['another-orphan', 'orphan']);
-      expect(fs.readdirSync(cache).sort(), 'it takes the orphans and nothing else')
-        .toEqual(['not-a-dep-file.json', 'owned.tsbuildinfo']);
+      expect(fs.readdirSync(cache).sort(), 'it takes the orphans and nothing else').toEqual(['not-a-dep-file.json', 'owned.tsbuildinfo']);
     } finally {
       // In a `finally` because a failing assertion throws, and this file's subject is cache litter
       fs.rmSync(cache, { recursive: true, force: true });
@@ -208,22 +222,22 @@ describe('the compiler says what it read', () => {
 
   /**
    * The legs that *own* this dep file, and the repo-wide ones only when none does.
-     *
-     * **A repo-wide leg is not an answer about the leg that compiles the file.** `lint:check` declares the
-     * whole tree, so with it in the covering set every read of anything was vouched for by something — which
-     * is how `typecheck:main` and `typecheck:preload` came to compile `types/*.d.ts` without declaring them,
-     * cached through an edit to a file they were reading, with this check green. The fallback is for a dep
-     * file no package owns (`scripts`, `tests`), where a repo-scoped leg genuinely is the compiler.
-     *
-     * **Ownership comes from the script, not from `scopeOf`, and that is the whole point.** A leg's `scope`
-     * is its cache key, which wants to be *wide* — every file it reads — while ownership wants to be
-     * *narrow*: only what it compiles. Reading one field for both meant widening a key made a leg vouch for
-     * reads it never compiles, so the honest declaration could not be made. It cost two answers before it
-     * was split: `packages:ensure` owned six dep files it only builds, and `internal-repo-checks` and
-     * `internal-publish-checks` owned none at all, because the leg that compiles them declares `scope: 'repo'` for
-     * its key and so was not in the owning set — they were being vouched for by `lint:check`, the very
-     * hole this case was tightened to close.
-     */
+   *
+   * **A repo-wide leg is not an answer about the leg that compiles the file.** `lint:check` declares the
+   * whole tree, so with it in the covering set every read of anything was vouched for by something — which
+   * is how `typecheck:main` and `typecheck:preload` came to compile `types/*.d.ts` without declaring them,
+   * cached through an edit to a file they were reading, with this check green. The fallback is for a dep
+   * file no package owns (`scripts`, `tests`), where a repo-scoped leg genuinely is the compiler.
+   *
+   * **Ownership comes from the script, not from `scopeOf`, and that is the whole point.** A leg's `scope`
+   * is its cache key, which wants to be *wide* — every file it reads — while ownership wants to be
+   * *narrow*: only what it compiles. Reading one field for both meant widening a key made a leg vouch for
+   * reads it never compiles, so the honest declaration could not be made. It cost two answers before it
+   * was split: `packages:ensure` owned six dep files it only builds, and `internal-repo-checks` and
+   * `internal-publish-checks` owned none at all, because the leg that compiles them declares `scope: 'repo'` for
+   * its key and so was not in the owning set — they were being vouched for by `lint:check`, the very
+   * hole this case was tightened to close.
+   */
   const covering = (depFile: string) => {
     const dir = sourceOf(depFile)?.workspace;
     const owning = dir === undefined ? [] : TYPECHECK_LEGS.filter((leg) => namedByScript(leg.name).dirs.includes(dir));
@@ -238,10 +252,9 @@ describe('the compiler says what it read', () => {
    * Read ownership off the key and it vouches for five dep files whose reads it never made; read it off the
    * script and it vouches for nothing. Switch `covering` back to `scopeOf` and this is what says so.
    */
-  it('asks the script which leg compiles a dep file, not the leg\'s cache key', () => {
+  it("asks the script which leg compiles a dep file, not the leg's cache key", () => {
     const ensure = TYPECHECK_LEGS.find((leg) => leg.name === ENSURE)!;
-    expect(scopeOf(ensure), 'its key names the packages it builds, which is what makes this a difference')
-      .toContain('apack-sdk');
+    expect(scopeOf(ensure), 'its key names the packages it builds, which is what makes this a difference').toContain('apack-sdk');
     expect(namedByScript(ENSURE).dirs, 'and its script names none of them, because it compiles none').toEqual([]);
     expect(covering('apack-sdk').map((leg) => leg.name)).not.toContain(ENSURE);
   });
@@ -262,8 +275,7 @@ describe('the compiler says what it read', () => {
         .slice(0, 5)
         .map((file) => `${depFile} read ${file}, which no leg covering it declares`);
     });
-    expect([...new Set(missing)], 'the compiler read these and nothing re-runs the leg when they change')
-      .toEqual([]);
+    expect([...new Set(missing)], 'the compiler read these and nothing re-runs the leg when they change').toEqual([]);
   });
 });
 
@@ -322,15 +334,17 @@ describe('a dep file is checked against itself before it is believed', () => {
   it('refuses one written by another compiler, naming the version', (ctx) => {
     DEP_FILES.orSkip(ctx);
     const [name] = depFileNames();
-    expect(untrustworthy(name!, { version: '0.0.0-not-installed' }))
-      .toMatch(/written by TypeScript .*, and 0\.0\.0-not-installed is installed/);
+    expect(untrustworthy(name!, { version: '0.0.0-not-installed' })).toMatch(
+      /written by TypeScript .*, and 0\.0\.0-not-installed is installed/,
+    );
   });
 
   it('refuses one recorded under different options, naming which moved', (ctx) => {
     DEP_FILES.orSkip(ctx);
     const [name] = depFileNames();
-    expect(untrustworthy(name!, { version: tsVersion, options: { strict: 'not-what-it-ran-with' } }))
-      .toMatch(/different options \(strict\)/);
+    expect(untrustworthy(name!, { version: tsVersion, options: { strict: 'not-what-it-ran-with' } })).toMatch(
+      /different options \(strict\)/,
+    );
   });
 
   // The cold-tree case, which is the one that must not read as "it read nothing"
@@ -374,8 +388,7 @@ describe('a dep file is checked against itself before it is believed', () => {
  */
 describe('apack pack build says what it read', () => {
   /** The step that builds a pack: the one that declares that pack's `dist` among its outputs */
-  const building = (packDir: string) =>
-    CHAIN_STEPS.find((step) => (step.outputs ?? []).includes(`${packDir}/dist`));
+  const building = (packDir: string) => CHAIN_STEPS.find((step) => (step.outputs ?? []).includes(`${packDir}/dist`));
 
   /**
    * The comparison, as a function of what was read and what is declared, so the case below can hand it a
@@ -395,7 +408,10 @@ describe('apack pack build says what it read', () => {
     exists: (file: string) => boolean = onDisk,
   ): string[] => {
     const declares = coverageOf(step);
-    return files.filter((file) => exists(file)).filter((file) => !declares(file)).sort();
+    return files
+      .filter((file) => exists(file))
+      .filter((file) => !declares(file))
+      .sort();
   };
 
   /**
@@ -407,22 +423,28 @@ describe('apack pack build says what it read', () => {
   const inDependency = (file: string): boolean => file.split(/[\\/]/).includes('node_modules');
 
   /** Every read of every built pack, repo-relative: a pack records its own paths, and `..` leaves the pack */
-  const readsByPack = (): { packDir: string; files: string[] }[] => buildReads.packsWithReads().flatMap((packDir) => {
-    const record = buildReads.readsOf(packDir);
-    return record === undefined ? [] : [{
-      packDir,
-      files: buildReads.filesRead(record).map((file) => path.normalize(path.join(packDir, file)))
-        .filter((file) => !inDependency(file)),
-    }];
-  });
+  const readsByPack = (): { packDir: string; files: string[] }[] =>
+    buildReads.packsWithReads().flatMap((packDir) => {
+      const record = buildReads.readsOf(packDir);
+      return record === undefined
+        ? []
+        : [
+            {
+              packDir,
+              files: buildReads
+                .filesRead(record)
+                .map((file) => path.normalize(path.join(packDir, file)))
+                .filter((file) => !inDependency(file)),
+            },
+          ];
+    });
 
   it('reads a build record with reads in it, or says which run would have left one', (ctx) => {
     BUILD_RECORDS.orSkip(ctx);
     for (const packDir of population('built packs', buildReads.packsWithReads())) {
       expect(buildReads.readsOf(packDir), `${buildReads.untrustworthy(packDir)}`).toBeDefined();
     }
-    expect(readsByPack().flatMap(({ files }) => files).length, 'every record is empty of files')
-      .toBeGreaterThan(100);
+    expect(readsByPack().flatMap(({ files }) => files).length, 'every record is empty of files').toBeGreaterThan(100);
   });
 
   /**
@@ -439,10 +461,19 @@ describe('apack pack build says what it read', () => {
     BUILD_RECORDS.orSkip(ctx);
     const built = buildReads.packsWithReads();
     const phases = new Set(built.flatMap((packDir) => Object.keys(buildReads.readsOf(packDir)?.phases ?? {})));
-    expect([...phases].sort(), 'a phase gone from here is a bundler that stopped reporting; a new one is a '
-      + 'bundle that started').toEqual([
-      'contentCompilers', 'contentRuntime', 'dslDefs', 'fe', 'flowHelperTypes',
-      'flowHelpersModule', 'runtime', 'stepBuild', 'types',
+    expect(
+      [...phases].sort(),
+      'a phase gone from here is a bundler that stopped reporting; a new one is a ' + 'bundle that started',
+    ).toEqual([
+      'contentCompilers',
+      'contentRuntime',
+      'dslDefs',
+      'fe',
+      'flowHelperTypes',
+      'flowHelpersModule',
+      'runtime',
+      'stepBuild',
+      'types',
     ]);
   });
 
@@ -456,7 +487,9 @@ describe('apack pack build says what it read', () => {
     const missing = readsByPack().flatMap(({ packDir, files }) => {
       const step = building(packDir);
       if (step === undefined) return [`${packDir} was built and no step declares its dist, so nothing re-runs on what it read`];
-      return undeclared(files, step).slice(0, 5).map((file) => `${step.name} built ${packDir}, which read ${file}, and the step does not declare it`);
+      return undeclared(files, step)
+        .slice(0, 5)
+        .map((file) => `${step.name} built ${packDir}, which read ${file}, and the step does not declare it`);
     });
     expect(missing, 'the build read these and nothing re-runs the step when they change').toEqual([]);
   });
@@ -499,10 +532,14 @@ describe('apack pack build says what it read', () => {
     expect(mixed, 'no recorded read has mixed case, so this case has nothing to be about').toBeDefined();
     // A filesystem that answers for the real case and nothing else, which is every filesystem but this one's
     const caseSensitive = (file: string) => file === mixed!.file;
-    expect(undeclared([mixed!.file], { inputs: [] }, caseSensitive), 'a read it cannot find is a read it stops checking')
-      .toEqual([mixed!.file]);
+    expect(undeclared([mixed!.file], { inputs: [] }, caseSensitive), 'a read it cannot find is a read it stops checking').toEqual([
+      mixed!.file,
+    ]);
     // And the fold is still what the comparison uses, so a step declaring that file covers it whatever its case
-    expect(undeclared([mixed!.file], mixed!.step, () => true), 'the comparison stopped folding case').toEqual([]);
+    expect(
+      undeclared([mixed!.file], mixed!.step, () => true),
+      'the comparison stopped folding case',
+    ).toEqual([]);
   });
 
   it('reports a read the step does not declare', () => {
@@ -535,8 +572,9 @@ describe('a build record is checked against itself before it is believed', () =>
     BUILD_RECORDS.orSkip(ctx);
     const packDir = built();
     expect(buildReads.readsOf(packDir), 'the fixture is unreadable, so this case proves nothing').toBeDefined();
-    expect(buildReads.untrustworthy(packDir, () => '0.0.0-not-installed'))
-      .toMatch(/bundled by \w+ [\d.]+, and 0\.0\.0-not-installed is installed/);
+    expect(buildReads.untrustworthy(packDir, () => '0.0.0-not-installed')).toMatch(
+      /bundled by \w+ [\d.]+, and 0\.0\.0-not-installed is installed/,
+    );
   });
 
   it('refuses one whose bundler is not installed at all', (ctx) => {
@@ -588,18 +626,28 @@ describe('a build record is checked against itself before it is believed', () =>
  */
 describe('what has looked at a step at all', () => {
   const observation = (): { byDepFile: string[]; byGraph: string[]; byNothing: string[] } => {
-    const owners = new Set(depFileNames()
-      .filter((file) => readsOf(file) !== undefined)
-      .map((file) => PACKAGE_DIRS.find((dir) => file === dir)
-        ?? PACKAGE_DIRS.filter((dir) => file.startsWith(`${dir}-`)).sort((a, b) => b.length - a.length)[0])
-      .filter((dir): dir is string => dir !== undefined));
-    const byDepFile = new Set(TYPECHECK_LEGS
-      .filter((leg) => { const scope = scopeOf(leg); return scope === 'repo' || scope.some((dir) => owners.has(dir)); })
-      .map((leg) => leg.name));
+    const owners = new Set(
+      depFileNames()
+        .filter((file) => readsOf(file) !== undefined)
+        .map(
+          (file) =>
+            PACKAGE_DIRS.find((dir) => file === dir)
+            ?? PACKAGE_DIRS.filter((dir) => file.startsWith(`${dir}-`)).sort((a, b) => b.length - a.length)[0],
+        )
+        .filter((dir): dir is string => dir !== undefined),
+    );
+    const byDepFile = new Set(
+      TYPECHECK_LEGS.filter((leg) => {
+        const scope = scopeOf(leg);
+        return scope === 'repo' || scope.some((dir) => owners.has(dir));
+      }).map((leg) => leg.name),
+    );
     // A pool's specs are walked by `suite-reads`, which is the other kind of evidence
     const byGraph = new Set([...new Set(UNIT_SUITES.map(unitStepName)), poolStepName('integration'), poolStepName('native')]);
     const named = (take: (name: string) => boolean): string[] =>
-      CHAIN_STEPS.filter((step) => take(step.name)).map((step) => step.name).sort();
+      CHAIN_STEPS.filter((step) => take(step.name))
+        .map((step) => step.name)
+        .sort();
     return {
       byDepFile: named((name) => byDepFile.has(name)),
       byGraph: named((name) => byGraph.has(name)),
@@ -612,8 +660,7 @@ describe('what has looked at a step at all', () => {
     const { byDepFile, byGraph, byNothing } = observation();
     expect(byDepFile.length, 'no step is covered by a dep file').toBeGreaterThan(10);
     expect(byGraph.length, 'no step is covered by the module graph').toBeGreaterThan(2);
-    expect(byDepFile.length + byGraph.length + byNothing.length, 'the three answers do not partition the table')
-      .toBe(CHAIN_STEPS.length);
+    expect(byDepFile.length + byGraph.length + byNothing.length, 'the three answers do not partition the table').toBe(CHAIN_STEPS.length);
   });
 
   /**
@@ -654,9 +701,11 @@ describe('what has looked at a step at all', () => {
    */
   it('names the steps nothing verifies per-step', (ctx) => {
     DEP_FILES.orSkip(ctx);
-    expect(observation().byNothing,
+    expect(
+      observation().byNothing,
       'a step here is one whose declared inputs nothing checks against what it touched. Add to this list '
-      + 'only a step no tool can report on, and take one out when something can').toEqual([
+        + 'only a step no tool can report on, and take one out when something can',
+    ).toEqual([
       // API Extractor reads a package's declarations through its own compiler and emits no manifest of what
       // it touched, so there is nothing to ask. What stands in its place is that its inputs are derived
       // (`PACKAGE_BUILD_OUTPUTS`) rather than hand-listed, plus the two trees it compares being declared
@@ -701,9 +750,10 @@ describe('a bundle reads nothing its build unit leaves undeclared', () => {
 
   it('finds the records to read, or says plainly that there is no evidence here', () => {
     for (const workspace of BUNDLED) {
-      expect(bundleReadsOf(workspace),
-        `no record for ${workspace}: run npm run packages:build once, then this can check what its bundle read`)
-        .toBeDefined();
+      expect(
+        bundleReadsOf(workspace),
+        `no record for ${workspace}: run npm run packages:build once, then this can check what its bundle read`,
+      ).toBeDefined();
     }
   });
 
@@ -721,14 +771,21 @@ describe('a bundle reads nothing its build unit leaves undeclared', () => {
       excludes: (unit.excludes ?? []).map((excluded) => path.relative(REPO_ROOT, excluded)),
     });
     // A read that is no longer on disk says nothing about a declaration: the record is of the last build
-    return read.filter(onDisk).filter((file) => !declares(file)).sort();
+    return read
+      .filter(onDisk)
+      .filter((file) => !declares(file))
+      .sort();
   };
 
   it.each(BUNDLED)('%s', (workspace) => {
     const read = bundleReadsOf(workspace) ?? [];
     expect(read.length, 'an empty record is not a passing one').toBeGreaterThan(50);
-    expect(notCoveredBy(BUILD_UNITS[workspace]!, read).slice(0, 5).map((file) => `${workspace}'s bundle read ${file}, undeclared`),
-      "editing one of these leaves the bundle stale while its unit's stamp reads fresh").toEqual([]);
+    expect(
+      notCoveredBy(BUILD_UNITS[workspace]!, read)
+        .slice(0, 5)
+        .map((file) => `${workspace}'s bundle read ${file}, undeclared`),
+      "editing one of these leaves the bundle stale while its unit's stamp reads fresh",
+    ).toEqual([]);
   });
 
   /**

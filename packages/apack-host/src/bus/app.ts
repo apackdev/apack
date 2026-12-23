@@ -54,4 +54,3 @@ export function createAppBus(registry: PackRegistry, { claims, clock }: AppBusOp
     },
   });
 }
-

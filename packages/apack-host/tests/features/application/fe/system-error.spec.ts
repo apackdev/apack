@@ -20,8 +20,7 @@ beforeEach(() => {
 });
 afterEach(() => app.stop());
 
-const systemError = (severity: 'diagnostic' | 'error' | 'fatal') =>
-  app.send({ type: 'SYSTEM_ERROR', message: `a ${severity}`, severity });
+const systemError = (severity: 'diagnostic' | 'error' | 'fatal') => app.send({ type: 'SYSTEM_ERROR', message: `a ${severity}`, severity });
 
 describe('SYSTEM_ERROR', () => {
   it('raises a toast for an ordinary error', () => {

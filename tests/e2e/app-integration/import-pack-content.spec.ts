@@ -46,7 +46,15 @@ async function compileContent(work: string): Promise<string> {
   const entry = (key: string, source: string) => ({ ...(sources[key] as object), path: path.relative(PACK_DIR, source) });
   // Documents are written by an applier the pack registers for a key it declares, and commands is
   // default-setup's one document key
-  const pack = { ...manifest, steps: undefined, content: { ...manifest.content, datasets: undefined, sources: { notes: entry('notes', path.join(work, 'notes')), commands: entry('commands', path.join(work, 'commands')) } } } as PackManifest;
+  const pack = {
+    ...manifest,
+    steps: undefined,
+    content: {
+      ...manifest.content,
+      datasets: undefined,
+      sources: { notes: entry('notes', path.join(work, 'notes')), commands: entry('commands', path.join(work, 'commands')) },
+    },
+  } as PackManifest;
   const outputDir = path.join(work, 'compiled');
   const { tsImport } = await import('tsx/esm/api');
   await compilePack({
@@ -61,7 +69,8 @@ async function compileContent(work: string): Promise<string> {
 /** Every file under a directory */
 function filesUnder(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir, { withFileTypes: true, recursive: true })
+  return fs
+    .readdirSync(dir, { withFileTypes: true, recursive: true })
     .filter((entry) => entry.isFile())
     .map((entry) => path.join(entry.parentPath, entry.name));
 }
@@ -72,14 +81,19 @@ test('previews a compiled content directory by its content.json and imports the 
     const directory = await compileContent(work);
     await app.navigate('host/settings');
 
-    const send = (event: Record<string, unknown>) => appPage.evaluate((e) => {
-      (window as any).applicationState.sendToSurface('host/settings', e);
-    }, event);
-    const importState = () => appPage.evaluate(() => (window as any).applicationState.readSurface('host/settings').data.packContentImport) as Promise<PackContentImport>;
-    const waitForStatus = (status: string) => appPage.waitForFunction(
-      (s) => ['error', s].includes((window as any).applicationState.readSurface('host/settings').data.packContentImport.status),
-      status,
-    );
+    const send = (event: Record<string, unknown>) =>
+      appPage.evaluate((e) => {
+        (window as any).applicationState.sendToSurface('host/settings', e);
+      }, event);
+    const importState = () =>
+      appPage.evaluate(
+        () => (window as any).applicationState.readSurface('host/settings').data.packContentImport,
+      ) as Promise<PackContentImport>;
+    const waitForStatus = (status: string) =>
+      appPage.waitForFunction(
+        (s) => ['error', s].includes((window as any).applicationState.readSurface('host/settings').data.packContentImport.status),
+        status,
+      );
 
     await send({ type: 'PACK_CONTENT.PREVIEW', directory });
     await waitForStatus('selecting');
@@ -105,12 +119,16 @@ test('previews a compiled content directory by its content.json and imports the 
     const copies = filesUnder(userData).filter((file) => path.basename(file) === PIC);
     expect(copies).toHaveLength(1);
     const documentId = path.basename(path.dirname(copies[0]));
-    const loaded = await appPage.evaluate((src) => new Promise<{ width: number } | { error: true }>((resolve) => {
-      const img = new Image();
-      img.onload = () => resolve({ width: img.naturalWidth });
-      img.onerror = () => resolve({ error: true });
-      img.src = src;
-    }), `media://${documentId}/${PIC}`);
+    const loaded = await appPage.evaluate(
+      (src) =>
+        new Promise<{ width: number } | { error: true }>((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve({ width: img.naturalWidth });
+          img.onerror = () => resolve({ error: true });
+          img.src = src;
+        }),
+      `media://${documentId}/${PIC}`,
+    );
     expect(loaded).toEqual({ width: 1 });
 
     // The same items again, keeping what exists: every imported row is found

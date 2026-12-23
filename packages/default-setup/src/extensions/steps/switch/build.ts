@@ -1,4 +1,11 @@
-import type { StepCompileResult, StepValidationError, StepValidationContext, StepCompileContext, StepDecompileContext, StepBranch } from '@apackdev/sdk/steps';
+import type {
+  StepCompileResult,
+  StepValidationError,
+  StepValidationContext,
+  StepCompileContext,
+  StepDecompileContext,
+  StepBranch,
+} from '@apackdev/sdk/steps';
 import { BinaryOperator, BinaryOperator as Op } from '@apackdev/sdk/utils';
 import { EARS } from '@apackdev/sdk';
 
@@ -36,7 +43,22 @@ function parseExpressionToPredicate(expr: string): { key: string; operator: Bina
     'is_null': Op.IS_NULL,
   };
 
-  const operatorPatterns = ['===', '!==', '>=', '<=', '!=', '==', '>', '<', 'contains', 'starts_with', 'ends_with', 'matches', 'is_empty', 'is_null'];
+  const operatorPatterns = [
+    '===',
+    '!==',
+    '>=',
+    '<=',
+    '!=',
+    '==',
+    '>',
+    '<',
+    'contains',
+    'starts_with',
+    'ends_with',
+    'matches',
+    'is_empty',
+    'is_null',
+  ];
 
   for (const op of operatorPatterns) {
     const regex = new RegExp(`^(.+?)\\s*${op.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(.*)$`, 'i');
@@ -117,10 +139,18 @@ export function getLabel(step: Record<string, unknown>, index: number): string {
 }
 
 const operatorToDsl: Record<string, string> = {
-  equals: '==', not_equals: '!=', greater_than: '>', less_than: '<',
-  greater_than_or_equals: '>=', less_than_or_equals: '<=',
-  contains: 'contains', starts_with: 'starts_with', ends_with: 'ends_with',
-  matches: 'matches', is_empty: 'is_empty', is_null: 'is_null',
+  equals: '==',
+  not_equals: '!=',
+  greater_than: '>',
+  less_than: '<',
+  greater_than_or_equals: '>=',
+  less_than_or_equals: '<=',
+  contains: 'contains',
+  starts_with: 'starts_with',
+  ends_with: 'ends_with',
+  matches: 'matches',
+  is_empty: 'is_empty',
+  is_null: 'is_null',
 };
 
 export function decompile(node: Record<string, unknown>, ctx: StepDecompileContext): Record<string, unknown> {
@@ -129,14 +159,14 @@ export function decompile(node: Record<string, unknown>, ctx: StepDecompileConte
     label?: string;
   }>;
 
-  const validConditions = conditions.filter(c => {
+  const validConditions = conditions.filter((c) => {
     if (!c.predicate || typeof c.predicate === 'function') return !!c.predicate;
     return c.predicate.key && c.predicate.key.trim() !== '';
   });
 
   const dsl: Record<string, unknown> = {
     type: 'switch',
-    conditions: validConditions.map(c => {
+    conditions: validConditions.map((c) => {
       let ifExpr = '';
       if (c.predicate && typeof c.predicate !== 'function') {
         const opSymbol = operatorToDsl[c.predicate.operator] || c.predicate.operator;

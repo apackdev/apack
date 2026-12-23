@@ -8,24 +8,24 @@
 //
 // So `details` is its own read now (`entryDetails`), asked for by the window that has the block open. These
 // cases hold both halves: what the message's view carries, and that the details are still reachable.
-import { describe, expect, it } from 'vitest'
-import { repository } from '#generated/repository.ts'
-import { type EARS } from '#generated/ears.ts'
+import { describe, expect, it } from 'vitest';
+import { repository } from '#generated/repository.ts';
+import { type EARS } from '#generated/ears.ts';
 
 /** A tool output the size the product really stores: a file read, not a status line */
-const OUTPUT = 'x'.repeat(4_096)
-const TOOLS = 60
+const OUTPUT = 'x'.repeat(4_096);
+const TOOLS = 60;
 
 function turnWithTools(): { messageId: EARS.EntityId; blockId: EARS.EntityId } {
-  const threadId = repository.threadCommands.create({ topic: 'A turn', instructions: '' }).id as EARS.EntityId<'Thread'>
-  const messageId = repository.chatCommands.addMessage({ threadId, text: '', sender: 'assistant' }).id as EARS.EntityId
+  const threadId = repository.threadCommands.create({ topic: 'A turn', instructions: '' }).id as EARS.EntityId<'Thread'>;
+  const messageId = repository.chatCommands.addMessage({ threadId, text: '', sender: 'assistant' }).id as EARS.EntityId;
 
   // The write answers its row id, which is what a streaming writer holds. A block carries `blockId` in its
   // props only once it has entries, there being nothing to ask details for before then
   const blockId = repository.chatCommands.writeMessageBlock({
     messageId,
     block: { type: 'tool-activity', props: { label: 'Working', state: 'streaming', defaultOpen: false } },
-  })!
+  })!;
 
   for (let tool = 0; tool < TOOLS; tool++) {
     repository.chatCommands.writeToolEntry({
@@ -38,13 +38,13 @@ function turnWithTools(): { messageId: EARS.EntityId; blockId: EARS.EntityId } {
         outputSummary: `${OUTPUT.slice(0, 117)}…`,
         details: { output: OUTPUT },
       } as never,
-    })
+    });
   }
-  return { messageId, blockId }
+  return { messageId, blockId };
 }
 
 /** The bytes a read of the message's blocks hands back, which is what its view sends a window */
-const readBytes = (messageId: EARS.EntityId) => JSON.stringify(repository.chatQueries.blocksOf(messageId)).length
+const readBytes = (messageId: EARS.EntityId) => JSON.stringify(repository.chatQueries.blocksOf(messageId)).length;
 
 describe('what a streaming message costs to read', () => {
   /**
@@ -61,26 +61,26 @@ describe('what a streaming message costs to read', () => {
    * the fixture and could not catch `details` being carried again.
    */
   it('carries what the rows draw, not every tool output', () => {
-    const PER_ENTRY_CEILING = 400
-    const { messageId } = turnWithTools()
+    const PER_ENTRY_CEILING = 400;
+    const { messageId } = turnWithTools();
 
-    const bytes = readBytes(messageId)
+    const bytes = readBytes(messageId);
 
     // Each entry's row fields are a tool name, a path, a status and a capped summary — a few hundred bytes.
     // Carrying `details` put a whole 4KB output in each, which this ceiling is an order of magnitude under
-    expect(bytes).toBeLessThan(TOOLS * PER_ENTRY_CEILING)
-  })
+    expect(bytes).toBeLessThan(TOOLS * PER_ENTRY_CEILING);
+  });
 
   /** And the details are still there, for the window that opens the block */
   it('serves every entry its full output through its own read', () => {
-    const { blockId } = turnWithTools()
+    const { blockId } = turnWithTools();
 
-    const details = repository.chatQueries.entryDetails(blockId)
+    const details = repository.chatQueries.entryDetails(blockId);
 
-    expect(Object.keys(details)).toHaveLength(TOOLS)
-    expect(details['tool-7']?.output).toBe(OUTPUT)
-  })
-})
+    expect(Object.keys(details)).toHaveLength(TOOLS);
+    expect(details['tool-7']?.output).toBe(OUTPUT);
+  });
+});
 
 /**
  * **A finished turn is the case most of a thread is in**, and the one where the two bounds meet.
@@ -93,16 +93,16 @@ describe('what a streaming message costs to read', () => {
  */
 describe('after its writer finished and the block was compacted', () => {
   it('still serves every entry its full output, and still reads small', () => {
-    const { messageId, blockId } = turnWithTools()
+    const { messageId, blockId } = turnWithTools();
 
-    repository.chatCommands.compactMessageBlock({ blockId })
+    repository.chatCommands.compactMessageBlock({ blockId });
 
     // The rows are gone: this is the state a thread sits in, not a transient one
-    expect(repository.chatQueries.blocksOf(messageId)).toHaveLength(1)
-    expect(readBytes(messageId)).toBeLessThan(TOOLS * 400)
+    expect(repository.chatQueries.blocksOf(messageId)).toHaveLength(1);
+    expect(readBytes(messageId)).toBeLessThan(TOOLS * 400);
 
-    const details = repository.chatQueries.entryDetails(blockId)
-    expect(Object.keys(details)).toHaveLength(TOOLS)
-    expect(details['tool-7']?.output).toBe(OUTPUT)
-  })
-})
+    const details = repository.chatQueries.entryDetails(blockId);
+    expect(Object.keys(details)).toHaveLength(TOOLS);
+    expect(details['tool-7']?.output).toBe(OUTPUT);
+  });
+});

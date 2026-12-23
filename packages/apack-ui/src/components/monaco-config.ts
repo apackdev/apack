@@ -3,20 +3,21 @@
  * Single source of truth for all Monaco-related configuration
  */
 
-import type { editor, IDisposable } from 'monaco-editor'
-import { getDslDeclarations } from '@apackdev/sdk/fe'
-import { acquireDslLibraries, disposeDslLibraries, registeredDslLibraries } from './internal/dsl-libraries.ts'
+import type { editor, IDisposable } from 'monaco-editor';
+import { getDslDeclarations } from '@apackdev/sdk/fe';
+import { windowMonaco } from './internal/window-monaco.ts';
+import { acquireDslLibraries, disposeDslLibraries, registeredDslLibraries } from './internal/dsl-libraries.ts';
 
-type Monaco = typeof import('monaco-editor')
-type Language = 'javascript' | 'typescript' | 'json' | 'html' | 'css' | 'plaintext'
-type DslType = string
-type EditorPreset = 'default' | 'readonly' | 'minimal' | 'dsl' | 'codeEditor'
+type Monaco = typeof import('monaco-editor');
+type Language = 'javascript' | 'typescript' | 'json' | 'html' | 'css' | 'plaintext';
+type DslType = string;
+type EditorPreset = 'default' | 'readonly' | 'minimal' | 'dsl' | 'codeEditor';
 
 // ============================================================================
 // CONSTANTS
 // ============================================================================
 
-const MONO_FONT_STACK = 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace'
+const MONO_FONT_STACK = 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
 
 // Language file extension mapping
 const LANGUAGE_MAP: Record<string, string> = {
@@ -62,7 +63,7 @@ const LANGUAGE_MAP: Record<string, string> = {
   md: 'markdown',
   // SQL
   sql: 'sql',
-}
+};
 
 // ============================================================================
 // EDITOR OPTION PRESETS
@@ -86,7 +87,7 @@ const baseEditorOptions: editor.IStandaloneEditorConstructionOptions = {
     horizontalScrollbarSize: 10,
   },
   fixedOverflowWidgets: true,
-}
+};
 
 // Suggest options with all features disabled
 const SUGGEST_ALL_OFF: editor.ISuggestOptions = {
@@ -115,7 +116,7 @@ const SUGGEST_ALL_OFF: editor.ISuggestOptions = {
   showFolders: false,
   showTypeParameters: false,
   showSnippets: false,
-}
+};
 
 // Suggest options with all features enabled
 const SUGGEST_ALL_ON: editor.ISuggestOptions = {
@@ -145,7 +146,7 @@ const SUGGEST_ALL_ON: editor.ISuggestOptions = {
   showFolders: true,
   showTypeParameters: true,
   showSnippets: true,
-}
+};
 
 /**
  * Editor option presets for different use cases
@@ -155,7 +156,7 @@ export const editorPresets: Record<EditorPreset, Readonly<editor.IStandaloneEdit
   default: {
     ...baseEditorOptions,
   },
-  
+
   // Read-only preset
   readonly: {
     ...baseEditorOptions,
@@ -166,7 +167,7 @@ export const editorPresets: Record<EditorPreset, Readonly<editor.IStandaloneEdit
     codeLens: false,
     contextmenu: false,
   },
-  
+
   // Minimal preset with no suggestions
   minimal: {
     ...baseEditorOptions,
@@ -176,14 +177,14 @@ export const editorPresets: Record<EditorPreset, Readonly<editor.IStandaloneEdit
     wordBasedSuggestions: 'currentDocument',
     suggest: SUGGEST_ALL_OFF,
   },
-  
+
   // DSL preset with full intellisense
   dsl: {
     ...baseEditorOptions,
     quickSuggestions: {
       other: true,
       comments: false,
-      strings: true
+      strings: true,
     },
     parameterHints: { enabled: true },
     suggestOnTriggerCharacters: true,
@@ -192,7 +193,7 @@ export const editorPresets: Record<EditorPreset, Readonly<editor.IStandaloneEdit
     wordBasedSuggestions: 'allDocuments',
     suggest: SUGGEST_ALL_ON,
   },
-  
+
   // Code editor preset for regular code files
   codeEditor: {
     ...baseEditorOptions,
@@ -201,17 +202,17 @@ export const editorPresets: Record<EditorPreset, Readonly<editor.IStandaloneEdit
     suggestOnTriggerCharacters: false,
     wordBasedSuggestions: 'currentDocument',
   },
-}
+};
 
 // ============================================================================
 // INITIALIZATION STATE
 // ============================================================================
 
-let monacoInitialized = false
-const initializedLanguages = new Set<string>()
+let monacoInitialized = false;
+const initializedLanguages = new Set<string>();
 // Keyed by language alone (not dslType) — the no-op formatter body below is
 // identical across DSL types, so one registration per language suffices.
-const registeredFormatters = new Set<string>()
+const registeredFormatters = new Set<string>();
 
 // ============================================================================
 // FILE TYPE DETECTION
@@ -221,47 +222,50 @@ const registeredFormatters = new Set<string>()
  * Get language ID from file path
  */
 export function getLanguageFromPath(filePath: string): string {
-  if (getDslTypeFromPath(filePath)) return 'typescript'
+  if (getDslTypeFromPath(filePath)) return 'typescript';
 
   // Handle diff file paths (e.g., "diff:path/to/file.ts:staged")
   if (filePath.startsWith('diff:')) {
-    const parts = filePath.split(':')
+    const parts = filePath.split(':');
     if (parts.length >= 2) {
-      const actualPath = parts.slice(1, -1).join(':')
-      const ext = actualPath.split('.').pop()?.toLowerCase() || ''
-      return LANGUAGE_MAP[ext] || 'plaintext'
+      const actualPath = parts.slice(1, -1).join(':');
+      const ext = actualPath.split('.').pop()?.toLowerCase() || '';
+      return LANGUAGE_MAP[ext] || 'plaintext';
     }
   }
 
   // Regular file extension mapping
-  const ext = filePath.split('.').pop()?.toLowerCase() || ''
-  return LANGUAGE_MAP[ext] || 'plaintext'
+  const ext = filePath.split('.').pop()?.toLowerCase() || '';
+  return LANGUAGE_MAP[ext] || 'plaintext';
 }
 
 /**
  * Get DSL type from file path
  */
 export function getDslTypeFromPath(filePath: string): DslType | null {
-  const matches = getDslDeclarations().filter(entry => entry.declaration.targets.includes('monaco') && entry.declaration.prefix && filePath.startsWith(entry.declaration.prefix))
-    .sort((a, b) => b.declaration.prefix!.length - a.declaration.prefix!.length)
-  if (!matches.length || (matches[1] && matches[0].declaration.prefix!.length === matches[1].declaration.prefix!.length)) return null
-  return matches[0].type
+  const matches = getDslDeclarations()
+    .filter(
+      (entry) => entry.declaration.targets.includes('monaco') && entry.declaration.prefix && filePath.startsWith(entry.declaration.prefix),
+    )
+    .sort((a, b) => b.declaration.prefix!.length - a.declaration.prefix!.length);
+  if (!matches.length || (matches[1] && matches[0].declaration.prefix!.length === matches[1].declaration.prefix!.length)) return null;
+  return matches[0].type;
 }
 
 /**
  * Check if a file path represents a DSL file
  */
 export function isDslFile(filePath: string): boolean {
-  return getDslTypeFromPath(filePath) !== null
+  return getDslTypeFromPath(filePath) !== null;
 }
 
 /**
  * Get appropriate editor preset for a file
  */
 export function getEditorPresetForFile(filePath: string, readOnly = false): EditorPreset {
-  if (readOnly) return 'readonly'
-  if (isDslFile(filePath)) return 'dsl'
-  return 'codeEditor'
+  if (readOnly) return 'readonly';
+  if (isDslFile(filePath)) return 'dsl';
+  return 'codeEditor';
 }
 
 // ============================================================================
@@ -275,50 +279,42 @@ const PARAM_TYPE_MAP: Record<string, string> = {
   object: 'Record<string, any>',
   array: 'any[]',
   any: 'any',
-}
+};
 
-function generateParamsTypeDeclaration(
-  params: Record<string, { type: string }>
-): string {
-  const entries = Object.entries(params)
+function generateParamsTypeDeclaration(params: Record<string, { type: string }>): string {
+  const entries = Object.entries(params);
   if (entries.length === 0) {
-    return 'declare const params: Record<string, any>;'
+    return 'declare const params: Record<string, any>;';
   }
-  const fields = entries
-    .map(([key, val]) => `    ${key}: ${PARAM_TYPE_MAP[val.type] || val.type};`)
-    .join('\n')
-  return `declare const params: {\n${fields}\n    [key: string]: any;\n};`
+  const fields = entries.map(([key, val]) => `    ${key}: ${PARAM_TYPE_MAP[val.type] || val.type};`).join('\n');
+  return `declare const params: {\n${fields}\n    [key: string]: any;\n};`;
 }
 
-let paramsTypeDisposable: IDisposable | null = null
+let paramsTypeDisposable: IDisposable | null = null;
 
 export function updateDslParamsType(
   monaco: Monaco,
   _dslType: string,
   params: Record<string, { type: string }>,
-  language: Language = 'typescript'
+  language: Language = 'typescript',
 ): void {
   if (paramsTypeDisposable) {
-    paramsTypeDisposable.dispose()
-    paramsTypeDisposable = null
+    paramsTypeDisposable.dispose();
+    paramsTypeDisposable = null;
   }
-  const declaration = generateParamsTypeDeclaration(params)
-  const langDefaults = language === 'typescript'
-    ? monaco.typescript.typescriptDefaults
-    : monaco.typescript.javascriptDefaults
-  paramsTypeDisposable = langDefaults.addExtraLib(declaration, 'inmemory:///dsl-params-override.d.ts')
+  const declaration = generateParamsTypeDeclaration(params);
+  const langDefaults = language === 'typescript' ? monaco.typescript.typescriptDefaults : monaco.typescript.javascriptDefaults;
+  paramsTypeDisposable = langDefaults.addExtraLib(declaration, 'inmemory:///dsl-params-override.d.ts');
 }
 
 export function clearDslParamsType(monaco: Monaco, language: Language = 'typescript'): void {
   if (paramsTypeDisposable) {
-    paramsTypeDisposable.dispose()
-    paramsTypeDisposable = null
+    paramsTypeDisposable.dispose();
+    paramsTypeDisposable = null;
   }
-  const fallback = 'declare const params: Record<string, any>;'
-  const langDefaults = language === 'typescript'
-    ? monaco.typescript.typescriptDefaults
-    : monaco.typescript.javascriptDefaults
-  paramsTypeDisposable = langDefaults.addExtraLib(fallback, 'inmemory:///dsl-params-override.d.ts')
+  const fallback = 'declare const params: Record<string, any>;';
+  const langDefaults = language === 'typescript' ? monaco.typescript.typescriptDefaults : monaco.typescript.javascriptDefaults;
+  paramsTypeDisposable = langDefaults.addExtraLib(fallback, 'inmemory:///dsl-params-override.d.ts');
 }
 
 // ============================================================================
@@ -331,43 +327,37 @@ export function clearDslParamsType(monaco: Monaco, language: Language = 'typescr
 function setupTypeScriptDefaults(
   monaco: Monaco,
   options: {
-    enableTypeChecking?: boolean
-    enableSuggestions?: boolean
-    functionBodyMode?: boolean
-  } = {}
+    enableTypeChecking?: boolean;
+    enableSuggestions?: boolean;
+    functionBodyMode?: boolean;
+  } = {},
 ): void {
-  const {
-    enableTypeChecking = false,
-    enableSuggestions = false,
-    functionBodyMode = false
-  } = options
-  
+  const { enableTypeChecking = false, enableSuggestions = false, functionBodyMode = false } = options;
+
   const diagnosticsOptions = {
     noSemanticValidation: !enableTypeChecking,
     noSyntaxValidation: false,
-    noSuggestionDiagnostics: !enableSuggestions
-  }
-  
+    noSuggestionDiagnostics: !enableSuggestions,
+  };
+
   const compilerOptions = {
     target: monaco.typescript.ScriptTarget.Latest,
     allowNonTsExtensions: true,
     moduleResolution: monaco.typescript.ModuleResolutionKind.NodeJs,
-    module: functionBodyMode 
-      ? monaco.typescript.ModuleKind.ESNext
-      : monaco.typescript.ModuleKind.CommonJS,
+    module: functionBodyMode ? monaco.typescript.ModuleKind.ESNext : monaco.typescript.ModuleKind.CommonJS,
     noEmit: true,
     esModuleInterop: true,
     jsx: monaco.typescript.JsxEmit.React,
     allowJs: true,
     checkJs: !functionBodyMode && enableTypeChecking,
     strict: enableTypeChecking,
-    skipLibCheck: true
-  }
-  
-  monaco.typescript.typescriptDefaults.setDiagnosticsOptions(diagnosticsOptions)
-  monaco.typescript.typescriptDefaults.setCompilerOptions(compilerOptions)
-  monaco.typescript.javascriptDefaults.setDiagnosticsOptions(diagnosticsOptions)
-  monaco.typescript.javascriptDefaults.setCompilerOptions(compilerOptions)
+    skipLibCheck: true,
+  };
+
+  monaco.typescript.typescriptDefaults.setDiagnosticsOptions(diagnosticsOptions);
+  monaco.typescript.typescriptDefaults.setCompilerOptions(compilerOptions);
+  monaco.typescript.javascriptDefaults.setDiagnosticsOptions(diagnosticsOptions);
+  monaco.typescript.javascriptDefaults.setCompilerOptions(compilerOptions);
 }
 
 /**
@@ -378,8 +368,8 @@ function setupJsonDefaults(monaco: Monaco): void {
     validate: true,
     schemas: [],
     allowComments: false,
-    enableSchemaRequest: false
-  })
+    enableSchemaRequest: false,
+  });
 }
 
 /**
@@ -399,12 +389,12 @@ function setupHtmlDefaults(monaco: Monaco): void {
       indentHandlebars: false,
       endWithNewline: false,
       extraLiners: 'head, body, /html',
-      wrapAttributes: 'auto'
+      wrapAttributes: 'auto',
     },
     suggest: {
-      html5: true
-    }
-  })
+      html5: true,
+    },
+  });
 }
 
 /**
@@ -431,9 +421,9 @@ function setupCssDefaults(monaco: Monaco): void {
       propertyIgnoredDueToDisplay: 'warning',
       important: 'ignore',
       float: 'ignore',
-      idSelector: 'ignore'
-    }
-  })
+      idSelector: 'ignore',
+    },
+  });
 }
 
 // ============================================================================
@@ -441,38 +431,34 @@ function setupCssDefaults(monaco: Monaco): void {
 // ============================================================================
 
 export interface InitializeMonacoOptions {
-  enableTypeChecking?: boolean
-  enableSuggestions?: boolean
-  setupLanguages?: boolean
+  enableTypeChecking?: boolean;
+  enableSuggestions?: boolean;
+  setupLanguages?: boolean;
 }
 
 /**
  * Initialize Monaco editor with base configuration
  */
 export function initializeMonaco(options: InitializeMonacoOptions = {}): void {
-  if (monacoInitialized) return
-  
-  const monaco = (window as any).monaco as Monaco
-  if (!monaco) return
-  
-  monacoInitialized = true
-  
-  const {
-    enableTypeChecking = false,
-    enableSuggestions = false,
-    setupLanguages = true
-  } = options
-  
+  if (monacoInitialized) return;
+
+  const monaco = windowMonaco();
+  if (!monaco) return;
+
+  monacoInitialized = true;
+
+  const { enableTypeChecking = false, enableSuggestions = false, setupLanguages = true } = options;
+
   // Setup language defaults
   if (setupLanguages) {
     setupTypeScriptDefaults(monaco, {
       enableTypeChecking,
       enableSuggestions,
-      functionBodyMode: false
-    })
-    setupJsonDefaults(monaco)
-    setupHtmlDefaults(monaco)
-    setupCssDefaults(monaco)
+      functionBodyMode: false,
+    });
+    setupJsonDefaults(monaco);
+    setupHtmlDefaults(monaco);
+    setupCssDefaults(monaco);
   }
 }
 
@@ -480,85 +466,79 @@ export function initializeMonaco(options: InitializeMonacoOptions = {}): void {
  * Setup Monaco for a specific file
  */
 export interface SetupFileOptions {
-  filePath: string
-  language?: string
-  isDsl?: boolean
-  dslType?: string
-  enableTypeChecking?: boolean
-  enableSuggestions?: boolean
+  filePath: string;
+  language?: string;
+  isDsl?: boolean;
+  dslType?: string;
+  enableTypeChecking?: boolean;
+  enableSuggestions?: boolean;
 }
 
 /** Configure a file and retain its DSL libraries; release them when changing files or disposing the editor. */
-export function setupMonacoForFile(
-  monaco: Monaco,
-  options: SetupFileOptions
-): () => void {
+export function setupMonacoForFile(monaco: Monaco, options: SetupFileOptions): () => void {
   const {
     filePath,
     language = options.dslType ? 'typescript' : getLanguageFromPath(filePath),
     isDsl = options.dslType !== undefined || isDslFile(filePath),
     enableTypeChecking = isDsl,
-    enableSuggestions = isDsl
-  } = options
-  
+    enableSuggestions = isDsl,
+  } = options;
+
   // Initialize base Monaco if needed
   if (!monacoInitialized) {
     initializeMonaco({
       enableTypeChecking: false,
-      enableSuggestions: false
-    })
+      enableSuggestions: false,
+    });
   }
-  
-  let release = () => {}
+
+  let release = () => {};
   // Setup DSL if needed
   if (isDsl) {
-    const dslType = options.dslType ?? getDslTypeFromPath(filePath)
+    const dslType = options.dslType ?? getDslTypeFromPath(filePath);
     if (dslType && (language === 'typescript' || language === 'javascript')) {
-      setupFunctionBodyMode(monaco, language as 'typescript' | 'javascript')
-      release = acquireDslLibraries(monaco, dslType, language)
+      setupFunctionBodyMode(monaco, language as 'typescript' | 'javascript');
+      release = acquireDslLibraries(monaco, dslType, language);
     }
   }
-  
+
   // Configure TypeScript for this file type
   if (language === 'typescript' || language === 'javascript') {
-    const langKey = `${language}-${isDsl ? 'dsl' : 'regular'}`
+    const langKey = `${language}-${isDsl ? 'dsl' : 'regular'}`;
     if (!initializedLanguages.has(langKey)) {
       setupTypeScriptDefaults(monaco, {
         enableTypeChecking,
         enableSuggestions,
-        functionBodyMode: isDsl
-      })
-      initializedLanguages.add(langKey)
+        functionBodyMode: isDsl,
+      });
+      initializedLanguages.add(langKey);
     }
   }
-  return release
+  return release;
 }
 
 /**
  * Setup function body mode for DSL files
  */
-function setupFunctionBodyMode(
-  monaco: Monaco,
-  language: 'typescript' | 'javascript' = 'typescript'
-): void {
+function setupFunctionBodyMode(monaco: Monaco, language: 'typescript' | 'javascript' = 'typescript'): void {
   // Setup TypeScript for function body mode
   setupTypeScriptDefaults(monaco, {
     enableTypeChecking: true,
     enableSuggestions: true,
-    functionBodyMode: true
-  })
-  
+    functionBodyMode: true,
+  });
+
   // Register generic params fallback (will be overridden by updateDslParamsType)
-  clearDslParamsType(monaco, language)
+  clearDslParamsType(monaco, language);
 
   // Register no-op formatter to prevent virtual wrapper formatting.
   // Guarded so repeated mounts don't stack identical providers on the
   // global language registry (each registration attaches listeners).
   if (!registeredFormatters.has(language)) {
     monaco.languages.registerDocumentFormattingEditProvider(language, {
-      provideDocumentFormattingEdits: () => null
-    })
-    registeredFormatters.add(language)
+      provideDocumentFormattingEdits: () => null,
+    });
+    registeredFormatters.add(language);
   }
 }
 
@@ -566,15 +546,15 @@ function setupFunctionBodyMode(
 // EDITOR ACTIONS
 // ============================================================================
 
-import { createInsertConsoleLogAction } from './monaco-actions.ts'
+import { createInsertConsoleLogAction } from './monaco-actions.ts';
 
-export type EditorAction = 'executeCode' | 'insertConsoleLog'
+export type EditorAction = 'executeCode' | 'insertConsoleLog';
 
 export interface EditorActionOptions {
   executeKeybinding?: {
-    key: string
-    modifiers: string[]
-  }
+    key: string;
+    modifiers: string[];
+  };
 }
 
 /**
@@ -584,71 +564,68 @@ export function createEditorActions(
   monaco: Monaco,
   actions?: EditorAction[],
   callbacks?: {
-    onExecute?: () => void
+    onExecute?: () => void;
   },
-  options?: EditorActionOptions
+  options?: EditorActionOptions,
 ): editor.IActionDescriptor[] {
-  if (!actions || actions.length === 0) return []
-  
-  const actionDescriptors: editor.IActionDescriptor[] = []
-  
+  if (!actions || actions.length === 0) return [];
+
+  const actionDescriptors: editor.IActionDescriptor[] = [];
+
   for (const action of actions) {
     switch (action) {
       case 'executeCode':
         if (callbacks?.onExecute) {
-          const keybindings = options?.executeKeybinding 
+          const keybindings = options?.executeKeybinding
             ? [convertKeybindingToMonaco(monaco, options.executeKeybinding), monaco.KeyCode.F5]
-            : [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, monaco.KeyCode.F5]
-          
+            : [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, monaco.KeyCode.F5];
+
           actionDescriptors.push({
             id: 'execute-code',
             label: 'Execute Code',
             keybindings,
             run: callbacks.onExecute,
-          })
+          });
         }
-        break
-        
+        break;
+
       case 'insertConsoleLog':
-        actionDescriptors.push(createInsertConsoleLogAction(monaco))
-        break
+        actionDescriptors.push(createInsertConsoleLogAction(monaco));
+        break;
     }
   }
-  
-  return actionDescriptors
+
+  return actionDescriptors;
 }
 
 /**
  * Convert a keybinding object to Monaco KeyCode
  */
-function convertKeybindingToMonaco(
-  monaco: Monaco,
-  keybinding: { key: string; modifiers: string[] }
-): number {
-  let result = 0
-  
+function convertKeybindingToMonaco(monaco: Monaco, keybinding: { key: string; modifiers: string[] }): number {
+  let result = 0;
+
   // Add modifiers
   for (const modifier of keybinding.modifiers) {
     switch (modifier.toLowerCase()) {
       case 'cmd':
       case 'meta':
       case 'command':
-        result |= monaco.KeyMod.CtrlCmd
-        break
+        result |= monaco.KeyMod.CtrlCmd;
+        break;
       case 'ctrl':
       case 'control':
-        result |= monaco.KeyMod.CtrlCmd
-        break
+        result |= monaco.KeyMod.CtrlCmd;
+        break;
       case 'alt':
       case 'option':
-        result |= monaco.KeyMod.Alt
-        break
+        result |= monaco.KeyMod.Alt;
+        break;
       case 'shift':
-        result |= monaco.KeyMod.Shift
-        break
+        result |= monaco.KeyMod.Shift;
+        break;
     }
   }
-  
+
   // Add key
   const keyMap: Record<string, number> = {
     'Enter': monaco.KeyCode.Enter,
@@ -671,19 +648,19 @@ function convertKeybindingToMonaco(
     'F10': monaco.KeyCode.F10,
     'F11': monaco.KeyCode.F11,
     'F12': monaco.KeyCode.F12,
-  }
-  
+  };
+
   if (keyMap[keybinding.key]) {
-    result |= keyMap[keybinding.key]
+    result |= keyMap[keybinding.key];
   } else if (keybinding.key.length === 1) {
     // Single character keys
-    const keyCode = `Key${keybinding.key.toUpperCase()}` as keyof typeof monaco.KeyCode
+    const keyCode = `Key${keybinding.key.toUpperCase()}` as keyof typeof monaco.KeyCode;
     if (monaco.KeyCode[keyCode]) {
-      result |= monaco.KeyCode[keyCode]
+      result |= monaco.KeyCode[keyCode];
     }
   }
-  
-  return result
+
+  return result;
 }
 
 // ============================================================================
@@ -694,23 +671,24 @@ function convertKeybindingToMonaco(
  * Reset all Monaco registrations (useful for testing)
  */
 export function resetMonacoState(): void {
-  monacoInitialized = false
-  paramsTypeDisposable?.dispose(); paramsTypeDisposable = null
-  disposeDslLibraries()
-  initializedLanguages.clear()
+  monacoInitialized = false;
+  paramsTypeDisposable?.dispose();
+  paramsTypeDisposable = null;
+  disposeDslLibraries();
+  initializedLanguages.clear();
 }
 
 /**
  * Get current Monaco initialization state
  */
 export function getMonacoState(): {
-  initialized: boolean
-  registeredDsls: string[]
-  initializedLanguages: string[]
+  initialized: boolean;
+  registeredDsls: string[];
+  initializedLanguages: string[];
 } {
   return {
     initialized: monacoInitialized,
     registeredDsls: registeredDslLibraries(),
-    initializedLanguages: Array.from(initializedLanguages)
-  }
+    initializedLanguages: Array.from(initializedLanguages),
+  };
 }

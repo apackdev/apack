@@ -1,14 +1,15 @@
-import type { StepCompileResult, StepCompileContext, StepValidationError, StepValidationContext, StepDecompileContext } from '@apackdev/sdk/steps';
+import type {
+  StepCompileResult,
+  StepCompileContext,
+  StepValidationError,
+  StepValidationContext,
+  StepDecompileContext,
+} from '@apackdev/sdk/steps';
 import { EARS } from '@apackdev/sdk';
 import { expandRecord, collapseRecord, mapProblems } from '@apackdev/sdk/steps';
 import type { FieldMapping, MapEntry } from '@apackdev/sdk/steps';
 
-export function compile(
-  node: Record<string, unknown>,
-  nodeId: string,
-  ts: number,
-  ctx: StepCompileContext,
-): StepCompileResult {
+export function compile(node: Record<string, unknown>, nodeId: string, ts: number, ctx: StepCompileContext): StepCompileResult {
   const code = node.mode === 'code';
   const actionId = code ? undefined : ctx.actions.get(node.action as string);
   return {
@@ -27,17 +28,11 @@ export function compile(
       final: node.final,
     },
     // Code mode has no Action to be an instance of
-    relations: actionId ? [
-      { source: nodeId, kind: EARS.RelKind.INSTANCE_OF as string, target: actionId }
-    ] : [],
+    relations: actionId ? [{ source: nodeId, kind: EARS.RelKind.INSTANCE_OF as string, target: actionId }] : [],
   };
 }
 
-export function validate(
-  s: Record<string, unknown>,
-  path: string,
-  ctx: StepValidationContext,
-): StepValidationError[] {
+export function validate(s: Record<string, unknown>, path: string, ctx: StepValidationContext): StepValidationError[] {
   const errors: StepValidationError[] = [];
   if (s.mode === 'code') {
     // The union in types.ts refuses these at the call site; this is for DSL that arrived as data
@@ -70,9 +65,7 @@ export function getLabel(step: Record<string, unknown>, index: number): string {
 
 export function decompile(node: Record<string, unknown>, ctx: StepDecompileContext): Record<string, unknown> {
   const code = node.mode === 'code';
-  const actionLabel = node.actionId
-    ? ctx.actionMap.get(node.actionId as string) || node.actionId
-    : node.label || 'Unknown Action';
+  const actionLabel = node.actionId ? ctx.actionMap.get(node.actionId as string) || node.actionId : node.label || 'Unknown Action';
   // A code-mode node names no action, and inventing one from its label is how an export used to both lose the
   // code and fail its own re-import with `Action "<label>" not found`
   const dsl: Record<string, unknown> = code

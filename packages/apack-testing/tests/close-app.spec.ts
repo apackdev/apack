@@ -33,7 +33,9 @@ describe('closeApp()', () => {
         if (closed) throw new TypeError("Cannot read properties of undefined (reading '_object')");
         return proc;
       },
-      async evaluate() { return []; },
+      async evaluate() {
+        return [];
+      },
       async close() {
         closed = true;
         proc.exitCode = 0;
@@ -55,7 +57,9 @@ describe('closeApp()', () => {
     });
     const app = {
       process: () => proc,
-      async evaluate() { return []; },
+      async evaluate() {
+        return [];
+      },
       close: () => new Promise<void>(() => {}), // never settles — `gone` must resolve immediately
     } as unknown as ElectronApplication;
 
@@ -67,7 +71,9 @@ describe('closeApp()', () => {
       process() {
         throw new TypeError("Cannot read properties of undefined (reading '_object')");
       },
-      async evaluate() { return []; },
+      async evaluate() {
+        return [];
+      },
       async close() {},
     } as unknown as ElectronApplication;
 

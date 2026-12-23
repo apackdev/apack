@@ -7,7 +7,11 @@ import { resolveAppEnvironment } from '../../packages/apack-sdk/src/env/index.ts
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
 export type Channel = 'production' | 'beta' | 'preview';
-export interface Options { channel: Channel; app?: string; dataDir?: string }
+export interface Options {
+  channel: Channel;
+  app?: string;
+  dataDir?: string;
+}
 
 export function packagedOptions(args: string[]): Options {
   const options: Options = { channel: 'production' };
@@ -26,11 +30,13 @@ export function packagedOptions(args: string[]): Options {
 export function selectPackagedApp(options: Options, root = REPO_ROOT, applications = '/Applications') {
   const identity = resolveBuildIdentity(options.channel);
   const output = path.join(root, 'dist', options.channel === 'preview' ? 'preview' : '');
-  const candidates = options.app ? [options.app] : [
-    path.join(output, process.arch === 'arm64' ? 'mac-arm64' : 'mac', `${identity.productName}.app`),
-    path.join(applications, `${identity.productName}.app`),
-  ];
-  const appPath = candidates.find(candidate => fs.existsSync(candidate));
+  const candidates = options.app
+    ? [options.app]
+    : [
+        path.join(output, process.arch === 'arm64' ? 'mac-arm64' : 'mac', `${identity.productName}.app`),
+        path.join(applications, `${identity.productName}.app`),
+      ];
+  const appPath = candidates.find((candidate) => fs.existsSync(candidate));
   if (!appPath) throw new Error(`No ${options.channel} app found. Build it or pass --app <path>. Checked: ${candidates.join(', ')}`);
   const appDir = path.join(appPath, 'Contents/Resources/app');
   const metadata = readBuildManifest(appDir);
@@ -54,20 +60,28 @@ export async function stopPackagedApp(app: PackagedApp) {
   for (const row of rows) {
     const match = row.trim().match(/^(\d+)\s+(.+)$/);
     if (match && Number(match[1]) !== process.pid && match[2].startsWith(`${app.appPath}/Contents/`)) {
-      try { process.kill(Number(match[1]), 'SIGTERM'); stopped.push(Number(match[1])); } catch (error) {
+      try {
+        process.kill(Number(match[1]), 'SIGTERM');
+        stopped.push(Number(match[1]));
+      } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
       }
     }
   }
   const deadline = Date.now() + 5000;
-  while (stopped.some(pid => {
-    try { process.kill(pid, 0); return true; } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
-      return false;
-    }
-  })) {
+  while (
+    stopped.some((pid) => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+        return false;
+      }
+    })
+  ) {
     if (Date.now() >= deadline) throw new Error('App processes are still running; close the selected app and retry.');
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }
 
@@ -76,8 +90,11 @@ export function resetTargets(app: PackagedApp): string[] {
   if (!app.isolated) targets.push(path.join(os.homedir(), 'Library/Preferences', `${app.metadata.appId}.plist`));
   for (const target of targets) {
     const resolved = path.resolve(target);
-    if ([path.parse(resolved).root, os.homedir(), REPO_ROOT, app.appPath].some(protectedPath =>
-      protectedPath === resolved || protectedPath.startsWith(resolved + path.sep))) {
+    if (
+      [path.parse(resolved).root, os.homedir(), REPO_ROOT, app.appPath].some(
+        (protectedPath) => protectedPath === resolved || protectedPath.startsWith(resolved + path.sep),
+      )
+    ) {
       throw new Error(`Refusing to reset protected directory: ${target}`);
     }
   }
@@ -93,23 +110,44 @@ export async function startPackagedApp(app: PackagedApp, logFile: string): Promi
   delete env.ELECTRON_RUN_AS_NODE;
   return new Promise((resolve, reject) => {
     const child = spawn(app.executable, [], { env, stdio: ['inherit', 'pipe', 'pipe'] });
-    child.stdout.on('data', chunk => { process.stdout.write(chunk); log.write(chunk); });
-    child.stderr.on('data', chunk => { process.stderr.write(chunk); log.write(chunk); });
+    child.stdout.on('data', (chunk) => {
+      process.stdout.write(chunk);
+      log.write(chunk);
+    });
+    child.stderr.on('data', (chunk) => {
+      process.stderr.write(chunk);
+      log.write(chunk);
+    });
     const forward = () => child.kill('SIGTERM');
     process.once('SIGINT', forward);
     process.once('SIGTERM', forward);
-    const cleanup = () => { process.removeListener('SIGINT', forward); process.removeListener('SIGTERM', forward); };
-    child.once('error', error => { cleanup(); log.end(); reject(error); });
-    child.once('close', (code, signal) => { cleanup(); log.end(() => resolve(code ?? (signal === 'SIGINT' ? 130 : 143))); });
-    log.once('error', error => { child.kill('SIGTERM'); reject(error); });
+    const cleanup = () => {
+      process.removeListener('SIGINT', forward);
+      process.removeListener('SIGTERM', forward);
+    };
+    child.once('error', (error) => {
+      cleanup();
+      log.end();
+      reject(error);
+    });
+    child.once('close', (code, signal) => {
+      cleanup();
+      log.end(() => resolve(code ?? (signal === 'SIGINT' ? 130 : 143)));
+    });
+    log.once('error', (error) => {
+      child.kill('SIGTERM');
+      reject(error);
+    });
   });
 }
 
 /** Run every assessment and retain failures rather than letting a later success hide them. */
-export function verifyPackagedSigning(app: PackagedApp,
+export function verifyPackagedSigning(
+  app: PackagedApp,
   run: (command: string, args: string[]) => void = (command, args) => {
     execFileSync(command, args, { stdio: 'inherit', timeout: 30000 });
-  }): string[] {
+  },
+): string[] {
   const failures: string[] = [];
   for (const [label, command, args] of [
     ['Code signature', 'codesign', ['--verify', '--deep', '--strict', '--verbose=2', app.appPath]],
@@ -117,8 +155,11 @@ export function verifyPackagedSigning(app: PackagedApp,
     ['Gatekeeper', 'spctl', ['--assess', '--type', 'exec', '--verbose', app.appPath]],
   ] as const) {
     console.log(label);
-    try { run(command, [...args]); }
-    catch (error) { failures.push(`${label}: ${String(error)}`); }
+    try {
+      run(command, [...args]);
+    } catch (error) {
+      failures.push(`${label}: ${String(error)}`);
+    }
   }
   return failures;
 }

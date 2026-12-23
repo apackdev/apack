@@ -24,7 +24,9 @@ function console_() {
     ask: (_to, name, args, _progress, done) => {
       const entry: RecordedAsk = { name, args: (args ?? {}) as Record<string, unknown>, stopped: false, done };
       asks.push(entry);
-      return () => { entry.stopped = true; };
+      return () => {
+        entry.stopped = true;
+      };
     },
     follow: (_feature, _view, _args, _updated, failed) => {
       failed({ kind: 'unavailable', message: 'not used' });

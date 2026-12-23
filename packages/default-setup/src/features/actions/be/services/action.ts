@@ -11,7 +11,11 @@ export class ActionService {
   }
 
   /** Runs action code; `label` names its logger (`action:<label>`) */
-  async executeAction(actionFn: string, params: Record<string, any> = {}, { label = 'inline' }: { label?: string } = {}): Promise<any> {
+  async executeAction(
+    actionFn: string,
+    params: Record<string, unknown> = {},
+    { label = 'inline' }: { label?: string } = {},
+  ): Promise<unknown> {
     try {
       return await runActionCode(actionFn, { label, params, servicesForAction });
     } catch (error) {
@@ -19,7 +23,7 @@ export class ActionService {
     }
   }
 
-  async executeIfFound(label: string, params: Record<string, any> = {}): Promise<any | undefined> {
+  async executeIfFound(label: string, params: Record<string, unknown> = {}): Promise<unknown> {
     const action = this.findByLabel(label);
     if (!action) {
       return undefined;

@@ -11,11 +11,11 @@
 </template>
 
 <script setup lang="ts">
-import type { Component } from 'vue'
+import type { Component } from 'vue';
 
 defineProps<{
-  icon: Component
-  title: string
-  subtitle?: string
-}>()
+  icon: Component;
+  title: string;
+  subtitle?: string;
+}>();
 </script>

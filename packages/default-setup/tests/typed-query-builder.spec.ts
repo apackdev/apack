@@ -32,8 +32,12 @@ describe('Typed QueryBuilder — query entry points', () => {
     type QB<E extends string> = PackQuery<E>;
     // Type-level only: never called
     const check = (
-      noteId: EARS.EntityId<'Note'>, plainId: EARS.EntityId, noteIds: EARS.EntityId<'Note'>[], runtimeName: string,
-      maybeName: string | undefined, anyEntity: EARS.Entity,
+      noteId: EARS.EntityId<'Note'>,
+      plainId: EARS.EntityId,
+      noteIds: EARS.EntityId<'Note'>[],
+      runtimeName: string,
+      maybeName: string | undefined,
+      anyEntity: EARS.Entity,
     ) => {
       expectTypeOf(query('Note')).toEqualTypeOf<QB<'Note'>>();
       expectTypeOf(query.ids(noteId)).toEqualTypeOf<QB<'Note'>>();
@@ -74,13 +78,11 @@ declare const actionBuilder: PackQuery<'Action'>;
 
 describe('Typed QueryBuilder — ofType() narrows', () => {
   it('ofType() narrows untyped builder to specific entity', () => {
-    expectTypeOf<ReturnType<typeof untypedBuilder.ofType<'Thread'>>>()
-      .toEqualTypeOf<PackQuery<'Thread'>>();
+    expectTypeOf<ReturnType<typeof untypedBuilder.ofType<'Thread'>>>().toEqualTypeOf<PackQuery<'Thread'>>();
   });
 
   it('ofType() narrows from one entity to a different entity', () => {
-    expectTypeOf<ReturnType<typeof actionBuilder.ofType<'Thread'>>>()
-      .toEqualTypeOf<PackQuery<'Thread'>>();
+    expectTypeOf<ReturnType<typeof actionBuilder.ofType<'Thread'>>>().toEqualTypeOf<PackQuery<'Thread'>>();
   });
 });
 
@@ -131,10 +133,8 @@ describe('Typed QueryBuilder — fluent chaining preserves type', () => {
   // out and in walk to the entities at an edge's far end (the linked* steps filter in place),
   // so the result holds the TARGET type, not the type being queried from.
   it('out() and in() narrow to the target entity type', () => {
-    expectTypeOf<ReturnType<typeof threadBuilder.out<'Message'>>>()
-      .toEqualTypeOf<PackQuery<'Message'>>();
-    expectTypeOf<ReturnType<typeof threadBuilder.in<'Message'>>>()
-      .toEqualTypeOf<PackQuery<'Message'>>();
+    expectTypeOf<ReturnType<typeof threadBuilder.out<'Message'>>>().toEqualTypeOf<PackQuery<'Message'>>();
+    expectTypeOf<ReturnType<typeof threadBuilder.in<'Message'>>>().toEqualTypeOf<PackQuery<'Message'>>();
   });
 
   it('forEach() preserves entity type', () => {

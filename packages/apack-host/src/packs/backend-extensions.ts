@@ -38,7 +38,11 @@ export function createShutdownHooks() {
   const byKey = new Map<string, Array<() => void>>();
   const run = (hooks: ReadonlyArray<() => void>) => {
     for (const hook of hooks) {
-      try { hook(); } catch (err) { console.error('[shutdown]', err); }
+      try {
+        hook();
+      } catch (err) {
+        console.error('[shutdown]', err);
+      }
     }
   };
   return {

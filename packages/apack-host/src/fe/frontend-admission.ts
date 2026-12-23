@@ -1,12 +1,17 @@
-import { _entityDestinationsProblem, _packDeclarationProblem, _parseEventContracts, _settingsJsonProblems, type NativePackDeclaration, type DeclarationData } from '@apackdev/sdk/framework';
+import {
+  _entityDestinationsProblem,
+  _packDeclarationProblem,
+  _parseEventContracts,
+  _settingsJsonProblems,
+  type NativePackDeclaration,
+  type DeclarationData,
+} from '@apackdev/sdk/framework';
 import { PACK_ID_PATTERN } from '@apackdev/sdk/ids';
 import { errorMessage, isPlainObject } from '@apackdev/sdk/utils/pure';
 import type { LoadedPackEntry } from '../packs/layout-types.ts';
 import type { frontendBindingProblem } from './declaration-binding.ts';
 
-const NATIVE_RECORD_FIELDS = [
-  'features', 'settings', 'steps', 'artifacts', 'blocks', 'dsl', 'textEditor', 'appExtensions',
-] as const;
+const NATIVE_RECORD_FIELDS = ['features', 'settings', 'steps', 'artifacts', 'blocks', 'dsl', 'textEditor', 'appExtensions'] as const;
 
 /**
  * Lightweight frontend boundary check for static native declarations (authoritative full Zod schema
@@ -16,7 +21,10 @@ const NATIVE_RECORD_FIELDS = [
  */
 export function nativeFrontendDeclarationProblem(declaration: unknown): string | undefined {
   const problems = _settingsJsonProblems(declaration);
-  if (problems.length) return problems.map(problem => `${problem.path.join('.') || 'root'}: declarations must contain finite, acyclic JSON data properties`).join('; ');
+  if (problems.length)
+    return problems
+      .map((problem) => `${problem.path.join('.') || 'root'}: declarations must contain finite, acyclic JSON data properties`)
+      .join('; ');
   if (!isPlainObject(declaration)) return 'Expected a plain object';
   if (typeof declaration.id !== 'string' || !PACK_ID_PATTERN.test(declaration.id)) return 'id: Must be a valid pack id';
   for (const field of NATIVE_RECORD_FIELDS) {
@@ -42,7 +50,11 @@ export function nativeFrontendDeclarationProblem(declaration: unknown): string |
   }
   if (declaration.eventContracts !== undefined) {
     try {
-      _parseEventContracts(declaration.eventContracts, features as Record<string, { system?: unknown; surface?: unknown }> | undefined, true);
+      _parseEventContracts(
+        declaration.eventContracts,
+        features as Record<string, { system?: unknown; surface?: unknown }> | undefined,
+        true,
+      );
     } catch (error) {
       return `eventContracts: ${errorMessage(error)}`;
     }
@@ -50,9 +62,7 @@ export function nativeFrontendDeclarationProblem(declaration: unknown): string |
 }
 
 /** Supplied by host composition or the accepted backend entry, never inferred from frontend delivery. */
-export type FrontendAdmission =
-  | { kind: 'native'; declaration: NativePackDeclaration }
-  | { kind: 'loaded'; pack: LoadedPackEntry };
+export type FrontendAdmission = { kind: 'native'; declaration: NativePackDeclaration } | { kind: 'loaded'; pack: LoadedPackEntry };
 
 type FrontendDeclarations = Parameters<typeof frontendBindingProblem>[0];
 
@@ -72,26 +82,35 @@ export function captureFrontendAdmission(admission: FrontendAdmission): Accepted
     const problem = nativeFrontendDeclarationProblem(admission.declaration);
     if (problem) throw new Error(`Invalid native declarations: ${problem}`);
     const { id, features, settings, steps, artifacts, blocks, dsl, textEditor, appExtensions } = admission.declaration;
-    return { entityDestinations: ownData(admission.declaration.entityDestinations ?? {}),
-      declarations: ownData({ id, features, extensions: { settings, steps, artifacts, blocks, dsl, textEditor, appExtensions } }) };
+    return {
+      entityDestinations: ownData(admission.declaration.entityDestinations ?? {}),
+      declarations: ownData({ id, features, extensions: { settings, steps, artifacts, blocks, dsl, textEditor, appExtensions } }),
+    };
   }
   if (admission.kind !== 'loaded') throw new Error('Frontend registration requires accepted native or loaded declarations');
   const pack = admission.pack;
   if (!pack) throw new Error('Frontend registration requires an accepted backend entry');
   const { id, manifest, declarationRevision, registrationId, buildRevision } = pack;
   if (manifest && _settingsJsonProblems(manifest).length) throw new Error(`Pack "${id}" declarations must contain JSON data properties`);
-  if (!manifest || manifest.id !== id || typeof declarationRevision !== 'string' || !declarationRevision.trim()
-    || typeof registrationId !== 'string' || !registrationId.trim()) {
+  if (
+    !manifest
+    || manifest.id !== id
+    || typeof declarationRevision !== 'string'
+    || !declarationRevision.trim()
+    || typeof registrationId !== 'string'
+    || !registrationId.trim()
+  ) {
     throw new Error(`Pack "${id}" frontend has no matching accepted declarations`);
   }
-  if (buildRevision !== undefined && !/^[a-f0-9]{64}$/.test(buildRevision)) throw new Error(`Pack "${id}" frontend has no accepted build identity`);
-  return { declarations: ownData(manifest), declarationRevision, registrationId,
-    ...(buildRevision !== undefined && { buildRevision }) };
+  if (buildRevision !== undefined && !/^[a-f0-9]{64}$/.test(buildRevision))
+    throw new Error(`Pack "${id}" frontend has no accepted build identity`);
+  return { declarations: ownData(manifest), declarationRevision, registrationId, ...(buildRevision !== undefined && { buildRevision }) };
 }
 
 export function frontendIdentityProblem(admission: AcceptedFrontendAdmission, registration: unknown): string | undefined {
   const { id } = admission.declarations;
-  if (admission.declarationRevision !== undefined) return _packDeclarationProblem({ id, declarationRevision: admission.declarationRevision }, registration);
+  if (admission.declarationRevision !== undefined)
+    return _packDeclarationProblem({ id, declarationRevision: admission.declarationRevision }, registration);
   if (!registration || typeof registration !== 'object' || !('id' in registration) || registration.id !== id) {
     return `Pack "${id}" frontend registration belongs to another pack`;
   }

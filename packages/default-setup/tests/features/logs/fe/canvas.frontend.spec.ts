@@ -17,25 +17,38 @@ let settings: { dispose(): void };
 /** The end of what is drawn coming into view, as scrolling down to it brings it */
 let reachEnd: () => void;
 
-const entry = (number: number, level: LogEntry['level'] = 'info'): LogEntry =>
-  ({ id: `log-${number}`, timestamp: number, level, message: `line ${number}` });
-const send = async (event: object) => { sys.send(logs, event as never); await nextTick(); };
+const entry = (number: number, level: LogEntry['level'] = 'info'): LogEntry => ({
+  id: `log-${number}`,
+  timestamp: number,
+  level,
+  message: `line ${number}`,
+});
+const send = async (event: object) => {
+  sys.send(logs, event as never);
+  await nextTick();
+};
 /** How many logs the list says it shows; its rows are no count of that, since one that goes fades out first */
 const shown = () => Number(/Showing (\d+) of/.exec(document.body.textContent!)?.[1]);
 
 beforeEach(async () => {
-  vi.stubGlobal('IntersectionObserver', class {
-    constructor(seen: (entries: { isIntersecting: boolean }[]) => void) { reachEnd = () => seen([{ isIntersecting: true }]); }
-    observe() {}
-    disconnect() {}
-  });
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(seen: (entries: { isIntersecting: boolean }[]) => void) {
+        reachEnd = () => seen([{ isIntersecting: true }]);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
   startFeTestRuntime();
   const bound = bindSettings(fakeSettings({ features: { 'default-setup/logs': { maxLogs: 1000, excludedSources: [] } } }));
   bound.activate();
   settings = bound;
   sys = system({ side: 'window' });
   logs = startLogs();
-  for (let number = 0; number < 350; number++) sys.send(logs, { type: 'LOG_ADDED', log: entry(number, number % 2 ? 'info' : 'warn') } as never);
+  for (let number = 0; number < 350; number++)
+    sys.send(logs, { type: 'LOG_ADDED', log: entry(number, number % 2 ? 'info' : 'warn') } as never);
 
   app = createApp({ render: () => h(LogsCanvas) });
   providePackState(app, sys);
@@ -64,7 +77,10 @@ it('stays as far down as it was scrolled when a line is logged', async () => {
 });
 
 it('starts from the top again when what it is filtered by changes', async () => {
-  for (const filter of [{ type: 'SET_SEARCH', search: 'line' }, { type: 'SET_FILTER_LEVEL', level: 'info' }]) {
+  for (const filter of [
+    { type: 'SET_SEARCH', search: 'line' },
+    { type: 'SET_FILTER_LEVEL', level: 'info' },
+  ]) {
     reachEnd();
     await nextTick();
     expect(shown()).toBeGreaterThan(100);

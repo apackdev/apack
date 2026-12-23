@@ -9,7 +9,15 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { CHAIN_STEPS, conflictsOf, dependsOn, keptOnFailure, orderedSteps, STEP_TABLES, type ChainStep } from '../../../scripts/lib/chain-steps.ts';
+import {
+  CHAIN_STEPS,
+  conflictsOf,
+  dependsOn,
+  keptOnFailure,
+  orderedSteps,
+  STEP_TABLES,
+  type ChainStep,
+} from '../../../scripts/lib/chain-steps.ts';
 import { unitFor } from '../../../scripts/lib/chain-stamps.ts';
 import { declaredAt } from '../../../scripts/lib/chain-output.ts';
 import { reachableText, rootScripts, withoutComments } from '../../../scripts/lib/npm-scripts.ts';
@@ -32,7 +40,7 @@ describe('the chain graph', () => {
     }
   });
 
-  it('derives the order rather than reading the table\'s, so a table in the wrong order still runs right', () => {
+  it("derives the order rather than reading the table's, so a table in the wrong order still runs right", () => {
     // The table happens to be written in a valid order, so a sort that merely returned it would pass the test
     // above. Reversed, it is invalid — every step precedes what it needs — and the result must still be valid.
     const reversed = [...CHAIN_STEPS].reverse();
@@ -89,8 +97,7 @@ describe('the chain graph', () => {
   it('runs the smoke gate before the harness they are mutexed by', () => {
     const order = orderedSteps(CHAIN_STEPS).map((step) => step.name);
     const smoke = CHAIN_STEPS.find((step) => step.name === 'test:smoke')!;
-    expect(conflictsOf(smoke), 'the two no longer share a path, so this preference has lost its subject')
-      .toContain('test:e2e');
+    expect(conflictsOf(smoke), 'the two no longer share a path, so this preference has lost its subject').toContain('test:e2e');
     expect(order.indexOf('test:smoke')).toBeLessThan(order.indexOf('test:e2e'));
   });
 
@@ -98,7 +105,7 @@ describe('the chain graph', () => {
     expect(e2eConfig.outputDir).toBeDefined();
     const output = path.relative(REPO_ROOT, path.resolve(REPO_ROOT, e2eConfig.outputDir!)).split(path.sep).join('/');
     for (const name of ['test:smoke', 'test:e2e']) {
-      const step = CHAIN_STEPS.find(step => step.name === name)!;
+      const step = CHAIN_STEPS.find((step) => step.name === name)!;
       expect(step.evidence, name).toContain(output);
       expect(keptOnFailure(step), name).toContain(output);
     }
@@ -108,10 +115,14 @@ describe('the chain graph', () => {
     const smoke = CHAIN_STEPS.find((step) => step.name === 'test:smoke')!;
     const unit = unitFor(smoke);
     expect(smoke.evidence?.length, 'smoke declares evidence, so this case has a subject').toBeGreaterThan(0);
-    expect([...unit.outputs, ...unit.inputs].some((file) => smoke.evidence!.some((written) =>
-      file === path.join(REPO_ROOT, written) || file.startsWith(path.join(REPO_ROOT, written) + path.sep)))).toBe(false);
+    expect(
+      [...unit.outputs, ...unit.inputs].some((file) =>
+        smoke.evidence!.some(
+          (written) => file === path.join(REPO_ROOT, written) || file.startsWith(path.join(REPO_ROOT, written) + path.sep),
+        ),
+      ),
+    ).toBe(false);
   });
-
 
   /**
    * Every step can be pointed at, which is what lets a run print where its reasoning lives instead of
@@ -127,7 +138,10 @@ describe('the chain graph', () => {
     const sources = STEP_TABLES.map((file) => fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8'));
     expect(CHAIN_STEPS.length, 'the table emptied, so this would pass over nothing').toBeGreaterThan(25);
     const lost = CHAIN_STEPS.filter((step) => sources.every((source) => declaredAt(source, step.name) === undefined));
-    expect(lost.map((step) => step.name), 'nothing names these, so a run cannot point at their reasoning').toEqual([]);
+    expect(
+      lost.map((step) => step.name),
+      'nothing names these, so a run cannot point at their reasoning',
+    ).toEqual([]);
   });
 
   /**
@@ -141,10 +155,13 @@ describe('the chain graph', () => {
    * carries that case.
    */
   it('lands on a line that declares the step it was asked about', () => {
-    const generated = CHAIN_STEPS.filter((step) => STEP_TABLES.every((file) =>
-      !fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8').includes(`name: '${step.name}'`)));
-    expect(generated.map((step) => step.name), 'no step has a generated name, so this would pass over nothing')
-      .toEqual(['test:unit:host', 'test:unit:pack']);
+    const generated = CHAIN_STEPS.filter((step) =>
+      STEP_TABLES.every((file) => !fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8').includes(`name: '${step.name}'`)),
+    );
+    expect(
+      generated.map((step) => step.name),
+      'no step has a generated name, so this would pass over nothing',
+    ).toEqual(['test:unit:host', 'test:unit:pack']);
     for (const step of generated) {
       for (const file of STEP_TABLES) {
         const lines = fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8').split('\n');
@@ -158,7 +175,10 @@ describe('the chain graph', () => {
   });
 
   it('refuses two steps with one name, which would make an edge ambiguous', () => {
-    const steps: ChainStep[] = [{ name: 'a', budget: 'quick', inputs: [] }, { name: 'a', budget: 'quick', inputs: [] }];
+    const steps: ChainStep[] = [
+      { name: 'a', budget: 'quick', inputs: [] },
+      { name: 'a', budget: 'quick', inputs: [] },
+    ];
     expect(() => orderedSteps(steps)).toThrow(/Two chain steps named a/);
   });
 
@@ -177,10 +197,12 @@ describe('the chain graph', () => {
    * outputs cannot be cached on its inputs alone, and anything else needs a reason in the list below.
    */
   it('makes every uncached step say why in a sentence, which is what the chain prints for it', () => {
-    expect(CHAIN_STEPS.filter((s) => s.neverCachedBecause !== undefined && s.neverCachedBecause.length < 20)
-      .map((s) => s.name), 'an uncached step needs a reason, not a flag: the chain prints this where a cache '
-      + 'verdict would go, and the line it replaced was hardcoded about Electron and wrong about the other '
-      + 'step that opted out').toEqual([]);
+    expect(
+      CHAIN_STEPS.filter((s) => s.neverCachedBecause !== undefined && s.neverCachedBecause.length < 20).map((s) => s.name),
+      'an uncached step needs a reason, not a flag: the chain prints this where a cache '
+        + 'verdict would go, and the line it replaced was hardcoded about Electron and wrong about the other '
+        + 'step that opted out',
+    ).toEqual([]);
   });
 
   it('gates on the whole E2E suite, uncached, so a spec the app moves under fails the next run', () => {
@@ -190,11 +212,12 @@ describe('the chain graph', () => {
   });
 
   it('does not cache the step that guarantees the built packages', () => {
-    expect(CHAIN_STEPS.find((s) => s.name === 'packages:ensure')!.neverCachedBecause,
+    expect(
+      CHAIN_STEPS.find((s) => s.name === 'packages:ensure')!.neverCachedBecause,
       'it would cache on its inputs while what it guarantees is recorded in stamps the fingerprint cannot '
-      + 'see. Measured: with those stamps cleared and dist still present, the step reported `cached` while '
-      + 'packagesBuiltOrRefuse() refused, so every step reading the built packages failed at collection')
-      .toBeDefined();
+        + 'see. Measured: with those stamps cleared and dist still present, the step reported `cached` while '
+        + 'packagesBuiltOrRefuse() refused, so every step reading the built packages failed at collection',
+    ).toBeDefined();
   });
 });
 
@@ -212,7 +235,8 @@ describe('every spawn an orchestrator makes is bounded', () => {
   type Scripts = { scripts: Record<string, string> };
   const boundedIn = (scripts: Record<string, string>): { name: string; className: string }[] =>
     Object.entries(scripts).flatMap(([name, command]) =>
-      [...command.matchAll(/scripts\/bounded\.ts\s+(\S+)/g)].map((hit) => ({ name, className: hit[1]! })));
+      [...command.matchAll(/scripts\/bounded\.ts\s+(\S+)/g)].map((hit) => ({ name, className: hit[1]! })),
+    );
 
   // An unbounded run cannot fail — it waits until a person notices and kills it by pid, which is how this
   // repo collected an orphaned build at 99% CPU for a day. `boundedSpawn` bounds the wall clock and kills
@@ -220,11 +244,13 @@ describe('every spawn an orchestrator makes is bounded', () => {
   // Four files, not two: `typecheck.ts` and `test-unit-pool.ts` spawn as well, and both were missing from
   // this list while it read as the repo's answer to "does anything spawn unbounded".
   it.each(['scripts/chain.ts', 'scripts/test-unit.ts', 'scripts/typecheck.ts', 'scripts/test-unit-pool.ts'])(
-    '%s spawns only through boundedSpawn', (file) => {
-    const source = read(file);
-    expect(source, `${file} imports spawn directly`).not.toMatch(/import \{[^}]*\bspawn\b[^}]*\} from 'node:child_process'/);
-    expect(source).toContain('boundedSpawn');
-  });
+    '%s spawns only through boundedSpawn',
+    (file) => {
+      const source = read(file);
+      expect(source, `${file} imports spawn directly`).not.toMatch(/import \{[^}]*\bspawn\b[^}]*\} from 'node:child_process'/);
+      expect(source).toContain('boundedSpawn');
+    },
+  );
 
   /**
    * **No deadline anywhere is a function of a recorded measurement.** This is the greppable property
@@ -247,27 +273,31 @@ describe('every spawn an orchestrator makes is bounded', () => {
    * `BUDGET_MS`, and the edit to watch is the one that gives a step its class by comparing `seconds`.
    */
   it('sizes no deadline from a measurement, in any file that spawns or any script that bounds one', () => {
-    const spawners = ['scripts/chain.ts', 'scripts/test-unit.ts', 'scripts/typecheck.ts',
-      'scripts/test-unit-pool.ts', 'scripts/bounded.ts'];
+    const spawners = [
+      'scripts/chain.ts',
+      'scripts/test-unit.ts',
+      'scripts/typecheck.ts',
+      'scripts/test-unit-pool.ts',
+      'scripts/bounded.ts',
+    ];
     for (const file of population('the bounding files', spawners)) {
       // Comments stripped, because prose about the old rule is not the old rule — `withoutComments`, for the
       // reason it was written: a script explaining why it does *not* do a thing otherwise reads as doing it.
       // Three of these files name `budgetFor` in a sentence recording what it was.
-      expect(withoutComments(read(file), false), `${file} derives a deadline from a cost; a class carries no machine`)
-        .not.toMatch(/budgetFor\s*\(/);
+      expect(withoutComments(read(file), false), `${file} derives a deadline from a cost; a class carries no machine`).not.toMatch(
+        /budgetFor\s*\(/,
+      );
     }
     // The positive half: the bound comes from the ladder rather than from anywhere else
     for (const file of spawners) {
-      expect(read(file), `${file} spawns without taking its deadline from step-budgets.ts`)
-        .toContain('step-budgets.ts');
+      expect(read(file), `${file} spawns without taking its deadline from step-budgets.ts`).toContain('step-budgets.ts');
     }
     // And the shell bounds name a class rather than a number of seconds, which is the same rule one layer out
     const scripts = (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts;
     const numeric = Object.entries(scripts)
       .filter(([, command]) => /scripts\/bounded\.ts\s+\d/.test(command))
       .map(([name]) => name);
-    expect(numeric, 'these bound a script with a number of seconds, which is a deadline from one machine')
-      .toEqual([]);
+    expect(numeric, 'these bound a script with a number of seconds, which is a deadline from one machine').toEqual([]);
   });
 
   // A shell script run through the chain is bounded by the step's budget, but the direct run is the one
@@ -291,7 +321,10 @@ describe('every spawn an orchestrator makes is bounded', () => {
    */
   it('bounds every step with a class the ladder has', () => {
     const unknown = CHAIN_STEPS.filter((step) => BUDGET_MS[step.budget]?.ms === undefined);
-    expect(unknown.map((step) => step.name), 'a class off the ladder has no deadline at all').toEqual([]);
+    expect(
+      unknown.map((step) => step.name),
+      'a class off the ladder has no deadline at all',
+    ).toEqual([]);
   });
 
   /**
@@ -309,20 +342,26 @@ describe('every spawn an orchestrator makes is bounded', () => {
   describe('the rung matches the kind of work', () => {
     /** A step whose rung the facts cannot derive, and why. An entry that stops applying is reported. */
     const DECLARED_AGAINST_THE_FACTS: Record<string, string> = {
-      'test:external-pack:fork': 'composes a cold shipped-pack build, separately bounded archive verification '
+      'test:external-pack:fork':
+        'composes a cold shipped-pack build, separately bounded archive verification '
         + 'and owned temporary-tree cleanup; a single bundle deadline does not cover these serial operations',
-      'test:integration': 'complete compiler/runtime acceptance includes repeated cold builds, watchers '
+      'test:integration':
+        'complete compiler/runtime acceptance includes repeated cold builds, watchers '
         + 'and lifecycle combinations across projects; generic fan-out facts cannot distinguish that '
         + 'workload from an ordinary unit suite. Only this pool and the native one use the acceptance aggregate bound',
-      'test:native': 'native runtime and live-watcher scenarios: cold compiler captures, watcher rebuild cycles and '
+      'test:native':
+        'native runtime and live-watcher scenarios: cold compiler captures, watcher rebuild cycles and '
         + 'native loader probes across one pooled run, the same acceptance aggregate the integration pool takes',
-      'test:external-pack:app': 'drives the built app once per fixture pack, where `test:smoke` also launches '
+      'test:external-pack:app':
+        'drives the built app once per fixture pack, where `test:smoke` also launches '
         + 'an app and is a suite — no fact in the table separates them, so this is a judgement rather than a '
         + 'rule to widen',
-      'test:smoke': 'launches the built Electron app and drives it through Playwright; its results are evidence '
+      'test:smoke':
+        'launches the built Electron app and drives it through Playwright; its results are evidence '
         + 'rather than outputs, so no fact in the table records the app launch that makes it a suite',
       'test:e2e': 'launches the built Electron app for every spec, as `test:smoke` does for its four',
-      'test:packaged-authoring:app': 'launches the app through `apack pack test`, and the install that would '
+      'test:packaged-authoring:app':
+        'launches the app through `apack pack test`, and the install that would '
         + 'derive its rung is in the author half — so the facts read it as a bare check where it is one '
         + 'Electron launch. A suite, as `test:smoke` is for launching one',
     };
@@ -333,25 +372,29 @@ describe('every spawn an orchestrator makes is bounded', () => {
     const factsFor = (step: ChainStep) => ({
       installs: installs(step.name),
       // Flattened compiler legs can use background CPU without running independent tasks.
-      fansOut: POOL_WIDTH[step.name] !== undefined && !TYPECHECK_LEGS.some(leg => leg.name === step.name),
+      fansOut: POOL_WIDTH[step.name] !== undefined && !TYPECHECK_LEGS.some((leg) => leg.name === step.name),
       builds: (step.outputs ?? []).length > 0,
     });
 
     /** One path for the rule and for the mutations, so a mutation exercises the rule rather than a copy */
-    const misdeclared = (steps: readonly ChainStep[]): string[] => steps.flatMap((step) => {
-      const derived = rungForKind(factsFor(step));
-      if (derived === step.budget || DECLARED_AGAINST_THE_FACTS[step.name] !== undefined) return [];
-      return [`${step.name} declares ${step.budget} and its work is ${derived}`];
-    });
+    const misdeclared = (steps: readonly ChainStep[]): string[] =>
+      steps.flatMap((step) => {
+        const derived = rungForKind(factsFor(step));
+        if (derived === step.budget || DECLARED_AGAINST_THE_FACTS[step.name] !== undefined) return [];
+        return [`${step.name} declares ${step.budget} and its work is ${derived}`];
+      });
 
     it('declares the rung its work implies', () => {
-      expect(misdeclared(CHAIN_STEPS), 'a rung is chosen by kind of work (`step-budgets.ts`), so one of '
-        + 'these is a step bounded as something it is not — a bundle on `quick` dies too early, one compiler '
-        + 'on `suite` takes ten minutes to die').toEqual([]);
+      expect(
+        misdeclared(CHAIN_STEPS),
+        'a rung is chosen by kind of work (`step-budgets.ts`), so one of '
+          + 'these is a step bounded as something it is not — a bundle on `quick` dies too early, one compiler '
+          + 'on `suite` takes ten minutes to die',
+      ).toEqual([]);
     });
 
     it('keeps the pack typecheck on quick when its compiler reserves background CPU', () => {
-      const step = CHAIN_STEPS.find(step => step.name === 'typecheck:pack')!;
+      const step = CHAIN_STEPS.find((step) => step.name === 'typecheck:pack')!;
       expect(POOL_WIDTH[step.name]).toEqual({ cores: 2 });
       expect(factsFor(step).fansOut).toBe(false);
       expect(step.budget).toBe('quick');
@@ -361,8 +404,9 @@ describe('every spawn an orchestrator makes is bounded', () => {
       const asked = CHAIN_STEPS.filter((step) => DECLARED_AGAINST_THE_FACTS[step.name] === undefined);
       // Derived from the table rather than a literal, so adding an exception does not quietly re-baseline
       // this case: it read `- 1` while the table held one entry, and a second would have passed over it
-      expect(asked.length, 'the exception table swallowed the table')
-        .toBe(CHAIN_STEPS.length - Object.keys(DECLARED_AGAINST_THE_FACTS).length);
+      expect(asked.length, 'the exception table swallowed the table').toBe(
+        CHAIN_STEPS.length - Object.keys(DECLARED_AGAINST_THE_FACTS).length,
+      );
       expect(asked.length, 'and most of the table is still asked').toBeGreaterThan(CHAIN_STEPS.length / 2);
     });
 
@@ -370,8 +414,7 @@ describe('every spawn an orchestrator makes is bounded', () => {
       const stale = Object.keys(DECLARED_AGAINST_THE_FACTS).flatMap((name) => {
         const step = CHAIN_STEPS.find((candidate) => candidate.name === name);
         if (step === undefined) return [`${name}: no step declares it any more`];
-        return rungForKind(factsFor(step)) === step.budget
-          ? [`${name}: the facts derive its rung now, so it needs no exception`] : [];
+        return rungForKind(factsFor(step)) === step.budget ? [`${name}: the facts derive its rung now, so it needs no exception`] : [];
       });
       expect(stale).toEqual([]);
     });
@@ -383,21 +426,20 @@ describe('every spawn an orchestrator makes is bounded', () => {
      */
     it('names a build left on quick', () => {
       const lint = CHAIN_STEPS.find((step) => step.name === 'lint:check')!;
-      expect(misdeclared([{ ...lint, outputs: ['packages/apack-sdk/dist'] }]))
-        .toEqual(['lint:check declares quick and its work is suite']);
+      expect(misdeclared([{ ...lint, outputs: ['packages/apack-sdk/dist'] }])).toEqual(['lint:check declares quick and its work is suite']);
     });
 
     it('names one compiler left on suite', () => {
       const lint = CHAIN_STEPS.find((step) => step.name === 'lint:check')!;
-      expect(misdeclared([{ ...lint, budget: 'suite' }]))
-        .toEqual(['lint:check declares suite and its work is quick']);
+      expect(misdeclared([{ ...lint, budget: 'suite' }])).toEqual(['lint:check declares suite and its work is quick']);
     });
 
     it('names an installing step that is not a scenario', () => {
       const authoring = CHAIN_STEPS.find((step) => step.name === 'test:packaged-authoring:author')!;
       expect(factsFor(authoring).installs, 'it stopped installing, so this case is about nothing').toBe(true);
-      expect(misdeclared([{ ...authoring, budget: 'suite' }]))
-        .toEqual(['test:packaged-authoring:author declares suite and its work is scenario']);
+      expect(misdeclared([{ ...authoring, budget: 'suite' }])).toEqual([
+        'test:packaged-authoring:author declares suite and its work is scenario',
+      ]);
     });
   });
 
@@ -410,7 +452,7 @@ describe('every spawn an orchestrator makes is bounded', () => {
       expect(why).not.toMatch(/wedged|deadlock/);
     });
 
-    it.each([undefined, 0])('does not invent a recorded cost for %s', seconds => {
+    it.each([undefined, 0])('does not invent a recorded cost for %s', (seconds) => {
       const why = whyKilled({ what: 'bash tests/acceptance/x.sh', budget: 'scenario', seconds });
       expect(why).toContain('1800s (scenario)');
       expect(why).toContain('no recorded cost');
@@ -429,18 +471,17 @@ describe('every spawn an orchestrator makes is bounded', () => {
 
     expect(population('the scripts that bound a direct run', bounded).length).toBeGreaterThan(0);
     for (const { name, className } of bounded) {
-      expect(BUDGET_CLASSES, `${name} bounds at ${className}, which is no rung on the ladder`)
-        .toContain(className);
+      expect(BUDGET_CLASSES, `${name} bounds at ${className}, which is no rung on the ladder`).toContain(className);
     }
   });
 
   // The mutation, over data rather than the real manifest: a regex that matched nothing would satisfy every
   // assertion above, which is what the emptiness guard alone cannot tell you
   it('finds a class a script bounds at, which is what the case above rests on', () => {
-    expect(boundedIn({ 'x': 'npm run packages:ensure && tsx scripts/bounded.ts quick bash tests/acceptance/x.sh' }))
-      .toEqual([{ name: 'x', className: 'quick' }]);
-    expect(boundedIn({ 'y': 'tsx scripts/bounded.ts nonsense bash y.sh' })[0]!.className)
-      .not.toBeOneOf([...BUDGET_CLASSES]);
+    expect(boundedIn({ 'x': 'npm run packages:ensure && tsx scripts/bounded.ts quick bash tests/acceptance/x.sh' })).toEqual([
+      { name: 'x', className: 'quick' },
+    ]);
+    expect(boundedIn({ 'y': 'tsx scripts/bounded.ts nonsense bash y.sh' })[0]!.className).not.toBeOneOf([...BUDGET_CLASSES]);
     expect(boundedIn({ 'z': 'npm test' }), 'a script that bounds nothing contributes nothing').toEqual([]);
   });
 
@@ -479,11 +520,15 @@ describe('every spawn an orchestrator makes is bounded', () => {
   it('names the same rung in the step table and in the script that bounds it', () => {
     const pairs = boundedIn((JSON.parse(read('package.json')) as Scripts).scripts);
 
-    expect(population('the steps whose rung is written twice',
-      pairs.filter(({ name }) => rowFor(name) !== undefined)).length).toBeGreaterThan(0);
-    expect(divergent(pairs),
-      'one of these two records is the deadline that fires and the other is the one a message reads from')
-      .toEqual([]);
+    expect(
+      population(
+        'the steps whose rung is written twice',
+        pairs.filter(({ name }) => rowFor(name) !== undefined),
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(divergent(pairs), 'one of these two records is the deadline that fires and the other is the one a message reads from').toEqual(
+      [],
+    );
   });
 
   /** Over data, since the manifest agrees today and an assertion over agreement cannot fail on its own */
@@ -491,7 +536,10 @@ describe('every spawn an orchestrator makes is bounded', () => {
     const step = CHAIN_STEPS.find((candidate) => candidate.budget === 'suite')!;
     const diverged = boundedIn({ [step.name]: 'tsx scripts/bounded.ts scenario bash tests/acceptance/x.sh' });
 
-    expect(diverged.map(({ className }) => className), 'the script half of the pair').toEqual(['scenario']);
+    expect(
+      diverged.map(({ className }) => className),
+      'the script half of the pair',
+    ).toEqual(['scenario']);
     expect(divergent(diverged)).toEqual([`${step.name} bounds at scenario and the table declares suite`]);
   });
 
@@ -520,30 +568,33 @@ describe('every spawn an orchestrator makes is bounded', () => {
    */
   it('orders every other step after packages:ensure, which is what lets the rest assume it ran', () => {
     const reaches = (name: string, seen = new Set<string>()): boolean =>
-      dependsOn(CHAIN_STEPS.find((step) => step.name === name)!).some((need) =>
-        need === 'packages:ensure' || (!seen.has(need) && (seen.add(need), reaches(need, seen))));
+      dependsOn(CHAIN_STEPS.find((step) => step.name === name)!).some(
+        (need) => need === 'packages:ensure' || (!seen.has(need) && (seen.add(need), reaches(need, seen))),
+      );
 
     const others = CHAIN_STEPS.filter((step) => step.name !== 'packages:ensure');
     expect(others.length, 'no steps besides packages:ensure, so this would pass over nothing').toBeGreaterThan(1);
-    expect(others.filter((step) => !reaches(step.name)).map((step) => step.name),
+    expect(
+      others.filter((step) => !reaches(step.name)).map((step) => step.name),
       'these steps can run beside packages:ensure, so telling them the packages are already built is a claim '
-      + 'the graph does not support — they would refuse on a package it is still building').toEqual([]);
+        + 'the graph does not support — they would refuse on a package it is still building',
+    ).toEqual([]);
   });
 
   it('composes fork preparation from bounded build, archive and housekeeping phases', () => {
-    const producer = CHAIN_STEPS.find(step => step.name === 'test:external-pack:fork')!;
-    expect(Object.values(DEFAULT_FORK_BUDGET_MS).reduce((total, budget) => total + budget, 0))
-      .toBeLessThanOrEqual(budgetMsFor(producer.budget));
+    const producer = CHAIN_STEPS.find((step) => step.name === 'test:external-pack:fork')!;
+    expect(Object.values(DEFAULT_FORK_BUDGET_MS).reduce((total, budget) => total + budget, 0)).toBeLessThanOrEqual(
+      budgetMsFor(producer.budget),
+    );
   });
 
   it('prepares the default fork independently of fixture contracts before app consumption', () => {
     const output = 'node_modules/.cache/apack-fixtures/default-fork';
-    const producer = CHAIN_STEPS.find(step => step.name === 'test:external-pack:fork')!;
+    const producer = CHAIN_STEPS.find((step) => step.name === 'test:external-pack:fork')!;
     expect(producer).toBeDefined();
-    expect(CHAIN_STEPS.filter(step => step.outputs?.includes(output)).map(step => step.name))
-      .toEqual([producer.name]);
+    expect(CHAIN_STEPS.filter((step) => step.outputs?.includes(output)).map((step) => step.name)).toEqual([producer.name]);
     expect(dependsOn(producer)).toContain('build:default-setup');
-    const app = CHAIN_STEPS.find(step => step.name === 'test:external-pack:app')!;
+    const app = CHAIN_STEPS.find((step) => step.name === 'test:external-pack:app')!;
     expect(dependsOn(app)).toEqual(expect.arrayContaining([producer.name, 'test:external-pack:contract']));
     const scripts = rootScripts();
     expect(reachableText('test:external-pack:contract', scripts).text).not.toContain('prepare-default-pack-fork');
@@ -562,12 +613,16 @@ describe('every spawn an orchestrator makes is bounded', () => {
   });
 
   it('prepares external fixture frontends before integration reads their module graph', () => {
-    const integration = CHAIN_STEPS.find(step => step.name === 'test:integration')!;
-    const producer = CHAIN_STEPS.find(step => step.name === 'test:external-pack:contract')!;
+    const integration = CHAIN_STEPS.find((step) => step.name === 'test:integration')!;
+    const producer = CHAIN_STEPS.find((step) => step.name === 'test:external-pack:contract')!;
     expect(producer.outputs?.length).toBeGreaterThan(0);
     expect(dependsOn(integration)).toContain(producer.name);
-    const excluded = { ...integration, excludes: [...integration.excludes ?? [], ...producer.outputs!] };
-    expect(dependsOn(excluded, CHAIN_STEPS.map(step => step === integration ? excluded : step)))
-      .not.toContain(producer.name);
+    const excluded = { ...integration, excludes: [...(integration.excludes ?? []), ...producer.outputs!] };
+    expect(
+      dependsOn(
+        excluded,
+        CHAIN_STEPS.map((step) => (step === integration ? excluded : step)),
+      ),
+    ).not.toContain(producer.name);
   });
 });

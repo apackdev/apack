@@ -1,4 +1,3 @@
-
 /** A store a backup can hold: the database, or the run history. API keys are never backed up. */
 export type BackupDatabase = 'lmdb' | 'runHistory';
 
@@ -34,7 +33,10 @@ export interface AppDataService {
    * `UnknownBackupDatabasesError`, since restoring it would replace the user's data with an incomplete copy.
    * `skipUnknownDatabases` imports it anyway, without those stores, once the user has said so.
    */
-  importBackup(backupPath: string, options?: { skipUnknownDatabases?: boolean }): Promise<{
+  importBackup(
+    backupPath: string,
+    options?: { skipUnknownDatabases?: boolean },
+  ): Promise<{
     databases: BackupDatabase[];
     /** Stores the backup listed with no folder to restore: nothing came back for them */
     missingDatabases: BackupDatabase[];
@@ -69,7 +71,9 @@ export class AppDataBusyError extends Error {
 export class UnknownBackupDatabasesError extends Error {
   readonly databases: string[];
   constructor(databases: string[]) {
-    super(`The backup holds data this apack doesn't have: ${databases.join(', ')}. It was made by a newer apack, and importing it would replace your data with an incomplete copy.`);
+    super(
+      `The backup holds data this apack doesn't have: ${databases.join(', ')}. It was made by a newer apack, and importing it would replace your data with an incomplete copy.`,
+    );
     this.name = 'UnknownBackupDatabasesError';
     this.databases = databases;
   }

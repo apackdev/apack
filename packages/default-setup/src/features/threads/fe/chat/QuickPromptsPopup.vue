@@ -40,11 +40,7 @@
         <div class="max-h-60 overflow-y-auto select-none">
           <template v-if="!editing">
             <TooltipProvider :delay-duration="400">
-              <div
-                v-for="prompt in prompts"
-                :key="prompt.id"
-                class="group relative"
-              >
+              <div v-for="prompt in prompts" :key="prompt.id" class="group relative">
                 <TooltipRoot :disabled="!truncatedIds.has(prompt.id)">
                   <TooltipTrigger as-child>
                     <button
@@ -54,7 +50,8 @@
                       @click="selectPrompt(prompt.text)"
                       @mouseenter="checkTruncation(prompt)"
                     >
-                      <span class="text-neutral-600 mr-3">{{ prompts.indexOf(prompt) + 1 }}</span>{{ prompt.text.split('\n')[0] }}<span v-if="prompt.text.includes('\n')" class="text-neutral-500">...</span>
+                      <span class="text-neutral-600 mr-3">{{ prompts.indexOf(prompt) + 1 }}</span>{{ prompt.text.split('\n')[0]
+                      }}<span v-if="prompt.text.includes('\n')" class="text-neutral-500">...</span>
                     </button>
                   </TooltipTrigger>
                   <TooltipPortal>
@@ -77,9 +74,7 @@
                 </button>
               </div>
             </TooltipProvider>
-            <div v-if="prompts.length === 0" class="px-3 py-4 text-sm text-neutral-600 text-center">
-              No quick prompts
-            </div>
+            <div v-if="prompts.length === 0" class="px-3 py-4 text-sm text-neutral-600 text-center"> No quick prompts </div>
           </template>
 
           <template v-else>
@@ -88,21 +83,20 @@
               :group="reorderGroup"
               :targets="[reorderGroup]"
               :list="localPrompts"
+              list-key="id"
               :options="arrangeableOptions"
               class="quick-prompts-list"
               @drop-item="reorderPrompt"
             >
               <template #default="{ item: prompt }">
                 <div class="flex items-start gap-1 px-1 pr-3 pb-1 pt-2 bg-neutral-900 rounded-md">
-                  <span
-                    data-handle
-                    role="presentation"
-                    class="flex-shrink-0 cursor-grab text-neutral-600 hover:text-neutral-400 p-1 mt-0.5 pointer-events-auto"
-                    title="Drag to reorder"
-                    @click.stop
-                  >
-                    <GripVertical :size="12" class="pointer-events-none" />
-                  </span>
+                  <ReorderHandle
+                    class="p-1 mt-0.5"
+                    :name="prompt.text.split('\n')[0]"
+                    :index="localPrompts.findIndex(({ id }) => id === prompt.id)"
+                    :count="localPrompts.length"
+                    @move="(from, to) => changePrompts(moved(localPrompts, from, to))"
+                  />
                   <textarea
                     v-if="editingId === prompt.id"
                     v-model="editingText"
@@ -121,7 +115,8 @@
                     class="flex-1 min-w-0 text-left text-sm text-neutral-300 truncate cursor-text hover:text-white"
                     :title="prompt.text"
                     @click="startEdit(prompt)"
-                  >{{ prompt.text.split('\n')[0] }}<span v-if="prompt.text.includes('\n')" class="text-neutral-500">...</span></button>
+                    >{{ prompt.text.split('\n')[0] }}<span v-if="prompt.text.includes('\n')" class="text-neutral-500">...</span></button
+                  >
                   <button
                     type="button"
                     aria-label="Delete prompt"
@@ -152,7 +147,9 @@
           <button
             type="button"
             class="p-1 rounded flex-shrink-0"
-            :class="newPromptText.trim() ? 'text-neutral-400 hover:text-white hover:bg-neutral-700/50' : 'text-neutral-700 cursor-not-allowed'"
+            :class="
+              newPromptText.trim() ? 'text-neutral-400 hover:text-white hover:bg-neutral-700/50' : 'text-neutral-700 cursor-not-allowed'
+            "
             aria-label="Add prompt"
             :disabled="!newPromptText.trim()"
             @click="addPrompt"
@@ -166,228 +163,223 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, nextTick, onBeforeUnmount } from 'vue'
-import { Sparkle, Pencil, X, Plus, Copy, GripVertical } from 'lucide-vue-next'
-import { PopoverRoot, PopoverTrigger, PopoverAnchor, PopoverPortal, PopoverContent, TooltipRoot, TooltipTrigger, TooltipPortal, TooltipContent, TooltipProvider } from 'reka-ui'
-import type { ReferenceElement } from '@floating-ui/vue'
-import { ArrangeableList, type MovingItem } from 'vue-arrange'
-import type { QuickPrompt } from '#generated/types.ts'
-import { pasteIntoElement } from '@apackdev/sdk/fe'
+import { ref, reactive, watch, nextTick, onBeforeUnmount } from 'vue';
+import { Sparkle, Pencil, X, Plus, Copy } from 'lucide-vue-next';
+import {
+  PopoverRoot,
+  PopoverTrigger,
+  PopoverAnchor,
+  PopoverPortal,
+  PopoverContent,
+  TooltipRoot,
+  TooltipTrigger,
+  TooltipPortal,
+  TooltipContent,
+  TooltipProvider,
+} from 'reka-ui';
+import type { ReferenceElement } from '@floating-ui/vue';
+import { ArrangeableList, type MovingItem } from 'vue-arrange';
+import { moved } from '@apackdev/ui/composables/useMoveKeys';
+import ReorderHandle from '@apackdev/ui/design/ReorderHandle';
+import type { SettingsWriteResult } from '@apackdev/sdk/types';
+import type { QuickPrompt } from '#generated/types.ts';
+import { pasteIntoElement, useSavedSetting } from '@apackdev/sdk/fe';
 
 const props = defineProps<{
-  prompts: QuickPrompt[]
-  insertOnNumberKey?: boolean
-  disabled?: boolean
-  virtualReference?: ReferenceElement | null
+  prompts: QuickPrompt[];
+  save: (prompts: QuickPrompt[]) => Promise<SettingsWriteResult>;
+  insertOnNumberKey?: boolean;
+  disabled?: boolean;
+  virtualReference?: ReferenceElement | null;
   /** The chat's own text, which takes a prompt picked while no other field had the focus */
-  chatText?: () => HTMLElement | null
-}>()
+  chatText?: () => HTMLElement | null;
+}>();
 
-const emit = defineEmits<{
-  (e: 'update', prompts: QuickPrompt[]): void
-}>()
-
-const open = defineModel<boolean>('open', { default: false })
-const truncatedIds = reactive(new Set<string>())
-const editing = ref(false)
-const newPromptText = ref('')
-const localPrompts = ref<QuickPrompt[]>([...props.prompts])
-const addPromptRef = ref<HTMLTextAreaElement | null>(null)
-const editingId = ref<string | null>(null)
-const editingText = ref('')
-const previousFocus = ref<HTMLElement | null>(null)
+const open = defineModel<boolean>('open', { default: false });
+const truncatedIds = reactive(new Set<string>());
+const editing = ref(false);
+const newPromptText = ref('');
+const { value: localPrompts, change: changePrompts } = useSavedSetting(
+  () => props.prompts,
+  (prompts) => props.save(prompts),
+);
+const addPromptRef = ref<HTMLTextAreaElement | null>(null);
+const editingId = ref<string | null>(null);
+const editingText = ref('');
+const previousFocus = ref<HTMLElement | null>(null);
 
 function capturePreviousFocus() {
-  const active = document.activeElement as HTMLElement | null
-  if (active && active !== document.body) previousFocus.value = active
+  const active = document.activeElement as HTMLElement | null;
+  if (active && active !== document.body) previousFocus.value = active;
 }
 
-const reorderGroup = Symbol('quick-prompts')
+const reorderGroup = Symbol('quick-prompts');
 const arrangeableOptions = {
   handle: true,
   liftDelay: 100,
   hoverClass: 'shadow-lg shadow-black/40 scale-[1.02] cursor-grabbing',
   pickedItemClass: 'opacity-30',
-}
-
-let droppingItem = false
-
-watch(() => props.prompts, (val) => {
-  if (droppingItem) {
-    droppingItem = false
-    return
-  }
-  localPrompts.value = [...val]
-}, { deep: true })
+};
 
 // Reset edit mode when popover closes, check truncation when it opens
 watch(open, async (isOpen) => {
   if (!isOpen) {
-    editing.value = false
-    editingId.value = null
-    newPromptText.value = ''
-    truncatedIds.clear()
-    window.removeEventListener('keydown', handleNumberKey, true)
-    const toFocus = previousFocus.value
-    previousFocus.value = null
+    editing.value = false;
+    editingId.value = null;
+    newPromptText.value = '';
+    truncatedIds.clear();
+    window.removeEventListener('keydown', handleNumberKey, true);
+    const toFocus = previousFocus.value;
+    previousFocus.value = null;
     if (toFocus) {
-      await nextTick()
-      toFocus.focus()
+      await nextTick();
+      toFocus.focus();
     }
   } else {
     // Hotkey path: capture now if we weren't opened via a trigger mousedown.
-    if (!previousFocus.value) capturePreviousFocus()
-    window.addEventListener('keydown', handleNumberKey, true)
-    await nextTick()
-    for (const prompt of props.prompts) {
+    if (!previousFocus.value) capturePreviousFocus();
+    window.addEventListener('keydown', handleNumberKey, true);
+    await nextTick();
+    for (const prompt of localPrompts.value) {
       if (prompt.text.includes('\n')) {
-        truncatedIds.add(prompt.id)
-        continue
+        truncatedIds.add(prompt.id);
+        continue;
       }
-      const el = document.querySelector<HTMLButtonElement>(`[data-prompt-id="${prompt.id}"]`)
+      const el = document.querySelector<HTMLButtonElement>(`[data-prompt-id="${prompt.id}"]`);
       if (el && el.scrollWidth > el.clientWidth) {
-        truncatedIds.add(prompt.id)
+        truncatedIds.add(prompt.id);
       }
     }
   }
-})
+});
 
 function handleNumberKey(e: KeyboardEvent) {
-  if (editing.value) return
-  if (e.metaKey || e.ctrlKey || e.altKey) return
-  const idx = Number(e.key) - 1
-  if (!Number.isInteger(idx) || idx < 0 || idx > 8) return
-  const prompt = props.prompts[idx]
-  if (!prompt) return
-  e.preventDefault()
-  e.stopPropagation()
+  if (editing.value) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const idx = Number(e.key) - 1;
+  if (!Number.isInteger(idx) || idx < 0 || idx > 8) return;
+  const prompt = localPrompts.value[idx];
+  if (!prompt) return;
+  e.preventDefault();
+  e.stopPropagation();
   if (props.insertOnNumberKey !== false) {
-    selectPrompt(prompt.text)
+    selectPrompt(prompt.text);
   } else {
-    navigator.clipboard.writeText(prompt.text)
-    open.value = false
+    navigator.clipboard.writeText(prompt.text);
+    open.value = false;
   }
 }
 
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', handleNumberKey, true)
-})
+  window.removeEventListener('keydown', handleNumberKey, true);
+});
 
 function checkTruncation(prompt: QuickPrompt) {
-  const isMultiline = prompt.text.includes('\n')
+  const isMultiline = prompt.text.includes('\n');
   if (isMultiline) {
-    truncatedIds.add(prompt.id)
-    return
+    truncatedIds.add(prompt.id);
+    return;
   }
   // Will be checked on next mouseenter after the element renders
-  const el = document.querySelector<HTMLButtonElement>(`[data-prompt-id="${prompt.id}"]`)
+  const el = document.querySelector<HTMLButtonElement>(`[data-prompt-id="${prompt.id}"]`);
   if (el && el.scrollWidth > el.clientWidth) {
-    truncatedIds.add(prompt.id)
+    truncatedIds.add(prompt.id);
   } else {
-    truncatedIds.delete(prompt.id)
+    truncatedIds.delete(prompt.id);
   }
 }
 
 function selectPrompt(text: string) {
   // Opened with a button pressed, and a button takes no text
-  const pressed = previousFocus.value?.closest('button, [role="menu"]')
-  const target = (pressed ? null : previousFocus.value) ?? props.chatText?.()
-  previousFocus.value = null // consumed — skip redundant refocus in close watcher
+  const pressed = previousFocus.value?.closest('button, [role="menu"]');
+  const target = (pressed ? null : previousFocus.value) ?? props.chatText?.();
+  previousFocus.value = null; // consumed — skip redundant refocus in close watcher
   if (target) {
-    pasteIntoElement(target, text)
+    pasteIntoElement(target, text);
   }
-  open.value = false
+  open.value = false;
 }
 
 function reorderPrompt(moving: MovingItem<QuickPrompt>) {
-  if (!moving.destination?.listItems) return
-  droppingItem = true
-  const updated = [...moving.destination.listItems]
-  localPrompts.value = updated
-  emit('update', updated)
+  if (moving.destination?.listItems) changePrompts([...moving.destination.listItems]);
 }
 
 function copyPrompt(text: string) {
-  navigator.clipboard.writeText(text)
-  open.value = false
+  navigator.clipboard.writeText(text);
+  open.value = false;
 }
 
 async function startEdit(prompt: QuickPrompt) {
-  editingId.value = prompt.id
-  editingText.value = prompt.text
-  await nextTick()
+  editingId.value = prompt.id;
+  editingText.value = prompt.text;
+  await nextTick();
   requestAnimationFrame(() => {
-    const el = document.querySelector<HTMLTextAreaElement>('.quick-prompts-list textarea')
+    const el = document.querySelector<HTMLTextAreaElement>('.quick-prompts-list textarea');
     if (el) {
-      resizeTextarea(el)
-      el.focus()
-      el.setSelectionRange(el.value.length, el.value.length)
+      resizeTextarea(el);
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
     }
-  })
+  });
 }
 
 function commitEdit(id: string) {
-  const trimmed = editingText.value.trim()
-  if (!trimmed) return
-  const prompt = localPrompts.value.find(p => p.id === id)
+  const trimmed = editingText.value.trim();
+  if (!trimmed) return;
+  const prompt = localPrompts.value.find((p) => p.id === id);
   if (prompt && prompt.text !== trimmed) {
-    prompt.text = trimmed
-    emit('update', [...localPrompts.value])
+    changePrompts(localPrompts.value.map((each) => (each.id === id ? { ...each, text: trimmed } : each)));
   }
 }
 
 function finishEdit(id: string) {
-  commitEdit(id)
-  editingId.value = null
+  commitEdit(id);
+  editingId.value = null;
 }
 
 function cancelEdit() {
-  editingId.value = null
+  editingId.value = null;
 }
 
 /** Ends the edit from the keyboard, which goes on from the prompt */
 async function endEditByKey(id: string, end: () => void) {
-  end()
-  await nextTick()
-  document.querySelector<HTMLElement>(`[data-edit-prompt="${id}"]`)?.focus()
+  end();
+  await nextTick();
+  document.querySelector<HTMLElement>(`[data-edit-prompt="${id}"]`)?.focus();
 }
 
 function deletePrompt(id: string) {
-  const updated = localPrompts.value.filter(p => p.id !== id)
-  localPrompts.value = updated
-  emit('update', updated)
+  changePrompts(localPrompts.value.filter((p) => p.id !== id));
 }
 
 function resizeTextarea(el: HTMLTextAreaElement) {
-  el.style.overflowY = 'hidden'
-  el.style.height = 'auto'
-  const height = el.scrollHeight
-  el.style.height = height + 1 + 'px'
-  const maxHeight = parseFloat(getComputedStyle(el).maxHeight)
+  el.style.overflowY = 'hidden';
+  el.style.height = 'auto';
+  const height = el.scrollHeight;
+  el.style.height = height + 1 + 'px';
+  const maxHeight = parseFloat(getComputedStyle(el).maxHeight);
   if (maxHeight && height + 1 > maxHeight) {
-    el.style.overflowY = 'auto'
+    el.style.overflowY = 'auto';
   }
 }
 
 function autoResize(event: Event) {
-  resizeTextarea(event.target as HTMLTextAreaElement)
+  resizeTextarea(event.target as HTMLTextAreaElement);
 }
 
 function addPrompt() {
-  const text = newPromptText.value.trim()
-  if (!text) return
+  const text = newPromptText.value.trim();
+  if (!text) return;
   const newPrompt: QuickPrompt = {
     id: `qp_${Date.now()}`,
     text,
-  }
-  const updated = [...localPrompts.value, newPrompt]
-  localPrompts.value = updated
-  newPromptText.value = ''
+  };
+  changePrompts([...localPrompts.value, newPrompt]);
+  newPromptText.value = '';
   if (addPromptRef.value) {
-    addPromptRef.value.style.height = 'auto'
-    addPromptRef.value.style.overflowY = 'hidden'
+    addPromptRef.value.style.height = 'auto';
+    addPromptRef.value.style.overflowY = 'hidden';
   }
-  emit('update', updated)
 }
 </script>
 

@@ -59,21 +59,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick } from 'vue'
-import { Handle, Position } from '@vue-flow/core'
-import { Plus, Minus } from 'lucide-vue-next'
-import NodeTypeMenu from '../components/NodeTypeMenu.vue'
-import type { ExtraMenuItem } from '../components/NodeTypeMenu.vue'
+import { ref, computed, nextTick } from 'vue';
+import { Handle, Position } from '@vue-flow/core';
+import { Plus, Minus } from 'lucide-vue-next';
+import NodeTypeMenu from '../components/NodeTypeMenu.vue';
+import type { ExtraMenuItem } from '../components/NodeTypeMenu.vue';
 
 interface Props {
-  nodeId: string
-  handleId?: string
-  offsetY?: number
-  offsetPercent?: number
-  sourceHandle?: string
-  isSelected?: boolean
-  isConnected?: boolean
-  canRemoveHandle?: boolean
+  nodeId: string;
+  handleId?: string;
+  offsetY?: number;
+  offsetPercent?: number;
+  sourceHandle?: string;
+  isSelected?: boolean;
+  isConnected?: boolean;
+  canRemoveHandle?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -84,99 +84,99 @@ const props = withDefaults(defineProps<Props>(), {
   isSelected: false,
   isConnected: false,
   canRemoveHandle: false,
-})
+});
 
 const emit = defineEmits<{
-  'handle-select': [nodeId: string, handleId?: string]
-  'create-connected': [nodeType: string, sourceHandle?: string]
-  'edge-select': [nodeId: string, handleId?: string]
-  'remove-handle': [handleId?: string]
-}>()
+  'handle-select': [nodeId: string, handleId?: string];
+  'create-connected': [nodeType: string, sourceHandle?: string];
+  'edge-select': [nodeId: string, handleId?: string];
+  'remove-handle': [handleId?: string];
+}>();
 
 const extraMenuItems = computed<ExtraMenuItem[]>(() => {
   if (props.canRemoveHandle && !props.isConnected) {
-    return [{ type: '__remove_handle__', label: 'Remove handle', icon: Minus, separator: true }]
+    return [{ type: '__remove_handle__', label: 'Remove handle', icon: Minus, separator: true }];
   }
-  return []
-})
+  return [];
+});
 
-const showDropdown = ref(false)
-const addButton = ref<HTMLButtonElement | null>(null)
+const showDropdown = ref(false);
+const addButton = ref<HTMLButtonElement | null>(null);
 
 // The menu's own trigger only places it, so the button that opened the menu takes the focus back, unless the user has
 // put it somewhere else
 function handleMenuOpenChange(open: boolean) {
-  showDropdown.value = open
-  if (open) return
+  showDropdown.value = open;
+  if (open) return;
   nextTick(() => {
-    const active = document.activeElement
-    if (active === document.body || active?.closest('[role="menu"]')) addButton.value?.focus()
-  })
+    const active = document.activeElement;
+    if (active === document.body || active?.closest('[role="menu"]')) addButton.value?.focus();
+  });
 }
 
-const hasCustomOffset = computed(() => props.offsetY !== undefined || props.offsetPercent !== undefined)
+const hasCustomOffset = computed(() => props.offsetY !== undefined || props.offsetPercent !== undefined);
 
 // Resolve top position: px takes priority, then percent, then default (no style)
 const handleStyle = computed(() => {
-  if (props.offsetY !== undefined) return { top: `${props.offsetY}px` }
-  if (props.offsetPercent !== undefined) return { top: `${props.offsetPercent}%` }
-  return {}
-})
+  if (props.offsetY !== undefined) return { top: `${props.offsetY}px` };
+  if (props.offsetPercent !== undefined) return { top: `${props.offsetPercent}%` };
+  return {};
+});
 
 // Overlay is positioned independently from the Handle
 const overlayStyle = computed(() => {
   if (props.offsetY !== undefined) {
-    return { top: `${props.offsetY}px`, transform: 'translateY(-50%)' }
+    return { top: `${props.offsetY}px`, transform: 'translateY(-50%)' };
   }
   if (props.offsetPercent !== undefined) {
-    return { top: `${props.offsetPercent}%`, transform: 'translateY(-50%)' }
+    return { top: `${props.offsetPercent}%`, transform: 'translateY(-50%)' };
   }
-  return {}
-})
+  return {};
+});
 
 // Connected dot needs rotation included in transform
 const connectedDotStyle = computed(() => {
   if (props.offsetY !== undefined) {
-    return { top: `${props.offsetY}px`, transform: 'translateY(-50%) rotate(45deg)' }
+    return { top: `${props.offsetY}px`, transform: 'translateY(-50%) rotate(45deg)' };
   }
   if (props.offsetPercent !== undefined) {
-    return { top: `${props.offsetPercent}%`, transform: 'translateY(-50%) rotate(45deg)' }
+    return { top: `${props.offsetPercent}%`, transform: 'translateY(-50%) rotate(45deg)' };
   }
-  return {}
-})
+  return {};
+});
 
 function handleClick() {
   // If dropdown is open, close it
   if (showDropdown.value) {
-    showDropdown.value = false
-    return
+    showDropdown.value = false;
+    return;
   }
   // If already selected, open dropdown
   if (props.isSelected) {
-    showDropdown.value = true
-    return
+    showDropdown.value = true;
+    return;
   }
   // Otherwise, single click selects the handle for click-to-connect
-  emit('handle-select', props.nodeId, props.sourceHandle || props.handleId)
+  emit('handle-select', props.nodeId, props.sourceHandle || props.handleId);
 }
 
 function handleDoubleClick() {
   // Double click opens the dropdown
-  showDropdown.value = true
+  showDropdown.value = true;
 }
 
 function handleSelectNode(nodeType: string) {
   if (nodeType === '__remove_handle__') {
-    emit('remove-handle', props.sourceHandle)
+    emit('remove-handle', props.sourceHandle);
   } else {
-    emit('create-connected', nodeType, props.sourceHandle)
+    emit('create-connected', nodeType, props.sourceHandle);
   }
-  showDropdown.value = false
+  showDropdown.value = false;
 }
 
 function handleConnectedClick() {
   // Click on connected handle selects the edge
-  emit('edge-select', props.nodeId, props.sourceHandle || props.handleId)
+  emit('edge-select', props.nodeId, props.sourceHandle || props.handleId);
 }
 </script>
 

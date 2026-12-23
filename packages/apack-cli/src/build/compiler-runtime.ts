@@ -87,11 +87,15 @@ export function readCompilerRuntimeInputs(
       const systemDirectory = readPeSystemDirectory();
       const { safeSearch, devOverride, knownDlls } = readPeLoaderMetadata(systemDirectory);
       const environment = { systemDirectory, windowsDirectory: path.dirname(systemDirectory) };
-      const context = readPeActivationContext(executable, { systemDirectory, application: executable, resource: 1,
-        observe: observe && { read: file => observe(file, 'file'), readEntries: file => observe(file, 'entries') } });
+      const context = readPeActivationContext(executable, {
+        systemDirectory,
+        application: executable,
+        resource: 1,
+        observe: observe && { read: (file) => observe(file, 'file'), readEntries: (file) => observe(file, 'entries') },
+      });
       // Selection inputs include OS policy and missing candidates, independently of files copied below.
-      for (const input of context.inputs) observe?.(input.file,
-        input.kind === 'entries' ? 'entries' : input.kind === 'directory' ? 'directory' : 'file');
+      for (const input of context.inputs)
+        observe?.(input.file, input.kind === 'entries' ? 'entries' : input.kind === 'directory' ? 'directory' : 'file');
       const within = (file: string) => {
         const value = path.relative(pePath(root), pePath(file));
         return value === '' || (value !== '..' && !value.startsWith(`..${path.sep}`) && !path.isAbsolute(value));
@@ -101,30 +105,59 @@ export function readCompilerRuntimeInputs(
         const stat = fs.lstatSync(file, { throwIfNoEntry: false });
         const physical = stat && fs.existsSync(file) ? fs.realpathSync.native(file) : file;
         if (system(file) && system(physical)) return;
-        if (!within(file) || !within(physical)) throw new Error(`Windows runtime context selects "${file}" outside its runtime directory. Use runtime-contained private assemblies or operating-system libraries.`);
+        if (!within(file) || !within(physical))
+          throw new Error(
+            `Windows runtime context selects "${file}" outside its runtime directory. Use runtime-contained private assemblies or operating-system libraries.`,
+          );
         if (stat?.isDirectory()) directories.add(file);
-        else { directories.add(path.dirname(file)); if (stat) walk(file); }
+        else {
+          directories.add(path.dirname(file));
+          if (stat) walk(file);
+        }
       };
       // Absent candidates affect identity without inventing directories in the copied runtime.
       for (const input of context.inputs) if (input.kind !== 'missing') own(input.file);
       for (const binding of context.redirections) if (binding.file) own(binding.file);
-      const identity = (file: string) => system(file) ? ['system', pePath(file).toLowerCase()] : ['runtime', relative(file)];
+      const identity = (file: string) => (system(file) ? ['system', pePath(file).toLowerCase()] : ['runtime', relative(file)]);
       const ordered = (rows: unknown[]) => rows.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b), 'en'));
       // OS namespace membership invalidates selection even when Windows retains an older binding.
       // Private listings guard inspection; selective copies omit unrelated installation files.
-      activation = [ordered(context.inputs.map(input => [identity(input.file), input.kind, input.kind === 'entries' && !system(input.file) ? null : input.hash])),
-        ordered(context.redirections.map(binding => [binding.name.toLowerCase(), binding.file ? identity(binding.file) : null])),
-        [safeSearch, devOverride, knownDlls.map(name => name.toLowerCase()).sort()]];
+      activation = [
+        ordered(
+          context.inputs.map((input) => [
+            identity(input.file),
+            input.kind,
+            input.kind === 'entries' && !system(input.file) ? null : input.hash,
+          ]),
+        ),
+        ordered(context.redirections.map((binding) => [binding.name.toLowerCase(), binding.file ? identity(binding.file) : null])),
+        [safeSearch, devOverride, knownDlls.map((name) => name.toLowerCase()).sort()],
+      ];
     }
   }
   // The macOS executable is inside Contents/MacOS. Keep the signed distribution together,
   // including Info.plist and sealed resources, as on the other Electron platforms.
   if (electron) walk(process.platform === 'darwin' ? path.dirname(root) : root);
-  const identity: unknown[] = [relative(executable), files.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
-    [...directories].map(relative).sort(), links.map(({ source, target, text }) => [relative(source), relative(target),
-      process.platform === 'win32' || path.isAbsolute(text) ? null : text]).sort()];
+  const identity: unknown[] = [
+    relative(executable),
+    files.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    [...directories].map(relative).sort(),
+    links
+      .map(({ source, target, text }) => [
+        relative(source),
+        relative(target),
+        process.platform === 'win32' || path.isAbsolute(text) ? null : text,
+      ])
+      .sort(),
+  ];
   const contentsHash = cryptoHash('sha256', JSON.stringify(identity), 'hex');
   if (activation !== undefined) identity.push(activation);
-  return { executable, directory: electron && process.platform === 'darwin' ? path.dirname(root) : root,
-    directories: [...directories], links, contentsHash, hash: cryptoHash('sha256', JSON.stringify(identity), 'hex') };
+  return {
+    executable,
+    directory: electron && process.platform === 'darwin' ? path.dirname(root) : root,
+    directories: [...directories],
+    links,
+    contentsHash,
+    hash: cryptoHash('sha256', JSON.stringify(identity), 'hex'),
+  };
 }

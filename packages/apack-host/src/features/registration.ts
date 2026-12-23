@@ -8,10 +8,7 @@ import { helpSystem } from './help/be/system.ts';
 import { hostEventContracts } from './event-contracts.ts';
 
 /** Attaches host ask declarations for every ask present in `system.receives` when not already specified. */
-function withDefaultAsks(
-  system: PackFeatureSystem,
-  defaults: Record<string, readonly string[]>,
-): PackFeatureSystem {
+function withDefaultAsks(system: PackFeatureSystem, defaults: Record<string, readonly string[]>): PackFeatureSystem {
   if (system.asks !== undefined) return system;
   const accepted = new Set(system.receives);
   const asks = Object.fromEntries(Object.entries(defaults).filter(([name]) => accepted.has(name)));
@@ -19,7 +16,9 @@ function withDefaultAsks(
 }
 
 /** The host's registration: its surfaces, and the systems in `systems` */
-export function hostRegistration(systems: { application?: PackFeatureSystem; packs?: PackFeatureSystem; settings?: PackFeatureSystem } = {}): PackRegistration {
+export function hostRegistration(
+  systems: { application?: PackFeatureSystem; packs?: PackFeatureSystem; settings?: PackFeatureSystem } = {},
+): PackRegistration {
   return {
     id: HOST_PACK_ID,
     features: {
@@ -28,7 +27,10 @@ export function hostRegistration(systems: { application?: PackFeatureSystem; pac
         surface: { receives: hostEventContracts.application.surface.receives },
       },
       [hostFeatureIds.help]: { system: { machine: helpSystem, receives: hostEventContracts.help.system.incoming } },
-      [hostFeatureIds.packs]: { ...(systems.packs && { system: systems.packs }), surface: { receives: hostEventContracts.packs.surface.receives } },
+      [hostFeatureIds.packs]: {
+        ...(systems.packs && { system: systems.packs }),
+        surface: { receives: hostEventContracts.packs.surface.receives },
+      },
       // The app's settings: the store's system, and the Settings view the renderer draws. It takes what its own
       // system sends, and what a pack may send it (`HOST_SURFACE_EVENT_TYPES`): only that pack can find those out.
       [hostFeatureIds.settings]: {

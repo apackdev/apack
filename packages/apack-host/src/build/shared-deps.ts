@@ -59,11 +59,14 @@ export const APP_ONLY_EXPORTS: Readonly<Record<string, string>> = {
 export function sharedInstanceSpecifiers(pkg: string, exportsMap: Record<string, unknown>): string[] {
   const specifier = (key: string) => (key === '.' ? pkg : `${pkg}/${key.slice(2)}`);
   return Object.entries(exportsMap)
-    .filter(([key, target]) =>
-      !key.includes('*')
-      && !key.endsWith('.json')
-      && key !== './fe' && !key.startsWith('./fe/')
-      && !(typeof target === 'object' && target !== null && Object.keys(target).every((condition) => condition === SOURCE_CONDITION)))
+    .filter(
+      ([key, target]) =>
+        !key.includes('*')
+        && !key.endsWith('.json')
+        && key !== './fe'
+        && !key.startsWith('./fe/')
+        && !(typeof target === 'object' && target !== null && Object.keys(target).every((condition) => condition === SOURCE_CONDITION)),
+    )
     .map(([key]) => specifier(key));
 }
 
@@ -112,17 +115,17 @@ export interface SharedDep {
 }
 
 export const SHARED_DEPS: Record<string, SharedDep> = {
-  'vue':                  { globalKey: 'vue',              target: 'fe' },
-  '@apackdev/state':      { globalKey: 'apackState',       target: 'both' },
-  '@apackdev/state/vue':  { globalKey: 'apackStateVue',    target: 'fe' },
-  'zod':                  {                                target: 'be' },
+  'vue': { globalKey: 'vue', target: 'fe' },
+  '@apackdev/state': { globalKey: 'apackState', target: 'both' },
+  '@apackdev/state/vue': { globalKey: 'apackStateVue', target: 'fe' },
+  'zod': { target: 'be' },
 
-  '@tiptap/core':         { globalKey: 'tiptapCore',       target: 'fe' },
-  '@tiptap/vue-3':        { globalKey: 'tiptapVue3',       target: 'fe' },
-  '@tiptap/starter-kit':  { globalKey: 'tiptapStarterKit', target: 'fe' },
-  'reka-ui':              { globalKey: 'rekaUi',           target: 'fe' },
-  'lucide-vue-next':      { globalKey: 'lucideVueNext',    target: 'fe' },
-  '@vue-flow/core':       { globalKey: 'vueFlowCore',      target: 'fe' },
+  '@tiptap/core': { globalKey: 'tiptapCore', target: 'fe' },
+  '@tiptap/vue-3': { globalKey: 'tiptapVue3', target: 'fe' },
+  '@tiptap/starter-kit': { globalKey: 'tiptapStarterKit', target: 'fe' },
+  'reka-ui': { globalKey: 'rekaUi', target: 'fe' },
+  'lucide-vue-next': { globalKey: 'lucideVueNext', target: 'fe' },
+  '@vue-flow/core': { globalKey: 'vueFlowCore', target: 'fe' },
 };
 
 /**
@@ -142,10 +145,12 @@ const SHARED_SUBPATH_PACKAGES = ['@tiptap/pm', '@tiptap/vue-3'];
  * instance this list exists to prevent.
  */
 function exportedSubpaths(name: string, fromDirs: readonly string[]): string[] {
-  const manifestPath = fromDirs.flatMap((fromDir) => {
-    const require = createRequire(path.join(fromDir, 'package.json'));
-    return (require.resolve.paths(name) ?? []).map((dir) => path.join(dir, name, 'package.json'));
-  }).find((file) => fs.existsSync(file));
+  const manifestPath = fromDirs
+    .flatMap((fromDir) => {
+      const require = createRequire(path.join(fromDir, 'package.json'));
+      return (require.resolve.paths(name) ?? []).map((dir) => path.join(dir, name, 'package.json'));
+    })
+    .find((file) => fs.existsSync(file));
   if (!manifestPath) return [];
   const exports: Record<string, unknown> = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')).exports ?? {};
   return Object.keys(exports)
@@ -164,9 +169,10 @@ export function unresolvedSubpathPackages(...fromDirs: string[]): string[] {
  * nested copy), or the renderer.
  */
 export function getSharedFeDeps(...fromDirs: string[]): Record<string, SharedDep & { globalKey: string }> {
-  const deps = Object.fromEntries(
-    Object.entries(SHARED_DEPS).filter(([, d]) => d.target !== 'be' && d.globalKey),
-  ) as Record<string, SharedDep & { globalKey: string }>;
+  const deps = Object.fromEntries(Object.entries(SHARED_DEPS).filter(([, d]) => d.target !== 'be' && d.globalKey)) as Record<
+    string,
+    SharedDep & { globalKey: string }
+  >;
   for (const specifier of SHARED_SUBPATH_PACKAGES.flatMap((name) => exportedSubpaths(name, fromDirs))) {
     // Libraries importing ProseMirror directly (prosemirror-markdown → prosemirror-model) get the same
     // module as the pack that imports it through tiptap, which is what `canonical` says above
@@ -204,16 +210,16 @@ export interface SdkFeModule {
 }
 
 export const SDK_FE_MODULES: Record<string, SdkFeModule> = {
-  '@apackdev/sdk/fe':           { globalKey: 'sdkFe' },
+  '@apackdev/sdk/fe': { globalKey: 'sdkFe' },
   '@apackdev/sdk/fe/references': { globalKey: 'sdkFeReferences' },
-  '@apackdev/sdk/runtime':      { globalKey: 'sdkRuntime' },
-  '@apackdev/sdk/steps':        { globalKey: 'sdkSteps' },
-  '@apackdev/sdk/artifacts':    { globalKey: 'sdkArtifacts' },
-  '@apackdev/sdk/blocks':       { globalKey: 'sdkBlocks' },
+  '@apackdev/sdk/runtime': { globalKey: 'sdkRuntime' },
+  '@apackdev/sdk/steps': { globalKey: 'sdkSteps' },
+  '@apackdev/sdk/artifacts': { globalKey: 'sdkArtifacts' },
+  '@apackdev/sdk/blocks': { globalKey: 'sdkBlocks' },
   '@apackdev/sdk/designations': { globalKey: 'sdkDesignations' },
-  '@apackdev/sdk/commands':     { globalKey: 'sdkCommands' },
-  '@apackdev/sdk/events':       { globalKey: 'sdkEvents' },
-  '@apackdev/sdk/helpers':      { globalKey: 'sdkHelpers' },
+  '@apackdev/sdk/commands': { globalKey: 'sdkCommands' },
+  '@apackdev/sdk/events': { globalKey: 'sdkEvents' },
+  '@apackdev/sdk/helpers': { globalKey: 'sdkHelpers' },
 };
 
 export function getSdkFeModules(): Record<string, SdkFeModule> {

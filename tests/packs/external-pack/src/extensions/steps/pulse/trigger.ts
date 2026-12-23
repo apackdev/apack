@@ -17,15 +17,21 @@ export const compile: TriggerFacet['compile'] = (track, trackId, ts, trackKey) =
 };
 
 export const decompile: TriggerFacet['decompile'] = (node) => {
-  return { pulse: (node as {
-      interval?: unknown;
-    }).interval };
+  return {
+    pulse: (
+      node as {
+        interval?: unknown;
+      }
+    ).interval,
+  };
 };
 
 export const validate: NonNullable<TriggerFacet['validate']> = (node) => {
-  const interval = (node as {
-    interval?: unknown;
-  }).interval;
+  const interval = (
+    node as {
+      interval?: unknown;
+    }
+  ).interval;
   if (typeof interval !== 'string' || interval.trim().length === 0) {
     return { valid: false, errors: ['Missing required field: interval'] };
   }

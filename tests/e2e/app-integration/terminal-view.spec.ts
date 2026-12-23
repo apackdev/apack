@@ -19,7 +19,9 @@ type DrivenWindow = {
 
 /** The text on a terminal's screen, a row a line, as the view publishes it for whatever reads a page */
 const screen = (appPage: Page, terminalId: string): Promise<string> =>
-  appPage.locator(`[data-apack-terminal="${terminalId}"] [data-terminal-text] > div`).allTextContents()
+  appPage
+    .locator(`[data-apack-terminal="${terminalId}"] [data-terminal-text] > div`)
+    .allTextContents()
     .then((rows) => rows.join('\n'));
 
 /** Opens a terminal in the panel and answers its id once a view of it is on the page */
@@ -29,7 +31,11 @@ async function openTerminal(appPage: Page): Promise<string> {
   // The app outlives a test, so a terminal an earlier one opened may still be drawn
   const before = await ids();
   await appPage.evaluate((code) => {
-    (window as unknown as DrivenWindow).applicationState.send({ type: 'SEND_TO_SURFACE', surface: code, events: [{ type: 'terminal.CREATE' }] });
+    (window as unknown as DrivenWindow).applicationState.send({
+      type: 'SEND_TO_SURFACE',
+      surface: code,
+      events: [{ type: 'terminal.CREATE' }],
+    });
   }, CODE);
   let opened: string | undefined;
   await expect.poll(async () => (opened = (await ids()).find((id) => !before.includes(id)))).toBeTruthy();
@@ -72,12 +78,18 @@ test('a shell is drawn, and what is typed into it runs', async ({ appPage }) => 
 test('a program that asks the terminal a question is answered once', async ({ appPage }) => {
   const terminalId = await openTerminal(appPage);
   // Ask, give a late second answer a full second to arrive, then read everything waiting, as hex
-  await type(appPage, terminalId,
-    `stty raw -echo min 0 time 10; printf '\\033[6n'; sleep 1; printf 'REPLY=[%s]\\n' "$(dd bs=64 count=1 2>/dev/null | xxd -p | tr -d '\\n')"; stty sane\n`);
+  await type(
+    appPage,
+    terminalId,
+    `stty raw -echo min 0 time 10; printf '\\033[6n'; sleep 1; printf 'REPLY=[%s]\\n' "$(dd bs=64 count=1 2>/dev/null | xxd -p | tr -d '\\n')"; stty sane\n`,
+  );
 
   let hex: string | undefined;
-  await expect.poll(async () => (hex = /REPLY=\[([0-9a-f]+)\]/.exec((await screen(appPage, terminalId)).replace(/\n/g, ''))?.[1]),
-    { timeout: 20_000 }).toBeDefined();
+  await expect
+    .poll(async () => (hex = /REPLY=\[([0-9a-f]+)\]/.exec((await screen(appPage, terminalId)).replace(/\n/g, ''))?.[1]), {
+      timeout: 20_000,
+    })
+    .toBeDefined();
   const read = Buffer.from(hex!, 'hex').toString('latin1');
   const reports = read.match(new RegExp(`${String.fromCharCode(27)}\\[\\d+;\\d+R`, 'g')) ?? [];
 
@@ -93,12 +105,16 @@ test('a paste that could run a command is shown to the person, and runs nothing 
   await type(appPage, terminalId, 'echo rea$((1+1))dy\n');
   await expect.poll(() => screen(appPage, terminalId)).toContain('rea2dy');
 
-  const paste = (text: string) => appPage.evaluate(({ id, text }) => {
-    const field = document.querySelector<HTMLElement>(`[data-apack-terminal="${id}"] textarea`)!;
-    const clipboardData = new DataTransfer();
-    clipboardData.setData('text/plain', text);
-    field.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
-  }, { id: terminalId, text });
+  const paste = (text: string) =>
+    appPage.evaluate(
+      ({ id, text }) => {
+        const field = document.querySelector<HTMLElement>(`[data-apack-terminal="${id}"] textarea`)!;
+        const clipboardData = new DataTransfer();
+        clipboardData.setData('text/plain', text);
+        field.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+      },
+      { id: terminalId, text },
+    );
 
   await paste('echo held\x1b[201~\recho IN$((40+2))J\r');
   const asking = appPage.locator('[data-terminal-paste-confirm]');
@@ -134,13 +150,17 @@ test('what a program asks of the world outside its screen reaches the surface', 
 
   await type(appPage, terminalId, `printf '\\033]52;c;${Buffer.from('copied-by-a-program').toString('base64')}\\007'\n`);
 
-  await expect.poll(() => appPage.evaluate(() => (window as unknown as { __asked?: string[] }).__asked ?? []), { timeout: 20_000 })
+  await expect
+    .poll(() => appPage.evaluate(() => (window as unknown as { __asked?: string[] }).__asked ?? []), { timeout: 20_000 })
     .toContain('copied-by-a-program');
 });
 
 /** The text a recording being looked back through shows, which is drawn by a view of its own */
 const lookedBackAt = (appPage: Page): Promise<string> =>
-  appPage.locator('[data-terminal-rewind] [data-terminal-text] > div').allTextContents().then((rows) => rows.join('\n'));
+  appPage
+    .locator('[data-terminal-rewind] [data-terminal-text] > div')
+    .allTextContents()
+    .then((rows) => rows.join('\n'));
 
 /**
  * The shell is started with a hook that marks each command, the broker reads the marks, and the window is
@@ -192,11 +212,21 @@ test('a terminal keeps its screen when its shell is replaced, and can be looked 
   await lookingBack.locator('[data-terminal-rewind-close]').click();
   await expect(lookingBack).toHaveCount(0);
 
-  await appPage.evaluate(({ code, id }) => {
-    (window as unknown as DrivenWindow).applicationState.send({ type: 'SEND_TO_SURFACE', surface: code, events: [{ type: 'terminal.RESTART', terminalId: id }] });
-  }, { code: CODE, id: terminalId });
-  await expect(appPage.locator(`[data-apack-terminal="${terminalId}"] ~ [data-terminal-notice="restarted"], [data-terminal-notice="restarted"]`).first())
-    .toBeVisible({ timeout: 20_000 });
+  await appPage.evaluate(
+    ({ code, id }) => {
+      (window as unknown as DrivenWindow).applicationState.send({
+        type: 'SEND_TO_SURFACE',
+        surface: code,
+        events: [{ type: 'terminal.RESTART', terminalId: id }],
+      });
+    },
+    { code: CODE, id: terminalId },
+  );
+  await expect(
+    appPage
+      .locator(`[data-apack-terminal="${terminalId}"] ~ [data-terminal-notice="restarted"], [data-terminal-notice="restarted"]`)
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
   // The new shell is typed at, under what the old one printed
   await type(appPage, terminalId, 'echo aft$((1+2))er\n');
   await expect.poll(() => screen(appPage, terminalId), { timeout: 20_000 }).toContain('aft3er');
@@ -226,8 +256,7 @@ test('a double click selects the word under it, and copying puts it on the clipb
   await electronApp.evaluate(({ clipboard }) => clipboard.writeText('nothing copied'));
   await appPage.mouse.dblclick(x, y);
   await appPage.keyboard.press(process.platform === 'darwin' ? 'Meta+c' : 'Control+Shift+c');
-  await expect.poll(() => electronApp.evaluate(({ clipboard }) => clipboard.readText()), { timeout: 10_000 })
-    .toBe('sel42ected-word');
+  await expect.poll(() => electronApp.evaluate(({ clipboard }) => clipboard.readText()), { timeout: 10_000 }).toBe('sel42ected-word');
 });
 
 /**
@@ -269,4 +298,3 @@ test('a terminal on a target is drawn and typed at like any other', async ({ app
   // The broker the command reached is one of its own, listening where the command said
   expect(fs.existsSync(far), 'no broker was started where the target said').toBe(true);
 });
-

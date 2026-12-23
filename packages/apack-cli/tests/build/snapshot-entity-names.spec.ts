@@ -17,7 +17,7 @@ const snapshotFile = (pack: string): string | undefined => {
 const snapshotAt = (pack: string): { types: { entities: Record<string, string>; relKinds: Record<string, string> } } =>
   JSON.parse(fs.readFileSync(snapshotFile(pack)!, 'utf-8'));
 
-describe('a built pack\'s snapshot', () => {
+describe("a built pack's snapshot", () => {
   const built = snapshotFile('packages/default-setup') !== undefined;
 
   it.skipIf(!built)('records its own entity names', () => {
@@ -36,7 +36,7 @@ describe('a built pack\'s snapshot', () => {
   const fixture = 'tests/packs/external-pack';
   const fixtureBuilt = snapshotFile(fixture) !== undefined;
 
-  it.skipIf(!fixtureBuilt || !built)('records its dependencies\' entity names too, so a chain stays one level deep', () => {
+  it.skipIf(!fixtureBuilt || !built)("records its dependencies' entity names too, so a chain stays one level deep", () => {
     const dependencyNames = Object.keys(snapshotAt('packages/default-setup').types.entities);
     const dependent = snapshotAt(fixture).types.entities;
     expect(dependencyNames.length).toBeGreaterThan(0);
@@ -51,8 +51,10 @@ describe('a built pack\'s snapshot', () => {
    * synthetic packs; this proves the real graph's snapshot carries it — written by the same
    * `apack pack build` a pack author runs.
    */
-  it.skipIf(!fixtureBuilt || !built)("attributes an inherited entity to the pack that declares it, not the one it arrived through", () => {
-    const declared = Object.keys(_packEntityTypes(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages/default-setup/apack.json'), 'utf-8'))));
+  it.skipIf(!fixtureBuilt || !built)('attributes an inherited entity to the pack that declares it, not the one it arrived through', () => {
+    const declared = Object.keys(
+      _packEntityTypes(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages/default-setup/apack.json'), 'utf-8'))),
+    );
     const recorded = JSON.parse(fs.readFileSync(snapshotFile(fixture)!, 'utf-8')).provenance?.entities ?? {};
     expect(declared.length).toBeGreaterThan(0);
     for (const name of declared) {
@@ -63,11 +65,12 @@ describe('a built pack\'s snapshot', () => {
   // Surfaces travel the same way, for the diagnostic rather than for resolution: a pack depending on
   // the fixture can't send to a default-setup surface, and this is what lets the build say which pack
   // to depend on instead of reporting the surface as unknown.
-  it.skipIf(!fixtureBuilt || !built)('records its dependencies\' surfaces, with the pack owning each', () => {
+  it.skipIf(!fixtureBuilt || !built)("records its dependencies' surfaces, with the pack owning each", () => {
     const dependency = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages/default-setup/apack.json'), 'utf-8'));
     // Recorded under the id each surface runs under, so a pack that reuses one of its dependency's
     // feature ids has both recorded, each to its owner
-    const owned = Object.entries(dependency.features ?? {}).filter(([, f]: [string, any]) => f.surface)
+    const owned = Object.entries(dependency.features ?? {})
+      .filter(([, f]: [string, any]) => f.surface)
       .map(([id]) => `default-setup/${id}`);
     const recorded = JSON.parse(fs.readFileSync(snapshotFile(fixture)!, 'utf-8')).provenance?.surfaces ?? {};
     expect(owned.length).toBeGreaterThan(0);

@@ -7,9 +7,28 @@ import { HOST, packsMachine, provideHostState, type InstalledPackSummary } from 
 import Packs from '@/views/packs/canvas.vue';
 
 const memos: InstalledPackSummary = {
-  id: 'memo-pack', name: 'Memos', version: '1.0.0', updatesWith: 'user', enabled: true,
-  entities: {}, relKinds: {}, roles: {}, features: [], services: [], steps: [], artifacts: [], blocks: [], systems: [],
-  entityCount: 0, hasFrontend: false, permissions: [], lifecycleHooks: [], migrationCount: 0, contentOffers: [], contentKept: [], dependencyProblems: [],
+  id: 'memo-pack',
+  name: 'Memos',
+  version: '1.0.0',
+  updatesWith: 'user',
+  enabled: true,
+  entities: {},
+  relKinds: {},
+  roles: {},
+  features: [],
+  services: [],
+  steps: [],
+  artifacts: [],
+  blocks: [],
+  systems: [],
+  entityCount: 0,
+  hasFrontend: false,
+  permissions: [],
+  lifecycleHooks: [],
+  migrationCount: 0,
+  contentOffers: [],
+  contentKept: [],
+  dependencyProblems: [],
 };
 
 let app: App;

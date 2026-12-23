@@ -36,11 +36,13 @@ const ANY_MARKER = /<!-- section:\w+(?::\w+)? -->/g;
 function appendField(body: string, name: string, placeholder: string): string {
   const marker = body.match(FIELD_MARKER);
   if (marker?.index === undefined) {
-    throw new Error('That document has no `<!-- section:field -->` section, so it holds no commands. '
-      + 'Name another document with --document, or add the section to this one.');
+    throw new Error(
+      'That document has no `<!-- section:field -->` section, so it holds no commands. '
+        + 'Name another document with --document, or add the section to this one.',
+    );
   }
   const from = marker.index + marker[0].length;
-  const next = [...body.matchAll(ANY_MARKER)].find(m => m.index! >= from);
+  const next = [...body.matchAll(ANY_MARKER)].find((m) => m.index! >= from);
   const until = next?.index ?? body.length;
 
   const section = body.slice(from, until);
@@ -71,7 +73,9 @@ export async function addCommand(args: string[], root: string) {
     name: documentName,
     folder: parseFlag(args, '--folder'),
     body: renderTemplate('pack/src/content/commands/commands.md', {
-      DOCUMENT_LABEL: toLabel(documentName), NAME: name, PLACEHOLDER: placeholder,
+      DOCUMENT_LABEL: toLabel(documentName),
+      NAME: name,
+      PLACEHOLDER: placeholder,
     }),
   });
 

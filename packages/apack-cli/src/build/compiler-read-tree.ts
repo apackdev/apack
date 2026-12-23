@@ -3,7 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { hash as cryptoHash } from 'node:crypto';
 import { compilerReadMapping } from '../../bin/compiler-source-hooks.mjs';
-import { compilerDiagnostic, compilerSourcePath, relativeCompilerPath, createCompilerInputObservations, type CompilerPathMapping } from '@apackdev/host/build/compiler-inputs';
+import {
+  compilerDiagnostic,
+  compilerSourcePath,
+  relativeCompilerPath,
+  createCompilerInputObservations,
+  type CompilerPathMapping,
+} from '@apackdev/host/build/compiler-inputs';
 import { lockIsHeld } from '@apackdev/host/process-liveness';
 
 export const BUILD_INPUTS_DIRECTORY_ENV = 'APACK_BUILD_INPUTS_DIRECTORY';
@@ -32,8 +38,11 @@ function removeAbandonedReadTrees(parent: string): void {
   for (const name of fs.readdirSync(parent)) {
     const pid = /^apack-inputs-(\d+)-[^-]+$/.exec(name)?.[1];
     if (pid === undefined || lockIsHeld(Number(pid))) continue;
-    try { removeCompilerReadTree(path.join(parent, name)); }
-    catch { /* another process removing it, or not ours to remove; the next tree tries again */ }
+    try {
+      removeCompilerReadTree(path.join(parent, name));
+    } catch {
+      /* another process removing it, or not ours to remove; the next tree tries again */
+    }
   }
 }
 
@@ -53,7 +62,11 @@ export interface CompilerReadSnapshot {
 type ProjectMetadata = (file: string, bytes: Buffer, readPath: (file: string) => string) => Buffer;
 
 /** Owned queries can admit a new namespace; previously captured source bytes cannot change. */
-export function createCompilerReadTree(snapshot: CompilerReadSnapshot, paths: readonly CompilerPathMapping[], projectMetadata?: ProjectMetadata) {
+export function createCompilerReadTree(
+  snapshot: CompilerReadSnapshot,
+  paths: readonly CompilerPathMapping[],
+  projectMetadata?: ProjectMetadata,
+) {
   const workspace = process.env[BUILD_INPUTS_DIRECTORY_ENV];
   const parent = workspace ?? os.tmpdir();
   if (!path.isAbsolute(parent)) throw new Error('Compiler input workspace must be absolute');
@@ -67,15 +80,20 @@ export function createCompilerReadTree(snapshot: CompilerReadSnapshot, paths: re
   const links = new Map<string, string>();
   const locations = new Map<string, CompilerReadLocation>();
   let disposed = false;
-  const assertOpen = () => { if (disposed) throw new Error('Compiler input operation outlived its build'); };
+  const assertOpen = () => {
+    if (disposed) throw new Error('Compiler input operation outlived its build');
+  };
   const digest = (bytes: Buffer) => cryptoHash('sha256', bytes, 'hex');
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     // Loaded DLLs cannot be unlinked on Windows. A worker's parent removes the entire
     // input workspace after the process settles; local disposal only closes this frame.
-    try { if (!workspace) removeCompilerReadTree(directory); }
-    finally { for (const state of [directories, entries, files, links, locations]) state.clear(); }
+    try {
+      if (!workspace) removeCompilerReadTree(directory);
+    } finally {
+      for (const state of [directories, entries, files, links, locations]) state.clear();
+    }
   };
   const mappings = () => [...roots, ...dataRoots].map(([source, captured]) => ({ source, captured }));
   const sourcePath = (file: string) => compilerSourcePath(compilerSourcePath(file, mappings()), paths);
@@ -124,7 +142,8 @@ export function createCompilerReadTree(snapshot: CompilerReadSnapshot, paths: re
     };
     const link = (file: string, target: string) => {
       if (file === target) return;
-      const from = readPath(file), to = readPath(target);
+      const from = readPath(file),
+        to = readPath(target);
       if (from === to) return;
       const previous = links.get(from);
       if (previous && previous !== to) throw new Error(`Conflicting captured input binding: ${file}`);
@@ -138,11 +157,13 @@ export function createCompilerReadTree(snapshot: CompilerReadSnapshot, paths: re
         const previous = files.get(target);
         if (file.bytes === undefined && previous) continue;
         const sourceHash = file.bytes === undefined ? undefined : digest(file.bytes);
-        if (previous && ((previous.sourceHash !== undefined && previous.sourceHash !== sourceHash)
-          || (previous.mode & 0o111) !== (file.mode & 0o111))) {
+        if (
+          previous
+          && ((previous.sourceHash !== undefined && previous.sourceHash !== sourceHash) || (previous.mode & 0o111) !== (file.mode & 0o111))
+        ) {
           throw new Error(`Conflicting captured input bytes or mode: ${sourcePath(target)}`);
         }
-        const bytes = file.bytes === undefined ? Buffer.alloc(0) : project?.(sourcePath(file.file), file.bytes, readPath) ?? file.bytes;
+        const bytes = file.bytes === undefined ? Buffer.alloc(0) : (project?.(sourcePath(file.file), file.bytes, readPath) ?? file.bytes);
         const hash = bytes === file.bytes ? sourceHash! : digest(bytes);
         if (previous?.hash === hash) {
           if (sourceHash !== undefined) previous.sourceHash = sourceHash;
@@ -175,14 +196,28 @@ export function createCompilerReadTree(snapshot: CompilerReadSnapshot, paths: re
           throw new Error(`Conflicting captured input path: ${sourcePath(file)}`);
         }
         mkdir(path.dirname(file));
-        fs.symlinkSync(target, file, process.platform === 'win32'
-          ? fs.statSync(target, { throwIfNoEntry: false })?.isDirectory() ? 'junction' : 'file' : undefined);
+        fs.symlinkSync(
+          target,
+          file,
+          process.platform === 'win32' ? (fs.statSync(target, { throwIfNoEntry: false })?.isDirectory() ? 'junction' : 'file') : undefined,
+        );
       }
       for (const location of next.locations) {
         let stat: fs.Stats | undefined;
-        try { stat = fs.statSync(readPath(location.file), { throwIfNoEntry: false }); }
-        catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOTDIR') throw error; }
-        if (location.kind === 'missing' ? !!stat : location.kind === 'file' ? !stat?.isFile() : location.kind === 'directory' ? !stat?.isDirectory() : true) {
+        try {
+          stat = fs.statSync(readPath(location.file), { throwIfNoEntry: false });
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOTDIR') throw error;
+        }
+        if (
+          location.kind === 'missing'
+            ? !!stat
+            : location.kind === 'file'
+              ? !stat?.isFile()
+              : location.kind === 'directory'
+                ? !stat?.isDirectory()
+                : true
+        ) {
           throw new Error(`Captured input namespace differs: ${sourcePath(location.file)}`);
         }
       }
@@ -198,7 +233,8 @@ export function createCompilerReadTree(snapshot: CompilerReadSnapshot, paths: re
     assertOpen();
     for (const [file, expected] of files) {
       const mode = fs.statSync(file).mode;
-      if (digest(fs.readFileSync(file)) !== expected.hash || (mode & 0o111) !== (expected.mode & 0o111) || (mode & 0o222)) changed('input', file);
+      if (digest(fs.readFileSync(file)) !== expected.hash || (mode & 0o111) !== (expected.mode & 0o111) || mode & 0o222)
+        changed('input', file);
     }
     for (const [file, target] of links) {
       const stat = fs.lstatSync(file, { throwIfNoEntry: false });
@@ -207,7 +243,7 @@ export function createCompilerReadTree(snapshot: CompilerReadSnapshot, paths: re
       changed('binding', file);
     }
     for (const [file, expected] of entries) {
-      if ((fs.statSync(file).mode & 0o222) || JSON.stringify(names(file)) !== JSON.stringify(expected)) changed('namespace', file);
+      if (fs.statSync(file).mode & 0o222 || JSON.stringify(names(file)) !== JSON.stringify(expected)) changed('namespace', file);
     }
   };
   try {
@@ -215,7 +251,9 @@ export function createCompilerReadTree(snapshot: CompilerReadSnapshot, paths: re
     fs.mkdirSync(workDirectory, { mode: 0o700 });
     // Stop implicit compiler configuration/package scope at the mirrored filesystem boundary.
     for (const [name, text] of Object.entries({ 'tsconfig.json': '{}', 'package.json': '{"type":"commonjs"}' })) {
-      const file = path.join(directory, name), bytes = Buffer.from(text), hash = digest(bytes);
+      const file = path.join(directory, name),
+        bytes = Buffer.from(text),
+        hash = digest(bytes);
       fs.writeFileSync(file, bytes, { flag: 'wx', mode: 0o400 });
       files.set(file, { sourceHash: hash, hash, mode: 0o400, capturedMode: fs.statSync(file).mode });
     }
@@ -224,8 +262,15 @@ export function createCompilerReadTree(snapshot: CompilerReadSnapshot, paths: re
     fs.chmodSync(directory, 0o500);
     entries.set(directory, names(directory));
     return {
-      directory, workDirectory, path: ownedPath, sourcePath, include, assertCurrent, dispose,
-      dataPath, includeData: (snapshot: CompilerReadSnapshot) => include(snapshot, dataPath, null),
+      directory,
+      workDirectory,
+      path: ownedPath,
+      sourcePath,
+      include,
+      assertCurrent,
+      dispose,
+      dataPath,
+      includeData: (snapshot: CompilerReadSnapshot) => include(snapshot, dataPath, null),
       observations() {
         const result = createCompilerInputObservations(directory);
         for (const [file, expected] of files) {
@@ -236,7 +281,8 @@ export function createCompilerReadTree(snapshot: CompilerReadSnapshot, paths: re
         }
         return result.snapshot();
       },
-      diagnostic(message: string) { return compilerDiagnostic(message, mappings());
+      diagnostic(message: string) {
+        return compilerDiagnostic(message, mappings());
       },
     };
   } catch (error) {

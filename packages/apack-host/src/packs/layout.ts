@@ -22,13 +22,31 @@ import { isDeepStrictEqual } from 'node:util';
 import { DECLARED_COMMANDS_KEY } from '@apackdev/sdk/framework';
 import { replaceDir } from '../replace-dir.ts';
 import {
-  PACK_LAYOUT, PACK_LAYOUT_VERSION, parseSnapshot, parseContentIndex, contentFile, CONTENT_INDEX_FILE,
-  _snapshotFormatMismatch, PACK_SNAPSHOT_FORMAT,
-  type ContentIndex, type PackIntegrity, type PackManifest, type PackSnapshot, type SnapshotFormatMismatch,
+  PACK_LAYOUT,
+  PACK_LAYOUT_VERSION,
+  parseSnapshot,
+  parseContentIndex,
+  contentFile,
+  CONTENT_INDEX_FILE,
+  _snapshotFormatMismatch,
+  PACK_SNAPSHOT_FORMAT,
+  type ContentIndex,
+  type PackIntegrity,
+  type PackManifest,
+  type PackSnapshot,
+  type SnapshotFormatMismatch,
 } from '@apackdev/pack-format';
 import type { PackRegistry } from './registry.ts';
 import type { LoadedPackEntry } from './layout-types.ts';
-import { readPackIntegrity, packBuildRevision, verifyPack, readVerifiedPackFiles, sha256File, packFileHashes, listPackFiles } from './assets.ts';
+import {
+  readPackIntegrity,
+  packBuildRevision,
+  verifyPack,
+  readVerifiedPackFiles,
+  sha256File,
+  packFileHashes,
+  listPackFiles,
+} from './assets.ts';
 import { settingsDeclarationDiagnostics } from '../features/settings/compile.ts';
 
 export { PACK_LAYOUT, PACK_LAYOUT_VERSION, type PackIntegrity } from '@apackdev/pack-format';
@@ -92,7 +110,17 @@ export function getLoadedPackEntries(registry: Pick<PackRegistry, 'loadedPacks' 
     if (!entry && !styles) return { id, name, version, registrationId, declarationRevision, buildRevision };
     if (!buildRevision) throw new Error(`Pack "${id}" frontend has no accepted build identity`);
     if (!manifest) throw new Error(`Pack "${id}" frontend has no accepted declarations`);
-    return { id, name, version, registrationId, declarationRevision, buildRevision, manifest: structuredClone(manifest), feEntry: entry, feStyles: styles };
+    return {
+      id,
+      name,
+      version,
+      registrationId,
+      declarationRevision,
+      buildRevision,
+      manifest: structuredClone(manifest),
+      feEntry: entry,
+      feStyles: styles,
+    };
   });
 }
 
@@ -102,15 +130,21 @@ export function getLoadedPackEntries(registry: Pick<PackRegistry, 'loadedPacks' 
  * frontend being fetched over `pack://` like any other.
  */
 export function getPacksWithClientLoadedFrontends(registry: Pick<PackRegistry, 'loadedPacks' | 'getPackRuntime'>): string[] {
-  return getLoadedPackEntries(registry).filter(pack => pack.feEntry).map(pack => pack.id);
+  return getLoadedPackEntries(registry)
+    .filter((pack) => pack.feEntry)
+    .map((pack) => pack.id);
 }
 
 /** Seal completed build output before publishing it as dist. Staging must never renew this receipt. */
 export function sealPackBuild(dir: string, manifest: PackManifest, sdkVersion?: string): PackIntegrity {
   fs.writeFileSync(path.join(dir, PACK_LAYOUT.manifest), JSON.stringify(manifest, null, 2) + '\n');
   const integrity: PackIntegrity = {
-    formatVersion: PACK_LAYOUT_VERSION, id: manifest.id, version: manifest.version,
-    hostVersion: manifest.hostVersion, sdkVersion, files: packFileHashes(dir),
+    formatVersion: PACK_LAYOUT_VERSION,
+    id: manifest.id,
+    version: manifest.version,
+    hostVersion: manifest.hostVersion,
+    sdkVersion,
+    files: packFileHashes(dir),
   };
   fs.writeFileSync(path.join(dir, PACK_LAYOUT.integrity), JSON.stringify(integrity, null, 2) + '\n');
   return verifyPack(dir);
@@ -118,8 +152,11 @@ export function sealPackBuild(dir: string, manifest: PackManifest, sdkVersion?: 
 
 /** The installation variant excludes build source maps and carries the same manifest bytes. */
 export function stagedFileHashes(integrity: PackIntegrity): Record<string, string> {
-  return Object.fromEntries(Object.entries(integrity.files).filter(([file]) =>
-    file === PACK_LAYOUT.manifest || (!file.endsWith('.map') && SECTIONS.some(section => file.startsWith(`${section}/`)))));
+  return Object.fromEntries(
+    Object.entries(integrity.files).filter(
+      ([file]) => file === PACK_LAYOUT.manifest || (!file.endsWith('.map') && SECTIONS.some((section) => file.startsWith(`${section}/`))),
+    ),
+  );
 }
 
 /** Capture a verified source declaration and its published files without executing or staging it. */
@@ -136,14 +173,23 @@ export function readBuiltPackSource(packRoot: string): { snapshot: PackSnapshot;
 
 /** Identity of published source files/layout; distinct from an installed receipt or runtime nonce. */
 export function shippedPackRevision(files: Readonly<Record<string, string>>): string {
-  return crypto.hash('sha256', JSON.stringify({ layout: PACK_LAYOUT_VERSION,
-    files: Object.keys(files).sort().map(file => [file, files[file]]),
-  }), 'hex');
+  return crypto.hash(
+    'sha256',
+    JSON.stringify({
+      layout: PACK_LAYOUT_VERSION,
+      files: Object.keys(files)
+        .sort()
+        .map((file) => [file, files[file]]),
+    }),
+    'hex',
+  );
 }
 
 function builtPackDirectory(packRoot: string): string {
   if (!hasBuiltPackSections(packRoot)) {
-    throw new Error(`Pack at ${packRoot} is not built (missing dist/${PACK_LAYOUT.runtimeEntry} or dist/${PACK_LAYOUT.snapshot}). Run "apack pack build" first.`);
+    throw new Error(
+      `Pack at ${packRoot} is not built (missing dist/${PACK_LAYOUT.runtimeEntry} or dist/${PACK_LAYOUT.snapshot}). Run "apack pack build" first.`,
+    );
   }
   return path.join(packRoot, 'dist');
 }
@@ -163,8 +209,10 @@ function readBuiltPackIntegrity(packRoot: string, packFormat?: number): PackInte
     assertRequiredEntries(snapshot.manifest, integrity);
     readCompiledContent(dist, snapshot.manifest, integrity);
   }
-  if (sha256(bytes) !== integrity.files[PACK_LAYOUT.snapshot]
-    || sha256(JSON.stringify(manifest, null, 2) + '\n') !== integrity.files[PACK_LAYOUT.manifest]) {
+  if (
+    sha256(bytes) !== integrity.files[PACK_LAYOUT.snapshot]
+    || sha256(JSON.stringify(manifest, null, 2) + '\n') !== integrity.files[PACK_LAYOUT.manifest]
+  ) {
     throw new Error('Source declarations do not match the sealed build; rebuild the complete pack');
   }
   return integrity;
@@ -178,8 +226,10 @@ export function stagePack(
 ): PackIntegrity {
   const built = readBuiltPackIntegrity(packRoot, options.packFormat);
   const integrity: PackIntegrity = {
-    ...built, sdkVersion: options.sdkVersion ?? built.sdkVersion,
-    provenance: options.provenance ?? built.provenance, files: stagedFileHashes(built),
+    ...built,
+    sdkVersion: options.sdkVersion ?? built.sdkVersion,
+    provenance: options.provenance ?? built.provenance,
+    files: stagedFileHashes(built),
   };
   fs.mkdirSync(path.dirname(stageDir), { recursive: true });
   const incoming = fs.mkdtempSync(path.join(path.dirname(stageDir), '.apack-stage-'));
@@ -206,7 +256,10 @@ export function readPackBuild(dir: string): PackBuild {
   const { integrity, files } = readVerifiedPackFiles(dir, [PACK_LAYOUT.snapshot, PACK_LAYOUT.manifest, indexFile]);
   const snapshotBytes = files.get(PACK_LAYOUT.snapshot);
   if (!snapshotBytes) throw new Error(`Pack is missing verified ${PACK_LAYOUT.snapshot}`);
-  const snapshot = checkedSnapshot(JSON.parse(snapshotBytes.toString('utf8')), JSON.parse(files.get(PACK_LAYOUT.manifest)!.toString('utf8')));
+  const snapshot = checkedSnapshot(
+    JSON.parse(snapshotBytes.toString('utf8')),
+    JSON.parse(files.get(PACK_LAYOUT.manifest)!.toString('utf8')),
+  );
   assertRequiredEntries(snapshot.manifest, integrity);
   const content = readCompiledContent(dir, snapshot.manifest, integrity, files.get(indexFile));
   const revision = packBuildRevision(integrity);
@@ -214,7 +267,12 @@ export function readPackBuild(dir: string): PackBuild {
 }
 
 /** Capture indexed data against the same receipt as its owning declarations, without loading compilers. */
-function readCompiledContent(dir: string, manifest: PackManifest, integrity: PackIntegrity, verifiedBytes?: Buffer): ContentIndex | undefined {
+function readCompiledContent(
+  dir: string,
+  manifest: PackManifest,
+  integrity: PackIntegrity,
+  verifiedBytes?: Buffer,
+): ContentIndex | undefined {
   const sources = manifest.content?.sources ?? {};
   const datasets = manifest.content?.datasets ?? {};
   const indexFile = `${PACK_LAYOUT.contentDir}/${CONTENT_INDEX_FILE}`;
@@ -225,7 +283,8 @@ function readCompiledContent(dir: string, manifest: PackManifest, integrity: Pac
     return;
   }
   const bytes = verifiedBytes ?? fs.readFileSync(path.join(dir, indexFile));
-  if (!verifiedBytes && sha256(bytes) !== integrity.files[indexFile]) throw new Error(`Captured content index does not match the verified build for "${manifest.id}"`);
+  if (!verifiedBytes && sha256(bytes) !== integrity.files[indexFile])
+    throw new Error(`Captured content index does not match the verified build for "${manifest.id}"`);
   const index = parseContentIndex(JSON.parse(bytes.toString('utf8')));
   if (index.packId !== manifest.id) throw new Error(`Content index belongs to "${index.packId}", not "${manifest.id}"`);
   const expected = new Map<string, boolean>();
@@ -239,26 +298,33 @@ function readCompiledContent(dir: string, manifest: PackManifest, integrity: Pac
 
   for (const entry of index.entries) {
     if (!expected.has(entry.key)) throw new Error(`Content index for "${manifest.id}" includes undeclared compiled entry "${entry.key}"`);
-    if (entry.written !== expected.get(entry.key)) throw new Error(`Content index for "${manifest.id}" has the wrong written policy for "${entry.key}"`);
+    if (entry.written !== expected.get(entry.key))
+      throw new Error(`Content index for "${manifest.id}" has the wrong written policy for "${entry.key}"`);
     const file = `${PACK_LAYOUT.contentDir}/${contentFile(entry.key)}`;
     if (!Object.hasOwn(integrity.files, file)) throw new Error(`Pack "${manifest.id}" is missing required compiled content file ${file}`);
     expected.delete(entry.key);
   }
-  if (expected.size) throw new Error(`Content index for "${manifest.id}" is missing declared compiled entries: ${[...expected.keys()].join(', ')}`);
+  if (expected.size)
+    throw new Error(`Content index for "${manifest.id}" is missing declared compiled entries: ${[...expected.keys()].join(', ')}`);
   return index;
 }
 
 /** Required bindings are not optional just because an incomplete producer omitted them from its receipt. */
 function assertRequiredEntries(manifest: PackManifest, integrity: PackIntegrity): void {
   // Match the contributions emitted by generateFrontendEntry; inline data alone needs no frontend.
-  const frontend = Object.values(manifest.features ?? {}).some(feature =>
-    feature.surface || feature.designation || feature.settings?.form || feature.references)
-    || Object.values(manifest.extensions?.settings ?? {}).some(definition => definition.form)
-    || (['steps', 'artifacts', 'blocks', 'textEditor', 'appExtensions'] as const)
-      .some(kind => Object.keys(manifest.extensions?.[kind] ?? {}).length > 0);
+  const frontend =
+    Object.values(manifest.features ?? {}).some(
+      (feature) => feature.surface || feature.designation || feature.settings?.form || feature.references,
+    )
+    || Object.values(manifest.extensions?.settings ?? {}).some((definition) => definition.form)
+    || (['steps', 'artifacts', 'blocks', 'textEditor', 'appExtensions'] as const).some(
+      (kind) => Object.keys(manifest.extensions?.[kind] ?? {}).length > 0,
+    );
   for (const file of [PACK_LAYOUT.runtimeEntry, ...(frontend ? [PACK_LAYOUT.feEntry] : [])]) {
     if (!Object.hasOwn(integrity.files, file)) {
-      throw new Error(`Pack "${manifest.id}" is missing required ${file}; rebuild the complete pack${file === PACK_LAYOUT.feEntry ? ' without --skip-fe' : ''}`);
+      throw new Error(
+        `Pack "${manifest.id}" is missing required ${file}; rebuild the complete pack${file === PACK_LAYOUT.feEntry ? ' without --skip-fe' : ''}`,
+      );
     }
   }
 }
@@ -267,11 +333,14 @@ function checkedSnapshot(raw: unknown, manifest: unknown): PackSnapshot {
   const mismatch = _snapshotFormatMismatch(raw);
   if (mismatch) throw new Error(snapshotFormatProblem(mismatch, PACK_SNAPSHOT_FORMAT));
   const result = parseSnapshot(raw);
-  if (!result.snapshot) throw new Error(result.diagnostics.map(issue => issue.message).join('; '));
+  if (!result.snapshot) throw new Error(result.diagnostics.map((issue) => issue.message).join('; '));
   const settingsDiagnostics = settingsDeclarationDiagnostics(result.snapshot.manifest, {
-    codePrefix: 'snapshot', source: 'snapshot.json', label: 'snapshot.json', pathPrefix: ['manifest'],
+    codePrefix: 'snapshot',
+    source: 'snapshot.json',
+    label: 'snapshot.json',
+    pathPrefix: ['manifest'],
   });
-  if (settingsDiagnostics.length) throw new Error(settingsDiagnostics.map(issue => issue.message).join('; '));
+  if (settingsDiagnostics.length) throw new Error(settingsDiagnostics.map((issue) => issue.message).join('; '));
   if (!isDeepStrictEqual(manifest, result.snapshot.manifest)) {
     throw new Error('its manifest does not match its built declarations; rebuild and install the complete pack');
   }
@@ -282,19 +351,25 @@ function readSnapshotFile(dir: string): { bytes: Buffer; data: unknown } {
   try {
     const bytes = fs.readFileSync(path.join(dir, PACK_LAYOUT.snapshot));
     return { bytes, data: JSON.parse(bytes.toString('utf8')) };
-  }
-  catch {
-    throw new Error(`${PACK_LAYOUT.snapshot} is missing or unreadable, so nothing says which apack built it: rebuild it with the apack CLI that matches this apack`);
+  } catch {
+    throw new Error(
+      `${PACK_LAYOUT.snapshot} is missing or unreadable, so nothing says which apack built it: rebuild it with the apack CLI that matches this apack`,
+    );
   }
 }
 
 function snapshotFormatProblem(mismatch: SnapshotFormatMismatch, appFormat: number): string {
-  return `${mismatch.problem}; this apack reads format ${appFormat}. `
-    + (mismatch.newer ? 'Update apack to use it' : 'Rebuild it with the apack CLI that matches this apack');
+  return (
+    `${mismatch.problem}; this apack reads format ${appFormat}. `
+    + (mismatch.newer ? 'Update apack to use it' : 'Rebuild it with the apack CLI that matches this apack')
+  );
 }
 
 /** Why an installed build cannot be read, before any executable module is loaded. */
-export function packBuildProblem(dir: string, appFormat: number = PACK_SNAPSHOT_FORMAT): { kind: 'format' | 'declarations' | 'unreadable'; message: string } | undefined {
+export function packBuildProblem(
+  dir: string,
+  appFormat: number = PACK_SNAPSHOT_FORMAT,
+): { kind: 'format' | 'declarations' | 'unreadable'; message: string } | undefined {
   try {
     const raw = readSnapshotFile(dir).data;
     const mismatch = _snapshotFormatMismatch(raw, appFormat);
@@ -307,9 +382,12 @@ export function packBuildProblem(dir: string, appFormat: number = PACK_SNAPSHOT_
       assertRequiredEntries(snapshot.manifest, integrity);
       readCompiledContent(dir, snapshot.manifest, integrity);
       return undefined;
-    } catch (error) { return { kind: 'declarations', message: (error as Error).message }; }
+    } catch (error) {
+      return { kind: 'declarations', message: (error as Error).message };
+    }
+  } catch (error) {
+    return { kind: 'unreadable', message: (error as Error).message };
   }
-  catch (error) { return { kind: 'unreadable', message: (error as Error).message }; }
 }
 
 export function packArchiveName(id: string, version: string): string {
@@ -322,7 +400,10 @@ export async function createPackArchive(stageDir: string, outDir: string): Promi
   fs.mkdirSync(outDir, { recursive: true });
   const file = path.join(outDir, packArchiveName(integrity.id, integrity.version));
   // Reproducible archives: no uid/gid or mtimes
-  await tar.create({ gzip: true, file, cwd: stageDir, prefix: integrity.id, portable: true, noMtime: true }, fs.readdirSync(stageDir).sort());
+  await tar.create(
+    { gzip: true, file, cwd: stageDir, prefix: integrity.id, portable: true, noMtime: true },
+    fs.readdirSync(stageDir).sort(),
+  );
   const sha256 = sha256File(file);
   const checksumFile = `${file}.sha256`;
   fs.writeFileSync(checksumFile, `${sha256}  ${path.basename(file)}\n`);
@@ -346,26 +427,38 @@ function leavesDestination(entryPath: string): boolean {
 }
 
 /** An archive's entry, with its type named when it is one a pack can't hold */
-interface ArchiveEntry { path: string; refusedType?: string }
+interface ArchiveEntry {
+  path: string;
+  refusedType?: string;
+}
 
 /** Refuse an archive holding anything but regular files and folders inside it, before any of it is written */
 function assertEntries(archive: string, entries: readonly ArchiveEntry[]): void {
   const refused = entries.flatMap(({ path: entryPath, refusedType }) =>
-    refusedType ? [`${entryPath} (${refusedType})`] : leavesDestination(entryPath) ? [entryPath] : []);
+    refusedType ? [`${entryPath} (${refusedType})`] : leavesDestination(entryPath) ? [entryPath] : [],
+  );
   if (refused.length > 0) throw new Error(`Pack archive ${path.basename(archive)} holds what a pack can't: ${refused.join(', ')}`);
 }
 
 async function assertArchiveEntries(archive: string): Promise<void> {
   const entries: ArchiveEntry[] = [];
-  await tar.list({ file: archive, strict: true, onReadEntry: ({ path: entryPath, type }) => {
-    entries.push({ path: entryPath, refusedType: ARCHIVE_ENTRY_TYPES.has(type) ? undefined : type });
-  } });
+  await tar.list({
+    file: archive,
+    strict: true,
+    onReadEntry: ({ path: entryPath, type }) => {
+      entries.push({ path: entryPath, refusedType: ARCHIVE_ENTRY_TYPES.has(type) ? undefined : type });
+    },
+  });
   assertEntries(archive, entries);
 }
 
 /** The file types a Unix mode names (`S_IFMT`) that a pack can't hold, in tar's words for them */
 const REFUSED_FILE_TYPES: Readonly<Record<number, string>> = {
-  0o120000: 'SymbolicLink', 0o020000: 'CharacterDevice', 0o060000: 'BlockDevice', 0o010000: 'FIFO', 0o140000: 'Socket',
+  0o120000: 'SymbolicLink',
+  0o020000: 'CharacterDevice',
+  0o060000: 'BlockDevice',
+  0o010000: 'FIFO',
+  0o140000: 'Socket',
 };
 
 /**
@@ -384,7 +477,7 @@ function readZipEntries(archive: string): ArchiveEntry[] {
   let at = zip.readUInt32LE(end + 16);
   return Array.from({ length: count }, () => {
     if (at + 46 > end || zip.readUInt32LE(at) !== 0x02014b50) throw unreadable();
-    const [name, extra, comment] = [28, 30, 32].map(field => zip.readUInt16LE(at + field));
+    const [name, extra, comment] = [28, 30, 32].map((field) => zip.readUInt16LE(at + field));
     const mode = zip.readUInt16LE(at + 40);
     const entryPath = zip.toString('utf-8', at + 46, at + 46 + name);
     at += 46 + name + extra + comment;
@@ -403,7 +496,7 @@ export async function extractPackArchive(archive: string, destDir: string, expec
   await assertArchiveEntries(archive);
   fs.mkdirSync(destDir, { recursive: true });
   await tar.extract({ file: archive, cwd: destDir, strict: true });
-  const dirs = fs.readdirSync(destDir, { withFileTypes: true }).filter(e => e.isDirectory());
+  const dirs = fs.readdirSync(destDir, { withFileTypes: true }).filter((e) => e.isDirectory());
   if (dirs.length !== 1) throw new Error(`Pack archive ${path.basename(archive)} must contain exactly one top-level directory`);
   return path.join(destDir, dirs[0].name);
 }

@@ -24,23 +24,33 @@ function failureOf<K extends ProcessFailure['kind']>(outcome: ProcessOutcome, ki
 
 /** Whether a process with this id exists */
 function isRunning(pid: number): boolean {
-  try { process.kill(pid, 0); return true; } catch { return false; }
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 let dir: string;
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'run-process-')); });
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'run-process-'));
+});
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 
 /** A script that writes its pid to `file` once it runs, then `then` */
 const announcing = (file: string, then: string): string =>
   `require('node:fs').writeFileSync(${JSON.stringify(file)}, String(process.pid)); ${then}`;
 
 /** The pid a child wrote to `file`, once it has */
-const announced = (file: string): Promise<number> => settles(() => {
-  const pid = Number(fs.readFileSync(file, 'utf8'));
-  if (!(pid > 0)) throw new Error(`The child has not written its pid to ${file}`);
-  return pid;
-});
+const announced = (file: string): Promise<number> =>
+  settles(() => {
+    const pid = Number(fs.readFileSync(file, 'utf8'));
+    if (!(pid > 0)) throw new Error(`The child has not written its pid to ${file}`);
+    return pid;
+  });
 
 describe('a process that ends by itself', () => {
   it('answers with both streams, having been given its input', async () => {
@@ -52,8 +62,10 @@ describe('a process that ends by itself', () => {
   });
 
   it('runs in the directory and environment it is given, and no other', async () => {
-    const outcome = await node('process.stdout.write(JSON.stringify([process.cwd(), process.env.ONLY, process.env.HOME ?? null]))',
-      { cwd: dir, env: { ONLY: 'this' } });
+    const outcome = await node('process.stdout.write(JSON.stringify([process.cwd(), process.env.ONLY, process.env.HOME ?? null]))', {
+      cwd: dir,
+      env: { ONLY: 'this' },
+    });
     if (!outcome.ok) throw new Error(`The process failed as ${outcome.failure.kind}`);
     expect(JSON.parse(outcome.stdout)).toEqual([fs.realpathSync(dir), 'this', null]);
   });
@@ -92,8 +104,9 @@ describe('a process stopped by its caller', () => {
     const stopping = new AbortController();
     // Written, synchronously, before the child says it is running, so it has written when it is stopped: a pipe write
     // that is queued dies with the process, and the case is about what reached the pipe
-    const run = node(`require('node:fs').writeSync(1, 'started'); ${announcing(marker, `setTimeout(() => {}, ${SELF_EXIT_MS});`)}`,
-      { signal: stopping.signal });
+    const run = node(`require('node:fs').writeSync(1, 'started'); ${announcing(marker, `setTimeout(() => {}, ${SELF_EXIT_MS});`)}`, {
+      signal: stopping.signal,
+    });
     const pid = await announced(marker);
     stopping.abort(new Error('changed my mind'));
     const failure = failureOf(await run, 'aborted');
@@ -105,8 +118,10 @@ describe('a process stopped by its caller', () => {
     const marker = path.join(dir, 'pid');
     const stopping = new AbortController();
     // Announced only once the handler is in place, so the request cannot arrive before the child ignores it
-    const run = node(`process.on('SIGTERM', () => {}); ${announcing(marker, `setTimeout(() => {}, ${SELF_EXIT_MS});`)}`,
-      { signal: stopping.signal, stopIdleMs: 400 });
+    const run = node(`process.on('SIGTERM', () => {}); ${announcing(marker, `setTimeout(() => {}, ${SELF_EXIT_MS});`)}`, {
+      signal: stopping.signal,
+      stopIdleMs: 400,
+    });
     const pid = await announced(marker);
     stopping.abort();
     failureOf(await run, 'aborted');

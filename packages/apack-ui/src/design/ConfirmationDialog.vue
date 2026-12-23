@@ -13,18 +13,10 @@
         </DialogDescription>
         <slot />
         <div class="flex justify-end gap-3 mt-4">
-          <Button
-            variant="ghost"
-            class="text-neutral-300"
-            @click="handleCancel"
-          >
+          <Button variant="ghost" class="text-neutral-300" @click="handleCancel">
             {{ cancelText }}
           </Button>
-          <Button
-            :variant="confirmButtonVariant"
-            :class="confirmButtonClass"
-            @click="handleConfirm"
-          >
+          <Button :variant="confirmButtonVariant" :class="confirmButtonClass" @click="handleConfirm">
             {{ confirmText }}
           </Button>
         </div>
@@ -34,82 +26,75 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import {
-  DialogRoot,
-  DialogPortal,
-  DialogOverlay,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from 'reka-ui'
-import Button from './button.vue'
+import { computed } from 'vue';
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
+import Button from './button.vue';
 
-export type ConfirmationVariant = 'danger' | 'warning' | 'info'
+export type ConfirmationVariant = 'danger' | 'warning' | 'info';
 
 interface Props {
-  modelValue: boolean
-  title?: string
-  description: string
-  itemName?: string
-  confirmText?: string
-  cancelText?: string
-  variant?: ConfirmationVariant
+  modelValue: boolean;
+  title?: string;
+  description: string;
+  itemName?: string;
+  confirmText?: string;
+  cancelText?: string;
+  variant?: ConfirmationVariant;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   title: 'Confirm Action',
   confirmText: 'Confirm',
   cancelText: 'Cancel',
-  variant: 'danger'
-})
+  variant: 'danger',
+});
 
 const emit = defineEmits<{
-  'update:modelValue': [value: boolean]
-  'confirm': []
-  'cancel': []
-}>()
+  'update:modelValue': [value: boolean];
+  'confirm': [];
+  'cancel': [];
+}>();
 
 // Computed properties for button styling based on variant
 const confirmButtonVariant = computed(() => {
   switch (props.variant) {
     case 'danger':
-      return 'danger' as const
+      return 'danger' as const;
     case 'warning':
-      return 'primary' as const
+      return 'primary' as const;
     case 'info':
     default:
-      return 'primary' as const
+      return 'primary' as const;
   }
-})
+});
 
 const confirmButtonClass = computed(() => {
   switch (props.variant) {
     case 'danger':
-      return 'bg-red-600 hover:bg-red-700 text-white'
+      return 'bg-red-600 hover:bg-red-700 text-white';
     case 'warning':
-      return 'bg-amber-600 hover:bg-amber-700 text-white'
+      return 'bg-amber-600 hover:bg-amber-700 text-white';
     case 'info':
     default:
-      return ''
+      return '';
   }
-})
+});
 
 // Handlers
 const handleOpenChange = (open: boolean) => {
-  emit('update:modelValue', open)
+  emit('update:modelValue', open);
   if (!open) {
-    emit('cancel')
+    emit('cancel');
   }
-}
+};
 
 const handleConfirm = () => {
-  emit('confirm')
-  emit('update:modelValue', false)
-}
+  emit('confirm');
+  emit('update:modelValue', false);
+};
 
 const handleCancel = () => {
-  emit('cancel')
-  emit('update:modelValue', false)
-}
+  emit('cancel');
+  emit('update:modelValue', false);
+};
 </script>

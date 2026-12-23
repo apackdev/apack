@@ -31,7 +31,8 @@ function snapshot(ears: Ears) {
   const ids = [...ears.query.withTrashed.all().ids(), ...ears.findRelations().map((r) => r.id)].sort();
   return {
     entities: ids.map((id) => ({ id, attributes: ears.getRow(id), roles: [...ears.getRoles(id)].sort() })),
-    relations: ears.findRelations()
+    relations: ears
+      .findRelations()
       .map(({ id, kind, source, target, info }) => ({ id, kind, source, target, info }))
       .sort((a, b) => a.id.localeCompare(b.id)),
   };
@@ -43,7 +44,9 @@ function snapshot(ears: Ears) {
  */
 async function bootApi() {
   const app = openAppStore();
-  await installShippedPacks(PACKAGES_DIR, resolveAppEnvironment().packsDir, { installedPacksFile: resolveAppEnvironment().installedPacksFile });
+  await installShippedPacks(PACKAGES_DIR, resolveAppEnvironment().packsDir, {
+    installedPacksFile: resolveAppEnvironment().installedPacksFile,
+  });
   loadAppPacks(app.packs);
   return app;
 }
@@ -63,13 +66,27 @@ function closeApi(app: Awaited<ReturnType<typeof bootApi>>) {
 async function installExternalPack(id: string, entityType: string): Promise<void> {
   const source = fs.mkdtempSync(path.join(os.tmpdir(), `${id}-`));
   const ears = { entities: { [entityType]: entityType }, relKinds: {}, roles: {} };
-  fs.writeFileSync(path.join(source, 'apack.json'), JSON.stringify({ id, name: id, version: '1.0.0', data: { entities: { [entityType]: {} }, relations: {} }, }));
+  fs.writeFileSync(
+    path.join(source, 'apack.json'),
+    JSON.stringify({ id, name: id, version: '1.0.0', data: { entities: { [entityType]: {} }, relations: {} } }),
+  );
   fs.mkdirSync(path.join(source, 'dist', 'runtime'), { recursive: true });
   fs.mkdirSync(path.join(source, 'dist', 'types'), { recursive: true });
-  fs.writeFileSync(path.join(source, 'dist', PACK_LAYOUT.snapshot), JSON.stringify({ declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8'))), format: PACK_SNAPSHOT_FORMAT, manifest: JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8')), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
+  fs.writeFileSync(
+    path.join(source, 'dist', PACK_LAYOUT.snapshot),
+    JSON.stringify({
+      declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8'))),
+      format: PACK_SNAPSHOT_FORMAT,
+      manifest: JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8')),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
   fs.writeFileSync(
     path.join(source, 'dist', 'runtime', 'index.cjs'),
-    (`module.exports = { registration: { id: ${JSON.stringify(id)}, ears: ${JSON.stringify(ears)} } };`) + `
+    `module.exports = { registration: { id: ${JSON.stringify(id)}, ears: ${JSON.stringify(ears)} } };`
+      + `
 if (module.exports.registration) module.exports.registration.declarationRevision = '${_declarationRevision(JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8')))}';`,
   );
   sealPackBuild(path.join(source, 'dist'), JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf8')));
@@ -84,8 +101,30 @@ describe('a data dir opened by the API and by openAppDatabase', () => {
     try {
       startPacks(first.packs);
       transact(() => {
-        untypedCreate('Note', { id: 'Note-child', title: 'child', content: '', icon: null, noteType: 'document', completed: false, hideCompletedChildren: false, displayOrder: 0, lastSeen: 0 });
-        untypedCreate('Note', { id: 'Note-parity', title: 'mine', content: '', icon: null, noteType: 'document', completed: false, hideCompletedChildren: false, displayOrder: 0, lastSeen: 0 }).grant('assistant_birth').link('parent_of', 'Note-child');
+        untypedCreate('Note', {
+          id: 'Note-child',
+          title: 'child',
+          content: '',
+          icon: null,
+          noteType: 'document',
+          completed: false,
+          hideCompletedChildren: false,
+          displayOrder: 0,
+          lastSeen: 0,
+        });
+        untypedCreate('Note', {
+          id: 'Note-parity',
+          title: 'mine',
+          content: '',
+          icon: null,
+          noteType: 'document',
+          completed: false,
+          hideCompletedChildren: false,
+          displayOrder: 0,
+          lastSeen: 0,
+        })
+          .grant('assistant_birth')
+          .link('parent_of', 'Note-child');
       });
     } finally {
       closeApi(first);
@@ -120,7 +159,17 @@ describe('what the tool writes', () => {
     const db = await openAppDatabase({ env: 'test', userDataDir: dataDir });
     // Every field a Note holds, as the app's schema requires
     expect(() => untypedCreate('Note', { id: 'Note-bare' })).toThrow(expect.objectContaining({ code: 'REQUIRED_FIELD' }));
-    untypedCreate('Note', { id: 'Note-tool', title: 'from the tool', content: '', icon: null, noteType: 'document', completed: false, hideCompletedChildren: false, displayOrder: 0, lastSeen: 0 }).grant('assistant_birth');
+    untypedCreate('Note', {
+      id: 'Note-tool',
+      title: 'from the tool',
+      content: '',
+      icon: null,
+      noteType: 'document',
+      completed: false,
+      hideCompletedChildren: false,
+      displayOrder: 0,
+      lastSeen: 0,
+    }).grant('assistant_birth');
     db.close();
 
     const api = await bootApi();
@@ -137,7 +186,7 @@ describe('what the tool writes', () => {
 // The tool takes the entity types of every installed pack, not only the built-in ones: an external pack's rows are
 // its user's data like any other
 describe('an installed external pack', () => {
-  it('is in the entity types the tool reconstructs, as it is in the API\'s registry', async () => {
+  it("is in the entity types the tool reconstructs, as it is in the API's registry", async () => {
     await installExternalPack('memo-pack', 'Memo');
 
     const api = await bootApi();

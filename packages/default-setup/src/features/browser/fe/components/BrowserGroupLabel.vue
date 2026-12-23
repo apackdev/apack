@@ -8,7 +8,7 @@
         :style="{
           backgroundColor: !isCollapsed ? `var(--color-${color})` : `color-mix(in srgb, var(--color-${color}) 10%, transparent)`,
           borderBottom: !isCollapsed ? `2px solid var(--color-${color})` : 'none',
-          '--text-color': !isCollapsed ? `var(--color-${color}-text)` : 'rgb(156, 163, 175)'
+          '--text-color': !isCollapsed ? `var(--color-${color}-text)` : 'rgb(156, 163, 175)',
         }"
         @click.stop="$emit('toggle')"
       >
@@ -80,10 +80,24 @@
 import { ref } from 'vue';
 import { MoreHorizontal } from 'lucide-vue-next';
 import {
-  ContextMenuRoot, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
-  ContextMenuPortal, ContextMenuSeparator, ContextMenuSub, ContextMenuSubTrigger, ContextMenuSubContent,
-  DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuPortal, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
+  ContextMenuRoot,
+  ContextMenuTrigger,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuPortal,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubTrigger,
+  ContextMenuSubContent,
+  DropdownMenuRoot,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
 } from 'reka-ui';
 import type { TabGroupColor } from '@apackdev/sdk/fe';
 import BrowserGroupMenuItems from './BrowserGroupMenuItems.vue';

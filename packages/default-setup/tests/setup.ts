@@ -23,11 +23,19 @@ if (typeof globalThis.localStorage === 'undefined') {
   globalThis.window.removeEventListener ??= events.removeEventListener.bind(events);
   globalThis.window.dispatchEvent ??= events.dispatchEvent.bind(events);
   globalThis.localStorage = {
-    get length() { return store.size; },
+    get length() {
+      return store.size;
+    },
     getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => { store.set(k, String(v)); },
-    removeItem: (k: string) => { store.delete(k); },
-    clear: () => { store.clear(); },
+    setItem: (k: string, v: string) => {
+      store.set(k, String(v));
+    },
+    removeItem: (k: string) => {
+      store.delete(k);
+    },
+    clear: () => {
+      store.clear();
+    },
     key: (i: number) => [...store.keys()][i] ?? null,
   } as Storage;
 }

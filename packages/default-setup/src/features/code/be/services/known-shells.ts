@@ -44,7 +44,9 @@ function resolvedOnPath(name: string, env: NodeJS.ProcessEnv): string | undefine
     const candidate = path.win32.join(dir, name);
     try {
       if (fs.statSync(candidate).isFile()) return candidate;
-    } catch { /* not here */ }
+    } catch {
+      /* not here */
+    }
   }
   return undefined;
 }
@@ -81,18 +83,28 @@ export function listedShells(file = ETC_SHELLS): string[] {
 /** The file as it is now. `listedShells` is this, remembered */
 export function readListedShells(file = ETC_SHELLS): string[] {
   let text: string;
-  try { text = fs.readFileSync(file, 'utf8'); } catch { return []; }
-  return text.split('\n')
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {
+    return [];
+  }
+  return text
+    .split('\n')
     .map((line) => line.replace(/#.*$/, '').trim())
     .filter((line) => line.length > 0);
 }
 
 /** Whether `shell` is one this machine will start */
-export function shellIsKnown(shell: string, options: {
-  platform?: NodeJS.Platform; env?: NodeJS.ProcessEnv; listed?: readonly string[];
-  /** Where this machine finds a shell by name; the real one walks `PATH` */
-  resolve?: (name: string) => string | undefined;
-} = {}): boolean {
+export function shellIsKnown(
+  shell: string,
+  options: {
+    platform?: NodeJS.Platform;
+    env?: NodeJS.ProcessEnv;
+    listed?: readonly string[];
+    /** Where this machine finds a shell by name; the real one walks `PATH` */
+    resolve?: (name: string) => string | undefined;
+  } = {},
+): boolean {
   const platform = options.platform ?? process.platform;
   const env = options.env ?? process.env;
   const candidate = shell.trim();
@@ -120,10 +132,15 @@ export function shellIsKnown(shell: string, options: {
  * **The fallback is a different value from the one refused**, which is the whole of F13: returning the
  * rejected value is a check that cannot change an outcome.
  */
-export function shellToStart(shell: string | undefined, options: {
-  platform?: NodeJS.Platform; env?: NodeJS.ProcessEnv; listed?: readonly string[];
-  resolve?: (name: string) => string | undefined;
-} = {}): { shell: string; refused?: string } {
+export function shellToStart(
+  shell: string | undefined,
+  options: {
+    platform?: NodeJS.Platform;
+    env?: NodeJS.ProcessEnv;
+    listed?: readonly string[];
+    resolve?: (name: string) => string | undefined;
+  } = {},
+): { shell: string; refused?: string } {
   const fallback = defaultShell(options.platform ?? process.platform, options.env ?? process.env);
   if (shell === undefined || shell.trim().length === 0) return { shell: fallback };
   if (shellIsKnown(shell, options)) return { shell: shell.trim() };
@@ -141,7 +158,9 @@ export function directoryToStart(cwd: string | undefined): { cwd: string; refuse
   if (!cwd || cwd.trim().length === 0) return { cwd: home };
   try {
     if (fs.statSync(cwd).isDirectory()) return { cwd };
-  } catch { /* gone, or not reachable */ }
+  } catch {
+    /* gone, or not reachable */
+  }
   return { cwd: home, refused: cwd };
 }
 

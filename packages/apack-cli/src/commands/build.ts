@@ -3,12 +3,49 @@ import { writePackBuildInputs, PACK_BUILD_INPUTS_FILE } from '@apackdev/host/bui
 import { _packEntityTypes, _packRelationTypes, _packRoles } from '@apackdev/sdk/framework';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { compilePack, buildPackConfigFromManifest, PACK_TYPES_FACADE, GENERATED_ENTITY_DESTINATIONS_FILE, GENERATED_EVENT_CONTRACTS_FILE, entitiesWithoutShapes, WORKERS_DIR, compileHelp, type CompilePackOptions, type PackConfig, type ContentDependency } from '@apackdev/pack-build';
-import { PACK_SNAPSHOT_FORMAT, CONTENT_COMPILERS_FILE, _buildProvenance, parseSnapshot, _declarationRevision, type PackSnapshot, type PackTypeManifest } from '@apackdev/pack-format';
+import {
+  compilePack,
+  buildPackConfigFromManifest,
+  PACK_TYPES_FACADE,
+  GENERATED_ENTITY_DESTINATIONS_FILE,
+  GENERATED_EVENT_CONTRACTS_FILE,
+  entitiesWithoutShapes,
+  WORKERS_DIR,
+  compileHelp,
+  type CompilePackOptions,
+  type PackConfig,
+  type ContentDependency,
+} from '@apackdev/pack-build';
+import {
+  PACK_SNAPSHOT_FORMAT,
+  CONTENT_COMPILERS_FILE,
+  _buildProvenance,
+  parseSnapshot,
+  _declarationRevision,
+  type PackSnapshot,
+  type PackTypeManifest,
+} from '@apackdev/pack-format';
 import { findFEEntry, bundlePackFE } from '../build/fe-bundler';
-import { apackScope, buildInputsHash, dslInputsHash, typesInputsHash, readPhaseCache, reuseProblem, takeForward, writeStamps, type PhaseStamp } from '../build/phase-cache';
+import {
+  apackScope,
+  buildInputsHash,
+  dslInputsHash,
+  typesInputsHash,
+  readPhaseCache,
+  reuseProblem,
+  takeForward,
+  writeStamps,
+  type PhaseStamp,
+} from '../build/phase-cache';
 import { refusePackRuleViolations } from '../build/pack-rules.ts';
-import { bundlePackRuntime, bundlePackContentCompilers, bundlePackContentRuntime, bundlePackStepBuild, bundlePackWorkers, CONTENT_RUNTIME_FILE } from '../build/be-bundler';
+import {
+  bundlePackRuntime,
+  bundlePackContentCompilers,
+  bundlePackContentRuntime,
+  bundlePackStepBuild,
+  bundlePackWorkers,
+  CONTENT_RUNTIME_FILE,
+} from '../build/be-bundler';
 import { buildReads, type BuildPhase } from '../build/build-reads';
 import { BUILD_INPUTS_IPC_ENV, reportBuildWatchInputs } from '../build/build-watch-inputs.ts';
 import { generatedDeclarationProblems } from '../build/generated-declarations.ts';
@@ -45,7 +82,7 @@ export async function buildCommand(args: string[]): Promise<void> {
     await watchPackBuild(root, { onFirstBuild: () => process.send?.({ type: 'ready' }) });
     return;
   }
-  await withBuildSignals(signal => runPackBuild(root, { args, signal }));
+  await withBuildSignals((signal) => runPackBuild(root, { args, signal }));
 }
 
 export async function build(args: string[], root = findPackRoot(process.cwd())) {
@@ -69,8 +106,9 @@ export async function build(args: string[], root = findPackRoot(process.cwd())) 
 
 /** Prepare only; the worker's parent owns the lock and publication through process termination. */
 export async function preparePackBuild(args: string[], root: string): Promise<PackBuildCandidate> {
-  try { return await buildIntoStaging(args, root); }
-  catch (error) {
+  try {
+    return await buildIntoStaging(args, root);
+  } catch (error) {
     fs.rmSync(buildStagingDir(root), { recursive: true, force: true });
     throw error;
   }
@@ -86,7 +124,7 @@ interface Bundle {
 }
 
 /** What a build is told that changes its output, which `--force` doesn't */
-const outputOptions = (args: readonly string[]): string[] => [...new Set(args)].filter(arg => arg !== '--force').sort();
+const outputOptions = (args: readonly string[]): string[] => [...new Set(args)].filter((arg) => arg !== '--force').sort();
 
 async function buildIntoStaging(args: string[], root: string): Promise<PackBuildCandidate> {
   // The installer rejects an invalid manifest; don't build (or let CI publish) one
@@ -109,7 +147,8 @@ async function buildIntoStaging(args: string[], root: string): Promise<PackBuild
   const dependencies = new Map<string, ContentDependency>();
   const dependencyFiles = await resolveDependencyFiles(root, manifest.dependencies);
   for (const [depId, files] of dependencyFiles) {
-    if (files.executionProblem && Object.keys(content).length) throw new Error(`Dependency "${depId}" cannot supply build code: ${files.executionProblem}`);
+    if (files.executionProblem && Object.keys(content).length)
+      throw new Error(`Dependency "${depId}" cannot supply build code: ${files.executionProblem}`);
     const stepsModule = files.buildDir && path.join(files.buildDir, 'steps.build.mjs');
     if (stepsModule && fs.existsSync(stepsModule)) dependencyStepModules.push(stepsModule);
     dependencies.set(depId, { manifest: files.snapshot.manifest, ...(files.buildDir && { buildDir: files.buildDir }) });
@@ -129,12 +168,19 @@ async function buildIntoStaging(args: string[], root: string): Promise<PackBuild
   const options = outputOptions(args);
   const buildHash = buildInputsHash(root, options, reads !== undefined, dependencyFiles, compilation);
   // A watcher subscribes to what this build's frontend bundler reports reading, so its builds always run
-  if (process.env[BUILD_INPUTS_IPC_ENV] !== '1' && reuseProblem(stamps.build, distDir, buildHash) === null && (!reads || reads.recorded())) {
+  if (
+    process.env[BUILD_INPUTS_IPC_ENV] !== '1'
+    && reuseProblem(stamps.build, distDir, buildHash) === null
+    && (!reads || reads.recorded())
+  ) {
     for (const notice of stamps.build!.notices ?? []) console.warn(notice);
     return { inputs, revision: readPackBuild(distDir).revision, unchanged: true };
   }
   const notices: string[] = [];
-  const warn = (notice: string) => { notices.push(notice); console.warn(notice); };
+  const warn = (notice: string) => {
+    notices.push(notice);
+    console.warn(notice);
+  };
 
   fs.mkdirSync(outputDir, { recursive: true });
   const outputs = createBuildOutputs(outputDir);
@@ -213,21 +259,28 @@ async function buildIntoStaging(args: string[], root: string): Promise<PackBuild
   // is what an unshaped entity does anyway.
   const depTypeManifests = [...depSnapshots.values()].map((snap) => snap.types);
   const types: PackTypeManifest = {
-    entities: Object.fromEntries([...depTypeManifests.flatMap(t => Object.entries(t.entities ?? {})), ...Object.entries(_packEntityTypes(manifest))]),
-    relKinds: Object.fromEntries([...depTypeManifests.flatMap(t => Object.entries(t.relKinds ?? {})), ...Object.entries(_packRelationTypes(manifest))]),
-    roles: Object.fromEntries([...depTypeManifests.flatMap(t => Object.entries(t.roles)), ...Object.entries(_packRoles(manifest))]),
+    entities: Object.fromEntries([
+      ...depTypeManifests.flatMap((t) => Object.entries(t.entities ?? {})),
+      ...Object.entries(_packEntityTypes(manifest)),
+    ]),
+    relKinds: Object.fromEntries([
+      ...depTypeManifests.flatMap((t) => Object.entries(t.relKinds ?? {})),
+      ...Object.entries(_packRelationTypes(manifest)),
+    ]),
+    roles: Object.fromEntries([...depTypeManifests.flatMap((t) => Object.entries(t.roles)), ...Object.entries(_packRoles(manifest))]),
   };
   // Facade types for dependents: they import this pack's entity shapes, events, services and repositories
   const facades: Record<string, string> = {};
   const packTypesFile = path.join(outputDir, PACK_LAYOUT.typesDir, `${PACK_TYPES_FACADE}.d.ts`);
   const typesHash = typesInputsHash(root, dependencyFiles, compilation);
-  const typesStale = reuseProblem(stamps.types, distDir, typesHash)
-    ?? (reads && !reads.carry('types') ? 'no reads recorded to carry' : null);
-  const packTypes = typesStale === null
-    ? (reusePhase('types'),
-       console.log('  facade types: unchanged, reused'),
-       { success: true as const, content: fs.readFileSync(packTypesFile, 'utf-8') })
-    : await bundlePackTypes(root, packTypesFile, { recordReads: reads?.forPhase('types'), compilation, recordOutput: outputs.record });
+  const typesStale =
+    reuseProblem(stamps.types, distDir, typesHash) ?? (reads && !reads.carry('types') ? 'no reads recorded to carry' : null);
+  const packTypes =
+    typesStale === null
+      ? (reusePhase('types'),
+        console.log('  facade types: unchanged, reused'),
+        { success: true as const, content: fs.readFileSync(packTypesFile, 'utf-8') })
+      : await bundlePackTypes(root, packTypesFile, { recordReads: reads?.forPhase('types'), compilation, recordOutput: outputs.record });
   if (typesStale !== null && packTypes.success) {
     nextStamps.types = { hash: typesHash, files: [path.join(PACK_LAYOUT.typesDir, `${PACK_TYPES_FACADE}.d.ts`)] };
   }
@@ -245,7 +298,9 @@ async function buildIntoStaging(args: string[], root: string): Promise<PackBuild
     }
   } else if (packTypes.success) {
     // Dependents would read these types as `any` or fail to compile against them
-    fail(`Pack types aren't usable by packs that depend on this one. The types of what apack.json exposes (entity shapes, events, services, repositories) must check on their own and import only packages dependents have:\n${packTypesProblems.map((p) => `  - ${p}`).join('\n')}`);
+    fail(
+      `Pack types aren't usable by packs that depend on this one. The types of what apack.json exposes (entity shapes, events, services, repositories) must check on their own and import only packages dependents have:\n${packTypesProblems.map((p) => `  - ${p}`).join('\n')}`,
+    );
   } else {
     fail(`Pack types bundle failed: ${packTypes.error}`);
   }
@@ -272,7 +327,11 @@ async function buildIntoStaging(args: string[], root: string): Promise<PackBuild
     declarationRevision: _declarationRevision(manifest),
     entityDestinations: JSON.parse(compilation.readFile(path.join(root, GENERATED_ENTITY_DESTINATIONS_FILE))!.toString('utf-8')),
     eventContracts: JSON.parse(compilation.readFile(path.join(root, GENERATED_EVENT_CONTRACTS_FILE))!.toString('utf-8')),
-    types, facades, manifest, format: PACK_SNAPSHOT_FORMAT, sdkVersion: sdkVersion(),
+    types,
+    facades,
+    manifest,
+    format: PACK_SNAPSHOT_FORMAT,
+    sdkVersion: sdkVersion(),
     ...(manifest.extensions?.help && { help: compileHelp(root, manifest) }),
     ...(Object.keys(provenance).length > 0 && { provenance }),
     ...(flowHelpers.success && { flowHelpers: flowHelpers.flowHelpers }),
@@ -281,17 +340,25 @@ async function buildIntoStaging(args: string[], root: string): Promise<PackBuild
     // Finish asynchronous loader teardown before validating and sealing the final read-set.
     await modules.dispose();
     // compilation.finish() below re-checks the captured inputs before anything is published.
-    try { assertGeneratedStampCurrent(root, manifest, resolvedDependencies, compilation); }
-    catch (error) { failures.push(errorMessage(error)); }
+    try {
+      assertGeneratedStampCurrent(root, manifest, resolvedDependencies, compilation);
+    } catch (error) {
+      failures.push(errorMessage(error));
+    }
     const inputsProblem = packInputsProblem(root, inputs, 'during the build');
     if (inputsProblem) failures.push(inputsProblem);
     failures.push(...generatedDeclarationProblems(root, snapshot.declarationRevision, !args.includes('--skip-fe')));
     const validation = parseSnapshot(snapshot);
-    failures.push(...validation.diagnostics.map(issue => issue.message));
+    failures.push(...validation.diagnostics.map((issue) => issue.message));
     if (validation.snapshot) {
-      failures.push(...settingsDeclarationDiagnostics(validation.snapshot.manifest, {
-        codePrefix: 'snapshot', source: 'snapshot.json', label: 'snapshot.json', pathPrefix: ['manifest'],
-      }).map(issue => issue.message));
+      failures.push(
+        ...settingsDeclarationDiagnostics(validation.snapshot.manifest, {
+          codePrefix: 'snapshot',
+          source: 'snapshot.json',
+          label: 'snapshot.json',
+          pathPrefix: ['manifest'],
+        }).map((issue) => issue.message),
+      );
     }
     if (failures.length > 0) {
       throw new Error(`Build failed, so no snapshot was written:\n${failures.map((f) => `  - ${f}`).join('\n')}`);
@@ -319,13 +386,15 @@ async function buildIntoStaging(args: string[], root: string): Promise<PackBuild
       if (count > 0) console.log(`  ${type}: ${count}`);
     }
 
-    if (result.warnings.length > 0) warn(['\nWarnings:', ...result.warnings.map(warning => `  ! ${warning}`)].join('\n'));
+    if (result.warnings.length > 0) warn(['\nWarnings:', ...result.warnings.map((warning) => `  ! ${warning}`)].join('\n'));
   }
 
   // Informational: nothing is rejected, but these entities' fields read as unknown values
   const unshaped = entitiesWithoutShapes(manifest);
   if (unshaped.length > 0) {
-    console.log(`\nNote: ${unshaped.length} ${unshaped.length === 1 ? 'entity has' : 'entities have'} no shape declared, so ${unshaped.length === 1 ? 'its' : 'their'} fields read as unknown values: ${unshaped.join(', ')}`);
+    console.log(
+      `\nNote: ${unshaped.length} ${unshaped.length === 1 ? 'entity has' : 'entities have'} no shape declared, so ${unshaped.length === 1 ? 'its' : 'their'} fields read as unknown values: ${unshaped.join(', ')}`,
+    );
   }
 
   if (contentCompilersBundled) console.log(`  content compilers: dist/${PACK_LAYOUT.buildDir}/${CONTENT_COMPILERS_FILE}`);
@@ -334,20 +403,29 @@ async function buildIntoStaging(args: string[], root: string): Promise<PackBuild
   if (manifest.extensions?.dsl) {
     const dslScope = apackScope(root);
     const dslHash = 'missing' in dslScope ? null : dslInputsHash(root, dslScope.hash, dependencyFiles, compilation);
-    const dslStale = dslHash === null ? `scope incomplete: ${'missing' in dslScope ? dslScope.missing.join('; ') : ''}`
-      : reuseProblem(stamps.dslDefs, distDir, dslHash) ?? (reads && !reads.carry('dslDefs') ? 'no reads recorded to carry' : null);
-    const defs = dslStale === null
-      ? (reusePhase('dslDefs'),
-         console.log('  dsl defs: unchanged, reused'),
-         { success: true as const, files: [] as string[] })
-      : await bundleDslDefs(root, outputDir, manifest, { recordReads: reads?.forPhase('dslDefs'), compilation, recordOutput: outputs.record });
+    const dslStale =
+      dslHash === null
+        ? `scope incomplete: ${'missing' in dslScope ? dslScope.missing.join('; ') : ''}`
+        : (reuseProblem(stamps.dslDefs, distDir, dslHash) ?? (reads && !reads.carry('dslDefs') ? 'no reads recorded to carry' : null));
+    const defs =
+      dslStale === null
+        ? (reusePhase('dslDefs'), console.log('  dsl defs: unchanged, reused'), { success: true as const, files: [] as string[] })
+        : await bundleDslDefs(root, outputDir, manifest, {
+            recordReads: reads?.forPhase('dslDefs'),
+            compilation,
+            recordOutput: outputs.record,
+          });
     if (dslStale !== null && defs.success && dslHash !== null) {
       nextStamps.dslDefs = { hash: dslHash, files: defs.files };
     }
     if (defs.success) {
-      const monacoNames = Object.entries(manifest.extensions.dsl).filter(([, entry]) => entry.targets.includes('monaco')).map(([name]) => name);
-      if (monacoNames.length) snapshot.dslDefinitions = Object.fromEntries(monacoNames.map(name => [name,
-        fs.readFileSync(path.join(outputDir, monacoDefsFile(name)), 'utf8')]));
+      const monacoNames = Object.entries(manifest.extensions.dsl)
+        .filter(([, entry]) => entry.targets.includes('monaco'))
+        .map(([name]) => name);
+      if (monacoNames.length)
+        snapshot.dslDefinitions = Object.fromEntries(
+          monacoNames.map((name) => [name, fs.readFileSync(path.join(outputDir, monacoDefsFile(name)), 'utf8')]),
+        );
       for (const file of defs.files) console.log(`  dsl defs: dist/${file}`);
     } else {
       fail(`DSL definitions bundle failed: ${defs.error}`);
@@ -383,15 +461,19 @@ async function buildIntoStaging(args: string[], root: string): Promise<PackBuild
       name: 'Worker',
       needed: Object.keys(workers).length > 0,
       run: () => bundlePackWorkers(root, outputDir, workers, bundling('workers')),
-      written: () => Object.keys(workers).map(name => `worker: dist/${PACK_LAYOUT.runtimeDir}/${WORKERS_DIR}/${name}.cjs`),
+      written: () => Object.keys(workers).map((name) => `worker: dist/${PACK_LAYOUT.runtimeDir}/${WORKERS_DIR}/${name}.cjs`),
     },
     {
       name: 'FE',
       needed: feEntry !== null,
-      run: () => bundlePackFE({
-        packDir: root, outputDir: path.join(outputDir, PACK_LAYOUT.runtimeDir), entryPoint: feEntry!, ...bundling('fe'),
-        onInputs: process.env[BUILD_INPUTS_IPC_ENV] === '1' ? reportBuildWatchInputs : undefined,
-      }),
+      run: () =>
+        bundlePackFE({
+          packDir: root,
+          outputDir: path.join(outputDir, PACK_LAYOUT.runtimeDir),
+          entryPoint: feEntry!,
+          ...bundling('fe'),
+          onInputs: process.env[BUILD_INPUTS_IPC_ENV] === '1' ? reportBuildWatchInputs : undefined,
+        }),
       written: () => [
         `fe: dist/${PACK_LAYOUT.feEntry}`,
         ...(fs.existsSync(path.join(outputDir, PACK_LAYOUT.feStyles)) ? [`fe styles: dist/${PACK_LAYOUT.feStyles}`] : []),

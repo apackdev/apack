@@ -172,9 +172,11 @@ function applyChatPage(
     if (!forcedMode) {
       modePatch = { openedThreadId: null };
     } else {
-      const modeConfig = data.modes.find(m => m.name === forcedMode);
+      const modeConfig = data.modes.find((m) => m.name === forcedMode);
       const phase = modeConfig?.phases?.length
-        ? (forcedMode in data.phaseByModeName ? data.phaseByModeName[forcedMode] : modeConfig.phases[0].id)
+        ? forcedMode in data.phaseByModeName
+          ? data.phaseByModeName[forcedMode]
+          : modeConfig.phases[0].id
         : undefined;
       modePatch = { openedThreadId: null, mode: forcedMode, phase: phase ?? '' };
     }
@@ -393,7 +395,7 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
         },
         DISMISS_MESSAGE: (event, { data, tell }) => {
           tell('threads', { type: 'DELETE_MESSAGE', messageId: event.messageId });
-          const nextChatIds = data.chatMessageIds.filter(listed => listed !== event.messageId);
+          const nextChatIds = data.chatMessageIds.filter((listed) => listed !== event.messageId);
           const pruned = pruneMessageStore(data.messageContents, data.messageStreams, data.messageBlockStreams, nextChatIds);
           return {
             data: {
@@ -487,7 +489,7 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
       if (!initial) {
         return { data: { chatSettings: extracted.chatSettings, modes: extracted.modes } };
       }
-      const visibleModes = extracted.modes.filter(m => !m.hidden);
+      const visibleModes = extracted.modes.filter((m) => !m.hidden);
       const { mode, phase } = resolveDefaultModePhase(
         extracted.chatSettings,
         extracted.modes,
@@ -537,10 +539,12 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
     CLOSE_QUICK_PROMPTS: () => ({ data: { quickPromptCursor: null } }),
     SET_MODE: (event, { data }) => {
       const newMode = event.mode;
-      const modeConfig = data.modes.find(m => m.name === newMode);
+      const modeConfig = data.modes.find((m) => m.name === newMode);
       const updatedPhaseByModeName = { ...data.phaseByModeName, [data.mode]: data.phase };
       const newPhase = modeConfig?.phases?.length
-        ? (newMode in updatedPhaseByModeName ? updatedPhaseByModeName[newMode] : modeConfig.phases[0].id)
+        ? newMode in updatedPhaseByModeName
+          ? updatedPhaseByModeName[newMode]
+          : modeConfig.phases[0].id
         : undefined;
       return { data: { mode: newMode, phase: newPhase ?? '', phaseByModeName: updatedPhaseByModeName } };
     },
@@ -658,7 +662,7 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
       console.error('Cannot respond to block interaction: no current thread');
     },
     'CHAT.FAILURES_TOLD': (event, { data }) => ({
-      data: { sendFailures: data.sendFailures.filter(failure => !event.told.includes(failure)) },
+      data: { sendFailures: data.sendFailures.filter((failure) => !event.told.includes(failure)) },
     }),
   },
 });

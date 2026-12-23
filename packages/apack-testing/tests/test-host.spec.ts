@@ -5,8 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resolveTestHost } from '../src/test-host.ts';
 
 let root: string;
-beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-test-host-')); });
-afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-test-host-'));
+});
+afterEach(() => {
+  fs.rmSync(root, { recursive: true, force: true });
+});
 
 function checkout(name: string): string {
   const dir = path.join(root, name);
@@ -39,16 +43,14 @@ describe('test host identity', () => {
     const pinned = checkout('pinned');
     const link = path.join(root, 'alias');
     fs.symlinkSync(pinned, link);
-    expect(resolveTestHost({ appRoot: link }, { APACK_HOST_ROOT: pinned }))
-      .toEqual({ kind: 'source', root: pinned });
+    expect(resolveTestHost({ appRoot: link }, { APACK_HOST_ROOT: pinned })).toEqual({ kind: 'source', root: pinned });
   });
 
   it('refuses a different executable or a switch from packaged to source', () => {
     const pinned = executable('pinned');
     expect(() => resolveTestHost({ appExecutable: executable('other') }, { APACK_HOST_EXECUTABLE: pinned })).toThrow('conflict');
     expect(() => resolveTestHost({ appRoot: checkout('source') }, { APACK_HOST_EXECUTABLE: pinned })).toThrow('conflict');
-    expect(resolveTestHost({ appExecutable: pinned }, { APACK_HOST_EXECUTABLE: pinned }))
-      .toEqual({ kind: 'packaged', executable: pinned });
+    expect(resolveTestHost({ appExecutable: pinned }, { APACK_HOST_EXECUTABLE: pinned })).toEqual({ kind: 'packaged', executable: pinned });
   });
 
   it('refuses two identities in either options or handoff', () => {

@@ -64,8 +64,7 @@ export function asArr<T>(v: MaybeArr<T>): readonly T[] {
   return (Array.isArray(v) ? v : [v]) as readonly T[];
 }
 
-export const entries = <T extends Record<string, unknown>>(obj: T) =>
-  Object.entries(obj) as Array<[keyof T, T[keyof T]]>
+export const entries = <T extends Record<string, unknown>>(obj: T) => Object.entries(obj) as Array<[keyof T, T[keyof T]]>;
 
 export function toDisplayName(str: string): string {
   return str.replace(/-/g, ' ');

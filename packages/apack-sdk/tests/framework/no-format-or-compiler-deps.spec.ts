@@ -34,7 +34,12 @@ describe('@apackdev/sdk package dependency and API surface boundary', () => {
 
   it('emits zero zod or ajv references across all API Extractor reports', () => {
     const etcDir = path.join(SDK_ROOT, 'etc');
-    const reports = [...population('SDK etc/*.api.md reports', fs.readdirSync(etcDir).filter((file) => file.endsWith('.api.md')))];
+    const reports = [
+      ...population(
+        'SDK etc/*.api.md reports',
+        fs.readdirSync(etcDir).filter((file) => file.endsWith('.api.md')),
+      ),
+    ];
     const offending: string[] = [];
     for (const file of reports) {
       const text = fs.readFileSync(path.join(etcDir, file), 'utf8');

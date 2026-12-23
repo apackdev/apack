@@ -34,33 +34,39 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { ContextMenuItem, ContextMenuSeparator } from 'reka-ui'
-import { ClipboardCopy, History, Pin, PinOff, Search } from 'lucide-vue-next'
-import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from '#features/code/fe/features/explorer/constants.ts'
-import type { TerminalAttachment } from '#features/code/fe/utils/terminal-pool.ts'
-import { useState } from '#generated/state-fe.ts'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { ContextMenuItem, ContextMenuSeparator } from 'reka-ui';
+import { ClipboardCopy, History, Pin, PinOff, Search } from 'lucide-vue-next';
+import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from '#features/code/fe/features/explorer/constants.ts';
+import type { TerminalAttachment } from '#features/code/fe/utils/terminal-pool.ts';
+import { useState } from '#generated/state-fe.ts';
 
 const props = defineProps<{
-  terminalId: string
+  terminalId: string;
   /** The host's hold on the terminal, asked for when an entry is chosen: it changes as hosts remount */
-  attachment: () => TerminalAttachment | null
-}>()
+  attachment: () => TerminalAttachment | null;
+}>();
 
-const { child } = useState('code')
-const { state: terminals, send } = useState(() => child('terminal'))
+const { child } = useState('code');
+const { state: terminals, send } = useState(() => child('terminal'));
 /** The terminal as the list has it now, which a tab's copy of it is not */
-const live = computed(() => terminals.value?.data.terminals.find(terminal => terminal.id === props.terminalId))
+const live = computed(() => terminals.value?.data.terminals.find((terminal) => terminal.id === props.terminalId));
 
 // This is mounted when the menu opens, which is the moment the question is about
-const hasCommands = ref(false)
-onMounted(() => { hasCommands.value = props.attachment()?.hasCommands() ?? false })
-onBeforeUnmount(() => { hasCommands.value = false })
+const hasCommands = ref(false);
+onMounted(() => {
+  hasCommands.value = props.attachment()?.hasCommands() ?? false;
+});
+onBeforeUnmount(() => {
+  hasCommands.value = false;
+});
 
-const copyLastOutput = () => { void props.attachment()?.copyLastOutput() }
+const copyLastOutput = () => {
+  void props.attachment()?.copyLastOutput();
+};
 
 const lookBack = () => {
-  const terminal = live.value
-  if (terminal) send({ type: 'terminal.REWIND', terminalId: terminal.id, cols: terminal.cols, rows: terminal.rows })
-}
+  const terminal = live.value;
+  if (terminal) send({ type: 'terminal.REWIND', terminalId: terminal.id, cols: terminal.cols, rows: terminal.rows });
+};
 </script>

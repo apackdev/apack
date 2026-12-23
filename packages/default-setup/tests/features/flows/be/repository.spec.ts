@@ -7,7 +7,7 @@ describe('flows repository', () => {
     resetTestData();
   });
 
-  describe('a new node starts with its step type\'s defaults', () => {
+  describe("a new node starts with its step type's defaults", () => {
     // The backend is what creates the node the user adds, and it reads the step's `node` facet to do it.
     // While that facet was part of `fe`, the backend registration never carried it: every node was created
     // with none of its fields, and a trigger — whose fields its facet then validates — could not be added
@@ -23,18 +23,26 @@ describe('flows repository', () => {
     it('gives a step its declared field defaults and its label', () => {
       const flow = repository.flowsCommands.createFlow();
 
-      expect(repository.flowsCommands.createNode(flow.id, { nodeType: 'switch' }))
-        .toMatchObject({ nodeType: 'switch', label: 'Switch', conditions: [{ label: 'Else' }] });
-      expect(repository.flowsCommands.createNode(flow.id, { nodeType: 'transform' }))
-        .toMatchObject({ nodeType: 'transform', outputType: 'json' });
-      expect(repository.flowsCommands.createNode(flow.id, { nodeType: 'update' }))
-        .toMatchObject({ nodeType: 'update', onMissing: 'fail' });
+      expect(repository.flowsCommands.createNode(flow.id, { nodeType: 'switch' })).toMatchObject({
+        nodeType: 'switch',
+        label: 'Switch',
+        conditions: [{ label: 'Else' }],
+      });
+      expect(repository.flowsCommands.createNode(flow.id, { nodeType: 'transform' })).toMatchObject({
+        nodeType: 'transform',
+        outputType: 'json',
+      });
+      expect(repository.flowsCommands.createNode(flow.id, { nodeType: 'update' })).toMatchObject({ nodeType: 'update', onMissing: 'fail' });
     });
 
     it('lets what the caller passes win over the default', () => {
       const flow = repository.flowsCommands.createFlow();
 
-      const schedule = repository.flowsCommands.createNode(flow.id, { nodeType: 'schedule', label: 'Nightly', cronExpression: '0 3 * * *' });
+      const schedule = repository.flowsCommands.createNode(flow.id, {
+        nodeType: 'schedule',
+        label: 'Nightly',
+        cronExpression: '0 3 * * *',
+      });
 
       expect(schedule).toMatchObject({ label: 'Nightly', cronExpression: '0 3 * * *' });
     });
@@ -62,13 +70,17 @@ describe('flows repository', () => {
     it('rejects invalid schedule cron expressions before persistence', () => {
       const flow = repository.flowsCommands.createFlow();
 
-      expect(() => repository.flowsCommands.createNode(flow.id, {
-        nodeType: 'schedule',
-        label: 'Invalid',
-        cronExpression: 'not cron',
-      })).toThrow(expect.objectContaining({
-        code: RepositoryErrorCode.VALIDATION_ERROR,
-      }));
+      expect(() =>
+        repository.flowsCommands.createNode(flow.id, {
+          nodeType: 'schedule',
+          label: 'Invalid',
+          cronExpression: 'not cron',
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          code: RepositoryErrorCode.VALIDATION_ERROR,
+        }),
+      );
 
       expect(repository.flowsQueries.flowNodes(flow.id)).toHaveLength(0);
     });
@@ -81,11 +93,15 @@ describe('flows repository', () => {
         cronExpression: '* * * * *',
       });
 
-      expect(() => repository.flowsCommands.updateNode(schedule.id, {
-        cronExpression: '61 * * * *',
-      })).toThrow(expect.objectContaining({
-        code: RepositoryErrorCode.VALIDATION_ERROR,
-      }));
+      expect(() =>
+        repository.flowsCommands.updateNode(schedule.id, {
+          cronExpression: '61 * * * *',
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          code: RepositoryErrorCode.VALIDATION_ERROR,
+        }),
+      );
 
       expect((repository.flowsQueries.node(schedule.id) as any).cronExpression).toBe('* * * * *');
     });

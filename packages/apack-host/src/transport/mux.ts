@@ -100,10 +100,7 @@ export interface ControlRequestMeta {
   readonly signal: AbortSignal;
 }
 
-export type ControlRequestHandler<Input = unknown, Output = unknown> = (
-  input: Input,
-  meta: ControlRequestMeta,
-) => Output | Promise<Output>;
+export type ControlRequestHandler<Input = unknown, Output = unknown> = (input: Input, meta: ControlRequestMeta) => Output | Promise<Output>;
 
 export interface ControlSubscriptionSink<Output = unknown> {
   readonly id: number;
@@ -132,10 +129,7 @@ export type ControlSubscriptionHandler<Input = unknown, Output = unknown> =
 
 export interface ControlServerHandlers<C extends ControlContract = ControlContract> {
   readonly requests?: {
-    readonly [M in keyof RequestMapOf<C>]: ControlRequestHandler<
-      RequestMapOf<C>[M]['input'],
-      RequestMapOf<C>[M]['output']
-    >;
+    readonly [M in keyof RequestMapOf<C>]: ControlRequestHandler<RequestMapOf<C>[M]['input'], RequestMapOf<C>[M]['output']>;
   };
   readonly subscriptions?: {
     readonly [M in keyof SubscriptionMapOf<C>]: ControlSubscriptionHandler<
@@ -447,10 +441,7 @@ export function muxTransport(raw: RawTransport, options: MuxTransportOptions = {
         throw new ControlRpcError('SERIALIZE_ERROR', error instanceof Error ? error.message : String(error));
       }
       if (exceedsUtf8Limit(serialized, maxControlFrameBytes)) {
-        throw new ControlRpcError(
-          'FRAME_TOO_LARGE',
-          `Control frame exceeds limit of ${maxControlFrameBytes} bytes`,
-        );
+        throw new ControlRpcError('FRAME_TOO_LARGE', `Control frame exceeds limit of ${maxControlFrameBytes} bytes`);
       }
       raw.send(serialized);
     },
@@ -574,7 +565,11 @@ export function createControlServer<C extends ControlContract = ControlContract>
       cleanupCalled = true;
       const fn = cleanup;
       cleanup = undefined;
-      try { fn(); } catch { /* cleanup failure must not break teardown */ }
+      try {
+        fn();
+      } catch {
+        /* cleanup failure must not break teardown */
+      }
     };
 
     const closeLocal = (reason: ControlRpcError): void => {
@@ -653,7 +648,11 @@ export function createControlServer<C extends ControlContract = ControlContract>
         const maybeCleanup = await setup(input, sink);
         if (typeof maybeCleanup === 'function') {
           if (!active) {
-            try { maybeCleanup(); } catch { /* cleanup failure must not break teardown */ }
+            try {
+              maybeCleanup();
+            } catch {
+              /* cleanup failure must not break teardown */
+            }
           } else {
             cleanup = maybeCleanup;
           }
@@ -730,23 +729,27 @@ export function createControlServer<C extends ControlContract = ControlContract>
  * Rejects all in-flight calls and terminates all active subscriptions with `TRANSPORT_CLOSED` when the
  * underlying transport closes or `dispose()` is called.
  */
-export function createControlClient<C extends ControlContract = ControlContract>(
-  lane: ControlLane,
-): ControlClient<C> {
+export function createControlClient<C extends ControlContract = ControlContract>(lane: ControlLane): ControlClient<C> {
   let nextId = 1;
   let disposed = false;
 
-  const inFlight = new Map<number, {
-    resolve: (value: unknown) => void;
-    reject: (error: ControlRpcError) => void;
-    cleanupSignal: () => void;
-  }>();
+  const inFlight = new Map<
+    number,
+    {
+      resolve: (value: unknown) => void;
+      reject: (error: ControlRpcError) => void;
+      cleanupSignal: () => void;
+    }
+  >();
 
-  const subscriptions = new Map<number, {
-    deliver: (value: unknown) => void;
-    end: (error?: ControlRpcError) => void;
-    abort: (error: ControlRpcError) => void;
-  }>();
+  const subscriptions = new Map<
+    number,
+    {
+      deliver: (value: unknown) => void;
+      end: (error?: ControlRpcError) => void;
+      abort: (error: ControlRpcError) => void;
+    }
+  >();
 
   const unsubscribeLane = lane.onFrame((frame) => {
     if (disposed) return;
@@ -770,9 +773,7 @@ export function createControlClient<C extends ControlContract = ControlContract>
       case 'end': {
         const sub = subscriptions.get(frame.id);
         if (!sub) return;
-        const err = frame.code !== undefined
-          ? new ControlRpcError(frame.code, frame.message ?? frame.code)
-          : undefined;
+        const err = frame.code !== undefined ? new ControlRpcError(frame.code, frame.message ?? frame.code) : undefined;
         sub.end(err);
         break;
       }
@@ -817,7 +818,11 @@ export function createControlClient<C extends ControlContract = ControlContract>
           const onAbort = (): void => {
             if (!inFlight.delete(id)) return;
             if (!disposed && !lane.closed) {
-              try { lane.send({ type: 'cancel', id }); } catch { /* transport closed */ }
+              try {
+                lane.send({ type: 'cancel', id });
+              } catch {
+                /* transport closed */
+              }
             }
             reject(new ControlRpcError('ABORTED', 'Control request aborted'));
           };
@@ -845,11 +850,21 @@ export function createControlClient<C extends ControlContract = ControlContract>
     subscribe(method, input, handlers, options) {
       if (disposed || lane.closed) {
         handlers.onEnd?.(new ControlRpcError('TRANSPORT_CLOSED', 'Control transport is closed'));
-        return { unsubscribe() {}, get closed() { return true; } };
+        return {
+          unsubscribe() {},
+          get closed() {
+            return true;
+          },
+        };
       }
       if (options?.signal?.aborted) {
         handlers.onEnd?.(new ControlRpcError('ABORTED', 'Control subscription aborted'));
-        return { unsubscribe() {}, get closed() { return true; } };
+        return {
+          unsubscribe() {},
+          get closed() {
+            return true;
+          },
+        };
       }
 
       const id = nextId++;
@@ -890,7 +905,11 @@ export function createControlClient<C extends ControlContract = ControlContract>
         if (closed) return;
         finish(undefined, false, false);
         if (!disposed && !lane.closed) {
-          try { lane.send({ type: 'unsub', id }); } catch { /* transport closed */ }
+          try {
+            lane.send({ type: 'unsub', id });
+          } catch {
+            /* transport closed */
+          }
         }
       };
 
@@ -900,7 +919,11 @@ export function createControlClient<C extends ControlContract = ControlContract>
           if (closed) return;
           finish(new ControlRpcError('ABORTED', 'Control subscription aborted'), true, false);
           if (!disposed && !lane.closed) {
-            try { lane.send({ type: 'unsub', id }); } catch { /* transport closed */ }
+            try {
+              lane.send({ type: 'unsub', id });
+            } catch {
+              /* transport closed */
+            }
           }
         };
         signal.addEventListener('abort', onAbort, { once: true });

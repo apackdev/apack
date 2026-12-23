@@ -3,9 +3,7 @@
  * runtime the harness binds.
  */
 import { untypedCreate } from '@apackdev/sdk/ears';
-import {
-  query, write, create
-} from '#generated/ears.ts';
+import { query, write, create } from '#generated/ears.ts';
 import { resetTestData } from '@apackdev/sdk/testing';
 import { EARS } from '#generated/ears.ts';
 
@@ -34,7 +32,11 @@ describe('Tier 1 — EARS delegates', () => {
 
     expect(query.ids(entity.id).pickOne()).toBeDefined();
     expect(query(EARS.Entity.Action as any).pickAll().length).toBe(1);
-    expect(query(EARS.Entity.Action as any).where('category', 'test').pickAll().length).toBe(1);
+    expect(
+      query(EARS.Entity.Action as any)
+        .where('category', 'test')
+        .pickAll().length,
+    ).toBe(1);
   });
 
   it('query.withTrashed reaches an entity in the trash, which a plain query does not', () => {
@@ -50,7 +52,6 @@ describe('Tier 1 — EARS delegates', () => {
     expect(query.ids(entity.id).exists()).toBe(true);
     expect(query.ids('Action-nonexistent' as any).exists()).toBe(false);
   });
-
 });
 
 describe('Tier 2 — EARS types', () => {
@@ -103,7 +104,6 @@ describe('Tier 5 — Templates and app info', () => {
     const { executeTemplate } = await import('@apackdev/sdk/templates');
     expect(executeTemplate('return `Hi ${params.name}`', { name: 'Ada' })).toBe('Hi Ada');
   });
-
 });
 
 describe('Tier 6 — Utility delegates', () => {
@@ -115,7 +115,7 @@ describe('Tier 6 — Utility delegates', () => {
 
   // A pack's own data dir is reached through the generated facade, which binds its id — the SDK's
   // `_packDataDir` takes one and no pack writes its own. The name is checked, so a pack cannot climb out.
-  it('this pack\'s data directory is namespaced to it', async () => {
+  it("this pack's data directory is namespaced to it", async () => {
     const { getDataDirPath } = await import('#generated/paths.ts');
     expect(getDataDirPath('models-cache')).toMatch(/pack-data[/\\]default-setup[/\\]models-cache$/);
     expect(() => getDataDirPath('../..')).toThrow(/isn't a usable data directory name/);
@@ -144,5 +144,4 @@ describe('Tier 6 — Utility delegates', () => {
     const { BinaryOperator } = await import('@apackdev/sdk/utils');
     expect(BinaryOperator).toBeDefined();
   });
-
 });

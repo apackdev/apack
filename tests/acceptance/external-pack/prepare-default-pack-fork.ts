@@ -35,12 +35,18 @@ export function verifyDefaultPackFork(): void {
   const file = path.join(output, 'fork.json');
   if (!fs.existsSync(file)) throw new Error(remedy);
   const prepared = JSON.parse(fs.readFileSync(file, 'utf8'));
-  if (typeof prepared.archive !== 'string' || !prepared.archive.endsWith('.tgz') || path.basename(prepared.archive) !== prepared.archive
-    || typeof prepared.archiveSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(prepared.archiveSha256)
+  if (
+    typeof prepared.archive !== 'string'
+    || !prepared.archive.endsWith('.tgz')
+    || path.basename(prepared.archive) !== prepared.archive
+    || typeof prepared.archiveSha256 !== 'string'
+    || !/^[a-f0-9]{64}$/.test(prepared.archiveSha256)
     || prepared.shippedBuildRevision !== shippedRevision()
-    || !fs.existsSync(path.join(output, prepared.archive)) || !fs.existsSync(path.join(output, `${prepared.archive}.sha256`))
+    || !fs.existsSync(path.join(output, prepared.archive))
+    || !fs.existsSync(path.join(output, `${prepared.archive}.sha256`))
     || sha256File(path.join(output, prepared.archive)) !== prepared.archiveSha256
-    || fs.readFileSync(path.join(output, `${prepared.archive}.sha256`), 'utf8') !== `${prepared.archiveSha256}  ${prepared.archive}\n`) {
+    || fs.readFileSync(path.join(output, `${prepared.archive}.sha256`), 'utf8') !== `${prepared.archiveSha256}  ${prepared.archive}\n`
+  ) {
     throw new Error(`The prepared default fork does not match the shipped pack. ${remedy}`);
   }
 }
@@ -51,8 +57,9 @@ async function prepare(): Promise<void> {
   fs.mkdirSync(path.dirname(output), { recursive: true });
   using staged = fs.mkdtempDisposableSync(path.join(path.dirname(output), '.default-fork-'));
   const fork = path.join(temporary.path, 'fork');
-  fs.cpSync(source, fork, { recursive: true,
-    filter: file => !['node_modules', 'dist', '.apack', '.git'].includes(path.basename(file)) && !file.endsWith('.tsbuildinfo'),
+  fs.cpSync(source, fork, {
+    recursive: true,
+    filter: (file) => !['node_modules', 'dist', '.apack', '.git'].includes(path.basename(file)) && !file.endsWith('.tsbuildinfo'),
   });
   fs.symlinkSync(path.join(root, 'node_modules'), path.join(fork, 'node_modules'), 'dir');
   const manifest = JSON.parse(fs.readFileSync(path.join(fork, 'apack.json'), 'utf8'));
@@ -64,18 +71,30 @@ async function prepare(): Promise<void> {
   if (!original.includes('<template>')) throw new Error('Notes canvas has no template for the fork fixture');
   fs.writeFileSync(canvas, original.replace('<template>', '<template>\n  <div data-testid="fork-component">Fork component</div>'));
   const config = path.join(fork, 'tsconfig.json');
-  fs.writeFileSync(config, fs.readFileSync(config, 'utf8').replace(
-    '../../node_modules/.cache/tsbuildinfo/default-setup.tsbuildinfo', '.apack/typecheck.tsbuildinfo'));
-  for (const [phase, args] of [['build', ['build']], ['export', ['export', '--out', staged.path]]] as const) {
+  fs.writeFileSync(
+    config,
+    fs
+      .readFileSync(config, 'utf8')
+      .replace('../../node_modules/.cache/tsbuildinfo/default-setup.tsbuildinfo', '.apack/typecheck.tsbuildinfo'),
+  );
+  for (const [phase, args] of [
+    ['build', ['build']],
+    ['export', ['export', '--out', staged.path]],
+  ] as const) {
     console.log(`Default fork ${phase}: starting (${DEFAULT_FORK_BUDGET_MS[phase] / 1000}s limit)`);
-    const result = await boundedSpawn(process.execPath, [path.join(root, 'node_modules/.bin/apack'), 'pack', ...args], DEFAULT_FORK_BUDGET_MS[phase],
-      { cwd: fork, env: { ...process.env, APACK_HOST: root }, stream: true });
+    const result = await boundedSpawn(
+      process.execPath,
+      [path.join(root, 'node_modules/.bin/apack'), 'pack', ...args],
+      DEFAULT_FORK_BUDGET_MS[phase],
+      { cwd: fork, env: { ...process.env, APACK_HOST: root }, stream: true },
+    );
     if (result.code !== 0) throw new Error(`Default fork ${phase} ${result.timedOut ? 'timed out' : `failed (exit ${result.code})`}`);
     console.log(`Default fork ${phase}: completed in ${(result.ms / 1000).toFixed(1)}s`);
   }
   if (shippedRevision() !== shippedBuildRevision) throw new Error('The shipped pack changed during fork preparation');
   const archive = `${manifest.id}-${manifest.version}.tgz`;
-  if (!fs.existsSync(path.join(staged.path, archive)) || !fs.existsSync(path.join(staged.path, `${archive}.sha256`))) throw new Error('Fork archive or checksum is missing');
+  if (!fs.existsSync(path.join(staged.path, archive)) || !fs.existsSync(path.join(staged.path, `${archive}.sha256`)))
+    throw new Error('Fork archive or checksum is missing');
   const archiveSha256 = sha256File(path.join(staged.path, archive));
   fs.writeFileSync(path.join(staged.path, 'fork.json'), JSON.stringify({ shippedBuildRevision, archive, archiveSha256 }, null, 2) + '\n');
   fs.rmSync(output, { recursive: true, force: true });

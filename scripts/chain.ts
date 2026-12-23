@@ -38,7 +38,19 @@
 // the way to a shorter chain is a cheaper step.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { changedInputs, diffableStamp, firstChange, freshnessSweep, INPUTS_CHANGED, PACKAGES_PREBUILT_ENV, REPO_ROOT, stalePackageUnits, stampedRun, stampRecord, unitStaleReason } from '@apackdev/host/build/packages-built';
+import {
+  changedInputs,
+  diffableStamp,
+  firstChange,
+  freshnessSweep,
+  INPUTS_CHANGED,
+  PACKAGES_PREBUILT_ENV,
+  REPO_ROOT,
+  stalePackageUnits,
+  stampedRun,
+  stampRecord,
+  unitStaleReason,
+} from '@apackdev/host/build/packages-built';
 import { CHAIN_STEPS, type ChainStep, keptOnFailure, needsApp, orderedSteps, STEP_TABLES } from './lib/chain-steps.ts';
 import { stampFor, STAMP_DIR, unitFor } from './lib/chain-stamps.ts';
 import { evidenceLine, openRunEvidence, pruneRunEvidence, type RunEvidence } from './lib/chain-evidence.ts';
@@ -55,11 +67,41 @@ import { readStepSeconds, recordStepDurations, withRecordedSeconds } from './lib
 import { asCount, parseFlags } from './lib/measure.ts';
 import { schedule } from './lib/chain-schedule.ts';
 import { measurementsFrom, willNotCache } from './lib/step-timing.ts';
-import { briefly, criticalPathLine, pathSavingsLine, cores, declaredAt, dim, DRY_REASON_COLUMN, howLong, identicalRewrites, marker, movedWhileItRan, oneLine, REASON_COLUMN, staleLines, STEP_NAME_WIDTH, TIME_COLUMN, voidedLine, whenChanged, wrapAt, writerOf } from './lib/chain-output.ts';
+import {
+  briefly,
+  criticalPathLine,
+  pathSavingsLine,
+  cores,
+  declaredAt,
+  dim,
+  DRY_REASON_COLUMN,
+  howLong,
+  identicalRewrites,
+  marker,
+  movedWhileItRan,
+  oneLine,
+  REASON_COLUMN,
+  staleLines,
+  STEP_NAME_WIDTH,
+  TIME_COLUMN,
+  voidedLine,
+  whenChanged,
+  wrapAt,
+  writerOf,
+} from './lib/chain-output.ts';
 import { slowestTests } from './lib/slow-tests.ts';
 import { overBudgetLines } from './lib/over-budget.ts';
 import { CHAIN_RUN_ENV, CHAIN_CORES_ENV, poolWorkerLimit, poolForStep, poolDurationLines } from './lib/unit-pool.ts';
-import { packagesNotCurrent, parseShard, selectOnly, shardArg, STRICT_JOBS, strictJobSteps, type Shard, type StrictJob } from './lib/chain-only.ts';
+import {
+  packagesNotCurrent,
+  parseShard,
+  selectOnly,
+  shardArg,
+  STRICT_JOBS,
+  strictJobSteps,
+  type Shard,
+  type StrictJob,
+} from './lib/chain-only.ts';
 import { ENSURE, TYPECHECK_LEGS } from './lib/typecheck-legs.ts';
 import { exitOnEpipe } from './lib/exit-on-epipe.ts';
 
@@ -103,7 +145,6 @@ const poolLines = (name: string, ms: number, budget: number): string[] => {
   return [`${''.padStart(6)}  nothing measured — every project was already fresh`];
 };
 
-
 /**
  * Where a run points when it says a step is never cached: the sentence is there, the argument above it.
  *
@@ -143,8 +184,7 @@ function pruneStamps(): void {
 }
 
 /** What a finished step may have changed: its products */
-const wrote = (step: ChainStep): string[] =>
-  (step.outputs ?? []).map((target) => path.join(REPO_ROOT, target));
+const wrote = (step: ChainStep): string[] => (step.outputs ?? []).map((target) => path.join(REPO_ROOT, target));
 
 type Result = { step: string; ms: number; code: number; output: string; cpuMs?: number; timedOut?: true; stalled?: true };
 
@@ -185,11 +225,12 @@ function whatMoved(
   };
   const asOf = (field: string | undefined) => (field === undefined ? undefined : Date.parse(field));
   const [from, until] = [asOf(record.takenAt), asOf(record.builtAt)];
-  const files = ([
+  const files = [
     ...changes.changed.map((file) => ({ file, how: 'changed' as const })),
     ...changes.added.map((file) => ({ file, how: 'added' as const })),
     ...changes.removed.map((file) => ({ file, how: 'removed' as const })),
-  ]).map((found) => ({ ...found, when: whenChanged(at(found.file), from, until), writer: writerOf(found.file, steps) }))
+  ]
+    .map((found) => ({ ...found, when: whenChanged(at(found.file), from, until), writer: writerOf(found.file, steps) }))
     // What ran beside this step comes first: it is the case with an ordering to fix, where a change since the
     // run is usually the edit you just made
     .sort((a, b) => Number(a.when !== 'while it ran') - Number(b.when !== 'while it ran'));
@@ -212,7 +253,12 @@ function whatMoved(
  * the two unit pools did exactly that. Only steps that declare them get any, because most steps' commands
  * would reject an argument they do not know.
  */
-async function run(step: string, budget: BudgetClass, force: readonly string[] = [], env: NodeJS.ProcessEnv = process.env): Promise<Result> {
+async function run(
+  step: string,
+  budget: BudgetClass,
+  force: readonly string[] = [],
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<Result> {
   const args = ['run', step];
   // npm forwards what follows `--` to the script's own command, which is how this chain was given `--all`
   const direct = force.length === 0 ? args : [...args, '--', ...force];
@@ -220,8 +266,10 @@ async function run(step: string, budget: BudgetClass, force: readonly string[] =
   const withForce = inLinuxContainer(step) ? ['run', 'test:linux', '--', 'npm', ...direct] : direct;
   // Explicit feedback limits may shorten the declared work class's ceiling. A step in the container does its
   // work in the VM, where its process tree here cannot see it, so only the ceiling bounds it.
-  const { code, output, ms, cpuMs, timedOut, stalled } = await boundedSpawn('npm', withForce, budgetMsFor(budget),
-    { env, ...(withForce === direct ? {} : { idleMs: false as const }) });
+  const { code, output, ms, cpuMs, timedOut, stalled } = await boundedSpawn('npm', withForce, budgetMsFor(budget), {
+    env,
+    ...(withForce === direct ? {} : { idleMs: false as const }),
+  });
   const result = { step, ms, code, output, cpuMs, timedOut, stalled };
   // Here rather than where a step's result is read, because this is the one place a step's bytes exist and
   // every caller passes through it. Written as the step ends, so a run that is interrupted keeps what finished.
@@ -243,9 +291,7 @@ const inLinuxContainer = (step: string): boolean =>
  */
 let evidence: RunEvidence | undefined;
 
-
 const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
-
 
 /**
  * The environment a step runs in: every step but `packages:ensure` is told the packages are already built.
@@ -270,7 +316,6 @@ const envFor = (step: ChainStep, budget: number): NodeJS.ProcessEnv => ({
   ...(step.name === 'packages:ensure' ? {} : { [PACKAGES_PREBUILT_ENV]: '1' }),
 });
 
-
 /** Thrown to leave `stampedRun` without a stamp: a failed step must read as never run */
 class StepFailed extends Error {
   readonly result: Result;
@@ -285,7 +330,7 @@ class StepFailed extends Error {
  * source edited mid-run records as not done rather than as covered.
  */
 async function runAndStamp(step: ChainStep, all: boolean, budget: number, extra: readonly string[] = []): Promise<Result> {
-  const force = [...all ? step.forceArgs ?? [] : [], ...extra];
+  const force = [...(all ? (step.forceArgs ?? []) : []), ...extra];
   // A shard of a step passed part of it, which is not the step: it records nothing, as the pool beneath it does
   if (step.neverCachedBecause !== undefined || extra.length > 0) return run(step.name, step.budget, force, envFor(step, budget));
   let result: Result | undefined;
@@ -300,7 +345,6 @@ async function runAndStamp(step: ChainStep, all: boolean, budget: number, extra:
   }
   return result!;
 }
-
 
 /**
  * How much of the machine a run may take, in cores. The default is what this machine has.
@@ -356,8 +400,10 @@ async function main(): Promise<void> {
     return;
   }
   if (args.positionals.length > 0) {
-    throw new Error(`The chain takes flags only, not ${args.positionals.join(' ')}`
-      + ' — npm keeps a flag you did not put after `--`, so write `npm run chain -- --dry`');
+    throw new Error(
+      `The chain takes flags only, not ${args.positionals.join(' ')}`
+        + ' — npm keeps a flag you did not put after `--`, so write `npm run chain -- --dry`',
+    );
   }
   const all = args.flags.has('all');
   // What the chain would do, without doing it. The answer is a pure function of the tree, so it is the way
@@ -374,16 +420,28 @@ async function main(): Promise<void> {
   // Part of the chain in one job (`chain-only.ts`): the steps named, with their producers' outputs required
   // to be current here already, and for pool steps one shard of their specs
   // Refusals rather than failures, printed as the lock's is: a throw would read as the chain itself failing
-  const refuse = (message: string): void => { console.error(`\n${message}`); process.exitCode = 1; };
+  const refuse = (message: string): void => {
+    console.error(`\n${message}`);
+    process.exitCode = 1;
+  };
   // Several jobs run as one when the runners are fewer than the jobs: `--job app,rest`
-  const jobs = args.values.job?.split(',').map((name) => name.trim()).filter((name) => name !== '');
+  const jobs = args.values.job
+    ?.split(',')
+    .map((name) => name.trim())
+    .filter((name) => name !== '');
   const unknownJob = jobs?.find((name) => !(STRICT_JOBS as readonly string[]).includes(name));
   if (unknownJob !== undefined) return refuse(`--job takes ${STRICT_JOBS.join(', ')} or a comma list of them, not '${unknownJob}'`);
   if (jobs !== undefined && args.values.only !== undefined) return refuse('--job and --only both choose the steps; give one');
-  let only = args.values.only?.split(',').map((name) => name.trim()).filter((name) => name !== '');
+  let only = args.values.only
+    ?.split(',')
+    .map((name) => name.trim())
+    .filter((name) => name !== '');
   let shard: Shard | undefined;
-  try { shard = args.values.shard === undefined ? undefined : parseShard(args.values.shard); }
-  catch (err) { return refuse((err as Error).message); }
+  try {
+    shard = args.values.shard === undefined ? undefined : parseShard(args.values.shard);
+  } catch (err) {
+    return refuse((err as Error).message);
+  }
   const shardArgs = shard === undefined ? [] : [shardArg(shard)];
   let cached = 0;
 
@@ -398,12 +456,20 @@ async function main(): Promise<void> {
   }
   const budget = budgetFrom(args.values.cores);
   if (jobs !== undefined) {
-    const chosen = new Set(jobs.flatMap((name) => strictJobSteps(steps, name as StrictJob, TYPECHECK_LEGS.map((leg) => leg.name),
-      (step) => steps.some((candidate) => candidate.name === step && needsApp(candidate)))));
+    const chosen = new Set(
+      jobs.flatMap((name) =>
+        strictJobSteps(
+          steps,
+          name as StrictJob,
+          TYPECHECK_LEGS.map((leg) => leg.name),
+          (step) => steps.some((candidate) => candidate.name === step && needsApp(candidate)),
+        ),
+      ),
+    );
     only = steps.map((step) => step.name).filter((name) => chosen.has(name));
   }
   if (shard !== undefined && (only === undefined || only.some((name) => poolForStep(name) === undefined))) {
-    return refuse('--shard splits a pool\'s specs, so it needs --only or --job naming pool steps and nothing else');
+    return refuse("--shard splits a pool's specs, so it needs --only or --job naming pool steps and nothing else");
   }
 
   /** Its verdict, asked at dispatch — see `dispatch` for why that timing is load-bearing */
@@ -434,7 +500,9 @@ async function main(): Promise<void> {
         const step = steps.find((candidate) => candidate.name === producer)!;
         return step.neverCachedBecause !== undefined ? null : staleReason(step, sweep);
       });
-    } catch (err) { return refuse((err as Error).message); }
+    } catch (err) {
+      return refuse((err as Error).message);
+    }
   }
 
   // An install that is not what the checkout pins makes a run that cannot pass, and says so only as a step
@@ -487,8 +555,10 @@ async function main(): Promise<void> {
       if (willRun) planned.push(step);
       // Naming what moved in place of the sentence, which was the same for every stale step and said less
       const moved = !all && why === INPUTS_CHANGED ? whatChanged(step) : '';
-      const reason = all ? '--all' : (moved === '' ? (why ?? '') : moved);
-      console.log(`${(willRun ? 'run' : 'cached').padStart(7)} ${marker(needsApp(step))} ${step.name.padEnd(STEP_NAME_WIDTH)} ${wrapAt(DRY_REASON_COLUMN, reason)}`.trimEnd());
+      const reason = all ? '--all' : moved === '' ? (why ?? '') : moved;
+      console.log(
+        `${(willRun ? 'run' : 'cached').padStart(7)} ${marker(needsApp(step))} ${step.name.padEnd(STEP_NAME_WIDTH)} ${wrapAt(DRY_REASON_COLUMN, reason)}`.trimEnd(),
+      );
     }
     // What bounds the plan, over what each step cost here recently — the question "which step is worth making
     // faster". A step that is not on this path runs inside the shadow of the ones that are, so its own
@@ -574,7 +644,9 @@ async function main(): Promise<void> {
       // TIMEOUT is its own verdict: a step that ran out of budget failed for a different reason than one
       // that returned non-zero, and which it was is the first thing you need to know.
       const verdict = result.code === 0 ? 'ok' : result.timedOut ? 'TIMEOUT' : 'FAIL';
-      console.log(`${verdict.padStart(7)} ${marker(needsApp(step))} ${step.name.padEnd(STEP_NAME_WIDTH)} ${secs(result.ms).padStart(6)}  ${wrapAt(REASON_COLUMN, briefly(reasons.get(step.name) ?? '', declaredIn(step.name)))}`.trimEnd());
+      console.log(
+        `${verdict.padStart(7)} ${marker(needsApp(step))} ${step.name.padEnd(STEP_NAME_WIDTH)} ${secs(result.ms).padStart(6)}  ${wrapAt(REASON_COLUMN, briefly(reasons.get(step.name) ?? '', declaredIn(step.name)))}`.trimEnd(),
+      );
       const deadlines = deadlinesNote(result);
       if (deadlines) console.log(`${' '.repeat(TIME_COLUMN)}${deadlines}: read that before an assertion`);
       // So whoever profiles a suite next has its slow tests without instrumenting it
@@ -585,7 +657,9 @@ async function main(): Promise<void> {
       // The tests that passed having spent more CPU than their budget: reported, never failed, the deadline being
       // its multiple (`DEADLINE_FACTOR`). Not dimmed, being a finding rather than a profile.
       for (const over of overBudgetLines(result.output)) {
-        console.log(`${' '.repeat(TIME_COLUMN)}${secs(over.cpuMs).padStart(6)}  ${oneLine(REASON_COLUMN, `CPU over its ${secs(over.budgetMs)} budget: ${over.test}`)}`);
+        console.log(
+          `${' '.repeat(TIME_COLUMN)}${secs(over.cpuMs).padStart(6)}  ${oneLine(REASON_COLUMN, `CPU over its ${secs(over.budgetMs)} budget: ${over.test}`)}`,
+        );
       }
       // And the same for whole files, which is the unit a half is decided in. It reads what the run wrote
       // rather than its output: a step's output is buffered and printed only on failure, so until this
@@ -606,8 +680,12 @@ async function main(): Promise<void> {
       continue;
     }
     const threw = steps.find((candidate) => candidate.name === step);
-    console.log(`${'ERROR'.padStart(7)} ${marker(threw !== undefined && needsApp(threw))} ${step.padEnd(STEP_NAME_WIDTH)} ${' '.repeat(6)}  the chain could not run it`);
-    console.log(`\n${'='.repeat(72)}\n${step}: the runner threw, which is a bug in the chain rather than a failing check\n${'='.repeat(72)}\n${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+    console.log(
+      `${'ERROR'.padStart(7)} ${marker(threw !== undefined && needsApp(threw))} ${step.padEnd(STEP_NAME_WIDTH)} ${' '.repeat(6)}  the chain could not run it`,
+    );
+    console.log(
+      `\n${'='.repeat(72)}\n${step}: the runner threw, which is a bug in the chain rather than a failing check\n${'='.repeat(72)}\n${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
+    );
   }
 
   // Every step is asked about at this one moment, with nothing left running, so one reading of the tree answers
@@ -632,13 +710,12 @@ async function main(): Promise<void> {
   // `measurementsFrom`, not the results: a killed step's elapsed time is its deadline, and the floor and the
   // duration window would take that for a cost
   const measuredMs = measurementsFrom(results);
-  const ran = steps.filter((step) => measuredMs.has(step.name))
+  const ran = steps
+    .filter((step) => measuredMs.has(step.name))
     .map((step) => ({ ...step, seconds: Math.round((measuredMs.get(step.name) ?? 0) / 1000) }));
   const measuredPath = criticalPathLine(ran, 'measured');
   const measuredSavings = pathSavingsLine(ran);
-  const floor = measuredPath === ''
-    ? ''
-    : `\n${measuredPath}${measuredSavings === '' ? '' : `\n  ${measuredSavings}`}`;
+  const floor = measuredPath === '' ? '' : `\n${measuredPath}${measuredSavings === '' ? '' : `\n  ${measuredSavings}`}`;
   // `voided` is filled by the stale block below, which runs before this is printed. Kept as a function rather
   // than a const for that reason: the verdict is composed here and the facts it needs arrive after
   const verdictText = (): string => {
@@ -653,18 +730,18 @@ async function main(): Promise<void> {
   // for a typecheck every time. Asked here, against the sweep taken above.
   /** Steps whose inputs moved *during* the run, so their pass describes a tree that no longer existed */
   const voided: string[] = [];
-  const uncacheable = willNotCache(
-    steps,
-    new Set(results.filter((r) => r.code === 0).map((r) => r.step)),
-    (step) => staleReason(step, sweep),
+  const uncacheable = willNotCache(steps, new Set(results.filter((r) => r.code === 0).map((r) => r.step)), (step) =>
+    staleReason(step, sweep),
   );
   if (uncacheable.length > 0) {
     // What is known is that each of these stamped inputs it no longer matches; *why* is per file, on the
     // lines below, and is not always a write — it may be an edit since the run, or a declared path gained.
     // The consequence is stated as one rather than promised, since reverting the change takes it back.
     const one = uncacheable.length === 1;
-    console.log(`\n${uncacheable.length} step${one ? '' : 's'} passed, then ${one ? 'its' : 'their'} inputs changed`
-      + ` — ${one ? 'it' : 'they'} will not be cached next run`);
+    console.log(
+      `\n${uncacheable.length} step${one ? '' : 's'} passed, then ${one ? 'its' : 'their'} inputs changed`
+        + ` — ${one ? 'it' : 'they'} will not be cached next run`,
+    );
     // Sized to the names in this report rather than to the widest in the table: the block stands on its own
     // under a blank line, so it owes the rows above it no column, and a report without the longest-named step
     // in it should not be indented as though it had one
@@ -679,7 +756,7 @@ async function main(): Promise<void> {
       for (const line of staleLines({ name, nameWidth, reason: unusual, ...moved })) console.log(line);
       if (movedWhileItRan(moved.files)) voided.push(name);
     }
-    console.log(dim('  Declare what writes there in that step\'s `outputs`, or stop declaring the tree as an input.'));
+    console.log(dim("  Declare what writes there in that step's `outputs`, or stop declaring the tree as an input."));
     if (voided.length > 0) console.log(voidedLine(voided, strict));
   }
 
@@ -690,7 +767,9 @@ async function main(): Promise<void> {
     recordStepDurations(REPO_ROOT, new Map([...measuredMs].filter(([step]) => passed.has(step))));
   }
 
-  console.log(`\n${verdictText()} in ${secs(Date.now() - started)}${skipped}${noNative ? ' (test:native not run: --no-native)' : ''}${` on ${cores(budget)}`}${floor}`);
+  console.log(
+    `\n${verdictText()} in ${secs(Date.now() - started)}${skipped}${noNative ? ' (test:native not run: --no-native)' : ''}${` on ${cores(budget)}`}${floor}`,
+  );
   // After the verdict, so it is the last thing on screen and a reader who scrolled past everything else
   // still has it. Only when there is some: a fully cached run ran nothing and made no directory.
   if (evidence !== undefined && evidence.kept() > 0) console.log(dim(evidenceLine(evidence.dir, evidence.kept())));
@@ -700,7 +779,6 @@ async function main(): Promise<void> {
   process.exitCode = outcome.failed || (strict && voided.length > 0) ? 1 : 0;
   // `_lock` disposes here on return, freeing the lock for the next run while stdout finishes flushing.
 }
-
 
 // A throw here is a bug in the chain, not a failing check, and the two must not look alike
 try {

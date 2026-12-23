@@ -15,5 +15,10 @@ it('stores an empty or missing icon as null', () => {
   fs.writeFileSync(path.join(dir, 'c.md'), '---\ntitle: C\n---\n');
   fs.writeFileSync(path.join(dir, 'd.md'), '---\ntitle: D\nicon: "📌"\n---\n');
   const records = compileBuiltinFormat('notes', manifest.content!.formats.notes, dir);
-  expect(records.map((record) => [record.title, record.icon])).toEqual([['A', null], ['B', null], ['C', null], ['D', '📌']]);
+  expect(records.map((record) => [record.title, record.icon])).toEqual([
+    ['A', null],
+    ['B', null],
+    ['C', null],
+    ['D', '📌'],
+  ]);
 });

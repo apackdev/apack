@@ -1,7 +1,7 @@
-import type {AppModule} from '../../AppModule.ts';
-import {BrowserWindow, ipcMain, session} from 'electron';
-import {BrowserTabManager} from './BrowserTabManager.ts';
-import type {TabBounds} from './types.ts';
+import type { AppModule } from '../../AppModule.ts';
+import { BrowserWindow, ipcMain, session } from 'electron';
+import { BrowserTabManager } from './BrowserTabManager.ts';
+import type { TabBounds } from './types.ts';
 
 class BrowserManager implements AppModule {
   #tabManager: BrowserTabManager | null = null;
@@ -21,9 +21,12 @@ class BrowserManager implements AppModule {
 
   #registerIpcHandlers(): void {
     // Queries (handle — return data)
-    ipcMain.handle('browser:create-tab', (event, url?: string, options?: { lazy?: boolean; title?: string; favicon?: string; activate?: boolean; persistedId?: string }) => {
-      return this.#getTabManager(event)?.createTab(url, options) ?? null;
-    });
+    ipcMain.handle(
+      'browser:create-tab',
+      (event, url?: string, options?: { lazy?: boolean; title?: string; favicon?: string; activate?: boolean; persistedId?: string }) => {
+        return this.#getTabManager(event)?.createTab(url, options) ?? null;
+      },
+    );
 
     ipcMain.handle('browser:load-tab', (event, tabId: number) => {
       this.#getTabManager(event)?.loadTab(tabId);

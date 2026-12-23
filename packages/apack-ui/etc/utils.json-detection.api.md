@@ -5,22 +5,22 @@
 ```ts
 
 // @public (undocumented)
-export function formatJsonValue(value: any): string;
+export function formatJsonValue(value: unknown): string;
 
 // @public (undocumented)
-export function getJsonPreview(value: any, maxLength?: number): string;
+export function getJsonPreview(value: unknown, maxLength?: number): string;
 
 // @public (undocumented)
-export function isJsonArray(value: any): boolean;
+export function isJsonArray(value: unknown): boolean;
 
 // @public (undocumented)
-export function isJsonLike(value: any): boolean;
+export function isJsonLike(value: unknown): boolean;
 
 // @public (undocumented)
-export function isJsonObject(value: any): boolean;
+export function isJsonObject(value: unknown): boolean;
 
 // @public (undocumented)
-export function isJsonString(value: any): boolean;
+export function isJsonString(value: unknown): boolean;
 
 // (No @packageDocumentation comment for this package)
 

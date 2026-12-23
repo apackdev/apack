@@ -13,10 +13,23 @@ vi.mock('@apackdev/ui/components/UnifiedMonacoEditor', () => ({ default: { rende
 vi.mock('@apackdev/ui/components/monaco-config', () => ({ getLanguageFromPath: () => 'plaintext' }));
 
 let app: App | undefined;
-afterEach(() => { app?.unmount(); app = undefined; document.body.replaceChildren(); tell.mockReset(); });
+afterEach(() => {
+  app?.unmount();
+  app = undefined;
+  document.body.replaceChildren();
+  tell.mockReset();
+});
 
 type Turn = NonNullable<DiffArtifactContent['turn']>;
-const TURN: Turn = { directory: '/work', checkpoint: 'before', changes: [{ path: 'a.txt', change: 'modified' }, { path: 'b.txt', change: 'added' }], ended: { checkpoint: 'after', notKept: [] } };
+const TURN: Turn = {
+  directory: '/work',
+  checkpoint: 'before',
+  changes: [
+    { path: 'a.txt', change: 'modified' },
+    { path: 'b.txt', change: 'added' },
+  ],
+  ended: { checkpoint: 'after', notKept: [] },
+};
 
 /** The viewer over a turn's diff; `show` is the artifact arriving again with the turn as it then is */
 function view(turn: Turn) {
@@ -28,8 +41,14 @@ function view(turn: Turn) {
   const element = (id: string) => root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
   return {
     element,
-    async press(id: string) { element(id)!.click(); await nextTick(); },
-    async show(next: Turn) { props.artifact = { ...props.artifact, content: { files: [], turn: next } }; await nextTick(); },
+    async press(id: string) {
+      element(id)!.click();
+      await nextTick();
+    },
+    async show(next: Turn) {
+      props.artifact = { ...props.artifact, content: { files: [], turn: next } };
+      await nextTick();
+    },
     text: () => root.textContent!,
   };
 }
@@ -54,10 +73,14 @@ it('names the files changed since, and takes them back too only when told to', a
   expect(viewer.element('changed-since-turn')!.textContent).not.toContain('b.txt');
   expect(viewer.element('take-back-turn')).toBeNull();
   await viewer.press('take-back-anyway');
-  expect(asked().at(-1)).toEqual(['threads', 'user.turn.takeBack', { threadId: 'Thread-1', artifactId: 'Artifact-1', overwrite: ['a.txt'] }]);
+  expect(asked().at(-1)).toEqual([
+    'threads',
+    'user.turn.takeBack',
+    { threadId: 'Thread-1', artifactId: 'Artifact-1', overwrite: ['a.txt'] },
+  ]);
 });
 
-it('names the files that may be the user\'s own from during the turn apart from those changed since, and takes both back', async () => {
+it("names the files that may be the user's own from during the turn apart from those changed since, and takes both back", async () => {
   const viewer = view({ ...TURN, changedDuring: ['b.txt'] });
   const question = () => viewer.element('changed-since-turn')!.textContent!;
   expect(question()).toContain('You, or a command the agent ran, changed this file during this turn');
@@ -68,7 +91,9 @@ it('names the files that may be the user\'s own from during the turn apart from 
   expect(question()).toMatch(/after this turn.*a\.txt.*during this turn.*b\.txt/s);
 
   await viewer.press('take-back-anyway');
-  expect(asked()).toEqual([['threads', 'user.turn.takeBack', { threadId: 'Thread-1', artifactId: 'Artifact-1', overwrite: ['a.txt', 'b.txt'] }]]);
+  expect(asked()).toEqual([
+    ['threads', 'user.turn.takeBack', { threadId: 'Thread-1', artifactId: 'Artifact-1', overwrite: ['a.txt', 'b.txt'] }],
+  ]);
 });
 
 it('takes nothing back when the user keeps their changes, and can be asked again', async () => {

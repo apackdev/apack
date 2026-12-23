@@ -28,17 +28,18 @@ const HELPER = 'definePackTestConfig';
  * which is a reason to widen the helper at least as often as it is a reason to escape it.
  */
 const DECLARES_ITS_OWN_TEST_BLOCK: Record<string, string> = {
-  'packages/default-setup/vitest.config.ts': 'Separate Node/backend and Vue/jsdom frontend projects, both composed from the helper; it configures one environment per call, not a project matrix.',
+  'packages/default-setup/vitest.config.ts':
+    'Separate Node/backend and Vue/jsdom frontend projects, both composed from the helper; it configures one environment per call, not a project matrix.',
 };
 
-const tracked = (pattern: string): string[] =>
-  repoFiles(pattern);
+const tracked = (pattern: string): string[] => repoFiles(pattern);
 
 /** Every pack in the repo that has a vitest config: a directory holding both `apack.json` and one */
-const packConfigs = (): string[] => tracked('*apack.json')
-  .map((manifest) => path.join(path.dirname(manifest), 'vitest.config.ts'))
-  .filter((config) => fs.existsSync(path.join(REPO_ROOT, config)))
-  .sort();
+const packConfigs = (): string[] =>
+  tracked('*apack.json')
+    .map((manifest) => path.join(path.dirname(manifest), 'vitest.config.ts'))
+    .filter((config) => fs.existsSync(path.join(REPO_ROOT, config)))
+    .sort();
 
 /** Whether the code calls the helper, and whether it declares a `test` block of its own */
 const calls = (source: string): boolean => callsHelper(source, HELPER);
@@ -53,21 +54,27 @@ describe("a pack's vitest config calls definePackTestConfig", () => {
 
   it('leaves none of them assembling their own', () => {
     const copies = packConfigs().filter((config) => !calls(read(config)));
-    expect(copies, `these restate what ${HELPER} (@apackdev/testing/vitest) holds. Call it instead: what a pack `
-      + 'needs on top is an option').toEqual([]);
+    expect(
+      copies,
+      `these restate what ${HELPER} (@apackdev/testing/vitest) holds. Call it instead: what a pack ` + 'needs on top is an option',
+    ).toEqual([]);
   });
 
   it('leaves none of them declaring a test block of their own', () => {
     const own = packConfigs()
       .filter((config) => declaresTestBlock(read(config)))
       .filter((config) => !(config in DECLARES_ITS_OWN_TEST_BLOCK));
-    expect(own, `pass what this pack needs to ${HELPER} as an option, or record it in `
-      + 'DECLARES_ITS_OWN_TEST_BLOCK with what the helper cannot express').toEqual([]);
+    expect(
+      own,
+      `pass what this pack needs to ${HELPER} as an option, or record it in `
+        + 'DECLARES_ITS_OWN_TEST_BLOCK with what the helper cannot express',
+    ).toEqual([]);
   });
 
   it('lists no exception that has stopped applying', () => {
-    const stale = Object.keys(DECLARES_ITS_OWN_TEST_BLOCK)
-      .filter((config) => !fs.existsSync(path.join(REPO_ROOT, config)) || !declaresTestBlock(read(config)));
+    const stale = Object.keys(DECLARES_ITS_OWN_TEST_BLOCK).filter(
+      (config) => !fs.existsSync(path.join(REPO_ROOT, config)) || !declaresTestBlock(read(config)),
+    );
     expect(stale, 'these are gone or no longer declare one; drop them from DECLARES_ITS_OWN_TEST_BLOCK').toEqual([]);
   });
 
@@ -79,8 +86,11 @@ describe("a pack's vitest config calls definePackTestConfig", () => {
     // The template is a file now, so this reads the file rather than a literal out of init.ts
     // (`docs/goals/goal-one-rule-set.md`) — the same two assertions over a stronger subject.
     const template = read(path.join('packages', 'apack-cli', 'templates', 'pack', 'vitest.config.ts'));
-    expect(calls(template), "the scaffolded config is where a pack author's copy comes from — and the "
-      + 'comment above the call mentions the helper too, so this reads the code and not the prose').toBe(true);
+    expect(
+      calls(template),
+      "the scaffolded config is where a pack author's copy comes from — and the "
+        + 'comment above the call mentions the helper too, so this reads the code and not the prose',
+    ).toBe(true);
     expect(declaresTestBlock(template), 'the scaffold declares a test block of its own').toBe(false);
   });
 });

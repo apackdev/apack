@@ -8,12 +8,29 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { WORTH_NAMING_MS,
-  asDuration, asLocalTime, durationCacheDir, durationsOf, markedSpecs, placementOf, pruneDurationCache,
-  cachedDurations, halfBound, halfTotal, KEPT_RUNS, outlierIn, quantileOf, readDurationRuns, readDurations,
+import {
+  WORTH_NAMING_MS,
+  asDuration,
+  asLocalTime,
+  durationCacheDir,
+  durationsOf,
+  markedSpecs,
+  placementOf,
+  pruneDurationCache,
+  cachedDurations,
+  halfBound,
+  halfTotal,
+  KEPT_RUNS,
+  outlierIn,
+  quantileOf,
+  readDurationRuns,
+  readDurations,
   slowestFiles,
-  slowReason, tailBar,
-  trendOf, writeDurations, type FileDuration,
+  slowReason,
+  tailBar,
+  trendOf,
+  writeDurations,
+  type FileDuration,
 } from '../../../scripts/lib/spec-durations.ts';
 import { UNIT_SUITES } from '../../../scripts/lib/unit-suites.ts';
 import { CONFIG_BY_HALF, type Half } from '../../../scripts/lib/spec-halves.ts';
@@ -24,8 +41,13 @@ const HOST = UNIT_SUITES.filter((suite) => ['apack-host', 'apack-sdk'].includes(
 const ONE = UNIT_SUITES.filter((suite) => suite.dir === 'apack-host');
 
 /** A row as a run reports one. `collectMs` defaults to a figure no case asserts unless it says so. */
-const row = (dir: string, file: string, ms: number, overheadMs = 0): FileDuration =>
-  ({ dir, file, ms, overheadMs, half: file.endsWith('.integration.spec.ts') ? 'integration' : 'fast' });
+const row = (dir: string, file: string, ms: number, overheadMs = 0): FileDuration => ({
+  dir,
+  file,
+  ms,
+  overheadMs,
+  half: file.endsWith('.integration.spec.ts') ? 'integration' : 'fast',
+});
 
 const temp: string[] = [];
 const tmpdir = (): string => {
@@ -38,10 +60,18 @@ afterEach(() => {
 });
 
 /** A module as the durations reporter records one */
-const mod = (project: string, file: string, ms: number, skipped = false, overheadMs = 0) =>
-  ({ project, file, ms, overheadMs, skipped, overBudget: [] });
-const reported = (...modules: ReturnType<typeof mod>[]): ReportedRun =>
-  ({ projects: [...new Set(modules.map((one) => one.project))], modules });
+const mod = (project: string, file: string, ms: number, skipped = false, overheadMs = 0) => ({
+  project,
+  file,
+  ms,
+  overheadMs,
+  skipped,
+  overBudget: [],
+});
+const reported = (...modules: ReturnType<typeof mod>[]): ReportedRun => ({
+  projects: [...new Set(modules.map((one) => one.project))],
+  modules,
+});
 
 /**
  * Every file the run reported, attributed to the suite that holds it.
@@ -73,12 +103,9 @@ describe('durationsOf', () => {
    * looking for the file on disk whenever vitest had printed no label — which it does for any
    * single-project run. The project is stated now, so the collision cannot arise.
    */
-  it('keeps two suites\' identically-named specs apart', () => {
+  it("keeps two suites' identically-named specs apart", () => {
     const covered = UNIT_SUITES.filter((suite) => ['server', 'renderer'].includes(suite.dir));
-    const run = reported(
-      mod('@app/renderer', 'tests/source-layout.spec.ts', 55),
-      mod('@app/server', 'tests/source-layout.spec.ts', 31),
-    );
+    const run = reported(mod('@app/renderer', 'tests/source-layout.spec.ts', 55), mod('@app/server', 'tests/source-layout.spec.ts', 31));
     expect(durationsOf(run, covered)).toEqual([
       row('renderer', 'tests/source-layout.spec.ts', 55),
       row('server', 'tests/source-layout.spec.ts', 31),
@@ -138,7 +165,7 @@ describe('tailBar', () => {
   // The two halves are separate populations — measured 2026-10-05, a 16ms median against 4,870ms — so a
   // bar taken over both describes neither. Today each pool measures one half, so this is construction
   // rather than a live gate, and the case is what holds the construction
-  it('is each half\'s own, not one bar over both', () => {
+  it("is each half's own, not one bar over both", () => {
     const rows = [
       ...Array.from({ length: 20 }, (_, index) => row('apack-host', `tests/f${index}.spec.ts`, (index + 1) * 10)),
       ...Array.from({ length: 10 }, (_, index) => row('apack-cli', `tests/g${index}.integration.spec.ts`, (index + 1) * 4000)),
@@ -146,7 +173,12 @@ describe('tailBar', () => {
     expect(tailBar(rows, 'fast')).toBe(180);
     expect(tailBar(rows, 'integration')).toBe(36_000);
     // And the number a bar over both would be, which is neither of them
-    expect(quantileOf(rows.map((found) => found.ms), 0.9)).toBe(28_000);
+    expect(
+      quantileOf(
+        rows.map((found) => found.ms),
+        0.9,
+      ),
+    ).toBe(28_000);
   });
 
   it('has no bar for a half this run did not measure', () => {
@@ -156,19 +188,19 @@ describe('tailBar', () => {
 
 describe('slowReason', () => {
   it('reads the marker out of a leading comment block', () => {
-    const source = ['// A subject line', '//', '// @slow: it spawns seven processes', 'import * as fs from \'node:fs\';'].join('\n');
+    const source = ['// A subject line', '//', '// @slow: it spawns seven processes', "import * as fs from 'node:fs';"].join('\n');
     expect(slowReason(source)).toBe('it spawns seven processes');
   });
 
   // The header is where a reader who opened the file because it was slow will look, and restricting the
   // scan to it is also what keeps a test's own body from carrying one by accident
   it('does not read a marker past the header', () => {
-    const source = ['import * as fs from \'node:fs\';', '', '// @slow: not a header'].join('\n');
+    const source = ["import * as fs from 'node:fs';", '', '// @slow: not a header'].join('\n');
     expect(slowReason(source)).toBeUndefined();
   });
 
   it('has no reason for a header that carries none', () => {
-    expect(slowReason('// Just a subject line\nimport x from \'y\';')).toBeUndefined();
+    expect(slowReason("// Just a subject line\nimport x from 'y';")).toBeUndefined();
   });
 
   /**
@@ -179,22 +211,24 @@ describe('slowReason', () => {
    * following the documented convention got no marker and no complaint about it either.
    */
   it('reads the marker out of a block-comment header, which is how most headers here are written', () => {
-    const source = ['/**', ' * What this spec covers.', ' *', ' * @slow: it compiles a program per case', ' */', 'import x from \'y\';'].join('\n');
+    const source = ['/**', ' * What this spec covers.', ' *', ' * @slow: it compiles a program per case', ' */', "import x from 'y';"].join(
+      '\n',
+    );
     expect(slowReason(source)).toBe('it compiles a program per case');
   });
 
   it('reads one written as a single-line block', () => {
-    expect(slowReason('/* @slow: it spawns a compiler */\nimport x from \'y\';')).toBe('it spawns a compiler');
+    expect(slowReason("/* @slow: it spawns a compiler */\nimport x from 'y';")).toBe('it spawns a compiler');
   });
 
   // A header is whichever comment forms open the file, in any order — the rule is where the code starts
   it('keeps reading line comments after a block header closes', () => {
-    const source = ['/** A subject. */', '// @slow: still the header', 'import x from \'y\';'].join('\n');
+    const source = ['/** A subject. */', '// @slow: still the header', "import x from 'y';"].join('\n');
     expect(slowReason(source)).toBe('still the header');
   });
 
   it('still stops where the code starts, past a block header', () => {
-    const source = ['/**', ' * A subject.', ' */', 'import x from \'y\';', '', '// @slow: not a header'].join('\n');
+    const source = ['/**', ' * A subject.', ' */', "import x from 'y';", '', '// @slow: not a header'].join('\n');
     expect(slowReason(source)).toBeUndefined();
   });
 });
@@ -205,11 +239,13 @@ describe('asLocalTime', () => {
    * four hours out — past 20:00 at UTC-4, tomorrow's date. The value exists to say how stale an answer is,
    * which is a comparison against the clock on the wall.
    */
-  it('renders a UTC stamp on this machine\'s clock rather than slicing the ISO string', () => {
+  it("renders a UTC stamp on this machine's clock rather than slicing the ISO string", () => {
     const iso = '2026-10-05T23:49:17.566Z';
     const at = new Date(iso);
     const pad = (n: number): string => String(n).padStart(2, '0');
-    expect(asLocalTime(iso)).toBe(`${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`);
+    expect(asLocalTime(iso)).toBe(
+      `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`,
+    );
     // The failure, stated as the thing that must not happen: the old rendering was a slice of the string
     if (at.getTimezoneOffset() !== 0) expect(asLocalTime(iso)).not.toBe(iso.slice(0, 16).replace('T', ' '));
   });
@@ -224,9 +260,9 @@ describe('markedSpecs', () => {
   // satisfy every assertion the gate makes over it
   it('finds the markers the repo really carries', () => {
     const found = UNIT_SUITES.flatMap((suite) =>
-      [...markedSpecs(path.join(REPO_ROOT, 'packages', suite.dir))].map(([file]) => `${suite.dir}/${file}`));
-    expect(found.length, 'no spec carries a @slow: marker, so the gate over them looks at nothing')
-      .toBeGreaterThan(0);
+      [...markedSpecs(path.join(REPO_ROOT, 'packages', suite.dir))].map(([file]) => `${suite.dir}/${file}`),
+    );
+    expect(found.length, 'no spec carries a @slow: marker, so the gate over them looks at nothing').toBeGreaterThan(0);
     for (const marked of found) expect(marked).toMatch(/\.spec\.ts$/);
   });
 });
@@ -253,12 +289,10 @@ describe('placementOf', () => {
   /** And the report's side: named whatever its size, so what the case is about is the ranking */
   const ANY_SIZE = { ...WHOLE, worthNamingMs: 0 } as const;
 
-  it('fails a marked spec that is no longer in its half\'s tail, quoting its reason', () => {
+  it("fails a marked spec that is no longer in its half's tail, quoting its reason", () => {
     const rows = [...nine, row('apack-host', 'tests/slow.spec.ts', 5000)];
     const { stale } = placementOf(rows, marked('tests/f0.spec.ts', 'it spawns seven processes'), BAR_ONLY);
-    expect(stale).toEqual([
-      { dir: 'apack-host', file: 'tests/f0.spec.ts', ms: 5, bar: 45, reason: 'it spawns seven processes' },
-    ]);
+    expect(stale).toEqual([{ dir: 'apack-host', file: 'tests/f0.spec.ts', ms: 5, bar: 45, reason: 'it spawns seven processes' }]);
   });
 
   /**
@@ -284,11 +318,9 @@ describe('placementOf', () => {
    * advice that is simply false.
    */
   it('leaves a marked spec alone while it is still slow in absolute terms', () => {
-    const big = Array.from({ length: 9 }, (_, index) =>
-      row('apack-host', `tests/big${index}.spec.ts`, WORTH_NAMING_MS * (index + 3)));
+    const big = Array.from({ length: 9 }, (_, index) => row('apack-host', `tests/big${index}.spec.ts`, WORTH_NAMING_MS * (index + 3)));
     const rows = [...big, row('apack-host', 'tests/marked.spec.ts', WORTH_NAMING_MS * 2)];
-    expect(placementOf(rows, marked('tests/marked.spec.ts'), { whole: true }).stale,
-      'under its half\'s bar, and still 20s').toEqual([]);
+    expect(placementOf(rows, marked('tests/marked.spec.ts'), { whole: true }).stale, "under its half's bar, and still 20s").toEqual([]);
   });
 
   it('leaves a marked spec that is still in the tail alone', () => {
@@ -322,11 +354,9 @@ describe('placementOf', () => {
    */
   it('names none of a half whose slowest files are small in absolute terms', () => {
     const many = Array.from({ length: 100 }, (_, index) => row('apack-host', `tests/f${index}.spec.ts`, index * 10));
-    expect(placementOf(many, new Map(), { whole: true }).unmarked, 'the real floor mutes a 990ms tail')
-      .toEqual([]);
+    expect(placementOf(many, new Map(), { whole: true }).unmarked, 'the real floor mutes a 990ms tail').toEqual([]);
     const big = [...many, row('apack-host', 'tests/huge.spec.ts', WORTH_NAMING_MS + 1)];
-    expect(placementOf(big, new Map(), { whole: true }).unmarked.map((found) => found.file))
-      .toEqual(['tests/huge.spec.ts']);
+    expect(placementOf(big, new Map(), { whole: true }).unmarked.map((found) => found.file)).toEqual(['tests/huge.spec.ts']);
   });
 
   // A nearest-rank quantile of a small population is its maximum, and then nothing is above the bar —
@@ -335,8 +365,7 @@ describe('placementOf', () => {
   it('checks no marker in a half too small to have a tail, and says which half', () => {
     const four = [1000, 2000, 3000, 3035].map((ms, index) => row('apack-host', `tests/f${index}.spec.ts`, ms));
     const { stale, unplaceable } = placementOf(four, marked('tests/f0.spec.ts'), BAR_ONLY);
-    expect(stale, 'a bar that is its own population\'s maximum places nothing, so it may fail nothing')
-      .toEqual([]);
+    expect(stale, "a bar that is its own population's maximum places nothing, so it may fail nothing").toEqual([]);
     expect(unplaceable).toEqual([{ half: 'fast', files: 4, why: 'too few files' }]);
   });
 
@@ -355,7 +384,7 @@ describe('placementOf', () => {
    * what changes the answer is the guard and not the data: a marked spec at a constant 2,900ms is stale
    * against a whole half and unjudged against part of one.
    */
-  it('judges no marker from part of a half, however far under that part\'s bar a marked spec sits', () => {
+  it("judges no marker from part of a half, however far under that part's bar a marked spec sits", () => {
     const slower = [8000, 7000, 6000, 5000, 4000, 3500].map((ms, index) => row('apack-host', `tests/s${index}.spec.ts`, ms));
     const faster = [100, 90, 80, 70].map((ms, index) => row('apack-host', `tests/q${index}.spec.ts`, ms));
     const rows = [row('apack-host', 'tests/marked.spec.ts', 2900), ...slower, ...faster];
@@ -365,14 +394,15 @@ describe('placementOf', () => {
     expect(partial.unplaceable).toEqual([{ half: 'fast', files: 11, why: 'a partial run' }]);
 
     const complete = placementOf(rows, marked('tests/marked.spec.ts'), BAR_ONLY);
-    expect(complete.stale.map((found) => found.bar), 'the same rows do fail a whole half, so the guard is '
-      + 'what differs and not the population').toEqual([7000]);
+    expect(
+      complete.stale.map((found) => found.bar),
+      'the same rows do fail a whole half, so the guard is ' + 'what differs and not the population',
+    ).toEqual([7000]);
   });
 
   it('still ranks a partial run, since the ranking is a report and not a gate', () => {
     const rows = [...nine, row('apack-host', 'tests/slow.spec.ts', 5000)];
-    expect(placementOf(rows, new Map(), { ...ANY_SIZE, whole: false }).unmarked.map((found) => found.file))
-      .toEqual(['tests/slow.spec.ts']);
+    expect(placementOf(rows, new Map(), { ...ANY_SIZE, whole: false }).unmarked.map((found) => found.file)).toEqual(['tests/slow.spec.ts']);
   });
 
   // A marked spec in a project the pool did not run is not evidence either way. The alternative is a gate
@@ -391,15 +421,18 @@ describe('slowestFiles', () => {
 });
 
 describe('the duration cache', () => {
-  it('keeps a suite\'s two halves apart, so one run does not clobber the other\'s', () => {
+  it("keeps a suite's two halves apart, so one run does not clobber the other's", () => {
     const root = tmpdir();
     writeDurations(root, [row('apack-host', 'tests/a.spec.ts', 10)]);
     writeDurations(root, [row('apack-cli', 'tests/b.integration.spec.ts', 9000)]);
     writeDurations(root, [row('apack-cli', 'tests/c.spec.ts', 20)]);
     expect(readDurations(root, 'apack-cli', 'integration')?.ms).toEqual({ 'tests/b.integration.spec.ts': 9000 });
     expect(readDurations(root, 'apack-cli', 'fast')?.ms).toEqual({ 'tests/c.spec.ts': 20 });
-    expect(fs.readdirSync(durationCacheDir(root)).sort())
-      .toEqual(['apack-cli.fast.json', 'apack-cli.integration.json', 'apack-host.fast.json']);
+    expect(fs.readdirSync(durationCacheDir(root)).sort()).toEqual([
+      'apack-cli.fast.json',
+      'apack-cli.integration.json',
+      'apack-host.fast.json',
+    ]);
   });
 
   // The answer a fresh clone gives, and the one `spec:dry` has to be able to print around
@@ -496,14 +529,15 @@ describe('halfTotal', () => {
  */
 describe('halfBound', () => {
   // The host pool's own figures, 2026-10-06: 141.4s of tests, 139.6s of overhead, a 10.0s floor, 10 cores
-  const host = [row('apack-sdk', 'tests/compiles.spec.ts', 10_000, 1000),
+  const host = [
+    row('apack-sdk', 'tests/compiles.spec.ts', 10_000, 1000),
     row('apack-sdk', 'tests/shapes.spec.ts', 9400, 1000),
     // the rest of the half, spread as 280 files are rather than heaped into one that would be the floor
-    ...Array.from({ length: 280 }, (_, n) => row('a', `tests/rest-${n}.spec.ts`, 436, 491))];
+    ...Array.from({ length: 280 }, (_, n) => row('a', `tests/rest-${n}.spec.ts`, 436, 491)),
+  ];
 
   it('measures the floor by what a file cost, not by its test time alone', () => {
-    expect(halfBound(host, 'fast', 10).floorMs, 'compiles: 10.0s of tests and 1.0s around them')
-      .toBe(11_000);
+    expect(halfBound(host, 'fast', 10).floorMs, 'compiles: 10.0s of tests and 1.0s around them').toBe(11_000);
   });
 
   it('calls a half work-bound when its work outweighs its slowest file', () => {
@@ -571,10 +605,12 @@ describe('halfBound', () => {
  */
 describe('outlierIn', () => {
   // Overhead left at zero so each peer's cost is its `ms`, which keeps the ratios in these cases readable
-  const peers = [row('apack-host', 'tests/write-lock.spec.ts', 4900),
+  const peers = [
+    row('apack-host', 'tests/write-lock.spec.ts', 4900),
     row('apack-cli', 'tests/run-install.spec.ts', 4000),
     row('apack-host', 'tests/published-manifest.spec.ts', 3400),
-    row('apack-ui', 'tests/store.spec.ts', 3300)];
+    row('apack-ui', 'tests/store.spec.ts', 3300),
+  ];
 
   it('reports one file standing above its half, with the ratio the caller prints', () => {
     const found = outlierIn([row('apack-sdk', 'tests/generate-entries.spec.ts', 18_300), ...peers], 'fast')!;
@@ -611,8 +647,12 @@ describe('outlierIn', () => {
 
   // The other direction, and the one that is true of this repo on every run
   it('says nothing about a half whose slowest files are in line with it', () => {
-    const rows = [row('a', 'tests/one.spec.ts', 10_000), row('a', 'tests/two.spec.ts', 9400),
-      row('a', 'tests/three.spec.ts', 9000), ...peers];
+    const rows = [
+      row('a', 'tests/one.spec.ts', 10_000),
+      row('a', 'tests/two.spec.ts', 9400),
+      row('a', 'tests/three.spec.ts', 9000),
+      ...peers,
+    ];
     expect(outlierIn(rows, 'fast')).toBeUndefined();
   });
 
@@ -623,13 +663,11 @@ describe('outlierIn', () => {
    * not work anyone should do. Without the size floor this would report on every run.
    */
   it('says nothing about a small file, however far out of line', () => {
-    const rows = [row('a', 'tests/one.spec.ts', 4200), row('a', 'tests/two.spec.ts', 2200),
-      row('a', 'tests/three.spec.ts', 900)];
+    const rows = [row('a', 'tests/one.spec.ts', 4200), row('a', 'tests/two.spec.ts', 2200), row('a', 'tests/three.spec.ts', 900)];
     expect(outlierIn(rows, 'fast'), 'a 4.2s file at 1.9x is not a splitting job').toBeUndefined();
     // Drop the floor and it reports — at the *widest* qualifying step, which here is after the second
     // file (2.2s over 0.9s) rather than after the first (4.2s over 2.2s). That is the k-scan choosing.
-    expect(outlierIn(rows, 'fast', { floorMs: 500 })!.ratio, 'and the floor is what muted it')
-      .toBeCloseTo(2.44, 1);
+    expect(outlierIn(rows, 'fast', { floorMs: 500 })!.ratio, 'and the floor is what muted it').toBeCloseTo(2.44, 1);
   });
 
   it('asks only about its own half, and needs something below the step', () => {
@@ -680,22 +718,33 @@ describe('the duration window', () => {
   it('reads a record from before overhead was recorded, with ms intact', () => {
     const root = tmpdir();
     fs.mkdirSync(durationCacheDir(root), { recursive: true });
-    fs.writeFileSync(path.join(durationCacheDir(root), 'apack-host.fast.json'), JSON.stringify({
-      runs: [{ measuredAt: '2026-10-01T00:00:00.000Z', ms: { 'tests/a.spec.ts': 500 } }],
-    }));
+    fs.writeFileSync(
+      path.join(durationCacheDir(root), 'apack-host.fast.json'),
+      JSON.stringify({
+        runs: [{ measuredAt: '2026-10-01T00:00:00.000Z', ms: { 'tests/a.spec.ts': 500 } }],
+      }),
+    );
     const record = readDurations(root, 'apack-host', 'fast')!;
     expect(record.ms['tests/a.spec.ts'], 'the measurement it does have').toBe(500);
     expect(record.overheadMs, 'the one it does not, as an absence rather than a refusal').toEqual({});
-    expect(cachedDurations(root, UNIT_SUITES.filter((s) => s.dir === 'apack-host'), 'fast')[0]!.overheadMs)
-      .toBe(0);
+    expect(
+      cachedDurations(
+        root,
+        UNIT_SUITES.filter((s) => s.dir === 'apack-host'),
+        'fast',
+      )[0]!.overheadMs,
+    ).toBe(0);
   });
 
   // Both maps are keyed alike and written together, so a reader cannot get one spec's tests with another's
   // collection
   it('round-trips overhead beside tests, under the same keys', () => {
     const root = tmpdir();
-    writeDurations(root, [row('apack-host', 'tests/a.spec.ts', 1200, 900),
-      row('apack-host', 'tests/b.spec.ts', 300, 2400)], '2026-10-02T00:00:00.000Z');
+    writeDurations(
+      root,
+      [row('apack-host', 'tests/a.spec.ts', 1200, 900), row('apack-host', 'tests/b.spec.ts', 300, 2400)],
+      '2026-10-02T00:00:00.000Z',
+    );
     const record = readDurations(root, 'apack-host', 'fast')!;
     expect(record.ms).toEqual({ 'tests/a.spec.ts': 1200, 'tests/b.spec.ts': 300 });
     expect(record.overheadMs).toEqual({ 'tests/a.spec.ts': 900, 'tests/b.spec.ts': 2400 });

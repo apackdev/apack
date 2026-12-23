@@ -9,6 +9,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services } from '#generated/services.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'Claude Code List Sessions',
@@ -21,15 +22,8 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
-  const { cwd, limit, offset } = params as {
-    cwd?: string;
-    limit?: number;
-    offset?: number;
-  };
+export async function action(params: { cwd?: string; limit?: number; offset?: number }, services: Services) {
+  const { cwd, limit, offset } = params;
 
   try {
     const sessions = await services.cli.claudeCode.listSessions({ cwd, limit, offset });
@@ -40,12 +34,12 @@ export async function action(
         cwd: s.cwd,
         file: s.file,
         size: s.size,
-        modifiedAt: s.modifiedAt instanceof Date ? s.modifiedAt.toISOString() : s.modifiedAt,
+        modifiedAt: s.modifiedAt.toISOString(),
         title: s.title,
         tags: s.tags,
       })),
     };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Failed to list Claude Code sessions' };
+  } catch (err) {
+    return { success: false, error: messageOf(err, 'Failed to list Claude Code sessions') };
   }
 }

@@ -35,9 +35,14 @@ beforeAll(() => {
   builtInDir = fs.mkdtempSync(path.join(os.tmpdir(), 'migrations-spec-'));
   const packDir = path.join(builtInDir, 'migrations-built-in');
   fs.mkdirSync(packDir);
-  fs.writeFileSync(path.join(packDir, 'apack.json'), JSON.stringify({
-    id: 'migrations-built-in', name: 'Built-in', version: TEST_APP_VERSION,
-  }));
+  fs.writeFileSync(
+    path.join(packDir, 'apack.json'),
+    JSON.stringify({
+      id: 'migrations-built-in',
+      name: 'Built-in',
+      version: TEST_APP_VERSION,
+    }),
+  );
 });
 
 afterAll(() => {
@@ -54,17 +59,48 @@ describe('boot migrations', () => {
 
     const registration = {
       id: 'migrations-built-in',
-      migrations: { app: [{ target: TEST_APP_VERSION, description: 'built-in', up: () => { runs.shipped++; } }] },
+      migrations: {
+        app: [
+          {
+            target: TEST_APP_VERSION,
+            description: 'built-in',
+            up: () => {
+              runs.shipped++;
+            },
+          },
+        ],
+      },
     };
     // Registered straight into the registry: the subject is the runner, not how a pack's module is loaded.
     // **With a `manifest`, which is what makes "once" checkable here.** admission captures the
     // origin's manifest, and the loader builds every origin with one — so a fixture without it is a shipped
     // pack the second runner cannot see, and this case passed while a real one ran its migrations twice.
-    const shippedManifest = { id: 'migrations-built-in', name: 'Built-in', version: TEST_APP_VERSION, migrations: { app: { [TEST_APP_VERSION]: { description: 'built-in', up: 'migration.ts#up' } } } };
-    registry.registerPack(registration, { declarationRevision: 'fixture-revision', ...shippedManifest, dir: builtInDir, manifest: shippedManifest as never });
+    const shippedManifest = {
+      id: 'migrations-built-in',
+      name: 'Built-in',
+      version: TEST_APP_VERSION,
+      migrations: { app: { [TEST_APP_VERSION]: { description: 'built-in', up: 'migration.ts#up' } } },
+    };
+    registry.registerPack(registration, {
+      declarationRevision: 'fixture-revision',
+      ...shippedManifest,
+      dir: builtInDir,
+      manifest: shippedManifest as never,
+    });
 
-    const externalMigration: PackMigration = { target: TEST_APP_VERSION, description: 'external', up: () => { runs.external++; } };
-    const manifest = { id: 'migrations-external', name: 'External', version: TEST_APP_VERSION, migrations: { pack: { [TEST_APP_VERSION]: { description: 'external', up: 'migration.ts#up' } } } };
+    const externalMigration: PackMigration = {
+      target: TEST_APP_VERSION,
+      description: 'external',
+      up: () => {
+        runs.external++;
+      },
+    };
+    const manifest = {
+      id: 'migrations-external',
+      name: 'External',
+      version: TEST_APP_VERSION,
+      migrations: { pack: { [TEST_APP_VERSION]: { description: 'external', up: 'migration.ts#up' } } },
+    };
     const external = {
       registration: { id: manifest.id, migrations: { pack: [externalMigration] } },
       origin: { declarationRevision: 'fixture-revision', ...manifest, dir: builtInDir, manifest: manifest },
@@ -73,8 +109,11 @@ describe('boot migrations', () => {
     // What the boot passes on: the registry returns each owner's admitted identity and migration bindings
     // on the line asked for. Each pack is answered for by the line it chose, not by who shipped it
     const installedPacks = registry.packMigrationTargets('pack');
-    const declaring = (line: 'app' | 'pack') => registry.packMigrationTargets(line)
-      .filter(({ migrations }) => migrations?.length).map((t) => t.packId);
+    const declaring = (line: 'app' | 'pack') =>
+      registry
+        .packMigrationTargets(line)
+        .filter(({ migrations }) => migrations?.length)
+        .map((t) => t.packId);
     expect(declaring('pack'), 'only the pack that declared a `pack` migration').toEqual(['migrations-external']);
     expect(declaring('app'), 'and only the one that declared an `app` migration').toEqual(['migrations-built-in']);
 
@@ -97,15 +136,35 @@ describe('boot migrations', () => {
     // The app is at TEST_APP_VERSION and the pack at 9.0.0, so a `pack` entry at 2.0.0 is pending on its own
     // line and would be far past the cap on the app's: the version it is compared to is the one the line names
     const ran: string[] = [];
-    const manifest = { id: 'migrations-shipped-own-line', name: 'Shipped', version: '9.0.0', migrations: { pack: { '2.0.0': { description: 'own line', up: 'migration.ts#up' } } } };
+    const manifest = {
+      id: 'migrations-shipped-own-line',
+      name: 'Shipped',
+      version: '9.0.0',
+      migrations: { pack: { '2.0.0': { description: 'own line', up: 'migration.ts#up' } } },
+    };
     registry.registerPack(
-      { id: manifest.id, migrations: { pack: [{ target: '2.0.0', description: 'own line', up: () => { ran.push('2.0.0'); } }] } },
+      {
+        id: manifest.id,
+        migrations: {
+          pack: [
+            {
+              target: '2.0.0',
+              description: 'own line',
+              up: () => {
+                ran.push('2.0.0');
+              },
+            },
+          ],
+        },
+      },
       { declarationRevision: 'fixture-revision', ...manifest, dir: builtInDir, manifest: manifest as never },
     );
     try {
       const targets = registry.packMigrationTargets('pack');
-      expect(targets.filter(({ migrations }) => migrations?.length).map((t) => t.packId),
-        'a shipped pack is a `pack`-line target like any other').toContain(manifest.id);
+      expect(
+        targets.filter(({ migrations }) => migrations?.length).map((t) => t.packId),
+        'a shipped pack is a `pack`-line target like any other',
+      ).toContain(manifest.id);
 
       runPackMigrations(targets);
       expect(ran).toEqual(['2.0.0']);
@@ -125,11 +184,15 @@ describe('boot migrations', () => {
     const ran: string[] = [];
     let failing: string | undefined = '1.1.0';
     const pack = {
-      packId: 'failing-pack', version: '1.2.0',
+      packId: 'failing-pack',
+      version: '1.2.0',
       migrations: ['1.1.0', '1.2.0'].map((target) => ({
         target,
         description: target,
-        up: () => { if (target === failing) throw new Error('failed'); ran.push(target); },
+        up: () => {
+          if (target === failing) throw new Error('failed');
+          ran.push(target);
+        },
       })),
     } satisfies PackMigrationTarget;
 
@@ -149,7 +212,7 @@ describe('which migrations run', () => {
   /** The gate pack's migrations that ran, and the one that fails when set */
   const ran: string[] = [];
   let failing: string | undefined;
-  
+
   beforeAll(async () => {
     const packDir = path.join(builtInDir, 'migrations-gate');
     fs.mkdirSync(packDir);
@@ -161,17 +224,29 @@ describe('which migrations run', () => {
     const targets = ['0.3.14', '0.4.0', '0.4.1'];
     const registration = {
       id: 'migrations-gate',
-      migrations: { app: targets.map((target) => ({
-        target,
-        description: target,
-        up: () => {
-          if (target === failing) throw new Error(`${target} failed`);
-          ran.push(target);
-        },
-      })) },
+      migrations: {
+        app: targets.map((target) => ({
+          target,
+          description: target,
+          up: () => {
+            if (target === failing) throw new Error(`${target} failed`);
+            ran.push(target);
+          },
+        })),
+      },
     };
-    const gateManifest = { id: 'migrations-gate', name: 'Gate', version: TEST_APP_VERSION, migrations: { app: Object.fromEntries(targets.map(target => [target, { description: target, up: 'migration.ts#up' }])) } };
-    registry.registerPack(registration, { declarationRevision: 'fixture-revision', ...gateManifest, dir: builtInDir, manifest: gateManifest as never });
+    const gateManifest = {
+      id: 'migrations-gate',
+      name: 'Gate',
+      version: TEST_APP_VERSION,
+      migrations: { app: Object.fromEntries(targets.map((target) => [target, { description: target, up: 'migration.ts#up' }])) },
+    };
+    registry.registerPack(registration, {
+      declarationRevision: 'fixture-revision',
+      ...gateManifest,
+      dir: builtInDir,
+      manifest: gateManifest as never,
+    });
   });
 
   beforeEach(() => {

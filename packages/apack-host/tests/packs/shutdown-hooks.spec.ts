@@ -23,7 +23,9 @@ describe('shutdown hooks', () => {
   it('keeps running the other hooks when one throws', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const calls: string[] = [];
-    registerShutdownHook(() => { throw new Error('boom'); });
+    registerShutdownHook(() => {
+      throw new Error('boom');
+    });
     registerShutdownHook(() => calls.push('after-error'));
 
     runShutdownHooks();

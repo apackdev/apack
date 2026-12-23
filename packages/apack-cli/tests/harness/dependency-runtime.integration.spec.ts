@@ -12,8 +12,11 @@ import { runCommand } from '../_support/run-command.ts';
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
 
 const DEFAULT_SETUP_DIST = path.join(REPO_ROOT, 'packages', 'default-setup', 'dist');
-const built = fs.existsSync(path.join(DEFAULT_SETUP_DIST, 'runtime', 'index.cjs')) && fs.existsSync(path.join(DEFAULT_SETUP_DIST, PACK_LAYOUT.snapshot));
-if (!built && process.env[ALLOW_UNBUILT] !== '1') throw new Error('default-setup must be built (apack pack build) for the dependency runtime spec');
+const built =
+  fs.existsSync(path.join(DEFAULT_SETUP_DIST, 'runtime', 'index.cjs'))
+  && fs.existsSync(path.join(DEFAULT_SETUP_DIST, PACK_LAYOUT.snapshot));
+if (!built && process.env[ALLOW_UNBUILT] !== '1')
+  throw new Error('default-setup must be built (apack pack build) for the dependency runtime spec');
 
 const dirs: string[] = [];
 afterAll(() => {
@@ -30,34 +33,59 @@ async function dependentPack(spec: string): Promise<string> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-dependent-runtime-'));
   dirs.push(root);
   fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
-  write(root, 'package.json', JSON.stringify({ name: 'dependent-pack', type: 'module',
-    imports: { '#generated/*': './src/__generated__/*' } }));
+  write(
+    root,
+    'package.json',
+    JSON.stringify({ name: 'dependent-pack', type: 'module', imports: { '#generated/*': './src/__generated__/*' } }),
+  );
   const manifest: PackManifest = {
-    id: 'dependent-pack', name: 'Dependent', version: '1.0.0', dependencies: { 'default-setup': '*' },
+    id: 'dependent-pack',
+    name: 'Dependent',
+    version: '1.0.0',
+    dependencies: { 'default-setup': '*' },
     features: {
-      memos: { description: 'Exercise dependency runtime delivery.',
+      memos: {
+        description: 'Exercise dependency runtime delivery.',
         system: { entry: 'tests/memos-system.ts', contract: 'tests/memos-system.ts#Contract' },
-        surface: { label: 'Fixture', state: 'tests/memos-surface.ts' } },
+        surface: { label: 'Fixture', state: 'tests/memos-surface.ts' },
+      },
       widgets: { description: 'Exercise feature settings.', settings: { defaults: { size: 3 }, schema: { type: 'object' } } },
     },
   };
   write(root, 'apack.json', JSON.stringify(manifest));
   cacheDependency(root, 'default-setup', DEFAULT_SETUP_DIST, '*', {
-    kind: 'host', directory: DEFAULT_SETUP_DIST, selection: 'test checkout',
+    kind: 'host',
+    directory: DEFAULT_SETUP_DIST,
+    selection: 'test checkout',
   });
   // As `apack pack init` scaffolds it: one call, so this fixture stays what a real pack has
-  write(root, 'vitest.config.ts', `
+  write(
+    root,
+    'vitest.config.ts',
+    `
 import { definePackTestConfig } from '@apackdev/testing/vitest';
-export default definePackTestConfig({ dataDirPrefix: 'dependent-runtime-' });`);
-  write(root, 'tests/setup.ts', `
+export default definePackTestConfig({ dataDirPrefix: 'dependent-runtime-' });`,
+  );
+  write(
+    root,
+    'tests/setup.ts',
+    `
 import { setupPackTests } from '@apackdev/testing/harness';
 import { contentRuntime } from '../src/__generated__/content-runtime';
 import { registration } from '../src/__generated__/pack-entry';
-await setupPackTests({ contentRuntime, registration });`);
-  write(root, 'tests/memos-surface.ts', `
+await setupPackTests({ contentRuntime, registration });`,
+  );
+  write(
+    root,
+    'tests/memos-surface.ts',
+    `
 import { state } from '@apackdev/state';
-export default state()({});`);
-  write(root, 'tests/memos-system.ts', `
+export default state()({});`,
+  );
+  write(
+    root,
+    'tests/memos-system.ts',
+    `
 import { state } from '@apackdev/state';
 import { untypedBroadcast } from '@apackdev/sdk/events';
 import { reportError } from '@apackdev/sdk/logger';
@@ -72,39 +100,45 @@ const memos = state<{}, Contract['incoming']>()({
     SAVE: () => { reportError({ error: new Error('lost memo'), source: 'memos' }); },
   },
 });
-export default memos;`);
+export default memos;`,
+  );
   const dependency = readCachedDependency(root, 'default-setup')!;
-  const files = await generatePackFiles(manifest, { packRoot: root,
-    depSnapshots: new Map([['default-setup', dependency.snapshot]]) });
+  const files = await generatePackFiles(manifest, { packRoot: root, depSnapshots: new Map([['default-setup', dependency.snapshot]]) });
   for (const [file, content] of Object.entries(files)) write(root, file, content);
   write(root, 'tests/app.spec.ts', spec);
   return root;
 }
 
 function vitest(root: string) {
-  return runCommand(process.execPath, [path.join(REPO_ROOT, 'node_modules', 'vitest', 'vitest.mjs'), 'run'], root,
-    { env: { CI: '', NO_COLOR: '1' } });
+  return runCommand(process.execPath, [path.join(REPO_ROOT, 'node_modules', 'vitest', 'vitest.mjs'), 'run'], root, {
+    env: { CI: '', NO_COLOR: '1' },
+  });
 }
 
 describe.skipIf(!built)("a dependent pack's unit tests on the harness runtime tier", () => {
-  it.each([undefined, PACK_SNAPSHOT_FORMAT + 1])('refuses dependency execution before importing a mismatched runtime: %s', async format => {
-    const root = await dependentPack("import { it } from 'vitest'; it('must not reach tests', () => {});");
-    const source = path.join(root, 'dependency-producer');
-    fs.cpSync(readCachedDependency(root, 'default-setup')!.directory, source, { recursive: true });
-    const file = path.join(source, PACK_LAYOUT.snapshot);
-    const snapshot = JSON.parse(fs.readFileSync(file, 'utf8'));
-    snapshot.format = format;
-    fs.writeFileSync(file, JSON.stringify(snapshot));
-    const marker = path.join(root, 'runtime-executed');
-    fs.writeFileSync(path.join(source, PACK_LAYOUT.runtimeEntry),
-      `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'executed'); throw new Error('Poisoned runtime');`);
-    sealPackBuild(source, snapshot.manifest);
-    cacheDependency(root, 'default-setup', source, '*', { kind: 'file', directory: source, selection: 'fixture' });
-    const result = await vitest(root);
-    expect(result.code).not.toBe(0);
-    expect(result.output).toContain('its snapshot is format');
-    expect(fs.existsSync(marker)).toBe(false);
-  });
+  it.each([undefined, PACK_SNAPSHOT_FORMAT + 1])(
+    'refuses dependency execution before importing a mismatched runtime: %s',
+    async (format) => {
+      const root = await dependentPack("import { it } from 'vitest'; it('must not reach tests', () => {});");
+      const source = path.join(root, 'dependency-producer');
+      fs.cpSync(readCachedDependency(root, 'default-setup')!.directory, source, { recursive: true });
+      const file = path.join(source, PACK_LAYOUT.snapshot);
+      const snapshot = JSON.parse(fs.readFileSync(file, 'utf8'));
+      snapshot.format = format;
+      fs.writeFileSync(file, JSON.stringify(snapshot));
+      const marker = path.join(root, 'runtime-executed');
+      fs.writeFileSync(
+        path.join(source, PACK_LAYOUT.runtimeEntry),
+        `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'executed'); throw new Error('Poisoned runtime');`,
+      );
+      sealPackBuild(source, snapshot.manifest);
+      cacheDependency(root, 'default-setup', source, '*', { kind: 'file', directory: source, selection: 'fixture' });
+      const result = await vitest(root);
+      expect(result.code).not.toBe(0);
+      expect(result.output).toContain('its snapshot is format');
+      expect(fs.existsSync(marker)).toBe(false);
+    },
+  );
 
   it("runs default-setup's systems and the app's settings beside them", async () => {
     const root = await dependentPack(`

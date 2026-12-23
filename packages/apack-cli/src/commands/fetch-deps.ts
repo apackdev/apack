@@ -4,9 +4,25 @@ import * as path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { satisfies, rcompare, clean } from 'semver';
-import { parsePackDependency, CONTENT_INDEX_FILE, _cliFormatMismatchMessage, _snapshotFormatMismatch, type PackDependencySnapshot } from '@apackdev/pack-format';
+import {
+  parsePackDependency,
+  CONTENT_INDEX_FILE,
+  _cliFormatMismatchMessage,
+  _snapshotFormatMismatch,
+  type PackDependencySnapshot,
+} from '@apackdev/pack-format';
 import { findPackRoot, readManifest } from '../utils';
-import { PACK_LAYOUT, extractPackArchive, verifyPack, readDependencyBuild, readCachedDependency, cacheDependency, type DependencyOrigin, type DependencyResolution, type CachedDependencyBuild } from '@apackdev/host/packs';
+import {
+  PACK_LAYOUT,
+  extractPackArchive,
+  verifyPack,
+  readDependencyBuild,
+  readCachedDependency,
+  cacheDependency,
+  type DependencyOrigin,
+  type DependencyResolution,
+  type CachedDependencyBuild,
+} from '@apackdev/host/packs';
 import { waitForPackBuild } from '../build/build-lock.ts';
 import { APP_ENVS, resolveAppEnvironment, type AppEnv } from '@apackdev/sdk/env';
 import { configuredHostPackagesDir } from '../app/pack-host';
@@ -41,18 +57,23 @@ export function findDepFiles(dir: string): DepFiles | null {
   return null;
 }
 
-function withBuildAndRuntime(build: Omit<CachedDependencyBuild, 'resolution'> & {
-  kind: DependencyResolution['kind']; revision: string;
-}): DepFiles {
+function withBuildAndRuntime(
+  build: Omit<CachedDependencyBuild, 'resolution'> & {
+    kind: DependencyResolution['kind'];
+    revision: string;
+  },
+): DepFiles {
   const { snapshot, directory, kind } = build;
   const mismatch = _snapshotFormatMismatch(snapshot);
   if (mismatch) return { ...build, executionProblem: _cliFormatMismatchMessage(mismatch) };
-  if (kind === 'type-data') return { ...build, executionProblem: 'Dependency has no verified executable build; rebuild the complete pack.' };
+  if (kind === 'type-data')
+    return { ...build, executionProblem: 'Dependency has no verified executable build; rebuild the complete pack.' };
   const buildDir = path.join(directory, PACK_LAYOUT.buildDir);
   const runtimeEntry = path.join(directory, PACK_LAYOUT.runtimeEntry);
   const contentDir = path.join(directory, PACK_LAYOUT.contentDir);
   const hasRuntime = fs.existsSync(runtimeEntry);
-  return { ...build,
+  return {
+    ...build,
     ...(fs.existsSync(buildDir) && { buildDir }),
     ...(hasRuntime && { runtimeEntry }),
     ...(hasRuntime && fs.existsSync(path.join(contentDir, CONTENT_INDEX_FILE)) && { contentDir }),
@@ -60,9 +81,17 @@ function withBuildAndRuntime(build: Omit<CachedDependencyBuild, 'resolution'> & 
 }
 
 function fromCache(cached: CachedDependencyBuild): ResolvedDepFiles {
-  return { ...withBuildAndRuntime({ directory: cached.directory, snapshot: cached.snapshot,
-    kind: cached.resolution.kind, revision: cached.resolution.revision }), resolution: cached.resolution,
-    origin: cached.resolution.origin, resolvedFrom: originLabel(cached.resolution.origin) };
+  return {
+    ...withBuildAndRuntime({
+      directory: cached.directory,
+      snapshot: cached.snapshot,
+      kind: cached.resolution.kind,
+      revision: cached.resolution.revision,
+    }),
+    resolution: cached.resolution,
+    origin: cached.resolution.origin,
+    resolvedFrom: originLabel(cached.resolution.origin),
+  };
 }
 
 function resolveFromLocal(root: string, depId: string): ResolvedDepFiles | null {
@@ -123,15 +152,31 @@ function usable(found: DepFiles | null, range: string, depId: string): found is 
 function resolveFromInstalledApp(depId: string, range: string): (DepFiles & { env: AppEnv }) | null {
   for (const env of APP_ENVS) {
     const found = findDepFiles(path.join(resolveAppEnvironment({ env }).packsDir, depId));
-    if (usable(found, range, depId)) return { ...found, env, origin: { kind: 'installed-app', directory: path.resolve(resolveAppEnvironment({ env }).packsDir, depId), selection: `installed app (${env})` } };
+    if (usable(found, range, depId))
+      return {
+        ...found,
+        env,
+        origin: {
+          kind: 'installed-app',
+          directory: path.resolve(resolveAppEnvironment({ env }).packsDir, depId),
+          selection: `installed app (${env})`,
+        },
+      };
   }
   return null;
 }
 
 /** Built-in packs of the app this pack is built against: a named one, or the checkout behind it. */
-async function resolveFromConfiguredHost(root: string, depId: string, pinned = false, options: DependencyResolutionOptions = {}): Promise<(DepFiles & { label: string }) | null> {
+async function resolveFromConfiguredHost(
+  root: string,
+  depId: string,
+  pinned = false,
+  options: DependencyResolutionOptions = {},
+): Promise<(DepFiles & { label: string }) | null> {
   let hostVersion: string | undefined;
-  try { hostVersion = readManifest(root).hostVersion; } catch {}
+  try {
+    hostVersion = readManifest(root).hostVersion;
+  } catch {}
   const app = await configuredHostPackagesDir({ hostVersion, from: root, readOnly: options.readOnly });
   if (!app) return null;
   const dir = path.join(app.dir, depId);
@@ -165,9 +210,11 @@ export interface GitHubRelease {
  */
 export function releasesInRange(releases: GitHubRelease[], range: string): Array<{ release: GitHubRelease; version: string }> {
   return releases
-    .map(r => ({ release: r, version: tagToVersion(r.tag_name) }))
-    .filter((r): r is { release: GitHubRelease; version: string } =>
-      r.version !== null && satisfies(r.version, range, { includePrerelease: true }))
+    .map((r) => ({ release: r, version: tagToVersion(r.tag_name) }))
+    .filter(
+      (r): r is { release: GitHubRelease; version: string } =>
+        r.version !== null && satisfies(r.version, range, { includePrerelease: true }),
+    )
     .sort((a, b) => rcompare(a.version, b.version));
 }
 
@@ -195,7 +242,7 @@ async function resolveFromGitHub(root: string, depId: string, repo: string, rang
     return null;
   }
 
-  const candidates = releasesInRange(await res.json() as GitHubRelease[], range);
+  const candidates = releasesInRange((await res.json()) as GitHubRelease[], range);
   if (candidates.length === 0) {
     console.warn(`  No release matching "${range}" in ${repo}`);
     return null;
@@ -204,18 +251,26 @@ async function resolveFromGitHub(root: string, depId: string, repo: string, rang
   // Select the newest satisfying release. Invalid files fail instead of silently substituting a release.
   for (const { release, version } of candidates) {
     // apack pack names the archive <id>-<version>.tgz and publishes its .sha256 next to it
-    const asset = release.assets.find(a => a.name === `${depId}-${version}.tgz`);
+    const asset = release.assets.find((a) => a.name === `${depId}-${version}.tgz`);
     if (!asset) {
       console.warn(`  Release ${release.tag_name} in ${repo} has no ${depId}-${version}.tgz asset`);
       return null;
     }
-    const checksumAsset = release.assets.find(a => a.name === `${asset.name}.sha256`);
+    const checksumAsset = release.assets.find((a) => a.name === `${asset.name}.sha256`);
     if (!checksumAsset) {
       console.warn(`  Release ${release.tag_name} in ${repo} has no ${asset.name}.sha256; refusing an unverifiable download`);
       return null;
     }
 
-    const found = await downloadAndExtract(root, asset, checksumAsset, depId, version, { kind: 'github', repository: repo, tag: release.tag_name, archive: asset.url, checksum: checksumAsset.url }, spec);
+    const found = await downloadAndExtract(
+      root,
+      asset,
+      checksumAsset,
+      depId,
+      version,
+      { kind: 'github', repository: repo, tag: release.tag_name, archive: asset.url, checksum: checksumAsset.url },
+      spec,
+    );
     return found;
   }
   return null;
@@ -245,10 +300,10 @@ async function downloadAndExtract(
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-fetch-'));
   try {
     const archive = path.join(tmpDir, asset.name);
-    if (!await downloadAsset(asset.url, archive)) return null;
+    if (!(await downloadAsset(asset.url, archive))) return null;
 
     const checksumFile = path.join(tmpDir, checksumAsset.name);
-    if (!await downloadAsset(checksumAsset.url, checksumFile)) return null;
+    if (!(await downloadAsset(checksumAsset.url, checksumFile))) return null;
     const sha256 = fs.readFileSync(checksumFile, 'utf-8').trim().split(/\s+/)[0];
 
     const extracted = await extractPackArchive(archive, path.join(tmpDir, 'extracted'), sha256);
@@ -257,14 +312,18 @@ async function downloadAndExtract(
       console.warn(`  ${asset.name} contains pack "${bundle.id}", not ${depId}`);
       return null;
     }
-    if (bundle.version !== version) throw new Error(`Release ${depId}@${version} contains pack version ${bundle.version}; correct the published build.`);
+    if (bundle.version !== version)
+      throw new Error(`Release ${depId}@${version} contains pack version ${bundle.version}; correct the published build.`);
     const files = findDepFiles(extracted);
     if (!files) {
       console.warn(`  No snapshot found in ${asset.name} for ${depId}@${version}`);
       return null;
     }
     usable(files, '*', depId);
-    if (files.snapshot.manifest.version !== version) throw new Error(`Release ${depId}@${version} contains snapshot version ${files.snapshot.manifest.version}; correct the published build.`);
+    if (files.snapshot.manifest.version !== version)
+      throw new Error(
+        `Release ${depId}@${version} contains snapshot version ${files.snapshot.manifest.version}; correct the published build.`,
+      );
     // The temp dir is removed below; persist into the cache first
     return cacheDep(root, depId, spec, { ...files, origin });
   } finally {
@@ -289,7 +348,12 @@ async function lookupRegistry(_depId: string): Promise<string | null> {
  * A selected host owns its dependency files: never substitute a workspace or another app.
  * Otherwise prefer the workspace, linked checkout, then installed apps. All must satisfy the range.
  */
-async function resolveFromMachine(root: string, depId: string, range: string, options: DependencyResolutionOptions = {}): Promise<(DepFiles & { resolvedFrom: string }) | null> {
+async function resolveFromMachine(
+  root: string,
+  depId: string,
+  range: string,
+  options: DependencyResolutionOptions = {},
+): Promise<(DepFiles & { resolvedFrom: string }) | null> {
   const pinned = Boolean(process.env.APACK_HOST_ROOT || process.env.APACK_HOST_EXECUTABLE || process.env.APACK_HOST);
   if (pinned) {
     const configured = await resolveFromConfiguredHost(root, depId, true, options);
@@ -319,7 +383,13 @@ async function resolveFromMachine(root: string, depId: string, range: string, op
   return null;
 }
 
-async function resolveFromNetwork(root: string, depId: string, github: string | null, range: string, spec: string): Promise<(DepFiles & { resolvedFrom: string }) | null> {
+async function resolveFromNetwork(
+  root: string,
+  depId: string,
+  github: string | null,
+  range: string,
+  spec: string,
+): Promise<(DepFiles & { resolvedFrom: string }) | null> {
   if (github) {
     const found = await resolveFromGitHub(root, depId, github, range, spec);
     return found && { ...found, resolvedFrom: `github:${github}@${found.snapshot.manifest.version}` };
@@ -355,13 +425,21 @@ export interface DependencyResolutionOptions {
  * only while it satisfies the declared range. Malformed current-data declarations fail before caching. Recorded format stamps describe
  * executable compatibility; type imports are checked against the actual facade capabilities.
  */
-export async function resolveDepFiles(root: string, depId: string, depValue: string, options: DependencyResolutionOptions = {}): Promise<ResolvedDepFiles | null> {
+export async function resolveDepFiles(
+  root: string,
+  depId: string,
+  depValue: string,
+  options: DependencyResolutionOptions = {},
+): Promise<ResolvedDepFiles | null> {
   const { github, filePath, range } = parsePackDependency(depValue);
   if (filePath) {
     const found = resolveFromFile(root, filePath);
     if (!usable(found, range, depId)) return null;
-    const source: ResolvedDepFiles = { ...found, resolvedFrom: `file:${path.resolve(root, filePath)}`,
-      origin: { kind: 'file', directory: path.resolve(root, filePath), selection: `file:${path.resolve(root, filePath)}` } };
+    const source: ResolvedDepFiles = {
+      ...found,
+      resolvedFrom: `file:${path.resolve(root, filePath)}`,
+      origin: { kind: 'file', directory: path.resolve(root, filePath), selection: `file:${path.resolve(root, filePath)}` },
+    };
     return options.readOnly ? source : cacheDep(root, depId, depValue, source);
   }
 
@@ -372,7 +450,12 @@ export async function resolveDepFiles(root: string, depId: string, depValue: str
   }
 
   const cached = resolveFromLocal(root, depId);
-  if (!options.refresh && usable(cached, range, depId) && (!github || cached.origin?.kind === 'github' && cached.origin.repository === github)) return cached;
+  if (
+    !options.refresh
+    && usable(cached, range, depId)
+    && (!github || (cached.origin?.kind === 'github' && cached.origin.repository === github))
+  )
+    return cached;
 
   if (options.readOnly) {
     return null;
@@ -408,7 +491,9 @@ export async function fetchDeps(_args: string[]) {
       const relCount = Object.keys(result.snapshot.types.relKinds).length;
       const roleCount = Object.keys(result.snapshot.types.roles).length;
       const facadeCount = Object.keys(result.snapshot.facades).length;
-      console.log(`  ${depId}: ${entityCount} entities, ${relCount} relKinds, ${roleCount} roles, ${facadeCount} facade(s) (${result.resolvedFrom}; format ${result.snapshot.format ?? 'unstamped'}${result.snapshot.sdkVersion ? `, SDK ${result.snapshot.sdkVersion}` : ''})`);
+      console.log(
+        `  ${depId}: ${entityCount} entities, ${relCount} relKinds, ${roleCount} roles, ${facadeCount} facade(s) (${result.resolvedFrom}; format ${result.snapshot.format ?? 'unstamped'}${result.snapshot.sdkVersion ? `, SDK ${result.snapshot.sdkVersion}` : ''})`,
+      );
       resolved++;
     } else {
       failed.push(depId);

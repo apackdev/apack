@@ -33,7 +33,9 @@ function viewing() {
     ask: (_to, name, args, _progress, done) => {
       const entry: RecordedAsk = { name, args: (args ?? {}) as Record<string, unknown>, stopped: false, done };
       asks.push(entry);
-      return () => { entry.stopped = true; };
+      return () => {
+        entry.stopped = true;
+      };
     },
     follow: (_feature, _view, _args, _updated, failed) => {
       failed({ kind: 'unavailable', message: 'not used' });
@@ -93,7 +95,7 @@ it('shows the flow last selected, not the answer that arrived last', async () =>
   }
 });
 
-it('clears the previous flow\'s events when a new one is selected', async () => {
+it("clears the previous flow's events when a new one is selected", async () => {
   const ctx = viewing();
   try {
     ctx.send({ type: 'RUNS.SELECT_FLOW', flowId: 'f1' });

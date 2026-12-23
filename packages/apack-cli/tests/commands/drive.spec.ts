@@ -7,8 +7,12 @@ import { answerLine, askTarget, drive, driveTarget, driveScripts, DRIVE_USAGE, s
 
 let root: string;
 
-beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-drive-')); });
-afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-drive-'));
+});
+afterEach(() => {
+  fs.rmSync(root, { recursive: true, force: true });
+});
 
 const write = (name: string) => {
   fs.mkdirSync(path.join(root, 'drive'), { recursive: true });
@@ -51,7 +55,6 @@ describe('the driving scripts a pack has', () => {
   });
 });
 
-
 /**
  * The help text and the behaviour, held together.
  *
@@ -68,7 +71,9 @@ describe('the help text', () => {
       expect(help).toContain('Usage: apack pack drive');
       expect(help).toContain('--host <path|beta>');
       expect(help).not.toContain('npm run');
-    } finally { output.mockRestore(); }
+    } finally {
+      output.mockRestore();
+    }
   });
 
   /**
@@ -110,7 +115,10 @@ describe('a config that has stopped delegating', () => {
   };
 
   it('is named, so a pack that has one can be told it has drifted', () => {
-    writeConfig('playwright.config.ts', "import { defineConfig } from '@playwright/test';\nexport default defineConfig({ testDir: '.' });\n");
+    writeConfig(
+      'playwright.config.ts',
+      "import { defineConfig } from '@playwright/test';\nexport default defineConfig({ testDir: '.' });\n",
+    );
 
     expect(scaffold(root).keptStale).toEqual([path.join('drive', 'playwright.config.ts')]);
   });
@@ -123,13 +131,19 @@ describe('a config that has stopped delegating', () => {
    * Mutation check: drop `codeOf` from `configCallsHelper` and this is the case that fails.
    */
   it('is still named when it only mentions the helper in a comment', () => {
-    writeConfig('playwright.config.ts', "// every setting is defineDriveConfig()'s\nimport { defineConfig } from '@playwright/test';\nexport default defineConfig({ testDir: '.' });\n");
+    writeConfig(
+      'playwright.config.ts',
+      "// every setting is defineDriveConfig()'s\nimport { defineConfig } from '@playwright/test';\nexport default defineConfig({ testDir: '.' });\n",
+    );
 
     expect(scaffold(root).keptStale).toEqual([path.join('drive', 'playwright.config.ts')]);
   });
 
   it('is silent about one that delegates', () => {
-    writeConfig('playwright.config.ts', "import { defineDriveConfig } from '@apackdev/testing/playwright';\nexport default defineDriveConfig();\n");
+    writeConfig(
+      'playwright.config.ts',
+      "import { defineDriveConfig } from '@apackdev/testing/playwright';\nexport default defineDriveConfig();\n",
+    );
 
     expect(scaffold(root).keptStale).toEqual([]);
   });
@@ -195,14 +209,13 @@ describe('takeOneShotFlags', () => {
     expect(() => takeOneShotFlags(['--eval'])).toThrow(/`return` is required/);
   });
 
-    /**
+  /**
    * `--spawn` is the opt-in that turns a miss from a refusal into a launch, so it is taken here with the
    * question rather than left among the arguments the runner is handed.
    */
   it('takes --spawn, in either order, and defaults to not asked for', () => {
     expect(takeOneShotFlags(['--state', '--spawn'])).toEqual({ ask: 'state', spawn: true, rest: [] });
-    expect(takeOneShotFlags(['--spawn', '--eval', 'return 1']))
-      .toEqual({ ask: 'eval', argument: 'return 1', spawn: true, rest: [] });
+    expect(takeOneShotFlags(['--spawn', '--eval', 'return 1'])).toEqual({ ask: 'eval', argument: 'return 1', spawn: true, rest: [] });
     // The default is the whole point: a question that acquires a process without being told to is what
     // the flag exists to prevent
     expect(takeOneShotFlags(['--state']).spawn).toBe(false);
@@ -243,16 +256,21 @@ describe("a question's one line", () => {
 
   it('keeps all four keys whatever the verb answered', () => {
     for (const value of [undefined, null, 0, '', false, { a: 1 }, [1, 2]]) {
-      expect(Object.keys(parse(value)).sort(), JSON.stringify(value) ?? 'undefined')
-        .toEqual(['startedBy', 'state', 'supervisorPid', 'value']);
+      expect(Object.keys(parse(value)).sort(), JSON.stringify(value) ?? 'undefined').toEqual([
+        'startedBy',
+        'state',
+        'supervisorPid',
+        'value',
+      ]);
     }
   });
 
   /** The firing case: a verb answering nothing says so with `null` rather than by the key going missing. */
   it('answers null for a verb that returned nothing', () => {
     expect(parse(undefined).value).toBeNull();
-    expect(answerLine({ value: undefined, state: 'spawned', startedBy: 'drive', supervisorPid: 7 }))
-      .toBe('{"value":null,"state":"spawned","startedBy":"drive","supervisorPid":7}');
+    expect(answerLine({ value: undefined, state: 'spawned', startedBy: 'drive', supervisorPid: 7 })).toBe(
+      '{"value":null,"state":"spawned","startedBy":"drive","supervisorPid":7}',
+    );
   });
 
   /** A falsy answer is the answer, not an absent one. */
@@ -263,13 +281,12 @@ describe("a question's one line", () => {
   });
 });
 
-
 describe('explicit live launch', () => {
-  it.each(['--rm', '--with-secrets'])('requires a spawn for %s', async flag => {
+  it.each(['--rm', '--with-secrets'])('requires a spawn for %s', async (flag) => {
     await expect(drive(['--state', '--profile', 'work', flag])).rejects.toThrow(/require --spawn/);
   });
 
-  it.each(['--session', '--evalute', 'drive/extra.ts'])('refuses unused live arguments: %s', async arg => {
+  it.each(['--session', '--evalute', 'drive/extra.ts'])('refuses unused live arguments: %s', async (arg) => {
     await expect(drive(['--state', arg])).rejects.toThrow(/Unexpected live-question arguments/);
   });
 
@@ -278,11 +295,9 @@ describe('explicit live launch', () => {
   });
 
   it('keeps repository automation pinned to its checkout', async () => {
-    await expect(drive(['--state', '--spawn', '--host', process.cwd()]))
-      .rejects.toThrow(/own checkout/);
+    await expect(drive(['--state', '--spawn', '--host', process.cwd()])).rejects.toThrow(/own checkout/);
   });
 });
-
 
 describe('live profile handoff', () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -300,7 +315,6 @@ describe('live profile handoff', () => {
   });
 });
 
-
 it('keeps repository driving on its own root when SDK links point to another checkout', () => {
   const own = path.join(root, 'own');
   const other = path.join(root, 'other');
@@ -310,7 +324,10 @@ it('keeps repository driving on its own root when SDK links point to another che
   }
   const sdk = path.join(other, 'packages', 'sdk');
   fs.mkdirSync(sdk);
-  fs.writeFileSync(path.join(sdk, 'package.json'), JSON.stringify({ name: '@apackdev/sdk', exports: { './package.json': './package.json' } }));
+  fs.writeFileSync(
+    path.join(sdk, 'package.json'),
+    JSON.stringify({ name: '@apackdev/sdk', exports: { './package.json': './package.json' } }),
+  );
   fs.mkdirSync(path.join(own, 'node_modules', '@apackdev'), { recursive: true });
   fs.symlinkSync(sdk, path.join(own, 'node_modules', '@apackdev', 'sdk'), 'dir');
   expect(driveTarget(own, 'app').root).toBe(own);

@@ -39,7 +39,10 @@ const explorer = (event: { type: string; [field: string]: unknown }) => h.sys.se
 const type = (path: string, content: string) => h.send({ type: 'UPDATE_TAB_CONTENT', path, content });
 const click = (path: string, more: object = {}) => explorer({ type: 'explorer.OPEN_FILE', path, ...more });
 const readOf = (path: string) => {
-  const asked = h.asksOf('explorer.READ_FILE').filter(({ event }) => event.path === path).at(-1);
+  const asked = h
+    .asksOf('explorer.READ_FILE')
+    .filter(({ event }) => event.path === path)
+    .at(-1);
   if (!asked) throw new Error(`${path} was not read`);
   return asked;
 };
@@ -206,7 +209,12 @@ describe('a file that changed on disk', () => {
     changedOnDisk('/work/a.ts');
     await landed('/work/a.ts', 'two\n');
 
-    expect(tab('/work/a.ts')).toMatchObject({ content: 'typed, not saved\n', modified: true, pendingSaveConflict: true, externallyModified: true });
+    expect(tab('/work/a.ts')).toMatchObject({
+      content: 'typed, not saved\n',
+      modified: true,
+      pendingSaveConflict: true,
+      externallyModified: true,
+    });
   });
 
   it('has not changed under what was typed when the change is what this window saved', async () => {
@@ -270,7 +278,7 @@ describe('closing an edited tab', () => {
     type(path, 'typed, not saved\n');
   };
 
-  it('asks first, by its own close and by the active tab\'s', async () => {
+  it("asks first, by its own close and by the active tab's", async () => {
     await edited('/work/a.ts');
 
     for (const close of [{ type: 'CLOSE_TAB', path: '/work/a.ts' }, { type: 'CLOSE_ACTIVE_TAB' }] as const) {
@@ -323,7 +331,11 @@ describe('closing an edited tab', () => {
     await h.latestAsk('explorer.WRITE_FILE').refuse('Permission denied', { kind: 'file', code: 'PERMISSION_DENIED', path: '/work/a.ts' });
 
     expect(tab('/work/a.ts').content).toBe('typed, not saved\n');
-    expect(data().pendingEditedClose).toMatchObject({ edited: ['/work/a.ts'], saving: [], failure: expect.stringContaining('Permission denied') });
+    expect(data().pendingEditedClose).toMatchObject({
+      edited: ['/work/a.ts'],
+      saving: [],
+      failure: expect.stringContaining('Permission denied'),
+    });
   });
 
   it('asks about an edited action, and closes it once it is saved', async () => {
@@ -381,7 +393,9 @@ describe('an open file whose place on disk changed', () => {
     type('/work/a.ts', 'typed, not saved\n');
 
     explorer({ type: 'explorer.MOVE_ITEMS', sourcePaths: ['/work/a.ts'], targetDir: '/work/into' });
-    await h.latestAsk('explorer.MOVE_FILES').answer({ sourcePaths: ['/work/a.ts'], targetDir: '/work/into', movedPaths: ['/work/into/a.ts'] });
+    await h
+      .latestAsk('explorer.MOVE_FILES')
+      .answer({ sourcePaths: ['/work/a.ts'], targetDir: '/work/into', movedPaths: ['/work/into/a.ts'] });
 
     expect(paths()).toEqual(['/work/into/a.ts']);
     expect(tab('/work/into/a.ts').content).toBe('typed, not saved\n');
@@ -398,7 +412,9 @@ describe('an open file whose place on disk changed', () => {
     expect(paths(), 'and a folder whose name only begins the same is another folder').toEqual(['/work/new/deep/a.ts', '/work/older/b.ts']);
 
     explorer({ type: 'explorer.MOVE_ITEMS', sourcePaths: ['/work/new'], targetDir: '/work/into' });
-    await h.latestAsk('explorer.MOVE_FILES').answer({ sourcePaths: ['/work/new'], targetDir: '/work/into', movedPaths: ['/work/into/new'] });
+    await h
+      .latestAsk('explorer.MOVE_FILES')
+      .answer({ sourcePaths: ['/work/new'], targetDir: '/work/into', movedPaths: ['/work/into/new'] });
     expect(paths()).toEqual(['/work/into/new/deep/a.ts', '/work/older/b.ts']);
   });
 
@@ -410,7 +426,10 @@ describe('an open file whose place on disk changed', () => {
     await h.latestAsk('explorer.RENAME_FILE').answer({ oldPath: '/work/a.ts', newPath: '/work/b.ts' });
 
     expect(h.tellsOf('explorer.CLOSE_FILE').map(({ event }) => event.path)).toEqual(['/work/a.ts']);
-    expect(h.asksOf('explorer.READ_FILE').map(({ event }) => event.path), 'reading a file is what has it watched').toEqual(['/work/b.ts']);
+    expect(
+      h.asksOf('explorer.READ_FILE').map(({ event }) => event.path),
+      'reading a file is what has it watched',
+    ).toEqual(['/work/b.ts']);
   });
 
   it('is closed with the folder it was in when that is deleted', async () => {
@@ -426,7 +445,12 @@ describe('an open file whose place on disk changed', () => {
 });
 
 describe('a file git names, with a folder inside its checkout open', () => {
-  const diff = (modifiedContent: string) => ({ path: 'packages/app/a.ts', staged: false, originalContent: 'in the index\n', modifiedContent });
+  const diff = (modifiedContent: string) => ({
+    path: 'packages/app/a.ts',
+    staged: false,
+    originalContent: 'in the index\n',
+    modifiedContent,
+  });
   const DIFF = 'diff:packages/app/a.ts:unstaged';
 
   it('is saved from its diff as git names it, over the folder the diff was opened in', async () => {
@@ -474,7 +498,7 @@ describe('a file git names, with a folder inside its checkout open', () => {
     expect(h.asksOf('explorer.READ_FILE')).toEqual([]);
   });
 
-  it('leaves what was typed into a diff of another folder\'s file as it is', () => {
+  it("leaves what was typed into a diff of another folder's file as it is", () => {
     h.send({ type: 'OPEN_DIFF_TAB', diff: diff('one\n') });
     type(DIFF, 'typed, not saved\n');
     explorer({ type: 'explorer.SET_BASE_DIRECTORY', path: '/elsewhere' });

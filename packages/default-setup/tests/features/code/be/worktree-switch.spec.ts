@@ -18,7 +18,8 @@ afterEach(async () => {
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 const asWindow = { client: 'c-main' };
-const git = (cwd: string, ...args: string[]) => execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd });
+const git = (cwd: string, ...args: string[]) =>
+  execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd });
 
 /** A repository with a second worktree beside it, and the code system over the repository */
 async function withWorktree() {
@@ -74,5 +75,8 @@ it('keeps the repository picker on the folder the user opened when it switches t
   const listed = app.ask('code', { type: 'commit.LIST_REPOSITORIES' }, asWindow);
   const data = (await answered(listed)) as { repositories: { path: string }[]; current: string };
   expect(data.current).toBe(other);
-  expect(data.repositories.map(repository => repository.path), 'what is listed is under the folder opened, not the worktree').toContain(main);
+  expect(
+    data.repositories.map((repository) => repository.path),
+    'what is listed is under the folder opened, not the worktree',
+  ).toContain(main);
 });

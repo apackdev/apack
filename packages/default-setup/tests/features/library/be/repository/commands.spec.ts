@@ -8,7 +8,8 @@ import { repository } from '#generated/repository.ts';
 
 beforeEach(() => resetTestData());
 
-const folder = (name: string, parentId?: EARS.EntityId) => repository.libraryCommands.createCollection(name, undefined, parentId).id as EARS.EntityId;
+const folder = (name: string, parentId?: EARS.EntityId) =>
+  repository.libraryCommands.createCollection(name, undefined, parentId).id as EARS.EntityId;
 
 function tree() {
   const top = folder('top');

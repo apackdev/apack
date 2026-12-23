@@ -11,7 +11,7 @@
         :description="entry.param.description"
         :expanded="expandedParams.has(entry.key)"
         @update:key="updateParameterKey(entry.key, $event)"
-        @update:type="updateParameter(entry.key, { ...entry.param, type: $event as any })"
+        @update:type="updateParameter(entry.key, { ...entry.param, type: $event })"
         @update:required="updateParameter(entry.key, { ...entry.param, required: $event })"
         @update:description="updateParameter(entry.key, { ...entry.param, description: $event })"
         @update:expanded="toggleExpanded(entry.key)"
@@ -28,7 +28,6 @@
       <Plus class="w-4 h-4" />
       Add Parameter
     </button>
-
   </div>
 </template>
 
@@ -69,7 +68,7 @@ const parameterEntries = computed(() => {
     return {
       key,
       param,
-      stableId: parameterIdMap.value.get(key)!
+      stableId: parameterIdMap.value.get(key)!,
     };
   });
 });
@@ -81,32 +80,32 @@ function updateParameter(key: string, param: ActionParameter) {
 
 function updateParameterKey(oldKey: string, newKey: string) {
   if (!newKey.trim() || oldKey === newKey) return;
-  
+
   // Create new parameters object with updated key
   const updated = { ...props.parameters };
   const param = updated[oldKey];
-  
+
   // Remove old key and add with new key
   delete updated[oldKey];
   updated[newKey] = param;
-  
+
   // Transfer the stable ID to the new key
   const stableId = parameterIdMap.value.get(oldKey);
   if (stableId) {
     parameterIdMap.value.delete(oldKey);
     parameterIdMap.value.set(newKey, stableId);
   }
-  
+
   emit('update', updated);
 }
 
 function removeParameter(key: string) {
   const updated = { ...props.parameters };
   delete updated[key];
-  
+
   // Clean up the stable ID
   parameterIdMap.value.delete(key);
-  
+
   emit('update', updated);
 }
 
@@ -125,8 +124,8 @@ function addParameter() {
     [newKey]: {
       type: 'any' as const,
       required: false,
-      description: ''
-    }
+      description: '',
+    },
   };
 
   emit('update', updated);

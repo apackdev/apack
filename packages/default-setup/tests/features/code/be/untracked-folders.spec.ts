@@ -47,7 +47,9 @@ it('tells the window the folder as one row, and what is in it when the row is op
 
   const opened = app!.ask('code', { type: 'commit.LIST_UNTRACKED', path: 'third-party/' }, asWindow);
   expect(await answered(opened)).toEqual({
-    path: 'third-party/', files: ['third-party/lib/one.js', 'third-party/two.js'], truncated: false,
+    path: 'third-party/',
+    files: ['third-party/lib/one.js', 'third-party/two.js'],
+    truncated: false,
   });
 });
 
@@ -58,6 +60,8 @@ it('shows a file of the folder as a new file: nothing on the left, the file on t
   const call = app!.ask('code', { type: 'commit.GET_GIT_DIFF', path: 'third-party/lib/one.js', staged: false }, asWindow);
 
   expect(await answered(call)).toMatchObject({
-    path: 'third-party/lib/one.js', originalContent: '', modifiedContent: 'one\n',
+    path: 'third-party/lib/one.js',
+    originalContent: '',
+    modifiedContent: 'one\n',
   });
 });

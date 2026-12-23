@@ -1,12 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answered, forNet, state, type StepLog } from '@apackdev/state';
 import { untypedAsk, type Message } from '@apackdev/sdk/events';
-import {
-  isState,
-  packSystem,
-  type HostLifecycleEvents,
-  type SystemMatchesContract,
-} from '@apackdev/sdk/framework';
+import { isState, packSystem, type HostLifecycleEvents, type SystemMatchesContract } from '@apackdev/sdk/framework';
 import { resolveName } from '@apackdev/sdk/ids';
 import { startTestRuntime, takeSystemErrors, testRootEvents } from '@apackdev/sdk/testing';
 import { createNativePackTestRegistry } from '@apackdev/host/testing';
@@ -62,9 +57,7 @@ type CounterShape = {
   };
 };
 
-type CounterEvents =
-  | CounterContract['incoming']
-  | Extract<HostLifecycleEvents, { type: 'SEND_STATE' | 'CLIENT_CONNECTED' }>;
+type CounterEvents = CounterContract['incoming'] | Extract<HostLifecycleEvents, { type: 'SEND_STATE' | 'CLIENT_CONNECTED' }>;
 
 let releaseWait: ((count: number) => void) | undefined;
 let releaseStream: ((count: number) => void) | undefined;
@@ -76,7 +69,9 @@ function buildCounterState() {
     data: { count: 41 },
     initial: 'closed',
     run: ({ onExit }) => {
-      onExit(() => { exitCount++; });
+      onExit(() => {
+        exitCount++;
+      });
     },
     on: {
       SEND_STATE: (_ev, { data, broadcast }) => {
@@ -98,13 +93,24 @@ function buildCounterState() {
         return { id: args.id };
       },
       WAIT: async () => {
-        const count = await new Promise<number>((resolve) => { releaseWait = resolve; });
-        return answered({ count }, { data: (d) => { d.count = count; } });
+        const count = await new Promise<number>((resolve) => {
+          releaseWait = resolve;
+        });
+        return answered(
+          { count },
+          {
+            data: (d) => {
+              d.count = count;
+            },
+          },
+        );
       },
       STREAM: async (_args, { progress, signal }) => {
         progress(1);
         progress(2);
-        const count = await new Promise<number>((resolve) => { releaseStream = resolve; });
+        const count = await new Promise<number>((resolve) => {
+          releaseStream = resolve;
+        });
         streamAborted = signal.aborted;
         if (!signal.aborted) progress(3);
         return { count };
@@ -135,11 +141,15 @@ startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
 let bus: BackendBus;
 const brainEvents: Array<{ type: string }> = [];
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-const send = (message: Message) => { bus.send({ type: 'INCOMING', message }); };
+const send = (message: Message) => {
+  bus.send({ type: 'INCOMING', message });
+};
 
 const brainState = state<{}, { type: 'RESTART_BRAIN' }>()({
   on: {
-    RESTART_BRAIN: (event) => { brainEvents.push(event); },
+    RESTART_BRAIN: (event) => {
+      brainEvents.push(event);
+    },
   },
 });
 
@@ -219,10 +229,12 @@ describe('native @apackdev/state backend bus', () => {
       stop();
     }
 
-    expect(outgoing).toContainEqual(expect.objectContaining({
-      to: COUNTER,
-      event: { type: 'COUNTED', count: 42 },
-    }));
+    expect(outgoing).toContainEqual(
+      expect.objectContaining({
+        to: COUNTER,
+        event: { type: 'COUNTED', count: 42 },
+      }),
+    );
   });
 
   it('reports and drops undeclared surface broadcasts', async () => {
@@ -275,10 +287,14 @@ describe('native @apackdev/state backend bus', () => {
   it('streams progress updates and cancels in-flight asks on abort', async () => {
     const heard: unknown[] = [];
     const controller = new AbortController();
-    const pending = untypedAsk(COUNTER, { type: 'STREAM' }, {
-      signal: controller.signal,
-      heard: (u) => heard.push(u),
-    });
+    const pending = untypedAsk(
+      COUNTER,
+      { type: 'STREAM' },
+      {
+        signal: controller.signal,
+        heard: (u) => heard.push(u),
+      },
+    );
     await flush();
     expect(heard).toEqual([1, 2]);
 
@@ -301,12 +317,14 @@ describe('native @apackdev/state backend bus', () => {
       stop();
     }
 
-    expect(outgoing).toContainEqual(expect.objectContaining({
-      to: COUNTER,
-      client: 'win-1',
-      answering: 'call-win-1',
-      event: { type: 'ASK_ANSWERED', asked: 'READ', answer: { count: 41 } },
-    }));
+    expect(outgoing).toContainEqual(
+      expect.objectContaining({
+        to: COUNTER,
+        client: 'win-1',
+        answering: 'call-win-1',
+        event: { type: 'ASK_ANSWERED', asked: 'READ', answer: { count: 41 } },
+      }),
+    );
   });
 
   it('routes role peer tells to the designated system on the bus', async () => {
@@ -327,7 +345,14 @@ describe('native @apackdev/state backend bus', () => {
     expect(bus.read(COUNTER)).toMatchObject({ at: 'closed', data: { count: 41 } });
 
     let afterStopCalled = false;
-    bus.send({ type: 'TEARDOWN_PACK', packId: PACK_ID, systemIds: [COUNTER], afterStop: () => { afterStopCalled = true; } });
+    bus.send({
+      type: 'TEARDOWN_PACK',
+      packId: PACK_ID,
+      systemIds: [COUNTER],
+      afterStop: () => {
+        afterStopCalled = true;
+      },
+    });
     await flush();
     expect(exitCount).toBe(2);
     expect(afterStopCalled).toBe(true);
@@ -336,7 +361,9 @@ describe('native @apackdev/state backend bus', () => {
 
   it('attributes cross-system tell and setup cascades through native StepLog without misattributing sender', async () => {
     const externalListeners = new Set<() => void>();
-    const fireExternal = () => { for (const fn of externalListeners) fn(); };
+    const fireExternal = () => {
+      for (const fn of externalListeners) fn();
+    };
 
     interface CascadeNet {
       systems: {
@@ -377,7 +404,9 @@ describe('native @apackdev/state backend bus', () => {
       setup: ({ raise }) => {
         const listener = () => raise({ type: 'EXTERNAL_FIRED' });
         externalListeners.add(listener);
-        return () => { externalListeners.delete(listener); };
+        return () => {
+          externalListeners.delete(listener);
+        };
       },
       internal: {
         EXTERNAL_FIRED: (_ev, { broadcast, tell }) => {
@@ -440,21 +469,26 @@ describe('native @apackdev/state backend bus', () => {
       cascadeBus.send({ type: 'INCOMING', message: { to: 'alpha/driver', event: { type: 'TRIGGER_TELL' } } });
       await flush();
 
-      expect(outgoing).toContainEqual(expect.objectContaining({
-        to: 'beta/worker',
-        event: { type: 'BETA_BROADCAST' },
-      }));
+      expect(outgoing).toContainEqual(
+        expect.objectContaining({
+          to: 'beta/worker',
+          event: { type: 'BETA_BROADCAST' },
+        }),
+      );
       expect(outgoing.find((m) => m.to === 'beta/worker')?.sender, 'must not misattribute to alpha/driver').toBeUndefined();
       expect(incomingToBrain[0]).toMatchObject({
         to: 'host-brain/brain',
         event: { type: 'RESTART_BRAIN' },
       });
       expect(incomingToBrain[0]?.sender, 'must not misattribute to alpha/driver').toBeUndefined();
-      expect(steps.some((step) =>
-        step.handled.some((h) => h.ref === 'beta/worker' && h.name === 'FROM_ALPHA')
-        && step.sent.some((s) => s.kind === 'broadcast' && s.to === 'beta/worker' && s.name === 'BETA_BROADCAST')
-        && step.sent.some((s) => s.kind === 'peer' && s.to === 'role:brain' && s.name === 'RESTART_BRAIN'),
-      )).toBe(true);
+      expect(
+        steps.some(
+          (step) =>
+            step.handled.some((h) => h.ref === 'beta/worker' && h.name === 'FROM_ALPHA')
+            && step.sent.some((s) => s.kind === 'broadcast' && s.to === 'beta/worker' && s.name === 'BETA_BROADCAST')
+            && step.sent.some((s) => s.kind === 'peer' && s.to === 'role:brain' && s.name === 'RESTART_BRAIN'),
+        ),
+      ).toBe(true);
 
       // Setup cascade triggered synchronously inside alpha/driver's delivery: gamma/watcher -> broadcast & role:brain
       outgoing.length = 0;
@@ -463,20 +497,25 @@ describe('native @apackdev/state backend bus', () => {
       cascadeBus.send({ type: 'INCOMING', message: { to: 'alpha/driver', event: { type: 'TRIGGER_LISTEN' } } });
       await flush();
 
-      expect(outgoing).toContainEqual(expect.objectContaining({
-        to: 'gamma/watcher',
-        event: { type: 'GAMMA_BROADCAST' },
-      }));
+      expect(outgoing).toContainEqual(
+        expect.objectContaining({
+          to: 'gamma/watcher',
+          event: { type: 'GAMMA_BROADCAST' },
+        }),
+      );
       expect(outgoing.find((m) => m.to === 'gamma/watcher')?.sender).toBeUndefined();
       expect(incomingToBrain[0]).toMatchObject({
         to: 'host-brain/brain',
         event: { type: 'RESTART_BRAIN' },
       });
-      expect(steps.some((step) =>
-        step.handled.some((h) => h.ref === 'gamma/watcher' && h.name === 'EXTERNAL_FIRED')
-        && step.sent.some((s) => s.kind === 'broadcast' && s.to === 'gamma/watcher' && s.name === 'GAMMA_BROADCAST')
-        && step.sent.some((s) => s.kind === 'peer' && s.to === 'role:brain' && s.name === 'RESTART_BRAIN'),
-      )).toBe(true);
+      expect(
+        steps.some(
+          (step) =>
+            step.handled.some((h) => h.ref === 'gamma/watcher' && h.name === 'EXTERNAL_FIRED')
+            && step.sent.some((s) => s.kind === 'broadcast' && s.to === 'gamma/watcher' && s.name === 'GAMMA_BROADCAST')
+            && step.sent.some((s) => s.kind === 'peer' && s.to === 'role:brain' && s.name === 'RESTART_BRAIN'),
+        ),
+      ).toBe(true);
 
       // Setup cascade triggered completely outside any delivery
       outgoing.length = 0;
@@ -485,18 +524,23 @@ describe('native @apackdev/state backend bus', () => {
       fireExternal();
       await flush();
 
-      expect(outgoing).toContainEqual(expect.objectContaining({
-        to: 'gamma/watcher',
-        event: { type: 'GAMMA_BROADCAST' },
-      }));
+      expect(outgoing).toContainEqual(
+        expect.objectContaining({
+          to: 'gamma/watcher',
+          event: { type: 'GAMMA_BROADCAST' },
+        }),
+      );
       expect(incomingToBrain[0]).toMatchObject({
         to: 'host-brain/brain',
         event: { type: 'RESTART_BRAIN' },
       });
-      expect(steps.some((step) =>
-        step.handled.some((h) => h.ref === 'gamma/watcher' && h.name === 'EXTERNAL_FIRED')
-        && step.sent.some((s) => s.kind === 'broadcast' && s.to === 'gamma/watcher' && s.name === 'GAMMA_BROADCAST'),
-      )).toBe(true);
+      expect(
+        steps.some(
+          (step) =>
+            step.handled.some((h) => h.ref === 'gamma/watcher' && h.name === 'EXTERNAL_FIRED')
+            && step.sent.some((s) => s.kind === 'broadcast' && s.to === 'gamma/watcher' && s.name === 'GAMMA_BROADCAST'),
+        ),
+      ).toBe(true);
     } finally {
       cascadeBus.stop();
     }
@@ -551,7 +595,9 @@ describe('native @apackdev/state backend bus', () => {
             name: 'READ',
             args: {},
             onProgress: () => {},
-            onDone: (o) => { cancelledAskOutcome = o; },
+            onDone: (o) => {
+              cancelledAskOutcome = o;
+            },
           });
           cancelSecond();
           queuedBus.ask({
@@ -559,7 +605,9 @@ describe('native @apackdev/state backend bus', () => {
             name: 'READ',
             args: {},
             onProgress: () => {},
-            onDone: (o) => { askOutcome = o; },
+            onDone: (o) => {
+              askOutcome = o;
+            },
           });
         }
       },
@@ -578,7 +626,9 @@ describe('native @apackdev/state backend bus', () => {
         name: 'READ',
         args: {},
         onProgress: () => {},
-        onDone: (o) => { missingSystemOutcome = o; },
+        onDone: (o) => {
+          missingSystemOutcome = o;
+        },
       });
       expect(missingSystemOutcome).toMatchObject({ ok: false, failure: { kind: 'unavailable' } });
 
@@ -588,7 +638,9 @@ describe('native @apackdev/state backend bus', () => {
         name: 'NO_SUCH_ASK',
         args: {},
         onProgress: () => {},
-        onDone: (o) => { undeclaredOutcome = o; },
+        onDone: (o) => {
+          undeclaredOutcome = o;
+        },
       });
       expect(undeclaredOutcome).toMatchObject({ ok: false, failure: { kind: 'unavailable' } });
 
@@ -600,7 +652,9 @@ describe('native @apackdev/state backend bus', () => {
         name: 'READ',
         args: {},
         onProgress: () => {},
-        onDone: (o) => { stoppedOutcome = o; },
+        onDone: (o) => {
+          stoppedOutcome = o;
+        },
       });
       expect(stoppedOutcome).toMatchObject({ ok: false, failure: { kind: 'unavailable' } });
     } finally {
@@ -628,10 +682,14 @@ describe('native @apackdev/state backend bus', () => {
         },
         HOLD: async (_args, { signal }) => {
           await new Promise<void>((resolve) => {
-            signal.addEventListener('abort', () => {
-              holdAborted = true;
-              resolve();
-            }, { once: true });
+            signal.addEventListener(
+              'abort',
+              () => {
+                holdAborted = true;
+                resolve();
+              },
+              { once: true },
+            );
           });
           return { ok: true as const };
         },
@@ -663,7 +721,9 @@ describe('native @apackdev/state backend bus', () => {
             name: 'PING',
             args: {},
             onProgress: () => {},
-            onDone: (o) => { queuedStoppedOutcome = o; },
+            onDone: (o) => {
+              queuedStoppedOutcome = o;
+            },
           });
           stopBus.stop();
         }
@@ -694,7 +754,9 @@ describe('native @apackdev/state backend bus', () => {
               seenProgress.push(u);
               cancelPing?.();
             },
-            onDone: () => { doneAfterCancel = true; },
+            onDone: () => {
+              doneAfterCancel = true;
+            },
           });
         }
       },
@@ -711,7 +773,9 @@ describe('native @apackdev/state backend bus', () => {
         args: {},
         client: 'c-disconnect-test',
         onProgress: () => {},
-        onDone: (o) => { disconnectedOutcome = o; },
+        onDone: (o) => {
+          disconnectedOutcome = o;
+        },
       });
       testRootEvents.emitConnectionEnded('c-disconnect-test');
       expect(holdAborted).toBe(true);
@@ -767,8 +831,9 @@ describe('native @apackdev/state backend bus', () => {
     localBus.onError(onError);
 
     try {
-      expect(() => localBus.send({ type: 'INCOMING', message: { to: COUNTER, event: { type: 'OPEN' } } }))
-        .toThrow('boom in first queued item');
+      expect(() => localBus.send({ type: 'INCOMING', message: { to: COUNTER, event: { type: 'OPEN' } } })).toThrow(
+        'boom in first queued item',
+      );
       expect(onError).toHaveBeenCalledOnce();
       await flush();
       expect(seen).toEqual(['OPEN', 'INCREMENT']);

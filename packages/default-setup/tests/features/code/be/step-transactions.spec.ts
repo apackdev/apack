@@ -29,10 +29,14 @@ function startInstrumentedSystem<S>(ref: string, def: S, given?: Record<string, 
         txDepth -= 1;
       }
     },
-    onDefect: (message) => { defects.push(message); },
+    onDefect: (message) => {
+      defects.push(message);
+    },
   });
   sys.attach({
-    tell: (to, event) => { broadcasts.push({ to, event: event as Record<string, unknown> }); },
+    tell: (to, event) => {
+      broadcasts.push({ to, event: event as Record<string, unknown> });
+    },
     ask: (_to, _name, _args, _progress, done) => {
       done({ ok: false, failure: { kind: 'unavailable', message: 'unused' } });
       return () => {};
@@ -57,8 +61,16 @@ function startInstrumentedSystem<S>(ref: string, def: S, given?: Record<string, 
       >,
     askCancellable: <K extends string>(name: K, args: Record<string, unknown>) => {
       let resolve!: (outcome: unknown) => void;
-      const promise = new Promise<unknown>((r) => { resolve = r; });
-      const cancel = sys.port.ask(ref, name, args, () => {}, (outcome) => resolve(outcome));
+      const promise = new Promise<unknown>((r) => {
+        resolve = r;
+      });
+      const cancel = sys.port.ask(
+        ref,
+        name,
+        args,
+        () => {},
+        (outcome) => resolve(outcome),
+      );
       return { promise, cancel };
     },
     stop: () => sys.stop(),
@@ -73,9 +85,13 @@ afterEach(() => {
 describe('code/be Category A step transactions & disconnect-safe commits', () => {
   it('runs terminal CREATE, concurrent RESTART (once), broker cwdChanged, and CLOSE strictly inside transact even when asker disconnects', async () => {
     let releaseCreate!: () => void;
-    const createGate = new Promise<void>((resolve) => { releaseCreate = resolve; });
+    const createGate = new Promise<void>((resolve) => {
+      releaseCreate = resolve;
+    });
     let enteredCreate!: () => void;
-    const createEntered = new Promise<void>((resolve) => { enteredCreate = resolve; });
+    const createEntered = new Promise<void>((resolve) => {
+      enteredCreate = resolve;
+    });
     let gateNextOpen = false;
     const broker = recordingBroker({
       pidBase: 5100,
@@ -172,7 +188,9 @@ describe('code/be Category A step transactions & disconnect-safe commits', () =>
   it('commits commit.TRUST_REPOSITORY inside transact even if the asking client disconnects after readTrust', async () => {
     const repoPath = '/tmp/pr5-trusted-repo';
     let releaseReadTrust!: () => void;
-    const readTrustGate = new Promise<void>((resolve) => { releaseReadTrust = resolve; });
+    const readTrustGate = new Promise<void>((resolve) => {
+      releaseReadTrust = resolve;
+    });
     const fakeRepo = {
       readTrust: async () => {
         await readTrustGate;

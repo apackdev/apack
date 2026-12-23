@@ -13,9 +13,7 @@ export default defineConfig({
      * Written out rather than derived from `NATIVE_SUITES`, for the reason that config gives: `check:specifiers`
      * reads this file as text. `chain-table.spec.ts` asserts it is exactly the suites with a native config.
      */
-    projects: [
-      'packages/apack-cli/vitest.native.config.ts',
-    ],
+    projects: ['packages/apack-cli/vitest.native.config.ts'],
     // Half the cores, as the integration pool: these scenarios spawn compilers and watchers of their own
     maxWorkers: '50%',
     // One file at a time, as the platform compiler workflows run them: each scenario's compilers, Vite and

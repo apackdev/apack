@@ -7,10 +7,14 @@ import { readHostCompatibility } from '@apackdev/host/packs';
 import { openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target';
 
 export const BACKUP_USAGE = [
-  'Usage: apack db backup --out <dir> [options]', VERIFY_USAGE, '',
+  'Usage: apack db backup --out <dir> [options]',
+  VERIFY_USAGE,
+  '',
   'Create a restorable backup of the database, the run history and media while the app is closed.',
   'The destination must not exist. Installed packs and secrets are not included.',
-  '', '  --out <dir>            New backup directory (required)', TARGET_USAGE,
+  '',
+  '  --out <dir>            New backup directory (required)',
+  TARGET_USAGE,
 ].join('\n');
 
 /** Resolve symlinks even when the final path does not exist yet. */
@@ -41,11 +45,17 @@ export async function dbBackup(args: string[], io: DbIo): Promise<void> {
     {
       // A data dir the app never ran a flow in has no run history yet
       using runHistory = fs.existsSync(db.paths.runHistory) ? openRunHistory(db.paths.runHistory, { readOnly: true }) : undefined;
-      backup = await exportDatabase({ lmdb: databaseBackupStore(db.database), ...(runHistory && { runHistory: databaseBackupStore(runHistory.database) }) }, stage, {
-        name: 'backup', databases: runHistory ? ['lmdb', 'runHistory'] : ['lmdb'], mediaPath: db.paths.media,
-        appVersion: readHostCompatibility(target.userDataDir).version,
-        log: { info: message => io.err(message), warn: message => io.err(message) },
-      });
+      backup = await exportDatabase(
+        { lmdb: databaseBackupStore(db.database), ...(runHistory && { runHistory: databaseBackupStore(runHistory.database) }) },
+        stage,
+        {
+          name: 'backup',
+          databases: runHistory ? ['lmdb', 'runHistory'] : ['lmdb'],
+          mediaPath: db.paths.media,
+          appVersion: readHostCompatibility(target.userDataDir).version,
+          log: { info: (message) => io.err(message), warn: (message) => io.err(message) },
+        },
+      );
     }
     verifyBackup(backup);
     fs.chmodSync(backup, 0o700);

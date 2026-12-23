@@ -4,8 +4,17 @@ import { stepLookup } from './step-lookup.ts';
 import type { StepDefinition, StepBuildFacet, StepValidationContext } from '../../steps/types.ts';
 
 const FALLBACK_STEP_TYPES = [
-  'action', 'llm', 'switch', 'fire', 'transform',
-  'query', 'subflow', 'create', 'update', 'keep_alive', 'kill',
+  'action',
+  'llm',
+  'switch',
+  'fire',
+  'transform',
+  'query',
+  'subflow',
+  'create',
+  'update',
+  'keep_alive',
+  'kill',
 ] as const;
 
 interface ValidationContext {
@@ -165,23 +174,25 @@ function validateTrack(
 
   const triggerDefs = resolved.triggers;
   if (triggerDefs.length === 0) {
-    throw new Error(options.steps !== undefined
-      ? 'No trigger step among the step definitions given, so no track can be validated. A pack build compiles flows against '
-        + "its pack config's step definitions (loadDefinitions) or compilePack's options.definitions: give it the definitions of a pack whose steps include triggers (default-setup's)."
-      : 'No trigger types provided. Pass step definitions via options.steps, or register a pack that defines them.');
+    throw new Error(
+      options.steps !== undefined
+        ? 'No trigger step among the step definitions given, so no track can be validated. A pack build compiles flows against '
+            + "its pack config's step definitions (loadDefinitions) or compilePack's options.definitions: give it the definitions of a pack whose steps include triggers (default-setup's)."
+        : 'No trigger types provided. Pass step definitions via options.steps, or register a pack that defines them.',
+    );
   }
-  const knownTrackFields = triggerDefs.map(d => d.trigger!.trackField);
-  const presentFields = knownTrackFields.filter(f => typeof t[f] === 'string' && (t[f] as string).length > 0);
+  const knownTrackFields = triggerDefs.map((d) => d.trigger!.trackField);
+  const presentFields = knownTrackFields.filter((f) => typeof t[f] === 'string' && (t[f] as string).length > 0);
 
   if (presentFields.length === 0) {
-    errors.push({ path, message: `Track must have one of: ${knownTrackFields.map(f => `"${f}"`).join(', ')}` });
+    errors.push({ path, message: `Track must have one of: ${knownTrackFields.map((f) => `"${f}"`).join(', ')}` });
   }
   if (presentFields.length > 1) {
     errors.push({ path, message: `Track cannot have multiple trigger fields: ${presentFields.join(', ')}` });
   }
 
   for (const field of presentFields) {
-    const def = triggerDefs.find(d => d.trigger?.trackField === field);
+    const def = triggerDefs.find((d) => d.trigger?.trackField === field);
     if (def?.trigger?.validateTrack) {
       const result = def.trigger.validateTrack(t as Record<string, unknown>);
       for (const err of result.errors) {
@@ -334,17 +345,29 @@ function getStepLabel(step: Record<string, unknown>, index: number, resolved: Re
 
   if (typeof step.label === 'string') return step.label;
   switch (step.type) {
-    case 'action': return step.action as string || `Action ${index}`;
-    case 'llm': return step.prompt as string || `LLM ${index}`;
-    case 'fire': return step.event as string || `Fire ${index}`;
-    case 'subflow': return step.flow as string || `Flow ${index}`;
-    case 'switch': return `Switch ${index}`;
-    case 'transform': return `Transform ${index}`;
-    case 'query': return `Query ${index}`;
-    case 'create': return `Create ${step.entity || index}`;
-    case 'update': return `Update ${index}`;
-    case 'keep_alive': return `Keep Alive ${index}`;
-    case 'kill': return `Kill Flow ${index}`;
-    default: return `Step ${index}`;
+    case 'action':
+      return (step.action as string) || `Action ${index}`;
+    case 'llm':
+      return (step.prompt as string) || `LLM ${index}`;
+    case 'fire':
+      return (step.event as string) || `Fire ${index}`;
+    case 'subflow':
+      return (step.flow as string) || `Flow ${index}`;
+    case 'switch':
+      return `Switch ${index}`;
+    case 'transform':
+      return `Transform ${index}`;
+    case 'query':
+      return `Query ${index}`;
+    case 'create':
+      return `Create ${step.entity || index}`;
+    case 'update':
+      return `Update ${index}`;
+    case 'keep_alive':
+      return `Keep Alive ${index}`;
+    case 'kill':
+      return `Kill Flow ${index}`;
+    default:
+      return `Step ${index}`;
   }
 }

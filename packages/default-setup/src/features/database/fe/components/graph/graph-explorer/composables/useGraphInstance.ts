@@ -14,48 +14,45 @@ interface GraphConfig {
   onDragEnd?: () => void;
 }
 
-export function useGraphInstance(
-  container: Ref<HTMLElement | undefined>,
-  graphInstance: ShallowRef<Graph | null>
-) {
+export function useGraphInstance(container: Ref<HTMLElement | undefined>, graphInstance: ShallowRef<Graph | null>) {
   const isInitializing = ref(false);
   let resizeObserver: ResizeObserver | null = null;
 
   async function waitForContainer(): Promise<HTMLElement | null> {
     if (!container.value) return null;
-    
+
     let retries = 0;
     const maxRetries = 20;
     const delay = 50;
-    
+
     while ((!container.value.offsetWidth || !container.value.offsetHeight) && retries < maxRetries) {
-      await new Promise(resolve => setTimeout(resolve, delay));
+      await new Promise((resolve) => setTimeout(resolve, delay));
       retries++;
     }
-    
+
     if (!container.value.offsetWidth || !container.value.offsetHeight) {
       console.error('Container has no dimensions after waiting');
       return null;
     }
-    
+
     return container.value;
   }
 
   async function initializeGraph(config: GraphConfig): Promise<Graph | null> {
     if (isInitializing.value) return null;
-    
+
     isInitializing.value = true;
-    
+
     try {
       const element = await waitForContainer();
       if (!element) return null;
-      
+
       // Clean up existing graph
       if (graphInstance.value) {
         graphInstance.value.destroy();
         graphInstance.value = null;
       }
-      
+
       const graphOptions: GraphOptions = {
         container: element,
         width: element.offsetWidth,
@@ -101,38 +98,37 @@ export function useGraphInstance(
         ],
         autoResize: true,
       };
-      
+
       const graph = new Graph(graphOptions);
-      
+
       // Set up event handlers
       if (config.onNodeClick) {
         graph.on('node:click', config.onNodeClick);
       }
-      
+
       if (config.onCanvasClick) {
         graph.on('canvas:click', config.onCanvasClick);
       }
-      
+
       if (config.onZoomChange) {
         graph.on(GraphEvent.AFTER_TRANSFORM, () => config.onZoomChange?.(graph.getZoom()));
       }
-      
+
       if (config.onDragStart) {
         graph.on(CommonEvent.DRAG_START, config.onDragStart);
       }
-      
+
       if (config.onDragEnd) {
         graph.on(CommonEvent.DRAG_END, config.onDragEnd);
       }
-      
+
       // Set up resize observer
       setupResizeObserver(element, graph);
-      
+
       // Render the graph
       await graph.render();
-      
+
       return graph;
-      
     } catch (error) {
       console.error('Failed to initialize graph:', error);
       return null;
@@ -145,7 +141,7 @@ export function useGraphInstance(
     if (resizeObserver) {
       resizeObserver.disconnect();
     }
-    
+
     resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const { width, height } = entry.contentRect;
@@ -160,29 +156,29 @@ export function useGraphInstance(
         }
       }
     });
-    
+
     resizeObserver.observe(element);
   }
 
   async function updateGraphData(data: GraphData): Promise<void> {
     if (!graphInstance.value || graphInstance.value.destroyed) return;
-    
+
     try {
       // Store current layout type
       const currentLayout = graphInstance.value.getLayout();
-      
+
       // Clear existing data
       graphInstance.value.clear();
-      
+
       // Add new data
       graphInstance.value.addData(data);
-      
+
       // Re-apply layout to properly position new nodes
       graphInstance.value.layout(currentLayout);
-      
+
       // Fit view to show all nodes
       graphInstance.value.fitView();
-      
+
       // Render the updates
       graphInstance.value.draw();
     } catch (error) {
@@ -195,7 +191,7 @@ export function useGraphInstance(
       resizeObserver.disconnect();
       resizeObserver = null;
     }
-    
+
     if (graphInstance.value && !graphInstance.value.destroyed) {
       graphInstance.value.destroy();
       graphInstance.value = null;
@@ -208,4 +204,4 @@ export function useGraphInstance(
     destroyGraph,
     isInitializing,
   };
-} 
+}

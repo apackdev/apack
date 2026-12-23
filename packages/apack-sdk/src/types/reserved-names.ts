@@ -9,8 +9,10 @@ import { hasOwn } from '../utils/shared.ts';
  */
 export function _reservedEntries(declared: Record<string, string>, reserved: Record<string, string>): string[] {
   const values = new Set(Object.values(reserved));
-  return Object.entries(declared)
-    // An own key only: `constructor` or `toString` is a pack's to use
-    .filter(([key, value]) => hasOwn(reserved, key) || values.has(value))
-    .map(([key, value]) => (key === value ? `"${key}"` : `"${key}": "${value}"`));
+  return (
+    Object.entries(declared)
+      // An own key only: `constructor` or `toString` is a pack's to use
+      .filter(([key, value]) => hasOwn(reserved, key) || values.has(value))
+      .map(([key, value]) => (key === value ? `"${key}"` : `"${key}": "${value}"`))
+  );
 }

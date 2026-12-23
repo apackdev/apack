@@ -37,29 +37,28 @@ export function useResultAnalysis(queryResult: Ref<unknown>): ResultAnalysis {
     if (!Array.isArray(queryResult.value) || queryResult.value.length === 0 || isArrayOfPrimitives.value) {
       return [];
     }
-    
+
     const allKeys = new Set<string>();
     queryResult.value.forEach((item: unknown) => {
       if (typeof item === 'object' && item !== null) {
-        Object.keys(item).forEach(key => allKeys.add(key));
+        Object.keys(item).forEach((key) => allKeys.add(key));
       }
     });
-    
-    return Array
-      .from(allKeys)
-      // .sort((a, b) => {
-      //   if (a === 'id') return -1;
-      //   if (b === 'id') return 1;
-      //   return a.localeCompare(b);
-      // });
+
+    return Array.from(allKeys);
+    // .sort((a, b) => {
+    //   if (a === 'id') return -1;
+    //   if (b === 'id') return 1;
+    //   return a.localeCompare(b);
+    // });
   });
 
   const tableData = computed(() => {
     if (!Array.isArray(queryResult.value) || isArrayOfPrimitives.value) return [];
-    
+
     return queryResult.value.map((item: Record<string, unknown> | null | undefined) => {
       const row: Record<string, unknown> = {};
-      tableHeaders.value.forEach(header => {
+      tableHeaders.value.forEach((header) => {
         row[header] = item?.[header] ?? null;
       });
       return row;
@@ -73,4 +72,4 @@ export function useResultAnalysis(queryResult: Ref<unknown>): ResultAnalysis {
     tableHeaders,
     tableData,
   };
-} 
+}

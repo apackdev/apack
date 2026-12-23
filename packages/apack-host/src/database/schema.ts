@@ -1,4 +1,12 @@
-import { _packEntityTypes, _packRanks, _packRelationRules, _packRelationTypes, _packRoles, _packShortCodes, _shortCodeTypes } from '@apackdev/sdk/framework';
+import {
+  _packEntityTypes,
+  _packRanks,
+  _packRelationRules,
+  _packRelationTypes,
+  _packRoles,
+  _packShortCodes,
+  _shortCodeTypes,
+} from '@apackdev/sdk/framework';
 // The EARS names and partition policy of the packs installed in a data dir, read from validated builds without
 // running pack code: what a tool opening the data dir's database needs to hydrate and query it as the app does
 import * as fs from 'node:fs';
@@ -6,7 +14,15 @@ import * as path from 'node:path';
 import type { AppEnvironment } from '@apackdev/sdk/env';
 import { parseManifest, parseSnapshot, type PackManifest } from '@apackdev/pack-format';
 import { readInstalledPacks } from '../packs/installed.ts';
-import { SDK_ENTITIES, SDK_REL_KINDS, SDK_RELATION_RULES, SDK_ROW_RULES, SDK_ROLES, SDK_SHORT_CODES, _withSdkIndexes } from '@apackdev/sdk/types';
+import {
+  SDK_ENTITIES,
+  SDK_REL_KINDS,
+  SDK_RELATION_RULES,
+  SDK_ROW_RULES,
+  SDK_ROLES,
+  SDK_SHORT_CODES,
+  _withSdkIndexes,
+} from '@apackdev/sdk/types';
 import { HOST_ENTITY_TYPES } from '../app-state/index.ts';
 import type { EngineSchema, RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
 import { PACK_LAYOUT } from '../packs/layout.ts';
@@ -99,11 +115,17 @@ function readJSON(file: string, what: string): unknown {
  * that the registry doesn't list as disabled, since the app registers a pack it hasn't listed yet as enabled.
  */
 function installedManifests({ packsDir, installedPacksFile }: SchemaContext): PackManifest[] {
-  const disabled = new Set(readInstalledPacks(installedPacksFile, { strict: true }).filter(pack => !pack.enabled).map(pack => pack.id));
-  return readInstalledPackBuilds(packsDir).filter(entry => !disabled.has(entry.id)).map(entry => {
-    if (!entry.build) throw new Error(`Pack "${entry.id}" declarations in ${entry.dir}: ${entry.problem}`);
-    return entry.build.snapshot.manifest;
-  });
+  const disabled = new Set(
+    readInstalledPacks(installedPacksFile, { strict: true })
+      .filter((pack) => !pack.enabled)
+      .map((pack) => pack.id),
+  );
+  return readInstalledPackBuilds(packsDir)
+    .filter((entry) => !disabled.has(entry.id))
+    .map((entry) => {
+      if (!entry.build) throw new Error(`Pack "${entry.id}" declarations in ${entry.dir}: ${entry.problem}`);
+      return entry.build.snapshot.manifest;
+    });
 }
 
 /**
@@ -111,7 +133,13 @@ function installedManifests({ packsDir, installedPacksFile }: SchemaContext): Pa
  * the same collision when it registers packs, so a tool that took the last one would read the database by a schema
  * the app can't even start with.
  */
-function addNames(names: Record<string, string>, owners: Map<string, string>, pack: string, declared: Record<string, string> | undefined, what: string): void {
+function addNames(
+  names: Record<string, string>,
+  owners: Map<string, string>,
+  pack: string,
+  declared: Record<string, string> | undefined,
+  what: string,
+): void {
   for (const [name, value] of Object.entries(declared ?? {})) {
     for (const key of [name, value]) {
       const owner = owners.get(key);
@@ -135,20 +163,23 @@ const PACK_CANDIDATES = [
 
 function readSnapshotManifest(file: string): PackManifest {
   const parsed = parseSnapshot(readJSON(file, "a pack's snapshot"));
-  if (!parsed.snapshot) throw new Error(`${file}: ${parsed.diagnostics.map(issue => issue.message).join('; ')}`);
+  if (!parsed.snapshot) throw new Error(`${file}: ${parsed.diagnostics.map((issue) => issue.message).join('; ')}`);
   const settingsDiagnostics = settingsDeclarationDiagnostics(parsed.snapshot.manifest, {
-    codePrefix: 'snapshot', source: 'snapshot.json', label: 'snapshot.json', pathPrefix: ['manifest'],
+    codePrefix: 'snapshot',
+    source: 'snapshot.json',
+    label: 'snapshot.json',
+    pathPrefix: ['manifest'],
   });
-  if (settingsDiagnostics.length) throw new Error(`${file}: ${settingsDiagnostics.map(issue => issue.message).join('; ')}`);
+  if (settingsDiagnostics.length) throw new Error(`${file}: ${settingsDiagnostics.map((issue) => issue.message).join('; ')}`);
   return parsed.snapshot.manifest;
 }
 
 function readManifestFile(file: string): PackManifest {
   const raw = readJSON(file, "a pack's manifest");
   const { diagnostics } = parseManifest(raw);
-  if (diagnostics.length > 0) throw new Error(`${file}: ${diagnostics.map(issue => issue.message).join('; ')}`);
+  if (diagnostics.length > 0) throw new Error(`${file}: ${diagnostics.map((issue) => issue.message).join('; ')}`);
   const settingsDiagnostics = settingsDeclarationDiagnostics(raw as PackManifest, { source: file });
-  if (settingsDiagnostics.length > 0) throw new Error(`${file}: ${settingsDiagnostics.map(issue => issue.message).join('; ')}`);
+  if (settingsDiagnostics.length > 0) throw new Error(`${file}: ${settingsDiagnostics.map((issue) => issue.message).join('; ')}`);
   // The schema it just passed is what `PackManifest` is inferred from, which is why the installer reads one
   // the same way (`packs/installer.ts`)
   return raw as PackManifest;
@@ -190,7 +221,7 @@ function namedManifests(schemaFrom: string): PackManifest[] {
   if (byId.size === 0) {
     throw new Error(
       `${schemaFrom} holds no pack: a pack keeps its names in ${PACK_CANDIDATES.map(({ file }) => file).join(', ')}, `
-      + 'and neither it nor any directory in it has one of those.',
+        + 'and neither it nor any directory in it has one of those.',
     );
   }
   return [...byId.values()];
@@ -220,16 +251,20 @@ export function readInstalledSchema(context: SchemaContext, options: { schemaFro
   const installedIds = new Set(installed.map((manifest) => manifest.id));
   const added = named.filter((manifest) => !installedIds.has(manifest.id));
   const alreadyInstalled = named.filter((manifest) => installedIds.has(manifest.id)).map(({ id }) => id);
-  const notes = alreadyInstalled.length === 0 ? [] : [
-    `${context.userDataDir} already has ${alreadyInstalled.join(', ')} installed, so --schema-from `
-    + `${options.schemaFrom} added ${added.length === 0 ? 'nothing' : added.map(({ id }) => id).join(', ')}.`,
-  ];
+  const notes =
+    alreadyInstalled.length === 0
+      ? []
+      : [
+          `${context.userDataDir} already has ${alreadyInstalled.join(', ')} installed, so --schema-from `
+            + `${options.schemaFrom} added ${added.length === 0 ? 'nothing' : added.map(({ id }) => id).join(', ')}.`,
+        ];
   const packs = [...installed, ...added];
-  const degraded = packs.length === 0
-    ? `${context.userDataDir} has no packs installed in ${context.packsDir}, so only apack's own entity `
-      + "types are known. Rows still load and are reachable by id, but a query that starts from a pack's "
-      + 'entity type cannot be written. Name a snapshot with --schema-from to read them.'
-    : undefined;
+  const degraded =
+    packs.length === 0
+      ? `${context.userDataDir} has no packs installed in ${context.packsDir}, so only apack's own entity `
+        + "types are known. Rows still load and are reachable by id, but a query that starts from a pack's "
+        + 'entity type cannot be written. Name a snapshot with --schema-from to read them.'
+      : undefined;
 
   const entities: Record<string, string> = {
     ...SDK_ENTITIES,
@@ -238,15 +273,32 @@ export function readInstalledSchema(context: SchemaContext, options: { schemaFro
   const relKinds: Record<string, string> = { ...SDK_REL_KINDS };
   const roles: Record<string, string> = { ...SDK_ROLES };
   const entityOwners = new Map<string, string>(Object.keys(entities).map((name) => [name, 'apack']));
-  const relKindOwners = new Map<string, string>(Object.entries(relKinds).flatMap(([name, value]) => [[name, 'apack'], [value, 'apack']] as Array<[string, string]>));
-  const roleOwners = new Map<string, string>(Object.entries(roles).flatMap(([name, value]) => [[name, 'apack'], [value, 'apack']] as Array<[string, string]>));
+  const relKindOwners = new Map<string, string>(
+    Object.entries(relKinds).flatMap(
+      ([name, value]) =>
+        [
+          [name, 'apack'],
+          [value, 'apack'],
+        ] as Array<[string, string]>,
+    ),
+  );
+  const roleOwners = new Map<string, string>(
+    Object.entries(roles).flatMap(
+      ([name, value]) =>
+        [
+          [name, 'apack'],
+          [value, 'apack'],
+        ] as Array<[string, string]>,
+    ),
+  );
   // A prefix numbers one entity type across the app, so a tool refuses two packs sharing one as the app's registry does
   const prefixes: Record<string, string> = {};
   const relationRules: Record<string, RelationRules> = { ...SDK_RELATION_RULES };
   const rankIndexes: Record<string, RankDeclaration> = {};
   // Each prefix's owner, as a pack id and how a refusal names it; the SDK's are taken before any pack's
   const prefixOwners = new Map<string, { id: string; name: string }>(
-    Object.entries(SDK_SHORT_CODES).map(([type, prefix]) => [prefix, { id: 'apack', name: `the SDK's ${type}` }]));
+    Object.entries(SDK_SHORT_CODES).map(([type, prefix]) => [prefix, { id: 'apack', name: `the SDK's ${type}` }]),
+  );
   for (const manifest of packs) {
     addNames(entities, entityOwners, manifest.id, _packEntityTypes(manifest), 'entity type');
     addNames(relKinds, relKindOwners, manifest.id, _packRelationTypes(manifest), 'relation kind');
@@ -279,7 +331,8 @@ export function readInstalledSchema(context: SchemaContext, options: { schemaFro
     getRegisteredRelationKinds: () => relationKinds,
     getRegisteredRoles: () => roleNames,
     // A pack type's prefix, so a row created here is numbered as the app numbers it; its required fields stay unknown
-    getRowRules: (type) => (SDK_ROW_RULES as Record<string, RowRules>)[type]
+    getRowRules: (type) =>
+      (SDK_ROW_RULES as Record<string, RowRules>)[type]
       ?? (prefixes[type] === undefined ? undefined : { required: [], shortCode: prefixes[type] }),
     getRelationRules: (kind) => relationRules[kind],
     getRankIndexes: () => rankIndexes,

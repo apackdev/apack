@@ -7,11 +7,13 @@ import type { Simplify } from '@apackdev/sdk/helpers';
 import type { HotkeysMap, NavHistory, SurfaceInbox } from '@apackdev/sdk/fe';
 import type { ThreadEntity } from '#generated/types.ts';
 
-export type ThreadListItem = Simplify<ThreadEntity & {
-  tags?: string[];
-  isNew?: boolean;
-  parentId?: string;
-}>;
+export type ThreadListItem = Simplify<
+  ThreadEntity & {
+    tags?: string[];
+    isNew?: boolean;
+    parentId?: string;
+  }
+>;
 
 export type ChatState = 'idle' | 'working' | 'paused' | 'error' | 'success';
 

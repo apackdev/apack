@@ -18,27 +18,37 @@ import { settles } from '@apackdev/sdk/testing/waiting';
 const execFileAsync = execFileWhileWorking;
 
 function stopDescendant(pid: number) {
-  try { process.kill(pid, 'SIGKILL'); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error; }
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+  }
 }
 
 const roots: string[] = [];
 const builders: PackBuilder[] = [];
 afterEach(async () => {
-  await Promise.all(builders.splice(0).map(builder => builder.close()));
+  await Promise.all(builders.splice(0).map((builder) => builder.close()));
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true }));
+  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
 });
 
 function fixture({ frontendInputCheckIdleMs }: { frontendInputCheckIdleMs?: number } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-builder-'));
   roots.push(root);
-  const compiler = path.join(root, 'compiler'), pack = path.join(root, 'pack');
+  const compiler = path.join(root, 'compiler'),
+    pack = path.join(root, 'pack');
   fs.mkdirSync(path.join(compiler, 'bin'), { recursive: true });
   fs.mkdirSync(path.join(compiler, 'dist'));
-  fs.copyFileSync(fileURLToPath(new URL('../../bin/compiler-windows.ps1', import.meta.url)), path.join(compiler, 'bin/compiler-windows.ps1'));
-  fs.copyFileSync(fileURLToPath(new URL('../../bin/compiler-helper-job.ps1', import.meta.url)), path.join(compiler, 'bin/compiler-helper-job.ps1'));
+  fs.copyFileSync(
+    fileURLToPath(new URL('../../bin/compiler-windows.ps1', import.meta.url)),
+    path.join(compiler, 'bin/compiler-windows.ps1'),
+  );
+  fs.copyFileSync(
+    fileURLToPath(new URL('../../bin/compiler-helper-job.ps1', import.meta.url)),
+    path.join(compiler, 'bin/compiler-helper-job.ps1'),
+  );
   fs.writeFileSync(path.join(compiler, 'dist/compiler-startup.cjs'), '// Fixture worker implements only candidate/process handoff.\n');
   fs.mkdirSync(path.join(pack, '.apack'), { recursive: true });
   const manifest = { id: 'builder', name: 'Builder', version: '1.0.0' };
@@ -47,14 +57,24 @@ function fixture({ frontendInputCheckIdleMs }: { frontendInputCheckIdleMs?: numb
   fs.mkdirSync(path.join(candidate, PACK_LAYOUT.runtimeDir), { recursive: true });
   fs.writeFileSync(path.join(candidate, PACK_LAYOUT.runtimeEntry), 'module.exports = {};');
   fs.mkdirSync(path.dirname(path.join(candidate, PACK_LAYOUT.snapshot)), { recursive: true });
-  fs.writeFileSync(path.join(candidate, PACK_LAYOUT.snapshot), JSON.stringify({ manifest,
-    format: PACK_SNAPSHOT_FORMAT, declarationRevision: _declarationRevision(manifest),
-    types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
+  fs.writeFileSync(
+    path.join(candidate, PACK_LAYOUT.snapshot),
+    JSON.stringify({
+      manifest,
+      format: PACK_SNAPSHOT_FORMAT,
+      declarationRevision: _declarationRevision(manifest),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
   sealPackBuild(candidate, manifest);
   const handoff = { type: 'apack:build-candidate', inputs: packInputHashes(pack), revision: readPackBuild(candidate).revision };
   fs.writeFileSync(path.join(compiler, 'package.json'), '{"name":"fixture-compiler","type":"module"}');
   fs.writeFileSync(path.join(compiler, 'label.txt'), 'first');
-  fs.writeFileSync(path.join(compiler, 'bin/apack.mjs'), `
+  fs.writeFileSync(
+    path.join(compiler, 'bin/apack.mjs'),
+    `
     import fs from 'node:fs';
     import {fileURLToPath} from 'node:url';
     import {spawn} from 'node:child_process';
@@ -97,14 +117,16 @@ function fixture({ frontendInputCheckIdleMs }: { frontendInputCheckIdleMs?: numb
       process.send({...${JSON.stringify(handoff)}, inputs:fs.existsSync('.apack/fixture-inputs.json') ? JSON.parse(fs.readFileSync('.apack/fixture-inputs.json','utf8')) : ${JSON.stringify(handoff.inputs)}}, () => process.disconnect());
     }
     fs.writeFileSync('.apack/built.json', JSON.stringify({pid:process.pid, bin:import.meta.url, label:fs.readFileSync(new URL('../label.txt',import.meta.url),'utf8')}));
-  `);
+  `,
+  );
   vi.spyOn(installation, 'compilerPackageDirectory').mockReturnValue(compiler);
   vi.spyOn(checkout, 'ensureCheckoutPackages').mockImplementation(() => {});
   // Moves on every read, so each build here refreshes; what an unmoved state skips has its own case
   let packagesMoved = 0;
   const builder = createPackBuilder(pack, { packagesState: () => String(packagesMoved++), frontendInputCheckIdleMs });
   builders.push(builder);
-  const report = () => JSON.parse(fs.readFileSync(path.join(pack, '.apack/built.json'), 'utf8')) as { pid: number; bin: string; label: string };
+  const report = () =>
+    JSON.parse(fs.readFileSync(path.join(pack, '.apack/built.json'), 'utf8')) as { pid: number; bin: string; label: string };
   return { compiler, pack, builder, report };
 }
 
@@ -208,7 +230,7 @@ it('replaces a server for pack configuration changes while reusing unchanged sou
   fs.mkdirSync(path.join(pack, 'src'));
   fs.writeFileSync(path.join(pack, 'src/pack-entry-fe.ts'), 'export {};');
   const addresses: { pid: number }[] = [];
-  await builder.serveFrontend(address => {
+  await builder.serveFrontend((address) => {
     if (!address) return;
     if (addresses.length) expect(() => process.kill(addresses.at(-1)!.pid, 0)).not.toThrow();
     addresses.push(address);
@@ -246,7 +268,9 @@ it('replaces frontend metadata generations while retaining their verified compil
   fs.mkdirSync(path.join(pack, 'src'));
   fs.writeFileSync(path.join(pack, 'src/pack-entry-fe.ts'), 'export {};');
   const addresses: { pid: number }[] = [];
-  await builder.serveFrontend(address => { if (address) addresses.push(address); });
+  await builder.serveFrontend((address) => {
+    if (address) addresses.push(address);
+  });
   const first = report();
   fs.writeFileSync(path.join(pack, '.apack/fixture-inputs.json'), JSON.stringify(packInputHashes(pack)));
   const ui = path.join(pack, '.apack/ui-one');
@@ -265,9 +289,16 @@ it('replaces frontend metadata generations while retaining their verified compil
   expect(addresses).toHaveLength(3);
   const other = path.join(pack, '.apack/ui-two');
   fs.mkdirSync(other);
-  fs.writeFileSync(path.join(other, 'package.json'), JSON.stringify({ name: '@apackdev/ui', exports: {
-    './package.json': './package.json', './two': './two.js',
-  } }));
+  fs.writeFileSync(
+    path.join(other, 'package.json'),
+    JSON.stringify({
+      name: '@apackdev/ui',
+      exports: {
+        './package.json': './package.json',
+        './two': './two.js',
+      },
+    }),
+  );
   fs.unlinkSync(lookup);
   fs.symlinkSync(other, lookup, 'dir');
   await builder.build();
@@ -286,7 +317,9 @@ it('replaces the frontend for environment changes without recopying the compiler
   fs.writeFileSync(path.join(pack, 'src/pack-entry-fe.ts'), 'export {};');
   fs.writeFileSync(path.join(pack, '.apack/fixture-inputs.json'), JSON.stringify(packInputHashes(pack)));
   const addresses: { pid: number }[] = [];
-  await builder.serveFrontend(address => { if (address) addresses.push(address); });
+  await builder.serveFrontend((address) => {
+    if (address) addresses.push(address);
+  });
   vi.stubEnv('VITE_APACK_BUILDER_TEST', 'changed');
   await builder.build();
   expect(addresses).toHaveLength(2);
@@ -305,7 +338,9 @@ it('stops its worker before removing the compiler on close', async () => {
     try {
       expect(() => process.kill(active.pid, 0)).toThrow();
       expect(fs.existsSync(fileURLToPath(active.bin))).toBe(true);
-    } finally { await dispose(); }
+    } finally {
+      await dispose();
+    }
   });
   const stopped = expect(running).rejects.toMatchObject({ name: 'AbortError' });
   await builder.close();
@@ -321,8 +356,8 @@ it('stops its worker before removing the compiler on close', async () => {
 
 it('captures both checkouts after refresh and refuses reuse if refresh fails', async () => {
   const { compiler, pack, builder, report } = fixture();
-  vi.spyOn(checkout, 'checkoutFor').mockImplementation(directory => directory === pack ? 'pack-checkout' : 'compiler-checkout');
-  vi.mocked(checkout.ensureCheckoutPackages).mockImplementation(directory => {
+  vi.spyOn(checkout, 'checkoutFor').mockImplementation((directory) => (directory === pack ? 'pack-checkout' : 'compiler-checkout'));
+  vi.mocked(checkout.ensureCheckoutPackages).mockImplementation((directory) => {
     const label = path.join(compiler, 'label.txt');
     if (directory === pack) fs.writeFileSync(label, 'pack refreshed');
     else fs.appendFileSync(label, ' and compiler refreshed');
@@ -330,17 +365,23 @@ it('captures both checkouts after refresh and refuses reuse if refresh fails', a
   await builder.build();
   const refreshed = report();
   expect(refreshed.label).toBe('pack refreshed and compiler refreshed');
-  vi.mocked(checkout.ensureCheckoutPackages).mockImplementation(() => { throw new Error('Checkout refresh failed'); });
+  vi.mocked(checkout.ensureCheckoutPackages).mockImplementation(() => {
+    throw new Error('Checkout refresh failed');
+  });
   await expect(builder.build()).rejects.toThrow('Checkout refresh failed');
   expect(report()).toEqual(refreshed);
 });
 
-
 it('refreshes the packages once for each state of what a refresh reads', async () => {
   let state = 'broken';
   let failing = true;
-  const refreshPackages = vi.fn(() => { if (failing) throw new Error('Checkout refresh failed'); });
-  const builder = createPackBuilder(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-refresh-')), { refreshPackages, packagesState: () => state });
+  const refreshPackages = vi.fn(() => {
+    if (failing) throw new Error('Checkout refresh failed');
+  });
+  const builder = createPackBuilder(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-refresh-')), {
+    refreshPackages,
+    packagesState: () => state,
+  });
   builders.push(builder);
   await expect(builder.ensurePackages()).rejects.toThrow('Checkout refresh failed');
   await expect(builder.ensurePackages()).rejects.toThrow('Checkout refresh failed');
@@ -365,8 +406,11 @@ it('stops remaining compiler descendants before accepting output', async () => {
       expect(() => process.kill(pid!, 0)).toThrow();
     } else {
       let state = '';
-      try { state = (await execFileAsync('ps', ['-p', String(pid), '-o', 'stat='], { encoding: 'utf8' })).stdout.trim(); }
-      catch (error) { if ((error as { code?: unknown }).code !== 1) throw error; }
+      try {
+        state = (await execFileAsync('ps', ['-p', String(pid), '-o', 'stat='], { encoding: 'utf8' })).stdout.trim();
+      } catch (error) {
+        if ((error as { code?: unknown }).code !== 1) throw error;
+      }
       expect(state === '' || state.startsWith('Z'), `Compiler descendant ${pid} is still ${state}`).toBe(true);
     }
     expect(readPackBuild(path.join(pack, 'dist')).snapshot.manifest.id).toBe('builder');
@@ -377,7 +421,6 @@ it('stops remaining compiler descendants before accepting output', async () => {
     if (pid) stopDescendant(pid);
   }
 });
-
 
 it('force-stops a compiler that ignores cancellation before releasing its inputs', async () => {
   const { compiler, pack, builder, report } = fixture();
@@ -398,11 +441,15 @@ it('processes pending cancellation before starting queued compiler preflight', a
   const controller = new AbortController();
   const reason = new Error('The development session is closing');
   const capture = vi.spyOn(installation, 'captureCompilerInstallation');
-  vi.mocked(checkout.ensureCheckoutPackages).mockImplementation(() => { throw new Error('Preflight ran before pending shutdown'); });
+  vi.mocked(checkout.ensureCheckoutPackages).mockImplementation(() => {
+    throw new Error('Preflight ran before pending shutdown');
+  });
   const cancellation = setImmediate(() => controller.abort(reason));
   try {
     await expect(builder.build({ signal: controller.signal })).rejects.toBe(reason);
     expect(checkout.ensureCheckoutPackages).not.toHaveBeenCalled();
     expect(capture).not.toHaveBeenCalled();
-  } finally { clearImmediate(cancellation); }
+  } finally {
+    clearImmediate(cancellation);
+  }
 });

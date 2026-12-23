@@ -7,13 +7,15 @@ export interface CompilerInputObservations {
 }
 
 export function encodeCompilerObservation(value: unknown): string {
-  return JSON.stringify(value, (_key, value: unknown) => {
-    if (typeof value === 'bigint') return { bigint: value.toString() };
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
-      return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
-    }
-    return value;
-  }) ?? 'undefined';
+  return (
+    JSON.stringify(value, (_key, value: unknown) => {
+      if (typeof value === 'bigint') return { bigint: value.toString() };
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+      }
+      return value;
+    }) ?? 'undefined'
+  );
 }
 
 /** Each frame has one logical root; repeated queries may agree or add facts, never replace them. */
@@ -29,9 +31,11 @@ export function createCompilerInputObservations(root: string, sources: readonly 
     for (const [query, value] of source.entries) add(query, value);
   }
   return {
-    record(query: readonly unknown[], value: unknown) { add(encodeCompilerObservation(query), encodeCompilerObservation(value)); },
+    record(query: readonly unknown[], value: unknown) {
+      add(encodeCompilerObservation(query), encodeCompilerObservation(value));
+    },
     snapshot(): CompilerInputObservations {
-      return { root, entries: [...entries].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0) };
+      return { root, entries: [...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)) };
     },
   };
 }

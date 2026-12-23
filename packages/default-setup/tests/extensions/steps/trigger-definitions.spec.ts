@@ -6,17 +6,19 @@ import { registration } from '#generated/pack-entry.ts';
 import { getPorts as firePorts } from '#extensions/steps/fire/layout.ts';
 import { getHeight as switchHeight, getPorts as switchPorts } from '#extensions/steps/switch/layout.ts';
 
-const { listener: { fe: listenerFrontend }, schedule: { fe: scheduleFrontend } } =
-  JSON.parse(readFileSync(new URL('../../../apack.json', import.meta.url), 'utf8')).extensions.steps;
+const {
+  listener: { fe: listenerFrontend },
+  schedule: { fe: scheduleFrontend },
+} = JSON.parse(readFileSync(new URL('../../../apack.json', import.meta.url), 'utf8')).extensions.steps;
 
 // Each facet is read from the module that declares it. No definition is composed here: a step's facets go
 // to different registrations — `build` and `node` to the backend's, `fe` and `node` to the frontend's — and
 // a literal assembling all of them is a shape no process ever holds, which is what this spec used to assert
 // against. The registry block below reads what the pack really registered instead.
-const listenerTrigger = buildSteps.find(s => s.type === 'listener')!;
-const scheduleTrigger = buildSteps.find(s => s.type === 'schedule')!;
-const listenerTriggerNode = registration.steps!.find(step => step.type === 'listener')!.node!;
-const scheduleTriggerNode = registration.steps!.find(step => step.type === 'schedule')!.node!;
+const listenerTrigger = buildSteps.find((s) => s.type === 'listener')!;
+const scheduleTrigger = buildSteps.find((s) => s.type === 'schedule')!;
+const listenerTriggerNode = registration.steps!.find((step) => step.type === 'listener')!.node!;
+const scheduleTriggerNode = registration.steps!.find((step) => step.type === 'schedule')!.node!;
 
 // Steps a test registers go in the test runtime's stand-in, over the pack's registered ones
 const register = (step: StepDefinition) => testPacks.steps.set(step.type, step);
@@ -46,10 +48,7 @@ describe('listener trigger definition', () => {
     const compile = listenerTrigger.trigger!.compile;
 
     it('compiles a first track with entry scope', () => {
-      const result = compile(
-        { event: 'user.login', label: 'Login Listener', isFirstTrack: true },
-        'node-1', 1000, 'flow:track:0',
-      );
+      const result = compile({ event: 'user.login', label: 'Login Listener', isFirstTrack: true }, 'node-1', 1000, 'flow:track:0');
 
       expect(result).toMatchObject({
         id: 'node-1',
@@ -63,10 +62,7 @@ describe('listener trigger definition', () => {
     });
 
     it('compiles a non-first track with global scope', () => {
-      const result = compile(
-        { event: 'file.changed', isFirstTrack: false },
-        'node-2', 2000, 'flow:track:1',
-      );
+      const result = compile({ event: 'file.changed', isFirstTrack: false }, 'node-2', 2000, 'flow:track:1');
 
       expect(result).toMatchObject({
         scope: 'global',
@@ -75,19 +71,13 @@ describe('listener trigger definition', () => {
     });
 
     it('defaults isFirstTrack=false to global scope', () => {
-      const result = compile(
-        { event: 'some.event' },
-        'node-3', 3000, 'flow:track:2',
-      );
+      const result = compile({ event: 'some.event' }, 'node-3', 3000, 'flow:track:2');
 
       expect(result).toMatchObject({ scope: 'global' });
     });
 
     it('falls back label to event name', () => {
-      const result = compile(
-        { event: 'my.event' },
-        'node-4', 4000, 'flow:track:3',
-      );
+      const result = compile({ event: 'my.event' }, 'node-4', 4000, 'flow:track:3');
 
       expect(result).toMatchObject({ label: 'my.event' });
     });
@@ -155,10 +145,7 @@ describe('schedule trigger definition', () => {
     const compile = scheduleTrigger.trigger!.compile;
 
     it('compiles a schedule track', () => {
-      const result = compile(
-        { schedule: '0 * * * *', label: 'Hourly' },
-        'sched-1', 1000, 'flow:track:0',
-      );
+      const result = compile({ schedule: '0 * * * *', label: 'Hourly' }, 'sched-1', 1000, 'flow:track:0');
 
       expect(result).toMatchObject({
         id: 'sched-1',
@@ -171,10 +158,7 @@ describe('schedule trigger definition', () => {
     });
 
     it('defaults label to "Schedule"', () => {
-      const result = compile(
-        { schedule: '*/5 * * * *' },
-        'sched-2', 2000, 'flow:track:1',
-      );
+      const result = compile({ schedule: '*/5 * * * *' }, 'sched-2', 2000, 'flow:track:1');
 
       expect(result).toMatchObject({ label: 'Schedule' });
     });
@@ -249,7 +233,7 @@ describe('step registry integration', () => {
 
   it('triggers() returns both trigger definitions', () => {
     const triggers = stepRegistry.triggers();
-    const types = triggers.map(t => t.type);
+    const types = triggers.map((t) => t.type);
     expect(types).toContain('listener');
     expect(types).toContain('schedule');
   });
@@ -276,20 +260,14 @@ describe('step registry integration', () => {
 
   it('compile/decompile roundtrip for listener', () => {
     const facet = stepRegistry.getTrigger('listener')!;
-    const compiled = facet.compile(
-      { event: 'test.event', label: 'Test', isFirstTrack: true },
-      'id-1', 1000, 'flow:track:0',
-    );
+    const compiled = facet.compile({ event: 'test.event', label: 'Test', isFirstTrack: true }, 'id-1', 1000, 'flow:track:0');
     const decompiled = facet.decompile(compiled);
     expect(decompiled).toEqual({ event: 'test.event' });
   });
 
   it('compile/decompile roundtrip for schedule', () => {
     const facet = stepRegistry.getTrigger('schedule')!;
-    const compiled = facet.compile(
-      { schedule: '0 9 * * MON', label: 'Monday 9am' },
-      'id-2', 2000, 'flow:track:0',
-    );
+    const compiled = facet.compile({ schedule: '0 9 * * MON', label: 'Monday 9am' }, 'id-2', 2000, 'flow:track:0');
     const decompiled = facet.decompile(compiled);
     expect(decompiled).toEqual({ schedule: '0 9 * * MON' });
   });
@@ -302,12 +280,9 @@ describe('step registry integration', () => {
   });
 });
 
-
 describe('declared calculated layouts', () => {
   it('keeps fire input-only and switch branch heights and indexed output ports', () => {
-    expect(firePorts({ id: 'fire-1' }, {})).toEqual([
-      { id: 'fire-1-in', layoutOptions: { 'port.side': 'WEST' } },
-    ]);
+    expect(firePorts({ id: 'fire-1' }, {})).toEqual([{ id: 'fire-1-in', layoutOptions: { 'port.side': 'WEST' } }]);
     expect(switchHeight({ conditions: [] }, {})).toBe(53);
     expect(switchHeight({ conditions: [{}, {}, {}] }, {})).toBe(131);
     expect(switchPorts({ id: 'switch-1', conditions: [{}, {}] }, {})).toEqual([

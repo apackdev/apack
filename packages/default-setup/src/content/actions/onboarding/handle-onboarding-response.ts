@@ -13,12 +13,8 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
-  const { response } = params;
-  const threadId = params.threadId as EntityId;
+export async function action(params: { messageId: EntityId; threadId: EntityId; response: unknown }, services: Services) {
+  const { messageId, threadId, response } = params;
 
   const state = getOnboardingState(services, threadId);
 
@@ -34,9 +30,9 @@ export async function action(
     return { success: true, step: 'complete', threadId, response };
   }
 
-  if (params.messageId !== state.pendingMessageId) {
+  if (messageId !== state.pendingMessageId) {
     await services.logger.info('Ignoring response for non-pending message', {
-      received: params.messageId,
+      received: messageId,
       expected: state.pendingMessageId,
       step: state.step,
     });

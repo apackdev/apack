@@ -116,9 +116,7 @@ export const explorerSystem = state<ExplorerShape, Event, NormalizeAsks<Explorer
   },
   answers: {
     'explorer.LIST_FILES': (args, { data, refuse }) =>
-      overFiles(data.baseDirectory, args.path, refuse, (repository) =>
-        repository.listDirectory(args.path || data.baseDirectory || ''),
-      ),
+      overFiles(data.baseDirectory, args.path, refuse, (repository) => repository.listDirectory(args.path || data.baseDirectory || '')),
     'explorer.READ_FILE': ({ path: named, checkoutOf }, { data, tell, child, refuse }) =>
       overFiles(data.baseDirectory, named, refuse, async (repository) => {
         const path = await locate(named, checkoutOf);

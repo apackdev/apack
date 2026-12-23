@@ -11,10 +11,7 @@ export class PromptService {
    * @param templateFn - The template function body
    * @param templateParams - Parameters to pass to the template
    */
-  private executeTemplate(
-    templateFn: string, 
-    templateParams: Record<string, unknown>
-  ): string {
+  private executeTemplate(templateFn: string, templateParams: Record<string, unknown>): string {
     const resolver = createTemplateResolver(executeTemplate, (label: string) => this.findByLabel(label));
     return executeTemplate(templateFn, templateParams, resolver);
   }
@@ -24,10 +21,7 @@ export class PromptService {
    * @param label - The prompt label
    * @param templateParams - Parameters to pass to the template
    */
-  usePrompt(
-    label: string, 
-    templateParams: Record<string, unknown>
-  ) {
+  usePrompt(label: string, templateParams: Record<string, unknown>) {
     const prompt = this.findByLabel(label);
     if (!prompt) {
       return undefined;

@@ -33,8 +33,13 @@ function importedPackages(entry: string): Set<string> {
 describe.skipIf(!PACKAGES_BUILT)('published @apackdev/sdk/services', () => {
   it('imports only packages every pack has installed: dependencies and required peers', () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(SDK, 'package.json'), 'utf-8'));
-    const optional = new Set(Object.keys(manifest.peerDependenciesMeta ?? {}).filter((name) => manifest.peerDependenciesMeta[name].optional));
-    const installed = new Set([...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.peerDependencies ?? {}).filter((name) => !optional.has(name))]);
+    const optional = new Set(
+      Object.keys(manifest.peerDependenciesMeta ?? {}).filter((name) => manifest.peerDependenciesMeta[name].optional),
+    );
+    const installed = new Set([
+      ...Object.keys(manifest.dependencies ?? {}),
+      ...Object.keys(manifest.peerDependencies ?? {}).filter((name) => !optional.has(name)),
+    ]);
 
     const imported = importedPackages(path.join(SDK, 'dist', 'services', 'index.d.ts'));
 

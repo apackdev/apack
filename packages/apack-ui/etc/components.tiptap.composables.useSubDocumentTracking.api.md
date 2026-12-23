@@ -4,6 +4,7 @@
 
 ```ts
 
+import type { EditorEvents } from '@tiptap/core';
 import { Ref } from 'vue';
 
 // @public (undocumented)
@@ -12,9 +13,7 @@ export function useSubDocumentTracking(emit: {
     subDocumentLinkRestored: (noteId: string) => void;
 }): {
     suppressNodeDeletionEvents: Ref<boolean, boolean>;
-    onTransaction: (input: {
-        transaction: any;
-    }) => void;
+    onTransaction: (input: EditorEvents["transaction"]) => void;
 };
 
 // (No @packageDocumentation comment for this package)

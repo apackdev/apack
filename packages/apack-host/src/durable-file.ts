@@ -47,8 +47,11 @@ export function syncDirectory(dir: string): void {
 
 function syncFile(file: string): void {
   const fd = fs.openSync(file, isWindows() ? 'r+' : 'r');
-  try { fs.fsyncSync(fd); }
-  finally { fs.closeSync(fd); }
+  try {
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 /**
@@ -104,29 +107,42 @@ export function publishFile(filePath: string, contents: string, { mode = 0o666, 
       // A link publishes the synced inode only if the destination is free. Neither a probe followed
       // by rename nor writing at the final path protects concurrent readers and writers.
       fs.linkSync(temporary, filePath);
-      try { fs.unlinkSync(temporary); } catch { /* harmless second name, swept at boot */ }
+      try {
+        fs.unlinkSync(temporary);
+      } catch {
+        /* harmless second name, swept at boot */
+      }
     } else {
       renameRetrying(temporary, filePath);
     }
   } catch (error) {
-    try { fs.rmSync(temporary, { force: true }); }
-    catch (cleanup) { throw new AggregateError([error, cleanup], 'File installation and temporary cleanup failed', { cause: error }); }
+    try {
+      fs.rmSync(temporary, { force: true });
+    } catch (cleanup) {
+      throw new AggregateError([error, cleanup], 'File installation and temporary cleanup failed', { cause: error });
+    }
     throw error;
   }
   if (!durable) return;
-  try { syncDirectory(dir); }
-  catch (cause) {
-    throw Object.assign(new Error(`File was installed but its directory sync failed: ${errorMessage(cause)}`, { cause }),
-      { code: 'NOT_DURABLE', publishedPath: filePath });
+  try {
+    syncDirectory(dir);
+  } catch (cause) {
+    throw Object.assign(new Error(`File was installed but its directory sync failed: ${errorMessage(cause)}`, { cause }), {
+      code: 'NOT_DURABLE',
+      publishedPath: filePath,
+    });
   }
 }
 
 /** Remove `filePath` and persist its removal; a file already gone is removed. */
 export function removeFileDurably(filePath: string): void {
   fs.rmSync(filePath, { force: true });
-  try { syncDirectory(path.dirname(filePath)); }
-  catch (cause) {
-    throw Object.assign(new Error(`File was removed but its directory sync failed: ${errorMessage(cause)}`, { cause }),
-      { code: 'NOT_DURABLE', removedPath: filePath });
+  try {
+    syncDirectory(path.dirname(filePath));
+  } catch (cause) {
+    throw Object.assign(new Error(`File was removed but its directory sync failed: ${errorMessage(cause)}`, { cause }), {
+      code: 'NOT_DURABLE',
+      removedPath: filePath,
+    });
   }
 }

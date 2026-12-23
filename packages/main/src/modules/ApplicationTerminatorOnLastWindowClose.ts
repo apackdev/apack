@@ -1,8 +1,8 @@
-import {AppModule} from '../AppModule.ts';
-import {MainModuleScope} from '../MainModuleScope.ts';
+import { AppModule } from '../AppModule.ts';
+import { MainModuleScope } from '../MainModuleScope.ts';
 
 class ApplicationTerminatorOnLastWindowClose implements AppModule {
-  enable({app}: MainModuleScope): Promise<void> | void {
+  enable({ app }: MainModuleScope): Promise<void> | void {
     app.on('window-all-closed', () => {
       // On macOS, keep the app running when all windows are closed (standard macOS behavior)
       if (process.platform !== 'darwin') {
@@ -11,7 +11,6 @@ class ApplicationTerminatorOnLastWindowClose implements AppModule {
     });
   }
 }
-
 
 export function terminateAppOnLastWindowClose(...args: ConstructorParameters<typeof ApplicationTerminatorOnLastWindowClose>) {
   return new ApplicationTerminatorOnLastWindowClose(...args);

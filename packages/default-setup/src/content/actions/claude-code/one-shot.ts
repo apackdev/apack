@@ -9,6 +9,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services } from '#generated/services.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'Claude Code One-Shot',
@@ -25,17 +26,17 @@ export const meta: ActionMeta = {
 };
 
 export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
-  const { prompt, cwd, model, allowedTools, systemPrompt, jsonSchema } = params as {
+  params: {
     prompt: string;
     cwd?: string;
     model?: string;
     allowedTools?: string[];
     systemPrompt?: string;
     jsonSchema?: string | object;
-  };
+  },
+  services: Services,
+) {
+  const { prompt, cwd, model, allowedTools, systemPrompt, jsonSchema } = params;
 
   if (!prompt?.trim()) {
     return { success: false, error: 'prompt is required' };
@@ -45,8 +46,8 @@ export async function action(
   if (jsonSchema) {
     try {
       parsedSchema = typeof jsonSchema === 'string' ? JSON.parse(jsonSchema) : jsonSchema;
-    } catch (err: any) {
-      return { success: false, error: `invalid jsonSchema: ${err?.message || 'parse error'}` };
+    } catch (err) {
+      return { success: false, error: `invalid jsonSchema: ${messageOf(err, 'parse error')}` };
     }
   }
 
@@ -66,7 +67,9 @@ export async function action(
     // Drain events to completion so the child exits cleanly.
     // No timeout — the CLI process will eventually exit or be killed externally.
     // One-shot callers needing a timeout should set AbortSignal on query opts.
-    for await (const _ev of handle.events) { /* no-op */ }
+    for await (const _ev of handle.events) {
+      /* no-op */
+    }
 
     const result = await handle.result;
     return {
@@ -77,7 +80,7 @@ export async function action(
       costUsd: result.totalCostUsd,
       durationMs: result.durationMs,
     };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Claude Code one-shot failed' };
+  } catch (err) {
+    return { success: false, error: messageOf(err, 'Claude Code one-shot failed') };
   }
 }

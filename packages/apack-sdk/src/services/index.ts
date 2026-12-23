@@ -22,16 +22,63 @@ export type { AppDataService, BackupDatabase, BackupSummary } from './app-data.t
 export type { OnboardingService } from './onboarding.ts';
 export { AppDataBusyError, UnknownBackupDatabasesError } from './app-data.ts';
 export {
-  _createRunHistory, _RUN_HISTORY_SCHEMA, type RunHistory, type RunPage, type RunStatus, type RunTree,
-  type RunNode, type RunNodeBase, type FlowRunNode, type EventRunNode, type StepRunNode, type RunNodeId, type RunNodeStart, type RunNodePatch,
+  _createRunHistory,
+  _RUN_HISTORY_SCHEMA,
+  type RunHistory,
+  type RunPage,
+  type RunStatus,
+  type RunTree,
+  type RunNode,
+  type RunNodeBase,
+  type FlowRunNode,
+  type EventRunNode,
+  type StepRunNode,
+  type RunNodeId,
+  type RunNodeStart,
+  type RunNodePatch,
 } from './run-history.ts';
-export { _createInferenceService, type _InferenceModels, type InferenceService, type OutputSchema, type OutputSpec, type _ResolveModel } from './inference.ts';
+export {
+  _createInferenceService,
+  type _InferenceModels,
+  type InferenceService,
+  type OutputSchema,
+  type OutputSpec,
+  type _ResolveModel,
+} from './inference.ts';
 export type { FileEntry, FileStat, FilesystemService } from './filesystem.ts';
-export type { TerminalService, TerminalSession, TerminalListeners, TerminalEvent, TerminalFacts, TerminalSignal, TerminalSignalScope, TerminalColor, TerminalColors, TerminalCellSize, TerminalCursorStyle, TerminalCursorBlink, TerminalCommand, TerminalSessionSummary, TerminalRewind, TerminalTarget, CommandOutcome, ProgramStatusRecord }
-  from './terminal.ts';
+export type {
+  TerminalService,
+  TerminalSession,
+  TerminalListeners,
+  TerminalEvent,
+  TerminalFacts,
+  TerminalSignal,
+  TerminalSignalScope,
+  TerminalColor,
+  TerminalColors,
+  TerminalCellSize,
+  TerminalCursorStyle,
+  TerminalCursorBlink,
+  TerminalCommand,
+  TerminalSessionSummary,
+  TerminalRewind,
+  TerminalTarget,
+  CommandOutcome,
+  ProgramStatusRecord,
+} from './terminal.ts';
 export { commandSucceeded } from './terminal.ts';
 export type { SettingsChange, SettingsService, SettingsAdmin } from './settings.ts';
-export type { OwnSecrets, SecretMetadata, SecretProvider, SecretsAdmin, SecretsProtection, SecretsService, SecretsSnapshot, SecretsStatus, UserSecrets } from './secrets.ts';
+export type {
+  OwnSecrets,
+  SecretMetadata,
+  SecretProvider,
+  SecretsAdmin,
+  SecretsProtection,
+  SecretsService,
+  SecretsSnapshot,
+  SecretsStatus,
+  UserSecrets,
+} from './secrets.ts';
 export { _secretRules, _secretProviderLabel, _toSecretMetadata } from './secrets-rules.ts';
 export type { ModelId, ProviderName } from './models.ts';
 export { embedPending, embedSearchText, type EmbedPendingResult } from './embeddings.ts';
@@ -47,16 +94,21 @@ const logger = createLogger('log-service');
 export const entityTypeOfShortCode = (code: string): string | undefined => boundHost().packs.entityTypeOfShortCode(code);
 
 /** The bound app's registered packs' repositories, by name; reading one no pack declares throws */
-export const repository: Record<string, unknown> = new Proxy({}, {
-  get(_target, name) {
-    if (typeof name !== 'string') return undefined;
-    const value = boundHost().packs.repository(name);
-    if (value === undefined) {
-      throw new Error(`[repository] "${name}" is not registered: a pack declares its repositories in apack.json (features[].repositories)`);
-    }
-    return value;
+export const repository: Record<string, unknown> = new Proxy(
+  {},
+  {
+    get(_target, name) {
+      if (typeof name !== 'string') return undefined;
+      const value = boundHost().packs.repository(name);
+      if (value === undefined) {
+        throw new Error(
+          `[repository] "${name}" is not registered: a pack declares its repositories in apack.json (features[].repositories)`,
+        );
+      }
+      return value;
+    },
   },
-});
+);
 
 /**
  * Supported host APIs. Generated Services selects the baseline and explicitly consumed members;
@@ -108,10 +160,11 @@ export interface HostServices {
   settings: SettingsService;
 }
 
-const _hostServiceNamesMatch:
-  Exclude<typeof _HOST_SERVICE_NAMES[number], keyof HostServices> extends never
-    ? (Exclude<keyof HostServices, typeof _HOST_SERVICE_NAMES[number]> extends never ? true : never)
-    : never = true;
+const _hostServiceNamesMatch: Exclude<(typeof _HOST_SERVICE_NAMES)[number], keyof HostServices> extends never
+  ? Exclude<keyof HostServices, (typeof _HOST_SERVICE_NAMES)[number]> extends never
+    ? true
+    : never
+  : never = true;
 void _hostServiceNamesMatch;
 
 /** An action names every feature by its ref, its own pack's included, and the ref must be a registered one */
@@ -145,7 +198,8 @@ export function createActionEmitter(sender?: ActionSender): HostServices['emitte
   return {
     broadcast: (name, event) => sends.broadcast(actionRef('surface', name, boundHost().packs.surfaceIds()), event),
     sendToWindow: (client, name, event) => sends.sendToWindow(client, actionRef('surface', name, boundHost().packs.surfaceIds()), event),
-    tell: (to, event, options) => sends.tell(typeof to === 'string' ? actionRef('system', to, boundHost().packs.systemIds()) : to, event, options),
+    tell: (to, event, options) =>
+      sends.tell(typeof to === 'string' ? actionRef('system', to, boundHost().packs.systemIds()) : to, event, options),
   };
 }
 
@@ -167,23 +221,28 @@ function createActionRepository(
   packs: Pick<ReturnType<typeof boundHost>['packs'], 'repository'>,
   ears: () => Pick<EarsEngine, 'transact'>,
 ): typeof repository {
-  return new Proxy({}, {
-    get(_target, name) {
-      if (typeof name !== 'string') return undefined;
-      const value = packs.repository(name);
-      if (value === undefined) {
-        throw new Error(`[repository] "${name}" is not registered: a pack declares its repositories in apack.json (features[].repositories)`);
-      }
-      if (name.endsWith('Queries') || !value || typeof value !== 'object') return value;
-      return new Proxy(value as Record<PropertyKey, unknown>, {
-        get(target, prop, receiver) {
-          const member = Reflect.get(target, prop, receiver);
-          if (typeof member !== 'function' || member.constructor.name === 'AsyncFunction') return member;
-          return (...args: unknown[]) => ears().transact(() => Reflect.apply(member, target, args));
-        },
-      });
+  return new Proxy(
+    {},
+    {
+      get(_target, name) {
+        if (typeof name !== 'string') return undefined;
+        const value = packs.repository(name);
+        if (value === undefined) {
+          throw new Error(
+            `[repository] "${name}" is not registered: a pack declares its repositories in apack.json (features[].repositories)`,
+          );
+        }
+        if (name.endsWith('Queries') || !value || typeof value !== 'object') return value;
+        return new Proxy(value as Record<PropertyKey, unknown>, {
+          get(target, prop, receiver) {
+            const member = Reflect.get(target, prop, receiver);
+            if (typeof member !== 'function' || member.constructor.name === 'AsyncFunction') return member;
+            return (...args: unknown[]) => ears().transact(() => Reflect.apply(member, target, args));
+          },
+        });
+      },
     },
-  });
+  );
 }
 
 /** @internal Capture the host behind an accepted service binding, without ambient redirection. */
@@ -224,18 +283,25 @@ export function _createPackServices() {
     };
     const settings = (): SettingsService => accepted().services.settings as SettingsService;
     const service: SettingsService = {
-      get: target => settings().get(target),
+      get: (target) => settings().get(target),
       set: (target, path, value, condition) => settings().set(target, path, value, condition),
-      reset: target => settings().reset(target),
-      onChange: listener => {
-        const stop = settings().onChange(change => { if (!revoked) listener(change); });
-        const unsubscribe = () => { if (subscriptions.delete(unsubscribe)) stop(); };
+      reset: (target) => settings().reset(target),
+      onChange: (listener) => {
+        const stop = settings().onChange((change) => {
+          if (!revoked) listener(change);
+        });
+        const unsubscribe = () => {
+          if (subscriptions.delete(unsubscribe)) stop();
+        };
         subscriptions.add(unsubscribe);
         return unsubscribe;
       },
     };
     const facade = new Proxy({} as Readonly<Record<string, unknown>> & { readonly settings: SettingsService }, {
-      get(_, key) { const current = accepted().services; return key === 'settings' ? service : Reflect.get(current, key); },
+      get(_, key) {
+        const current = accepted().services;
+        return key === 'settings' ? service : Reflect.get(current, key);
+      },
       ownKeys: () => Reflect.ownKeys(accepted().services),
       has: (_, key) => Object.hasOwn(accepted().services, key),
       getOwnPropertyDescriptor(_, key) {
@@ -245,7 +311,8 @@ export function _createPackServices() {
       },
     });
     return {
-      service, facade,
+      service,
+      facade,
       servicesForAction: (label: string) => accepted().servicesForAction(label),
       bind(services: PackServiceAccess) {
         if (source) throw new Error('Pack services are already bound');
@@ -255,7 +322,11 @@ export function _createPackServices() {
         revoked = true;
         const errors: unknown[] = [];
         for (const stop of subscriptions) {
-          try { stop(); } catch (error) { errors.push(error); }
+          try {
+            stop();
+          } catch (error) {
+            errors.push(error);
+          }
         }
         if (errors.length) throw new AggregateError(errors, 'Could not release all pack settings subscriptions');
       },
@@ -265,8 +336,12 @@ export function _createPackServices() {
   return {
     // Handles and root views retain their construction frame.
     settingsHandle: <T>(target: SettingsTarget) => _settingsHandle<T>(target, binding.service),
-    get services() { return binding.facade; },
-    get servicesForAction() { return binding.servicesForAction; },
+    get services() {
+      return binding.facade;
+    },
+    get servicesForAction() {
+      return binding.servicesForAction;
+    },
     bindServices(services: PackServiceAccess): () => void {
       const accepted = binding;
       accepted.bind(services);

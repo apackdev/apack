@@ -15,7 +15,10 @@ it("is the picked one for Claude Code's turn", async () => {
   const threadId = claudeThread('');
   expect((await sendToClaude(threadId, 'a question', { forceDirectoryPicker: true })).result).toMatchObject({ awaitingDirectory: true });
 
-  await pickForClaude({ threadId, response: { path: '/picked' }, pendingDirectorySelect: claudeState(threadId).pendingDirectorySelect }, services);
+  await pickForClaude(
+    { threadId, response: { path: '/picked', toggles: {} }, pendingDirectorySelect: claudeState(threadId).pendingDirectorySelect },
+    services,
+  );
 
   expect(claude.turns[0]!.options.cwd).toBe('/picked');
   claude.turns[0]!.finish();
@@ -26,11 +29,21 @@ it("is the picked one for Codex's turn", async () => {
   featureSettings.forFeature('code').set({ path: ['baseDirectory'], value: '/the-code-panel' });
   standInCodex();
   const opened = vi.fn(async ({ cwd }: { cwd?: string }) => ({ threadId: 'codex-1', cwd, model: 'a-model' }));
-  mockService<Services, 'codex'>('codex', { ...codexTurns, status: 'ready', startThread: opened, startTurn: async () => ({ turnId: 'turn-1' }), registerConsumer: () => {}, unregisterConsumer: () => {} } as never);
+  mockService<Services, 'codex'>('codex', {
+    ...codexTurns,
+    status: 'ready',
+    startThread: opened,
+    startTurn: async () => ({ turnId: 'turn-1' }),
+    registerConsumer: () => {},
+    unregisterConsumer: () => {},
+  } as never);
   const threadId = codexThread({ cwd: undefined });
   expect(await sendToCodex(threadId, 'a question', { forceDirectoryPicker: true })).toMatchObject({ awaitingDirectory: true });
 
-  await pickForCodex({ threadId, response: { path: '/picked' }, pendingDirectorySelect: codexState(threadId).pendingDirectorySelect }, services);
+  await pickForCodex(
+    { threadId, response: { path: '/picked', toggles: {} }, pendingDirectorySelect: codexState(threadId).pendingDirectorySelect },
+    services,
+  );
 
   expect(opened).toHaveBeenCalledWith(expect.objectContaining({ cwd: '/picked' }));
   expect(codexState(threadId).cwd).toBe('/picked');

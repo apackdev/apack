@@ -26,7 +26,8 @@ import * as path from 'node:path';
 const SOURCE_CONDITION = '@apackdev/source';
 
 const walk = (dir: string): string[] =>
-  fs.readdirSync(dir, { withFileTypes: true })
+  fs
+    .readdirSync(dir, { withFileTypes: true })
     .flatMap((entry) => (entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]));
 
 export const pkgDir = path.resolve(import.meta.dirname, '..');
@@ -40,8 +41,10 @@ export function isPublicModule(rel: string): boolean {
 /** Public modules: export subpath (without `./`) → source file relative to the package. */
 export function computeEntries(src = srcDir): Record<string, string> {
   const entries: Record<string, string> = {};
-  const modules = walk(src).map(file => path.relative(src, file)).filter(isPublicModule);
-  for (const rel of modules.map(file => file.split(path.sep).join('/')).sort()) {
+  const modules = walk(src)
+    .map((file) => path.relative(src, file))
+    .filter(isPublicModule);
+  for (const rel of modules.map((file) => file.split(path.sep).join('/')).sort()) {
     entries[rel.replace(/\.ts$/, '')] = `src/${rel}`;
   }
   return entries;
@@ -75,7 +78,10 @@ function* consumerFiles(dir: string): Generator<string> {
  */
 export function findComponentsWithoutEntry(
   roots = [
-    ...fs.readdirSync(path.join(repoRoot, 'packages')).filter((name) => name !== 'apack-ui').map((name) => path.join(repoRoot, 'packages', name)),
+    ...fs
+      .readdirSync(path.join(repoRoot, 'packages'))
+      .filter((name) => name !== 'apack-ui')
+      .map((name) => path.join(repoRoot, 'packages', name)),
     path.join(repoRoot, 'tests'),
   ],
   src = srcDir,
@@ -100,9 +106,11 @@ export function findComponentsWithoutEntry(
 /** The message for components imported without an entry module */
 export function missingEntriesMessage(missing: string[]): string {
   const subpaths = [...new Set(missing.map((line) => line.split('@apackdev/ui/')[1]))];
-  return `These @apackdev/ui components are imported but have no entry module, so @apackdev/ui doesn't export them:\n  ${missing.join('\n  ')}\n` +
-    `Publish each with an entry next to it, e.g. src/${subpaths[0]}.ts:\n` +
-    `  export { default } from './${path.basename(subpaths[0])}.vue';\n  export * from './${path.basename(subpaths[0])}.vue';`;
+  return (
+    `These @apackdev/ui components are imported but have no entry module, so @apackdev/ui doesn't export them:\n  ${missing.join('\n  ')}\n`
+    + `Publish each with an entry next to it, e.g. src/${subpaths[0]}.ts:\n`
+    + `  export { default } from './${path.basename(subpaths[0])}.vue';\n  export * from './${path.basename(subpaths[0])}.vue';`
+  );
 }
 
 // Run as a script, also through a symlinked path

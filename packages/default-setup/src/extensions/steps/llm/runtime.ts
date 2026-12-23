@@ -46,7 +46,7 @@ function generatePrompt(input: StepInput, node: LLMNode): string {
     } catch (error) {
       brainLogger.error(`Failed to generate prompt from template:`, {
         templateId: nodeData.promptTemplateId,
-        error
+        error,
       });
       return 'Error: Failed to generate prompt';
     }
@@ -98,7 +98,7 @@ export async function handler(input: StepInput, node: unknown, ctx: ExecutionCon
         usage: response.usage,
         finishReason: response.finishReason,
         ...(warnings.length > 0 && { warnings }),
-      }
+      },
     });
   } catch (error) {
     const runtimeError = reportError({

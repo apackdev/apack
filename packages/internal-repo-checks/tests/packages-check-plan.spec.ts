@@ -18,8 +18,7 @@ import { checksFor, declaresTypes, type PublishedTree } from '../../../scripts/l
 /** A packer a case can recognise the output of, so what reaches `attw` is unambiguous */
 const packInto = (dir: string): string => path.join('/tmp/packed', `${path.basename(dir)}.tgz`);
 
-const tree = (pkg: string, manifest: Record<string, unknown>): PublishedTree =>
-  ({ pkg, dir: `/repo/packages/${pkg}/publish`, manifest });
+const tree = (pkg: string, manifest: Record<string, unknown>): PublishedTree => ({ pkg, dir: `/repo/packages/${pkg}/publish`, manifest });
 
 const WITH_TYPES = { types: './dist/index.d.ts' };
 const TYPES_IN_EXPORTS = { exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } } };
@@ -44,7 +43,10 @@ describe('what each published tree is asked', () => {
       const target = args.find((arg) => !arg.startsWith('--') && arg !== 'esm-only');
       expect(target, `${label} names no subject`).toBeDefined();
       expect(target, `${label} is given a tarball`).toMatch(/\.tgz$/);
-      expect(trees.some(({ dir }) => target!.startsWith(dir)), `${label} packs inside the tree it checks`).toBe(false);
+      expect(
+        trees.some(({ dir }) => target!.startsWith(dir)),
+        `${label} packs inside the tree it checks`,
+      ).toBe(false);
     }
   });
 
@@ -58,7 +60,10 @@ describe('what each published tree is asked', () => {
   /** One tarball per tree, so the two tools cannot be looking at different bytes of the same tree */
   it('packs each tree once, however many tools read it', () => {
     const packed: string[] = [];
-    checksFor([tree('apack-sdk', WITH_TYPES)], (dir) => { packed.push(dir); return packInto(dir); });
+    checksFor([tree('apack-sdk', WITH_TYPES)], (dir) => {
+      packed.push(dir);
+      return packInto(dir);
+    });
     expect(packed).toEqual(['/repo/packages/apack-sdk/publish']);
   });
 
@@ -80,12 +85,16 @@ describe('the trees it is asked of', () => {
   it('is every published tree, with attw over the ones that ship declarations', async () => {
     const { readFileSync } = await import('node:fs');
     const trees: PublishedTree[] = Object.entries(publishedTreeDirs()).map(([pkg, dir]) => ({
-      pkg, dir, manifest: JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf-8')) as Record<string, unknown>,
+      pkg,
+      dir,
+      manifest: JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf-8')) as Record<string, unknown>,
     }));
-    expect(trees.map(({ pkg }) => pkg)).toEqual(
-      ['apack-sdk', 'apack-ui', 'apack-testing', 'apack-cli']);
+    expect(trees.map(({ pkg }) => pkg)).toEqual(['apack-sdk', 'apack-ui', 'apack-testing', 'apack-cli']);
     // Three of the four: `@apackdev/cli` publishes a bundle and no declarations
-    expect(trees.filter(({ manifest }) => declaresTypes(manifest)).map(({ pkg }) => pkg))
-      .toEqual(['apack-sdk', 'apack-ui', 'apack-testing']);
+    expect(trees.filter(({ manifest }) => declaresTypes(manifest)).map(({ pkg }) => pkg)).toEqual([
+      'apack-sdk',
+      'apack-ui',
+      'apack-testing',
+    ]);
   });
 });

@@ -3,10 +3,10 @@
 // A leaf: no machine, no other feature, and nothing from `#generated/*` but `types` and `ears` — which is what lets
 // codegen read the contract without resolving the machine, whose imports cycle back through `#generated/events`.
 // `apack.json` names it at `features[].surface.contract`.
-import type { SurfaceInbox } from '@apackdev/sdk/fe'
-import type { TabGroup } from '@apackdev/sdk/fe'
-import type { BrowserSettings } from '#generated/types.ts'
-import type { AutocompleteSuggestion } from './history.ts'
+import type { SurfaceInbox } from '@apackdev/sdk/fe';
+import type { TabGroup } from '@apackdev/sdk/fe';
+import type { BrowserSettings } from '#generated/types.ts';
+import type { AutocompleteSuggestion } from './history.ts';
 
 export type BrowserTabPersistedId = `BrowserTab-${string}`;
 
@@ -50,9 +50,9 @@ export interface BrowserContext {
 }
 
 /** A link the user chose to open in the app rather than the OS browser */
-export type BrowserInboxEvent = { type: 'TAB.CREATE'; url?: string }
+export type BrowserInboxEvent = { type: 'TAB.CREATE'; url?: string };
 
 export type Contract = {
-  state: BrowserContext
-  inbox: SurfaceInbox<{ pack: BrowserInboxEvent }>
-}
+  state: BrowserContext;
+  inbox: SurfaceInbox<{ pack: BrowserInboxEvent }>;
+};

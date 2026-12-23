@@ -34,7 +34,9 @@ const SENDING = `
 
 const logs: LogEvent[] = [];
 let stopLogs: () => void;
-beforeAll(() => { stopLogs = testRootEvents.onLog((event) => logs.push(event)); });
+beforeAll(() => {
+  stopLogs = testRootEvents.onLog((event) => logs.push(event));
+});
 afterAll(() => stopLogs());
 beforeEach(() => {
   vi.spyOn(console, 'debug').mockImplementation(() => {});
@@ -49,9 +51,18 @@ describe('the action sandbox', () => {
   it("runs a flow's inline action with z, the flow id and a logger named after the step", async () => {
     const sent: Array<{ type: string; result?: unknown }> = [];
     const input: StepInput = { runNodeId: 'RunNode-action', settings: {}, params: {} };
-    const ctx = { flowRunNodeId: 'RunNode-flow', event: { type: 'go', name: 'from-event' }, runtime: { servicesForAction } } as unknown as ExecutionContext;
+    const ctx = {
+      flowRunNodeId: 'RunNode-flow',
+      event: { type: 'go', name: 'from-event' },
+      runtime: { servicesForAction },
+    } as unknown as ExecutionContext;
 
-    await handler(input, { id: 'Node-1', label: 'Greet', nodeType: 'action', mode: 'code', actionFn: ACTION.replace('params.name', 'params.event.name') }, ctx, { send: (event: { type: string }) => sent.push(event) });
+    await handler(
+      input,
+      { id: 'Node-1', label: 'Greet', nodeType: 'action', mode: 'code', actionFn: ACTION.replace('params.name', 'params.event.name') },
+      ctx,
+      { send: (event: { type: string }) => sent.push(event) },
+    );
 
     const reached = { z: true, flowId: 'RunNode-flow', repository: 'function', param: 'from-event' };
     expect(sent).toEqual([{ type: 'COMPLETE', result: reached }]);
@@ -83,23 +94,34 @@ describe('the action sandbox', () => {
       stop();
     }
 
-    expect(sent).toEqual([{
-      to: 'default-setup/threads',
-      call: expect.any(String),
-      event: { type: 'SET_PHASE', phase: 'Edit' },
-      from: packId,
-      via: 'action:Summarise Thread',
-    }]);
+    expect(sent).toEqual([
+      {
+        to: 'default-setup/threads',
+        call: expect.any(String),
+        event: { type: 'SET_PHASE', phase: 'Edit' },
+        from: packId,
+        via: 'action:Summarise Thread',
+      },
+    ]);
   });
 
   it('refuses escaped user-code logging and sends after the executing pack retires', async () => {
     let access!: PackServiceAccess;
-    registerPack({ id: 'action-lifetime', bindServices(value) { access = value; return () => {}; } });
+    registerPack({
+      id: 'action-lifetime',
+      bindServices(value) {
+        access = value;
+        return () => {};
+      },
+    });
     try {
-      const escaped = await runActionCode(`return {
+      const escaped = (await runActionCode(
+        `return {
         log: services.logger.info,
         send: () => services.emitter.broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' })
-      };`, { label: 'Escaped', params: {}, servicesForAction: access.servicesForAction }) as { log(message: string): void; send(): void };
+      };`,
+        { label: 'Escaped', params: {}, servicesForAction: access.servicesForAction },
+      )) as { log(message: string): void; send(): void };
       escaped.log('accepted');
       expect(logs).toContainEqual(expect.objectContaining({ message: 'accepted', source: 'action:Escaped' }));
       unregisterPack('action-lifetime');
@@ -107,7 +129,11 @@ describe('the action sandbox', () => {
       expect(() => escaped.send()).toThrow('revoked');
       expect(() => access.servicesForAction('retired')).toThrow('revoked');
     } finally {
-      try { unregisterPack('action-lifetime'); } catch { /* already retired */ }
+      try {
+        unregisterPack('action-lifetime');
+      } catch {
+        /* already retired */
+      }
     }
   });
 

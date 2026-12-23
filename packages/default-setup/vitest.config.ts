@@ -11,7 +11,10 @@ export default defineConfig({
   test: {
     projects: [
       { ...backend, test: { ...backend.test, name: '@app/default-setup:backend', include: ['tests/**/!(*.frontend).spec.ts'] } },
-      { ...frontend, test: { ...frontend.test, name: '@app/default-setup:frontend', environment: 'jsdom', include: ['tests/**/*.frontend.spec.ts'] } },
+      {
+        ...frontend,
+        test: { ...frontend.test, name: '@app/default-setup:frontend', environment: 'jsdom', include: ['tests/**/*.frontend.spec.ts'] },
+      },
     ],
   },
 });

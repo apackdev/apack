@@ -5,7 +5,7 @@ import { inspect } from 'node:util';
 import type { DbIo } from './target';
 
 export const OUTPUT_FORMATS = ['pretty', 'json', 'csv'] as const;
-export type OutputFormat = typeof OUTPUT_FORMATS[number];
+export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 
 export function outputFormat(value: unknown): OutputFormat {
   if (value === undefined) return 'pretty';
@@ -42,7 +42,8 @@ export function toJSON(value: unknown): string {
 function csvCell(value: unknown): string {
   if (value === null || value === undefined) return '';
   // A cell stays on one line, so an object in it is written compactly
-  const text = value instanceof Date ? value.toISOString() : typeof value === 'object' ? JSON.stringify(value, safely()) ?? '' : String(value);
+  const text =
+    value instanceof Date ? value.toISOString() : typeof value === 'object' ? (JSON.stringify(value, safely()) ?? '') : String(value);
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
@@ -78,10 +79,15 @@ export function formatResult(value: unknown, format: OutputFormat): string {
  * (a failing script, above all) loses its output without this.
  */
 export async function flushOutput(): Promise<void> {
-  await Promise.all([process.stdout, process.stderr].map((stream) => new Promise<void>((resolve) => {
-    if (stream.writableLength === 0 || stream.writableEnded || stream.destroyed) return resolve();
-    stream.write('', () => resolve());
-  })));
+  await Promise.all(
+    [process.stdout, process.stderr].map(
+      (stream) =>
+        new Promise<void>((resolve) => {
+          if (stream.writableLength === 0 || stream.writableEnded || stream.destroyed) return resolve();
+          stream.write('', () => resolve());
+        }),
+    ),
+  );
 }
 
 /** Prints the result, or writes it to `out` (its extension doesn't change the format) */

@@ -8,17 +8,30 @@ import { cacheDependency, readCachedDependency, readDependencyBuild } from '../.
 import { PACK_LAYOUT, sealPackBuild } from '../../src/packs/layout.ts';
 
 let root: string;
-beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-dependency-cache-')); });
-afterEach(() => { vi.restoreAllMocks(); syncBuiltinESMExports(); fs.rmSync(root, { recursive: true, force: true }); });
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-dependency-cache-'));
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  syncBuiltinESMExports();
+  fs.rmSync(root, { recursive: true, force: true });
+});
 
 function producer(name = 'producer', executable = true): string {
   const directory = path.join(root, name);
   const manifest = { id: 'dep-pack', name: 'Dependency', version: '1.0.0' };
   fs.mkdirSync(path.join(directory, 'types'), { recursive: true });
-  fs.writeFileSync(path.join(directory, PACK_LAYOUT.snapshot), JSON.stringify({
-    format: PACK_SNAPSHOT_FORMAT, declarationRevision: _declarationRevision(manifest),
-    manifest, types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {},
-  }));
+  fs.writeFileSync(
+    path.join(directory, PACK_LAYOUT.snapshot),
+    JSON.stringify({
+      format: PACK_SNAPSHOT_FORMAT,
+      declarationRevision: _declarationRevision(manifest),
+      manifest,
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
   if (executable) {
     fs.mkdirSync(path.join(directory, 'runtime'));
     fs.writeFileSync(path.join(directory, PACK_LAYOUT.runtimeEntry), 'throw new Error("Discovery executed the dependency");');
@@ -37,8 +50,12 @@ describe('verified dependency cache', () => {
     const source = producer();
     const cached = publish(source);
     expect(readCachedDependency(root, 'dep-pack')).toEqual(cached);
-    expect(cached.resolution).toMatchObject({ spec: '^1.0.0', version: '1.0.0', kind: 'build',
-      origin: { kind: 'workspace', directory: source, selection: 'workspace' } });
+    expect(cached.resolution).toMatchObject({
+      spec: '^1.0.0',
+      version: '1.0.0',
+      kind: 'build',
+      origin: { kind: 'workspace', directory: source, selection: 'workspace' },
+    });
     for (const file of [PACK_LAYOUT.integrity, PACK_LAYOUT.feEntry, PACK_LAYOUT.runtimeEntry, PACK_LAYOUT.snapshot]) {
       expect(fs.readFileSync(path.join(cached.directory, file))).toEqual(fs.readFileSync(path.join(source, file)));
     }
@@ -55,7 +72,7 @@ describe('verified dependency cache', () => {
     expect(fs.readFileSync(path.join(first.directory, PACK_LAYOUT.runtimeEntry), 'utf8')).toContain('Discovery executed');
   });
 
-  it.each(['changed', 'missing', 'extra'])('refuses %s cached files and repairs them only from a verified source', mode => {
+  it.each(['changed', 'missing', 'extra'])('refuses %s cached files and repairs them only from a verified source', (mode) => {
     const source = producer();
     const cached = publish(source);
     const entry = path.join(cached.directory, PACK_LAYOUT.runtimeEntry);
@@ -96,7 +113,7 @@ describe('verified dependency cache', () => {
     expect(() => readCachedDependency(root, 'dep-pack')).toThrow('unexpected files');
   });
 
-  it.each(['inspection', 'publication'])('refuses a source replaced after snapshot capture during %s', operation => {
+  it.each(['inspection', 'publication'])('refuses a source replaced after snapshot capture during %s', (operation) => {
     const incumbent = publish(producer());
     const source = producer('next');
     const snapshotFile = path.join(source, PACK_LAYOUT.snapshot);
@@ -114,8 +131,9 @@ describe('verified dependency cache', () => {
       return captured;
     });
     syncBuiltinESMExports();
-    expect(() => operation === 'inspection' ? readDependencyBuild(source) : publish(source))
-      .toThrow('declarations differ from its verified build');
+    expect(() => (operation === 'inspection' ? readDependencyBuild(source) : publish(source))).toThrow(
+      'declarations differ from its verified build',
+    );
     expect(replaced).toBe(true);
     expect(readCachedDependency(root, 'dep-pack')).toEqual(incumbent);
   });

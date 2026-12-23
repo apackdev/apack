@@ -1,17 +1,17 @@
 import { create, write, query } from '#generated/ears.ts';
 
-import { EARS } from '#generated/ears.ts'
+import { EARS } from '#generated/ears.ts';
 
-import { createLogger } from '@apackdev/sdk/logger'
+import { createLogger } from '@apackdev/sdk/logger';
 
-const logger = createLogger('code')
+const logger = createLogger('code');
 
 // Define Terminal entity type with required attributes
 export interface TerminalEntity {
-  id: EARS.EntityId
-  entityType: EARS.Entity.Terminal
-  title: string
-  customTitle?: string
+  id: EARS.EntityId;
+  entityType: EARS.Entity.Terminal;
+  title: string;
+  customTitle?: string;
   /**
    * **No pid, and `session` is not one.** A row used to carry the process id its session had, and
    * `restoreAll` reached for it on the next boot — checking whether that process was alive and killing it
@@ -25,10 +25,10 @@ export interface TerminalEntity {
    * The live descriptor still carries a pid, because the renderer tells a new shell from the previous one by
    * it; that is a diagnostic, not a handle.
    */
-  shell: string
-  cwd: string
-  cols: number
-  rows: number
+  shell: string;
+  cwd: string;
+  cols: number;
+  rows: number;
   /**
    * The broker session this terminal's shell is running in, while one is.
    *
@@ -41,28 +41,28 @@ export interface TerminalEntity {
    * Absent for a row written before its session started, and stale after a full app restart, which ends
    * every session — so it is offered to the broker rather than trusted (see `shell`).
    */
-  session?: string
+  session?: string;
   /**
    * Where the terminal runs when it is not this machine: the id of one of the code settings'
    * `terminalTargets`. A name, as `session` is: a target that has since been removed from the settings
    * names nothing, and the terminal is then one that cannot be brought back.
    */
-  target?: string
+  target?: string;
   /**
    * How far into what its programs say they are doing the person has looked: the session the mark is for,
    * and the count the latest record had when they looked (`ProgramStatusRecord.changed`). A record of that
    * session past the count is one they have not seen. A mark for a session the terminal no longer has says
    * nothing, since a count starts again with each session.
    */
-  statusSeenSession?: string
-  statusSeenChanged?: number
-  createdAt: number
-  updatedAt: number
+  statusSeenSession?: string;
+  statusSeenChanged?: number;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export const terminalQueries = {
   byId: (id: EARS.EntityId): TerminalEntity | undefined => {
-    return query.ids(id).ofType(EARS.Entity.Terminal).pickOne() ?? undefined
+    return query.ids(id).ofType(EARS.Entity.Terminal).pickOne() ?? undefined;
   },
 
   /**
@@ -71,14 +71,16 @@ export const terminalQueries = {
    * second record of whether a terminal exists.
    */
   all: (): TerminalEntity[] => {
-    return query(EARS.Entity.Terminal).pickAll()
+    return query(EARS.Entity.Terminal).pickAll();
   },
-}
+};
 
 export const terminalCommands = {
   /** Records a terminal the service started, under the id it took for it (`newId`) */
-  create: (terminal: Pick<TerminalEntity, 'title' | 'shell' | 'cwd' | 'cols' | 'rows' | 'session' | 'target'> & { id: EARS.EntityId<'Terminal'> }): EARS.EntityId => {
-    return create(EARS.Entity.Terminal, terminal).id()
+  create: (
+    terminal: Pick<TerminalEntity, 'title' | 'shell' | 'cwd' | 'cols' | 'rows' | 'session' | 'target'> & { id: EARS.EntityId<'Terminal'> },
+  ): EARS.EntityId => {
+    return create(EARS.Entity.Terminal, terminal).id();
   },
 
   /**
@@ -90,51 +92,41 @@ export const terminalCommands = {
    */
   recordSession: (id: EARS.EntityId, session: string): void => {
     if (!query.ids(id).exists()) {
-      logger.error(`Terminal ${id} not found`)
-      return
+      logger.error(`Terminal ${id} not found`);
+      return;
     }
 
-    write(id).setMany({ session })
+    write(id).setMany({ session });
   },
 
-  
   rename: (id: EARS.EntityId, customTitle: string): void => {
     if (!query.ids(id).exists()) {
-      logger.error(`Terminal ${id} not found`)
-      return
+      logger.error(`Terminal ${id} not found`);
+      return;
     }
 
     write(id).setMany({
-      customTitle
-    })
+      customTitle,
+    });
   },
 
   /** Records how far into `session`'s status records the person has looked */
   recordStatusSeen: (id: EARS.EntityId, session: string, changed: number): void => {
-    if (!query.ids(id).exists()) return
+    if (!query.ids(id).exists()) return;
 
-    write(id).setMany({ statusSeenSession: session, statusSeenChanged: changed })
+    write(id).setMany({ statusSeenSession: session, statusSeenChanged: changed });
   },
 
   updateCwd: (id: EARS.EntityId, cwd: string, title?: string): void => {
     if (!query.ids(id).exists()) {
-      logger.error(`Terminal ${id} not found`)
-      return
-    }
-
-    const updates: any = {
-      cwd
+      logger.error(`Terminal ${id} not found`);
+      return;
     }
 
     // Update title if provided (when no customTitle is set)
-    if (title) {
-      updates.title = title
-    }
-
-    write(id).setMany(updates)
+    write(id).setMany({ cwd, ...(title && { title }) });
   },
-  
-  
+
   /**
    * The terminal is gone, so its row goes to the trash — **the one way a Terminal row ends** (L3).
    *
@@ -147,9 +139,8 @@ export const terminalCommands = {
     // **Already gone is the desired state, not an error.** A kill closes the row and the exit that follows
     // closes it again; so does a restore that failed after its session had already exited. The row being
     // absent is what this call is for
-    if (!query.ids(id).exists()) return
+    if (!query.ids(id).exists()) return;
 
-    write(id).trash()
-  }
-}
-
+    write(id).trash();
+  },
+};

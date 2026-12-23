@@ -32,7 +32,10 @@ export function parseCpuTime(text: string): number {
 
 /** One process in a listing of every process: its parent, its group and the CPU it has spent */
 export interface ProcessRow {
-  readonly pid: number; readonly ppid: number; readonly pgid: number; readonly ms: number;
+  readonly pid: number;
+  readonly ppid: number;
+  readonly pgid: number;
+  readonly ms: number;
   /** `ps`'s state for it, where the listing has one: `D` on Linux and `U` on macOS are a process waiting on a disk */
   readonly state?: string;
   /**
@@ -43,20 +46,38 @@ export interface ProcessRow {
 }
 
 /** The rows of `ps -A -o pid=,ppid=,pgid=,time=`, with `stat=` after them where the listing asked for it */
-const psRows = (listing: string): ProcessRow[] => listing.trim().split('\n').map((line) => line.trim().split(/\s+/))
-  .filter((row) => row.length === 4 || row.length === 5)
-  .map(([pid, ppid, pgid, time, state]) => ({ pid: Number(pid), ppid: Number(ppid), pgid: Number(pgid), ms: parseCpuTime(time!),
-    ...(state === undefined ? {} : { state }) }));
+const psRows = (listing: string): ProcessRow[] =>
+  listing
+    .trim()
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/))
+    .filter((row) => row.length === 4 || row.length === 5)
+    .map(([pid, ppid, pgid, time, state]) => ({
+      pid: Number(pid),
+      ppid: Number(ppid),
+      pgid: Number(pgid),
+      ms: parseCpuTime(time!),
+      ...(state === undefined ? {} : { state }),
+    }));
 
 /**
  * The rows of `WIN32_PROCESSES`: `pid ppid cpu created`, the CPU in the 100ns units Windows counts in and the
  * creation time as a Windows file time. Windows has no process groups, so each process is its own, and a tree is
  * its root and the root's descendants.
  */
-export const win32Rows = (listing: string): ProcessRow[] => listing.trim().split(/\r?\n/).map((line) => line.trim().split(/\s+/))
-  .filter((row) => row.length === 4 && row.every((field) => /^\d+$/.test(field)))
-  .map(([pid, ppid, cpu, created]) => ({ pid: Number(pid), ppid: Number(ppid), pgid: Number(pid),
-    ms: Math.round(Number(cpu) / 10_000), createdAt: Number(created) }));
+export const win32Rows = (listing: string): ProcessRow[] =>
+  listing
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => line.trim().split(/\s+/))
+    .filter((row) => row.length === 4 && row.every((field) => /^\d+$/.test(field)))
+    .map(([pid, ppid, cpu, created]) => ({
+      pid: Number(pid),
+      ppid: Number(ppid),
+      pgid: Number(pid),
+      ms: Math.round(Number(cpu) / 10_000),
+      createdAt: Number(created),
+    }));
 
 /**
  * The CPU time of each process in the tree rooted at `leader`'s process group, from one `ps` listing
@@ -84,7 +105,10 @@ export function treeCpuMsFrom(rows: readonly ProcessRow[], leader: number): Map<
   for (let grew = true; grew;) {
     grew = false;
     for (const row of rows) {
-      if (!members.has(row.pid) && members.has(row.ppid) && childOf(row)) { members.add(row.pid); grew = true; }
+      if (!members.has(row.pid) && members.has(row.ppid) && childOf(row)) {
+        members.add(row.pid);
+        grew = true;
+      }
     }
   }
   return new Map(rows.filter((row) => members.has(row.pid)).map((row) => [row.pid, row.ms]));
@@ -113,9 +137,13 @@ export function createStallTracker(idleMs: number, startedAt: number) {
   let work = 0;
   let progressAt = startedAt;
   return {
-    output(at: number): void { progressAt = at; },
+    output(at: number): void {
+      progressAt = at;
+    },
     /** How long it is since the tree last made progress: nothing, straight after a reading that found some */
-    quietFor(at: number): number { return at - progressAt; },
+    quietFor(at: number): number {
+      return at - progressAt;
+    },
     /** Records a reading and answers whether the tree has now gone `idleMs` without progress */
     reading(now: ReadonlyMap<number, number>, at: number): boolean {
       // The first reading is only the baseline, so a tree has to keep working to count as working
@@ -132,7 +160,8 @@ export function createStallTracker(idleMs: number, startedAt: number) {
 }
 
 /** Every process's id, parent, CPU and creation on Windows, which has no `ps`: one line each, `pid ppid cpu created` */
-const WIN32_PROCESSES = 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.UserModeTime + $_.KernelModeTime) $(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() } else { 0 })" }';
+const WIN32_PROCESSES =
+  'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.UserModeTime + $_.KernelModeTime) $(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() } else { 0 })" }';
 
 /**
  * How long one listing of every process answers every reading taken in this process, from when it was taken. A
@@ -170,7 +199,9 @@ function listProcesses(): Promise<ProcessRow[] | undefined> {
 
 /** How this platform lists every process, and how the listing reads */
 const LISTING: {
-  readonly file: string; readonly args: readonly string[]; readonly parse: (listing: string) => ProcessRow[];
+  readonly file: string;
+  readonly args: readonly string[];
+  readonly parse: (listing: string) => ProcessRow[];
   readonly options: { readonly maxBuffer: number; readonly windowsHide: boolean; readonly encoding: 'utf8' };
 } = {
   ...(process.platform === 'win32'
@@ -192,7 +223,10 @@ const SYNC_LISTING_TIMEOUT_MS = 30_000;
  */
 export function readTreeCpuMsSync(leader: number): Map<number, number> | undefined {
   try {
-    return treeCpuMsFrom(LISTING.parse(execFileSync(LISTING.file, [...LISTING.args], { ...LISTING.options, timeout: SYNC_LISTING_TIMEOUT_MS })), leader);
+    return treeCpuMsFrom(
+      LISTING.parse(execFileSync(LISTING.file, [...LISTING.args], { ...LISTING.options, timeout: SYNC_LISTING_TIMEOUT_MS })),
+      leader,
+    );
   } catch {
     return undefined;
   }
@@ -205,7 +239,11 @@ export const readTreeCpuMs = async (leader: number): Promise<Map<number, number>
 };
 
 /** A wait whose condition has not held yet: when it began, how often it has been tried, and what it last failed with */
-interface UnmetWait { readonly since: number; attempts: number; last: unknown }
+interface UnmetWait {
+  readonly since: number;
+  attempts: number;
+  last: unknown;
+}
 
 /**
  * The waits of this process that have not been met. On `globalThis` under a registered symbol, because whatever
@@ -215,7 +253,7 @@ interface UnmetWait { readonly since: number; attempts: number; last: unknown }
 function unmetWaitSet(): Set<UnmetWait> {
   const key = Symbol.for('@apackdev/sdk/progress:unmet-waits');
   const holder = globalThis as { [key: symbol]: Set<UnmetWait> | undefined };
-  return holder[key] ??= new Set();
+  return (holder[key] ??= new Set());
 }
 
 /**
@@ -228,8 +266,14 @@ function unmetWaitSet(): Set<UnmetWait> {
 export function trackWait(): { unmet(error: unknown): void; met(): void } {
   const wait: UnmetWait = { since: Date.now(), attempts: 0, last: undefined };
   return {
-    unmet(error) { wait.attempts++; wait.last = error; unmetWaitSet().add(wait); },
-    met() { unmetWaitSet().delete(wait); },
+    unmet(error) {
+      wait.attempts++;
+      wait.last = error;
+      unmetWaitSet().add(wait);
+    },
+    met() {
+      unmetWaitSet().delete(wait);
+    },
   };
 }
 
@@ -243,7 +287,8 @@ export function unmetWaits(now = Date.now()): string[] {
 
 /** One process of a tree as a stall report shows it */
 export interface TreeProcess {
-  readonly pid: number; readonly ppid: number;
+  readonly pid: number;
+  readonly ppid: number;
   /** `ps`'s state: `R` running, `S` asleep on an event, `D` waiting on a disk and uninterruptible, `T` stopped, `Z` exited */
   readonly state: string;
   /** How long it has been running, as `ps` words it */
@@ -259,14 +304,29 @@ export interface TreeProcess {
 export function treeProcessRows(listing: string): Array<TreeProcess & { readonly pgid: number }> {
   return listing.split('\n').flatMap((line) => {
     const row = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(.*)$/.exec(line);
-    return row ? [{ pid: Number(row[1]), ppid: Number(row[2]), pgid: Number(row[3]), state: row[4]!, elapsed: row[5]!,
-      cpu: row[6]!, waitingIn: row[7]!, command: row[8]! }] : [];
+    return row
+      ? [
+          {
+            pid: Number(row[1]),
+            ppid: Number(row[2]),
+            pgid: Number(row[3]),
+            state: row[4]!,
+            elapsed: row[5]!,
+            cpu: row[6]!,
+            waitingIn: row[7]!,
+            command: row[8]!,
+          },
+        ]
+      : [];
   });
 }
 
 /** The processes of `leader`'s tree in a listing, as `treeCpuMsFrom` counts a tree, parents before their children */
 export function treeProcessesIn(rows: ReadonlyArray<TreeProcess & { readonly pgid: number }>, leader: number): TreeProcess[] {
-  const members = treeCpuMsFrom(rows.map((row) => ({ pid: row.pid, ppid: row.ppid, pgid: row.pgid, ms: 0 })), leader);
+  const members = treeCpuMsFrom(
+    rows.map((row) => ({ pid: row.pid, ppid: row.ppid, pgid: row.pgid, ms: 0 })),
+    leader,
+  );
   return rows.filter((row) => members.has(row.pid)).sort((a, b) => a.pid - b.pid);
 }
 
@@ -289,20 +349,35 @@ const TREE_LISTING_CPU_MS = 10_000;
  */
 export function describeTree(leader: number): Promise<string | undefined> {
   if (process.platform === 'win32') return Promise.resolve(undefined);
-  return execFileWhileWorking('ps', ['-A', '-o', 'pid=,ppid=,pgid=,stat=,etime=,time=,wchan=,args='],
-    { maxBuffer: 64 * 1024 * 1024, encoding: 'utf8', timeout: TREE_LISTING_CPU_MS, env: { ...process.env, LC_ALL: 'C' } })
-    .then(({ stdout }) => {
+  return execFileWhileWorking('ps', ['-A', '-o', 'pid=,ppid=,pgid=,stat=,etime=,time=,wchan=,args='], {
+    maxBuffer: 64 * 1024 * 1024,
+    encoding: 'utf8',
+    timeout: TREE_LISTING_CPU_MS,
+    env: { ...process.env, LC_ALL: 'C' },
+  }).then(
+    ({ stdout }) => {
       const tree = treeProcessesIn(treeProcessRows(stdout), leader);
       if (tree.length === 0) return undefined;
-      return `Its process tree when it was found doing nothing (state D waits on a disk, S on an event, R runs, Z has exited):\n${
-        tree.map((each) => `  pid ${each.pid} (parent ${each.ppid}) ${each.state}, ${each.cpu} CPU in ${each.elapsed}${
-          each.waitingIn === '-' ? '' : `, asleep in ${each.waitingIn}`}: ${each.command.slice(0, 220)}${threadsOf(each.pid)}`).join('\n')}\n${machineWaits()}`;
-    }, () => undefined);
+      return `Its process tree when it was found doing nothing (state D waits on a disk, S on an event, R runs, Z has exited):\n${tree
+        .map(
+          (each) =>
+            `  pid ${each.pid} (parent ${each.ppid}) ${each.state}, ${each.cpu} CPU in ${each.elapsed}${
+              each.waitingIn === '-' ? '' : `, asleep in ${each.waitingIn}`
+            }: ${each.command.slice(0, 220)}${threadsOf(each.pid)}`,
+        )
+        .join('\n')}\n${machineWaits()}`;
+    },
+    () => undefined,
+  );
 }
 
 /** A file under `/proc` as text, or nothing where there is none: every reading here is one a system may not give */
 const procText = (file: string): string | undefined => {
-  try { return fs.readFileSync(file, 'utf8').trim(); } catch { return undefined; }
+  try {
+    return fs.readFileSync(file, 'utf8').trim();
+  } catch {
+    return undefined;
+  }
 };
 
 /**
@@ -312,11 +387,18 @@ const procText = (file: string): string | undefined => {
  */
 function threadsOf(pid: number): string {
   let threads: string[];
-  try { threads = fs.readdirSync(`/proc/${pid}/task`); } catch { return ''; }
+  try {
+    threads = fs.readdirSync(`/proc/${pid}/task`);
+  } catch {
+    return '';
+  }
   const places = new Map<string, number>();
   for (const thread of threads) {
     // The state is the field after the name, which is in brackets and may hold anything
-    const state = procText(`/proc/${pid}/task/${thread}/stat`)?.replace(/^.*\) /, '').split(' ')[0] ?? '?';
+    const state =
+      procText(`/proc/${pid}/task/${thread}/stat`)
+        ?.replace(/^.*\) /, '')
+        .split(' ')[0] ?? '?';
     const place = procText(`/proc/${pid}/task/${thread}/wchan`);
     const where = `${state}${place === undefined || place === '' || place === '0' ? '' : ` in ${place}`}`;
     places.set(where, (places.get(where) ?? 0) + 1);
@@ -332,11 +414,18 @@ function threadsOf(pid: number): string {
 function machineWaits(): string {
   const pressure = procText('/proc/pressure/io');
   const memory = procText('/proc/meminfo');
-  const unwritten = memory?.split('\n').filter((line) => /^(Dirty|Writeback):/.test(line)).map((line) => line.replace(/\s+/g, ' ')).join(', ');
+  const unwritten = memory
+    ?.split('\n')
+    .filter((line) => /^(Dirty|Writeback):/.test(line))
+    .map((line) => line.replace(/\s+/g, ' '))
+    .join(', ');
   return [
     pressure === undefined ? undefined : `Tasks stalled on storage (/proc/pressure/io): ${pressure.replace(/\n/g, '; ')}`,
     unwritten === undefined || unwritten === '' ? undefined : `Written and not yet on a disk: ${unwritten}`,
-  ].filter((line) => line !== undefined).map((line) => `${line}\n`).join('');
+  ]
+    .filter((line) => line !== undefined)
+    .map((line) => `${line}\n`)
+    .join('');
 }
 
 /**
@@ -352,12 +441,15 @@ export type WorkReading = (() => Promise<number | undefined>) & { readonly held?
 /** A reading that counts from its own first value: what a party does under the watch, not over its lifetime */
 export function fromNow(work: WorkReading): WorkReading {
   let first: number | undefined;
-  return Object.assign(async () => {
-    const total = await work();
-    if (total === undefined) return undefined;
-    first ??= total;
-    return total - first;
-  }, work.held === undefined ? {} : { held: work.held });
+  return Object.assign(
+    async () => {
+      const total = await work();
+      if (total === undefined) return undefined;
+      first ??= total;
+      return total - first;
+    },
+    work.held === undefined ? {} : { held: work.held },
+  );
 }
 
 /**
@@ -365,8 +457,10 @@ export function fromNow(work: WorkReading): WorkReading {
  * of the layer that queues writes to one. `filesystems` are the names of the first, as the system lists them.
  */
 export function sleepsInStorage(place: string, filesystems: readonly string[]): boolean {
-  return filesystems.some((name) => place.startsWith(`${name}_`))
-    || /^(io_schedule|blk_|bio_|submit_bio|rq_qos_|wbt_|jbd2_|balance_dirty_pages|folio_wait|wait_on_page|wb_wait|writeback_)/.test(place);
+  return (
+    filesystems.some((name) => place.startsWith(`${name}_`))
+    || /^(io_schedule|blk_|bio_|submit_bio|rq_qos_|wbt_|jbd2_|balance_dirty_pages|folio_wait|wait_on_page|wb_wait|writeback_)/.test(place)
+  );
 }
 
 let diskFilesystems: readonly string[] | undefined;
@@ -375,8 +469,15 @@ let diskFilesystems: readonly string[] | undefined;
 function filesystemsOnDisks(): readonly string[] {
   if (diskFilesystems !== undefined) return diskFilesystems;
   let listed = '';
-  try { listed = fs.readFileSync('/proc/filesystems', 'utf8'); } catch { /* not Linux, or no /proc: nothing to name */ }
-  return diskFilesystems = listed.split('\n').filter((line) => line !== '' && !line.startsWith('nodev')).map((line) => line.trim());
+  try {
+    listed = fs.readFileSync('/proc/filesystems', 'utf8');
+  } catch {
+    /* not Linux, or no /proc: nothing to name */
+  }
+  return (diskFilesystems = listed
+    .split('\n')
+    .filter((line) => line !== '' && !line.startsWith('nodev'))
+    .map((line) => line.trim()));
 }
 
 /**
@@ -407,11 +508,19 @@ export async function storageHold(leader: number): Promise<string | undefined> {
 /** Where a thread of `pid` sleeps in storage, the first found, on a system that says where its threads sleep */
 function threadSleepingInStorage(pid: number): string | undefined {
   let threads: string[];
-  try { threads = fs.readdirSync(`/proc/${pid}/task`); } catch { return undefined; }
+  try {
+    threads = fs.readdirSync(`/proc/${pid}/task`);
+  } catch {
+    return undefined;
+  }
   const filesystems = filesystemsOnDisks();
   for (const thread of threads) {
     let place: string;
-    try { place = fs.readFileSync(`/proc/${pid}/task/${thread}/wchan`, 'utf8').trim(); } catch { continue; }
+    try {
+      place = fs.readFileSync(`/proc/${pid}/task/${thread}/wchan`, 'utf8').trim();
+    } catch {
+      continue;
+    }
     if (place !== '' && place !== '0' && sleepsInStorage(place, filesystems)) return place;
   }
   return undefined;
@@ -428,13 +537,16 @@ function threadSleepingInStorage(pid: number): string | undefined {
 export function processWork(pid: number, read: typeof readTreeCpuMs = readTreeCpuMs): WorkReading {
   let last = new Map<number, number>();
   let total = 0;
-  return Object.assign(async () => {
-    const tree = await read(pid);
-    if (tree === undefined) return undefined;
-    total += cpuAdded(last, tree);
-    last = tree;
-    return total;
-  }, read === readTreeCpuMs ? { held: () => storageHold(pid) } : {});
+  return Object.assign(
+    async () => {
+      const tree = await read(pid);
+      if (tree === undefined) return undefined;
+      total += cpuAdded(last, tree);
+      last = tree;
+      return total;
+    },
+    read === readTreeCpuMs ? { held: () => storageHold(pid) } : {},
+  );
 }
 
 /**
@@ -459,12 +571,20 @@ export function threadWork(worker: object): WorkReading {
 
 /** Why a watch gave up on the party it watched, for the caller to word: `describeRefusal` is the common wording */
 export type Refusal =
-  | { readonly kind: 'stalled'; readonly idleMs: number;
+  | {
+      readonly kind: 'stalled';
+      readonly idleMs: number;
       /** What it had been waiting on before that, and for how long, when the watch had made allowance for it */
-      readonly held?: { readonly ms: number; readonly by: string } }
-  | { readonly kind: 'ceiling'; readonly ceilingMs: number; readonly spentMs: number; readonly wallMs: number;
+      readonly held?: { readonly ms: number; readonly by: string };
+    }
+  | {
+      readonly kind: 'ceiling';
+      readonly ceilingMs: number;
+      readonly spentMs: number;
+      readonly wallMs: number;
       /** How long since the party's last output: `null` if it never wrote any, absent where output is not watched */
-      readonly sinceOutputMs?: number | null }
+      readonly sinceOutputMs?: number | null;
+    }
   | { readonly kind: 'clock'; readonly fallbackMs: number };
 
 /** Whole seconds, and tenths below ten, where a whole second would round a short bound to nothing */
@@ -476,12 +596,21 @@ const seconds = (ms: number): string => `${ms < 10_000 ? Math.round(ms / 100) / 
  */
 export function describeRefusal(refusal: Refusal): string {
   switch (refusal.kind) {
-    case 'stalled': return `did no work for ${seconds(refusal.idleMs)}${refusal.held === undefined ? ''
-      : `, after ${seconds(refusal.held.ms)} of waiting on storage that was allowed for (${refusal.held.by})`}`;
-    case 'clock': return `ran past ${seconds(refusal.fallbackMs)} on the clock, its work unreadable`;
+    case 'stalled':
+      return `did no work for ${seconds(refusal.idleMs)}${
+        refusal.held === undefined
+          ? ''
+          : `, after ${seconds(refusal.held.ms)} of waiting on storage that was allowed for (${refusal.held.by})`
+      }`;
+    case 'clock':
+      return `ran past ${seconds(refusal.fallbackMs)} on the clock, its work unreadable`;
     case 'ceiling': {
-      const quiet = refusal.sinceOutputMs === undefined ? ''
-        : refusal.sinceOutputMs === null ? ', with no output at all' : `, its last output ${seconds(refusal.sinceOutputMs)} ago`;
+      const quiet =
+        refusal.sinceOutputMs === undefined
+          ? ''
+          : refusal.sinceOutputMs === null
+            ? ', with no output at all'
+            : `, its last output ${seconds(refusal.sinceOutputMs)} ago`;
       return `spent its ${seconds(refusal.ceilingMs)} CPU budget: ${seconds(refusal.spentMs)} of CPU in ${seconds(refusal.wallMs)} of wall time${quiet}`;
     }
   }
@@ -494,7 +623,11 @@ export interface WatchClock {
   stopEvery(timer: ReturnType<typeof setInterval>): void;
 }
 
-const processClock: WatchClock = { now: () => Date.now(), every: (run, ms) => setInterval(run, ms), stopEvery: (timer) => clearInterval(timer) };
+const processClock: WatchClock = {
+  now: () => Date.now(),
+  every: (run, ms) => setInterval(run, ms),
+  stopEvery: (timer) => clearInterval(timer),
+};
 
 /** A running watch: stop it when the work is done, and tell it when the party writes output, which is progress too */
 export interface Watch {
@@ -557,8 +690,20 @@ const ceilingFactor = (): number => (process.env.APACK_CEILING === 'loose' ? LOO
  * stalled is refused as before; one whose every reading is also late is refused that much later, never unbounded,
  * since a listing that does nothing is itself ended after `IDLE_MS`.
  */
-export function watchWork({ work, idleMs = IDLE_MS, ceilingMs: requestedCeilingMs, fallbackMs, onRefused, watchesOutput = false, countsFromWatch = false, clock = processClock }: {
-  readonly work: WorkReading; readonly idleMs?: number; readonly ceilingMs?: number; readonly fallbackMs?: number;
+export function watchWork({
+  work,
+  idleMs = IDLE_MS,
+  ceilingMs: requestedCeilingMs,
+  fallbackMs,
+  onRefused,
+  watchesOutput = false,
+  countsFromWatch = false,
+  clock = processClock,
+}: {
+  readonly work: WorkReading;
+  readonly idleMs?: number;
+  readonly ceilingMs?: number;
+  readonly fallbackMs?: number;
   readonly onRefused: (refusal: Refusal) => void;
   /**
    * Whether `work` counts from the moment this watch began, so that its first reading is already work done under
@@ -594,45 +739,65 @@ export function watchWork({ work, idleMs = IDLE_MS, ceilingMs: requestedCeilingM
   /** A moment on the clock as the stall decision counts it: without the time nothing could be seen in */
   const seenBy = (at: number) => at - unseenMs;
   const spentMs = () => lastTotal ?? 0;
-  const stop = () => { done = true; clock.stopEvery(timer); };
-  const refuse = (refusal: Refusal) => { stop(); onRefused(refusal); };
-  const timer = clock.every(() => {
-    if (reading || done) return;
-    reading = true;
-    // A reader that throws has given no reading, which is the same as one that cannot be taken
-    void work().catch(() => undefined).then(async (total) => {
-      const at = clock.now();
-      const sinceLast = at - readAt;
-      readAt = at;
-      unseenMs += Math.max(0, sinceLast - idleMs * UNSEEN_SHARE);
-      if (total === undefined) unreadableSince ??= at;
-      lastTotal = total ?? lastTotal;
-      let stalled = tracker.reading(new Map([[0, lastTotal ?? 0]]), seenBy(at));
-      if (tracker.quietFor(seenBy(at)) <= 0) held = undefined;
-      // Quiet, and not yet past what storage is allowed: asked what holds it before the quiet is counted
-      else if (work.held !== undefined && (held?.ms ?? 0) < idleMs * STORAGE_ALLOWANCE_FACTOR) {
-        const by = await work.held().catch(() => undefined);
-        if (by !== undefined) {
-          held = { ms: (held?.ms ?? 0) + sinceLast, by };
-          heldInAll += sinceLast;
-          tracker.output(seenBy(at));
-          stalled = false;
-        }
-      }
-      reading = false;
-      if (done) return;
-      if (fallbackMs !== undefined && unreadableSince !== undefined && at - unreadableSince >= fallbackMs) refuse({ kind: 'clock', fallbackMs });
-      else if (stalled) refuse({ kind: 'stalled', idleMs, ...(held === undefined ? {} : { held }) });
-      else if (ceilingMs !== undefined && spentMs() >= ceilingMs) {
-        refuse({ kind: 'ceiling', ceilingMs, spentMs: spentMs(), wallMs: at - startedAt,
-          ...(watchesOutput ? { sinceOutputMs: outputAt === null ? null : at - outputAt } : {}) });
-      }
-    });
-  }, Math.min(5_000, idleMs / 4));
+  const stop = () => {
+    done = true;
+    clock.stopEvery(timer);
+  };
+  const refuse = (refusal: Refusal) => {
+    stop();
+    onRefused(refusal);
+  };
+  const timer = clock.every(
+    () => {
+      if (reading || done) return;
+      reading = true;
+      // A reader that throws has given no reading, which is the same as one that cannot be taken
+      void work()
+        .catch(() => undefined)
+        .then(async (total) => {
+          const at = clock.now();
+          const sinceLast = at - readAt;
+          readAt = at;
+          unseenMs += Math.max(0, sinceLast - idleMs * UNSEEN_SHARE);
+          if (total === undefined) unreadableSince ??= at;
+          lastTotal = total ?? lastTotal;
+          let stalled = tracker.reading(new Map([[0, lastTotal ?? 0]]), seenBy(at));
+          if (tracker.quietFor(seenBy(at)) <= 0) held = undefined;
+          // Quiet, and not yet past what storage is allowed: asked what holds it before the quiet is counted
+          else if (work.held !== undefined && (held?.ms ?? 0) < idleMs * STORAGE_ALLOWANCE_FACTOR) {
+            const by = await work.held().catch(() => undefined);
+            if (by !== undefined) {
+              held = { ms: (held?.ms ?? 0) + sinceLast, by };
+              heldInAll += sinceLast;
+              tracker.output(seenBy(at));
+              stalled = false;
+            }
+          }
+          reading = false;
+          if (done) return;
+          if (fallbackMs !== undefined && unreadableSince !== undefined && at - unreadableSince >= fallbackMs)
+            refuse({ kind: 'clock', fallbackMs });
+          else if (stalled) refuse({ kind: 'stalled', idleMs, ...(held === undefined ? {} : { held }) });
+          else if (ceilingMs !== undefined && spentMs() >= ceilingMs) {
+            refuse({
+              kind: 'ceiling',
+              ceilingMs,
+              spentMs: spentMs(),
+              wallMs: at - startedAt,
+              ...(watchesOutput ? { sinceOutputMs: outputAt === null ? null : at - outputAt } : {}),
+            });
+          }
+        });
+    },
+    Math.min(5_000, idleMs / 4),
+  );
   (timer as { unref?: () => void }).unref?.();
   return {
     stop,
-    output: () => { outputAt = clock.now(); tracker.output(seenBy(outputAt)); },
+    output: () => {
+      outputAt = clock.now();
+      tracker.output(seenBy(outputAt));
+    },
     spentMs,
     heldMs: () => heldInAll,
   };
@@ -645,14 +810,36 @@ export function watchWork({ work, idleMs = IDLE_MS, ceilingMs: requestedCeilingM
  * under: a compiler worker given two seconds to accept a request missed them at a load of 40. So the wait ends only
  * when `watchWork` gives up on the party, or when the answer arrives, whichever is first.
  */
-export function answerWhileWorking<T>(answer: Promise<T>, { work, what, idleMs, ceilingMs }: {
-  readonly work: WorkReading; readonly what: string; readonly idleMs?: number; readonly ceilingMs?: number;
-}): Promise<T> {
+export function answerWhileWorking<T>(
+  answer: Promise<T>,
+  {
+    work,
+    what,
+    idleMs,
+    ceilingMs,
+  }: {
+    readonly work: WorkReading;
+    readonly what: string;
+    readonly idleMs?: number;
+    readonly ceilingMs?: number;
+  },
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const watch = watchWork({ work, idleMs, ceilingMs, onRefused: (refusal) => reject(new Error(`${what} did not answer, and ${describeRefusal(refusal)}`)) });
+    const watch = watchWork({
+      work,
+      idleMs,
+      ceilingMs,
+      onRefused: (refusal) => reject(new Error(`${what} did not answer, and ${describeRefusal(refusal)}`)),
+    });
     answer.then(
-      (value) => { watch.stop(); resolve(value); },
-      (error: unknown) => { watch.stop(); reject(error); },
+      (value) => {
+        watch.stop();
+        resolve(value);
+      },
+      (error: unknown) => {
+        watch.stop();
+        reject(error);
+      },
     );
   });
 }
@@ -661,19 +848,44 @@ export function answerWhileWorking<T>(answer: Promise<T>, { work, what, idleMs, 
  * Polls `probe` until it answers, for as long as the party that will make it answer keeps working: a file another
  * process writes, a port it opens. Rejects with `what` and why the watch gave up; never on the clock.
  */
-export function pollWhileWorking<T>(probe: () => T | undefined, { work, what, pollMs = 100, idleMs }: {
-  readonly work: WorkReading; readonly what: string; readonly pollMs?: number; readonly idleMs?: number;
-}): Promise<T> {
+export function pollWhileWorking<T>(
+  probe: () => T | undefined,
+  {
+    work,
+    what,
+    pollMs = 100,
+    idleMs,
+  }: {
+    readonly work: WorkReading;
+    readonly what: string;
+    readonly pollMs?: number;
+    readonly idleMs?: number;
+  },
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const watch = watchWork({ work, idleMs, onRefused: (refusal) => {
-      clearTimeout(timer);
-      reject(new Error(`${what}, and the process that would make it ${describeRefusal(refusal)}`));
-    } });
+    const watch = watchWork({
+      work,
+      idleMs,
+      onRefused: (refusal) => {
+        clearTimeout(timer);
+        reject(new Error(`${what}, and the process that would make it ${describeRefusal(refusal)}`));
+      },
+    });
     const attempt = () => {
       let found: T | undefined;
-      try { found = probe(); } catch (error) { watch.stop(); reject(error); return; }
-      if (found !== undefined) { watch.stop(); resolve(found); return; }
+      try {
+        found = probe();
+      } catch (error) {
+        watch.stop();
+        reject(error);
+        return;
+      }
+      if (found !== undefined) {
+        watch.stop();
+        resolve(found);
+        return;
+      }
       timer = setTimeout(attempt, pollMs);
     };
     attempt();
@@ -704,25 +916,45 @@ export type ExecFileWhileWorkingOptions = Omit<ExecFileOptions, 'timeout'> & {
  * ended when it goes `IDLE_MS` without working, or past `timeout` of CPU, and where its CPU cannot be read, past
  * `timeout` on the clock. A process that is only slow on a busy machine is never ended for it.
  */
-export function execFileWhileWorking(file: string, args: readonly string[], options: ExecFileWhileWorkingOptions = {}): Promise<{ stdout: string; stderr: string }> & { child: ChildProcess } {
+export function execFileWhileWorking(
+  file: string,
+  args: readonly string[],
+  options: ExecFileWhileWorkingOptions = {},
+): Promise<{ stdout: string; stderr: string }> & { child: ChildProcess } {
   const { timeout, signal, ...rest } = options;
   const ended = new AbortController();
   let why: string | undefined;
   let watch: Watch | undefined;
   let settle!: { resolve(value: { stdout: string; stderr: string }): void; reject(error: unknown): void };
-  const done = new Promise<{ stdout: string; stderr: string }>((resolve, reject) => { settle = { resolve, reject }; });
-  const child = execFile(file, [...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...rest,
-    signal: signal === undefined ? ended.signal : AbortSignal.any([signal, ended.signal]) }, (error, stdout, stderr) => {
-    watch?.stop();
-    if (error) {
-      if (why !== undefined) error.message = `${file} ${args.join(' ')} was ended: it ${why}\n${error.message}`;
-      settle.reject(Object.assign(error, { stdout, stderr }));
-    } else settle.resolve({ stdout: String(stdout), stderr: String(stderr) });
+  const done = new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
+    settle = { resolve, reject };
   });
+  const child = execFile(
+    file,
+    [...args],
+    {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      ...rest,
+      signal: signal === undefined ? ended.signal : AbortSignal.any([signal, ended.signal]),
+    },
+    (error, stdout, stderr) => {
+      watch?.stop();
+      if (error) {
+        if (why !== undefined) error.message = `${file} ${args.join(' ')} was ended: it ${why}\n${error.message}`;
+        settle.reject(Object.assign(error, { stdout, stderr }));
+      } else settle.resolve({ stdout: String(stdout), stderr: String(stderr) });
+    },
+  );
   if (child.pid !== undefined) {
     watch = watchWork({
-      work: processWork(child.pid), ceilingMs: timeout, fallbackMs: timeout,
-      onRefused: (refusal) => { why = describeRefusal(refusal); ended.abort(new Error(why)); },
+      work: processWork(child.pid),
+      ceilingMs: timeout,
+      fallbackMs: timeout,
+      onRefused: (refusal) => {
+        why = describeRefusal(refusal);
+        ended.abort(new Error(why));
+      },
     });
   }
   // The child too, as `promisify(execFile)`'s promise carries it, for a caller that waits on its close
@@ -734,7 +966,13 @@ export type ProcessFailure =
   /** It never ran: the file is missing or not executable (`error.code` is `ENOENT` or `EACCES`), or the system refused the spawn */
   | { readonly kind: 'not-started'; readonly error: NodeJS.ErrnoException }
   /** It ran and ended by itself, with another exit code or on a signal nobody here sent */
-  | { readonly kind: 'exited'; readonly exitCode: number | null; readonly signal: NodeJS.Signals | null; readonly stdout: string; readonly stderr: string }
+  | {
+      readonly kind: 'exited';
+      readonly exitCode: number | null;
+      readonly signal: NodeJS.Signals | null;
+      readonly stdout: string;
+      readonly stderr: string;
+    }
   /** The caller's signal aborted, with that signal's reason: an `AbortSignal.timeout` aborts with a `TimeoutError` */
   | { readonly kind: 'aborted'; readonly reason: unknown; readonly stdout: string; readonly stderr: string }
   /** The watch gave up on it (`watchWork`): it stopped working, or spent its CPU */
@@ -813,8 +1051,11 @@ export function runProcess(file: string, args: readonly string[], options: RunPr
       signal?.removeEventListener('abort', stop);
       resolve(outcome);
     };
-    const watching = (bounds: { idleMs?: number; ceilingMs?: number; fallbackMs?: number }, onRefused: (refusal: Refusal) => void): Watch | undefined =>
-      (child.pid === undefined ? undefined : watchWork({ work: processWork(child.pid), watchesOutput: true, ...bounds, onRefused }));
+    const watching = (
+      bounds: { idleMs?: number; ceilingMs?: number; fallbackMs?: number },
+      onRefused: (refusal: Refusal) => void,
+    ): Watch | undefined =>
+      child.pid === undefined ? undefined : watchWork({ work: processWork(child.pid), watchesOutput: true, ...bounds, onRefused });
     const stop = () => {
       if (ended !== undefined || settled) return;
       ended = { kind: 'aborted', reason: signal?.reason as unknown };
@@ -824,8 +1065,14 @@ export function runProcess(file: string, args: readonly string[], options: RunPr
       watch = watching({ idleMs: stopIdleMs, ceilingMs: STOP_CPU_MS, fallbackMs: stopIdleMs }, () => child.kill('SIGKILL'));
     };
 
-    child.stdout?.on('data', (chunk: Buffer) => { out.push(chunk); watch?.output(); });
-    child.stderr?.on('data', (chunk: Buffer) => { err.push(chunk); watch?.output(); });
+    child.stdout?.on('data', (chunk: Buffer) => {
+      out.push(chunk);
+      watch?.output();
+    });
+    child.stderr?.on('data', (chunk: Buffer) => {
+      err.push(chunk);
+      watch?.output();
+    });
     // A child that exits without reading its input fails the write, and an error event nobody listens for ends this process
     child.stdin?.on('error', () => undefined);
     // A spawn that failed says so here and has no pid. An error from a child that did start is a signal that

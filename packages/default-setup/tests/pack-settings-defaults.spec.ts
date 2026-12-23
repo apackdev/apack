@@ -20,7 +20,18 @@ afterEach(() => {
 
 describe("packs' feature settings as defaults", () => {
   it("adds a registered pack's feature definitions and effective defaults, and drops them when it unregisters", () => {
-    register('memo-pack', [feature('memos', { defaults: { sort: 'newest' }, schema: {"type":"object","properties":{"sort":{"type":"string"}},"required":["sort"],"additionalProperties":false,"$schema":"http://json-schema.org/draft-07/schema#"} })]);
+    register('memo-pack', [
+      feature('memos', {
+        defaults: { sort: 'newest' },
+        schema: {
+          'type': 'object',
+          'properties': { 'sort': { 'type': 'string' } },
+          'required': ['sort'],
+          'additionalProperties': false,
+          '$schema': 'http://json-schema.org/draft-07/schema#',
+        },
+      }),
+    ]);
     expect(getSettingsCatalog().features['memo-pack/memos']?.defaults).toEqual({ sort: 'newest' });
     expect(getTestSettings().forPack('memo-pack').get({ kind: 'feature', featureRef: 'memo-pack/memos' })).toEqual({ sort: 'newest' });
     expect(getTestSettings().getSnapshot().values.features['memo-pack/memos']).toEqual({ sort: 'newest' });
@@ -31,7 +42,18 @@ describe("packs' feature settings as defaults", () => {
   });
 
   it("stores only the user's changes, so a pack's defaults still leave with it after a settings update", () => {
-    register('memo-pack', [feature('memos', { defaults: { sort: 'newest' }, schema: {"type":"object","properties":{"sort":{"type":"string"}},"required":["sort"],"additionalProperties":false,"$schema":"http://json-schema.org/draft-07/schema#"} })]);
+    register('memo-pack', [
+      feature('memos', {
+        defaults: { sort: 'newest' },
+        schema: {
+          'type': 'object',
+          'properties': { 'sort': { 'type': 'string' } },
+          'required': ['sort'],
+          'additionalProperties': false,
+          '$schema': 'http://json-schema.org/draft-07/schema#',
+        },
+      }),
+    ]);
     featureSettings.forFeature('threads').set({ path: ['recentThreadsSortOrder'], value: 'created' });
     unregisterPack('memo-pack');
     registered.splice(0);
@@ -39,7 +61,18 @@ describe("packs' feature settings as defaults", () => {
   });
 
   it("keeps the user's stored settings over a pack's defaults", () => {
-    register('memo-pack', [feature('memos', { defaults: { sort: 'newest' }, schema: {"type":"object","properties":{"sort":{"type":"string"}},"required":["sort"],"additionalProperties":false,"$schema":"http://json-schema.org/draft-07/schema#"} })]);
+    register('memo-pack', [
+      feature('memos', {
+        defaults: { sort: 'newest' },
+        schema: {
+          'type': 'object',
+          'properties': { 'sort': { 'type': 'string' } },
+          'required': ['sort'],
+          'additionalProperties': false,
+          '$schema': 'http://json-schema.org/draft-07/schema#',
+        },
+      }),
+    ]);
     getTestSettings().forPack('memo-pack').set({ kind: 'feature', featureRef: 'memo-pack/memos' }, ['sort'], 'oldest');
     expect(getTestSettings().forPack('memo-pack').get({ kind: 'feature', featureRef: 'memo-pack/memos' })).toEqual({ sort: 'oldest' });
   });
@@ -48,7 +81,18 @@ describe("packs' feature settings as defaults", () => {
   it("gives a pack naming a feature after this pack's its own settings identity", () => {
     const appCode = getSettingsCatalog().features['default-setup/code'];
 
-    register('shadow-pack', [feature('code', { defaults: { shadowed: true }, schema: {"type":"object","properties":{"shadowed":{"type":"boolean"}},"required":["shadowed"],"additionalProperties":false,"$schema":"http://json-schema.org/draft-07/schema#"} })]);
+    register('shadow-pack', [
+      feature('code', {
+        defaults: { shadowed: true },
+        schema: {
+          'type': 'object',
+          'properties': { 'shadowed': { 'type': 'boolean' } },
+          'required': ['shadowed'],
+          'additionalProperties': false,
+          '$schema': 'http://json-schema.org/draft-07/schema#',
+        },
+      }),
+    ]);
 
     expect(getSettingsCatalog().features['default-setup/code']).toEqual(appCode);
     // The other pack's `code` surface is its own, with its own settings

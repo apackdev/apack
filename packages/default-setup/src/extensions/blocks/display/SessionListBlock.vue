@@ -39,50 +39,52 @@
       </div>
 
       <!-- Empty state -->
-      <div v-if="!sessions.length" class="px-4 py-6 text-center text-xs text-neutral-500">
-        No sessions found.
-      </div>
+      <div v-if="!sessions.length" class="px-4 py-6 text-center text-xs text-neutral-500"> No sessions found. </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Copy, Check } from 'lucide-vue-next'
+import { ref } from 'vue';
+import { Copy, Check } from 'lucide-vue-next';
 
 interface SessionItem {
-  id: string
-  title: string
-  modifiedAt: string
-  size: number
+  id: string;
+  title: string;
+  modifiedAt: string;
+  size: number;
 }
 
-defineProps<{ sessions: SessionItem[] }>()
+defineProps<{ sessions: SessionItem[] }>();
 
-const copied = ref<string | null>(null)
+const copied = ref<string | null>(null);
 
 async function copy(id: string) {
   try {
-    await navigator.clipboard.writeText(id)
-    copied.value = id
-    setTimeout(() => { copied.value = null }, 1500)
-  } catch { /* clipboard denied */ }
+    await navigator.clipboard.writeText(id);
+    copied.value = id;
+    setTimeout(() => {
+      copied.value = null;
+    }, 1500);
+  } catch {
+    /* clipboard denied */
+  }
 }
 
 function formatDate(iso: string): string {
-  if (!iso) return ''
-  const d = new Date(iso)
-  const now = Date.now()
-  const delta = now - d.getTime()
-  if (delta < 60_000) return 'just now'
-  if (delta < 3_600_000) return `${Math.round(delta / 60_000)}m ago`
-  if (delta < 86_400_000) return `${Math.round(delta / 3_600_000)}h ago`
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  if (!iso) return '';
+  const d = new Date(iso);
+  const now = Date.now();
+  const delta = now - d.getTime();
+  if (delta < 60_000) return 'just now';
+  if (delta < 3_600_000) return `${Math.round(delta / 60_000)}m ago`;
+  if (delta < 86_400_000) return `${Math.round(delta / 3_600_000)}h ago`;
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
 function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes}B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)}KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)}MB`
+  if (bytes < 1024) return `${bytes}B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)}KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
 }
 </script>

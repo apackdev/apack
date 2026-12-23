@@ -14,15 +14,23 @@ env[0x0]="PRIVATE_TOKEN=not-a-diagnostic"`;
 afterEach(() => vi.restoreAllMocks());
 
 it('reads actual loader tokens, active hardware priorities and configured default paths', () => {
-  expect(parseElfLoaderDiagnostics(diagnostic)).toEqual({ libraryToken: 'lib/x86_64-linux-gnu', platformToken: 'haswell',
-    hardwareCapabilities: ['x86-64-v3', 'x86-64-v2'], isaLevels: 7,
-    systemDirectories: ['/lib/x86_64-linux-gnu/', '/usr/lib/x86_64-linux-gnu/'] });
+  expect(parseElfLoaderDiagnostics(diagnostic)).toEqual({
+    libraryToken: 'lib/x86_64-linux-gnu',
+    platformToken: 'haswell',
+    hardwareCapabilities: ['x86-64-v3', 'x86-64-v2'],
+    isaLevels: 7,
+    systemDirectories: ['/lib/x86_64-linux-gnu/', '/usr/lib/x86_64-linux-gnu/'],
+  });
 });
 
 it('decodes the loader string grammar and preserves the absence of a platform token', () => {
-  expect(parseElfLoaderDiagnostics(diagnostic.replace('dl_platform="haswell"', 'dl_platform=0x0')
-    .replace('lib/x86_64-linux-gnu"', 'lib\\057x86_64-linux-gnu"'))).toMatchObject({
-    platformToken: '', libraryToken: 'lib/x86_64-linux-gnu',
+  expect(
+    parseElfLoaderDiagnostics(
+      diagnostic.replace('dl_platform="haswell"', 'dl_platform=0x0').replace('lib/x86_64-linux-gnu"', 'lib\\057x86_64-linux-gnu"'),
+    ),
+  ).toMatchObject({
+    platformToken: '',
+    libraryToken: 'lib/x86_64-linux-gnu',
   });
 });
 
@@ -30,8 +38,10 @@ it('refuses missing required metadata instead of guessing distro paths or exposi
   expect(() => parseElfLoaderDiagnostics('env[0x0]="PRIVATE_TOKEN=secret"')).toThrow('Cannot read ELF loader diagnostic');
 });
 
-it.each(['LD_PRELOAD', 'LD_AUDIT'])('refuses outside %s without probing the requested library', variable => {
-  vi.spyOn(fs, 'readFileSync').mockImplementation(() => { throw Object.assign(new Error('absent'), { code: 'ENOENT' }); });
+it.each(['LD_PRELOAD', 'LD_AUDIT'])('refuses outside %s without probing the requested library', (variable) => {
+  vi.spyOn(fs, 'readFileSync').mockImplementation(() => {
+    throw Object.assign(new Error('absent'), { code: 'ENOENT' });
+  });
   const physical = vi.spyOn(fs, 'realpathSync');
   expect(() => assertElfLaunchEnvironment({ [variable]: '/outside/init.so' })).toThrow(`${variable} references "/outside/init.so"`);
   expect(physical).not.toHaveBeenCalled();

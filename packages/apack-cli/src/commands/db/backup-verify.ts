@@ -12,8 +12,7 @@ export function verifyBackup(dir: string) {
   if (contents.unknownDatabases.length) throw new Error(`Unsupported backup databases: ${contents.unknownDatabases.join(', ')}`);
   if (contents.missingDatabases.length) throw new Error(`Missing backup databases: ${contents.missingDatabases.join(', ')}`);
   const metadata = JSON.parse(fs.readFileSync(path.join(dir, 'metadata.json'), 'utf8'));
-  if ((metadata.includesMedia && !contents.hasMedia)
-    || (contents.hasMedia && !fs.statSync(path.join(dir, 'media')).isDirectory())) {
+  if ((metadata.includesMedia && !contents.hasMedia) || (contents.hasMedia && !fs.statSync(path.join(dir, 'media')).isDirectory())) {
     throw new Error('The backup media directory is missing or is not a directory.');
   }
   return { valid: true, path: dir, ...contents };
@@ -31,5 +30,8 @@ export async function dbBackupVerify(args: string[], io: DbIo): Promise<void> {
     throw error;
   }
   if (values.json) io.out(JSON.stringify(result));
-  else io.out(`Valid backup: ${result.path}\nDatabases: ${result.databases.join(', ')}\nMedia: ${result.hasMedia ? 'included' : 'none'}${result.appVersion ? `\nApp version: ${result.appVersion}` : ''}`);
+  else
+    io.out(
+      `Valid backup: ${result.path}\nDatabases: ${result.databases.join(', ')}\nMedia: ${result.hasMedia ? 'included' : 'none'}${result.appVersion ? `\nApp version: ${result.appVersion}` : ''}`,
+    );
 }

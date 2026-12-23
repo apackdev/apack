@@ -2,18 +2,25 @@
 import { describe, expect, it } from 'vitest';
 import { judgeAdvisories, NoAuditAnswer, readAdvisories, type Advisory } from '../../../scripts/lib/advisories.ts';
 
-const advisory = (id: string, name: string, range = '<2.0.0') =>
-  ({ url: `https://github.com/advisories/${id}`, name, severity: 'high', title: `${name} is unsafe`, range });
+const advisory = (id: string, name: string, range = '<2.0.0') => ({
+  url: `https://github.com/advisories/${id}`,
+  name,
+  severity: 'high',
+  title: `${name} is unsafe`,
+  range,
+});
 const report = (vulnerabilities: object, total = 900) =>
   JSON.stringify({ auditReportVersion: 2, vulnerabilities, metadata: { dependencies: { total } } });
 
 describe('readAdvisories', () => {
   it('names each advisory once, with the copies it is about, and not the packages that bring them', () => {
-    const found = readAdvisories(report({
-      tar: { nodes: ['node_modules/tar'], via: [advisory('GHSA-aaaa', 'tar'), advisory('GHSA-bbbb', 'tar')] },
-      // Affected only through tar, so its `via` is a name
-      'node-gyp': { nodes: ['node_modules/node-gyp'], via: ['tar'] },
-    }));
+    const found = readAdvisories(
+      report({
+        tar: { nodes: ['node_modules/tar'], via: [advisory('GHSA-aaaa', 'tar'), advisory('GHSA-bbbb', 'tar')] },
+        // Affected only through tar, so its `via` is a name
+        'node-gyp': { nodes: ['node_modules/node-gyp'], via: ['tar'] },
+      }),
+    );
 
     expect(found.map(({ id, package: name, copies }) => ({ id, name, copies }))).toEqual([
       { id: 'GHSA-aaaa', name: 'tar', copies: ['node_modules/tar'] },

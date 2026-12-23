@@ -11,12 +11,25 @@ vi.mock('../src/app-environment.ts', () => ({ getAppEnvironment: () => ({ env: s
 const { createPerformanceModule } = await import('../src/modules/performance/index.ts');
 function port() {
   let tick = 0;
-  return { pid: 42, close: vi.fn(), post: vi.fn(async (method: string): Promise<unknown> => {
-    if (method === 'Performance.getMetrics') return { metrics: [{ name: 'TaskDuration', value: ++tick }, { name: 'JSHeapUsedSize', value: 1000 }] };
-    return { profile: { nodes: [], head: {} } };
-  }) };
+  return {
+    pid: 42,
+    close: vi.fn(),
+    post: vi.fn(async (method: string): Promise<unknown> => {
+      if (method === 'Performance.getMetrics')
+        return {
+          metrics: [
+            { name: 'TaskDuration', value: ++tick },
+            { name: 'JSHeapUsedSize', value: 1000 },
+          ],
+        };
+      return { profile: { nodes: [], head: {} } };
+    }),
+  };
 }
-beforeEach(() => { state.env = 'test'; state.handlers.clear(); });
+beforeEach(() => {
+  state.env = 'test';
+  state.handlers.clear();
+});
 
 it('retains actual metric units and closes a lightweight target exactly once', async () => {
   const transport = port();
@@ -24,9 +37,16 @@ it('retains actual metric units and closes a lightweight target exactly once', a
   await capture.ready;
   const pending = capture.stop();
   expect(capture.stop()).toBe(pending);
-  expect(await pending).toMatchObject({ complete: true, statistics: { pid: 42, metrics: [
-    { name: 'TaskDuration', unit: 'seconds', before: 1, after: 2 }, { name: 'JSHeapUsedSize', unit: 'bytes' },
-  ] } });
+  expect(await pending).toMatchObject({
+    complete: true,
+    statistics: {
+      pid: 42,
+      metrics: [
+        { name: 'TaskDuration', unit: 'seconds', before: 1, after: 2 },
+        { name: 'JSHeapUsedSize', unit: 'bytes' },
+      ],
+    },
+  });
   expect(transport.close).toHaveBeenCalledTimes(1);
   expect(transport.post.mock.calls.some(([method]) => method.startsWith('Profiler.'))).toBe(false);
 });
@@ -37,7 +57,8 @@ it('retains profiles and releases both profiler agents before detaching', async 
   await capture.ready;
   const report = await capture.stop();
   expect(report.complete).toBe(true);
-  expect(report.profiles?.cpu).toBeDefined(); expect(report.profiles?.allocation).toBeDefined();
+  expect(report.profiles?.cpu).toBeDefined();
+  expect(report.profiles?.allocation).toBeDefined();
   expect(transport.post).toHaveBeenCalledWith('Profiler.disable', undefined);
   expect(transport.post).toHaveBeenCalledWith('HeapProfiler.disable', undefined);
   expect(transport.close).toHaveBeenCalledTimes(1);
@@ -55,12 +76,25 @@ it('marks a lost target incomplete while still detaching it', async () => {
 it('refuses production, subframes and stale leases without disturbing the current owner', async () => {
   const app = new EventEmitter();
   await createPerformanceModule().enable({ app: app as unknown as Electron.App });
-  const contents = Object.assign(new EventEmitter(), { id: 7, mainFrame: {}, getOSProcessId: () => 42, debugger: Object.assign(new EventEmitter(), {
-    isAttached: vi.fn(() => attached), attach: vi.fn(() => { attached = true; }), detach: vi.fn(() => { attached = false; }), sendCommand: port().post,
-  }) });
+  const contents = Object.assign(new EventEmitter(), {
+    id: 7,
+    mainFrame: {},
+    getOSProcessId: () => 42,
+    debugger: Object.assign(new EventEmitter(), {
+      isAttached: vi.fn(() => attached),
+      attach: vi.fn(() => {
+        attached = true;
+      }),
+      detach: vi.fn(() => {
+        attached = false;
+      }),
+      sendCommand: port().post,
+    }),
+  });
   let attached = false;
   const event = { sender: contents, senderFrame: contents.mainFrame };
-  const start = (source = event, mode: unknown = 'lightweight') => state.handlers.get('performance:renderer:start')!(source, mode) as Promise<{ id: string }>;
+  const start = (source = event, mode: unknown = 'lightweight') =>
+    state.handlers.get('performance:renderer:start')!(source, mode) as Promise<{ id: string }>;
   const stop = (id: unknown) => state.handlers.get('performance:renderer:stop')!(event, id) as Promise<_RendererPerformanceResources>;
   state.env = 'production';
   await expect(start()).rejects.toThrow('unavailable');

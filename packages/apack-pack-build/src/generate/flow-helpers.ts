@@ -9,7 +9,10 @@ import { FLOW_HELPERS_SUFFIX, HEADER, toCamelCase, toImportPath, toPascalCase } 
 import { exportOf } from './targets.ts';
 
 /** A step's helper: its name and code, or a re-export of its custom helpers module */
-function emitStepHelper(context: GenerationContext, step: StepDeclaration): { name?: string; imports: string[]; helper?: string; reExport?: string } | null {
+function emitStepHelper(
+  context: GenerationContext,
+  step: StepDeclaration,
+): { name?: string; imports: string[]; helper?: string; reExport?: string } | null {
   const { root } = context;
   if (!step.dsl) return null;
   const dsl = step.dsl;
@@ -100,7 +103,9 @@ export function generateFlowHelpers(context: GenerationContext): string {
   const depReExports: string[] = [];
   for (const [depId, snap] of depSnapshots) {
     if (!snap.flowHelpers) continue;
-    const reExported = snap.flowHelpers.exports.filter(name => !names.has(name) && !customModules.some(file => exportOf(context, file, name)));
+    const reExported = snap.flowHelpers.exports.filter(
+      (name) => !names.has(name) && !customModules.some((file) => exportOf(context, file, name)),
+    );
     for (const name of reExported) names.add(name);
     if (reExported.length > 0) {
       depReExports.push(`// ${depId}\nexport { ${reExported.join(', ')} } from './deps/${depId}${FLOW_HELPERS_SUFFIX}.js';`);
@@ -108,7 +113,9 @@ export function generateFlowHelpers(context: GenerationContext): string {
   }
 
   const sections = [
-    ["import type { DSLStepNode, Track } from '@apackdev/sdk/build';", "export { entry, on } from '@apackdev/sdk/build';", ...imports].join('\n'),
+    ["import type { DSLStepNode, Track } from '@apackdev/sdk/build';", "export { entry, on } from '@apackdev/sdk/build';", ...imports].join(
+      '\n',
+    ),
     ...helpers,
     customReExports.join('\n'),
     ...depReExports,
@@ -119,8 +126,8 @@ export function generateFlowHelpers(context: GenerationContext): string {
 export function generateStepTypes(context: GenerationContext): string {
   const { stepDefinitions, root } = context;
   if (!stepDefinitions.length) return '';
-  const sources = [...new Set(stepDefinitions.flatMap(step => step.types === undefined ? [] : [step.types]))];
-  const reExports = sources.map(source => `export type * from '${toImportPath(root, source)}';`);
+  const sources = [...new Set(stepDefinitions.flatMap((step) => (step.types === undefined ? [] : [step.types])))];
+  const reExports = sources.map((source) => `export type * from '${toImportPath(root, source)}';`);
   if (!reExports.length) return '';
   return `${HEADER}\n${reExports.join('\n')}\n`;
 }

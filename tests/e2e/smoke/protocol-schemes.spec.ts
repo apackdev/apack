@@ -21,7 +21,9 @@ function seekIn(page: Page, src: string): Promise<{ seekableEnd: number; landed:
     });
     const seekableEnd = video.seekable.length ? video.seekable.end(0) : 0;
     video.currentTime = 3;
-    await new Promise((resolve) => { video.onseeked = resolve; });
+    await new Promise((resolve) => {
+      video.onseeked = resolve;
+    });
     return { seekableEnd, landed: video.currentTime };
   }, src);
 }

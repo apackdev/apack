@@ -5,7 +5,7 @@
 ```ts
 props {
   label?: string | undefined;
-  value: any;
+  value: unknown;
   width?: "fixed" | "trigger" | undefined;
 }
 emits {

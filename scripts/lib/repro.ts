@@ -34,8 +34,10 @@ export function reproPaths(
   const fromUnits = Object.values(units).flatMap((unit) => unit.outputs.map((out) => repoRelative(root, out)));
   const all = [...new Set([...fromUnits, ...families.flat()])].sort();
   if (all.length === 0) {
-    throw new Error('check:repro derived no output paths from BUILD_UNITS, PACK_OUTPUTS or APP_OUTPUTS, so it '
-      + 'would compare nothing and pass. Something moved one of those declarations.');
+    throw new Error(
+      'check:repro derived no output paths from BUILD_UNITS, PACK_OUTPUTS or APP_OUTPUTS, so it '
+        + 'would compare nothing and pass. Something moved one of those declarations.',
+    );
   }
   return all;
 }

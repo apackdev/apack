@@ -6,8 +6,12 @@ import { readSubpathImports } from '../../src/build/subpath-imports.ts';
 
 let packDir: string;
 
-beforeEach(() => { packDir = fs.mkdtempSync(path.join(os.tmpdir(), 'subpath-imports-')); });
-afterEach(() => { fs.rmSync(packDir, { recursive: true, force: true }); });
+beforeEach(() => {
+  packDir = fs.mkdtempSync(path.join(os.tmpdir(), 'subpath-imports-'));
+});
+afterEach(() => {
+  fs.rmSync(packDir, { recursive: true, force: true });
+});
 
 const write = (rel: string, contents = 'export const x = 1') => {
   const full = path.join(packDir, rel);

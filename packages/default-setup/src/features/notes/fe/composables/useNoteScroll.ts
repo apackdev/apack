@@ -1,39 +1,43 @@
-import { ref, watch, nextTick, onBeforeUnmount } from 'vue'
-import { useState } from '#generated/state-fe.ts'
+import { ref, watch, nextTick, onBeforeUnmount } from 'vue';
+import { useState } from '#generated/state-fe.ts';
 
 export function useNoteScroll(getNoteId: () => string | undefined) {
-  const scrollContainerRef = ref<HTMLElement | null>(null)
-  const { state: notes, send } = useState('notes')
+  const scrollContainerRef = ref<HTMLElement | null>(null);
+  const { state: notes, send } = useState('notes');
 
   const save = (noteId: string) => {
-    const el = scrollContainerRef.value
-    if (!el) return
-    send({ type: 'NOTE.SAVE_SCROLL', noteId, scrollTop: el.scrollTop })
-  }
+    const el = scrollContainerRef.value;
+    if (!el) return;
+    send({ type: 'NOTE.SAVE_SCROLL', noteId, scrollTop: el.scrollTop });
+  };
 
   const restore = (noteId: string) => {
-    const target = notes.value.data.noteScrollPositions[noteId] ?? 0
+    const target = notes.value.data.noteScrollPositions[noteId] ?? 0;
     const attempt = (retries: number) => {
-      const el = scrollContainerRef.value
-      if (!el) return
+      const el = scrollContainerRef.value;
+      if (!el) return;
       if (target > el.scrollHeight - el.clientHeight && retries > 0) {
-        requestAnimationFrame(() => attempt(retries - 1))
-        return
+        requestAnimationFrame(() => attempt(retries - 1));
+        return;
       }
-      el.scrollTop = target
-    }
-    nextTick(() => requestAnimationFrame(() => attempt(30)))
-  }
+      el.scrollTop = target;
+    };
+    nextTick(() => requestAnimationFrame(() => attempt(30)));
+  };
 
-  watch(getNoteId, (newId, oldId) => {
-    if (oldId) save(oldId)
-    if (newId && newId !== oldId) restore(newId)
-  }, { flush: 'pre', immediate: true })
+  watch(
+    getNoteId,
+    (newId, oldId) => {
+      if (oldId) save(oldId);
+      if (newId && newId !== oldId) restore(newId);
+    },
+    { flush: 'pre', immediate: true },
+  );
 
   onBeforeUnmount(() => {
-    const noteId = getNoteId()
-    if (noteId) save(noteId)
-  })
+    const noteId = getNoteId();
+    if (noteId) save(noteId);
+  });
 
-  return scrollContainerRef
+  return scrollContainerRef;
 }

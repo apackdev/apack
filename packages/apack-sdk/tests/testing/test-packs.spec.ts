@@ -50,7 +50,11 @@ describe('testPacksView', () => {
   it('merges a step the test defines with the registered one of its type, facet by facet, as the registry does', () => {
     const runtime = { execute: () => ({}) };
     const build = { relation: { field: 'noteId' } };
-    const view = testPacksView({ ...registered, step: () => ({ ...registeredNote, runtime }) as unknown as StepDefinition, steps: () => [{ ...registeredNote, runtime } as unknown as StepDefinition] });
+    const view = testPacksView({
+      ...registered,
+      step: () => ({ ...registeredNote, runtime }) as unknown as StepDefinition,
+      steps: () => [{ ...registeredNote, runtime } as unknown as StepDefinition],
+    });
     testPacks.steps.set('note', { type: 'note', build } as unknown as StepDefinition);
 
     const merged = { type: 'note', fe: registeredNote.fe, runtime, build };
@@ -62,7 +66,13 @@ describe('testPacksView', () => {
     const view = testPacksView();
     expect(view.steps()).toEqual([]);
     expect(view.designation('brain')).toBeUndefined();
-    expect(view.settingsCatalog()).toEqual({ revision: 0, app: { schema: { type: 'object' }, defaults: {} }, packs: {}, features: {}, dependencies: {} });
+    expect(view.settingsCatalog()).toEqual({
+      revision: 0,
+      app: { schema: { type: 'object' }, defaults: {} },
+      packs: {},
+      features: {},
+      dependencies: {},
+    });
     expect(view.onCatalogChanged(() => {})).toBeTypeOf('function');
   });
 });

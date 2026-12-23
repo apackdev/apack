@@ -1,6 +1,9 @@
 <template>
   <div class="flex flex-col justify-center h-full">
-    <div v-if="prompts.data.writeError" class="flex items-center justify-between gap-2 px-3 py-2 text-sm text-red-400 bg-red-500/10 border-b border-red-500/20">
+    <div
+      v-if="prompts.data.writeError"
+      class="flex items-center justify-between gap-2 px-3 py-2 text-sm text-red-400 bg-red-500/10 border-b border-red-500/20"
+    >
       <span>{{ prompts.data.writeError }}</span>
       <button type="button" class="text-xs opacity-70 hover:opacity-100" @click="send({ type: 'CLEAR_WRITE_ERROR' })">Dismiss</button>
     </div>
@@ -99,7 +102,7 @@ function handleUpdateTemplate(templateFn: string) {
   send({ type: 'FORM.UPDATE_TEMPLATE', templateFn });
 }
 
-function handleUpdateOutputSchema(outputSchema: any) {
+function handleUpdateOutputSchema(outputSchema: unknown) {
   send({ type: 'FORM.UPDATE_OUTPUT_SCHEMA', outputSchema });
 }
 
@@ -123,4 +126,4 @@ function handleToggleCategory(categoryName: string) {
 function handleClearFilters() {
   send({ type: 'FILTER.CLEAR' });
 }
-</script> 
+</script>

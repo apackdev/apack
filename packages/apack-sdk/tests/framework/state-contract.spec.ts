@@ -77,11 +77,7 @@ describe('@apackdev/state contract normalizers and StateMatchesContract', () => 
     };
     type NormalizedAsks = NormalizeAsks<ContractAsks<Contract>>;
 
-    const exact = state<
-      { internal: { type: 'SELF_TICK' } },
-      { type: 'PING'; id: string },
-      NormalizedAsks
-    >()({
+    const exact = state<{ internal: { type: 'SELF_TICK' } }, { type: 'PING'; id: string }, NormalizedAsks>()({
       answers: {
         GET: (args) => ({ title: args.id }),
         FLUSH: () => {},
@@ -101,11 +97,7 @@ describe('@apackdev/state contract normalizers and StateMatchesContract', () => 
       on: { PING: () => {}, SEND_STATE: () => {}, FEATURE_SETTINGS_UPDATED: () => {} },
     });
 
-    const withInternalReports = state<
-      {},
-      { type: 'PING'; id: string } | { type: 'SELF_TICK' },
-      NormalizedAsks
-    >()({
+    const withInternalReports = state<{}, { type: 'PING'; id: string } | { type: 'SELF_TICK' }, NormalizedAsks>()({
       answers: {
         GET: (args) => ({ title: args.id }),
         FLUSH: () => {},
@@ -157,7 +149,11 @@ describe('@apackdev/state contract normalizers and StateMatchesContract', () => 
     const askOnlyNoEvents = state<{}, never, NormalizeAsks<ContractAsks<AskOnlyContract>>>()({
       answers: { PING: () => {} },
     });
-    const askOnlyWithLifecycle = state<{}, Extract<HostLifecycleEvents, { type: 'SEND_STATE' }>, NormalizeAsks<ContractAsks<AskOnlyContract>>>()({
+    const askOnlyWithLifecycle = state<
+      {},
+      Extract<HostLifecycleEvents, { type: 'SEND_STATE' }>,
+      NormalizeAsks<ContractAsks<AskOnlyContract>>
+    >()({
       answers: { PING: () => {} },
       on: { SEND_STATE: () => {} },
     });
@@ -191,9 +187,7 @@ describe('@apackdev/state contract normalizers and StateMatchesContract', () => 
     expectTypeOf<StateMatchesContract<{ machine: unknown }, Contract>>().not.toEqualTypeOf<true>();
 
     // Runtime check for forNet(resolve) bare-to-qualified resolution
-    const packState = forNet<{ systems: {}; surfaces: {}; views: {} }>(
-      (name) => (name.includes('/') ? name : `demo-pack/${name}`),
-    );
+    const packState = forNet<{ systems: {}; surfaces: {}; views: {} }>((name) => (name.includes('/') ? name : `demo-pack/${name}`));
     const created = packState<{}, never>()({});
     expect(created.resolve?.('notes')).toBe('demo-pack/notes');
     expect(created.resolve?.('base-pack/memos')).toBe('base-pack/memos');

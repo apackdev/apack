@@ -16,11 +16,8 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
-  const { threadId, useWorktree } = params as { threadId: string; useWorktree: boolean };
+export async function action(params: { threadId: string; useWorktree: boolean }, services: Services) {
+  const { threadId, useWorktree } = params;
   if (!threadId) return { success: false, reason: 'missing threadId' };
 
   const prior = getClaudeState(services, threadId);

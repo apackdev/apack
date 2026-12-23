@@ -144,4 +144,4 @@ describe('where the broker binary comes from', () => {
       fs.rmSync(named, { force: true });
     }
   });
-})
+});

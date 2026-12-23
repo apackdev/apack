@@ -121,9 +121,9 @@ type NotesShape = {
 function findNearestTaskList(notes: readonly Read<NoteSummary>[], noteId: string): NoteSummary | null {
   let currentId: string | null = noteId;
   while (currentId) {
-    const note = notes.find(n => n.id === currentId);
+    const note = notes.find((n) => n.id === currentId);
     if (!note || !note.parentId) return null;
-    const parent = notes.find(n => n.id === note.parentId);
+    const parent = notes.find((n) => n.id === note.parentId);
     if (!parent) return null;
     if (parent.noteType === 'tasklist') return parent;
     currentId = parent.id;
@@ -136,9 +136,9 @@ function getAncestorChain(notes: readonly Read<NoteSummary>[], noteId: string): 
   let currentId: string | null = noteId;
 
   while (currentId) {
-    const note = notes.find(n => n.id === currentId);
+    const note = notes.find((n) => n.id === currentId);
     if (!note || !note.parentId) break;
-    const parent = notes.find(n => n.id === note.parentId);
+    const parent = notes.find((n) => n.id === note.parentId);
     if (!parent) break;
     chain.unshift(parent);
     currentId = parent.id;
@@ -149,13 +149,13 @@ function getAncestorChain(notes: readonly Read<NoteSummary>[], noteId: string): 
 
 /** `notes` with `note` in it once, whether or not the tree view has brought it already */
 const withNote = (notes: readonly Read<NoteSummary>[], note: NoteSummary): NoteSummary[] =>
-  (notes.some(n => n.id === note.id) ? [...notes] : [...notes, note]);
+  notes.some((n) => n.id === note.id) ? [...notes] : [...notes, note];
 
 /** The open note and selected task as `notes` now holds them, so the copies follow the tree */
 const followed = (data: Read<NotesData>, notes: NoteSummary[]) => ({
   notes,
-  currentNote: data.currentNoteId ? notes.find(n => n.id === data.currentNoteId) ?? data.currentNote : null,
-  selectedTask: data.selectedTaskId ? notes.find(n => n.id === data.selectedTaskId) ?? data.selectedTask : null,
+  currentNote: data.currentNoteId ? (notes.find((n) => n.id === data.currentNoteId) ?? data.currentNote) : null,
+  selectedTask: data.selectedTaskId ? (notes.find((n) => n.id === data.selectedTaskId) ?? data.selectedTask) : null,
 });
 
 function trackWrite(pending: Read<Record<string, string | true>>, key: string, contentNoteId?: string): Record<string, string | true> {
@@ -180,7 +180,7 @@ function pruneServerContents(
 function applyServerTree(data: Read<NotesData>, notes: readonly Read<NoteSummary>[]) {
   const list = notes as NoteSummary[];
   // The open note is gone — deleted here or in another window
-  if (data.currentNoteId !== null && !list.some(n => n.id === data.currentNoteId)) {
+  if (data.currentNoteId !== null && !list.some((n) => n.id === data.currentNoteId)) {
     return {
       at: 'welcome' as const,
       data: {
@@ -195,7 +195,7 @@ function applyServerTree(data: Read<NotesData>, notes: readonly Read<NoteSummary
       },
     };
   }
-  const taskGone = data.selectedTaskId !== null && !list.some(n => n.id === data.selectedTaskId);
+  const taskGone = data.selectedTaskId !== null && !list.some((n) => n.id === data.selectedTaskId);
   return {
     data: {
       ...followed(data, list),
@@ -216,9 +216,7 @@ function applyOrHoldNoteContent(data: Read<NotesData>, noteId: string | null, no
     return {
       data: {
         serverContents,
-        heldContentIds: data.heldContentIds.includes(noteId)
-          ? [...data.heldContentIds]
-          : [...data.heldContentIds, noteId],
+        heldContentIds: data.heldContentIds.includes(noteId) ? [...data.heldContentIds] : [...data.heldContentIds, noteId],
       },
     };
   }
@@ -230,10 +228,7 @@ function applyOrHoldNoteContent(data: Read<NotesData>, noteId: string | null, no
   };
 }
 
-function reconcileContentsAfterWrites(
-  data: Read<NotesData>,
-  refusedContentIds: readonly string[],
-): Record<string, string> | undefined {
+function reconcileContentsAfterWrites(data: Read<NotesData>, refusedContentIds: readonly string[]): Record<string, string> | undefined {
   const ids = new Set<string>(refusedContentIds);
   for (const noteId of data.heldContentIds) {
     if (noteId === data.currentNoteId || noteId === data.selectedTaskId) ids.add(noteId);
@@ -250,18 +245,15 @@ function reconcileContentsAfterWrites(
   return changed ? next : undefined;
 }
 
-function settleNoteWrite(
-  data: Read<NotesData>,
-  key: string,
-  outcome: { readonly ok: boolean },
-) {
+function settleNoteWrite(data: Read<NotesData>, key: string, outcome: { readonly ok: boolean }) {
   if (!(key in data.pendingWrites)) return;
   const writeTarget = data.pendingWrites[key];
   const { [key]: _removed, ...remaining } = data.pendingWrites;
   const refused = data.writeRefused || !outcome.ok;
-  const refusedContentIds = !outcome.ok && typeof writeTarget === 'string' && !data.refusedContentIds.includes(writeTarget)
-    ? [...data.refusedContentIds, writeTarget]
-    : [...data.refusedContentIds];
+  const refusedContentIds =
+    !outcome.ok && typeof writeTarget === 'string' && !data.refusedContentIds.includes(writeTarget)
+      ? [...data.refusedContentIds, writeTarget]
+      : [...data.refusedContentIds];
   if (hasPendingWrites(remaining)) {
     return {
       data: {
@@ -303,17 +295,17 @@ function settleNoteWrite(
 }
 
 function selectNoteData(data: Read<NotesData>, noteId: string, isHistoryNav = false): Partial<NotesData> {
-  const note = data.notes.find(n => n.id === noteId) || null;
+  const note = data.notes.find((n) => n.id === noteId) || null;
   const nav = data.navHistory as NavHistory<string | null>;
 
   // If selecting a note inside a tasklist, open the tasklist with this note selected
   if (note && note.noteType !== 'tasklist') {
     const taskList = findNearestTaskList(data.notes, noteId);
     if (taskList) {
-      const ancestorIds = getAncestorChain(data.notes, taskList.id).map(n => n.id);
+      const ancestorIds = getAncestorChain(data.notes, taskList.id).map((n) => n.id);
       const taskAncestors = getAncestorChain(data.notes, noteId);
-      const taskListIndex = taskAncestors.findIndex(a => a.id === taskList.id);
-      const intermediateIds = taskAncestors.slice(taskListIndex + 1).map(a => a.id);
+      const taskListIndex = taskAncestors.findIndex((a) => a.id === taskList.id);
+      const intermediateIds = taskAncestors.slice(taskListIndex + 1).map((a) => a.id);
       return {
         currentNoteId: taskList.id,
         currentNote: taskList,
@@ -330,7 +322,7 @@ function selectNoteData(data: Read<NotesData>, noteId: string, isHistoryNav = fa
     }
   }
 
-  const ancestorIds = getAncestorChain(data.notes, noteId).map(n => n.id);
+  const ancestorIds = getAncestorChain(data.notes, noteId).map((n) => n.id);
   return {
     currentNoteId: noteId,
     currentNote: note,
@@ -346,8 +338,8 @@ function selectNoteData(data: Read<NotesData>, noteId: string, isHistoryNav = fa
 }
 
 function openNoteData(data: Read<NotesData>, noteId: string): Partial<NotesData> {
-  const note = data.notes.find(n => n.id === noteId) || null;
-  const ancestorIds = getAncestorChain(data.notes, noteId).map(n => n.id);
+  const note = data.notes.find((n) => n.id === noteId) || null;
+  const ancestorIds = getAncestorChain(data.notes, noteId).map((n) => n.id);
   return {
     currentNoteId: noteId,
     currentNote: note,
@@ -373,13 +365,17 @@ export const notesChrome: SurfaceChrome<Value<NotesShape>> = {
         if (!data.currentNoteId || !data.currentNote) return [];
         const ancestors = getAncestorChain(data.notes, data.currentNoteId);
         const crumbs = [
-          ...ancestors.map(a => ({ label: (a.icon ? a.icon + ' ' : '') + a.title, target: 'editor', info: a.id })),
-          { label: (data.currentNote.icon ? data.currentNote.icon + ' ' : '') + data.currentNote.title, target: 'editor', info: data.currentNoteId },
+          ...ancestors.map((a) => ({ label: (a.icon ? a.icon + ' ' : '') + a.title, target: 'editor', info: a.id })),
+          {
+            label: (data.currentNote.icon ? data.currentNote.icon + ' ' : '') + data.currentNote.title,
+            target: 'editor',
+            info: data.currentNoteId,
+          },
         ];
         if (data.selectedTask) {
           // Build full path from tasklist to selected task (including intermediate parent tasks)
           const taskAncestors = getAncestorChain(data.notes, data.selectedTask.id);
-          const taskListIndex = taskAncestors.findIndex(a => a.id === data.currentNoteId);
+          const taskListIndex = taskAncestors.findIndex((a) => a.id === data.currentNoteId);
           const intermediates = taskAncestors.slice(taskListIndex + 1);
           for (const t of intermediates) {
             crumbs.push({ label: (t.icon ? t.icon + ' ' : '') + t.title, target: 'editor', info: t.id });
@@ -462,9 +458,7 @@ const notesState = state<NotesShape, NotesEvents>()({
         if (!outcome.ok || !outcome.value.note) {
           const settled = settleNoteWrite(data, key, { ok: false });
           if (!settled) {
-            return matchesPendingInsert
-              ? { data: { pendingSubDocumentInsert: null, lastSubDocumentInsertChildId: null } }
-              : undefined;
+            return matchesPendingInsert ? { data: { pendingSubDocumentInsert: null, lastSubDocumentInsertChildId: null } } : undefined;
           }
           return {
             ...('at' in settled ? { at: settled.at } : {}),
@@ -487,12 +481,12 @@ const notesState = state<NotesShape, NotesEvents>()({
           ...(writesDone ? { writeRefused: false, refusedContentIds: [], heldTree: false, heldContentIds: [] } : {}),
         };
         const finalizeServerContents = (currentNoteId: string | null, selectedTaskId: string | null) =>
-          (writesDone ? { serverContents: pruneServerContents(data.serverContents, currentNoteId, selectedTaskId) } : {});
+          writesDone ? { serverContents: pruneServerContents(data.serverContents, currentNoteId, selectedTaskId) } : {};
 
         if (snapshot.at === 'welcome') {
           const taskList = findNearestTaskList(updatedNotes, note.id);
           if (taskList) {
-            const ancestorIds = getAncestorChain(updatedNotes, taskList.id).map(n => n.id);
+            const ancestorIds = getAncestorChain(updatedNotes, taskList.id).map((n) => n.id);
             tell(id, { type: 'VIEW_NOTE', id: note.id });
             return {
               at: 'editor',
@@ -510,7 +504,7 @@ const notesState = state<NotesShape, NotesEvents>()({
               },
             };
           }
-          const ancestorIds = getAncestorChain(updatedNotes, note.id).map(n => n.id);
+          const ancestorIds = getAncestorChain(updatedNotes, note.id).map((n) => n.id);
           return {
             at: 'editor',
             data: {
@@ -531,7 +525,7 @@ const notesState = state<NotesShape, NotesEvents>()({
         // In editor state
         if (matchesPendingInsert) {
           // If a held server tree deleted the open note while inserting a sub-document, return to welcome
-          if (reconciledFromServer && data.currentNoteId !== null && !updatedNotes.some(n => n.id === data.currentNoteId)) {
+          if (reconciledFromServer && data.currentNoteId !== null && !updatedNotes.some((n) => n.id === data.currentNoteId)) {
             const applied = applyServerTree(data, updatedNotes);
             return {
               ...('at' in applied ? { at: applied.at } : {}),
@@ -573,8 +567,8 @@ const notesState = state<NotesShape, NotesEvents>()({
         const nearestTaskList = findNearestTaskList(updatedNotes, note.id);
         if (data.currentNote?.noteType === 'tasklist' && nearestTaskList?.id === data.currentNoteId) {
           const taskAncestors = getAncestorChain(updatedNotes, note.id);
-          const taskListIndex = taskAncestors.findIndex(a => a.id === data.currentNoteId);
-          const intermediateIds = taskAncestors.slice(taskListIndex + 1).map(a => a.id);
+          const taskListIndex = taskAncestors.findIndex((a) => a.id === data.currentNoteId);
+          const intermediateIds = taskAncestors.slice(taskListIndex + 1).map((a) => a.id);
           const synced = reconciledFromServer ? followed(data, updatedNotes) : { notes: updatedNotes };
           return {
             data: {
@@ -584,17 +578,19 @@ const notesState = state<NotesShape, NotesEvents>()({
               createdNoteId: note.id,
               selectedTaskId: note.id,
               selectedTask: note,
-              taskExpandedNodeIds: [...new Set([...data.taskExpandedNodeIds, ...intermediateIds, ...(data.currentNoteId ? [data.currentNoteId] : [])])],
+              taskExpandedNodeIds: [
+                ...new Set([...data.taskExpandedNodeIds, ...intermediateIds, ...(data.currentNoteId ? [data.currentNoteId] : [])]),
+              ],
             },
           };
         }
 
         // Note created for a tasklist that isn't currently viewed — navigate to it
         if (nearestTaskList) {
-          const ancestorIds = getAncestorChain(updatedNotes, nearestTaskList.id).map(n => n.id);
+          const ancestorIds = getAncestorChain(updatedNotes, nearestTaskList.id).map((n) => n.id);
           const taskAncestors = getAncestorChain(updatedNotes, note.id);
-          const taskListIndex = taskAncestors.findIndex(a => a.id === nearestTaskList.id);
-          const intermediateIds = taskAncestors.slice(taskListIndex + 1).map(a => a.id);
+          const taskListIndex = taskAncestors.findIndex((a) => a.id === nearestTaskList.id);
+          const intermediateIds = taskAncestors.slice(taskListIndex + 1).map((a) => a.id);
           tell(id, { type: 'VIEW_NOTE', id: note.id });
           return {
             data: {
@@ -612,7 +608,7 @@ const notesState = state<NotesShape, NotesEvents>()({
           };
         }
 
-        const ancestorIds = getAncestorChain(updatedNotes, note.id).map(n => n.id);
+        const ancestorIds = getAncestorChain(updatedNotes, note.id).map((n) => n.id);
         return {
           data: {
             ...writePatch,
@@ -701,7 +697,7 @@ const notesState = state<NotesShape, NotesEvents>()({
       return {
         data: {
           expandedNodeIds: isExpanded
-            ? data.expandedNodeIds.filter(each => each !== event.nodeId)
+            ? data.expandedNodeIds.filter((each) => each !== event.nodeId)
             : [...data.expandedNodeIds, event.nodeId],
         },
       };
@@ -711,7 +707,7 @@ const notesState = state<NotesShape, NotesEvents>()({
       return {
         data: {
           taskExpandedNodeIds: isExpanded
-            ? data.taskExpandedNodeIds.filter(each => each !== event.nodeId)
+            ? data.taskExpandedNodeIds.filter((each) => each !== event.nodeId)
             : [...data.taskExpandedNodeIds, event.nodeId],
         },
       };
@@ -720,9 +716,7 @@ const notesState = state<NotesShape, NotesEvents>()({
       const exists = data.selectedNoteIds.includes(event.noteId);
       return {
         data: {
-          selectedNoteIds: exists
-            ? data.selectedNoteIds.filter(each => each !== event.noteId)
-            : [...data.selectedNoteIds, event.noteId],
+          selectedNoteIds: exists ? data.selectedNoteIds.filter((each) => each !== event.noteId) : [...data.selectedNoteIds, event.noteId],
         },
       };
     },
@@ -753,10 +747,9 @@ const notesState = state<NotesShape, NotesEvents>()({
       call('updateNote', key, { id: event.noteId, title: event.title });
       return {
         data: {
-          notes: data.notes.map(n => (n.id === event.noteId ? { ...n, title: event.title } : n)),
-          currentNote: data.currentNoteId === event.noteId && data.currentNote
-            ? { ...data.currentNote, title: event.title }
-            : data.currentNote,
+          notes: data.notes.map((n) => (n.id === event.noteId ? { ...n, title: event.title } : n)),
+          currentNote:
+            data.currentNoteId === event.noteId && data.currentNote ? { ...data.currentNote, title: event.title } : data.currentNote,
           pendingWrites: trackWrite(data.pendingWrites, key),
         },
       };
@@ -766,16 +759,15 @@ const notesState = state<NotesShape, NotesEvents>()({
       call('updateNote', key, { id: event.noteId, icon: event.icon });
       return {
         data: {
-          notes: data.notes.map(n => (n.id === event.noteId ? { ...n, icon: event.icon } : n)),
-          currentNote: data.currentNoteId === event.noteId && data.currentNote
-            ? { ...data.currentNote, icon: event.icon }
-            : data.currentNote,
+          notes: data.notes.map((n) => (n.id === event.noteId ? { ...n, icon: event.icon } : n)),
+          currentNote:
+            data.currentNoteId === event.noteId && data.currentNote ? { ...data.currentNote, icon: event.icon } : data.currentNote,
           pendingWrites: trackWrite(data.pendingWrites, key),
         },
       };
     },
     'NOTE.TOGGLE_FAVORITE': (event, { data, call }) => {
-      const existing = data.notes.find(n => n.id === event.noteId);
+      const existing = data.notes.find((n) => n.id === event.noteId);
       const newFavorite = !existing?.favorite;
       let pendingWrites = data.pendingWrites as Record<string, string | true>;
       if (existing) {
@@ -785,13 +777,11 @@ const notesState = state<NotesShape, NotesEvents>()({
       }
       return {
         data: {
-          notes: data.notes.map(n => (n.id === event.noteId ? { ...n, favorite: newFavorite } : n)),
-          currentNote: data.currentNoteId === event.noteId && data.currentNote
-            ? { ...data.currentNote, favorite: newFavorite }
-            : data.currentNote,
-          selectedTask: data.selectedTaskId === event.noteId && data.selectedTask
-            ? { ...data.selectedTask, favorite: newFavorite }
-            : data.selectedTask,
+          notes: data.notes.map((n) => (n.id === event.noteId ? { ...n, favorite: newFavorite } : n)),
+          currentNote:
+            data.currentNoteId === event.noteId && data.currentNote ? { ...data.currentNote, favorite: newFavorite } : data.currentNote,
+          selectedTask:
+            data.selectedTaskId === event.noteId && data.selectedTask ? { ...data.selectedTask, favorite: newFavorite } : data.selectedTask,
           pendingWrites,
         },
       };
@@ -799,12 +789,12 @@ const notesState = state<NotesShape, NotesEvents>()({
     'TASK.SELECT': (event, { data }) => ({
       data: {
         selectedTaskId: event.taskId,
-        selectedTask: data.notes.find(n => n.id === event.taskId) || null,
+        selectedTask: data.notes.find((n) => n.id === event.taskId) || null,
       },
     }),
     'TASK.DESELECT': () => ({ data: { selectedTaskId: null, selectedTask: null } }),
     'TASK.TOGGLE_COMPLETE': (event, { data, call }) => {
-      const task = data.notes.find(n => n.id === event.taskId);
+      const task = data.notes.find((n) => n.id === event.taskId);
       if (!task) return;
       const key = freshKey();
       call('updateNote', key, { id: event.taskId, completed: !task.completed });
@@ -825,10 +815,9 @@ const notesState = state<NotesShape, NotesEvents>()({
       call('updateNote', key, { id: event.taskId, title: event.title });
       return {
         data: {
-          notes: data.notes.map(n => (n.id === event.taskId ? { ...n, title: event.title } : n)),
-          selectedTask: data.selectedTaskId === event.taskId && data.selectedTask
-            ? { ...data.selectedTask, title: event.title }
-            : data.selectedTask,
+          notes: data.notes.map((n) => (n.id === event.taskId ? { ...n, title: event.title } : n)),
+          selectedTask:
+            data.selectedTaskId === event.taskId && data.selectedTask ? { ...data.selectedTask, title: event.title } : data.selectedTask,
           pendingWrites: trackWrite(data.pendingWrites, key),
         },
       };
@@ -840,14 +829,14 @@ const notesState = state<NotesShape, NotesEvents>()({
     },
     'TASK.TOGGLE_SHOW_COMPLETED': (_event, { data, call }) => {
       if (!data.currentNoteId) return;
-      const note = data.notes.find(n => n.id === data.currentNoteId);
+      const note = data.notes.find((n) => n.id === data.currentNoteId);
       if (!note) return;
       const key = freshKey();
       call('updateNote', key, { id: data.currentNoteId, hideCompletedChildren: !note.hideCompletedChildren });
       return { data: { pendingWrites: trackWrite(data.pendingWrites, key) } };
     },
     'TASK.TOGGLE_HIDE_COMPLETED_CHILDREN': (event, { data, call }) => {
-      const note = data.notes.find(n => n.id === event.nodeId);
+      const note = data.notes.find((n) => n.id === event.nodeId);
       if (!note) return;
       const key = freshKey();
       call('updateNote', key, { id: event.nodeId, hideCompletedChildren: !note.hideCompletedChildren });
@@ -880,9 +869,9 @@ const notesState = state<NotesShape, NotesEvents>()({
           data: { navHistory: result.history, currentNoteId: null, currentNote: null, selectedTaskId: null, selectedTask: null },
         };
       }
-      if (data.notes.some(n => n.id === target)) {
+      if (data.notes.some((n) => n.id === target)) {
         const result = goBack(nav)!;
-        const note = data.notes.find(n => n.id === result.entry) || null;
+        const note = data.notes.find((n) => n.id === result.entry) || null;
         return {
           at: 'editor',
           data: {
@@ -906,9 +895,9 @@ const notesState = state<NotesShape, NotesEvents>()({
           data: { navHistory: result.history, currentNoteId: null, currentNote: null, selectedTaskId: null, selectedTask: null },
         };
       }
-      if (data.notes.some(n => n.id === target)) {
+      if (data.notes.some((n) => n.id === target)) {
         const result = goForward(nav)!;
-        const note = data.notes.find(n => n.id === result.entry) || null;
+        const note = data.notes.find((n) => n.id === result.entry) || null;
         return {
           at: 'editor',
           data: {
@@ -941,7 +930,7 @@ const notesState = state<NotesShape, NotesEvents>()({
           if (fallback) tell(id, { type: 'VIEW_NOTE', id: fallback });
           return { at: 'editor' };
         }
-        const note = data.notes.find(n => n.id === noteId) || null;
+        const note = data.notes.find((n) => n.id === noteId) || null;
         tell(id, { type: 'VIEW_NOTE', id: noteId });
 
         if (note?.noteType === 'task') {
@@ -980,11 +969,8 @@ const notesState = state<NotesShape, NotesEvents>()({
       follows: (follow) => ({
         recent: follow('notes', 'recent', {
           args: () => ({ limit: 20 }),
-          updated: (update) => (
-            update.ok
-              ? { data: { recentNotes: update.value.recent, favoriteNotes: update.value.favorites } }
-              : undefined
-          ),
+          updated: (update) =>
+            update.ok ? { data: { recentNotes: update.value.recent, favoriteNotes: update.value.favorites } } : undefined,
         }),
       }),
       on: {

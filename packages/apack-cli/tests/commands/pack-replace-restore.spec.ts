@@ -5,8 +5,16 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { publishRunningApp, findDatabaseWriter, openAppDatabase, openDatabaseStore, readInstalledSchema } from '@apackdev/host/database';
-import { installShippedPacks, readInstalledPacks, recordHostCompatibility, readPackBuild,
-  sealPackBuild, writeInstalledPacks, stagePack, createPackArchive } from '@apackdev/host/packs';
+import {
+  installShippedPacks,
+  readInstalledPacks,
+  recordHostCompatibility,
+  readPackBuild,
+  sealPackBuild,
+  writeInstalledPacks,
+  stagePack,
+  createPackArchive,
+} from '@apackdev/host/packs';
 import { restore } from '../../src/commands/pack-restore';
 import { replace } from '../../src/commands/pack-replace';
 import { install } from '../../src/commands/pack-install';
@@ -18,8 +26,8 @@ import { untypedUpsert, _bindEars } from '@apackdev/sdk/ears';
 import { openProfile } from '../../src/app/profiles';
 
 let tmp: string;
-vi.mock('../../src/app/pack-host', async importOriginal => ({
-  ...await importOriginal<typeof import('../../src/app/pack-host')>(),
+vi.mock('../../src/app/pack-host', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/app/pack-host')>()),
   cliDirs: () => ({ cache: path.join(tmp, 'cache'), data: path.join(tmp, 'cli-data') }),
 }));
 
@@ -27,7 +35,8 @@ beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-restore-'));
   vi.stubEnv('APACK_USER_DATA_DIR', path.join(tmp, 'data'));
   vi.stubEnv('APACK_CLI_CHANNEL', 'production');
-  for (const key of ['APACK_HOST', 'APACK_HOST_ROOT', 'APACK_HOST_EXECUTABLE', 'APACK_APP', 'APACK_CHANNEL', 'APACK_BUILD']) vi.stubEnv(key, '');
+  for (const key of ['APACK_HOST', 'APACK_HOST_ROOT', 'APACK_HOST_EXECUTABLE', 'APACK_APP', 'APACK_CHANNEL', 'APACK_BUILD'])
+    vi.stubEnv(key, '');
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -46,9 +55,17 @@ function builtPack(dir: string, id = 'default-pack', version = '1.0.0', hostVers
   write('apack.json', JSON.stringify(manifest));
   // Reading, replacing and restoring builds must not activate executable pack code.
   write('dist/runtime/index.cjs', 'throw new Error("pack execution is forbidden in this command fixture");');
-  write('dist/types/snapshot.json', JSON.stringify({ format: PACK_SNAPSHOT_FORMAT,
-    declarationRevision: _declarationRevision(manifest), manifest, types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {},
-  }));
+  write(
+    'dist/types/snapshot.json',
+    JSON.stringify({
+      format: PACK_SNAPSHOT_FORMAT,
+      declarationRevision: _declarationRevision(manifest),
+      manifest,
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
   sealPackBuild(path.join(dir, 'dist'), manifest);
   return dir;
 }
@@ -67,9 +84,7 @@ it('replaces deliberately, survives boot refresh, then restores a removed defaul
   const settingsId = 'Settings-app' as EARS.EntityId;
   const choices = { app: { personal: { name: 'Keep' } }, packs: { 'default-pack': { assistant: { name: 'Keep override' } } } };
   const paths = _appDataPaths(context.userDataDir);
-  const { database: store, engine } = openDatabaseStore({ path: paths.lmdb,
-    schema: readInstalledSchema(context),
-  });
+  const { database: store, engine } = openDatabaseStore({ path: paths.lmdb, schema: readInstalledSchema(context) });
   const previousEngine = _bindEars(engine);
   try {
     untypedUpsert('Settings', { id: settingsId, data: choices });
@@ -82,19 +97,24 @@ it('replaces deliberately, survives boot refresh, then restores a removed defaul
   await expect(install([fork, '--host', host])).rejects.toThrow('apack pack replace');
   await replace(['default-pack', fork]);
   expect(readInstalledPacks(context.installedPacksFile)[0]).toMatchObject({ updatesWith: 'user' });
-  expect(await installShippedPacks(path.join(host, 'packages'), context.packsDir, { installedPacksFile: context.installedPacksFile }))
-    .toMatchObject([{ outcome: 'preserved' }]);
+  expect(
+    await installShippedPacks(path.join(host, 'packages'), context.packsDir, { installedPacksFile: context.installedPacksFile }),
+  ).toMatchObject([{ outcome: 'preserved' }]);
   expect(readPackBuild(path.join(context.packsDir, 'default-pack')).snapshot.manifest.version).toBe('2.0.0');
   await uninstall(['default-pack']);
-  expect(await installShippedPacks(path.join(host, 'packages'), context.packsDir, { installedPacksFile: context.installedPacksFile }))
-    .toMatchObject([{ outcome: 'suppressed' }]);
+  expect(
+    await installShippedPacks(path.join(host, 'packages'), context.packsDir, { installedPacksFile: context.installedPacksFile }),
+  ).toMatchObject([{ outcome: 'suppressed' }]);
   await restore(['default-pack', '--host', host]);
   expect(readPackBuild(path.join(context.packsDir, 'default-pack')).snapshot.manifest.version).toBe('1.0.0');
   expect(readInstalledPacks(context.installedPacksFile)[0]).toMatchObject({ enabled: true, updatesWith: 'app' });
   expect(readInstalledPacks(context.installedPacksFile)[0]).not.toHaveProperty('suppressAppInstall');
   const reopened = await openAppDatabase({ env: context.env, userDataDir: context.userDataDir, readOnly: true });
-  try { expect(reopened.ears.query.ids(settingsId).pickOne()?.data).toEqual(choices); }
-  finally { reopened.close(); }
+  try {
+    expect(reopened.ears.query.ids(settingsId).pickOne()?.data).toEqual(choices);
+  } finally {
+    reopened.close();
+  }
   expect(findDatabaseWriter(context.userDataDir)).toBeNull();
 });
 
@@ -121,7 +141,9 @@ it('refuses both operations while the selected app runs', async () => {
     await expect(replace(['default-pack', source])).rejects.toThrow('Quit the app');
     await expect(restore(['default-pack', '--host', host])).rejects.toThrow('Quit the app');
     expect(readPackBuild(path.join(context.packsDir, 'default-pack'))).toEqual(before);
-  } finally { stop(); }
+  } finally {
+    stop();
+  }
   expect(findDatabaseWriter(context.userDataDir)).toBeNull();
 });
 
@@ -139,7 +161,9 @@ it('restores into an explicit custom profile without changing another profile, r
 
 it('requires an explicit or associated source and refuses an uncached beta without downloading', async () => {
   fixture();
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => { throw new Error('network is forbidden in this fixture'); });
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+    throw new Error('network is forbidden in this fixture');
+  });
   await expect(restore(['default-pack'])).rejects.toThrow('Select the source app');
   await expect(restore(['default-pack', '--host', 'beta'])).rejects.toThrow('no compatible cached build');
   expect(fetch).not.toHaveBeenCalled();
@@ -156,35 +180,50 @@ it('an explicit host wins over the associated host handoff; missing and duplicat
   expect(readPackBuild(path.join(context.packsDir, 'default-pack'))).toEqual(before);
 });
 
-
-it.each(['absent', 'disabled', 'failed', 'removed', 'invalid-source'])('reserves selected app advertisements without an active registration: %s', async state => {
-  const { host, source, context } = fixture();
-  const fork = builtPack(path.join(tmp, 'fork'), 'default-pack', '2.0.0');
-  if (state === 'disabled' || state === 'failed') {
-    await replace(['default-pack', source]);
-    writeInstalledPacks([{ id: 'default-pack', enabled: state !== 'disabled', lastError: state === 'failed' ? 'activation refused' : undefined }], context.installedPacksFile);
-  }
-  if (state === 'removed') writeInstalledPacks([{ id: 'default-pack', enabled: false, suppressAppInstall: true }], context.installedPacksFile);
-  if (state === 'invalid-source') fs.rmSync(path.join(source, 'dist'), { recursive: true });
-  const before = readInstalledPacks(context.installedPacksFile, { strict: true });
-  const incumbent = fs.existsSync(path.join(context.packsDir, 'default-pack')) ? readPackBuild(path.join(context.packsDir, 'default-pack')).revision : undefined;
-  await expect(install([fork, '--host', host])).rejects.toThrow('apack pack replace default-pack');
-  expect(readInstalledPacks(context.installedPacksFile, { strict: true })).toEqual(before);
-  if (incumbent) expect(readPackBuild(path.join(context.packsDir, 'default-pack')).revision).toBe(incumbent);
-  else expect(fs.existsSync(path.join(context.packsDir, 'default-pack'))).toBe(false);
-});
+it.each(['absent', 'disabled', 'failed', 'removed', 'invalid-source'])(
+  'reserves selected app advertisements without an active registration: %s',
+  async (state) => {
+    const { host, source, context } = fixture();
+    const fork = builtPack(path.join(tmp, 'fork'), 'default-pack', '2.0.0');
+    if (state === 'disabled' || state === 'failed') {
+      await replace(['default-pack', source]);
+      writeInstalledPacks(
+        [{ id: 'default-pack', enabled: state !== 'disabled', lastError: state === 'failed' ? 'activation refused' : undefined }],
+        context.installedPacksFile,
+      );
+    }
+    if (state === 'removed')
+      writeInstalledPacks([{ id: 'default-pack', enabled: false, suppressAppInstall: true }], context.installedPacksFile);
+    if (state === 'invalid-source') fs.rmSync(path.join(source, 'dist'), { recursive: true });
+    const before = readInstalledPacks(context.installedPacksFile, { strict: true });
+    const incumbent = fs.existsSync(path.join(context.packsDir, 'default-pack'))
+      ? readPackBuild(path.join(context.packsDir, 'default-pack')).revision
+      : undefined;
+    await expect(install([fork, '--host', host])).rejects.toThrow('apack pack replace default-pack');
+    expect(readInstalledPacks(context.installedPacksFile, { strict: true })).toEqual(before);
+    if (incumbent) expect(readPackBuild(path.join(context.packsDir, 'default-pack')).revision).toBe(incumbent);
+    else expect(fs.existsSync(path.join(context.packsDir, 'default-pack'))).toBe(false);
+  },
+);
 
 it('requires an offline source selection for ordinary install, while explicit replacement needs none', async () => {
   const { context } = fixture();
   const fork = builtPack(path.join(tmp, 'fork'), 'default-pack', '2.0.0');
-  vi.stubGlobal('fetch', vi.fn(() => { throw new Error('No network permitted'); }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => {
+      throw new Error('No network permitted');
+    }),
+  );
   try {
     await expect(install([fork])).rejects.toThrow('Select the source app');
     await expect(install([fork, '--host', 'beta'])).rejects.toThrow('no compatible cached build');
     await replace(['default-pack', fork]);
     expect(readInstalledPacks(context.installedPacksFile, { strict: true })[0].updatesWith).toBe('user');
     expect(fetch).not.toHaveBeenCalled();
-  } finally { vi.unstubAllGlobals(); }
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it('uses explicit host precedence and keeps profile selection independent from advertisements', async () => {
@@ -200,7 +239,6 @@ it('uses explicit host precedence and keeps profile selection independent from a
   await expect(install([unrelated])).rejects.toThrow('no packages directory');
 });
 
-
 it('records the chosen GitHub releases and clears their source on local replacement without re-enabling a disabled pack', async () => {
   const { host, context } = fixture();
   const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected request'));
@@ -209,10 +247,12 @@ it('records the chosen GitHub releases and clears their source on local replacem
     const stage = path.join(tmp, 'staged', version);
     stagePack(root, stage);
     const { file, checksumFile } = await createPackArchive(stage, path.join(tmp, 'archive'));
-    const assets = [file, checksumFile].map(asset => ({
-      name: path.basename(asset), browser_download_url: `https://example.test/${path.basename(asset)}`,
+    const assets = [file, checksumFile].map((asset) => ({
+      name: path.basename(asset),
+      browser_download_url: `https://example.test/${path.basename(asset)}`,
     }));
-    fetch.mockResolvedValueOnce(Response.json({ assets }))
+    fetch
+      .mockResolvedValueOnce(Response.json({ assets }))
       .mockResolvedValueOnce(new Response(fs.readFileSync(checksumFile)))
       .mockResolvedValueOnce(new Response(fs.readFileSync(file)));
     return root;
@@ -222,9 +262,18 @@ it('records the chosen GitHub releases and clears their source on local replacem
   await install(['owner/repo@v1.0.0', '--host', host]);
   const records = () => readInstalledPacks(context.installedPacksFile, { strict: true });
   const [first] = records();
-  expect(first).toEqual({ id: 'demo', enabled: true, installedFrom: 'owner/repo@v1.0.0', installedAt: expect.any(String), updatesWith: 'user' });
+  expect(first).toEqual({
+    id: 'demo',
+    enabled: true,
+    installedFrom: 'owner/repo@v1.0.0',
+    installedAt: expect.any(String),
+    updatesWith: 'user',
+  });
   const kept = { id: 'demo', installedAt: first.installedAt, enabled: false, lastError: 'content failed', updatesWith: 'user' as const };
-  writeInstalledPacks([{ ...kept, installedFrom: first.installedFrom, availableTag: 'v1.1.0', availableVersion: '1.1.0' }], context.installedPacksFile);
+  writeInstalledPacks(
+    [{ ...kept, installedFrom: first.installedFrom, availableTag: 'v1.1.0', availableVersion: '1.1.0' }],
+    context.installedPacksFile,
+  );
 
   await serveRelease('1.1.0');
   await upgradePack(context, 'demo', { find: async () => ({ version: '1.1.0', tag: 'v1.1.0' }) });
@@ -240,13 +289,18 @@ it('checks current advertisements after download before publishing the candidate
   const stage = path.join(tmp, 'staged');
   stagePack(incoming, stage);
   const archive = await createPackArchive(stage, path.join(tmp, 'archive'));
-  vi.stubGlobal('fetch', vi.fn(async () => {
-    builtPack(path.join(host, 'packages', 'late'), 'late-default');
-    return new Response(fs.readFileSync(archive.file));
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      builtPack(path.join(host, 'packages', 'late'), 'late-default');
+      return new Response(fs.readFileSync(archive.file));
+    }),
+  );
   try {
     await expect(install(['https://example.test/pack.tgz', '--host', host])).rejects.toThrow('apack pack replace late-default');
     expect(fs.existsSync(path.join(context.packsDir, 'late-default'))).toBe(false);
     expect(readInstalledPacks(context.installedPacksFile, { strict: true })).toEqual([]);
-  } finally { vi.unstubAllGlobals(); }
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -12,8 +12,7 @@ import { senderSuffix } from '../../src/events/index.ts';
 describe('senderSuffix', () => {
   // An action: the pack that ran it, and which action it was
   it('names the pack and what within it made the send', () => {
-    expect(senderSuffix({ from: 'default-setup', via: 'action:Summarise Thread' }))
-      .toBe(' by "default-setup" (action:Summarise Thread)');
+    expect(senderSuffix({ from: 'default-setup', via: 'action:Summarise Thread' })).toBe(' by "default-setup" (action:Summarise Thread)');
   });
 
   // A pack's own code, sending through its `#generated/events`

@@ -7,5 +7,5 @@ export {
   type SurfaceHotkeyDefinition,
   matchesHotkey,
   processHotkeys,
-  createHotkeyProcessor
+  createHotkeyProcessor,
 } from '@apackdev/sdk/fe';

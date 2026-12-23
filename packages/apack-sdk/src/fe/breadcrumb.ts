@@ -1,11 +1,7 @@
-export default function breadcrumb(
-  target: string,
-  label: string,
-  isDefault = false,
-) {
+export default function breadcrumb(target: string, label: string, isDefault = false) {
   return {
-    breadcrumb : { label, target, default: isDefault }
-  }
+    breadcrumb: { label, target, default: isDefault },
+  };
 }
 
 export function breadcrumbWithParams<C>({
@@ -15,10 +11,7 @@ export function breadcrumbWithParams<C>({
   paramName,
 }: {
   target: string;
-} & (
-  | { getLabel: (ctx: C) => string; prefix?: never; paramName?: never }
-  | { getLabel?: never; prefix?: string; paramName: keyof C }
-)) {
+} & ({ getLabel: (ctx: C) => string; prefix?: never; paramName?: never } | { getLabel?: never; prefix?: string; paramName: keyof C })) {
   return {
     breadcrumb: (ctx: C) => {
       let label: string;
@@ -39,17 +32,13 @@ export function breadcrumbWithParams<C>({
   } as const;
 }
 
-export function breadcrumbList<C>(
-  getCrumbs: (ctx: C) => Array<{ label: string; target: string; info?: unknown }>
-) {
+export function breadcrumbList<C>(getCrumbs: (ctx: C) => Array<{ label: string; target: string; info?: unknown }>) {
   return {
     breadcrumb: getCrumbs,
   } as const;
 }
 
-export function staticBreadcrumbList(
-  crumbs: Array<{ label: string; target: string; info?: unknown }>
-) {
+export function staticBreadcrumbList(crumbs: Array<{ label: string; target: string; info?: unknown }>) {
   return {
     breadcrumb: crumbs,
   } as const;

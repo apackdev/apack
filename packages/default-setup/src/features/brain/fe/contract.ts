@@ -3,9 +3,9 @@
 //
 // A leaf: no machine, no other feature, and nothing from `#generated/*` but `types` and `ears`.
 // `apack.json` names it at `features[].surface.contract`.
-import type { EventListenerEntity } from '#generated/types.ts'
-import type { StepRuntimeError, RunNode, RunTree } from '@apackdev/sdk/steps'
-import type { NormalizedRunNodeTree } from './run-tree.ts'
+import type { EventListenerEntity } from '#generated/types.ts';
+import type { StepRuntimeError, RunNode, RunTree } from '@apackdev/sdk/steps';
+import type { NormalizedRunNodeTree } from './run-tree.ts';
 
 export interface BrainContext {
   flowRunNodeId?: string;
@@ -32,5 +32,5 @@ export interface BrainContext {
 }
 
 export type Contract = {
-  state: BrainContext
-}
+  state: BrainContext;
+};

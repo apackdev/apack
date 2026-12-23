@@ -5,7 +5,6 @@ import { parse } from '@vue/compiler-sfc';
 import { describe, expect, it } from 'vitest';
 import { population } from '@apackdev/sdk/testing/fe';
 
-
 /**
  * The app imports every @apackdev/ui module at startup to share it with packs (virtual:host-shared-modules),
  * so a module must not act when imported: no top-level statements that run code (listeners,
@@ -46,8 +45,15 @@ function importTimeStatements(file: string): string[] {
   }
   const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
   return source.statements
-    .filter((statement) => ts.isExpressionStatement(statement) || ts.isIfStatement(statement) || ts.isForStatement(statement)
-      || ts.isForOfStatement(statement) || ts.isTryStatement(statement) || ts.isBlock(statement))
+    .filter(
+      (statement) =>
+        ts.isExpressionStatement(statement)
+        || ts.isIfStatement(statement)
+        || ts.isForStatement(statement)
+        || ts.isForOfStatement(statement)
+        || ts.isTryStatement(statement)
+        || ts.isBlock(statement),
+    )
     .map((statement) => {
       const line = source.getLineAndCharacterOfPosition(statement.getStart(source)).line + 1 + lineOffset;
       return `${path.relative(UI_SRC, file)}:${line}: ${statement.getText(source).split('\n')[0]}`;

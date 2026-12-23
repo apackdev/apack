@@ -1,6 +1,12 @@
 import { Cancelled, isRefusal, type Read } from '@apackdev/state';
 import { afterCommit } from '@apackdev/sdk/ears';
-import { _packEntityTypes, _packRelationTypes, _packRoles, type HostLifecycleEvents, type StateMatchesContract } from '@apackdev/sdk/framework';
+import {
+  _packEntityTypes,
+  _packRelationTypes,
+  _packRoles,
+  type HostLifecycleEvents,
+  type StateMatchesContract,
+} from '@apackdev/sdk/framework';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { Contract } from './contract.ts';
 import * as path from 'path';
@@ -8,17 +14,28 @@ import { satisfies } from 'semver';
 import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/env';
 import { PACK_SNAPSHOT_FORMAT, parsePackDependency } from '@apackdev/pack-format';
 import { HOST_PACK_ID, PACK_ID_PATTERN, resolveName } from '@apackdev/sdk/ids';
-import {
-  packRecord, packRecords, readPackRecord, savePackEnabled, updatedPackRow, userInstallRow,
-} from '../../../packs/installed.ts';
+import { packRecord, packRecords, readPackRecord, savePackEnabled, updatedPackRow, userInstallRow } from '../../../packs/installed.ts';
 import { reportError } from '@apackdev/sdk/logger';
-import { installPack as runInstall, uninstallPack as runUninstall, restoreShippedPack, updateShippedPack, installPackFromGitHub, resolveInstallSourceKind } from '../../../packs/installer.ts';
+import {
+  installPack as runInstall,
+  uninstallPack as runUninstall,
+  restoreShippedPack,
+  updateShippedPack,
+  installPackFromGitHub,
+  resolveInstallSourceKind,
+} from '../../../packs/installer.ts';
 import type { InstalledPackSummary, PackRegistry } from '../../../packs/registry.ts';
 import { PACK_LAYOUT } from '../../../packs/layout.ts';
 import { interruptedReplacementProblem } from '../../../packs/staging.ts';
 import { discoverPackDirectories, installedPacks } from '../../../packs/discovery.ts';
 import { checkForUpdates } from '../../../packs/updater.ts';
-import { teardownPack, prepareActivatePack, acceptInstalledPack, runPackCommit, type PackBusTarget } from '../../../packs/runtime/lifecycle.ts';
+import {
+  teardownPack,
+  prepareActivatePack,
+  acceptInstalledPack,
+  runPackCommit,
+  type PackBusTarget,
+} from '../../../packs/runtime/lifecycle.ts';
 import { clearPackRequireCache } from '../../../packs/runtime/loader.ts';
 import { preparePackReload, type DevPackCommitOutcome } from '../../../packs/runtime/reload.ts';
 import { DevPackBusyError, prepareDevPackInstall } from '../../../packs/runtime/dev-install.ts';
@@ -33,16 +50,11 @@ import { hostState, type HostNet } from '../../../state.ts';
 
 export type { InstalledPackSummary };
 
-type HostBroadcast = <K extends keyof HostNet['surfaces']>(
-  to: K,
-  event: Read<HostNet['surfaces'][K]['events']>,
-) => void;
+type HostBroadcast = <K extends keyof HostNet['surfaces']>(to: K, event: Read<HostNet['surfaces'][K]['events']>) => void;
 
 type PackBusEvent = HostNet['peers']['bus']['events'];
 
-type PacksEvent =
-  | IncomingOnlyEventsOf<Contract>
-  | Extract<HostLifecycleEvents, { type: 'SEND_STATE' }>;
+type PacksEvent = IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'SEND_STATE' }>;
 
 /**
  * Convert the JSON-safe include shape from the frontend (`null = all items, [] = skip, string[] = filter`)
@@ -76,32 +88,55 @@ function contentOffersOf(packId: string): Pick<InstalledPackSummary, 'contentOff
 /** Accepted declarations describe a pack independently of whether its executable bindings are running. */
 function toInstalledPackSummaries(registry: PackRegistry): InstalledPackSummary[] {
   const catalog = registry.catalog.getSnapshot();
-  const surfaces = new Map(registry.catalog.surfaces().filter(surface => surface.origin === 'installed')
-    .map(surface => [surface.featureRef, surface.declaration]));
-  const references = new Map(registry.catalog.references().filter(entry => entry.origin === 'installed')
-    .map(entry => [entry.featureRef, entry.declaration]));
+  const surfaces = new Map(
+    registry.catalog
+      .surfaces()
+      .filter((surface) => surface.origin === 'installed')
+      .map((surface) => [surface.featureRef, surface.declaration]),
+  );
+  const references = new Map(
+    registry.catalog
+      .references()
+      .filter((entry) => entry.origin === 'installed')
+      .map((entry) => [entry.featureRef, entry.declaration]),
+  );
   const records = packRecords();
-  const installed = new Map(catalog.packs.map(entry => [entry.snapshot.manifest.id, entry]));
-  const unusable = new Set(catalog.problems.map(problem => problem.id));
+  const installed = new Map(catalog.packs.map((entry) => [entry.snapshot.manifest.id, entry]));
+  const unusable = new Set(catalog.problems.map((problem) => problem.id));
   const base = (id: string, dir: string, enabled: boolean) => {
     const record = packRecord(id, records);
-    const source = catalog.appPackSources.find(source => source.id === id);
-    const sourceProblem = catalog.appPackSourceProblems.filter(problem => problem.id === id).map(problem => problem.message).join('; ');
-    const appUpdate = record.updatesWith === 'app' && source && !sourceProblem && source.sourceRevision !== record.shippedRevision
-      ? { id, name: source.snapshot.manifest.name, version: source.snapshot.manifest.version, sourceRevision: source.sourceRevision } : undefined;
+    const source = catalog.appPackSources.find((source) => source.id === id);
+    const sourceProblem = catalog.appPackSourceProblems
+      .filter((problem) => problem.id === id)
+      .map((problem) => problem.message)
+      .join('; ');
+    const appUpdate =
+      record.updatesWith === 'app' && source && !sourceProblem && source.sourceRevision !== record.shippedRevision
+        ? { id, name: source.snapshot.manifest.name, version: source.snapshot.manifest.version, sourceRevision: source.sourceRevision }
+        : undefined;
     return {
-      id, dir, enabled, updatesWith: record.updatesWith ?? 'user',
-      installedAt: record.installedAt, installedFrom: record.installedFrom,
+      id,
+      dir,
+      enabled,
+      updatesWith: record.updatesWith ?? 'user',
+      installedAt: record.installedAt,
+      installedFrom: record.installedFrom,
       availableVersion: record.updatesWith === 'app' ? undefined : record.availableVersion,
       updateCheckError: record.updatesWith === 'app' ? undefined : record.updateCheckError,
-      appUpdate, appSourceProblem: record.updatesWith === 'app' ? sourceProblem || (!source ? 'App source is unavailable' : undefined) : undefined,
-      loadProblem: registry.loadProblem(id), dependencyProblems: [], ...contentOffersOf(id),
+      appUpdate,
+      appSourceProblem: record.updatesWith === 'app' ? sourceProblem || (!source ? 'App source is unavailable' : undefined) : undefined,
+      loadProblem: registry.loadProblem(id),
+      dependencyProblems: [],
+      ...contentOffersOf(id),
     };
   };
   const packs: InstalledPackSummary[] = catalog.packs.map(({ snapshot, integrity, dir, enabled }) => {
     const { manifest } = snapshot;
     const features = Object.entries(manifest.features ?? {}).map(([id, feature]) => ({
-      id, description: feature.description, designation: feature.designation, hasSystem: !!feature.system,
+      id,
+      description: feature.description,
+      designation: feature.designation,
+      hasSystem: !!feature.system,
       surface: surfaces.get(resolveName(id, manifest.id)),
       references: references.get(resolveName(id, manifest.id)),
       services: Object.keys(feature.services ?? {}),
@@ -122,27 +157,48 @@ function toInstalledPackSummaries(registry: PackRegistry): InstalledPackSummary[
       return problem ? [`${requires} The installed pack failed to load. ${problem}`] : [];
     });
     return {
-      ...base(manifest.id, dir, enabled), name: manifest.name, version: manifest.version,
-      description: manifest.description, hostVersion: manifest.hostVersion, dependencyProblems,
-      permissions: [...(manifest.permissions ?? [])], entities: { ..._packEntityTypes(manifest) },
+      ...base(manifest.id, dir, enabled),
+      name: manifest.name,
+      version: manifest.version,
+      description: manifest.description,
+      hostVersion: manifest.hostVersion,
+      dependencyProblems,
+      permissions: [...(manifest.permissions ?? [])],
+      entities: { ..._packEntityTypes(manifest) },
       entityCount: Object.keys(_packEntityTypes(manifest)).length,
       hasFrontend: !!integrity && hasOwn(integrity.files, PACK_LAYOUT.feEntry),
-      features, systems: features.filter(feature => feature.hasSystem).map(feature => resolveName(feature.id, manifest.id)),
-      services: [...Object.keys(extensions?.services ?? {}), ...features.flatMap(feature => feature.services)],
-      steps: Object.keys(extensions?.steps ?? {}), artifacts: Object.keys(extensions?.artifacts ?? {}),
-      blocks: Object.keys(extensions?.blocks ?? {}), relKinds: { ..._packRelationTypes(manifest) }, roles: { ..._packRoles(manifest) },
+      features,
+      systems: features.filter((feature) => feature.hasSystem).map((feature) => resolveName(feature.id, manifest.id)),
+      services: [...Object.keys(extensions?.services ?? {}), ...features.flatMap((feature) => feature.services)],
+      steps: Object.keys(extensions?.steps ?? {}),
+      artifacts: Object.keys(extensions?.artifacts ?? {}),
+      blocks: Object.keys(extensions?.blocks ?? {}),
+      relKinds: { ..._packRelationTypes(manifest) },
+      roles: { ..._packRoles(manifest) },
       migrationCount: Object.values(manifest.migrations ?? {}).reduce((count, line) => count + Object.keys(line).length, 0),
       lifecycleHooks: Object.keys(manifest.lifecycle ?? {}),
     };
   });
-  const accepted = new Set(packs.map(pack => pack.id));
+  const accepted = new Set(packs.map((pack) => pack.id));
   for (const problem of catalog.problems) {
     if (accepted.has(problem.id)) continue;
     packs.push({
-      ...base(problem.id, problem.dir, problem.enabled), name: problem.id,
-      entities: {}, entityCount: 0, hasFrontend: false, permissions: [],
-      systems: [], services: [], steps: [], artifacts: [], blocks: [], relKinds: {}, roles: {},
-      migrationCount: 0, lifecycleHooks: [], features: [],
+      ...base(problem.id, problem.dir, problem.enabled),
+      name: problem.id,
+      entities: {},
+      entityCount: 0,
+      hasFrontend: false,
+      permissions: [],
+      systems: [],
+      services: [],
+      steps: [],
+      artifacts: [],
+      blocks: [],
+      relKinds: {},
+      roles: {},
+      migrationCount: 0,
+      lifecycleHooks: [],
+      features: [],
     });
   }
   return packs;
@@ -157,7 +213,7 @@ function publishPacksList(registry: PackRegistry, broadcast: HostBroadcast) {
   broadcast('packs', {
     type: 'PACKS_LIST',
     packs: toInstalledPackSummaries(registry),
-    appPackSources: catalog.appPackSources.map(source => ({
+    appPackSources: catalog.appPackSources.map((source) => ({
       id: source.id,
       name: source.snapshot.manifest.name,
       version: source.snapshot.manifest.version,
@@ -172,8 +228,11 @@ function publishPacksList(registry: PackRegistry, broadcast: HostBroadcast) {
  * refresh that fails can't undo an operation that completed, so it is reported and the accepted declarations kept
  */
 function emitPacksList(registry: PackRegistry, broadcast: HostBroadcast) {
-  try { registry.refreshCatalog(resolveAppEnvironment().packsDir); }
-  catch (error) { reportError({ source: 'packs', operation: 'refreshPacksList', severity: 'error', error: new Error(errorMessage(error)) }); }
+  try {
+    registry.refreshCatalog(resolveAppEnvironment().packsDir);
+  } catch (error) {
+    reportError({ source: 'packs', operation: 'refreshPacksList', severity: 'error', error: new Error(errorMessage(error)) });
+  }
   publishPacksList(registry, broadcast);
 }
 
@@ -189,7 +248,9 @@ function operationInProgress(key: string): string {
 function placementStatus() {
   let warning: string | undefined;
   return {
-    onUnconfirmed: (error: Error) => { warning = error.message; },
+    onUnconfirmed: (error: Error) => {
+      warning = error.message;
+    },
     problem: (startup?: string) => [warning, startup].filter(Boolean).join(' '),
   };
 }
@@ -205,7 +266,13 @@ type CommitSettlement<T> = (result: { ok: true; value: T } | { ok: false; error:
 
 type PacksInternalEvent =
   | { type: 'COMMIT_INSTALL'; packId: string; start: (bus: PackBusTarget) => boolean; settle: CommitSettlement<{ problem?: string }> }
-  | { type: 'COMMIT_UPDATE'; packId: string; enabled: boolean; start?: (bus: PackBusTarget) => boolean; settle: CommitSettlement<{ problem?: string }> }
+  | {
+      type: 'COMMIT_UPDATE';
+      packId: string;
+      enabled: boolean;
+      start?: (bus: PackBusTarget) => boolean;
+      settle: CommitSettlement<{ problem?: string }>;
+    }
   | { type: 'COMMIT_UNINSTALL'; packId: string; cacheDir: string; settle: CommitSettlement<void> }
   | { type: 'COMMIT_DISABLE'; packId: string; emitEnabled: boolean; settle: CommitSettlement<void> }
   | { type: 'COMMIT_ENABLE'; packId: string; start?: (bus: PackBusTarget) => boolean; settle: CommitSettlement<void> }
@@ -215,8 +282,8 @@ type PacksInternalEvent =
 
 /** The host `packs` system, installing, updating and toggling the packs in `registry` */
 export function createPacksSystem(registry: PackRegistry) {
-  const isInstalled = (id: string) => PACK_ID_PATTERN.test(id)
-    && discoverPackDirectories(resolveAppEnvironment().packsDir).some(dir => path.basename(dir) === id);
+  const isInstalled = (id: string) =>
+    PACK_ID_PATTERN.test(id) && discoverPackDirectories(resolveAppEnvironment().packsDir).some((dir) => path.basename(dir) === id);
   /** Each disable whose teardown is still running, settled once the pack's operation is released */
   const teardowns = new Map<string, Promise<void>>();
   /**
@@ -275,12 +342,7 @@ export function createPacksSystem(registry: PackRegistry) {
     fn: (bus: PackBusTarget) => T,
   ): T => runPackCommit(busTarget(tell), fn);
 
-  const afterCommittedOperation = <T>(
-    settle: CommitSettlement<T>,
-    value: T,
-    operation: string,
-    notify: () => void,
-  ): void => {
+  const afterCommittedOperation = <T>(settle: CommitSettlement<T>, value: T, operation: string, notify: () => void): void => {
     try {
       notify();
     } catch (error) {
@@ -299,11 +361,7 @@ export function createPacksSystem(registry: PackRegistry) {
     calls: { checkForUpdates: { readonly single: Record<string, never> } };
   };
 
-  return hostState<
-    PacksShape,
-    PacksEvent,
-    NormalizeAsks<ContractAsks<Contract>>
-  >()({
+  return hostState<PacksShape, PacksEvent, NormalizeAsks<ContractAsks<Contract>>>()({
     setup: () => {
       active = true;
       return () => {
@@ -501,7 +559,12 @@ export function createPacksSystem(registry: PackRegistry) {
       RESTORE_CONTENT_ITEM: (ev, { broadcast, tell }) => {
         const selection = contentKeySelection(ev.key);
         if (!selection) {
-          reportError({ source: 'packs', operation: 'restoreContentItem', severity: 'error', error: new Error(`Can't restore "${ev.key}": it doesn't name an item of a pack's content`) });
+          reportError({
+            source: 'packs',
+            operation: 'restoreContentItem',
+            severity: 'error',
+            error: new Error(`Can't restore "${ev.key}": it doesn't name an item of a pack's content`),
+          });
           return;
         }
         try {
@@ -513,10 +576,19 @@ export function createPacksSystem(registry: PackRegistry) {
            * other entry over whatever the user had made of them, which is the one thing this request must
            * not do: they asked for one item back.
            */
-          const include = Object.fromEntries(registeredContentKeys(ev.packId)
-            .map((key) => [key, key === selection.entryKey ? new Set([selection.label]) : new Set<string>()]));
+          const include = Object.fromEntries(
+            registeredContentKeys(ev.packId).map((key) => [
+              key,
+              key === selection.entryKey ? new Set([selection.label]) : new Set<string>(),
+            ]),
+          );
           if (!(selection.entryKey in include)) {
-            reportError({ source: 'packs', operation: 'restoreContentItem', severity: 'error', error: new Error(`Can't restore ${describeContentKey(ev.key)}: "${ev.packId}" has no content entry "${selection.entryKey}"`) });
+            reportError({
+              source: 'packs',
+              operation: 'restoreContentItem',
+              severity: 'error',
+              error: new Error(`Can't restore ${describeContentKey(ev.key)}: "${ev.packId}" has no content entry "${selection.entryKey}"`),
+            });
             return;
           }
           const record = applyRecord();
@@ -531,7 +603,12 @@ export function createPacksSystem(registry: PackRegistry) {
           appliedContent.record(ev.packId, { wrote: record.written });
           const errors = Object.entries(result).flatMap(([key, counts]) => (counts.errors ?? []).map((error) => `${key}: ${error}`));
           if (errors.length > 0) {
-            reportError({ source: 'packs', operation: 'restoreContentItem', severity: 'error', error: new Error(`Couldn't restore ${describeContentKey(ev.key)}:\n  ${errors.join('\n  ')}`) });
+            reportError({
+              source: 'packs',
+              operation: 'restoreContentItem',
+              severity: 'error',
+              error: new Error(`Couldn't restore ${describeContentKey(ev.key)}:\n  ${errors.join('\n  ')}`),
+            });
           }
           /**
            * **Only an item that was written has been decided**, which is why this reads the record rather
@@ -602,14 +679,16 @@ export function createPacksSystem(registry: PackRegistry) {
             sha256,
             hostVersion: getAppVersion(),
             packFormat: PACK_SNAPSHOT_FORMAT,
-            beforePlace: manifest => {
+            beforePlace: (manifest) => {
               if (manifest.id === HOST_PACK_ID) throw new Error('The host is not an installable pack');
               registry.catalog.assertPackSettings(manifest);
               registry.refreshCatalog();
               const catalog = registry.catalog.getSnapshot();
-              if (readPackRecord(manifest.id).updatesWith === 'app'
-                || catalog.appPackSources.some(source => source.id === manifest.id)
-                || catalog.appPackSourceProblems.some(problem => problem.id === manifest.id)) {
+              if (
+                readPackRecord(manifest.id).updatesWith === 'app'
+                || catalog.appPackSources.some((source) => source.id === manifest.id)
+                || catalog.appPackSourceProblems.some((problem) => problem.id === manifest.id)
+              ) {
                 throw new Error(`"${manifest.id}" is an app default. Use Replace to install your own version.`);
               }
               if (manifest.id !== packSlug) {
@@ -618,12 +697,12 @@ export function createPacksSystem(registry: PackRegistry) {
                 claims.use(idClaim);
               }
             },
-            accept: candidate => {
+            accept: (candidate) => {
               startAccepted = acceptInstalledPack(registry, candidate.id, deferredBus);
             },
           });
-          const committed = await commitInStep<{ problem?: string }>(
-            (settle) => raise({
+          const committed = await commitInStep<{ problem?: string }>((settle) =>
+            raise({
               type: 'COMMIT_INSTALL',
               packId: result.id,
               start: (bus) => {
@@ -672,7 +751,7 @@ export function createPacksSystem(registry: PackRegistry) {
             sha256,
             hostVersion: getAppVersion(),
             packFormat: PACK_SNAPSHOT_FORMAT,
-            beforePlace: manifest => {
+            beforePlace: (manifest) => {
               if (manifest.id === HOST_PACK_ID) throw new Error('The host is not an installable pack');
               registry.catalog.assertPackSettings(manifest);
               if (manifest.id !== packId) throw new Error(`Replacement expected pack "${packId}", received "${manifest.id}"`);
@@ -682,12 +761,12 @@ export function createPacksSystem(registry: PackRegistry) {
                 claims.use(idClaim);
               }
             },
-            accept: candidate => {
+            accept: (candidate) => {
               startAccepted = acceptInstalledPack(registry, candidate.id, deferredBus);
             },
           });
-          const committed = await commitInStep<{ problem?: string }>(
-            (settle) => raise({
+          const committed = await commitInStep<{ problem?: string }>((settle) =>
+            raise({
               type: 'COMMIT_INSTALL',
               packId: result.id,
               start: (bus) => {
@@ -727,8 +806,8 @@ export function createPacksSystem(registry: PackRegistry) {
         try {
           registry.refreshCatalog();
           const catalog = registry.catalog.getSnapshot();
-          const source = catalog.appPackSources.find(source => source.id === packId);
-          if (!source || catalog.appPackSourceProblems.some(problem => problem.id === packId)) {
+          const source = catalog.appPackSources.find((source) => source.id === packId);
+          if (!source || catalog.appPackSourceProblems.some((problem) => problem.id === packId)) {
             throw new Error(`App default "${packId}" is unavailable; refresh to see source diagnostics`);
           }
           if (source.sourceRevision !== sourceRevision) {
@@ -744,13 +823,13 @@ export function createPacksSystem(registry: PackRegistry) {
             expectedSourceRevision: sourceRevision,
             hostVersion: getAppVersion(),
             packFormat: PACK_SNAPSHOT_FORMAT,
-            beforePlace: manifest => registry.catalog.assertPackSettings(manifest),
-            accept: candidate => {
+            beforePlace: (manifest) => registry.catalog.assertPackSettings(manifest),
+            accept: (candidate) => {
               startAccepted = acceptInstalledPack(registry, candidate.id, deferredBus);
             },
           });
-          const committed = await commitInStep<{ problem?: string }>(
-            (settle) => raise({
+          const committed = await commitInStep<{ problem?: string }>((settle) =>
+            raise({
               type: 'COMMIT_INSTALL',
               packId,
               start: (bus) => {
@@ -814,8 +893,8 @@ export function createPacksSystem(registry: PackRegistry) {
         try {
           registry.refreshCatalog();
           const catalog = registry.catalog.getSnapshot();
-          const source = catalog.appPackSources.find(source => source.id === packId);
-          if (!source || catalog.appPackSourceProblems.some(problem => problem.id === packId)) {
+          const source = catalog.appPackSources.find((source) => source.id === packId);
+          if (!source || catalog.appPackSourceProblems.some((problem) => problem.id === packId)) {
             throw new Error(`App source "${packId}" is unavailable; refresh to see source diagnostics`);
           }
           if (source.sourceRevision !== sourceRevision) {
@@ -831,14 +910,14 @@ export function createPacksSystem(registry: PackRegistry) {
             expectedSourceRevision: sourceRevision,
             hostVersion: getAppVersion(),
             packFormat: PACK_SNAPSHOT_FORMAT,
-            beforePlace: manifest => registry.catalog.assertPackSettings(manifest),
-            accept: candidate => {
+            beforePlace: (manifest) => registry.catalog.assertPackSettings(manifest),
+            accept: (candidate) => {
               enabled = readPackRecord(packId).enabled;
               if (enabled) startAccepted = acceptInstalledPack(registry, candidate.id, deferredBus);
             },
           });
-          const committed = await commitInStep<{ problem?: string }>(
-            (settle) => raise({
+          const committed = await commitInStep<{ problem?: string }>((settle) =>
+            raise({
               type: 'COMMIT_UPDATE',
               packId,
               enabled,
@@ -865,8 +944,11 @@ export function createPacksSystem(registry: PackRegistry) {
 
       UPDATE_PACK: async ({ packId }, { raise, tell, refuse }) => {
         let entry;
-        try { entry = readPackRecord(packId); }
-        catch (error) { throw refuse('refused', errorMessage(error)); }
+        try {
+          entry = readPackRecord(packId);
+        } catch (error) {
+          throw refuse('refused', errorMessage(error));
+        }
         if (entry.updatesWith === 'app' || !entry.installedFrom) {
           throw refuse(
             'refused',
@@ -891,7 +973,7 @@ export function createPacksSystem(registry: PackRegistry) {
           const placement = placementStatus();
           const result = await installPackFromGitHub(target, undefined, {
             installedPacksFile: resolveAppEnvironment().installedPacksFile,
-            recordRow: previous => {
+            recordRow: (previous) => {
               if (previous.updatesWith === 'app' || previous.installedFrom !== entry.installedFrom || previous.enabled !== entry.enabled) {
                 throw new Error(`The installation of ${packId} changed during the download. Check for updates again.`);
               }
@@ -900,16 +982,16 @@ export function createPacksSystem(registry: PackRegistry) {
             onUnconfirmed: placement.onUnconfirmed,
             hostVersion: getAppVersion(),
             packFormat: PACK_SNAPSHOT_FORMAT,
-            beforePlace: manifest => {
+            beforePlace: (manifest) => {
               if (manifest.id !== packId) throw new Error(`${target} holds the pack "${manifest.id}", not "${packId}"`);
               registry.catalog.assertPackSettings(manifest);
             },
-            accept: candidate => {
+            accept: (candidate) => {
               if (entry.enabled) startAccepted = acceptInstalledPack(registry, candidate.id, deferredBus);
             },
           });
-          const committed = await commitInStep<{ problem?: string }>(
-            (settle) => raise({
+          const committed = await commitInStep<{ problem?: string }>((settle) =>
+            raise({
               type: 'COMMIT_UPDATE',
               packId,
               enabled: entry.enabled,
@@ -1014,7 +1096,9 @@ export function createPacksSystem(registry: PackRegistry) {
             return answer();
           }
           let resolveTeardown!: () => void;
-          const teardownGate = new Promise<void>((resolve) => { resolveTeardown = resolve; });
+          const teardownGate = new Promise<void>((resolve) => {
+            resolveTeardown = resolve;
+          });
           teardowns.set(packId, teardownGate);
           try {
             await commitInStep<void>((settle) => raise({ type: 'EMIT_ENABLED', packId, enabled: false, settle }));
@@ -1033,12 +1117,14 @@ export function createPacksSystem(registry: PackRegistry) {
         await Promise.resolve();
         const prepared = prepareActivatePack(registry, packId);
         try {
-          await commitInStep<void>((settle) => raise({
-            type: 'COMMIT_ENABLE',
-            packId,
-            ...(prepared ? { start: (bus: PackBusTarget) => prepared.start(bus) } : {}),
-            settle,
-          }));
+          await commitInStep<void>((settle) =>
+            raise({
+              type: 'COMMIT_ENABLE',
+              packId,
+              ...(prepared ? { start: (bus: PackBusTarget) => prepared.start(bus) } : {}),
+              settle,
+            }),
+          );
         } catch (err) {
           prepared?.abort();
           throw err;
@@ -1058,8 +1144,8 @@ export function createPacksSystem(registry: PackRegistry) {
         let prepared: Awaited<ReturnType<typeof preparePackReload>> | undefined;
         try {
           prepared = await preparePackReload(registry, args.packId);
-          const outcome = await commitInStep<DevPackCommitOutcome>(
-            (settle) => raise({ type: 'COMMIT_DEV', commit: (bus) => prepared!.commit(bus), settle }),
+          const outcome = await commitInStep<DevPackCommitOutcome>((settle) =>
+            raise({ type: 'COMMIT_DEV', commit: (bus) => prepared!.commit(bus), settle }),
           );
           if (!outcome.ok) throw refuse('refused', outcome.problem);
           return { ok: true as const };
@@ -1078,8 +1164,8 @@ export function createPacksSystem(registry: PackRegistry) {
         try {
           const prepared = await prepareDevPackInstall(registry, args.root);
           try {
-            const outcome = await commitInStep<DevPackCommitOutcome>(
-              (settle) => raise({ type: 'COMMIT_DEV', commit: (bus) => prepared.commit(bus), settle }),
+            const outcome = await commitInStep<DevPackCommitOutcome>((settle) =>
+              raise({ type: 'COMMIT_DEV', commit: (bus) => prepared.commit(bus), settle }),
             );
             if (!outcome.ok) throw refuse('refused', outcome.problem);
             return { packId: prepared.id };

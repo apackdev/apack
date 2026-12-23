@@ -1,16 +1,17 @@
 export type * from './export-types.ts';
 import { type BaseEntity, EARS, type PackShapes, type ShortCodeOf } from '#generated/ears.ts';
 type Simplify<T> = { [K in keyof T]: T[K] } & {};
-import type { PermissionMode } from "#features/code/be/services/claude-code/types.ts";
+import type { PermissionMode } from '#features/code/be/services/claude-code/types.ts';
 
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
+import type { ButtonGroupResponse } from '@apackdev/sdk/blocks';
 
 // Block-based interaction system (composable architecture)
 export type BlockType = string;
 
 export interface BlockConfig {
   type: string;
-  props: Record<string, any>;
+  props: Record<string, unknown>;
 }
 
 /**
@@ -49,7 +50,7 @@ export interface StoredBlock extends BlockConfig {
  */
 export interface BlockEntity {
   type: string;
-  props: Record<string, any>;
+  props: Record<string, unknown>;
 }
 
 /**
@@ -223,14 +224,20 @@ export interface MessageReferences {
  * the union, because every emit matches one of its arms.
  */
 export type BlockResponse =
-  /** Approval buttons: InteractionContainer `handleApprove`/`handleDeny`. */
-  | { approved: boolean; reason?: string }
+  /** Approval buttons: ApprovalButtons `handleApprove`/`handleDeny`, and `handleOption`, whose options add what they mean. */
+  | { approved: boolean; reason?: string; decision?: string; autoAccept?: boolean; clearContext?: boolean }
   /** Cancel path: InteractionContainer `handleCancel`. */
   | { cancelled: true }
   /** Text input (single or multiline) and single-select choice emit a raw string. */
   | string
   /** Multi-select choice emits a raw string array (of choice ids). */
-  | string[];
+  | string[]
+  /** A folder or file picker shown with toggles: InteractionContainer `handleSubmitFrom`, naming the block answered. */
+  | { path: string | string[]; toggles: Record<string, boolean>; _source?: string }
+  /** A button of a button group, and the state it was in when pressed: ButtonGroupInput `handleButtonPress`. */
+  | ButtonGroupResponse
+  /** Several questions answered in turn: QuestionInput, each answer by its question. */
+  | { [question: string]: string };
 
 export interface MessageEntity extends BaseEntity {
   entityType: EARS.Entity.Message;
@@ -340,14 +347,14 @@ export interface ArtifactEntity extends BaseEntity {
   color?: string;
   entityType: EARS.Entity.Artifact;
   title?: string;
-  // biome-ignore lint/suspicious/noExplicitAny: Content can be various types
-  content: string | any;
+  /** What its viewer draws, in the shape its `artifactType` names */
+  content: unknown;
   artifactType: ArtifactType;
 }
 
 /** The kinds a thread links to another thread with */
 export const ThreadRelations = [EARS.RelKind.PARENT_OF, EARS.RelKind.BLOCKS, EARS.RelKind.DUPLICATES] as const;
-export type ThreadRelation = typeof ThreadRelations[number];
+export type ThreadRelation = (typeof ThreadRelations)[number];
 /**
  * A link as the link form names it, from the thread it is on: a kind it links out with, or `blocked by`, the other
  * thread's `blocks` link to it. A block is stored one way only, so a loop of blocks is one walk of one kind
@@ -356,31 +363,28 @@ export type ThreadLinkRelation = ThreadRelation | 'blocked by';
 
 export type ThreadLinkItem = Pick<ThreadEntity, 'id' | 'status' | 'timestamp' | 'topic'> & {
   shortCode: ThreadTypeShortCode;
-  relation: ThreadLinkRelation
+  relation: ThreadLinkRelation;
 };
 
 export type ThreadEditFields = Simplify<
-  Pick<ThreadEntity, 'topic' | 'instructions'>
-  & { status?: ThreadEntity['status'] }
-  & { tags?: string[] }  // Just tag names
-  & { context?: ThreadContext }  // Free-form per-feature state (see ThreadContext)
-  & ThreadLinkedFields
+  Pick<ThreadEntity, 'topic' | 'instructions'> & { status?: ThreadEntity['status'] } & { tags?: string[] } & {
+    // Just tag names
+    context?: ThreadContext;
+  } & ThreadLinkedFields // Free-form per-feature state (see ThreadContext)
 >;
 export type ThreadLinkedFields = {
   linkedThreads?: ThreadLinkItem[];
-}
+};
 
 export type ThreadCreateData = Simplify<
-  ThreadEditFields
-  & {
-    role?: EARS.RoleKind;  // Optional role to grant (e.g., for special threads like birth)
-    forcedMode?: string;  // Optional forced mode name for special threads
-    pinned?: boolean;  // Pin the thread tab in the UI
+  ThreadEditFields & {
+    role?: EARS.RoleKind; // Optional role to grant (e.g., for special threads like birth)
+    forcedMode?: string; // Optional forced mode name for special threads
+    pinned?: boolean; // Pin the thread tab in the UI
   }
 >;
 export type ThreadViewData = Simplify<
-  ThreadCreateData
-  & {
+  ThreadCreateData & {
     id: ThreadEntity['id'];
     /** `''` while the view holds a thread not yet created */
     shortCode: ThreadTypeShortCode | '';
@@ -395,7 +399,7 @@ export type ThreadViewData = Simplify<
 export type ThreadExtended = Simplify<ThreadEntity & ThreadExtendedData & { parentId?: string }>;
 export type ThreadExtendedData = ThreadLinkedFields & {
   messages?: Partial<MessageEntity>[];
-  tags?: string[];  // Tag names from thread entity
+  tags?: string[]; // Tag names from thread entity
   // Core fields included so SET_VIEW_DATA can populate the view even when
   // the thread isn't in the frontend's context.threads list.
   topic?: string;
@@ -406,14 +410,13 @@ export type ThreadExtendedData = ThreadLinkedFields & {
   shortCode?: ThreadTypeShortCode;
   timestamp?: number;
   lastMessageTimestamp?: number;
-}
+};
 
 /** A thread as a read gives it back: its declared fields and its short code */
 export type ThreadEntity = PackShapes['Thread'];
 
 /** A thread's short code, `THR-<n>`: the engine numbers it with the prefix Thread's apack.json entry declares */
 export type ThreadTypeShortCode = ShortCodeOf<'Thread'>;
-
 
 // ---- Chat/Agent types (merged from agent system) ----
 
@@ -425,13 +428,12 @@ export type AgentThreadData = {
   status: ThreadEntity['status'];
   timestamp: ThreadEntity['timestamp'];
   messages: ThreadExtendedData['messages'];
-  artifacts: ArtifactEntity[];
+  artifacts: ArtifactItem[];
   forcedMode?: ThreadEntity['forcedMode'];
   pinned?: boolean;
   chatState?: string;
   context?: ThreadContext;
-}
-
+};
 
 /**
  * A thread as the chat shows it, without its messages: the \`chat\` view. The page of messages it lists is ids in
@@ -466,7 +468,6 @@ export type ChatStart = {
   settings: ThreadsSettings;
 };
 
-
 export interface Tab {
   id: string;
   label: string;
@@ -479,7 +480,7 @@ export interface Tab {
 export type ArtifactType = string;
 
 // ─── Claude Code artifact content shapes ─────────────────────────────────────
-// Documentation types — `ArtifactEntity.content` is `any` at the storage
+// Documentation types — `ArtifactEntity.content` is `unknown` at the storage
 // layer, these shapes just describe the expected payload for each artifact
 // so renderers can be written against a known structure.
 
@@ -543,8 +544,8 @@ export interface AgentTurnChanges {
    */
   maybeYours?: string[];
   /**
-   * The copy of those files as the turn left them, which tells whether anything was done to them since, and the ones
-   * too large to be copied; absent when it could not be taken
+   * The copy of those files as the turn left them, which its diff is read to and which tells whether anything was done
+   * to them since, and the ones too large to be copied; absent when it could not be taken
    */
   ended?: { checkpoint: string; notKept: string[] };
 }
@@ -663,20 +664,54 @@ export interface MessageSearchResult {
 export type IncomingThreadsEvents =
   | { type: 'VIEW_THREAD'; threadId: string }
   | { type: 'PAUSE_TURN'; threadId: string }
-  | { type: 'INTERACTIVE_MSG_RESPONSE'; messageId: string; threadId: string; response: any }
+  | { type: 'INTERACTIVE_MSG_RESPONSE'; messageId: string; threadId: string; response: BlockResponse }
   | { type: 'REVERT_THREAD'; messageId: string; threadId: string; restoreFiles?: boolean; userCliUuid?: string }
   | { type: 'SUMMARIZE_THREAD'; messageId: string; threadId: string }
   | { type: 'TOGGLE_COMPACTED'; markerId: string; compacted: boolean }
   | { type: 'DELETE_MESSAGE'; messageId: string }
-  | { type: 'FORWARD_BRAIN_EVENT'; eventType: string; payload?: any }
+  | { type: 'FORWARD_BRAIN_EVENT'; eventType: string; payload?: unknown }
   | { type: 'CLIENT_CONNECTED' }
-  | { type: 'THREAD_DELETED'; threadId: string }
+  | { type: 'THREAD_DELETED'; threadId: string };
 
 /** A message a user sends in the chat, to a thread or to start one */
-export type UserMessage = { text: string; mode?: string; phase?: string; threadId?: string; references?: { images?: { url: string; name: string }[]; files?: { name: string; path: string; typeLabel: string; isImage: boolean }[]; context?: { refType: 'thread' | 'document' | 'note' | 'task' | 'tasklist' | 'folder'; refId: string; shortCode: string; label: string }[] }; cwdOverride?: string; forceDirectoryPicker?: boolean };
+export type UserMessage = {
+  text: string;
+  mode?: string;
+  phase?: string;
+  threadId?: string;
+  references?: {
+    images?: { url: string; name: string }[];
+    files?: { name: string; path: string; typeLabel: string; isImage: boolean }[];
+    context?: {
+      refType: 'thread' | 'document' | 'note' | 'task' | 'tasklist' | 'folder';
+      refId: string;
+      shortCode: string;
+      label: string;
+    }[];
+  };
+  cwdOverride?: string;
+  forceDirectoryPicker?: boolean;
+};
 
 /** A slash command a user runs in the chat, in a thread or to start one */
-export type UserCommand = { command: string; text: string; mode?: string; phase?: string; threadId?: string; references?: { images?: { url: string; name: string }[]; files?: { name: string; path: string; typeLabel: string; isImage: boolean }[]; context?: { refType: 'thread' | 'document' | 'note' | 'task' | 'tasklist' | 'folder'; refId: string; shortCode: string; label: string }[] }; cwdOverride?: string };
+export type UserCommand = {
+  command: string;
+  text: string;
+  mode?: string;
+  phase?: string;
+  threadId?: string;
+  references?: {
+    images?: { url: string; name: string }[];
+    files?: { name: string; path: string; typeLabel: string; isImage: boolean }[];
+    context?: {
+      refType: 'thread' | 'document' | 'note' | 'task' | 'tasklist' | 'folder';
+      refId: string;
+      shortCode: string;
+      label: string;
+    }[];
+  };
+  cwdOverride?: string;
+};
 
 /** Where a message or a command went: the thread, and whether sending it started that thread */
 export type MessageSent = { threadId: EARS.EntityId; started: boolean };
@@ -686,9 +721,18 @@ export type MessageSent = { threadId: EARS.EntityId; started: boolean };
  * asks, answered to the window that made them.
  */
 export type ThreadsAsks = {
-  CREATE_THREAD: { args: { topic: string; tags?: string[]; instructions: string; linkedThreads?: { id: string; relation: ThreadLinkRelation }[]; parentThreadId?: string }; answer: { id: EARS.EntityId } };
+  CREATE_THREAD: {
+    args: {
+      topic: string;
+      tags?: string[];
+      instructions: string;
+      linkedThreads?: { id: string; relation: ThreadLinkRelation }[];
+      parentThreadId?: string;
+    };
+    answer: { id: EARS.EntityId };
+  };
   UPDATE_THREAD_STATUS: { args: { threadId: string; status: string } };
-  UPDATE_THREAD_FIELD: { args: { threadId: string; key: string; value: any } };
+  UPDATE_THREAD_FIELD: { args: { threadId: string; key: string; value: unknown } };
   DELETE_THREAD: { args: { threadId: string } };
   SET_THREAD_PARENT: { args: { childIds: string[]; parentId: string } };
   EXPORT_THREADS: { args: { directory: string }; answer: { filePath: string; threadCount: number } };
@@ -699,7 +743,11 @@ export type ThreadsAsks = {
   USER_MSG: { args: UserMessage; answer: MessageSent };
   USER_COMMAND: { args: UserCommand; answer: MessageSent };
   /** A thread forked from a message, which every window is told to show */
-  FORK_THREAD: { args: { messageId: string; threadId?: string; threadTopic?: string }; answer: { threadId: EARS.EntityId }; refuses: { invalid: {}; 'not-created': {} } };
+  FORK_THREAD: {
+    args: { messageId: string; threadId?: string; threadTopic?: string };
+    answer: { threadId: EARS.EntityId };
+    refuses: { invalid: {}; 'not-created': {} };
+  };
   /** What a window's chat starts from */
   GET_CHAT_START: { answer: ChatStart };
 };
@@ -734,6 +782,6 @@ export type OutgoingThreadsEvents =
   // A flow's notifications to every window: what the chat's input offers, and a state flashed beside a thread
   | { type: 'SET_MODE'; mode: string }
   | { type: 'SET_PHASE'; phase: string }
-  | { type: 'FLASH_CHAT_STATE'; threadId: string; stateId: string; durationMs?: number }
+  | { type: 'FLASH_CHAT_STATE'; threadId: string; stateId: string; durationMs?: number };
 
 export interface ThreadsContext {}

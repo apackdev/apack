@@ -26,8 +26,6 @@ export const e2eSystems: E2eSystems = {
     const outcome = await windowTransport.linkAsk(to, type, args, {
       diagnostics: _performanceCarrier(),
     });
-    return outcome.ok
-      ? _answered(type, outcome.value)
-      : _failedAnswer(type, outcome.failure as AskFailure);
+    return outcome.ok ? _answered(type, outcome.value) : _failedAnswer(type, outcome.failure as AskFailure);
   },
 };

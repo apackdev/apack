@@ -46,7 +46,7 @@ async function codeOverARepository() {
 
 /** What the code system answers the window's ask with */
 async function ask<T>(event: Record<string, unknown> & { type: string }): Promise<T> {
-  return await answered(app!.ask('code', event, asWindow)) as T;
+  return (await answered(app!.ask('code', event, asWindow))) as T;
 }
 
 it('makes a tag at a commit, lists it, pushes it and deletes it here', async () => {
@@ -56,7 +56,9 @@ it('makes a tag at a commit, lists it, pushes it and deletes it here', async () 
   expect(await ask({ type: 'commit.CREATE_TAG', name: 'v1', commit: first, message: 'The first' })).toEqual({ name: 'v1' });
   expect(await git(directory, 'rev-parse', 'v1^{commit}')).toBe(first);
   expect(await git(directory, 'cat-file', '-t', 'v1'), 'annotated, having a message').toBe('tag');
-  expect((await ask<{ tags?: { name: string; commit: string }[] }>({ type: 'commit.GET_ALL_BRANCHES' })).tags).toEqual([{ name: 'v1', commit: first }]);
+  expect((await ask<{ tags?: { name: string; commit: string }[] }>({ type: 'commit.GET_ALL_BRANCHES' })).tags).toEqual([
+    { name: 'v1', commit: first },
+  ]);
 
   await ask({ type: 'commit.PUSH_TAG', name: 'v1' });
   expect(await git(remote, 'rev-parse', 'v1^{commit}')).toBe(first);
@@ -77,7 +79,7 @@ it('renames the branch checked out, which stays checked out', async () => {
   expect(await git(directory, 'branch', '--list', 'main')).toBe('');
 });
 
-it('stashes one file\'s changes and leaves the others as they are', async () => {
+it("stashes one file's changes and leaves the others as they are", async () => {
   const { directory } = await codeOverARepository();
   fs.writeFileSync(path.join(directory, 'a.txt'), 'a changed\n');
   fs.writeFileSync(path.join(directory, 'b.txt'), 'b changed\n');

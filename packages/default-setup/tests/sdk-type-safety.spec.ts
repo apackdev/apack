@@ -12,29 +12,17 @@
 import { expectTypeOf, describe, it, expect, beforeEach } from 'vitest';
 import { type QueryBuilder, type WriteBuilder } from '@apackdev/sdk/ears';
 import { untypedCreate } from '@apackdev/sdk/ears';
-import {
-  query, create, upsert, newId, write, type EntityShape
-} from '#generated/ears.ts';
+import { query, create, upsert, newId, write, type EntityShape } from '#generated/ears.ts';
 import { repository, type Repositories } from '#generated/repository.ts';
 import { resetTestData } from '@apackdev/sdk/testing';
 import { createLogger, type Logger } from '@apackdev/sdk/logger';
-import {
-  loadJSON,
-  detectChanges,
-  toIdentifierSet,
-  type ApplyResult, type DiffResult,
-  type ChangeBlock,
-} from '@apackdev/sdk/utils';
-import {
-  breadcrumb, breadcrumbWithParams, breadcrumbList,
-  contextMenuFn, type ContextMenuItem,
-} from '@apackdev/sdk/fe';
+import { loadJSON, detectChanges, toIdentifierSet, type ApplyResult, type DiffResult, type ChangeBlock } from '@apackdev/sdk/utils';
+import { breadcrumb, breadcrumbWithParams, breadcrumbList, contextMenuFn, type ContextMenuItem } from '@apackdev/sdk/fe';
 import { services, type Services } from '#generated/services.ts';
 import type { HostServices } from '@apackdev/sdk/services';
 import type { flowRepository } from '@apackdev/sdk/repositories';
 import type { promptService } from '#features/prompts/be/services/prompt.ts';
 import { EARS, type ShortCodeOf } from '#generated/ears.ts';
-
 
 // ─── Compile-time type assertions ──────────────────────────────────────
 // Checked by `vue-tsc` (npm run typecheck:pack). Each assertion pins the exact type with
@@ -83,7 +71,7 @@ describe('Type inference — typed EARS helpers', () => {
     expectTypeOf(check).toBeFunction();
   });
 
-  it('create may leave out the short code a shape numbers, which reads back as its type\'s', () => {
+  it("create may leave out the short code a shape numbers, which reads back as its type's", () => {
     const action = create(EARS.Entity.Action, { label: 'test', input: {}, actionFn: 'fn()' }).row();
     expectTypeOf(action.shortCode).toEqualTypeOf<`ACT-${number}`>();
     expect(action.shortCode).toMatch(/^ACT-\d+$/);
@@ -170,7 +158,11 @@ describe('Type inference — typed EARS helpers', () => {
       // @ts-expect-error a rank index is one a pack declares, and this pack declares none
       query(EARS.Entity.Note).ranked('noteRank');
       expectTypeOf<EARS.RankIndex>().toEqualTypeOf<never>();
-      expectTypeOf(query(EARS.Entity.Note).rank('references', { seeds: [noteId] }).ids()).toEqualTypeOf<EARS.EntityId<'Note'>[]>();
+      expectTypeOf(
+        query(EARS.Entity.Note)
+          .rank('references', { seeds: [noteId] })
+          .ids(),
+      ).toEqualTypeOf<EARS.EntityId<'Note'>[]>();
       expectTypeOf(query(EARS.Entity.Note).weakComponents('references')).toEqualTypeOf<EARS.EntityId<'Note'>[][]>();
       // @ts-expect-error and the strong components'
       query(EARS.Entity.Note).strongComponents('refrences');
@@ -185,7 +177,9 @@ describe('Type inference — typed EARS helpers', () => {
       query(EARS.Entity.Note).similar(noteId, 'refrences');
       expectTypeOf(query(EARS.Entity.Note).similar(noteId, 'references').ids()).toEqualTypeOf<EARS.EntityId<'Note'>[]>();
       expectTypeOf(query.ids(noteId).both(EARS.RelKind.CONTAINS, EARS.Entity.Message).ids()).toEqualTypeOf<EARS.EntityId<'Message'>[]>();
-      expectTypeOf(query.ids(noteId).descendants('contains', EARS.Entity.Note, { depth: 2 }).ids()).toEqualTypeOf<EARS.EntityId<'Note'>[]>();
+      expectTypeOf(query.ids(noteId).descendants('contains', EARS.Entity.Note, { depth: 2 }).ids()).toEqualTypeOf<
+        EARS.EntityId<'Note'>[]
+      >();
       expectTypeOf(query.ids(noteId).degrees('references')).toEqualTypeOf<Map<EARS.EntityId<'Note'>, number>>();
       // @ts-expect-error a kind that arrives as data is narrowed first
       write(noteId).link(fromData, otherId);
@@ -242,7 +236,9 @@ describe('Type inference — typed EARS helpers', () => {
   });
 
   it('pick picks the requested fields', () => {
-    expectTypeOf(query(EARS.Entity.Action).pick(['label', 'actionFn'])[0]).toEqualTypeOf<{ id: EARS.EntityId<'Action'> } & Pick<EntityShape<'Action'>, 'label' | 'actionFn'>>();
+    expectTypeOf(query(EARS.Entity.Action).pick(['label', 'actionFn'])[0]).toEqualTypeOf<
+      { id: EARS.EntityId<'Action'> } & Pick<EntityShape<'Action'>, 'label' | 'actionFn'>
+    >();
     // @ts-expect-error not a field of Action
     query(EARS.Entity.Action).pick(['notAField']);
   });
@@ -288,12 +284,15 @@ describe('Type inference — FE delegate generics', () => {
   it('breadcrumb helpers return typed configs', () => {
     type Crumb = { label: string; target: string; info?: unknown };
     expectTypeOf(breadcrumb).returns.toEqualTypeOf<{ breadcrumb: { label: string; target: string; default: boolean } }>();
-    expectTypeOf(breadcrumbWithParams<{ selectedId: string }>).returns
-      .toEqualTypeOf<{ readonly breadcrumb: (ctx: { selectedId: string }) => { label: string; target: string } }>();
-    expectTypeOf(breadcrumbList<{ items: string[] }>).returns
-      .toEqualTypeOf<{ readonly breadcrumb: (ctx: { items: string[] }) => Crumb[] }>();
-    expectTypeOf(contextMenuFn<{ selectedAction: string }>).returns
-      .toEqualTypeOf<{ readonly contextMenu: (ctx: { selectedAction: string }) => ContextMenuItem[] }>();
+    expectTypeOf(breadcrumbWithParams<{ selectedId: string }>).returns.toEqualTypeOf<{
+      readonly breadcrumb: (ctx: { selectedId: string }) => { label: string; target: string };
+    }>();
+    expectTypeOf(breadcrumbList<{ items: string[] }>).returns.toEqualTypeOf<{
+      readonly breadcrumb: (ctx: { items: string[] }) => Crumb[];
+    }>();
+    expectTypeOf(contextMenuFn<{ selectedAction: string }>).returns.toEqualTypeOf<{
+      readonly contextMenu: (ctx: { selectedAction: string }) => ContextMenuItem[];
+    }>();
   });
 });
 
@@ -387,9 +386,7 @@ describe('Generic flow — runtime verification', () => {
     // The row map() then walks
     create(EARS.Entity.Action, { input: {}, label: 'MapTest', actionFn: 'fn()' });
 
-    const labels = query(EARS.Entity.Action as any).map(
-      (entityId) => `prefix-${entityId}`
-    );
+    const labels = query(EARS.Entity.Action as any).map((entityId) => `prefix-${entityId}`);
     expect(labels).toHaveLength(1);
     expect(labels[0]).toContain('prefix-Action-');
   });
@@ -407,7 +404,6 @@ describe('Generic flow — runtime verification', () => {
     const result = loadJSON<Config>('/nonexistent/path.json');
     expect(result).toBeNull();
   });
-
 
   it('createLogger returns Logger with callable methods', () => {
     const logger = createLogger('type-test');

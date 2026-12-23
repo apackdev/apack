@@ -1,11 +1,6 @@
 import './boot/env';
 import { installFatalErrorHandling, writeFatalError } from './boot/errors';
-import {
-  installShutdownBridge,
-  isShutdownRequested,
-  notifyServerReady,
-  registerGracefulShutdown,
-} from './boot/lifecycle';
+import { installShutdownBridge, isShutdownRequested, notifyServerReady, registerGracefulShutdown } from './boot/lifecycle';
 import { appClock, appDatabase, appPacks, appRunHistory, backendActor, setupBackend } from './runtime';
 import { startHostTransport, type HostTransport } from './transport/tool-server';
 
@@ -75,10 +70,6 @@ function closeRuntimeSync(): void {
     process.exit(0);
   });
 
-  console.log(
-    hostTransport.socket
-      ? `✅ API Server ready (tool socket: ${hostTransport.socket})`
-      : '✅ API Server ready',
-  );
+  console.log(hostTransport.socket ? `✅ API Server ready (tool socket: ${hostTransport.socket})` : '✅ API Server ready');
   notifyServerReady(hostTransport.socket);
 })();

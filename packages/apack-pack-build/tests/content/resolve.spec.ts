@@ -2,26 +2,27 @@ import { expect, it } from 'vitest';
 import { resolveContentSources, type ContentDependency } from '../../src/content/resolve.ts';
 import type { ContentFormatConfig, PackManifest } from '@apackdev/pack-format';
 
-it.each(['sources', 'datasets'] as const)('resolves only declared local and dependency formats for content.%s', section => {
+it.each(['sources', 'datasets'] as const)('resolves only declared local and dependency formats for content.%s', (section) => {
   const format: ContentFormatConfig = { compiler: 'src/compiler.ts', ...(section === 'sources' && { entity: 'Row' }) };
   const manifest = (ref: string, formats: Record<string, ContentFormatConfig> = { known: format }): PackManifest => ({
-    id: 'consumer', name: 'Consumer', version: '1.0.0', dependencies: { base: '*' },
+    id: 'consumer',
+    name: 'Consumer',
+    version: '1.0.0',
+    dependencies: { base: '*' },
     content: { formats, [section]: { rows: { path: 'data', format: ref } } },
   });
-  const dependency: ContentDependency = { manifest: { id: 'base', name: 'Base', version: '1.0.0', content: { formats: { known: format } } } };
+  const dependency: ContentDependency = {
+    manifest: { id: 'base', name: 'Base', version: '1.0.0', content: { formats: { known: format } } },
+  };
   const dependencies = new Map([['base', dependency]]);
   const resolve = (manifest: PackManifest) => resolveContentSources(manifest, '/pack', dependencies, section);
 
-  expect(() => resolve(manifest('constructor')))
-    .toThrow('no format "constructor" in content.formats');
-  expect(() => resolve(manifest('base:constructor')))
-    .toThrow('dependency "base" has no format "constructor"');
+  expect(() => resolve(manifest('constructor'))).toThrow('no format "constructor" in content.formats');
+  expect(() => resolve(manifest('base:constructor'))).toThrow('dependency "base" has no format "constructor"');
 
-  expect(resolve(manifest('constructor', { constructor: format })).rows)
-    .toMatchObject({ kind: 'format', format });
+  expect(resolve(manifest('constructor', { constructor: format })).rows).toMatchObject({ kind: 'format', format });
   dependency.manifest.content = { formats: { constructor: format } };
-  expect(resolve(manifest('base:constructor')).rows)
-    .toMatchObject({ kind: 'format', format });
+  expect(resolve(manifest('base:constructor')).rows).toMatchObject({ kind: 'format', format });
 });
 
 /**
@@ -30,7 +31,9 @@ it.each(['sources', 'datasets'] as const)('resolves only declared local and depe
  */
 it('desugars the commands a manifest declares into a source of their own', () => {
   const manifest: PackManifest = {
-    id: 'memo-pack', name: 'Memos', version: '1.0.0',
+    id: 'memo-pack',
+    name: 'Memos',
+    version: '1.0.0',
     extensions: { commands: { list: { 'memo-quick': { placeholder: 'What to note' } } } },
   };
 
@@ -47,12 +50,17 @@ it('desugars the commands a manifest declares into a source of their own', () =>
 
 it("carries the declaration's edit policy onto the source, since that is where appliers read it", () => {
   const manifest: PackManifest = {
-    id: 'memo-pack', name: 'Memos', version: '1.0.0',
+    id: 'memo-pack',
+    name: 'Memos',
+    version: '1.0.0',
     extensions: { commands: { onUserEdit: 'theirs', list: { 'memo-quick': { placeholder: 'What to note' } } } },
   };
 
-  expect(resolveContentSources(manifest, '/pack')['declared-commands'])
-    .toMatchObject({ kind: 'declared', onUserEdit: 'theirs', commands: [{ name: 'memo-quick' }] });
+  expect(resolveContentSources(manifest, '/pack')['declared-commands']).toMatchObject({
+    kind: 'declared',
+    onUserEdit: 'theirs',
+    commands: [{ name: 'memo-quick' }],
+  });
 });
 
 /**
@@ -61,25 +69,33 @@ it("carries the declaration's edit policy onto the source, since that is where a
  * build time. Across packs that know nothing of each other the documents' first-wins rule stands, because
  * nothing here can see them both.
  */
-it("refuses a command name a dependency already declares", () => {
+it('refuses a command name a dependency already declares', () => {
   const manifest: PackManifest = {
-    id: 'memo-pack', name: 'Memos', version: '1.0.0', dependencies: { base: '*' },
+    id: 'memo-pack',
+    name: 'Memos',
+    version: '1.0.0',
+    dependencies: { base: '*' },
     extensions: { commands: { list: { 'shared': { placeholder: 'Mine' } } } },
   };
-  const dependencies = new Map<string, ContentDependency>([['base', {
-    manifest: { id: 'base', name: 'Base', version: '1.0.0', extensions: { commands: { list: { shared: { placeholder: 'Theirs' } } } } },
-  }]]);
+  const dependencies = new Map<string, ContentDependency>([
+    [
+      'base',
+      {
+        manifest: { id: 'base', name: 'Base', version: '1.0.0', extensions: { commands: { list: { shared: { placeholder: 'Theirs' } } } } },
+      },
+    ],
+  ]);
 
-  expect(() => resolveContentSources(manifest, '/pack', dependencies))
-    .toThrow('Command "shared": dependency "base" already declares it');
+  expect(() => resolveContentSources(manifest, '/pack', dependencies)).toThrow('Command "shared": dependency "base" already declares it');
 });
 
 it('refuses a pack naming a source the declared commands compile under', () => {
   const manifest: PackManifest = {
-    id: 'memo-pack', name: 'Memos', version: '1.0.0',
+    id: 'memo-pack',
+    name: 'Memos',
+    version: '1.0.0',
     content: { sources: { 'declared-commands': { applier: 'src/apply.ts' } } },
   };
 
-  expect(() => resolveContentSources(manifest, '/pack'))
-    .toThrow('is the key the commands in extensions.commands compile under');
+  expect(() => resolveContentSources(manifest, '/pack')).toThrow('is the key the commands in extensions.commands compile under');
 });

@@ -4,7 +4,15 @@ import * as path from 'node:path';
 import type { EARS } from '../types/entities.ts';
 import { findRelations, boundEars as ears, untypedCreate, untypedWrite, untypedQuery as query } from '../ears/index.ts';
 import type { QueryBuilder } from '@elmdb/ears';
-import { _getMediaPath, loadJSON, selectsAll, type ContentApplier, type ApplyContext, type ApplyResult, type AppliedItem } from '../utils/index.ts';
+import {
+  _getMediaPath,
+  loadJSON,
+  selectsAll,
+  type ContentApplier,
+  type ApplyContext,
+  type ApplyResult,
+  type AppliedItem,
+} from '../utils/index.ts';
 import { resolve, resolveRemoval, type LiveEntity } from './merge.ts';
 import { contentPackId } from '../utils/apply.ts';
 import { RECORD_KEYS, itemLabel, type CompiledContentFile, type ContentItem } from './item-types.ts';
@@ -38,7 +46,9 @@ function fieldsOf(record: ContentItem): Record<string, unknown> {
 
 /** The fields the applier tracks for a record: every field it sets but its contentHash */
 function trackedFieldNames(record: ContentItem): string[] {
-  return Object.keys(fieldsOf(record)).filter((field) => field !== 'contentHash').sort();
+  return Object.keys(fieldsOf(record))
+    .filter((field) => field !== 'contentHash')
+    .sort();
 }
 
 /** The digest every hash here is taken with: one for a whole item, one per part */
@@ -70,7 +80,9 @@ export const contentKeyOf = (id: EARS.EntityId): string | undefined => ears().ge
  */
 export function driftedFieldParts(item: AppliedItem, id: EARS.EntityId): string[] {
   const live = fieldParts(id, Object.keys(item.parts));
-  return Object.keys(item.parts).filter((path) => live[path] !== item.parts[path]).sort();
+  return Object.keys(item.parts)
+    .filter((path) => live[path] !== item.parts[path])
+    .sort();
 }
 
 /** A record's place in its entry: the entry key, then each ancestor's and its own entity and identity */
@@ -95,17 +107,20 @@ export const contentKeyPrefix = (packId: string) => `${packId}:`;
  */
 export function describeContentKey(key: string): string {
   const colon = key.indexOf(':');
-  return (colon === -1 ? key : key.slice(colon + 1)).split('/').map((segment, index) => {
-    if (index === 0) return segment;
-    try {
-      // `childContentKey` writes `[entity, ...identity values]`, and an absent value as null
-      const [entity, ...values] = JSON.parse(decodeURIComponent(segment)) as unknown[];
-      const named = values.map((value) => (typeof value === 'string' ? `"${value}"` : JSON.stringify(value)));
-      return [entity, ...named].filter((part) => part !== null).join(' ');
-    } catch {
-      return segment;
-    }
-  }).join(' / ');
+  return (colon === -1 ? key : key.slice(colon + 1))
+    .split('/')
+    .map((segment, index) => {
+      if (index === 0) return segment;
+      try {
+        // `childContentKey` writes `[entity, ...identity values]`, and an absent value as null
+        const [entity, ...values] = JSON.parse(decodeURIComponent(segment)) as unknown[];
+        const named = values.map((value) => (typeof value === 'string' ? `"${value}"` : JSON.stringify(value)));
+        return [entity, ...named].filter((part) => part !== null).join(' ');
+      } catch {
+        return segment;
+      }
+    })
+    .join(' / ');
 }
 
 /**
@@ -165,7 +180,9 @@ export function contentEntity(entityType: string | undefined, key: string): Cont
  * difference between the keys the last apply wrote and the keys this pack ships — and the walk is full of
  * decisions that stop it short of an item it means to keep.
  */
-export const defineKey = (ctx: ApplyContext, key: string): void => { ctx.applied?.defined.add(key); };
+export const defineKey = (ctx: ApplyContext, key: string): void => {
+  ctx.applied?.defined.add(key);
+};
 
 /**
  * Records what this run wrote for one item (`ApplyRecord.written`).
@@ -174,7 +191,9 @@ export const defineKey = (ctx: ApplyContext, key: string): void => { ctx.applied
  * carrying that forward is the caller's — so this is not the counterpart of `defineKey`, which fires for
  * every key the content declares whatever the outcome.
  */
-export const recordApplied = (ctx: ApplyContext, key: string, item: AppliedItem): void => { ctx.applied?.written.set(key, item); };
+export const recordApplied = (ctx: ApplyContext, key: string, item: AppliedItem): void => {
+  ctx.applied?.written.set(key, item);
+};
 
 /**
  * Content `<key>.content.json` records: finds each record's existing row, creates, updates or skips it,
@@ -222,7 +241,12 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
        * A container another item wrote (another pack's, or another entry's) is reused as a parent
        * (`reused`): its children are written under it and the row itself is left alone.
        */
-      const find = (record: ContentItem, contentKey: string, context: ContentWriteContext, hooks?: ContentWriter): { match?: ContentMatch; reused?: boolean; deleted?: boolean } => {
+      const find = (
+        record: ContentItem,
+        contentKey: string,
+        context: ContentWriteContext,
+        hooks?: ContentWriter,
+      ): { match?: ContentMatch; reused?: boolean; deleted?: boolean } => {
         // Seeing a trashed row is how an apply knows the user removed one; `contentEntity` says why
         const keyed = contentEntity(record.entity, contentKey);
         if (keyed) return { match: { id: keyed.id, contentHash: keyed.contentHash }, deleted: keyed.trashedAt !== undefined };
@@ -239,10 +263,14 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
       const findByIdentity = (record: ContentItem, context: ContentWriteContext, hooks?: ContentWriter): ContentMatch | undefined => {
         if (hooks?.find) return hooks.find(record, context);
         const fields = identity.filter((name) => name !== 'parent');
-        if (fields.length === 0) throw new Error(`Content "${key}": entity "${record.entity}" has no find hook, so the entry needs "identity"`);
+        if (fields.length === 0)
+          throw new Error(`Content "${key}": entity "${record.entity}" has no find hook, so the entry needs "identity"`);
         const [first, ...rest] = fields;
-        const candidates = (query(record.entity as EARS.Entity).where(first, record[first]).pickAll() as Array<Record<string, unknown> & { id: EARS.EntityId }>)
-          .filter((row) => rest.every((name) => row[name] === record[name]));
+        const candidates = (
+          query(record.entity as EARS.Entity)
+            .where(first, record[first])
+            .pickAll() as Array<Record<string, unknown> & { id: EARS.EntityId }>
+        ).filter((row) => rest.every((name) => row[name] === record[name]));
         const match = identity.includes('parent')
           ? candidates.find((row) => query.ids(row.id).in(relKind).ids()[0] === context.parentId)
           : candidates[0];
@@ -267,7 +295,8 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
 
       /** Hooks' repository commands may not store contentHash; the merge needs it, the parts and the key */
       const stamp = (id: EARS.EntityId, record: ContentItem, contentKey: string) => {
-        if (record.contentHash && ears().getAttr(id, CONTENT_HASH) !== record.contentHash) untypedWrite(id).set(CONTENT_HASH, record.contentHash);
+        if (record.contentHash && ears().getAttr(id, CONTENT_HASH) !== record.contentHash)
+          untypedWrite(id).set(CONTENT_HASH, record.contentHash);
         untypedWrite(id).set(CONTENT_KEY, contentKey);
         // The one place the entity, the record and the fields just written are all in hand, so the one place
         // a per-part record of them can be taken
@@ -289,7 +318,14 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
        * cleared, and a failed update records nothing rather than recording an empty item — leaving it
        * unrecorded is what makes the next apply adopt it again rather than read it as a deletion.
        */
-      const updateTracked = (existing: ContentMatch, applied: AppliedItem | undefined, record: ContentItem, context: ContentWriteContext, contentKey: string, hooks?: ContentWriter) => {
+      const updateTracked = (
+        existing: ContentMatch,
+        applied: AppliedItem | undefined,
+        record: ContentItem,
+        context: ContentWriteContext,
+        contentKey: string,
+        hooks?: ContentWriter,
+      ) => {
         const recordFields = new Set(trackedFieldNames(record));
         const wrote = Object.keys(applied?.parts ?? {});
         const clearedFields = wrote.filter((field) => !recordFields.has(field));
@@ -314,7 +350,12 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
        * forever, so when copying its media or stamping it throws, the entity is removed and the next apply
        * creates it again.
        */
-      const createTracked = (record: ContentItem, context: ContentWriteContext, contentKey: string, hooks?: ContentWriter): EARS.EntityId => {
+      const createTracked = (
+        record: ContentItem,
+        context: ContentWriteContext,
+        contentKey: string,
+        hooks?: ContentWriter,
+      ): EARS.EntityId => {
         const id = create(record, context, hooks);
         try {
           const restored = restoreMedia(record, id, mediaDir, ctx.log);
@@ -435,7 +476,8 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
               if (resolution === 'conflict') {
                 if (offer) {
                   ctx.applied?.offers.set(contentKey, {
-                    kind: 'update', parts: parts ?? [],
+                    kind: 'update',
+                    parts: parts ?? [],
                     ...(record.contentHash !== undefined && { contentHash: record.contentHash }),
                   });
                 }
@@ -489,12 +531,13 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
           const item = record.before.get(itemKey)!;
           const entity = contentEntity(item.entityType, itemKey);
           const hooks = item.entityType ? _contentWriterRegistry.get(item.entityType) : undefined;
-          const live: LiveEntity | undefined = entity && entity.trashedAt === undefined
-            ? {
-              contentHash: entity.contentHash,
-              ...(hooks?.container === true && holdsOthers(entity.id, prefix) && { foreignContainer: true }),
-            }
-            : undefined;
+          const live: LiveEntity | undefined =
+            entity && entity.trashedAt === undefined
+              ? {
+                  contentHash: entity.contentHash,
+                  ...(hooks?.container === true && holdsOthers(entity.id, prefix) && { foreignContainer: true }),
+                }
+              : undefined;
           return {
             itemKey,
             item,

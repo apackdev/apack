@@ -9,16 +9,25 @@ import { readPackAsset } from '@apackdev/host/packs/assets';
 export function packRequestTarget(requestUrl: string): { packId: string; buildRevision: string; filePath: string } | null {
   try {
     const url = new URL(requestUrl);
-    if (url.protocol !== 'pack:' || !/^[a-z][a-z0-9-]*$/.test(url.hostname)
-      || url.username || url.password || url.port) return null;
+    if (url.protocol !== 'pack:' || !/^[a-z][a-z0-9-]*$/.test(url.hostname) || url.username || url.password || url.port) return null;
     const match = /^\/builds\/([a-f0-9]{64})\/(.+)$/.exec(decodeURIComponent(url.pathname));
     return match ? { packId: url.hostname, buildRevision: match[1], filePath: match[2] } : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /** Installed assets have one owner/root and must match the build the caller accepted. */
-export function readPackFile({ packsDir, packId, buildRevision, filePath }: {
-  packsDir: string; packId: string; buildRevision: string; filePath: string;
+export function readPackFile({
+  packsDir,
+  packId,
+  buildRevision,
+  filePath,
+}: {
+  packsDir: string;
+  packId: string;
+  buildRevision: string;
+  filePath: string;
 }): Buffer {
   if (!/^[a-z][a-z0-9-]*$/.test(packId)) throw new Error('Invalid pack id');
   return readPackAsset(path.join(packsDir, packId), packId, buildRevision, filePath);
@@ -39,7 +48,6 @@ export const MIME_TYPES: Record<string, string> = {
   // `application/octet-stream` below and the streaming path cannot be used at all.
   '.wasm': 'application/wasm',
 };
-
 
 class PackProtocol implements AppModule {
   enable(_ctx: MainModuleScope): void {

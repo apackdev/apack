@@ -16,7 +16,8 @@
 /** The `exports` keys that get a report: the ones declaring `types`, in the order the manifest lists them */
 export function reportEntries(pkg: { exports?: Record<string, unknown> }): string[] {
   return Object.entries(pkg.exports ?? {}).flatMap(([key, target]) =>
-    typeof target === 'object' && target !== null && 'types' in target ? [key] : []);
+    typeof target === 'object' && target !== null && 'types' in target ? [key] : [],
+  );
 }
 
 /** `.` → `index.api.md`, `./fe` → `fe.api.md`, `./a/b` → `a.b.api.md` */

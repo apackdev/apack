@@ -41,10 +41,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId, messageId } = params as {
     threadId: string;
     messageId: string;
@@ -77,14 +74,8 @@ export async function action(
   // `cliUuid`. The system already soft-deleted the pivot and everything
   // after it, so this scans only the pre-pivot messages.
   const threadData = services.repository.chatQueries.threadData(threadId as EntityId);
-  const messages = (threadData?.messages ?? []) as Array<{
-    id?: string;
-    sender?: string;
-    context?: Record<string, unknown>;
-  }>;
-  const lastAssistant = messages.findLast(
-    (m) => m.sender === 'assistant' && m.context?.cliUuid,
-  );
+  const messages = threadData?.messages ?? [];
+  const lastAssistant = messages.findLast((m) => m.sender === 'assistant' && m.context?.cliUuid);
   const cliUuid = lastAssistant?.context?.cliUuid as string | undefined;
 
   if (!cliUuid) return bail('⚠️ Nothing to summarize — no prior assistant turn before this point.', 'no prior assistant turn');
@@ -122,11 +113,11 @@ export async function action(
       text: '/compact',
       messageId: synth.id,
     });
-  } catch (err: any) {
+  } catch (err) {
     // Safety net: the chat action threw before its own try/catch, and
     // nothing said so on the thread.
-    const errMsg = err?.message || 'Summarize dispatch failed';
-    log.error('summarize executeIfFound failed', { message: errMsg, stack: err?.stack });
+    const errMsg = (err as Error)?.message || 'Summarize dispatch failed';
+    log.error('summarize executeIfFound failed', { message: errMsg, stack: (err as Error)?.stack });
     persistClaudeState(services, threadId, { autoAcceptEdits: undefined });
     updateChatState(services, threadId as EntityId, 'idle');
     services.chat.sendBlockMessage({

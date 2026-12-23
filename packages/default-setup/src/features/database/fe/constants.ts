@@ -1,5 +1,4 @@
-export const exampleQuery =
-  `// Query all threads with their data
+export const exampleQuery = `// Query all threads with their data
 return query(EARS.Entity.Thread).limit(10).pickAll();
 
 // Or try these examples:
@@ -13,14 +12,11 @@ return query(EARS.Entity.Thread).limit(10).pickAll();
 // IMPORTANT: Chain methods in this order:
 // 1. Filters/Shaping: ofType(), where(), has(), lacks(), withRole(), orderBy(), limit(), distinct(), reverse()
 // 2. Terminals: pick(), pickAll(), pickOne(), ids(), count(), first(), exists()
-`
+`;
 
+export const entityQueryTemplate = (value: string) => `return query(EARS.Entity.${value}).limit(20).pickAll();`;
 
-export const entityQueryTemplate = (value: string) =>
-  `return query(EARS.Entity.${value}).limit(20).pickAll();`
-
-export const attributeQueryTemplate = (value: string) =>
-  `return query.all().has('${value}').limit(20).pick(['${value}']);`
+export const attributeQueryTemplate = (value: string) => `return query.all().has('${value}').limit(20).pick(['${value}']);`;
 
 export const relationQueryTemplate = (value: string) =>
   `// Query entities with ${value} relations
@@ -40,10 +36,9 @@ for (const entityId of allEntities) {
   }
 }
 
-return results.slice(0, 20);`
+return results.slice(0, 20);`;
 
-export const transactionExampleQuery =
-  `// Create a new note entity
+export const transactionExampleQuery = `// Create a new note entity
 // A created row holds every field its type requires: a missing one is refused
 const noteId = create(EARS.Entity.Note, {
   title: 'My Note', content: 'A helpful note', icon: null, noteType: 'document', completed: false,
@@ -70,4 +65,4 @@ return {
 // Grant/revoke a declared role: write(entityId).grant(EARS.RoleKind.X).revoke(EARS.RoleKind.Y);
 // Set several attributes: write(id).setMany({ name: 'New Name', status: 'updated' });
 // Write or create by id: upsert(EARS.Entity.Thread, { id, topic: 'Kept', instructions: '', status: 'active', timestamp: Date.now() });
-`
+`;

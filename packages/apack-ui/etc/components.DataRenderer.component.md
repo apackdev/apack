@@ -5,7 +5,7 @@
 ```ts
 props {
   compact?: boolean | undefined;
-  data: any;
+  data: unknown;
   defaultExpanded?: boolean | undefined;
   depth?: number | undefined;
   hideExpand?: boolean | undefined;

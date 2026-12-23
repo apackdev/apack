@@ -6,7 +6,10 @@ import { inputFiles, repoRelative, skipsFingerprint, REPO_ROOT } from '@apackdev
 import { CHAIN_STEPS } from './lib/chain-steps.ts';
 import { unitFor } from './lib/chain-stamps.ts';
 
-interface Edge { readonly file: string; readonly at: number }
+interface Edge {
+  readonly file: string;
+  readonly at: number;
+}
 
 /** Runtime builds retain their separate, best-effort timestamp nudge. */
 function newest(targets: readonly string[], prune = false): Edge | undefined {
@@ -29,12 +32,14 @@ export function stalenessWarnings(): string[] {
   } catch (error) {
     warnings.push(`the pack the app ships: ${error instanceof Error ? error.message : String(error)} — \`npm run build:default-setup\``);
   }
-  const runtime = CHAIN_STEPS.find(step => step.name === 'build:runtime')!;
+  const runtime = CHAIN_STEPS.find((step) => step.name === 'build:runtime')!;
   const unit = unitFor(runtime);
   const source = newest(unit.inputs, true);
   const built = newest(unit.outputs);
   if (source && built && source.at > built.at) {
-    warnings.push(`the renderer, main, preload and the API: ${repoRelative(source.file)} is newer than the build — \`npm run build:runtime\``);
+    warnings.push(
+      `the renderer, main, preload and the API: ${repoRelative(source.file)} is newer than the build — \`npm run build:runtime\``,
+    );
   }
   return warnings;
 }

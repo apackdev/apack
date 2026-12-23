@@ -6,7 +6,7 @@
         :class="[
           isSelected ? 'bg-neutral-800/50' : '',
           isMultiSelected ? 'bg-blue-500/10' : '',
-          isFocused && !isSelected ? 'bg-neutral-800/30' : ''
+          isFocused && !isSelected ? 'bg-neutral-800/30' : '',
         ]"
         :data-onboarding-id="isRoot ? 'flow-root-item' : undefined"
         @click="$emit('click', $event)"
@@ -16,7 +16,7 @@
           <!-- Flow info + Root badge -->
           <div class="flex-1 min-w-0 flex items-center gap-1.5">
             <div class="min-w-0">
-              <span class="text-xs font-medium tracking-tight truncate text-neutral-100 ">
+              <span class="text-xs font-medium tracking-tight truncate text-neutral-100">
                 {{ flow.label || (isRoot ? 'Main Flow' : `Flow ${flow.id}`) }}
               </span>
               <div v-if="flow.description" class="text-[10px] text-neutral-500 truncate mt-0.5">
@@ -32,10 +32,7 @@
           </div>
 
           <!-- Icon -->
-          <component
-            :is="isRoot ? Brain : Workflow"
-            class="w-3.5 h-3.5 flex-shrink-0 text-neutral-500"
-          />
+          <component :is="isRoot ? Brain : Workflow" class="w-3.5 h-3.5 flex-shrink-0 text-neutral-500" />
         </div>
       </button>
     </ContextMenuTrigger>
@@ -77,44 +74,37 @@
 </template>
 
 <script setup lang="ts">
-import { Brain, Workflow, Trash2, Edit, FileCode } from 'lucide-vue-next'
-import type { FlowEntity } from '@apackdev/sdk'
-import {
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuPortal,
-  ContextMenuRoot,
-  ContextMenuTrigger,
-  ContextMenuSeparator,
-} from 'reka-ui'
+import { Brain, Workflow, Trash2, Edit, FileCode } from 'lucide-vue-next';
+import type { FlowEntity } from '@apackdev/sdk';
+import { ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuRoot, ContextMenuTrigger, ContextMenuSeparator } from 'reka-ui';
 
 interface Props {
-  flow: Partial<FlowEntity>
-  isSelected?: boolean
-  isMultiSelected?: boolean
-  isRoot?: boolean
-  isFocused?: boolean
+  flow: Partial<FlowEntity>;
+  isSelected?: boolean;
+  isMultiSelected?: boolean;
+  isRoot?: boolean;
+  isFocused?: boolean;
 }
 
-const props = defineProps<Props>()
+const props = defineProps<Props>();
 
 const emit = defineEmits<{
-  click: [event: MouseEvent]
-  dblclick: []
-  'request-delete': [flow: Partial<FlowEntity>]
-  'request-edit-label': [flow: Partial<FlowEntity>]
-  'export-dsl': [flow: Partial<FlowEntity>]
-}>()
+  click: [event: MouseEvent];
+  dblclick: [];
+  'request-delete': [flow: Partial<FlowEntity>];
+  'request-edit-label': [flow: Partial<FlowEntity>];
+  'export-dsl': [flow: Partial<FlowEntity>];
+}>();
 
 const handleRequestDelete = () => {
-  emit('request-delete', props.flow)
-}
+  emit('request-delete', props.flow);
+};
 
 const handleRequestEditLabel = () => {
-  emit('request-edit-label', props.flow)
-}
+  emit('request-edit-label', props.flow);
+};
 
 const handleExportDSL = () => {
-  emit('export-dsl', props.flow)
-}
+  emit('export-dsl', props.flow);
+};
 </script>

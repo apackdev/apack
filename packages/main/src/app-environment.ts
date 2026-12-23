@@ -1,7 +1,7 @@
-import {app} from 'electron';
+import { app } from 'electron';
 import * as path from 'node:path';
-import {readFileSync} from 'node:fs';
-import {_inferElectronAppEnv, resolveAppEnvironment, type AppEnvironment} from '@apackdev/sdk/env';
+import { readFileSync } from 'node:fs';
+import { _inferElectronAppEnv, resolveAppEnvironment, type AppEnvironment } from '@apackdev/sdk/env';
 
 /** The app's environment and paths, plus the log directory only this process can resolve. */
 export interface MainAppEnvironment extends AppEnvironment {
@@ -25,9 +25,7 @@ let environment: MainAppEnvironment | null = null;
  * did: electron-log fixed its directory at import and every run's logs went to the same place.
  */
 function initialise(): MainAppEnvironment {
-  const channel = app.isPackaged
-    ? JSON.parse(readFileSync(path.join(app.getAppPath(), 'build-manifest.json'), 'utf8')).channel
-    : '';
+  const channel = app.isPackaged ? JSON.parse(readFileSync(path.join(app.getAppPath(), 'build-manifest.json'), 'utf8')).channel : '';
   const env = _inferElectronAppEnv({
     playwrightTest: process.env.PLAYWRIGHT_TEST === 'true',
     isPackaged: app.isPackaged,
@@ -50,7 +48,7 @@ function initialise(): MainAppEnvironment {
 
   process.env.APACK_ENV = resolved.env;
   process.env.APACK_USER_DATA_DIR = resolved.userDataDir;
-  return {...resolved, logsDir};
+  return { ...resolved, logsDir };
 }
 
 /**

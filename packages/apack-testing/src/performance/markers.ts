@@ -7,5 +7,7 @@ export function publishPerformanceMarker(file: string, value: unknown) {
   try {
     if (existsSync(file)) throw Error('Performance marker was already published');
     renameSync(temporary, file);
-  } finally { rmSync(temporary, { force: true }); }
+  } finally {
+    rmSync(temporary, { force: true });
+  }
 }

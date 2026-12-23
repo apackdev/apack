@@ -30,7 +30,7 @@ export function normalizeSavedTabs(tabs: Array<SavedTab | Omit<SavedTab, 'id'>>)
 
     const id = isBrowserTabId((tab as SavedTab).id)
       ? (tab as SavedTab).id
-      : `${EARS.Entity.BrowserTab}-${crypto.randomUUID()}` as BrowserTabId;
+      : (`${EARS.Entity.BrowserTab}-${crypto.randomUUID()}` as BrowserTabId);
 
     if (seenIds.has(id)) {
       duplicateIdCount += 1;

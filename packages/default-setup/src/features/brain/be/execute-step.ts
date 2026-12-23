@@ -13,7 +13,11 @@ interface StepActor {
 /** Completes a step with nothing to run, after the spawn that runs it finishes */
 function completeLater(actor: StepActor): void {
   queueMicrotask(() => {
-    try { actor.send({ type: 'COMPLETE', result: { executed: true } }); } catch { /* actor gone */ }
+    try {
+      actor.send({ type: 'COMPLETE', result: { executed: true } });
+    } catch {
+      /* actor gone */
+    }
   });
 }
 
@@ -21,16 +25,15 @@ function completeLater(actor: StepActor): void {
 function failLater(actor: StepActor, report: () => unknown): void {
   queueMicrotask(() => {
     const error = report();
-    try { actor.send({ type: 'ERROR', error }); } catch { /* actor gone */ }
+    try {
+      actor.send({ type: 'ERROR', error });
+    } catch {
+      /* actor gone */
+    }
   });
 }
 
-export function executeStep(
-  input: StepInput,
-  node: NodeEntity,
-  executionContext: ExecutionContext,
-  actor: StepActor
-) {
+export function executeStep(input: StepInput, node: NodeEntity, executionContext: ExecutionContext, actor: StepActor) {
   if (stepRegistry.isTrigger(node.nodeType)) {
     logger.warn(`Trigger node "${node.label}" executed as step — this shouldn't happen`);
     completeLater(actor);
@@ -51,16 +54,21 @@ export function executeStep(
   const stepDef = accepted?.binding;
   if (!accepted || !stepDef?.runtime?.handler) {
     // A step with nothing to run fails rather than passing: the flow would otherwise carry on as if it had worked
-    failLater(actor, () => reportError({
-      error: new Error(`No running pack provides step type "${node.nodeType}"; enable or install the pack that does, or wait for it to finish reloading`),
-      source: `brain-${node.nodeType}`,
-      step: step(`${node.nodeType}.handler`),
-    }));
+    failLater(actor, () =>
+      reportError({
+        error: new Error(
+          `No running pack provides step type "${node.nodeType}"; enable or install the pack that does, or wait for it to finish reloading`,
+        ),
+        source: `brain-${node.nodeType}`,
+        step: step(`${node.nodeType}.handler`),
+      }),
+    );
     return;
   }
 
   const { handler, isAsync } = stepDef.runtime;
-  const context: ExecutionContext = { ...executionContext,
+  const context: ExecutionContext = {
+    ...executionContext,
     runtime: { ...executionContext.runtime, servicesForAction: accepted.servicesForAction },
   };
 
@@ -72,9 +80,13 @@ export function executeStep(
         source: `brain-${node.nodeType}`,
         step: step(`${node.nodeType}.handler`),
       });
-      try { actor.send({ type: 'ERROR', error: runtimeError }); } catch { /* actor gone */ }
+      try {
+        actor.send({ type: 'ERROR', error: runtimeError });
+      } catch {
+        /* actor gone */
+      }
     });
   } else {
     handler(input, node, context, actor);
   }
-} 
+}

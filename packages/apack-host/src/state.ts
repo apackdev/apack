@@ -19,11 +19,7 @@ import type { ActivatePackEvent, PackChangedEvent, ReloadPackEvent, TeardownPack
 import type { ShellFailure } from './fe/client.ts';
 import type { Contract as ApplicationContract } from './features/application/be/contract.ts';
 import type { ApplicationSurfaceEvents } from './features/application/events.ts';
-import type {
-  HelpOutgoing,
-  OutgoingPacksEvents,
-  SettingsSurfaceEvents,
-} from './features/event-contracts.ts';
+import type { HelpOutgoing, OutgoingPacksEvents, SettingsSurfaceEvents } from './features/event-contracts.ts';
 import type { Contract as HelpContract } from './features/help/be/system.ts';
 import type { Contract as PacksContract } from './features/packs/be/contract.ts';
 import type { Contract as SettingsContract } from './features/settings/be/contract.ts';
@@ -85,9 +81,7 @@ export interface HostNet {
       events: { type: 'TEST_CLI_PROVIDER'; provider: string };
     };
     shell: {
-      events:
-        | { type: 'LOAD_PACK_FRONTENDS' }
-        | { type: 'PACK_SURFACES_UNLOADED'; packId: string };
+      events: { type: 'LOAD_PACK_FRONTENDS' } | { type: 'PACK_SURFACES_UNLOADED'; packId: string };
     };
     shellNotify: {
       events:
@@ -96,9 +90,7 @@ export interface HostNet {
         | { type: 'WARN'; args: readonly unknown[] };
     };
     shellHost: {
-      events:
-        | { type: 'ANNOUNCE_PACK_READY'; packId: string; registrationId: string }
-        | { type: 'UNLOAD_PACK'; packId: string };
+      events: { type: 'ANNOUNCE_PACK_READY'; packId: string; registrationId: string } | { type: 'UNLOAD_PACK'; packId: string };
     };
     shellDeliver: {
       events: {

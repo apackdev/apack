@@ -31,7 +31,7 @@ export function handler(input: StepInput, node: unknown, ctx: ExecutionContext, 
   const targetFlowId = scope === 'local' ? ctx.flowRunNodeId : undefined;
 
   try {
-    tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT',  eventType, payload, targetFlowId });
+    tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType, payload, targetFlowId });
     a.send({
       type: 'COMPLETE',
       result: { eventFired: eventType, eventScope: scope, targetFlowId, payload },

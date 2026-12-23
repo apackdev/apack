@@ -26,7 +26,14 @@ process.env.APACK_ENV = 'test';
 process.env.APACK_USER_DATA_DIR = dataDir;
 
 /** Whether a pid is still running, asked of the OS rather than of the broker */
-const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 let service: { shutdown(): Promise<void> } | undefined;
 
@@ -46,13 +53,24 @@ describe.skipIf(!BINARY)('after the broker it was holding died', () => {
     let notify = () => {};
     const first = await started.open(
       { cols: 80, rows: 24 },
-      { onOutput() {}, onExit(code) { exits.push(code); notify(); } },
+      {
+        onOutput() {},
+        onExit(code) {
+          exits.push(code);
+          notify();
+        },
+      },
     );
 
     await broker.kill();
 
     await _whenSatisfied(
-      (tell) => { notify = tell; return () => { notify = () => {}; }; },
+      (tell) => {
+        notify = tell;
+        return () => {
+          notify = () => {};
+        };
+      },
       () => (exits.length > 0 ? { exits } : undefined),
       'the session to be reported exited when the broker died',
       10_000,

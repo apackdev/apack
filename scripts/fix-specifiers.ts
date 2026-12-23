@@ -20,7 +20,9 @@ if (fixes.length === 0) {
 }
 
 const byFile = Map.groupBy(fixes, (fix) => fix.file);
-console.log(`specifiers:fix — ${fixes.length} specifier${fixes.length === 1 ? '' : 's'} in ${byFile.size} file${byFile.size === 1 ? '' : 's'}${dry ? ' (--dry, writing nothing)' : ''}\n`);
+console.log(
+  `specifiers:fix — ${fixes.length} specifier${fixes.length === 1 ? '' : 's'} in ${byFile.size} file${byFile.size === 1 ? '' : 's'}${dry ? ' (--dry, writing nothing)' : ''}\n`,
+);
 for (const [file, found] of [...byFile].sort(([a], [b]) => a.localeCompare(b))) {
   console.log(`  ${file}`);
   for (const { line, specifier, named } of found) {

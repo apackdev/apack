@@ -103,7 +103,10 @@ describe('cleanCompilers', () => {
     const store = path.join(tmp, 'compilers');
     const done = entry(store, 'aaaaaaaaaaaaaaaa');
     const capturing = entry(store, 'bbbbbbbbbbbbbbbb');
-    fs.writeFileSync(`${capturing}.lock`, JSON.stringify({ pid: process.pid, machine: os.hostname(), what: 'capture', since: new Date().toISOString() }));
+    fs.writeFileSync(
+      `${capturing}.lock`,
+      JSON.stringify({ pid: process.pid, machine: os.hostname(), what: 'capture', since: new Date().toISOString() }),
+    );
     vi.spyOn(console, 'log').mockImplementation(() => {});
     await cleanCompilers(store);
     expect(fs.existsSync(done)).toBe(false);

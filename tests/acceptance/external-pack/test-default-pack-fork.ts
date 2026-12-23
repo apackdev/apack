@@ -17,21 +17,35 @@ const run = promisify(execFile);
 try {
   const playwright = resolvePlaywrightCli(pack);
   const launch = async (phase?: 'fork' | 'removed' | 'restored') => {
-    const env = { ...fixtureEnv({ kind: 'source', root }, phase === 'removed' || phase === 'restored' ? undefined : pack,
-      process.env, { prebuilt: true }), E2E_DATA_DIR: data,
-      APACK_KEEP_FORK: phase ? '' : '1', APACK_FORK_BOOT_CHECK: phase ?? '',
+    const env = {
+      ...fixtureEnv({ kind: 'source', root }, phase === 'removed' || phase === 'restored' ? undefined : pack, process.env, {
+        prebuilt: true,
+      }),
+      E2E_DATA_DIR: data,
+      APACK_KEEP_FORK: phase ? '' : '1',
+      APACK_FORK_BOOT_CHECK: phase ?? '',
     };
     // Its own output directory: the fixture packs' suites run beside this one in the same pack directory, and
     // Playwright clears its output directory as it starts
-    const result = await run(process.execPath, [playwright, 'test', '-g', phase ? 'default lifecycle survives normal boot' : 'externally built default fork',
-      '--output', path.join(pack, '.apack', 'tests', 'fork-results')],
-      { cwd: pack, env, maxBuffer: 16 * 1024 * 1024 });
+    const result = await run(
+      process.execPath,
+      [
+        playwright,
+        'test',
+        '-g',
+        phase ? 'default lifecycle survives normal boot' : 'externally built default fork',
+        '--output',
+        path.join(pack, '.apack', 'tests', 'fork-results'),
+      ],
+      { cwd: pack, env, maxBuffer: 16 * 1024 * 1024 },
+    );
     process.stdout.write(result.stdout);
     process.stderr.write(result.stderr);
   };
   const mutate = async (args: string[]) => {
     const result = await run(process.execPath, [path.join(root, 'node_modules', '.bin', 'apack'), 'pack', ...args], {
-      cwd: pack, env: { ...process.env, APACK_USER_DATA_DIR: data, APACK_CLI_CHANNEL: 'test' },
+      cwd: pack,
+      env: { ...process.env, APACK_USER_DATA_DIR: data, APACK_CLI_CHANNEL: 'test' },
       maxBuffer: 16 * 1024 * 1024,
     });
     process.stdout.write(result.stdout);
@@ -46,7 +60,6 @@ try {
   await launch('removed');
   await mutate(['restore', 'default-setup', '--host', root]);
   await launch('restored');
-
 } catch (error) {
   const failed = error as Error & { stdout?: string; stderr?: string };
   if (failed.stdout) process.stdout.write(failed.stdout);

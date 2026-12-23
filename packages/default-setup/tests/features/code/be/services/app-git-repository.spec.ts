@@ -15,7 +15,11 @@ const directories: string[] = [];
 const servers: http.Server[] = [];
 afterEach(async () => {
   setDebugEnabled(GIT_COMMAND_LOG, false);
-  for (const server of servers.splice(0)) await new Promise((closed) => { server.close(closed); server.closeAllConnections(); });
+  for (const server of servers.splice(0))
+    await new Promise((closed) => {
+      server.close(closed);
+      server.closeAllConnections();
+    });
   for (const directory of directories.splice(0)) fs.rmSync(directory, { recursive: true, force: true });
 });
 
@@ -61,20 +65,29 @@ async function remoteWantingASignIn(): Promise<string> {
     response.writeHead(401, { 'WWW-Authenticate': 'Basic realm="spec"' }).end();
   });
   servers.push(server);
-  await new Promise<void>((listening) => { server.listen(0, '127.0.0.1', listening); });
+  await new Promise<void>((listening) => {
+    server.listen(0, '127.0.0.1', listening);
+  });
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}/repo.git`;
 }
 
-const refusal = (attempt: Promise<unknown>) => attempt.then(() => { throw new Error('it did not fail'); }, (error: Error & { code?: string }) => ({ code: error.code, message: error.message }));
+const refusal = (attempt: Promise<unknown>) =>
+  attempt.then(
+    () => {
+      throw new Error('it did not fail');
+    },
+    (error: Error & { code?: string }) => ({ code: error.code, message: error.message }),
+  );
 
-it('says a push was refused because the remote branch has moved on, in the panel\'s words', async () => {
+it("says a push was refused because the remote branch has moved on, in the panel's words", async () => {
   const { root, other } = await sharedWithAnotherClone();
   await commit(other, 'b.txt', 'theirs');
   await git(other, 'push', '--quiet');
   await commit(root, 'c.txt', 'ours');
 
   expect(await refusal(new AppGitRepository(root).pushBranch())).toEqual({
-    code: 'non-fast-forward', message: 'Failed to push: Remote branch has diverged. Pull changes first.',
+    code: 'non-fast-forward',
+    message: 'Failed to push: Remote branch has diverged. Pull changes first.',
   });
 });
 
@@ -88,13 +101,15 @@ it('says a pull stopped on a conflict, and one git may only fast-forward was ref
 
   await git(root, 'config', 'pull.ff', 'only');
   expect(await refusal(new AppGitRepository(root).pullBranch())).toMatchObject({
-    code: 'diverged', message: expect.stringContaining('have both moved on'),
+    code: 'diverged',
+    message: expect.stringContaining('have both moved on'),
   });
 
   await git(root, 'config', 'pull.rebase', 'false');
   await git(root, 'config', 'pull.ff', 'true');
   expect(await refusal(new AppGitRepository(root).pullBranch())).toEqual({
-    code: 'conflict', message: 'Failed to pull: Merge conflicts detected. Resolve conflicts and commit.',
+    code: 'conflict',
+    message: 'Failed to pull: Merge conflicts detected. Resolve conflicts and commit.',
   });
 });
 
@@ -104,7 +119,8 @@ it('says why a push failed in its own words, without the progress git printed be
   fs.rmSync(remote, { recursive: true, force: true });
 
   expect(await refusal(new AppGitRepository(root).pushBranch(() => {}))).toMatchObject({
-    code: 'remote-unreachable', message: expect.stringContaining('Failed to push: Cannot connect to remote repository'),
+    code: 'remote-unreachable',
+    message: expect.stringContaining('Failed to push: Cannot connect to remote repository'),
   });
 });
 
@@ -114,7 +130,8 @@ it('says the remote asked for a sign-in git does not have, and what kind of sign
   const repo = new AppGitRepository(root);
 
   expect(await refusal(repo.pushBranch())).toEqual({
-    code: 'authentication', message: 'Failed to push: The remote asked for a sign-in that git does not have.',
+    code: 'authentication',
+    message: 'Failed to push: The remote asked for a sign-in that git does not have.',
   });
   expect(await repo.signInHelp()).toEqual({ host: '127.0.0.1', kind: 'https' });
 });
@@ -213,7 +230,7 @@ it('does not answer a branch only the remote has, nor a commit reached from a br
   await commit(root, 'c.txt', 'on from-remote');
 
   const base = await new AppGitRepository(root).getPRBaseBranch();
-  expect(base, 'the remote\'s develop is not a branch here').toBe('main');
+  expect(base, "the remote's develop is not a branch here").toBe('main');
   await git(root, 'diff', '--name-status', `${base}...HEAD`);
 
   await git(root, 'checkout', '--quiet', '-b', 'from-a-commit', 'main~0');
@@ -239,7 +256,9 @@ it('logs each command with how long it took and why it failed when asked to, and
   await commit(root, 'b.txt', 'second');
   const repo = new AppGitRepository(root);
   const logged: string[] = [];
-  const stop = onLog((event) => { if (event.source === GIT_COMMAND_LOG) logged.push(event.message); });
+  const stop = onLog((event) => {
+    if (event.source === GIT_COMMAND_LOG) logged.push(event.message);
+  });
   try {
     await repo.readCurrentBranch();
     expect(logged, 'not asked to').toEqual([]);

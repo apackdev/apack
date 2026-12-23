@@ -1,5 +1,6 @@
 // Claude Code's chat driven without the `claude` CLI: each query the chat makes is a turn the spec plays, line by line,
 // over the app's own handle store, thread rows and messages. What a turn's end tells the brain is kept to be read.
+import * as fs from 'node:fs';
 import { vi } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
 import { services, type EntityId, type Services } from '#generated/services.ts';
@@ -31,21 +32,32 @@ function playTurn(options: Record<string, any>): PlayedTurn {
   let ended = false;
   let wake = () => {};
   let settle!: { resolve: (value: any) => void; reject: (error: Error) => void };
-  const result = new Promise<any>((resolve, reject) => { settle = { resolve, reject }; });
+  const result = new Promise<any>((resolve, reject) => {
+    settle = { resolve, reject };
+  });
   result.catch(() => {});
-  const end = () => { ended = true; wake(); };
+  const end = () => {
+    ended = true;
+    wake();
+  };
   const turn: PlayedTurn = {
     options,
     killed: false,
     responses: [],
-    say(line) { lines.push(line); wake(); },
+    say(line) {
+      lines.push(line);
+      wake();
+    },
     finish(text = 'done') {
       turn.say({ type: 'result', subtype: 'success', session_id: 'session-1', result: text, total_cost_usd: 0, duration_ms: 1 });
       settle.resolve({ sessionId: 'session-1', text });
       end();
     },
     fallSilent: end,
-    die(error) { settle.reject(error); end(); },
+    die(error) {
+      settle.reject(error);
+      end();
+    },
     handle: {
       sessionId: Promise.resolve('session-1'),
       result,
@@ -54,12 +66,16 @@ function playTurn(options: Record<string, any>): PlayedTurn {
           for (;;) {
             while (lines.length > 0) yield lines.shift() as never;
             if (ended) return;
-            await new Promise<void>((resolve) => { wake = resolve; });
+            await new Promise<void>((resolve) => {
+              wake = resolve;
+            });
           }
         },
       },
       send: () => {},
-      respond: (requestId, response) => { turn.responses.push({ requestId, response }); },
+      respond: (requestId, response) => {
+        turn.responses.push({ requestId, response });
+      },
       interrupt: () => {},
       close: async () => {},
       kill: () => {
@@ -72,17 +88,34 @@ function playTurn(options: Record<string, any>): PlayedTurn {
   return turn;
 }
 
+/** The agent of a turn writing a file with its own tool, as the CLI prints that; `refused` leaves the file alone */
+export function writeWithTool(turn: PlayedTurn, at: string, text: string, { refused = false } = {}) {
+  const id = `tool-${at}`;
+  turn.say({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'Write', input: { file_path: at, content: text } }] } });
+  if (!refused) fs.writeFileSync(at, text);
+  turn.say({
+    type: 'user',
+    message: { content: [{ type: 'tool_result', tool_use_id: id, content: refused ? 'no' : 'ok', is_error: refused }] },
+  });
+}
+
 /**
  * Stands `claude` in for the current test. `turns` is each chat turn's process in order; `held` makes the next ones
  * wait to start, as a slow launch does, until `launch()`. With `run`, a turn is whatever that starts instead, and
- * `context` is what the CLI says of its context window after one. `cli` is what else is asked of the CLI, answered.
+ * `context` is what the CLI says of its context window after one, asked with `contextReads`. `cli` is what else is asked
+ * of the CLI, answered.
  */
-export function standInClaude({ run, context = '', cli }: {
+export function standInClaude({
+  run,
+  context = '',
+  cli,
+}: {
   run?: (options: any) => Promise<QueryHandle>;
   context?: string;
   cli?: Partial<typeof cliService.claudeCode>;
 } = {}) {
   const turns: PlayedTurn[] = [];
+  const contextReads: Record<string, any>[] = [];
   const brainEvents: { eventType: string; payload: Record<string, any> }[] = [];
   let gate: Promise<void> | undefined;
   let open = () => {};
@@ -97,6 +130,7 @@ export function standInClaude({ run, context = '', cli }: {
         const turn = playTurn(options);
         // The reading of the context window after a turn, which is no turn of the thread's
         if (options.prompt === '/context') {
+          contextReads.push(options);
           turn.finish(context);
           return turn.handle;
         }
@@ -116,15 +150,24 @@ export function standInClaude({ run, context = '', cli }: {
   mockService<Services, 'prompt'>('prompt', { usePrompt: vi.fn((label: string) => label) } as never);
   mockService<Services, 'action'>('action', {
     executeIfFound: vi.fn(async (label: string, params: Record<string, any>) =>
-      label === 'Claude Code Chat' ? claudeChat(params, services) : undefined),
+      label === 'Claude Code Chat' ? claudeChat(params, services) : undefined,
+    ),
   } as never);
 
   return {
     turns,
+    contextReads,
     brainEvents,
-    completed: () => brainEvents.filter(event => event.eventType === 'cc.stream.completed').map(event => event.payload),
-    hold() { gate = new Promise<void>((resolve) => { open = resolve; }); },
-    launch() { open(); gate = undefined; },
+    completed: () => brainEvents.filter((event) => event.eventType === 'cc.stream.completed').map((event) => event.payload),
+    hold() {
+      gate = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+    },
+    launch() {
+      open();
+      gate = undefined;
+    },
   };
 }
 
@@ -138,7 +181,7 @@ export function claudeThread(cwd: string, state: Record<string, unknown> = {}): 
 /** The user's message on a thread, sent to the chat as the flow sends it */
 export async function sendToClaude(threadId: EntityId, text: string, params: Record<string, unknown> = {}) {
   const { id: messageId } = repository.chatCommands.addMessage({ threadId, sender: 'user', text });
-  return { messageId, result: await claudeChat({ threadId, text, messageId, ...params }, services) as Record<string, any> };
+  return { messageId, result: (await claudeChat({ threadId, text, messageId, ...params }, services)) as Record<string, any> };
 }
 
 export const claudeState = (threadId: EntityId) =>

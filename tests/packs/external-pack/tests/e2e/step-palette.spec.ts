@@ -11,31 +11,49 @@ test('an open flow palette follows external step disable and re-enable', async (
   await expect(palette).toBeVisible();
   const stamp = palette.getByRole('button', { name: 'Stamp', exact: true });
   const pulse = palette.getByRole('button', { name: 'Pulse', exact: true });
-  await expect(stamp).toBeEnabled(); await expect(pulse).toBeEnabled();
+  await expect(stamp).toBeEnabled();
+  await expect(pulse).toBeEnabled();
   await expect(stamp).toHaveAttribute('draggable', 'true');
   // The canvas ignores palette clicks during its list-to-view transition.
   await expect(async () => {
     await stamp.click();
-    expect(await appPage.evaluate(() => (window as any).applicationState.readSurface('default-setup/flows').data.graph.nodes
-      .some((node: { id: string; nodeType?: string; note?: string }) =>
-        !node.id.startsWith('temp-') && node.nodeType === 'stamp' && node.note === 'stamped')))
-      .toBe(true);
+    expect(
+      await appPage.evaluate(() =>
+        (window as any).applicationState
+          .readSurface('default-setup/flows')
+          .data.graph.nodes.some(
+            (node: { id: string; nodeType?: string; note?: string }) =>
+              !node.id.startsWith('temp-') && node.nodeType === 'stamp' && node.note === 'stamped',
+          ),
+      ),
+    ).toBe(true);
   }).toPass();
-  const toggle = () => appPage.evaluate(() => (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'e2e-fixture' }));
+  const toggle = () =>
+    appPage.evaluate(() =>
+      (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'e2e-fixture' }),
+    );
   const runtime = await acceptedRuntime(appPage, 'e2e-fixture');
   let disabled = false;
   try {
-    await toggle(); disabled = true;
+    await toggle();
+    disabled = true;
     await frontendUnloaded(appPage, 'e2e-fixture');
-    await expect(stamp).toBeVisible(); await expect(stamp).toBeDisabled();
-    await expect(pulse).toBeVisible(); await expect(pulse).toBeDisabled();
+    await expect(stamp).toBeVisible();
+    await expect(stamp).toBeDisabled();
+    await expect(pulse).toBeVisible();
+    await expect(pulse).toBeDisabled();
     await expect(stamp).toHaveAttribute('draggable', 'false');
     await expect(stamp).toHaveClass(/bg-purple-900/);
-    await toggle(); disabled = false;
+    await toggle();
+    disabled = false;
     await frontendAccepted(appPage, 'e2e-fixture', runtime);
-    await expect(stamp).toBeEnabled(); await expect(pulse).toBeEnabled();
+    await expect(stamp).toBeEnabled();
+    await expect(pulse).toBeEnabled();
     await expect(stamp).toHaveAttribute('draggable', 'true');
   } finally {
-    if (disabled) { await toggle(); await app.waitForSurface('e2e-fixture/memos'); }
+    if (disabled) {
+      await toggle();
+      await app.waitForSurface('e2e-fixture/memos');
+    }
   }
 });

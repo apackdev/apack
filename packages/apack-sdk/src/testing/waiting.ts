@@ -33,8 +33,7 @@ import { fromNow, processWork, trackWait, workSignal } from '../progress.ts';
 export const _WAIT_DEADLINE_MS = 2_000;
 
 /** What a deadline says when it fires: the subject, not just the elapsed time */
-const timedOut = (describe: string, deadlineMs: number): Error =>
-  new Error(`Timed out after ${deadlineMs}ms waiting for ${describe}`);
+const timedOut = (describe: string, deadlineMs: number): Error => new Error(`Timed out after ${deadlineMs}ms waiting for ${describe}`);
 
 /**
  * `promise`, with a deadline that fails naming what never happened.
@@ -49,7 +48,10 @@ export function _byDeadline<T>(promise: Promise<T>, describe: string, deadlineMs
       clearTimeout(timer);
       finish();
     };
-    promise.then((value) => settle(() => resolve(value)), (error: unknown) => settle(() => reject(error)));
+    promise.then(
+      (value) => settle(() => resolve(value)),
+      (error: unknown) => settle(() => reject(error)),
+    );
   });
 }
 
@@ -124,7 +126,9 @@ export function settles<T>(check: () => T | Promise<T>, { interval = 50 }: { int
         resolve(found);
       } catch (error) {
         wait.unmet(error);
-        setTimeout(() => { void attempt(); }, interval).unref();
+        setTimeout(() => {
+          void attempt();
+        }, interval).unref();
       }
     };
     void attempt();

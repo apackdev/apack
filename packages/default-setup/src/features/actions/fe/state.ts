@@ -112,7 +112,10 @@ const formUpdateHandlers = {
   'FORM.UPDATE_LABEL': (event: Extract<ActionsEvents, { type: 'FORM.UPDATE_LABEL' }>, { data }: { data: Read<ActionsData> }) => ({
     data: { formData: { ...data.formData, label: event.label } },
   }),
-  'FORM.UPDATE_DESCRIPTION': (event: Extract<ActionsEvents, { type: 'FORM.UPDATE_DESCRIPTION' }>, { data }: { data: Read<ActionsData> }) => ({
+  'FORM.UPDATE_DESCRIPTION': (
+    event: Extract<ActionsEvents, { type: 'FORM.UPDATE_DESCRIPTION' }>,
+    { data }: { data: Read<ActionsData> },
+  ) => ({
     data: { formData: { ...data.formData, description: event.description } },
   }),
   'FORM.UPDATE_PARAMETERS': (event: Extract<ActionsEvents, { type: 'FORM.UPDATE_PARAMETERS' }>, { data }: { data: Read<ActionsData> }) => ({
@@ -242,7 +245,7 @@ const actionsState = state<ActionsShape, ActionsEvents>()({
       return {
         data: {
           selectedCategories: isSelected
-            ? data.selectedCategories.filter(c => c !== categoryName)
+            ? data.selectedCategories.filter((c) => c !== categoryName)
             : [...data.selectedCategories, categoryName],
           ...(snapshot.at === 'list' ? { listLoading: true } : {}),
         },

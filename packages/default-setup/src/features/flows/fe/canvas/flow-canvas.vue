@@ -18,10 +18,7 @@
       />
 
       <!-- Steps palette view -->
-      <NodePalette
-        v-if="inViewState"
-        @palette-click="handlePaletteClick"
-      />
+      <NodePalette v-if="inViewState" @palette-click="handlePaletteClick" />
     </aside>
 
     <!-- ▸ VueFlow canvas (center) -->
@@ -73,7 +70,12 @@
     <FlowLabelDialog
       v-model="labelDialogOpen"
       :flow-label="currentFlowLabel"
-      @cancel="() => { labelDialogOpen = false; targetFlow = null }"
+      @cancel="
+        () => {
+          labelDialogOpen = false;
+          targetFlow = null;
+        }
+      "
       @save="handleUpdateLabel"
     />
 
@@ -94,212 +96,220 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, nextTick, watch, onMounted, onUnmounted } from 'vue'
-import { useVueFlow } from '@vue-flow/core'
-import type { Connection, NodeMouseEvent, Node as VueFlowNode, EdgeUpdateEvent } from '@vue-flow/core'
-import { calculateLayoutAsync, type LayoutDirection } from '#features/flows/fe/canvas/layout-utils.ts'
-import { useNodeStyles } from '@apackdev/ui/components/node-styles'
+import { computed, ref, nextTick, watch, onMounted, onUnmounted } from 'vue';
+import { useVueFlow } from '@vue-flow/core';
+import type { Connection, NodeMouseEvent, Node as VueFlowNode, EdgeUpdateEvent } from '@vue-flow/core';
+import { calculateLayoutAsync, type LayoutDirection } from '#features/flows/fe/canvas/layout-utils.ts';
+import { useNodeStyles } from '@apackdev/ui/components/node-styles';
 
-import '@vue-flow/core/dist/style.css'
-import '@vue-flow/core/dist/theme-default.css'
+import '@vue-flow/core/dist/style.css';
+import '@vue-flow/core/dist/theme-default.css';
 
-import { useView } from '#generated/fe.ts'
-import { useSettings } from '#generated/settings-fe.ts'
-import { useState } from '#generated/state-fe.ts'
+import type { NodeEntity } from '#generated/types.ts';
+import { useView } from '#generated/fe.ts';
+import { useSettings } from '#generated/settings-fe.ts';
+import { useState } from '#generated/state-fe.ts';
 
 // Import sub-components
-import FlowsList from './components/FlowsList.vue'
-import NodePalette from './components/NodePalette.vue'
-import FlowEditor from './components/FlowEditor.vue'
-import NodeForm from './components/NodeForm.vue'
-import FlowLabelDialog from './components/FlowLabelDialog.vue'
-import ConfirmationDialog from '@apackdev/ui/design/ConfirmationDialog'
-import ToastNotification from '@apackdev/ui/design/ToastNotification'
-import type { FlowEntity, EARS } from '@apackdev/sdk'
+import FlowsList from './components/FlowsList.vue';
+import NodePalette from './components/NodePalette.vue';
+import FlowEditor from './components/FlowEditor.vue';
+import NodeForm from './components/NodeForm.vue';
+import FlowLabelDialog from './components/FlowLabelDialog.vue';
+import ConfirmationDialog from '@apackdev/ui/design/ConfirmationDialog';
+import ToastNotification from '@apackdev/ui/design/ToastNotification';
+import type { FlowEntity, EARS } from '@apackdev/sdk';
 
-const { isTriggerNode } = useNodeStyles()
+const { isTriggerNode } = useNodeStyles();
 
-const { project, fitView, addSelectedEdges, getEdges } = useVueFlow()
+const { project, fitView, addSelectedEdges, getEdges } = useVueFlow();
 
 // Dialog state
-const labelDialogOpen = ref(false)
-const deleteDialogOpen = ref(false)
-const targetFlow = ref<Partial<FlowEntity> | null>(null)
+const labelDialogOpen = ref(false);
+const deleteDialogOpen = ref(false);
+const targetFlow = ref<Partial<FlowEntity> | null>(null);
 
 /* ------------------------------------------------------------ */
 /*  reactive state from the actor                               */
 /* ------------------------------------------------------------ */
-const { state: flowsMachine, send } = useState('flows')
+const { state: flowsMachine, send } = useState('flows');
 
-const inListState = computed(() => flowsMachine.value.at === 'list')
-const inViewState = computed(() => flowsMachine.value.at === 'view')
-const settings = useSettings('flows')
+const inListState = computed(() => flowsMachine.value.at === 'list');
+const inViewState = computed(() => flowsMachine.value.at === 'view');
+const settings = useSettings('flows');
 // Listed with the fields a list and a subflow step's form read (id, label, type, creation), which is what the forms'
 // `FlowEntity` resource is given
-const allFlows = computed(() => flowsMachine.value.data.flows as FlowEntity[])
-const rootFlowId = computed(() => flowsMachine.value.data.rootFlowId)
+const allFlows = computed(() => flowsMachine.value.data.flows as FlowEntity[]);
+const rootFlowId = computed(() => flowsMachine.value.data.rootFlowId);
 const flows = computed(() => {
-  const rootId = rootFlowId.value
-  if (!rootId) return allFlows.value
-  const root = allFlows.value.find(f => f.id === rootId)
-  const rest = allFlows.value.filter(f => f.id !== rootId)
-  return root ? [root, ...rest] : rest
-})
-const selected = computed(() =>
-  flowsMachine.value.data.graph.nodes.find(node => node.id === flowsMachine.value.data.selectedNodeId)
-)
-const editingNode = computed(() =>
-  flowsMachine.value.data.graph.nodes.find(node => node.id === flowsMachine.value.data.editingNodeId)
-)
+  const rootId = rootFlowId.value;
+  if (!rootId) return allFlows.value;
+  const root = allFlows.value.find((f) => f.id === rootId);
+  const rest = allFlows.value.filter((f) => f.id !== rootId);
+  return root ? [root, ...rest] : rest;
+});
+const selected = computed(() => flowsMachine.value.data.graph.nodes.find((node) => node.id === flowsMachine.value.data.selectedNodeId));
+const editingNode = computed(() => flowsMachine.value.data.graph.nodes.find((node) => node.id === flowsMachine.value.data.editingNodeId));
 // Every action, for the node palette: the actions feature's list, kept current by the backend
-const actionList = useView('actions', 'list', { limit: null, categories: [] })
-const actions = computed(() => actionList.data?.actions ?? [])
+const actionList = useView('actions', 'list', { limit: null, categories: [] });
+const actions = computed(() => actionList.data?.actions ?? []);
 // Every prompt, for a prompt node's form: the prompts feature's list, kept current by the backend
-const promptList = useView('prompts', 'list', { limit: null, categories: [] })
-const prompts = computed(() => promptList.data?.prompts ?? [])
+const promptList = useView('prompts', 'list', { limit: null, categories: [] });
+const prompts = computed(() => promptList.data?.prompts ?? []);
 
-const canvasToast = ref<InstanceType<typeof ToastNotification>>()
+const canvasToast = ref<InstanceType<typeof ToastNotification>>();
 
-watch(() => flowsMachine.value.data.canvasError, (error) => {
-  if (error) {
-    canvasToast.value?.error(error)
-    send({ type: 'CANVAS.CLEAR_ERROR' })
-  }
-})
+watch(
+  () => flowsMachine.value.data.canvasError,
+  (error) => {
+    if (error) {
+      canvasToast.value?.error(error);
+      send({ type: 'CANVAS.CLEAR_ERROR' });
+    }
+  },
+);
 
 // Context-menu dialog bridge flags
-watch(() => flowsMachine.value.data.showEditLabelDialog, (show) => {
-  if (show) {
-    openEditDialog()
-    send({ type: 'FLOW.DIALOG_CLOSED' })
-  }
-})
-watch(() => flowsMachine.value.data.showDeleteFlowDialog, (show) => {
-  if (show) {
-    if (currentFlow.value) openDeleteDialog(currentFlow.value)
-    send({ type: 'FLOW.DIALOG_CLOSED' })
-  }
-})
+watch(
+  () => flowsMachine.value.data.showEditLabelDialog,
+  (show) => {
+    if (show) {
+      openEditDialog();
+      send({ type: 'FLOW.DIALOG_CLOSED' });
+    }
+  },
+);
+watch(
+  () => flowsMachine.value.data.showDeleteFlowDialog,
+  (show) => {
+    if (show) {
+      if (currentFlow.value) openDeleteDialog(currentFlow.value);
+      send({ type: 'FLOW.DIALOG_CLOSED' });
+    }
+  },
+);
 
 // Multi-select state (local only, separate from surface state selectedFlowId)
-const multiSelectedFlowIds = ref<Set<string>>(new Set())
-const shiftAnchorFlowId = ref<string | null>(null)
+const multiSelectedFlowIds = ref<Set<string>>(new Set());
+const shiftAnchorFlowId = ref<string | null>(null);
 
 // Prevent accidental palette clicks when transitioning from list → view state
-const paletteClickDisabled = ref(false)
+const paletteClickDisabled = ref(false);
 
 watch(inViewState, (isView) => {
   if (isView) {
-    paletteClickDisabled.value = true
-    clearMultiSelect()
+    paletteClickDisabled.value = true;
+    clearMultiSelect();
     setTimeout(() => {
-      paletteClickDisabled.value = false
-    }, 500)
+      paletteClickDisabled.value = false;
+    }, 500);
   }
-})
+});
 
 // Delete selected flow on Backspace/Delete while in list state
 function handleKeydown(e: KeyboardEvent) {
-  if (e.key !== 'Backspace' && e.key !== 'Delete') return
-  if (!inListState.value) return
+  if (e.key !== 'Backspace' && e.key !== 'Delete') return;
+  if (!inListState.value) return;
   // Don't intercept when user is typing in an input
-  const tag = (e.target as HTMLElement)?.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA') return
+  const tag = (e.target as HTMLElement)?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
   if (multiSelectedFlowIds.value.size > 0) {
-    openDeleteDialog()
+    openDeleteDialog();
   } else if (flowsMachine.value.data.selectedFlowId) {
-    const flow = flows.value.find(f => f.id === flowsMachine.value.data.selectedFlowId)
-    if (flow) openDeleteDialog(flow)
+    const flow = flows.value.find((f) => f.id === flowsMachine.value.data.selectedFlowId);
+    if (flow) openDeleteDialog(flow);
   }
 }
 
-onMounted(() => window.addEventListener('keydown', handleKeydown))
-onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
+onMounted(() => window.addEventListener('keydown', handleKeydown));
+onUnmounted(() => window.removeEventListener('keydown', handleKeydown));
 
 // Watch for flow changes and re-center view after layout is computed
-watch(() => flowsMachine.value.data.selectedFlowId, () => {
-  // When flow changes, watch for next position update then fitView
-  const unwatch = watch(() => flowsMachine.value.data.graph.positions, (newPositions) => {
-    if (Object.keys(newPositions).length > 0) {
-      nextTick(() => fitView())
-      unwatch()
-    }
-  })
-}, { immediate: true })
+watch(
+  () => flowsMachine.value.data.selectedFlowId,
+  () => {
+    // When flow changes, watch for next position update then fitView
+    const unwatch = watch(
+      () => flowsMachine.value.data.graph.positions,
+      (newPositions) => {
+        if (Object.keys(newPositions).length > 0) {
+          nextTick(() => fitView());
+          unwatch();
+        }
+      },
+    );
+  },
+  { immediate: true },
+);
 
 const plainNodes = computed(() => {
-  const selId = flowsMachine.value.data.selectedNodeId
-  const mappedNodes = flowsMachine.value.data.graph.nodes
-    .map((n) => ({
-      id       : n.id!,
-      type     : n.nodeType,
-      position : {
-        x: flowsMachine.value.data.graph.positions[n.id]?.x ?? 0,
-        y: flowsMachine.value.data.graph.positions[n.id]?.y ?? 0
-      },
-      selected : n.id === selId,
-      data     : n,
-    })) as VueFlowNode[]
+  const selId = flowsMachine.value.data.selectedNodeId;
+  const mappedNodes = flowsMachine.value.data.graph.nodes.map((n) => ({
+    id: n.id!,
+    type: n.nodeType,
+    position: {
+      x: flowsMachine.value.data.graph.positions[n.id]?.x ?? 0,
+      y: flowsMachine.value.data.graph.positions[n.id]?.y ?? 0,
+    },
+    selected: n.id === selId,
+    data: n,
+  })) as VueFlowNode[];
 
-  return mappedNodes
-})
+  return mappedNodes;
+});
 
 const plainEdges = computed(() =>
   Object.values(flowsMachine.value.data.graph.edges).map((e) => {
-    const sourceNode = flowsMachine.value.data.graph.nodes.find(n => n.id === e.source)
-    const isFromEventNode = isTriggerNode(sourceNode?.nodeType)
-    const isAnimated = e.kind === 'transitions_to' && isFromEventNode
+    const sourceNode = flowsMachine.value.data.graph.nodes.find((n) => n.id === e.source);
+    const isFromEventNode = isTriggerNode(sourceNode?.nodeType);
+    const isAnimated = e.kind === 'transitions_to' && isFromEventNode;
 
     return {
-      id     : e.id,
-      source : e.source,
-      target : e.target,
+      id: e.id,
+      source: e.source,
+      target: e.target,
       sourceHandle: e.sourceHandle,
       data: { kind: e.kind, animated: isAnimated },
-    }
-  })
-)
+    };
+  }),
+);
 
-const currentFlow = computed(() =>
-  allFlows.value.find(f => f.id === flowsMachine.value.data.selectedFlowId)
-)
+const currentFlow = computed(() => allFlows.value.find((f) => f.id === flowsMachine.value.data.selectedFlowId));
 
-const currentFlowLabel = computed(() =>
-  currentFlow.value?.label || (currentFlow.value?.id === rootFlowId.value ? 'Main Flow' : '')
-)
+const currentFlowLabel = computed(() => currentFlow.value?.label || (currentFlow.value?.id === rootFlowId.value ? 'Main Flow' : ''));
 
 /* ------------------------------------------------------------ */
 /*  Event handlers                                              */
 /* ------------------------------------------------------------ */
 
 function handleDrop(e: DragEvent) {
-  const nodeType = e.dataTransfer?.getData('application/vueflow')
-  if (!nodeType) return
+  const nodeType = e.dataTransfer?.getData('application/vueflow');
+  if (!nodeType) return;
 
   // Get the bounding rect of the target element
-  const target = e.target as HTMLElement
-  const rect = target.getBoundingClientRect()
+  const target = e.target as HTMLElement;
+  const rect = target.getBoundingClientRect();
 
   // Calculate position relative to the flow container
   const position = project({
     x: e.clientX - rect.left,
     y: e.clientY - rect.top,
-  })
+  });
 
   send({
     type: 'NODE.CREATE',
     nodeType,
     position,
-  })
+  });
 }
 
 function handlePaletteClick(nodeType: string) {
-  if (paletteClickDisabled.value) return
+  if (paletteClickDisabled.value) return;
   send({
     type: 'NODE.CREATE',
     nodeType,
-  })
+  });
 }
 
 function handleCreateConnectedNode(nodeType: string, sourceNodeId: string, sourceHandle?: string) {
@@ -308,30 +318,27 @@ function handleCreateConnectedNode(nodeType: string, sourceNodeId: string, sourc
     nodeType,
     sourceNodeId,
     sourceHandle,
-  })
+  });
 }
 
 function handleHandleSelect(nodeId: string, handleId?: string) {
-  send({ type: 'HANDLE.SELECT', nodeId, handleId })
+  send({ type: 'HANDLE.SELECT', nodeId, handleId });
 }
 
 function handleHandleDeselect() {
-  send({ type: 'HANDLE.DESELECT' })
+  send({ type: 'HANDLE.DESELECT' });
 }
 
 function handleEdgeSelect(nodeId: string, handleId?: string) {
   // Find the edge from VueFlow's internal state (has full GraphEdge type)
-  const edge = getEdges.value.find(e =>
-    e.source === nodeId &&
-    (handleId ? e.sourceHandle === handleId : !e.sourceHandle)
-  )
+  const edge = getEdges.value.find((e) => e.source === nodeId && (handleId ? e.sourceHandle === handleId : !e.sourceHandle));
   if (edge) {
-    addSelectedEdges([edge])
+    addSelectedEdges([edge]);
   }
 }
 
 function handleRemoveHandle(nodeId: string, handleId?: string) {
-  const parsed = handleId?.match(/(exit|branch)-(\d+)/)
+  const parsed = handleId?.match(/(exit|branch)-(\d+)/);
   if (parsed) {
     send({
       type: 'HANDLE.REINDEX',
@@ -339,20 +346,20 @@ function handleRemoveHandle(nodeId: string, handleId?: string) {
       prefix: parsed[1],
       index: parseInt(parsed[2], 10),
       direction: -1,
-    })
+    });
   }
 }
 
 function handleNodeClick(e: Pick<NodeMouseEvent, 'node'>) {
-  send({ type: 'NODE.CLICK', nodeId: e.node.id })
+  send({ type: 'NODE.CLICK', nodeId: e.node.id });
 }
 
 function handleNodeDoubleClick(e: Pick<NodeMouseEvent, 'node'>) {
-  send({ type: 'NODE.DOUBLE_CLICK', nodeId: e.node.id })
+  send({ type: 'NODE.DOUBLE_CLICK', nodeId: e.node.id });
 }
 
 function handleCloseNodeEditor() {
-  send({ type: 'NODE.EDITOR.CLOSE' })
+  send({ type: 'NODE.EDITOR.CLOSE' });
 }
 
 function handleConnect(params: Connection) {
@@ -362,169 +369,165 @@ function handleConnect(params: Connection) {
     tgt: params.target,
     sourceHandle: params.sourceHandle || undefined,
     targetHandle: params.targetHandle || undefined,
-  })
+  });
 }
 
 function handleFlowClick(flow: Partial<FlowEntity>, event: MouseEvent) {
-  if (!flow.id) return
+  if (!flow.id) return;
 
   if (event.shiftKey) {
-    handleShiftClick(flow)
-    return
+    handleShiftClick(flow);
+    return;
   }
 
   // Normal click: clear multi-select, set anchor, run preview logic
-  clearMultiSelect()
-  shiftAnchorFlowId.value = flow.id
+  clearMultiSelect();
+  shiftAnchorFlowId.value = flow.id;
 
-  const enablePreview = settings.value.value?.enableFlowPreview ?? true
-  const isAlreadySelected = flowsMachine.value.data.selectedFlowId === flow.id
-  const shouldOpenEditor = !enablePreview || isAlreadySelected
+  const enablePreview = settings.value.value?.enableFlowPreview ?? true;
+  const isAlreadySelected = flowsMachine.value.data.selectedFlowId === flow.id;
+  const shouldOpenEditor = !enablePreview || isAlreadySelected;
 
   send({
     type: shouldOpenEditor ? 'FLOW.SELECT' : 'FLOW.PREVIEW',
-    flowId: flow.id
-  })
+    flowId: flow.id,
+  });
 }
 
 function handleShiftClick(flow: Partial<FlowEntity>) {
-  if (!flow.id) return
-  const anchorId = shiftAnchorFlowId.value || flowsMachine.value.data.selectedFlowId
-  if (!anchorId) return
+  if (!flow.id) return;
+  const anchorId = shiftAnchorFlowId.value || flowsMachine.value.data.selectedFlowId;
+  if (!anchorId) return;
 
-  const flowList = flows.value
-  const anchorIdx = flowList.findIndex(f => f.id === anchorId)
-  const clickedIdx = flowList.findIndex(f => f.id === flow.id)
-  if (anchorIdx === -1 || clickedIdx === -1) return
+  const flowList = flows.value;
+  const anchorIdx = flowList.findIndex((f) => f.id === anchorId);
+  const clickedIdx = flowList.findIndex((f) => f.id === flow.id);
+  if (anchorIdx === -1 || clickedIdx === -1) return;
 
-  const start = Math.min(anchorIdx, clickedIdx)
-  const end = Math.max(anchorIdx, clickedIdx)
+  const start = Math.min(anchorIdx, clickedIdx);
+  const end = Math.max(anchorIdx, clickedIdx);
 
-  const newSelection = new Set<string>()
+  const newSelection = new Set<string>();
   for (let i = start; i <= end; i++) {
-    const f = flowList[i]
+    const f = flowList[i];
     // Exclude root flow from multi-select
     if (f.id && f.id !== rootFlowId.value) {
-      newSelection.add(f.id)
+      newSelection.add(f.id);
     }
   }
-  multiSelectedFlowIds.value = newSelection
+  multiSelectedFlowIds.value = newSelection;
 }
 
 function clearMultiSelect() {
-  multiSelectedFlowIds.value = new Set()
+  multiSelectedFlowIds.value = new Set();
 }
 
 function handleFlowDblClick(flow: Partial<FlowEntity>) {
-  clearMultiSelect()
-  if (flow.id) send({ type: 'FLOW.SELECT', flowId: flow.id })
+  clearMultiSelect();
+  if (flow.id) send({ type: 'FLOW.SELECT', flowId: flow.id });
 }
 
 function handleCreateFlow() {
-  send({ type: 'FLOW.CREATE' })
+  send({ type: 'FLOW.CREATE' });
 }
 
 // Unified dialog handlers
 function openEditDialog(flow?: Partial<FlowEntity>) {
-  targetFlow.value = flow || currentFlow.value || null
-  if (targetFlow.value) labelDialogOpen.value = true
+  targetFlow.value = flow || currentFlow.value || null;
+  if (targetFlow.value) labelDialogOpen.value = true;
 }
 
 // Bulk delete computeds
-const isBulkDelete = computed(() => multiSelectedFlowIds.value.size > 1)
-const deleteDialogTitle = computed(() =>
-  isBulkDelete.value ? `Delete ${multiSelectedFlowIds.value.size} Flows` : 'Delete Flow'
-)
+const isBulkDelete = computed(() => multiSelectedFlowIds.value.size > 1);
+const deleteDialogTitle = computed(() => (isBulkDelete.value ? `Delete ${multiSelectedFlowIds.value.size} Flows` : 'Delete Flow'));
 const deleteDialogDescription = computed(() => {
   if (isBulkDelete.value) {
-    return `Are you sure you want to delete ${multiSelectedFlowIds.value.size} flows? This action cannot be undone. All nodes and connections in these flows will be permanently deleted.`
+    return `Are you sure you want to delete ${multiSelectedFlowIds.value.size} flows? This action cannot be undone. All nodes and connections in these flows will be permanently deleted.`;
   }
-  return `Are you sure you want to delete '${targetFlow.value?.label || 'this flow'}'? This action cannot be undone. All nodes and connections in this flow will be permanently deleted.`
-})
-const deleteDialogConfirmText = computed(() =>
-  isBulkDelete.value ? `Delete ${multiSelectedFlowIds.value.size} Flows` : 'Delete Flow'
-)
+  return `Are you sure you want to delete '${targetFlow.value?.label || 'this flow'}'? This action cannot be undone. All nodes and connections in this flow will be permanently deleted.`;
+});
+const deleteDialogConfirmText = computed(() => (isBulkDelete.value ? `Delete ${multiSelectedFlowIds.value.size} Flows` : 'Delete Flow'));
 
 function openDeleteDialog(flow?: Partial<FlowEntity>) {
   if (multiSelectedFlowIds.value.size > 1) {
-    targetFlow.value = null
-    deleteDialogOpen.value = true
-    return
+    targetFlow.value = null;
+    deleteDialogOpen.value = true;
+    return;
   }
-  if (!flow || flow.id === rootFlowId.value) return
-  targetFlow.value = flow
-  deleteDialogOpen.value = true
+  if (!flow || flow.id === rootFlowId.value) return;
+  targetFlow.value = flow;
+  deleteDialogOpen.value = true;
 }
 
 const handleUpdateLabel = (label: string) => {
-  if (!targetFlow.value?.id || !label) return
+  if (!targetFlow.value?.id || !label) return;
 
-  send({ type: 'FLOW.UPDATE_LABEL', flowId: targetFlow.value.id, label })
-  labelDialogOpen.value = false
-  targetFlow.value = null
-}
+  send({ type: 'FLOW.UPDATE_LABEL', flowId: targetFlow.value.id, label });
+  labelDialogOpen.value = false;
+  targetFlow.value = null;
+};
 
 const handleConfirmDelete = () => {
   if (isBulkDelete.value) {
     for (const flowId of multiSelectedFlowIds.value) {
-      send({ type: 'FLOW.DELETE', flowId: flowId as EARS.EntityId })
+      send({ type: 'FLOW.DELETE', flowId: flowId as EARS.EntityId });
     }
-    clearMultiSelect()
-    return
+    clearMultiSelect();
+    return;
   }
 
-  if (!targetFlow.value?.id) return
-  send({ type: 'FLOW.DELETE', flowId: targetFlow.value.id })
-  targetFlow.value = null
-}
+  if (!targetFlow.value?.id) return;
+  send({ type: 'FLOW.DELETE', flowId: targetFlow.value.id });
+  targetFlow.value = null;
+};
 
-const handleCancelDelete = () => targetFlow.value = null
+const handleCancelDelete = () => (targetFlow.value = null);
 
 async function handleExportFlowDSL(flow: Partial<FlowEntity>) {
-  if (!flow.id) return
-  const dir = await window.electronAPI?.fileUtils.selectPath({ type: 'directory' })
-  if (!dir || typeof dir !== 'string') return
-  send({ type: 'DSL.RESET_EXPORT_STATUS' })
-  send({ type: 'DSL.EXPORT', directory: dir, flowId: flow.id })
+  if (!flow.id) return;
+  const dir = await window.electronAPI?.fileUtils.selectPath({ type: 'directory' });
+  if (!dir || typeof dir !== 'string') return;
+  send({ type: 'DSL.RESET_EXPORT_STATUS' });
+  send({ type: 'DSL.EXPORT', directory: dir, flowId: flow.id });
 }
 
 function handleOverlayClick() {
-  if (flowsMachine.value.data.selectedFlowId) send({ type: 'FLOW.SELECT', flowId: flowsMachine.value.data.selectedFlowId })
+  if (flowsMachine.value.data.selectedFlowId) send({ type: 'FLOW.SELECT', flowId: flowsMachine.value.data.selectedFlowId });
 }
 
 function handleGoBack() {
-  send({ type: 'GO.BACK' })
+  send({ type: 'GO.BACK' });
 }
 
 async function handleLayout(direction?: LayoutDirection) {
   // Calculate new positions using async ELK layout
   const newPositions = await calculateLayoutAsync(
     { nodes: flowsMachine.value.data.graph.nodes, edges: flowsMachine.value.data.graph.edges },
-    { direction }
-  )
+    { direction },
+  );
 
   // Save all positions to state
   for (const [nodeId, pos] of Object.entries(newPositions)) {
     send({
       type: 'NODE.UPDATE_POSITION',
       nodeId,
-      position: pos
-    })
+      position: pos,
+    });
   }
 
-  await nextTick()
-  fitView()
+  await nextTick();
+  fitView();
 }
 
 async function handleNodesInitialized() {
   // Layout is calculated BEFORE render in state handlers (loadFlowData, addCreatedFlow)
   // This handler only needs to center the view
-  await nextTick()
-  fitView()
+  await nextTick();
+  fitView();
 }
 
-function handleNodeUpdate(nodeId: string, updates: Record<string, any>) {
-  send({ type: 'NODE.UPDATE', nodeId: nodeId as any, updates })
+function handleNodeUpdate(nodeId: NodeEntity['id'], updates: Partial<NodeEntity>) {
+  send({ type: 'NODE.UPDATE', nodeId, updates });
 }
 
 function handleReindexBranches(nodeId: string, data: { type: 'inserted' | 'removed'; index: number }) {
@@ -534,49 +537,51 @@ function handleReindexBranches(nodeId: string, data: { type: 'inserted' | 'remov
     prefix: 'branch',
     index: data.index,
     direction: data.type === 'inserted' ? 1 : -1,
-  })
+  });
 }
 
 function handleNodeDragStop(event: NodeMouseEvent) {
-  const node = event.node
+  const node = event.node;
   if (node.id && node.position) {
     send({
       type: 'NODE.UPDATE_POSITION',
       nodeId: node.id,
-      position: { x: node.position.x, y: node.position.y }
-    })
+      position: { x: node.position.x, y: node.position.y },
+    });
   }
 }
 
 function handleNodesRemove(nodes: { id: string }[]) {
   for (const node of nodes) {
-    send({ type: 'NODE.DELETE', nodeId: node.id })
+    send({ type: 'NODE.DELETE', nodeId: node.id });
   }
 }
 
 function handleSelectionChange(changes: { id: string; selected: boolean }[]) {
-  const selectedChange = changes.find(change => change.selected)
-  const deselectedChange = changes.find(change => !change.selected)
+  const selectedChange = changes.find((change) => change.selected);
+  const deselectedChange = changes.find((change) => !change.selected);
 
   if (selectedChange) {
-    send({ type: 'NODE.SELECTION_CHANGE', nodeId: selectedChange.id, selected: true })
+    send({ type: 'NODE.SELECTION_CHANGE', nodeId: selectedChange.id, selected: true });
   } else if (deselectedChange) {
-    send({ type: 'NODE.SELECTION_CHANGE', nodeId: '', selected: false })
+    send({ type: 'NODE.SELECTION_CHANGE', nodeId: '', selected: false });
   }
 }
 
 function handleEdgesRemove(edges: { id: string }[]) {
   for (const edge of edges) {
-    send({ type: 'EDGE.DISCONNECT', edgeId: edge.id })
+    send({ type: 'EDGE.DISCONNECT', edgeId: edge.id });
   }
 }
 
 function handleEdgeUpdate(event: EdgeUpdateEvent) {
-  const { edge, connection } = event
+  const { edge, connection } = event;
 
-  const moved = edge.source !== connection.source || edge.target !== connection.target
+  const moved =
+    edge.source !== connection.source
+    || edge.target !== connection.target
     || (edge.sourceHandle ?? null) !== (connection.sourceHandle ?? null)
-    || (edge.targetHandle ?? null) !== (connection.targetHandle ?? null)
+    || (edge.targetHandle ?? null) !== (connection.targetHandle ?? null);
   if (moved) {
     send({
       type: 'EDGE.RECONNECT',
@@ -585,7 +590,7 @@ function handleEdgeUpdate(event: EdgeUpdateEvent) {
       target: connection.target,
       sourceHandle: connection.sourceHandle ?? undefined,
       targetHandle: connection.targetHandle ?? undefined,
-    })
+    });
   }
 }
 
@@ -594,6 +599,4 @@ function handleEdgeUpdateEnd() {
 }
 </script>
 
-<style>
-
-</style>
+<style></style>

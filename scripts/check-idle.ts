@@ -30,9 +30,11 @@ process.stdout.write(`${asPercent(idle)} idle — ${quiet ? 'quiet enough to tim
 process.stdout.write(`  a latency needs ${asPercent(IDLE_FLOOR)} (measure --latency, measure:loop); work (measure) needs none\n`);
 // **The caveat belongs in the output, not only in the doc above.** A verdict shaped like a promise is what
 // talks a reader past the floor: observed 2026-10-07, this printed 84% moments after a chain run.
-process.stdout.write('  A reading of this instant, and a long command is its own load: this says whether to '
-  + 'start,\n  not whether the run will be clean. The late refusal is what catches a run disturbed while it '
-  + 'ran.\n');
+process.stdout.write(
+  '  A reading of this instant, and a long command is its own load: this says whether to '
+    + 'start,\n  not whether the run will be clean. The late refusal is what catches a run disturbed while it '
+    + 'ran.\n',
+);
 // Not process.exit(): stdout may still have buffered output, which is the rule `orchestrator-exit.spec.ts`
 // holds for every script here that writes before it ends
 process.exitCode = quiet ? 0 : 1;

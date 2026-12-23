@@ -22,7 +22,6 @@ export const APP_ENVS = ['production', 'beta', 'preview', 'development', 'test']
 
 export type AppEnv = (typeof APP_ENVS)[number];
 
-
 /** Channels recorded in a packaged build manifest. */
 export type AppChannel = Extract<AppEnv, 'production' | 'beta' | 'preview'>;
 
@@ -110,8 +109,8 @@ export function resolveAppEnvironment(input: { env?: AppEnv; userDataDir?: strin
   const env = input.env ?? parseAppEnv(process.env.APACK_ENV);
   if (!env) {
     throw new Error(
-      `App environment unknown: pass { env } or set APACK_ENV (${APP_ENVS.join(' | ')}). ` +
-      'Processes spawned by the app receive it automatically.',
+      `App environment unknown: pass { env } or set APACK_ENV (${APP_ENVS.join(' | ')}). `
+        + 'Processes spawned by the app receive it automatically.',
     );
   }
   const appName = APP_NAMES[env];
@@ -147,8 +146,8 @@ export function _inferElectronAppEnv(input: {
   if (input.isPackaged) {
     if (input.channel !== 'production' && input.channel !== 'beta' && input.channel !== 'preview') {
       throw new Error(
-        `Packaged build has no valid release channel stamp (got "${input.channel}"). ` +
-        'Build with build/build.sh (production|beta) or npm run build:preview (preview).',
+        `Packaged build has no valid release channel stamp (got "${input.channel}"). `
+          + 'Build with build/build.sh (production|beta) or npm run build:preview (preview).',
       );
     }
     return input.channel;
@@ -197,13 +196,7 @@ export type AppProcessEnv = Record<(typeof APP_PROCESS_ENV_VARS)[number], string
  * have, and because it sets `NODE_OPTIONS` itself for a source run — a user's shell inheriting
  * `--conditions=@apackdev/source` is this repo's own development setup leaking into their machine.
  */
-export const BLOCKED_LOADER_VARS = [
-  'NODE_OPTIONS',
-  'LD_PRELOAD',
-  'LD_LIBRARY_PATH',
-  'DYLD_INSERT_LIBRARIES',
-  'DYLD_LIBRARY_PATH',
-] as const;
+export const BLOCKED_LOADER_VARS = ['NODE_OPTIONS', 'LD_PRELOAD', 'LD_LIBRARY_PATH', 'DYLD_INSERT_LIBRARIES', 'DYLD_LIBRARY_PATH'] as const;
 
 /**
  * `env` without the variables the app set on its own process, and without the loader variables above.

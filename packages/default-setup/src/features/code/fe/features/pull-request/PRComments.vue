@@ -7,9 +7,9 @@
         :aria-pressed="tab === 'discussion'"
         @click="$emit('set-tab', 'discussion')"
         class="flex items-center gap-1 px-2 py-1 text-xs rounded transition-colors"
-        :class="tab === 'discussion'
-          ? 'text-neutral-200 bg-neutral-700/50'
-          : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-800'"
+        :class="
+          tab === 'discussion' ? 'text-neutral-200 bg-neutral-700/50' : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-800'
+        "
       >
         <MessageSquare :size="12" />
         <span>Discussion</span>
@@ -20,9 +20,7 @@
         :aria-pressed="tab === 'reviews'"
         @click="$emit('set-tab', 'reviews')"
         class="flex items-center gap-1 px-2 py-1 text-xs rounded transition-colors"
-        :class="tab === 'reviews'
-          ? 'text-neutral-200 bg-neutral-700/50'
-          : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-800'"
+        :class="tab === 'reviews' ? 'text-neutral-200 bg-neutral-700/50' : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-800'"
       >
         <Code :size="12" />
         <span>Reviews</span>
@@ -32,16 +30,10 @@
 
     <!-- Discussion tab -->
     <div v-if="tab === 'discussion'" class="px-3 pb-3 space-y-3">
-      <div v-if="comments.length === 0 && !isOpen" class="text-xs text-neutral-500 italic py-2">
-        No comments yet.
-      </div>
+      <div v-if="comments.length === 0 && !isOpen" class="text-xs text-neutral-500 italic py-2"> No comments yet. </div>
 
       <!-- Comment cards -->
-      <div
-        v-for="comment in comments"
-        :key="comment.id"
-        class="group rounded bg-neutral-800/40 border border-neutral-800 overflow-hidden"
-      >
+      <div v-for="comment in comments" :key="comment.id" class="group rounded bg-neutral-800/40 border border-neutral-800 overflow-hidden">
         <div class="flex items-center gap-2 px-3 py-1.5 bg-neutral-800/60">
           <span class="text-xs font-medium text-neutral-300">{{ comment.author.login }}</span>
           <span class="text-xs text-neutral-600 flex-1">{{ formatDate(comment.createdAt) }}</span>
@@ -84,10 +76,9 @@
               <Loader2 v-if="isSubmitting" :size="10" class="animate-spin" />
               <span>Save</span>
             </button>
-            <button
-              @click="draft.edit = null"
-              class="px-2 py-0.5 text-xs rounded text-neutral-400 hover:bg-neutral-700 transition-colors"
-            >Cancel</button>
+            <button @click="draft.edit = null" class="px-2 py-0.5 text-xs rounded text-neutral-400 hover:bg-neutral-700 transition-colors"
+              >Cancel</button
+            >
           </div>
         </div>
         <!-- View mode -->
@@ -121,16 +112,10 @@
 
     <!-- Reviews tab -->
     <div v-else-if="tab === 'reviews'" class="px-3 pb-3 space-y-3">
-      <div v-if="reviewThreads.length === 0" class="text-xs text-neutral-500 italic py-2">
-        No review comments.
-      </div>
+      <div v-if="reviewThreads.length === 0" class="text-xs text-neutral-500 italic py-2"> No review comments. </div>
 
       <!-- Thread cards -->
-      <div
-        v-for="thread in reviewThreads"
-        :key="thread.id"
-        class="rounded bg-neutral-800/40 border border-neutral-800 overflow-hidden"
-      >
+      <div v-for="thread in reviewThreads" :key="thread.id" class="rounded bg-neutral-800/40 border border-neutral-800 overflow-hidden">
         <!-- Thread header -->
         <button
           type="button"
@@ -153,10 +138,9 @@
           </span>
           <span
             class="text-[11px] px-1.5 py-0.5 rounded-full shrink-0"
-            :class="thread.isResolved
-              ? 'bg-green-900/40 text-green-400'
-              : 'bg-yellow-900/40 text-yellow-400'"
-          >{{ thread.isResolved ? 'Resolved' : 'Unresolved' }}</span>
+            :class="thread.isResolved ? 'bg-green-900/40 text-green-400' : 'bg-yellow-900/40 text-yellow-400'"
+            >{{ thread.isResolved ? 'Resolved' : 'Unresolved' }}</span
+          >
         </button>
 
         <!-- Thread comments (collapsible) -->
@@ -220,7 +204,8 @@
                 <button
                   @click="draft.reviewEdit = null"
                   class="px-2 py-0.5 text-xs rounded text-neutral-400 hover:bg-neutral-700 transition-colors"
-                >Cancel</button>
+                  >Cancel</button
+                >
               </div>
             </div>
             <!-- View mode -->
@@ -228,7 +213,10 @@
           </div>
 
           <!-- Reply form (above action row) -->
-          <div v-if="draft.reply?.threadId === thread.id" class="relative border-t border-neutral-800 rounded bg-neutral-800/40 overflow-hidden">
+          <div
+            v-if="draft.reply?.threadId === thread.id"
+            class="relative border-t border-neutral-800 rounded bg-neutral-800/40 overflow-hidden"
+          >
             <div class="px-3 py-1.5 pb-8 min-h-[32px] max-h-[100px] overflow-y-auto">
               <TiptapEditor
                 mode="editor"
@@ -239,10 +227,9 @@
               />
             </div>
             <div class="absolute bottom-1.5 right-1.5 flex items-center gap-1">
-              <button
-                @click="draft.reply = null"
-                class="px-2 py-1 text-xs rounded text-neutral-400 hover:bg-neutral-700 transition-colors"
-              >Cancel</button>
+              <button @click="draft.reply = null" class="px-2 py-1 text-xs rounded text-neutral-400 hover:bg-neutral-700 transition-colors"
+                >Cancel</button
+              >
               <button
                 @click="submitReply(thread)"
                 :disabled="!draft.reply.body.trim() || isSubmitting"
@@ -272,9 +259,7 @@
               @click="handleResolveToggle(thread)"
               :disabled="resolvingThreadId === thread.id"
               class="flex items-center gap-1 px-2 py-0.5 text-xs rounded transition-colors disabled:opacity-50"
-              :class="thread.isResolved
-                ? 'text-yellow-400 hover:bg-yellow-900/30'
-                : 'text-green-400 hover:bg-green-900/30'"
+              :class="thread.isResolved ? 'text-yellow-400 hover:bg-yellow-900/30' : 'text-green-400 hover:bg-green-900/30'"
             >
               <Loader2 v-if="resolvingThreadId === thread.id" :size="10" class="animate-spin" />
               <CheckCircle v-else :size="10" />
@@ -288,132 +273,136 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import {
-  MessageSquare, Code, Pencil, Trash2, Send, Loader2,
-  ChevronRight, Reply, CheckCircle
-} from 'lucide-vue-next'
-import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor'
-import { useSurfaceDraft } from '@apackdev/sdk/fe'
-import { ref as featureRef } from '#generated/ref.ts'
-import type { GhPRComment, GhReviewThread, GhReviewComment } from '#generated/types.ts'
-import { getCommentDatabaseId } from './comment-id.ts'
-import type { WriteAnswer } from './state.ts'
+import { computed, ref, watch } from 'vue';
+import { MessageSquare, Code, Pencil, Trash2, Send, Loader2, ChevronRight, Reply, CheckCircle } from 'lucide-vue-next';
+import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
+import { useSurfaceDraft } from '@apackdev/sdk/fe';
+import { ref as featureRef } from '#generated/ref.ts';
+import type { GhPRComment, GhReviewThread, GhReviewComment } from '#generated/types.ts';
+import { getCommentDatabaseId } from './comment-id.ts';
+import type { WriteAnswer } from './state.ts';
 
 const props = defineProps<{
-  comments: readonly GhPRComment[]
-  reviewThreads: readonly GhReviewThread[]
-  tab: 'discussion' | 'reviews'
-  prNumber: number
+  comments: readonly GhPRComment[];
+  reviewThreads: readonly GhReviewThread[];
+  tab: 'discussion' | 'reviews';
+  prNumber: number;
   /** What tells this pull request from one of the same number in another repository */
-  prUrl: string
-  isOpen: boolean
-  isSubmitting: boolean
+  prUrl: string;
+  isOpen: boolean;
+  isSubmitting: boolean;
   /** How the last write a form waits on was answered: each form lets go of its text on its own success only */
-  answered?: WriteAnswer | null
-}>()
+  answered?: WriteAnswer | null;
+}>();
 
 const emit = defineEmits<{
-  'set-tab': [tab: 'discussion' | 'reviews']
-  'create-comment': [body: string]
-  'edit-comment': [commentId: number, body: string]
-  'delete-comment': [commentId: number]
-  'reply-thread': [prNumber: number, commentId: number, body: string]
-  'resolve-thread': [threadId: string]
-  'unresolve-thread': [threadId: string]
-  'edit-review-comment': [commentId: number, body: string]
-  'delete-review-comment': [commentId: number]
-}>()
+  'set-tab': [tab: 'discussion' | 'reviews'];
+  'create-comment': [body: string];
+  'edit-comment': [commentId: number, body: string];
+  'delete-comment': [commentId: number];
+  'reply-thread': [prNumber: number, commentId: number, body: string];
+  'resolve-thread': [threadId: string];
+  'unresolve-thread': [threadId: string];
+  'edit-review-comment': [commentId: number, body: string];
+  'delete-review-comment': [commentId: number];
+}>();
 
 /** What the user has typed on a pull request and GitHub has not taken */
 interface CommentDrafts {
-  newComment: string
-  edit: { id: string; body: string } | null
-  reviewEdit: { threadId: string; id: string; body: string } | null
-  reply: { threadId: string; body: string } | null
+  newComment: string;
+  edit: { id: string; body: string } | null;
+  reviewEdit: { threadId: string; id: string; body: string } | null;
+  reply: { threadId: string; body: string } | null;
   /** The last write each form sent that GitHub has not taken: what it is a write to, and the text it carried */
-  sent: Partial<Record<WriteAnswer['write'], { target: number; body: string }>>
+  sent: Partial<Record<WriteAnswer['write'], { target: number; body: string }>>;
 }
 
 // Kept per pull request, out of reach of the refresh and the reconnect that draw these forms again
-const draft = computed(() =>
-  useSurfaceDraft<CommentDrafts>(featureRef('code'), `pr.comments:${props.prUrl}`, {
-    newComment: '', edit: null, reviewEdit: null, reply: null, sent: {},
-  }).value)
+const draft = computed(
+  () =>
+    useSurfaceDraft<CommentDrafts>(featureRef('code'), `pr.comments:${props.prUrl}`, {
+      newComment: '',
+      edit: null,
+      reviewEdit: null,
+      reply: null,
+      sent: {},
+    }).value,
+);
 
 function submitNewComment() {
-  const body = draft.value.newComment
-  if (!body.trim()) return
-  emit('create-comment', body)
-  draft.value.sent['create-comment'] = { target: props.prNumber, body }
+  const body = draft.value.newComment;
+  if (!body.trim()) return;
+  emit('create-comment', body);
+  draft.value.sent['create-comment'] = { target: props.prNumber, body };
 }
 
 function startEditComment(comment: GhPRComment) {
   // The comment as written: what is shown has its images at signed addresses that expire
-  draft.value.edit = { id: comment.id, body: comment.rawBody ?? comment.body }
+  draft.value.edit = { id: comment.id, body: comment.rawBody ?? comment.body };
 }
 
 function confirmDeleteComment(comment: GhPRComment) {
-  const id = getCommentDatabaseId(comment)
+  const id = getCommentDatabaseId(comment);
   if (id && confirm('Delete this comment? This cannot be undone.')) {
-    emit('delete-comment', id)
+    emit('delete-comment', id);
   }
 }
 
 function saveEditComment(comment: GhPRComment) {
-  const id = getCommentDatabaseId(comment)
-  const body = draft.value.edit?.body
-  if (!id || body === undefined) return
-  emit('edit-comment', id, body)
-  draft.value.sent['edit-comment'] = { target: id, body }
+  const id = getCommentDatabaseId(comment);
+  const body = draft.value.edit?.body;
+  if (!id || body === undefined) return;
+  emit('edit-comment', id, body);
+  draft.value.sent['edit-comment'] = { target: id, body };
 }
 
 // Review thread state
-const resolvingThreadId = ref<string | null>(null)
-const expandedThreads = ref(new Set(
-  [draft.value.reply, draft.value.reviewEdit].flatMap(writing => writing ? [writing.threadId] : []),
-))
+const resolvingThreadId = ref<string | null>(null);
+const expandedThreads = ref(new Set([draft.value.reply, draft.value.reviewEdit].flatMap((writing) => (writing ? [writing.threadId] : []))));
 
-watch(() => props.reviewThreads, () => {
-  resolvingThreadId.value = null
-})
+watch(
+  () => props.reviewThreads,
+  () => {
+    resolvingThreadId.value = null;
+  },
+);
 
 function startEditReviewComment(thread: GhReviewThread, comment: GhReviewComment) {
-  draft.value.reviewEdit = { threadId: thread.id, id: comment.id, body: comment.body }
+  draft.value.reviewEdit = { threadId: thread.id, id: comment.id, body: comment.body };
 }
 
 function saveEditReviewComment(comment: GhReviewComment) {
-  const body = draft.value.reviewEdit?.body
-  if (body === undefined) return
-  emit('edit-review-comment', comment.databaseId, body)
-  draft.value.sent['edit-review-comment'] = { target: comment.databaseId, body }
+  const body = draft.value.reviewEdit?.body;
+  if (body === undefined) return;
+  emit('edit-review-comment', comment.databaseId, body);
+  draft.value.sent['edit-review-comment'] = { target: comment.databaseId, body };
 }
 
 function confirmDeleteReviewComment(comment: GhReviewComment) {
   if (confirm('Delete this comment? This cannot be undone.')) {
-    emit('delete-review-comment', comment.databaseId)
+    emit('delete-review-comment', comment.databaseId);
   }
 }
 
 function toggleThread(threadId: string) {
   if (expandedThreads.value.has(threadId)) {
-    expandedThreads.value.delete(threadId)
+    expandedThreads.value.delete(threadId);
   } else {
-    expandedThreads.value.add(threadId)
+    expandedThreads.value.add(threadId);
   }
 }
 
 function startReply(threadId: string) {
-  draft.value.reply = { threadId, body: '' }
+  draft.value.reply = { threadId, body: '' };
 }
 
 function submitReply(thread: GhReviewThread) {
-  const body = draft.value.reply?.body
-  if (!body?.trim() || !thread.comments.length) return
+  const body = draft.value.reply?.body;
+  if (!body?.trim() || !thread.comments.length) return;
   // Reply to the last comment in the thread
-  const lastComment = thread.comments[thread.comments.length - 1]
-  emit('reply-thread', props.prNumber, lastComment.databaseId, body)
-  draft.value.sent.reply = { target: lastComment.databaseId, body }
+  const lastComment = thread.comments[thread.comments.length - 1];
+  emit('reply-thread', props.prNumber, lastComment.databaseId, body);
+  draft.value.sent.reply = { target: lastComment.databaseId, body };
 }
 
 /**
@@ -421,86 +410,86 @@ function submitReply(thread: GhReviewThread) {
  * or in a form opened on another comment meanwhile
  */
 function letGoOfTaken(answer: WriteAnswer | null | undefined) {
-  const held = draft.value
-  const sent = answer && held.sent[answer.write]
-  if (!answer?.ok || sent?.target !== answer.target) return
-  delete held.sent[answer.write]
-  if (answer.write === 'create-comment' && held.newComment === sent.body) held.newComment = ''
-  if (answer.write === 'edit-comment' && held.edit?.body === sent.body) held.edit = null
-  if (answer.write === 'edit-review-comment' && held.reviewEdit?.body === sent.body) held.reviewEdit = null
-  if (answer.write === 'reply' && held.reply?.body === sent.body) held.reply = null
+  const held = draft.value;
+  const sent = answer && held.sent[answer.write];
+  if (!answer?.ok || sent?.target !== answer.target) return;
+  delete held.sent[answer.write];
+  if (answer.write === 'create-comment' && held.newComment === sent.body) held.newComment = '';
+  if (answer.write === 'edit-comment' && held.edit?.body === sent.body) held.edit = null;
+  if (answer.write === 'edit-review-comment' && held.reviewEdit?.body === sent.body) held.reviewEdit = null;
+  if (answer.write === 'reply' && held.reply?.body === sent.body) held.reply = null;
 }
-watch(() => props.answered, letGoOfTaken)
+watch(() => props.answered, letGoOfTaken);
 // One answered while the forms were not drawn. While a write is still out, the last answer is to one before it
-if (!props.isSubmitting) letGoOfTaken(props.answered)
+if (!props.isSubmitting) letGoOfTaken(props.answered);
 
 function handleResolveToggle(thread: GhReviewThread) {
-  resolvingThreadId.value = thread.id
+  resolvingThreadId.value = thread.id;
   if (thread.isResolved) {
-    emit('unresolve-thread', thread.id)
+    emit('unresolve-thread', thread.id);
   } else {
-    expandedThreads.value.delete(thread.id)
-    emit('resolve-thread', thread.id)
+    expandedThreads.value.delete(thread.id);
+    emit('resolve-thread', thread.id);
   }
 }
 
 type DiffLine = {
-  text: string
-  kind: 'context' | 'added' | 'removed' | 'meta'
-}
+  text: string;
+  kind: 'context' | 'added' | 'removed' | 'meta';
+};
 
 function getThreadLocationLabel(thread: GhReviewThread): string {
-  if (thread.subjectType === 'FILE') return 'Comment on file'
+  if (thread.subjectType === 'FILE') return 'Comment on file';
 
-  const startLine = thread.startLine ?? thread.originalStartLine ?? null
-  const endLine = thread.line ?? thread.originalLine ?? null
+  const startLine = thread.startLine ?? thread.originalStartLine ?? null;
+  const endLine = thread.line ?? thread.originalLine ?? null;
   if (startLine && endLine && startLine !== endLine) {
-    return `Comment on lines +${startLine} to +${endLine}`
+    return `Comment on lines +${startLine} to +${endLine}`;
   }
-  if (endLine) return `Comment on line +${endLine}`
-  return 'Comment on file'
+  if (endLine) return `Comment on line +${endLine}`;
+  return 'Comment on file';
 }
 
 function getThreadDiffLines(thread: GhReviewThread): DiffLine[] {
-  const diffHunk = thread.diffHunk || thread.comments.find(comment => comment.diffHunk)?.diffHunk
-  if (!diffHunk) return []
+  const diffHunk = thread.diffHunk || thread.comments.find((comment) => comment.diffHunk)?.diffHunk;
+  if (!diffHunk) return [];
 
-  return diffHunk.split('\n').map(text => ({
+  return diffHunk.split('\n').map((text) => ({
     text,
     kind: getDiffLineKind(text),
-  }))
+  }));
 }
 
 function getDiffLineKind(text: string): DiffLine['kind'] {
-  if (text.startsWith('@@')) return 'meta'
-  if (text.startsWith('+') && !text.startsWith('+++')) return 'added'
-  if (text.startsWith('-') && !text.startsWith('---')) return 'removed'
-  return 'context'
+  if (text.startsWith('@@')) return 'meta';
+  if (text.startsWith('+') && !text.startsWith('+++')) return 'added';
+  if (text.startsWith('-') && !text.startsWith('---')) return 'removed';
+  return 'context';
 }
 
 function getDiffLineClass(line: DiffLine): string {
-  if (line.kind === 'added') return 'text-green-300 bg-green-950/30'
-  if (line.kind === 'removed') return 'text-red-300 bg-red-950/30'
-  if (line.kind === 'meta') return 'text-blue-300'
-  return 'text-neutral-400'
+  if (line.kind === 'added') return 'text-green-300 bg-green-950/30';
+  if (line.kind === 'removed') return 'text-red-300 bg-red-950/30';
+  if (line.kind === 'meta') return 'text-blue-300';
+  return 'text-neutral-400';
 }
 
 function formatDate(dateStr: string): string {
-  const date = new Date(dateStr)
-  const now = new Date()
-  const diffMs = now.getTime() - date.getTime()
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
+  const date = new Date(dateStr);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
   if (diffDays === 0) {
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60))
+    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
     if (diffHours === 0) {
-      const diffMins = Math.floor(diffMs / (1000 * 60))
-      if (diffMins <= 0) return 'just now'
-      return `${diffMins}m ago`
+      const diffMins = Math.floor(diffMs / (1000 * 60));
+      if (diffMins <= 0) return 'just now';
+      return `${diffMins}m ago`;
     }
-    return `${diffHours}h ago`
+    return `${diffHours}h ago`;
   }
-  if (diffDays < 30) return `${diffDays}d ago`
-  return date.toLocaleDateString()
+  if (diffDays < 30) return `${diffDays}d ago`;
+  return date.toLocaleDateString();
 }
 </script>
 

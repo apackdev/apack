@@ -58,13 +58,20 @@ function brokerThatFails(body = failing()): { binary: string; counted: () => num
   return {
     binary,
     counted: () => {
-      try { return readFileSync(`${binary}.count`, 'utf8').length; } catch { return 0; }
+      try {
+        return readFileSync(`${binary}.count`, 'utf8').length;
+      } catch {
+        return 0;
+      }
     },
   };
 }
 
 const openOne = (held: ReturnType<typeof createTerminalService>) =>
-  held.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} }).then(() => undefined, (error: unknown) => error);
+  held.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} }).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
 
 describe('a broker that will not start', () => {
   it('is tried three times and then refused with what it said, without spawning again', async () => {

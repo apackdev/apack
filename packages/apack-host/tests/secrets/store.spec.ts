@@ -11,7 +11,12 @@ import { createSecretsService } from '../../src/services/secrets.ts';
 const registered = vi.hoisted(() => [] as string[]);
 vi.mock('../../src/secrets/redaction.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/secrets/redaction.ts')>();
-  return { ...actual, registerSecretValue: (value: string) => { registered.push(value); } };
+  return {
+    ...actual,
+    registerSecretValue: (value: string) => {
+      registered.push(value);
+    },
+  };
 });
 
 // Writes fail while `failWrites.value` is true (a full disk, a file another process holds)
@@ -49,7 +54,9 @@ function setup(options: { osVault?: KeyVault; useFileVault?: boolean; dir?: stri
 }
 
 const unavailableVault = (): KeyVault => {
-  const fail = () => { throw new KeyVaultUnavailableError('Secret Service', new Error('no dbus')); };
+  const fail = () => {
+    throw new KeyVaultUnavailableError('Secret Service', new Error('no dbus'));
+  };
   return { backend: 'Secret Service', protection: 'os-keystore', get: fail, set: fail, delete: fail };
 };
 
@@ -64,7 +71,10 @@ const flakyVault = () => {
   return Object.assign(vault, {
     state,
     get: (account: string) => guard(() => vault.keys.get(account)),
-    set: (account: string, value: string) => guard(() => { vault.keys.set(account, value); }),
+    set: (account: string, value: string) =>
+      guard(() => {
+        vault.keys.set(account, value);
+      }),
   });
 };
 
@@ -89,7 +99,10 @@ describe('secrets store', () => {
     const personal = store.add('openai', 'Personal', 'sk-personal-0987654321');
     store.select(personal.id);
     expect(store.keyFor('openai')).toBe('sk-personal-0987654321');
-    expect(store.list().map((secret) => [secret.label, secret.selected])).toEqual([['Work', false], ['Personal', true]]);
+    expect(store.list().map((secret) => [secret.label, secret.selected])).toEqual([
+      ['Work', false],
+      ['Personal', true],
+    ]);
   });
 
   it('lists, selects, renames and deletes without reaching for a data key', () => {
@@ -136,7 +149,9 @@ describe('secrets store', () => {
     file.secrets[0].value.data = data.toString('base64');
     fs.writeFileSync(filePath, JSON.stringify(file));
 
-    expect(() => store.keyFor('openai')).toThrow('The OpenAI key "Work" can\'t be read on this machine: enter it again in Settings → Secrets');
+    expect(() => store.keyFor('openai')).toThrow(
+      'The OpenAI key "Work" can\'t be read on this machine: enter it again in Settings → Secrets',
+    );
     expect(store.keyFor('anthropic')).toBe('sk-ant-work-1234567890');
 
     // A value copied onto another record doesn't decrypt there (bound to its id and provider)
@@ -205,7 +220,9 @@ describe('secrets store', () => {
     const get = vi.spyOn(vault, 'get');
     const { store, dir } = setup({ osVault: vault });
     let calls = 0;
-    store.onChange(() => { calls += 1; });
+    store.onChange(() => {
+      calls += 1;
+    });
     expect(store.status().protection).toBe('unavailable');
     expect(store.status().protection).toBe('unavailable');
     expect(get).toHaveBeenCalledTimes(1);
@@ -237,7 +254,9 @@ describe('secrets store', () => {
   it('tells listeners of every change to the stored keys, until they stop listening', () => {
     const { store } = setup();
     let calls = 0;
-    const stop = store.onChange(() => { calls += 1; });
+    const stop = store.onChange(() => {
+      calls += 1;
+    });
     const work = store.add('openai', 'Work', 'sk-work-1234567890');
     store.rename(work.id, 'Old work');
     store.replaceValue(work.id, 'sk-work-again-1234567890');
@@ -294,7 +313,9 @@ describe('secrets store', () => {
     expect(setup({ osVault: vault, dir }).store.keyFor('openai')).toBe('sk-work-1234567890');
 
     let calls = 0;
-    store.onChange(() => { calls += 1; });
+    store.onChange(() => {
+      calls += 1;
+    });
     store.clearAll();
     expect(JSON.parse(fs.readFileSync(filePath, 'utf-8'))).toEqual({ format: 1, protection: 'os-keystore', keyId, secrets: [] });
     expect(store.list()).toEqual([]);
@@ -324,7 +345,9 @@ describe('secrets store', () => {
     fs.writeFileSync(filePath, contents);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     let calls = 0;
-    store.onChange(() => { calls += 1; });
+    store.onChange(() => {
+      calls += 1;
+    });
     expect(() => store.clearAll()).not.toThrow();
     expect(fs.existsSync(filePath)).toBe(false);
     expect(store.list()).toEqual([]);

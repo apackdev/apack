@@ -10,6 +10,7 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
 import { clearClaudeState } from './_helpers/thread-context.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'Claude Code Reset Session',
@@ -20,11 +21,8 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
-  const { threadId } = params as { threadId: EntityId };
+export async function action(params: { threadId: EntityId }, services: Services) {
+  const { threadId } = params;
 
   if (!threadId) {
     return { success: false, error: 'threadId is required' };
@@ -38,7 +36,7 @@ export async function action(
       blocks: [],
     });
     return { success: true };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Failed to reset Claude Code session' };
+  } catch (err) {
+    return { success: false, error: messageOf(err, 'Failed to reset Claude Code session') };
   }
 }

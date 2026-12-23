@@ -12,24 +12,35 @@ type Subscriber = {
 };
 
 const linkSend = vi.fn<(message: Message) => Promise<void>>();
-const linkAsk = vi.fn<(to: string, name: string, args: unknown, options?: { signal?: AbortSignal }) => Promise<{ ok: true; value: unknown } | { ok: false; failure: { kind: string; message: string } }>>();
-const linkFollow = vi.fn<(
-  feature: string,
-  view: string,
-  args: unknown,
-  handlers: { onUpdate(u: ViewUpdate): void; onError(e: Error): void },
-  diagnostics?: unknown,
-) => { stop(): void }>(() => ({ stop: vi.fn() }));
+const linkAsk =
+  vi.fn<
+    (
+      to: string,
+      name: string,
+      args: unknown,
+      options?: { signal?: AbortSignal },
+    ) => Promise<{ ok: true; value: unknown } | { ok: false; failure: { kind: string; message: string } }>
+  >();
+const linkFollow = vi.fn<
+  (
+    feature: string,
+    view: string,
+    args: unknown,
+    handlers: { onUpdate(u: ViewUpdate): void; onError(e: Error): void },
+    diagnostics?: unknown,
+  ) => { stop(): void }
+>(() => ({ stop: vi.fn() }));
 const subscribeTransport = vi.fn((_handlers: Subscriber) => () => {});
 const controlCall = vi.fn<(method: string, input?: unknown) => Promise<unknown>>(async (method) => {
   if (method === 'settings.openHost') return { credential: 'host-access' };
   return undefined;
 });
-const controlSubscribe = vi.fn((
-  _method: string,
-  _input: unknown,
-  _handlers: { onData(frame: PackCatalogFrame): void; onEnd?(error?: unknown): void },
-) => ({ unsubscribe: vi.fn(), closed: false }));
+const controlSubscribe = vi.fn(
+  (_method: string, _input: unknown, _handlers: { onData(frame: PackCatalogFrame): void; onEnd?(error?: unknown): void }) => ({
+    unsubscribe: vi.fn(),
+    closed: false,
+  }),
+);
 
 vi.mock('@/transport', () => ({
   windowTransport: {
@@ -151,7 +162,10 @@ it('reports an API process that stopped, message and stack apart', async () => {
   (window as unknown as { electronAPI: unknown }).electronAPI = {
     apiStatus: {
       getStatus: () => Promise.resolve({ running: true, restartAttempts: 0 }),
-      onEvent: (callback: typeof report) => { report = callback; return () => {}; },
+      onEvent: (callback: typeof report) => {
+        report = callback;
+        return () => {};
+      },
     },
   };
   const onFailed = vi.fn();
@@ -213,7 +227,12 @@ it('feeds declaration data to the real window resource independently of settings
         sourcePacks: [],
         appPackSources: [],
         appPackSourceProblems: [],
-        native: [{ id: 'cold-pack', features: { view: { description: 'Exercise cold metadata.', surface: { label: 'Cold metadata', state: 'never-load.ts' } } } }],
+        native: [
+          {
+            id: 'cold-pack',
+            features: { view: { description: 'Exercise cold metadata.', surface: { label: 'Cold metadata', state: 'never-load.ts' } } },
+          },
+        ],
       },
     });
     expect(windowCatalog.status()).toBe('ready');
@@ -242,12 +261,28 @@ it('carries request context and restores each delivery context separately', () =
   const sent = { traceparent: '00-11111111111111111111111111111111-2222222222222222-01' };
   const received = { traceparent: '00-33333333333333333333333333333333-4444444444444444-01' };
   const withCarrier = vi.fn<(carrier: unknown) => void>();
-  startFeTestRuntime({ diagnostics: { capture: () => sent, withCarrier: (carrier, fn) => { withCarrier(carrier); return fn(); }, carryEvent() {}, withEvent: (_event, fn) => fn(), record() {} } });
+  startFeTestRuntime({
+    diagnostics: {
+      capture: () => sent,
+      withCarrier: (carrier, fn) => {
+        withCarrier(carrier);
+        return fn();
+      },
+      carryEvent() {},
+      withEvent: (_event, fn) => fn(),
+      record() {},
+    },
+  });
   const observer = vi.fn();
   const stop = feClient.watchView({ ref: 'pack/feature', view: 'page' }, observer);
   try {
     expect(linkFollow.mock.calls[0][4]).toEqual(sent);
-    linkFollow.mock.calls[0][3].onUpdate({ ok: true, value: ['one'], commit: 1, diagnostics: { carrier: received, subscription: 'one', delivery: 1 } });
+    linkFollow.mock.calls[0][3].onUpdate({
+      ok: true,
+      value: ['one'],
+      commit: 1,
+      diagnostics: { carrier: received, subscription: 'one', delivery: 1 },
+    });
     expect(withCarrier.mock.calls[0][0]).toEqual(received);
     linkFollow.mock.calls[0][3].onUpdate({ ok: true, value: ['background'], commit: 2 });
     expect(withCarrier.mock.calls[1][0], 'an uncorrelated update cannot inherit the subscription action').toBeUndefined();
@@ -260,7 +295,15 @@ it('drops old view callbacks when a reconnected transport session starts a new s
   linkSend.mockResolvedValue();
   const original = { traceparent: '00-11111111111111111111111111111111-2222222222222222-01' };
   const fresh = { traceparent: '00-33333333333333333333333333333333-4444444444444444-01' };
-  startFeTestRuntime({ diagnostics: { capture: () => fresh, withCarrier: (_carrier, fn) => fn(), carryEvent() {}, withEvent: (_event, fn) => fn(), record() {} } });
+  startFeTestRuntime({
+    diagnostics: {
+      capture: () => fresh,
+      withCarrier: (_carrier, fn) => fn(),
+      carryEvent() {},
+      withEvent: (_event, fn) => fn(),
+      record() {},
+    },
+  });
   const observer = vi.fn();
   const stopBus = feClient.subscribe({ onConnected() {}, onDisconnected() {}, onFailed() {}, onMessage() {} });
   const handlers = subscribeTransport.mock.calls[0][0];

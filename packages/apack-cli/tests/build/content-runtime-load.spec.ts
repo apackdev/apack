@@ -47,18 +47,21 @@ describe('apack pack build loads the content runtime it bundles', () => {
     try {
       expect(await bundlePackContentRuntime(dir, path.join(dir, 'dist'))).toEqual({ success: true });
     } finally {
-      if (before === undefined) delete process.env.NODE_OPTIONS; else process.env.NODE_OPTIONS = before;
+      if (before === undefined) delete process.env.NODE_OPTIONS;
+      else process.env.NODE_OPTIONS = before;
     }
   });
 
   it('fails one bundling a native addon', async () => {
     // The shape of node-gyp-build and bindings: the addon path is computed, so esbuild leaves the require
-    const dir = pack([
-      "import { createRequire } from 'node:module';",
-      "const addon = 'memo_index';",
-      'const native = createRequire(import.meta.url)(`./build/Release/${addon}.node`);',
-      'export const memoQueries = { search: native.search };',
-    ].join('\n'));
+    const dir = pack(
+      [
+        "import { createRequire } from 'node:module';",
+        "const addon = 'memo_index';",
+        'const native = createRequire(import.meta.url)(`./build/Release/${addon}.node`);',
+        'export const memoQueries = { search: native.search };',
+      ].join('\n'),
+    );
     const result = await bundlePackContentRuntime(dir, path.join(dir, 'dist'));
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/Cannot find module '.*memo_index\.node'/);
@@ -70,21 +73,33 @@ describe('apack pack build loads the content runtime it bundles', () => {
     const preload = path.join(dir, 'compiler-init.cjs');
     fs.writeFileSync(preload, `globalThis.apackHost = {}; require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'require');`);
     const imported = path.join(dir, 'compiler-init.mjs');
-    fs.writeFileSync(imported, `import fs from 'node:fs'; globalThis.apackHost = {}; fs.writeFileSync(${JSON.stringify(marker)}, 'import');`);
+    fs.writeFileSync(
+      imported,
+      `import fs from 'node:fs'; globalThis.apackHost = {}; fs.writeFileSync(${JSON.stringify(marker)}, 'import');`,
+    );
     const before = process.env.NODE_OPTIONS;
-    process.env.NODE_OPTIONS = formatNodeOptions([...parseNodeOptions(before), '--require', preload, '--import', pathToFileURL(imported).href]);
+    process.env.NODE_OPTIONS = formatNodeOptions([
+      ...parseNodeOptions(before),
+      '--require',
+      preload,
+      '--import',
+      pathToFileURL(imported).href,
+    ]);
     try {
       const result = await bundlePackContentRuntime(dir, path.join(dir, 'dist'));
       expect(result.success).toBe(false);
       expect(result.error).toContain('requires compiler initialization');
       expect(fs.existsSync(marker)).toBe(false);
     } finally {
-      if (before === undefined) delete process.env.NODE_OPTIONS; else process.env.NODE_OPTIONS = before;
+      if (before === undefined) delete process.env.NODE_OPTIONS;
+      else process.env.NODE_OPTIONS = before;
     }
   });
 
   it('fails one that throws while loading', async () => {
-    const dir = pack("if (!('apackHost' in globalThis)) throw new Error('memo repository needs the app');\nexport const memoQueries = {};\n");
+    const dir = pack(
+      "if (!('apackHost' in globalThis)) throw new Error('memo repository needs the app');\nexport const memoQueries = {};\n",
+    );
     const result = await bundlePackContentRuntime(dir, path.join(dir, 'dist'));
     expect(result.error).toContain('memo repository needs the app');
   });

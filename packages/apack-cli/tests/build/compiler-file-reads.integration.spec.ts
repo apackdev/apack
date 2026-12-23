@@ -13,12 +13,15 @@ import { withCompilerFileReads } from '@apackdev/host/build/compiler-inputs';
 import { createCompilerModuleLoader } from '../../src/build/compiler-modules.ts';
 
 const roots: string[] = [];
-afterEach(() => { vi.unstubAllEnvs(); for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }); });
+afterEach(() => {
+  vi.unstubAllEnvs();
+  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+});
 
 it('loads an explicitly imported outside native addon from owned bytes', async () => {
   const require = createRequire(import.meta.url);
   require('rollup/parseAst');
-  const addon = Object.keys(require.cache).find(file => file.endsWith('.node') && path.basename(file).startsWith('rollup.'));
+  const addon = Object.keys(require.cache).find((file) => file.endsWith('.node') && path.basename(file).startsWith('rollup.'));
   if (!addon) throw new Error('Rollup did not load its platform addon');
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-native-module-')));
   roots.push(root);
@@ -33,7 +36,9 @@ it('loads an explicitly imported outside native addon from owned bytes', async (
   const compilation = captureCompilationInputs(pack);
   const modules = createCompilerModuleLoader(compilation);
   try {
-    const loaded = await withCompilerFileReads({ compilation, outputDirectory: path.join(pack, 'dist') }, () => modules.importModule(entry));
+    const loaded = await withCompilerFileReads({ compilation, outputDirectory: path.join(pack, 'dist') }, () =>
+      modules.importModule(entry),
+    );
     expect(loaded.default).toBe('function');
     const owned = compilation.readTree().path(native);
     expect(fs.readFileSync(owned)).toEqual(fs.readFileSync(native));
@@ -42,7 +47,13 @@ it('loads an explicitly imported outside native addon from owned bytes', async (
     expect(report.sharedObjects).not.toContain(native);
     fs.writeFileSync(native, 'changed native input');
     expect(() => compilation.assertCurrent()).toThrow(/changed/);
-  } finally { try { await modules.dispose(); } finally { compilation.dispose(); } }
+  } finally {
+    try {
+      await modules.dispose();
+    } finally {
+      compilation.dispose();
+    }
+  }
 });
 
 it('compiles content records and copied media from the same captured input view', async () => {
@@ -58,20 +69,38 @@ it('compiles content records and copied media from the same captured input view'
   const outputDirectory = path.join(root, 'dist');
   try {
     fs.writeFileSync(media, 'LIVE');
-    await withCompilerFileReads({ compilation, outputDirectory }, () => compilePack({
-      packDir: root, outputDir: outputDirectory,
-      packConfig: { name: 'media-proof', sources: { memos: { kind: 'format', path: 'content', formatRef: 'memos',
-        format: { format: 'markdown-tree', entity: 'Memo', identity: ['title'], media: 'media',
-          fields: { title: { from: 'frontmatter.title', default: 'filename' }, body: { from: 'body' } } },
-      } } },
-    }));
+    await withCompilerFileReads({ compilation, outputDirectory }, () =>
+      compilePack({
+        packDir: root,
+        outputDir: outputDirectory,
+        packConfig: {
+          name: 'media-proof',
+          sources: {
+            memos: {
+              kind: 'format',
+              path: 'content',
+              formatRef: 'memos',
+              format: {
+                format: 'markdown-tree',
+                entity: 'Memo',
+                identity: ['title'],
+                media: 'media',
+                fields: { title: { from: 'frontmatter.title', default: 'filename' }, body: { from: 'body' } },
+              },
+            },
+          },
+        },
+      }),
+    );
     const records = JSON.parse(fs.readFileSync(path.join(outputDirectory, 'memos.content.json'), 'utf8')).records;
     expect(records[0].body).toContain('CAPTURED body');
     const copied = path.join(outputDirectory, 'media/memos/pic.png');
     expect(fs.readFileSync(copied, 'utf8')).toBe('CAPTURED');
     if (process.platform !== 'win32') expect(fs.statSync(copied).mode & 0o777).toBe(0o666);
     expect(() => compilation.assertCurrent()).toThrow('Compiler or installed package inputs changed');
-  } finally { compilation.dispose(); }
+  } finally {
+    compilation.dispose();
+  }
 });
 
 it('captures explicitly imported dependency code and relative modules outside authored discovery', async () => {
@@ -87,11 +116,22 @@ it('captures explicitly imported dependency code and relative modules outside au
   const compilation = captureCompilationInputs(root);
   const modules = createCompilerModuleLoader(compilation);
   try {
-    const loaded = await withCompilerFileReads({ compilation, outputDirectory: path.join(root, '.apack/build') }, () => modules.importModule(entry));
-    expect(loaded.default).toEqual({ value: 'DEPENDENCY', origin: expect.stringContaining(pathToFileURL(path.join(directory, 'child.mjs')).href) });
+    const loaded = await withCompilerFileReads({ compilation, outputDirectory: path.join(root, '.apack/build') }, () =>
+      modules.importModule(entry),
+    );
+    expect(loaded.default).toEqual({
+      value: 'DEPENDENCY',
+      origin: expect.stringContaining(pathToFileURL(path.join(directory, 'child.mjs')).href),
+    });
     await modules.dispose();
     expect(() => compilation.assertCurrent()).not.toThrow();
-  } finally { try { await modules.dispose(); } finally { compilation.dispose(); } }
+  } finally {
+    try {
+      await modules.dispose();
+    } finally {
+      compilation.dispose();
+    }
+  }
 });
 
 it('executes content reads through files, streams and descriptors while writable handles stay native', async () => {
@@ -101,7 +141,9 @@ it('executes content reads through files, streams and descriptors while writable
   fs.mkdirSync(path.dirname(source));
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ type: 'module', main: source }));
   fs.writeFileSync(source, 'CAPTURED');
-  fs.writeFileSync(path.join(root, 'src/compiler.mjs'), `import fs from 'node:fs';
+  fs.writeFileSync(
+    path.join(root, 'src/compiler.mjs'),
+    `import fs from 'node:fs';
     import {readFile, open} from 'node:fs/promises';
     export default async ({path}) => {
       const sync = fs.readFileSync(new URL('file://' + path), 'utf8');
@@ -122,34 +164,53 @@ it('executes content reads through files, streams and descriptors while writable
       let handled;
       try { handled = await handle.readFile('utf8'); } finally { await handle.close(); }
       return [{entity: 'Row', name: [sync, callback, promise, chunks.join(''), descriptor, callbackDescriptor, handled].join(':')}];
-    };`);
-  const manifest = ManifestSchema.parse({ id: 'content-reads', name: 'Content reads', version: '1.0.0',
-    content: { formats: { rows: { compiler: 'src/compiler.mjs', entity: 'Row', identity: ['name'] } },
-      sources: { rows: { path: 'src/payload.txt', format: 'rows' } } } });
+    };`,
+  );
+  const manifest = ManifestSchema.parse({
+    id: 'content-reads',
+    name: 'Content reads',
+    version: '1.0.0',
+    content: {
+      formats: { rows: { compiler: 'src/compiler.mjs', entity: 'Row', identity: ['name'] } },
+      sources: { rows: { path: 'src/payload.txt', format: 'rows' } },
+    },
+  });
   const compilation = captureCompilationInputs(root);
   const outputDirectory = path.join(root, 'dist');
   try {
     fs.writeFileSync(source, 'LIVE');
     await withCompilerFileReads({ compilation, outputDirectory }, async () => {
-      await compilePack({ packDir: root, outputDir: outputDirectory,
+      await compilePack({
+        packDir: root,
+        outputDir: outputDirectory,
         packConfig: await buildPackConfigFromManifest(manifest, root),
-        importModule: file => import(pathToFileURL(file).href) });
+        importModule: (file) => import(pathToFileURL(file).href),
+      });
       const writable = fs.openSync(source, fs.constants.O_RDWR);
-      try { expect(fs.readFileSync(writable, 'utf8')).toBe('LIVE'); }
-      finally { fs.closeSync(writable); }
+      try {
+        expect(fs.readFileSync(writable, 'utf8')).toBe('LIVE');
+      } finally {
+        fs.closeSync(writable);
+      }
       expect(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).main).toBe(source);
       const output = JSON.parse(fs.readFileSync(path.join(outputDirectory, 'rows.content.json'), 'utf8'));
       expect(output.records[0].name).toBe(Array(7).fill('CAPTURED').join(':'));
       fs.writeFileSync(path.join(outputDirectory, 'live.txt'), 'FIRST');
       expect(fs.readFileSync(path.join(outputDirectory, 'live.txt'), 'utf8')).toBe('FIRST');
       const handle = await fs.promises.open(path.join(outputDirectory, 'live.txt'), 'w');
-      try { await handle.writeFile('SECOND'); } finally { await handle.close(); }
+      try {
+        await handle.writeFile('SECOND');
+      } finally {
+        await handle.close();
+      }
       expect(fs.readFileSync(path.join(outputDirectory, 'live.txt'), 'utf8')).toBe('SECOND');
     });
     expect(fs.readFileSync(source, 'utf8')).toBe('LIVE');
     fs.writeFileSync(source, 'CAPTURED');
     compilation.assertCurrent();
-  } finally { compilation.dispose(); }
+  } finally {
+    compilation.dispose();
+  }
 });
 
 it('keeps concurrent build views isolated and reports missing input paths without private locations', async () => {
@@ -164,21 +225,29 @@ it('keeps concurrent build views isolated and reports missing input paths withou
   fs.writeFileSync(source, 'LIVE');
   const outputDirectory = path.join(root, 'dist');
   try {
-    const values = await Promise.all([first, second].map(compilation =>
-      withCompilerFileReads({ compilation, outputDirectory }, async () => {
-        await new Promise(resolve => setImmediate(resolve));
-        const data = await fs.promises.readFile(source, 'utf8');
-        const missing = path.join(root, 'missing.txt');
-        try { await fs.promises.readFile(missing); throw new Error('Missing file was read'); }
-        catch (error) {
-          expect(error).toMatchObject({ code: 'ENOENT', path: missing });
-          expect(String(error)).not.toContain('apack-inputs-');
-        }
-        return data;
-      })));
+    const values = await Promise.all(
+      [first, second].map((compilation) =>
+        withCompilerFileReads({ compilation, outputDirectory }, async () => {
+          await new Promise((resolve) => setImmediate(resolve));
+          const data = await fs.promises.readFile(source, 'utf8');
+          const missing = path.join(root, 'missing.txt');
+          try {
+            await fs.promises.readFile(missing);
+            throw new Error('Missing file was read');
+          } catch (error) {
+            expect(error).toMatchObject({ code: 'ENOENT', path: missing });
+            expect(String(error)).not.toContain('apack-inputs-');
+          }
+          return data;
+        }),
+      ),
+    );
     expect(values).toEqual(['FIRST', 'SECOND']);
     expect(fs.readFileSync(source, 'utf8')).toBe('LIVE');
-  } finally { first.dispose(); second.dispose(); }
+  } finally {
+    first.dispose();
+    second.dispose();
+  }
 });
 
 it('owns native directory results across sync, callback and promise reads without exposing mutable Dirents', async () => {
@@ -199,29 +268,32 @@ it('owns native directory results across sync, callback and promise reads withou
     await withCompilerFileReads({ compilation, outputDirectory: path.join(root, '.apack/staging') }, async () => {
       expect(fs.readFileSync(incumbent, 'utf8')).toBe('PREVIOUS');
       const first = fs.readdirSync(directory, options);
-      const names = baseline.map(entry => entry.name);
-      expect(first.map(entry => entry.name)).toEqual(names);
+      const names = baseline.map((entry) => entry.name);
+      expect(first.map((entry) => entry.name)).toEqual(names);
       first[0]!.name = 'MUTATED';
       first.pop();
       const late = path.join(directory, 'late.txt');
       fs.writeFileSync(late, 'LATE');
       const promise = await fs.promises.readdir(directory, options);
       const callback = await new Promise<fs.Dirent[]>((resolve, reject) =>
-        fs.readdir(directory, options, (error, entries) => error ? reject(error) : resolve(entries)));
+        fs.readdir(directory, options, (error, entries) => (error ? reject(error) : resolve(entries))),
+      );
       for (const entries of [promise, callback]) {
-        expect(entries.map(entry => entry.name)).toEqual(names);
-        expect(entries.find(entry => entry.name === 'linked.txt')?.isSymbolicLink()).toBe(true);
-        expect(entries.every(entry => entry.parentPath === directory)).toBe(true);
+        expect(entries.map((entry) => entry.name)).toEqual(names);
+        expect(entries.find((entry) => entry.name === 'linked.txt')?.isSymbolicLink()).toBe(true);
+        expect(entries.every((entry) => entry.parentPath === directory)).toBe(true);
       }
       expect(() => compilation.assertCurrent()).toThrow('Compiler or installed package inputs changed');
       fs.unlinkSync(late);
       const buffers = fs.readdirSync(directory, { encoding: 'buffer' });
-      expect(buffers.map(entry => entry.toString())).toEqual(names);
+      expect(buffers.map((entry) => entry.toString())).toEqual(names);
       buffers[0]!.fill(0);
-      expect(fs.readdirSync(directory, { encoding: 'buffer' }).map(entry => entry.toString())).toEqual(names);
+      expect(fs.readdirSync(directory, { encoding: 'buffer' }).map((entry) => entry.toString())).toEqual(names);
     });
     compilation.assertCurrent();
-  } finally { compilation.dispose(); }
+  } finally {
+    compilation.dispose();
+  }
 });
 
 it('shares captured metadata across native sync, callback and promise APIs', async () => {
@@ -246,32 +318,40 @@ it('shares captured metadata across native sync, callback and promise APIs', asy
       fs.writeFileSync(file, 'DIFFERENT');
       fs.writeFileSync(missing, 'NEW');
       expect((await fs.promises.stat(file)).size).toBe(3);
-      const stat = await new Promise<fs.Stats>((resolve, reject) => fs.stat(file, (error, value) => error ? reject(error) : resolve(value)));
+      const stat = await new Promise<fs.Stats>((resolve, reject) =>
+        fs.stat(file, (error, value) => (error ? reject(error) : resolve(value))),
+      );
       expect(stat.size).toBe(3);
-      expect(await new Promise(resolve => fs.exists(missing, resolve))).toBe(false);
+      expect(await new Promise((resolve) => fs.exists(missing, resolve))).toBe(false);
       expect(await promisify(fs.exists)(missing)).toBe(false);
       expect(() => compilation.assertCurrent()).toThrow('Compiler or installed package inputs changed');
       fs.writeFileSync(file, 'ONE');
       fs.unlinkSync(missing);
     });
     compilation.assertCurrent();
-  } finally { compilation.dispose(); }
+  } finally {
+    compilation.dispose();
+  }
 });
 
 it('keeps descriptor metadata with captured bytes through pathname replacement and closure', async () => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-descriptor-scope-')));
   roots.push(root);
   fs.writeFileSync(path.join(root, 'package.json'), '{}');
-  const file = path.join(root, 'value.txt'), held = path.join(root, 'held.txt');
+  const file = path.join(root, 'value.txt'),
+    held = path.join(root, 'held.txt');
   fs.writeFileSync(file, 'ORIGINAL');
   const source = fs.statSync(file, { bigint: true });
   const compilation = captureCompilationInputs(root);
   try {
     fs.writeFileSync(file, 'LIVE');
     await withCompilerFileReads({ compilation, outputDirectory: path.join(root, 'dist') }, async () => {
-      const defaultFd = await new Promise<number>((resolve, reject) => fs.open(file, (error, fd) => error ? reject(error) : resolve(fd)));
-      try { expect(fs.readFileSync(defaultFd, 'utf8')).toBe('ORIGINAL'); }
-      finally { await new Promise<void>((resolve, reject) => fs.close(defaultFd, error => error ? reject(error) : resolve())); }
+      const defaultFd = await new Promise<number>((resolve, reject) => fs.open(file, (error, fd) => (error ? reject(error) : resolve(fd))));
+      try {
+        expect(fs.readFileSync(defaultFd, 'utf8')).toBe('ORIGINAL');
+      } finally {
+        await new Promise<void>((resolve, reject) => fs.close(defaultFd, (error) => (error ? reject(error) : resolve())));
+      }
       const fd = fs.openSync(file, 'r');
       const handle = await fs.promises.open(file, 'r');
       fs.renameSync(file, held);
@@ -283,7 +363,8 @@ it('keeps descriptor metadata with captured bytes through pathname replacement a
         expect(stat.mode).toBe(Number(source.mode));
         expect(stat.size).toBe(8);
         const callback = await new Promise<fs.BigIntStats>((resolve, reject) =>
-          fs.fstat(fd, { bigint: true }, (error, value) => error ? reject(error) : resolve(value)));
+          fs.fstat(fd, { bigint: true }, (error, value) => (error ? reject(error) : resolve(value))),
+        );
         expect(callback.ino).toBe(source.ino);
         expect(callback.size).toBe(8n);
         expect((await handle.stat({ bigint: true })).ino).toBe(source.ino);
@@ -303,11 +384,15 @@ it('keeps descriptor metadata with captured bytes through pathname replacement a
         fs.writeSync(writable, 'OUTPUT');
         expect(fs.fstatSync(writable).ino).toBe(fs.statSync(output).ino);
         expect(fs.fstatSync(writable).size).toBe(6);
-      } finally { fs.closeSync(writable); }
+      } finally {
+        fs.closeSync(writable);
+      }
     });
     fs.writeFileSync(file, 'ORIGINAL');
     compilation.assertCurrent();
-  } finally { compilation.dispose(); }
+  } finally {
+    compilation.dispose();
+  }
 });
 
 it('serves captured opendir membership through all native handle entry points', async () => {
@@ -322,8 +407,11 @@ it('serves captured opendir membership through all native handle entry points', 
   const options = { recursive: true, bufferSize: 1 };
   const baseline = fs.opendirSync(source, options);
   const expected: string[] = [];
-  try { for (let entry; (entry = baseline.readSync()) !== null;) expected.push(path.join(entry.parentPath, entry.name)); }
-  finally { baseline.closeSync(); }
+  try {
+    for (let entry; (entry = baseline.readSync()) !== null;) expected.push(path.join(entry.parentPath, entry.name));
+  } finally {
+    baseline.closeSync();
+  }
   const compilation = captureCompilationInputs(root);
   try {
     await withCompilerFileReads({ compilation, outputDirectory: path.join(root, 'dist') }, async () => {
@@ -334,24 +422,33 @@ it('serves captured opendir membership through all native handle entry points', 
       const first = fs.opendirSync(source, options);
       const late = path.join(source, 'late.txt');
       const values: string[] = [];
-      try { for (let entry; (entry = first.readSync()) !== null;) values.push(path.join(entry.parentPath, entry.name)); }
-      finally { first.closeSync(); }
+      try {
+        for (let entry; (entry = first.readSync()) !== null;) values.push(path.join(entry.parentPath, entry.name));
+      } finally {
+        first.closeSync();
+      }
       expect(values).toEqual(expected);
       fs.writeFileSync(late, 'LATE');
       const promised = await fs.promises.opendir(source, options);
       const actual: string[] = [];
       for await (const entry of promised) actual.push(path.join(entry.parentPath, entry.name));
       expect(actual).toEqual(expected);
-      const callback = await new Promise<fs.Dir>((resolve, reject) => fs.opendir(source, options, (error, directory) => error ? reject(error) : resolve(directory)));
+      const callback = await new Promise<fs.Dir>((resolve, reject) =>
+        fs.opendir(source, options, (error, directory) => (error ? reject(error) : resolve(directory))),
+      );
       try {
         const one = await callback.read();
         expect(path.join(one!.parentPath, one!.name)).toBe(expected[0]);
-      } finally { await callback.close(); }
+      } finally {
+        await callback.close();
+      }
       expect(() => compilation.assertCurrent()).toThrow('Compiler or installed package inputs changed');
       fs.unlinkSync(late);
     });
     compilation.assertCurrent();
-  } finally { compilation.dispose(); }
+  } finally {
+    compilation.dispose();
+  }
 });
 
 it('executes owned TypeScript compiler modules and transitive imports through temporary source edits', async () => {
@@ -360,9 +457,16 @@ it('executes owned TypeScript compiler modules and transitive imports through te
   roots.push(root);
   fs.mkdirSync(path.join(root, 'src'));
   fs.writeFileSync(path.join(root, 'package.json'), '{"type":"module"}');
-  fs.writeFileSync(path.join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: {
-    paths: { '#value': [path.join(root, 'src/value.ts')] }, jsx: 'react', jsxFactory: 'h',
-  } }));
+  fs.writeFileSync(
+    path.join(root, 'tsconfig.json'),
+    JSON.stringify({
+      compilerOptions: {
+        paths: { '#value': [path.join(root, 'src/value.ts')] },
+        jsx: 'react',
+        jsxFactory: 'h',
+      },
+    }),
+  );
   const compiler = path.join(root, 'src/compiler.tsx');
   const value = path.join(root, 'src/value.ts');
   const original = `import { value } from '#value';
@@ -389,9 +493,15 @@ it('executes owned TypeScript compiler modules and transitive imports through te
   fs.mkdirSync(path.dirname(flow));
   fs.writeFileSync(steps, 'export const steps = [];');
   fs.writeFileSync(flow, 'export default {};');
-  const manifest = ManifestSchema.parse({ id: 'owned-module', name: 'Owned module', version: '1.0.0',
-    content: { formats: { rows: { compiler: 'src/compiler.tsx', entity: 'Row', identity: ['name'] } },
-      sources: { rows: { path: 'src/data.txt', format: 'rows' }, flows: { path: 'src/flows' } } } });
+  const manifest = ManifestSchema.parse({
+    id: 'owned-module',
+    name: 'Owned module',
+    version: '1.0.0',
+    content: {
+      formats: { rows: { compiler: 'src/compiler.tsx', entity: 'Row', identity: ['name'] } },
+      sources: { rows: { path: 'src/data.txt', format: 'rows' }, flows: { path: 'src/flows' } },
+    },
+  });
   const compilation = captureCompilationInputs(root);
   const modules = createCompilerModuleLoader(compilation);
   const outputDirectory = path.join(root, 'dist');
@@ -405,9 +515,12 @@ it('executes owned TypeScript compiler modules and transitive imports through te
     fs.writeFileSync(steps, "throw new Error('Executed live steps');");
     fs.writeFileSync(flow, "throw new Error('Executed live flow');");
     await withCompilerFileReads({ compilation, outputDirectory }, async () => {
-      await compilePack({ packDir: root, outputDir: outputDirectory,
+      await compilePack({
+        packDir: root,
+        outputDir: outputDirectory,
         packConfig: await buildPackConfigFromManifest(manifest, root, { dependencyStepModules: [steps] }),
-        importModule: modules.importModule });
+        importModule: modules.importModule,
+      });
     });
     const output = JSON.parse(fs.readFileSync(path.join(outputDirectory, 'rows.content.json'), 'utf8'));
     expect(output.records[0].name).toBe('CAPTURED:EXTRA:DYNAMIC:COMMON:COMMON:JSX');
@@ -423,7 +536,10 @@ it('executes owned TypeScript compiler modules and transitive imports through te
     fs.writeFileSync(path.join(root, 'src/dynamic.tsx'), "const h = () => 'DYNAMIC'; export default <mark />;");
     fs.writeFileSync(path.join(root, 'src/common.cjs'), "module.exports = 'COMMON';");
     compilation.assertCurrent();
-  } finally { await modules.dispose(); compilation.dispose(); }
+  } finally {
+    await modules.dispose();
+    compilation.dispose();
+  }
 });
 
 it('keeps original-parent require calls isolated across concurrent module scopes', async () => {
@@ -431,9 +547,13 @@ it('keeps original-parent require calls isolated across concurrent module scopes
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-module-generations-')));
   roots.push(root);
   fs.writeFileSync(path.join(root, 'package.json'), '{"type":"module"}');
-  const entry = path.join(root, 'compiler.mjs'), value = path.join(root, 'value.cjs');
-  fs.writeFileSync(entry, `import {createRequire} from 'node:module';
-    export const read = () => createRequire(${JSON.stringify(path.join(root, 'package.json'))})('./value.cjs');`);
+  const entry = path.join(root, 'compiler.mjs'),
+    value = path.join(root, 'value.cjs');
+  fs.writeFileSync(
+    entry,
+    `import {createRequire} from 'node:module';
+    export const read = () => createRequire(${JSON.stringify(path.join(root, 'package.json'))})('./value.cjs');`,
+  );
   fs.writeFileSync(value, "module.exports = 'FIRST';");
   const first = captureCompilationInputs(root);
   fs.writeFileSync(value, "module.exports = 'SECOND';");
@@ -442,17 +562,21 @@ it('keeps original-parent require calls isolated across concurrent module scopes
   const compilations = [first, second];
   const loaders = compilations.map(createCompilerModuleLoader);
   try {
-    const results = await Promise.all(compilations.map((compilation, index) =>
-      withCompilerFileReads({ compilation, outputDirectory: path.join(root, 'dist') }, async () => {
-        const loaded = await loaders[index]!.importModule(entry);
-        await new Promise(resolve => setImmediate(resolve));
-        return (loaded.read as () => string)();
-      })));
+    const results = await Promise.all(
+      compilations.map((compilation, index) =>
+        withCompilerFileReads({ compilation, outputDirectory: path.join(root, 'dist') }, async () => {
+          const loaded = await loaders[index]!.importModule(entry);
+          await new Promise((resolve) => setImmediate(resolve));
+          return (loaded.read as () => string)();
+        }),
+      ),
+    );
     expect(results).toEqual(['FIRST', 'SECOND']);
     const closingLoader = createCompilerModuleLoader(first);
     loaders.push(closingLoader);
-    const pending = withCompilerFileReads({ compilation: first, outputDirectory: path.join(root, 'dist') },
-      () => closingLoader.importModule(entry));
+    const pending = withCompilerFileReads({ compilation: first, outputDirectory: path.join(root, 'dist') }, () =>
+      closingLoader.importModule(entry),
+    );
     const closing = closingLoader.dispose();
     await expect(pending).rejects.toThrow('Compiler module load outlived its build');
     await closing;
@@ -462,24 +586,28 @@ it('keeps original-parent require calls isolated across concurrent module scopes
     const { createRequire } = await import('node:module');
     expect(createRequire(path.join(root, 'package.json'))('./value.cjs')).toBe('LIVE');
   } finally {
-    await Promise.all(loaders.map(loader => loader.dispose()));
-    compilations.forEach(compilation => compilation.dispose());
+    await Promise.all(loaders.map((loader) => loader.dispose()));
+    compilations.forEach((compilation) => compilation.dispose());
   }
 });
 
 it('uses captured JSX and alias configuration for CommonJS compiler modules', async () => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-commonjs-config-')));
   roots.push(root);
-  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ type: 'commonjs',
-    imports: { '#native': './native.cjs' }, dependencies: { dependency: '1.0.0' } }));
+  fs.writeFileSync(
+    path.join(root, 'package.json'),
+    JSON.stringify({ type: 'commonjs', imports: { '#native': './native.cjs' }, dependencies: { dependency: '1.0.0' } }),
+  );
   fs.writeFileSync(path.join(root, 'native.cjs'), "module.exports = ':NATIVE';");
   const dependency = path.join(root, 'node_modules/dependency');
   fs.mkdirSync(dependency, { recursive: true });
   fs.writeFileSync(path.join(dependency, 'package.json'), '{"name":"dependency","version":"1.0.0","main":"index.cjs"}');
   fs.writeFileSync(path.join(dependency, 'index.cjs'), "module.exports = require('#captured/value');");
   const config = path.join(root, 'tsconfig.json');
-  fs.writeFileSync(config, JSON.stringify({ compilerOptions: { jsx: 'react', jsxFactory: 'h',
-    paths: { '#captured/*': ['./missing/*', './src/*'] } } }));
+  fs.writeFileSync(
+    config,
+    JSON.stringify({ compilerOptions: { jsx: 'react', jsxFactory: 'h', paths: { '#captured/*': ['./missing/*', './src/*'] } } }),
+  );
   const entry = path.join(root, 'compiler.tsx');
   fs.mkdirSync(path.join(root, 'src'));
   const alias = path.join(root, 'src/value.ts');
@@ -500,12 +628,16 @@ it('uses captured JSX and alias configuration for CommonJS compiler modules', as
     fs.writeFileSync(entry, "throw new Error('Executed live CommonJS compiler');");
     fs.writeFileSync(alias, "export const suffix = ':LIVE';");
     fs.writeFileSync(path.join(root, 'value.txt'), 'LIVE');
-    const result = await withCompilerFileReads({ compilation, outputDirectory: path.join(root, 'dist') },
-      () => modules.importModule(entry));
+    const result = await withCompilerFileReads({ compilation, outputDirectory: path.join(root, 'dist') }, () =>
+      modules.importModule(entry),
+    );
     expect(result.value).toBe('CAPTURED:ALIAS:NATIVE');
     expect(result.dependencyError).toBe('MODULE_NOT_FOUND');
     expect(result.filename).toBe(entry);
     expect(result.directory).toBe(root);
     expect(() => compilation.assertCurrent()).toThrow('Compiler or installed package inputs changed');
-  } finally { await modules.dispose(); compilation.dispose(); }
+  } finally {
+    await modules.dispose();
+    compilation.dispose();
+  }
 });

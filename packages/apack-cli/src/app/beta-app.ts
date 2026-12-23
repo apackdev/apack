@@ -40,14 +40,14 @@ export interface PackagedApp {
 export function pickBetaRelease(releases: Release[], hostVersion: string): BetaRelease | null {
   const zipPattern = new RegExp(`^${BETA_RELEASE_PREFIX}-(.+)-mac-arm64\\.zip$`);
   const candidates = releases
-    .filter(r => !r.draft && r.prerelease)
-    .map(r => ({ release: r, version: semver.valid(r.tag_name.replace(/^v/, '')) }))
+    .filter((r) => !r.draft && r.prerelease)
+    .map((r) => ({ release: r, version: semver.valid(r.tag_name.replace(/^v/, '')) }))
     .filter((c): c is { release: Release; version: string } => c.version !== null && semver.prerelease(c.version)?.[0] === 'beta')
     .sort((a, b) => semver.rcompare(a.version, b.version));
 
   for (const { release, version } of candidates) {
-    const zip = release.assets.find(a => zipPattern.test(a.name));
-    const checksum = zip && release.assets.find(a => a.name === `${zip.name}.sha256`);
+    const zip = release.assets.find((a) => zipPattern.test(a.name));
+    const checksum = zip && release.assets.find((a) => a.name === `${zip.name}.sha256`);
     if (!zip || !checksum) continue;
     const appVersion = semver.valid(zip.name.match(zipPattern)![1]) ?? version;
     if (semver.satisfies(appVersion, hostVersion, { includePrerelease: true })) return { version, zip, checksum };
@@ -81,18 +81,21 @@ export interface CachedBeta {
 export function cachedBetaBuilds(cacheDir: string): CachedBeta[] {
   const root = betaCacheDir(cacheDir);
   if (!fs.existsSync(root)) return [];
-  return fs.readdirSync(root)
-    .filter(tag => semver.valid(tag))
+  return fs
+    .readdirSync(root)
+    .filter((tag) => semver.valid(tag))
     .sort(semver.rcompare)
-    .map(tag => ({ tag, dir: path.join(root, tag), executable: packagedExecutable(path.join(root, tag)) }));
+    .map((tag) => ({ tag, dir: path.join(root, tag), executable: packagedExecutable(path.join(root, tag)) }));
 }
 
 /** Staging directories a download that was killed left behind: never read again, so only ever litter */
 export function betaDownloadLeftovers(cacheDir: string): string[] {
   const root = betaCacheDir(cacheDir);
   if (!fs.existsSync(root)) return [];
-  return fs.readdirSync(root).filter(name => name.startsWith('.') && name.includes('.download-'))
-    .map(name => path.join(root, name));
+  return fs
+    .readdirSync(root)
+    .filter((name) => name.startsWith('.') && name.includes('.download-'))
+    .map((name) => path.join(root, name));
 }
 
 /**
@@ -107,13 +110,17 @@ export function betaDownloadLeftovers(cacheDir: string): string[] {
 export async function ensureBetaApp(options: BetaAppOptions): Promise<PackagedApp> {
   const { hostVersion, cacheDir, log = console.log } = options;
   if (process.platform !== 'darwin' || process.arch !== 'arm64') {
-    throw new Error('apack pack test downloads apack Beta for macOS on Apple Silicon only. Point `apack pack test` at a local apack checkout with --host <path>.');
+    throw new Error(
+      'apack pack test downloads apack Beta for macOS on Apple Silicon only. Point `apack pack test` at a local apack checkout with --host <path>.',
+    );
   }
 
   const releases = await (options.listReleases ?? listAppReleases)();
   const release = pickBetaRelease(releases, hostVersion);
   if (!release) {
-    throw new Error(`No apack Beta release satisfies this pack's hostVersion (${hostVersion}). Use --host <path> to test against a local checkout.`);
+    throw new Error(
+      `No apack Beta release satisfies this pack's hostVersion (${hostVersion}). Use --host <path> to test against a local checkout.`,
+    );
   }
 
   const appDir = path.join(betaCacheDir(cacheDir), release.version);

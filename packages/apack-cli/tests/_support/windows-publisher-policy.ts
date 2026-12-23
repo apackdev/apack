@@ -17,19 +17,38 @@ interface PolicyEntry {
 export async function createWindowsPublisherPolicyFixture(root: string) {
   const assemblies = path.join(root, 'assemblies');
   const powershell = path.join(readPeSystemDirectory(), 'WindowsPowerShell/v1.0/powershell.exe');
-  await execFileAsync(powershell, ['-NoProfile', '-File', fileURLToPath(new URL('./windows-publisher-policy.ps1', import.meta.url)),
-    '-Root', assemblies], { cwd: root, timeout: 45_000 });
+  await execFileAsync(
+    powershell,
+    ['-NoProfile', '-File', fileURLToPath(new URL('./windows-publisher-policy.ps1', import.meta.url)), '-Root', assemblies],
+    { cwd: root, timeout: 45_000 },
+  );
   const prepared = JSON.parse(fs.readFileSync(path.join(assemblies, 'prepared.json'), 'utf8').replace(/^\ufeff/, '')) as {
-    name: string; token: string; entries: PolicyEntry[];
+    name: string;
+    token: string;
+    entries: PolicyEntry[];
   };
   if (!/^apack\.fixture\.publisher\.a[a-f0-9]{32}$/.test(prepared.name)) throw new Error('Invalid fixture ownership');
   const executable = path.join(root, 'assembly-cache.exe');
-  await execFileAsync('cl.exe', ['/nologo', '/MT', '/EHsc', fileURLToPath(new URL('./windows-publisher-policy.cpp', import.meta.url)),
-    '/Fo' + path.join(root, 'assembly-cache.obj'), '/Fe' + executable, '/link', 'ole32.lib'], { cwd: root, timeout: 15_000 });
+  await execFileAsync(
+    'cl.exe',
+    [
+      '/nologo',
+      '/MT',
+      '/EHsc',
+      fileURLToPath(new URL('./windows-publisher-policy.cpp', import.meta.url)),
+      '/Fo' + path.join(root, 'assembly-cache.obj'),
+      '/Fe' + executable,
+      '/link',
+      'ole32.lib',
+    ],
+    { cwd: root, timeout: 15_000 },
+  );
   const cache = async (operation: 'query' | 'install' | 'uninstall', entry: PolicyEntry): Promise<boolean> => {
     try {
       await execFileAsync(executable, [operation, operation === 'install' ? entry.manifest : entry.identity], {
-        cwd: root, encoding: 'utf8', timeout: 10_000,
+        cwd: root,
+        encoding: 'utf8',
+        timeout: 10_000,
       });
       return true;
     } catch (error) {
@@ -39,13 +58,14 @@ export async function createWindowsPublisherPolicyFixture(root: string) {
       throw new Error(`Fixture ${operation} failed: ${typeof code === 'number' ? stdout + stderr : (error as Error).message}`);
     }
   };
-  for (const entry of prepared.entries) if (await cache('query', entry)) throw new Error(`Fixture identity already exists: ${entry.identity}`);
+  for (const entry of prepared.entries)
+    if (await cache('query', entry)) throw new Error(`Fixture identity already exists: ${entry.identity}`);
   const attempted: PolicyEntry[] = [];
   return {
     name: prepared.name,
     token: prepared.token,
     async install(folder: PolicyEntry['folder']) {
-      const entry = prepared.entries.find(entry => entry.folder === folder);
+      const entry = prepared.entries.find((entry) => entry.folder === folder);
       if (!entry) throw new Error(`Missing fixture assembly: ${folder}`);
       attempted.push(entry);
       await cache('install', entry);
@@ -56,7 +76,9 @@ export async function createWindowsPublisherPolicyFixture(root: string) {
         try {
           if (await cache('query', entry)) await cache('uninstall', entry);
           if (await cache('query', entry)) throw new Error(`Fixture remains installed: ${entry.identity}`);
-        } catch (error) { errors.push(error); }
+        } catch (error) {
+          errors.push(error);
+        }
       }
       if (errors.length) throw new AggregateError(errors, 'Could not remove owned publisher-policy fixtures');
     },

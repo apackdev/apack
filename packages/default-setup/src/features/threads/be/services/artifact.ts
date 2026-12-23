@@ -13,7 +13,7 @@ import type { ArtifactType } from '#features/threads/be/types.ts';
 export interface CreateArtifactOptions {
   artifactType: ArtifactType;
   title: string;
-  content: any;
+  content: unknown;
   threadId?: EARS.EntityId;
   color?: string;
 }
@@ -53,7 +53,7 @@ export function update(artifactId: EARS.EntityId, options: UpdateArtifactOptions
 export function findOrCreateByType(
   threadId: EARS.EntityId,
   artifactType: ArtifactType,
-  initial: { title: string; content: any; color?: string },
+  initial: { title: string; content: unknown; color?: string },
 ): { artifactId: EARS.EntityId; created: boolean } {
   return transact(() => {
     const existing = repository.chatCommands.findArtifactByType(threadId, artifactType);

@@ -22,8 +22,8 @@ export interface SoakResult {
  * route, and a missed edit is lost whatever the bystander saw.
  */
 export function judgeSoak(rounds: readonly SoakRound[], { filesOnly = false } = {}): SoakResult {
-  const pickedUp = rounds.filter(round => round.pickedUp).length;
-  const lost = rounds.filter(round => !round.pickedUp && (filesOnly || round.bystanderSaw)).length;
+  const pickedUp = rounds.filter((round) => round.pickedUp).length;
+  const lost = rounds.filter((round) => !round.pickedUp && (filesOnly || round.bystanderSaw)).length;
   const stalled = rounds.length - pickedUp - lost;
   return { rounds: rounds.length, pickedUp, lost, stalled, exitCode: lost > 0 ? 1 : stalled > 0 || rounds.length === 0 ? 3 : 0 };
 }

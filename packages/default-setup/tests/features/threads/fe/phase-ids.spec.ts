@@ -32,7 +32,7 @@ function startChat(settings: unknown) {
     /** The phase the next message is sent with */
     phaseSent: () => {
       send({ type: 'SEND_MESSAGE', text: 'hello' });
-      return sent.filter(ask => ask.name === 'USER_MSG').at(-1)!.args.phase as string;
+      return sent.filter((ask) => ask.name === 'USER_MSG').at(-1)!.args.phase as string;
     },
     [Symbol.dispose]: () => {
       guard.assertNone();

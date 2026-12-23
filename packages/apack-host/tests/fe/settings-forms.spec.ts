@@ -23,7 +23,15 @@ it('publishes accepted forms atomically and never publishes a refused registrati
   const packs = createNativeFrontendTestRegistry();
   const read = vi.fn(() => packs.settingsForm(group));
   const stop = packs.onChanged(read);
-  expect(() => packs.registerFixture({ id: 'owner', settingsForms: { shared: groupForm }, bindSettings: () => { throw new Error('refused'); } })).toThrow('requires host-bound');
+  expect(() =>
+    packs.registerFixture({
+      id: 'owner',
+      settingsForms: { shared: groupForm },
+      bindSettings: () => {
+        throw new Error('refused');
+      },
+    }),
+  ).toThrow('requires host-bound');
   expect(read).not.toHaveBeenCalled();
   expect(packs.settingsForm(group)).toBeUndefined();
   packs.registerFixture({ id: 'owner', settingsForms: { shared: groupForm } });
@@ -43,7 +51,9 @@ it('refuses group IDs that could claim another owner', () => {
 
 it('isolates subscriber failure from acceptance and other readers', () => {
   const packs = createNativeFrontendTestRegistry();
-  packs.onChanged(() => { throw new Error('broken view'); });
+  packs.onChanged(() => {
+    throw new Error('broken view');
+  });
   const read = vi.fn();
   packs.onChanged(read);
   expect(() => packs.registerFixture({ id: 'owner', settingsForms: { shared: groupForm } })).not.toThrow();

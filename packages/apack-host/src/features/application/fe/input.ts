@@ -32,7 +32,7 @@ export function listenHotkeys(target: EventTarget | undefined, send: (event: She
   function clearDeps(value: boolean, key: string) {
     if (value) return;
     const deps = depsMap.get(`${key[0].toUpperCase()}${key.slice(1)}`);
-    if (!(['shift', 'alt'].includes(key)) || !deps) return;
+    if (!['shift', 'alt'].includes(key) || !deps) return;
     // Ordered cleanup: only clear keys pressed at or after the modifier, preserving keys pressed before it
     const depsArray = Array.from(deps);
     const depsIndex = depsArray.indexOf(key);

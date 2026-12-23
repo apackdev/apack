@@ -5,14 +5,17 @@
 ```ts
 
 // @public
-export function useDebounce<T extends (...args: any[]) => any>(callback: T, delay?: number): {
-    debounced: T;
+export function useDebounce<Args extends unknown[]>(callback: (...args: Args) => unknown, delay?: number): {
+    debounced: (...args: Args) => void;
     cancel: () => void;
     flush: () => void;
 };
 
 // @public
-export function useDebounceFn(delay?: number): (callback: Function) => void;
+export function useDebouncedSave<Args extends unknown[]>(save: (...args: Args) => unknown, delay?: number): ReturnType<typeof useDebounce<Args>>;
+
+// @public
+export function useDebounceFn(delay?: number): (callback: () => void) => void;
 
 // (No @packageDocumentation comment for this package)
 

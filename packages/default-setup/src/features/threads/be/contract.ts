@@ -4,8 +4,8 @@
 import type { IncomingThreadsEvents, OutgoingThreadsEvents, ThreadsAsks, ThreadsContext } from './types.ts';
 
 export type Contract = {
-  context: ThreadsContext
-  incoming: IncomingThreadsEvents
-  outgoing: OutgoingThreadsEvents
-  asks: ThreadsAsks
-}
+  context: ThreadsContext;
+  incoming: IncomingThreadsEvents;
+  outgoing: OutgoingThreadsEvents;
+  asks: ThreadsAsks;
+};

@@ -66,7 +66,13 @@ export type ThreadsCatalogEvent =
   | { type: 'START' }
   | { type: 'SETTINGS_UPDATED'; settings: ThreadsSettings }
   | { type: 'CREATE_THREAD_SUBMIT'; args: ThreadsAsks['CREATE_THREAD']['args'] }
-  | { type: 'VIEW_FIELD_WRITE'; writeKey: string; threadId: string; key: keyof ThreadEditFields; value: ThreadEditFields[keyof ThreadEditFields] }
+  | {
+      type: 'VIEW_FIELD_WRITE';
+      writeKey: string;
+      threadId: string;
+      key: keyof ThreadEditFields;
+      value: ThreadEditFields[keyof ThreadEditFields];
+    }
   | { type: 'FLASH_CHAT_STATE'; threadId: string; stateId: string; durationMs?: number }
   | { type: 'CHAT_STATE_OBSERVED'; threadId: string; chatState: ChatState }
   | { type: 'UPDATE_THREAD_STATUS'; id: string; status: ThreadEntity['status'] }
@@ -110,7 +116,7 @@ type ThreadsCatalogShape = {
 };
 
 function threadIdsFrom(threads: readonly ThreadLike[]): string[] {
-  return threads.map(t => t.id);
+  return threads.map((t) => t.id);
 }
 
 function mergeThreadMap(
@@ -132,14 +138,10 @@ function patchThread(data: Read<ThreadsCatalogData>, threadId: string, patch: Pa
 
 function removeThread(data: Read<ThreadsCatalogData>, threadId: string) {
   const { [threadId]: _, ...rest } = data.threadMap;
-  return { threadMap: rest, threadIds: data.threadIds.filter(id => id !== threadId) };
+  return { threadMap: rest, threadIds: data.threadIds.filter((id) => id !== threadId) };
 }
 
-function threadStore(
-  freshThreadIds: readonly string[],
-  showArchived: boolean,
-  lists: ListsSnapshot,
-): Partial<ThreadsCatalogData> {
+function threadStore(freshThreadIds: readonly string[], showArchived: boolean, lists: ListsSnapshot): Partial<ThreadsCatalogData> {
   const threadMap = mergeThreadMap({}, [...lists.archived, ...lists.recent, ...lists.list] as ThreadLike[]);
   for (const fresh of freshThreadIds) {
     if (threadMap[fresh]) threadMap[fresh] = { ...threadMap[fresh], isNew: true };
@@ -160,11 +162,7 @@ function threadStore(
 
 const isWriting = (writes: Readonly<Record<string, true>>): boolean => Object.keys(writes).length > 0;
 
-function beginWrite(
-  data: Read<ThreadsCatalogData>,
-  key: string,
-  report: (event: ThreadsCatalogReport) => void,
-): Record<string, true> {
+function beginWrite(data: Read<ThreadsCatalogData>, key: string, report: (event: ThreadsCatalogReport) => void): Record<string, true> {
   if (!isWriting(data.writes)) {
     report({ type: 'CATALOG_WRITES_LOCKED', locked: true });
   }
@@ -212,10 +210,7 @@ function settleCatalogWrite(
   };
 }
 
-function applyOrHoldLists(
-  data: Read<ThreadsCatalogData>,
-  nextServerLists: ListsSnapshot,
-): Partial<ThreadsCatalogData> {
+function applyOrHoldLists(data: Read<ThreadsCatalogData>, nextServerLists: ListsSnapshot): Partial<ThreadsCatalogData> {
   if (isWriting(data.writes)) {
     return { serverLists: nextServerLists, heldLists: true };
   }
@@ -260,7 +255,7 @@ export const threadsCatalogState = state<ThreadsCatalogShape, ThreadsCatalogEven
       expired: ({ key: id, data }) => ({
         data: {
           ...patchThread(data, id, { isNew: false }),
-          freshThreadIds: data.freshThreadIds.filter(fresh => fresh !== id),
+          freshThreadIds: data.freshThreadIds.filter((fresh) => fresh !== id),
         },
       }),
     }),
@@ -303,8 +298,7 @@ export const threadsCatalogState = state<ThreadsCatalogShape, ThreadsCatalogEven
     }),
     recent: follow('threads', 'recent', {
       from: ['recentViewArgs'],
-      args: ({ recentViewArgs }) =>
-        recentViewArgs ? { limit: recentViewArgs.limit, sortOrder: recentViewArgs.sortOrder } : false,
+      args: ({ recentViewArgs }) => (recentViewArgs ? { limit: recentViewArgs.limit, sortOrder: recentViewArgs.sortOrder } : false),
       updated: (update, { data }) => {
         if (!update.ok) return;
         return {
@@ -537,7 +531,7 @@ export const threadsCatalogState = state<ThreadsCatalogShape, ThreadsCatalogEven
         data: {
           filters: {
             ...data.filters,
-            statuses: current.includes(event.status) ? current.filter(s => s !== event.status) : [...current, event.status],
+            statuses: current.includes(event.status) ? current.filter((s) => s !== event.status) : [...current, event.status],
           },
         },
       };
@@ -548,7 +542,7 @@ export const threadsCatalogState = state<ThreadsCatalogShape, ThreadsCatalogEven
         data: {
           filters: {
             ...data.filters,
-            tags: current.includes(event.tag) ? current.filter(t => t !== event.tag) : [...current, event.tag],
+            tags: current.includes(event.tag) ? current.filter((t) => t !== event.tag) : [...current, event.tag],
           },
         },
       };
@@ -559,7 +553,7 @@ export const threadsCatalogState = state<ThreadsCatalogShape, ThreadsCatalogEven
         data: {
           filters: {
             ...data.filters,
-            chatStates: current.includes(event.chatState) ? current.filter(s => s !== event.chatState) : [...current, event.chatState],
+            chatStates: current.includes(event.chatState) ? current.filter((s) => s !== event.chatState) : [...current, event.chatState],
           },
         },
       };

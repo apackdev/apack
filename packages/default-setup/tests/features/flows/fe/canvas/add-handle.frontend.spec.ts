@@ -6,7 +6,7 @@ import { button, mount, unmountAll } from '../../../../_support/page.ts';
 
 const menu = vi.hoisted(() => ({ close: () => {} }));
 
-vi.mock('@vue-flow/core', async (original) => ({ ...await original<object>(), Handle: { render: () => null } }));
+vi.mock('@vue-flow/core', async (original) => ({ ...(await original<object>()), Handle: { render: () => null } }));
 vi.mock('#features/flows/fe/canvas/components/NodeTypeMenu.vue', () => ({
   default: defineComponent({
     props: { open: Boolean },
@@ -26,7 +26,11 @@ async function opened() {
   await nextTick();
   button('Action').focus();
 }
-const close = async () => { menu.close(); await nextTick(); await nextTick(); };
+const close = async () => {
+  menu.close();
+  await nextTick();
+  await nextTick();
+};
 
 it('takes the focus back when its menu closes', async () => {
   await opened();

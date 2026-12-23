@@ -2,10 +2,7 @@
   <button
     type="button"
     class="block text-left rounded-md cursor-pointer transition-colors shrink-0 whitespace-nowrap"
-    :class="[
-      compact ? 'px-1.5 py-1 max-w-48' : 'w-full px-2.5 py-1.5',
-      pillClasses
-    ]"
+    :class="[compact ? 'px-1.5 py-1 max-w-48' : 'w-full px-2.5 py-1.5', pillClasses]"
     :title="artifact.title"
     :aria-current="isSelected"
     @click="$emit('select')"
@@ -34,12 +31,12 @@ defineEmits<{
 }>();
 
 const colorClasses: Record<string, { base: string; hover: string; text: string; selected: string }> = {
-  blue:    { base: 'bg-blue-500/15',    hover: 'hover:bg-blue-500/25',    text: 'text-blue-400',    selected: 'bg-blue-600 text-white' },
-  purple:  { base: 'bg-purple-500/15',  hover: 'hover:bg-purple-500/25',  text: 'text-purple-400',  selected: 'bg-purple-600 text-white' },
+  blue: { base: 'bg-blue-500/15', hover: 'hover:bg-blue-500/25', text: 'text-blue-400', selected: 'bg-blue-600 text-white' },
+  purple: { base: 'bg-purple-500/15', hover: 'hover:bg-purple-500/25', text: 'text-purple-400', selected: 'bg-purple-600 text-white' },
   emerald: { base: 'bg-emerald-500/15', hover: 'hover:bg-emerald-500/25', text: 'text-emerald-400', selected: 'bg-emerald-600 text-white' },
-  amber:   { base: 'bg-amber-500/15',   hover: 'hover:bg-amber-500/25',   text: 'text-amber-400',   selected: 'bg-amber-600 text-white' },
-  red:     { base: 'bg-red-500/15',     hover: 'hover:bg-red-500/25',     text: 'text-red-400',     selected: 'bg-red-600 text-white' },
-  cyan:    { base: 'bg-cyan-500/15',    hover: 'hover:bg-cyan-500/25',    text: 'text-cyan-400',    selected: 'bg-cyan-600 text-white' },
+  amber: { base: 'bg-amber-500/15', hover: 'hover:bg-amber-500/25', text: 'text-amber-400', selected: 'bg-amber-600 text-white' },
+  red: { base: 'bg-red-500/15', hover: 'hover:bg-red-500/25', text: 'text-red-400', selected: 'bg-red-600 text-white' },
+  cyan: { base: 'bg-cyan-500/15', hover: 'hover:bg-cyan-500/25', text: 'text-cyan-400', selected: 'bg-cyan-600 text-white' },
 };
 
 const pillClasses = computed(() => {
@@ -52,7 +49,7 @@ const pillClasses = computed(() => {
 const declarations = useArtifactDeclarations();
 
 function getIcon(type: string) {
-  const name = declarations.value.find(entry => entry.type === type)?.declaration.icon;
+  const name = declarations.value.find((entry) => entry.type === type)?.declaration.icon;
   return name && name in icons ? icons[name as keyof typeof icons] : FileText;
 }
 </script>

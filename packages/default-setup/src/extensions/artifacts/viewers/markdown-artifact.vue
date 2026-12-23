@@ -14,34 +14,25 @@
 
       <!-- Markdown body — rendered via TiptapEditor in viewer mode -->
       <div class="px-4 py-3 flex-1 min-h-0 overflow-y-auto">
-        <TiptapEditor
-          v-if="content"
-          mode="viewer"
-          variant="chat"
-          :model-value="content"
-        />
-        <p v-else class="text-xs text-neutral-500 italic">
-          Empty document.
-        </p>
+        <TiptapEditor v-if="content" mode="viewer" variant="chat" :model-value="content" />
+        <p v-else class="text-xs text-neutral-500 italic"> Empty document. </p>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { BookText } from 'lucide-vue-next'
-import type { ArtifactItem } from '@apackdev/sdk/artifacts'
-import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor'
-import CopyButton from '@apackdev/ui/design/CopyButton'
+import { computed } from 'vue';
+import { BookText } from 'lucide-vue-next';
+import type { ArtifactItem } from '@apackdev/sdk/artifacts';
+import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
+import CopyButton from '@apackdev/ui/design/CopyButton';
 
 const props = defineProps<{
-  artifact: ArtifactItem<string | { notes?: string }>
-}>()
+  artifact: ArtifactItem<string | { notes?: string }>;
+}>();
 
 const content = computed(() =>
-  typeof props.artifact.content === 'string'
-    ? props.artifact.content
-    : props.artifact.content?.notes ?? ''
-)
+  typeof props.artifact.content === 'string' ? props.artifact.content : (props.artifact.content?.notes ?? ''),
+);
 </script>

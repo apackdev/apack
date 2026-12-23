@@ -16,15 +16,8 @@ interface GoalFields {
 function budgetLines(goal: GoalFields): string {
   const used = goal.tokensUsed ?? 0;
   const budget = goal.tokenBudget != null ? String(goal.tokenBudget) : 'not set';
-  const remaining = goal.tokenBudget != null
-    ? String(Math.max(0, goal.tokenBudget - used))
-    : 'unlimited';
-  return [
-    'Budget:',
-    `- Tokens used: ${used}`,
-    `- Token budget: ${budget}`,
-    `- Tokens remaining: ${remaining}`,
-  ].join('\n');
+  const remaining = goal.tokenBudget != null ? String(Math.max(0, goal.tokenBudget - used)) : 'unlimited';
+  return ['Budget:', `- Tokens used: ${used}`, `- Token budget: ${budget}`, `- Tokens remaining: ${remaining}`].join('\n');
 }
 
 export function renderContinuationPrompt(goal: GoalFields): string {

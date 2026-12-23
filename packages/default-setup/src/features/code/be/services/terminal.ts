@@ -85,9 +85,8 @@ export const publishedTerminal = (terminal: Read<TerminalRecord>): TerminalInfo 
 export function gridInForce(terminal: Read<TerminalRecord>): TerminalGrid {
   let grid: TerminalGrid | undefined;
   for (const fit of Object.values(terminal.fittedBy)) {
-    grid = grid === undefined
-      ? fit
-      : { cols: Math.min(grid.cols, fit.cols), rows: Math.min(grid.rows, fit.rows), cell: grid.cell ?? fit.cell };
+    grid =
+      grid === undefined ? fit : { cols: Math.min(grid.cols, fit.cols), rows: Math.min(grid.rows, fit.rows), cell: grid.cell ?? fit.cell };
   }
   return grid ?? { cols: terminal.info.cols, rows: terminal.info.rows };
 }
@@ -218,17 +217,15 @@ export function targetNamed(id: string | undefined, settings = featureSettings.f
 
 /** What a terminal's descriptor says of where it runs, for one that is not on this machine */
 export function targetOf(target: { id: string; label: string } | undefined, session: TerminalSession) {
-  return target && session.target !== null
-    ? { target: { id: target.id, label: target.label, key: session.target } }
-    : {};
+  return target && session.target !== null ? { target: { id: target.id, label: target.label, key: session.target } } : {};
 }
 
 export function shellFor(shell: string | undefined): string {
   const chosen = shellToStart(shell);
   if (chosen.refused !== undefined) {
     logger.warn(
-      `This machine does not start ${chosen.refused}; using ${chosen.shell}. ` +
-        'A shell has to be the login shell or listed in /etc/shells.',
+      `This machine does not start ${chosen.refused}; using ${chosen.shell}. `
+        + 'A shell has to be the login shell or listed in /etc/shells.',
     );
   }
   return chosen.shell;
@@ -285,9 +282,7 @@ export async function openTerminalSession(
 ): Promise<TerminalSession> {
   const { shell, cwd, cols, rows, target } = where;
   const session = target
-    ? await services.terminal
-        .at({ command: target.command })
-        .open({ cols, rows, colors: TERMINAL_COLORS, images: true }, listeners)
+    ? await services.terminal.at({ command: target.command }).open({ cols, rows, colors: TERMINAL_COLORS, images: true }, listeners)
     : await (async () => {
         const integration = await arrangeIntegration(shell, settings);
         const marksKey = integration?.keyed ? randomBytes(16).toString('hex') : undefined;

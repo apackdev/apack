@@ -6,9 +6,13 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { EntityId, Services } from '#generated/services.ts';
+import type { SessionTranscriptEntry } from '#features/code/be/services/claude-code/sessions.ts';
 import { getClaudeState, persistClaudeState, ensureSessionMarker, updateChatState } from './_helpers/thread-context.ts';
 import { threadFolder } from '../_helpers/working-folder.ts';
+import { commandArgs, type CommandParams, type CommandReply } from '../_helpers/slash-command.ts';
+import { sessionMessages } from './_helpers/session-messages.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Session Ops',
@@ -19,37 +23,30 @@ export const meta: ActionMeta = {
     text: { type: 'string', description: 'Arguments after the command', required: false },
     threadId: { type: 'string', description: 'Thread ID for response', required: false },
     references: { type: 'object', description: 'Attached references', required: false },
+    cwdOverride: { type: 'string', description: 'Project directory override', required: false },
   },
 };
 
-type Handler = (
-  args: string[],
-  services: Services,
-  threadId?: string,
-  cwdOverride?: string,
-) => Promise<{ text: string; data?: any; blocks?: any[]; skipMessage?: boolean }>;
+type Handler = (args: string[], services: Services, threadId?: EntityId, cwdOverride?: string) => Promise<CommandReply>;
 
 const handlers: Record<string, Handler> = {
   resume: handleResume,
   import: handleImport,
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
+export async function action(params: CommandParams, services: Services) {
   const { command, text, threadId, cwdOverride } = params;
-  const name = (command as string).replace(/^cc-/, '');
-  const args = text?.trim() ? text.trim().split(/\s+/) : [];
+  const name = command.replace(/^cc-/, '');
+  const args = commandArgs(text);
 
   const handler = handlers[name];
-  let result: { text: string; data?: any; blocks?: any[]; skipMessage?: boolean };
+  let result: CommandReply;
 
   if (handler) {
     try {
       result = await handler(args, services, threadId, cwdOverride);
-    } catch (error: any) {
-      result = { text: `cc-${name} failed: ${error?.message || 'Unknown error'}` };
+    } catch (error) {
+      result = { text: `cc-${name} failed: ${messageOf(error)}` };
     }
   } else {
     result = { text: `Unknown session command: cc-${name}` };
@@ -68,77 +65,22 @@ export async function action(
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
-/**
- * Extract displayable text from a CLI transcript content array.
- * Skips tool_use / tool_result blocks; concatenates text blocks.
- */
-function extractText(content: any): string {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content
-    .filter((b: any) => b.type === 'text' && b.text)
-    .map((b: any) => b.text)
-    .join('\n');
-}
-
-/**
- * Parse a CLI session transcript and batch-import messages into a thread.
- * No per-message frontend events — caller must refresh the thread afterwards.
- */
-function importSessionMessages(
-  services: Services,
-  threadId: string,
-  transcript: any[],
-): number {
-  const messages: Array<{
-    text: string;
-    sender: 'user' | 'assistant';
-    forkable?: boolean;
-    context?: Record<string, unknown>;
-  }> = [];
-
-  for (const entry of transcript) {
-    if (entry.type === 'user' && entry.message?.role === 'user') {
-      const text = extractText(entry.message.content);
-      if (!text) continue;
-      messages.push({
-        text,
-        sender: 'user',
-        forkable: false,
-        ...(entry.uuid && { context: { cliUuid: entry.uuid } }),
-      });
-    } else if (entry.type === 'assistant') {
-      const text = extractText(entry.message?.content) || '(tool use only)';
-      messages.push({
-        text,
-        sender: 'assistant',
-        forkable: !!entry.uuid,
-        ...(entry.uuid && { context: { cliUuid: entry.uuid } }),
-      });
-    }
-  }
-
-  if (messages.length > 0) {
-    services.chat.addMessagesToThread({
-      threadId: threadId as any,
-      messages: messages as any,
-    });
-  }
-
+/** Adds a session's messages to a thread in one batch, and says how many there were */
+function importSessionMessages(services: Services, threadId: EntityId, transcript: SessionTranscriptEntry[]): number {
+  const messages = sessionMessages(transcript);
+  if (messages.length > 0) services.chat.addMessagesToThread({ threadId, messages });
   return messages.length;
 }
 
 // ── Handlers ────────────────────────────────────────────────────────
 
-async function handleResume(
-  args: string[],
-  services: Services,
-  threadId?: string,
-  cwdOverride?: string,
-): Promise<{ text: string; data?: any; blocks?: any[]; skipMessage?: boolean }> {
+async function handleResume(args: string[], services: Services, threadId?: EntityId, cwdOverride?: string): Promise<CommandReply> {
   // Join args back and strip outer quotes to support titles with spaces
   // e.g. `/cc-resume "Branched conversation (Branch 14)"`
-  const identifier = args.join(' ').replace(/^["']|["']$/g, '').trim();
+  const identifier = args
+    .join(' ')
+    .replace(/^["']|["']$/g, '')
+    .trim();
 
   // Resolve the thread's effective cwd so listSessions scopes to the right
   // project directory (e.g. when the thread was created via "+ new thread"
@@ -152,11 +94,11 @@ async function handleResume(
     const sessions = await services.cli.claudeCode.listSessions(cwdOpts);
     if (!sessions.length) return { text: 'No sessions found.' };
 
-    const items = sessions.map((s: any) => ({
+    const items = sessions.map((s) => ({
       id: s.id,
       title: s.title || '(untitled)',
-      modifiedAt: s.modifiedAt ? new Date(s.modifiedAt).toISOString() : '',
-      size: s.size ?? 0,
+      modifiedAt: s.modifiedAt.toISOString(),
+      size: s.size,
     }));
 
     return {
@@ -168,8 +110,7 @@ async function handleResume(
 
   // Validate session exists — match by UUID first, then by title
   const sessions = await services.cli.claudeCode.listSessions(cwdOpts);
-  const session = sessions.find((s: any) => s.id === identifier)
-    || sessions.find((s: any) => s.title && s.title.toLowerCase() === identifier.toLowerCase());
+  const session = sessions.find((s) => s.id === identifier) || sessions.find((s) => s.title?.toLowerCase() === identifier.toLowerCase());
   if (!session) return { text: `Session not found: ${identifier}` };
 
   if (!threadId) return { text: 'No active thread.' };
@@ -177,27 +118,25 @@ async function handleResume(
   const sessionId = session.id;
 
   // Fetch transcript for message import — use the session's own cwd bucket
-  const transcript = await services.cli.claudeCode.viewSession(sessionId, { cwd: (session as any).cwd });
+  const transcript = await services.cli.claudeCode.viewSession(sessionId, { cwd: session.cwd });
 
   // Determine target thread — only spawn a new one if the current thread
   // has real conversation (not just command/system messages).
-  const existingMessages = services.repository.threadQueries.messages(threadId as any);
-  const hasRealMessages = existingMessages?.some((m: any) =>
-    m.sender === 'user' && !m.isCommand
-  );
+  const existingMessages = services.repository.threadQueries.messages(threadId);
+  const hasRealMessages = existingMessages.some((m) => m.sender === 'user' && !m.isCommand);
   let targetThreadId = threadId;
 
   if (hasRealMessages) {
-    const title = (session as any).title || 'Resumed session';
+    const title = session.title || 'Resumed session';
     const { id: newThreadId } = services.chat.createThread({
       topic: title,
       instructions: '',
     });
-    targetThreadId = newThreadId as string;
+    targetThreadId = newThreadId;
   } else {
     // Empty thread — reuse it and rename to match the session
-    const title = (session as any).title || 'Resumed session';
-    services.repository.threadCommands.update(threadId as any, { topic: title });
+    const title = session.title || 'Resumed session';
+    services.repository.threadCommands.update(threadId, { topic: title });
   }
 
   // Import messages from transcript (batch — no per-message events)
@@ -206,24 +145,24 @@ async function handleResume(
   // Set up session state — persistClaudeState adds 'claude-code' tag
   persistClaudeState(services, targetThreadId, {
     sessionId,
-    cwd: (session as any).cwd || '',
+    cwd: session.cwd || '',
     sessionWorktree: false,
   });
-  ensureSessionMarker(services, targetThreadId as any);
-  updateChatState(services, targetThreadId as any, 'idle');
+  ensureSessionMarker(services, targetThreadId);
+  updateChatState(services, targetThreadId, 'idle');
 
   // Build confirmation text
-  const sessionTitle = (session as any).title || '(untitled)';
+  const sessionTitle = session.title || '(untitled)';
   const confirmText = `Session resumed: **${sessionTitle}** (${importedCount} messages imported)\nSend a message to continue.`;
 
   if (hasRealMessages) {
     // New thread: send confirmation there and navigate
     services.chat.sendBlockMessage({
-      threadId: targetThreadId as any,
+      threadId: targetThreadId,
       text: confirmText,
       blocks: [],
     });
-    services.chat.showThread(targetThreadId as any);
+    services.chat.showThread(targetThreadId);
     return { text: confirmText, skipMessage: true };
   }
 
@@ -243,11 +182,7 @@ function dirPrefix(cwd?: string): string {
   return last ? `[${last}] ` : '';
 }
 
-async function handleImport(
-  args: string[],
-  services: Services,
-  threadId?: string,
-): Promise<{ text: string; data?: any; skipMessage?: boolean }> {
+async function handleImport(args: string[], services: Services, threadId?: EntityId): Promise<CommandReply> {
   const allDirs = args.includes('all');
   const noLimit = args.includes('no-limit');
   const limit = noLimit ? undefined : DEFAULT_IMPORT_LIMIT;
@@ -262,11 +197,11 @@ async function handleImport(
   // Build set of already-imported sessionIds to avoid duplicates
   const existingSessionIds = new Set<string>();
   for (const thread of services.repository.threadQueries.all()) {
-    const sid = (thread as any)?.context?.claudeCode?.sessionId;
+    const sid = thread.context?.claudeCode?.sessionId;
     if (sid) existingSessionIds.add(sid);
   }
 
-  const toImport = sessions.filter((s: any) => !existingSessionIds.has(s.id));
+  const toImport = sessions.filter((s) => !existingSessionIds.has(s.id));
   const alreadyImported = sessions.length - toImport.length;
 
   if (!toImport.length) {
@@ -278,7 +213,7 @@ async function handleImport(
   // Send progress message
   const scope = allDirs ? 'across all directories' : 'from current directory';
   const { messageId: progressMsgId } = services.chat.sendBlockMessage({
-    threadId: threadId as any,
+    threadId,
     text: `Importing ${toImport.length} sessions ${scope}…`,
     blocks: [],
   });
@@ -289,12 +224,12 @@ async function handleImport(
   for (const session of toImport) {
     try {
       // Use viewSessionByFile when we have a file path (works for cross-directory imports)
-      const transcript = (session as any).file
-        ? await services.cli.claudeCode.viewSessionByFile((session as any).file)
-        : await services.cli.claudeCode.viewSession(session.id, { cwd: (session as any).cwd });
+      const transcript = session.file
+        ? await services.cli.claudeCode.viewSessionByFile(session.file)
+        : await services.cli.claudeCode.viewSession(session.id, { cwd: session.cwd });
 
-      const prefix = dirPrefix((session as any).cwd);
-      const sessionTitle = (session as any).title || `Session ${session.id.slice(0, 8)}`;
+      const prefix = dirPrefix(session.cwd);
+      const sessionTitle = session.title || `Session ${session.id.slice(0, 8)}`;
       const title = `${prefix}${sessionTitle}`;
 
       // Create thread directly (no per-thread frontend events)
@@ -305,15 +240,15 @@ async function handleImport(
       });
 
       // Import messages
-      importSessionMessages(services, newThreadId as string, transcript);
+      importSessionMessages(services, newThreadId, transcript);
 
       // The session state with an import's defaults, written in one update
-      const thread = services.repository.threadQueries.byId(newThreadId) as any;
+      const thread = services.repository.threadQueries.byId(newThreadId);
       const now = Date.now();
       const ccState = {
         sessionId: session.id,
         sessionWorktree: false,
-        cwd: (session as any).cwd || undefined,
+        cwd: session.cwd || undefined,
         chatState: 'idle',
         model: '',
         startedAt: now,
@@ -332,7 +267,7 @@ async function handleImport(
 
       // Create artifact as a type marker (content lives on thread context).
       services.repository.chatCommands.createArtifact({
-        artifactType: 'claude-session' as any,
+        artifactType: 'claude-session',
         title: 'Claude Code session',
         content: {},
         threadId: newThreadId,
@@ -350,7 +285,7 @@ async function handleImport(
   if (failed > 0) parts.push(`${failed} failed.`);
   const summary = parts.join(' ');
 
-  services.chat.updateMessageState(progressMsgId as any, { text: summary });
+  services.chat.updateMessageState(progressMsgId, { text: summary });
 
   return { text: summary, skipMessage: true };
 }

@@ -16,7 +16,7 @@ const EXIT_GRACE_MS = 10_000;
 /** Resolves once the child is gone, killing it outright if it will not go. */
 export function exited(child: ChildProcess, timeoutMs = EXIT_GRACE_MS): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
     child.once('exit', () => {
       clearTimeout(timer);
@@ -53,7 +53,7 @@ export interface DevHold {
 }
 
 export function createDevHold(io: DevHoldIo): DevHold {
-  const awaitExit = io.awaitExit ?? (app => exited(app));
+  const awaitExit = io.awaitExit ?? ((app) => exited(app));
   let app: ChildProcess | undefined;
   let marker: string | undefined;
   let closeWatcher: (() => void | Promise<void>) | undefined;
@@ -76,18 +76,30 @@ export function createDevHold(io: DevHoldIo): DevHold {
   };
 
   return {
-    holdsApp: next => { app = next; },
-    forgetApp: () => { app = undefined; },
-    holdsMarker: packId => { marker = packId; },
-    holdsWatcher: close => { if (releasedNow) close(); else closeWatcher = close; },
-    holdsSession: next => { unpublish = next; },
+    holdsApp: (next) => {
+      app = next;
+    },
+    forgetApp: () => {
+      app = undefined;
+    },
+    holdsMarker: (packId) => {
+      marker = packId;
+    },
+    holdsWatcher: (close) => {
+      if (releasedNow) close();
+      else closeWatcher = close;
+    },
+    holdsSession: (next) => {
+      unpublish = next;
+    },
     releaseNow,
     // Signal handlers and child-exit handlers must wait for the same cleanup before exiting.
-    release: () => releasePromise ??= Promise.resolve().then(async () => {
-      releaseNow();
-      if (watcherClosed) await watcherClosed;
-      if (app) await awaitExit(app);
-      io.removeProfile?.();
-    }),
+    release: () =>
+      (releasePromise ??= Promise.resolve().then(async () => {
+        releaseNow();
+        if (watcherClosed) await watcherClosed;
+        if (app) await awaitExit(app);
+        io.removeProfile?.();
+      })),
   };
 }

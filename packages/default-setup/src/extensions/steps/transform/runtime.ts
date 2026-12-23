@@ -18,10 +18,14 @@ function toOutput(value: unknown, outputType: TransformOutputType): unknown {
       try {
         json = JSON.stringify(value);
       } catch (error) {
-        throw new Error(`the script's return value isn't JSON-serializable (${errorMessage(error)}); use outputType "custom" to keep it as returned`);
+        throw new Error(
+          `the script's return value isn't JSON-serializable (${errorMessage(error)}); use outputType "custom" to keep it as returned`,
+        );
       }
       if (json === undefined) {
-        throw new Error(`the script returned ${typeof value === 'undefined' ? 'undefined' : `a ${typeof value}`}, which isn't JSON-serializable; return a JSON value or use outputType "custom"`);
+        throw new Error(
+          `the script returned ${typeof value === 'undefined' ? 'undefined' : `a ${typeof value}`}, which isn't JSON-serializable; return a JSON value or use outputType "custom"`,
+        );
       }
       return JSON.parse(json);
     }

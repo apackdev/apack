@@ -6,8 +6,10 @@ import type { CompilerReadTree } from './compiler-read-tree.ts';
 import { physicalWatchPath } from '@apackdev/host/build/compiler-inputs';
 
 /** Match logical source filenames while resolving inherited configuration and aliases from owned files. */
-export function writeCompilerModuleConfiguration(configuration: PackCompilerConfiguration | undefined,
-  tree: CompilerReadTree): string | undefined {
+export function writeCompilerModuleConfiguration(
+  configuration: PackCompilerConfiguration | undefined,
+  tree: CompilerReadTree,
+): string | undefined {
   const file = configuration?.options.configFilePath;
   if (!configuration || typeof file !== 'string') return;
   const input = physicalWatchPath(tree.path(file));
@@ -21,7 +23,8 @@ export function writeCompilerModuleConfiguration(configuration: PackCompilerConf
   config.include = include?.map(pattern);
   config.exclude = config.exclude?.map(pattern);
   const resolution = esbuildTsconfig(configuration, tree.path).compilerOptions;
-  config.compilerOptions = { ...config.compilerOptions,
+  config.compilerOptions = {
+    ...config.compilerOptions,
     ...(resolution?.baseUrl !== undefined && { baseUrl: resolution.baseUrl }),
     ...(resolution?.paths !== undefined && { paths: resolution.paths }),
   };

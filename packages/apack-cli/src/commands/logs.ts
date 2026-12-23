@@ -8,14 +8,24 @@ import { parseAppChannel } from '../utils';
 
 export function logOptions(args: string[]) {
   const { channel, args: rest } = parseAppChannel(args);
-  const { values, positionals } = parseArgs({ args: rest, options: {
-    follow: { type: 'boolean', short: 'f' }, lines: { type: 'string', short: 'n', default: '100' },
-  }, strict: true, allowPositionals: true });
+  const { values, positionals } = parseArgs({
+    args: rest,
+    options: {
+      follow: { type: 'boolean', short: 'f' },
+      lines: { type: 'string', short: 'n', default: '100' },
+    },
+    strict: true,
+    allowPositionals: true,
+  });
   if (positionals.length || !/^\d+$/.test(values.lines!) || !Number.isSafeInteger(Number(values.lines))) {
     throw new Error('Usage: apack logs [--channel production|beta|preview] [--follow] [--lines <count>]');
   }
   const context = resolveAppEnvironment({ env: channel, userDataDir: appDataDirFor(channel) });
-  return { file: path.join(os.homedir(), 'Library', 'Logs', context.appName, 'main.log'), lines: values.lines!, follow: Boolean(values.follow) };
+  return {
+    file: path.join(os.homedir(), 'Library', 'Logs', context.appName, 'main.log'),
+    lines: values.lines!,
+    follow: Boolean(values.follow),
+  };
 }
 
 export async function logs(args: string[]): Promise<void> {
@@ -24,8 +34,12 @@ export async function logs(args: string[]): Promise<void> {
   if (!follow && !fs.existsSync(file)) throw new Error(`No app log yet: ${file}`);
   // macOS tail follows the filename across truncation and rotation, with bounded reads.
   const child = spawn('/usr/bin/tail', ['-n', lines, ...(follow ? ['-F'] : []), file], { stdio: 'inherit' });
-  const interrupt = () => { child.kill('SIGINT'); };
-  const terminate = () => { child.kill('SIGTERM'); };
+  const interrupt = () => {
+    child.kill('SIGINT');
+  };
+  const terminate = () => {
+    child.kill('SIGTERM');
+  };
   process.on('SIGINT', interrupt);
   process.on('SIGTERM', terminate);
   try {

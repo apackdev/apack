@@ -16,10 +16,15 @@ import { captureCompilerInstallation, compilerPackageDirectory, type CompilerIns
  * an `ESBUILD_BINARY_PATH` override, a changing compiler graph or the removal of an installation keeps a fresh
  * one: sharing would leave the thing it asserts unexercised.
  */
-export function shareCompilerInstallation(): { capture: CaptureCompiler; installation(options?: { cwd?: string }): Promise<CompilerInstallation> } {
+export function shareCompilerInstallation(): {
+  capture: CaptureCompiler;
+  installation(options?: { cwd?: string }): Promise<CompilerInstallation>;
+} {
   const captured: CompilerInstallation[] = [];
   let latest: Promise<CompilerInstallation> | undefined;
-  afterAll(async () => { await Promise.all(captured.splice(0).map(installation => installation.dispose())); });
+  afterAll(async () => {
+    await Promise.all(captured.splice(0).map((installation) => installation.dispose()));
+  });
   const capture: CaptureCompiler = async (directory = compilerPackageDirectory(), options = {}) => {
     const previous = latest;
     latest = (async () => {

@@ -61,8 +61,7 @@ export function openLink(url: string): void {
   if (sys && ref && sys.read({ ref })) {
     const event = { type: 'LINK.OPEN', url };
     _runDelivery({ receiver: ref, event }, () => sys.send({ ref }, event));
-  }
-  else window.electronAPI?.shell?.openExternal(url);
+  } else window.electronAPI?.shell?.openExternal(url);
 }
 
 /** Open Settings → Help at the index, a feature's articles, or one pack-qualified article. */
@@ -79,6 +78,11 @@ export function openEntity(id: EARS.EntityId): void {
 
 /** A destination guard; bind E to the surface contract's `opens` union. */
 export function entityIs<E extends string>({ event }: { event: { type: string; id?: unknown } }, params: { entity: E }): boolean {
-  return event.type === 'OPEN_ENTITY' && 'id' in event && typeof event.id === 'string' && event.id.includes('-')
-    && entityTypeOf(event.id as OpenEntity['id']) === params.entity;
+  return (
+    event.type === 'OPEN_ENTITY'
+    && 'id' in event
+    && typeof event.id === 'string'
+    && event.id.includes('-')
+    && entityTypeOf(event.id as OpenEntity['id']) === params.entity
+  );
 }

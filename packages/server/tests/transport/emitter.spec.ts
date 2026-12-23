@@ -80,7 +80,12 @@ describe('a log event that cannot be serialised at all', () => {
    */
   it('keeps what is plain text and names what went wrong', () => {
     const meta: Record<string, unknown> = {};
-    Object.defineProperty(meta, 'boom', { enumerable: true, get() { throw new Error('bang'); } });
+    Object.defineProperty(meta, 'boom', {
+      enumerable: true,
+      get() {
+        throw new Error('bang');
+      },
+    });
 
     const heard = emitted({ level: 'error', message: 'a hostile field', source: 'memos', meta } as LogEvent);
 
@@ -129,12 +134,7 @@ describe('RootEventEmitter.emitConnectionEnded', () => {
     });
 
     expect(() => emitter.emitConnectionEnded('window:1:1:abc')).not.toThrow();
-    expect(calls).toEqual([
-      'first:window:1:1:abc',
-      'second:window:1:1:abc',
-      'third:window:1:1:abc',
-      'fourth:window:1:1:abc',
-    ]);
+    expect(calls).toEqual(['first:window:1:1:abc', 'second:window:1:1:abc', 'third:window:1:1:abc', 'fourth:window:1:1:abc']);
     expect(errorSpy).toHaveBeenCalledTimes(2);
   });
 });

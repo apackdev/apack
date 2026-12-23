@@ -6,8 +6,8 @@
  * default export, so a type declared inside an SFC is unreachable from .ts.
  */
 export interface HandleConfig {
-  id: string
-  label?: string
-  offsetY?: number
-  offsetPercent?: number
+  id: string;
+  label?: string;
+  offsetY?: number;
+  offsetPercent?: number;
 }

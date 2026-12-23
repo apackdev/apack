@@ -78,7 +78,11 @@ it('rewords a commit with its whole message, keeping those after it and the tree
   const { message } = (await answered(read)) as { message: string };
   expect(message).toBe('three\n\nWhy three.');
 
-  const call = app!.ask('code', { type: 'commit.REWRITE_COMMIT', hash: three, action: 'reword', message: message.replace('three', 'three, reworded') }, asWindow);
+  const call = app!.ask(
+    'code',
+    { type: 'commit.REWRITE_COMMIT', hash: three, action: 'reword', message: message.replace('three', 'three, reworded') },
+    asWindow,
+  );
   const { undoable, ...rewritten } = await answered(call);
   expect(rewritten).toEqual({ hash: three, action: 'reword' });
   expect(undoable, 'and it can be taken back').toMatchObject({ summary: expect.any(String) });
@@ -90,7 +94,7 @@ it('rewords a commit with its whole message, keeping those after it and the tree
   expect(await head()).toBe(before);
 });
 
-it('folds a commit into the one before it, keeping that one\'s message and the tree', async () => {
+it("folds a commit into the one before it, keeping that one's message and the tree", async () => {
   const { head, commit, subjects } = await codeOverFourCommits();
   const before = await head();
   const tree = await git(dirs[0]!, 'rev-parse', 'HEAD^{tree}');
@@ -123,7 +127,10 @@ it('asks before rewriting a commit a remote branch holds, and rewrites it once t
   const three = await commit('three');
 
   const unconfirmed = app!.ask('code', { type: 'commit.REWRITE_COMMIT', hash: three, action: 'drop' }, asWindow);
-  expect(await refused(unconfirmed), 'the window is asked whether to go on').toMatchObject({ kind: 'published', message: expect.stringMatching(/already on a remote branch/) });
+  expect(await refused(unconfirmed), 'the window is asked whether to go on').toMatchObject({
+    kind: 'published',
+    message: expect.stringMatching(/already on a remote branch/),
+  });
   expect(await subjects(), 'and nothing was rewritten').toEqual(['four', 'three', 'two', 'one']);
 
   const call = app!.ask('code', { type: 'commit.REWRITE_COMMIT', hash: three, action: 'drop', evenIfPublished: true }, asWindow);

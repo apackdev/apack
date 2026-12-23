@@ -8,8 +8,8 @@ import type { HostLifecycleEvents, StateMatchesContract } from '@apackdev/sdk/fr
 import { write, type EARS } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
 import type { Contract } from './contract.ts';
-import type { ThreadLinkItem } from './types.ts';
-import { type ChangeBlock, toMap, toIdentifierSet, mapScalar, mapArray } from '@apackdev/sdk/utils';
+import type { MessageEntity, ThreadContext, ThreadLinkItem } from './types.ts';
+import { toMap, toIdentifierSet, mapScalar, mapArray } from '@apackdev/sdk/utils';
 import { exportThreads } from './export-threads.ts';
 import { importThreads } from './import-threads.ts';
 import { generateAsideText } from './services/chat.ts';
@@ -22,8 +22,16 @@ const logger = createLogger('threads');
 
 /** Synchronously stop any live Claude or Codex turn running for `threadId` before mutating/deleting its rows. */
 function stopActiveThreadTurns(threadId: string): void {
-  try { services.cli?.claudeCode?.endTurn?.(threadId); } catch { /* already gone */ }
-  try { services.codex?.endTurn?.(threadId); } catch { /* already gone */ }
+  try {
+    services.cli?.claudeCode?.endTurn?.(threadId);
+  } catch {
+    /* already gone */
+  }
+  try {
+    services.codex?.endTurn?.(threadId);
+  } catch {
+    /* already gone */
+  }
 }
 
 /**
@@ -72,6 +80,23 @@ function reported<T>(refused: (error: unknown) => void, run: () => T): T {
   }
 }
 
+/**
+ * What deleting a thread's last messages took with it, by agent: each agent's flow leaves a revert alone when none of
+ * its own messages went, and Codex, which has no id for a message, is told how many of its turns to roll back
+ */
+function deletedTurns(before: ReadonlyArray<Partial<MessageEntity>>, deletedIds: readonly string[]) {
+  const ids = new Set(deletedIds);
+  const deleted = before.filter(({ id }) => id !== undefined && ids.has(id));
+  return {
+    deletedUserMessageCount: deleted.filter(({ sender }) => sender === 'user').length,
+    agents: {
+      claudeCode: deleted.some(({ context }) => Boolean(context?.cliUuid) || context?.agent === 'Claude Code'),
+      codex: deleted.some(({ context }) => context?.agent === 'Codex'),
+    },
+    codexDeletedTurnCount: codexTurnsIn(deleted),
+  };
+}
+
 export const threadsSystem = state<
   {},
   IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'FEATURE_SETTINGS_UPDATED' }>,
@@ -79,21 +104,20 @@ export const threadsSystem = state<
 >()({
   on: {
     FEATURE_SETTINGS_UPDATED: ({ changes }) => {
-      const firstStatusLabel = (): string | undefined =>
-        featureSettings.forFeature('threads').get()?.statuses?.[0]?.label;
+      const firstStatusLabel = (): string | undefined => featureSettings.forFeature('threads').get()?.statuses?.[0]?.label;
 
       if (!changes) return;
 
-      const sBlock = changes.statuses as ChangeBlock | undefined;
+      const sBlock = changes.statuses;
       const sRenames = toMap(sBlock?.renames);
-      const sRemoved = toIdentifierSet(sBlock?.removed, (item: any) => item.label);
+      const sRemoved = toIdentifierSet(sBlock?.removed, (item) => String(item.label));
       const statusNeedsWork = sRenames.size || sRemoved.size;
 
       const statusFallback = () => firstStatusLabel();
 
-      const tBlock = changes.tags as ChangeBlock | undefined;
+      const tBlock = changes.tags;
       const tRenames = toMap(tBlock?.renames);
-      const tRemoved = toIdentifierSet(tBlock?.removed, (item: any) => item.name);
+      const tRemoved = toIdentifierSet(tBlock?.removed, (item) => String(item.name));
       const tagNeedsWork = tRenames.size || tRemoved.size;
 
       if (statusNeedsWork || tagNeedsWork) {
@@ -164,21 +188,7 @@ export const threadsSystem = state<
           threadId: threadId as EARS.EntityId,
           messageId: messageId as EARS.EntityId,
         });
-        const deletedIds = new Set(deletion.deletedIds);
-        const deletedMessages = beforeMessages.filter((m: any) => deletedIds.has(m.id));
-        const deletedUserMessageCount = deletedMessages.filter((m: any) => m.sender === 'user').length;
-
-        // Determine which agent flows had messages deleted so each flow can
-        // skip its revert handler when it isn't affected.
-        const agents = {
-          claudeCode: deletedMessages.some((m: any) =>
-            m.context?.cliUuid || m.context?.agent === 'Claude Code'
-          ),
-          codex: deletedMessages.some((m: any) =>
-            m.context?.agent === 'Codex'
-          ),
-        };
-        const codexDeletedTurnCount = codexTurnsIn(deletedMessages);
+        const deleted = deletedTurns(beforeMessages, deletion.deletedIds);
 
         // Unified `thread.revert` brain event — the `kind` discriminator
         // tells the claude-code flow which variant to run.
@@ -190,9 +200,7 @@ export const threadsSystem = state<
             messageId,
             kind: restoreFiles ? 'rewind' : 'revert',
             deletedMessageIds: deletion.deletedIds,
-            deletedUserMessageCount,
-            agents,
-            codexDeletedTurnCount,
+            ...deleted,
             ...(restoreFiles && userCliUuid ? { userCliUuid } : {}),
           },
         });
@@ -214,24 +222,12 @@ export const threadsSystem = state<
           threadId: threadId as EARS.EntityId,
           messageId: messageId as EARS.EntityId,
         });
-        const deletedIds = new Set(deletion.deletedIds);
-        const deletedMessages = beforeMessages.filter((m: any) => deletedIds.has(m.id));
-        const deletedUserMessageCount = deletedMessages.filter((m: any) => m.sender === 'user').length;
-
-        const agents = {
-          claudeCode: deletedMessages.some((m: any) =>
-            m.context?.cliUuid || m.context?.agent === 'Claude Code'
-          ),
-          codex: deletedMessages.some((m: any) =>
-            m.context?.agent === 'Codex'
-          ),
-        };
-        const codexDeletedTurnCount = codexTurnsIn(deletedMessages);
+        const deleted = deletedTurns(beforeMessages, deletion.deletedIds);
 
         tell('brain', {
           type: 'TRIGGER_BRAIN_EVENT',
           eventType: 'thread.revert',
-          payload: { threadId, messageId, kind: 'summarize', deletedMessageIds: deletion.deletedIds, deletedUserMessageCount, agents, codexDeletedTurnCount },
+          payload: { threadId, messageId, kind: 'summarize', deletedMessageIds: deletion.deletedIds, ...deleted },
         });
       } catch (err) {
         logger.error('summarizeThread failed', { error: err });
@@ -257,35 +253,46 @@ export const threadsSystem = state<
   },
   answers: {
     // The thread and its parent's link run in the step's transaction, so a refused link leaves no thread behind
-    CREATE_THREAD: (thread) => reported((error) => reportThreadOperationError('create', error), () => {
-      const { id } = repository.threadCommands.create({
-        topic: thread.topic,
-        instructions: thread.instructions,
-        tags: thread.tags as string[],
-        linkedThreads: thread.linkedThreads as ThreadLinkItem[],
-      });
-      if (thread.parentThreadId) {
-        repository.threadCommands.addLinks(thread.parentThreadId as EARS.EntityId, [{ id, relation: 'parent_of' }]);
-      }
-      return { id };
-    }),
+    CREATE_THREAD: (thread) =>
+      reported(
+        (error) => reportThreadOperationError('create', error),
+        () => {
+          const { id } = repository.threadCommands.create({
+            topic: thread.topic,
+            instructions: thread.instructions,
+            tags: thread.tags as string[],
+            linkedThreads: thread.linkedThreads as ThreadLinkItem[],
+          });
+          if (thread.parentThreadId) {
+            repository.threadCommands.addLinks(thread.parentThreadId as EARS.EntityId, [{ id, relation: 'parent_of' }]);
+          }
+          return { id };
+        },
+      ),
     UPDATE_THREAD_FIELD: ({ key, value, threadId }) => {
-      const operation =
-        key === 'archived' ? (value ? 'archive' : 'unarchive') :
-        key === 'pinned' ? (value ? 'pin' : 'unpin') :
-        'update';
-      reported((error) => {
-        logger.warn('Failed to update thread field', { threadId, key, error });
-        // A link closing a loop is the form's to show, answered to it with the reason
-        if (key === 'linkedThreads' && error instanceof RepositoryError && error.code === RepositoryErrorCode.VALIDATION_ERROR) return;
-        reportThreadOperationError(operation, error, threadId);
-      }, () => { repository.threadCommands.update(threadId as EARS.EntityId, { [key]: value }); });
+      const operation = key === 'archived' ? (value ? 'archive' : 'unarchive') : key === 'pinned' ? (value ? 'pin' : 'unpin') : 'update';
+      reported(
+        (error) => {
+          logger.warn('Failed to update thread field', { threadId, key, error });
+          // A link closing a loop is the form's to show, answered to it with the reason
+          if (key === 'linkedThreads' && error instanceof RepositoryError && error.code === RepositoryErrorCode.VALIDATION_ERROR) return;
+          reportThreadOperationError(operation, error, threadId);
+        },
+        () => {
+          repository.threadCommands.update(threadId as EARS.EntityId, { [key]: value });
+        },
+      );
     },
     UPDATE_THREAD_STATUS: ({ threadId, status }, { tell }) => {
-      reported((error) => {
-        logger.warn('Failed to update thread status', { threadId, status, error });
-        reportThreadOperationError('status', error, threadId);
-      }, () => { repository.threadCommands.update(threadId as EARS.EntityId, { status }); });
+      reported(
+        (error) => {
+          logger.warn('Failed to update thread status', { threadId, status, error });
+          reportThreadOperationError('status', error, threadId);
+        },
+        () => {
+          repository.threadCommands.update(threadId as EARS.EntityId, { status });
+        },
+      );
       // Notify flows — all logic lives in the flow layer
       tell('brain', {
         type: 'TRIGGER_BRAIN_EVENT',
@@ -294,20 +301,31 @@ export const threadsSystem = state<
       });
     },
     SET_THREAD_PARENT: ({ childIds, parentId }) => {
-      reported((error) => {
-        logger.warn('Failed to set thread parent', { childIds, parentId, error });
-        reportThreadOperationError('parent', error, parentId);
-      }, () => {
-        repository.threadCommands.setParent(parentId as EARS.EntityId, childIds.map(id => id as EARS.EntityId));
-      });
+      reported(
+        (error) => {
+          logger.warn('Failed to set thread parent', { childIds, parentId, error });
+          reportThreadOperationError('parent', error, parentId);
+        },
+        () => {
+          repository.threadCommands.setParent(
+            parentId as EARS.EntityId,
+            childIds.map((id) => id as EARS.EntityId),
+          );
+        },
+      );
     },
     DELETE_THREAD: ({ threadId }) => {
       // Stop active processes before hard-deleting the thread.
       stopActiveThreadTurns(threadId);
-      reported((error) => {
-        logger.warn('Failed to delete thread (may already be deleted)', { threadId, error });
-        reportThreadOperationError('delete', error, threadId);
-      }, () => { repository.threadCommands.delete(threadId as EARS.EntityId); });
+      reported(
+        (error) => {
+          logger.warn('Failed to delete thread (may already be deleted)', { threadId, error });
+          reportThreadOperationError('delete', error, threadId);
+        },
+        () => {
+          repository.threadCommands.delete(threadId as EARS.EntityId);
+        },
+      );
     },
     EXPORT_THREADS: ({ directory }) => exportThreads(directory),
     IMPORT_THREADS: ({ directory }, { refuse }) => {
@@ -328,13 +346,6 @@ export const threadsSystem = state<
       try {
         const client = currentClient();
         const { text, mode, phase, threadId: providedThreadId, references, cwdOverride, forceDirectoryPicker } = args;
-
-        const sanitizedRefs = references ? {
-          ...references,
-          ...(references.files && {
-            files: references.files.map(({ ...rest }: any) => rest),
-          }),
-        } : undefined;
 
         let threadId: EARS.EntityId;
         let started = false;
@@ -358,7 +369,7 @@ export const threadsSystem = state<
           threadId,
           text,
           sender: 'user',
-          references: sanitizedRefs,
+          references,
           ...(mode ? { context: { agent: mode } } : {}),
         });
 
@@ -374,7 +385,7 @@ export const threadsSystem = state<
             phase,
             threadId,
             messageId: messageResult.id,
-            ...(sanitizedRefs && { references: sanitizedRefs }),
+            ...(references && { references }),
             ...(cwdOverride && { cwdOverride }),
             ...(forceDirectoryPicker && { forceDirectoryPicker }),
           },
@@ -389,13 +400,6 @@ export const threadsSystem = state<
       try {
         const client = currentClient();
         const { command, text, mode, phase, threadId: providedThreadId, references, cwdOverride } = args;
-
-        const sanitizedRefs = references ? {
-          ...references,
-          ...(references.files && {
-            files: references.files.map(({ ...rest }: any) => rest),
-          }),
-        } : undefined;
 
         let threadId: EARS.EntityId;
         let started = false;
@@ -421,7 +425,7 @@ export const threadsSystem = state<
           threadId,
           text: text ? `/${command} ${text}` : `/${command}`,
           sender: 'user',
-          references: sanitizedRefs,
+          references,
           isCommand: true,
           command,
           ...(mode ? { context: { agent: mode } } : {}),
@@ -439,7 +443,7 @@ export const threadsSystem = state<
             phase,
             threadId,
             messageId: messageResult.id,
-            ...(sanitizedRefs && { references: sanitizedRefs }),
+            ...(references && { references }),
             ...(cwdOverride && { cwdOverride }),
           },
         });
@@ -454,11 +458,11 @@ export const threadsSystem = state<
       const { messageId, threadId, threadTopic } = args;
       if (!threadId) throw refuse('invalid', 'There is no thread to fork from');
 
-      const forkContext: Record<string, any> = {};
+      const forkContext: ThreadContext = {};
 
       try {
         const sourceMessages = repository.chatQueries.threadData(threadId as EARS.EntityId)?.messages ?? [];
-        const sourceIndex = sourceMessages.findIndex((m: any) => m.id === messageId);
+        const sourceIndex = sourceMessages.findIndex((m) => m.id === messageId);
         const codexTurnsAfterFork = sourceIndex >= 0 ? codexTurnsIn(sourceMessages.slice(sourceIndex + 1)) : 0;
         const originalTopic = threadTopic || 'Untitled';
 
@@ -479,7 +483,7 @@ export const threadsSystem = state<
         // Set forkPending on the NEW thread so chat actions queue messages
         // until the async handle-fork actions finish persisting session state.
         const sourceThread = repository.threadQueries.byId(threadId as EARS.EntityId);
-        const sourceContext = (sourceThread as any)?.context ?? {};
+        const sourceContext = sourceThread?.context ?? {};
         for (const [key, value] of Object.entries(sourceContext)) {
           if (value && typeof value === 'object') {
             forkContext[key] = { forkPending: true };

@@ -3,14 +3,31 @@ import { flowRepository } from '../repositories/flow-repository.ts';
 import { promptRepository } from '../repositories/prompt-repository.ts';
 import { findRelations, boundEars as ears, untypedWrite } from '../ears/index.ts';
 import { sdkEntities } from '../ears/sdk-entities.ts';
-import { loadJSON, selectsAll, type ContentApplier, type ApplyContext, type ApplyResult, type AppliedItem } from '../utils/index.ts';
+import {
+  errorMessage,
+  loadJSON,
+  selectsAll,
+  type ContentApplier,
+  type ApplyContext,
+  type ApplyResult,
+  type AppliedItem,
+} from '../utils/index.ts';
 import { compile as compileFlowDSL } from '../build/compilers/flow-compiler.ts';
 import { validate } from '../build/compilers/flow-dsl-validator.ts';
 import { isFlowConfig, type FlowDSL } from '../build/compilers/flow-types.ts';
 import { EARS } from '../types/entities.ts';
 import { SDK_SHORT_CODES, type FlowEntity } from '../types/sdk-entities.ts';
 import type { ContentEditPolicy } from '../framework/declaration-types.ts';
-import { childContentKey, contentKeyOf, defineKey, hashValues, recordApplied, CONTENT_KEY, contentKeyPrefix, CONTENT_HASH } from './format-applier.ts';
+import {
+  childContentKey,
+  contentKeyOf,
+  defineKey,
+  hashValues,
+  recordApplied,
+  CONTENT_KEY,
+  contentKeyPrefix,
+  CONTENT_HASH,
+} from './format-applier.ts';
 import { resolve, resolveRemoval, type LiveEntity } from './merge.ts';
 import { contentPackId } from '../utils/apply.ts';
 
@@ -33,7 +50,9 @@ type GraphState = [Array<[string, unknown]>, Array<[string, Array<[string, unkno
 /** An entity's content as stored now: every attribute but the five that say which or when */
 function contentOf(id: EARS.EntityId): Array<[string, unknown]> {
   const row = ears().query.withTrashed.ids(id).pickAll()[0] as Record<string, unknown> | undefined;
-  return Object.entries(row ?? {}).filter(([field]) => !ROW_KEYS.has(field)).sort(([a], [b]) => (a < b ? -1 : 1));
+  return Object.entries(row ?? {})
+    .filter(([field]) => !ROW_KEYS.has(field))
+    .sort(([a], [b]) => (a < b ? -1 : 1));
 }
 
 /**
@@ -45,7 +64,9 @@ function contentOf(id: EARS.EntityId): Array<[string, unknown]> {
  * catching — a field the user added to a node was not in the list, so it was not in the digest.
  */
 function graphState(flowId: EARS.EntityId): GraphState {
-  const nodeIds = findRelations({ source: flowId, kind: EARS.RelKind.CONTAINS }).map((r) => r.target as string).sort();
+  const nodeIds = findRelations({ source: flowId, kind: EARS.RelKind.CONTAINS })
+    .map((r) => r.target as string)
+    .sort();
   const relations = [flowId, ...nodeIds]
     .flatMap((source) => findRelations({ source: source as EARS.EntityId }))
     .filter((r) => GRAPH_REL_KINDS.includes(r.kind))
@@ -79,13 +100,12 @@ function graphParts([flow, nodes, relations]: GraphState): Record<string, string
  */
 export function driftedGraphParts(item: AppliedItem, flowId: EARS.EntityId): string[] {
   const live = graphParts(graphState(flowId));
-  return [...new Set([...Object.keys(item.parts), ...Object.keys(live)])]
-    .filter((path) => live[path] !== item.parts[path])
-    .sort();
+  return [...new Set([...Object.keys(item.parts), ...Object.keys(live)])].filter((path) => live[path] !== item.parts[path]).sort();
 }
 
 /** A DSL entry's content key: the writing pack, then the entry key and the flow's name in the source */
-const flowContentKey = (packId: string, name: string) => `${contentKeyPrefix(packId)}${childContentKey('flows', { entity: EARS.Entity.Flow, label: name }, ['label'])}`;
+const flowContentKey = (packId: string, name: string) =>
+  `${contentKeyPrefix(packId)}${childContentKey('flows', { entity: EARS.Entity.Flow, label: name }, ['label'])}`;
 
 /** A Flow's own short code, `FLW-<n>`: one written before the prefix was declared (`F-<name>`) is not carried */
 const FLOW_SHORT_CODE = new RegExp(`^${SDK_SHORT_CODES.Flow}-[1-9][0-9]*$`);
@@ -104,7 +124,7 @@ export function createFlowApplier(options: FlowApplierOptions = {}): ContentAppl
     key: 'flows',
     apply(ctx: ApplyContext): ApplyResult {
       const counts: ApplyResult = { created: 0, updated: 0, skipped: 0 };
-      const flowsDSL: any = loadJSON(path.join(ctx.compiledDir, 'flows.content.json'));
+      const flowsDSL = loadJSON<FlowDSL>(path.join(ctx.compiledDir, 'flows.content.json'));
       if (!flowsDSL) {
         ctx.log('  compiled flows not found, skipping flows');
         return counts;
@@ -122,12 +142,15 @@ export function createFlowApplier(options: FlowApplierOptions = {}): ContentAppl
       const deleteKeepingCode = (flow: FlowEntity, options?: { allowRoot?: boolean }) => {
         const contentKey = contentKeyOf(flow.id);
         flowRepository.deleteFlow(flow.id, options);
-        if (contentKey && typeof flow.shortCode === 'string' && FLOW_SHORT_CODE.test(flow.shortCode)) keptCodes.set(contentKey, flow.shortCode);
+        if (contentKey && typeof flow.shortCode === 'string' && FLOW_SHORT_CODE.test(flow.shortCode))
+          keptCodes.set(contentKey, flow.shortCode);
       };
 
       if (ctx.mode === 'wipe-and-replace') {
         for (const flow of sdkEntities.query(EARS.Entity.Flow).pickAll()) {
-          try { deleteKeepingCode(flow); } catch {}
+          try {
+            deleteKeepingCode(flow);
+          } catch {}
         }
         ctx.log('  flows wiped');
       }
@@ -138,8 +161,10 @@ export function createFlowApplier(options: FlowApplierOptions = {}): ContentAppl
        */
       const lookupWritten = (flows: FlowEntity[], name: string): FlowEntity | undefined => {
         const contentKey = flowContentKey(packId, name);
-        return flows.find((flow) => contentKeyOf(flow.id) === contentKey)
-          ?? flows.find((flow) => flow.label === name && contentKeyOf(flow.id) === undefined);
+        return (
+          flows.find((flow) => contentKeyOf(flow.id) === contentKey)
+          ?? flows.find((flow) => flow.label === name && contentKeyOf(flow.id) === undefined)
+        );
       };
       const existingFlows = sdkEntities.query(EARS.Entity.Flow).pickAll();
       const actionMap = buildLabelMap(sdkEntities.query(EARS.Entity.Action).pickAll());
@@ -151,18 +176,26 @@ export function createFlowApplier(options: FlowApplierOptions = {}): ContentAppl
        * flow this apply replaces isn't a collision.
        */
       const collidingOwner = (name: string, entry: FlowDSL[string], replacing: FlowEntity | undefined): string | undefined => {
-        const ownIds = new Set<string>(replacing
-          ? [replacing.id, ...findRelations({ source: replacing.id, kind: EARS.RelKind.CONTAINS }).map((r) => r.target)]
-          : []);
-        const ids = (compileFlowDSL({ [name]: entry }, { actions: actionMap, prompts: promptMap }).entity as Array<{ id: string }>).map((row) => row.id);
-        const taken = ids.find((id) => !ownIds.has(id) && ears().query.withTrashed.ids(id as EARS.EntityId).exists());
+        const ownIds = new Set<string>(
+          replacing ? [replacing.id, ...findRelations({ source: replacing.id, kind: EARS.RelKind.CONTAINS }).map((r) => r.target)] : [],
+        );
+        const ids = (compileFlowDSL({ [name]: entry }, { actions: actionMap, prompts: promptMap }).entity as Array<{ id: string }>).map(
+          (row) => row.id,
+        );
+        const taken = ids.find(
+          (id) =>
+            !ownIds.has(id)
+            && ears()
+              .query.withTrashed.ids(id as EARS.EntityId)
+              .exists(),
+        );
         if (!taken) return undefined;
         const flowId = findRelations({ target: taken as EARS.EntityId, kind: EARS.RelKind.CONTAINS })[0]?.source ?? taken;
         const contentKey = contentKeyOf(flowId as EARS.EntityId);
         return contentKey ? `written by ${contentKey.slice(0, contentKey.indexOf(':'))}` : 'created by the user';
       };
 
-      const validFlowDSL: Record<string, any> = {};
+      const validFlowDSL: FlowDSL = {};
       const replacedLabels = new Set<string>();
 
       /**
@@ -173,21 +206,24 @@ export function createFlowApplier(options: FlowApplierOptions = {}): ContentAppl
        * those branches exists to protect, an invalid entry most of all: ship one broken flow and the user
        * loses the flow they had.
        */
-      for (const name of Object.keys(flowsDSL as Record<string, unknown>)) defineKey(ctx, flowContentKey(packId, name));
+      for (const name of Object.keys(flowsDSL)) defineKey(ctx, flowContentKey(packId, name));
 
-      for (const [key, entry] of Object.entries(flowsDSL as Record<string, any>)) {
+      for (const [key, entry] of Object.entries(flowsDSL)) {
         if (!selectsAll(ctx.include) && !(ctx.include as ReadonlySet<string>).has(key)) {
           continue;
         }
 
-        const validation = validate({ [key]: entry }, {
-          actions: Array.from(actionMap.keys()),
-          prompts: Array.from(promptMap.keys()),
-          // Validated one at a time, so a subflow naming a sibling would otherwise resolve to nothing
-          flowNames: Object.keys(flowsDSL as Record<string, unknown>),
-        });
+        const validation = validate(
+          { [key]: entry },
+          {
+            actions: Array.from(actionMap.keys()),
+            prompts: Array.from(promptMap.keys()),
+            // Validated one at a time, so a subflow naming a sibling would otherwise resolve to nothing
+            flowNames: Object.keys(flowsDSL),
+          },
+        );
         if (!validation.valid) {
-          const msgs = validation.errors.map((e: any) => `${e.path}: ${e.message}`);
+          const msgs = validation.errors.map((e) => `${e.path}: ${e.message}`);
           const message = `Flow "${key}" is invalid: ${msgs.join('; ')}`;
           console.error(`[content] ${message}`);
           (counts.errors ??= []).push(message);
@@ -195,14 +231,14 @@ export function createFlowApplier(options: FlowApplierOptions = {}): ContentAppl
         }
 
         const existing = lookupWritten(existingFlows, key);
-        const compiledHash = isFlowConfig(entry) ? (entry as any).contentHash : undefined;
+        const compiledHash = isFlowConfig(entry) ? entry.contentHash : undefined;
         const contentKey = flowContentKey(packId, key);
         const applied = ctx.applied?.before.get(contentKey);
         // A flow is destroyed rather than trashed (`flowRepository.deleteFlow`), so there is no trashed case
         // here: no flow means no flow, and what says whether the user removed it is the record
         const { resolution, parts, offer } = resolve({
           applied,
-          ...(compiledHash !== undefined && { incoming: compiledHash as string }),
+          ...(compiledHash !== undefined && { incoming: compiledHash }),
           ...(existing !== undefined && { live: { contentHash: existing.contentHash } as LiveEntity }),
           ...(ctx.mode !== undefined && { mode: ctx.mode }),
           ...(options.onUserEdit !== undefined && { onUserEdit: options.onUserEdit }),
@@ -215,8 +251,9 @@ export function createFlowApplier(options: FlowApplierOptions = {}): ContentAppl
           if (resolution === 'conflict') {
             if (offer) {
               ctx.applied?.offers.set(contentKey, {
-                kind: 'update', parts: parts ?? [],
-                ...(typeof compiledHash === 'string' && { contentHash: compiledHash }),
+                kind: 'update',
+                parts: parts ?? [],
+                ...(compiledHash !== undefined && { contentHash: compiledHash }),
               });
             }
             ctx.log(`  flow skipped (edited: ${(parts ?? []).join(', ')}): ${key}`);
@@ -244,13 +281,17 @@ export function createFlowApplier(options: FlowApplierOptions = {}): ContentAppl
           try {
             // The import reconciles a flow already under its compiled id in place, keeping what points into it
             // (runs, subflows, the root role); one under another id can't be reconciled, so it is replaced
-            const compiledId = (compileFlowDSL({ [key]: entry }, { actions: actionMap, prompts: promptMap }).entity as Array<{ id: string; entityType?: string }>)
-              .find((row) => row.entityType === EARS.Entity.Flow)?.id;
+            const compiledId = (
+              compileFlowDSL({ [key]: entry }, { actions: actionMap, prompts: promptMap }).entity as Array<{
+                id: string;
+                entityType?: string;
+              }>
+            ).find((row) => row.entityType === EARS.Entity.Flow)?.id;
             if (compiledId !== existing.id) deleteKeepingCode(existing, { allowRoot: true });
             replacedLabels.add(key);
             ctx.log(`  flow replaced (hash mismatch): ${key}`);
-          } catch (error: any) {
-            console.warn(`[content] Failed to replace the content flow "${existing.label}":`, error?.message);
+          } catch (error) {
+            console.warn(`[content] Failed to replace the content flow "${existing.label}":`, errorMessage(error));
             ctx.log(`  flow skipped: ${key}`);
             counts.skipped++;
             continue;
@@ -293,7 +334,12 @@ export function createFlowApplier(options: FlowApplierOptions = {}): ContentAppl
         const record = ctx.applied;
         if (!record) return;
         const prefix = `${contentKeyPrefix(packId)}flows/`;
-        const flowIds = new Map(sdkEntities.query(EARS.Entity.Flow).ids().map((id) => [contentKeyOf(id), id]));
+        const flowIds = new Map(
+          sdkEntities
+            .query(EARS.Entity.Flow)
+            .ids()
+            .map((id) => [contentKeyOf(id), id]),
+        );
         for (const itemKey of [...record.before.keys()].filter((k) => k.startsWith(prefix) && !record.defined.has(k))) {
           const item = record.before.get(itemKey)!;
           const flowId = flowIds.get(itemKey);
@@ -314,7 +360,7 @@ export function createFlowApplier(options: FlowApplierOptions = {}): ContentAppl
             record.removed.add(itemKey);
             ctx.log(`  flow removed (dropped from the content): ${itemKey}`);
           } catch (err) {
-            (counts.errors ??= []).push(`Flow "${itemKey}": ${(err as Error)?.message ?? String(err)}`);
+            (counts.errors ??= []).push(`Flow "${itemKey}": ${errorMessage(err)}`);
           }
         }
       };
@@ -330,13 +376,15 @@ export function createFlowApplier(options: FlowApplierOptions = {}): ContentAppl
       // A flow written in place of one this apply deleted brings that flow's code, as an import does; any other is
       // numbered when it is created, and one already there keeps its own
       for (const row of compiled.entity as Array<{ entityType?: string; label?: string; shortCode?: string }>) {
-        const kept = row.entityType === EARS.Entity.Flow && row.label !== undefined ? keptCodes.get(flowContentKey(packId, row.label)) : undefined;
+        const kept =
+          row.entityType === EARS.Entity.Flow && row.label !== undefined ? keptCodes.get(flowContentKey(packId, row.label)) : undefined;
         if (kept) row.shortCode = kept;
       }
       flowRepository.importFromDSL(compiled);
       for (const name of flowNames) {
-        const row = (compiled.entity as Array<{ id: string; entityType?: string; label?: string }>)
-          .find((entity) => entity.entityType === EARS.Entity.Flow && entity.label === name);
+        const row = (compiled.entity as Array<{ id: string; entityType?: string; label?: string }>).find(
+          (entity) => entity.entityType === EARS.Entity.Flow && entity.label === name,
+        );
         if (row) {
           const flowId = row.id as EARS.EntityId;
           const contentKey = flowContentKey(packId, name);

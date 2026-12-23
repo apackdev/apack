@@ -13,21 +13,15 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
-  const threadId = params.threadId as EntityId;
+export async function action(params: { threadId: EntityId; response?: unknown }, services: Services) {
+  const { threadId } = params;
   const state = getOnboardingState(services, threadId);
   if (!state) return { success: false, reason: 'no-state' };
 
   flashState(services, threadId);
 
   // ── Detect both CLIs in parallel ──────────────────────────────────
-  const [ccResult, codexResult] = await Promise.all([
-    services.cli.testCli('claude-code'),
-    services.cli.testCli('codex'),
-  ]);
+  const [ccResult, codexResult] = await Promise.all([services.cli.testCli('claude-code'), services.cli.testCli('codex')]);
 
   const ccFound = ccResult.success;
   const codexFound = codexResult.success;
@@ -36,8 +30,10 @@ export async function action(
   if (ccFound) {
     try {
       const auth = await services.cli.claudeCode.authStatus();
-      ccAuthenticated = (auth as any).authenticated === true || (auth as any).loggedIn === true;
-    } catch { /* auth check failed */ }
+      ccAuthenticated = auth.authenticated === true || auth.loggedIn === true;
+    } catch {
+      /* auth check failed */
+    }
   }
 
   state.data.cliFound = ccFound;
@@ -57,12 +53,8 @@ export async function action(
 
   // ── Discover sessions from both providers → extract project dirs ──
   const [ccSessions, codexSessions] = await Promise.all([
-    (ccFound && ccAuthenticated)
-      ? services.cli.claudeCode.listAllSessions({ limit: 50 }).catch(() => [] as any[])
-      : Promise.resolve([] as any[]),
-    codexFound
-      ? (services.codex as any).listAllSessions({ limit: 50 }).catch(() => [] as any[])
-      : Promise.resolve([] as any[]),
+    ccFound && ccAuthenticated ? services.cli.claudeCode.listAllSessions({ limit: 50 }).catch(() => []) : [],
+    codexFound ? services.codex.listAllSessions({ limit: 50 }).catch(() => []) : [],
   ]);
 
   state.data.ccSessionCount = ccSessions.length;
@@ -77,7 +69,7 @@ export async function action(
 
   if (projectDirs.length > 0) {
     // Show multi-select of discovered directories
-    const choices = projectDirs.map((dir: string) => {
+    const choices = projectDirs.map((dir) => {
       const name = dir.split('/').filter(Boolean).pop() || dir;
       return { id: dir, label: name, description: dir };
     });
@@ -113,7 +105,7 @@ export async function action(
       autoHide: true,
       asUser: true,
       asideContext: 'Project',
-    } as any);
+    });
 
     state.step = 'projects';
     state.pendingMessageId = messageId;

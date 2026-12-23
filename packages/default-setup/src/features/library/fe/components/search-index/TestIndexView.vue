@@ -3,23 +3,12 @@
     <!-- Header -->
     <div class="flex items-center justify-between gap-4 px-6 py-4 border-b border-neutral-800">
       <div>
-        <h2 class="text-lg font-semibold text-neutral-100">
-          Search Query
-        </h2>
+        <h2 class="text-lg font-semibold text-neutral-100"> Search Query </h2>
         <p class="text-sm text-neutral-500">Search index to see how it performs</p>
       </div>
       <div class="flex items-center gap-2">
-        <Button
-          @click="cancel"
-          variant="transparent"
-        >
-          Back
-        </Button>
-        <Button
-          @click="executeSearch"
-          :disabled="!localQuery || library.data.isSearching"
-          variant="primary"
-        >
+        <Button @click="cancel" variant="transparent"> Back </Button>
+        <Button @click="executeSearch" :disabled="!localQuery || library.data.isSearching" variant="primary">
           <span v-if="!library.data.isSearching">Search</span>
           <span v-else>Searching...</span>
         </Button>
@@ -35,7 +24,7 @@
           placeholder="Enter your search query..."
           aria-label="Search query"
           class="w-full px-3 py-2 bg-neutral-900 border border-neutral-700 rounded-md text-neutral-100 placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none overflow-y-auto"
-          style="field-sizing: content; max-height: 5lh;"
+          style="field-sizing: content; max-height: 5lh"
           :disabled="library.data.isSearching"
         />
       </div>
@@ -59,18 +48,15 @@
         <div v-else-if="library.data.testResults.length > 0" class="space-y-4">
           <!-- Results Summary -->
           <div class="flex items-center justify-between text-sm text-neutral-400 pb-2 mb-4">
-            <span>Found {{ library.data.testResults.length }} {{ library.data.testResults.length === 1 ? 'chunk' : 'chunks' }} across {{ uniqueDocumentCount }} {{ uniqueDocumentCount === 1 ? 'document' : 'documents' }}</span>
+            <span
+              >Found {{ library.data.testResults.length }} {{ library.data.testResults.length === 1 ? 'chunk' : 'chunks' }} across
+              {{ uniqueDocumentCount }} {{ uniqueDocumentCount === 1 ? 'document' : 'documents' }}</span
+            >
             <div class="flex items-center gap-2">
-              <button
-                @click="expandAll"
-                class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 rounded transition-colors"
-              >
+              <button @click="expandAll" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 rounded transition-colors">
                 Expand All
               </button>
-              <button
-                @click="collapseAll"
-                class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 rounded transition-colors"
-              >
+              <button @click="collapseAll" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 rounded transition-colors">
                 Collapse All
               </button>
             </div>
@@ -100,12 +86,8 @@
                   </span>
                 </span>
                 <span class="text-xs text-neutral-400">
-                  <span v-if="chunks.length === 1 && (!chunks[0].chunkInfo || chunks[0].chunkInfo.chunkType === 'full')">
-                    Document
-                  </span>
-                  <span v-else>
-                    {{ chunks.length }} {{ chunks.length === 1 ? 'chunk' : 'chunks' }}
-                  </span>
+                  <span v-if="chunks.length === 1 && (!chunks[0].chunkInfo || chunks[0].chunkInfo.chunkType === 'full')"> Document </span>
+                  <span v-else> {{ chunks.length }} {{ chunks.length === 1 ? 'chunk' : 'chunks' }} </span>
                 </span>
               </span>
             </button>
@@ -133,9 +115,7 @@
                 <div class="flex items-center justify-between gap-2 mb-2">
                   <div class="flex items-center gap-2 pl-3">
                     <!-- Segment Info -->
-                    <span v-if="result.chunkInfo" class="text-xs text-neutral-500">
-                      Segment {{ result.chunkInfo.segmentIndex + 1 }}
-                    </span>
+                    <span v-if="result.chunkInfo" class="text-xs text-neutral-500"> Segment {{ result.chunkInfo.segmentIndex + 1 }} </span>
 
                     <!-- Chunk/Document Type Badge (Clickable to copy ID) -->
                     <button
@@ -169,15 +149,13 @@
                 </div>
 
                 <!-- Text Content and Footer -->
-                <div
-                  class="bg-neutral-900 rounded p-3 pb-0 relative"
-                >
+                <div class="bg-neutral-900 rounded p-3 pb-0 relative">
                   <div class="text-sm text-neutral-300 font-mono">
                     <div v-if="expandedChunks.has(getChunkId(result, index))">
                       <pre class="whitespace-pre-wrap break-words">{{ result.text }}</pre>
                     </div>
                     <div v-else class="relative text-sm text-neutral-300 font-mono">
-                      <div class="line-clamp-3-custom" :ref="el => setTextRef(el, result, index)">
+                      <div class="line-clamp-3-custom" :ref="(el) => setTextRef(el, result, index)">
                         {{ result.text }}
                       </div>
                       <div v-if="isTruncated(result, index)" class="absolute bottom-0 right-0 flex items-center pointer-events-none">
@@ -220,184 +198,182 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, type ComponentPublicInstance } from 'vue'
-import { FileText, Search, Hash, Copy, ChevronRight } from 'lucide-vue-next'
-import Button from '@apackdev/ui/design/button'
-import type { IndexSearchResult } from '#generated/types.ts'
-import { useState } from '#generated/state-fe.ts'
+import { ref, computed, watch, nextTick, type ComponentPublicInstance } from 'vue';
+import { FileText, Search, Hash, Copy, ChevronRight } from 'lucide-vue-next';
+import Button from '@apackdev/ui/design/button';
+import type { IndexSearchResult } from '#generated/types.ts';
+import { useState } from '#generated/state-fe.ts';
 
-const { state: library } = useState('library')
+const { state: library } = useState('library');
 
-const localQuery = ref('')
-const expandedChunks = ref(new Set<string>())
-const expandedDocuments = ref(new Set<string>())
-const showCopyFeedback = ref(false)
-const copyFeedbackMessage = ref('')
-const truncatedTexts = ref(new Map<string, boolean>())
+const localQuery = ref('');
+const expandedChunks = ref(new Set<string>());
+const expandedDocuments = ref(new Set<string>());
+const showCopyFeedback = ref(false);
+const copyFeedbackMessage = ref('');
+const truncatedTexts = ref(new Map<string, boolean>());
 
 // Computed properties
 const groupedResults = computed(() => {
-  const grouped = new Map<string, IndexSearchResult[]>()
+  const grouped = new Map<string, IndexSearchResult[]>();
 
   // Group results by document
   library.value.data.testResults.forEach((result: IndexSearchResult) => {
-    const chunks = grouped.get(result.documentId) || []
-    chunks.push(result)
-    grouped.set(result.documentId, chunks)
-  })
+    const chunks = grouped.get(result.documentId) || [];
+    chunks.push(result);
+    grouped.set(result.documentId, chunks);
+  });
 
   // Sort chunks within each document and documents by best score
   return new Map(
     Array.from(grouped.entries())
-      .map(([docId, chunks]): [string, IndexSearchResult[]] =>
-        [docId, chunks.sort((a, b) => a.score - b.score)])
-      .sort((a, b) => a[1][0].score - b[1][0].score)
-  )
-})
+      .map(([docId, chunks]): [string, IndexSearchResult[]] => [docId, chunks.sort((a, b) => a.score - b.score)])
+      .sort((a, b) => a[1][0].score - b[1][0].score),
+  );
+});
 
-const uniqueDocumentCount = computed(() => groupedResults.value.size)
+const uniqueDocumentCount = computed(() => groupedResults.value.size);
 
 // Sync with state machine
-watch(() => library.value.data.testQuery, (newVal) => localQuery.value = newVal)
+watch(
+  () => library.value.data.testQuery,
+  (newVal) => (localQuery.value = newVal),
+);
 // [SEARCH_INDEX_FF] watch(localQuery, (newVal) => send({ type: 'UPDATE_TEST_QUERY', query: newVal }))
 
 const handleEnterKey = (event: KeyboardEvent) => {
   if (!event.shiftKey) {
-    event.preventDefault()
-    executeSearch()
+    event.preventDefault();
+    executeSearch();
   }
-}
+};
 
 const executeSearch = () => {
   if (localQuery.value && !library.value.data.isSearching) {
-    expandedChunks.value.clear()
-    expandedDocuments.value.clear()
+    expandedChunks.value.clear();
+    expandedDocuments.value.clear();
     // [SEARCH_INDEX_FF] send({ type: 'EXECUTE_TEST_SEARCH' })
   }
-}
+};
 
 // Auto-expand documents when results come in
-watch(() => library.value.data.testResults, (newResults) => {
-  if (newResults.length > 0) {
-    truncatedTexts.value.clear() // Clear truncation tracking for new results
-    groupedResults.value.forEach((_, docId) => expandedDocuments.value.add(docId))
-  }
-})
+watch(
+  () => library.value.data.testResults,
+  (newResults) => {
+    if (newResults.length > 0) {
+      truncatedTexts.value.clear(); // Clear truncation tracking for new results
+      groupedResults.value.forEach((_, docId) => expandedDocuments.value.add(docId));
+    }
+  },
+);
 
 // [SEARCH_INDEX_FF] const cancel = () => send({ type: 'CANCEL_TEST_SEARCH' })
-const cancel = () => {}
+const cancel = () => {};
 
-const getChunkId = (result: IndexSearchResult, index: number): string => `${result.documentId}-${index}`
+const getChunkId = (result: IndexSearchResult, index: number): string => `${result.documentId}-${index}`;
 
 const toggleExpansion = (set: Set<string>, id: string) => {
-  if (set.has(id)) set.delete(id)
-  else set.add(id)
-}
+  if (set.has(id)) set.delete(id);
+  else set.add(id);
+};
 
-const toggleChunkExpansion = (result: IndexSearchResult, index: number) =>
-  toggleExpansion(expandedChunks.value, getChunkId(result, index))
+const toggleChunkExpansion = (result: IndexSearchResult, index: number) => toggleExpansion(expandedChunks.value, getChunkId(result, index));
 
-const toggleDocumentExpansion = (docId: string) =>
-  toggleExpansion(expandedDocuments.value, docId)
+const toggleDocumentExpansion = (docId: string) => toggleExpansion(expandedDocuments.value, docId);
 
 const expandAll = () => {
   groupedResults.value.forEach((chunks, docId) => {
-    expandedDocuments.value.add(docId)
-    chunks.forEach((chunk, index) =>
-      expandedChunks.value.add(getChunkId(chunk, index))
-    )
-  })
-}
+    expandedDocuments.value.add(docId);
+    chunks.forEach((chunk, index) => expandedChunks.value.add(getChunkId(chunk, index)));
+  });
+};
 
 const collapseAll = () => {
-  expandedChunks.value.clear()
-  expandedDocuments.value.clear()
-}
+  expandedChunks.value.clear();
+  expandedDocuments.value.clear();
+};
 
 // A result's score is its similarity, from 0 to 1
-const getSimilarityPercentage = (score: number): string => Math.max(0, Math.min(100, score * 100)).toFixed(1)
+const getSimilarityPercentage = (score: number): string => Math.max(0, Math.min(100, score * 100)).toFixed(1);
 
 const getScoreBadgeClass = (score: number): string => {
-  const percentage = parseFloat(getSimilarityPercentage(score))
+  const percentage = parseFloat(getSimilarityPercentage(score));
 
   // Color gradient from red to green based on percentage, with platinum for perfect matches
-  if (percentage >= 100) return 'bg-gradient-to-r from-white/40 via-slate-100/50 to-white/40 text-white font-semibold border border-white/60 ring-1 ring-white/30 shadow-lg shadow-white/25'
-  if (percentage >= 90) return 'bg-green-500/20 text-green-400 border border-green-500/30'
-  if (percentage >= 80) return 'bg-green-500/15 text-green-400 border border-green-500/25'
-  if (percentage >= 70) return 'bg-lime-500/20 text-lime-400 border border-lime-500/30'
-  if (percentage >= 60) return 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
-  if (percentage >= 50) return 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-  if (percentage >= 40) return 'bg-orange-500/20 text-orange-400 border border-orange-500/30'
-  if (percentage >= 30) return 'bg-orange-600/20 text-orange-500 border border-orange-600/30'
-  if (percentage >= 20) return 'bg-red-500/15 text-red-400 border border-red-500/25'
-  return 'bg-red-500/20 text-red-400 border border-red-500/30'
-}
-
+  if (percentage >= 100)
+    return 'bg-gradient-to-r from-white/40 via-slate-100/50 to-white/40 text-white font-semibold border border-white/60 ring-1 ring-white/30 shadow-lg shadow-white/25';
+  if (percentage >= 90) return 'bg-green-500/20 text-green-400 border border-green-500/30';
+  if (percentage >= 80) return 'bg-green-500/15 text-green-400 border border-green-500/25';
+  if (percentage >= 70) return 'bg-lime-500/20 text-lime-400 border border-lime-500/30';
+  if (percentage >= 60) return 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30';
+  if (percentage >= 50) return 'bg-amber-500/20 text-amber-400 border border-amber-500/30';
+  if (percentage >= 40) return 'bg-orange-500/20 text-orange-400 border border-orange-500/30';
+  if (percentage >= 30) return 'bg-orange-600/20 text-orange-500 border border-orange-600/30';
+  if (percentage >= 20) return 'bg-red-500/15 text-red-400 border border-red-500/25';
+  return 'bg-red-500/20 text-red-400 border border-red-500/30';
+};
 
 const getChunkTypeBadgeClass = (chunkInfo: IndexSearchResult['chunkInfo']): string => {
-  if (!chunkInfo) return 'bg-neutral-700 text-neutral-400'
+  if (!chunkInfo) return 'bg-neutral-700 text-neutral-400';
   return chunkInfo.chunkType === 'full'
     ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
-    : 'bg-purple-500/20 text-purple-400 border border-purple-500/30'
-}
+    : 'bg-purple-500/20 text-purple-400 border border-purple-500/30';
+};
 
 const getItemLabel = (chunkInfo: IndexSearchResult['chunkInfo']): string => {
-  if (!chunkInfo) return 'Document'
-  if (chunkInfo.chunkType === 'full') return 'Full Document'
-  return chunkInfo.itemIndex !== undefined
-    ? `Item ${chunkInfo.itemIndex + 1}`
-    : 'Segment'
-}
-
+  if (!chunkInfo) return 'Document';
+  if (chunkInfo.chunkType === 'full') return 'Full Document';
+  return chunkInfo.itemIndex !== undefined ? `Item ${chunkInfo.itemIndex + 1}` : 'Segment';
+};
 
 const formatDate = (timestamp: number): string =>
   new Date(timestamp).toLocaleString('en-US', {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
-  })
+    minute: '2-digit',
+  });
 
 async function copyToClipboard(text: string, message: string = 'Copied to clipboard') {
   try {
-    await navigator.clipboard.writeText(text)
-    showCopyFeedback.value = true
-    copyFeedbackMessage.value = message
-    setTimeout(() => showCopyFeedback.value = false, 2000)
+    await navigator.clipboard.writeText(text);
+    showCopyFeedback.value = true;
+    copyFeedbackMessage.value = message;
+    setTimeout(() => (showCopyFeedback.value = false), 2000);
   } catch (err) {
-    console.error('Failed to copy:', err)
+    console.error('Failed to copy:', err);
   }
 }
 
-const copyText = (text: string) => copyToClipboard(text, 'Text copied to clipboard')
+const copyText = (text: string) => copyToClipboard(text, 'Text copied to clipboard');
 
 const copyResultKey = (result: IndexSearchResult) => {
-  const key = result.chunkInfo?.chunkKey || result.documentId
-  const message = result.chunkInfo ? 'Chunk key copied' : 'Document ID copied'
-  copyToClipboard(key, message)
-}
+  const key = result.chunkInfo?.chunkKey || result.documentId;
+  const message = result.chunkInfo ? 'Chunk key copied' : 'Document ID copied';
+  copyToClipboard(key, message);
+};
 
 const getResultKeyTooltip = (result: IndexSearchResult): string => {
   if (result.chunkInfo?.chunkKey) {
-    return `Copy chunk ID: ${result.chunkInfo.chunkKey}`
+    return `Copy chunk ID: ${result.chunkInfo.chunkKey}`;
   }
-  return `Copy document ID: ${result.documentId}`
-}
+  return `Copy document ID: ${result.documentId}`;
+};
 
 // Check if text is truncated
 const setTextRef = (el: Element | ComponentPublicInstance | null, result: IndexSearchResult, index: number) => {
   if (el && el instanceof HTMLElement) {
     nextTick(() => {
       // Check if the element's scroll height is greater than its client height
-      const isTruncated = el.scrollHeight > el.clientHeight
-      truncatedTexts.value.set(getChunkId(result, index), isTruncated)
-    })
+      const isTruncated = el.scrollHeight > el.clientHeight;
+      truncatedTexts.value.set(getChunkId(result, index), isTruncated);
+    });
   }
-}
+};
 
 const isTruncated = (result: IndexSearchResult, index: number): boolean => {
-  return truncatedTexts.value.get(getChunkId(result, index)) || false
-}
+  return truncatedTexts.value.get(getChunkId(result, index)) || false;
+};
 </script>
 
 <style scoped>
@@ -408,11 +384,13 @@ const isTruncated = (result: IndexSearchResult, index: number): boolean => {
   line-height: 1.5em;
 }
 
-.fade-enter-active, .fade-leave-active {
+.fade-enter-active,
+.fade-leave-active {
   transition: opacity 0.3s ease;
 }
 
-.fade-enter-from, .fade-leave-to {
+.fade-enter-from,
+.fade-leave-to {
   opacity: 0;
 }
 </style>

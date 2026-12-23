@@ -17,7 +17,6 @@ afterAll(() => {
   for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-
 function tempDir(prefix: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   dirs.push(dir);
@@ -30,8 +29,7 @@ function write(root: string, file: string, content: string): void {
 }
 
 /** A nested vitest or CLI run, off this worker's event loop */
-const run = (command: string, args: string[], cwd: string) =>
-  runCommand(command, args, cwd, { env: { CI: '', NO_COLOR: '1' } });
+const run = (command: string, args: string[], cwd: string) => runCommand(command, args, cwd, { env: { CI: '', NO_COLOR: '1' } });
 
 /** A pack with no dependencies whose unit tests run its data code on the harness */
 function dataPack(spec: string, manifest: Record<string, unknown> = {}): string {
@@ -40,12 +38,20 @@ function dataPack(spec: string, manifest: Record<string, unknown> = {}): string 
   write(root, 'package.json', JSON.stringify({ name: 'data-pack', type: 'module' }));
   write(root, 'apack.json', JSON.stringify({ id: 'data-pack', name: 'Data', version: '1.0.0', ...manifest }));
   // As `apack pack init` scaffolds it: one call, so this fixture stays what a real pack has
-  write(root, 'vitest.config.ts', `
+  write(
+    root,
+    'vitest.config.ts',
+    `
 import { definePackTestConfig } from '@apackdev/testing/vitest';
-export default definePackTestConfig({ dataDirPrefix: 'harness-setup-' });`);
-  write(root, 'tests/setup.ts', `
+export default definePackTestConfig({ dataDirPrefix: 'harness-setup-' });`,
+  );
+  write(
+    root,
+    'tests/setup.ts',
+    `
 import { setupPackTests } from '@apackdev/testing/harness';
-await setupPackTests({ contentRuntime: { id: 'data-pack', declarationRevision: ${JSON.stringify(_declarationRevision(JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8'))))}, entities: {}, relKinds: {}, roles: {}, repositories: {}, contentWriters: {} } });`);
+await setupPackTests({ contentRuntime: { id: 'data-pack', declarationRevision: ${JSON.stringify(_declarationRevision(JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8'))))}, entities: {}, relKinds: {}, roles: {}, repositories: {}, contentWriters: {} } });`,
+  );
   write(root, 'tests/pack.spec.ts', spec);
   return root;
 }
@@ -78,14 +84,25 @@ it('writes nothing', async () => {
 
   // A content runtime registers no features, yet an action the test runs sends to the pack's own through services.emitter
   it("let services.emitter send to the features the pack's manifest declares", async () => {
-    const root = dataPack(`
+    const root = dataPack(
+      `
 import { expect, it } from 'vitest';
 import { createActionEmitter } from '@apackdev/sdk/services';
 it('sends to its own system and surface', () => {
   expect(() => createActionEmitter().tell('data-pack/memos', { type: 'GET_MEMOS' })).not.toThrow();
   expect(() => createActionEmitter().broadcast('data-pack/memos', { type: 'MEMOS_UPDATED' })).not.toThrow();
   expect(() => createActionEmitter().broadcast('data-pack/ghost', { type: 'MEMOS_UPDATED' })).toThrow('No registered surface is named "data-pack/ghost"');
-});`, { features: { memos: { description: 'Exercise the harness system.', system: { entry: 'src/features/memos/be/system.ts' }, surface: { label: 'Fixture', state: 'src/features/memos/fe/index.ts' } } } });
+});`,
+      {
+        features: {
+          memos: {
+            description: 'Exercise the harness system.',
+            system: { entry: 'src/features/memos/be/system.ts' },
+            surface: { label: 'Fixture', state: 'src/features/memos/fe/index.ts' },
+          },
+        },
+      },
+    );
     // inherent: runs a pack's own vitest suite — the nested runner is the thing under test
     const result = await run(process.execPath, [VITEST, 'run'], root);
     expect(result.output).toMatch(/Tests\s+1 passed/);
@@ -102,10 +119,14 @@ it('writes nothing', async () => {
     write(root, 'tests/other.spec.ts', spec);
     // `isolate: false` is the thing under test, and a pack sets what the helper does not by spreading it —
     // which is also the only way to override anything `definePackTestConfig` decides
-    write(root, 'vitest.config.ts', `
+    write(
+      root,
+      'vitest.config.ts',
+      `
 import { definePackTestConfig } from '@apackdev/testing/vitest';
 const base = await definePackTestConfig({ dataDirPrefix: 'harness-setup-' });
-export default { ...base, test: { ...base.test, isolate: false, fileParallelism: false } };`);
+export default { ...base, test: { ...base.test, isolate: false, fileParallelism: false } };`,
+    );
     // inherent: runs a pack's own vitest suite — the nested runner is the thing under test
     const result = await run(process.execPath, [VITEST, 'run'], root);
     expect(result.output).toContain('setupPackTests() already ran in this process');
@@ -123,7 +144,7 @@ it.concurrent('two', async () => {});`);
     expect(result.output).toContain('"one" runs concurrently: harness tests share one database, service mocks and apps per file');
   });
 
-  it("run a concurrent test nothing runs alongside: alone in its group, or next to skipped ones", async () => {
+  it('run a concurrent test nothing runs alongside: alone in its group, or next to skipped ones', async () => {
     const root = dataPack(`
 import { describe, it } from 'vitest';
 it.concurrent('alone', async () => {});

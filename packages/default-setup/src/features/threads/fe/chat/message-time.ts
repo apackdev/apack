@@ -6,7 +6,9 @@ export function formatMessageTime(date: Date): string {
   if (!formatter) {
     formatter = new Intl.DateTimeFormat([], options);
     // Share across a render batch; the next batch must resolve the current locale and timezone again.
-    queueMicrotask(() => { formatter = undefined; });
+    queueMicrotask(() => {
+      formatter = undefined;
+    });
   }
   return formatter.format(date);
 }

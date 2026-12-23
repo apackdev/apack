@@ -19,13 +19,15 @@ function validateAppRoot(dir: string): void {
   const missing: string[] = [];
   if (!isValidAppRoot(dir)) missing.push('packages/entry-point.mjs');
   if (!fs.existsSync(path.join(dir, 'node_modules', 'electron'))) missing.push('node_modules/electron (run npm install)');
-  if (!fs.existsSync(path.join(dir, 'packages', 'main', 'dist'))) missing.push('packages/main/dist (run npm run build:default-setup && npm run build:runtime)');
-  if (!fs.existsSync(path.join(dir, 'packages', 'renderer', 'dist'))) missing.push('packages/renderer/dist (run npm run build:default-setup && npm run build:runtime)');
+  if (!fs.existsSync(path.join(dir, 'packages', 'main', 'dist')))
+    missing.push('packages/main/dist (run npm run build:default-setup && npm run build:runtime)');
+  if (!fs.existsSync(path.join(dir, 'packages', 'renderer', 'dist')))
+    missing.push('packages/renderer/dist (run npm run build:default-setup && npm run build:runtime)');
   if (missing.length > 0) {
     throw new Error(
-      `apack checkout ${dir} is missing required files:\n` +
-      missing.map(m => `  - ${m}`).join('\n') +
-      '\n\nThe apack monorepo must be cloned, installed, and built before E2E tests can run.',
+      `apack checkout ${dir} is missing required files:\n`
+        + missing.map((m) => `  - ${m}`).join('\n')
+        + '\n\nThe apack monorepo must be cloned, installed, and built before E2E tests can run.',
     );
   }
 }
@@ -45,14 +47,19 @@ function packagedApp(executable: string): AppLaunch {
 export function resolveTestHost(options: TestHostOptions, env: NodeJS.ProcessEnv = process.env): AppLaunch {
   if (options.appExecutable && options.appRoot) throw new Error('Choose one test host identity.');
   if (env.APACK_HOST_ROOT && env.APACK_HOST_EXECUTABLE) throw new Error('Choose one resolved host identity.');
-  const pinned = env.APACK_HOST_EXECUTABLE ? packagedApp(env.APACK_HOST_EXECUTABLE)
-    : env.APACK_HOST_ROOT ? sourceApp(env.APACK_HOST_ROOT) : undefined;
-  const requested = options.appExecutable ? packagedApp(options.appExecutable)
-    : options.appRoot ? sourceApp(options.appRoot) : undefined;
+  const pinned = env.APACK_HOST_EXECUTABLE
+    ? packagedApp(env.APACK_HOST_EXECUTABLE)
+    : env.APACK_HOST_ROOT
+      ? sourceApp(env.APACK_HOST_ROOT)
+      : undefined;
+  const requested = options.appExecutable ? packagedApp(options.appExecutable) : options.appRoot ? sourceApp(options.appRoot) : undefined;
   if (pinned && requested) {
-    const same = pinned.kind === 'source' && requested.kind === 'source' ? pinned.root === requested.root
-      : pinned.kind === 'packaged' && requested.kind === 'packaged' && pinned.executable === requested.executable;
-    if (!same) throw new Error('Fixture host options conflict with the CLI-resolved host. Remove the options or select that host with --host.');
+    const same =
+      pinned.kind === 'source' && requested.kind === 'source'
+        ? pinned.root === requested.root
+        : pinned.kind === 'packaged' && requested.kind === 'packaged' && pinned.executable === requested.executable;
+    if (!same)
+      throw new Error('Fixture host options conflict with the CLI-resolved host. Remove the options or select that host with --host.');
   }
   if (pinned) return pinned;
   if (requested) return requested;
@@ -67,8 +74,8 @@ export function resolveTestHost(options: TestHostOptions, env: NodeJS.ProcessEnv
   }
 
   throw new Error(
-    'Could not find an apack app to test against. Run the tests with `apack pack test`, which ' +
-    'resolves one (--host <path|beta>, or a release matching hostVersion), or set\n' +
-    'APACK_HOST_ROOT to a built apack checkout.',
+    'Could not find an apack app to test against. Run the tests with `apack pack test`, which '
+      + 'resolves one (--host <path|beta>, or a release matching hostVersion), or set\n'
+      + 'APACK_HOST_ROOT to a built apack checkout.',
   );
 }

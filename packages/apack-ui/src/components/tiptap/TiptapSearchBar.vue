@@ -40,112 +40,112 @@
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, onBeforeUnmount } from 'vue'
-import { ChevronUp, ChevronDown, X } from 'lucide-vue-next'
-import type { Editor } from '@tiptap/core'
-import { searchKey } from './extensions/search.ts'
+import { ref, nextTick, onBeforeUnmount } from 'vue';
+import { ChevronUp, ChevronDown, X } from 'lucide-vue-next';
+import type { Editor } from '@tiptap/core';
+import { searchKey } from './extensions/search.ts';
 
 const props = defineProps<{
-  editor: Editor
-}>()
+  editor: Editor;
+}>();
 
-const isOpen = ref(false)
-const query = ref('')
-const matchCount = ref(0)
-const currentIndex = ref(0)
-const inputRef = ref<HTMLInputElement | null>(null)
+const isOpen = ref(false);
+const query = ref('');
+const matchCount = ref(0);
+const currentIndex = ref(0);
+const inputRef = ref<HTMLInputElement | null>(null);
 
 function readSearchState() {
-  const state = searchKey.getState(props.editor.state)
+  const state = searchKey.getState(props.editor.state);
   if (state) {
-    matchCount.value = state.matches.length
-    currentIndex.value = state.currentIndex
+    matchCount.value = state.matches.length;
+    currentIndex.value = state.currentIndex;
   }
 }
 
 function dispatchMeta(meta: Record<string, unknown>) {
-  const { view } = props.editor
-  view.dispatch(view.state.tr.setMeta(searchKey, meta))
-  readSearchState()
+  const { view } = props.editor;
+  view.dispatch(view.state.tr.setMeta(searchKey, meta));
+  readSearchState();
 }
 
 function open() {
-  isOpen.value = true
+  isOpen.value = true;
   // If there's a previous query, re-dispatch to restore highlights
   if (query.value) {
-    dispatchMeta({ query: query.value })
+    dispatchMeta({ query: query.value });
   } else {
-    dispatchMeta({ open: true })
+    dispatchMeta({ open: true });
   }
   nextTick(() => {
-    inputRef.value?.focus()
-    inputRef.value?.select()
-  })
+    inputRef.value?.focus();
+    inputRef.value?.select();
+  });
 }
 
 function close() {
-  dispatchMeta({ close: true })
-  isOpen.value = false
-  query.value = ''
-  matchCount.value = 0
-  currentIndex.value = 0
-  props.editor.commands.focus()
+  dispatchMeta({ close: true });
+  isOpen.value = false;
+  query.value = '';
+  matchCount.value = 0;
+  currentIndex.value = 0;
+  props.editor.commands.focus();
 }
 
 function onQueryChange() {
-  dispatchMeta({ query: query.value })
-  scrollToCurrentMatch()
+  dispatchMeta({ query: query.value });
+  scrollToCurrentMatch();
 }
 
 function nextMatch() {
-  if (matchCount.value === 0) return
-  dispatchMeta({ nextMatch: true })
-  scrollToCurrentMatch()
+  if (matchCount.value === 0) return;
+  dispatchMeta({ nextMatch: true });
+  scrollToCurrentMatch();
 }
 
 function prevMatch() {
-  if (matchCount.value === 0) return
-  dispatchMeta({ prevMatch: true })
-  scrollToCurrentMatch()
+  if (matchCount.value === 0) return;
+  dispatchMeta({ prevMatch: true });
+  scrollToCurrentMatch();
 }
 
 function scrollToCurrentMatch() {
-  const el = props.editor.view.dom.querySelector('.search-highlight-current')
+  const el = props.editor.view.dom.querySelector('.search-highlight-current');
   if (el) {
-    el.scrollIntoView({ block: 'center' })
+    el.scrollIntoView({ block: 'center' });
   }
-  nextTick(() => inputRef.value?.focus())
+  nextTick(() => inputRef.value?.focus());
 }
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
-    e.preventDefault()
-    close()
+    e.preventDefault();
+    close();
   } else if (e.key === 'Enter' && e.shiftKey) {
-    e.preventDefault()
-    prevMatch()
+    e.preventDefault();
+    prevMatch();
   } else if (e.key === 'Enter') {
-    e.preventDefault()
-    nextMatch()
+    e.preventDefault();
+    nextMatch();
   }
 }
 
 // Listen for the "open" meta dispatched by the ProseMirror plugin (Ctrl+F inside editor)
 function onTransaction({ transaction }: { transaction: import('@tiptap/pm/state').Transaction }) {
-  const meta = transaction.getMeta(searchKey)
+  const meta = transaction.getMeta(searchKey);
   if (meta?.open && !isOpen.value) {
-    open()
+    open();
   }
   // Keep match count in sync when document changes while search is open
   if (isOpen.value) {
-    readSearchState()
+    readSearchState();
   }
 }
 
-props.editor.on('transaction', onTransaction)
+props.editor.on('transaction', onTransaction);
 onBeforeUnmount(() => {
-  props.editor.off('transaction', onTransaction)
-})
+  props.editor.off('transaction', onTransaction);
+});
 
-defineExpose({ open })
+defineExpose({ open });
 </script>

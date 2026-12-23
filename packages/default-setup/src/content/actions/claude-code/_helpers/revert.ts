@@ -44,9 +44,7 @@ export async function truncateSession(services: Services, threadId: string, mess
       sender?: string;
       context?: Record<string, unknown>;
     }>;
-    const lastAssistant = messages.findLast(
-      m => m.sender === 'assistant' && m.context?.cliUuid,
-    );
+    const lastAssistant = messages.findLast((m) => m.sender === 'assistant' && m.context?.cliUuid);
     cliUuid = lastAssistant?.context?.cliUuid as string | undefined;
 
     // Validate the cliUuid exists in the current session's JSONL.
@@ -58,34 +56,42 @@ export async function truncateSession(services: Services, threadId: string, mess
     if (cliUuid) {
       let uuidValid = false;
       try {
-        const transcript = await services.cli.claudeCode.viewSession(
-          state.sessionId,
-          { cwd: state.cwd },
-        ) as Array<Record<string, unknown>>;
-        uuidValid = transcript.some(
-          (e) => e.type === 'assistant' && e.uuid === cliUuid,
-        );
+        const transcript = (await services.cli.claudeCode.viewSession(state.sessionId, { cwd: state.cwd })) as Array<
+          Record<string, unknown>
+        >;
+        uuidValid = transcript.some((e) => e.type === 'assistant' && e.uuid === cliUuid);
       } catch (err) {
         log.warn('[revert] could not validate cliUuid against session JSONL', {
-          threadId, sessionId: state.sessionId, cliUuid, err: (err as Error)?.message,
+          threadId,
+          sessionId: state.sessionId,
+          cliUuid,
+          err: (err as Error)?.message,
         });
         // Validation failed — treat as invalid to avoid a worse error later.
       }
       if (!uuidValid) {
         log.info('[revert] cliUuid not found in current session (likely post-compaction) — starting fresh', {
-          threadId, cliUuid, sessionId: state.sessionId,
+          threadId,
+          cliUuid,
+          sessionId: state.sessionId,
         });
         cliUuid = undefined;
       }
     }
   }
 
-  persistClaudeState(services, threadId, (cliUuid ? { revertTo: { cliUuid }, forkFrom: undefined } : {
-      // Clear sessionId and any stale one-shot flags so the next turn starts fresh.
-      sessionId: undefined,
-      forkFrom: undefined,
-      revertTo: undefined,
-    }));
+  persistClaudeState(
+    services,
+    threadId,
+    cliUuid
+      ? { revertTo: { cliUuid }, forkFrom: undefined }
+      : {
+          // Clear sessionId and any stale one-shot flags so the next turn starts fresh.
+          sessionId: undefined,
+          forkFrom: undefined,
+          revertTo: undefined,
+        },
+  );
 
   // Flip the session artifact to idle.
   updateChatState(services, threadId as EntityId, 'idle');

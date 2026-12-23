@@ -6,7 +6,12 @@ import SettingsRecovery from '@/views/settings/SettingsRecovery.vue';
 const io = vi.hoisted(() => ({ recover: vi.fn(), relaunch: vi.fn() }));
 vi.mock('@/runtime/settings', () => ({ windowSettings: { recover: io.recover } }));
 let app: App | undefined;
-afterEach(() => { app?.unmount(); app = undefined; vi.clearAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  app?.unmount();
+  app = undefined;
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
 
 function render(recovery: Recovery) {
   const value = ref(recovery);
@@ -18,16 +23,19 @@ function render(recovery: Recovery) {
   return { el, value };
 }
 async function click(el: HTMLElement, text: string) {
-  const button = [...el.querySelectorAll('button')].find(button => button.textContent === text)!;
+  const button = [...el.querySelectorAll('button')].find((button) => button.textContent === text)!;
   expect(button).toBeDefined();
   button.click();
   await nextTick();
   await nextTick();
 }
-const invalid: Recovery = { version: { runId: 'run', revision: 0 }, problems: [
-  { target: { kind: 'app' }, path: ['projects'], message: 'must be array' },
-  { target: { kind: 'feature', featureRef: 'memo/notes' }, path: ['limit'], message: 'must be integer' },
-] };
+const invalid: Recovery = {
+  version: { runId: 'run', revision: 0 },
+  problems: [
+    { target: { kind: 'app' }, path: ['projects'], message: 'must be array' },
+    { target: { kind: 'feature', featureRef: 'memo/notes' }, path: ['limit'], message: 'must be integer' },
+  ],
+};
 
 it('shows attributed errors, confirms the selected groups, and offers relaunch once repaired', async () => {
   const { el, value } = render(invalid);
@@ -36,7 +44,7 @@ it('shows attributed errors, confirms the selected groups, and offers relaunch o
   await click(el, 'Reset selected groups');
   expect(io.recover).not.toHaveBeenCalled();
   await click(el, 'Confirm reset');
-  expect(io.recover).toHaveBeenCalledWith({ version: invalid.version, reset: invalid.problems.map(problem => problem.target) });
+  expect(io.recover).toHaveBeenCalledWith({ version: invalid.version, reset: invalid.problems.map((problem) => problem.target) });
   value.value = { version: { ...invalid.version, revision: 1 }, problems: [] };
   await nextTick();
   expect(el.textContent).toContain('Settings repaired');
@@ -46,7 +54,7 @@ it('shows attributed errors, confirms the selected groups, and offers relaunch o
 
 it('offers only a complete reset for a malformed document', async () => {
   const { el } = render({ ...invalid, problems: [{ path: [], message: 'Malformed document' }] });
-  expect([...el.querySelectorAll('button')].map(button => button.textContent)).toEqual(['Reset all preferences']);
+  expect([...el.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Reset all preferences']);
   await click(el, 'Reset all preferences');
   expect(el.textContent).toContain('unavailable packs');
   await click(el, 'Confirm reset');
@@ -66,7 +74,6 @@ it('shows a refusal and asks for confirmation again when the diagnostics change'
   expect(el.textContent).not.toContain('Confirm reset');
 });
 
-
 it('sends only the groups explicitly selected and keeps the group list visible during confirmation', async () => {
   const { el } = render(invalid);
   const fields = el.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
@@ -76,7 +83,7 @@ it('sends only the groups explicitly selected and keeps the group list visible d
   await click(el, 'Reset selected groups');
   expect(el.textContent).toContain('Other groups will be kept.');
   expect(el.querySelectorAll('input:checked')).toHaveLength(1);
-  io.recover.mockImplementationOnce(async request => {
+  io.recover.mockImplementationOnce(async (request) => {
     structuredClone(request); // The window transport clones requests; Vue proxies must not cross it.
     return { status: 'saved' } satisfies SettingsWriteResult;
   });

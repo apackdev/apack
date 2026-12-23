@@ -4,14 +4,15 @@ import { _createTestEngine } from '../../src/testing/index.ts';
 import { _bindEars, afterCommit, savepoint, WROTE_OUTSIDE_A_STEP, WriteOutsideUnitError } from '../../src/ears/index.ts';
 import { _afterUnitCommit, _guardBareWrites, _setWriteUnitEnforcement } from '../../src/ears/write-unit-guard.ts';
 
-const guardedEngine = (enforced = true) => _guardBareWrites(
-  _createTestEngine({
-    entityTypes: ['Note'],
-    relationKinds: ['links'],
-    roles: ['pinned'],
-  }),
-  { enforced },
-);
+const guardedEngine = (enforced = true) =>
+  _guardBareWrites(
+    _createTestEngine({
+      entityTypes: ['Note'],
+      relationKinds: ['links'],
+      roles: ['pinned'],
+    }),
+    { enforced },
+  );
 
 describe('_guardBareWrites', () => {
   it('refuses bare mutations outside transact() with WROTE_OUTSIDE_A_STEP when enforced', () => {
@@ -75,10 +76,12 @@ describe('_guardBareWrites', () => {
     });
     expect(engine.query.ids(id).pickOne()?.title).toBe('inner');
 
-    expect(() => engine.transact(() => {
-      engine.write(id).set('title', 'rolled-back');
-      throw new Error('boom');
-    })).toThrow('boom');
+    expect(() =>
+      engine.transact(() => {
+        engine.write(id).set('title', 'rolled-back');
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
     expect(engine.query.ids(id).pickOne()?.title).toBe('inner');
     // Depth must return to 0 after the thrown transaction so subsequent bare writes are still refused.
     expect(() => engine.write(id).set('title', 'bare-after-throw')).toThrow(WriteOutsideUnitError);
@@ -128,13 +131,21 @@ describe('_guardBareWrites', () => {
       expect(() => {
         engine.transact(() => {
           engine.write(createdId).set('title', 'rolled-back');
-          _afterUnitCommit(engine, () => {}, () => {
-            rollbackOrder.push('outer-first');
-          });
-          _afterUnitCommit(engine, () => {}, () => {
-            rollbackOrder.push('inner-second');
-            throw new Error('rollback boom');
-          });
+          _afterUnitCommit(
+            engine,
+            () => {},
+            () => {
+              rollbackOrder.push('outer-first');
+            },
+          );
+          _afterUnitCommit(
+            engine,
+            () => {},
+            () => {
+              rollbackOrder.push('inner-second');
+              throw new Error('rollback boom');
+            },
+          );
           throw new Error('original tx error');
         });
       }).toThrow('original tx error');

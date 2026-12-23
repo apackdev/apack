@@ -16,8 +16,7 @@ const externals = [...HOST_EXTERNALS, ...HOST_RESOLVED_BINARIES];
 /** What the loader answers an external specifier with: a bridged module, or a resolution from the host */
 const provided = [...getBridgedSdkSpecifiers(), ...getHostProvidedPackages()];
 
-const providedBy = (specifier: string) =>
-  provided.find((name) => specifier === name || specifier.startsWith(`${name}/`));
+const providedBy = (specifier: string) => provided.find((name) => specifier === name || specifier.startsWith(`${name}/`));
 
 describe("the packages a pack's backend bundle leaves external", () => {
   // No exceptions: a frontend-only shared dep is external here too, and a pack's backend bundle does require
@@ -31,11 +30,7 @@ describe("the packages a pack's backend bundle leaves external", () => {
 
   // Derived rather than listed, so a package added to either half is covered without touching this file
   it('are the shared instances, the shared backend packages and the ones no bundle can carry', () => {
-    expect(externals).toEqual(expect.arrayContaining([
-      ...sharedInstanceExternals(),
-      ...getSharedBeDeps(),
-      ...HOST_RESOLVED_BINARIES,
-    ]));
+    expect(externals).toEqual(expect.arrayContaining([...sharedInstanceExternals(), ...getSharedBeDeps(), ...HOST_RESOLVED_BINARIES]));
     // The subject is not empty by construction: the three lists are what the case above partitions
     expect(HOST_RESOLVED_BINARIES.every((name) => providedBy(name) !== undefined)).toBe(true);
   });

@@ -19,9 +19,11 @@ export function useSurfaceTrail(surface: ComputedRef<Surface>): ComputedRef<Upda
   };
 
   watch(surface, sync, { immediate: true, flush: 'sync' });
-  onScopeDispose(applicationState.system.subscribe((changed) => {
-    if (changed.includes(surface.value.id)) sync();
-  }));
+  onScopeDispose(
+    applicationState.system.subscribe((changed) => {
+      if (changed.includes(surface.value.id)) sync();
+    }),
+  );
 
   return computed(() => {
     const current = surface.value;

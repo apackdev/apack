@@ -16,12 +16,14 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(params: Record<string, any>, services: Services) {
-  const { threadId, deletedTurnCount } = params as {
-    threadId: string;
-    messageId?: string;
-    deletedTurnCount?: number;
-  };
+interface RewindParams {
+  threadId: EntityId;
+  messageId?: string;
+  deletedTurnCount?: number;
+}
+
+export async function action(params: RewindParams, services: Services) {
+  const { threadId, deletedTurnCount } = params;
   if (!threadId) return { success: false, reason: 'missing threadId' };
 
   const claim = takeThread(services, threadId);
@@ -29,7 +31,7 @@ export async function action(params: Record<string, any>, services: Services) {
     const revert = await rollBackHistory(services, threadId, deletedTurnCount);
 
     services.chat.sendBlockMessage({
-      threadId: threadId as EntityId,
+      threadId,
       text: 'Codex reverted the conversation, but file rewind is not available for Codex threads yet. Codex app-server rollback only changes conversation history and does not restore local file changes.',
       blocks: [],
       forkable: false,

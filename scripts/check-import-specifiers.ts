@@ -13,14 +13,29 @@ import { packRuleProblems, type PackRuleKey } from '../packages/apack-cli/src/bu
 import { moduleOf, readSource, sourceFiles } from '../packages/apack-cli/src/build/pack-sources.ts';
 import type { Fix } from './lib/specifier-fixes.ts';
 import {
-  CHECKED_DIRS, checkedDirs, filesUnder, PACK_CODE_DIRS, packCodeDirs, packDirs, packageSourceDirs,
-  packRootOf, PACK_SOURCE_DIRS, PACK_SRC_ROOTS, PACK_TEST_DIRS, readJsonFile, repoRelative, repoRoot,
+  CHECKED_DIRS,
+  checkedDirs,
+  filesUnder,
+  PACK_CODE_DIRS,
+  packCodeDirs,
+  packDirs,
+  packageSourceDirs,
+  packRootOf,
+  PACK_SOURCE_DIRS,
+  PACK_SRC_ROOTS,
+  PACK_TEST_DIRS,
+  readJsonFile,
+  repoRelative,
+  repoRoot,
   SOURCE_EXTENSIONS,
 } from './lib/import-populations.ts';
 import { DIR_BY_PACKAGE, RUNTIME_ONLY_DEPS } from './lib/workspace-deps.ts';
 import { repositoryOf } from './lib/external-packages.mjs';
 import {
-  DECLARES_SOURCE_BY_DESIGN, findMissingSourceConditions, RESOLVES_DIST_BY_DESIGN, sourceConditionPackages,
+  DECLARES_SOURCE_BY_DESIGN,
+  findMissingSourceConditions,
+  RESOLVES_DIST_BY_DESIGN,
+  sourceConditionPackages,
 } from './lib/import-source-conditions.ts';
 import { backed, type ImportRule, type PackParity, packRule } from './lib/import-rules.ts';
 import { importedCallsIn } from './lib/imported-calls.ts';
@@ -71,7 +86,8 @@ export function jsSpecifierFixes(dirs: readonly string[] = CHECKED_DIRS, root = 
     // A listed directory that is gone means the list is stale and something is no longer checked,
     // which is worth failing over — but say so, rather than letting a readdir ENOENT stack out
     const full = path.join(root, dir);
-    if (!fs.existsSync(full)) throw new Error(`${dir} is listed among the checked directories and does not exist: remove it, or restore the directory`);
+    if (!fs.existsSync(full))
+      throw new Error(`${dir} is listed among the checked directories and does not exist: remove it, or restore the directory`);
     for (const file of filesUnder([dir], root)) {
       for (const { text, line, start, end } of readSource(file).specifiers) {
         if (!/^\.{1,2}\//.test(text)) continue;
@@ -81,7 +97,9 @@ export function jsSpecifierFixes(dirs: readonly string[] = CHECKED_DIRS, root = 
         if (source === undefined) continue;
         fixes.push({
           file: repoRelative(root, file),
-          line, start, end,
+          line,
+          start,
+          end,
           specifier: text,
           named: `${text.slice(0, -emitted.length)}${source}`,
         });
@@ -105,15 +123,29 @@ export function packOwnModuleFixes(dirs: readonly string[] = PACK_CODE_DIRS, roo
     const full = path.join(root, dir);
     if (!fs.existsSync(full)) return [];
     const packDir = packRootOf(full, root);
-    const found = filesUnder([dir], root).flatMap((file) => readSource(file).specifiers.map(({ text, line, start, end }) => ({
-      file: repoRelative(packDir, file),
-      line, specifier: text, start, end,
-    })));
+    const found = filesUnder([dir], root).flatMap((file) =>
+      readSource(file).specifiers.map(({ text, line, start, end }) => ({
+        file: repoRelative(packDir, file),
+        line,
+        specifier: text,
+        start,
+        end,
+      })),
+    );
     return ownModuleFindings(packDir, found).flatMap(({ file, line, specifier, named, start, end }) =>
-      start === undefined || end === undefined ? [] : [{
-        file: repoRelative(root, path.join(packDir, file)),
-        line, start, end, specifier, named,
-      }]);
+      start === undefined || end === undefined
+        ? []
+        : [
+            {
+              file: repoRelative(root, path.join(packDir, file)),
+              line,
+              start,
+              end,
+              specifier,
+              named,
+            },
+          ],
+    );
   });
 }
 
@@ -124,7 +156,8 @@ const ANY_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\
 function findSpecifierText(files: string[], root: string, matches: (specifier: string) => boolean): string[] {
   return files.flatMap((file) => {
     const code = fs.readFileSync(file, 'utf-8');
-    return [...code.matchAll(ANY_SPECIFIER)].filter((match) => matches(match[1]))
+    return [...code.matchAll(ANY_SPECIFIER)]
+      .filter((match) => matches(match[1]))
       .map((match) => `${path.relative(root, file)}:${code.slice(0, match.index).split('\n').length}: ${match[1]}`);
   });
 }
@@ -139,7 +172,9 @@ type Rule = (node: ts.Node) => string[] | undefined;
 function findInFiles(files: string[], root: string, rule: Rule): string[] {
   return files.flatMap((file) => {
     const relative = repoRelative(root, file);
-    return readSource(file).visit(rule).map(({ line, what }) => `${relative}:${line}: ${what}`);
+    return readSource(file)
+      .visit(rule)
+      .map(({ line, what }) => `${relative}:${line}: ${what}`);
   });
 }
 
@@ -253,10 +288,7 @@ export function findPackOwnAliases(dirs: readonly string[] = PACK_CODE_DIRS, roo
  * The rule is `@apackdev/cli`'s `own-modules`, which `apack pack build`, `apack pack validate` and `apack pack test` run for
  * every pack outside this checkout. This applies it to the packs in it.
  */
-export function findExtensionlessOwnModules(
-  dirs: readonly string[] = PACK_CODE_DIRS,
-  root = repoRoot,
-): string[] {
+export function findExtensionlessOwnModules(dirs: readonly string[] = PACK_CODE_DIRS, root = repoRoot): string[] {
   return packRule('own-modules', dirs, root);
 }
 
@@ -304,15 +336,22 @@ export const LAYERS: {
   { name: '@apackdev/ui', dir: 'packages/apack-ui', allowed: ['@apackdev/sdk'] },
   // The harness binds a test runtime, so it reaches the host; it may not reach the component library or the
   // CLI, which are above it
-  { name: '@apackdev/testing', dir: 'packages/apack-testing', allowed: ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/pack-build', '@apackdev/host'] },
+  {
+    name: '@apackdev/testing',
+    dir: 'packages/apack-testing',
+    allowed: ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/pack-build', '@apackdev/host'],
+  },
   // Tooling at the top, so `allowed` forbids nothing — what this row is for is the other half, the manifest:
   // it imported `@apackdev/testing` and didn't declare it until this row existed.
   //
   // `@apackdev/ui` is here as the pack FE bundler's *subject* rather than as a dependency of this code: `src`
   // only ever resolves it by name — the Tailwind content globs, the host-proxy decision (`build.bundleUi`),
   // `CHECKOUT_PACKAGES` — and the one real import is a test checking that proxying against the real module.
-  { name: '@apackdev/cli', dir: 'packages/apack-cli',
-    allowed: ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/pack-build', '@apackdev/host', '@apackdev/ui', '@apackdev/testing'] },
+  {
+    name: '@apackdev/cli',
+    dir: 'packages/apack-cli',
+    allowed: ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/pack-build', '@apackdev/host', '@apackdev/ui', '@apackdev/testing'],
+  },
   // `@apackdev/cli` is allowed because the manifest declares it, and unused because that declaration is a
   // process dependency — `RUNTIME_ONLY_DEPS` is where it says so, and this row reads that rather than
   // keeping a second copy of the reason
@@ -321,7 +360,11 @@ export const LAYERS: {
   // so `@apackdev/host` here would be a finding
   { name: '@app/preload', dir: 'packages/preload', allowed: ['@apackdev/sdk'] },
   // Both check the repo rather than run in it, and reach the host for the build and freshness primitives
-  { name: '@app/internal-repo-checks', dir: 'packages/internal-repo-checks', allowed: ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/pack-build', '@apackdev/host'] },
+  {
+    name: '@app/internal-repo-checks',
+    dir: 'packages/internal-repo-checks',
+    allowed: ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/pack-build', '@apackdev/host'],
+  },
   { name: '@app/internal-publish-checks', dir: 'packages/internal-publish-checks', allowed: ['@apackdev/sdk', '@apackdev/host'] },
 ];
 
@@ -355,10 +398,17 @@ const isExternal = (pkg: string): boolean => repositoryOf(pkg) !== undefined;
 const workspacesWithCode = (root: string): string[] => {
   const dir = path.join(root, 'packages');
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir, { withFileTypes: true })
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(dir, entry.name, 'package.json')))
     .map((entry) => `packages/${entry.name}`)
-    .filter((pkg) => filesUnder(['src', 'tests', 'scripts'].map((sub) => path.join(pkg, sub)), root).length > 0);
+    .filter(
+      (pkg) =>
+        filesUnder(
+          ['src', 'tests', 'scripts'].map((sub) => path.join(pkg, sub)),
+          root,
+        ).length > 0,
+    );
 };
 
 /**
@@ -373,7 +423,12 @@ export const MANIFEST_FIELDS = ['dependencies', 'peerDependencies', 'optionalDep
  * it makes upward, `package.json: <field>: name` for an `@apackdev/*` dependency beyond the allowed
  * ones, and `package.json: undeclared: name` for an allowed one it imports without declaring.
  */
-export function findUpwardImports(layers = LAYERS, root = repoRoot, unlayered = UNLAYERED_BY_DESIGN, runtimeOnly = RUNTIME_ONLY_DEPS): string[] {
+export function findUpwardImports(
+  layers = LAYERS,
+  root = repoRoot,
+  unlayered = UNLAYERED_BY_DESIGN,
+  runtimeOnly = RUNTIME_ONLY_DEPS,
+): string[] {
   const problems: string[] = [];
   // **Which packages this rule looks at, asked of the tree rather than of the table.** `LAYERS` is a
   // hand-written list, and it covered five of the twelve workspaces that hold code — nothing said which
@@ -402,12 +457,17 @@ export function findUpwardImports(layers = LAYERS, root = repoRoot, unlayered = 
   for (const { name, dir, allowed, forbidden } of layers) {
     const permitted = new Set([name, ...allowed]);
     const imported = new Set<string>();
-    const files = filesUnder(['src', 'tests', 'scripts'].map((sub) => path.join(dir, sub)), root);
-    problems.push(...findSpecifiers(files, root, (text) => {
-      const pkg = layerPackage(text);
-      if (pkg !== undefined && pkg !== name) imported.add(pkg);
-      return (pkg !== undefined && !permitted.has(pkg)) || (forbidden?.test(text) ?? false);
-    }));
+    const files = filesUnder(
+      ['src', 'tests', 'scripts'].map((sub) => path.join(dir, sub)),
+      root,
+    );
+    problems.push(
+      ...findSpecifiers(files, root, (text) => {
+        const pkg = layerPackage(text);
+        if (pkg !== undefined && pkg !== name) imported.add(pkg);
+        return (pkg !== undefined && !permitted.has(pkg)) || (forbidden?.test(text) ?? false);
+      }),
+    );
     const manifestFile = path.join(root, dir, 'package.json');
     const manifest = readJsonFile<Record<string, Record<string, string> | undefined>>(manifestFile);
     const declared = new Set(MANIFEST_FIELDS.flatMap((field) => Object.keys(manifest[field] ?? {})));
@@ -473,7 +533,9 @@ export function findUnimportedDependencies(root = repoRoot, runtimeOnly = RUNTIM
       if (imported.has(name)) {
         if (reason !== undefined) problems.push(`${dir}: imports ${name}, so its RUNTIME_ONLY_DEPS entry (${reason}) no longer applies`);
       } else if (reason === undefined) {
-        problems.push(`${dir}/package.json: declares ${name} and imports it nowhere — delete it, or say in RUNTIME_ONLY_DEPS what it is for`);
+        problems.push(
+          `${dir}/package.json: declares ${name} and imports it nowhere — delete it, or say in RUNTIME_ONLY_DEPS what it is for`,
+        );
       }
     }
   }
@@ -490,7 +552,14 @@ export function findUnimportedDependencies(root = repoRoot, runtimeOnly = RUNTIM
 export const ELMDB_RULES: { dirs: string[]; forbidden?: RegExp; rule?: PackRuleKey }[] = [
   // The host and the API open the database through @elmdb/ears/database
   {
-    dirs: ['packages/apack-host/src', 'packages/apack-host/tests', 'packages/apack-host/scripts', 'packages/server/src', 'packages/server/tests', 'packages/server/scripts'],
+    dirs: [
+      'packages/apack-host/src',
+      'packages/apack-host/tests',
+      'packages/apack-host/scripts',
+      'packages/server/src',
+      'packages/server/tests',
+      'packages/server/scripts',
+    ],
     forbidden: /^elmdb(?:\/|$)/,
   },
   // Packs and their tests don't use the app's database. Named rather than spelled: this population is a pack's, so
@@ -504,9 +573,11 @@ export const ELMDB_RULES: { dirs: string[]; forbidden?: RegExp; rule?: PackRuleK
 export function findElmdbImports(rules = ELMDB_RULES, root = repoRoot): string[] {
   return rules.flatMap(({ dirs, forbidden, rule }) => {
     if (rule) return packRule(rule, dirs, root);
-    return filesUnder(dirs, root).flatMap((file) => readSource(file).specifiers
-      .filter(({ text }) => forbidden!.test(text))
-      .map(({ text, line }) => `${path.relative(root, file)}:${line}: ${text}`));
+    return filesUnder(dirs, root).flatMap((file) =>
+      readSource(file)
+        .specifiers.filter(({ text }) => forbidden!.test(text))
+        .map(({ text, line }) => `${path.relative(root, file)}:${line}: ${text}`),
+    );
   });
 }
 
@@ -523,8 +594,8 @@ export function findElmdbImports(rules = ELMDB_RULES, root = repoRoot): string[]
  * a third-party dependency and no layer table has a row for one.
  */
 export function findNodePtyImports(dirs: readonly string[] = PACK_CODE_DIRS, root = repoRoot): string[] {
-  const rule: Rule = (node) => (ts.isStringLiteralLike(node)
-    && (node.text === 'node-pty' || node.text.startsWith('node-pty/')) ? [node.text] : undefined);
+  const rule: Rule = (node) =>
+    ts.isStringLiteralLike(node) && (node.text === 'node-pty' || node.text.startsWith('node-pty/')) ? [node.text] : undefined;
   return findInFiles(filesUnder(dirs, root), root, rule).sort();
 }
 
@@ -554,17 +625,18 @@ const ASKS_GIT_DIRECTLY: Record<string, string> = {
  * `file:line: "ls-files"` for each caller that asks git for the repo's files without going through
  * `repoFiles()`, and each entry in `ASKS_GIT_DIRECTLY` that no longer applies.
  */
-export function findRawGitListings(dirs: readonly string[] = CHECKED_DIRS, root = repoRoot,
-  excepted = ASKS_GIT_DIRECTLY): string[] {
-  const rule: Rule = (node) => (ts.isStringLiteralLike(node) && node.text === 'ls-files'
-    ? [JSON.stringify(node.text)] : undefined);
+export function findRawGitListings(dirs: readonly string[] = CHECKED_DIRS, root = repoRoot, excepted = ASKS_GIT_DIRECTLY): string[] {
+  const rule: Rule = (node) => (ts.isStringLiteralLike(node) && node.text === 'ls-files' ? [JSON.stringify(node.text)] : undefined);
   const applied = new Set<string>();
   const problems = filesUnder(dirs, root).flatMap((file) => {
     const relative = repoRelative(root, file);
     if (relative === REPO_FILES_READER) return [];
     const found = findInFiles([file], root, rule);
     if (found.length === 0) return [];
-    if (excepted[relative] !== undefined) { applied.add(relative); return []; }
+    if (excepted[relative] !== undefined) {
+      applied.add(relative);
+      return [];
+    }
     return found;
   });
   for (const [relative, reason] of Object.entries(excepted)) {
@@ -619,9 +691,10 @@ const EMULATOR_STAND_INS = [
  * derived from the same constant and asserted to be an importer.
  */
 export function findEmulatorImports(dirs: readonly string[] = PACK_CODE_DIRS, root = repoRoot): string[] {
-  const rule: Rule = (node) => (ts.isStringLiteralLike(node)
-    && (node.text === EMULATOR_PACKAGE || node.text.startsWith(`${EMULATOR_PACKAGE}/`))
-    ? [node.text] : undefined);
+  const rule: Rule = (node) =>
+    ts.isStringLiteralLike(node) && (node.text === EMULATOR_PACKAGE || node.text.startsWith(`${EMULATOR_PACKAGE}/`))
+      ? [node.text]
+      : undefined;
   const allowed = new Set<string>([EMULATOR_OWNER, ...EMULATOR_STAND_INS]);
   const outside = filesUnder(dirs, root)
     .filter((file) => !allowed.has(repoRelative(root, file)))
@@ -655,8 +728,12 @@ const SCHEME_REGISTRAR = 'packages/main/src/modules/privileged-schemes/Privilege
  * a second one takes every other scheme's privileges away, in silence: images still load, and `fetch` is refused.
  */
 export function findSchemeRegistrations(dirs: readonly string[] = CHECKED_DIRS, root = repoRoot): string[] {
-  const rule: Rule = (node) => (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
-    && node.expression.name.text === 'registerSchemesAsPrivileged' ? ['registerSchemesAsPrivileged'] : undefined);
+  const rule: Rule = (node) =>
+    ts.isCallExpression(node)
+    && ts.isPropertyAccessExpression(node.expression)
+    && node.expression.name.text === 'registerSchemesAsPrivileged'
+      ? ['registerSchemesAsPrivileged']
+      : undefined;
   return filesUnder(dirs, root)
     .filter((file) => repoRelative(root, file) !== SCHEME_REGISTRAR)
     .flatMap((file) => findInFiles([file], root, rule))
@@ -669,15 +746,17 @@ export function findSchemeRegistrations(dirs: readonly string[] = CHECKED_DIRS, 
  * An entry that stops applying is reported, so the list cannot outlive its reasons.
  */
 /** Every module under the packages' `tests/` trees, support modules included: where a spawn in a spec hides */
-const specModules = (root: string): string[] => fs.readdirSync(path.join(root, 'packages'))
-  .flatMap((dir) => tsFilesUnder(path.join(root, 'packages', dir, 'tests')))
-  .filter((file) => !file.includes(`${path.sep}node_modules${path.sep}`));
+const specModules = (root: string): string[] =>
+  fs
+    .readdirSync(path.join(root, 'packages'))
+    .flatMap((dir) => tsFilesUnder(path.join(root, 'packages', dir, 'tests')))
+    .filter((file) => !file.includes(`${path.sep}node_modules${path.sep}`));
 
 const SYNC_SPAWN_ALLOWED: Record<string, string> = {
   'packages/apack-host/tests/build/source-resolution.spec.ts':
-    "builds the `ResolveFile` `assertSourceResolution` calls, which is synchronous: a resolver that answered later would test a different function",
+    'builds the `ResolveFile` `assertSourceResolution` calls, which is synchronous: a resolver that answered later would test a different function',
   'packages/internal-repo-checks/tests/_support/repo-files.ts':
-    '`git ls-files` takes milliseconds, and many fast specs read the repo\'s files synchronously at module and describe time',
+    "`git ls-files` takes milliseconds, and many fast specs read the repo's files synchronously at module and describe time",
 };
 
 /**
@@ -688,14 +767,20 @@ const SYNC_SPAWN_ALLOWED: Record<string, string> = {
  * so nothing bounds a hang but vitest's fixed 60s RPC window, which fails it as an anonymous timeout rather than
  * naming the command.
  */
-export function findSyncSpawnsInSpecs(files: readonly string[] = specModules(repoRoot), root = repoRoot,
-  allowed = SYNC_SPAWN_ALLOWED): string[] {
+export function findSyncSpawnsInSpecs(
+  files: readonly string[] = specModules(repoRoot),
+  root = repoRoot,
+  allowed = SYNC_SPAWN_ALLOWED,
+): string[] {
   const applied = new Set<string>();
   const problems = files.flatMap((file) => {
     const found = syncSpawnImportsIn(file);
     if (found.length === 0) return [];
     const relative = repoRelative(root, file);
-    if (allowed[relative] !== undefined) { applied.add(relative); return []; }
+    if (allowed[relative] !== undefined) {
+      applied.add(relative);
+      return [];
+    }
     return [`${relative}: ${[...new Set(found)].join(', ')}`];
   });
   for (const [relative, reason] of Object.entries(allowed)) {
@@ -713,14 +798,17 @@ export function findSyncSpawnsInSpecs(files: readonly string[] = specModules(rep
  * bound cannot tell a healthy request from a hung one; a kill-grace period is about time by definition; and a
  * wait whose other party has no process this one can read. An entry that stops applying is reported.
  */
-const PRE_ADMISSION_SPAWN = 'a native loader query made before admission verifies the process, where a thread would load libraries into it; only a synchronous spawn loads none';
+const PRE_ADMISSION_SPAWN =
+  'a native loader query made before admission verifies the process, where a thread would load libraries into it; only a synchronous spawn loads none';
 const CLOCK_BY_DESIGN: Record<string, string> = {
   'packages/apack-host/src/packs/github.ts': "a fetch from GitHub's API: network, which no CPU reading describes",
   'packages/apack-host/src/packs/installer.ts': 'a pack download: network, which no CPU reading describes',
-  'packages/default-setup/src/features/code/be/services/github-api.ts': "a request to GitHub's API: network, which no CPU reading describes",
-  'packages/default-setup/src/features/code/be/services/github.ts': "a request to GitHub's sign-in or API: network, which no CPU reading describes",
+  'packages/default-setup/src/features/code/be/services/github-api.ts':
+    "a request to GitHub's API: network, which no CPU reading describes",
+  'packages/default-setup/src/features/code/be/services/github.ts':
+    "a request to GitHub's sign-in or API: network, which no CPU reading describes",
   'packages/default-setup/src/features/code/be/services/claude-code/runner.ts':
-    "a one-shot claude subcommand waits on the model's API, during which the child is idle by design",
+    "a one-shot claude subcommand waits on the model's API, during which the child is idle by design, and a kill's grace",
   'packages/default-setup/src/features/code/be/services/codex/runner.ts':
     "a one-shot codex task waits on the model's API, during which the child is idle by design",
   'packages/default-setup/src/features/code/be/services/codex/app-server.ts':
@@ -735,10 +823,10 @@ const CLOCK_BY_DESIGN: Record<string, string> = {
   'packages/apack-sdk/src/progress.ts':
     'the synchronous process listing is the reading itself, so no progress can bound it, and its caller cannot be interrupted',
   // The Playwright fixture: Playwright gives a wait only a clock, and each is sized as the suite's backstop
-  'packages/apack-testing/src/index.ts': "the Playwright fixture's own waits, which Playwright bounds only by a clock, and a 10s `sample` diagnostic",
-  'packages/apack-testing/src/engine/index.ts': "a Playwright wait in the test engine, which Playwright bounds only by a clock",
+  'packages/apack-testing/src/index.ts':
+    "the Playwright fixture's own waits, which Playwright bounds only by a clock, and a 10s `sample` diagnostic",
+  'packages/apack-testing/src/engine/index.ts': 'a Playwright wait in the test engine, which Playwright bounds only by a clock',
 };
-
 
 /**
  * `file:line: what` for each clocked deadline in the packages' source that `CLOCK_BY_DESIGN` does not account for,
@@ -748,7 +836,8 @@ const CLOCK_BY_DESIGN: Record<string, string> = {
  */
 export function findClockedDeadlinesInSource(
   files: readonly string[] = filesUnder(packageSourceDirs(repoRoot), repoRoot).filter((file) => file.endsWith('.ts')),
-  root = repoRoot, byDesign = CLOCK_BY_DESIGN,
+  root = repoRoot,
+  byDesign = CLOCK_BY_DESIGN,
 ): string[] {
   const seen = new Map<string, number>();
   const problems = files.flatMap((file) => {
@@ -777,19 +866,26 @@ const COMPILER_RUN_ALLOWED: Record<string, string> = {
  * Those cases belong in `*.native.spec.ts`, in the Linux container: a captured runtime is a fresh native copy, which
  * macOS assesses on first launch, so a case running one on a Mac in the fast half measures the machine.
  */
-export function findCompilerRunsInFastSpecs(files: readonly string[] = filesUnder(['packages/apack-cli/tests'], repoRoot),
-  root = repoRoot, allowed = COMPILER_RUN_ALLOWED): string[] {
+export function findCompilerRunsInFastSpecs(
+  files: readonly string[] = filesUnder(['packages/apack-cli/tests'], repoRoot),
+  root = repoRoot,
+  allowed = COMPILER_RUN_ALLOWED,
+): string[] {
   const applied = new Set<string>();
   const fast = files.filter((file) => file.endsWith('.spec.ts') && !/\.(integration|native)\.spec\.ts$/.test(file));
   const problems = fast.flatMap((file) => {
     const found = importedCallsIn(file, { names: COMPILER_RUNNERS });
     if (found.length === 0) return [];
     const relative = repoRelative(root, file);
-    if (allowed[relative] !== undefined) { applied.add(relative); return []; }
+    if (allowed[relative] !== undefined) {
+      applied.add(relative);
+      return [];
+    }
     return [`${relative}: ${[...new Set(found)].join(', ')}`];
   });
   for (const [relative, reason] of Object.entries(allowed)) {
-    if (!applied.has(relative)) problems.push(`${relative}: listed in COMPILER_RUN_ALLOWED (${reason}) but it no longer captures a compiler`);
+    if (!applied.has(relative))
+      problems.push(`${relative}: listed in COMPILER_RUN_ALLOWED (${reason}) but it no longer captures a compiler`);
   }
   return problems.sort();
 }
@@ -807,14 +903,17 @@ const WATCHER_FACTORIES = new Set(['createFrontendWatcher', 'startTestPackBuildW
  * watcher a spec reaches through a fixture's method or a Vite server's `server.watcher`.
  */
 export function findLiveWatchersInIntegrationSpecs(files: readonly string[] = loadedByThePools(repoRoot), root = repoRoot): string[] {
-  return files.filter((file) => file.endsWith('.integration.spec.ts')).flatMap((file) => {
-    const found = [
-      ...importedCallsIn(file, { fromModules: NODE_FS }).filter((call) => /(^|\.)watch$/.test(call)),
-      ...importedCallsIn(file, { fromModules: CHOKIDAR }),
-      ...importedCallsIn(file, { names: WATCHER_FACTORIES }),
-    ];
-    return found.length === 0 ? [] : [`${repoRelative(root, file)}: ${[...new Set(found)].join(', ')}`];
-  }).sort();
+  return files
+    .filter((file) => file.endsWith('.integration.spec.ts'))
+    .flatMap((file) => {
+      const found = [
+        ...importedCallsIn(file, { fromModules: NODE_FS }).filter((call) => /(^|\.)watch$/.test(call)),
+        ...importedCallsIn(file, { fromModules: CHOKIDAR }),
+        ...importedCallsIn(file, { names: WATCHER_FACTORIES }),
+      ];
+      return found.length === 0 ? [] : [`${repoRelative(root, file)}: ${[...new Set(found)].join(', ')}`];
+    })
+    .sort();
 }
 
 /** The compiler's own report directory, watched for one frontend process's life: no build input is read through it. */
@@ -826,12 +925,18 @@ const INPUT_SUBSCRIPTIONS = 'packages/apack-cli/src/build/input-subscriptions.ts
  * in a process shares one event stream, and opening or closing any of them discards what that stream had not delivered.
  * `createInputSubscriptions` is what keeps a wanted watch open and tells its caller to look again when the set moves.
  */
-export function findRawWatchesInBuild(files: readonly string[] = filesUnder(['packages/apack-cli/src/build'], repoRoot), root = repoRoot): string[] {
+export function findRawWatchesInBuild(
+  files: readonly string[] = filesUnder(['packages/apack-cli/src/build'], repoRoot),
+  root = repoRoot,
+): string[] {
   const allowed = new Set([INPUT_SUBSCRIPTIONS, ...WATCHES_OUTSIDE_INPUT_SUBSCRIPTIONS]);
-  return files.filter((file) => file.endsWith('.ts') && !allowed.has(repoRelative(root, file))).flatMap((file) => {
-    const found = importedCallsIn(file, { fromModules: NODE_FS }).filter((call) => /(^|\.)watch$/.test(call));
-    return found.length === 0 ? [] : [`${repoRelative(root, file)}: ${[...new Set(found)].join(', ')}`];
-  }).sort();
+  return files
+    .filter((file) => file.endsWith('.ts') && !allowed.has(repoRelative(root, file)))
+    .flatMap((file) => {
+      const found = importedCallsIn(file, { fromModules: NODE_FS }).filter((call) => /(^|\.)watch$/.test(call));
+      return found.length === 0 ? [] : [`${repoRelative(root, file)}: ${[...new Set(found)].join(', ')}`];
+    })
+    .sort();
 }
 
 /** The consumers of SHARED_INSTANCE_PACKAGES (@apackdev/host/build/shared-deps), which must not list the packages themselves */
@@ -850,7 +955,11 @@ export const SHARED_LIST_CONSUMERS = [
  * packages (`'@apackdev/sdk'`, `'@apackdev/sdk/*'`) outside an import. Specific modules
  * (`'@apackdev/sdk/runtime'`) are fine: they aren't a list of what must be loaded once.
  */
-export function findSharedPackageLists(files = SHARED_LIST_CONSUMERS, root = repoRoot, packages: readonly string[] = SHARED_INSTANCE_PACKAGES): string[] {
+export function findSharedPackageLists(
+  files = SHARED_LIST_CONSUMERS,
+  root = repoRoot,
+  packages: readonly string[] = SHARED_INSTANCE_PACKAGES,
+): string[] {
   const listed = new Set(packages.flatMap((pkg) => [pkg, `${pkg}/`, `${pkg}/*`]));
   const rule: Rule = (node) => {
     if (!ts.isStringLiteralLike(node) || !listed.has(node.text)) return undefined;
@@ -858,7 +967,11 @@ export function findSharedPackageLists(files = SHARED_LIST_CONSUMERS, root = rep
     const isSpecifier = (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent)) && parent.moduleSpecifier === node;
     return isSpecifier || moduleOf(parent) === node.text ? undefined : [JSON.stringify(node.text)];
   };
-  return findInFiles(files.map((file) => path.join(root, file)).filter((file) => fs.existsSync(file)), root, rule);
+  return findInFiles(
+    files.map((file) => path.join(root, file)).filter((file) => fs.existsSync(file)),
+    root,
+    rule,
+  );
 }
 
 /**
@@ -987,13 +1100,16 @@ export function findCrossCheckoutResolution(root = repoRoot): string[] {
     const { name } = readJsonFile<{ name?: string }>(manifest);
     if (name === undefined) continue;
     // Bundler resolution: the repo's other mode (nodenext) walks up the same way, so one pass sees it
-    const resolved = ts.resolveModuleName(name, from, { moduleResolution: ts.ModuleResolutionKind.Bundler }, host).resolvedModule?.resolvedFileName;
+    const resolved = ts.resolveModuleName(name, from, { moduleResolution: ts.ModuleResolutionKind.Bundler }, host).resolvedModule
+      ?.resolvedFileName;
     if (resolved === undefined) continue;
     const real = fs.realpathSync(resolved);
     if (real === checkout || real.startsWith(checkout + path.sep)) continue;
-    problems.push(`${name} resolves to ${real}, outside this checkout (${checkout}). `
-      + 'A worktree inside the repository reads the parent checkout when its own build output is missing: '
-      + 'build it here, or create worktrees outside the repository (a WorktreeCreate hook).');
+    problems.push(
+      `${name} resolves to ${real}, outside this checkout (${checkout}). `
+        + 'A worktree inside the repository reads the parent checkout when its own build output is missing: '
+        + 'build it here, or create worktrees outside the repository (a WorktreeCreate hook).',
+    );
   }
   return [...new Set(problems)];
 }
@@ -1010,10 +1126,15 @@ const RULE_LIST = [
   {
     id: 'findJsSpecifiers',
     over: CHECKED_DIRS,
-    repoOnly: { kind: 'covered', by: 'own-modules', note: "Its population is the packages that are not packs: a pack's relative `.js` belongs to `own-modules`, which resolves the specifier and so names the file to write, and the two populations are asserted disjoint" },
+    repoOnly: {
+      kind: 'covered',
+      by: 'own-modules',
+      note: "Its population is the packages that are not packs: a pack's relative `.js` belongs to `own-modules`, which resolves the specifier and so names the file to write, and the two populations are asserted disjoint",
+    },
     find: () => findJsSpecifiers(CHECKED_DIRS),
     rule: 'Relative imports must name the TypeScript source (tsc and tsdown emit .js)',
-    overPaths: (paths, root = repoRoot) => jsSpecifierFixes([...paths], root).map(({ file, line, specifier }) => `${file}:${line}: ${specifier}`),
+    overPaths: (paths, root = repoRoot) =>
+      jsSpecifierFixes([...paths], root).map(({ file, line, specifier }) => `${file}:${line}: ${specifier}`),
   },
   backed('findRawPackHelpers', 'untyped-sends', findRawPackHelpers, PACK_SOURCE_DIRS),
   backed('findInternalPackageImports', 'internal-package-imports', findInternalPackageImports, PACK_CODE_DIRS),
@@ -1027,7 +1148,10 @@ const RULE_LIST = [
   {
     id: 'findAppImportsInPackTests',
     over: PACK_TEST_DIRS,
-    repoOnly: { kind: 'inapplicable', note: "Its subject is a relative import into this repo's server, host or CLI sources, which only a pack inside this monorepo can write; `@apackdev/host` and every `@/` specifier belong to `host-imports` and `pack-own-aliases`, which the CLI's pack-test command runs over a pack's tests" },
+    repoOnly: {
+      kind: 'inapplicable',
+      note: "Its subject is a relative import into this repo's server, host or CLI sources, which only a pack inside this monorepo can write; `@apackdev/host` and every `@/` specifier belong to `host-imports` and `pack-own-aliases`, which the CLI's pack-test command runs over a pack's tests",
+    },
     find: () => findAppImportsInPackTests(PACK_TEST_DIRS),
     // Dirs-shaped, so a per-file run can answer for it too, which is also what lets the sweeps call it
     overPaths: (paths, root = repoRoot) => findAppImportsInPackTests(paths, root),
@@ -1037,7 +1161,7 @@ const RULE_LIST = [
     id: 'findUpwardImports',
     repoOnly: { kind: 'inapplicable', note: "The `@apackdev/*` layer rule, which is about this repo's packages and their manifests" },
     find: findUpwardImports,
-    rule: "Every workspace holding code has a layer (or is a pack, which the pack rules govern), packages import only downward (@apackdev/sdk imports no @apackdev package, @apackdev/host only the SDK and never the API, the API and the renderer only the packages below them), each lists every @apackdev package it imports in its package.json, and every package a layer allows is one it imports or says why not",
+    rule: 'Every workspace holding code has a layer (or is a pack, which the pack rules govern), packages import only downward (@apackdev/sdk imports no @apackdev package, @apackdev/host only the SDK and never the API, the API and the renderer only the packages below them), each lists every @apackdev package it imports in its package.json, and every package a layer allows is one it imports or says why not',
   },
   {
     id: 'findUnimportedDependencies',
@@ -1047,21 +1171,27 @@ const RULE_LIST = [
   },
   {
     id: 'findElmdbImports',
-    repoOnly: { kind: 'covered', by: 'elmdb-imports', note: "What is left here is the API and the host" },
+    repoOnly: { kind: 'covered', by: 'elmdb-imports', note: 'What is left here is the API and the host' },
     find: findElmdbImports,
-    rule: "Only @elmdb/ears/database loads elmdb: the host and the API open the database through it, and packs never load it",
+    rule: 'Only @elmdb/ears/database loads elmdb: the host and the API open the database through it, and packs never load it',
   },
   {
     id: 'findNodePtyImports',
     over: PACK_CODE_DIRS,
-    repoOnly: { kind: 'inapplicable', note: "The pack-facing half is the pack bundle's own check: `apack pack build` refuses a bundle importing a native binding it cannot ship" },
+    repoOnly: {
+      kind: 'inapplicable',
+      note: "The pack-facing half is the pack bundle's own check: `apack pack build` refuses a bundle importing a native binding it cannot ship",
+    },
     find: findNodePtyImports,
     rule: 'A pack asks services.terminal for a session and never loads node-pty: the pty belongs to the broker, in a process of its own, which is what makes a session outlive the API and what owns a process tree on Windows',
   },
   {
     id: 'findEmulatorImports',
     over: PACK_CODE_DIRS,
-    repoOnly: { kind: 'inapplicable', note: "Its subject is the code surface's own seam to its terminal emulator, which is this pack's choice and not a contract any other pack is held to" },
+    repoOnly: {
+      kind: 'inapplicable',
+      note: "Its subject is the code surface's own seam to its terminal emulator, which is this pack's choice and not a contract any other pack is held to",
+    },
     find: findEmulatorImports,
     rule: "Only the code surface's terminal pool imports the terminal emulator: a host that draws a terminal holds a TerminalAttachment, so replacing the emulator is a swap behind one module rather than a second rewrite of ownership",
   },
@@ -1075,9 +1205,12 @@ const RULE_LIST = [
   {
     id: 'findRawGitListings',
     over: CHECKED_DIRS,
-    repoOnly: { kind: 'inapplicable', note: "Its subject is this repo's own checks asking git what files the repo has, a question no pack asks and a command no pack ships" },
+    repoOnly: {
+      kind: 'inapplicable',
+      note: "Its subject is this repo's own checks asking git what files the repo has, a question no pack asks and a command no pack ships",
+    },
     find: findRawGitListings,
-    rule: "Ask repoFiles() what files this repo has, not git ls-files directly: the index holds a file deleted and not staged, and omits one written and not staged",
+    rule: 'Ask repoFiles() what files this repo has, not git ls-files directly: the index holds a file deleted and not staged, and omits one written and not staged',
   },
   {
     id: 'findSyncSpawnsInSpecs',
@@ -1087,7 +1220,10 @@ const RULE_LIST = [
   },
   {
     id: 'findClockedDeadlinesInSource',
-    repoOnly: { kind: 'inapplicable', note: "Its subject is this repo's packages and their backlog of clocks; a pack's own waits are its author's" },
+    repoOnly: {
+      kind: 'inapplicable',
+      note: "Its subject is this repo's packages and their backlog of clocks; a pack's own waits are its author's",
+    },
     find: findClockedDeadlinesInSource,
     rule: 'Bound work by its progress, not the clock: execFileWhileWorking, answerWhileWorking or workSignal (@apackdev/sdk/progress). A wait that is not on work a busy machine slows (network, a kill grace) goes in CLOCK_BY_DESIGN with why',
   },
@@ -1107,11 +1243,14 @@ const RULE_LIST = [
     id: 'findRawWatchesInBuild',
     repoOnly: { kind: 'inapplicable', note: "Its subject is the CLI's own pack watcher, which no pack has" },
     find: findRawWatchesInBuild,
-    rule: 'Open a pack watcher\'s file watches through createInputSubscriptions (apack-cli build/input-subscriptions.ts): opening or closing one directly can lose events on every other watch in the process',
+    rule: "Open a pack watcher's file watches through createInputSubscriptions (apack-cli build/input-subscriptions.ts): opening or closing one directly can lose events on every other watch in the process",
   },
   {
     id: 'findSharedPackageLists',
-    repoOnly: { kind: 'inapplicable', note: 'Its subject is the host, CLI and testing consumers of `SHARED_INSTANCE_PACKAGES`, none of which is a pack' },
+    repoOnly: {
+      kind: 'inapplicable',
+      note: 'Its subject is the host, CLI and testing consumers of `SHARED_INSTANCE_PACKAGES`, none of which is a pack',
+    },
     find: findSharedPackageLists,
     rule: 'Derive shared-instance packages from SHARED_INSTANCE_PACKAGES (@apackdev/host/build/shared-deps) instead of naming them',
   },
@@ -1126,7 +1265,10 @@ const RULE_LIST = [
   backed('findContractLeafImports', 'contract-leaves', findContractLeafImports, PACK_SRC_ROOTS),
   {
     id: 'findPackageScriptImports',
-    repoOnly: { kind: 'inapplicable', note: "A package's own `scripts/`, a shape no pack has, and the reason is how `npm run spec` routes a change" },
+    repoOnly: {
+      kind: 'inapplicable',
+      note: "A package's own `scripts/`, a shape no pack has, and the reason is how `npm run spec` routes a change",
+    },
     find: findPackageScriptImports,
     rule: "A package's own scripts/ imports that package's src/ and its declared dependencies, nothing else: a module under the repo's scripts/ belongs to no package, so npm run spec cannot route a change to it back to a spec that covers it",
   },
@@ -1138,7 +1280,11 @@ const RULE_LIST = [
   },
   {
     id: 'findMissingSourceConditions',
-    repoOnly: { kind: 'covered', by: 'source-resolution', note: "What is left here is the repo's own configs, which declare the condition where a pack's must not" },
+    repoOnly: {
+      kind: 'covered',
+      by: 'source-resolution',
+      note: "What is left here is the repo's own configs, which declare the condition where a pack's must not",
+    },
     find: findMissingSourceConditions,
     rule: "The repo's own configs declare the @apackdev/source condition when they compile or bundle code importing @apackdev/sdk or @apackdev/ui, so they read TypeScript source instead of a stale dist; a pack's configs declare none, because a pack resolves the published dist",
   },
@@ -1207,12 +1353,18 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
 
   for (const { rule, problems } of failed) console.error(`${rule.rule}:\n  ${problems.join('\n  ')}\n`);
   if (skipped.length > 0) {
-    console.log(`Skipped ${skipped.length} rule${skipped.length === 1 ? '' : 's'} that read the whole tree, `
-      + `since paths were named: ${skipped.join(', ')}`);
+    console.log(
+      `Skipped ${skipped.length} rule${skipped.length === 1 ? '' : 's'} that read the whole tree, `
+        + `since paths were named: ${skipped.join(', ')}`,
+    );
   }
   if (failed.length > 0) {
     console.error(`${failed.length} rule${failed.length === 1 ? '' : 's'} failed.`);
     process.exit(1);
   }
-  console.log(paths.length > 0 ? `Import specifiers pass for ${paths.length} path${paths.length === 1 ? '' : 's'}` : 'Import specifiers and pack rules pass');
+  console.log(
+    paths.length > 0
+      ? `Import specifiers pass for ${paths.length} path${paths.length === 1 ? '' : 's'}`
+      : 'Import specifiers and pack rules pass',
+  );
 }

@@ -32,7 +32,6 @@ export interface PackPlace {
   readonly imports: Record<string, string>;
 }
 
-
 /**
  * One finding, with the span of the code it is about.
  *
@@ -133,7 +132,8 @@ const BACKEND_PATH = /^(features\/[^/]+\/be\/|features\/hooks\.ts$|migrations\/|
 const STATE_BUILDER_MODULE = /^(?:@apackdev\/state|#generated\/state(?:\.[cm]?[jt]s)?)$/;
 const STATE_BUILDER_NAMES: ReadonlySet<string> = new Set(['state', 'forNet']);
 const HOST_STATE_NAMES: ReadonlySet<string> = new Set(['hostState']);
-const FRONTEND_OR_TEST_PATH = /\.vue$|(^|\/)(fe|register-fe)\.ts$|^extensions\/(tiptap|artifacts\/viewers|blocks\/[^/]+)\/|(^|\/)__tests__\/|\.(spec|test)\.ts$/;
+const FRONTEND_OR_TEST_PATH =
+  /\.vue$|(^|\/)(fe|register-fe)\.ts$|^extensions\/(tiptap|artifacts\/viewers|blocks\/[^/]+)\/|(^|\/)__tests__\/|\.(spec|test)\.ts$/;
 
 /** True when `source` reads any member in `members` from namespace identifier `ns` (dot, bracket, or destructuring). */
 function readsNamespaceMember(source: ts.SourceFile, ns: string, members: ReadonlySet<string>): boolean {
@@ -376,11 +376,7 @@ const isDateGlobal = (expr: ts.Expression): boolean => {
   if (ts.isPropertyAccessExpression(inner) && inner.name.text === 'Date') {
     return isWindowGlobalChain(inner.expression);
   }
-  if (
-    ts.isElementAccessExpression(inner)
-    && ts.isStringLiteralLike(inner.argumentExpression)
-    && inner.argumentExpression.text === 'Date'
-  ) {
+  if (ts.isElementAccessExpression(inner) && ts.isStringLiteralLike(inner.argumentExpression) && inner.argumentExpression.text === 'Date') {
     return isWindowGlobalChain(inner.expression);
   }
   return false;
@@ -451,11 +447,7 @@ function blockingBrowserDialog(node: ts.Node): string[] | undefined {
   if (ts.isIdentifier(callee) && DIALOG_GLOBALS.has(callee.text)) {
     return [`${callee.text}(...)`];
   }
-  if (
-    ts.isPropertyAccessExpression(callee)
-    && DIALOG_GLOBALS.has(callee.name.text)
-    && isWindowGlobalChain(callee.expression)
-  ) {
+  if (ts.isPropertyAccessExpression(callee) && DIALOG_GLOBALS.has(callee.name.text) && isWindowGlobalChain(callee.expression)) {
     return [`${callee.getText()}(...)`];
   }
   if (
@@ -494,8 +486,9 @@ const WINDOW_GLOBALS: ReadonlySet<string> = new Set(['window', 'globalThis', 'se
 /** The engine's repository registry, `repository` or `….repository`, through parentheses */
 const isRepository = (node: ts.Expression): boolean => {
   const inner = ts.isParenthesizedExpression(node) ? node.expression : node;
-  return (ts.isIdentifier(inner) && inner.text === 'repository')
-    || (ts.isPropertyAccessExpression(inner) && inner.name.text === 'repository');
+  return (
+    (ts.isIdentifier(inner) && inner.text === 'repository') || (ts.isPropertyAccessExpression(inner) && inner.name.text === 'repository')
+  );
 };
 
 /** `repository as unknown as X`: reading repositories through a type the registering package doesn't declare */
@@ -564,7 +557,8 @@ const handWrittenAnswer = (node: ts.Node): string[] | undefined => {
 const RULE_LIST = [
   {
     key: 'source-resolution',
-    rule: "A pack compiles against the @apackdev packages' published dist, the one layout a pack author has, so "
+    rule:
+      "A pack compiles against the @apackdev packages' published dist, the one layout a pack author has, so "
       + "neither its tsconfig nor its Vitest config may resolve a checkout's source: esbuild and Vite's pack "
       + 'bundler ignore the @apackdev/source condition, so a pack that declares it typechecks and tests against '
       + 'source while both its bundles are built from dist',
@@ -577,80 +571,101 @@ const RULE_LIST = [
       // check did not run, which is the one thing silence cannot say
       // None of these is a place in the pack: the first is a sentence about a config, and the second's path is
       // where the specifier landed, which is outside the pack and is evidence rather than a location
-      return [...(unreadable === undefined ? [] : [{ what: unreadable }]),
+      return [
+        ...(unreadable === undefined ? [] : [{ what: unreadable }]),
         ...resolved.map(({ specifier, resolved: file }) => ({ what: `${specifier} -> ${file}` })),
-        ...configsNamingSourceCondition(packDir)];
+        ...configsNamingSourceCondition(packDir),
+      ];
     },
   },
   {
     key: 'contract-leaves',
-    rule: 'A contract leaf is a leaf: no ./state or ./system, no other feature, and nothing generated but types '
+    rule:
+      'A contract leaf is a leaf: no ./state or ./system, no other feature, and nothing generated but types '
       + "and ears — codegen reads a surface's and a system's contract without resolving its actor, and an import "
       + 'that reaches one restores the cycle',
     checkPack: contractLeafFindings,
   },
   {
     key: 'host-imports',
-    rule: "A pack doesn't import private apack host or tooling packages (@apackdev/host, @apackdev/pack-format, "
+    rule:
+      "A pack doesn't import private apack host or tooling packages (@apackdev/host, @apackdev/pack-format, "
       + '@apackdev/pack-build), which are not installed for a pack; use @apackdev/sdk',
     check(view, place) {
       const pattern = place.packRelative.startsWith('src/')
         ? /^@apackdev\/(?:host|pack-format|pack-build)(\/|$)/
         : /^@apackdev\/host(\/|$)/;
-      return view.specifiers.filter(({ text }) => pattern.test(text))
+      return view.specifiers
+        .filter(({ text }) => pattern.test(text))
         .map(({ text, line, start, end }) => ({ line, what: text, start, end }));
     },
   },
   {
     key: 'elmdb-imports',
-    rule: 'A pack reaches its data through the engine the app binds: neither elmdb nor @elmdb/ears/database is '
+    rule:
+      'A pack reaches its data through the engine the app binds: neither elmdb nor @elmdb/ears/database is '
       + 'provided to a pack, so importing one fails at load',
     check(view, _place) {
-      return view.specifiers.filter(({ text }) => /^elmdb(\/|$)/.test(text) || /^@elmdb\/ears\/database(\/|$)/.test(text))
+      return view.specifiers
+        .filter(({ text }) => /^elmdb(\/|$)/.test(text) || /^@elmdb\/ears\/database(\/|$)/.test(text))
         .map(({ text, line, start, end }) => ({ line, what: text, start, end }));
     },
   },
   {
     key: 'ears-imports',
-    rule: 'A pack names EARS through its SDK, @apackdev/sdk/ears, which re-exports all of it: @elmdb/ears is the '
+    rule:
+      'A pack names EARS through its SDK, @apackdev/sdk/ears, which re-exports all of it: @elmdb/ears is the '
       + "SDK's dependency rather than the pack's, which an install need not put where the pack resolves it, and the app "
-      + "loads the one copy its SDK brings",
+      + 'loads the one copy its SDK brings',
     check(view, _place) {
       // `@elmdb/ears/database` is elmdb-imports': nothing re-exports it, so this rule's fix doesn't apply
-      return view.specifiers.filter(({ text }) => /^@elmdb\/ears(\/|$)/.test(text) && !/^@elmdb\/ears\/database(\/|$)/.test(text))
+      return view.specifiers
+        .filter(({ text }) => /^@elmdb\/ears(\/|$)/.test(text) && !/^@elmdb\/ears\/database(\/|$)/.test(text))
         .map(({ text, line, start, end }) => ({ line, what: text, start, end }));
     },
   },
   {
     key: 'cross-feature-imports',
-    rule: "A feature's frontend is its own: what it offers other features is its surface's contract, read through "
+    rule:
+      "A feature's frontend is its own: what it offers other features is its surface's contract, read through "
       + '#generated/fe and #generated/events, never a module of its own',
     check: crossFeatureFindings,
   },
   {
     key: 'own-modules',
-    rule: 'A pack names its own modules by the file that is there, extension and all: no runtime resolves an '
+    rule:
+      'A pack names its own modules by the file that is there, extension and all: no runtime resolves an '
       + 'extensionless specifier in ESM, so one works only while a build guesses the suffix and this one does not — '
       + 'and the .js a pack would otherwise name is a file it never emits, since it ships one bundle',
     check(view, place) {
-      const found: OwnModuleSpecifier[] = view.specifiers.map(({ text, line, start, end }) =>
-        ({ file: place.packRelative, line, specifier: text, start, end }));
+      const found: OwnModuleSpecifier[] = view.specifiers.map(({ text, line, start, end }) => ({
+        file: place.packRelative,
+        line,
+        specifier: text,
+        start,
+        end,
+      }));
       return ownModuleFindings(place.packDir, found).map(({ line, specifier, named, start, end }) =>
         // The specifier is the subject; the sentence around it is only how this rule words it
-        ({ line, what: `'${specifier}' names no file — write '${named}'`, subject: specifier, start: start as number, end: end as number }));
+        ({ line, what: `'${specifier}' names no file — write '${named}'`, subject: specifier, start: start as number, end: end as number }),
+      );
     },
   },
   {
     key: 'pack-own-aliases',
-    rule: 'A pack names its own modules with # subpath imports from its package.json (#generated/x, '
+    rule:
+      'A pack names its own modules with # subpath imports from its package.json (#generated/x, '
       + '#features/x): a @/ path is a TypeScript-only mapping and no runtime reads it',
     check(view, _place) {
-      return view.specifiers.filter(({ text }) => text.startsWith('@/')).map(({ text, line, start, end }) => ({ line, what: text, start, end }));
+      return view.specifiers
+        .filter(({ text }) => text.startsWith('@/'))
+        .map(({ text, line, start, end }) => ({ line, what: text, start, end }));
     },
   },
   {
     key: 'internal-package-imports',
-    rule: "A pack imports only the @apackdev packages' public API: an export named `_x` is @internal, the app's "
+    rule:
+      "A pack imports only the @apackdev packages' public API: an export named `_x` is @internal, the app's "
       + 'alone, and an app update is free to rename it',
     check(view, place) {
       if (place.generated || !view.code.includes('@apackdev/')) return [];
@@ -663,8 +678,7 @@ const RULE_LIST = [
   },
   {
     key: 'untyped-sends',
-    rule: 'Pack code uses the typed facades: broadcast, sendToSurface and tell from '
-      + '#generated/events',
+    rule: 'Pack code uses the typed facades: broadcast, sendToSurface and tell from ' + '#generated/events',
     check(view, place) {
       if (place.generated) return [];
       return view.visit((node) => {
@@ -675,8 +689,7 @@ const RULE_LIST = [
         if (!bindings || ts.isNamespaceImport(bindings) || ts.isNamespaceExport(bindings)) {
           // `import * as x from`, `export * from`, `export * as x from` (a default import has no bindings)
           const namespace = bindings !== undefined || ts.isExportDeclaration(node);
-          return namespace && imported.module === '@apackdev/sdk/events'
-            ? ['* from @apackdev/sdk/events (import the names)'] : undefined;
+          return namespace && imported.module === '@apackdev/sdk/events' ? ['* from @apackdev/sdk/events (import the names)'] : undefined;
         }
         return imported.names.filter((name) => EVENT_SENDS.includes(name)).map((name) => `${name} from ${imported.module}`);
       });
@@ -684,30 +697,43 @@ const RULE_LIST = [
   },
   {
     key: 'component-sends',
-    rule: "A feature's component emits to its own surface with useState() from #generated/state-fe rather than sending to another "
+    rule:
+      "A feature's component emits to its own surface with useState() from #generated/state-fe rather than sending to another "
       + 'surface: a component runs in no delivery, so sendToSurface from one carries no Message.sender and the '
       + 'surface it reaches cannot answer it',
     check(view, place) {
       if (!FEATURE_COMPONENT.test(place.inRoot)) return [];
-      return view.visit((node) => (ts.isCallExpression(node) && ts.isIdentifier(node.expression)
-        && node.expression.text === 'sendToSurface' ? ['sendToSurface(…)'] : undefined));
+      return view.visit((node) =>
+        ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'sendToSurface'
+          ? ['sendToSurface(…)']
+          : undefined,
+      );
     },
   },
   {
     key: 'raw-transport',
-    rule: 'Pack code sends with broadcast, sendToSurface and tell from #generated/events, and '
+    rule:
+      'Pack code sends with broadcast, sendToSurface and tell from #generated/events, and '
       + 'subscribes with onConnected and onIncoming from @apackdev/sdk/events',
     check(view, _place) {
       return view.visit((node) => {
         const module = moduleOf(node);
         if (module && (/^@apackdev\/sdk\/rpc(\/|$)/.test(module) || /^@apackdev\/link(\/|$)/.test(module))) return [module];
         if (ts.isIdentifier(node) && node.text === '_rootEvents') return ['_rootEvents'];
-        if (ts.isPropertyAccessExpression(node) && node.name.text === 'backendPort'
-          && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'electronAPI') {
+        if (
+          ts.isPropertyAccessExpression(node)
+          && node.name.text === 'backendPort'
+          && ts.isPropertyAccessExpression(node.expression)
+          && node.expression.name.text === 'electronAPI'
+        ) {
           return ['electronAPI.backendPort'];
         }
-        if (ts.isPropertyAccessExpression(node) && node.name.text === 'backendPort'
-          && ts.isIdentifier(node.expression) && node.expression.text === 'electronAPI') {
+        if (
+          ts.isPropertyAccessExpression(node)
+          && node.name.text === 'backendPort'
+          && ts.isIdentifier(node.expression)
+          && node.expression.text === 'electronAPI'
+        ) {
           return ['electronAPI.backendPort'];
         }
         return undefined;
@@ -729,8 +755,9 @@ const RULE_LIST = [
   },
   {
     key: 'window-storage',
-    rule: 'A surface reaches its own window storage through surfaceStorage from '
-      + '@apackdev/sdk/fe, whose prefix is the surface\'s ref. `localStorage` and `sessionStorage` are one flat '
+    rule:
+      'A surface reaches its own window storage through surfaceStorage from '
+      + "@apackdev/sdk/fe, whose prefix is the surface's ref. `localStorage` and `sessionStorage` are one flat "
       + 'namespace per window, so a hand-written key is a name two packs can pick, and one a rename cannot '
       + 'reach: the key outlives whatever vocabulary its author typed, because changing it orphans the data',
     check(view, place) {
@@ -745,9 +772,7 @@ const RULE_LIST = [
         // `window.localStorage` and `globalThis.localStorage` are the window's store spelled the long
         // way — the first shape a pack reaches for once the bare name is refused.
         if (ts.isPropertyAccessExpression(parent) && parent.name === node) {
-          return ts.isIdentifier(parent.expression) && WINDOW_GLOBALS.has(parent.expression.text)
-            ? [node.text]
-            : undefined;
+          return ts.isIdentifier(parent.expression) && WINDOW_GLOBALS.has(parent.expression.text) ? [node.text] : undefined;
         }
         if (ts.isPropertyAssignment(parent) && parent.name === node) return undefined;
         return [node.text];
@@ -756,7 +781,8 @@ const RULE_LIST = [
   },
   {
     key: 'repository-casts',
-    rule: "Read repositories through their owner's exports — a pack through `repository` from "
+    rule:
+      "Read repositories through their owner's exports — a pack through `repository` from "
       + "#generated/repository, which types its own and its dependencies' — never through a cast of the engine's "
       + 'registry',
     check(view, place) {
@@ -769,7 +795,8 @@ const RULE_LIST = [
   },
   {
     key: 'ask-answers',
-    rule: "A system answers its declared asks with its `@apackdev/state` `answers` handlers, which "
+    rule:
+      'A system answers its declared asks with its `@apackdev/state` `answers` handlers, which '
       + 'return the answer and throw a refusal: an `ASK_ANSWERED` or `ASK_FAILED` written by hand is an answer '
       + 'a failure path can forget and a wrong ask can take. An asker takes the answer as a value (`ask`, `calls`), '
       + 'so its state has no transition for one either. A spec driving an asking system builds its answers '
@@ -781,7 +808,8 @@ const RULE_LIST = [
   },
   {
     key: 'reserved-event-keys',
-    rule: "`_call` is the app's key on a delivered event: the delivery doors write the call an answer "
+    rule:
+      "`_call` is the app's key on a delivered event: the delivery doors write the call an answer "
       + 'answers under it, so a property a pack writes under that name is overwritten on the way in and read '
       + 'as a correlation on the way out — ask answersCall or settleCall from @apackdev/sdk/events rather than '
       + 'reading the key, build an answer in a test with answerTo from @apackdev/sdk/testing, and rename any '
@@ -795,7 +823,8 @@ const RULE_LIST = [
   },
   {
     key: 'state-transact',
-    rule: 'State machine modules already run every synchronous step inside `host.transact`: use `savepoint()` for '
+    rule:
+      'State machine modules already run every synchronous step inside `host.transact`: use `savepoint()` for '
       + 'a nested rollback boundary inside a synchronous step, do not call `transact()` inside a state module, and '
       + 'never wrap post-`await` DB writes with `transact()` instead of raising an internal commit event',
     check(view, place) {
@@ -805,7 +834,8 @@ const RULE_LIST = [
   },
   {
     key: 'state-module-sends',
-    rule: 'State machine modules send to peers and broadcast through `scope.tell` and `scope.broadcast`, never '
+    rule:
+      'State machine modules send to peers and broadcast through `scope.tell` and `scope.broadcast`, never '
       + 'module-level `tell` / `broadcast` imported from `#generated/events.ts`: scoped sends stay traceable '
       + 'through the step, carry the sender and work in isolated machine tests without ambient host globals',
     check(view, place) {
@@ -815,7 +845,8 @@ const RULE_LIST = [
   },
   {
     key: 'state-wall-clock',
-    rule: 'State machine modules read time from `scope.now` rather than `Date.now()` or zero-argument `new Date()`: '
+    rule:
+      'State machine modules read time from `scope.now` rather than `Date.now()` or zero-argument `new Date()`: '
       + 'the engine owns the clock so steps remain deterministic and testable under fake clocks',
     check(view, place) {
       if (place.generated || place.packRelative.startsWith('tests/') || !isStateMachineModule(view)) return [];
@@ -824,7 +855,8 @@ const RULE_LIST = [
   },
   {
     key: 'state-update-backdoor',
-    rule: 'Pack sources must not expose `UPDATE_STATE` partial-context backdoors, and state machines must not call '
+    rule:
+      'Pack sources must not expose `UPDATE_STATE` partial-context backdoors, and state machines must not call '
       + 'blocking browser dialogs (`confirm`, `alert`, `prompt`) inside transitions: model explicit domain events '
       + 'and confirmation state instead',
     check(view, place) {
@@ -857,8 +889,9 @@ export type PackRuleKey = (typeof RULE_LIST)[number]['key'];
  * back: an assignment TypeScript checks, since each entry's key is one of the literals the union is made of.
  */
 const SWITCHABLE: readonly PackRuleKey[] = ALLOWABLE_PACK_CHECKS;
-export const PACK_RULES: readonly (PackRule & { readonly key: PackRuleKey })[] = RULE_LIST.map(rule => ({
-  ...rule, switchable: SWITCHABLE.includes(rule.key),
+export const PACK_RULES: readonly (PackRule & { readonly key: PackRuleKey })[] = RULE_LIST.map((rule) => ({
+  ...rule,
+  switchable: SWITCHABLE.includes(rule.key),
 }));
 
 /**
@@ -918,10 +951,16 @@ export function packPlaces(packDir: string, within: readonly string[]): { view: 
 export function packRuleProblems(packDir: string, dirs: readonly string[] = ['src']): Map<PackRuleKey, string[]> {
   // Source-only callers need no manifest; owned packs use the same checks schema as full validation.
   const manifestFile = path.join(packDir, 'apack.json');
-  const checks: unknown = fs.existsSync(manifestFile) ? (JSON.parse(fs.readFileSync(manifestFile, 'utf8')) as { checks?: unknown }).checks : undefined;
+  const checks: unknown = fs.existsSync(manifestFile)
+    ? (JSON.parse(fs.readFileSync(manifestFile, 'utf8')) as { checks?: unknown }).checks
+    : undefined;
   const result = PackChecksSchema.safeParse(checks === undefined ? {} : checks, { error: _namingRefusedValue });
-  if (!result.success) throw new Error(result.error.issues.map(issue =>
-    `apack.json checks${issue.path.length ? '.' + issue.path.join('.') : ''}: ${issue.message}`).join('\n'));
+  if (!result.success)
+    throw new Error(
+      result.error.issues
+        .map((issue) => `apack.json checks${issue.path.length ? '.' + issue.path.join('.') : ''}: ${issue.message}`)
+        .join('\n'),
+    );
   const allowed = new Set<PackRuleKey>(result.data.allow ?? []);
   const rules = PACK_RULES.filter((rule) => !allowed.has(rule.key));
   const problems = new Map<PackRuleKey, string[]>();
@@ -966,8 +1005,10 @@ export function packRuleProblems(packDir: string, dirs: readonly string[] = ['sr
         return true;
       });
       if (kept.length > 0) {
-        problems.set(rule.key, [...(problems.get(rule.key) ?? []),
-          ...kept.map(({ line, what }) => `${place.packRelative}:${line}: ${what}`)]);
+        problems.set(rule.key, [
+          ...(problems.get(rule.key) ?? []),
+          ...kept.map(({ line, what }) => `${place.packRelative}:${line}: ${what}`),
+        ]);
       }
     }
   }

@@ -57,11 +57,22 @@ function writePack(name: string): void {
 }
 
 /** A journal as a placement writes it, for states a real one reaches only by being cut short */
-function writeJournal(journal: { operation: 'place' | 'remove'; candidate?: string; previous?: string; retired?: string; writer: { pid: number; machine?: string } }): string {
+function writeJournal(journal: {
+  operation: 'place' | 'remove';
+  candidate?: string;
+  previous?: string;
+  retired?: string;
+  writer: { pid: number; machine?: string };
+}): string {
   const file = path.join(packsDir, `.${ID}.placing.json`);
-  fs.writeFileSync(file, JSON.stringify({
-    id: ID, ...journal, writer: { machine: os.hostname(), since: new Date().toISOString(), ...journal.writer },
-  }));
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      id: ID,
+      ...journal,
+      writer: { machine: os.hostname(), since: new Date().toISOString(), ...journal.writer },
+    }),
+  );
   return file;
 }
 
@@ -101,11 +112,26 @@ const CRASHING_PLACEMENT = `
 async function crashDuring(operation: 'install' | 'uninstall', crash: CrashPoint, from = ''): Promise<void> {
   let failure: { code?: unknown; stderr?: string } | undefined;
   try {
-    await execFileWhileWorking(process.execPath, ['--conditions=@apackdev/source', '--import', 'tsx', '--input-type=module',
-      '-e', CRASHING_PLACEMENT, operation, packsDir, recordFile, from, crash], {
-      cwd: REPO_ROOT,
-      env: { ...process.env, NODE_OPTIONS: undefined, APACK_ENV: 'test', APACK_USER_DATA_DIR: root },
-    });
+    await execFileWhileWorking(
+      process.execPath,
+      [
+        '--conditions=@apackdev/source',
+        '--import',
+        'tsx',
+        '--input-type=module',
+        '-e',
+        CRASHING_PLACEMENT,
+        operation,
+        packsDir,
+        recordFile,
+        from,
+        crash,
+      ],
+      {
+        cwd: REPO_ROOT,
+        env: { ...process.env, NODE_OPTIONS: undefined, APACK_ENV: 'test', APACK_USER_DATA_DIR: root },
+      },
+    );
   } catch (error) {
     failure = error as { code?: unknown; stderr?: string };
   }
@@ -116,25 +142,28 @@ describe('an install, update or removal cut short is put back at boot', () => {
   const other: PackRecord = { id: 'other-pack', enabled: false };
   const installed = async (row: Partial<PackRecord> = {}) => {
     await installPackFromLocal(source('1.0.0'), packsDir, { installedPacksFile: recordFile });
-    writeInstalledPacks([...readInstalledPacks(recordFile).map(record => ({ ...record, ...row })), other], recordFile);
+    writeInstalledPacks([...readInstalledPacks(recordFile).map((record) => ({ ...record, ...row })), other], recordFile);
     return readInstalledPacks(recordFile);
   };
 
-  it.each(['rename:1', 'rename:2', 'rename:3', 'journal'] as const)('an update cut short at %s comes back as the build it replaced', async crash => {
-    // A row the reinstall changes, so the row coming back is something this case can see
-    const before = await installed({ enabled: false, suppressAppInstall: true });
-    await crashDuring('install', crash, source('2.0.0'));
-    if (fs.existsSync(path.join(packsDir, ID))) {
-      expect(() => readInstalledPackBuild(path.join(packsDir, ID))).toThrow('in progress or was interrupted');
-    }
+  it.each(['rename:1', 'rename:2', 'rename:3', 'journal'] as const)(
+    'an update cut short at %s comes back as the build it replaced',
+    async (crash) => {
+      // A row the reinstall changes, so the row coming back is something this case can see
+      const before = await installed({ enabled: false, suppressAppInstall: true });
+      await crashDuring('install', crash, source('2.0.0'));
+      if (fs.existsSync(path.join(packsDir, ID))) {
+        expect(() => readInstalledPackBuild(path.join(packsDir, ID))).toThrow('in progress or was interrupted');
+      }
 
-    expect(recoverStagingDirs(packsDir)).toMatchObject({ restored: [ID], failed: [] });
-    expect(remaining()).toEqual([ID]);
-    expect(installedVersion()).toBe('1.0.0');
-    expect(() => verifyPack(path.join(packsDir, ID))).not.toThrow();
-    expect(readInstalledPacks(recordFile)).toEqual(expect.arrayContaining(before));
-    expect(readInstalledPacks(recordFile)).toHaveLength(before.length);
-  });
+      expect(recoverStagingDirs(packsDir)).toMatchObject({ restored: [ID], failed: [] });
+      expect(remaining()).toEqual([ID]);
+      expect(installedVersion()).toBe('1.0.0');
+      expect(() => verifyPack(path.join(packsDir, ID))).not.toThrow();
+      expect(readInstalledPacks(recordFile)).toEqual(expect.arrayContaining(before));
+      expect(readInstalledPacks(recordFile)).toHaveLength(before.length);
+    },
+  );
 
   it('an update whose journal was removed was answered for, and only its replaced build is swept', async () => {
     await installed();
@@ -145,10 +174,12 @@ describe('an install, update or removal cut short is put back at boot', () => {
     expect(result.removed).toEqual([expect.stringMatching(new RegExp(`^\\.${ID}\\.retired-`))]);
     expect(remaining()).toEqual([ID]);
     expect(installedVersion()).toBe('2.0.0');
-    expect(readInstalledPacks(recordFile)).toEqual(expect.arrayContaining([other, expect.objectContaining({ id: ID, updatesWith: 'user' })]));
+    expect(readInstalledPacks(recordFile)).toEqual(
+      expect.arrayContaining([other, expect.objectContaining({ id: ID, updatesWith: 'user' })]),
+    );
   });
 
-  it.each(['rename:1', 'journal'] as const)('a first install cut short at %s leaves no build and no row', async crash => {
+  it.each(['rename:1', 'journal'] as const)('a first install cut short at %s leaves no build and no row', async (crash) => {
     writeInstalledPacks([other], recordFile);
     await crashDuring('install', crash, source('1.0.0'));
 
@@ -157,16 +188,19 @@ describe('an install, update or removal cut short is put back at boot', () => {
     expect(readInstalledPacks(recordFile)).toEqual([other]);
   });
 
-  it.each(['rename:1', 'rename:2', 'journal'] as const)('an uninstall cut short at %s comes back installed, without its removal marker', async crash => {
-    const before = await installed();
-    await crashDuring('uninstall', crash);
+  it.each(['rename:1', 'rename:2', 'journal'] as const)(
+    'an uninstall cut short at %s comes back installed, without its removal marker',
+    async (crash) => {
+      const before = await installed();
+      await crashDuring('uninstall', crash);
 
-    expect(recoverStagingDirs(packsDir)).toMatchObject({ restored: [ID], failed: [] });
-    expect(remaining()).toEqual([ID]);
-    expect(installedVersion()).toBe('1.0.0');
-    expect(readInstalledPacks(recordFile)).toEqual(expect.arrayContaining(before));
-    expect(readInstalledPacks(recordFile).find(row => row.id === ID)?.suppressAppInstall).toBeUndefined();
-  });
+      expect(recoverStagingDirs(packsDir)).toMatchObject({ restored: [ID], failed: [] });
+      expect(remaining()).toEqual([ID]);
+      expect(installedVersion()).toBe('1.0.0');
+      expect(readInstalledPacks(recordFile)).toEqual(expect.arrayContaining(before));
+      expect(readInstalledPacks(recordFile).find((row) => row.id === ID)?.suppressAppInstall).toBeUndefined();
+    },
+  );
 
   it('an uninstall whose journal was removed stays removed, and keeps its removal marker', async () => {
     await installed();
@@ -179,8 +213,9 @@ describe('an install, update or removal cut short is put back at boot', () => {
 
   it('refuses a second placement of a pack while a journal for it is on disk', async () => {
     writeJournal({ operation: 'place', writer: { pid: process.ppid } });
-    await expect(installPackFromLocal(source('1.0.0'), packsDir, { installedPacksFile: recordFile }))
-      .rejects.toThrow('in progress or was interrupted');
+    await expect(installPackFromLocal(source('1.0.0'), packsDir, { installedPacksFile: recordFile })).rejects.toThrow(
+      'in progress or was interrupted',
+    );
     expect(remaining()).toEqual([`.${ID}.placing.json`]);
   });
 });
@@ -228,10 +263,17 @@ describe('recoverStagingDirs', () => {
 
   it("leaves the directories a running placement's journal names, even ones a gone pid made", async () => {
     const exited = await exitedPid();
-    const candidate = `.${ID}.installing-${exited}-a1b2c3`, previous = `.${ID}.previous-${exited}-d4e5f6`;
+    const candidate = `.${ID}.installing-${exited}-a1b2c3`,
+      previous = `.${ID}.previous-${exited}-d4e5f6`;
     writePack(candidate);
     writePack(previous);
-    const journal = writeJournal({ operation: 'place', candidate, previous, retired: stagingDirName(ID, 'retired'), writer: { pid: process.ppid } });
+    const journal = writeJournal({
+      operation: 'place',
+      candidate,
+      previous,
+      retired: stagingDirName(ID, 'retired'),
+      writer: { pid: process.ppid },
+    });
 
     expect(recoverStagingDirs(packsDir)).toEqual({ restored: [], removed: [], failed: [] });
     expect(remaining()).toEqual([path.basename(journal), candidate, previous].sort());
@@ -247,11 +289,11 @@ describe('recoverStagingDirs', () => {
     expect(() => readInstalledPackBuild(path.join(packsDir, ID))).toThrow('in progress or was interrupted');
   });
 
-  it.each(['{"id":"demo-', '{"id":"demo-pack"}'])('keeps an unreadable published journal and all its pack trees (%s)', raw => {
+  it.each(['{"id":"demo-', '{"id":"demo-pack"}'])('keeps an unreadable published journal and all its pack trees (%s)', (raw) => {
     writePack(ID);
     const file = `.${ID}.placing.json`;
     fs.writeFileSync(path.join(packsDir, file), raw);
-    const names = (['installing', 'previous', 'retired'] as const).map(kind => stagingDirName(ID, kind));
+    const names = (['installing', 'previous', 'retired'] as const).map((kind) => stagingDirName(ID, kind));
     for (const name of names) mkdir(name);
 
     expect(recoverStagingDirs(packsDir)).toMatchObject({ restored: [], removed: [], failed: [{ name: file }] });
@@ -268,7 +310,8 @@ describe('recoverStagingDirs', () => {
 
   it('sweeps only a dead writer’s unpublished temporary journal', async () => {
     const name = (pid: number) => `.${ID}.placing.json.${pid}.c0ffee123456.tmp`;
-    const stale = name(await exitedPid()), live = name(process.pid);
+    const stale = name(await exitedPid()),
+      live = name(process.pid);
     for (const file of [live, stale]) fs.writeFileSync(path.join(packsDir, file), '{"id":');
     expect(recoverStagingDirs(packsDir)).toEqual({ restored: [], removed: [stale], failed: [] });
     expect(remaining()).toEqual([live]);
@@ -279,7 +322,13 @@ describe('recoverStagingDirs', () => {
     const previous = `.${ID}.previous-${pid}-1a2b3c4d`;
     writePack(previous);
     writePack(ID);
-    writeJournal({ operation: 'place', candidate: stagingDirName(ID, 'installing'), previous, retired: `.${ID}.retired-${pid}-5e6f7a8b`, writer: { pid } });
+    writeJournal({
+      operation: 'place',
+      candidate: stagingDirName(ID, 'installing'),
+      previous,
+      retired: `.${ID}.retired-${pid}-5e6f7a8b`,
+      writer: { pid },
+    });
     fs.chmodSync(packsDir, 0o555);
 
     const result = recoverStagingDirs(packsDir);
@@ -327,15 +376,25 @@ describe('a refused placement', () => {
     const installedPacksFile = path.join(recordsDir, 'installed-packs.json');
     await installPackFromLocal(source('1.0.0'), packsDir, { installedPacksFile });
     // A row the reinstall changes, so there is one to put back
-    writeInstalledPacks(readInstalledPacks(installedPacksFile).map(row => ({ ...row, enabled: false, suppressAppInstall: true })), installedPacksFile);
+    writeInstalledPacks(
+      readInstalledPacks(installedPacksFile).map((row) => ({ ...row, enabled: false, suppressAppInstall: true })),
+      installedPacksFile,
+    );
     const before = readInstalledPacks(installedPacksFile);
     try {
-      await expect(installPackFromLocal(source('2.0.0'), packsDir, { installedPacksFile, accept: () => {
-        // Restoring the record now fails, as a full or read-only disk would make it
-        fs.chmodSync(recordsDir, 0o555);
-        throw new Error('acceptance refused');
-      } })).rejects.toThrow('rollback failed');
-    } finally { fs.chmodSync(recordsDir, 0o755); }
+      await expect(
+        installPackFromLocal(source('2.0.0'), packsDir, {
+          installedPacksFile,
+          accept: () => {
+            // Restoring the record now fails, as a full or read-only disk would make it
+            fs.chmodSync(recordsDir, 0o555);
+            throw new Error('acceptance refused');
+          },
+        }),
+      ).rejects.toThrow('rollback failed');
+    } finally {
+      fs.chmodSync(recordsDir, 0o755);
+    }
     expect(installedVersion()).toBe('1.0.0');
     expect(() => verifyPack(path.join(packsDir, ID))).not.toThrow();
     expect(remaining()).toEqual([`.${ID}.placing.json`, ID]);
@@ -355,7 +414,9 @@ describe('prepareHostDataDirs', () => {
     const log = { info: vi.fn(), warn: vi.fn() };
 
     expect(() => prepareHostDataDirs({ userDataDir: path.join(packsDir, 'unwritable'), packsDir, version: '1.0.0' }, log)).not.toThrow();
-    expect(log.warn.mock.calls.flat().join('\n')).toMatch(new RegExp(`Could not record the host version[\\s\\S]*Could not recover \\.${ID}\\.installing-`));
+    expect(log.warn.mock.calls.flat().join('\n')).toMatch(
+      new RegExp(`Could not record the host version[\\s\\S]*Could not recover \\.${ID}\\.installing-`),
+    );
   });
 
   it('records the host version and the pack format it reads, atomically', () => {

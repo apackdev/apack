@@ -73,7 +73,7 @@ the bridge just called — every assertion reads an empty map.
 | `zoom.notifyZoomChanged(f)` | `zoom:changed` | send | `window-manager` (moves the macOS traffic lights) |
 | `apiStatus.getStatus()` | `api:get-status` | invoke | `api-server` |
 | `apiStatus.relaunch` / `reload` / `openLogFile` | `app:relaunch` / `app:reload` / `api:open-log-file` | invoke | `api-server` |
-| `apiStatus.onEvent(cb)` | `api:stopped`, `api:error`, `api:restarting`, `api:started`, `api:fatal` | on | `api-server` `broadcastEvent`; `cb` gets `{ type: channel, ...data }` |
+| `apiStatus.onEvent(cb)` | `api:stopped`, `api:error`, `api:restarting`, `api:started`, `api:fatal` | on | `api-server` `broadcastEvent`; `cb` gets the `_ApiStatusEvent` main sent, whose `type` is its channel |
 | `rendererLog.write(entry)` | `renderer-log:write` | invoke | `window-manager` → `renderer.log` |
 | `browser.createTab` / `loadTab` / `duplicateTab` / `setTabMuted` / `clearCache` / `getTabs` / `getActiveTab` | `browser:*` | invoke | `browser` |
 | `browser.closeTab` / `selectTab` / `navigate` / `goBack` / `goForward` / `reload` / `stop` / `setBounds` / `show` / `hide` / `toggleDevTools` | `browser:*` | send | `browser` |

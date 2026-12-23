@@ -55,12 +55,24 @@
     />
 
     <!-- Content placeholder: WebContentsView is overlaid here by the main process -->
-    <div
-      ref="contentArea"
-      class="flex-1 bg-neutral-950 overflow-hidden"
-    >
+    <div ref="contentArea" class="flex-1 bg-neutral-950 overflow-hidden">
       <div v-if="browser.data.tabs.length === 0" class="flex flex-col items-center justify-center h-full text-neutral-500">
-        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="mb-4 text-neutral-600"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="48"
+          height="48"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="mb-4 text-neutral-600"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <line x1="2" y1="12" x2="22" y2="12" />
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+        </svg>
         <p class="text-sm">Click + to open a new tab</p>
       </div>
     </div>
@@ -79,11 +91,11 @@ const { state: browser, send } = useState('browser');
 // This feature's own settings, from its own machine — the app sends them to it (`FEATURE_SETTINGS_UPDATED`)
 const showBookmarksBar = computed(() => browser.value.data.settings?.showBookmarksBar ?? true);
 
-const activeTab = computed(() => browser.value.data.tabs.find(t => t.id === browser.value.data.activeTabId) ?? null);
+const activeTab = computed(() => browser.value.data.tabs.find((t) => t.id === browser.value.data.activeTabId) ?? null);
 const isBookmarked = computed(() => {
   const tab = activeTab.value;
   if (!tab?.url) return false;
-  return browser.value.data.bookmarks.some(b => b.url === tab.url);
+  return browser.value.data.bookmarks.some((b) => b.url === tab.url);
 });
 
 // Hide browser overlay when any app menu is open (toolbar, canvas header, tab context menu, etc.)
@@ -154,9 +166,10 @@ onMounted(async () => {
   window.addEventListener('keydown', handleKeydown);
 
   // Listen for Cmd+L from the WebContentsView (main process forwards it)
-  unsubFocusAddressBar = window.electronAPI?.browser.onFocusAddressBar(() => {
-    navBar.value?.focusAddressBar();
-  }) ?? null;
+  unsubFocusAddressBar =
+    window.electronAPI?.browser.onFocusAddressBar(() => {
+      navBar.value?.focusAddressBar();
+    }) ?? null;
 
   // Report bounds first so the overlay appears at the correct position
   reportBounds();

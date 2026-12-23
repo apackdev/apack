@@ -81,7 +81,9 @@ export type DeclaredFailureKind<D> = keyof DeclaredFailures<D> & string;
  * a document that is gone reads `kind`, and never the wording.
  */
 export type AskFailure<D = {}> =
-  | { [K in DeclaredFailureKind<D>]: { readonly kind: K; readonly message: string } & Omit<DeclaredFailures<D>[K], 'kind' | 'message'> }[DeclaredFailureKind<D>]
+  | {
+      [K in DeclaredFailureKind<D>]: { readonly kind: K; readonly message: string } & Omit<DeclaredFailures<D>[K], 'kind' | 'message'>;
+    }[DeclaredFailureKind<D>]
   | { readonly kind: StandardFailureKind; readonly message: string };
 
 /** How an ask ended, as a value: its answer, or why it was not done */
@@ -177,8 +179,10 @@ export function _askFailureOf(error: unknown, declared?: readonly string[]): { k
 export const _answered = (asked: string, answer: unknown): AskAnswered => ({ type: 'ASK_ANSWERED', asked, answer });
 
 /** @internal The answer to an ask that was not done */
-export const _failedAnswer = (asked: string, failure: { kind: string; message: string }): AskFailed<string, { kind: string; message: string }> =>
-  ({ type: 'ASK_FAILED', asked, failure });
+export const _failedAnswer = (
+  asked: string,
+  failure: { kind: string; message: string },
+): AskFailed<string, { kind: string; message: string }> => ({ type: 'ASK_FAILED', asked, failure });
 
 /** @internal What an ask's handler told its asker before the answer */
 export const _progressed = (asked: string, update: unknown): AskProgressed => ({ type: 'ASK_PROGRESS', asked, update });

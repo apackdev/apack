@@ -5,7 +5,7 @@ import type { createStreamWriter } from './stream-writer.ts';
 import type { createToolActivityWriter } from './tool-activity-writer.ts';
 import type { createThinkingWriter } from './thinking-writer.ts';
 
-/** What a turn was started with */
+/** What a turn was started with, and the folder it goes on in where the CLI makes it a worktree (`session-events.ts`) */
 export interface TurnContext {
   services: Services;
   threadId: EntityId;
@@ -18,9 +18,10 @@ export interface TurnContext {
   phase?: string;
   /** The app's user message entity ID — used to store the CLI's user message UUID. */
   userMessageId?: string;
+  /** The folder the session runs in, which the CLI looks for the session under */
+  sessionCwd?: string;
   // ── Resume diagnostics (for error logging) ──
   resumeSessionId?: string;
-  sessionCwd?: string;
   /** True when forkFrom or revertTo was set on this turn. */
   isFork?: boolean;
   /** The --resume-session-at value when reverting. */

@@ -1,18 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type IncrementalUnit, type ProfileOutput, type SystemTmpEntry, CRITICAL_FREE_BYTES, IN_USE_WINDOW_MS, LOW_FREE_BYTES,
-  classifySystemTmpName, limitsFor, planIdleProfileClearing, planIncrementalEviction, planSystemTmpRemoval, planTmpRemoval,
-  psHasCargoMutants, TEST_TMP_AGE_MS,
+  type IncrementalUnit,
+  type ProfileOutput,
+  type SystemTmpEntry,
+  CRITICAL_FREE_BYTES,
+  IN_USE_WINDOW_MS,
+  LOW_FREE_BYTES,
+  classifySystemTmpName,
+  limitsFor,
+  planIdleProfileClearing,
+  planIncrementalEviction,
+  planSystemTmpRemoval,
+  planTmpRemoval,
+  psHasCargoMutants,
+  TEST_TMP_AGE_MS,
 } from '../../../scripts/lib/janitor-policy.ts';
 
 const GB = 1024 ** 3;
 const NOW = Date.UTC(2026, 10, 1);
-const unit = (name: string, gbs: number, ageMs: number): IncrementalUnit =>
-  ({ path: name, profileDir: 'target/debug', bytes: gbs * GB, mtimeMs: NOW - ageMs });
+const unit = (name: string, gbs: number, ageMs: number): IncrementalUnit => ({
+  path: name,
+  profileDir: 'target/debug',
+  bytes: gbs * GB,
+  mtimeMs: NOW - ageMs,
+});
 
 describe('planIncrementalEviction', () => {
   it('evicts the least recently compiled units until the rest fit the budget', () => {
-    const units = [unit('newest', 2, 2 * IN_USE_WINDOW_MS), unit('oldest', 2, 30 * IN_USE_WINDOW_MS), unit('middle', 2, 10 * IN_USE_WINDOW_MS)];
+    const units = [
+      unit('newest', 2, 2 * IN_USE_WINDOW_MS),
+      unit('oldest', 2, 30 * IN_USE_WINDOW_MS),
+      unit('middle', 2, 10 * IN_USE_WINDOW_MS),
+    ];
     expect(planIncrementalEviction(units, 3 * GB, NOW).map((u) => u.path)).toEqual(['oldest', 'middle']);
   });
 
@@ -46,8 +65,15 @@ describe('planIdleProfileClearing', () => {
 
   it('clears the checkouts nobody has built in for half a day when the disk is low, and leaves the ones in use', () => {
     const { idleProfileMs } = limitsFor(LOW_FREE_BYTES - 1);
-    const profiles = [profile('sat/target/debug', 20 * HOUR), profile('working/target/debug', 3 * HOUR), profile('sat/target/release', 13 * HOUR)];
-    expect(planIdleProfileClearing(profiles, idleProfileMs, NOW).map((each) => each.profileDir)).toEqual(['sat/target/debug', 'sat/target/release']);
+    const profiles = [
+      profile('sat/target/debug', 20 * HOUR),
+      profile('working/target/debug', 3 * HOUR),
+      profile('sat/target/release', 13 * HOUR),
+    ];
+    expect(planIdleProfileClearing(profiles, idleProfileMs, NOW).map((each) => each.profileDir)).toEqual([
+      'sat/target/debug',
+      'sat/target/release',
+    ]);
   });
 
   it('keeps only what was compiled into within the hour once the disk is nearly full', () => {
@@ -128,12 +154,21 @@ describe('planSystemTmpRemoval', () => {
       entry('apack-published-running', 'apack-published', HOUR / 2),
       entry('apack-starter-running', 'apack-scratch', HOUR / 2),
     ];
-    expect(planSystemTmpRemoval(entries, limitsFor(LOW_FREE_BYTES * 2).idleProfileMs, NOW).map((e) => e.name))
-      .toEqual(['apack-published-old', 'apack-starter-old.abc123']);
-    expect(planSystemTmpRemoval(entries, limitsFor(LOW_FREE_BYTES - 1).idleProfileMs, NOW).map((e) => e.name))
-      .toEqual(['apack-published-old', 'apack-starter-old.abc123', 'apack-claude-halfday.xyz789']);
-    expect(planSystemTmpRemoval(entries, limitsFor(CRITICAL_FREE_BYTES - 1).idleProfileMs, NOW).map((e) => e.name))
-      .toEqual(['apack-published-old', 'apack-starter-old.abc123', 'apack-claude-halfday.xyz789', 'cc-child-recent']);
+    expect(planSystemTmpRemoval(entries, limitsFor(LOW_FREE_BYTES * 2).idleProfileMs, NOW).map((e) => e.name)).toEqual([
+      'apack-published-old',
+      'apack-starter-old.abc123',
+    ]);
+    expect(planSystemTmpRemoval(entries, limitsFor(LOW_FREE_BYTES - 1).idleProfileMs, NOW).map((e) => e.name)).toEqual([
+      'apack-published-old',
+      'apack-starter-old.abc123',
+      'apack-claude-halfday.xyz789',
+    ]);
+    expect(planSystemTmpRemoval(entries, limitsFor(CRITICAL_FREE_BYTES - 1).idleProfileMs, NOW).map((e) => e.name)).toEqual([
+      'apack-published-old',
+      'apack-starter-old.abc123',
+      'apack-claude-halfday.xyz789',
+      'cc-child-recent',
+    ]);
   });
 
   it('never removes live-owned apack-authoring dirs, sweeps gone checkouts immediately, and reclaims idle checkouts only when low', () => {
@@ -144,11 +179,19 @@ describe('planSystemTmpRemoval', () => {
       entry(`apack-authoring-${'4'.repeat(64)}`, 'apack-authoring', 3 * HOUR, { ownerLive: false, checkoutExists: true }),
       entry(`apack-authoring-${'5'.repeat(64)}`, 'apack-authoring', 20 * HOUR, { ownerLive: false, checkoutExists: undefined }),
     ];
-    expect(planSystemTmpRemoval(entries, limitsFor(LOW_FREE_BYTES * 2).idleProfileMs, NOW).map((e) => e.name))
-      .toEqual([`apack-authoring-${'2'.repeat(64)}`]);
-    expect(planSystemTmpRemoval(entries, limitsFor(LOW_FREE_BYTES - 1).idleProfileMs, NOW).map((e) => e.name))
-      .toEqual([`apack-authoring-${'2'.repeat(64)}`, `apack-authoring-${'3'.repeat(64)}`, `apack-authoring-${'5'.repeat(64)}`]);
-    expect(planSystemTmpRemoval(entries, limitsFor(CRITICAL_FREE_BYTES - 1).idleProfileMs, NOW).map((e) => e.name))
-      .toEqual([`apack-authoring-${'2'.repeat(64)}`, `apack-authoring-${'3'.repeat(64)}`, `apack-authoring-${'4'.repeat(64)}`, `apack-authoring-${'5'.repeat(64)}`]);
+    expect(planSystemTmpRemoval(entries, limitsFor(LOW_FREE_BYTES * 2).idleProfileMs, NOW).map((e) => e.name)).toEqual([
+      `apack-authoring-${'2'.repeat(64)}`,
+    ]);
+    expect(planSystemTmpRemoval(entries, limitsFor(LOW_FREE_BYTES - 1).idleProfileMs, NOW).map((e) => e.name)).toEqual([
+      `apack-authoring-${'2'.repeat(64)}`,
+      `apack-authoring-${'3'.repeat(64)}`,
+      `apack-authoring-${'5'.repeat(64)}`,
+    ]);
+    expect(planSystemTmpRemoval(entries, limitsFor(CRITICAL_FREE_BYTES - 1).idleProfileMs, NOW).map((e) => e.name)).toEqual([
+      `apack-authoring-${'2'.repeat(64)}`,
+      `apack-authoring-${'3'.repeat(64)}`,
+      `apack-authoring-${'4'.repeat(64)}`,
+      `apack-authoring-${'5'.repeat(64)}`,
+    ]);
   });
 });

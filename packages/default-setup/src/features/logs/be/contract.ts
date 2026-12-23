@@ -4,9 +4,9 @@
 import type { IncomingLogEvents, LogsAsks, LogsContext, LogsInternalEvents, OutgoingLogsEvents } from './types.ts';
 
 export type Contract = {
-  context: LogsContext
-  incoming: IncomingLogEvents
-  internal: LogsInternalEvents
-  outgoing: OutgoingLogsEvents
-  asks: LogsAsks
-}
+  context: LogsContext;
+  incoming: IncomingLogEvents;
+  internal: LogsInternalEvents;
+  outgoing: OutgoingLogsEvents;
+  asks: LogsAsks;
+};

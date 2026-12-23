@@ -37,8 +37,14 @@ function toRecords(items: MarkdownItem[], defaultDocumentType?: string): Content
     // cannot fail to be a command list, and a document anywhere else can still declare it is one.
     // In the hash with everything else, so changing it is a content change the apply offers.
     const documentType = text(item.frontmatter.type) ?? defaultDocumentType;
-    return { entity: SDK_ENTITIES.Document, name, content, tags: resolvedTags, ...(documentType && { documentType }),
-      contentHash: contentHash({ name, content, tags: resolvedTags, documentType }) };
+    return {
+      entity: SDK_ENTITIES.Document,
+      name,
+      content,
+      tags: resolvedTags,
+      ...(documentType && { documentType }),
+      contentHash: contentHash({ name, content, tags: resolvedTags, documentType }),
+    };
   });
 }
 
@@ -62,11 +68,12 @@ function documentTreeCompiler(defaultDocumentType?: string): SpecialtyCompiler<D
     },
     output: (data) => ({ records: data.records }),
     count: (data) => countRecords(data.records),
-    items: (data) => data.records.map((record) => ({
-      key: itemLabel(record, IDENTITY),
-      ...(typeof record.description === 'string' && { description: record.description }),
-      ...(record.children && { childCount: record.children.length }),
-    })),
+    items: (data) =>
+      data.records.map((record) => ({
+        key: itemLabel(record, IDENTITY),
+        ...(typeof record.description === 'string' && { description: record.description }),
+        ...(record.children && { childCount: record.children.length }),
+      })),
   };
 }
 

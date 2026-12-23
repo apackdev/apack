@@ -11,13 +11,10 @@ export const meta: PromptMeta = {
   },
 };
 
-export function template(params: Record<string, any>) {
+export function template(params: { diff: string; branch?: string; repoName?: string }) {
   const { diff, branch, repoName } = params;
 
-  const metadata = [
-    repoName ? `Repository: ${repoName}` : '',
-    branch ? `Branch: ${branch}` : '',
-  ].filter(Boolean).join('\n');
+  const metadata = [repoName ? `Repository: ${repoName}` : '', branch ? `Branch: ${branch}` : ''].filter(Boolean).join('\n');
 
   return `Generate a git commit message for the following changes.
 

@@ -13,8 +13,7 @@ afterEach(() => {
   for (const h of running.splice(0)) h.stop();
 });
 
-const pr = (number: number, base: string, head: string) =>
-  ({ number, baseRefName: base, headRefName: head }) as unknown as GhPullRequest;
+const pr = (number: number, base: string, head: string) => ({ number, baseRefName: base, headRefName: head }) as unknown as GhPullRequest;
 
 const file = (path: string) => ({ path, status: 'modified', staged: false }) as GitStatusFile;
 
@@ -68,8 +67,7 @@ describe('a branch diff', () => {
     await diffAnswer(h, 0, [file('branch-only.ts')], 'main');
 
     expect(shown(h), "the PR's comparison has no answer yet").toBeUndefined();
-    expect(openData(h).diffsByRef[refKey('main')], 'the branch comparison has its own')
-      .toEqual([file('branch-only.ts')]);
+    expect(openData(h).diffsByRef[refKey('main')], 'the branch comparison has its own').toEqual([file('branch-only.ts')]);
   });
 
   it('lands in its own comparison when two PRs share a base', async () => {
@@ -80,8 +78,7 @@ describe('a branch diff', () => {
     await diffAnswer(h, 1, [file('b.ts')], 'main', 'feature-b');
 
     expect(shown(h), 'the PR it is on').toEqual([file('b.ts')]);
-    expect(openData(h).diffsByRef[refKey('main', 'feature-a')], 'and the other kept its own')
-      .toEqual([file('a.ts')]);
+    expect(openData(h).diffsByRef[refKey('main', 'feature-a')], 'and the other kept its own').toEqual([file('a.ts')]);
   });
 
   it('for a PR since switched away from changes nothing the view reads', async () => {

@@ -20,8 +20,14 @@ import { HOST_PACK_ID } from '@apackdev/sdk/ids';
 const registry = createNativePackTestRegistry();
 startTestRuntime({ packs: registry });
 const {
-  getPackRegistration, getRegisteredEntityTypes, getRegisteredRoles, getRegisteredServices,
-  registerPack, systemIds, surfaceIds, unregisterPack,
+  getPackRegistration,
+  getRegisteredEntityTypes,
+  getRegisteredRoles,
+  getRegisteredServices,
+  registerPack,
+  systemIds,
+  surfaceIds,
+  unregisterPack,
 } = registry;
 
 const registered: string[] = [];
@@ -45,7 +51,7 @@ describe('registerPack services', () => {
     expect(getRegisteredServices()).not.toHaveProperty(name);
   });
 
-  it.each(['constructor', 'toString'])('only treats an owned service named %s as a collision', name => {
+  it.each(['constructor', 'toString'])('only treats an owned service named %s as a collision', (name) => {
     register('unrelated-pack', {});
     register('first-pack', { [name]: 1 });
     expect(Object.hasOwn(getRegisteredServices(), name)).toBe(true);
@@ -79,13 +85,14 @@ describe('registerPack repositories', () => {
     expect(() => repository.noteQueries).toThrow('"noteQueries" is not registered');
   });
 
-  it('rejects a repository name another pack registered, keeping that pack\'s', () => {
+  it("rejects a repository name another pack registered, keeping that pack's", () => {
     const theirs = { name: 'theirs' };
     registerPack({ id: 'first-pack', repositories: { settingsQueries: theirs } });
     registered.push('first-pack');
 
-    expect(() => registerPack({ id: 'second-pack', repositories: { memoQueries: {}, settingsQueries: {} } }))
-      .toThrow(/"settingsQueries"[\s\S]*"second-pack"[\s\S]*"first-pack"/);
+    expect(() => registerPack({ id: 'second-pack', repositories: { memoQueries: {}, settingsQueries: {} } })).toThrow(
+      /"settingsQueries"[\s\S]*"second-pack"[\s\S]*"first-pack"/,
+    );
     expect(registry.repository('settingsQueries')).toBe(theirs);
     expect(registry.repository('memoQueries')).toBeUndefined();
   });
@@ -94,8 +101,13 @@ describe('registerPack repositories', () => {
     registerPack({ id: 'first-pack', features: { chat: { designation: 'standup' } } } as unknown as PackRegistration);
     registered.push('first-pack');
 
-    expect(() => registerPack({ id: 'second-pack', repositories: { memoQueries: {} }, features: { chat: { designation: 'standup' } } } as unknown as PackRegistration))
-      .toThrow('Designation collision');
+    expect(() =>
+      registerPack({
+        id: 'second-pack',
+        repositories: { memoQueries: {} },
+        features: { chat: { designation: 'standup' } },
+      } as unknown as PackRegistration),
+    ).toThrow('Designation collision');
     expect(registry.repository('memoQueries')).toBeUndefined();
   });
 });
@@ -148,17 +160,20 @@ describe('registerPack designations', () => {
 
   it('rejects a role another pack holds, registering none of the pack', () => {
     registerDesignated('first');
-    expect(() => registerDesignated('second', { system }, { services: { second: {} } }))
-      .toThrow('Designation collision: role "journal" — pack "second" vs "first"');
+    expect(() => registerDesignated('second', { system }, { services: { second: {} } })).toThrow(
+      'Designation collision: role "journal" — pack "second" vs "first"',
+    );
     expect(getDesignated('journal')).toBe('first/journal');
     expect(getRegisteredServices()).not.toHaveProperty('second');
   });
-
 });
 
 describe('registered addresses', () => {
   it("lists every pack's systems and features at their refs", () => {
-    registerPack({ id: 'ext', features: { notes: { system: { machine: {} as PackFeatureSystem['machine'], receives: [] }, surface: { receives: [] } } } });
+    registerPack({
+      id: 'ext',
+      features: { notes: { system: { machine: {} as PackFeatureSystem['machine'], receives: [] }, surface: { receives: [] } } },
+    });
     registered.push('ext');
     expect(systemIds()).toContain('ext/notes');
     expect(surfaceIds()).toContain('ext/notes');
@@ -170,17 +185,24 @@ describe('registered addresses', () => {
 });
 
 describe('registerPack entities', () => {
-  const registerEntities = (id: string, entities: Record<string, string>, relKinds: Record<string, string> = {}, roles: Record<string, string> = {}) => {
+  const registerEntities = (
+    id: string,
+    entities: Record<string, string>,
+    relKinds: Record<string, string> = {},
+    roles: Record<string, string> = {},
+  ) => {
     registerPack({ id, ears: { entities, relKinds, roles } } as unknown as PackRegistration);
     registered.push(id);
   };
 
   it('rejects an entity type another pack registered', () => {
     registerEntities('first-pack', { Memo: 'Memo' });
-    expect(() => registerEntities('second-pack', { Memo: 'Memo' })).toThrow('EARS collision: entity type "Memo" — pack "second-pack" vs "first-pack"');
+    expect(() => registerEntities('second-pack', { Memo: 'Memo' })).toThrow(
+      'EARS collision: entity type "Memo" — pack "second-pack" vs "first-pack"',
+    );
   });
 
-  it('holds the rank indexes packs declare, as the engine\'s schema, and rejects one another pack registered', () => {
+  it("holds the rank indexes packs declare, as the engine's schema, and rejects one another pack registered", () => {
     const declaring = (id: string, ranks: Record<string, { types: string[]; relations: string[] }>) => {
       registerPack({ id, ears: { entities: {}, relKinds: {}, roles: {}, ranks } } as unknown as PackRegistration);
       registered.push(id);
@@ -189,46 +211,70 @@ describe('registerPack entities', () => {
     declaring('first-pack', { memoRank });
     declaring('second-pack', { otherRank: memoRank });
     expect(engineSchemaOf(registry).ranks).toEqual({ memoRank, otherRank: memoRank });
-    expect(() => declaring('third-pack', { memoRank })).toThrow('EARS collision: rank index "memoRank" — pack "third-pack" vs "first-pack"');
+    expect(() => declaring('third-pack', { memoRank })).toThrow(
+      'EARS collision: rank index "memoRank" — pack "third-pack" vs "first-pack"',
+    );
   });
 
   it('rejects a role another pack registered, and refuses one the SDK declares', () => {
     registerEntities('first-pack', {}, {}, { STARRED: 'starred' });
     expect(getRegisteredRoles()).toContain('starred');
-    expect(() => registerEntities('second-pack', {}, {}, { STARRED: 'starred' })).toThrow('EARS collision: role "STARRED": "starred" — pack "second-pack" vs "first-pack"');
+    expect(() => registerEntities('second-pack', {}, {}, { STARRED: 'starred' })).toThrow(
+      'EARS collision: role "STARRED": "starred" — pack "second-pack" vs "first-pack"',
+    );
     expect(() => registerEntities('second-pack', {}, {}, { ROOT_FLOW: 'root_flow' })).toThrow('root_flow');
     expect(getPackRegistration('second-pack')).toBeNull();
   });
 
   it('rejects a short code prefix another pack, or the SDK, numbers an entity type with', () => {
     const registerNumbered = (id: string, type: string, shortCode: string) => {
-      registerPack({ id, ears: { entities: { [type]: type }, relKinds: {}, roles: {}, rowRules: { [type]: { required: [], shortCode } } } } as unknown as PackRegistration);
+      registerPack({
+        id,
+        ears: { entities: { [type]: type }, relKinds: {}, roles: {}, rowRules: { [type]: { required: [], shortCode } } },
+      } as unknown as PackRegistration);
       registered.push(id);
     };
     registerNumbered('first-pack', 'Memo', 'MEM');
-    expect(() => registerNumbered('second-pack', 'Note', 'MEM')).toThrow('EARS collision: short code prefix MEM — Note of pack "second-pack" vs Memo of pack "first-pack"');
+    expect(() => registerNumbered('second-pack', 'Note', 'MEM')).toThrow(
+      'EARS collision: short code prefix MEM — Note of pack "second-pack" vs Memo of pack "first-pack"',
+    );
     // Refused before the registry: a native declaration carries the prefix, and its schema knows the SDK's
     expect(() => registerNumbered('second-pack', 'Note', 'DOC')).toThrow('"DOC" is the SDK\'s Document prefix');
     expect(getPackRegistration('second-pack')).toBeNull();
   });
 
   it("answers a short code's entity type from the registered packs' prefixes, and forgets a pack's when it goes", () => {
-    registerPack({ id: 'memo-pack', ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {}, rowRules: { Memo: { required: [], shortCode: 'MEM' } } } } as unknown as PackRegistration);
-    expect([registry.entityTypeOfShortCode('MEM-3'), registry.entityTypeOfShortCode('DOC-1'), registry.entityTypeOfShortCode('XYZ-1')]).toEqual(['Memo', 'Document', undefined]);
+    registerPack({
+      id: 'memo-pack',
+      ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {}, rowRules: { Memo: { required: [], shortCode: 'MEM' } } },
+    } as unknown as PackRegistration);
+    expect([
+      registry.entityTypeOfShortCode('MEM-3'),
+      registry.entityTypeOfShortCode('DOC-1'),
+      registry.entityTypeOfShortCode('XYZ-1'),
+    ]).toEqual(['Memo', 'Document', undefined]);
     unregisterPack('memo-pack');
     expect(registry.entityTypeOfShortCode('MEM-3')).toBeUndefined();
   });
 
-  it("rejects a relation kind another pack registered, by its name or its value", () => {
+  it('rejects a relation kind another pack registered, by its name or its value', () => {
     registerEntities('first-pack', {}, { PINNED: 'pinned' });
-    expect(() => registerEntities('second-pack', {}, { PINNED: 'pinned' })).toThrow('EARS collision: relation kind "PINNED": "pinned" — pack "second-pack" vs "first-pack"');
-    expect(() => registerEntities('second-pack', {}, { STUCK: 'pinned' })).toThrow('Native pack "second-pack" runtime ears.relKinds does not match its admitted declarations');
-    expect(() => registerEntities('second-pack', {}, { PINNED: 'stuck' })).toThrow('Native pack "second-pack" runtime ears.relKinds does not match its admitted declarations');
+    expect(() => registerEntities('second-pack', {}, { PINNED: 'pinned' })).toThrow(
+      'EARS collision: relation kind "PINNED": "pinned" — pack "second-pack" vs "first-pack"',
+    );
+    expect(() => registerEntities('second-pack', {}, { STUCK: 'pinned' })).toThrow(
+      'Native pack "second-pack" runtime ears.relKinds does not match its admitted declarations',
+    );
+    expect(() => registerEntities('second-pack', {}, { PINNED: 'stuck' })).toThrow(
+      'Native pack "second-pack" runtime ears.relKinds does not match its admitted declarations',
+    );
   });
 
   it("rejects a pack built when its registration still listed its dependency's names", () => {
     registerEntities('base-pack', { Thread: 'Thread' });
-    expect(() => registerEntities('older-pack', { Thread: 'Thread', Memo: 'Memo' })).toThrow('EARS collision: entity type "Thread" — pack "older-pack" vs "base-pack"');
+    expect(() => registerEntities('older-pack', { Thread: 'Thread', Memo: 'Memo' })).toThrow(
+      'EARS collision: entity type "Thread" — pack "older-pack" vs "base-pack"',
+    );
   });
 
   it("has the SDK's and the host's entity types with no pack registered, and a pack's added", () => {
@@ -244,14 +290,17 @@ describe('registerPack entities', () => {
     expect(getPackRegistration('first-pack')).toBeNull();
   });
 
-  it.each(['CONTAINS', 'HOLDS'])('refuses SDK relation wires before native registration: %s', key => {
-    expect(() => registerEntities('first-pack', {}, { [key]: 'contains' })).toThrow('data.relations: "CONTAINS": "contains" is defined by the SDK');
+  it.each(['CONTAINS', 'HOLDS'])('refuses SDK relation wires before native registration: %s', (key) => {
+    expect(() => registerEntities('first-pack', {}, { [key]: 'contains' })).toThrow(
+      'data.relations: "CONTAINS": "contains" is defined by the SDK',
+    );
     expect(getPackRegistration('first-pack')).toBeNull();
   });
 
   it('refuses a noncanonical native relation binding, including a reserved enum alias', () => {
-    expect(() => registerEntities('first-pack', {}, { CONTAINS: 'holds' }))
-      .toThrow('Native pack "first-pack" runtime ears.relKinds does not match its admitted declarations');
+    expect(() => registerEntities('first-pack', {}, { CONTAINS: 'holds' })).toThrow(
+      'Native pack "first-pack" runtime ears.relKinds does not match its admitted declarations',
+    );
     expect(getPackRegistration('first-pack')).toBeNull();
   });
 
@@ -259,20 +308,34 @@ describe('registerPack entities', () => {
     [{ AppState: 'AppState' }, {}, 'entity type "AppState"'],
     [{ AppliedContent: 'AppliedContent' }, {}, 'entity type "AppliedContent"'],
   ])('rejects %o %o, which the app declares', (entities, relKinds, name) => {
-    expect(() => registerEntities('first-pack', entities, relKinds)).toThrow(`EARS collision: ${name} — pack "first-pack" vs the app's own`);
+    expect(() => registerEntities('first-pack', entities, relKinds)).toThrow(
+      `EARS collision: ${name} — pack "first-pack" vs the app's own`,
+    );
     expect(getPackRegistration('first-pack')).toBeNull();
   });
-
 });
 
 describe('registerPack feature settings', () => {
   const memos = { surface: { receives: [] }, settings: { defaults: { sort: 'newest' }, schema: { type: 'object' } } };
 
-  it("rejects invalid feature defaults, registering none of the pack", () => {
+  it('rejects invalid feature defaults, registering none of the pack', () => {
     const hooks = { ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {} }, contentWriters: { Memo: {} } };
-    const invalid = { ...memos, settings: { defaults: { hidden: true }, schema: {"type":"object","properties":{"hidden":{"type":"string"}},"required":["hidden"],"additionalProperties":false,"$schema":"http://json-schema.org/draft-07/schema#"} } };
-    expect(() => registerPack({ id: 'bad-pack', ...hooks, features: { memos: invalid } } as unknown as PackRegistration))
-      .toThrow(/defaults/);
+    const invalid = {
+      ...memos,
+      settings: {
+        defaults: { hidden: true },
+        schema: {
+          'type': 'object',
+          'properties': { 'hidden': { 'type': 'string' } },
+          'required': ['hidden'],
+          'additionalProperties': false,
+          '$schema': 'http://json-schema.org/draft-07/schema#',
+        },
+      },
+    };
+    expect(() => registerPack({ id: 'bad-pack', ...hooks, features: { memos: invalid } } as unknown as PackRegistration)).toThrow(
+      /defaults/,
+    );
     expect(getPackRegistration('bad-pack')).toBeNull();
     expect(_contentWriterRegistry.get('Memo')).toBeUndefined();
     expect(getSettingsCatalog().features).toEqual({});
@@ -283,7 +346,11 @@ describe('registerPack content writers', () => {
   const memoHooks = { find: () => undefined };
 
   it('rejects hooks for an entity another pack owns, preserving existing lookups', () => {
-    registerPack({ id: 'memo-pack', ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {} }, contentWriters: { Memo: memoHooks } } as unknown as PackRegistration);
+    registerPack({
+      id: 'memo-pack',
+      ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {} },
+      contentWriters: { Memo: memoHooks },
+    } as unknown as PackRegistration);
     registered.push('memo-pack');
 
     const other = {
@@ -292,8 +359,9 @@ describe('registerPack content writers', () => {
       artifacts: [{ type: 'card-view' }],
       contentWriters: { Card: {}, Memo: {} },
     };
-    expect(() => registerPack(other as unknown as PackRegistration))
-      .toThrow('A content writer for "Memo": only entity types this pack declares');
+    expect(() => registerPack(other as unknown as PackRegistration)).toThrow(
+      'A content writer for "Memo": only entity types this pack declares',
+    );
 
     expect(getPackRegistration('other-pack')).toBeNull();
     expect(_contentWriterRegistry.get('Memo')).toBe(memoHooks);
@@ -302,12 +370,20 @@ describe('registerPack content writers', () => {
   });
 
   it("drops a pack's hooks when it unregisters, freeing the entity for another pack", () => {
-    registerPack({ id: 'memo-pack', ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {} }, contentWriters: { Memo: memoHooks } } as unknown as PackRegistration);
+    registerPack({
+      id: 'memo-pack',
+      ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {} },
+      contentWriters: { Memo: memoHooks },
+    } as unknown as PackRegistration);
     unregisterPack('memo-pack');
     expect(_contentWriterRegistry.get('Memo')).toBeUndefined();
 
     const theirs = {};
-    registerPack({ id: 'other-pack', ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {} }, contentWriters: { Memo: theirs } } as unknown as PackRegistration);
+    registerPack({
+      id: 'other-pack',
+      ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {} },
+      contentWriters: { Memo: theirs },
+    } as unknown as PackRegistration);
     registered.push('other-pack');
     expect(_contentWriterRegistry.get('Memo')).toBe(theirs);
   });
@@ -315,7 +391,14 @@ describe('registerPack content writers', () => {
 
 describe('packContentTargets', () => {
   const origin = (id: string, dependencies?: Record<string, string>) =>
-    ({ declarationRevision: 'fixture-revision', id, name: id, version: '1.0.0', dir: `/packs/${id}`, manifest: { id, name: id, version: '1.0.0', dependencies } } as unknown as Parameters<typeof registerPack>[1]);
+    ({
+      declarationRevision: 'fixture-revision',
+      id,
+      name: id,
+      version: '1.0.0',
+      dir: `/packs/${id}`,
+      manifest: { id, name: id, version: '1.0.0', dependencies },
+    }) as unknown as Parameters<typeof registerPack>[1];
 
   // **A pack is writable because it is somewhere.** Its compiled content is files in its directory, which the
   // origin knows and a registration does not, so a pack never has to tell the host where its compiled data
@@ -338,12 +421,16 @@ describe('packContentTargets', () => {
     registered.push('shipped-pack', 'installed-pack');
 
     const targets = registry.packContentTargets();
-    expect(targets.find((t) => t.manifest.id === 'shipped-pack'))
-      .toEqual({ manifest: { id: 'shipped-pack', dependencies: undefined }, dir: '/packs/shipped-pack' });
+    expect(targets.find((t) => t.manifest.id === 'shipped-pack')).toEqual({
+      manifest: { id: 'shipped-pack', dependencies: undefined },
+      dir: '/packs/shipped-pack',
+    });
     // Nothing in an apply target says which app shipped the pack: every pack's content are read from
     // `runtime/content` under its own directory
-    expect(targets.find((t) => t.manifest.id === 'installed-pack'))
-      .toEqual({ manifest: { id: 'installed-pack', dependencies: undefined }, dir: '/packs/installed-pack' });
+    expect(targets.find((t) => t.manifest.id === 'installed-pack')).toEqual({
+      manifest: { id: 'installed-pack', dependencies: undefined },
+      dir: '/packs/installed-pack',
+    });
   });
 
   // The order content run in, so a pack's content can reference what the packs it depends on written
@@ -365,14 +452,24 @@ describe('packContentTargets', () => {
   });
 });
 
-
 describe('runtime settings admission', () => {
   let admission: ReturnType<typeof createNativePackTestRegistry>;
-  beforeEach(() => { admission = createNativePackTestRegistry(); });
-  const manifest = { id: 'settings-pack', name: 'Settings', version: '1.0.0', features: { widget: { description: 'Feature declaration fixture.',} } };
+  beforeEach(() => {
+    admission = createNativePackTestRegistry();
+  });
+  const manifest = {
+    id: 'settings-pack',
+    name: 'Settings',
+    version: '1.0.0',
+    features: { widget: { description: 'Feature declaration fixture.' } },
+  };
   const origin = {
-    id: manifest.id, name: manifest.name, version: manifest.version, manifest,
-    declarationRevision: 'fixture-revision', dir: '/packs/settings-pack',
+    id: manifest.id,
+    name: manifest.name,
+    version: manifest.version,
+    manifest,
+    declarationRevision: 'fixture-revision',
+    dir: '/packs/settings-pack',
   };
 
   it.each([
@@ -380,8 +477,9 @@ describe('runtime settings admission', () => {
     { ...origin, manifest: { ...manifest, id: 'another-pack' } },
   ])('refuses identity disagreement without publishing contributions', (candidate) => {
     const before = admission.settingsCatalog();
-    expect(() => admission.registerPack({ id: 'settings-pack', services: { unexpectedService: {} } }, candidate))
-      .toThrow('runtime identity does not match');
+    expect(() => admission.registerPack({ id: 'settings-pack', services: { unexpectedService: {} } }, candidate)).toThrow(
+      'runtime identity does not match',
+    );
     expect(admission.settingsCatalog()).toBe(before);
     expect(admission.getRegisteredServices()).not.toHaveProperty('unexpectedService');
   });
@@ -389,25 +487,28 @@ describe('runtime settings admission', () => {
   it.each([null, false, 0, ''])('does not treat a falsey feature definition (%s) as absent', (settings) => {
     const before = admission.settingsCatalog();
     const registration = { id: 'settings-pack', features: { widget: { settings } }, services: { unexpectedService: {} } };
-    expect(() => admission.registerPack(registration as unknown as PackRegistration, origin))
-      .toThrow('runtime settings do not match');
+    expect(() => admission.registerPack(registration as unknown as PackRegistration, origin)).toThrow('runtime settings do not match');
     expect(admission.settingsCatalog()).toBe(before);
     expect(admission.getRegisteredServices()).not.toHaveProperty('unexpectedService');
   });
 
   it('does not treat null pack groups as an absent declaration', () => {
     const before = admission.settingsCatalog();
-    expect(() => admission.registerPack({ id: 'settings-pack', settings: null } as unknown as PackRegistration, origin))
-      .toThrow('runtime settings do not match');
+    expect(() => admission.registerPack({ id: 'settings-pack', settings: null } as unknown as PackRegistration, origin)).toThrow(
+      'runtime settings do not match',
+    );
     expect(admission.settingsCatalog()).toBe(before);
   });
 });
 
-
 describe('registered settings authority', () => {
   const previousEngine = boundEars();
-  beforeEach(() => { _bindEars(_createTestEngine({ entityTypes: ['Settings'] })); });
-  afterEach(() => { _bindEars(previousEngine); });
+  beforeEach(() => {
+    _bindEars(_createTestEngine({ entityTypes: ['Settings'] }));
+  });
+  afterEach(() => {
+    _bindEars(previousEngine);
+  });
 
   it('binds the accepted pack and revokes retained access when it unregisters', () => {
     const scoped = vi.fn((id: string) => admin.forPack(id));
@@ -415,8 +516,11 @@ describe('registered settings authority', () => {
     const admin = createSettingsService(createSettingsStore({ ears: boundEars, catalog: packs.settingsCatalog }));
     const generated = _createPackServices();
     const target = { kind: 'feature', featureRef: 'caller-pack/widget' } as const;
-    packs.registerPack({ id: 'caller-pack', bindServices: generated.bindServices,
-      features: { widget: { settings: { defaults: { count: 1 }, schema: { type: 'object' } } } } });
+    packs.registerPack({
+      id: 'caller-pack',
+      bindServices: generated.bindServices,
+      features: { widget: { settings: { defaults: { count: 1 }, schema: { type: 'object' } } } },
+    });
 
     const retained = generated.services;
     expect(scoped).toHaveBeenCalledWith('caller-pack');
@@ -428,8 +532,11 @@ describe('registered settings authority', () => {
     expect(() => generated.services.settings.set(target, ['count'], 3)).toThrow('until the host accepts');
     expect(admin.getOverrides()).toEqual({ features: { 'caller-pack/widget': { count: 2 } } });
     expect(() => retained.settings.get(target)).toThrow('revoked');
-    packs.registerPack({ id: 'caller-pack', bindServices: generated.bindServices,
-      features: { widget: { settings: { defaults: { count: 1 }, schema: { type: 'object' } } } } });
+    packs.registerPack({
+      id: 'caller-pack',
+      bindServices: generated.bindServices,
+      features: { widget: { settings: { defaults: { count: 1 }, schema: { type: 'object' } } } },
+    });
     expect(generated.services === retained).toBe(false);
     expect(generated.services.settings.get(target)).toEqual({ count: 2 });
     expect(() => retained.settings.set(target, ['count'], 3)).toThrow('revoked');
@@ -438,14 +545,17 @@ describe('registered settings authority', () => {
   });
 
   it('enforces dependency and owner policies through the injected runtime service', () => {
-    const packs = createNativePackTestRegistry({ settingsForPack: id => admin.forPack(id) });
+    const packs = createNativePackTestRegistry({ settingsForPack: (id) => admin.forPack(id) });
     const admin = createSettingsService(createSettingsStore({ ears: boundEars, catalog: packs.settingsCatalog }));
     const generated = _createPackServices();
     const definition = { defaults: { count: 1 }, schema: { type: 'object' } };
-    packs.registerPack({ id: 'owner-pack', settings: {
-      shared: definition,
-      private: { ...definition, access: 'owner' },
-    } });
+    packs.registerPack({
+      id: 'owner-pack',
+      settings: {
+        shared: definition,
+        private: { ...definition, access: 'owner' },
+      },
+    });
     packs.registerPack({ id: 'consumer-pack', dependencies: { 'owner-pack': '*' }, bindServices: generated.bindServices });
     const shared = { kind: 'pack', packId: 'owner-pack', groupId: 'shared' } as const;
     const restricted = { kind: 'pack', packId: 'owner-pack', groupId: 'private' } as const;
@@ -464,30 +574,41 @@ describe('registered settings authority', () => {
     const scoped = vi.fn();
     const bindServices = vi.fn();
     const packs = createNativePackTestRegistry({ settingsForPack: scoped });
-    expect(() => packs.registerPack({ id: 'refused-pack', services: { settings: {} }, bindServices }))
-      .toThrow('Service collision');
+    expect(() => packs.registerPack({ id: 'refused-pack', services: { settings: {} }, bindServices })).toThrow('Service collision');
     expect(scoped).not.toHaveBeenCalled();
     expect(bindServices).not.toHaveBeenCalled();
   });
 
   it('revokes injected authority if catalog publication refuses the declaration', () => {
-    const packs = createNativePackTestRegistry({ settingsForPack: id => admin.forPack(id) });
+    const packs = createNativePackTestRegistry({ settingsForPack: (id) => admin.forPack(id) });
     const admin = createSettingsService(createSettingsStore({ ears: boundEars, catalog: packs.settingsCatalog }));
     const generated = _createPackServices();
-    expect(() => packs.registerPack({ id: 'invalid-pack', bindServices: generated.bindServices,
-      features: { widget: { settings: { defaults: { count: 'bad' }, schema: { type: 'object', properties: { count: { type: 'number' } } } } } } }))
-      .toThrow();
+    expect(() =>
+      packs.registerPack({
+        id: 'invalid-pack',
+        bindServices: generated.bindServices,
+        features: {
+          widget: { settings: { defaults: { count: 'bad' }, schema: { type: 'object', properties: { count: { type: 'number' } } } } },
+        },
+      }),
+    ).toThrow();
     expect(() => generated.services.settings.get({ kind: 'app' })).toThrow('until the host accepts');
     expect(packs.settingsCatalog().features).not.toHaveProperty('invalid-pack/widget');
   });
 });
 
 describe('registerPack projections', () => {
-  const projecting = (id: string, from: string, rowRules: Record<string, unknown>, dependsOnRules = {}) => ({
-    id,
-    ears: { entities: Object.fromEntries(Object.keys(rowRules).map((type) => [type, type])), relKinds: {}, roles: {}, rowRules: { ...rowRules, ...dependsOnRules } },
-    features: { derived: { projections: { mirrors: { from: [from], apply: () => {} } } } },
-  }) as unknown as PackRegistration;
+  const projecting = (id: string, from: string, rowRules: Record<string, unknown>, dependsOnRules = {}) =>
+    ({
+      id,
+      ears: {
+        entities: Object.fromEntries(Object.keys(rowRules).map((type) => [type, type])),
+        relKinds: {},
+        roles: {},
+        rowRules: { ...rowRules, ...dependsOnRules },
+      },
+      features: { derived: { projections: { mirrors: { from: [from], apply: () => {} } } } },
+    }) as unknown as PackRegistration;
 
   it('takes a projection over a type its owner keeps in change order', () => {
     registerPack(projecting('ordered-pack', 'Memo', { Memo: { required: [], changeOrder: true } }));
@@ -496,27 +617,42 @@ describe('registerPack projections', () => {
   });
 
   it('refuses a projection over a type kept in no change order, naming the declaration to add', () => {
-    expect(() => registerPack(projecting('unordered-pack', 'Memo', { Memo: { required: [] } })))
-      .toThrow('Pack "unordered-pack" can\'t register: projection "unordered-pack/derived/mirrors" derives from "Memo", which keeps no change order: give "Memo" "changeOrder": true');
+    expect(() => registerPack(projecting('unordered-pack', 'Memo', { Memo: { required: [] } }))).toThrow(
+      'Pack "unordered-pack" can\'t register: projection "unordered-pack/derived/mirrors" derives from "Memo", which keeps no change order: give "Memo" "changeOrder": true',
+    );
     expect(getPackRegistration('unordered-pack')).toBeNull();
   });
 
-  it('takes a projection over another registered pack\'s type that it keeps in change order', () => {
-    registerPack({ id: 'owning-pack', ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {}, rowRules: { Memo: { required: [], changeOrder: true } } } } as unknown as PackRegistration);
+  it("takes a projection over another registered pack's type that it keeps in change order", () => {
+    registerPack({
+      id: 'owning-pack',
+      ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {}, rowRules: { Memo: { required: [], changeOrder: true } } },
+    } as unknown as PackRegistration);
     registered.push('owning-pack');
-    registerPack({ id: 'reading-pack', features: { derived: { projections: { mirrors: { from: ['Memo'], apply: () => {} } } } } } as unknown as PackRegistration);
+    registerPack({
+      id: 'reading-pack',
+      features: { derived: { projections: { mirrors: { from: ['Memo'], apply: () => {} } } } },
+    } as unknown as PackRegistration);
     registered.push('reading-pack');
     expect(getPackRegistration('reading-pack')).not.toBeNull();
   });
 
-  it('refuses a new version of a pack that stops keeping the order another pack\'s projection reads, keeping the old', () => {
-    const owning = (rules: Record<string, unknown>) => ({ id: 'owning-pack', ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {}, rowRules: { Memo: rules } } }) as unknown as PackRegistration;
+  it("refuses a new version of a pack that stops keeping the order another pack's projection reads, keeping the old", () => {
+    const owning = (rules: Record<string, unknown>) =>
+      ({
+        id: 'owning-pack',
+        ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {}, rowRules: { Memo: rules } },
+      }) as unknown as PackRegistration;
     registerPack(owning({ required: [], changeOrder: true }));
-    registerPack({ id: 'reading-pack', features: { derived: { projections: { mirrors: { from: ['Memo'], apply: () => {} } } } } } as unknown as PackRegistration);
+    registerPack({
+      id: 'reading-pack',
+      features: { derived: { projections: { mirrors: { from: ['Memo'], apply: () => {} } } } },
+    } as unknown as PackRegistration);
     registered.push('reading-pack');
     unregisterPack('owning-pack');
-    expect(() => registerPack(owning({ required: [] })))
-      .toThrow('Pack "owning-pack" can\'t register: projection "reading-pack/derived/mirrors" derives from "Memo", which keeps no change order, which "owning-pack" would stop keeping');
+    expect(() => registerPack(owning({ required: [] }))).toThrow(
+      'Pack "owning-pack" can\'t register: projection "reading-pack/derived/mirrors" derives from "Memo", which keeps no change order, which "owning-pack" would stop keeping',
+    );
     expect(getPackRegistration('owning-pack')).toBeNull();
     // A pack declaring nothing the stranded projection reads is no party to it
     registerPack({ id: 'unrelated-pack' } as unknown as PackRegistration);

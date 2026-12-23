@@ -25,28 +25,60 @@ class TestEventBus extends EventEmitter implements TestRootEvents {
   private subscribe<A extends unknown[]>(name: string, callback: (...args: A) => void): () => void {
     const listener = (...args: unknown[]) => callback(...(args as A));
     this.on(name, listener);
-    return () => { this.off(name, listener); };
+    return () => {
+      this.off(name, listener);
+    };
   }
 
-  emitLog(event: LogEvent): void { this.emit('log', event); }
-  emitConnected(): void { this.emit('connected'); }
-  emitPackClientConnected(packId: string): void { this.emit('pack-connected', packId); }
+  emitLog(event: LogEvent): void {
+    this.emit('log', event);
+  }
+  emitConnected(): void {
+    this.emit('connected');
+  }
+  emitPackClientConnected(packId: string): void {
+    this.emit('pack-connected', packId);
+  }
   /** Each listener independently, as the app's bus does: a holder that throws must not keep another's state alive */
   emitConnectionEnded(client: string): void {
     for (const listener of this.listeners('connection-ended')) {
-      try { (listener as (client: string) => void)(client); } catch { /* the app logs it; a test reads the state */ }
+      try {
+        (listener as (client: string) => void)(client);
+      } catch {
+        /* the app logs it; a test reads the state */
+      }
     }
   }
-  emitIncoming(message: Message): void { this.emit('incoming', message); }
-  emitSurfaceSend(message: Message): void { this.emit('surface-send', message); }
-  emitOutgoing(message: Message): void { this.emit('outgoing', message); }
-  onLog(callback: (event: LogEvent) => void): () => void { return this.subscribe('log', callback); }
-  onConnected(callback: () => void): () => void { return this.subscribe('connected', callback); }
-  onPackClientConnected(callback: (packId: string) => void): () => void { return this.subscribe('pack-connected', callback); }
-  onConnectionEnded(callback: (client: string) => void): () => void { return this.subscribe('connection-ended', callback); }
-  onIncoming(callback: (message: Message) => void): () => void { return this.subscribe('incoming', callback); }
-  onSurfaceSend(callback: (message: Message) => void): () => void { return this.subscribe('surface-send', callback); }
-  onOutgoing(callback: (message: Message) => void): () => void { return this.subscribe('outgoing', callback); }
+  emitIncoming(message: Message): void {
+    this.emit('incoming', message);
+  }
+  emitSurfaceSend(message: Message): void {
+    this.emit('surface-send', message);
+  }
+  emitOutgoing(message: Message): void {
+    this.emit('outgoing', message);
+  }
+  onLog(callback: (event: LogEvent) => void): () => void {
+    return this.subscribe('log', callback);
+  }
+  onConnected(callback: () => void): () => void {
+    return this.subscribe('connected', callback);
+  }
+  onPackClientConnected(callback: (packId: string) => void): () => void {
+    return this.subscribe('pack-connected', callback);
+  }
+  onConnectionEnded(callback: (client: string) => void): () => void {
+    return this.subscribe('connection-ended', callback);
+  }
+  onIncoming(callback: (message: Message) => void): () => void {
+    return this.subscribe('incoming', callback);
+  }
+  onSurfaceSend(callback: (message: Message) => void): () => void {
+    return this.subscribe('surface-send', callback);
+  }
+  onOutgoing(callback: (message: Message) => void): () => void {
+    return this.subscribe('outgoing', callback);
+  }
 }
 
 /** The in-memory app's bus (the SDK's internal `_rootEvents` once started) */
@@ -79,7 +111,9 @@ let onboarded = false;
 
 const memoryOnboarding: OnboardingService = {
   isComplete: () => onboarded,
-  complete: () => { onboarded = true; },
+  complete: () => {
+    onboarded = true;
+  },
 };
 
 /** @internal Empties the test host's stored keys and starts onboarding over */
@@ -110,9 +144,15 @@ export const testRunHistory = (): RunHistory => {
 const memoryUserSecrets = {
   status: () => ({ protection: 'os-keystore', backend: 'memory' }) as const,
   list: () => testSecrets.map((secret) => ({ ...secret })),
-  select: (id: string) => { testSecrets = _secretRules.select(testSecrets, id, testNow()); },
-  rename: (id: string, label: string) => { testSecrets = _secretRules.rename(testSecrets, id, label, testNow()); },
-  delete: (id: string) => { testSecrets = _secretRules.remove(testSecrets, id); },
+  select: (id: string) => {
+    testSecrets = _secretRules.select(testSecrets, id, testNow());
+  },
+  rename: (id: string, label: string) => {
+    testSecrets = _secretRules.rename(testSecrets, id, label, testNow());
+  },
+  delete: (id: string) => {
+    testSecrets = _secretRules.remove(testSecrets, id);
+  },
 };
 const memorySecrets: SecretsAdmin = {
   ...memoryUserSecrets,
@@ -122,10 +162,12 @@ const memorySecrets: SecretsAdmin = {
       get: (name) => ownedSecrets.get(packId)?.get(name),
       set: (name, value) => {
         let held = ownedSecrets.get(packId);
-        if (!held) ownedSecrets.set(packId, held = new Map());
+        if (!held) ownedSecrets.set(packId, (held = new Map()));
         held.set(name, value);
       },
-      delete: (name) => { ownedSecrets.get(packId)?.delete(name); },
+      delete: (name) => {
+        ownedSecrets.get(packId)?.delete(name);
+      },
     },
   }),
 };
@@ -135,15 +177,18 @@ export function takeSystemErrors(): SystemErrorEvent[] {
   return systemErrors.splice(0);
 }
 
-const unmockedInference = () => Promise.reject(new Error(
-  "No models in unit tests: mock inference with mockInference(reply) from @apackdev/testing/harness",
-));
+const unmockedInference = () =>
+  Promise.reject(new Error('No models in unit tests: mock inference with mockInference(reply) from @apackdev/testing/harness'));
 
-const unmockedFilesystem = () => Promise.reject(new Error(
-  "No disk access through services in unit tests: mock it with mockService('filesystem', { ... }) from @apackdev/testing/harness",
-));
+const unmockedFilesystem = () =>
+  Promise.reject(
+    new Error(
+      "No disk access through services in unit tests: mock it with mockService('filesystem', { ... }) from @apackdev/testing/harness",
+    ),
+  );
 
-const UNMOCKED_TERMINAL = "No terminal sessions in unit tests: they are the broker's processes. Mock it with mockService('terminal', { ... }) from @apackdev/testing/harness";
+const UNMOCKED_TERMINAL =
+  "No terminal sessions in unit tests: they are the broker's processes. Mock it with mockService('terminal', { ... }) from @apackdev/testing/harness";
 const unmockedTerminal = () => Promise.reject(new Error(UNMOCKED_TERMINAL));
 
 /**
@@ -153,20 +198,31 @@ const unmockedTerminal = () => Promise.reject(new Error(UNMOCKED_TERMINAL));
  */
 const unmockedSettings = () => {
   throw new Error(
-    "The app's settings aren't available on the SDK's test runtime: run the test on @apackdev/testing/harness, which " +
-    "binds the host's settings store; the harness exposes getTestSettings() for test setup",
+    "The app's settings aren't available on the SDK's test runtime: run the test on @apackdev/testing/harness, which "
+      + "binds the host's settings store; the harness exposes getTestSettings() for test setup",
   );
 };
 
 const memorylessSettings: SettingsAdmin = {
-  get: unmockedSettings, set: unmockedSettings, reset: unmockedSettings,
-  enterRecovery: unmockedSettings, getRecovery: unmockedSettings, recover: unmockedSettings,
-  getAll: unmockedSettings, getSnapshot: unmockedSettings, getOverrides: unmockedSettings, replaceAll: unmockedSettings,
-  removeOverrides: unmockedSettings, resetAll: unmockedSettings, whileReplacingData: unmockedSettings,
-  forPack: unmockedSettings, onChange: unmockedSettings,
+  get: unmockedSettings,
+  set: unmockedSettings,
+  reset: unmockedSettings,
+  enterRecovery: unmockedSettings,
+  getRecovery: unmockedSettings,
+  recover: unmockedSettings,
+  getAll: unmockedSettings,
+  getSnapshot: unmockedSettings,
+  getOverrides: unmockedSettings,
+  replaceAll: unmockedSettings,
+  removeOverrides: unmockedSettings,
+  resetAll: unmockedSettings,
+  whileReplacingData: unmockedSettings,
+  forPack: unmockedSettings,
+  onChange: unmockedSettings,
 };
 
-const unsupported = (name: string) => () => Promise.reject(new Error(`appData.${name} isn't supported in unit tests: there is no stored data to back up`));
+const unsupported = (name: string) => () =>
+  Promise.reject(new Error(`appData.${name} isn't supported in unit tests: there is no stored data to back up`));
 
 export interface TestRuntimeOptions {
   /** The in-memory engine, which a reset replaces */
@@ -191,7 +247,16 @@ export interface TestRuntimeOptions {
  * Binds the in-memory app: `testRootEvents` as its bus, the in-memory engine, `testPacks` over `packs`, and the app's
  * services in memory.
  */
-export function bindTestRuntime({ engine, resetData, packs, appVersion = '0.0.0-test', onboarding = memoryOnboarding, settings = memorylessSettings, serviceOverrides, clock }: TestRuntimeOptions): HostRuntime {
+export function bindTestRuntime({
+  engine,
+  resetData,
+  packs,
+  appVersion = '0.0.0-test',
+  onboarding = memoryOnboarding,
+  settings = memorylessSettings,
+  serviceOverrides,
+  clock,
+}: TestRuntimeOptions): HostRuntime {
   if (testClock !== clock) {
     testHistory?.database.close();
     testHistory = undefined;
@@ -200,40 +265,68 @@ export function bindTestRuntime({ engine, resetData, packs, appVersion = '0.0.0-
   const runtime: HostRuntime = {
     transport: { rootEvents: testRootEvents },
     // The current engine: a reset replaces it
-    get ears() { return engine(); },
+    get ears() {
+      return engine();
+    },
     packs: testPacksView(packs),
     appVersion,
     services: {
       onboarding,
       appData: {
-        reset: async () => { resetData(); },
+        reset: async () => {
+          resetData();
+        },
         exportBackup: unsupported('exportBackup'),
         importBackup: unsupported('importBackup'),
         readBackupSummary: async () => null,
       },
-      get runHistory() { return testRunHistory(); },
+      get runHistory() {
+        return testRunHistory();
+      },
       // No test reaches a provider: code calling a model fails until the test mocks inference
       inference: {
-        generateText: unmockedInference, streamText: unmockedInference, createAgent: unmockedInference,
-        embed: unmockedInference, embedMany: unmockedInference, generateImage: unmockedInference,
-        generateSpeech: unmockedInference, transcribe: unmockedInference, rerank: unmockedInference,
+        generateText: unmockedInference,
+        streamText: unmockedInference,
+        createAgent: unmockedInference,
+        embed: unmockedInference,
+        embedMany: unmockedInference,
+        generateImage: unmockedInference,
+        generateSpeech: unmockedInference,
+        transcribe: unmockedInference,
+        rerank: unmockedInference,
       },
       secrets: memorySecrets,
       // Code reading or writing files through services fails until the test mocks filesystem
       filesystem: {
-        writeFile: unmockedFilesystem, readFile: unmockedFilesystem, exists: unmockedFilesystem, mkdir: unmockedFilesystem,
-        readDir: unmockedFilesystem, remove: unmockedFilesystem, rename: unmockedFilesystem, stat: unmockedFilesystem,
+        writeFile: unmockedFilesystem,
+        readFile: unmockedFilesystem,
+        exists: unmockedFilesystem,
+        mkdir: unmockedFilesystem,
+        readDir: unmockedFilesystem,
+        remove: unmockedFilesystem,
+        rename: unmockedFilesystem,
+        stat: unmockedFilesystem,
       },
-      terminal: { open: unmockedTerminal, adopt: unmockedTerminal, sessions: unmockedTerminal, rewind: unmockedTerminal, at: () => { throw new Error(UNMOCKED_TERMINAL); } },
+      terminal: {
+        open: unmockedTerminal,
+        adopt: unmockedTerminal,
+        sessions: unmockedTerminal,
+        rewind: unmockedTerminal,
+        at: () => {
+          throw new Error(UNMOCKED_TERMINAL);
+        },
+      },
       settings,
     },
   };
-  if (serviceOverrides) runtime.services = new Proxy(runtime.services, {
-    get(target, key, receiver) {
-      return key !== 'settings' && typeof key === 'string' && Object.hasOwn(target, key) && serviceOverrides.has(key)
-        ? serviceOverrides.get(key) : Reflect.get(target, key, receiver);
-    },
-  });
+  if (serviceOverrides)
+    runtime.services = new Proxy(runtime.services, {
+      get(target, key, receiver) {
+        return key !== 'settings' && typeof key === 'string' && Object.hasOwn(target, key) && serviceOverrides.has(key)
+          ? serviceOverrides.get(key)
+          : Reflect.get(target, key, receiver);
+      },
+    });
   bindHost(runtime);
   return runtime;
 }

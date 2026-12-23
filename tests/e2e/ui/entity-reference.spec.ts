@@ -24,19 +24,42 @@ test('a reference in a stored thread message opens its note in another feature',
     await app.waitForSurface('default-setup/notes');
     await app.navigate('default-setup/notes');
     await app.send('default-setup/notes', { type: 'CREATE_NOTE', title, content: body });
-    await expect.poll(async () => {
-      noteId = await appPage.evaluate(title => (window as unknown as TestWindow).applicationState.readSurface('default-setup/notes')?.data.notes?.find(note => note.title === title)?.id, title);
-      return noteId;
-    }).toBeTruthy();
+    await expect
+      .poll(async () => {
+        noteId = await appPage.evaluate(
+          (title) =>
+            (window as unknown as TestWindow).applicationState
+              .readSurface('default-setup/notes')
+              ?.data.notes?.find((note) => note.title === title)?.id,
+          title,
+        );
+        return noteId;
+      })
+      .toBeTruthy();
 
     // Use the public import operation to persist a message without running an inference turn.
-    fs.writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({
-      version: 2,
-      threads: [{ id: threadId, topic: `Stored reference ${unique}`, instructions: '', status: 'Backlog',
-        tags: [], shortCode: '', timestamp: Date.now(), linkedThreads: [], artifacts: [],
-        messages: [{ sender: 'assistant', timestamp: Date.now(),
-          text: `[${label}](${formatReferenceHref({ type: 'note', id: noteId! })})` }] }],
-    }));
+    fs.writeFileSync(
+      path.join(directory, 'exported-threads.json'),
+      JSON.stringify({
+        version: 2,
+        threads: [
+          {
+            id: threadId,
+            topic: `Stored reference ${unique}`,
+            instructions: '',
+            status: 'Backlog',
+            tags: [],
+            shortCode: '',
+            timestamp: Date.now(),
+            linkedThreads: [],
+            artifacts: [],
+            messages: [
+              { sender: 'assistant', timestamp: Date.now(), text: `[${label}](${formatReferenceHref({ type: 'note', id: noteId! })})` },
+            ],
+          },
+        ],
+      }),
+    );
     await app.send('default-setup/threads', { type: 'IMPORT_THREADS', directory });
     imported = true;
     await app.sendEvent({ type: 'OPEN_ENTITY', id: threadId });

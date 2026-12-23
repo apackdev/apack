@@ -1,6 +1,15 @@
 // Opening an app's database: the one composition of the elmdb database and the engine, which the API's boot and tools
 // (apack db) share, so both open a data dir the same way
-import { createEarsEngine, type EarsAdmin, type EarsClock, type EarsDatabase, type EarsEngine, type Ears, type EarsWarning, type EngineSchema } from '@elmdb/ears';
+import {
+  createEarsEngine,
+  type EarsAdmin,
+  type EarsClock,
+  type EarsDatabase,
+  type EarsEngine,
+  type Ears,
+  type EarsWarning,
+  type EngineSchema,
+} from '@elmdb/ears';
 import { _bindEars, _EARS_CALL_SITES } from '@apackdev/sdk/ears';
 import { openDatabase as openElmdb, type DatabaseOptions } from '@elmdb/ears/database';
 import { _RUN_HISTORY_SCHEMA } from '@apackdev/sdk/services';
@@ -28,14 +37,22 @@ function openDatabase(options: DatabaseOptions): EarsDatabase {
   const { restored, notBorneOut } = database.openReport;
   if (restored) {
     const at = restored.sequence === null ? 'its last synced commit' : `its last synced commit, sequence ${restored.sequence}`;
-    databaseLogger.warn(`The database at ${options.path} was taken back to ${at}: a power loss or a failed sync lost the commits made after it`);
+    databaseLogger.warn(
+      `The database at ${options.path} was taken back to ${at}: a power loss or a failed sync lost the commits made after it`,
+    );
     // A notice that couldn't be cleared is said again at the next open, which costs less than refusing this one
     if (!options.readOnly) {
-      try { database.acknowledgeRestore(); } catch (error) { databaseLogger.warn(`The restore of ${options.path} couldn't be marked read (${errorMessage(error)}): the next open says it again`); }
+      try {
+        database.acknowledgeRestore();
+      } catch (error) {
+        databaseLogger.warn(`The restore of ${options.path} couldn't be marked read (${errorMessage(error)}): the next open says it again`);
+      }
     }
   }
   if (notBorneOut) {
-    databaseLogger.warn(`The database at ${options.path} isn't the file its record of the last sync names, as when one database's file is copied over another's: it was opened as it is`);
+    databaseLogger.warn(
+      `The database at ${options.path} isn't the file its record of the last sync names, as when one database's file is copied over another's: it was opened as it is`,
+    );
   }
   return database;
 }
@@ -91,7 +108,10 @@ function mergeDeclared(declared: EngineSchema, next: EngineSchema): EngineSchema
   };
 }
 
-export function openDatabaseStore({ path, schema, readOnly, warn, clock }: DatabaseStoreOptions): { database: EarsDatabase; engine: EarsEngine } {
+export function openDatabaseStore({ path, schema, readOnly, warn, clock }: DatabaseStoreOptions): {
+  database: EarsDatabase;
+  engine: EarsEngine;
+} {
   using unwind = new DisposableStack();
   const database = openDatabase({ path, readOnly });
   unwind.defer(() => database.close());
@@ -100,9 +120,14 @@ export function openDatabaseStore({ path, schema, readOnly, warn, clock }: Datab
     ...(clock && { clock }),
     callSites: _EARS_CALL_SITES,
     // A value index the engine names in a type's row rules is the `indexes` of that type's entry in a pack's apack.json
-    warn: warn && ((message: string, warning: EarsWarning) => warn(warning.kind === 'unindexedWalk'
-      ? `${message}, which a pack declares in the ${warning.types.join('/')} entry of its apack.json`
-      : message)),
+    warn:
+      warn
+      && ((message: string, warning: EarsWarning) =>
+        warn(
+          warning.kind === 'unindexedWalk'
+            ? `${message}, which a pack declares in the ${warning.types.join('/')} entry of its apack.json`
+            : message,
+        )),
   });
   if (!readOnly) {
     let declared = engineSchemaOf(schema);
@@ -142,7 +167,13 @@ export function openRunHistory(dir: string, { readOnly, clock }: { readOnly?: bo
     unwind.defer(() => database.close());
     const engine = createEarsEngine({ database, ...(clock && { clock }), callSites: _EARS_CALL_SITES });
     unwind.move();
-    return { database, engine, [Symbol.dispose]() { database.close(); } };
+    return {
+      database,
+      engine,
+      [Symbol.dispose]() {
+        database.close();
+      },
+    };
   };
   try {
     return open();
@@ -161,7 +192,11 @@ export function openRunHistory(dir: string, { readOnly, clock }: { readOnly?: bo
  */
 export function resetRunHistoryInPlace(dir: string): void {
   const database = openDatabase({ path: dir });
-  try { database.reset(); } finally { database.close(); }
+  try {
+    database.reset();
+  } finally {
+    database.close();
+  }
 }
 
 /** An app's database opened outside the app */
@@ -198,7 +233,13 @@ export interface OpenAppDatabaseOptions {
  * packs' names read from their manifests (no pack code runs), which a tool reports. The engine is bound, so `@apackdev/sdk/ears`'s
  * operations act on it until `close()`. The run history is a database of its own (`openRunHistory`).
  */
-export async function openAppDatabase({ env, userDataDir, readOnly = false, schemaFrom, clock }: OpenAppDatabaseOptions): Promise<AppDatabase> {
+export async function openAppDatabase({
+  env,
+  userDataDir,
+  readOnly = false,
+  schemaFrom,
+  clock,
+}: OpenAppDatabaseOptions): Promise<AppDatabase> {
   const context = resolveAppEnvironment({ env, userDataDir });
   const paths = findAppDataPaths(userDataDir);
   const schema = readInstalledSchema(context, { schemaFrom });
@@ -208,7 +249,9 @@ export async function openAppDatabase({ env, userDataDir, readOnly = false, sche
   const database = openDatabase({ path: paths.lmdb, readOnly });
   unwind.defer(() => database.close());
   if (!readOnly && database.schema === null) {
-    throw new Error(`The database in ${userDataDir} holds no schema yet: start apack on it once, which declares its packs', then run this again.`);
+    throw new Error(
+      `The database in ${userDataDir} holds no schema yet: start apack on it once, which declares its packs', then run this again.`,
+    );
   }
   const engine = createEarsEngine({ database, ...(clock && { clock }), callSites: _EARS_CALL_SITES });
   if (!readOnly) engine.admin.beforeCommit(refuseInvalidSettings(engine, context));

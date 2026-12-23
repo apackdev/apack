@@ -1,19 +1,8 @@
 <template>
-  <BaseForm
-    v-if="node"
-    :node="node"
-    @update-node="$emit('update-node', $event)"
-    @close="$emit('close')"
-  >
+  <BaseForm v-if="node" :node="node" @update-node="$emit('update-node', $event)" @close="$emit('close')">
     <div class="space-y-6">
-      <EntityTypeInput
-        :model-value="nodeData.entityTypeTarget"
-        @update:model-value="$emit('update-node', { entityTypeTarget: $event })"
-      />
-      <Fields
-        :model-value="nodeData.fieldMappings"
-        @update:model-value="$emit('update-node', { fieldMappings: $event })"
-      />
+      <EntityTypeInput :model-value="nodeData.entityTypeTarget" @update:model-value="$emit('update-node', { entityTypeTarget: $event })" />
+      <Fields :model-value="nodeData.fieldMappings" @update:model-value="$emit('update-node', { fieldMappings: $event })" />
       <div>
         <label class="flex items-center text-sm text-neutral-200">
           <input
@@ -33,21 +22,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { NodeEntity } from '#generated/types.ts'
-import BaseForm from '@apackdev/ui/components/BaseForm'
-import type { CreateNode } from './types.ts'
-import Fields from './fields.vue'
-import EntityTypeInput from './entity-type-input.vue'
+import { computed } from 'vue';
+import type { NodeEntity } from '#generated/types.ts';
+import BaseForm from '@apackdev/ui/components/BaseForm';
+import type { CreateNode } from './types.ts';
+import Fields from './fields.vue';
+import EntityTypeInput from './entity-type-input.vue';
 
 const props = defineProps<{
-  node: NodeEntity
-}>()
+  node: NodeEntity;
+}>();
 
 defineEmits<{
-  'update-node': [updates: Partial<CreateNode>]
-  'close': []
-}>()
+  'update-node': [updates: Partial<CreateNode>];
+  'close': [];
+}>();
 
-const nodeData = computed(() => props.node as CreateNode)
+const nodeData = computed(() => props.node as CreateNode);
 </script>

@@ -12,31 +12,31 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick } from 'vue'
+import { ref, onMounted, nextTick } from 'vue';
 import type { TextContent } from '#features/library/be/types.ts';
 
 defineProps<{
-  content: TextContent
-}>()
+  content: TextContent;
+}>();
 
 const emit = defineEmits<{
-  update: [content: string]
-}>()
+  update: [content: string];
+}>();
 
-const textareaRef = ref<HTMLTextAreaElement>()
+const textareaRef = ref<HTMLTextAreaElement>();
 
 function autoResize() {
-  const el = textareaRef.value
-  if (!el) return
-  el.style.height = 'auto'
-  el.style.height = el.scrollHeight + 'px'
+  const el = textareaRef.value;
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 'px';
 }
 
 function onInput(event: Event) {
-  const value = (event.target as HTMLTextAreaElement).value
-  emit('update', value)
-  nextTick(autoResize)
+  const value = (event.target as HTMLTextAreaElement).value;
+  emit('update', value);
+  nextTick(autoResize);
 }
 
-onMounted(autoResize)
+onMounted(autoResize);
 </script>

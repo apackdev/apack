@@ -20,7 +20,9 @@ describe('harness isolation between tests', () => {
     const before = scripted.info.mock.calls.length;
     services.logger.info('real logger');
     expect(scripted.info.mock.calls.length).toBe(before);
-    await expect(services.inference.generateText({ model: 'openai:gpt-5', prompt: 'hi' })).rejects.toThrow('mock inference with mockInference(reply)');
+    await expect(services.inference.generateText({ model: 'openai:gpt-5', prompt: 'hi' })).rejects.toThrow(
+      'mock inference with mockInference(reply)',
+    );
   });
 });
 
@@ -35,7 +37,7 @@ describe('a stopped test app', () => {
     await expect(app.nextEmit('memos', 'NEVER_SENT')).rejects.toThrow('The test app stopped');
   });
 
-  it("ends a wait nobody awaits when the harness stops the app, without an unhandled rejection", async () => {
+  it('ends a wait nobody awaits when the harness stops the app, without an unhandled rejection', async () => {
     const app = await startApp({ systems: ['memos'] });
     // The run fails on an unhandled rejection: stopping after this test must not leave one
     void app.nextEmit('memos', 'NEVER_SENT', { timeoutMs: 60_000 });
@@ -62,7 +64,9 @@ describe('events sent before a client connects', () => {
 
     expect(app.emitted('memos')).toEqual([]);
     await app.connect();
-    expect(await app.nextEmit('memos', 'MEMOS_CONNECTED')).toMatchObject({ memos: [expect.objectContaining({ text: 'before any client' })] });
+    expect(await app.nextEmit('memos', 'MEMOS_CONNECTED')).toMatchObject({
+      memos: [expect.objectContaining({ text: 'before any client' })],
+    });
   });
 
   it('are routed by send without connecting', async () => {
@@ -70,7 +74,9 @@ describe('events sent before a client connects', () => {
     await app.send('memos', { type: 'ADD_MEMO', text: 'sent unconnected' });
     await app.connect();
 
-    expect(await app.nextEmit('memos', 'MEMOS_CONNECTED')).toMatchObject({ memos: [expect.objectContaining({ text: 'sent unconnected' })] });
+    expect(await app.nextEmit('memos', 'MEMOS_CONNECTED')).toMatchObject({
+      memos: [expect.objectContaining({ text: 'sent unconnected' })],
+    });
   });
 });
 
@@ -84,8 +90,7 @@ describe('a client that names no connection', () => {
   it('is refused, rather than producing an answer addressed to nobody', async () => {
     const app = await startApp({ systems: ['memos'] });
 
-    await expect(app.send('memos', { type: 'ADD_MEMO', text: 'x' }, { sender: 'memos', client: '' }))
-      .rejects.toThrow('names none');
+    await expect(app.send('memos', { type: 'ADD_MEMO', text: 'x' }, { sender: 'memos', client: '' })).rejects.toThrow('names none');
 
     app.stop();
   });

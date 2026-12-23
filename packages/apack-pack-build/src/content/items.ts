@@ -5,13 +5,22 @@ import { compileMarkdownTree, type MarkdownItem } from './markdown-tree.ts';
 import type { ContentFormatConfig } from '@apackdev/sdk/framework';
 import { RECORD_KEYS, itemLabel, type CompiledContentFile, type ContentItem } from '@apackdev/sdk/content';
 import type {
-  ContentCompileContext, ContentCompilerModule, ContentFieldSource, ContentFieldSpec, ContentTreeSpec,
+  ContentCompileContext,
+  ContentCompilerModule,
+  ContentFieldSource,
+  ContentFieldSpec,
+  ContentTreeSpec,
 } from '@apackdev/sdk/build';
 
 export { RECORD_KEYS, itemLabel };
 export type {
-  CompiledContentFile, ContentCompileContext, ContentCompilerModule, ContentFieldSource, ContentFieldSpec,
-  ContentItem, ContentTreeSpec,
+  CompiledContentFile,
+  ContentCompileContext,
+  ContentCompilerModule,
+  ContentFieldSource,
+  ContentFieldSpec,
+  ContentItem,
+  ContentTreeSpec,
 };
 
 /** How many items records hold, children included */
@@ -44,9 +53,7 @@ function fieldValue(item: MarkdownItem, spec: ContentFieldSpec): unknown {
 /** The default `contentHash`: a record's fields, plus its children's hashes for a branch */
 export function defaultSourceHash(record: ContentItem): string {
   const fields = Object.fromEntries(Object.entries(record).filter(([key]) => !RECORD_KEYS.has(key) && key !== 'contentHash'));
-  return record.children
-    ? contentHash({ ...fields, children: record.children.map((child) => child.contentHash) })
-    : contentHash(fields);
+  return record.children ? contentHash({ ...fields, children: record.children.map((child) => child.contentHash) }) : contentHash(fields);
 }
 
 /** Fills in `contentHash` (children first) where a record has none */
@@ -79,18 +86,23 @@ function markdownRecords(items: MarkdownItem[], format: ContentFormatConfig, ent
 export function compileBuiltinFormat(key: string, format: ContentFormatConfig, sourcePath: string): ContentItem[] {
   const entity = typeof format.entity === 'string' ? format.entity : undefined;
   if (format.format === 'markdown-tree') {
-    const items = compileMarkdownTree(sourcePath, { branch: format.tree?.branch, recursive: format.tree !== undefined, media: format.media });
+    const items = compileMarkdownTree(sourcePath, {
+      branch: format.tree?.branch,
+      recursive: format.tree !== undefined,
+      media: format.media,
+    });
     return withContentHashes(markdownRecords(items, format, entity));
   }
   if (format.format === 'json') {
     const data = JSON.parse(fs.readFileSync(sourcePath, 'utf-8')) as unknown;
     const records = Array.isArray(data) ? data : (data as { records?: unknown }).records;
     if (!Array.isArray(records)) throw new Error(`Content "${key}": ${path.basename(sourcePath)} must hold an array of items`);
-    const tag = (items: ContentItem[]): ContentItem[] => items.map((record) => ({
-      ...record,
-      ...(record.entity === undefined && entity && { entity }),
-      ...(record.children && { children: tag(record.children) }),
-    }));
+    const tag = (items: ContentItem[]): ContentItem[] =>
+      items.map((record) => ({
+        ...record,
+        ...(record.entity === undefined && entity && { entity }),
+        ...(record.children && { children: tag(record.children) }),
+      }));
     return withContentHashes(tag(records as ContentItem[]));
   }
   throw new Error(`Content "${key}": unknown built-in format "${String(format.format)}"`);
@@ -100,15 +112,19 @@ export function compileBuiltinFormat(key: string, format: ContentFormatConfig, s
 export function checkRecordEntities(key: string, format: ContentFormatConfig, records: ContentItem[]): string[] {
   const allowed = formatEntities(format);
   const errors: string[] = [];
-  const visit = (items: ContentItem[], trail: string) => items.forEach((record, index) => {
-    const at = `${trail}[${index}]`;
-    if (allowed.length === 0) {
-      if (record.entity !== undefined) errors.push(`Content "${key}" ${at}: has entity "${record.entity}", but its format declares no entity`);
-    } else if (record.entity === undefined || !allowed.includes(record.entity)) {
-      errors.push(`Content "${key}" ${at}: entity ${record.entity === undefined ? 'is missing' : `"${record.entity}" isn't one of ${allowed.join(', ')}`}`);
-    }
-    if (record.children) visit(record.children, `${at}.children`);
-  });
+  const visit = (items: ContentItem[], trail: string) =>
+    items.forEach((record, index) => {
+      const at = `${trail}[${index}]`;
+      if (allowed.length === 0) {
+        if (record.entity !== undefined)
+          errors.push(`Content "${key}" ${at}: has entity "${record.entity}", but its format declares no entity`);
+      } else if (record.entity === undefined || !allowed.includes(record.entity)) {
+        errors.push(
+          `Content "${key}" ${at}: entity ${record.entity === undefined ? 'is missing' : `"${record.entity}" isn't one of ${allowed.join(', ')}`}`,
+        );
+      }
+      if (record.children) visit(record.children, `${at}.children`);
+    });
   visit(records, 'records');
   return errors;
 }

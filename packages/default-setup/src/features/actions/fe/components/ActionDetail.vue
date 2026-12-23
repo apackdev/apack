@@ -18,11 +18,7 @@
         class="px-3 py-2 text-sm font-medium transition-colors border rounded-md shrink-0 bg-neutral-800 border-neutral-700 text-neutral-100 hover:border-neutral-600 focus:outline-none focus:border-blue-500"
       >
         <option value="">No Category</option>
-        <option
-          v-for="category in categories"
-          :key="category.name"
-          :value="category.name"
-        >
+        <option v-for="category in categories" :key="category.name" :value="category.name">
           {{ category.name }}
         </option>
       </select>
@@ -35,10 +31,7 @@
           <!-- Parameters -->
           <div class="pt-2">
             <CollapsibleSection v-model="parametersExpanded" label="Input Parameters">
-              <ActionParametersEditor
-                :parameters="formData.input"
-                @update="$emit('update-parameters', $event)"
-              />
+              <ActionParametersEditor :parameters="formData.input" @update="$emit('update-parameters', $event)" />
             </CollapsibleSection>
           </div>
 
@@ -60,12 +53,12 @@
             <p class="mb-4 text-xs text-neutral-500" data-onboarding-id="action-services-info">
               An async JavaScript function body that receives `params` object and `services` (logger, database, LLM, http) object.
             </p>
-            <div class="overflow-hidden border rounded-md border-neutral-700" style="height: 400px;" data-onboarding-id="action-function-editor">
-              <ActionFunctionEditor
-                :value="formData.actionFn"
-                :input-params="formData.input"
-                @update="$emit('update-action', $event)"
-              />
+            <div
+              class="overflow-hidden border rounded-md border-neutral-700"
+              style="height: 400px"
+              data-onboarding-id="action-function-editor"
+            >
+              <ActionFunctionEditor :value="formData.actionFn" :input-params="formData.input" @update="$emit('update-action', $event)" />
             </div>
           </div>
 
@@ -73,10 +66,7 @@
           <div class="pt-6 border-t border-neutral-800">
             <CollapsibleSection v-model="outputExpanded" label="Output Schema (Optional)" :defaultOpen="!!formData.output">
               <div class="space-y-4">
-                <JsonSchemaEditor
-                  :value="formData.output"
-                  @update="$emit('update-output', $event)"
-                />
+                <JsonSchemaEditor :value="formData.output" @update="$emit('update-output', $event)" />
               </div>
             </CollapsibleSection>
           </div>
@@ -106,7 +96,6 @@
               </div>
             </CollapsibleSection>
           </div>
-
         </div>
       </div>
     </div>
@@ -122,7 +111,7 @@ import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 import ActionParametersEditor from './ActionParametersEditor.vue';
 import ActionFunctionEditor from './ActionFunctionEditor.vue';
 import JsonSchemaEditor from '@apackdev/ui/components/JsonSchemaEditor';
-import { openSurface } from '#generated/fe.ts'
+import { openSurface } from '#generated/fe.ts';
 import { useState } from '#generated/state-fe.ts';
 import type { ActionEntity } from '@apackdev/sdk';
 import type { ActionParameter } from '@apackdev/sdk';
@@ -135,7 +124,7 @@ const props = defineProps<{
     category?: string;
     input: Record<string, ActionParameter>;
     actionFn: string;
-    output?: any;
+    output?: unknown;
   };
   categories: Category[];
 }>();
@@ -146,7 +135,7 @@ const emit = defineEmits<{
   'update-category': [value: string];
   'update-parameters': [value: Record<string, ActionParameter>];
   'update-action': [value: string];
-  'update-output': [value: any];
+  'update-output': [value: unknown];
   save: [];
   back: [];
 }>();
@@ -197,5 +186,4 @@ function formatDate(timestamp?: number) {
   if (!timestamp) return 'N/A';
   return new Date(timestamp).toLocaleString();
 }
-
 </script>

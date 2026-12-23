@@ -29,8 +29,11 @@ function packCompilerOptions(packDir: string, compilation?: CompilationInputs): 
  */
 export function withoutRenameSuffixes(code: string): string {
   const declared = new Set(
-    [...code.matchAll(/^(?:export\s+)?(?:declare\s+)?(?:abstract\s+)?(?:namespace|module|const|let|var|type|interface|function|class|enum)\s+([\w$]+)/gm)]
-      .map((match) => match[1]),
+    [
+      ...code.matchAll(
+        /^(?:export\s+)?(?:declare\s+)?(?:abstract\s+)?(?:namespace|module|const|let|var|type|interface|function|class|enum)\s+([\w$]+)/gm,
+      ),
+    ].map((match) => match[1]),
   );
   return code.replace(/\b(\w+)\$\d+\b/g, (renamed, name: string) => (declared.has(name) ? renamed : name));
 }
@@ -68,8 +71,7 @@ export async function bundleDslDefs(
     const inlined = (id: string) => (def.inline ?? []).some((pkg) => id === pkg || id.startsWith(`${pkg}/`));
     const result = await bundleDeclarations(packDir, path.join(packDir, def.entry), outFile, {
       isExternal: (id) =>
-        builtinModules.includes(id) || id.startsWith('node:')
-        || (isPackageSpecifier(id) && !id.startsWith('@apackdev/') && !inlined(id)),
+        builtinModules.includes(id) || id.startsWith('node:') || (isPackageSpecifier(id) && !id.startsWith('@apackdev/') && !inlined(id)),
       // Monaco reads the file as the module the DSL editor's code is compiled against
       intro: `declare module "@app/defs/${name}" {`,
       outro: '}',

@@ -57,14 +57,12 @@
 
     <!-- Prompts List -->
     <div v-else class="flex-1 overflow-auto" @scroll="onScroll">
-      <EmptyState
-        v-if="prompts.length === 0"
-        :icon="Sparkle"
-        title="No prompts found"
-        subtitle="Create a new prompt to get started"
-      />
+      <EmptyState v-if="prompts.length === 0" :icon="Sparkle" title="No prompts found" subtitle="Create a new prompt to get started" />
 
-      <div v-else-if="isSearchMode && searchQuery.trim() && filteredPrompts.length === 0" class="flex flex-col items-center pt-10 h-full px-6 text-center">
+      <div
+        v-else-if="isSearchMode && searchQuery.trim() && filteredPrompts.length === 0"
+        class="flex flex-col items-center pt-10 h-full px-6 text-center"
+      >
         <div class="flex items-center justify-center w-12 h-12 mb-3 rounded-full bg-neutral-800/30">
           <Search class="w-6 h-6 text-neutral-500" />
         </div>
@@ -210,9 +208,7 @@
                   </ContextMenuPortal>
                 </ContextMenuRoot>
               </div>
-              <div v-else-if="addingParameterForPrompt !== prompt.id" class="text-xs italic text-neutral-500">
-                No inputs
-              </div>
+              <div v-else-if="addingParameterForPrompt !== prompt.id" class="text-xs italic text-neutral-500"> No inputs </div>
 
               <!-- Add Parameter Input -->
               <div v-if="addingParameterForPrompt === prompt.id" class="mt-1 relative">
@@ -264,267 +260,262 @@
         <span class="text-xs text-neutral-500">Loading more prompts...</span>
       </div>
     </div>
-
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from 'vue'
-import { openEntity } from '@apackdev/sdk/fe'
-import { useState } from '#generated/state-fe.ts'
-import { useView } from '#generated/fe.ts'
-import { ExternalLink, Plus, X, Pencil, Trash2, Sparkle, Search, ChevronDown, ChevronRight } from 'lucide-vue-next'
-import CodePanelHeader from '#features/code/fe/features/CodePanelHeader.vue'
-import EmptyState from '#features/code/fe/features/EmptyState.vue'
-import type { PromptEntity } from '@apackdev/sdk'
-import {
-  ContextMenuRoot,
-  ContextMenuTrigger,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuPortal,
-} from 'reka-ui'
-import { MENU_CONTENT_CLASS, MENU_ITEM_CLASS } from '../explorer/constants.ts'
-import { useInfiniteScroll } from '@apackdev/ui/composables/useInfiniteScroll'
-import Button from '@apackdev/ui/design/button'
-import uFuzzy from '@leeoniya/ufuzzy'
+import { ref, computed, watch, nextTick } from 'vue';
+import { openEntity } from '@apackdev/sdk/fe';
+import { useState } from '#generated/state-fe.ts';
+import { useView } from '#generated/fe.ts';
+import { ExternalLink, Plus, X, Pencil, Trash2, Sparkle, Search, ChevronDown, ChevronRight } from 'lucide-vue-next';
+import CodePanelHeader from '#features/code/fe/features/CodePanelHeader.vue';
+import EmptyState from '#features/code/fe/features/EmptyState.vue';
+import type { PromptEntity } from '@apackdev/sdk';
+import { ContextMenuRoot, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuPortal } from 'reka-ui';
+import { MENU_CONTENT_CLASS, MENU_ITEM_CLASS } from '../explorer/constants.ts';
+import { useInfiniteScroll } from '@apackdev/ui/composables/useInfiniteScroll';
+import Button from '@apackdev/ui/design/button';
+import uFuzzy from '@leeoniya/ufuzzy';
 
 // The code surface's codePrompts child for tab management
-const { child } = useState('code')
-const { send: sendCodePrompts } = useState(() => child('codePrompts'))
+const { child } = useState('code');
+const { send: sendCodePrompts } = useState(() => child('codePrompts'));
 
 // The prompts, as the prompts feature's list view reads them: this panel's own page of it, a page more each time it's
 // read to the end and all of it while searching
-const PAGE_SIZE = 20
-const limit = ref<number | null>(PAGE_SIZE)
-const list = useView('prompts', 'list', () => ({ limit: limit.value, categories: [] }), { keepPrevious: true })
-const prompts = computed(() => list.data?.prompts ?? [])
-const hasMore = computed(() => prompts.value.length < (list.data?.totalCount ?? 0))
-const loadingMore = computed(() => list.status === 'loading')
-const isLoading = ref(false)
-const error = ref<string | null>(null)
+const PAGE_SIZE = 20;
+const limit = ref<number | null>(PAGE_SIZE);
+const list = useView('prompts', 'list', () => ({ limit: limit.value, categories: [] }), { keepPrevious: true });
+const prompts = computed(() => list.data?.prompts ?? []);
+const hasMore = computed(() => prompts.value.length < (list.data?.totalCount ?? 0));
+const loadingMore = computed(() => list.status === 'loading');
+const isLoading = ref(false);
+const error = ref<string | null>(null);
 
 // Search state
-const isSearchMode = ref(false)
-const searchQuery = ref('')
-const searchInput = ref<HTMLInputElement | null>(null)
-const pendingRename = ref(false)
+const isSearchMode = ref(false);
+const searchQuery = ref('');
+const searchInput = ref<HTMLInputElement | null>(null);
+const pendingRename = ref(false);
 
-const fuzzy = new uFuzzy({ intraMode: 1, interLft: 2, intraSub: 1, intraTrn: 1, intraDel: 1, intraIns: 1 })
+const fuzzy = new uFuzzy({ intraMode: 1, interLft: 2, intraSub: 1, intraTrn: 1, intraDel: 1, intraIns: 1 });
 
 const handleSearchClick = () => {
-  isSearchMode.value = true
-  if (hasMore.value) limit.value = null
-  nextTick(() => searchInput.value?.focus())
-}
+  isSearchMode.value = true;
+  if (hasMore.value) limit.value = null;
+  nextTick(() => searchInput.value?.focus());
+};
 
 const closeSearch = () => {
-  isSearchMode.value = false
-  searchQuery.value = ''
-}
+  isSearchMode.value = false;
+  searchQuery.value = '';
+};
 
 const filteredPrompts = computed(() => {
-  if (!searchQuery.value.trim()) return prompts.value
-  const haystack = prompts.value.map((p: PromptEntity) => `${p.label} ${p.category || ''}`.toLowerCase())
-  const idxs = fuzzy.search(haystack, searchQuery.value.toLowerCase())
-  if (!idxs) return []
-  const [matchedIndexes, , order] = idxs
-  if (!order || !matchedIndexes) return []
-  return order.map(i => prompts.value[matchedIndexes[i]])
-})
+  if (!searchQuery.value.trim()) return prompts.value;
+  const haystack = prompts.value.map((p: PromptEntity) => `${p.label} ${p.category || ''}`.toLowerCase());
+  const idxs = fuzzy.search(haystack, searchQuery.value.toLowerCase());
+  if (!idxs) return [];
+  const [matchedIndexes, , order] = idxs;
+  if (!order || !matchedIndexes) return [];
+  return order.map((i) => prompts.value[matchedIndexes[i]]);
+});
 
 // Auto-rename after inline creation
 watch(prompts, (newVal, oldVal) => {
   if (pendingRename.value && newVal.length > oldVal.length) {
-    pendingRename.value = false
-    const created = newVal[newVal.length - 1]
-    nextTick(() => startEditName(created))
+    pendingRename.value = false;
+    const created = newVal[newVal.length - 1];
+    nextTick(() => startEditName(created));
   }
-})
+});
 
 // State for adding/editing parameters
-const addingParameterForPrompt = ref<string | null>(null)
-const newParameterName = ref('')
-const editingParameter = ref<{ promptId: string, key: string } | null>(null)
-const editedParameterName = ref('')
+const addingParameterForPrompt = ref<string | null>(null);
+const newParameterName = ref('');
+const editingParameter = ref<{ promptId: string; key: string } | null>(null);
+const editedParameterName = ref('');
 
 // State for expanded inputs
-const expandedPrompts = ref<Set<string>>(new Set())
+const expandedPrompts = ref<Set<string>>(new Set());
 
 const toggleInputs = (promptId: string) => {
-  const next = new Set(expandedPrompts.value)
+  const next = new Set(expandedPrompts.value);
   if (next.has(promptId)) {
-    next.delete(promptId)
+    next.delete(promptId);
   } else {
-    next.add(promptId)
+    next.add(promptId);
   }
-  expandedPrompts.value = next
-}
+  expandedPrompts.value = next;
+};
 
 // State for editing name
-const editingNameForPrompt = ref<string | null>(null)
-const editedName = ref('')
+const editingNameForPrompt = ref<string | null>(null);
+const editedName = ref('');
 
 function startAddParameter(prompt: PromptEntity) {
-  addingParameterForPrompt.value = prompt.id
-  newParameterName.value = ''
+  addingParameterForPrompt.value = prompt.id;
+  newParameterName.value = '';
   nextTick(() => {
-    const input = document.querySelector(`[data-add-param="${prompt.id}"]`) as HTMLInputElement
-    input?.focus()
-  })
+    const input = document.querySelector(`[data-add-param="${prompt.id}"]`) as HTMLInputElement;
+    input?.focus();
+  });
 }
 
 function confirmAddParameter(prompt: PromptEntity) {
   if (newParameterName.value.trim()) {
-    const paramKey = newParameterName.value.trim()
+    const paramKey = newParameterName.value.trim();
     const updatedInputs = {
       ...prompt.inputs,
-      [paramKey]: { name: paramKey, type: 'any' as const, required: false }
-    }
+      [paramKey]: { name: paramKey, type: 'any' as const, required: false },
+    };
     sendCodePrompts({
       type: 'codePrompts.UPDATE_INPUTS',
       promptId: prompt.id,
-      inputs: updatedInputs
-    })
+      inputs: updatedInputs,
+    });
   }
-  addingParameterForPrompt.value = null
-  newParameterName.value = ''
+  addingParameterForPrompt.value = null;
+  newParameterName.value = '';
 }
 
 function cancelAddParameter() {
-  addingParameterForPrompt.value = null
-  newParameterName.value = ''
+  addingParameterForPrompt.value = null;
+  newParameterName.value = '';
 }
 
 function startEditParameter(promptId: string, key: string) {
   // Find the prompt to get the actual parameter data
-  const prompt = prompts.value.find((p: PromptEntity) => p.id === promptId)
-  const inputData = prompt?.inputs?.[key]
-  const displayName = inputData?.name || key
+  const prompt = prompts.value.find((p: PromptEntity) => p.id === promptId);
+  const inputData = prompt?.inputs?.[key];
+  const displayName = inputData?.name || key;
 
-  editingParameter.value = { promptId, key }
-  editedParameterName.value = displayName
+  editingParameter.value = { promptId, key };
+  editedParameterName.value = displayName;
   nextTick(() => {
-    const input = document.querySelector(`[data-edit-param="${promptId}-${key}"]`) as HTMLInputElement
-    input?.focus()
-    input?.select()
-  })
+    const input = document.querySelector(`[data-edit-param="${promptId}-${key}"]`) as HTMLInputElement;
+    input?.focus();
+    input?.select();
+  });
 }
 
 function confirmEditParameter(prompt: PromptEntity) {
   if (editingParameter.value && editedParameterName.value.trim()) {
-    const { key: oldKey } = editingParameter.value
-    const newName = editedParameterName.value.trim()
-    const oldInputData = prompt.inputs?.[oldKey]
-    const oldName = oldInputData?.name || oldKey
+    const { key: oldKey } = editingParameter.value;
+    const newName = editedParameterName.value.trim();
+    const oldInputData = prompt.inputs?.[oldKey];
+    const oldName = oldInputData?.name || oldKey;
 
     // Only update if the name actually changed
     if (oldName !== newName && prompt.inputs) {
-      const updatedInputs = { ...prompt.inputs }
+      const updatedInputs = { ...prompt.inputs };
       // Use newName as the new key
       updatedInputs[newName] = {
         ...updatedInputs[oldKey],
-        name: newName
-      }
-      delete updatedInputs[oldKey]
-        sendCodePrompts({
+        name: newName,
+      };
+      delete updatedInputs[oldKey];
+      sendCodePrompts({
         type: 'codePrompts.UPDATE_INPUTS',
         promptId: prompt.id,
-        inputs: updatedInputs
-      })
+        inputs: updatedInputs,
+      });
     }
   }
-  editingParameter.value = null
-  editedParameterName.value = ''
+  editingParameter.value = null;
+  editedParameterName.value = '';
 }
 
 function cancelEditParameter() {
-  editingParameter.value = null
-  editedParameterName.value = ''
+  editingParameter.value = null;
+  editedParameterName.value = '';
 }
 
 function removeParameter(prompt: PromptEntity, key: string) {
   if (prompt.inputs) {
-    const updatedInputs = { ...prompt.inputs }
-    delete updatedInputs[key]
+    const updatedInputs = { ...prompt.inputs };
+    delete updatedInputs[key];
     sendCodePrompts({
       type: 'codePrompts.UPDATE_INPUTS',
       promptId: prompt.id,
-      inputs: updatedInputs
-    })
+      inputs: updatedInputs,
+    });
   }
 }
 
 function startEditName(prompt: PromptEntity) {
-  editingNameForPrompt.value = prompt.id
-  editedName.value = prompt.label
+  editingNameForPrompt.value = prompt.id;
+  editedName.value = prompt.label;
   setTimeout(() => {
-    const input = document.querySelector(`[data-edit-name="${prompt.id}"]`) as HTMLInputElement
-    input?.focus()
-    input?.select()
-  }, 0)
+    const input = document.querySelector(`[data-edit-name="${prompt.id}"]`) as HTMLInputElement;
+    input?.focus();
+    input?.select();
+  }, 0);
 }
 
 function confirmEditName(prompt: PromptEntity) {
   if (editingNameForPrompt.value && editedName.value.trim()) {
-    const newName = editedName.value.trim()
+    const newName = editedName.value.trim();
     if (newName !== prompt.label) {
       sendCodePrompts({
         type: 'codePrompts.UPDATE_LABEL',
         promptId: prompt.id,
-        label: newName
-      })
+        label: newName,
+      });
     }
   }
-  editingNameForPrompt.value = null
-  editedName.value = ''
+  editingNameForPrompt.value = null;
+  editedName.value = '';
 }
 
 function cancelEditName() {
-  editingNameForPrompt.value = null
-  editedName.value = ''
+  editingNameForPrompt.value = null;
+  editedName.value = '';
 }
 
 /** Ends the rename from the keyboard, which goes on from the row's name */
 async function endNameByKey(event: KeyboardEvent, end: () => void) {
-  const row = (event.target as HTMLElement).closest('[data-prompt-row]')
-  end()
-  await nextTick()
-  row?.querySelector('button')?.focus()
+  const row = (event.target as HTMLElement).closest('[data-prompt-row]');
+  end();
+  await nextTick();
+  row?.querySelector('button')?.focus();
 }
 
 function deletePrompt(prompt: PromptEntity) {
   sendCodePrompts({
     type: 'codePrompts.DELETE',
-    promptId: prompt.id
-  })
+    promptId: prompt.id,
+  });
 }
 
 const { onScroll } = useInfiniteScroll({
   hasMore,
   loading: loadingMore,
-  onLoadMore: () => { if (limit.value !== null) limit.value += PAGE_SIZE },
-})
+  onLoadMore: () => {
+    if (limit.value !== null) limit.value += PAGE_SIZE;
+  },
+});
 
 // Event handlers
 const selectPrompt = (prompt: PromptEntity) => {
-  sendCodePrompts({ type: 'codePrompts.OPEN_PROMPT', promptId: prompt.id })
-}
+  sendCodePrompts({ type: 'codePrompts.OPEN_PROMPT', promptId: prompt.id });
+};
 
 const goToPrompt = (prompt: PromptEntity) => {
-  openEntity(prompt.id)
-}
+  openEntity(prompt.id);
+};
 
 const createPromptInline = () => {
-  const defaultLabel = `Prompt ${prompts.value.length + 1}`
-  pendingRename.value = true
+  const defaultLabel = `Prompt ${prompts.value.length + 1}`;
+  pendingRename.value = true;
   sendCodePrompts({
     type: 'codePrompts.CREATE_INLINE',
     label: defaultLabel,
     templateFn: '// Your template function body here\nreturn `Your prompt template`;',
     inputs: {},
-  })
-}
+  });
+};
 </script>
 
 <style scoped>
@@ -534,5 +525,4 @@ const createPromptInline = () => {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-
 </style>

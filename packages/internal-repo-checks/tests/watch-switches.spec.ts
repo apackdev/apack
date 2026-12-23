@@ -5,7 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { ceilingSetting, watchdogEnabled } from '../../../scripts/lib/step-budgets.ts';
 
 describe('APACK_WATCHDOG', () => {
-  it.each([[undefined, true], ['on', true], ['off', false]])('reads %s', (value, enabled) => {
+  it.each([
+    [undefined, true],
+    ['on', true],
+    ['off', false],
+  ])('reads %s', (value, enabled) => {
     expect(watchdogEnabled(value === undefined ? {} : { APACK_WATCHDOG: value })).toBe(enabled);
   });
 
@@ -15,7 +19,11 @@ describe('APACK_WATCHDOG', () => {
 });
 
 describe('APACK_CEILING', () => {
-  it.each([[undefined, 'on'], ['on', 'on'], ['loose', 'loose']])('reads %s', (value, setting) => {
+  it.each([
+    [undefined, 'on'],
+    ['on', 'on'],
+    ['loose', 'loose'],
+  ])('reads %s', (value, setting) => {
     expect(ceilingSetting(value === undefined ? {} : { APACK_CEILING: value })).toBe(setting);
   });
 

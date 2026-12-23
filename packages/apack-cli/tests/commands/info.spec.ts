@@ -9,39 +9,71 @@ import type { PackEventContracts } from '@apackdev/sdk/framework';
 import { inspectPack, info } from '../../src/commands/info.ts';
 
 let root: string;
-const manifest: PackManifest = { id: 'inspection-pack', name: 'Inspection', version: '1.0.0',
+const manifest: PackManifest = {
+  id: 'inspection-pack',
+  name: 'Inspection',
+  version: '1.0.0',
   features: { memos: { description: 'Inspection fixture.', entities: { Memo: {} } } },
-  content: { formats: { records: { format: 'json', entity: 'Memo', identity: ['id'] } },
-    sources: { memos: { path: 'content', format: 'records' } } },
+  content: {
+    formats: { records: { format: 'json', entity: 'Memo', identity: ['id'] } },
+    sources: { memos: { path: 'content', format: 'records' } },
+  },
 };
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-pack-inspection-'));
   fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify(manifest));
-  vi.stubGlobal('fetch', vi.fn(() => { throw new Error('Inspection must not fetch'); }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => {
+      throw new Error('Inspection must not fetch');
+    }),
+  );
   vi.stubEnv('APACK_HOST', '');
   vi.stubEnv('APACK_HOST_ROOT', '');
   vi.stubEnv('APACK_HOST_EXECUTABLE', '');
   vi.stubEnv('APACK_USER_DATA_DIR', path.join(root, 'isolated-app'));
 });
 afterEach(() => {
-  vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-function writeBuild(directory: string, declared = manifest, index?: object, entityDestinations: Record<string, string> = {}, eventContracts: PackEventContracts = Object.fromEntries(Object.entries(declared.features ?? {})
-  .filter(([, feature]) => feature.system || feature.surface).map(([id, feature]) => [id, {
-    ...(feature.system && { system: { incoming: feature.system.events?.incoming ?? [], outgoing: [] } }),
-    ...(feature.surface && { surface: { receives: [] } }),
-  }]))): string {
+function writeBuild(
+  directory: string,
+  declared = manifest,
+  index?: object,
+  entityDestinations: Record<string, string> = {},
+  eventContracts: PackEventContracts = Object.fromEntries(
+    Object.entries(declared.features ?? {})
+      .filter(([, feature]) => feature.system || feature.surface)
+      .map(([id, feature]) => [
+        id,
+        {
+          ...(feature.system && { system: { incoming: feature.system.events?.incoming ?? [], outgoing: [] } }),
+          ...(feature.surface && { surface: { receives: [] } }),
+        },
+      ]),
+  ),
+): string {
   const output = path.join(directory, 'dist');
   fs.mkdirSync(path.join(output, 'types'), { recursive: true });
   fs.mkdirSync(path.join(output, 'runtime'), { recursive: true });
   fs.writeFileSync(path.join(output, PACK_LAYOUT.runtimeEntry), 'throw new Error("Inspection imported executable code");');
   fs.writeFileSync(path.join(output, PACK_LAYOUT.feEntry), 'throw new Error("Inspection imported executable frontend code");');
-  fs.writeFileSync(path.join(output, PACK_LAYOUT.snapshot), JSON.stringify({
-    manifest: declared, declarationRevision: _declarationRevision(declared), format: PACK_SNAPSHOT_FORMAT,
-    types: { entities: _packEntityTypes(declared), relKinds: {}, roles: {} }, entityDestinations, eventContracts, facades: {},
-  }));
+  fs.writeFileSync(
+    path.join(output, PACK_LAYOUT.snapshot),
+    JSON.stringify({
+      manifest: declared,
+      declarationRevision: _declarationRevision(declared),
+      format: PACK_SNAPSHOT_FORMAT,
+      types: { entities: _packEntityTypes(declared), relKinds: {}, roles: {} },
+      entityDestinations,
+      eventContracts,
+      facades: {},
+    }),
+  );
   if (index) {
     fs.mkdirSync(path.join(output, PACK_LAYOUT.contentDir));
     fs.writeFileSync(path.join(output, PACK_LAYOUT.contentDir, 'content.json'), JSON.stringify(index));
@@ -53,15 +85,20 @@ function writeBuild(directory: string, declared = manifest, index?: object, enti
   return output;
 }
 
-const index = { version: 1, packId: manifest.id, entries: [
-  { key: 'memos', written: true, count: 2, identity: ['id'], items: [{ key: 'first', description: 'First memo' }, { key: 'second' }] },
-] };
+const index = {
+  version: 1,
+  packId: manifest.id,
+  entries: [
+    { key: 'memos', written: true, count: 2, identity: ['id'], items: [{ key: 'first', description: 'First memo' }, { key: 'second' }] },
+  ],
+};
 
 describe('read-only pack inspection', () => {
   it('attributes stale compiled endpoints to their built owner after an authored pack rename', async () => {
-    const declared: PackManifest = { ...manifest, features: { memos: { ...manifest.features!.memos,
-      surface: { label: 'Memos', state: 'src/missing.ts' },
-    } } };
+    const declared: PackManifest = {
+      ...manifest,
+      features: { memos: { ...manifest.features!.memos, surface: { label: 'Memos', state: 'src/missing.ts' } } },
+    };
     writeBuild(root, declared, index, { Memo: 'memos' });
     fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify({ ...declared, id: 'renamed-pack' }));
     const report = await inspectPack(root);
@@ -74,9 +111,16 @@ describe('read-only pack inspection', () => {
     expect(output.mock.calls.flat().join('\n')).not.toContain('Memo → renamed-pack/memos');
   });
   it('inspects compiled endpoint events with no authored sources and a poisoned runtime', async () => {
-    const declared: PackManifest = { ...manifest, features: { memos: { ...manifest.features!.memos,
-      system: { entry: 'src/missing-system.ts' }, surface: { label: 'Memos', state: 'src/missing-state.ts' },
-    } } };
+    const declared: PackManifest = {
+      ...manifest,
+      features: {
+        memos: {
+          ...manifest.features!.memos,
+          system: { entry: 'src/missing-system.ts' },
+          surface: { label: 'Memos', state: 'src/missing-state.ts' },
+        },
+      },
+    };
     const events = { memos: { system: { incoming: ['SAVE'], outgoing: ['SAVED'] }, surface: { receives: ['SAVED', 'SHOW'] } } };
     fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify(declared));
     writeBuild(root, declared, index, {}, events);
@@ -86,10 +130,34 @@ describe('read-only pack inspection', () => {
     expect(fs.existsSync(path.join(root, 'src'))).toBe(false);
   });
   it('reads node defaults and step bindings from an installed build without authored modules', async () => {
-    const steps = { memo: { node: { label: 'Memo', defaultLabel: 'Write a memo', defaults: { tags: ['draft'], pinned: false } },
-      build: { compile: 'src/unavailable.ts#compile', validate: 'src/unavailable.ts#validate', getLabel: 'src/unavailable.ts#getLabel', relation: { field: 'memoId', targetEntity: 'Memo' } }, fe: { nodeConfig: { icon: 'File', category: 'data' as const, connectionRules: { inputs: 1, outputs: 1 } }, components: { form: 'src/unavailable.vue' }, layout: { getHeight: 'src/unavailable.ts#getHeight' } } }, pulse: { kind: 'trigger' as const, node: { label: 'Pulse' },
-      trigger: { trackField: 'every', persistent: true, queryFields: ['interval'], compile: 'src/unavailable.ts#compilePulse',
-        decompile: 'src/unavailable.ts#decompilePulse', validate: 'src/unavailable.ts#validatePulse' } } };
+    const steps = {
+      memo: {
+        node: { label: 'Memo', defaultLabel: 'Write a memo', defaults: { tags: ['draft'], pinned: false } },
+        build: {
+          compile: 'src/unavailable.ts#compile',
+          validate: 'src/unavailable.ts#validate',
+          getLabel: 'src/unavailable.ts#getLabel',
+          relation: { field: 'memoId', targetEntity: 'Memo' },
+        },
+        fe: {
+          nodeConfig: { icon: 'File', category: 'data' as const, connectionRules: { inputs: 1, outputs: 1 } },
+          components: { form: 'src/unavailable.vue' },
+          layout: { getHeight: 'src/unavailable.ts#getHeight' },
+        },
+      },
+      pulse: {
+        kind: 'trigger' as const,
+        node: { label: 'Pulse' },
+        trigger: {
+          trackField: 'every',
+          persistent: true,
+          queryFields: ['interval'],
+          compile: 'src/unavailable.ts#compilePulse',
+          decompile: 'src/unavailable.ts#decompilePulse',
+          validate: 'src/unavailable.ts#validatePulse',
+        },
+      },
+    };
     const declaration: PackManifest = { ...manifest, extensions: { steps } };
     fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify(declaration));
     writeBuild(root, declaration, index);
@@ -100,12 +168,19 @@ describe('read-only pack inspection', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
   it('lists frontend member identities without requiring authored modules or activating the build', async () => {
-    const declaration: PackManifest = { ...manifest, extensions: {
-      appExtensions: { welcome: 'src/unavailable.vue' }, textEditor: { suggestions: {
-        extensions: { mention: 'src/unavailable.ts#Mention' }, popups: { mention: 'src/unavailable.vue' },
-        isSuggestionActive: 'src/unavailable.ts#isSuggestionActive',
-      } },
-    } };
+    const declaration: PackManifest = {
+      ...manifest,
+      extensions: {
+        appExtensions: { welcome: 'src/unavailable.vue' },
+        textEditor: {
+          suggestions: {
+            extensions: { mention: 'src/unavailable.ts#Mention' },
+            popups: { mention: 'src/unavailable.vue' },
+            isSuggestionActive: 'src/unavailable.ts#isSuggestionActive',
+          },
+        },
+      },
+    };
     fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify(declaration));
     writeBuild(root, declaration, index);
     const report = await inspectPack(root);
@@ -128,9 +203,15 @@ describe('read-only pack inspection', () => {
   });
 
   it('reports compiled entity destinations without source modules or runtime activation', async () => {
-    const declared: PackManifest = { ...manifest, features: { memos: { ...manifest.features!.memos,
-      surface: { label: 'Memos', state: 'src/missing-state.ts', canvas: 'src/missing-canvas.vue' },
-    } } };
+    const declared: PackManifest = {
+      ...manifest,
+      features: {
+        memos: {
+          ...manifest.features!.memos,
+          surface: { label: 'Memos', state: 'src/missing-state.ts', canvas: 'src/missing-canvas.vue' },
+        },
+      },
+    };
     fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify(declared));
     writeBuild(root, declared, index, { Memo: 'memos' });
     expect((await inspectPack(root)).build.metadata?.entityDestinations).toEqual({ Memo: 'memos' });
@@ -142,10 +223,21 @@ describe('read-only pack inspection', () => {
   });
 
   it('inspects dependency targets from verified output without source or activation', async () => {
-    const content = { ...index, entries: [{ key: 'flows', written: true, count: 1, items: [{ key: 'Demo' }], references: [
-      { item: 'Demo', path: 'Demo.action', kind: 'static', target: { key: 'actions', item: 'Removed' } },
-      { item: 'Demo', path: 'Demo.prompt', kind: 'dynamic', target: { key: 'prompts' } },
-    ] }] };
+    const content = {
+      ...index,
+      entries: [
+        {
+          key: 'flows',
+          written: true,
+          count: 1,
+          items: [{ key: 'Demo' }],
+          references: [
+            { item: 'Demo', path: 'Demo.action', kind: 'static', target: { key: 'actions', item: 'Removed' } },
+            { item: 'Demo', path: 'Demo.prompt', kind: 'dynamic', target: { key: 'prompts' } },
+          ],
+        },
+      ],
+    };
     const declaration: PackManifest = { ...manifest, content: { sources: { flows: 'src/flows' } } };
     fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify(declaration));
     writeBuild(root, declaration, content);
@@ -161,15 +253,22 @@ describe('read-only pack inspection', () => {
   });
 
   it('preserves the complete declaration and lists feature-owned services and repositories offline', async () => {
-    const declaration: PackManifest = { ...manifest,
+    const declaration: PackManifest = {
+      ...manifest,
       lifecycle: { onInit: 'src/unavailable.ts#initialize' },
-      features: { memos: { description: 'Inspect owned contributions.', entities: { Memo: {} },
-        system: { entry: 'src/unavailable.ts' },
-        services: { memos: 'src/unavailable.ts#service' },
-        repositories: { memoQueries: 'src/unavailable.ts#queries' },
-      } },
-      extensions: { services: { shared: 'src/unavailable.ts#shared' },
-        artifacts: { memo: { icon: 'File' } }, blocks: { memo: { kind: 'display', fe: 'src/unavailable.vue' } },
+      features: {
+        memos: {
+          description: 'Inspect owned contributions.',
+          entities: { Memo: {} },
+          system: { entry: 'src/unavailable.ts' },
+          services: { memos: 'src/unavailable.ts#service' },
+          repositories: { memoQueries: 'src/unavailable.ts#queries' },
+        },
+      },
+      extensions: {
+        services: { shared: 'src/unavailable.ts#shared' },
+        artifacts: { memo: { icon: 'File' } },
+        blocks: { memo: { kind: 'display', fe: 'src/unavailable.vue' } },
       },
     };
     fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify(declaration));
@@ -182,8 +281,14 @@ describe('read-only pack inspection', () => {
     output.mockClear();
     await info([]);
     const text = output.mock.calls.flat().join('\n');
-    for (const expected of ['Services: memos', 'Repositories: memoQueries', 'Declared services: shared',
-      'Declared artifacts: memo', 'Declared blocks: memo', 'Declared lifecycle: onInit']) {
+    for (const expected of [
+      'Services: memos',
+      'Repositories: memoQueries',
+      'Declared services: shared',
+      'Declared artifacts: memo',
+      'Declared blocks: memo',
+      'Declared lifecycle: onInit',
+    ]) {
       expect(text).toContain(expected);
     }
     expect(fs.existsSync(path.join(root, 'src'))).toBe(false);
@@ -236,15 +341,32 @@ describe('read-only pack inspection', () => {
     const source = path.join(root, 'producer');
     const output = writeBuild(source, provider);
     const cached = cacheDependency(root, provider.id, output, 'github:example/provider ^1.0.0', {
-      kind: 'github', repository: 'example/provider', tag: 'v1.2.0', archive: 'https://example.test/provider.tgz', checksum: 'https://example.test/provider.tgz.sha256',
+      kind: 'github',
+      repository: 'example/provider',
+      tag: 'v1.2.0',
+      archive: 'https://example.test/provider.tgz',
+      checksum: 'https://example.test/provider.tgz.sha256',
     });
     fs.rmSync(source, { recursive: true });
-    fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify({ ...manifest, dependencies: { provider: 'github:example/provider ^1.0.0' } }));
+    fs.writeFileSync(
+      path.join(root, 'apack.json'),
+      JSON.stringify({ ...manifest, dependencies: { provider: 'github:example/provider ^1.0.0' } }),
+    );
     const record = path.join(root, '.apack/deps/provider/resolution.json');
     const before = fs.readFileSync(record);
     const report = await inspectPack(root);
-    expect(report.dependencies).toMatchObject([{ id: 'provider', spec: 'github:example/provider ^1.0.0', status: 'resolved', version: '1.2.0',
-      origin: cached.resolution.origin, revision: cached.resolution.revision, delivery: 'cache', execution: { runtime: true } }]);
+    expect(report.dependencies).toMatchObject([
+      {
+        id: 'provider',
+        spec: 'github:example/provider ^1.0.0',
+        status: 'resolved',
+        version: '1.2.0',
+        origin: cached.resolution.origin,
+        revision: cached.resolution.revision,
+        delivery: 'cache',
+        execution: { runtime: true },
+      },
+    ]);
     expect(fs.readFileSync(record)).toEqual(before);
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -255,7 +377,9 @@ describe('read-only pack inspection', () => {
     writeBuild(source, provider);
     fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify({ ...manifest, dependencies: { provider: `file:${source}` } }));
     const report = await inspectPack(root);
-    expect(report.dependencies).toMatchObject([{ id: 'provider', version: '1.2.0', delivery: 'source', origin: { kind: 'file', directory: source } }]);
+    expect(report.dependencies).toMatchObject([
+      { id: 'provider', version: '1.2.0', delivery: 'source', origin: { kind: 'file', directory: source } },
+    ]);
     expect(fs.existsSync(path.join(root, '.apack'))).toBe(false);
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -266,8 +390,10 @@ describe('read-only pack inspection', () => {
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
     await info(['--json']);
     expect(output).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(String(output.mock.calls[0][0]))).toMatchObject({ build: { status: 'unbuilt' },
-      dependencies: [{ id: 'unavailable', status: 'unavailable' }] });
+    expect(JSON.parse(String(output.mock.calls[0][0]))).toMatchObject({
+      build: { status: 'unbuilt' },
+      dependencies: [{ id: 'unavailable', status: 'unavailable' }],
+    });
     expect(fs.existsSync(path.join(root, '.apack'))).toBe(false);
   });
 });

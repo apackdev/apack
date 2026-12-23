@@ -18,12 +18,15 @@ export function createBuildOutputs(directory: string) {
     // Ordered writers can replace a public placeholder with an emitted bundle.
     files.set(file, hash(bytes));
   };
-  return { record, assertCurrent() {
-    for (const [file, expected] of files) {
-      const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-      if (!stat?.isFile() || hash(fs.readFileSync(file)) !== expected) {
-        throw new Error(`Required build output is missing or changed: ${path.relative(root, file)}`);
+  return {
+    record,
+    assertCurrent() {
+      for (const [file, expected] of files) {
+        const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+        if (!stat?.isFile() || hash(fs.readFileSync(file)) !== expected) {
+          throw new Error(`Required build output is missing or changed: ${path.relative(root, file)}`);
+        }
       }
-    }
-  } };
+    },
+  };
 }

@@ -25,7 +25,7 @@ const sharedCompiler = shareCompilerInstallation();
 
 const built = packagesBuiltOrRefuse('npm run packages:ensure');
 let settings: ReturnType<typeof createSettingsService>;
-const registry = createPackRegistry({ settingsForPack: id => settings.forPack(id) });
+const registry = createPackRegistry({ settingsForPack: (id) => settings.forPack(id) });
 startTestRuntime({ appVersion: '1.0.0', entityTypes: HOST_ENTITY_TYPES, packs: registry });
 
 interface WatchedPack {
@@ -58,7 +58,8 @@ async function startWatchedPack(signal: AbortSignal): Promise<WatchedPack & { cl
   let toolServer: ToolSocketServer | undefined;
   let watcher: TestPackBuildWatcher | undefined;
   const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const lifecycle = (value: string) => `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, '${value}'); export function init() { return '${value}'; }`;
+  const lifecycle = (value: string) =>
+    `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, '${value}'); export function init() { return '${value}'; }`;
   const close = async () => {
     await watcher?.close();
     if (registry.getPackRegistration('watched-pack')) registry.unregisterPack('watched-pack');
@@ -68,10 +69,17 @@ async function startWatchedPack(signal: AbortSignal): Promise<WatchedPack & { cl
     fs.rmSync(temporary, { recursive: true, force: true });
   };
   try {
-    packFixture({ at: root, nodeModules: path.join(REPO_ROOT, 'node_modules'), manifest: {
-      id: 'watched-pack', name: 'Watched', features: { notes: { description: 'Initial purpose.' } },
-      lifecycle: { onInit: 'modules/lifecycle.ts#init' },
-    }, files: { 'modules/lifecycle.ts': lifecycle('first') } });
+    packFixture({
+      at: root,
+      nodeModules: path.join(REPO_ROOT, 'node_modules'),
+      manifest: {
+        id: 'watched-pack',
+        name: 'Watched',
+        features: { notes: { description: 'Initial purpose.' } },
+        lifecycle: { onInit: 'modules/lifecycle.ts#init' },
+      },
+      files: { 'modules/lifecycle.ts': lifecycle('first') },
+    });
     fs.mkdirSync(shared);
     fs.mkdirSync(hooks);
     fs.renameSync(path.join(root, 'apack.json'), path.join(hooks, 'manifest.json'));
@@ -102,7 +110,10 @@ async function startWatchedPack(signal: AbortSignal): Promise<WatchedPack & { cl
       captureCompiler: sharedCompiler.capture,
       signal,
       place: { env: 'test', userDataDir: environment.userDataDir },
-      onBuilt: async () => { stagePack(root, installed); state.publications++; },
+      onBuilt: async () => {
+        stagePack(root, installed);
+        state.publications++;
+      },
     });
     stagePack(root, installed);
     registry.refreshCatalog(environment.packsDir);
@@ -126,59 +137,79 @@ beforeEach(async ({ signal }) => {
 afterEach(async () => {
   const pending = starting;
   starting = undefined;
-  await pending?.then(started => started.close(), () => {});
+  await pending?.then(
+    (started) => started.close(),
+    () => {},
+  );
 });
 
-it.skipIf(!built)('publishes source and manifest edits together and retains the incumbent after refusal', { meta: cpuBudget(3 * WATCH_REBUILD_BUDGET_MS + 20_000) }, async () => {
-  const { root, installed, registry, errors, lifecycle, state, rebuildAfter } = watchedPack;
-  const initial = readPackBuild(path.join(root, 'dist'));
-  // Neither declaration changes nor modules outside src/ may escape the watch contract.
-  const manifestFile = path.join(root, 'apack.json');
-  const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
-  manifest.features.notes.description = 'Updated purpose.';
-  await rebuildAfter(() => {
-    fs.writeFileSync(manifestFile, JSON.stringify(manifest));
-    fs.writeFileSync(path.join(root, 'modules/lifecycle.ts'), lifecycle('second'));
-  });
-  await settles(() => expect(state.reloads > 0 || errors.mock.calls.length > 0).toBe(true));
-  expect(errors.mock.calls).toEqual([]);
-  const updated = readPackBuild(path.join(root, 'dist'));
-  expect(updated.revision).not.toBe(initial.revision);
-  expect(registry.catalog.get('watched-pack')?.buildRevision).toBe(readPackBuild(installed).revision);
-  expect(registry.catalog.get('watched-pack')?.snapshot.manifest.features?.notes.description).toBe('Updated purpose.');
-  expect(registry.getPackRegistration('watched-pack')?.lifecycle?.onInit?.()).toBe('second');
+it.skipIf(!built)(
+  'publishes source and manifest edits together and retains the incumbent after refusal',
+  { meta: cpuBudget(3 * WATCH_REBUILD_BUDGET_MS + 20_000) },
+  async () => {
+    const { root, installed, registry, errors, lifecycle, state, rebuildAfter } = watchedPack;
+    const initial = readPackBuild(path.join(root, 'dist'));
+    // Neither declaration changes nor modules outside src/ may escape the watch contract.
+    const manifestFile = path.join(root, 'apack.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+    manifest.features.notes.description = 'Updated purpose.';
+    await rebuildAfter(() => {
+      fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+      fs.writeFileSync(path.join(root, 'modules/lifecycle.ts'), lifecycle('second'));
+    });
+    await settles(() => expect(state.reloads > 0 || errors.mock.calls.length > 0).toBe(true));
+    expect(errors.mock.calls).toEqual([]);
+    const updated = readPackBuild(path.join(root, 'dist'));
+    expect(updated.revision).not.toBe(initial.revision);
+    expect(registry.catalog.get('watched-pack')?.buildRevision).toBe(readPackBuild(installed).revision);
+    expect(registry.catalog.get('watched-pack')?.snapshot.manifest.features?.notes.description).toBe('Updated purpose.');
+    expect(registry.getPackRegistration('watched-pack')?.lifecycle?.onInit?.()).toBe('second');
 
-  const accepted = state.publications;
-  await rebuildAfter(() => { fs.writeFileSync(path.join(root, 'modules/lifecycle.ts'), 'export function init( {'); });
-  await settles(() => expect(errors).toHaveBeenCalledWith(expect.stringContaining('Build/reload failed')));
-  expect(state.publications).toBe(accepted);
-  expect(readPackBuild(path.join(root, 'dist')).revision).toBe(updated.revision);
-  expect(registry.getPackRegistration('watched-pack')?.lifecycle?.onInit?.()).toBe('second');
-  await rebuildAfter(() => { fs.writeFileSync(path.join(root, 'modules/lifecycle.ts'), lifecycle('third')); });
-  await settles(() => expect(state.publications).toBeGreaterThan(accepted));
-  await settles(() => expect(registry.getPackRegistration('watched-pack')?.lifecycle?.onInit?.()).toBe('third'));
+    const accepted = state.publications;
+    await rebuildAfter(() => {
+      fs.writeFileSync(path.join(root, 'modules/lifecycle.ts'), 'export function init( {');
+    });
+    await settles(() => expect(errors).toHaveBeenCalledWith(expect.stringContaining('Build/reload failed')));
+    expect(state.publications).toBe(accepted);
+    expect(readPackBuild(path.join(root, 'dist')).revision).toBe(updated.revision);
+    expect(registry.getPackRegistration('watched-pack')?.lifecycle?.onInit?.()).toBe('second');
+    await rebuildAfter(() => {
+      fs.writeFileSync(path.join(root, 'modules/lifecycle.ts'), lifecycle('third'));
+    });
+    await settles(() => expect(state.publications).toBeGreaterThan(accepted));
+    await settles(() => expect(registry.getPackRegistration('watched-pack')?.lifecycle?.onInit?.()).toBe('third'));
+  },
+);
 
-});
-
-it.skipIf(!built)('follows retargeted manifest links through refusal, repair and atomic replacement', { meta: cpuBudget(20_000 + 2 * WATCH_REBUILD_BUDGET_MS + 20_000) }, async () => {
-  const { root, hooks, shared, registry, errors, state, rebuildAfter } = watchedPack;
-  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf8'));
-  // Only external data changes below: a root-only watcher cannot observe them.
-  const changed = { ...manifest, features: { notes: { description: 'Retargeted manifest.' } } };
-  const beforeRetarget = state.publications;
-  errors.mockClear();
-  fs.writeFileSync(path.join(hooks, 'retargeted.json'), '{');
-  fs.unlinkSync(path.join(shared, 'manifest.json'));
-  fs.symlinkSync(path.join(hooks, 'retargeted.json'), path.join(shared, 'manifest.json'));
-  await settles(() => expect(errors).toHaveBeenCalledWith(expect.stringContaining('Build/reload failed')));
-  expect(state.publications).toBe(beforeRetarget);
-  await rebuildAfter(() => { fs.writeFileSync(path.join(hooks, 'retargeted.json'), JSON.stringify(changed)); });
-  await settles(() => expect(registry.catalog.get('watched-pack')?.snapshot.manifest.features?.notes.description).toBe('Retargeted manifest.'));
-  expect(state.publications).toBeGreaterThan(beforeRetarget);
-  changed.features.notes.description = 'Edited retargeted manifest.';
-  await rebuildAfter(() => {
-    fs.writeFileSync(path.join(hooks, 'replacement.json'), JSON.stringify(changed));
-    fs.renameSync(path.join(hooks, 'replacement.json'), path.join(hooks, 'retargeted.json'));
-  });
-  await settles(() => expect(registry.catalog.get('watched-pack')?.snapshot.manifest.features?.notes.description).toBe('Edited retargeted manifest.'));
-});
+it.skipIf(!built)(
+  'follows retargeted manifest links through refusal, repair and atomic replacement',
+  { meta: cpuBudget(20_000 + 2 * WATCH_REBUILD_BUDGET_MS + 20_000) },
+  async () => {
+    const { root, hooks, shared, registry, errors, state, rebuildAfter } = watchedPack;
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf8'));
+    // Only external data changes below: a root-only watcher cannot observe them.
+    const changed = { ...manifest, features: { notes: { description: 'Retargeted manifest.' } } };
+    const beforeRetarget = state.publications;
+    errors.mockClear();
+    fs.writeFileSync(path.join(hooks, 'retargeted.json'), '{');
+    fs.unlinkSync(path.join(shared, 'manifest.json'));
+    fs.symlinkSync(path.join(hooks, 'retargeted.json'), path.join(shared, 'manifest.json'));
+    await settles(() => expect(errors).toHaveBeenCalledWith(expect.stringContaining('Build/reload failed')));
+    expect(state.publications).toBe(beforeRetarget);
+    await rebuildAfter(() => {
+      fs.writeFileSync(path.join(hooks, 'retargeted.json'), JSON.stringify(changed));
+    });
+    await settles(() =>
+      expect(registry.catalog.get('watched-pack')?.snapshot.manifest.features?.notes.description).toBe('Retargeted manifest.'),
+    );
+    expect(state.publications).toBeGreaterThan(beforeRetarget);
+    changed.features.notes.description = 'Edited retargeted manifest.';
+    await rebuildAfter(() => {
+      fs.writeFileSync(path.join(hooks, 'replacement.json'), JSON.stringify(changed));
+      fs.renameSync(path.join(hooks, 'replacement.json'), path.join(hooks, 'retargeted.json'));
+    });
+    await settles(() =>
+      expect(registry.catalog.get('watched-pack')?.snapshot.manifest.features?.notes.description).toBe('Edited retargeted manifest.'),
+    );
+  },
+);

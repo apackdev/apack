@@ -1,8 +1,8 @@
 // What a program's terminal link may open. A link is what a program printed, so the decisions here are the ones that keep an
 // untrusted link from reaching the OS: a file never opens, a custom scheme opens only when the person says so, and the
 // answer to that question is the main process's own dialog, not something the window says.
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {BrowserWindow, dialog, ipcMain, resetElectronStub, shell} from './electron-stub.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BrowserWindow, dialog, ipcMain, resetElectronStub, shell } from './electron-stub.ts';
 import {
   MAX_TERMINAL_LINK_LENGTH,
   openTerminalLink,
@@ -10,7 +10,7 @@ import {
   terminalLinkDecision,
 } from '../src/modules/terminal-link-access.ts';
 
-const window = {name: 'the window the link came from'};
+const window = { name: 'the window the link came from' };
 
 beforeEach(() => {
   resetElectronStub();
@@ -22,7 +22,7 @@ afterEach(() => {
 
 /** What the person says to the question: 0 is Cancel, the default, and 1 is Open */
 function answerAsk(response: 0 | 1) {
-  return vi.spyOn(dialog, 'showMessageBox').mockResolvedValue({response, checkboxChecked: false});
+  return vi.spyOn(dialog, 'showMessageBox').mockResolvedValue({ response, checkboxChecked: false });
 }
 
 describe('a link that opens without asking', () => {
@@ -116,10 +116,13 @@ describe('credentials', () => {
 });
 
 describe('what is not a link', () => {
-  it.each([undefined, null, 42, {href: 'https://example.com'}, ['https://example.com']])('refuses %s, which is not text', async (value) => {
-    expect(await openTerminalLink(value, window as never)).toBe(false);
-    expect(shell.opened).toEqual([]);
-  });
+  it.each([undefined, null, 42, { href: 'https://example.com' }, ['https://example.com']])(
+    'refuses %s, which is not text',
+    async (value) => {
+      expect(await openTerminalLink(value, window as never)).toBe(false);
+      expect(shell.opened).toEqual([]);
+    },
+  );
 
   it('refuses a link longer than one link may hold, rather than cutting it', async () => {
     const long = `https://example.com/${'a'.repeat(MAX_TERMINAL_LINK_LENGTH)}`;

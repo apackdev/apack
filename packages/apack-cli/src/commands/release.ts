@@ -44,7 +44,9 @@ export function nextReleaseVersion(current: string, bump: BumpType, beta: boolea
   if (!valid) throw new Error(`Current version "${current}" is not valid semver`);
   const isPrerelease = semver.prerelease(valid) !== null;
   const next = beta
-    ? (isPrerelease ? semver.inc(valid, 'prerelease', 'beta') : semver.inc(valid, `pre${bump}`, 'beta'))
+    ? isPrerelease
+      ? semver.inc(valid, 'prerelease', 'beta')
+      : semver.inc(valid, `pre${bump}`, 'beta')
     : semver.inc(valid, bump);
   if (!next) throw new Error(`Could not bump ${current}`);
   return next;
@@ -54,7 +56,13 @@ export type Runner = (cmd: string, args: string[], cwd: string) => string;
 
 /** How far a previous run got with this pack's current version. */
 export function releaseInProgress(root: string, version: string, run: Runner): ReleaseState {
-  const quiet = (...args: string[]) => { try { return run('git', args, root); } catch { return ''; } };
+  const quiet = (...args: string[]) => {
+    try {
+      return run('git', args, root);
+    } catch {
+      return '';
+    }
+  };
   return {
     committed: quiet('log', '-1', '--format=%s') === `release: v${version}`,
     tagged: quiet('tag', '--list', `v${version}`) !== '',
@@ -97,10 +105,14 @@ export function isResumable(state: ReleaseState): boolean {
 export function releaseStateReport(version: string, state: ReleaseState): string {
   const mark = (done: boolean) => (done ? '✓' : '·');
   const next = isResumable(state)
-    ? ['Rerun the same `apack pack release` command to continue: it resumes this version instead of bumping again.',
-       'Nothing needs reverting first.']
-    : ['The tag is on origin, so the release itself is done and a rerun would cut the next version.',
-       'To finish publishing it, run `apack pack release publish`.'];
+    ? [
+        'Rerun the same `apack pack release` command to continue: it resumes this version instead of bumping again.',
+        'Nothing needs reverting first.',
+      ]
+    : [
+        'The tag is on origin, so the release itself is done and a rerun would cut the next version.',
+        'To finish publishing it, run `apack pack release publish`.',
+      ];
   return [
     `Release v${version} stopped part-way. What exists now:`,
     `  ${mark(state.committed)} version commit "release: v${version}"`,
@@ -134,7 +146,9 @@ export function executableFor(cmd: string, platform: NodeJS.Platform = process.p
 export const defaultRunner: Runner = (cmd, args, cwd) => {
   const { file, shell } = executableFor(cmd);
   try {
-    return execFileSync(file, args, { cwd, shell, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+    return execFileSync(file, args, { cwd, shell, stdio: ['ignore', 'pipe', 'pipe'] })
+      .toString()
+      .trim();
   } catch (err) {
     const { stdout, stderr } = err as { stdout?: Buffer; stderr?: Buffer };
     const output = [stdout?.toString(), stderr?.toString()].filter(Boolean).join('\n').trim();
@@ -148,7 +162,10 @@ export interface PreflightResult {
   warnings: string[];
 }
 
-export async function preflight(root: string, options: { local: boolean; run: Runner; env?: NodeJS.ProcessEnv; version?: string }): Promise<PreflightResult> {
+export async function preflight(
+  root: string,
+  options: { local: boolean; run: Runner; env?: NodeJS.ProcessEnv; version?: string },
+): Promise<PreflightResult> {
   const env = options.env ?? process.env;
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -167,22 +184,35 @@ export async function preflight(root: string, options: { local: boolean; run: Ru
   }
 
   let inRepo = true;
-  try { git('rev-parse', '--is-inside-work-tree'); } catch { inRepo = false; }
+  try {
+    git('rev-parse', '--is-inside-work-tree');
+  } catch {
+    inRepo = false;
+  }
   if (!inRepo) {
     errors.push('not a git repository');
   } else {
     if (git('status', '--porcelain')) errors.push('working tree has uncommitted changes');
     let branch = '';
-    try { branch = git('rev-parse', '--abbrev-ref', 'HEAD'); } catch {}
+    try {
+      branch = git('rev-parse', '--abbrev-ref', 'HEAD');
+    } catch {}
     let defaultBranch = '';
-    try { defaultBranch = git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD').replace(/^origin\//, ''); } catch {}
+    try {
+      defaultBranch = git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD').replace(/^origin\//, '');
+    } catch {}
     if (defaultBranch && branch !== defaultBranch) {
       errors.push(`on branch "${branch}"; releases are cut from "${defaultBranch}"`);
     } else if (!defaultBranch && !['main', 'master'].includes(branch)) {
       errors.push(`on branch "${branch}"; releases are cut from the default branch`);
     }
     let hasOrigin = true;
-    try { git('remote', 'get-url', 'origin'); } catch { hasOrigin = false; errors.push('no "origin" remote to push the release tag to'); }
+    try {
+      git('remote', 'get-url', 'origin');
+    } catch {
+      hasOrigin = false;
+      errors.push('no "origin" remote to push the release tag to');
+    }
     if (hasOrigin) {
       // A rejected push would leave a local version commit and tag behind
       try {
@@ -192,7 +222,9 @@ export async function preflight(root: string, options: { local: boolean; run: Ru
       } catch {}
       if (options.version) {
         let remoteTag = '';
-        try { remoteTag = git('ls-remote', '--tags', 'origin', `refs/tags/v${options.version}`); } catch {}
+        try {
+          remoteTag = git('ls-remote', '--tags', 'origin', `refs/tags/v${options.version}`);
+        } catch {}
         if (remoteTag) errors.push(`tag v${options.version} already exists on origin`);
       }
     }
@@ -204,10 +236,14 @@ export async function preflight(root: string, options: { local: boolean; run: Ru
   }
   if (options.local && hasWorkflow) {
     // The pushed tag triggers the workflow, so publishing locally too would create the release twice
-    errors.push('--local publishes from this machine, but .github/workflows/release.yml also publishes when the tag is pushed; release without --local, or remove the workflow');
+    errors.push(
+      '--local publishes from this machine, but .github/workflows/release.yml also publishes when the tag is pushed; release without --local, or remove the workflow',
+    );
   }
   if (!options.local && !hasWorkflow) {
-    warnings.push('no .github/workflows/release.yml — pushing the tag will not publish anything (use --local, or run "apack pack init" to scaffold the workflow)');
+    warnings.push(
+      'no .github/workflows/release.yml — pushing the tag will not publish anything (use --local, or run "apack pack init" to scaffold the workflow)',
+    );
   }
   return { errors, warnings };
 }
@@ -247,9 +283,12 @@ function hasScript(root: string, name: string): boolean {
   }
 }
 
-async function verify(root: string, options: { skipTests: boolean; skipE2e: boolean; run: Runner; onInterrupted: () => void }): Promise<void> {
+async function verify(
+  root: string,
+  options: { skipTests: boolean; skipE2e: boolean; run: Runner; onInterrupted: () => void },
+): Promise<void> {
   console.log('\nBuilding (release)...');
-  await withBuildSignals(signal => runPackBuild(root, { args: ['--release'], signal }), options.onInterrupted);
+  await withBuildSignals((signal) => runPackBuild(root, { args: ['--release'], signal }), options.onInterrupted);
 
   if (fs.existsSync(path.join(root, 'tsconfig.json'))) {
     console.log('Typechecking...');
@@ -267,12 +306,14 @@ async function verify(root: string, options: { skipTests: boolean; skipE2e: bool
 }
 
 export function resolveRepository(root: string, env: NodeJS.ProcessEnv, run: Runner): { owner: string; repo: string } {
-  const slug = env.GITHUB_REPOSITORY ?? (() => {
-    const url = run('git', ['remote', 'get-url', 'origin'], root);
-    const m = url.match(/github\.com[:/]([^/]+)\/(.+?)(\.git)?$/);
-    if (!m) throw new Error(`origin remote is not a GitHub repository: ${url}`);
-    return `${m[1]}/${m[2]}`;
-  })();
+  const slug =
+    env.GITHUB_REPOSITORY
+    ?? (() => {
+      const url = run('git', ['remote', 'get-url', 'origin'], root);
+      const m = url.match(/github\.com[:/]([^/]+)\/(.+?)(\.git)?$/);
+      if (!m) throw new Error(`origin remote is not a GitHub repository: ${url}`);
+      return `${m[1]}/${m[2]}`;
+    })();
   const [owner, repo] = slug.split('/');
   if (!owner || !repo) throw new Error(`Invalid repository "${slug}"`);
   return { owner, repo };
@@ -291,7 +332,11 @@ type GitHubRelease = Awaited<ReturnType<Octokit['rest']['repos']['getReleaseByTa
 type GitHubAsset = GitHubRelease['assets'][number] & { digest?: string | null };
 
 /** The release GitHub has for `tag`, if any */
-async function findRelease(octokit: Pick<Octokit, 'rest'>, repository: { owner: string; repo: string }, tag: string): Promise<GitHubRelease | undefined> {
+async function findRelease(
+  octokit: Pick<Octokit, 'rest'>,
+  repository: { owner: string; repo: string },
+  tag: string,
+): Promise<GitHubRelease | undefined> {
   try {
     return (await octokit.rest.repos.getReleaseByTag({ ...repository, tag })).data;
   } catch (error) {
@@ -309,7 +354,11 @@ function holds(asset: GitHubAsset, bytes: Buffer): boolean {
  * Create the GitHub release for a packed archive and upload it, its checksum and its integrity.json. A release the tag
  * already has is completed: a publish that failed part-way left one, and the tag can't have a second.
  */
-export async function publishRelease(root: string, releaseDir: string, options: PublishOptions = {}): Promise<{ tag: string; prerelease: boolean }> {
+export async function publishRelease(
+  root: string,
+  releaseDir: string,
+  options: PublishOptions = {},
+): Promise<{ tag: string; prerelease: boolean }> {
   const env = options.env ?? process.env;
   const run = options.run ?? defaultRunner;
   const manifest = readManifest(root);
@@ -340,7 +389,9 @@ export async function publishRelease(root: string, releaseDir: string, options: 
   const { owner, repo } = resolveRepository(root, env, run);
 
   if (options.dryRun) {
-    console.log(`[dry-run] Would create GitHub release ${owner}/${repo}@${tag}${prerelease ? ' (prerelease)' : ''} with ${path.basename(archive)}, ${path.basename(checksumFile)} and ${path.basename(infoFile)}`);
+    console.log(
+      `[dry-run] Would create GitHub release ${owner}/${repo}@${tag}${prerelease ? ' (prerelease)' : ''} with ${path.basename(archive)}, ${path.basename(checksumFile)} and ${path.basename(infoFile)}`,
+    );
     return { tag, prerelease };
   }
 
@@ -357,18 +408,22 @@ export async function publishRelease(root: string, releaseDir: string, options: 
   for (const { name, bytes } of files) {
     const asset = uploaded.find((candidate) => candidate.name === name);
     if (asset && !holds(asset, bytes)) {
-      throw new Error(`The release ${owner}/${repo}@${tag} already has a different ${name}. Publish the archive it was made from, or delete that release on GitHub to publish this one.`);
+      throw new Error(
+        `The release ${owner}/${repo}@${tag} already has a different ${name}. Publish the archive it was made from, or delete that release on GitHub to publish this one.`,
+      );
     }
   }
 
-  const { data: release } = existing ? { data: existing } : await octokit.rest.repos.createRelease({
-    owner,
-    repo,
-    tag_name: tag,
-    name: `${manifest.name} ${tag}`,
-    prerelease,
-    generate_release_notes: true,
-  });
+  const { data: release } = existing
+    ? { data: existing }
+    : await octokit.rest.repos.createRelease({
+        owner,
+        repo,
+        tag_name: tag,
+        name: `${manifest.name} ${tag}`,
+        prerelease,
+        generate_release_notes: true,
+      });
   for (const { name, bytes } of files) {
     if (uploaded.some((asset) => asset.name === name)) continue;
     for (const asset of unfinished.filter((candidate) => candidate.name === name)) {
@@ -419,7 +474,7 @@ export async function runRelease(root: string, options: ReleaseOptions): Promise
   const { errors, warnings } = await preflight(root, { local: options.local, run, env, version });
   for (const w of warnings) console.warn(`  ! ${w}`);
   if (errors.length > 0) {
-    const report = errors.map(e => `  - ${e}`).join('\n');
+    const report = errors.map((e) => `  - ${e}`).join('\n');
     if (!options.dryRun) throw new Error(`Release preflight failed:\n${report}`);
     console.warn(`Preflight problems (a real release would stop here):\n${report}`);
   }
@@ -441,7 +496,9 @@ export async function runRelease(root: string, options: ReleaseOptions): Promise
   const packRelease = async () => {
     fs.rmSync(releaseDir, { recursive: true, force: true, maxRetries: 5 });
     const packed = await buildPackArchive(root, releaseDir);
-    console.log(`\nPack: ${packed.file}\n  sha256: ${packed.sha256}\n  files: ${Object.keys(readPackIntegrity(path.join(root, '.apack', 'staged', manifest.id)).files).length}`);
+    console.log(
+      `\nPack: ${packed.file}\n  sha256: ${packed.sha256}\n  files: ${Object.keys(readPackIntegrity(path.join(root, '.apack', 'staged', manifest.id)).files).length}`,
+    );
     return packed;
   };
 
@@ -450,7 +507,9 @@ export async function runRelease(root: string, options: ReleaseOptions): Promise
     // pack builds, stages and verifies.
     const packed = await packRelease();
     console.log(`\n[dry-run] Packed v${manifest.version}, the version on disk; a real release bumps to ${version} first.`);
-    console.log(`[dry-run] Would commit version files, tag v${version} and push${options.local ? ', then publish the GitHub release locally' : ' (the release workflow publishes from the tag)'}.`);
+    console.log(
+      `[dry-run] Would commit version files, tag v${version} and push${options.local ? ', then publish the GitHub release locally' : ' (the release workflow publishes from the tag)'}.`,
+    );
     return { version, archive: packed.file };
   }
 

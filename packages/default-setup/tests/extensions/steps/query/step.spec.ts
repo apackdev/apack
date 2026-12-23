@@ -13,7 +13,12 @@ function run(node: Record<string, unknown>) {
   const sent: Sent[] = [];
   const actor = { send: (event: Sent) => sent.push(event) };
   const input: StepInput = { runNodeId: 'RunNode-query', settings: {}, params: {} };
-  return handler(input, { label: 'Find actions', nodeType: 'query', prompt: 'Labels of every action', ...node }, {} as ExecutionContext, actor).then(() => sent);
+  return handler(
+    input,
+    { label: 'Find actions', nodeType: 'query', prompt: 'Labels of every action', ...node },
+    {} as ExecutionContext,
+    actor,
+  ).then(() => sent);
 }
 
 const errorMessage = (sent: Sent[]) => {
@@ -41,7 +46,7 @@ describe('query step', () => {
   });
 
   it('stores the rows under `rows` with the default model when the node names neither', async () => {
-    const inference = mockInference("return query(EARS.Entity.Action).count();");
+    const inference = mockInference('return query(EARS.Entity.Action).count();');
 
     const sent = await run({});
 
@@ -56,7 +61,12 @@ describe('query step', () => {
     const message = errorMessage(await run({}));
 
     expect(message).toContain('Query step "Find actions" generated a query that writes (write); query steps only read');
-    expect(repository.actionQueries.all().map((a: { label: string }) => a.label).sort()).toEqual(['Alpha', 'Beta']);
+    expect(
+      repository.actionQueries
+        .all()
+        .map((a: { label: string }) => a.label)
+        .sort(),
+    ).toEqual(['Alpha', 'Beta']);
   });
 
   it('fails with the error of a query that does not run', async () => {
@@ -67,7 +77,9 @@ describe('query step', () => {
 
   it("reports the provider's error when the model can't be called, as without an API key", async () => {
     mockService('inference', {
-      generateText: async () => { throw new Error('No API key for anthropic: add one in Settings → Secrets'); },
+      generateText: async () => {
+        throw new Error('No API key for anthropic: add one in Settings → Secrets');
+      },
     });
 
     expect(errorMessage(await run({}))).toMatch(/Query step "Find actions"[\s\S]*No API key for anthropic/);

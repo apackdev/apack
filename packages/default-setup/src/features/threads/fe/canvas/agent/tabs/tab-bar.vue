@@ -1,5 +1,5 @@
 <template>
-  <div class="min-w-0 w-full flex flex-col flex-shrink-0">
+  <div ref="bar" class="min-w-0 w-full flex flex-col flex-shrink-0">
     <!-- Pinned row -->
     <div
       v-if="rows.pinned.tabs.length > 0 || rows.pinned.groups.length > 0"
@@ -10,7 +10,7 @@
       @dragover="handleDragOver"
       @drop="handleDrop"
       @dragleave="handleDragLeave"
-      @wheel.prevent="(e: WheelEvent) => (e.currentTarget as HTMLElement).scrollLeft += e.deltaY"
+      @wheel.prevent="(e: WheelEvent) => ((e.currentTarget as HTMLElement).scrollLeft += e.deltaY)"
     >
       <!-- Drop indicator for pinned -->
       <div
@@ -32,7 +32,9 @@
           :auto-edit="group.id === newlyCreatedGroupId"
           @toggle="sendTabBar({ type: 'TOGGLE_TAB_GROUP_COLLAPSE', groupId: group.id })"
           @rename="(name: string) => sendTabBar({ type: 'RENAME_TAB_GROUP', groupId: group.id, name })"
-          @change-color="(color: string) => sendTabBar({ type: 'CHANGE_TAB_GROUP_COLOR', groupId: group.id, color: color as TabGroupColor })"
+          @change-color="
+            (color: string) => sendTabBar({ type: 'CHANGE_TAB_GROUP_COLOR', groupId: group.id, color: color as TabGroupColor })
+          "
           @ungroup-all="sendTabBar({ type: 'UNGROUP_ALL_IN_GROUP', groupId: group.id })"
           @close-all="sendTabBar({ type: 'CLOSE_ALL_IN_GROUP', groupId: group.id })"
           @pin-group="sendTabBar({ type: 'PIN_TAB_GROUP', groupId: group.id })"
@@ -52,6 +54,8 @@
             :groupId="group.id"
             :tabGroups="tabGroups"
             :isDragging="draggedTab?.id === tab.id"
+            :shortcuts="tabShortcuts"
+            @tab-key="onTabKey($event, tab.id)"
             @select="selectTab(tab.id)"
             @close="sendTabBar({ type: 'CLOSE_TAB', tabId: tab.id })"
             @edit-details="send({ type: 'SELECT_THREAD', id: tab.id })"
@@ -77,6 +81,8 @@
         :isPinned="true"
         :tabGroups="tabGroups"
         :isDragging="draggedTab?.id === tab.id"
+        :shortcuts="tabShortcuts"
+        @tab-key="onTabKey($event, tab.id)"
         @select="selectTab(tab.id)"
         @close="sendTabBar({ type: 'CLOSE_TAB', tabId: tab.id })"
         @edit-details="send({ type: 'SELECT_THREAD', id: tab.id })"
@@ -101,7 +107,7 @@
       @dragover="handleDragOver"
       @drop="handleDrop"
       @dragleave="handleDragLeave"
-      @wheel.prevent="(e: WheelEvent) => (e.currentTarget as HTMLElement).scrollLeft += e.deltaY"
+      @wheel.prevent="(e: WheelEvent) => ((e.currentTarget as HTMLElement).scrollLeft += e.deltaY)"
     >
       <!-- Drop indicator for main -->
       <div
@@ -123,7 +129,9 @@
           :auto-edit="group.id === newlyCreatedGroupId"
           @toggle="sendTabBar({ type: 'TOGGLE_TAB_GROUP_COLLAPSE', groupId: group.id })"
           @rename="(name: string) => sendTabBar({ type: 'RENAME_TAB_GROUP', groupId: group.id, name })"
-          @change-color="(color: string) => sendTabBar({ type: 'CHANGE_TAB_GROUP_COLOR', groupId: group.id, color: color as TabGroupColor })"
+          @change-color="
+            (color: string) => sendTabBar({ type: 'CHANGE_TAB_GROUP_COLOR', groupId: group.id, color: color as TabGroupColor })
+          "
           @ungroup-all="sendTabBar({ type: 'UNGROUP_ALL_IN_GROUP', groupId: group.id })"
           @close-all="sendTabBar({ type: 'CLOSE_ALL_IN_GROUP', groupId: group.id })"
           @pin-group="sendTabBar({ type: 'PIN_TAB_GROUP', groupId: group.id })"
@@ -143,6 +151,8 @@
             :groupId="group.id"
             :tabGroups="tabGroups"
             :isDragging="draggedTab?.id === tab.id"
+            :shortcuts="tabShortcuts"
+            @tab-key="onTabKey($event, tab.id)"
             @select="selectTab(tab.id)"
             @close="sendTabBar({ type: 'CLOSE_TAB', tabId: tab.id })"
             @edit-details="send({ type: 'SELECT_THREAD', id: tab.id })"
@@ -168,6 +178,8 @@
         :isPinned="false"
         :tabGroups="tabGroups"
         :isDragging="draggedTab?.id === tab.id"
+        :shortcuts="tabShortcuts"
+        @tab-key="onTabKey($event, tab.id)"
         @select="selectTab(tab.id)"
         @close="sendTabBar({ type: 'CLOSE_TAB', tabId: tab.id })"
         @edit-details="send({ type: 'SELECT_THREAD', id: tab.id })"
@@ -192,6 +204,7 @@ import GroupLabel from './group-label.vue';
 import type { Tab } from '#generated/types.ts';
 import type { TabGroup, TabGroupColor } from '@apackdev/sdk/fe';
 import { arrangeTabs, useTabDragDrop, type DraggableTab } from '@apackdev/ui/composables/useTabDragDrop';
+import { useTabKeys } from '@apackdev/ui/composables/useTabKeys';
 import { useState } from '#generated/state-fe.ts';
 
 const { send, child } = useState('threads');
@@ -214,24 +227,48 @@ const mainContainer = ref<HTMLElement | null>(null);
 const newlyCreatedGroupId = ref<string | null>(null);
 
 // Detect newly created groups by watching for new IDs
-watch(() => props.tabGroups, (newGroups, oldGroups) => {
-  if (!oldGroups) return;
-  const oldIds = new Set(oldGroups.map(g => g.id));
-  const added = newGroups.find(g => !oldIds.has(g.id));
-  if (added) {
-    newlyCreatedGroupId.value = added.id;
-  }
-});
+watch(
+  () => props.tabGroups,
+  (newGroups, oldGroups) => {
+    if (!oldGroups) return;
+    const oldIds = new Set(oldGroups.map((g) => g.id));
+    const added = newGroups.find((g) => !oldIds.has(g.id));
+    if (added) {
+      newlyCreatedGroupId.value = added.id;
+    }
+  },
+);
 
-watch(() => props.activeTabId, () => {
-  nextTick(() => {
-    const el = pinnedContainer.value?.querySelector(`[data-tab-id="${props.activeTabId}"]`)
-      || mainContainer.value?.querySelector(`[data-tab-id="${props.activeTabId}"]`);
-    el?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-  });
-});
+watch(
+  () => props.activeTabId,
+  () => {
+    nextTick(() => {
+      const el =
+        pinnedContainer.value?.querySelector(`[data-tab-id="${props.activeTabId}"]`)
+        || mainContainer.value?.querySelector(`[data-tab-id="${props.activeTabId}"]`);
+      el?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    });
+  },
+);
 
 const draggable = ({ id, pinned, groupId }: Tab): DraggableTab => ({ id, pinned, groupId });
+
+const draggableTabs = computed(() => props.tabs.map(draggable));
+const reorder = (fromIndex: number, toIndex: number) => sendTabBar({ type: 'REORDER_TABS', fromIndex, toIndex });
+
+const bar = ref<HTMLElement | null>(null);
+const { onTabKey, tabShortcuts } = useTabKeys({
+  tabs: draggableTabs,
+  tabGroups: computed(() => props.tabGroups),
+  bar,
+  nameOf: (tabId) => props.tabs.find((tab) => tab.id === tabId)?.label ?? '',
+  onReorder: reorder,
+  onClose: (tabId) => {
+    // A pinned tab stays until it is unpinned, and shows no button that closes it
+    if (props.tabs.find((tab) => tab.id === tabId)?.pinned) return false;
+    sendTabBar({ type: 'CLOSE_TAB', tabId });
+  },
+});
 
 const rows = computed(() => arrangeTabs(props.tabs, props.tabGroups, draggable));
 
@@ -250,7 +287,7 @@ const {
   handleGroupDrop,
   getDropIndicatorStyle,
 } = useTabDragDrop({
-  tabs: computed(() => props.tabs.map(draggable)),
+  tabs: draggableTabs,
   tabGroups: computed(() => props.tabGroups),
   pinnedContainer,
   mainContainer,
@@ -268,7 +305,7 @@ const {
   onAddToGroup: (tabId, groupId) => sendTabBar({ type: 'ADD_TAB_TO_GROUP', tabId, groupId }),
   onAddToGroupAt: (tabId, groupId, targetTabId, side) => sendTabBar({ type: 'ADD_TAB_TO_GROUP_AT', tabId, groupId, targetTabId, side }),
   onRemoveFromGroup: (tabId) => sendTabBar({ type: 'REMOVE_TAB_FROM_GROUP', tabId }),
-  onReorder: (fromIndex, toIndex) => sendTabBar({ type: 'REORDER_TABS', fromIndex, toIndex }),
+  onReorder: reorder,
   onExpandGroup: (groupId) => sendTabBar({ type: 'TOGGLE_TAB_GROUP_COLLAPSE', groupId }),
 });
 </script>

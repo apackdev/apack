@@ -29,12 +29,22 @@ export function sortLiteralUnions(bundle: string, fileName = 'bundle.d.ts'): str
   const file = ts.createSourceFile(fileName, bundle, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const edits: Array<{ start: number; end: number; text: string }> = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isUnionTypeNode(node) && node.types.every((member) => ts.isLiteralTypeNode(member) || member.kind === ts.SyntaxKind.UndefinedKeyword)) {
+    if (
+      ts.isUnionTypeNode(node)
+      && node.types.every((member) => ts.isLiteralTypeNode(member) || member.kind === ts.SyntaxKind.UndefinedKeyword)
+    ) {
       const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, node.getText(file));
       for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
         if (token === ts.SyntaxKind.SingleLineCommentTrivia || token === ts.SyntaxKind.MultiLineCommentTrivia) return;
       }
-      edits.push({ start: node.getStart(file), end: node.end, text: node.types.map((member) => member.getText(file)).sort().join(' | ') });
+      edits.push({
+        start: node.getStart(file),
+        end: node.end,
+        text: node.types
+          .map((member) => member.getText(file))
+          .sort()
+          .join(' | '),
+      });
       return;
     }
     ts.forEachChild(node, visit);

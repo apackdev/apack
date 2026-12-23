@@ -16,13 +16,23 @@ import { createSettingsBackupValidator } from '../features/settings/be/backup.ts
  * already put back what was there. What it does with that is the caller's — replacing the data is this service's
  * job, and telling the app is not.
  */
-export function createAppData({ database, engine, history, registry, settings, onReplaced, projections }: {
+export function createAppData({
+  database,
+  engine,
+  history,
+  registry,
+  settings,
+  onReplaced,
+  projections,
+}: {
   database: EarsDatabase;
   /** The engine reading `database`, through which it is emptied and replaced, so the engine's watches hear of it */
   engine: EarsEngine;
   /** The run history and its database, which a backup copies and a reset empties with the app's */
   history: { service: RunHistory; database: EarsDatabase; engine: EarsEngine };
-  registry: PackRegistry; settings: SettingsAdmin; onReplaced: () => void;
+  registry: PackRegistry;
+  settings: SettingsAdmin;
+  onReplaced: () => void;
   /** The engine's projections, caught up once the data is replaced */
   projections: ProjectionRunner;
 }): AppDataService & { replacedElsewhere(): Promise<void> } {
@@ -35,7 +45,9 @@ export function createAppData({ database, engine, history, registry, settings, o
     if (!claim) throw new AppDataBusyError('A pack is being installed or changed. Try again once it finishes.');
     using guard = new DisposableStack();
     replacing = true;
-    guard.defer(() => { replacing = false; });
+    guard.defer(() => {
+      replacing = false;
+    });
     // Yield out of any caller's synchronous `@apackdev/state` step (`host.transact`) before running
     // whole-store operations (`engine.admin.clear()`, `adoptReplacement()`, `importDatabase()`) that
     // require no open EARS unit.
@@ -44,24 +56,29 @@ export function createAppData({ database, engine, history, registry, settings, o
   }
 
   async function replaceData<T>(replace: () => Promise<T>): Promise<T> {
-    try { return await settings.whileReplacingData(replace); }
-    finally { onReplaced(); }
+    try {
+      return await settings.whileReplacingData(replace);
+    } finally {
+      onReplaced();
+    }
   }
 
   return {
     // The app as a fresh boot leaves it: the packs stop as when the app exits, the stores empty, then the packs
     // start as a boot starts them (onInit, migrations, content). Their systems keep running.
     async reset() {
-      await exclusive(() => replaceData(async () => {
-        registry.runShutdownHooks();
-        // The engine reads the database, so emptying the database empties the engine, in one unit; its schema stays
-        engine.admin.clear();
-        history.database.reset();
-        // Stored API keys go too, with their data keys, after the database is emptied, since the settings system hears of it
-        secretsStore.clearAll();
-        startPacks(registry, engine);
-        await projections.catchUp();
-      }));
+      await exclusive(() =>
+        replaceData(async () => {
+          registry.runShutdownHooks();
+          // The engine reads the database, so emptying the database empties the engine, in one unit; its schema stays
+          engine.admin.clear();
+          history.database.reset();
+          // Stored API keys go too, with their data keys, after the database is emptied, since the settings system hears of it
+          secretsStore.clearAll();
+          startPacks(registry, engine);
+          await projections.catchUp();
+        }),
+      );
     },
     /**
      * Another process emptied the stores (`apack db reset`): the rest of what a reset does here, once the packs have
@@ -72,16 +89,19 @@ export function createAppData({ database, engine, history, registry, settings, o
       const app = engine.admin.replacedElsewhere();
       const runs = history.engine.admin.replacedElsewhere();
       if (app === undefined && runs === undefined) return;
-      await exclusive(() => replaceData(async () => {
-        registry.runShutdownHooks();
-        const adopted = (app === undefined || engine.admin.adoptReplacement(app))
-          && (runs === undefined || history.engine.admin.adoptReplacement(runs));
-        if (!adopted) throw new Error('Another process replaced the data again while this app started over');
-        // Their stored keys may have gone with it, and this process's store hears only its own changes
-        secretsStore.changedElsewhere();
-        startPacks(registry, engine);
-        await projections.catchUp();
-      }));
+      await exclusive(() =>
+        replaceData(async () => {
+          registry.runShutdownHooks();
+          const adopted =
+            (app === undefined || engine.admin.adoptReplacement(app))
+            && (runs === undefined || history.engine.admin.adoptReplacement(runs));
+          if (!adopted) throw new Error('Another process replaced the data again while this app started over');
+          // Their stored keys may have gone with it, and this process's store hears only its own changes
+          secretsStore.changedElsewhere();
+          startPacks(registry, engine);
+          await projections.catchUp();
+        }),
+      );
     },
     exportBackup: (targetPath, name, databases) =>
       exportDatabase(stores, targetPath, { name, databases, mediaPath: _getMediaPath(), appVersion: getAppVersion() }),
@@ -90,7 +110,9 @@ export function createAppData({ database, engine, history, registry, settings, o
         const entityTypes = registry.getRegisteredEntityTypes();
         const validate = createSettingsBackupValidator(registry.settingsCatalog());
         return importDatabase(stores, backupPath, _getMediaPath(), {
-          ...options, entityTypes, validate,
+          ...options,
+          entityTypes,
+          validate,
           withReplacement: replaceData,
           accept: async () => {
             // What a restored history left running can't be running now

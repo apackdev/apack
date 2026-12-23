@@ -17,7 +17,6 @@ process.env.APACK_ENV ??= 'test';
 process.env.APACK_USER_DATA_DIR ??= os.tmpdir();
 startTestRuntime();
 
-
 /** What reached the bus: log events, sends to surfaces through the bus, and events straight to the clients */
 function capture(run: () => void): { logs: LogEvent[]; toSurfaces: Message[]; outgoing: Message[] } {
   const logs: LogEvent[] = [];
@@ -65,7 +64,9 @@ describe('reportError', () => {
     expect(printed).toHaveBeenCalledTimes(1);
     // The surface's ref: a bare name is no surface's, and the bus would drop it. `via` is the step that reported it,
     // so a drop names the step rather than nothing; there is no pack here to put in `from`.
-    expect(toSurfaces).toEqual([{ to: 'default-setup/brain', call: expect.any(String), event: { type: 'BRAIN_RUNTIME_ERROR', error: returned! }, via: 'brain-llm' }]);
+    expect(toSurfaces).toEqual([
+      { to: 'default-setup/brain', call: expect.any(String), event: { type: 'BRAIN_RUNTIME_ERROR', error: returned! }, via: 'brain-llm' },
+    ]);
     expect(outgoing).toEqual([]);
     expect(history.get(runNodeId)).toMatchObject({
       input: { prompt: 'hello' },
@@ -100,7 +101,13 @@ describe('reportError', () => {
     reportError({
       error: new Error('late error after completion'),
       source: 'brain-action',
-      step: { phase: 'action.execute', runNodeId: completedId, nodeId: 'Node-4' as EARS.EntityId, nodeType: 'action', eventType: 'user.message' },
+      step: {
+        phase: 'action.execute',
+        runNodeId: completedId,
+        nodeId: 'Node-4' as EARS.EntityId,
+        nodeType: 'action',
+        eventType: 'user.message',
+      },
     });
 
     expect(history.get(completedId)).toMatchObject({
@@ -111,10 +118,12 @@ describe('reportError', () => {
 
   it('sends a step error to no surface when none plays the brain role, still recording it', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { toSurfaces } = capture(() => reportError({
-      error: new Error('model failed'),
-      step: { phase: 'llm.execute', nodeId: 'Node-1' as EARS.EntityId, nodeType: 'llm', eventType: 'user.message' },
-    }));
+    const { toSurfaces } = capture(() =>
+      reportError({
+        error: new Error('model failed'),
+        step: { phase: 'llm.execute', nodeId: 'Node-1' as EARS.EntityId, nodeType: 'llm', eventType: 'user.message' },
+      }),
+    );
     expect(toSurfaces).toEqual([]);
   });
 
@@ -154,7 +163,11 @@ describe('reportError', () => {
   it('redacts key-shaped strings a provider error quotes', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const reported = capture(() => {
-      reportError({ error: new Error('Incorrect API key provided: sk-proj-abcdef123456'), source: 'brain-llm', step: { phase: 'llm.execute' } });
+      reportError({
+        error: new Error('Incorrect API key provided: sk-proj-abcdef123456'),
+        source: 'brain-llm',
+        step: { phase: 'llm.execute' },
+      });
     });
     expect(reported.logs).toHaveLength(1);
     expect(JSON.stringify(reported)).not.toContain('sk-proj-abcdef123456');
@@ -165,7 +178,9 @@ describe('reportError', () => {
     let caught: unknown;
     try {
       using stack = new DisposableStack();
-      stack.defer(() => { throw new Error('close failed with sk-ant-secret1234567890'); });
+      stack.defer(() => {
+        throw new Error('close failed with sk-ant-secret1234567890');
+      });
       throw new Error('primary failed with sk-proj-abcdef1234567890');
     } catch (err) {
       caught = err;
@@ -189,8 +204,16 @@ describe('reportError', () => {
       expect(reportError({ error, source: 'notes', title: 'Could not save', operation: 'save' })).toBeUndefined();
     });
     const event = {
-      type: 'SYSTEM_ERROR', errorId: expect.stringMatching(/^err_/), title: 'Could not save',
-      message: 'boom', source: 'notes', operation: 'save', answering: undefined, entityId: undefined, severity: 'error', stack: error.stack,
+      type: 'SYSTEM_ERROR',
+      errorId: expect.stringMatching(/^err_/),
+      title: 'Could not save',
+      message: 'boom',
+      source: 'notes',
+      operation: 'save',
+      answering: undefined,
+      entityId: undefined,
+      severity: 'error',
+      stack: error.stack,
       timestamp: expect.any(Number),
     };
     expect(outgoing).toEqual([{ to: 'host/application', event, via: 'notes' }]);
@@ -229,7 +252,12 @@ describe('createLogger', () => {
     const logger = createLogger('gated-source', { debug: true });
 
     setDebugEnabled('gated-source', false);
-    expect(capture(() => { logger.debug('hidden'); logger.info('shown'); }).logs.map((e) => e.message)).toEqual(['shown']);
+    expect(
+      capture(() => {
+        logger.debug('hidden');
+        logger.info('shown');
+      }).logs.map((e) => e.message),
+    ).toEqual(['shown']);
 
     setDebugEnabled('gated-source', true);
     expect(capture(() => logger.debug('visible')).logs.map((e) => e.message)).toEqual(['visible']);

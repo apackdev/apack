@@ -36,7 +36,10 @@ export function withoutSourceCondition(nodeOptions: string | undefined): string 
   const kept: string[] = [];
   for (let index = 0; index < args.length; index++) {
     const option = args[index]!;
-    if ((option === '--conditions' || option === '-C') && args[index + 1] === SOURCE_CONDITION) { index++; continue; }
+    if ((option === '--conditions' || option === '-C') && args[index + 1] === SOURCE_CONDITION) {
+      index++;
+      continue;
+    }
     if (option === `--conditions=${SOURCE_CONDITION}` || option === `-C=${SOURCE_CONDITION}`) continue;
     kept.push(option);
   }
@@ -82,8 +85,8 @@ export function assertSourceResolution(resolve: ResolveFile, processName: string
 
     const target = resolved ? path.relative(dir, resolved) : 'its unbuilt dist';
     throw new Error(
-      `${processName} resolves ${specifier} to ${target} instead of the checkout's source (${path.relative(process.cwd(), srcDir) || srcDir}). ` +
-      'Run it with the @apackdev/source condition: `node scripts/with-source.mjs <command>` or `node --conditions=@apackdev/source`.',
+      `${processName} resolves ${specifier} to ${target} instead of the checkout's source (${path.relative(process.cwd(), srcDir) || srcDir}). `
+        + 'Run it with the @apackdev/source condition: `node scripts/with-source.mjs <command>` or `node --conditions=@apackdev/source`.',
     );
   }
 }

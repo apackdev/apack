@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import type * as Monaco from 'monaco-editor';
 import type { Component } from 'vue';
 import type { Editor } from '@tiptap/core';
 import { _declarationRevision, PACK_SNAPSHOT_FORMAT, type PackManifest } from '@apackdev/pack-format';
@@ -10,25 +11,29 @@ import { test as base, expect } from '@apackdev/testing';
 
 // A separate worker boots with a real disabled-pack record. No runtime facade, form or setting is mocked.
 const test = base.extend<{}, { hostOnlyData: string }>({
-  // oxlint-disable-next-line no-empty-pattern -- Playwright requires destructured fixture dependencies.
-  hostOnlyData: [async ({}, use) => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-host-settings-'));
-    const previous = process.env.E2E_DATA_DIR;
-    const { installedPacksFile } = resolveAppEnvironment({ env: 'test', userDataDir: directory });
-    fs.mkdirSync(path.dirname(installedPacksFile), { recursive: true });
-    fs.writeFileSync(installedPacksFile, JSON.stringify({ packs: [{ id: 'default-setup', enabled: false }] }));
-    process.env.E2E_DATA_DIR = directory;
-    try { await use(directory); }
-    finally {
-      if (previous === undefined) delete process.env.E2E_DATA_DIR;
-      else process.env.E2E_DATA_DIR = previous;
-      fs.rmSync(directory, { recursive: true, force: true });
-    }
-  }, { scope: 'worker', auto: true }],
+  hostOnlyData: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright requires destructured fixture dependencies.
+    async ({}, use) => {
+      const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-host-settings-'));
+      const previous = process.env.E2E_DATA_DIR;
+      const { installedPacksFile } = resolveAppEnvironment({ env: 'test', userDataDir: directory });
+      fs.mkdirSync(path.dirname(installedPacksFile), { recursive: true });
+      fs.writeFileSync(installedPacksFile, JSON.stringify({ packs: [{ id: 'default-setup', enabled: false }] }));
+      process.env.E2E_DATA_DIR = directory;
+      try {
+        await use(directory);
+      } finally {
+        if (previous === undefined) delete process.env.E2E_DATA_DIR;
+        else process.env.E2E_DATA_DIR = previous;
+        fs.rmSync(directory, { recursive: true, force: true });
+      }
+    },
+    { scope: 'worker', auto: true },
+  ],
 });
 
 test('host preferences and shortcuts work with default-setup disabled', async ({ app, appPage }) => {
-  expect((await app.getContext()).surfaceIds.some(id => id.startsWith('default-setup/'))).toBe(false);
+  expect((await app.getContext()).surfaceIds.some((id) => id.startsWith('default-setup/'))).toBe(false);
   await app.navigate('host/settings');
   await appPage.getByRole('button', { name: 'General', exact: true }).click();
   await appPage.getByRole('button', { name: 'Personal', exact: true }).click();
@@ -41,11 +46,20 @@ test('host preferences and shortcuts work with default-setup disabled', async ({
   await expect(appPage.getByText('Previous Surface', { exact: true }).locator('..')).toContainText('9');
   await appPage.getByRole('heading', { name: 'Keyboard Shortcuts', exact: true }).click();
   await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
-  await appPage.evaluate(() => (window as any).applicationState.sendToSurface('host/settings', { type: 'GENERAL_NAV.SELECT', item: 'json' }));
+  await appPage.evaluate(() =>
+    (window as any).applicationState.sendToSurface('host/settings', { type: 'GENERAL_NAV.SELECT', item: 'json' }),
+  );
   await expect(appPage.getByRole('heading', { name: 'Settings JSON' })).toBeVisible();
   await expect(appPage.locator('.monaco-editor')).toBeVisible();
-  const values = await appPage.evaluate(() => JSON.parse((window as any).monaco.editor.getEditors().find((editor: any) =>
-    editor.getDomNode()?.getBoundingClientRect().width > 0 && editor.getModel()?.getLanguageId() === 'json').getModel().getValue()));
+  const values = await appPage.evaluate(() =>
+    JSON.parse(
+      (window as any).monaco.editor
+        .getEditors()
+        .find((editor: any) => editor.getDomNode()?.getBoundingClientRect().width > 0 && editor.getModel()?.getLanguageId() === 'json')
+        .getModel()
+        .getValue(),
+    ),
+  );
   expect(values.app.personal.name).toBe('Host without a starter pack');
   expect(values.app.hotkeys.switchSurfaceUp.key).toBe('9');
   await appPage.keyboard.press('Control+Alt+9');
@@ -53,12 +67,14 @@ test('host preferences and shortcuts work with default-setup disabled', async ({
 });
 
 test('the host-only editor preserves saved references without activating default-setup', async ({ app, appPage }) => {
-  expect((await app.getContext()).surfaceIds.some(id => id.startsWith('default-setup/'))).toBe(false);
+  expect((await app.getContext()).surfaceIds.some((id) => id.startsWith('default-setup/'))).toBe(false);
   const mounted = await appPage.evaluateHandle(async () => {
     const { createApp } = await import('vue');
     const componentPath = '@apackdev/ui/components/tiptap/TiptapEditor';
     const { default: TiptapEditor }: { default: Component } = await import(componentPath);
-    const root = document.createElement('div'); root.id = 'native-reference-editor'; document.body.appendChild(root);
+    const root = document.createElement('div');
+    root.id = 'native-reference-editor';
+    document.body.appendChild(root);
     const component = createApp(TiptapEditor, { mode: 'viewer', modelValue: '[Saved memo](apack-ref://memo/Memo-cold)' });
     const exposed = component.mount(root) as unknown as { editor: Editor | undefined };
     return { component, root, exposed };
@@ -67,35 +83,49 @@ test('the host-only editor preserves saved references without activating default
     await expect(appPage.locator('#native-reference-editor .reference-pill')).toHaveText('Saved memo');
     const result = await mounted.evaluate(({ exposed }) => {
       const editor = exposed.editor!;
-      return { html: editor.getHTML(), document: editor.getJSON(),
-        markdown: (editor.storage as unknown as { markdown: { getMarkdown(): string } }).markdown.getMarkdown() };
+      return {
+        html: editor.getHTML(),
+        document: editor.getJSON(),
+        markdown: (editor.storage as unknown as { markdown: { getMarkdown(): string } }).markdown.getMarkdown(),
+      };
     });
     expect(result.html).toContain('apack-ref://memo/Memo-cold');
     expect(result.markdown).toBe('[Saved memo](apack-ref://memo/Memo-cold)');
     expect(result.document.content?.[0].content?.[0]).toMatchObject({ type: 'reference', attrs: { refType: 'memo', refId: 'Memo-cold' } });
   } finally {
-    await mounted.evaluate(({ component, root }) => { component.unmount(); root.remove(); });
+    await mounted.evaluate(({ component, root }) => {
+      component.unmount();
+      root.remove();
+    });
     await mounted.dispose();
   }
 });
 
 test('an open editor follows installed pack activation without losing its draft', async ({ app, appPage }) => {
-  expect((await app.getContext()).surfaceIds.some(id => id.startsWith('default-setup/'))).toBe(false);
+  expect((await app.getContext()).surfaceIds.some((id) => id.startsWith('default-setup/'))).toBe(false);
   const mounted = await appPage.evaluateHandle(async () => {
     const { createApp } = await import('vue');
     const componentPath = '@apackdev/ui/components/tiptap/TiptapEditor';
     const { default: TiptapEditor }: { default: Component } = await import(componentPath);
-    const root = document.createElement('div'); root.id = 'live-contribution-editor'; document.body.appendChild(root);
+    const root = document.createElement('div');
+    root.id = 'live-contribution-editor';
+    document.body.appendChild(root);
     const updates: string[] = [];
-    const component = createApp(TiptapEditor, { mode: 'editor', modelValue: '/not-a-command [Saved memo](apack-ref://memo/Memo-live)',
-      'onUpdate:modelValue': (value: string) => { updates.push(value); } });
+    const component = createApp(TiptapEditor, {
+      mode: 'editor',
+      modelValue: '/not-a-command [Saved memo](apack-ref://memo/Memo-live)',
+      'onUpdate:modelValue': (value: string) => {
+        updates.push(value);
+      },
+    });
     const exposed = component.mount(root) as unknown as { editor: Editor | undefined };
     return { component, root, exposed, updates };
   });
-  const toggle = () => appPage.evaluate(async () => {
-    const { untypedTell } = await import('@apackdev/sdk/events');
-    untypedTell('host/packs', { type: 'TOGGLE_PACK_ENABLED', packId: 'default-setup' });
-  });
+  const toggle = () =>
+    appPage.evaluate(async () => {
+      const { untypedTell } = await import('@apackdev/sdk/events');
+      untypedTell('host/packs', { type: 'TOGGLE_PACK_ENABLED', packId: 'default-setup' });
+    });
   try {
     await expect(appPage.locator('#live-contribution-editor .reference-pill')).toHaveText('Saved memo');
     const initial = await mounted.evaluate(({ exposed, updates }) => {
@@ -105,22 +135,47 @@ test('an open editor follows installed pack activation without losing its draft'
       return { document: editor.getJSON(), selection: editor.state.selection.toJSON(), count: updates.length };
     });
     await toggle();
-    await expect.poll(() => mounted.evaluate(({ exposed }) => exposed.editor?.extensionManager.extensions
-      .some(extension => extension.name === 'referenceSuggestion') ?? false)).toBe(true);
-    expect(await mounted.evaluate(({ exposed, updates }) => ({ document: exposed.editor!.getJSON(),
-      selection: exposed.editor!.state.selection.toJSON(), count: updates.length }))).toEqual(initial);
+    await expect
+      .poll(() =>
+        mounted.evaluate(
+          ({ exposed }) =>
+            exposed.editor?.extensionManager.extensions.some((extension) => extension.name === 'referenceSuggestion') ?? false,
+        ),
+      )
+      .toBe(true);
+    expect(
+      await mounted.evaluate(({ exposed, updates }) => ({
+        document: exposed.editor!.getJSON(),
+        selection: exposed.editor!.state.selection.toJSON(),
+        count: updates.length,
+      })),
+    ).toEqual(initial);
     await toggle();
-    await expect.poll(() => mounted.evaluate(({ exposed }) => !!exposed.editor && !exposed.editor.extensionManager.extensions
-      .some(extension => extension.name === 'referenceSuggestion'))).toBe(true);
-    expect(await mounted.evaluate(({ exposed, updates }) => ({ document: exposed.editor!.getJSON(),
-      selection: exposed.editor!.state.selection.toJSON(), count: updates.length }))).toEqual(initial);
+    await expect
+      .poll(() =>
+        mounted.evaluate(
+          ({ exposed }) =>
+            !!exposed.editor && !exposed.editor.extensionManager.extensions.some((extension) => extension.name === 'referenceSuggestion'),
+        ),
+      )
+      .toBe(true);
+    expect(
+      await mounted.evaluate(({ exposed, updates }) => ({
+        document: exposed.editor!.getJSON(),
+        selection: exposed.editor!.state.selection.toJSON(),
+        count: updates.length,
+      })),
+    ).toEqual(initial);
     await expect(appPage.locator('#live-contribution-editor .reference-pill')).toHaveText('Saved memo');
   } finally {
-    await mounted.evaluate(({ component, root }) => { component.unmount(); root.remove(); });
+    await mounted.evaluate(({ component, root }) => {
+      component.unmount();
+      root.remove();
+    });
     await mounted.dispose();
-    if ((await app.getContext()).surfaceIds.some(id => id.startsWith('default-setup/'))) {
+    if ((await app.getContext()).surfaceIds.some((id) => id.startsWith('default-setup/'))) {
       await toggle();
-      await expect.poll(async () => (await app.getContext()).surfaceIds.some(id => id.startsWith('default-setup/'))).toBe(false);
+      await expect.poll(async () => (await app.getContext()).surfaceIds.some((id) => id.startsWith('default-setup/'))).toBe(false);
     }
   }
 });
@@ -141,8 +196,10 @@ test('shortcut drafts follow another window and preserve the global flag', async
     });
     await expect(second.locator('.monaco-editor')).toBeVisible();
     await second.evaluate(() => {
-      const model = (window as any).monaco.editor.getEditors().find((editor: any) =>
-        editor.getDomNode()?.getBoundingClientRect().width > 0 && editor.getModel()?.getLanguageId() === 'json').getModel();
+      const model = (window as any).monaco.editor
+        .getEditors()
+        .find((editor: any) => editor.getDomNode()?.getBoundingClientRect().width > 0 && editor.getModel()?.getLanguageId() === 'json')
+        .getModel();
       const values = JSON.parse(model.getValue());
       values.app.hotkeys.switchSurfaceUp = { key: 'F8', modifiers: [], global: true };
       model.setValue(JSON.stringify(values, null, 2));
@@ -155,22 +212,30 @@ test('shortcut drafts follow another window and preserve the global flag', async
     await shortcut.click();
     await appPage.keyboard.press('F7');
     await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
-    await expect.poll(() => second.evaluate(() => {
-      const model = (window as any).monaco.editor.getEditors().find((editor: any) =>
-        editor.getDomNode()?.getBoundingClientRect().width > 0 && editor.getModel()?.getLanguageId() === 'json').getModel();
-      return JSON.parse(model.getValue()).app.hotkeys.switchSurfaceUp;
-    })).toEqual({ key: 'F7', modifiers: [], global: true });
+    await expect
+      .poll(() =>
+        second.evaluate(() => {
+          const model = (window as any).monaco.editor
+            .getEditors()
+            .find((editor: any) => editor.getDomNode()?.getBoundingClientRect().width > 0 && editor.getModel()?.getLanguageId() === 'json')
+            .getModel();
+          return JSON.parse(model.getValue()).app.hotkeys.switchSurfaceUp;
+        }),
+      )
+      .toEqual({ key: 'F7', modifiers: [], global: true });
   } finally {
     await second.close();
   }
 });
 
-
 test('cold Monaco documents follow source-free declarations and share worker libraries', async ({ appPage, hostOnlyData }) => {
   const { packsDir, installedPacksFile } = resolveAppEnvironment({ env: 'test', userDataDir: hostOnlyData });
   const directory = path.join(packsDir, 'cold-editor');
   const activationMarker = path.join(hostOnlyData, 'cold-editor-activated');
-  const manifest: PackManifest = { id: 'cold-editor', name: 'Cold editor', version: '1.0.0',
+  const manifest: PackManifest = {
+    id: 'cold-editor',
+    name: 'Cold editor',
+    version: '1.0.0',
     extensions: { dsl: { cold: { entry: 'src/defs/cold.ts', prefix: 'cold:', targets: ['monaco'], globals: { lateMemo: '_dsl.Item' } } } },
   };
   const publish = (field?: string) => {
@@ -179,82 +244,159 @@ test('cold Monaco documents follow source-free declarations and share worker lib
     if (field) {
       fs.mkdirSync(path.join(directory, 'types'), { recursive: true });
       fs.mkdirSync(path.join(directory, 'runtime'), { recursive: true });
-      fs.writeFileSync(path.join(directory, PACK_LAYOUT.runtimeEntry),
-        `require('node:fs').writeFileSync(${JSON.stringify(activationMarker)}, 'activated'); throw new Error("Disabled DSL discovery activated runtime");`);
-      fs.writeFileSync(path.join(directory, PACK_LAYOUT.snapshot), JSON.stringify({ manifest,
-        declarationRevision: _declarationRevision(manifest), format: PACK_SNAPSHOT_FORMAT,
-        types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, eventContracts: {}, facades: {},
-        dslDefinitions: { cold: `declare module "@app/defs/cold" { export interface Item { ${field} } }` },
-      }));
+      fs.writeFileSync(
+        path.join(directory, PACK_LAYOUT.runtimeEntry),
+        `require('node:fs').writeFileSync(${JSON.stringify(activationMarker)}, 'activated'); throw new Error("Disabled DSL discovery activated runtime");`,
+      );
+      fs.writeFileSync(
+        path.join(directory, PACK_LAYOUT.snapshot),
+        JSON.stringify({
+          manifest,
+          declarationRevision: _declarationRevision(manifest),
+          format: PACK_SNAPSHOT_FORMAT,
+          types: { entities: {}, relKinds: {}, roles: {} },
+          entityDestinations: {},
+          eventContracts: {},
+          facades: {},
+          dslDefinitions: { cold: `declare module "@app/defs/cold" { export interface Item { ${field} } }` },
+        }),
+      );
       sealPackBuild(directory, manifest);
       packs.push({ id: manifest.id, enabled: false });
     }
     fs.writeFileSync(installedPacksFile, JSON.stringify({ packs }));
   };
-  const refresh = () => appPage.evaluate(async () => {
-    const { untypedTell } = await import('@apackdev/sdk/events');
-    untypedTell('host/packs', { type: 'GET_INSTALLED_PACKS' });
-  });
+  const refresh = () =>
+    appPage.evaluate(async () => {
+      const { untypedTell } = await import('@apackdev/sdk/events');
+      untypedTell('host/packs', { type: 'GET_INSTALLED_PACKS' });
+    });
   const mounted = await appPage.evaluateHandle(async () => {
     const { createApp, h, ref } = await import('vue');
     const componentPath = '@apackdev/ui/components/UnifiedMonacoEditor';
     const { default: MonacoEditor }: { default: Component } = await import(componentPath);
-    const editors = [0, 1].map(index => {
-      const root = document.createElement('div'); root.id = `cold-monaco-${index}`;
-      root.style.cssText = 'height: 200px; width: 700px'; document.body.appendChild(root);
-      const view = ref(); const value = ref('lateMemo.before;\nlateMemo.'); const updates: string[] = [];
-      const component = createApp({ render: () => h(MonacoEditor, { ref: view, modelValue: value.value,
-        mode: 'multi-file', filePath: `cold:${index}.ts`, language: 'typescript',
-        'onUpdate:modelValue': (text: string) => { value.value = text; updates.push(text); } }) });
+    const editors = [0, 1].map((index) => {
+      const root = document.createElement('div');
+      root.id = `cold-monaco-${index}`;
+      root.style.cssText = 'height: 200px; width: 700px';
+      document.body.appendChild(root);
+      const view = ref();
+      const value = ref('lateMemo.before;\nlateMemo.');
+      const updates: string[] = [];
+      const component = createApp({
+        render: () =>
+          h(MonacoEditor, {
+            ref: view,
+            modelValue: value.value,
+            mode: 'multi-file',
+            filePath: `cold:${index}.ts`,
+            language: 'typescript',
+            'onUpdate:modelValue': (text: string) => {
+              value.value = text;
+              updates.push(text);
+            },
+          }),
+      });
       component.mount(root);
       return { root, component, view, value, updates, model: undefined as unknown };
     });
-    return { editors,
-      async completions(index = 0) {
-        const model = editors[index].view.value.getEditor().getModel();
-        const monaco = (window as any).monaco;
-        const worker = await (await monaco.typescript.getTypeScriptWorker())(model.uri);
-        return (await worker.getCompletionsAtPosition(model.uri.toString(), model.getValueLength()))?.entries.map((entry: { name: string }) => entry.name) ?? [];
-      },
-      async diagnostics(index = 0) {
-        const model = editors[index].view.value.getEditor().getModel();
-        const worker = await (await (window as any).monaco.typescript.getTypeScriptWorker())(model.uri);
-        return (await worker.getSemanticDiagnostics(model.uri.toString())).map((diagnostic: { code: number }) => diagnostic.code);
-      },
+    /**
+     * Asks the language worker about an editor's document. The options change as a pack's declarations arrive, for which
+     * Monaco stops its worker and starts another. The one it stopped never answers, so the question is put to the next.
+     */
+    const ask = async <Answer>(
+      index: number,
+      question: (worker: Monaco.typescript.TypeScriptWorker, model: Monaco.editor.ITextModel) => Promise<Answer>,
+    ): Promise<Answer> => {
+      const model: Monaco.editor.ITextModel = editors[index].view.value.getEditor().getModel();
+      const { getTypeScriptWorker, typescriptDefaults } = (window as unknown as { monaco: typeof Monaco }).monaco.typescript;
+      const answering = async () => ({ answer: await question(await (await getTypeScriptWorker())(model.uri), model) });
+      while (true) {
+        let listening: Monaco.IDisposable | undefined;
+        const stopped = new Promise<undefined>((resolve) => {
+          listening = typescriptDefaults.onDidChange(() => resolve(undefined));
+        });
+        try {
+          const answered = await Promise.race([answering(), stopped]);
+          if (answered) return answered.answer;
+        } finally {
+          listening?.dispose();
+        }
+      }
+    };
+    return {
+      editors,
+      completions: (index = 0) =>
+        ask(
+          index,
+          async (worker, model): Promise<string[]> =>
+            (await worker.getCompletionsAtPosition(model.uri.toString(), model.getValueLength()))?.entries.map(
+              (entry: { name: string }) => entry.name,
+            ) ?? [],
+        ),
+      diagnostics: (index = 0) =>
+        ask(index, async (worker, model) =>
+          (await worker.getSemanticDiagnostics(model.uri.toString())).map((diagnostic) => diagnostic.code),
+        ),
       state(index = 0) {
-        const entry = editors[index]; const editor = entry.view.value.getEditor();
-        return { value: editor.getValue(), uri: editor.getModel().uri.toString(), selection: editor.getSelection(),
-          updates: entry.updates.length, sameModel: editor.getModel() === entry.model };
+        const entry = editors[index];
+        const editor = entry.view.value.getEditor();
+        return {
+          value: editor.getValue(),
+          uri: editor.getModel().uri.toString(),
+          selection: editor.getSelection(),
+          updates: entry.updates.length,
+          sameModel: editor.getModel() === entry.model,
+        };
       },
     };
   });
   try {
-    await expect.poll(() => mounted.evaluate(({ editors }) => editors.every(entry => !!entry.view.value?.getEditor()))).toBe(true);
-    await mounted.evaluate(({ editors }) => { for (const entry of editors) entry.model = entry.view.value.getEditor().getModel(); });
-    expect(await mounted.evaluate(value => value.completions())).not.toContain('before');
-    await expect.poll(() => mounted.evaluate(value => value.diagnostics())).toContain(2304);
-    publish('before: string'); await refresh();
-    await expect.poll(() => mounted.evaluate(value => value.completions())).toContain('before');
+    await expect.poll(() => mounted.evaluate(({ editors }) => editors.every((entry) => !!entry.view.value?.getEditor()))).toBe(true);
+    await mounted.evaluate(({ editors }) => {
+      for (const entry of editors) entry.model = entry.view.value.getEditor().getModel();
+    });
+    expect(await mounted.evaluate((value) => value.completions())).not.toContain('before');
+    await expect.poll(() => mounted.evaluate((value) => value.diagnostics())).toContain(2304);
+    publish('before: string');
+    await refresh();
+    await expect.poll(() => mounted.evaluate((value) => value.completions())).toContain('before');
     expect(fs.existsSync(path.join(directory, 'src'))).toBe(false);
     await mounted.evaluate(({ editors }) => {
-      const editor = editors[0].view.value.getEditor(); editor.setPosition({ lineNumber: 1, column: 1 }); editor.focus();
+      const editor = editors[0].view.value.getEditor();
+      editor.setPosition({ lineNumber: 1, column: 1 });
+      editor.focus();
     });
     await appPage.keyboard.type('// draft\n');
-    const draft = await mounted.evaluate(value => value.state());
-    expect(draft.value).toContain('// draft'); expect(draft.updates).toBeGreaterThan(0); expect(draft.sameModel).toBe(true);
-    publish('after: number'); await refresh();
-    await expect.poll(() => mounted.evaluate(value => value.completions())).toContain('after');
-    expect(await mounted.evaluate(value => value.completions())).not.toContain('before');
-    await expect.poll(() => mounted.evaluate(value => value.diagnostics())).toContain(2339);
-    expect(await mounted.evaluate(value => value.state())).toEqual(draft);
-    await mounted.evaluate(({ editors }) => { editors[0].component.unmount(); editors[0].root.remove(); });
-    await expect.poll(() => mounted.evaluate(value => value.completions(1))).toContain('after');
-    publish(); await refresh();
-    await expect.poll(() => mounted.evaluate(value => value.diagnostics(1))).toContain(2304);
-    expect(await mounted.evaluate(value => value.completions(1))).not.toContain('after');
+    const draft = await mounted.evaluate((value) => value.state());
+    expect(draft.value).toContain('// draft');
+    expect(draft.updates).toBeGreaterThan(0);
+    expect(draft.sameModel).toBe(true);
+    publish('after: number');
+    await refresh();
+    await expect.poll(() => mounted.evaluate((value) => value.completions())).toContain('after');
+    expect(await mounted.evaluate((value) => value.completions())).not.toContain('before');
+    await expect.poll(() => mounted.evaluate((value) => value.diagnostics())).toContain(2339);
+    expect(await mounted.evaluate((value) => value.state())).toEqual(draft);
+    await mounted.evaluate(({ editors }) => {
+      editors[0].component.unmount();
+      editors[0].root.remove();
+    });
+    await expect.poll(() => mounted.evaluate((value) => value.completions(1))).toContain('after');
+    publish();
+    await refresh();
+    await expect.poll(() => mounted.evaluate((value) => value.diagnostics(1))).toContain(2304);
+    expect(await mounted.evaluate((value) => value.completions(1))).not.toContain('after');
     expect(fs.existsSync(activationMarker)).toBe(false);
   } finally {
-    await mounted.evaluate(({ editors }) => { for (const entry of editors) { if (entry.root.isConnected) entry.component.unmount(); entry.root.remove(); } });
-    await mounted.dispose(); publish(); await refresh();
+    await mounted.evaluate(({ editors }) => {
+      for (const entry of editors) {
+        if (entry.root.isConnected) entry.component.unmount();
+        entry.root.remove();
+      }
+    });
+    await mounted.dispose();
+    publish();
+    await refresh();
   }
 });

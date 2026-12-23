@@ -9,9 +9,7 @@ const API_SERVICE_NAME = 'apack API Server';
 
 async function apiPid(electronApp: ElectronApplication): Promise<number> {
   const pid = await electronApp.evaluate(({ app }, serviceName) => {
-    const metric = app.getAppMetrics().find(
-      (m) => m.type === 'Utility' && (m.name === serviceName || m.serviceName === serviceName),
-    );
+    const metric = app.getAppMetrics().find((m) => m.type === 'Utility' && (m.name === serviceName || m.serviceName === serviceName));
     return metric?.pid;
   }, API_SERVICE_NAME);
   if (pid === undefined) {
@@ -26,11 +24,13 @@ interface ShellProbeState {
 
 async function attachShellProbe(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const appState = (window as unknown as {
-      applicationState: {
-        onEvent(listener: (record: { to: string; event: { type?: string } }) => void): { unsubscribe(): void };
-      };
-    }).applicationState;
+    const appState = (
+      window as unknown as {
+        applicationState: {
+          onEvent(listener: (record: { to: string; event: { type?: string } }) => void): { unsubscribe(): void };
+        };
+      }
+    ).applicationState;
     const state: ShellProbeState = { events: [] };
     appState.onEvent(({ event }) => {
       if (event.type === 'BUS_CONNECTION_LOST' || event.type === 'BUS_SUBSCRIBED') {
@@ -47,12 +47,18 @@ async function readShellProbe(page: Page): Promise<string[]> {
   ]);
 }
 
-test('brokers a direct MessagePort that closes on API crash, re-delivers on restart, and survives reload', async ({ app, appPage, electronApp }) => {
+test('brokers a direct MessagePort that closes on API crash, re-delivers on restart, and survives reload', async ({
+  app,
+  appPage,
+  electronApp,
+}) => {
   // The renderer transport owns the window's single backendPort subscriber
   const duplicateError = await appPage.evaluate(() => {
-    const bridge = (window as unknown as {
-      electronAPI: { backendPort: { connect(onPort: () => void): () => void } };
-    }).electronAPI;
+    const bridge = (
+      window as unknown as {
+        electronAPI: { backendPort: { connect(onPort: () => void): () => void } };
+      }
+    ).electronAPI;
     try {
       bridge.backendPort.connect(() => {});
       return null;
@@ -72,17 +78,23 @@ test('brokers a direct MessagePort that closes on API crash, re-delivers on rest
 
   await expect.poll(() => readShellProbe(appPage)).toEqual(['BUS_CONNECTION_LOST', 'BUS_SUBSCRIBED']);
   await expect.poll(() => apiPid(electronApp)).not.toBe(firstPid);
-  await expect.poll(async () => (await app.getState())).toBe('running.connected');
+  await expect.poll(async () => await app.getState()).toBe('running.connected');
   expect((await app.ask('host/settings', { type: 'GET_SETTINGS' })).type).toBe('ASK_ANSWERED');
 
   // Soft-reloading the document triggers pagehide cleanup and lets the new document acquire a fresh port
   await appPage.reload({ waitUntil: 'domcontentloaded' });
-  await expect.poll(async () => appPage.evaluate(() => {
-    const snap = (window as unknown as {
-      applicationState?: { read(): { at: string; data: { busSubscribed?: boolean } } | undefined };
-    }).applicationState?.read();
-    const state = String(snap?.at ?? '');
-    return (state === 'running.connected' || state.startsWith('onboarding')) && snap?.data?.busSubscribed === true;
-  })).toBe(true);
+  await expect
+    .poll(async () =>
+      appPage.evaluate(() => {
+        const snap = (
+          window as unknown as {
+            applicationState?: { read(): { at: string; data: { busSubscribed?: boolean } } | undefined };
+          }
+        ).applicationState?.read();
+        const state = String(snap?.at ?? '');
+        return (state === 'running.connected' || state.startsWith('onboarding')) && snap?.data?.busSubscribed === true;
+      }),
+    )
+    .toBe(true);
   expect((await app.ask('host/settings', { type: 'GET_SETTINGS' })).type).toBe('ASK_ANSWERED');
 });

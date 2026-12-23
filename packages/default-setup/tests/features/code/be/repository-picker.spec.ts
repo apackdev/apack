@@ -18,7 +18,8 @@ afterEach(async () => {
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 const asWindow = { client: 'c-main' };
-const git = (cwd: string, ...args: string[]) => execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd });
+const git = (cwd: string, ...args: string[]) =>
+  execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd });
 
 it('lists the repositories under the opened folder, and choosing one moves the panels there', async () => {
   const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-picker-')));
@@ -35,7 +36,12 @@ it('lists the repositories under the opened folder, and choosing one moves the p
 
   const listed = app.ask('code', { type: 'commit.LIST_REPOSITORIES' }, asWindow);
   const data = await answered(listed);
-  expect((data as { repositories: { relative: string; kind: string }[] }).repositories.map(({ relative, kind }) => [relative, kind])).toEqual([['', 'top'], ['tools/nested', 'nested']]);
+  expect(
+    (data as { repositories: { relative: string; kind: string }[] }).repositories.map(({ relative, kind }) => [relative, kind]),
+  ).toEqual([
+    ['', 'top'],
+    ['tools/nested', 'nested'],
+  ]);
 
   await app.send('code', { type: 'SELECT_REPOSITORY', path: nested }, asWindow);
   await app.settle();

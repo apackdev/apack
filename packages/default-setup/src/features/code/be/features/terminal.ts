@@ -34,13 +34,7 @@ import {
 import { submitFor } from '../services/known-shells.ts';
 import { cwdAsReported } from '../utils/osc-cwd.ts';
 import { statusMoves } from '../utils/terminal-status.ts';
-import type {
-  TerminalCellSize,
-  TerminalEvent,
-  TerminalRewind,
-  TerminalSession,
-  TerminalSessionSummary,
-} from '@apackdev/sdk/services';
+import type { TerminalCellSize, TerminalEvent, TerminalRewind, TerminalSession, TerminalSessionSummary } from '@apackdev/sdk/services';
 import { createLogger, reportError } from '@apackdev/sdk/logger';
 import { currentClient, onConnectionEnded, type NormalizeAsks } from '@apackdev/sdk/events';
 
@@ -84,10 +78,7 @@ export function terminalSessionOf(runtimeId: string, sessionId: string | undefin
  * step transaction (whether the caller is inside the sync prologue of an ask/call or after an `await`).
  * Resolves with `undefined` if the runtime stops before the step runs.
  */
-function dispatchStep<T>(
-  runtime: TerminalRuntime,
-  makeEvent: (done: (value: T) => void) => TerminalInternalEvent,
-): Promise<T | undefined> {
+function dispatchStep<T>(runtime: TerminalRuntime, makeEvent: (done: (value: T) => void) => TerminalInternalEvent): Promise<T | undefined> {
   if (!runtime.isActive()) return Promise.resolve(undefined);
   return new Promise<T | undefined>((resolve) => {
     let settled = false;
@@ -185,9 +176,7 @@ type BeginRestartResult =
       readonly status?: TerminalRecord['status'];
     };
 
-type AttachRestartedResult =
-  | { readonly removed: true }
-  | { readonly removed?: false; readonly shouldKeep: boolean };
+type AttachRestartedResult = { readonly removed: true } | { readonly removed?: false; readonly shouldKeep: boolean };
 
 type CommitRestartedResult =
   | { readonly ok: true; readonly published: TerminalInfo | null }
@@ -429,9 +418,7 @@ async function adoptPersistedTerminal(
     };
     runtime.sessions.set(taken.id, taken);
     runtime.dispatch({ type: 'COMMIT_RESTORED_TERMINAL', record });
-    logger.info(
-      `Took up session ${session} again for terminal ${row.title} (${row.id}); its shell and its output survived`,
-    );
+    logger.info(`Took up session ${session} again for terminal ${row.title} (${row.id}); its shell and its output survived`);
     return true;
   } catch (error) {
     logger.info(`Session ${session} for terminal ${row.id} is gone; starting a shell instead`, { error });
@@ -440,10 +427,7 @@ async function adoptPersistedTerminal(
 }
 
 /** Restores all persisted terminal rows into this `terminalSystem` instance. */
-async function restoreAllTerminals(
-  runtime: TerminalRuntime,
-  readTerminals: () => Read<Record<string, TerminalRecord>>,
-): Promise<void> {
+async function restoreAllTerminals(runtime: TerminalRuntime, readTerminals: () => Read<Record<string, TerminalRecord>>): Promise<void> {
   const persisted = repository.terminalQueries.all();
   const codeSettings = featureSettings.forFeature('code').get();
   let running: Promise<Map<string, TerminalSessionSummary>> | undefined;
@@ -478,10 +462,7 @@ async function restoreAllTerminals(
         runtime.dispatch({ type: 'COMMIT_RESTORED_TERMINAL', record });
         continue;
       }
-      if (
-        row.session !== undefined &&
-        (await adoptPersistedTerminal(runtime, row, row.session, (await listed()).get(row.session)))
-      ) {
+      if (row.session !== undefined && (await adoptPersistedTerminal(runtime, row, row.session, (await listed()).get(row.session)))) {
         continue;
       }
       if (!runtime.isActive()) return;
@@ -526,9 +507,7 @@ async function restoreAllTerminals(
         record,
         write: { kind: 'recordSession', id: row.id, session: session.id },
       });
-      logger.info(
-        `Restored terminal ${row.title} (${row.id}) as a new shell (pid ${session.pid}); the previous process is gone`,
-      );
+      logger.info(`Restored terminal ${row.title} (${row.id}) as a new shell (pid ${session.pid}); the previous process is gone`);
     } catch (error) {
       logger.error(`Failed to restore terminal ${row.id}`, { error });
       if (!runtime.isActive()) return;
@@ -605,9 +584,7 @@ async function restartTerminalOnce(runtime: TerminalRuntime, terminalId: string)
     const prev = runtime.sessions.get(begin.previousSessionId);
     runtime.sessions.delete(begin.previousSessionId);
     if (prev) {
-      await prev.terminate().catch((error: unknown) =>
-        logger.warn(`Could not end ${terminalId} before restarting it`, { error }),
-      );
+      await prev.terminate().catch((error: unknown) => logger.warn(`Could not end ${terminalId} before restarting it`, { error }));
     }
   }
 
@@ -626,11 +603,13 @@ async function restartTerminalOnce(runtime: TerminalRuntime, terminalId: string)
         : undefined;
     const resumed =
       target && there
-        ? await services.terminal.at({ command: target.command }).adopt(there.id, listeners).catch(() => undefined)
+        ? await services.terminal
+            .at({ command: target.command })
+            .adopt(there.id, listeners)
+            .catch(() => undefined)
         : undefined;
     if (resumed) await arrangeCursor(resumed, settings);
-    const session =
-      resumed ?? (await openTerminalSession(terminalId, { shell, cwd, cols, rows, target }, true, settings, listeners));
+    const session = resumed ?? (await openTerminalSession(terminalId, { shell, cwd, cols, rows, target }, true, settings, listeners));
     openedSession = session;
     attachedWasResumed = resumed !== undefined;
 
@@ -655,9 +634,7 @@ async function restartTerminalOnce(runtime: TerminalRuntime, terminalId: string)
     attachedSessionId = session.id;
 
     if (!resumed && attached.shouldKeep) {
-      await session.keep(true).catch((error: unknown) =>
-        logger.warn(`Could not keep ${terminalId}'s new shell running`, { error }),
-      );
+      await session.keep(true).catch((error: unknown) => logger.warn(`Could not keep ${terminalId}'s new shell running`, { error }));
     }
     if (!runtime.isActive()) {
       runtime.sessions.delete(session.id);
@@ -825,8 +802,7 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
       work: async ({ terminalId, data, terminalName, runtimeId, state: shellState }) => {
         const runtime = terminalRuntimes.get(runtimeId);
         if (!runtime?.isActive()) return { found: true, terminalName };
-        const session =
-          shellState && shellState.kind !== 'exited' ? runtime.sessions.get(shellState.sessionId) : undefined;
+        const session = shellState && shellState.kind !== 'exited' ? runtime.sessions.get(shellState.sessionId) : undefined;
         if (!session) return { found: false, terminalName };
         await session.write(data);
         return { found: true, terminalName, terminalId };
@@ -958,10 +934,7 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
         },
       };
     },
-    COMMIT_RESTARTED: (
-      { terminalId, sessionId, pid, target, recorded, resumedKept, resumes, status, done },
-      { data, broadcast },
-    ) => {
+    COMMIT_RESTARTED: ({ terminalId, sessionId, pid, target, recorded, resumedKept, resumes, status, done }, { data, broadcast }) => {
       const terminal = data.terminals[terminalId];
       if (!terminal || terminal.state.kind !== 'live' || terminal.state.sessionId !== sessionId) {
         done({ ok: true, published: null });
@@ -1467,9 +1440,7 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
         const { id: targetId, label, session } = begin.unreachedTarget;
         try {
           const target = targetNamed(targetId);
-          const there = await services.terminal
-            .at({ command: target!.command })
-            .adopt(session, { onEvent() {}, onExit() {} });
+          const there = await services.terminal.at({ command: target!.command }).adopt(session, { onEvent() {}, onExit() {} });
           await there.terminate();
         } catch (error) {
           logger.warn(`Could not end session ${session} on ${label}; it may still be running there`, { error });

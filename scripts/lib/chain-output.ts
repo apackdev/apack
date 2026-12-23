@@ -116,9 +116,7 @@ export function declaredAt(source: string, name: string): number | undefined {
  * comment above the step, which is the only copy of it.
  */
 export const briefly = (reason: string, where?: string): string =>
-  (reason.startsWith('never cached:')
-    ? `never cached${where === undefined ? '' : ` — ${where}`}`
-    : reason);
+  reason.startsWith('never cached:') ? `never cached${where === undefined ? '' : ` — ${where}`}` : reason;
 
 /**
  * `text` cut to the room left on its line, with an ellipsis where it was cut.
@@ -160,8 +158,7 @@ export const dim = (text: string): string => (process.stdout.isTTY ? `\u001B[2m$
 export const writerOf = (
   file: string,
   steps: readonly { readonly name: string; readonly outputs?: readonly string[] }[],
-): string | undefined =>
-  steps.find((step) => (step.outputs ?? []).some((out) => covers(out, file)))?.name;
+): string | undefined => steps.find((step) => (step.outputs ?? []).some((out) => covers(out, file)))?.name;
 
 /**
  * Where a change sits relative to the run that stamped the inputs — inside it, or after it finished.
@@ -202,8 +199,10 @@ export function voidedLine(voided: readonly string[], strict: boolean): string {
   const one = voided.length === 1;
   const subject = one ? `${voided[0]}'s result does not` : `${voided.length} steps' results do not`;
   const they = one ? 'it' : 'they';
-  return `  ${subject} describe this tree: ${they} read files that changed while ${they} ran.`
-    + `${strict ? '' : ' --strict fails the run on this.'}`;
+  return (
+    `  ${subject} describe this tree: ${they} read files that changed while ${they} ran.`
+    + `${strict ? '' : ' --strict fails the run on this.'}`
+  );
 }
 
 export const whenChanged = (
@@ -211,9 +210,13 @@ export const whenChanged = (
   ranFrom: number | undefined,
   ranUntil: number | undefined,
 ): '' | 'while it ran' | 'since it ran' | 'though its mtime predates the run' =>
-  (mtimeMs === undefined || ranFrom === undefined || ranUntil === undefined ? ''
-    : mtimeMs < ranFrom ? 'though its mtime predates the run'
-      : mtimeMs <= ranUntil ? 'while it ran' : 'since it ran');
+  mtimeMs === undefined || ranFrom === undefined || ranUntil === undefined
+    ? ''
+    : mtimeMs < ranFrom
+      ? 'though its mtime predates the run'
+      : mtimeMs <= ranUntil
+        ? 'while it ran'
+        : 'since it ran';
 
 /**
  * The recorded inputs whose bytes did not change and which were written inside the run's own window.
@@ -236,7 +239,8 @@ export function identicalRewrites(found: {
 }): string[] {
   const { recorded, differing, mtimeOf, from, until } = found;
   if (from === undefined || until === undefined) return [];
-  return recorded.filter((file) => !differing.has(file))
+  return recorded
+    .filter((file) => !differing.has(file))
     .filter((file) => {
       const mtime = mtimeOf(file);
       return mtime !== undefined && mtime >= from && mtime <= until;
@@ -253,7 +257,6 @@ export interface ChangedInput {
   /** The step whose declared `outputs` hold it, from `writerOf` */
   readonly writer?: string;
 }
-
 
 /** How many files a report names before it counts the rest */
 export const CHANGED_CAP = 5;
@@ -305,15 +308,20 @@ export function staleLines(found: {
   const column = Math.max(0, ...shown.map(({ file }) => file.length));
   const declared = [...gained.map((one) => `+${one}`), ...lost.map((one) => `-${one}`)];
 
-  const rows = reason !== undefined ? [reason]
-    : declared.length > 0
-      ? [`its declared inputs moved: ${declared.slice(0, cap).join(', ')}`, ...more(declared.length)]
-      : [
-        // The path is undimmed because it is the thing to act on; when and whose it is are the qualifiers
-        ...shown.map(({ file, how, when, writer }) =>
-          file.padEnd(column) + dim(`  ${how}${when === '' ? '' : ` ${when}`}${writer === undefined ? '' : `, ${writer}'s declared output`}`)),
-        ...more(files.length),
-      ];
+  const rows =
+    reason !== undefined
+      ? [reason]
+      : declared.length > 0
+        ? [`its declared inputs moved: ${declared.slice(0, cap).join(', ')}`, ...more(declared.length)]
+        : [
+            // The path is undimmed because it is the thing to act on; when and whose it is are the qualifiers
+            ...shown.map(
+              ({ file, how, when, writer }) =>
+                file.padEnd(column)
+                + dim(`  ${how}${when === '' ? '' : ` ${when}`}${writer === undefined ? '' : `, ${writer}'s declared output`}`),
+            ),
+            ...more(files.length),
+          ];
   // One guard over two states neither of which the chain can produce, kept because the alternative is worse
   // than either: with no rows the step's own name never prints, and it vanishes from a report about it. A
   // stamp that cannot be diffed cannot explain itself, and a stale verdict from a sweep cannot disagree with
@@ -352,16 +360,10 @@ export const cores = (budget: number): string => (budget === 1 ? '1 core' : `a $
  * Past double its usual cost it names the run that tells contention from a defect, because sharing the
  * machine has been measured to change what a suite reports.
  */
-export function howLong(
-  usually: number | undefined,
-  ms: number,
-  budget: number,
-): string {
+export function howLong(usually: number | undefined, ms: number, budget: number): string {
   if (usually === undefined) return '';
   const where = ` after ${(ms / 1000).toFixed(1)}s, against ${usually}s usually on ${cores(budget)}`;
-  return ms / 1000 > usually * 2
-    ? `${where}\n  — over twice its usual cost; try \`npm run chain -- --cores 1\``
-    : where;
+  return ms / 1000 > usually * 2 ? `${where}\n  — over twice its usual cost; try \`npm run chain -- --cores 1\`` : where;
 }
 
 /**
@@ -384,8 +386,7 @@ export function howLong(
 export function pathSavingsLine(steps: readonly SchedulableStep[]): string {
   const base = criticalPath(steps);
   if (base.names.length < 2) return '';
-  const freed = (name: string): number =>
-    criticalPath(steps.map((step) => (step.name === name ? { ...step, seconds: 0 } : step))).seconds;
+  const freed = (name: string): number => criticalPath(steps.map((step) => (step.name === name ? { ...step, seconds: 0 } : step))).seconds;
   const buys = base.names
     .map((name) => ({ name, saving: base.seconds - freed(name) }))
     .filter(({ saving }) => saving > 0)

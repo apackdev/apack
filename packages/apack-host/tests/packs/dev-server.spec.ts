@@ -8,12 +8,7 @@ import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { verifyPack } from '../../src/packs/layout.ts';
 import { installPackFromLocal } from '../../src/packs/installer.ts';
-import {
-  devServerMarkerPath,
-  devServerUrl,
-  removeDevServerMarker,
-  writeDevServerMarker,
-} from '../../src/packs/dev-server.ts';
+import { devServerMarkerPath, devServerUrl, removeDevServerMarker, writeDevServerMarker } from '../../src/packs/dev-server.ts';
 import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 
 let tmp: string;
@@ -40,7 +35,17 @@ function builtPack(): string {
   write('dist/runtime/index.cjs', 'module.exports = { registration: { id: "demo-pack" } };');
   write('dist/runtime/fe.js', 'export default {};');
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf8'));
-  write('dist/types/snapshot.json', JSON.stringify({ format: PACK_SNAPSHOT_FORMAT, manifest, declarationRevision: _declarationRevision(manifest), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
+  write(
+    'dist/types/snapshot.json',
+    JSON.stringify({
+      format: PACK_SNAPSHOT_FORMAT,
+      manifest,
+      declarationRevision: _declarationRevision(manifest),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
   sealBuild(root);
   return root;
 }
@@ -53,7 +58,7 @@ describe('dev server marker', () => {
     expect(JSON.parse(fs.readFileSync(file, 'utf-8'))).toEqual({ port: 5199, pid: 42 });
   });
 
-  it("gives the pack:// handler the dev server URL while the marker exists", () => {
+  it('gives the pack:// handler the dev server URL while the marker exists', () => {
     expect(devServerUrl(userDataDir, 'demo-pack', '/runtime/fe.js')).toBeNull();
     writeDevServerMarker(userDataDir, 'demo-pack', { port: 5200, pid: process.pid });
     expect(devServerUrl(userDataDir, 'demo-pack', '/runtime/fe.js')).toBe('http://127.0.0.1:5200/runtime/fe.js');

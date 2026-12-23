@@ -7,10 +7,24 @@ import { mount, unmountAll } from '../../../../_support/page.ts';
 
 beforeEach(() => {
   startFeTestRuntime({
-    catalog: { status: () => 'ready', problem: () => undefined, steps: () => [], references: () => [], frontend: () => [], artifacts: () => [], blocks: () => [], events: () => [], dsl: () => [], subscribe: () => () => {} },
+    catalog: {
+      status: () => 'ready',
+      problem: () => undefined,
+      steps: () => [],
+      references: () => [],
+      frontend: () => [],
+      artifacts: () => [],
+      blocks: () => [],
+      events: () => [],
+      dsl: () => [],
+      subscribe: () => () => {},
+    },
   });
 });
-afterEach(() => { unmountAll(); stopFeTestRuntime(); });
+afterEach(() => {
+  unmountAll();
+  stopFeTestRuntime();
+});
 
 /** The node the panel is opened from, as the canvas draws one, and somewhere else the user may be typing */
 function page() {
@@ -29,7 +43,9 @@ async function opened() {
   await mount(NodeForm, props);
   const { node, elsewhere } = page();
   props.selectedNode = { id: 'Node-1', nodeType: 'keep_alive', label: 'Wait' };
-  await vi.waitFor(() => expect(document.querySelector('[data-onboarding-id="flow-node-form"]')?.contains(document.activeElement)).toBe(true));
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-onboarding-id="flow-node-form"]')?.contains(document.activeElement)).toBe(true),
+  );
   return { props, node, elsewhere };
 }
 

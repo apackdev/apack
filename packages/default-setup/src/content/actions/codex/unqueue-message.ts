@@ -1,7 +1,7 @@
 /** CDX: Unqueue Message — removes a queued message without killing the running turn. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { Services, EntityId } from '#generated/services.ts';
 import { dequeueMessage, getCodexState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
@@ -14,7 +14,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(params: Record<string, any>, services: Services) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId, messageId } = params as { threadId: string; messageId: string };
   if (!threadId) return { success: false, reason: 'missing threadId' };
 
@@ -24,8 +24,11 @@ export async function action(params: Record<string, any>, services: Services) {
 
   const queued = dequeueMessage(services, threadId);
   if (queued?.messageId) {
-    try { services.chat.updateMessageState(queued.messageId as any, { status: 'cancelled' } as any); }
-    catch { /* entity already deleted */ }
+    try {
+      services.chat.updateMessageState(queued.messageId as EntityId, { status: 'cancelled' });
+    } catch {
+      /* entity already deleted */
+    }
   }
   return { success: true };
 }

@@ -23,14 +23,19 @@ export const applicationAsks = {
 
 export const APPLICATION_SYSTEM_EVENTS = [
   ...eventTypes<ApplicationClientEvent>()('SET_SURFACE_VISIBILITY', 'SET_LAST_ACTIVE_SURFACE', 'COMMANDS_CHANGED'),
-  ...Object.keys(applicationAsks) as (keyof typeof applicationAsks)[],
+  ...(Object.keys(applicationAsks) as (keyof typeof applicationAsks)[]),
 ];
 export type HelpOutgoing = { type: 'HELP_CATALOG'; catalog: HelpCatalog };
 export const helpEvents = ['GET_HELP', 'CLIENT_CONNECTED'] as const;
 
 /** What the host `packs` system broadcasts to every window's Packs surface */
 export type OutgoingPacksEvents =
-  | { type: 'PACKS_LIST'; packs: InstalledPackSummary[]; appPackSources: AppPackSourceSummary[]; appPackSourceProblems: { id: string; message: string }[] }
+  | {
+      type: 'PACKS_LIST';
+      packs: InstalledPackSummary[];
+      appPackSources: AppPackSourceSummary[];
+      appPackSourceProblems: { id: string; message: string }[];
+    }
   | { type: 'PACK_ENABLED_CHANGED'; packId: string; enabled: boolean }
   | { type: 'PACK_ACTIVATED'; packId: string }
   | { type: 'PACK_DEACTIVATED'; packId: string };
@@ -71,9 +76,8 @@ export const packsEvents = [
     'DISMISS_CONTENT_OFFER',
     'DELETE_CONTENT_ITEM',
   ),
-  ...Object.keys(packsAsks) as (keyof typeof packsAsks)[],
+  ...(Object.keys(packsAsks) as (keyof typeof packsAsks)[]),
 ];
-
 
 /** The settings system's asks, each with the kinds it declares it may fail as */
 export const settingsAsks = {
@@ -88,7 +92,7 @@ export const settingsAsks = {
 /** Everything the settings system receives: its events, and its asks */
 export const settingsEvents = [
   ...eventTypes<IncomingSettingsEvents | IncomingSecretsEvents>()('RESET_APP', 'SECRETS_CHANGED'),
-  ...Object.keys(settingsAsks) as (keyof typeof settingsAsks)[],
+  ...(Object.keys(settingsAsks) as (keyof typeof settingsAsks)[]),
 ];
 
 /** What the settings system sends its own surface: everything outgoing but the shell's hotkeys */

@@ -1,5 +1,6 @@
 import type { EventEmitter } from 'node:events';
 import { BrowserWindow, app, type MessagePortMain } from 'electron';
+import type { _ApiStatusEvent } from '@apackdev/sdk/fe';
 import { API_EVENTS } from './config.ts';
 import { logInfo, logError, logWarn } from './logger.ts';
 
@@ -53,7 +54,9 @@ export class ProcessManager {
     if (this.powerState === 'suspended') {
       try {
         process.postMessage({ type: 'power', state: 'suspended' });
-      } catch { /* child exited before taking the message */ }
+      } catch {
+        /* child exited before taking the message */
+      }
     }
   }
 
@@ -64,7 +67,9 @@ export class ProcessManager {
     if (!this.process || !this.isRunning()) return;
     try {
       this.process.postMessage({ type: 'power', state });
-    } catch { /* child exited before taking the message */ }
+    } catch {
+      /* child exited before taking the message */
+    }
   }
 
   private markReady(socket?: string): void {
@@ -82,9 +87,11 @@ export class ProcessManager {
       if (parsed.__fatal) {
         const entry = { message: parsed.message, stack: parsed.stack, source: parsed.source };
         this.fatalErrors.push(entry);
-        broadcastEvent('api:fatal', entry);
+        broadcastEvent({ type: API_EVENTS.FATAL, ...entry });
       }
-    } catch { /* not valid JSON, ignore */ }
+    } catch {
+      /* not valid JSON, ignore */
+    }
   }
 
   private flushStderrBuffer(): void {
@@ -112,7 +119,7 @@ export class ProcessManager {
       this.process.stdout.on('data', (data) => {
         const message = data.toString();
         const isDev = !app.isPackaged;
-        
+
         // Log all API stdout in production so backend lifecycle context is not lost.
         if (app.isPackaged && message.trim()) {
           logInfo(`[API Server stdout]: ${message.trim()}`);
@@ -123,13 +130,14 @@ export class ProcessManager {
           logInfo(`[API Server]: ${message.trim()}`);
 
           // Broadcast stdout to renderer in dev mode
-          broadcastEvent(API_EVENTS.LOG, {
-            type: 'stdout',
+          broadcastEvent({
+            type: API_EVENTS.LOG,
+            stream: 'stdout',
             message,
-            timestamp: new Date().toISOString()
+            timestamp: new Date().toISOString(),
           });
         }
-        
+
         this.handlers.onStdout?.(message);
       });
 
@@ -158,13 +166,14 @@ export class ProcessManager {
 
         // Broadcast stderr to renderer in dev mode
         if (isDev) {
-          broadcastEvent(API_EVENTS.LOG, { 
-            type: 'stderr', 
+          broadcastEvent({
+            type: API_EVENTS.LOG,
+            stream: 'stderr',
             message,
-            timestamp: new Date().toISOString()
+            timestamp: new Date().toISOString(),
           });
         }
-        
+
         this.handlers.onStderr?.(message);
       });
 
@@ -187,9 +196,8 @@ export class ProcessManager {
 
     // Process error handling (`UtilityProcess` emits `(type, location, report)` on non-continuable V8 fatal errors)
     this.process.on('error', (typeOrError: unknown, location?: string, report?: string) => {
-      const error = typeOrError instanceof Error
-        ? typeOrError
-        : new Error([String(typeOrError), location, report].filter(Boolean).join(': '));
+      const error =
+        typeOrError instanceof Error ? typeOrError : new Error([String(typeOrError), location, report].filter(Boolean).join(': '));
       console.error('Process error:', error);
       this.handlers.onError?.(error);
     });
@@ -258,7 +266,9 @@ export class ProcessManager {
       });
       this.requestShutdown(child);
     });
-    this.stopping = signalling.finally(() => { this.stopping = undefined; });
+    this.stopping = signalling.finally(() => {
+      this.stopping = undefined;
+    });
     return this.stopping;
   }
 
@@ -314,9 +324,15 @@ export class ProcessManager {
   }
 }
 
-// Event broadcaster utility
-export function broadcastEvent(event: string, data?: any): void {
-  BrowserWindow.getAllWindows().forEach(window => {
-    window.webContents.send(event, data);
+/** What main tells every window about the API: what preload hands on, and two events it does not */
+export type ApiBroadcast =
+  | _ApiStatusEvent
+  | { type: 'api:starting' }
+  | { type: 'api:log'; stream: 'stdout' | 'stderr'; message: string; timestamp: string };
+
+/** Sends an event to every window, on the channel its `type` names */
+export function broadcastEvent(event: ApiBroadcast): void {
+  BrowserWindow.getAllWindows().forEach((window) => {
+    window.webContents.send(event.type, event);
   });
 }

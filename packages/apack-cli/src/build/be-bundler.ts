@@ -57,19 +57,34 @@ async function bundlePackSource<T extends EsbuildOptions>(
   if (stdin && tree && compilation) {
     const resolveDir = stdin.resolveDir ?? packDir;
     const contents = typeof stdin.contents === 'string' ? stdin.contents : Buffer.from(stdin.contents ?? []).toString('utf8');
-    stdin = { ...stdin, contents: compilerModuleReferences(
-      tree.path(path.resolve(resolveDir, stdin.sourcefile ?? 'stdin.ts')), contents, tree.path,
-      specifier => compilation.prepareNative(specifier, resolveDir)) };
+    stdin = {
+      ...stdin,
+      contents: compilerModuleReferences(
+        tree.path(path.resolve(resolveDir, stdin.sourcefile ?? 'stdin.ts')),
+        contents,
+        tree.path,
+        (specifier) => compilation.prepareNative(specifier, resolveDir),
+      ),
+    };
   }
   if (options.compilation) {
     const entries = overrides.entryPoints;
-    const files = Array.isArray(entries) ? entries.map(entry => typeof entry === 'string' ? entry : entry.in) : Object.values(entries ?? {});
+    const files = Array.isArray(entries)
+      ? entries.map((entry) => (typeof entry === 'string' ? entry : entry.in))
+      : Object.values(entries ?? {});
     for (const file of files) options.compilation.prepareNative(file, packDir);
-    if (stdin) options.compilation.prepareNativeSource(
-      path.resolve(stdin.resolveDir ?? packDir, stdin.sourcefile ?? 'stdin.ts'),
-      Buffer.from(stdin.contents ?? ''));
+    if (stdin)
+      options.compilation.prepareNativeSource(
+        path.resolve(stdin.resolveDir ?? packDir, stdin.sourcefile ?? 'stdin.ts'),
+        Buffer.from(stdin.contents ?? ''),
+      );
   }
-  const plugins: import('esbuild').Plugin[] = [rejectHostImportsPlugin(), rejectFrontendPackagesPlugin(), stubFrontendAssetsPlugin(), ...(overrides.plugins ?? [])];
+  const plugins: import('esbuild').Plugin[] = [
+    rejectHostImportsPlugin(),
+    rejectFrontendPackagesPlugin(),
+    stubFrontendAssetsPlugin(),
+    ...(overrides.plugins ?? []),
+  ];
   if (options.compilation) plugins.push(capturedSourcesPlugin(options.compilation, workingDir));
 
   const merged: EsbuildOptions = {
@@ -92,15 +107,18 @@ async function bundlePackSource<T extends EsbuildOptions>(
       outfile: overrides.outfile && path.resolve(overrides.outfile),
       outdir: overrides.outdir && path.resolve(overrides.outdir),
       entryPoints: Array.isArray(overrides.entryPoints)
-        ? overrides.entryPoints.map(entry => typeof entry === 'string' ? tree.path(entry) : { ...entry, in: tree.path(entry.in) })
+        ? overrides.entryPoints.map((entry) => (typeof entry === 'string' ? tree.path(entry) : { ...entry, in: tree.path(entry.in) }))
         : overrides.entryPoints && Object.fromEntries(Object.entries(overrides.entryPoints).map(([name, file]) => [name, tree.path(file)])),
       stdin: stdin && { ...stdin, resolveDir: tree.path(stdin.resolveDir ?? packDir) },
     }),
     ...((tree || options.recordOutput) && { write: false }),
   };
   let result: import('esbuild').BuildResult;
-  try { result = await esbuild.build(merged); }
-  catch (error) { throw new Error(tree?.diagnostic(errorMessage(error)) ?? errorMessage(error), { cause: error }); }
+  try {
+    result = await esbuild.build(merged);
+  } catch (error) {
+    throw new Error(tree?.diagnostic(errorMessage(error)) ?? errorMessage(error), { cause: error });
+  }
   if ((tree || options.recordOutput) && overrides.write !== false) {
     if (!result.outputFiles?.length) throw new Error('Native bundle returned no output files');
     for (const file of result.outputFiles) {
@@ -111,7 +129,11 @@ async function bundlePackSource<T extends EsbuildOptions>(
     }
   }
   if (options.recordReads && result.metafile) {
-    options.recordReads({ bundler: 'esbuild', version: esbuild.version, files: Object.keys(result.metafile.inputs).map(file => tree ? path.resolve(workingDir, file) : file) });
+    options.recordReads({
+      bundler: 'esbuild',
+      version: esbuild.version,
+      files: Object.keys(result.metafile.inputs).map((file) => (tree ? path.resolve(workingDir, file) : file)),
+    });
   }
   // esbuild keys `outputFiles`/`metafile` off the literal options it was called with; merging hides
   // the caller's `write: false` / `metafile: true` from it, so restate them on the result.
@@ -121,30 +143,44 @@ async function bundlePackSource<T extends EsbuildOptions>(
 /** Populate owned lookup inputs before native resolution; module bodies use the same captured bytes. */
 function capturedSourcesPlugin(compilation: CompilationInputs, workingDir: string): import('esbuild').Plugin {
   const loaders: Record<string, import('esbuild').Loader> = {
-    '.ts': 'ts', '.mts': 'ts', '.cts': 'ts', '.tsx': 'tsx',
-    '.js': 'js', '.mjs': 'js', '.cjs': 'js', '.jsx': 'jsx', '.json': 'json', '.txt': 'text', '.css': 'css', '': 'js',
+    '.ts': 'ts',
+    '.mts': 'ts',
+    '.cts': 'ts',
+    '.tsx': 'tsx',
+    '.js': 'js',
+    '.mjs': 'js',
+    '.cjs': 'js',
+    '.jsx': 'jsx',
+    '.json': 'json',
+    '.txt': 'text',
+    '.css': 'css',
+    '': 'js',
   };
-  return { name: 'apack-captured-sources', setup(build) {
-    build.onResolve({ filter: /.*/ }, args => {
-      if (args.namespace && args.namespace !== 'file') return;
-      const source = path.isAbsolute(args.path) ? compilation.sourcePath(args.path) : args.path;
-      compilation.prepareNative(source, compilation.sourcePath(args.resolveDir || workingDir));
-      return undefined;
-    });
-    build.onLoad({ filter: /.*/, namespace: 'file' }, args => {
-      const loader = loaders[path.extname(args.path)];
-      if (!loader) return;
-      const contents = compilation.readFile(compilation.sourcePath(args.path));
-      if (contents === undefined) throw new Error(`Missing captured compiler input: ${args.path}`);
-      let projected: string | Buffer = contents;
-      if (['js', 'jsx', 'ts', 'tsx'].includes(loader)) {
-        compilation.prepareNativeSource(args.path, contents);
-        projected = compilerModuleReferences(args.path, contents.toString('utf8'), compilation.readTree().path,
-          specifier => compilation.prepareNative(specifier, compilation.sourcePath(path.dirname(args.path))));
-      }
-      return { contents: projected, loader, resolveDir: path.dirname(args.path) };
-    });
-  } };
+  return {
+    name: 'apack-captured-sources',
+    setup(build) {
+      build.onResolve({ filter: /.*/ }, (args) => {
+        if (args.namespace && args.namespace !== 'file') return;
+        const source = path.isAbsolute(args.path) ? compilation.sourcePath(args.path) : args.path;
+        compilation.prepareNative(source, compilation.sourcePath(args.resolveDir || workingDir));
+        return undefined;
+      });
+      build.onLoad({ filter: /.*/, namespace: 'file' }, (args) => {
+        const loader = loaders[path.extname(args.path)];
+        if (!loader) return;
+        const contents = compilation.readFile(compilation.sourcePath(args.path));
+        if (contents === undefined) throw new Error(`Missing captured compiler input: ${args.path}`);
+        let projected: string | Buffer = contents;
+        if (['js', 'jsx', 'ts', 'tsx'].includes(loader)) {
+          compilation.prepareNativeSource(args.path, contents);
+          projected = compilerModuleReferences(args.path, contents.toString('utf8'), compilation.readTree().path, (specifier) =>
+            compilation.prepareNative(specifier, compilation.sourcePath(path.dirname(args.path))),
+          );
+        }
+        return { contents: projected, loader, resolveDir: path.dirname(args.path) };
+      });
+    },
+  };
 }
 
 /**
@@ -222,13 +258,17 @@ export async function bundlePackWorkers(
 
 /** Refuses, in a worker bundle, every import that only the host's module bridge resolves */
 function rejectBridgedImportsPlugin(): import('esbuild').Plugin {
-  const bridged = [...HOST_EXTERNALS, ...HOST_RESOLVED_BINARIES].filter(name => !name.endsWith('/*'));
+  const bridged = [...HOST_EXTERNALS, ...HOST_RESOLVED_BINARIES].filter((name) => !name.endsWith('/*'));
   const filter = new RegExp(`^(?:@apackdev/|(?:${bridged.map(escapeRegExp).join('|')})(?:/|$))`);
   return {
     name: 'reject-bridged-imports',
     setup(build) {
       build.onResolve({ filter }, (args) => ({
-        errors: [{ text: `${args.path} reaches a pack only through the host's module bridge, which a worker doesn't have; a worker bundles what it imports (imported from ${path.relative(process.cwd(), args.importer) || args.importer})` }],
+        errors: [
+          {
+            text: `${args.path} reaches a pack only through the host's module bridge, which a worker doesn't have; a worker bundles what it imports (imported from ${path.relative(process.cwd(), args.importer) || args.importer})`,
+          },
+        ],
       }));
     },
   };
@@ -377,7 +417,9 @@ export async function bundlePackContentRuntime(
       outfile,
       external: sharedInstanceExternals(),
       // Bundled CommonJS dependencies may call require(); give the ESM bundle one
-      banner: { js: "import { createRequire as __apackCreateRequire } from 'node:module'; const require = __apackCreateRequire(import.meta.url);" },
+      banner: {
+        js: "import { createRequire as __apackCreateRequire } from 'node:module'; const require = __apackCreateRequire(import.meta.url);",
+      },
     });
   } catch (err) {
     return bundleError(err);
@@ -399,14 +441,20 @@ export function rejectHostImportsPlugin(): import('esbuild').Plugin {
     setup(build) {
       const importedFrom = (importer: string) => path.relative(process.cwd(), importer) || importer;
       build.onResolve({ filter: /^@apackdev\/(?:host|pack-format|pack-build)(?:\/|$)/ }, (args) => ({
-        errors: [{
-          text: args.path.startsWith('@apackdev/host')
-            ? `${args.path} is the app's private host package; packs import @apackdev/sdk instead (imported from ${importedFrom(args.importer)})`
-            : `${args.path} is a private apack tooling package; packs import @apackdev/sdk instead (imported from ${importedFrom(args.importer)})`,
-        }],
+        errors: [
+          {
+            text: args.path.startsWith('@apackdev/host')
+              ? `${args.path} is the app's private host package; packs import @apackdev/sdk instead (imported from ${importedFrom(args.importer)})`
+              : `${args.path} is a private apack tooling package; packs import @apackdev/sdk instead (imported from ${importedFrom(args.importer)})`,
+          },
+        ],
       }));
       build.onResolve({ filter: appOnly }, (args) => ({
-        errors: [{ text: `${args.path} is only for the app (${APP_ONLY_EXPORTS[args.path]}); packs can't import it (imported from ${importedFrom(args.importer)})` }],
+        errors: [
+          {
+            text: `${args.path} is only for the app (${APP_ONLY_EXPORTS[args.path]}); packs can't import it (imported from ${importedFrom(args.importer)})`,
+          },
+        ],
       }));
     },
   };
@@ -419,13 +467,19 @@ export function rejectHostImportsPlugin(): import('esbuild').Plugin {
  * style imported by path is a different case, stubbed below, since a definition names one for the renderer.
  */
 function rejectFrontendPackagesPlugin(): import('esbuild').Plugin {
-  const frontendOnly = Object.entries(SHARED_DEPS).filter(([, dep]) => dep.target === 'fe').map(([name]) => name);
+  const frontendOnly = Object.entries(SHARED_DEPS)
+    .filter(([, dep]) => dep.target === 'fe')
+    .map(([name]) => name);
   const filter = new RegExp(`^(?:${frontendOnly.map(escapeRegExp).join('|')})(?:/|$)`);
   return {
     name: 'reject-frontend-packages',
     setup(build) {
       build.onResolve({ filter }, (args) => ({
-        errors: [{ text: `${args.path} is only for a pack's frontend; backend code can't import it (imported from ${path.relative(process.cwd(), args.importer) || args.importer})` }],
+        errors: [
+          {
+            text: `${args.path} is only for a pack's frontend; backend code can't import it (imported from ${path.relative(process.cwd(), args.importer) || args.importer})`,
+          },
+        ],
       }));
     },
   };
@@ -439,9 +493,8 @@ function stubFrontendAssetsPlugin(): import('esbuild').Plugin {
   return {
     name: 'stub-frontend-assets',
     setup(build) {
-      build.onResolve({ filter: /\.(vue|css)$/ }, args => ({ path: args.path, namespace: 'frontend-stub' }));
+      build.onResolve({ filter: /\.(vue|css)$/ }, (args) => ({ path: args.path, namespace: 'frontend-stub' }));
       build.onLoad({ filter: /.*/, namespace: 'frontend-stub' }, () => ({ contents: 'module.exports = {};', loader: 'js' }));
     },
   };
 }
-

@@ -45,7 +45,10 @@ function cacheBeta(tag: string, appVersion?: string): string {
   {
     const metadataDir = path.join(path.dirname(path.dirname(executable)), 'Resources', 'app');
     fs.mkdirSync(metadataDir, { recursive: true });
-    fs.writeFileSync(path.join(metadataDir, 'build-manifest.json'), JSON.stringify({ channel: appVersion ? 'production' : 'beta', version: appVersion ?? tag, productName: 'apack Beta' }));
+    fs.writeFileSync(
+      path.join(metadataDir, 'build-manifest.json'),
+      JSON.stringify({ channel: appVersion ? 'production' : 'beta', version: appVersion ?? tag, productName: 'apack Beta' }),
+    );
   }
   if (appVersion !== undefined) {
     const appDir = path.join(path.dirname(path.dirname(executable)), 'Resources', 'app');
@@ -60,7 +63,10 @@ function cacheBeta(tag: string, appVersion?: string): string {
  * is therefore driven through an injected `checkout`, and `checkoutFor`'s own behaviour is covered by
  * `tests/build/checkout-packages.spec.ts` — one seam, tested on its own side.
  */
-const finds = (root: string | undefined) => (_from: string): string | undefined => root;
+const finds =
+  (root: string | undefined) =>
+  (_from: string): string | undefined =>
+    root;
 
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-pack-host-'));
@@ -122,13 +128,23 @@ describe('parseHostFlags', () => {
  * `checkout` is injected: the `makeCheckout` fixture is a launchable tree, not one the real resolver can
  * find, and the two seams are tested on their own sides.
  */
-it.each(['--release', '--prebuilt'])('rejects an inline value for %s', flag => {
+it.each(['--release', '--prebuilt'])('rejects an inline value for %s', (flag) => {
   expect(() => parseHostFlags([`${flag}=false`])).toThrow('does not take a value');
 });
 
 describe('deriveHost', () => {
   const derive = (overrides: Partial<Parameters<typeof deriveHost>[0]> = {}) =>
-    deriveHost({ policy: 'development', flags: { args: [] }, hostVersion: '>=0.3.0', from: tmp, dirs, env: {}, betaApp: beta, checkout: finds(undefined), ...overrides });
+    deriveHost({
+      policy: 'development',
+      flags: { args: [] },
+      hostVersion: '>=0.3.0',
+      from: tmp,
+      dirs,
+      env: {},
+      betaApp: beta,
+      checkout: finds(undefined),
+      ...overrides,
+    });
 
   it('uses the checkout the pack is built against, without reaching for a beta', async () => {
     const root = makeCheckout('linked');
@@ -147,12 +163,15 @@ describe('deriveHost', () => {
     const named = makeCheckout('named');
     const derived = makeCheckout('derived');
 
-    await expect(derive({ flags: { host: named, args: [] }, checkout: finds(derived) }))
-      .resolves.toMatchObject({ target: { kind: 'source', root: fs.realpathSync(named) } });
-    await expect(derive({ env: { APACK_HOST: named }, checkout: finds(derived) }))
-      .resolves.toMatchObject({ target: { kind: 'source', root: fs.realpathSync(named) } });
-    await expect(derive({ flags: { host: 'beta', args: [] }, checkout: finds(derived) }))
-      .resolves.toMatchObject({ target: { kind: 'packaged' } });
+    await expect(derive({ flags: { host: named, args: [] }, checkout: finds(derived) })).resolves.toMatchObject({
+      target: { kind: 'source', root: fs.realpathSync(named) },
+    });
+    await expect(derive({ env: { APACK_HOST: named }, checkout: finds(derived) })).resolves.toMatchObject({
+      target: { kind: 'source', root: fs.realpathSync(named) },
+    });
+    await expect(derive({ flags: { host: 'beta', args: [] }, checkout: finds(derived) })).resolves.toMatchObject({
+      target: { kind: 'packaged' },
+    });
   });
 
   /**
@@ -172,7 +191,16 @@ describe('deriveHost', () => {
     const stated = vi.spyOn(console, 'error').mockImplementation(() => {});
     const root = makeCheckout('announced');
 
-    await resolvePackHost({ policy: 'development', flags: { args: [] }, hostVersion: '*', from: tmp, dirs, env: {}, betaApp: beta, checkout: finds(root) });
+    await resolvePackHost({
+      policy: 'development',
+      flags: { args: [] },
+      hostVersion: '*',
+      from: tmp,
+      dirs,
+      env: {},
+      betaApp: beta,
+      checkout: finds(root),
+    });
 
     expect(stated.mock.calls.flat().join(' ')).toContain('checkout');
   });
@@ -198,8 +226,9 @@ describe('deriveHost', () => {
     fs.rmSync(link, { recursive: true, force: true });
     fs.symlinkSync(root, link, 'dir');
     try {
-      await expect(derive({ flags: { host: `~/${name}`, args: [] } }))
-        .resolves.toMatchObject({ target: { kind: 'source', root: fs.realpathSync(root) } });
+      await expect(derive({ flags: { host: `~/${name}`, args: [] } })).resolves.toMatchObject({
+        target: { kind: 'source', root: fs.realpathSync(root) },
+      });
     } finally {
       fs.rmSync(link, { recursive: true, force: true });
     }
@@ -264,8 +293,14 @@ describe('resolveTestHost', () => {
 });
 
 describe('configuredHostPackagesDir', () => {
-  const opts = (env: NodeJS.ProcessEnv, checkout?: string) =>
-    ({ dirs, env, hostVersion: '>=0.3.0', betaApp: beta, from: tmp, checkout: finds(checkout) });
+  const opts = (env: NodeJS.ProcessEnv, checkout?: string) => ({
+    dirs,
+    env,
+    hostVersion: '>=0.3.0',
+    betaApp: beta,
+    from: tmp,
+    checkout: finds(checkout),
+  });
   const betaPackages = (version: string) =>
     path.join(dirs.cache, 'apps', 'beta', version, 'apack Beta.app', 'Contents', 'Resources', 'app', 'packages');
 
@@ -276,7 +311,8 @@ describe('configuredHostPackagesDir', () => {
     expect(fs.existsSync(dirs.cache)).toBe(false);
     cacheBeta('0.4.0-beta.2');
     await expect(configuredHostPackagesDir(options)).resolves.toEqual({
-      dir: betaPackages('0.4.0-beta.2'), label: 'apack Beta 0.4.0-beta.2',
+      dir: betaPackages('0.4.0-beta.2'),
+      label: 'apack Beta 0.4.0-beta.2',
     });
     expect(beta).not.toHaveBeenCalled();
   });
@@ -306,8 +342,9 @@ describe('configuredHostPackagesDir', () => {
     // A value that is not a build name is a path, and this resolver validates nothing on purpose: a
     // build reads the checkout's `packages/`, so refusing a tree for want of `main/dist` would refuse
     // one that is perfectly readable
-    await expect(configuredHostPackagesDir(opts({ APACK_HOST: '/some-checkout' })))
-      .resolves.toMatchObject({ dir: path.join('/some-checkout', 'packages') });
+    await expect(configuredHostPackagesDir(opts({ APACK_HOST: '/some-checkout' }))).resolves.toMatchObject({
+      dir: path.join('/some-checkout', 'packages'),
+    });
   });
 
   it('uses the newest downloaded beta the range accepts, and downloads one when none is cached', async () => {
@@ -359,16 +396,13 @@ describe('configuredHostPackagesDir', () => {
       cacheBeta('0.5.0-beta.0');
       cacheBeta('0.4.0-beta.10');
       cacheBeta('0.4.0-beta.9');
-      await expect(configuredHostPackagesDir(asBeta('^0.4.0-0')))
-        .resolves.toMatchObject({ label: 'apack Beta 0.4.0-beta.10' });
-      expect(beta, 'the cache is the offline path; checking the range must not cost a download')
-        .not.toHaveBeenCalled();
+      await expect(configuredHostPackagesDir(asBeta('^0.4.0-0'))).resolves.toMatchObject({ label: 'apack Beta 0.4.0-beta.10' });
+      expect(beta, 'the cache is the offline path; checking the range must not cost a download').not.toHaveBeenCalled();
     });
 
     it('downloads when no cached build satisfies the range', async () => {
       cacheBeta('0.5.0-beta.0');
-      await expect(configuredHostPackagesDir(asBeta('^0.4.0-0')))
-        .resolves.toMatchObject({ label: 'apack Beta 0.4.0-beta.2' });
+      await expect(configuredHostPackagesDir(asBeta('^0.4.0-0'))).resolves.toMatchObject({ label: 'apack Beta 0.4.0-beta.2' });
       expect(beta).toHaveBeenCalledWith('^0.4.0-0', dirs.cache);
     });
 
@@ -378,8 +412,7 @@ describe('configuredHostPackagesDir', () => {
     // released version — and offline that is a build that fails rather than one that downloads.
     it('matches the app its own version, not the tag the cache directory is named after', async () => {
       cacheBeta('0.4.2-beta.0', '0.4.2');
-      await expect(configuredHostPackagesDir(asBeta('>=0.4.2')))
-        .resolves.toMatchObject({ label: 'apack Beta 0.4.2-beta.0' });
+      await expect(configuredHostPackagesDir(asBeta('>=0.4.2'))).resolves.toMatchObject({ label: 'apack Beta 0.4.2-beta.0' });
       expect(beta).not.toHaveBeenCalled();
     });
 
@@ -387,8 +420,9 @@ describe('configuredHostPackagesDir', () => {
     // included. Dropping that option would empty the cache for every pack that declares no hostVersion.
     it('still accepts a prerelease when the pack declares no hostVersion', async () => {
       cacheBeta('0.4.0-beta.10');
-      await expect(configuredHostPackagesDir({ dirs, env: { APACK_HOST: 'beta' }, betaApp: beta }))
-        .resolves.toMatchObject({ label: 'apack Beta 0.4.0-beta.10' });
+      await expect(configuredHostPackagesDir({ dirs, env: { APACK_HOST: 'beta' }, betaApp: beta })).resolves.toMatchObject({
+        label: 'apack Beta 0.4.0-beta.10',
+      });
       expect(beta).not.toHaveBeenCalled();
     });
   });
@@ -407,27 +441,51 @@ describe('an APACK_HOST that names nothing', () => {
   it('is refused by both resolvers', async () => {
     const env = { APACK_HOST: path.join(tmp, 'no-such-checkout') };
     await expect(resolvePackHost({ policy: 'test', flags, hostVersion: '*', dirs, env, betaApp: beta })).rejects.toThrow();
-    await expect(deriveHost({ policy: 'development', flags, hostVersion: '*', dirs, env, betaApp: beta, from: tmp, checkout: finds(undefined) }))
-      .rejects.toThrow();
+    await expect(
+      deriveHost({ policy: 'development', flags, hostVersion: '*', dirs, env, betaApp: beta, from: tmp, checkout: finds(undefined) }),
+    ).rejects.toThrow();
   });
 
   // The flag outranks it, which is the half a reader needs: naming a build on the command line is how you
   // override an inherited one, and that has to work rather than inherit the inherited value's problem
   it('is outranked by the flag, which is what a flag is for', async () => {
-    await expect(resolvePackHost({ policy: 'test',
-      flags: { host: 'beta', args: [] }, hostVersion: '*', dirs,
-      env: { APACK_HOST: path.join(tmp, 'no-such-checkout') }, betaApp: beta,
-    })).resolves.toMatchObject({ kind: 'packaged' });
+    await expect(
+      resolvePackHost({
+        policy: 'test',
+        flags: { host: 'beta', args: [] },
+        hostVersion: '*',
+        dirs,
+        env: { APACK_HOST: path.join(tmp, 'no-such-checkout') },
+        betaApp: beta,
+      }),
+    ).resolves.toMatchObject({ kind: 'packaged' });
   });
 });
 
 describe('fixtureEnv', () => {
   it('points the fixture at exactly one app', () => {
-    const base = { APACK_HOST_ROOT: '/stale', APACK_HOST_EXECUTABLE: '/stale-exe', APACK_HOST: 'beta', ELECTRON_RUN_AS_NODE: '1', HOME: '/home' };
-    expect(fixtureEnv({ kind: 'packaged', executable: '/fixture/apack.app/Contents/MacOS/apack', version: '1.0.0-beta.0' }, '/pack', base))
-      .toEqual({ APACK_HOST_EXECUTABLE: '/fixture/apack.app/Contents/MacOS/apack', PACK_DIR: '/pack', APACK_CLI: cliBin(), ELECTRON_RUN_AS_NODE: '1', HOME: '/home' });
-    expect(fixtureEnv({ kind: 'source', root: '/repo' }, undefined, base))
-      .toEqual({ APACK_HOST_ROOT: '/repo', APACK_CLI: cliBin(), ELECTRON_RUN_AS_NODE: '1', HOME: '/home' });
+    const base = {
+      APACK_HOST_ROOT: '/stale',
+      APACK_HOST_EXECUTABLE: '/stale-exe',
+      APACK_HOST: 'beta',
+      ELECTRON_RUN_AS_NODE: '1',
+      HOME: '/home',
+    };
+    expect(
+      fixtureEnv({ kind: 'packaged', executable: '/fixture/apack.app/Contents/MacOS/apack', version: '1.0.0-beta.0' }, '/pack', base),
+    ).toEqual({
+      APACK_HOST_EXECUTABLE: '/fixture/apack.app/Contents/MacOS/apack',
+      PACK_DIR: '/pack',
+      APACK_CLI: cliBin(),
+      ELECTRON_RUN_AS_NODE: '1',
+      HOME: '/home',
+    });
+    expect(fixtureEnv({ kind: 'source', root: '/repo' }, undefined, base)).toEqual({
+      APACK_HOST_ROOT: '/repo',
+      APACK_CLI: cliBin(),
+      ELECTRON_RUN_AS_NODE: '1',
+      HOME: '/home',
+    });
     expect(fs.existsSync(cliBin())).toBe(true);
   });
 
@@ -435,7 +493,9 @@ describe('fixtureEnv', () => {
   // against, and the fixture builds the pack. Without both, `--host beta` builds against whatever
   // checkout the shell happened to name, and against nothing at all in CI.
   it('tells the fixture which build to resolve dependencies against, not just which app to launch', () => {
-    expect(fixtureEnv({ kind: 'packaged', executable: '/fixture/apack.app/Contents/MacOS/apack', version: '1.0.0-beta.0' }, '/pack', {})).not.toHaveProperty('APACK_HOST');
+    expect(
+      fixtureEnv({ kind: 'packaged', executable: '/fixture/apack.app/Contents/MacOS/apack', version: '1.0.0-beta.0' }, '/pack', {}),
+    ).not.toHaveProperty('APACK_HOST');
     expect(fixtureEnv({ kind: 'source', root: '/repo' }, '/pack', { APACK_HOST: 'beta' })).not.toHaveProperty('APACK_HOST');
   });
 
@@ -457,21 +517,19 @@ describe('fixtureEnv', () => {
    */
   it('decides where the data and screenshots go, whatever the shell says', () => {
     const base = { E2E_DATA_DIR: '/Users/me/the-users-own-data-dir', E2E_SCREENSHOT_DIR: '/elsewhere' };
-    expect(fixtureEnv({ kind: 'source', root: '/repo' }, undefined, base))
-      .toEqual({ APACK_HOST_ROOT: '/repo', APACK_CLI: cliBin() });
+    expect(fixtureEnv({ kind: 'source', root: '/repo' }, undefined, base)).toEqual({ APACK_HOST_ROOT: '/repo', APACK_CLI: cliBin() });
   });
 
   it('never gives the runner the @apackdev/source condition: a pack resolves the published dist', () => {
     const app = { kind: 'source', root: '/repo' } as const;
     // The caller's own flags survive; the condition does not, however the run was started
-    expect(fixtureEnv(app, undefined, { NODE_OPTIONS: '--max-old-space-size=4096' }).NODE_OPTIONS)
-      .toBe('--max-old-space-size=4096');
-    expect(fixtureEnv(app, undefined, { NODE_OPTIONS: '--conditions=@apackdev/source --max-old-space-size=4096' }).NODE_OPTIONS)
-      .toBe('--max-old-space-size=4096');
+    expect(fixtureEnv(app, undefined, { NODE_OPTIONS: '--max-old-space-size=4096' }).NODE_OPTIONS).toBe('--max-old-space-size=4096');
+    expect(fixtureEnv(app, undefined, { NODE_OPTIONS: '--conditions=@apackdev/source --max-old-space-size=4096' }).NODE_OPTIONS).toBe(
+      '--max-old-space-size=4096',
+    );
     expect(fixtureEnv(app, undefined, { NODE_OPTIONS: '--conditions=@apackdev/source' })).not.toHaveProperty('NODE_OPTIONS');
   });
 });
-
 
 describe('repository host validation', () => {
   it('does not replace a missing checkout with a download', () => {

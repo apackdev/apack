@@ -43,8 +43,7 @@ export interface CallQuery {
 }
 
 /** What a file bound from the modules in scope: names callable directly, and namespaces callable through */
-function boundFrom(source: ts.SourceFile, fromModules?: ReadonlySet<string>):
-{ names: Set<string>; namespaces: Set<string> } {
+function boundFrom(source: ts.SourceFile, fromModules?: ReadonlySet<string>): { names: Set<string>; namespaces: Set<string> } {
   const names = new Set<string>();
   const namespaces = new Set<string>();
   source.forEachChild((node) => {
@@ -78,8 +77,12 @@ export function importedCallsIn(absFile: string, query: CallQuery = {}): string[
     if (ts.isCallExpression(node)) {
       const callee = node.expression;
       if (ts.isIdentifier(callee) && names.has(callee.text) && wanted(callee.text)) calls.push(callee.text);
-      else if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)
-        && namespaces.has(callee.expression.text) && wanted(callee.name.text)) {
+      else if (
+        ts.isPropertyAccessExpression(callee)
+        && ts.isIdentifier(callee.expression)
+        && namespaces.has(callee.expression.text)
+        && wanted(callee.name.text)
+      ) {
         calls.push(`${callee.expression.text}.${callee.name.text}`);
       }
     }

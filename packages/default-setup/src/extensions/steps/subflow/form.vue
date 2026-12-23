@@ -1,17 +1,10 @@
 <template>
-  <BaseForm
-    v-if="node"
-    :node="node"
-    @update-node="$emit('update-node', $event)"
-    @close="$emit('close')"
-  >
+  <BaseForm v-if="node" :node="node" @update-node="$emit('update-node', $event)" @close="$emit('close')">
     <div class="space-y-6">
       <!-- Flow Selection -->
       <div>
         <div class="flex items-center justify-between mb-3">
-          <label :for="`${formId}-flow`" class="text-xs font-semibold tracking-wider uppercase text-neutral-500">
-            Flow
-          </label>
+          <label :for="`${formId}-flow`" class="text-xs font-semibold tracking-wider uppercase text-neutral-500"> Flow </label>
           <button
             v-if="selectedFlow"
             @click="openFlow"
@@ -32,7 +25,10 @@
         >
           <ComboboxAnchor class="w-full">
             <ComboboxTrigger as-child>
-              <div class="inline-flex items-center justify-between w-full gap-2 px-3 py-2.5 text-sm leading-none transition-all duration-200 border rounded-md outline-none bg-neutral-800/50 border-neutral-700 text-neutral-200 hover:border-neutral-600 focus-within:border-neutral-600 focus-within:bg-neutral-800/70" :data-open="isFlowDropdownOpen">
+              <div
+                class="inline-flex items-center justify-between w-full gap-2 px-3 py-2.5 text-sm leading-none transition-all duration-200 border rounded-md outline-none bg-neutral-800/50 border-neutral-700 text-neutral-200 hover:border-neutral-600 focus-within:border-neutral-600 focus-within:bg-neutral-800/70"
+                :data-open="isFlowDropdownOpen"
+              >
                 <ComboboxInput
                   :id="`${formId}-flow`"
                   class="flex-1 bg-transparent outline-none placeholder-neutral-500"
@@ -92,9 +88,7 @@
 
       <!-- Entry Parameter -->
       <div v-if="selectedFlow" class="pt-6 border-t border-neutral-800">
-        <h3 class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
-          Entry Parameter
-        </h3>
+        <h3 class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500"> Entry Parameter </h3>
         <div class="border rounded-md bg-neutral-800/30 border-neutral-700">
           <div class="p-4">
             <div class="flex items-center gap-3">
@@ -125,8 +119,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, useId } from 'vue'
-import { Check, ChevronDown, ExternalLink } from 'lucide-vue-next'
+import { ref, computed, useId } from 'vue';
+import { Check, ChevronDown, ExternalLink } from 'lucide-vue-next';
 import {
   ComboboxAnchor,
   ComboboxContent,
@@ -138,91 +132,81 @@ import {
   ComboboxRoot,
   ComboboxTrigger,
   ComboboxViewport,
-  useFilter
-} from 'reka-ui'
-import BaseForm from '@apackdev/ui/components/BaseForm'
-import TipSection from '@apackdev/ui/components/TipSection'
-import type { NodeEntity } from '#generated/types.ts'
-import type { FormResources } from '../form-props.ts'
-import { sendToSurface } from '#generated/events.ts'
-import type { FlowEntity } from '@apackdev/sdk'
+  useFilter,
+} from 'reka-ui';
+import BaseForm from '@apackdev/ui/components/BaseForm';
+import TipSection from '@apackdev/ui/components/TipSection';
+import type { NodeEntity } from '#generated/types.ts';
+import type { FormResources } from '../form-props.ts';
+import type { FlowNode } from './types.ts';
+import { sendToSurface } from '#generated/events.ts';
+import type { FlowEntity } from '@apackdev/sdk';
 
 const props = defineProps<{
-  node: NodeEntity
-  resources?: FormResources
-}>()
+  node: NodeEntity;
+  resources?: FormResources;
+}>();
 
 const emit = defineEmits<{
-  'update-node': [updates: Record<string, any>]
-  'close': []
-}>()
+  'update-node': [updates: Partial<FlowNode>];
+  'close': [];
+}>();
 
-const formId = useId()
+const formId = useId();
+
+const nodeData = computed(() => props.node as FlowNode);
 
 // UI state only
-const flowQuery = ref('')
-const isFlowDropdownOpen = ref(false)
+const flowQuery = ref('');
+const isFlowDropdownOpen = ref(false);
 
-
-const { startsWith } = useFilter({ sensitivity: 'base' })
+const { startsWith } = useFilter({ sensitivity: 'base' });
 
 // Get selected flow from flows list
 const selectedFlow = computed(() => {
-  const flowRef = (props.node as any).flowRef
-  if (!flowRef || !props.resources?.flows) return null
-  return props.resources.flows.find(f => f.id === flowRef) || null
-})
+  const flowRef = nodeData.value.flowRef;
+  if (!flowRef || !props.resources?.flows) return null;
+  return props.resources.flows.find((f) => f.id === flowRef) || null;
+});
 
 // Entry payload (field mapping for entry parameter)
-const entryPayload = computed(() => {
-  const mappings = (props.node as any).fieldMappings
-  if (!mappings) return ''
-  const entryMapping = Array.isArray(mappings) 
-    ? mappings.find((m: any) => m.target === 'payload')
-    : (mappings.target === 'payload' ? mappings : null)
-  return entryMapping?.source || ''
-})
+const entryPayload = computed(() => nodeData.value.fieldMappings?.find((m) => m.target === 'payload')?.source || '');
 
 // Computed filtered lists
 const filteredFlows = computed(() => {
-  if (!props.resources?.flows) return []
-  if (flowQuery.value === '') return props.resources.flows
-  return props.resources.flows.filter((flow: FlowEntity) =>
-    startsWith(flow.label, flowQuery.value)
-  )
-})
+  if (!props.resources?.flows) return [];
+  if (flowQuery.value === '') return props.resources.flows;
+  return props.resources.flows.filter((flow: FlowEntity) => startsWith(flow.label, flowQuery.value));
+});
 
 // Update handlers
 const handleFlowChange = (flow: FlowEntity | null) => {
-  flowQuery.value = ''
-  isFlowDropdownOpen.value = false
-  
+  flowQuery.value = '';
+  isFlowDropdownOpen.value = false;
+
   if (flow) {
     emit('update-node', {
       flowRef: flow.id,
-      fieldMappings: []
-    })
+      fieldMappings: [],
+    });
   } else {
     emit('update-node', {
       flowRef: undefined,
-      fieldMappings: []
-    })
+      fieldMappings: [],
+    });
   }
-}
+};
 
 const updateEntryPayload = (source: string) => {
-  const mapping = source.trim() 
-    ? [{ target: 'payload', source }]
-    : []
-  
-  emit('update-node', { fieldMappings: mapping })
-}
+  const mapping = source.trim() ? [{ target: 'payload', source }] : [];
+
+  emit('update-node', { fieldMappings: mapping });
+};
 
 const openFlow = () => {
   if (selectedFlow.value) {
     // Navigate to the flow in flows surface
     sendToSurface('flows', { type: 'FLOW.SELECT', flowId: selectedFlow.value.id });
   }
-}
+};
 </script>
-

@@ -22,9 +22,13 @@ const AFTER_BYSTANDER_MS = 150_000;
 const GIVE_UP_MS = 300_000;
 const BETWEEN_ROUNDS_MS = 2_000;
 
-const { values } = parseArgs({ options: {
-  rounds: { type: 'string', default: '24' }, 'max-delay': { type: 'string', default: '30' }, 'files-only': { type: 'boolean', default: false },
-} });
+const { values } = parseArgs({
+  options: {
+    rounds: { type: 'string', default: '24' },
+    'max-delay': { type: 'string', default: '30' },
+    'files-only': { type: 'boolean', default: false },
+  },
+});
 const roundCount = Number(values.rounds);
 const maxDelayMs = Number(values['max-delay']) * 1000;
 const filesOnly = values['files-only'];
@@ -36,8 +40,10 @@ const driver = path.join(directory, '__soak-driver.ts');
 for (const file of [probe, driver]) {
   if (fs.existsSync(file)) throw new Error(`${file} exists: another soak is running, or one was killed. Remove it to go on.`);
 }
-const removeProbes = () => { for (const file of [probe, driver]) fs.rmSync(file, { force: true }); };
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+const removeProbes = () => {
+  for (const file of [probe, driver]) fs.rmSync(file, { force: true });
+};
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const stopping = new AbortController();
 for (const name of ['SIGINT', 'SIGTERM'] as const) process.once(name, () => stopping.abort());
@@ -49,12 +55,15 @@ let bystanderEventAt = 0;
 let viteEventAt = 0;
 let wroteAt = 0;
 let wroteText = '';
-const bystanderReady = new Promise<void>(resolve => {
+const bystanderReady = new Promise<void>((resolve) => {
   bystander.on('message', (message: { type: string; text?: string; at?: number }) => {
     if (message.type === 'ready') resolve();
     if (message.type === 'event') bystanderEventAt = message.at!;
     if (message.type === 'vite-event') viteEventAt = message.at!;
-    if (message.type === 'wrote') { wroteAt = message.at!; wroteText = message.text!; }
+    if (message.type === 'wrote') {
+      wroteAt = message.at!;
+      wroteText = message.text!;
+    }
   });
 });
 
@@ -70,10 +79,17 @@ const streamWitness = fs.watch(directory, { recursive: true }, (_event, file) =>
 let ensured = '';
 let passes = 0;
 const builder = {
-  async ensurePackages() { passes++; ensured = fs.readFileSync(probe, 'utf8'); },
+  async ensurePackages() {
+    passes++;
+    ensured = fs.readFileSync(probe, 'utf8');
+  },
   async build() {},
-  subscribeFrontendInputs() { return () => {}; },
-  async isFrontendCurrent() { return true; },
+  subscribeFrontendInputs() {
+    return () => {};
+  },
+  async isFrontendCurrent() {
+    return true;
+  },
 };
 
 const rounds: SoakRound[] = [];
@@ -82,7 +98,10 @@ let watcher: Awaited<ReturnType<typeof startPackBuildWatcher>> | undefined;
 try {
   await bystanderReady;
   watcher = await startPackBuildWatcher(path.join(REPO_ROOT, 'packages/default-setup'), {
-    builder, signal: stopping.signal, onBuilt: async () => ({ status: 'current' }), directoryWatches: !filesOnly,
+    builder,
+    signal: stopping.signal,
+    onBuilt: async () => ({ status: 'current' }),
+    directoryWatches: !filesOnly,
   });
   for (let round = 1; round <= roundCount && !stopping.signal.aborted; round++) {
     const text = `// ${round}\n`;
@@ -104,7 +123,20 @@ try {
     const fsWatchMs = bystanderEventAt >= saved ? bystanderEventAt - saved : null;
     const viteRouteMs = viteEventAt >= saved ? viteEventAt - saved : null;
     routes.push({ fsWatchMs, viteRouteMs, pickedUp: result.pickedUp });
-    console.log(JSON.stringify({ round, save: replace ? 'replace' : 'in place', delayMs, ...result, fsWatchMs, viteRouteMs, watcherStreamSaw: streamSawProbe, passes: passes - passesBefore, afterMs: Date.now() - saved, load: Number(os.loadavg()[0].toFixed(0)) }));
+    console.log(
+      JSON.stringify({
+        round,
+        save: replace ? 'replace' : 'in place',
+        delayMs,
+        ...result,
+        fsWatchMs,
+        viteRouteMs,
+        watcherStreamSaw: streamSawProbe,
+        passes: passes - passesBefore,
+        afterMs: Date.now() - saved,
+        load: Number(os.loadavg()[0].toFixed(0)),
+      }),
+    );
     await sleep(BETWEEN_ROUNDS_MS);
   }
 } finally {
@@ -114,10 +146,17 @@ try {
   removeProbes();
 }
 const result = judgeSoak(rounds, { filesOnly });
-console.log(`[soak] ${result.rounds} rounds${filesOnly ? ' (file watches only)' : ''}: ${result.pickedUp} picked up, ${result.lost} lost, ${result.stalled} stalled (no process received the event)`);
-for (const [name, key] of [['fs.watch', 'fsWatchMs'], ['Vite (chokidar)', 'viteRouteMs']] as const) {
-  const unseen = routes.filter(route => route[key] === null);
-  const seen = routes.flatMap(route => route[key] === null ? [] : [route[key]]).sort((a, b) => a - b);
-  console.log(`[soak] ${name}: ${unseen.length} rounds unseen by the round's end (${unseen.filter(route => route.pickedUp).length} of them picked up anyway); slowest seen ${seen.at(-1) ?? '-'} ms`);
+console.log(
+  `[soak] ${result.rounds} rounds${filesOnly ? ' (file watches only)' : ''}: ${result.pickedUp} picked up, ${result.lost} lost, ${result.stalled} stalled (no process received the event)`,
+);
+for (const [name, key] of [
+  ['fs.watch', 'fsWatchMs'],
+  ['Vite (chokidar)', 'viteRouteMs'],
+] as const) {
+  const unseen = routes.filter((route) => route[key] === null);
+  const seen = routes.flatMap((route) => (route[key] === null ? [] : [route[key]])).sort((a, b) => a - b);
+  console.log(
+    `[soak] ${name}: ${unseen.length} rounds unseen by the round's end (${unseen.filter((route) => route.pickedUp).length} of them picked up anyway); slowest seen ${seen.at(-1) ?? '-'} ms`,
+  );
 }
 process.exit(result.exitCode);

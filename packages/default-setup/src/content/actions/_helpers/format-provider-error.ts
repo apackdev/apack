@@ -5,7 +5,7 @@ const PROVIDER_ALTERNATIVES: Record<string, string> = {
   'Codex': 'Claude Code',
 };
 
-export function formatProviderError(error: any, currentProvider: string): string {
+export function formatProviderError(error: unknown, currentProvider: string): string {
   const result = _formatProviderError(error, currentProvider, PROVIDER_ALTERNATIVES);
 
   if (result.isUsageLimit && result.alternative) {

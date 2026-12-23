@@ -13,14 +13,17 @@ const packFrontends = createPackFrontends(packFrontendIO, fePacks);
 
 /** The app shell over this window's I/O; started by main.ts under `HOST.application` */
 export function createAppShell(params?: ShellParams, onDefect?: (defect: Defect) => void): ShellRuntime {
-  return createShell({
-    packs: fePacks,
-    catalog: windowCatalog,
-    client: feClient,
-    packFrontends,
-    storage: windowStorage,
-    notify: windowNotify,
-    target: window,
-    ...(onDefect ? { onDefect } : {}),
-  }, params);
+  return createShell(
+    {
+      packs: fePacks,
+      catalog: windowCatalog,
+      client: feClient,
+      packFrontends,
+      storage: windowStorage,
+      notify: windowNotify,
+      target: window,
+      ...(onDefect ? { onDefect } : {}),
+    },
+    params,
+  );
 }

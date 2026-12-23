@@ -43,7 +43,7 @@ async function codeOverChanges() {
 }
 const statusPaths = async () => {
   const asked = app!.ask('code', { type: 'commit.GET_GIT_STATUS' }, asWindow);
-  return ((await answered(asked)) as { files: { path: string }[] }).files.map(file => file.path);
+  return ((await answered(asked)) as { files: { path: string }[] }).files.map((file) => file.path);
 };
 
 it('answers a discard with what it kept, and puts it back for the window that asks', async () => {
@@ -59,7 +59,9 @@ it('answers a discard with what it kept, and puts it back for the window that as
 
   const undone = app!.ask('code', { type: 'commit.RESTORE_DISCARDED', id: kept.id! }, asWindow);
   expect(await answered(undone)).toEqual({
-    id: kept.id, restored: ['a.txt', 'third-party/lib/one.js', 'third-party/two.js'], left: [],
+    id: kept.id,
+    restored: ['a.txt', 'third-party/lib/one.js', 'third-party/two.js'],
+    left: [],
   });
 
   expect(fs.readFileSync(path.join(directory, 'a.txt'), 'utf8')).toBe('committed\nand an edit\n');
@@ -75,11 +77,12 @@ it('says beforehand which files a discard could not bring back, to the window ab
   const asked = app!.ask('code', { type: 'commit.PREVIEW_DISCARD', paths: ['a.txt', 'third-party/'] }, asWindow);
 
   expect(await answered(asked)).toEqual({
-    paths: ['a.txt', 'third-party/'], notKept: ['third-party/video.bin'],
+    paths: ['a.txt', 'third-party/'],
+    notKept: ['third-party/video.bin'],
   });
 });
 
-it('keeps a discard through a prune of the repository, since it is kept with the pack\'s own data', async () => {
+it("keeps a discard through a prune of the repository, since it is kept with the pack's own data", async () => {
   const directory = await codeOverChanges();
   const discarded = app!.ask('code', { type: 'commit.REVERT_FILE', path: 'a.txt' }, asWindow);
   const { kept } = (await answered(discarded)) as { kept: Kept };
@@ -88,7 +91,7 @@ it('keeps a discard through a prune of the repository, since it is kept with the
   const undone = app!.ask('code', { type: 'commit.RESTORE_DISCARDED', id: kept.id! }, asWindow);
 
   await answered(undone);
-  expect(fs.existsSync(getDataDirPath('checkpoints')), 'and the copy is in the pack\'s own data').toBe(true);
+  expect(fs.existsSync(getDataDirPath('checkpoints')), "and the copy is in the pack's own data").toBe(true);
 });
 
 it('tells the window a discard that is no longer kept cannot be put back', async () => {
@@ -98,9 +101,10 @@ it('tells the window a discard that is no longer kept cannot be put back', async
   // The copy dropped and the write's journal entry kept, as the store drops a copy past its age: the store's refs to
   // its copies deleted, as the engine's own spec of this does
   const checkpoints = getDataDirPath('checkpoints');
-  const stores = fs.readdirSync(checkpoints, { recursive: true, encoding: 'utf8' })
-    .filter(entry => path.basename(entry) === 'HEAD' && fs.existsSync(path.join(checkpoints, path.dirname(entry), 'objects')))
-    .map(entry => path.join(checkpoints, path.dirname(entry)));
+  const stores = fs
+    .readdirSync(checkpoints, { recursive: true, encoding: 'utf8' })
+    .filter((entry) => path.basename(entry) === 'HEAD' && fs.existsSync(path.join(checkpoints, path.dirname(entry), 'objects')))
+    .map((entry) => path.join(checkpoints, path.dirname(entry)));
   let dropped = 0;
   for (const store of stores) {
     const { stdout } = await git(checkpoints, '--git-dir', store, 'for-each-ref', '--format=%(refname)', 'refs/checkpoints/');

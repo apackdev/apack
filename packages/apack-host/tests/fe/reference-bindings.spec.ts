@@ -36,15 +36,69 @@ describe('frontend reference admission', () => {
   });
 
   it.each([
-    ['missing type', (b: ReferenceBindings) => { b.types = {}; }, 'references.types'],
-    ['foreign type', (b: ReferenceBindings) => { b.types.ghost = b.types.note; }, 'references.types'],
-    ['changed category', (b: ReferenceBindings) => { b.types.note.category = 'other'; }, 'references.types.note'],
-    ['changed geometry', (b: ReferenceBindings) => { b.types.note.svgElements = [['path', { d: 'changed' }]]; }, 'svgElements'],
-    ['missing geometry', (b: ReferenceBindings) => { b.types.note.svgElements = []; }, 'svgElements'],
-    ['invalid icon', (b: ReferenceBindings) => { b.types.note.icon = null as never; }, 'references.types.note'],
-    ['changed label', (b: ReferenceBindings) => { b.categories.notes.label = 'Other'; }, 'references.categories.notes'],
-    ['invalid provider', (b: ReferenceBindings) => { b.categories.notes.useItems = {} as never; }, 'references.categories.notes'],
-    ['missing category', (b: ReferenceBindings) => { b.categories = {}; }, 'references.categories'],
+    [
+      'missing type',
+      (b: ReferenceBindings) => {
+        b.types = {};
+      },
+      'references.types',
+    ],
+    [
+      'foreign type',
+      (b: ReferenceBindings) => {
+        b.types.ghost = b.types.note;
+      },
+      'references.types',
+    ],
+    [
+      'changed category',
+      (b: ReferenceBindings) => {
+        b.types.note.category = 'other';
+      },
+      'references.types.note',
+    ],
+    [
+      'changed geometry',
+      (b: ReferenceBindings) => {
+        b.types.note.svgElements = [['path', { d: 'changed' }]];
+      },
+      'svgElements',
+    ],
+    [
+      'missing geometry',
+      (b: ReferenceBindings) => {
+        b.types.note.svgElements = [];
+      },
+      'svgElements',
+    ],
+    [
+      'invalid icon',
+      (b: ReferenceBindings) => {
+        b.types.note.icon = null as never;
+      },
+      'references.types.note',
+    ],
+    [
+      'changed label',
+      (b: ReferenceBindings) => {
+        b.categories.notes.label = 'Other';
+      },
+      'references.categories.notes',
+    ],
+    [
+      'invalid provider',
+      (b: ReferenceBindings) => {
+        b.categories.notes.useItems = {} as never;
+      },
+      'references.categories.notes',
+    ],
+    [
+      'missing category',
+      (b: ReferenceBindings) => {
+        b.categories = {};
+      },
+      'references.categories',
+    ],
   ] as const)('refuses %s before settings binding', (_label, change, path) => {
     const f = fixture();
     change(f.bindings);
@@ -57,7 +111,7 @@ describe('frontend reference admission', () => {
     expect(bindSettings).not.toHaveBeenCalled();
   });
 
-  it.each(['types', 'categories'])('rejects global %s collisions naming both owners, preserving the accepted pack', kind => {
+  it.each(['types', 'categories'])('rejects global %s collisions naming both owners, preserving the accepted pack', (kind) => {
     const first = fixture('first-pack');
     const second = fixture('second-pack', kind === 'types' ? 'note' : 'other', kind === 'categories' ? 'notes' : 'other');
     const packs = createNativeFrontendTestRegistry([first.declaration, second.declaration]);
@@ -105,14 +159,26 @@ describe('frontend reference admission', () => {
     const packs = createNativeFrontendTestRegistry();
     const first = fixture('first-pack');
     const registration = { ...first.registration, declarationRevision: 'declaration-one' };
-    const identity = { id: first.declaration.id, name: 'Fixture', version: '1.0.0',
+    const identity = {
+      id: first.declaration.id,
+      name: 'Fixture',
+      version: '1.0.0',
       manifest: { id: first.declaration.id, features: first.declaration.features, name: 'Fixture', version: '1.0.0' },
-      registrationId: 'runtime-one', buildRevision: 'a'.repeat(64), declarationRevision: 'declaration-one' };
+      registrationId: 'runtime-one',
+      buildRevision: 'a'.repeat(64),
+      declarationRevision: 'declaration-one',
+    };
     const prepared = packs.preparePackFE({ kind: 'loaded', pack: identity }, registration);
-    prepared.commit(); prepared.dispose();
+    prepared.commit();
+    prepared.dispose();
     const type = packs.referenceTypes().get('note')!;
     const category = packs.referenceCategories().get('notes')!;
-    expect(type).toMatchObject({ featureRef: 'first-pack/view', declarationRevision: 'declaration-one', registrationId: 'runtime-one', buildRevision: 'a'.repeat(64) });
+    expect(type).toMatchObject({
+      featureRef: 'first-pack/view',
+      declarationRevision: 'declaration-one',
+      registrationId: 'runtime-one',
+      buildRevision: 'a'.repeat(64),
+    });
     expect(category.featureRef).toBe('first-pack/view');
     identity.registrationId = 'changed caller';
     expect(type.registrationId).toBe('runtime-one');
@@ -121,10 +187,17 @@ describe('frontend reference admission', () => {
     expect(packs.referenceCategories().get('notes')).toBe(category);
     expect(Reflect.set(type, 'featureRef', 'other/view')).toBe(false);
     const replacement = fixture('first-pack');
-    const next = packs.preparePackFE({ kind: 'loaded', pack: { ...identity, declarationRevision: 'declaration-two',
-      registrationId: 'runtime-two', buildRevision: 'b'.repeat(64) } },
-      { ...replacement.registration, declarationRevision: 'declaration-two' }, undefined, true);
-    next.commit(); next.dispose();
+    const next = packs.preparePackFE(
+      {
+        kind: 'loaded',
+        pack: { ...identity, declarationRevision: 'declaration-two', registrationId: 'runtime-two', buildRevision: 'b'.repeat(64) },
+      },
+      { ...replacement.registration, declarationRevision: 'declaration-two' },
+      undefined,
+      true,
+    );
+    next.commit();
+    next.dispose();
     expect(packs.referenceTypes().get('note')).not.toBe(type);
     expect(packs.referenceTypes().get('note')?.registrationId).toBe('runtime-two');
     expect(packs.referenceTypes().get('note')?.binding.icon).toBe(replacement.icon);
@@ -163,8 +236,7 @@ describe('frontend reference admission', () => {
   it('checks the same captured metadata it publishes when authored fields have getters', () => {
     const f = fixture();
     let reads = 0;
-    Object.defineProperty(f.bindings.types.note, 'category', { enumerable: true,
-      get: () => ++reads === 1 ? 'notes' : 'changed' });
+    Object.defineProperty(f.bindings.types.note, 'category', { enumerable: true, get: () => (++reads === 1 ? 'notes' : 'changed') });
     const packs = createNativeFrontendTestRegistry([f.declaration]);
     packs.registerFixture(f.registration);
     expect(packs.referenceTypes().get('note')?.binding.category).toBe('notes');

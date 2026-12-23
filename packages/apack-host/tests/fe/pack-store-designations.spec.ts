@@ -8,7 +8,14 @@ import { getDesignated } from '@apackdev/sdk/designations';
 import { bindFeHost } from '@apackdev/sdk/runtime';
 
 const { registerFixture, unregisterPackFE, ...registry } = createNativeFrontendTestRegistry();
-bindFeHost({ catalog: {} as never, stateSystem: {} as never, secrets: {} as never, settings: {} as never, client: {} as never, packs: registry });
+bindFeHost({
+  catalog: {} as never,
+  stateSystem: {} as never,
+  secrets: {} as never,
+  settings: {} as never,
+  client: {} as never,
+  packs: registry,
+});
 
 const surface = (label: string) => ({ label, state: state()({}) }) satisfies SurfaceDefinition;
 
@@ -39,7 +46,9 @@ describe('frontend designations', () => {
 
   it('refuse a pack claiming a role another plays, leaving nothing of it registered', () => {
     register('first-pack', [['firstNotebook', 'notebook']]);
-    expect(() => register('second-pack', [['secondNotebook', 'notebook']])).toThrow('Designation collision: role "notebook" — pack "second-pack" vs "first-pack"');
+    expect(() => register('second-pack', [['secondNotebook', 'notebook']])).toThrow(
+      'Designation collision: role "notebook" — pack "second-pack" vs "first-pack"',
+    );
 
     expect(getDesignated('notebook')).toBe('first-pack/firstNotebook');
     expect(registry.getRegisteredSurfaces().map((p) => p.id)).toEqual(['first-pack/firstNotebook']);

@@ -9,19 +9,24 @@
     <!-- Node row. A click anywhere on it selects the note, as pressing its title does -->
     <div
       role="presentation"
-      data-note-tree-item
+      :data-note-tree-item="note.id"
       class="mx-1 relative flex items-center gap-1 px-2 py-2 rounded-md cursor-pointer text-sm transition-colors group"
       :class="[
         note.id === currentNoteId
-          ? taskMode && (note.completed || muted) ? 'bg-neutral-700 text-neutral-400' : 'bg-neutral-700 text-neutral-100'
-          : taskMode && (note.completed || muted) ? 'text-neutral-600 hover:bg-neutral-800' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200',
+          ? taskMode && (note.completed || muted)
+            ? 'bg-neutral-700 text-neutral-400'
+            : 'bg-neutral-700 text-neutral-100'
+          : taskMode && (note.completed || muted)
+            ? 'text-neutral-600 hover:bg-neutral-800'
+            : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200',
         ownItemClass,
       ]"
       :style="{ paddingLeft: `${depth * INDENT_PX + BASE_PADDING_PX}px` }"
-      :draggable="!(taskMode && (note.completed || muted) && depth === 0)"
+      :draggable="isMovable"
       @click="handleClick"
       @dblclick="$emit('open', note.id)"
       @contextmenu="handleContextMenu"
+      @keydown="isMovable && $emit('move-key', $event, note.id)"
       @dragstart="$emit('drag-start', $event, note.id)"
       @dragover="$emit('drag-over', $event, note.id)"
       @dragleave="$emit('drag-leave', $event)"
@@ -54,7 +59,8 @@
                 v-if="note.icon"
                 class="text-sm leading-none"
                 :class="children.length > 0 ? 'group-hover:hidden group-has-[:focus-visible]:hidden' : ''"
-              >{{ note.icon }}</span>
+                >{{ note.icon }}</span
+              >
               <ListChecks
                 v-else-if="note.noteType === 'tasklist'"
                 :size="16"
@@ -82,17 +88,24 @@
       <button
         ref="titleButton"
         type="button"
+        data-note-title
+        :aria-keyshortcuts="isMovable ? moveShortcuts : undefined"
         class="truncate flex-1 ml-0.5 text-left"
         :class="note.completed ? 'line-through' : ''"
         :aria-current="note.id === currentNoteId || undefined"
         @click.stop="handleClick"
         @keydown.down="handleTitleArrowDown"
-      >{{ title }}</button>
+        >{{ title }}</button
+      >
 
       <!-- Task checkbox (taskMode only, before action pill) -->
       <template v-if="taskMode && note.noteType === 'task'">
         <!-- Grouped action pill (visible on hover) -->
-        <div class="items-center gap-0.5 bg-neutral-700/50 rounded-md px-1 shrink-0 mr-1" :class="dropdownOpen ? 'flex' : 'hidden group-hover:flex group-has-[:focus-visible]:flex'" @dblclick.stop>
+        <div
+          class="items-center gap-0.5 bg-neutral-700/50 rounded-md px-1 shrink-0 mr-1"
+          :class="dropdownOpen ? 'flex' : 'hidden group-hover:flex group-has-[:focus-visible]:flex'"
+          @dblclick.stop
+        >
           <DropdownMenuRoot v-model:open="dropdownOpen">
             <DropdownMenuTrigger as-child>
               <button
@@ -136,9 +149,7 @@
           :aria-label="`Completed: ${title}`"
           :aria-pressed="note.completed"
           class="flex items-center justify-center w-4 h-4 shrink-0 rounded border transition-colors"
-          :class="note.completed
-            ? 'border-neutral-600 bg-neutral-700'
-            : 'border-neutral-500 hover:border-neutral-300'"
+          :class="note.completed ? 'border-neutral-600 bg-neutral-700' : 'border-neutral-500 hover:border-neutral-300'"
           @click.stop="$emit('toggle-complete', note.id)"
         >
           <Check v-if="note.completed" :size="10" class="text-neutral-400" />
@@ -146,7 +157,12 @@
       </template>
 
       <!-- Actions (on hover, normal mode) -->
-      <div v-else class="items-center gap-0.5 bg-neutral-700/50 rounded-md px-1" :class="dropdownOpen ? 'flex' : 'hidden group-hover:flex group-has-[:focus-visible]:flex'" @dblclick.stop>
+      <div
+        v-else
+        class="items-center gap-0.5 bg-neutral-700/50 rounded-md px-1"
+        :class="dropdownOpen ? 'flex' : 'hidden group-hover:flex group-has-[:focus-visible]:flex'"
+        @dblclick.stop
+      >
         <DropdownMenuRoot v-model:open="dropdownOpen">
           <DropdownMenuTrigger as-child>
             <button
@@ -184,16 +200,10 @@
           <Plus :size="13" />
         </button>
       </div>
-
     </div>
 
     <!-- Context menu (positioned at cursor) -->
-    <ContextMenuPopup
-      :show="showContextMenu"
-      :pos="contextMenuPos"
-      :items="menuItems"
-      @close="showContextMenu = false"
-    />
+    <ContextMenuPopup :show="showContextMenu" :pos="contextMenuPos" :items="menuItems" @close="showContextMenu = false" />
 
     <!-- Drop indicator: after (only when not expanded, to avoid ambiguity) -->
     <div
@@ -227,6 +237,8 @@
         :drop-indicator-note-id="dropIndicatorNoteId"
         :drop-indicator-position="dropIndicatorPosition"
         :show-collapse-icon="showCollapseIcon"
+        :move-shortcuts="moveShortcuts"
+        @move-key="(e: KeyboardEvent, id: string) => $emit('move-key', e, id)"
         @select="$emit('select', $event)"
         @toggle-expand="$emit('toggle-expand', $event)"
         @create="$emit('create', $event)"
@@ -251,94 +263,117 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import type { NoteSummary } from '#generated/types.ts'
-import { Check, ChevronRight, CircleCheck, Copy, Eye, EyeOff, FileText, FilePlus, ListChecks, MoreHorizontal, Plus, Star, Trash2 } from 'lucide-vue-next'
+import { computed, ref } from 'vue';
+import type { NoteSummary } from '#generated/types.ts';
 import {
-  DropdownMenuRoot,
-  DropdownMenuTrigger,
-  DropdownMenuPortal,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from 'reka-ui'
-import EmojiPicker from '@apackdev/ui/design/EmojiPicker'
-import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup'
-import { useContextMenu, type MenuItem } from '@apackdev/ui/composables/useContextMenu'
-import { useTrackedMenuOpen } from '@apackdev/sdk/fe'
+  Check,
+  ChevronRight,
+  CircleCheck,
+  Copy,
+  Eye,
+  EyeOff,
+  FileText,
+  FilePlus,
+  ListChecks,
+  MoreHorizontal,
+  Plus,
+  Star,
+  Trash2,
+} from 'lucide-vue-next';
+import { DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem } from 'reka-ui';
+import EmojiPicker from '@apackdev/ui/design/EmojiPicker';
+import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup';
+import { useContextMenu, type MenuItem } from '@apackdev/ui/composables/useContextMenu';
+import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
 
-const INDENT_PX = 8
-const BASE_PADDING_PX = 8
-const GUIDE_INDENT_PX = 12
+const INDENT_PX = 8;
+const BASE_PADDING_PX = 8;
+const GUIDE_INDENT_PX = 12;
 
-const props = withDefaults(defineProps<{
-  note: NoteSummary
-  allNotes: readonly NoteSummary[]
-  currentNoteId: string | null
-  expandedNodeIds: readonly string[]
-  depth: number
-  getItemClass: (noteId: string) => string
-  taskMode?: boolean
-  muted?: boolean
-  dropIndicatorNoteId?: string | null
-  dropIndicatorPosition?: 'before' | 'after' | null
-  showCollapseIcon?: boolean
-}>(), {
-  taskMode: false,
-  muted: false,
-  dropIndicatorNoteId: null,
-  dropIndicatorPosition: null,
-  showCollapseIcon: false,
-})
+const props = withDefaults(
+  defineProps<{
+    note: NoteSummary;
+    allNotes: readonly NoteSummary[];
+    currentNoteId: string | null;
+    expandedNodeIds: readonly string[];
+    depth: number;
+    getItemClass: (noteId: string) => string;
+    taskMode?: boolean;
+    muted?: boolean;
+    dropIndicatorNoteId?: string | null;
+    dropIndicatorPosition?: 'before' | 'after' | null;
+    showCollapseIcon?: boolean;
+    /** The keys that move the note, where it is drawn in its own place */
+    moveShortcuts?: string;
+  }>(),
+  {
+    taskMode: false,
+    muted: false,
+    dropIndicatorNoteId: null,
+    dropIndicatorPosition: null,
+    showCollapseIcon: false,
+    moveShortcuts: undefined,
+  },
+);
 
 const emit = defineEmits<{
-  (e: 'select', noteId: string): void
-  (e: 'toggle-expand', nodeId: string): void
-  (e: 'create', parentId: string): void
-  (e: 'delete', noteId: string): void
-  (e: 'update-icon', noteId: string, icon: string | null): void
-  (e: 'toggle-select', noteId: string): void
-  (e: 'drag-start', event: DragEvent, noteId: string): void
-  (e: 'drag-over', event: DragEvent, noteId: string): void
-  (e: 'drag-leave', event: DragEvent): void
-  (e: 'drop', event: DragEvent, noteId: string): void
-  (e: 'drag-end'): void
-  (e: 'shift-select', noteId: string): void
-  (e: 'toggle-complete', noteId: string): void
-  (e: 'create-task', parentId: string): void
-  (e: 'open', noteId: string): void
-  (e: 'toggle-hide-completed', nodeId: string): void
-  (e: 'create-tasklist', parentId: string): void
-  (e: 'toggle-favorite', noteId: string): void
-}>()
+  (e: 'select', noteId: string): void;
+  (e: 'toggle-expand', nodeId: string): void;
+  (e: 'create', parentId: string): void;
+  (e: 'delete', noteId: string): void;
+  (e: 'update-icon', noteId: string, icon: string | null): void;
+  (e: 'toggle-select', noteId: string): void;
+  (e: 'move-key', event: KeyboardEvent, noteId: string): void;
+  (e: 'drag-start', event: DragEvent, noteId: string): void;
+  (e: 'drag-over', event: DragEvent, noteId: string): void;
+  (e: 'drag-leave', event: DragEvent): void;
+  (e: 'drop', event: DragEvent, noteId: string): void;
+  (e: 'drag-end'): void;
+  (e: 'shift-select', noteId: string): void;
+  (e: 'toggle-complete', noteId: string): void;
+  (e: 'create-task', parentId: string): void;
+  (e: 'open', noteId: string): void;
+  (e: 'toggle-hide-completed', nodeId: string): void;
+  (e: 'create-tasklist', parentId: string): void;
+  (e: 'toggle-favorite', noteId: string): void;
+}>();
 
 function handleClick(e: MouseEvent) {
   if (e.shiftKey) {
-    emit('shift-select', props.note.id)
+    emit('shift-select', props.note.id);
   } else if (e.ctrlKey || e.metaKey) {
-    emit('toggle-select', props.note.id)
+    emit('toggle-select', props.note.id);
   } else {
-    emit('select', props.note.id)
+    emit('select', props.note.id);
   }
 }
 
 // Opens the note as a double click does, with the shortcut that opens the selected item in the library
 function handleTitleArrowDown(e: KeyboardEvent) {
-  if (!e.metaKey && !e.ctrlKey) return
-  e.preventDefault()
-  emit('open', props.note.id)
+  if (!e.metaKey && !e.ctrlKey) return;
+  e.preventDefault();
+  emit('open', props.note.id);
 }
 
-const title = computed(() => props.note.title || 'Untitled')
+const title = computed(() => props.note.title || 'Untitled');
 
-const isTaskRelated = computed(() => props.note.noteType === 'tasklist' || props.note.noteType === 'task')
+// A completed task stays where the list of completed ones shows it
+const isMovable = computed(() => !(props.taskMode && (props.note.completed || props.muted) && props.depth === 0));
+
+const isTaskRelated = computed(() => props.note.noteType === 'tasklist' || props.note.noteType === 'task');
 
 const menuItems = computed<MenuItem[]>(() => {
-  const items: MenuItem[] = []
+  const items: MenuItem[] = [];
   if (isTaskRelated.value) {
-    items.push({ label: 'Add Document', icon: FilePlus, class: 'text-neutral-300', action: () => emit('create', props.note.id) })
+    items.push({ label: 'Add Document', icon: FilePlus, class: 'text-neutral-300', action: () => emit('create', props.note.id) });
   }
   if (!isTaskRelated.value) {
-    items.push({ label: 'Add Tasklist', icon: ListChecks, class: 'text-neutral-300', action: () => emit('create-tasklist', props.note.id) })
+    items.push({
+      label: 'Add Tasklist',
+      icon: ListChecks,
+      class: 'text-neutral-300',
+      action: () => emit('create-tasklist', props.note.id),
+    });
   }
   if (hasCompletedChildren.value) {
     items.push({
@@ -346,7 +381,7 @@ const menuItems = computed<MenuItem[]>(() => {
       icon: isHidingCompleted.value ? Eye : EyeOff,
       class: 'text-neutral-300',
       action: () => emit('toggle-hide-completed', props.note.id),
-    })
+    });
   }
   items.push({
     label: props.note.favorite ? 'Remove from Favorites' : 'Add to Favorites',
@@ -354,53 +389,55 @@ const menuItems = computed<MenuItem[]>(() => {
     class: 'text-neutral-300',
     iconClass: props.note.favorite ? 'text-yellow-400' : undefined,
     action: () => emit('toggle-favorite', props.note.id),
-  })
-  items.push({ label: 'Copy Id', icon: Copy, class: 'text-neutral-300', action: () => navigator.clipboard.writeText(props.note.id) })
-  items.push({ label: 'Delete', icon: Trash2, class: 'text-red-400', iconClass: 'text-red-400', action: () => emit('delete', props.note.id) })
-  return items
-})
+  });
+  items.push({ label: 'Copy Id', icon: Copy, class: 'text-neutral-300', action: () => navigator.clipboard.writeText(props.note.id) });
+  items.push({
+    label: 'Delete',
+    icon: Trash2,
+    class: 'text-red-400',
+    iconClass: 'text-red-400',
+    action: () => emit('delete', props.note.id),
+  });
+  return items;
+});
 
-const titleButton = ref<HTMLButtonElement | null>(null)
-const dropdownOpen = ref(false)
-useTrackedMenuOpen(dropdownOpen)
+const titleButton = ref<HTMLButtonElement | null>(null);
+const dropdownOpen = ref(false);
+useTrackedMenuOpen(dropdownOpen);
 
 // The menu's button is hidden again once the menu closes, so the focus goes to the row's title instead
 function returnFocus(e: Event) {
-  if (document.activeElement !== document.body) return
-  e.preventDefault()
-  titleButton.value?.focus()
+  if (document.activeElement !== document.body) return;
+  e.preventDefault();
+  titleButton.value?.focus();
 }
 
-const { showMenu: showContextMenu, menuPos: contextMenuPos, open: openContextMenu } = useContextMenu()
+const { showMenu: showContextMenu, menuPos: contextMenuPos, open: openContextMenu } = useContextMenu();
 
 function handleContextMenu(e: MouseEvent) {
-  e.preventDefault()
-  openContextMenu(e, menuItems.value.length)
+  e.preventDefault();
+  openContextMenu(e, menuItems.value.length);
 }
 
-const showDropBefore = computed(() => props.dropIndicatorNoteId === props.note.id && props.dropIndicatorPosition === 'before')
-const showDropAfter = computed(() => props.dropIndicatorNoteId === props.note.id && props.dropIndicatorPosition === 'after')
+const showDropBefore = computed(() => props.dropIndicatorNoteId === props.note.id && props.dropIndicatorPosition === 'before');
+const showDropAfter = computed(() => props.dropIndicatorNoteId === props.note.id && props.dropIndicatorPosition === 'after');
 
-const ownItemClass = computed(() => props.getItemClass(props.note.id))
+const ownItemClass = computed(() => props.getItemClass(props.note.id));
 
-const isExpanded = computed(() => props.expandedNodeIds.includes(props.note.id))
+const isExpanded = computed(() => props.expandedNodeIds.includes(props.note.id));
 
 const allChildren = computed(() =>
-  props.allNotes
-    .filter(n => n.parentId === props.note.id)
-    .sort((a, b) => a.displayOrder - b.displayOrder)
-)
+  props.allNotes.filter((n) => n.parentId === props.note.id).sort((a, b) => a.displayOrder - b.displayOrder),
+);
 
-const isHidingCompleted = computed(() => props.note.hideCompletedChildren)
+const isHidingCompleted = computed(() => props.note.hideCompletedChildren);
 
-const hasCompletedChildren = computed(() =>
-  props.taskMode && allChildren.value.some(c => c.completed)
-)
+const hasCompletedChildren = computed(() => props.taskMode && allChildren.value.some((c) => c.completed));
 
 const children = computed(() => {
   if (props.taskMode && isHidingCompleted.value) {
-    return allChildren.value.filter(c => !c.completed)
+    return allChildren.value.filter((c) => !c.completed);
   }
-  return allChildren.value
-})
+  return allChildren.value;
+});
 </script>

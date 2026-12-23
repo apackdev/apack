@@ -140,7 +140,14 @@ function reportSystemError(input: ReportSystemErrorInput): void {
     source: input.source ?? 'system',
     message,
     stack: normalized.stack,
-    meta: { errorId: event.errorId, operation: input.operation, ...(input.answering ? { answering: input.answering } : {}), entityId: input.entityId, severity, error: normalized },
+    meta: {
+      errorId: event.errorId,
+      operation: input.operation,
+      ...(input.answering ? { answering: input.answering } : {}),
+      entityId: input.entityId,
+      severity,
+      error: normalized,
+    },
   });
   // `via`, not `from`: a report is sent on behalf of whoever called `reportError`, and that is a source
   // (`'bus'`, `'action:Summarise'`) rather than a pack — the one thing this function is never told.
@@ -175,15 +182,17 @@ function reportStepError(input: ReportSystemErrorInput, step: StepErrorContext):
       const runNodeId = runtimeError.runNodeId as RunNodeId;
       const existing = runHistory?.get?.(runNodeId);
       if (!existing || existing.status === 'active') {
-        runHistory?.update(runNodeId, { result: {
-          error: {
-            message: runtimeError.message,
-            source: runtimeError.source,
-            phase: runtimeError.phase,
-            errorId: runtimeError.errorId,
-            stack: runtimeError.stack,
+        runHistory?.update(runNodeId, {
+          result: {
+            error: {
+              message: runtimeError.message,
+              source: runtimeError.source,
+              phase: runtimeError.phase,
+              errorId: runtimeError.errorId,
+              stack: runtimeError.stack,
+            },
           },
-        } });
+        });
       }
     } catch (err) {
       logger.warn('Failed to record the runtime error in the run history', { runNodeId: runtimeError.runNodeId, error: err });
@@ -192,6 +201,7 @@ function reportStepError(input: ReportSystemErrorInput, step: StepErrorContext):
 
   // The flow shows it in the surface playing the brain role, if any does — sent as the step that reported it, so a
   // drop names the step rather than nothing
-  if (hasDesignation('brain')) createSends({ via: source }).broadcast(getDesignated('brain'), { type: 'BRAIN_RUNTIME_ERROR', error: runtimeError });
+  if (hasDesignation('brain'))
+    createSends({ via: source }).broadcast(getDesignated('brain'), { type: 'BRAIN_RUNTIME_ERROR', error: runtimeError });
   return runtimeError;
 }

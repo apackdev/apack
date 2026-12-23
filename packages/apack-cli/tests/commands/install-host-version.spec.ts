@@ -36,7 +36,17 @@ function builtPack(hostVersion: string): string {
   };
   write('apack.json', JSON.stringify({ id: 'demo-pack', name: 'Demo Pack', version: '1.0.0', hostVersion }));
   write('dist/runtime/index.cjs', 'module.exports = { registration: { id: "demo-pack" } };');
-  write('dist/types/snapshot.json', JSON.stringify({ declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8'))), format: PACK_SNAPSHOT_FORMAT, manifest: JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8')), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
+  write(
+    'dist/types/snapshot.json',
+    JSON.stringify({
+      declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8'))),
+      format: PACK_SNAPSHOT_FORMAT,
+      manifest: JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8')),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
   sealPackBuild(path.join(root, 'dist'), JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf8')));
   return root;
 }
@@ -54,7 +64,9 @@ describe('apack pack install', () => {
       await expect(uninstall(['demo-pack'])).rejects.toThrow('Quit the app');
       expect(fs.readFileSync(manifest, 'utf8')).toBe(before);
       expect(findDatabaseWriter(data)).toBeNull();
-    } finally { stop(); }
+    } finally {
+      stop();
+    }
     await uninstall(['demo-pack']);
     expect(fs.existsSync(manifest)).toBe(false);
   });
@@ -91,10 +103,13 @@ describe('the apack bin', () => {
     const cli = path.resolve(__dirname, '..', '..', 'bin', 'apack.mjs');
     let result: { code: number | null; stdout: string; stderr: string };
     try {
-      result = { code: 0, ...await execFileWhileWorking(process.execPath, [cli, 'pack', 'install', builtPack('>=0.3.0')], {
-        cwd: tmp,
-        env: { ...process.env, APACK_USER_DATA_DIR: path.join(tmp, 'data'), NO_COLOR: '1', FORCE_COLOR: '0' },
-      }) };
+      result = {
+        code: 0,
+        ...(await execFileWhileWorking(process.execPath, [cli, 'pack', 'install', builtPack('>=0.3.0')], {
+          cwd: tmp,
+          env: { ...process.env, APACK_USER_DATA_DIR: path.join(tmp, 'data'), NO_COLOR: '1', FORCE_COLOR: '0' },
+        })),
+      };
     } catch (error) {
       const { code, stdout, stderr } = error as { code: number | null; stdout: string; stderr: string };
       result = { code, stdout, stderr };

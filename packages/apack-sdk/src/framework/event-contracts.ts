@@ -43,7 +43,9 @@ function parseEventNames(value: unknown, label: string): string[] {
 export function _parseEventContractsShape(data: unknown): PackEventContracts {
   const jsonProblems = _settingsJsonProblems(data);
   if (jsonProblems.length) {
-    throw new Error(`Invalid event contracts: ${jsonProblems.map(problem => `${problem.path.join('.') || 'root'}: event contracts must contain finite, acyclic JSON data properties`).join('; ')}`);
+    throw new Error(
+      `Invalid event contracts: ${jsonProblems.map((problem) => `${problem.path.join('.') || 'root'}: event contracts must contain finite, acyclic JSON data properties`).join('; ')}`,
+    );
   }
   const root = assertPlainRecord(data, 'Event contracts');
   const contractEntries: Array<[string, FeatureEventContract]> = [];
@@ -61,15 +63,22 @@ export function _parseEventContractsShape(data: unknown): PackEventContracts {
           throw new Error(`Event contract "${featureId}.system" contains unknown field "${key}"`);
         }
       }
-      const incoming = parseEventNames(Object.hasOwn(sys, 'incoming') ? sys.incoming : undefined, `Event contract "${featureId}.system.incoming"`);
-      const outgoing = parseEventNames(Object.hasOwn(sys, 'outgoing') ? sys.outgoing : undefined, `Event contract "${featureId}.system.outgoing"`);
+      const incoming = parseEventNames(
+        Object.hasOwn(sys, 'incoming') ? sys.incoming : undefined,
+        `Event contract "${featureId}.system.incoming"`,
+      );
+      const outgoing = parseEventNames(
+        Object.hasOwn(sys, 'outgoing') ? sys.outgoing : undefined,
+        `Event contract "${featureId}.system.outgoing"`,
+      );
       let asks: Record<string, string[]> | undefined;
       if (Object.hasOwn(sys, 'asks')) {
         const rawAsks = assertPlainRecord(sys.asks, `Event contract "${featureId}.system.asks"`);
         const askEntries: Array<[string, string[]]> = [];
         for (const [askName, rawFailures] of Object.entries(rawAsks)) {
           if (askName.length === 0) throw new Error(`Event contract "${featureId}.system.asks" contains an empty ask name`);
-          if (!incoming.includes(askName)) throw new Error(`Event contract "${featureId}.system": Every ask must be among the incoming events`);
+          if (!incoming.includes(askName))
+            throw new Error(`Event contract "${featureId}.system": Every ask must be among the incoming events`);
           askEntries.push([askName, parseEventNames(rawFailures, `Event contract "${featureId}.system.asks.${askName}"`)]);
         }
         asks = Object.fromEntries(askEntries);
@@ -81,7 +90,12 @@ export function _parseEventContractsShape(data: unknown): PackEventContracts {
       for (const key of Object.keys(surf)) {
         if (key !== 'receives') throw new Error(`Event contract "${featureId}.surface" contains unknown field "${key}"`);
       }
-      parsed.surface = { receives: parseEventNames(Object.hasOwn(surf, 'receives') ? surf.receives : undefined, `Event contract "${featureId}.surface.receives"`) };
+      parsed.surface = {
+        receives: parseEventNames(
+          Object.hasOwn(surf, 'receives') ? surf.receives : undefined,
+          `Event contract "${featureId}.surface.receives"`,
+        ),
+      };
     }
     contractEntries.push([featureId, parsed]);
   }
@@ -89,7 +103,11 @@ export function _parseEventContractsShape(data: unknown): PackEventContracts {
 }
 
 /** @internal Read compiled authoring data with the same grammar and ownership checks as snapshots. */
-export function _parseEventContracts(data: unknown, features: Parameters<typeof _eventContractsProblem>[1], native = false): PackEventContracts {
+export function _parseEventContracts(
+  data: unknown,
+  features: Parameters<typeof _eventContractsProblem>[1],
+  native = false,
+): PackEventContracts {
   const contracts = _parseEventContractsShape(data);
   const problem = _eventContractsProblem(contracts, features, native);
   if (problem) throw new Error(problem);
@@ -97,18 +115,21 @@ export function _parseEventContracts(data: unknown, features: Parameters<typeof 
 }
 
 /** @internal Validate endpoint ownership without importing the declaring modules. */
-export function _eventContractsProblem(contracts: PackEventContracts | undefined,
+export function _eventContractsProblem(
+  contracts: PackEventContracts | undefined,
   features: Readonly<Record<string, { system?: unknown; surface?: unknown }>> | undefined,
-  native = false): string | undefined {
+  native = false,
+): string | undefined {
   for (const [id, contract] of Object.entries(contracts ?? {})) {
     if (!features || !Object.hasOwn(features, id)) return `Event contract belongs to undeclared feature "${id}"`;
     if (!contract.system && !contract.surface) return `Event contract "${id}" declares no endpoint`;
   }
-  if (!native) for (const [id, feature] of Object.entries(features ?? {})) {
-    for (const kind of ['system', 'surface'] as const) {
-      const declared = feature[kind] !== undefined;
-      const compiled = contracts?.[id]?.[kind] !== undefined;
-      if (declared !== compiled) return `${declared ? 'Missing compiled' : 'Undeclared'} event contract for feature "${id}" ${kind}`;
+  if (!native)
+    for (const [id, feature] of Object.entries(features ?? {})) {
+      for (const kind of ['system', 'surface'] as const) {
+        const declared = feature[kind] !== undefined;
+        const compiled = contracts?.[id]?.[kind] !== undefined;
+        if (declared !== compiled) return `${declared ? 'Missing compiled' : 'Undeclared'} event contract for feature "${id}" ${kind}`;
+      }
     }
-  }
 }

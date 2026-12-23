@@ -17,6 +17,9 @@ export function isPeSystemPath(file: string, environment: CompilerPeSystemPaths)
     const relative = path.relative(pePath(directory), pePath(file));
     return relative === '' || (relative !== '..' && !relative.startsWith('..\\') && !path.isAbsolute(relative));
   };
-  return within(environment.systemDirectory) || within(path.join(environment.windowsDirectory, 'WinSxS'))
-    || path.dirname(pePath(file)).toLowerCase() === pePath(environment.windowsDirectory).toLowerCase();
+  return (
+    within(environment.systemDirectory)
+    || within(path.join(environment.windowsDirectory, 'WinSxS'))
+    || path.dirname(pePath(file)).toLowerCase() === pePath(environment.windowsDirectory).toLowerCase()
+  );
 }

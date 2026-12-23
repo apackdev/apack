@@ -4,12 +4,8 @@
       <div class="space-y-4">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <label for="show-collapse-icon" class="text-sm font-medium text-neutral-300">
-              Show collapse icon
-            </label>
-            <p class="text-xs text-neutral-500 mt-0.5">
-              Show a collapse chevron in place of a note's icon for notes with children
-            </p>
+            <label for="show-collapse-icon" class="text-sm font-medium text-neutral-300"> Show collapse icon </label>
+            <p class="text-xs text-neutral-500 mt-0.5"> Show a collapse chevron in place of a note's icon for notes with children </p>
           </div>
           <input
             id="show-collapse-icon"
@@ -25,9 +21,7 @@
     <CollapsibleSection label="Task List" :default-open="true" class="mb-8">
       <div class="space-y-4">
         <div class="flex items-center gap-3">
-          <div :id="positionLabelId" class="text-sm font-medium text-neutral-300 min-w-[120px]">
-            Panel Position:
-          </div>
+          <div :id="positionLabelId" class="text-sm font-medium text-neutral-300 min-w-[120px]"> Panel Position: </div>
           <div role="group" :aria-labelledby="positionLabelId" class="flex gap-1">
             <button
               v-for="option in positionOptions"
@@ -39,7 +33,7 @@
                 'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
                 panelPosition === option.value
                   ? 'bg-blue-600 text-white'
-                  : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-300 border border-neutral-700/50'
+                  : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-300 border border-neutral-700/50',
               ]"
             >
               {{ option.label }}
@@ -51,9 +45,7 @@
 
     <!-- Import Notes Section -->
     <CollapsibleSection label="Import Notes" :default-open="true" class="mb-8">
-      <p class="text-sm text-neutral-500 mb-4">
-        Import notes from an export folder
-      </p>
+      <p class="text-sm text-neutral-500 mb-4"> Import notes from an export folder </p>
 
       <div class="space-y-4">
         <button
@@ -85,9 +77,7 @@
           <div class="flex items-start gap-3">
             <XCircle class="w-5 h-5 text-red-500 mt-0.5" />
             <div class="flex-1">
-              <h4 class="text-sm font-medium text-red-400 mb-1">
-                Import failed
-              </h4>
+              <h4 class="text-sm font-medium text-red-400 mb-1"> Import failed </h4>
               <ul class="text-sm text-neutral-400 list-disc list-inside">
                 <li v-for="(error, idx) in applyErrors" :key="idx">{{ error }}</li>
               </ul>
@@ -100,9 +90,10 @@
     <!-- Export Notes Section -->
     <CollapsibleSection label="Export Notes" :default-open="true" class="mb-8">
       <p class="text-sm text-neutral-500 mb-4">
-        {{ exportFormat === 'markdown'
-          ? 'Export notes as markdown files with frontmatter'
-          : 'Export all notes to a JSON file (full-fidelity round-trip)'
+        {{
+          exportFormat === 'markdown'
+            ? 'Export notes as markdown files with frontmatter'
+            : 'Export all notes to a JSON file (full-fidelity round-trip)'
         }}
       </p>
 
@@ -113,9 +104,7 @@
             @click="exportFormat = 'markdown'"
             :class="[
               'px-3 py-1.5 text-sm rounded-md transition-all',
-              exportFormat === 'markdown'
-                ? 'bg-neutral-700 text-white font-medium'
-                : 'text-neutral-400 hover:text-neutral-300'
+              exportFormat === 'markdown' ? 'bg-neutral-700 text-white font-medium' : 'text-neutral-400 hover:text-neutral-300',
             ]"
           >
             Markdown
@@ -124,9 +113,7 @@
             @click="exportFormat = 'json'"
             :class="[
               'px-3 py-1.5 text-sm rounded-md transition-all',
-              exportFormat === 'json'
-                ? 'bg-neutral-700 text-white font-medium'
-                : 'text-neutral-400 hover:text-neutral-300'
+              exportFormat === 'json' ? 'bg-neutral-700 text-white font-medium' : 'text-neutral-400 hover:text-neutral-300',
             ]"
           >
             JSON
@@ -180,9 +167,7 @@
           <div class="flex items-start gap-3">
             <XCircle class="w-5 h-5 text-red-500 mt-0.5" />
             <div class="flex-1">
-              <h4 class="text-sm font-medium text-red-400 mb-1">
-                Export failed
-              </h4>
+              <h4 class="text-sm font-medium text-red-400 mb-1"> Export failed </h4>
               <ul class="text-sm text-neutral-400 list-disc list-inside">
                 <li v-for="(error, idx) in exportErrors" :key="idx">{{ error }}</li>
               </ul>
@@ -195,97 +180,97 @@
 </template>
 
 <script setup lang="ts">
-import { Upload, Download, FolderOpen, CheckCircle, XCircle } from 'lucide-vue-next'
-import { useSettingsDraft } from '@apackdev/sdk/fe'
-import { useState } from '#generated/state-fe.ts'
-import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts'
+import { Upload, Download, FolderOpen, CheckCircle, XCircle } from 'lucide-vue-next';
+import { useSettingsDraft } from '@apackdev/sdk/fe';
+import { useState } from '#generated/state-fe.ts';
+import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
 
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId } from 'vue';
 
-import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection'
+import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 
 interface Props {
-  settings: SettingsOf<'notes'>
+  settings: SettingsOf<'notes'>;
 }
 
-const positionLabelId = useId()
+const positionLabelId = useId();
 
-const props = defineProps<Props>()
+const props = defineProps<Props>();
 
 const emit = defineEmits<{
-  'update-setting': [SettingUpdate<'notes'>]
-}>()
+  'update-setting': [SettingUpdate<'notes'>];
+}>();
 
 const positionOptions = [
   { value: 'left' as const, label: 'Left' },
   { value: 'right' as const, label: 'Right' },
-]
+];
 
-const panelPosition = useSettingsDraft(() => props.settings.tasklistPanelPosition)
-const showCollapseIcon = useSettingsDraft(() => props.settings.showCollapseIcon)
+const panelPosition = useSettingsDraft(() => props.settings.tasklistPanelPosition);
+const showCollapseIcon = useSettingsDraft(() => props.settings.showCollapseIcon);
 
 const saveShowCollapseIconSetting = () => {
   emit('update-setting', {
     path: ['showCollapseIcon'],
-    value: showCollapseIcon.value
-  })
-}
+    value: showCollapseIcon.value,
+  });
+};
 
 const updatePosition = (value: 'left' | 'right') => {
-  panelPosition.value = value
+  panelPosition.value = value;
   emit('update-setting', {
     path: ['tasklistPanelPosition'],
-    value
-  })
-}
+    value,
+  });
+};
 
 // The import and the export are the surface's machine's: it makes each, and holds how the last one ended. What an
 // earlier visit to this form left is not shown again
-const { state: surface, send } = useState('notes')
-send({ type: 'NOTES.FORGET_IMPORT' })
-send({ type: 'NOTES.FORGET_EXPORT' })
+const { state: surface, send } = useState('notes');
+send({ type: 'NOTES.FORGET_IMPORT' });
+send({ type: 'NOTES.FORGET_EXPORT' });
 
 // How the last import ended, shown until another is picked
-const imported = computed(() => surface.value.data.imported)
-const isImporting = computed(() => surface.value.pending.importNotes)
-const importStatus = computed(() => (imported.value === undefined ? 'idle' : imported.value.ok ? 'success' : 'error'))
+const imported = computed(() => surface.value.data.imported);
+const isImporting = computed(() => surface.value.pending.importNotes);
+const importStatus = computed(() => (imported.value === undefined ? 'idle' : imported.value.ok ? 'success' : 'error'));
 const applyErrors = computed(() => {
-  if (imported.value === undefined) return []
-  return imported.value.ok ? imported.value.value.errors ?? [] : imported.value.failure.message.split('\n')
-})
-const importedCount = computed(() => (imported.value?.ok ? imported.value.value.count : 0))
+  if (imported.value === undefined) return [];
+  return imported.value.ok ? (imported.value.value.errors ?? []) : imported.value.failure.message.split('\n');
+});
+const importedCount = computed(() => (imported.value?.ok ? imported.value.value.count : 0));
 
 // How the last export ended, shown until another is made
-const exportFormat = ref<'markdown' | 'json'>('markdown')
-const exportDirectory = ref<string>('')
-const exported = computed(() => surface.value.data.exported)
-const isExporting = computed(() => surface.value.pending.exportNotes)
-const exportStatus = computed(() => (exported.value === undefined ? 'idle' : exported.value.ok ? 'success' : 'error'))
-const exportErrors = computed(() => (exported.value?.ok === false ? [exported.value.failure.message] : []))
-const exportedFilePath = computed(() => (exported.value?.ok ? exported.value.value.filePath : ''))
-const exportedItemCount = computed(() => (exported.value?.ok ? exported.value.value.itemCount : 0))
+const exportFormat = ref<'markdown' | 'json'>('markdown');
+const exportDirectory = ref<string>('');
+const exported = computed(() => surface.value.data.exported);
+const isExporting = computed(() => surface.value.pending.exportNotes);
+const exportStatus = computed(() => (exported.value === undefined ? 'idle' : exported.value.ok ? 'success' : 'error'));
+const exportErrors = computed(() => (exported.value?.ok === false ? [exported.value.failure.message] : []));
+const exportedFilePath = computed(() => (exported.value?.ok ? exported.value.value.filePath : ''));
+const exportedItemCount = computed(() => (exported.value?.ok ? exported.value.value.itemCount : 0));
 
 // Import - directory picker, then the machine's ask
 const selectAndImportNotes = async () => {
-  send({ type: 'NOTES.FORGET_IMPORT' })
+  send({ type: 'NOTES.FORGET_IMPORT' });
 
   const directory = await window.electronAPI?.fileUtils.selectPath({
-    type: 'directory'
-  })
+    type: 'directory',
+  });
 
-  if (!directory || Array.isArray(directory)) return
+  if (!directory || Array.isArray(directory)) return;
 
-  send({ type: 'NOTES.IMPORT', directory })
-}
+  send({ type: 'NOTES.IMPORT', directory });
+};
 
 // Export
 const selectExportDirectory = async () => {
-  const dir = await window.electronAPI?.fileUtils.selectPath({ type: 'directory' })
-  if (dir && typeof dir === 'string') exportDirectory.value = dir
-}
+  const dir = await window.electronAPI?.fileUtils.selectPath({ type: 'directory' });
+  if (dir && typeof dir === 'string') exportDirectory.value = dir;
+};
 
 const exportNotesToFile = async () => {
-  if (!exportDirectory.value) return
-  send({ type: 'NOTES.EXPORT', directory: exportDirectory.value, format: exportFormat.value })
-}
+  if (!exportDirectory.value) return;
+  send({ type: 'NOTES.EXPORT', directory: exportDirectory.value, format: exportFormat.value });
+};
 </script>

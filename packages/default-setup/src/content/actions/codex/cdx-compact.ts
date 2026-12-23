@@ -4,6 +4,8 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services } from '#generated/services.ts';
+import type { CommandParams } from '../_helpers/slash-command.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Compact',
@@ -17,10 +19,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
+export async function action(params: CommandParams, services: Services) {
   const { threadId } = params;
 
   if (!threadId) {
@@ -28,7 +27,9 @@ export async function action(
   }
 
   try {
-    const result = await services.action.executeIfFound('CDX: Handle Summarize', { threadId });
+    const result = (await services.action.executeIfFound('CDX: Handle Summarize', { threadId })) as
+      | { success?: boolean; error?: string; reason?: string }
+      | undefined;
     if (!result?.success) {
       return {
         success: false,
@@ -37,8 +38,8 @@ export async function action(
       };
     }
     return { success: true, command: 'cdx-compact', text: 'Compaction started.' };
-  } catch (error: any) {
-    const text = `cdx-compact failed: ${error?.message || 'Unknown error'}`;
+  } catch (error) {
+    const text = `cdx-compact failed: ${messageOf(error)}`;
     services.chat.sendBlockMessage({ threadId, text, blocks: [] });
     return { success: false, command: 'cdx-compact', text };
   }

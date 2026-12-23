@@ -4,8 +4,8 @@
 import type { BrowserAsks, BrowserContext, IncomingBrowserEvents, OutgoingBrowserEvents } from './types.ts';
 
 export type Contract = {
-  context: BrowserContext
-  incoming: IncomingBrowserEvents
-  outgoing: OutgoingBrowserEvents
-  asks: BrowserAsks
-}
+  context: BrowserContext;
+  incoming: IncomingBrowserEvents;
+  outgoing: OutgoingBrowserEvents;
+  asks: BrowserAsks;
+};

@@ -24,28 +24,40 @@ afterEach(() => {
 });
 
 const group = { id: 'g', name: 'Reviews', color: 'green' as const, isCollapsed: false, order: 0 };
-const bar = (tabs: Omit<Tab, 'artifacts'>[]) => mount(TabBar, { tabs: tabs.map((tab) => ({ ...tab, artifacts: [] })), activeTabId: 'a', tabGroups: [group] }, (app) => provide(app, sys));
+const bar = (tabs: Omit<Tab, 'artifacts'>[]) =>
+  mount(TabBar, { tabs: tabs.map((tab) => ({ ...tab, artifacts: [] })), activeTabId: 'a', tabGroups: [group] }, (app) => provide(app, sys));
 const rowOf = (id: string) => document.querySelector(`[data-tab-id="${id}"]`)?.closest('[data-container]')?.getAttribute('data-container');
 
 it('shows a thread in its group', async () => {
-  await bar([{ id: 'a', label: 'One', groupId: 'g' }, { id: 'b', label: 'Two' }]);
+  await bar([
+    { id: 'a', label: 'One', groupId: 'g' },
+    { id: 'b', label: 'Two' },
+  ]);
   await nextTick();
   expect(document.querySelector('[data-tab-id="a"]')?.getAttribute('data-group-id')).toBe('g');
   expect([rowOf('a'), rowOf('b')]).toEqual(['main', 'main']);
 });
 
 it('keeps a thread pinned out of its group in the pinned row', async () => {
-  await bar([{ id: 'a', label: 'One', groupId: 'g', pinned: true }, { id: 'b', label: 'Two' }]);
+  await bar([
+    { id: 'a', label: 'One', groupId: 'g', pinned: true },
+    { id: 'b', label: 'Two' },
+  ]);
   await nextTick();
   expect([rowOf('a'), rowOf('b')]).toEqual(['pinned', 'main']);
 });
 
 it('answers the keyboard: a tab by its thread, and what is done with it by buttons that name it', async () => {
   const asked: string[] = [];
-  const on = (what: string) => () => { asked.push(what); };
+  const on = (what: string) => () => {
+    asked.push(what);
+  };
   const tab = { id: 'b', label: 'Two', artifacts: [] };
-  await mount(TabItem, { tab, isActive: false, isPinned: false, tabGroups: [group],
-    onSelect: on('select'), onClose: on('close'), onPinThread: on('pin') }, (app) => provide(app, sys));
+  await mount(
+    TabItem,
+    { tab, isActive: false, isPinned: false, tabGroups: [group], onSelect: on('select'), onClose: on('close'), onPinThread: on('pin') },
+    (app) => provide(app, sys),
+  );
 
   button('Two').focus();
   await press('Enter');
@@ -80,10 +92,17 @@ it('pins and unpins the thread itself when its tab is let go beside one in the o
   const written: unknown[] = [];
   sys.attach({
     tell: () => {},
-    ask: (_to, _name, args) => { written.push(args); return () => {}; },
+    ask: (_to, _name, args) => {
+      written.push(args);
+      return () => {};
+    },
     follow: () => ({ stop: () => {} }),
   });
-  await bar([{ id: 'p', label: 'Pinned', pinned: true }, { id: 'a', label: 'One' }, { id: 'b', label: 'Two' }]);
+  await bar([
+    { id: 'p', label: 'Pinned', pinned: true },
+    { id: 'a', label: 'One' },
+    { id: 'b', label: 'Two' },
+  ]);
   const tab = (id: string) => document.querySelector<HTMLElement>(`[data-tab-id="${id}"]`)!;
   const drag = (type: string, on: Element) =>
     on.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true }), { dataTransfer: { setData() {} } }));

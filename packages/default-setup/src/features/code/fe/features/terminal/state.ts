@@ -95,7 +95,7 @@ export type CodeTerminalReport =
   | { type: 'TERMINAL_LIST_LOADED'; terminals: TerminalInfo[] }
   | { type: 'TERMINAL_CREATED_FOR_WINDOW'; terminalInfo: TerminalInfo; target: 'tab' | null }
   | { type: 'TERMINAL_CLOSED_REPORT'; terminalId: string; remainingTerminals: TerminalInfo[] }
-  | { type: 'TERMINAL_TAB_INFO_CHANGED'; terminalId: string; changes: Record<string, unknown> }
+  | { type: 'TERMINAL_TAB_INFO_CHANGED'; terminalId: string; changes: Partial<Pick<TerminalInfo, 'title' | 'customTitle' | 'cwd'>> }
   | { type: 'TERMINAL_OPEN_TAB_REQUEST'; terminalInfo: TerminalInfo; preserveActive?: boolean };
 
 /** A grid the pty runs at: broadcast when it moved, or the answer to this window's own fit when that was refused */
@@ -134,7 +134,10 @@ export type CodeTerminalEvent =
   | { type: 'terminal.CLIPBOARD'; data: { terminalId: string; text: string } }
   | { type: 'terminal.BELL'; data: { terminalId: string; bellId: string } }
   | { type: 'terminal.NOTIFIED'; data: { terminalId: string; title: string; body: string } }
-  | { type: 'terminal.PROGRESS'; data: { terminalId: string; state: 'none' | 'running' | 'error' | 'indeterminate' | 'paused'; percent: number | null } }
+  | {
+      type: 'terminal.PROGRESS';
+      data: { terminalId: string; state: 'none' | 'running' | 'error' | 'indeterminate' | 'paused'; percent: number | null };
+    }
   | { type: 'terminal.TITLED'; data: { terminalId: string; title: string } }
   /** What a terminal's programs say they are doing, every record as it stands, and what of it has been seen */
   | { type: 'terminal.STATUS'; data: { terminalId: string; statuses: TerminalStatus[] } }
@@ -273,12 +276,10 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       },
     }),
     close: many('code', 'terminal.CLOSE_TERMINAL', {
-      done: (outcome, { data }) =>
-        outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } },
+      done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
     }),
     restart: many('code', 'terminal.RESTART_TERMINAL', {
-      done: (outcome, { data }) =>
-        outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } },
+      done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
     }),
     resize: many('code', 'terminal.RESIZE_TERMINAL', {
       done: (outcome, { data }) => {
@@ -290,8 +291,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       },
     }),
     rename: many('code', 'terminal.RENAME_TERMINAL', {
-      done: (outcome, { data }) =>
-        outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } },
+      done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
     }),
     openTab: many('code', 'terminal.OPEN_TERMINAL_TAB', {
       done: (outcome, { data, report }) => {
@@ -300,8 +300,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       },
     }),
     keep: many('code', 'terminal.KEEP_TERMINAL', {
-      done: (outcome, { data }) =>
-        outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } },
+      done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
     }),
     rewind: many('code', 'terminal.REWIND', {
       done: (outcome, { data }) => {
@@ -343,9 +342,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
         args: {
           title: ev.title,
           // `on` is one of the settings' targets: somewhere else, where this machine's directory names nothing
-          ...(ev.on === undefined
-            ? { cwd: ev.cwd || (baseDir && baseDir.trim() ? baseDir : undefined) }
-            : { target: ev.on }),
+          ...(ev.on === undefined ? { cwd: ev.cwd || (baseDir && baseDir.trim() ? baseDir : undefined) } : { target: ev.on }),
         },
         target: ev.target ?? null,
         command: ev.command ?? null,
@@ -394,9 +391,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       return { data: { terminals: remainingTerminals, activity } };
     },
     'terminal.CRASHED': ({ data: { terminalId, code } }, { data }) => {
-      const terminals = data.terminals.map((one) =>
-        one.id === terminalId ? { ...one, active: false, exited: { code } } : one,
-      );
+      const terminals = data.terminals.map((one) => (one.id === terminalId ? { ...one, active: false, exited: { code } } : one));
       const described = terminals.find((t) => t.id === terminalId);
       if (described) terminalPool.describe(described);
       terminalPool.noteExit(terminalId, code);
@@ -429,7 +424,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       report({
         type: 'TERMINAL_TAB_INFO_CHANGED',
         terminalId,
-        changes: { cwd, title },
+        changes: title ? { cwd, title } : { cwd },
       });
       return { data: { terminals } };
     },
@@ -449,11 +444,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       }
 
       let notifying: Record<string, true> | undefined;
-      if (
-        data.notifying[terminalId] === undefined &&
-        data.settings?.bellNotification === true &&
-        !document.hasFocus()
-      ) {
+      if (data.notifying[terminalId] === undefined && data.settings?.bellNotification === true && !document.hasFocus()) {
         notifying = { ...data.notifying, [terminalId]: true };
         arm('bellNotify', terminalId);
         showBellNotification(bellId);
@@ -478,8 +469,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     'terminal.PROGRESS': ({ data: { terminalId, state: progressState, percent } }, { data }) => {
       const before = data.activity[terminalId] ?? {};
       const { progress: _was, ...rest } = before;
-      const after: TerminalActivity =
-        progressState === 'none' ? rest : { ...rest, progress: { state: progressState, percent } };
+      const after: TerminalActivity = progressState === 'none' ? rest : { ...rest, progress: { state: progressState, percent } };
       return { data: { activity: { ...data.activity, [terminalId]: after } } };
     },
     'terminal.TITLED': ({ data: { terminalId, title } }, { data }) => {
@@ -501,17 +491,13 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
         } else {
           const wanting = newlyWanting(terminal.statuses, statuses);
           if (
-            wanting &&
-            data.statusNotified[terminalId] === undefined &&
-            !document.hasFocus() &&
-            data.settings?.terminalStatusNotification !== false
+            wanting
+            && data.statusNotified[terminalId] === undefined
+            && !document.hasFocus()
+            && data.settings?.terminalStatusNotification !== false
           ) {
             statusNotified = { ...data.statusNotified, [terminalId]: true };
-            showStatusNotification(
-              terminalId,
-              terminal.customTitle || terminalNameFor(terminal.cwd) || terminal.title,
-              wanting,
-            );
+            showStatusNotification(terminalId, terminal.customTitle || terminalNameFor(terminal.cwd) || terminal.title, wanting);
           }
         }
       }

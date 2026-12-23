@@ -13,17 +13,19 @@ import { type GenerationContext, publishesSurfaceState, publishesViews } from '.
 export function repositoryEntries(context: GenerationContext): [string, string, string][] {
   const { manifest, root } = context;
   const seen = new Map<string, string>();
-  return packFeatures(manifest).flatMap(f => Object.entries(f.repositories ?? {}).map(([name, target]) => {
-    if (seen.has(name)) throw new Error(`Repository "${name}" is declared by features "${seen.get(name)}" and "${f.id}"`);
-    seen.set(name, f.id);
-    const { source, exportName } = valueExport(context, `Repository "${name}" (feature "${f.id}")`, target);
-    return [name, toImportPath(root, source), exportName] as [string, string, string];
-  }));
+  return packFeatures(manifest).flatMap((f) =>
+    Object.entries(f.repositories ?? {}).map(([name, target]) => {
+      if (seen.has(name)) throw new Error(`Repository "${name}" is declared by features "${seen.get(name)}" and "${f.id}"`);
+      seen.set(name, f.id);
+      const { source, exportName } = valueExport(context, `Repository "${name}" (feature "${f.id}")`, target);
+      return [name, toImportPath(root, source), exportName] as [string, string, string];
+    }),
+  );
 }
 
 export function hasRepositories(context: GenerationContext): boolean {
   const { manifest } = context;
-  return packFeatures(manifest).some(f => Object.keys(f.repositories ?? {}).length > 0);
+  return packFeatures(manifest).some((f) => Object.keys(f.repositories ?? {}).length > 0);
 }
 
 /** `repository`, typed with this pack's repositories and its dependencies'. Type-only imports: no cycles. */
@@ -41,7 +43,7 @@ ${entries.map(([name]) => `  ${propertyKey(name, name)}: typeof __repo_${name};`
 };
 
 /** Every repository this pack can use: its own and its dependencies' */
-export type Repositories = OwnRepositories${deps.aliases.map(a => ` & ${a}`).join('')};
+export type Repositories = OwnRepositories${deps.aliases.map((a) => ` & ${a}`).join('')};
 
 export const repository = registeredRepository as unknown as Repositories;
 `;
@@ -82,7 +84,8 @@ export function generateReferences(context: GenerationContext): string {
   for (const kind of Object.keys(claims) as (keyof typeof claims)[]) {
     const claim = (name: string, owner: string) => {
       const previous = claims[kind].get(name);
-      if (previous !== undefined && previous !== owner) throw new Error(`${kind} "${name}" declared by both packs "${previous}" and "${owner}"`);
+      if (previous !== undefined && previous !== owner)
+        throw new Error(`${kind} "${name}" declared by both packs "${previous}" and "${owner}"`);
       claims[kind].set(name, owner);
     };
     for (const [depId, snapshot] of depSnapshots) {
@@ -93,7 +96,8 @@ export function generateReferences(context: GenerationContext): string {
   }
   for (const feature of packFeatures(manifest)) {
     for (const [name, type] of Object.entries(feature.references?.types ?? {})) {
-      if (!claims.referenceCategories.has(type.category)) throw new Error(`features.${feature.id}.references.types.${name}: undeclared category "${type.category}"`);
+      if (!claims.referenceCategories.has(type.category))
+        throw new Error(`features.${feature.id}.references.types.${name}: undeclared category "${type.category}"`);
     }
   }
   const imports: string[] = [];
@@ -109,7 +113,8 @@ export function generateReferences(context: GenerationContext): string {
       const file = sourceFileOf(root, source, label);
       if (!file) throw new Error(`${label}: no module found at ${source}`);
       const value = exportOf(context, file, exported)?.value;
-      if (!value || (callable && value !== 'function')) throw new Error(`${label}: ${source} must export ${exported} as ${callable ? 'a function' : 'a value'}`);
+      if (!value || (callable && value !== 'function'))
+        throw new Error(`${label}: ${source} must export ${exported} as ${callable ? 'a function' : 'a value'}`);
     }
     if (lazy) {
       lazyComponents = true;
@@ -140,9 +145,13 @@ export function generateReferences(context: GenerationContext): string {
     }
     for (const [name, category] of Object.entries(references.categories)) {
       const label = `features.${feature.id}.references.categories.${name}`;
-      categories.push(`  ${propertyKey(name)}: { label: ${dataLiteral(category.label)}, icon: ${icon(`${label}.icon`, category.icon)}, useItems: ${bind(`${label}.useItems`, category.useItems, true)} },`);
+      categories.push(
+        `  ${propertyKey(name)}: { label: ${dataLiteral(category.label)}, icon: ${icon(`${label}.icon`, category.icon)}, useItems: ${bind(`${label}.useItems`, category.useItems, true)} },`,
+      );
     }
-    featureBindings.push(`  ${propertyKey(feature.id)}: { types: {\n${types.join('\n')}\n  }, categories: {\n${categories.join('\n')}\n  } },`);
+    featureBindings.push(
+      `  ${propertyKey(feature.id)}: { types: {\n${types.join('\n')}\n  }, categories: {\n${categories.join('\n')}\n  } },`,
+    );
   }
   if (lazyComponents) imports.push("import { defineAsyncComponent } from 'vue';");
   return `${HEADER}

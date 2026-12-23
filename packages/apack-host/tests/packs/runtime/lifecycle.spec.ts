@@ -53,9 +53,24 @@ function writeBuild(packDir: string, id: string, featuresSource = '{}', extraFil
     fs.mkdirSync(path.dirname(path.join(packDir, 'dist', rel)), { recursive: true });
     fs.writeFileSync(path.join(packDir, 'dist', rel), content);
   };
-  write('runtime/index.cjs', (`module.exports = { registration: { id: ${JSON.stringify(id)}, features: ${featuresSource} } };`) + `
-if (module.exports.registration) module.exports.registration.declarationRevision = '${_declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')))}';`);
-  write(PACK_LAYOUT.snapshot, JSON.stringify({ declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8'))), format: PACK_SNAPSHOT_FORMAT, manifest: JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')), eventContracts: eventContractsFixture(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8'))), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
+  write(
+    'runtime/index.cjs',
+    `module.exports = { registration: { id: ${JSON.stringify(id)}, features: ${featuresSource} } };`
+      + `
+if (module.exports.registration) module.exports.registration.declarationRevision = '${_declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')))}';`,
+  );
+  write(
+    PACK_LAYOUT.snapshot,
+    JSON.stringify({
+      declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8'))),
+      format: PACK_SNAPSHOT_FORMAT,
+      manifest: JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')),
+      eventContracts: eventContractsFixture(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8'))),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
   for (const [rel, content] of Object.entries(extraFiles)) write(rel, content);
   sealBuild(packDir);
 }
@@ -66,7 +81,7 @@ function writeManifest(dir: string, manifest: Record<string, unknown>) {
 }
 
 describe('installed runtime acceptance', () => {
-  it.each([false, true])('restarts or stops both old and new system ids after acceptance (init failure: %s)', async fails => {
+  it.each([false, true])('restarts or stops both old and new system ids after acceptance (init failure: %s)', async (fails) => {
     const { installPackFromLocal } = await import('../../../src/packs/installer.ts');
     const id = 'systems-pack';
     const source = path.join(tmpDir, 'source');
@@ -85,21 +100,25 @@ describe('installed runtime acceptance', () => {
     const bus = { send: vi.fn() };
     let start!: () => boolean;
     try {
-      writeManifest(source, { id, name: id, version: '2.0.0', features: feature('replacement'),
+      writeManifest(source, {
+        id,
+        name: id,
+        version: '2.0.0',
+        features: feature('replacement'),
         ...(fails && { lifecycle: { onInit: 'init.ts#onInit' } }),
       });
       writeBuild(source, id, runtime('replacement') + (fails ? ', lifecycle: { onInit() { throw new Error("init failed"); } }' : ''));
-      await installPackFromLocal(source, packsDir(), { accept: candidate => {
-        start = acceptInstalledPack(isolated, candidate.id, bus as never);
-        expect(shutdown).not.toHaveBeenCalled();
-        expect(bus.send).not.toHaveBeenCalled();
-      } });
+      await installPackFromLocal(source, packsDir(), {
+        accept: (candidate) => {
+          start = acceptInstalledPack(isolated, candidate.id, bus as never);
+          expect(shutdown).not.toHaveBeenCalled();
+          expect(bus.send).not.toHaveBeenCalled();
+        },
+      });
       expect(isolated.getPackRuntime(id)?.registrationId).not.toBe(previousRevision);
       expect(start()).toBe(!fails);
       expect(shutdown).toHaveBeenCalledOnce();
-      expect(bus.send.mock.calls.map(([event]) => event.type)).toEqual([
-        fails ? 'TEARDOWN_PACK' : 'RELOAD_PACK', 'PACK_CHANGED',
-      ]);
+      expect(bus.send.mock.calls.map(([event]) => event.type)).toEqual([fails ? 'TEARDOWN_PACK' : 'RELOAD_PACK', 'PACK_CHANGED']);
       expect(bus.send.mock.calls[0][0].systemIds).toEqual([`${id}/old`, `${id}/replacement`]);
       expect(readPackBuild(installed.dir).integrity.version).toBe('2.0.0');
       if (fails) expect(isolated.getPackRegistration(id)).toBeNull();
@@ -121,12 +140,15 @@ describe('installed runtime acceptance', () => {
     if ('problem' in loaded) throw new Error(loaded.problem);
     const listeners = new Set<() => void>();
     const settings: SettingsService = {
-      get: <T,>() => ({ retained: true }) as T,
-      set() {}, reset() {},
+      get: <T>() => ({ retained: true }) as T,
+      set() {},
+      reset() {},
       onChange(listener) {
         const notify = () => listener('written');
         listeners.add(notify);
-        return () => { listeners.delete(notify); };
+        return () => {
+          listeners.delete(notify);
+        };
       },
     };
     const isolated = createNativePackTestRegistry({ settingsForPack: () => settings });
@@ -141,9 +163,13 @@ describe('installed runtime acceptance', () => {
     try {
       writeManifest(source, { id, name: id, version: '2.0.0' });
       writeBuild(source, id, '{}, bindServices() { throw new Error("late binding refused"); }');
-      await expect(installPackFromLocal(source, packsDir(), { accept: candidate => {
-        acceptInstalledPack(isolated, candidate.id, bus as never);
-      } })).rejects.toThrow('late binding refused');
+      await expect(
+        installPackFromLocal(source, packsDir(), {
+          accept: (candidate) => {
+            acceptInstalledPack(isolated, candidate.id, bus as never);
+          },
+        }),
+      ).rejects.toThrow('late binding refused');
       expect(readPackBuild(installed.dir)).toEqual(previousBuild);
       const restored = loadSingleExternalPack(registry, installed.dir);
       expect(restored).not.toHaveProperty('problem');
@@ -207,7 +233,7 @@ describe('pack full lifecycle: install → discover', () => {
 
     const { loadExternalPacks } = await import('../../../src/packs/runtime/loader.ts');
     const packs = loadExternalPacks(registry);
-    const ids = packs.map(p => p.origin.id).sort();
+    const ids = packs.map((p) => p.origin.id).sort();
     expect(ids).toEqual(['pack-alpha', 'pack-beta', 'pack-gamma']);
   });
 });
@@ -226,8 +252,9 @@ describe('activating and tearing down a pack at runtime', () => {
       id: PACK_ID,
       name: 'Activate Pack',
       version: '1.0.0',
-      features: { main: { description: 'Feature declaration fixture.', designation: 'notebook',
-        system: { entry: 'src/features/main/be/system.ts' } } },
+      features: {
+        main: { description: 'Feature declaration fixture.', designation: 'notebook', system: { entry: 'src/features/main/be/system.ts' } },
+      },
       content: { sources: { memos: { applier: 'memos.ts' } } },
       migrations: { pack: { '1.0.0': { description: 'memos', up: 'migration.ts#up' } } },
     });
@@ -261,15 +288,26 @@ describe('activating and tearing down a pack at runtime', () => {
   afterEach(async () => {
     if (registry.getPackRegistration(PACK_ID)) registry.unregisterPack(PACK_ID);
     bus.send.mockReset();
-    bus.send.mockImplementation((event) => { if (typeof event.afterStop === 'function') event.afterStop(); });
+    bus.send.mockImplementation((event) => {
+      if (typeof event.afterStop === 'function') event.afterStop();
+    });
   });
 
   it('removes a failed initialization binding while retaining installed declarations', async () => {
     const { installPackFromLocal } = await import('../../../src/packs/installer.ts');
     const { activatePack } = await import('../../../src/packs/runtime/lifecycle.ts');
     const source = path.join(tmpDir, PACK_ID);
-    writeManifest(source, { id: PACK_ID, name: 'Failing Init', version: '1.0.0', lifecycle: { onInit: 'hooks.ts#onInit', onShutdown: 'hooks.ts#onShutdown' } });
-    writeBuild(source, PACK_ID, "{}, lifecycle: { onInit() { throw new Error('init refused'); }, onShutdown() { globalThis.activatePackRuns.push('shutdown'); } }");
+    writeManifest(source, {
+      id: PACK_ID,
+      name: 'Failing Init',
+      version: '1.0.0',
+      lifecycle: { onInit: 'hooks.ts#onInit', onShutdown: 'hooks.ts#onShutdown' },
+    });
+    writeBuild(
+      source,
+      PACK_ID,
+      "{}, lifecycle: { onInit() { throw new Error('init refused'); }, onShutdown() { globalThis.activatePackRuns.push('shutdown'); } }",
+    );
     await installPackFromLocal(source, packsDir());
     expect(activatePack(registry, PACK_ID, bus as never)).toBe(false);
     expect(registry.getPackRegistration(PACK_ID)).toBeNull();
@@ -315,7 +353,9 @@ describe('activating and tearing down a pack at runtime', () => {
     fs.writeFileSync(path.join(compiledDir, 'content.json'), JSON.stringify({ version: 1, packId: PACK_ID, entries: [] }));
     expect(Object.keys(importCompiledContent({ compiledDir }))).toEqual(['memos']);
     bus.send.mockReset();
-    bus.send.mockImplementation((event) => { if (typeof event.afterStop === 'function') event.afterStop(); });
+    bus.send.mockImplementation((event) => {
+      if (typeof event.afterStop === 'function') event.afterStop();
+    });
 
     teardownPack(registry, PACK_ID, bus as never);
 
@@ -334,13 +374,19 @@ describe('activating and tearing down a pack at runtime', () => {
       id: 'stuck-pack',
       features: { stuck: { surface: { receives: [] }, settings: { defaults: { a: 1 }, schema: { type: 'object' } } } },
     });
-    const stopListening = onPackCatalogChanged(() => { throw new Error('a settings listener threw'); });
+    const stopListening = onPackCatalogChanged(() => {
+      throw new Error('a settings listener threw');
+    });
 
     // The cause is on the event, not in its text: the logger puts an error in `stack`/`meta`
     const logged: string[] = [];
-    const stopLogging = testRootEvents.onLog((event) => void logged.push(`${event.message} ${event.stack ?? ''} ${JSON.stringify(event.meta ?? {})}`));
+    const stopLogging = testRootEvents.onLog(
+      (event) => void logged.push(`${event.message} ${event.stack ?? ''} ${JSON.stringify(event.meta ?? {})}`),
+    );
     bus.send.mockReset();
-    bus.send.mockImplementation((event) => { if (typeof event.afterStop === 'function') event.afterStop(); });
+    bus.send.mockImplementation((event) => {
+      if (typeof event.afterStop === 'function') event.afterStop();
+    });
     try {
       teardownPack(registry, 'stuck-pack', bus as never);
     } finally {
@@ -420,7 +466,7 @@ describe('FE pack deregistration', () => {
   });
 
   // A shipped pack's registration carries its id like any other, so it comes out the same way
-  it('takes a shipped pack\'s frontend back out like any other pack\'s', async () => {
+  it("takes a shipped pack's frontend back out like any other pack's", async () => {
     const { registerFixture, unregisterPackFE, getRegisteredSurfaces } = createNativeFrontendTestRegistry();
     registerFixture({ id: 'default-setup', features: { main: { surface: { label: 'Built-in', state: emptyState() } } } });
     const shipped = getRegisteredSurfaces()[0];

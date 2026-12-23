@@ -6,6 +6,7 @@
 import * as _apackdev_sdk from '@apackdev/sdk';
 import { ActionEntity, ActionParameter, ContentSection, DocumentShortCode, EARS as EARS$1, FlowEntity, NodeBase, PromptEntity, SdkEntityShapes, TemplateInput } from '@apackdev/sdk';
 import { ArtifactItem } from '@apackdev/sdk/artifacts';
+import { ButtonGroupResponse } from '@apackdev/sdk/blocks';
 import * as _apackdev_sdk_build from '@apackdev/sdk/build';
 import * as _apackdev_sdk_ears from '@apackdev/sdk/ears';
 import * as _elmdb_ears from '@apackdev/sdk/ears';
@@ -86,10 +87,10 @@ interface ActionNode extends NodeBase {
 declare class ActionService {
     findByLabel(label: string): ActionEntity | undefined;
     /** Runs action code; `label` names its logger (`action:<label>`) */
-    executeAction(actionFn: string, params?: Record<string, any>, { label }?: {
+    executeAction(actionFn: string, params?: Record<string, unknown>, { label }?: {
         label?: string;
-    }): Promise<any>;
-    executeIfFound(label: string, params?: Record<string, any>): Promise<any | undefined>;
+    }): Promise<unknown>;
+    executeIfFound(label: string, params?: Record<string, unknown>): Promise<unknown>;
 }
 
 interface ActionTab {
@@ -191,7 +192,7 @@ type AgentThreadData = {
     status: ThreadEntity['status'];
     timestamp: ThreadEntity['timestamp'];
     messages: ThreadExtendedData['messages'];
-    artifacts: ArtifactEntity[];
+    artifacts: ArtifactItem[];
     forcedMode?: ThreadEntity['forcedMode'];
     pinned?: boolean;
     chatState?: string;
@@ -205,7 +206,8 @@ interface ArtifactEntity extends BaseEntity {
     color?: string;
     entityType: EARS.Entity.Artifact;
     title?: string;
-    content: string | any;
+    /** What its viewer draws, in the shape its `artifactType` names */
+    content: unknown;
     artifactType: ArtifactType;
 }
 
@@ -216,7 +218,7 @@ interface AssistantStreamLine extends UuidLine {
     type: 'assistant';
     message: {
         role: 'assistant';
-        content: any[];
+        content: unknown[];
         [key: string]: unknown;
     };
     parent_tool_use_id?: string | null;
@@ -284,7 +286,7 @@ interface BlameLine {
 
 interface BlockConfig {
     type: string;
-    props: Record<string, any>;
+    props: Record<string, unknown>;
 }
 
 /**
@@ -309,7 +311,7 @@ interface BlockConfig {
  */
 interface BlockEntity {
     type: string;
-    props: Record<string, any>;
+    props: Record<string, unknown>;
 }
 
 /**
@@ -353,10 +355,13 @@ type BlockMessageOptions = BlockMessageBase & AutoHideOptions;
  * the union, because every emit matches one of its arms.
  */
 type BlockResponse = 
-/** Approval buttons: InteractionContainer `handleApprove`/`handleDeny`. */
+/** Approval buttons: ApprovalButtons `handleApprove`/`handleDeny`, and `handleOption`, whose options add what they mean. */
 {
     approved: boolean;
     reason?: string;
+    decision?: string;
+    autoAccept?: boolean;
+    clearContext?: boolean;
 }
 /** Cancel path: InteractionContainer `handleCancel`. */
  | {
@@ -365,7 +370,19 @@ type BlockResponse =
 /** Text input (single or multiline) and single-select choice emit a raw string. */
  | string
 /** Multi-select choice emits a raw string array (of choice ids). */
- | string[];
+ | string[]
+/** A folder or file picker shown with toggles: InteractionContainer `handleSubmitFrom`, naming the block answered. */
+ | {
+    path: string | string[];
+    toggles: Record<string, boolean>;
+    _source?: string;
+}
+/** A button of a button group, and the state it was in when pressed: ButtonGroupInput `handleButtonPress`. */
+ | ButtonGroupResponse
+/** Several questions answered in turn: QuestionInput, each answer by its question. */
+ | {
+    [question: string]: string;
+};
 
 /**
  * The next characters of a growing block's text, from the offset they start at.
@@ -685,6 +702,21 @@ interface ChunkMetadata {
     indexedAt: number;
 }
 
+/**
+ * The CLI's user-scope settings (`settings.json` in its config folder). It is the user's file, holding their hooks and
+ * permissions beside what this app changes in it: a reader is given all of it or refused, and a writer replaces it
+ * whole, so neither a file that can't be understood nor a write cut short costs the user what it held.
+ */
+/** What the file holds: the settings this app reads, by the types the CLI gives them, and whatever else the user keeps there */
+interface ClaudeSettings {
+    model?: string;
+    permissions?: {
+        additionalDirectories?: string[];
+        [key: string]: unknown;
+    };
+    [key: string]: unknown;
+}
+
 interface CliServiceType {
     /** The folder work that names none runs in: the one last opened in the code panel, then the default one; nothing when neither is set */
     workingFolder(): string | undefined;
@@ -717,6 +749,13 @@ interface CliServiceType {
             path: string;
             change: 'added' | 'deleted' | 'modified';
         }[]>;
+        /**
+         * The patch from one copy to another, of the files `paths` names from the top of the checkout. It reads only the
+         * copies: nothing of the repository's is refreshed or locked, and its configuration does not change the text
+         */
+        diffBetween(from: string, to: string, opts: GitFolderOptions & {
+            paths: string[];
+        }): Promise<string>;
         /** Puts the working tree back as a copy has it, removing what was made since; `paths` alone when given */
         restoreCheckpoint(id: string, opts?: GitFolderOptions & {
             paths?: string[];
@@ -809,9 +848,9 @@ interface CliServiceType {
             cwd?: string;
         }): Promise<ExecOnceResult>;
         /** The CLI's user-scope settings.json (~/.claude/settings.json): none when there is no file, refused when it can't be read as settings */
-        readSettings(): Promise<Record<string, any>>;
+        readSettings(): Promise<ClaudeSettings>;
         /** Replaces the CLI's user-scope settings.json with these, whole */
-        writeSettings(settings: Record<string, any>): Promise<void>;
+        writeSettings(settings: ClaudeSettings): Promise<void>;
         /** List skill files from user (~/.claude/skills/) and project (.claude/skills/) dirs. */
         listSkills(): Promise<Array<{
             name: string;
@@ -1012,6 +1051,47 @@ interface CodeSystemError {
     path?: string;
 }
 
+/** Who Codex is signed in as, with no account when it is not, or when what it runs on needs none */
+interface CodexAccountStatus {
+    account?: {
+        type?: string;
+        email?: string;
+    } | null;
+    requiresOpenaiAuth?: boolean;
+}
+
+type CodexApprovalRequest = {
+    [Method in keyof CodexApprovals]: {
+        method: Method;
+        id: number;
+        params: CodexApprovals[Method];
+    };
+}[keyof CodexApprovals];
+
+interface CodexApprovals {
+    /** With no command, it is for the network access of one already running */
+    'item/commandExecution/requestApproval': {
+        itemId: string;
+        command?: string | null;
+        reason?: string | null;
+        networkApprovalContext?: {
+            host: string;
+        } | null;
+    };
+    /** What it would change is the item's, which was started before this asks */
+    'item/fileChange/requestApproval': {
+        itemId: string;
+        reason?: string | null;
+        grantRoot?: string | null;
+    };
+}
+
+/** The user's configuration as Codex resolves it, with where each value came from when `includeLayers` asked */
+interface CodexConfig {
+    config?: Record<string, unknown>;
+    layers?: unknown;
+}
+
 /**
  * Low-level one-shot process primitive for the Codex CLI.
  *
@@ -1034,6 +1114,163 @@ interface CodexExecResult {
     exitCode: number;
 }
 
+/** A file a turn changed: a moved one is an update of where it was, naming where it went */
+interface CodexFileChange {
+    path: string;
+    kind: {
+        type: 'add';
+    } | {
+        type: 'delete';
+    } | {
+        type: 'update';
+        move_path?: string | null;
+    };
+}
+
+/** Something a turn says or does */
+type CodexItem = {
+    type: 'agentMessage';
+    id: string;
+    text: string;
+} | {
+    type: 'plan';
+    id: string;
+    text: string;
+} | {
+    type: 'commandExecution';
+    id: string;
+    command: string;
+    cwd: string;
+    status: CodexItemStatus;
+    aggregatedOutput?: string | null;
+    exitCode?: number | null;
+} | {
+    type: 'fileChange';
+    id: string;
+    changes: CodexFileChange[];
+    status: CodexItemStatus;
+} | {
+    type: 'mcpToolCall';
+    id: string;
+    server: string;
+    tool: string;
+    arguments?: unknown;
+    status: CodexItemStatus;
+    error?: {
+        message: string;
+    } | null;
+};
+
+/** Where one of a turn's tools is */
+type CodexItemStatus = 'completed' | 'declined' | 'failed' | 'inProgress';
+
+interface CodexMcpServer {
+    name: string;
+    tools?: Record<string, unknown>;
+    authStatus?: string | {
+        status?: string;
+    };
+}
+
+interface CodexModel {
+    id?: string;
+    model?: string;
+    displayName?: string;
+    isDefault?: boolean;
+    hidden?: boolean;
+}
+
+type CodexNotification = {
+    [Method in keyof CodexNotifications]: {
+        method: Method;
+        params: CodexNotifications[Method];
+    };
+}[keyof CodexNotifications];
+
+interface CodexNotifications {
+    'turn/started': {
+        turn: {
+            id: string;
+        };
+    };
+    'turn/completed': {
+        turn: {
+            id: string;
+            status: 'completed' | 'failed' | 'interrupted';
+            error?: {
+                message: string;
+            } | null;
+        };
+    };
+    'item/started': {
+        item: CodexItem;
+    };
+    'item/completed': {
+        item: CodexItem;
+    };
+    'item/agentMessage/delta': {
+        itemId: string;
+        delta: string;
+    };
+    /** A preview: the plan is what the item holds once it is completed, which its deltas need not add up to */
+    'item/plan/delta': {
+        itemId: string;
+        delta: string;
+    };
+    'item/reasoning/summaryPartAdded': {
+        itemId: string;
+        summaryIndex: number;
+    };
+    'item/reasoning/summaryTextDelta': {
+        itemId: string;
+        delta: string;
+    };
+    'item/reasoning/textDelta': {
+        itemId: string;
+        delta: string;
+    };
+    'item/autoApprovalReview/completed': {
+        review: {
+            status: string;
+        };
+    };
+    'guardianWarning': {
+        message: string;
+    };
+    /** Sent as each of the model's answers is in, `last` being what that one used */
+    'thread/tokenUsage/updated': {
+        tokenUsage: {
+            total: CodexTokenUsage;
+            last: CodexTokenUsage;
+        };
+    };
+    /** With `willRetry` the app server tries again by itself and the turn goes on; otherwise the turn is over */
+    'error': {
+        error: {
+            message: string;
+        };
+        willRetry?: boolean;
+        turnId: string;
+    };
+}
+
+interface CodexPage<T> {
+    data: T[];
+    nextCursor?: string | null;
+}
+
+/** A line of a session file; one that is not JSON reads as `__parse_error`, holding the line as `raw` */
+interface CodexSessionEntry {
+    type?: string;
+    payload?: {
+        type?: string;
+        role?: string;
+        content?: unknown;
+        [field: string]: unknown;
+    };
+    [field: string]: unknown;
+}
+
 interface CodexSessionInfo {
     id: string;
     file: string;
@@ -1044,6 +1281,45 @@ interface CodexSessionInfo {
     provider: 'codex';
 }
 
+/** The skills found for one of the folders asked about */
+interface CodexSkills {
+    skills?: {
+        name?: string;
+        id?: string;
+        source?: string;
+        path?: string;
+    }[];
+}
+
+/** A thread as the app server keeps it */
+interface CodexThread {
+    id: string;
+    sessionId?: string;
+    name?: string | null;
+    preview?: string | null;
+    cwd?: string;
+    /** In seconds since the epoch */
+    updatedAt?: number;
+    /** Its turns, oldest first, where the read asked for them */
+    turns?: CodexTurn[];
+}
+
+interface CodexThreadPage extends CodexPage<CodexThread> {
+    backwardsCursor?: string | null;
+}
+
+/** What was used, by an answer of the model's or by the thread since it began: `outputTokens` counts the reasoning too */
+interface CodexTokenUsage {
+    inputTokens: number;
+    outputTokens: number;
+    reasoningOutputTokens: number;
+}
+
+interface CodexTurn {
+    id: string;
+    items?: CodexTurnItem[];
+}
+
 interface CodexTurnHandle {
     /** Codex app-server thread ID */
     codexThreadId: string;
@@ -1051,6 +1327,17 @@ interface CodexTurnHandle {
     turnId: string;
     /** Interrupt the running turn */
     abort(): Promise<void>;
+}
+
+/** One thing said or done in a turn: what the user wrote in `content`, what the agent wrote or planned in `text` */
+interface CodexTurnItem {
+    type: string;
+    id?: string;
+    text?: string;
+    content?: {
+        type?: string;
+        text?: string;
+    }[];
 }
 
 interface CollectionDTO {
@@ -1686,7 +1973,7 @@ interface ConfigReadParams {
 
 interface ConfigValueWriteParams {
     keyPath: string;
-    value: any;
+    value: unknown;
     mergeStrategy?: 'replace' | 'upsert';
     filePath?: string | null;
     expectedVersion?: string | null;
@@ -1695,10 +1982,10 @@ interface ConfigValueWriteParams {
 type ConflictKind = (typeof CONFLICT_KINDS)[number];
 
 interface ConsumerHandlers {
-    /** Called for streaming notifications (item/started, item/completed, item/agentMessage/delta, turn/completed, etc.) */
-    onNotification(method: string, params: any): void;
-    /** Called for server-initiated approval requests. Response sent separately via respondToApproval. */
-    onApproval(method: string, requestId: number, params: any): void;
+    /** Called for what the app server says of the thread's turn */
+    onNotification(notification: CodexNotification): void;
+    /** Called when it asks the user to approve something. The answer is sent separately, by `respondToApproval`. */
+    onApproval(request: CodexApprovalRequest): void;
     /** Called when the app-server process exits unexpectedly. Consumer should clean up thread state. */
     onCrash?(error: string): void;
     /**
@@ -1911,7 +2198,7 @@ interface ControlResponseLine extends PassthroughFields {
 interface CreateArtifactOptions {
     artifactType: ArtifactType;
     title: string;
-    content: any;
+    content: unknown;
     threadId?: EARS.EntityId;
     color?: string;
 }
@@ -3027,6 +3314,19 @@ interface HistoryCommit {
     refs: string[];
 }
 
+/** An image attached to a message as the CLI takes it: its name in words, then its bytes */
+type ImageBlock = {
+    type: 'text';
+    text: string;
+} | {
+    type: 'image';
+    source: {
+        type: 'base64';
+        media_type: string;
+        data: string;
+    };
+};
+
 interface ImageReference {
     url: string;
     name: string;
@@ -3159,7 +3459,7 @@ type IncomingThreadsEvents = {
     type: 'INTERACTIVE_MSG_RESPONSE';
     messageId: string;
     threadId: string;
-    response: any;
+    response: BlockResponse;
 } | {
     type: 'REVERT_THREAD';
     messageId: string;
@@ -3180,7 +3480,7 @@ type IncomingThreadsEvents = {
 } | {
     type: 'FORWARD_BRAIN_EVENT';
     eventType: string;
-    payload?: any;
+    payload?: unknown;
 } | {
     type: 'CLIENT_CONNECTED';
 } | {
@@ -3867,11 +4167,12 @@ type OnDisk = {
 interface OpenFile {
     path: string;
     content: string;
-    originalContent: string;
+    /** What the file held when it was opened or last saved. A diff has none when nothing on disk is beside it: a staged one's, or one of a file that is gone */
+    originalContent?: string;
     modified: boolean;
     isDiff?: boolean;
     gitDiff?: GitDiff;
-    gitFile?: GitStatusFile;
+    gitFile?: Pick<GitStatusFile, 'path' | 'staged'>;
     /** For a diff, the folder it was opened over: `gitFile`'s path is from the top of the checkout that folder is in */
     checkoutOf?: string;
     externallyModified?: boolean;
@@ -3882,6 +4183,8 @@ interface OpenFile {
     isBinary?: boolean;
     isRichText?: boolean;
     isPrDiff?: boolean;
+    /** The deleted file this tab stands for: there's nothing to show in it */
+    deletedFilePath?: string;
     isPinned?: boolean;
     groupId?: string;
     isPreview?: boolean;
@@ -5274,7 +5577,7 @@ interface ResultLine extends UuidLine {
     stop_reason?: string | null;
     total_cost_usd?: number;
     usage?: Record<string, unknown>;
-    modelUsage?: Record<string, any>;
+    modelUsage?: Record<string, unknown>;
     permission_denials?: Array<Record<string, unknown>>;
     structured_output?: unknown;
     errors?: string[];
@@ -5442,8 +5745,15 @@ interface SessionListOptions {
     offset?: number;
 }
 
+/** A line of a session's transcript: what this app reads of one, and whatever else the CLI wrote on it */
 interface SessionTranscriptEntry {
     type?: string;
+    uuid?: string;
+    message?: {
+        role?: string;
+        content?: unknown;
+        [key: string]: unknown;
+    };
     [key: string]: unknown;
 }
 
@@ -5963,7 +6273,7 @@ interface ThreadReadParams {
     includeTurns?: boolean;
 }
 
-type ThreadRelation = typeof ThreadRelations[number];
+type ThreadRelation = (typeof ThreadRelations)[number];
 
 /** The kinds a thread links to another thread with */
 declare const ThreadRelations: readonly ["parent_of", "blocks", "duplicates"];
@@ -6048,7 +6358,7 @@ type ThreadsAsks = {
         args: {
             threadId: string;
             key: string;
-            value: any;
+            value: unknown;
         };
     };
     DELETE_THREAD: {
@@ -6386,7 +6696,7 @@ interface UserStreamLine extends UuidLine {
     type: 'user';
     message: {
         role: 'user';
-        content: string | any[];
+        content: string | unknown[];
         [key: string]: unknown;
     };
     parent_tool_use_id?: string | null;
@@ -6834,7 +7144,7 @@ declare const chatCommands: {
         autoHide?: boolean;
         asUser?: boolean;
         asideContext?: string;
-        blockResponse?: any;
+        blockResponse?: BlockResponse;
         responseTimestamp?: number;
         asideText?: string;
         compacted?: boolean;
@@ -6954,7 +7264,7 @@ declare const chatCommands: {
     };
     readonly updateMessageBlockResponse: (params: {
         messageId: EARS.EntityId;
-        response: any;
+        response: BlockResponse;
     }) => {
         messageId: EARS.EntityId;
         responseTimestamp: number;
@@ -6963,7 +7273,7 @@ declare const chatCommands: {
     };
     readonly updateMessageState: (params: {
         messageId: EARS.EntityId;
-        updates: Partial<Pick<MessageEntity, "blockResponse" | "compacted" | "context" | "forkable" | "responseTimestamp" | "status" | "text">>;
+        updates: Partial<Pick<MessageEntity, "asideText" | "blockResponse" | "compacted" | "context" | "forkable" | "responseTimestamp" | "status" | "text">>;
     }) => {
         messageId: EARS.EntityId;
         updatedAt: number;
@@ -6996,7 +7306,7 @@ declare const chatCommands: {
     readonly createArtifact: (params: {
         artifactType: ArtifactType;
         title: string;
-        content: any;
+        content: unknown;
         threadId?: EARS.EntityId;
         color?: string;
     }) => {
@@ -7160,39 +7470,35 @@ declare const featureServices: {
         }>;
         resumeThread: (threadId: string, params?: Partial<ThreadStartParams>) => Promise<ThreadRunning>;
         readThread: (threadId: string, params?: ThreadReadParams) => Promise<{
-            thread: any;
+            thread?: CodexThread;
         }>;
         forkThread: (params: ThreadForkParams) => Promise<{
             threadId: string;
             model: string;
             cwd: string;
-            thread: any;
+            thread?: CodexThread;
         }>;
         rollbackThread: (params: ThreadRollbackParams) => Promise<{
-            thread: any;
+            thread?: CodexThread;
         }>;
         compactThread: (threadId: string) => Promise<void>;
-        listThreads: (params?: ThreadListParams) => Promise<{
-            data: any[];
-            nextCursor: string | null;
-            backwardsCursor: string | null;
-        }>;
+        listThreads: (params?: ThreadListParams) => Promise<CodexThreadPage>;
         setThreadName: (threadId: string, name: string) => Promise<void>;
-        readConfig: (params?: ConfigReadParams) => Promise<any>;
-        writeConfigValue: (params: ConfigValueWriteParams) => Promise<any>;
+        readConfig: (params?: ConfigReadParams) => Promise<CodexConfig>;
+        writeConfigValue: (params: ConfigValueWriteParams) => Promise<void>;
         listModels: (params?: {
             cursor?: string | null;
             limit?: number | null;
             includeHidden?: boolean;
-        }) => Promise<any>;
+        }) => Promise<CodexPage<CodexModel>>;
         readAccount: (params?: {
             refreshToken: boolean;
-        }) => Promise<any>;
+        }) => Promise<CodexAccountStatus>;
         listSkills: (params?: {
             cwds?: string[];
             forceReload?: boolean;
-        }) => Promise<any>;
-        listMcpServers: (params?: ListMcpServersParams) => Promise<any>;
+        }) => Promise<CodexPage<CodexSkills>>;
+        listMcpServers: (params?: ListMcpServersParams) => Promise<CodexPage<CodexMcpServer>>;
         startTurn: (params: TurnStartParams) => Promise<{
             turnId: string;
         }>;
@@ -7231,7 +7537,7 @@ declare function findArtifactByThreadAndType(threadId: EARS.EntityId, artifactTy
  */
 declare function findOrCreateByType(threadId: EARS.EntityId, artifactType: ArtifactType, initial: {
     title: string;
-    content: any;
+    content: unknown;
     color?: string;
 }): {
     artifactId: EARS.EntityId;
@@ -7517,7 +7823,7 @@ declare function removeMessageBlock(messageId: EARS.EntityId, type: string): voi
  */
 declare function resolveReferences(references: MessageReferences | undefined): Promise<{
     textPrefix: string;
-    imageBlocks: any[];
+    imageBlocks: ImageBlock[];
     addDirs: string[];
 }>;
 
@@ -7704,12 +8010,16 @@ declare const threadCommands: {
         instructions?: string;
         status?: string;
         tags?: string[];
-        linkedThreads?: any[];
+        linkedThreads?: ReadonlyArray<{
+            relation: ThreadLinkRelation;
+            id: EARS.EntityId;
+        }>;
         lastMessageTimestamp?: number;
         lastVisitedTimestamp?: number;
         forcedMode?: ThreadEntity["forcedMode"] | null;
         context?: ThreadEntity["context"];
         archived?: boolean;
+        pinned?: boolean;
         chatState?: string;
     }) => void;
     readonly markAsVisited: (id: EARS.EntityId) => void;
@@ -7878,7 +8188,7 @@ declare function updateMessageBlock(messageId: EARS.EntityId, block: BlockConfig
  *   text: 'Updated message content'
  * });
  */
-declare function updateMessageState(messageId: EARS.EntityId, updates: Partial<Pick<MessageEntity, 'blockResponse' | 'compacted' | 'context' | 'forkable' | 'responseTimestamp' | 'status' | 'text'>>): void;
+declare function updateMessageState(messageId: EARS.EntityId, updates: Partial<Pick<MessageEntity, 'asideText' | 'blockResponse' | 'compacted' | 'context' | 'forkable' | 'responseTimestamp' | 'status' | 'text'>>): void;
 
 /**
  * Writes one of a block's tool entries, and answers its row.
@@ -7896,7 +8206,7 @@ declare function updateMessageToolEntry(blockId: EARS.EntityId, entry: ToolActiv
 declare function viewByFile(filePath: string, opts?: {
     limit?: number;
     offset?: number;
-}): Promise<any[]>;
+}): Promise<CodexSessionEntry[]>;
 
 /**
  * What opening a thread writes, for a window that opened it itself: marked visited (unless this restores the window's

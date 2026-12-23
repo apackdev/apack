@@ -32,18 +32,42 @@ describe('an item the content declares', () => {
     ['an entity carrying no hash of ours, with an entry', { applied: ours, live: {} }, 'user-owned'],
     ['an entity the user trashed', { applied: ours, live: { contentHash: 'v1', trashed: true } }, 'absent-by-deletion'],
     ['another item’s container', { live: { contentHash: 'v1', foreignContainer: true } }, 'foreign-container'],
-    ['keep-existing over anything that is there', { applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, mode: 'keep-existing' }, 'kept'],
+    [
+      'keep-existing over anything that is there',
+      { applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, mode: 'keep-existing' },
+      'kept',
+    ],
     ['the entity already holds what the content ships', { applied: ours, incoming: 'v1', live: { contentHash: 'v1' } }, 'unchanged'],
-    ['ours, the content moved, nothing drifted', { applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, drifted: [] }, 'fast-forward'],
-    ['ours, the content moved, a part drifted', { applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, drifted: ['body'] }, 'conflict'],
+    [
+      'ours, the content moved, nothing drifted',
+      { applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, drifted: [] },
+      'fast-forward',
+    ],
+    [
+      'ours, the content moved, a part drifted',
+      { applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, drifted: ['body'] },
+      'conflict',
+    ],
     ['ours with no recorded parts: adopted once', { incoming: 'v2', live: { contentHash: 'v1' } }, 'fast-forward'],
     // `force` is the user asking for the pack's version of this one item, so it overrides every branch that
     // exists to protect them — and none of the two that protect somebody else
-    ['forced over the user’s edit', { applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, drifted: ['body'], force: true }, 'fast-forward'],
+    [
+      'forced over the user’s edit',
+      { applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, drifted: ['body'], force: true },
+      'fast-forward',
+    ],
     ['forced over an entity that was never ours', { live: {}, force: true }, 'fast-forward'],
-    ['forced over keep-existing', { applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, mode: 'keep-existing', force: true }, 'fast-forward'],
+    [
+      'forced over keep-existing',
+      { applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, mode: 'keep-existing', force: true },
+      'fast-forward',
+    ],
     ['forced over an entity the user trashed', { applied: ours, live: { contentHash: 'v1', trashed: true }, force: true }, 'fast-forward'],
-    ['forced, but the entity is another item’s container', { live: { contentHash: 'v1', foreignContainer: true }, force: true }, 'foreign-container'],
+    [
+      'forced, but the entity is another item’s container',
+      { live: { contentHash: 'v1', foreignContainer: true }, force: true },
+      'foreign-container',
+    ],
     ['forced, with nothing there to overwrite', { applied: ours, incoming: 'v2', force: true }, 'create'],
   ];
 
@@ -72,16 +96,22 @@ describe('an item the content declares', () => {
     expect(resolve(conflicting).offer, 'theirs is the default, and says nothing').toBeUndefined();
     expect(resolve({ ...conflicting, onUserEdit: 'theirs' }).offer).toBeUndefined();
     expect(resolve({ ...conflicting, onUserEdit: 'offer' }).offer, 'an offering entry').toBe(true);
-    expect(resolve({ ...conflicting, onUserEdit: 'offer', applied: { ...ours, dismissed: 'v2' } }).offer,
-      'the version they declined').toBeUndefined();
-    expect(resolve({ ...conflicting, onUserEdit: 'offer', applied: { ...ours, dismissed: 'v1' } }).offer,
-      'and a version they have not seen asks again').toBe(true);
+    expect(
+      resolve({ ...conflicting, onUserEdit: 'offer', applied: { ...ours, dismissed: 'v2' } }).offer,
+      'the version they declined',
+    ).toBeUndefined();
+    expect(
+      resolve({ ...conflicting, onUserEdit: 'offer', applied: { ...ours, dismissed: 'v1' } }).offer,
+      'and a version they have not seen asks again',
+    ).toBe(true);
   });
 
   it('names the parts that differ, and only for a conflict', () => {
     const drifted = () => ['body', 'name'];
-    expect(resolve({ applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, drifted }))
-      .toEqual({ resolution: 'conflict', parts: ['body', 'name'] });
+    expect(resolve({ applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, drifted })).toEqual({
+      resolution: 'conflict',
+      parts: ['body', 'name'],
+    });
     expect(resolve({ applied: ours, incoming: 'v1', live: { contentHash: 'v1' }, drifted }).parts).toBeUndefined();
   });
 
@@ -91,7 +121,10 @@ describe('an item the content declares', () => {
    */
   it('reads no part for an item settled before the drift check', () => {
     let walked = 0;
-    const drifted = () => { walked++; return []; };
+    const drifted = () => {
+      walked++;
+      return [];
+    };
     resolve({ applied: ours, incoming: 'v1', live: { contentHash: 'v1' }, drifted });
     resolve({ live: {}, drifted });
     resolve({ applied: ours, drifted });
@@ -101,10 +134,11 @@ describe('an item the content declares', () => {
 
 describe('an item the content no longer declares', () => {
   it('is removed while it is still ours, and kept once it is not', () => {
-    expect(resolveRemoval({ applied: ours, live: { contentHash: 'v1' }, drifted: () => [] }))
-      .toEqual({ resolution: 'remove' });
-    expect(resolveRemoval({ applied: ours, live: { contentHash: 'v1' }, drifted: () => ['body'] }))
-      .toEqual({ resolution: 'removed-but-edited', parts: ['body'] });
+    expect(resolveRemoval({ applied: ours, live: { contentHash: 'v1' }, drifted: () => [] })).toEqual({ resolution: 'remove' });
+    expect(resolveRemoval({ applied: ours, live: { contentHash: 'v1' }, drifted: () => ['body'] })).toEqual({
+      resolution: 'removed-but-edited',
+      parts: ['body'],
+    });
   });
 
   /** An entity already gone needs nothing done, which is what lets its entry be dropped */
@@ -114,8 +148,9 @@ describe('an item the content no longer declares', () => {
 
   /** A container holding entities we did not write is not ours to delete, whatever the content says */
   it('is kept when it is a container holding another item’s entities', () => {
-    expect(resolveRemoval({ applied: ours, live: { contentHash: 'v1', foreignContainer: true }, drifted: () => [] }))
-      .toEqual({ resolution: 'foreign-container' });
+    expect(resolveRemoval({ applied: ours, live: { contentHash: 'v1', foreignContainer: true }, drifted: () => [] })).toEqual({
+      resolution: 'foreign-container',
+    });
   });
 
   /**

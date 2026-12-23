@@ -25,9 +25,12 @@ export function computeCrumbs(surface: TrailSurfaceState): UpdateData {
   const at = surface.at && surface.at !== '' ? surface.at : undefined;
   const computed = computeTrail(surface.chrome as SurfaceChrome | undefined, { ...(at !== undefined ? { at } : {}), data: surface.data });
   const fallbackLabel = capitalizeFirstLetter(splitRef(surface.id)?.featureId ?? surface.id);
-  const crumbs = computed.breadcrumbs.length > 0
-    ? [...computed.breadcrumbs]
-    : (fallbackLabel ? [{ label: fallbackLabel, target: computed.target ?? '' }] : []);
+  const crumbs =
+    computed.breadcrumbs.length > 0
+      ? [...computed.breadcrumbs]
+      : fallbackLabel
+        ? [{ label: fallbackLabel, target: computed.target ?? '' }]
+        : [];
   const target = computed.target ?? crumbs[crumbs.length - 1]?.target;
   return { crumbs, target, menuItems: [...computed.contextMenu] };
 }

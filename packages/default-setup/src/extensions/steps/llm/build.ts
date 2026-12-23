@@ -1,17 +1,18 @@
 // The LLM step's DSL surface is provisional — see the note on DSLLLMNode in ./types.ts before building
 // on it: the helper has no call site in this repo, so its shape has never been exercised by an author.
-import type { StepCompileResult, StepCompileContext, StepValidationError, StepValidationContext, StepDecompileContext } from '@apackdev/sdk/steps';
+import type {
+  StepCompileResult,
+  StepCompileContext,
+  StepValidationError,
+  StepValidationContext,
+  StepDecompileContext,
+} from '@apackdev/sdk/steps';
 import { EARS } from '@apackdev/sdk';
 import { expandRecord, collapseRecord, mapProblems } from '@apackdev/sdk/steps';
 import type { FieldMapping, MapEntry } from '@apackdev/sdk/steps';
 import { isModelId } from '@apackdev/sdk/models';
 
-export function compile(
-  node: Record<string, unknown>,
-  nodeId: string,
-  ts: number,
-  ctx: StepCompileContext,
-): StepCompileResult {
+export function compile(node: Record<string, unknown>, nodeId: string, ts: number, ctx: StepCompileContext): StepCompileResult {
   const promptId = ctx.prompts.get(node.prompt as string);
   return {
     entity: {
@@ -29,17 +30,11 @@ export function compile(
       systemPrompt: node.systemPrompt,
       final: node.final,
     },
-    relations: promptId ? [
-      { source: nodeId, kind: EARS.RelKind.INSTANCE_OF as string, target: promptId }
-    ] : [],
+    relations: promptId ? [{ source: nodeId, kind: EARS.RelKind.INSTANCE_OF as string, target: promptId }] : [],
   };
 }
 
-export function validate(
-  s: Record<string, unknown>,
-  path: string,
-  ctx: StepValidationContext,
-): StepValidationError[] {
+export function validate(s: Record<string, unknown>, path: string, ctx: StepValidationContext): StepValidationError[] {
   const errors: StepValidationError[] = [];
   if (!s.prompt || typeof s.prompt !== 'string') {
     errors.push({ path, message: 'LLM step must have a "prompt" string (prompt template name)' });
@@ -50,7 +45,10 @@ export function validate(
     });
   }
   if (s.model !== undefined && (typeof s.model !== 'string' || !isModelId(s.model))) {
-    errors.push({ path: `${path}.model`, message: `"model" must be a provider:model id (e.g. "anthropic:claude-opus-5"), got ${JSON.stringify(s.model)}` });
+    errors.push({
+      path: `${path}.model`,
+      message: `"model" must be a provider:model id (e.g. "anthropic:claude-opus-5"), got ${JSON.stringify(s.model)}`,
+    });
   }
   return [...errors, ...mapProblems(s.map, `${path}.map`)];
 }

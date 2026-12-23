@@ -9,15 +9,15 @@ const extensionFields = Object.keys(shape.extensions.unwrap().shape);
 
 function ordered<T extends object>(value: T, fields: readonly string[]): T {
   const entries = new Map(Object.entries(value));
-  const known = fields.flatMap(key => entries.has(key) ? [[key, entries.get(key)]] : []);
+  const known = fields.flatMap((key) => (entries.has(key) ? [[key, entries.get(key)]] : []));
   return Object.fromEntries([...known, ...[...entries].filter(([key]) => !fields.includes(key))]) as T;
 }
 
 /** Order structural fields only; declaration members and arrays retain their authored order. */
 export function formatManifest(manifest: PackManifest): string {
   const value = { ...manifest };
-  if (manifest.features) value.features = Object.fromEntries(Object.entries(manifest.features)
-    .map(([id, feature]) => [id, ordered(feature, featureFields)]));
+  if (manifest.features)
+    value.features = Object.fromEntries(Object.entries(manifest.features).map(([id, feature]) => [id, ordered(feature, featureFields)]));
   if (manifest.extensions) value.extensions = ordered(manifest.extensions, extensionFields);
   return JSON.stringify(ordered(value, rootFields), null, 2) + '\n';
 }

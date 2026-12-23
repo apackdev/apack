@@ -16,7 +16,10 @@ import { storedSettings } from './settings.ts';
 const SETTINGS_ENTITY = 'Settings';
 const SETTINGS_ROW = `${SETTINGS_ENTITY}-app`;
 
-interface Environment { packsDir: string; installedPacksFile: string }
+interface Environment {
+  packsDir: string;
+  installedPacksFile: string;
+}
 
 /**
  * What the installed catalog is read from, as a key that changes when any of it does: the packs directory's entries, each
@@ -28,8 +31,15 @@ function catalogKey({ packsDir, installedPacksFile }: Environment): string {
     const found = fs.statSync(file, { throwIfNoEntry: false });
     return found ? `${found.ino}:${found.mtimeMs}:${found.size}` : '-';
   };
-  return JSON.stringify([stat(installedPacksFile), ...discoverPackDirectories(packsDir)
-    .map((dir) => [dir, stat(dir), stat(path.join(dir, PACK_LAYOUT.integrity)), stat(path.join(dir, PACK_LAYOUT.snapshot))])]);
+  return JSON.stringify([
+    stat(installedPacksFile),
+    ...discoverPackDirectories(packsDir).map((dir) => [
+      dir,
+      stat(dir),
+      stat(path.join(dir, PACK_LAYOUT.integrity)),
+      stat(path.join(dir, PACK_LAYOUT.snapshot)),
+    ]),
+  ]);
 }
 
 export function refuseInvalidSettings(engine: EarsEngine, environment: Environment): BeforeCommit {
@@ -49,7 +59,7 @@ export function refuseInvalidSettings(engine: EarsEngine, environment: Environme
       if (!engine.admin.pendingChanges()?.entities[SETTINGS_ROW]) return;
       // Read only now, since most tool runs never write this row and a pack whose build can't be read need not stop them
       const problems = validation().inspect(storedSettings(engine as Pick<EarsEngine, 'getAttr'>));
-      if (problems.length > 0) throw new SettingsRefusedError(problems.map(problem => problem.message));
+      if (problems.length > 0) throw new SettingsRefusedError(problems.map((problem) => problem.message));
     },
   };
 }

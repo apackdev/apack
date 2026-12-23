@@ -74,8 +74,11 @@ export function packResolvesSource(packDir: string): PackResolution {
   const configFile = path.join(packDir, 'tsconfig.json');
   if (!fs.existsSync(configFile)) return { resolved: [] };
   let options: ts.CompilerOptions;
-  try { options = readPackCompilerConfiguration(packDir)!.options; }
-  catch (error) { return { resolved: [], unreadable: `tsconfig.json could not be read, so this rule could not check it: ${errorMessage(error)}` }; }
+  try {
+    options = readPackCompilerConfiguration(packDir)!.options;
+  } catch (error) {
+    return { resolved: [], unreadable: `tsconfig.json could not be read, so this rule could not check it: ${errorMessage(error)}` };
+  }
   // Any path under the pack's `src`: a bare specifier resolves from the containing file's directory outwards, and
   // the file itself is never read, so it need not exist
   const from = path.join(packDir, 'src', 'index.ts');
@@ -123,8 +126,13 @@ const PACK_CONFIG = /^(?:vite|vitest)\.(?:config|workspace)\.[cm]?[jt]s$/;
  * about one, and a resolved path is where a specifier landed, outside the pack, which is evidence and not a place.
  */
 export function configsNamingSourceCondition(packDir: string): PackWideFinding[] {
-  return fs.readdirSync(packDir).filter((name) => PACK_CONFIG.test(name)).sort().flatMap((name) =>
-    readSource(path.join(packDir, name))
-      .visit((node) => (ts.isStringLiteralLike(node) && node.text === SOURCE_CONDITION ? [node.text] : undefined))
-      .map(({ line, what }) => ({ what, at: { file: name, line } })));
+  return fs
+    .readdirSync(packDir)
+    .filter((name) => PACK_CONFIG.test(name))
+    .sort()
+    .flatMap((name) =>
+      readSource(path.join(packDir, name))
+        .visit((node) => (ts.isStringLiteralLike(node) && node.text === SOURCE_CONDITION ? [node.text] : undefined))
+        .map(({ line, what }) => ({ what, at: { file: name, line } })),
+    );
 }

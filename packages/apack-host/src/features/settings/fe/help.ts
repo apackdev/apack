@@ -34,13 +34,21 @@ export function reduceHelp(context: Read<HelpContext>, event: HelpEvent): Read<H
     case 'HELP.READ':
       return {
         ...context,
-        target: { packId: event.packId, articleId: event.articleId,
-          ...(target.packId === event.packId && target.featureId ? { featureId: target.featureId } : {}) },
+        target: {
+          packId: event.packId,
+          articleId: event.articleId,
+          ...(target.packId === event.packId && target.featureId ? { featureId: target.featureId } : {}),
+        },
         history: [...history, { target, query }],
       };
     case 'HELP.BACK':
       return { ...context, ...(history.at(-1) ?? { target: {}, query: '' }), history: history.slice(0, -1) };
     case 'HELP.SEARCH':
-      return { ...context, query: event.query, target: target.featureId ? { packId: target.packId, featureId: target.featureId } : {}, history: [] };
+      return {
+        ...context,
+        query: event.query,
+        target: target.featureId ? { packId: target.packId, featureId: target.featureId } : {},
+        history: [],
+      };
   }
 }

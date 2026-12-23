@@ -1,7 +1,5 @@
 import { hasOwn } from './shared.ts';
-export type DiffResult<T> =
-  | null
-  | { renames: Array<{ from: string; to: string }>; added: T[]; removed: T[] };
+export type DiffResult<T> = null | { renames: Array<{ from: string; to: string }>; added: T[]; removed: T[] };
 
 export const detectChanges = <T>(
   prev: T[] | undefined,
@@ -10,17 +8,17 @@ export const detectChanges = <T>(
   key: (x: T) => string,
 ): DiffResult<T> => {
   if (!prev || !next) return null;
-  const prevById = new Map(prev.map(x => [id(x), x]));
-  const nextById = new Map(next.map(x => [id(x), x]));
-  const nextIdByKey = new Map(next.map(x => [key(x), id(x)]));
+  const prevById = new Map(prev.map((x) => [id(x), x]));
+  const nextById = new Map(next.map((x) => [id(x), x]));
+  const nextIdByKey = new Map(next.map((x) => [key(x), id(x)]));
   const renames = prev
-    .filter(p => !nextById.has(id(p)))
-    .map(p => ({ from: id(p), to: nextIdByKey.get(key(p)) }))
+    .filter((p) => !nextById.has(id(p)))
+    .map((p) => ({ from: id(p), to: nextIdByKey.get(key(p)) }))
     .filter((r): r is { from: string; to: string } => !!r.to && !prevById.has(r.to));
-  const fromSet = new Set(renames.map(r => r.from));
-  const toSet   = new Set(renames.map(r => r.to));
-  const added   = next.filter(x => !prevById.has(id(x)) && !toSet.has(id(x)));
-  const removed = prev.filter(x => !nextById.has(id(x)) && !fromSet.has(id(x)));
+  const fromSet = new Set(renames.map((r) => r.from));
+  const toSet = new Set(renames.map((r) => r.to));
+  const added = next.filter((x) => !prevById.has(id(x)) && !toSet.has(id(x)));
+  const removed = prev.filter((x) => !nextById.has(id(x)) && !fromSet.has(id(x)));
   return renames.length || added.length || removed.length ? { renames, added, removed } : null;
 };
 
@@ -54,9 +52,14 @@ const detectArrayChanges = (prev: DiffItem[], next: DiffItem[]): DiffResult<Diff
   if (!prev.length || !next.length) return null;
   if (typeof prev[0] !== 'object' || typeof next[0] !== 'object') return null;
   const idFields = ['id', 'label', 'name', 'key', 'code'];
-  const idField = idFields.find(f => hasOwn(prev[0], f));
+  const idField = idFields.find((f) => hasOwn(prev[0], f));
   if (!idField) return null;
   const matchFields = ['color', 'value', 'icon'];
-  const matchField = matchFields.find(f => hasOwn(prev[0], f)) || idField;
-  return detectChanges(prev, next, item => String(item[idField]), item => String(item[matchField]));
+  const matchField = matchFields.find((f) => hasOwn(prev[0], f)) || idField;
+  return detectChanges(
+    prev,
+    next,
+    (item) => String(item[idField]),
+    (item) => String(item[matchField]),
+  );
 };

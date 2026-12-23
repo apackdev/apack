@@ -26,17 +26,21 @@ import { repoFiles } from './_support/repo-files.ts';
 const ALLOWED: Record<string, { patterns: readonly PatternId[]; why: string }> = {
   'packages/apack-sdk/src/env/index.ts': { patterns: ['data-dir', 'env-read'], why: 'the resolver itself' },
   'packages/main/src/app-environment.ts': {
-    patterns: ['env-read'], why: 'main-process bootstrap: infers the environment once',
+    patterns: ['env-read'],
+    why: 'main-process bootstrap: infers the environment once',
   },
   'packages/main/vite.config.js': { patterns: ['env-read'], why: 'development launcher: resolves the environment of the app it spawns' },
   'packages/internal-repo-checks/tests/identity-guard.spec.ts': {
-    patterns: ['data-dir', 'channel'], why: 'this guard, which has to spell the patterns it looks for',
+    patterns: ['data-dir', 'channel'],
+    why: 'this guard, which has to spell the patterns it looks for',
   },
   'packages/apack-sdk/src/logger/logger.ts': {
-    patterns: ['node-env'], why: 'whether debug logging is on by default — a build-mode question, not an identity one',
+    patterns: ['node-env'],
+    why: 'whether debug logging is on by default — a build-mode question, not an identity one',
   },
   'packages/default-setup/src/features/brain/be/system.ts': {
-    patterns: ['node-env'], why: 'whether the flow inspector defaults on — a build-mode question, not an identity one',
+    patterns: ['node-env'],
+    why: 'whether the flow inspector defaults on — a build-mode question, not an identity one',
   },
 };
 
@@ -44,7 +48,12 @@ type PatternId = 'data-dir' | 'env-read' | 'channel' | 'node-env';
 
 const FORBIDDEN: Array<{ id: PatternId; pattern: RegExp; why: string; allowInTests?: boolean }> = [
   { id: 'data-dir', pattern: /Application Support/, why: 'platform data dirs are derived only in @apackdev/sdk/env' },
-  { id: 'env-read', pattern: /process\.env\.APACK_ENV\b(?!\s*=)/, why: 'read the environment via resolveAppEnvironment()', allowInTests: true },
+  {
+    id: 'env-read',
+    pattern: /process\.env\.APACK_ENV\b(?!\s*=)/,
+    why: 'read the environment via resolveAppEnvironment()',
+    allowInTests: true,
+  },
   { id: 'channel', pattern: /__APACK_CHANNEL__/, why: 'the channel stamp is consumed only by the main bootstrap' },
   // Deliberately narrower than every NODE_ENV read: a bundler config asking what mode it builds in is not
   // this repo's business, and every one of those compares against 'development' or assigns. What this
@@ -52,20 +61,30 @@ const FORBIDDEN: Array<{ id: PatternId; pattern: RegExp; why: string; allowInTes
   // lives — a variable the ecosystem uses to mean "optimize this build".
   // The lookahead `env-read` carries is deliberately absent: `(?!\s*=)` swallows the first `=` of `===`
   // and would make this match nothing it is for.
-  { id: 'node-env', pattern: /NODE_ENV\s*[!=]==?\s*['"]production['"]/, why: 'ask resolveAppEnvironment() what this app is, not NODE_ENV', allowInTests: true },
+  {
+    id: 'node-env',
+    pattern: /NODE_ENV\s*[!=]==?\s*['"]production['"]/,
+    why: 'ask resolveAppEnvironment() what this app is, not NODE_ENV',
+    allowInTests: true,
+  },
 ];
 
-const trackedCodeFiles = (): string[] => repoFiles().filter((file) =>
-  /\.(ts|tsx|js|mjs|cjs|vue|sh)$/.test(file)
-  && !file.includes('node_modules/') && !file.includes('/dist/') && !file.includes('__generated__/'));
+const trackedCodeFiles = (): string[] =>
+  repoFiles().filter(
+    (file) =>
+      /\.(ts|tsx|js|mjs|cjs|vue|sh)$/.test(file)
+      && !file.includes('node_modules/')
+      && !file.includes('/dist/')
+      && !file.includes('__generated__/'),
+  );
 
 /** Which forbidden patterns a file actually contains, after the rule that tests may hold an env read. */
 function fires(file: string): PatternId[] {
   const isTest = /(^|\/)tests?\//.test(file) || file.endsWith('.spec.ts');
   const lines = fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8').split('\n');
-  return FORBIDDEN
-    .filter(({ pattern, allowInTests }) => !(allowInTests && isTest) && lines.some((line) => pattern.test(line)))
-    .map(({ id }) => id);
+  return FORBIDDEN.filter(({ pattern, allowInTests }) => !(allowInTests && isTest) && lines.some((line) => pattern.test(line))).map(
+    ({ id }) => id,
+  );
 }
 
 /**

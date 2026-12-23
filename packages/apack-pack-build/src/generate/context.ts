@@ -4,8 +4,14 @@
  */
 import { resolve, relative } from 'path';
 import {
-  PROVENANCE_KINDS, StepEntrySchema, _packServiceSelection, packFeatures,
-  type PackDependencySnapshot, type PackManifest, type PackTypeManifest, type StepEntry,
+  PROVENANCE_KINDS,
+  StepEntrySchema,
+  _packServiceSelection,
+  packFeatures,
+  type PackDependencySnapshot,
+  type PackManifest,
+  type PackTypeManifest,
+  type StepEntry,
 } from '@apackdev/pack-format';
 import { _packServiceDeclarations, type PackEventContracts } from '@apackdev/sdk/framework';
 import { _moduleTargetSource, _packModuleTargets } from '../module-targets.ts';
@@ -37,7 +43,8 @@ export interface GenerateEntriesOptions {
  * whether a dependent imports it. Where they disagree, a dependent of a surface-less pack imports a type nothing
  * exports.
  */
-export const publishesSurfaceState = (forManifest: PackManifest, packId: string) => PROVENANCE_KINDS.surfaces(forManifest, packId).length > 0;
+export const publishesSurfaceState = (forManifest: PackManifest, packId: string) =>
+  PROVENANCE_KINDS.surfaces(forManifest, packId).length > 0;
 
 /**
  * Whether a pack publishes `PackViews` — it has at least one feature declaring `views`. Three outputs turn on this
@@ -62,7 +69,9 @@ function checkRepositoryNames(manifest: PackManifest, depSnapshots: ReadonlyMap<
     for (const name of Object.keys(feature.repositories ?? {})) {
       const owner = taken.get(name);
       if (owner) {
-        throw new Error(`Repository "${name}" (feature "${feature.id}") is declared by "${owner}", which this pack depends on: the app refuses a pack whose repository name another pack registered, so rename it in apack.json \`repositories\``);
+        throw new Error(
+          `Repository "${name}" (feature "${feature.id}") is declared by "${owner}", which this pack depends on: the app refuses a pack whose repository name another pack registered, so rename it in apack.json \`repositories\``,
+        );
       }
     }
   }
@@ -73,15 +82,20 @@ function checkRepositoryNames(manifest: PackManifest, depSnapshots: ReadonlyMap<
  * Report collisions here rather than waiting for runtime registration; filtering is not ownership.
  */
 function checkServiceNames(manifest: PackManifest, depSnapshots: ReadonlyMap<string, PackDependencySnapshot>): void {
-  const serviceNames = (m: PackManifest): string[] => _packServiceDeclarations({
-    id: m.id, features: m.features, services: m.extensions?.services,
-  }).map(entry => entry.name);
+  const serviceNames = (m: PackManifest): string[] =>
+    _packServiceDeclarations({
+      id: m.id,
+      features: m.features,
+      services: m.extensions?.services,
+    }).map((entry) => entry.name);
   const taken = new Map<string, string>();
   for (const [depId, snap] of depSnapshots) {
     for (const name of serviceNames(snap.manifest)) {
       const owner = taken.get(name);
       if (owner && owner !== depId) {
-        throw new Error(`Service "${name}" is declared by both "${owner}" and "${depId}", which this pack depends on: their services are intersected into one \`services\`, so the two would silently merge. Only one of them can provide it.`);
+        throw new Error(
+          `Service "${name}" is declared by both "${owner}" and "${depId}", which this pack depends on: their services are intersected into one \`services\`, so the two would silently merge. Only one of them can provide it.`,
+        );
       }
       taken.set(name, depId);
     }
@@ -89,7 +103,9 @@ function checkServiceNames(manifest: PackManifest, depSnapshots: ReadonlyMap<str
   for (const name of serviceNames(manifest)) {
     const owner = taken.get(name);
     if (owner) {
-      throw new Error(`Service "${name}" is declared by "${owner}", which this pack depends on: the app refuses a pack whose service name another pack registered, so rename it in apack.json \`services\``);
+      throw new Error(
+        `Service "${name}" is declared by "${owner}", which this pack depends on: the app refuses a pack whose service name another pack registered, so rename it in apack.json \`services\``,
+      );
     }
   }
 }
@@ -137,24 +153,33 @@ export function createGenerationContext(manifest: PackManifest, opts: GenerateEn
   for (const entry of Object.values(manifest.extensions?.steps ?? {})) StepEntrySchema.parse(entry);
   const depSnapshots = opts.depSnapshots ?? new Map<string, PackDependencySnapshot>();
   const depIds = [...depSnapshots.keys()];
-  const depFacades = new Map([...depSnapshots].map(([depId, snapshot]) => {
-    const facade = snapshot.facades[PACK_TYPES_FACADE];
-    if (typeof facade !== 'string' || !facade.trim()) {
-      throw new Error(`Dependency "${depId}" is missing its ${PACK_TYPES_FACADE} facade; rebuild that dependency with "apack pack build" before generating entries`);
-    }
-    return [depId, facade] as const;
-  }));
-  const moduleTargets = _packModuleTargets(manifest).map(entry => ({ ...entry, source: _moduleTargetSource(entry) }));
+  const depFacades = new Map(
+    [...depSnapshots].map(([depId, snapshot]) => {
+      const facade = snapshot.facades[PACK_TYPES_FACADE];
+      if (typeof facade !== 'string' || !facade.trim()) {
+        throw new Error(
+          `Dependency "${depId}" is missing its ${PACK_TYPES_FACADE} facade; rebuild that dependency with "apack pack build" before generating entries`,
+        );
+      }
+      return [depId, facade] as const;
+    }),
+  );
+  const moduleTargets = _packModuleTargets(manifest).map((entry) => ({ ...entry, source: _moduleTargetSource(entry) }));
   checkRepositoryNames(manifest, depSnapshots);
   checkServiceNames(manifest, depSnapshots);
   return {
-    manifest, root, depSnapshots, depIds, depFacades, moduleTargets,
+    manifest,
+    root,
+    depSnapshots,
+    depIds,
+    depFacades,
+    moduleTargets,
     depTypes: opts.depTypes,
     validateSettings: opts.validateSettings,
     facadeSources: new Map([...depFacades].map(([id, content]) => [resolve(root, _depTypesFile(id)), content])),
     depsWithSurfaces: depIds.filter((depId) => publishesSurfaceState(depSnapshots.get(depId)!.manifest, depId)),
     depsWithViews: depIds.filter((depId) => publishesViews(depSnapshots.get(depId)!.manifest)),
-    selectedServices: _packServiceSelection({ ...manifest, services: manifest.extensions?.services }, id => {
+    selectedServices: _packServiceSelection({ ...manifest, services: manifest.extensions?.services }, (id) => {
       const dependency = depSnapshots.get(id)?.manifest;
       return dependency && { ...dependency, services: dependency.extensions?.services };
     }),

@@ -45,7 +45,8 @@ const report = (pkg: string, detail: string) => `${pkg}: ${detail}`;
 describe.skipIf(!PACKAGES_BUILT)('a published tarball', () => {
   it('names only files it ships', () => {
     const missing = Object.entries(TREES).flatMap(([pkg, dir]) =>
-      missingPublishedPaths(manifestOf(dir), filesOf(dir)).map((problem) => report(pkg, problem)));
+      missingPublishedPaths(manifestOf(dir), filesOf(dir)).map((problem) => report(pkg, problem)),
+    );
     expect(missing).toEqual([]);
   });
 
@@ -69,9 +70,9 @@ describe.skipIf(!PACKAGES_BUILT)('a published tarball', () => {
    * `.d.ts` test matches.
    */
   it('ships no source directory', () => {
-    const source = Object.entries(TREES).flatMap(([pkg, dir]) => [...filesOf(dir)]
-      .filter((file) => file === 'src' || file.startsWith('src/'))
-      .map((file) => report(pkg, `a packed file -> ${file}`)));
+    const source = Object.entries(TREES).flatMap(([pkg, dir]) =>
+      [...filesOf(dir)].filter((file) => file === 'src' || file.startsWith('src/')).map((file) => report(pkg, `a packed file -> ${file}`)),
+    );
     expect(source).toEqual([]);
   });
 

@@ -38,12 +38,16 @@ exitOnEpipe();
  *
  * `integration` is not here: it is `npm run test:integration`, its own pool and its own chain step.
  */
-interface Pool { label: string; kind: PoolKind }
+interface Pool {
+  label: string;
+  kind: PoolKind;
+}
 
 const POOLS: Pool[] = (['host', 'pack'] as const).map((kind) => ({
   // Named rather than counted where there is one, since `pack pool (1 suite)` says less than the suite does
-  label: ((held: readonly { workspace: string }[]) =>
-    `${kind} pool (${held.length === 1 ? held[0]!.workspace : `${held.length} suites`})`)(UNIT_SUITES.filter((suite) => suite.kind === kind)),
+  label: ((held: readonly { workspace: string }[]) => `${kind} pool (${held.length === 1 ? held[0]!.workspace : `${held.length} suites`})`)(
+    UNIT_SUITES.filter((suite) => suite.kind === kind),
+  ),
   kind,
 }));
 
@@ -59,13 +63,22 @@ const cpus = os.availableParallelism?.() ?? os.cpus().length;
  * beside the pack pool, because each already spreads across the cores.
  */
 
-interface Result { pool: string; code: number; ms: number; output: string; why?: string }
+interface Result {
+  pool: string;
+  code: number;
+  ms: number;
+  output: string;
+  why?: string;
+}
 
 async function run(pool: Pool): Promise<Result> {
   // `suite` is five minutes, and the slowest pool is ~22s alone — so this says wedged rather than slow.
   // It was `budgetFor(75)`, which reached the same number through a measurement nobody took.
-  const { code, output, ms, timedOut } = await boundedSpawn('npx',
-    ['tsx', 'scripts/test-unit-pool.ts', pool.kind, '--all'], BUDGET_MS.suite.ms);
+  const { code, output, ms, timedOut } = await boundedSpawn(
+    'npx',
+    ['tsx', 'scripts/test-unit-pool.ts', pool.kind, '--all'],
+    BUDGET_MS.suite.ms,
+  );
   const why = timedOut ? whyKilled({ what: pool.label, budget: 'suite' }) : undefined;
   return { pool: pool.label, code, ms, output, ...(why === undefined ? {} : { why }) };
 }
@@ -78,9 +91,12 @@ async function main(): Promise<void> {
   for (const pool of POOLS) {
     const result = await run(pool);
     results.push(result);
-    console.log(`  ${(result.code === 0 ? 'ok' : result.why ? 'TIMEOUT' : 'FAIL').padEnd(7)} ${result.pool.padEnd(22)} ${(result.ms / 1000).toFixed(1)}s`);
+    console.log(
+      `  ${(result.code === 0 ? 'ok' : result.why ? 'TIMEOUT' : 'FAIL').padEnd(7)} ${result.pool.padEnd(22)} ${(result.ms / 1000).toFixed(1)}s`,
+    );
     // What that pool measured, since its own output is buffered and printed only on failure
-    if (result.code === 0) for (const line of poolDurationLines(pool.kind, 8, new Date(Date.now() - result.ms), { wallMs: result.ms })) console.log(`  ${line}`);
+    if (result.code === 0)
+      for (const line of poolDurationLines(pool.kind, 8, new Date(Date.now() - result.ms), { wallMs: result.ms })) console.log(`  ${line}`);
   }
 
   const failed = results.filter((result) => result.code !== 0);

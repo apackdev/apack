@@ -55,8 +55,12 @@ export interface AppState {
 }
 
 const FIELDS = [
-  'hasOnboarded', 'version', 'packVersions', 'failedAgainst',
-  'surfaceVisibility', 'lastActiveSurface',
+  'hasOnboarded',
+  'version',
+  'packVersions',
+  'failedAgainst',
+  'surfaceVisibility',
+  'lastActiveSurface',
 ] as const satisfies readonly (keyof AppState)[];
 
 /**
@@ -78,7 +82,7 @@ type StoredAppState = Partial<AppState>;
 /** App state on a specific engine; the default instance follows the installed app engine. */
 export function createAppState(ears: Pick<Ears, 'query' | 'upsert'>) {
   function stored(): StoredAppState | undefined {
-    return ears.query.ids(APP_STATE_ID).pickOne([...FIELDS]) as StoredAppState | undefined ?? undefined;
+    return (ears.query.ids(APP_STATE_ID).pickOne([...FIELDS]) as StoredAppState | undefined) ?? undefined;
   }
 
   const state = {

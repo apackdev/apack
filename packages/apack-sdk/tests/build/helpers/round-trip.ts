@@ -29,10 +29,7 @@ export function createRoundTrip(rootFlowRole: string, steps?: StepDefinition[]) 
     },
     /** The engine the last round trip compiled into */
     engine: () => engine,
-    roundTrip(
-      dsl: FlowDSL,
-      opts?: { actions?: Map<string, string>; prompts?: Map<string, string> },
-    ): FlowDSL {
+    roundTrip(dsl: FlowDSL, opts?: { actions?: Map<string, string>; prompts?: Map<string, string> }): FlowDSL {
       const { create } = engine;
       // The actions and prompts the nodes are instances of, before the rows that link to them
       if (opts?.actions) {

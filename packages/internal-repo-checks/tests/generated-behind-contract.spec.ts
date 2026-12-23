@@ -21,9 +21,30 @@ import { GENERATED_BEHIND_A_CONTRACT } from '../../../scripts/check-import-speci
  * assert nothing.
  */
 const GENERATED_MODULES = [
-  'appliers', 'content-runtime', 'ears', 'events', 'fe', 'flow-helpers', 'pack-entry', 'pack-entry-fe', 'pack-types',
-  'paths', 'ref', 'references', 'repositories', 'repository', 'runtime-services', 'services', 'settings', 'settings-fe',
-  'state', 'state-fe', 'step-types', 'steps-build', 'system-specs', 'types',
+  'appliers',
+  'content-runtime',
+  'ears',
+  'events',
+  'fe',
+  'flow-helpers',
+  'pack-entry',
+  'pack-entry-fe',
+  'pack-types',
+  'paths',
+  'ref',
+  'references',
+  'repositories',
+  'repository',
+  'runtime-services',
+  'services',
+  'settings',
+  'settings-fe',
+  'state',
+  'state-fe',
+  'step-types',
+  'steps-build',
+  'system-specs',
+  'types',
 ];
 
 let root: string;
@@ -56,9 +77,9 @@ function fixture(): PackManifest {
   write(ENTRIES[0]!, 'export default { spec: undefined as never, machine: undefined as never };\n');
   write(ENTRIES[1]!, 'declare const surface: { label: string };\nexport default surface;\n');
   write('src/features/memos/be/repository/index.ts', 'export const memoQueries = { all: () => [] };\n');
-  write('src/extensions/steps/tick/types.ts', "export type TickNode = { every: string };\n");
+  write('src/extensions/steps/tick/types.ts', 'export type TickNode = { every: string };\n');
   write('src/defs/action.ts', 'export interface NoteDTO { text: string }');
-  write('src/extensions/steps/tick/build.ts', "export function compile() { return {}; } export function decompile() { return {}; }\n");
+  write('src/extensions/steps/tick/build.ts', 'export function compile() { return {}; } export function decompile() { return {}; }\n');
   return {
     id: 'demo-pack',
     name: 'Demo',
@@ -72,7 +93,18 @@ function fixture(): PackManifest {
       },
     },
     extensions: {
-      steps: { tick: { node: { label: 'Tick' }, types: 'src/extensions/steps/tick/types.ts', kind: 'trigger', trigger: { trackField: 'every', compile: 'src/extensions/steps/tick/build.ts#compile', decompile: 'src/extensions/steps/tick/build.ts#decompile' } } },
+      steps: {
+        tick: {
+          node: { label: 'Tick' },
+          types: 'src/extensions/steps/tick/types.ts',
+          kind: 'trigger',
+          trigger: {
+            trackField: 'every',
+            compile: 'src/extensions/steps/tick/build.ts#compile',
+            decompile: 'src/extensions/steps/tick/build.ts#decompile',
+          },
+        },
+      },
       dsl: { action: { entry: 'src/defs/action.ts', prefix: '@', targets: ['monaco'], globals: { memos: 'NoteDTO' } } },
     },
   };
@@ -81,9 +113,11 @@ function fixture(): PackManifest {
 /** The generated modules, by the basename the rule classifies them under */
 async function generated(): Promise<Map<string, string>> {
   const files = await generatePackFiles(fixture(), { packRoot: root });
-  return new Map(Object.entries(files)
-    .filter(([file]) => /^src\/__generated__\/[^/]+\.ts$/.test(file))
-    .map(([file, contents]) => [path.basename(file, '.ts'), contents]));
+  return new Map(
+    Object.entries(files)
+      .filter(([file]) => /^src\/__generated__\/[^/]+\.ts$/.test(file))
+      .map(([file, contents]) => [path.basename(file, '.ts'), contents]),
+  );
 }
 
 /**

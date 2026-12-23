@@ -19,28 +19,40 @@ const PACK: Record<string, string> = {
   'package.json': JSON.stringify({ name: 'facade-pack', type: 'module', imports: { '#generated/*': './src/__generated__/*' } }),
   'tsconfig.json': JSON.stringify({
     compilerOptions: {
-      target: 'ES2022', module: 'esnext', moduleResolution: 'bundler', strict: true, skipLibCheck: true, noEmit: true, types: ['node'],
-      allowImportingTsExtensions: true, paths: { '#generated/*': ['./src/__generated__/*'] },
+      target: 'ES2022',
+      module: 'esnext',
+      moduleResolution: 'bundler',
+      strict: true,
+      skipLibCheck: true,
+      noEmit: true,
+      types: ['node'],
+      allowImportingTsExtensions: true,
+      paths: { '#generated/*': ['./src/__generated__/*'] },
     },
     include: ['src/**/*.ts'],
   }),
   'apack.json': JSON.stringify({
-    id: 'facade-pack', name: 'Facade', version: '1.0.0',
-    data: { entities: { Tag: { shape: "src/types.ts#TagEntity" } } },
+    id: 'facade-pack',
+    name: 'Facade',
+    version: '1.0.0',
+    data: { entities: { Tag: { shape: 'src/types.ts#TagEntity' } } },
 
     features: {
-      tags: { description: 'Feature declaration fixture.',
+      tags: {
+        description: 'Feature declaration fixture.',
         system: { entry: 'src/system.ts', contract: 'src/system.contract.ts#Contract' },
         services: { tags: 'src/tags.ts#tagsService' },
         repositories: { tagQueries: 'src/repository.ts#tagQueries' },
       },
     },
   }),
-  'src/types.ts': "import type { EARS } from '@apackdev/sdk';\nexport interface TagEntity { name: string; parent?: EARS.EntityId<'Tag'> }\n",
-  'src/system.contract.ts': [
-    "export type OutgoingTagsEvents = { type: 'TAG_ADDED'; name: string };",
-    "export type Contract = { incoming: { type: 'ADD_TAG' }; outgoing: OutgoingTagsEvents };",
-  ].join('\n') + '\n',
+  'src/types.ts':
+    "import type { EARS } from '@apackdev/sdk';\nexport interface TagEntity { name: string; parent?: EARS.EntityId<'Tag'> }\n",
+  'src/system.contract.ts':
+    [
+      "export type OutgoingTagsEvents = { type: 'TAG_ADDED'; name: string };",
+      "export type Contract = { incoming: { type: 'ADD_TAG' }; outgoing: OutgoingTagsEvents };",
+    ].join('\n') + '\n',
   'src/system.ts': [
     "import { state } from '@apackdev/state';",
     "import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';",
@@ -75,7 +87,11 @@ async function buildFacade(parent: string, name: string, modules: string, signal
   fs.symlinkSync(modules, path.join(dir, 'node_modules'), 'dir');
   try {
     await execFileWhileWorking(process.execPath, [CLI, 'pack', 'build'], {
-      cwd: dir, env: { ...process.env, FORCE_COLOR: '0' }, signal, timeout: 180_000, killSignal: 'SIGKILL',
+      cwd: dir,
+      env: { ...process.env, FORCE_COLOR: '0' },
+      signal,
+      timeout: 180_000,
+      killSignal: 'SIGKILL',
     });
   } catch (err: any) {
     throw new Error(`apack pack build failed (${name}):\n${err.stdout ?? ''}${err.stderr ?? ''}`);
@@ -92,14 +108,18 @@ describe.skipIf(!PACKAGES_BUILT)('facade bundle determinism (needs dist: npm run
     for (const dir of [parent, published]) if (dir) fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it('is identical from the workspace and from the packed tarballs a consumer installs', { meta: cpuBudget(60_000 + 2 * 180_000 + 20_000) }, async ({ signal }) => {
-    parent = fs.mkdtempSync(path.join(os.tmpdir(), 'facade-determinism-'));
-    active = buildFacade(parent, 'workspace', path.join(REPO_ROOT, 'node_modules'), signal);
-    const fromWorkspace = await active;
-    published = installPublishedPackages();
-    active = buildFacade(parent, 'packed', path.join(published, 'node_modules'), signal);
-    const fromPacked = await active;
-    expect(fromWorkspace).toContain('QueryBuilder');
-    expect(fromPacked).toBe(fromWorkspace);
-  });
+  it(
+    'is identical from the workspace and from the packed tarballs a consumer installs',
+    { meta: cpuBudget(60_000 + 2 * 180_000 + 20_000) },
+    async ({ signal }) => {
+      parent = fs.mkdtempSync(path.join(os.tmpdir(), 'facade-determinism-'));
+      active = buildFacade(parent, 'workspace', path.join(REPO_ROOT, 'node_modules'), signal);
+      const fromWorkspace = await active;
+      published = installPublishedPackages();
+      active = buildFacade(parent, 'packed', path.join(published, 'node_modules'), signal);
+      const fromPacked = await active;
+      expect(fromWorkspace).toContain('QueryBuilder');
+      expect(fromPacked).toBe(fromWorkspace);
+    },
+  );
 });

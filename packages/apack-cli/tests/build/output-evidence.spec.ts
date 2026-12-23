@@ -14,15 +14,20 @@ beforeEach(() => {
   unit = { inputs: [path.join(root, 'source.ts')], outputs: [path.join(root, 'dist')] };
   stamp = path.join(root, 'success.json');
 });
-afterEach(() => { vi.restoreAllMocks(); fs.rmSync(root, { recursive: true, force: true }); });
+afterEach(() => {
+  vi.restoreAllMocks();
+  fs.rmSync(root, { recursive: true, force: true });
+});
 const output = () => path.join(root, 'dist', 'entry.js');
 async function build() {
-  await stampedRun('fixture', unit, stamp, () => { fs.copyFileSync(path.join(root, 'source.ts'), output()); });
+  await stampedRun('fixture', unit, stamp, () => {
+    fs.copyFileSync(path.join(root, 'source.ts'), output());
+  });
   expect(unitStaleReason(unit, stamp)).toBeNull();
 }
 
 describe('successful output evidence', () => {
-  it.each(['changed', 'missing', 'extra'])('refuses %s output despite identical input bytes', async mode => {
+  it.each(['changed', 'missing', 'extra'])('refuses %s output despite identical input bytes', async (mode) => {
     await build();
     if (mode === 'changed') fs.writeFileSync(output(), 'other output');
     else if (mode === 'missing') fs.rmSync(output());
@@ -60,12 +65,18 @@ describe('successful output evidence', () => {
     fs.writeFileSync(path.join(second, 'entry.js'), 'first source');
     unit = { ...unit, outputs: [...unit.outputs, second] };
     await build();
-    await stampedRun('fixture', unit, stamp, () => {
-      fs.writeFileSync(output(), 'replacement');
-      expect(fs.existsSync(stamp)).toBe(true);
-      expect(unitStaleReason(unit, stamp)).toContain('outputs changed');
-      fs.writeFileSync(path.join(second, 'entry.js'), 'replacement');
-    }, { atomic: true });
+    await stampedRun(
+      'fixture',
+      unit,
+      stamp,
+      () => {
+        fs.writeFileSync(output(), 'replacement');
+        expect(fs.existsSync(stamp)).toBe(true);
+        expect(unitStaleReason(unit, stamp)).toContain('outputs changed');
+        fs.writeFileSync(path.join(second, 'entry.js'), 'replacement');
+      },
+      { atomic: true },
+    );
     expect(unitStaleReason(unit, stamp)).toBeNull();
   });
 
@@ -83,9 +94,18 @@ describe('successful output evidence', () => {
     await build();
     const secondStamp = path.join(root, 'other-success.json');
     fs.copyFileSync(stamp, secondStamp);
-    await expect(stampedRunAll([
-      { label: 'first', unit, stamp }, { label: 'second', unit, stamp: secondStamp },
-    ], () => { fs.rmSync(path.join(root, 'dist'), { recursive: true }); }, { atomic: true })).rejects.toThrow();
+    await expect(
+      stampedRunAll(
+        [
+          { label: 'first', unit, stamp },
+          { label: 'second', unit, stamp: secondStamp },
+        ],
+        () => {
+          fs.rmSync(path.join(root, 'dist'), { recursive: true });
+        },
+        { atomic: true },
+      ),
+    ).rejects.toThrow();
     expect(fs.existsSync(stamp)).toBe(false);
     expect(fs.existsSync(secondStamp)).toBe(false);
   });

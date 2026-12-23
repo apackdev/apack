@@ -12,7 +12,12 @@ let previousEnvironment: { channel?: string; userDataDir?: string; hostRoot?: st
 
 beforeEach(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-cli-test-'));
-  previousEnvironment = { channel: process.env.APACK_CLI_CHANNEL, userDataDir: process.env.APACK_USER_DATA_DIR, hostRoot: process.env.APACK_HOST_ROOT, hostExecutable: process.env.APACK_HOST_EXECUTABLE };
+  previousEnvironment = {
+    channel: process.env.APACK_CLI_CHANNEL,
+    userDataDir: process.env.APACK_USER_DATA_DIR,
+    hostRoot: process.env.APACK_HOST_ROOT,
+    hostExecutable: process.env.APACK_HOST_EXECUTABLE,
+  };
   process.env.APACK_CLI_CHANNEL = 'test';
   process.env.APACK_USER_DATA_DIR = path.join(tmpDir, 'app-data');
   process.env.APACK_HOST_ROOT = path.join(tmpDir, 'host');
@@ -21,7 +26,12 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const [key, value] of [['APACK_CLI_CHANNEL', previousEnvironment.channel], ['APACK_USER_DATA_DIR', previousEnvironment.userDataDir], ['APACK_HOST_ROOT', previousEnvironment.hostRoot], ['APACK_HOST_EXECUTABLE', previousEnvironment.hostExecutable]] as const) {
+  for (const [key, value] of [
+    ['APACK_CLI_CHANNEL', previousEnvironment.channel],
+    ['APACK_USER_DATA_DIR', previousEnvironment.userDataDir],
+    ['APACK_HOST_ROOT', previousEnvironment.hostRoot],
+    ['APACK_HOST_EXECUTABLE', previousEnvironment.hostExecutable],
+  ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
@@ -37,7 +47,17 @@ function writeBuild(dir: string, id: string) {
   fs.mkdirSync(path.join(dir, 'dist', 'runtime'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'dist', 'types'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'dist', 'runtime', 'index.cjs'), `module.exports = { registration: { id: ${JSON.stringify(id)} } };`);
-  fs.writeFileSync(path.join(dir, 'dist', PACK_LAYOUT.snapshot), JSON.stringify({ declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8'))), format: PACK_SNAPSHOT_FORMAT, manifest: JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8')), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
+  fs.writeFileSync(
+    path.join(dir, 'dist', PACK_LAYOUT.snapshot),
+    JSON.stringify({
+      declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8'))),
+      format: PACK_SNAPSHOT_FORMAT,
+      manifest: JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8')),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
   sealPackBuild(path.join(dir, 'dist'), JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf8')));
 }
 
@@ -212,15 +232,7 @@ describe('pack CLI: validate', () => {
 
 describe('pack CLI: security', () => {
   it('manifest id validation prevents path traversal', () => {
-    const maliciousIds = [
-      '../../../etc',
-      '..%2F..%2Fetc',
-      'UPPERCASE',
-      'has spaces',
-      'has/slash',
-      '.hidden',
-      '-starts-with-dash',
-    ];
+    const maliciousIds = ['../../../etc', '..%2F..%2Fetc', 'UPPERCASE', 'has spaces', 'has/slash', '.hidden', '-starts-with-dash'];
 
     const validPattern = /^[a-z][a-z0-9-]*$/;
     for (const id of maliciousIds) {

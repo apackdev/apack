@@ -15,13 +15,14 @@ afterEach(() => {
 
 const aFile = (path: string, staged = false) => ({ path, staged, status: 'modified' as const });
 const aDiff = (path: string, staged = false) => ({
-  path, staged, modifiedContent: `content of ${path}`,
+  path,
+  staged,
+  modifiedContent: `content of ${path}`,
 });
 
 const openedTabs = (h: CommitHarness) =>
   h.reportsOf('OPEN_DIFF_TAB').map((r) => diffTabPath((r as unknown as { diff: { path: string; staged: boolean } }).diff));
-const lastDiff = (h: CommitHarness) =>
-  (h.reportsOf('OPEN_DIFF_TAB').at(-1) as unknown as { diff: { path: string; staged: boolean } }).diff;
+const lastDiff = (h: CommitHarness) => (h.reportsOf('OPEN_DIFF_TAB').at(-1) as unknown as { diff: { path: string; staged: boolean } }).diff;
 
 it('opens a diff in the tab for the file the diff is about', async () => {
   const h = open();

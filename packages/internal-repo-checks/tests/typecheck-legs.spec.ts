@@ -16,27 +16,42 @@ it('preserves the generation environment when checking its outputs in another pr
   const pack = path.join(root, 'packages/default-setup');
   const cli = path.join(root, 'packages/apack-cli/bin');
   try {
-    fs.mkdirSync(pack, { recursive: true }); fs.mkdirSync(cli, { recursive: true });
+    fs.mkdirSync(pack, { recursive: true });
+    fs.mkdirSync(cli, { recursive: true });
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ private: true, workspaces: ['packages/default-setup'] }));
-    fs.writeFileSync(path.join(pack, 'package.json'), JSON.stringify({ name: '@app/default-setup', scripts: {
-      'generate:entries': 'node ../apack-cli/bin/apack.mjs pack generate-entries',
-      'facade:check': 'node ../apack-cli/bin/apack.mjs pack facade-report',
-    } }));
-    fs.writeFileSync(path.join(cli, 'apack.mjs'), `import fs from 'node:fs';
+    fs.writeFileSync(
+      path.join(pack, 'package.json'),
+      JSON.stringify({
+        name: '@app/default-setup',
+        scripts: {
+          'generate:entries': 'node ../apack-cli/bin/apack.mjs pack generate-entries',
+          'facade:check': 'node ../apack-cli/bin/apack.mjs pack facade-report',
+        },
+      }),
+    );
+    fs.writeFileSync(
+      path.join(cli, 'apack.mjs'),
+      `import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const context = {event:process.env.npm_lifecycle_event,script:process.env.npm_lifecycle_script};
 if (process.argv[3] === 'generate-entries') fs.writeFileSync('context.json',JSON.stringify(context));
-else assert.deepEqual(context,JSON.parse(fs.readFileSync('context.json','utf8')));`);
-    const check = RECORDED_FILE_CHECKS.find(check => check.name === 'facade:check')!;
+else assert.deepEqual(context,JSON.parse(fs.readFileSync('context.json','utf8')));`,
+    );
+    const check = RECORDED_FILE_CHECKS.find((check) => check.name === 'facade:check')!;
     for (const job of [GENERATE_ENTRIES, check]) {
       const [command, ...args] = job.command.split(' ');
-      await execFileWhileWorking(command!, args, { cwd: path.join(root, path.relative(REPO_ROOT, job.cwd ?? REPO_ROOT)),
-        env: { ...process.env, npm_lifecycle_event: 'typecheck', npm_lifecycle_script: 'tsx scripts/typecheck.ts' } });
+      await execFileWhileWorking(command!, args, {
+        cwd: path.join(root, path.relative(REPO_ROOT, job.cwd ?? REPO_ROOT)),
+        env: { ...process.env, npm_lifecycle_event: 'typecheck', npm_lifecycle_script: 'tsx scripts/typecheck.ts' },
+      });
     }
     expect(JSON.parse(fs.readFileSync(path.join(pack, 'context.json'), 'utf8'))).toEqual({
-      event: 'typecheck', script: 'tsx scripts/typecheck.ts',
+      event: 'typecheck',
+      script: 'tsx scripts/typecheck.ts',
     });
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 /**
@@ -70,8 +85,7 @@ describe('a typecheck leg takes its scope from its script', () => {
         return [`${leg.name}: ${(err as Error).message}`];
       }
     });
-    expect(broken, 'a leg with no scope gets empty inputs, so it depends on nothing and never goes stale')
-      .toEqual([]);
+    expect(broken, 'a leg with no scope gets empty inputs, so it depends on nothing and never goes stale').toEqual([]);
   });
 
   /**
@@ -80,9 +94,9 @@ describe('a typecheck leg takes its scope from its script', () => {
    * while both look right. `'repo'` is exempt: it is strictly wider than any parse, which is its point.
    */
   it('declares a list only where the script names nothing', () => {
-    const redundant = TYPECHECK_LEGS
-      .filter((leg) => leg.scope !== undefined && leg.scope !== 'repo' && scriptNames(leg))
-      .map((leg) => `${leg.name} declares a scope its own script already names — drop it and let scopeOf read it`);
+    const redundant = TYPECHECK_LEGS.filter((leg) => leg.scope !== undefined && leg.scope !== 'repo' && scriptNames(leg)).map(
+      (leg) => `${leg.name} declares a scope its own script already names — drop it and let scopeOf read it`,
+    );
     expect(redundant).toEqual([]);
   });
 
@@ -98,7 +112,12 @@ describe('a typecheck leg takes its scope from its script', () => {
     const named = TYPECHECK_LEGS.filter((leg) => leg.scope === undefined);
     expect(named.length, 'no leg derives its scope, so this checks nothing').toBeGreaterThan(8);
     const broken = named.flatMap((leg) => {
-      try { scopeOf(leg); return []; } catch (err) { return [(err as Error).message]; }
+      try {
+        scopeOf(leg);
+        return [];
+      } catch (err) {
+        return [(err as Error).message];
+      }
     });
     expect(broken, 'a mention it cannot resolve must be refused, not dropped').toEqual([]);
   });
@@ -116,9 +135,10 @@ describe('a typecheck leg takes its scope from its script', () => {
   });
 
   it('names only real package directories', () => {
-    const unknown = TYPECHECK_LEGS
-      .flatMap((leg) => { const s = scopeOf(leg); return s === 'repo' ? [] : s; })
-      .filter((dir) => !PACKAGE_DIRS.includes(dir));
+    const unknown = TYPECHECK_LEGS.flatMap((leg) => {
+      const s = scopeOf(leg);
+      return s === 'repo' ? [] : s;
+    }).filter((dir) => !PACKAGE_DIRS.includes(dir));
     expect([...new Set(unknown)], 'these are not workspaces under packages/').toEqual([]);
   });
 });
@@ -138,15 +158,20 @@ describe('a typecheck leg takes its scope from its script', () => {
 describe('the recorded files npm run typecheck answers for', () => {
   /** Every `<noun>:check` that has an `<noun>:update` beside it, in the root manifest or a package's */
   const recordedFileChecks = (): string[] => {
-    const manifests = [path.join(REPO_ROOT, 'package.json'),
-      ...PACKAGE_DIRS.map((dir) => path.join(REPO_ROOT, 'packages', dir, 'package.json'))]
-      .filter((file) => fs.existsSync(file));
-    return [...new Set(manifests.flatMap((file) => {
-      const scripts = (JSON.parse(fs.readFileSync(file, 'utf-8')) as { scripts?: Record<string, string> }).scripts ?? {};
-      return Object.keys(scripts)
-        .filter((name) => name.endsWith(':update') && scripts[`${name.slice(0, -':update'.length)}:check`] !== undefined)
-        .map((name) => `${name.slice(0, -':update'.length)}:check`);
-    }))].sort();
+    const manifests = [
+      path.join(REPO_ROOT, 'package.json'),
+      ...PACKAGE_DIRS.map((dir) => path.join(REPO_ROOT, 'packages', dir, 'package.json')),
+    ].filter((file) => fs.existsSync(file));
+    return [
+      ...new Set(
+        manifests.flatMap((file) => {
+          const scripts = (JSON.parse(fs.readFileSync(file, 'utf-8')) as { scripts?: Record<string, string> }).scripts ?? {};
+          return Object.keys(scripts)
+            .filter((name) => name.endsWith(':update') && scripts[`${name.slice(0, -':update'.length)}:check`] !== undefined)
+            .map((name) => `${name.slice(0, -':update'.length)}:check`);
+        }),
+      ),
+    ].sort();
   };
 
   it('are the recorded file checks that are chain steps rather than legs', () => {
@@ -163,7 +188,10 @@ describe('the recorded files npm run typecheck answers for', () => {
   // runner throws at startup rather than running a short command
   it('each name a chain step the runner can borrow from', () => {
     for (const { name } of RECORDED_FILE_CHECKS) {
-      expect(CHAIN_STEPS.find((step) => step.name === name), name).toBeDefined();
+      expect(
+        CHAIN_STEPS.find((step) => step.name === name),
+        name,
+      ).toBeDefined();
     }
   });
 });

@@ -8,11 +8,18 @@ import { captureCompilerInstallation } from '../../src/build/compiler-installati
 afterEach(() => vi.restoreAllMocks());
 
 const runtime = vi.hoisted(() => ({ executable: '' }));
-vi.mock('../../src/build/compiler-runtime.ts', async importOriginal => {
+vi.mock('../../src/build/compiler-runtime.ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../src/build/compiler-runtime.ts')>();
-  return { ...original, readCompilerRuntimeInputs(executable = process.execPath, _electron?: boolean, onFile?: Parameters<typeof original.readCompilerRuntimeInputs>[2]) {
-    return original.readCompilerRuntimeInputs(executable === process.execPath ? runtime.executable : executable, true, onFile);
-  } };
+  return {
+    ...original,
+    readCompilerRuntimeInputs(
+      executable = process.execPath,
+      _electron?: boolean,
+      onFile?: Parameters<typeof original.readCompilerRuntimeInputs>[2],
+    ) {
+      return original.readCompilerRuntimeInputs(executable === process.execPath ? runtime.executable : executable, true, onFile);
+    },
+  };
 });
 
 // Inert runtime bytes exercise the real copier without launching a copied executable.
@@ -59,7 +66,8 @@ it('owns the fresh runtime selection and invalidates either runtime baseline ind
     fs.mkdirSync(path.dirname(runtime.executable), { recursive: true });
     fs.writeFileSync(runtime.executable, 'INERT', { mode: 0o755 });
     const read = runtimeInputs.readCompilerRuntimeInputs;
-    let sourceSelection = 'original', copiedSelection = 'fresh';
+    let sourceSelection = 'original',
+      copiedSelection = 'fresh';
     vi.spyOn(runtimeInputs, 'readCompilerRuntimeInputs').mockImplementation((...args) => {
       const inputs = read(...args);
       return { ...inputs, hash: inputs.hash + ':' + (inputs.executable === runtime.executable ? sourceSelection : copiedSelection) };
@@ -78,7 +86,7 @@ it('owns the fresh runtime selection and invalidates either runtime baseline ind
     sourceSelection = 'changed-original';
     expect(captured.isCurrent(compiler)).toBe(false);
   } finally {
-    await Promise.all(installations.map(installation => installation.dispose()));
+    await Promise.all(installations.map((installation) => installation.dispose()));
     fs.rmSync(root, { recursive: true, force: true });
   }
 });

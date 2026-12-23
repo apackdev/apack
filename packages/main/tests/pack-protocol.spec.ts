@@ -18,10 +18,16 @@ it('retains the build identity in relative module, stylesheet and font requests'
 
 it('refuses unversioned URLs, malformed revisions, foreign schemes and invalid owners', () => {
   for (const url of [
-    'pack://my-pack/runtime/fe.js', 'pack://my-pack/builds/short/runtime/fe.js',
-    base.replace('pack:', 'https:'), base.replace('my-pack', '..'), base.replace('my-pack', 'pack_x'),
-    base.replace('my-pack', '1pack'), base.replace('fe.js', '%zz'), 'not a url',
-  ]) expect(packRequestTarget(url), url).toBeNull();
+    'pack://my-pack/runtime/fe.js',
+    'pack://my-pack/builds/short/runtime/fe.js',
+    base.replace('pack:', 'https:'),
+    base.replace('my-pack', '..'),
+    base.replace('my-pack', 'pack_x'),
+    base.replace('my-pack', '1pack'),
+    base.replace('fe.js', '%zz'),
+    'not a url',
+  ])
+    expect(packRequestTarget(url), url).toBeNull();
 });
 
 it('serves modules and styles with their actual MIME type', () => {
@@ -106,7 +112,7 @@ describe('accepted installed asset delivery', () => {
     expect(() => read()).toThrow();
   });
 
-  it.each(['../outside.js', '/runtime/fe.js', 'runtime/../fe.js', 'runtime\\fe.js', ''])('refuses a noncanonical asset path %s', file => {
+  it.each(['../outside.js', '/runtime/fe.js', 'runtime/../fe.js', 'runtime\\fe.js', ''])('refuses a noncanonical asset path %s', (file) => {
     expect(() => read(file)).toThrow('Invalid pack asset request');
   });
 

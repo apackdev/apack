@@ -17,7 +17,10 @@ export interface DependencyInspection {
 }
 
 /** One read-only resolution frame for both diagnostic presentation and codegen validation. */
-export async function inspectDependencies(root: string, dependencies: Record<string, string> = {}): Promise<{
+export async function inspectDependencies(
+  root: string,
+  dependencies: Record<string, string> = {},
+): Promise<{
   entries: DependencyInspection[];
   files: Map<string, ResolvedDepFiles>;
 }> {
@@ -27,15 +30,30 @@ export async function inspectDependencies(root: string, dependencies: Record<str
     try {
       const resolved = await resolveDepFiles(root, id, spec, { readOnly: true });
       if (!resolved) {
-        entries.push({ id, spec, status: 'unavailable', problem: 'No local dependency data; build linked dependencies or run "apack pack fetch-deps".' });
+        entries.push({
+          id,
+          spec,
+          status: 'unavailable',
+          problem: 'No local dependency data; build linked dependencies or run "apack pack fetch-deps".',
+        });
         continue;
       }
       files.set(id, resolved);
-      entries.push({ id, spec, status: 'resolved', version: resolved.snapshot.manifest.version,
-        origin: resolved.origin, revision: resolved.revision, directory: resolved.directory,
-        delivery: resolved.resolution ? 'cache' : 'source', kind: resolved.kind,
-        execution: { buildCode: Boolean(resolved.buildDir), runtime: Boolean(resolved.runtimeEntry),
-          ...(resolved.executionProblem && { problem: resolved.executionProblem }) },
+      entries.push({
+        id,
+        spec,
+        status: 'resolved',
+        version: resolved.snapshot.manifest.version,
+        origin: resolved.origin,
+        revision: resolved.revision,
+        directory: resolved.directory,
+        delivery: resolved.resolution ? 'cache' : 'source',
+        kind: resolved.kind,
+        execution: {
+          buildCode: Boolean(resolved.buildDir),
+          runtime: Boolean(resolved.runtimeEntry),
+          ...(resolved.executionProblem && { problem: resolved.executionProblem }),
+        },
       });
     } catch (error) {
       entries.push({ id, spec, status: 'invalid', problem: errorMessage(error) });
@@ -47,8 +65,13 @@ export async function inspectDependencies(root: string, dependencies: Record<str
 export function describeDependency(entry: DependencyInspection): string {
   if (entry.status !== 'resolved') return `${entry.id} (${entry.spec}): ${entry.status} — ${entry.problem}`;
   const origin = entry.origin;
-  const where = !origin ? 'unknown origin' : origin.kind === 'github'
-    ? `github:${origin.repository}@${origin.tag}` : `${origin.selection}: ${origin.directory}`;
-  return `${entry.id} (${entry.spec}) → ${entry.version}; ${where}; ${entry.delivery} ${entry.directory}; revision ${entry.revision}`
-    + (entry.execution?.problem ? `; execution unavailable: ${entry.execution.problem}` : '');
+  const where = !origin
+    ? 'unknown origin'
+    : origin.kind === 'github'
+      ? `github:${origin.repository}@${origin.tag}`
+      : `${origin.selection}: ${origin.directory}`;
+  return (
+    `${entry.id} (${entry.spec}) → ${entry.version}; ${where}; ${entry.delivery} ${entry.directory}; revision ${entry.revision}`
+    + (entry.execution?.problem ? `; execution unavailable: ${entry.execution.problem}` : '')
+  );
 }

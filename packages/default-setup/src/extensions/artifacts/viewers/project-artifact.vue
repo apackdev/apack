@@ -7,10 +7,7 @@
         <h3 class="text-sm font-medium text-neutral-200">
           {{ artifact.title || 'Project Configuration' }}
         </h3>
-        <button
-          @click="goToProjects"
-          class="ml-auto text-xs text-blue-400 hover:text-blue-300 transition-colors"
-        >
+        <button @click="goToProjects" class="ml-auto text-xs text-blue-400 hover:text-blue-300 transition-colors">
           Go to Projects →
         </button>
         <span class="text-xs text-neutral-500">({{ projects.length }})</span>
@@ -27,10 +24,7 @@
           <div v-for="project in projects" :key="project.name" class="border border-neutral-700/30 rounded-lg overflow-hidden">
             <!-- Project Header -->
             <div class="flex items-center gap-2 px-3 py-2 bg-neutral-800/30">
-              <div
-                class="flex-shrink-0 w-2 h-2 rounded-full"
-                :style="{ backgroundColor: project.color }"
-              ></div>
+              <div class="flex-shrink-0 w-2 h-2 rounded-full" :style="{ backgroundColor: project.color }"></div>
               <span class="text-sm text-neutral-200">{{ project.name }}</span>
             </div>
 
@@ -44,11 +38,7 @@
                   :class="idx === 0 ? 'bg-blue-500/10 text-blue-400' : 'bg-neutral-700/30 text-neutral-400'"
                   :title="dir"
                 >
-                  <span
-                    v-for="(segment, segIdx) in getTruncatedPath(dir)"
-                    :key="segIdx"
-                    class="inline-flex items-center gap-0.5"
-                  >
+                  <span v-for="(segment, segIdx) in getTruncatedPath(dir)" :key="segIdx" class="inline-flex items-center gap-0.5">
                     <span v-if="segIdx > 0" class="opacity-50">/</span>
                     <span>{{ segment.name }}</span>
                   </span>
@@ -63,36 +53,35 @@
 </template>
 
 <script setup lang="ts">
-import { Layers } from 'lucide-vue-next'
-import type { ArtifactItem } from '@apackdev/sdk/artifacts'
-import { truncatePath } from '@apackdev/ui/utils/path-truncation'
-import { computed } from 'vue'
-import { untypedOpenSurface } from '@apackdev/sdk/fe'
-import { resolveName } from '@apackdev/sdk/ids'
+import { Layers } from 'lucide-vue-next';
+import type { ArtifactItem } from '@apackdev/sdk/artifacts';
+import { truncatePath } from '@apackdev/ui/utils/path-truncation';
+import { computed } from 'vue';
+import { untypedOpenSurface } from '@apackdev/sdk/fe';
+import { resolveName } from '@apackdev/sdk/ids';
 
-const HOST_SETTINGS = resolveName('settings', 'host')
-import { useAppSettings } from '#generated/settings-fe.ts'
-
+const HOST_SETTINGS = resolveName('settings', 'host');
+import { useAppSettings } from '#generated/settings-fe.ts';
 
 defineProps<{
-  artifact: ArtifactItem
-}>()
+  artifact: ArtifactItem;
+}>();
 
 // The user's projects, from the settings
-const { value: general } = useAppSettings()
-const storedProjects = computed(() => general.value?.projects ?? [])
-const projects = computed(() => storedProjects.value ?? [])
+const { value: general } = useAppSettings();
+const storedProjects = computed(() => general.value?.projects ?? []);
+const projects = computed(() => storedProjects.value ?? []);
 
 const getTruncatedPath = (path: string) => {
-  return truncatePath(path, 4)
-}
+  return truncatePath(path, 4);
+};
 
 const goToProjects = () => {
   untypedOpenSurface(HOST_SETTINGS, [
     { type: 'TAB.SELECT', tab: 'general' },
-    { type: 'GENERAL_NAV.SELECT', item: 'projects' }
-  ])
-}
+    { type: 'GENERAL_NAV.SELECT', item: 'projects' },
+  ]);
+};
 </script>
 
 <style scoped>

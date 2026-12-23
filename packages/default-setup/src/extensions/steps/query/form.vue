@@ -1,10 +1,5 @@
 <template>
-  <BaseForm
-    v-if="node"
-    :node="node"
-    @update-node="$emit('update-node', $event)"
-    @close="$emit('close')"
-  >
+  <BaseForm v-if="node" :node="node" @update-node="$emit('update-node', $event)" @close="$emit('close')">
     <div class="space-y-6">
       <!-- Prompt -->
       <div>
@@ -26,9 +21,7 @@
 
       <!-- Model -->
       <div>
-        <label :for="`${formId}-model`" class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
-          Model
-        </label>
+        <label :for="`${formId}-model`" class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500"> Model </label>
         <select
           :id="`${formId}-model`"
           :value="nodeData.model || ''"
@@ -57,7 +50,8 @@
           @input="$emit('update-node', { resultKey: ($event.target as HTMLInputElement).value || undefined })"
         />
         <p class="mt-1.5 text-xs text-neutral-600">
-          The result is <code class="text-neutral-400">{ query, {{ nodeData.resultKey || DEFAULT_RESULT_KEY }} }</code>: read the rows at <code class="text-neutral-400">$.lastStep.result.{{ nodeData.resultKey || DEFAULT_RESULT_KEY }}</code>.
+          The result is <code class="text-neutral-400">{ query, {{ nodeData.resultKey || DEFAULT_RESULT_KEY }} }</code>: read the rows at
+          <code class="text-neutral-400">$.lastStep.result.{{ nodeData.resultKey || DEFAULT_RESULT_KEY }}</code>.
         </p>
       </div>
     </div>
@@ -65,36 +59,36 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-import BaseForm from '@apackdev/ui/components/BaseForm'
-import type { NodeEntity } from '#generated/types.ts'
-import type { FormResources } from '../form-props.ts'
-import { parseModelId, providerLabels, type ModelCatalogEntry, type ProviderName } from '@apackdev/sdk/models'
-import { DEFAULT_MODEL } from '../llm/model.ts'
-import { DEFAULT_RESULT_KEY } from './result-key.ts'
-import type { QueryNode } from './types.ts'
+import { computed, useId } from 'vue';
+import BaseForm from '@apackdev/ui/components/BaseForm';
+import type { NodeEntity } from '#generated/types.ts';
+import type { FormResources } from '../form-props.ts';
+import { parseModelId, providerLabels, type ModelCatalogEntry, type ProviderName } from '@apackdev/sdk/models';
+import { DEFAULT_MODEL } from '../llm/model.ts';
+import { DEFAULT_RESULT_KEY } from './result-key.ts';
+import type { QueryNode } from './types.ts';
 
 const props = defineProps<{
-  node: NodeEntity
-  resources?: FormResources
-}>()
+  node: NodeEntity;
+  resources?: FormResources;
+}>();
 
 defineEmits<{
-  'update-node': [updates: Record<string, unknown>]
-  'close': []
-}>()
+  'update-node': [updates: Record<string, unknown>];
+  'close': [];
+}>();
 
-const formId = useId()
-const nodeData = computed(() => props.node as Partial<QueryNode>)
+const formId = useId();
+const nodeData = computed(() => props.node as Partial<QueryNode>);
 
-const listed = computed(() => props.resources?.models?.some((model) => model.id === nodeData.value.model) ?? false)
+const listed = computed(() => props.resources?.models?.some((model) => model.id === nodeData.value.model) ?? false);
 
 const groupedModels = computed(() => {
-  const groups: Partial<Record<ProviderName, ModelCatalogEntry[]>> = {}
+  const groups: Partial<Record<ProviderName, ModelCatalogEntry[]>> = {};
   for (const model of props.resources?.models ?? []) {
-    const parts = parseModelId(model.id)
-    if (parts) (groups[parts.provider] ??= []).push(model)
+    const parts = parseModelId(model.id);
+    if (parts) (groups[parts.provider] ??= []).push(model);
   }
-  return groups
-})
+  return groups;
+});
 </script>

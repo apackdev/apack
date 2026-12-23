@@ -28,11 +28,11 @@ function typecheck(dir: string, tsc: TscVersion, moduleResolution: 'node16' | 'b
       "import { textEditorExtensionsRegistry } from '@apackdev/sdk/fe';",
       "export const editor = h(TiptapEditor, { mode: 'editor', modelValue: 'text' });",
       "export const code = h(SimpleMonacoEditor, { modelValue: 'const x = 1' });",
-      "export const contributions = textEditorExtensionsRegistry.getAll();",
-      "export const debounce = useDebounceFn(100);",
+      'export const contributions = textEditorExtensionsRegistry.getAll();',
+      'export const debounce = useDebounceFn(100);',
       'debounce(() => {});',
       '// @ts-expect-error modelValue is a string',
-      "export const wrongProp = h(SimpleMonacoEditor, { modelValue: 42 });",
+      'export const wrongProp = h(SimpleMonacoEditor, { modelValue: 42 });',
       '// @ts-expect-error debounce takes a callback',
       'debounce(42);',
     ],
@@ -40,8 +40,11 @@ function typecheck(dir: string, tsc: TscVersion, moduleResolution: 'node16' | 'b
 }
 
 describe.skipIf(!PACKAGES_BUILT)('published @apackdev/ui declarations', () => {
-  it.each(CONSUMER_MATRIX)('types component props and composables for TypeScript $tsc, moduleResolution $moduleResolution', async ({ tsc, moduleResolution }) => {
-    const result = await typecheck(consumer!, tsc, moduleResolution);
-    expect(result.code, result.output).toBe(0);
-  });
+  it.each(CONSUMER_MATRIX)(
+    'types component props and composables for TypeScript $tsc, moduleResolution $moduleResolution',
+    async ({ tsc, moduleResolution }) => {
+      const result = await typecheck(consumer!, tsc, moduleResolution);
+      expect(result.code, result.output).toBe(0);
+    },
+  );
 });

@@ -9,8 +9,12 @@ function fakeProcess(): { child: ManagedProcess; messages: unknown[] } {
     pid: 1234,
     stdout: null,
     stderr: null,
-    postMessage(message: unknown) { messages.push(message); },
-    kill() { return true; },
+    postMessage(message: unknown) {
+      messages.push(message);
+    },
+    kill() {
+      return true;
+    },
   }) as ManagedProcess;
   return { child, messages };
 }

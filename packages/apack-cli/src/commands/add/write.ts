@@ -11,7 +11,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 export function toPascalCase(name: string): string {
-  return name.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join('');
+  return name
+    .split('-')
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join('');
 }
 
 export function toCamelCase(name: string): string {
@@ -20,7 +23,10 @@ export function toCamelCase(name: string): string {
 }
 
 export function toLabel(name: string): string {
-  return name.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+  return name
+    .split('-')
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(' ');
 }
 
 /** Each hyphen has a word on both sides: the casings above are made from those words, so an empty one has none */
@@ -57,4 +63,3 @@ export function parseFlag(args: string[], flag: string): string | undefined {
 export function hasFlag(args: string[], flag: string): boolean {
   return args.some((arg) => arg === flag || arg.startsWith(`${flag}=`));
 }
-

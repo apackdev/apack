@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, type ExecException } from 'node:child_process';
 import { promisify } from 'node:util';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -46,8 +46,9 @@ export const TSC_VERSIONS = {
 } as const;
 export type TscVersion = keyof typeof TSC_VERSIONS;
 /** Every TypeScript version × moduleResolution a consumer may use */
-export const CONSUMER_MATRIX = (Object.keys(TSC_VERSIONS) as TscVersion[])
-  .flatMap((tsc) => (['node16', 'bundler'] as const).map((moduleResolution) => ({ tsc, moduleResolution })));
+export const CONSUMER_MATRIX = (Object.keys(TSC_VERSIONS) as TscVersion[]).flatMap((tsc) =>
+  (['node16', 'bundler'] as const).map((moduleResolution) => ({ tsc, moduleResolution })),
+);
 
 /**
  * Whether the built packages are there. Absent them this refuses, so a suite cannot report green having
@@ -56,7 +57,9 @@ export const CONSUMER_MATRIX = (Object.keys(TSC_VERSIONS) as TscVersion[])
  * `@app/internal-repo-checks` calls too — one rule with two callers, rather than a copy in each suite that reads
  * build output.
  */
-export const PACKAGES_BUILT = packagesBuiltOrRefuse('npm run packages:build (or npm test -w @app/internal-publish-checks, which builds them)');
+export const PACKAGES_BUILT = packagesBuiltOrRefuse(
+  'npm run packages:build (or npm test -w @app/internal-publish-checks, which builds them)',
+);
 
 /**
  * Packages from our other repositories that the SDK brings (elmdb's two and `@apackdev/state`), which no registry
@@ -76,7 +79,8 @@ function installedVersion(name: string): string {
 /** A published tree's optional peer dependencies, each with the range it names */
 function optionalPeers(dir: string): Array<[string, string]> {
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')) as {
-    peerDependencies?: Record<string, string>; peerDependenciesMeta?: Record<string, { optional?: boolean }>;
+    peerDependencies?: Record<string, string>;
+    peerDependenciesMeta?: Record<string, { optional?: boolean }>;
   };
   return Object.entries(manifest.peerDependencies ?? {}).filter(([name]) => manifest.peerDependenciesMeta?.[name]?.optional === true);
 }
@@ -85,8 +89,14 @@ function optionalPeers(dir: string): Array<[string, string]> {
 function npm(args: readonly string[], cwd: string): void {
   const windows = process.platform === 'win32';
   const entry = process.env.npm_execpath;
-  const npmArgs = windows ? [entry && path.basename(entry) === 'npm-cli.js'
-    ? entry : path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'), ...args] : [...args];
+  const npmArgs = windows
+    ? [
+        entry && path.basename(entry) === 'npm-cli.js'
+          ? entry
+          : path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+        ...args,
+      ]
+    : [...args];
   execFileSync(windows ? process.execPath : 'npm', npmArgs, { cwd, stdio: ['ignore', 'ignore', 'pipe'] });
 }
 
@@ -109,25 +119,35 @@ export function installPublishedPackages(): string {
     // `packTree` rather than npm by hand: one declaration of this, shared with `packages:check`, which needs the same
     // tarball for `attw` and must not pack it inside the tree it is checking
     const packed = (dir: string) => `file:${packTree(dir, tarballs)}`;
-    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({
-      name: 'consumer', private: true, type: 'module',
-      dependencies: {
-        // Node's types, which the compiles here name (`types: ['node']`), at the version this repository compiles with
-        '@types/node': installedVersion('@types/node'),
-        // What `ai`'s `@ai-sdk/provider` declarations import (`json-schema`) and don't declare: a consumer that checks
-        // library declarations installs it, as one compiling against the AI SDK has to
-        '@types/json-schema': installedVersion('@types/json-schema'),
-        // The optional peers too, at the range each package names: declared, so a declaration may name one, and a
-        // consumer reaching the types that do has installed it
-        ...Object.fromEntries(Object.values(PACKED_PACKAGES).flatMap((dir) => optionalPeers(dir))),
-        ...Object.fromEntries(Object.entries(PACKED_PACKAGES).map(([name, dir]) => [`@apackdev/${name}`, packed(dir)])),
-      },
-      overrides: Object.fromEntries(EXTERNAL_SDK_PACKAGES.map((name) => {
-        const spec = rootOverrides()[name]!;
-        return [name, spec.startsWith('file:') ? packed(path.resolve(REPO_ROOT, spec.slice('file:'.length))) : spec];
-      })),
-    }));
-    npm(['install', '--install-strategy=nested', '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'], root);
+    fs.writeFileSync(
+      path.join(root, 'package.json'),
+      JSON.stringify({
+        name: 'consumer',
+        private: true,
+        type: 'module',
+        dependencies: {
+          // Node's types, which the compiles here name (`types: ['node']`), at the version this repository compiles with
+          '@types/node': installedVersion('@types/node'),
+          // What `ai`'s `@ai-sdk/provider` declarations import (`json-schema`) and don't declare: a consumer that checks
+          // library declarations installs it, as one compiling against the AI SDK has to
+          '@types/json-schema': installedVersion('@types/json-schema'),
+          // The optional peers too, at the range each package names: declared, so a declaration may name one, and a
+          // consumer reaching the types that do has installed it
+          ...Object.fromEntries(Object.values(PACKED_PACKAGES).flatMap((dir) => optionalPeers(dir))),
+          ...Object.fromEntries(Object.entries(PACKED_PACKAGES).map(([name, dir]) => [`@apackdev/${name}`, packed(dir)])),
+        },
+        overrides: Object.fromEntries(
+          EXTERNAL_SDK_PACKAGES.map((name) => {
+            const spec = rootOverrides()[name]!;
+            return [name, spec.startsWith('file:') ? packed(path.resolve(REPO_ROOT, spec.slice('file:'.length))) : spec];
+          }),
+        ),
+      }),
+    );
+    npm(
+      ['install', '--install-strategy=nested', '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'],
+      root,
+    );
     return root;
   } catch (error) {
     fs.rmSync(root, { recursive: true, force: true });
@@ -148,18 +168,28 @@ export async function compileConsumer(
 ): Promise<{ code: number; output: string }> {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'consumer', type: 'module' }));
-  fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({
-    compilerOptions: {
-      target: 'ES2022', module: moduleResolution === 'node16' ? 'node16' : 'esnext', moduleResolution,
-      strict: true, skipLibCheck, noEmit: true, types, lib: ['ES2022', 'DOM'],
-    },
-    include: Object.keys(files),
-  }));
+  fs.writeFileSync(
+    path.join(dir, 'tsconfig.json'),
+    JSON.stringify({
+      compilerOptions: {
+        target: 'ES2022',
+        module: moduleResolution === 'node16' ? 'node16' : 'esnext',
+        moduleResolution,
+        strict: true,
+        skipLibCheck,
+        noEmit: true,
+        types,
+        lib: ['ES2022', 'DOM'],
+      },
+      include: Object.keys(files),
+    }),
+  );
   for (const [name, lines] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), lines.join('\n'));
   try {
     const { stdout } = await execFileAsync(process.execPath, [TSC_VERSIONS[tsc], '-p', dir]);
     return { code: 0, output: stdout };
-  } catch (err: any) {
-    return { code: err.code ?? 1, output: `${err.stdout ?? ''}${err.stderr ?? ''}` };
+  } catch (error) {
+    const { code, stdout, stderr } = error as ExecException;
+    return { code: code ?? 1, output: `${stdout ?? ''}${stderr ?? ''}` };
   }
 }

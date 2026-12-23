@@ -23,8 +23,18 @@ interface FollowSub {
 }
 
 const summary = (id: string, title = id, parentId: string | null = null): NoteSummary => ({
-  id, parentId, title, icon: null, noteType: 'document', completed: false, hideCompletedChildren: false,
-  displayOrder: 0, savedDisplayOrder: null, childCount: 0, createdAt: 1, favorite: false,
+  id,
+  parentId,
+  title,
+  icon: null,
+  noteType: 'document',
+  completed: false,
+  hideCompletedChildren: false,
+  displayOrder: 0,
+  savedDisplayOrder: null,
+  childCount: 0,
+  createdAt: 1,
+  favorite: false,
 });
 const full = (id: string, content: string): NoteDTO => ({ ...summary(id), content, updatedAt: 1, lastSeen: 0 });
 
@@ -42,20 +52,24 @@ function start() {
     follow: (feature, view, args, updated) => {
       const sub: FollowSub = { feature, view, args, updated, stopped: false };
       follows.push(sub);
-      return { stop: () => { sub.stopped = true; } };
+      return {
+        stop: () => {
+          sub.stopped = true;
+        },
+      };
     },
   });
   const handle = sys.start('default-setup/notes', notesState);
 
   const pushTree = (notes: NoteSummary[]) => {
-    const sub = [...follows].reverse().find(f => f.view === 'tree' && !f.stopped);
+    const sub = [...follows].reverse().find((f) => f.view === 'tree' && !f.stopped);
     if (!sub) throw new Error('No active notes/tree follow');
     sub.updated({ ok: true, value: notes });
   };
   const pushNote = (noteId: string, note: NoteDTO | null) => {
-    const sub = [...follows].reverse().find(
-      f => f.view === 'note' && !f.stopped && (f.args as { id?: string } | undefined)?.id === noteId,
-    );
+    const sub = [...follows]
+      .reverse()
+      .find((f) => f.view === 'note' && !f.stopped && (f.args as { id?: string } | undefined)?.id === noteId);
     if (!sub) throw new Error(`No active notes/note follow for ${noteId}`);
     sub.updated({ ok: true, value: note });
   };
@@ -69,7 +83,7 @@ function start() {
     data: () => sys.read(handle).data,
     send: (event: EventsOf<typeof notesState>) => sys.send(handle, event),
     end: async (name: string, outcome: Outcome<unknown>, nth = 0) => {
-      asks.filter(each => each.name === name)[nth].done(outcome);
+      asks.filter((each) => each.name === name)[nth].done(outcome);
       await Promise.resolve();
     },
     cleanup: () => {
@@ -144,7 +158,10 @@ it('opens the note this window created, by the answer, once, and marks it new', 
     expect(ctx.data()).toMatchObject({ currentNoteId: 'Note-new', createdNoteId: 'Note-new' });
 
     ctx.pushTree([summary('Note-new', 'Untitled')]);
-    expect(ctx.data().notes.map(each => each.id), 'listed once').toEqual(['Note-new']);
+    expect(
+      ctx.data().notes.map((each) => each.id),
+      'listed once',
+    ).toEqual(['Note-new']);
   } finally {
     ctx.cleanup();
   }
@@ -201,7 +218,10 @@ it('ties pendingSubDocumentInsert to its createNote key, clears on failure/navig
 
     // Unrelated NOTE.CREATE finishes first (ask index 2)
     await ctx.end('CREATE_NOTE', { ok: true, value: { note: summary('Note-unrelated', 'Unrelated Note') } }, 2);
-    expect(ctx.data().notes.some((n) => n.id === 'Note-unrelated'), 'valid created note added to data.notes').toBe(true);
+    expect(
+      ctx.data().notes.some((n) => n.id === 'Note-unrelated'),
+      'valid created note added to data.notes',
+    ).toBe(true);
     expect(ctx.data().pendingSubDocumentInsert, 'unrelated create did not consume pending insert').not.toBeNull();
 
     // Navigating via NOTE.SELECT clears pendingSubDocumentInsert
@@ -232,8 +252,8 @@ it('clears selectedTaskId and stops openNote/openTask follows when returning to 
     ctx.pushTree([tasklist, task]);
     ctx.send({ type: 'NOTE.SELECT', noteId: 'Note-list' });
     ctx.send({ type: 'TASK.SELECT', taskId: 'Note-task' });
-    const noteSub = ctx.follows.find(f => f.view === 'note' && !f.stopped && (f.args as { id?: string })?.id === 'Note-list')!;
-    const taskSub = ctx.follows.find(f => f.view === 'note' && !f.stopped && (f.args as { id?: string })?.id === 'Note-task')!;
+    const noteSub = ctx.follows.find((f) => f.view === 'note' && !f.stopped && (f.args as { id?: string })?.id === 'Note-list')!;
+    const taskSub = ctx.follows.find((f) => f.view === 'note' && !f.stopped && (f.args as { id?: string })?.id === 'Note-task')!;
     expect(noteSub).toBeDefined();
     expect(taskSub).toBeDefined();
 

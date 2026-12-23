@@ -8,6 +8,7 @@ import {
   type Clock,
   type Defect,
   type Handle,
+  type Shape,
   type State,
   type System,
   type Value,
@@ -87,27 +88,41 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
   const emitObservedEvent = (to: string, event: SurfaceEvent): void => {
     if (eventListeners.size === 0) return;
     for (const listener of Array.from(eventListeners)) {
-      try { listener({ to, event }); } catch {}
+      try {
+        listener({ to, event });
+      } catch {}
     }
   };
 
   let started = false;
   let stopped = false;
-  let shellHandle: Handle<Value<ShellShape>, ShellEvent, Asks, {
-    entityOpening: EntityOpeningState;
-    packLoader: PackFrontendLoaderState;
-  }> | undefined;
+  let shellHandle:
+    | Handle<
+        Value<ShellShape>,
+        ShellEvent,
+        Asks,
+        {
+          entityOpening: EntityOpeningState;
+          packLoader: PackFrontendLoaderState;
+        }
+      >
+    | undefined;
 
-  const hasBrowserWindow = typeof globalThis.requestAnimationFrame === 'function'
-    && typeof globalThis.document !== 'undefined';
+  const hasBrowserWindow = typeof globalThis.requestAnimationFrame === 'function' && typeof globalThis.document !== 'undefined';
 
   const frame = hasBrowserWindow
     ? windowFrame({
         hidden: () => globalThis.document.hidden,
-        frame: (run) => { globalThis.requestAnimationFrame(run); },
-        later: (run) => { setTimeout(run, 0); },
+        frame: (run) => {
+          globalThis.requestAnimationFrame(run);
+        },
+        later: (run) => {
+          setTimeout(run, 0);
+        },
         onHidden: (listener) => {
-          const onVisibilityChange = () => { if (globalThis.document.hidden) listener(); };
+          const onVisibilityChange = () => {
+            if (globalThis.document.hidden) listener();
+          };
           globalThis.document.addEventListener('visibilitychange', onVisibilityChange);
           cleanups.push(() => globalThis.document.removeEventListener('visibilitychange', onVisibilityChange));
         },
@@ -212,8 +227,7 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
   const rawSubscribe = sys.subscribe.bind(sys);
 
   (sys as { subscribe: System['subscribe'] }).subscribe = ((listener: Parameters<System['subscribe']>[0]) =>
-    rawSubscribe((changed, fields, changes) => inFlush(() => listener(changed, fields, changes)))
-  ) as System['subscribe'];
+    rawSubscribe((changed, fields, changes) => inFlush(() => listener(changed, fields, changes)))) as System['subscribe'];
 
   const sendToShell = (event: ShellEvent): void => {
     if (!shellHandle || stopped) return;
@@ -250,182 +264,207 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
   };
 
   // Wire upstream client transport (`tell`, `ask`, `follow`) to the frontend `System`
-  cleanups.push(sys.attach({
-    tell: (to, event, how) => inFlush(() => {
-      const message: Message = {
-        to,
-        event: event as SurfaceEvent,
-        call: newCall(),
-      };
-      attachMessageOrigin(message, how?.origin);
-      client.send(message);
+  cleanups.push(
+    sys.attach({
+      tell: (to, event, how) =>
+        inFlush(() => {
+          const message: Message = {
+            to,
+            event: event as SurfaceEvent,
+            call: newCall(),
+          };
+          attachMessageOrigin(message, how?.origin);
+          client.send(message);
+        }),
+      ask: (to, name, args, progress, done) =>
+        inFlush(() => {
+          const controller = new AbortController();
+          let active = true;
+          const payload = typeof args === 'object' && args !== null ? (args as Record<string, unknown>) : {};
+          void _askOverClient(
+            client,
+            to,
+            { ...payload, type: name },
+            {
+              signal: controller.signal,
+              heard: (update) => {
+                if (active) progress(update);
+              },
+            },
+          ).then(
+            (outcome) => {
+              if (!active) return;
+              active = false;
+              if (outcome.ok) done({ ok: true, value: outcome.value });
+              else done({ ok: false, failure: outcome.failure });
+            },
+            () => {
+              active = false;
+            },
+          );
+          return () => {
+            if (!active) return;
+            active = false;
+            controller.abort();
+          };
+        }),
+      follow: (feature, view, args, updated, failed) =>
+        inFlush(() => {
+          const stop = client.watchView({ ref: feature, view, args }, (update) => {
+            if (update.ok) updated(update.value);
+            else failed({ kind: 'failed', message: update.error });
+          });
+          return { stop };
+        }),
     }),
-    ask: (to, name, args, progress, done) => inFlush(() => {
-      const controller = new AbortController();
-      let active = true;
-      const payload = typeof args === 'object' && args !== null ? (args as Record<string, unknown>) : {};
-      void _askOverClient(
-        client,
-        to,
-        { ...payload, type: name },
-        {
-          signal: controller.signal,
-          heard: (update) => { if (active) progress(update); },
-        },
-      ).then(
-        (outcome) => {
-          if (!active) return;
-          active = false;
-          if (outcome.ok) done({ ok: true, value: outcome.value });
-          else done({ ok: false, failure: outcome.failure });
-        },
-        () => {
-          active = false;
-        },
-      );
-      return () => {
-        if (!active) return;
-        active = false;
-        controller.abort();
-      };
-    }),
-    follow: (feature, view, args, updated, failed) => inFlush(() => {
-      const stop = client.watchView({ ref: feature, view, args }, (update) => {
-        if (update.ok) updated(update.value);
-        else failed({ kind: 'failed', message: update.error });
-      });
-      return { stop };
-    }),
-  }));
+  );
 
   for (const peer of ROLE_PEERS) {
     const role = peer.slice('role:'.length);
-    cleanups.push(sys.peer(peer, {
-      tell: (_name, event, how) => inFlush(() => {
-        const targetRef = packs.designation(role);
-        if (!targetRef) return;
-        const message: Message = { to: targetRef, event: event as SurfaceEvent, call: newCall() };
-        attachMessageOrigin(message, how?.origin);
-        client.send(message);
+    cleanups.push(
+      sys.peer(peer, {
+        tell: (_name, event, how) =>
+          inFlush(() => {
+            const targetRef = packs.designation(role);
+            if (!targetRef) return;
+            const message: Message = { to: targetRef, event: event as SurfaceEvent, call: newCall() };
+            attachMessageOrigin(message, how?.origin);
+            client.send(message);
+          }),
       }),
-    }));
+    );
   }
 
-  cleanups.push(sys.peer('shell', {
-    tell: (_name, event) => inFlush(() => {
-      if (!shellHandle || stopped) return;
-      emitObservedEvent(HOST.application, event as SurfaceEvent);
-      rawSend(shellHandle, event as ShellEvent);
+  cleanups.push(
+    sys.peer('shell', {
+      tell: (_name, event) =>
+        inFlush(() => {
+          if (!shellHandle || stopped) return;
+          emitObservedEvent(HOST.application, event as SurfaceEvent);
+          rawSend(shellHandle, event as ShellEvent);
+        }),
     }),
-  }));
+  );
 
-  cleanups.push(sys.peer('shellNotify', {
-    tell: (_name, raw) => inFlush(() => {
-      if (stopped) return;
-      const event = raw as
-        | { type: 'ERROR'; title: string; detail?: string; warn?: readonly unknown[] }
-        | { type: 'ERROR_PAGE'; title: string; detail: import('../../../fe/client.ts').ShellFailure }
-        | { type: 'WARN'; args: readonly unknown[] };
-      if (event.type === 'WARN') {
-        console.warn(...event.args);
-      } else if (event.type === 'ERROR_PAGE') {
-        notify.errorPage(event.title, event.detail);
-      } else {
-        if (event.warn) console.warn(...event.warn);
-        notify.error(event.title, event.detail);
-      }
+  cleanups.push(
+    sys.peer('shellNotify', {
+      tell: (_name, raw) =>
+        inFlush(() => {
+          if (stopped) return;
+          const event = raw as
+            | { type: 'ERROR'; title: string; detail?: string; warn?: readonly unknown[] }
+            | { type: 'ERROR_PAGE'; title: string; detail: import('../../../fe/client.ts').ShellFailure }
+            | { type: 'WARN'; args: readonly unknown[] };
+          if (event.type === 'WARN') {
+            console.warn(...event.args);
+          } else if (event.type === 'ERROR_PAGE') {
+            notify.errorPage(event.title, event.detail);
+          } else {
+            if (event.warn) console.warn(...event.warn);
+            notify.error(event.title, event.detail);
+          }
+        }),
     }),
-  }));
+  );
 
-  cleanups.push(sys.peer('shellHost', {
-    tell: (_name, raw) => inFlush(() => {
-      if (stopped) return;
-      const event = raw as
-        | { type: 'ANNOUNCE_PACK_READY'; packId: string; registrationId: string }
-        | { type: 'UNLOAD_PACK'; packId: string };
-      if (event.type === 'ANNOUNCE_PACK_READY') {
-        // Queue behind `SURFACE_STARTED` / `SURFACE_ACTIVATED` deliveries in `postCommitQueue` so a pack's
-        // surfaces always finish startup before the backend hears `packClientReady` and broadcasts back.
-        postCommitQueue.push({ kind: 'announcePackReady', packId: event.packId, registrationId: event.registrationId });
-        schedulePostCommitFlush();
-      } else {
-        packFrontends.unload(event.packId);
-      }
+  cleanups.push(
+    sys.peer('shellHost', {
+      tell: (_name, raw) =>
+        inFlush(() => {
+          if (stopped) return;
+          const event = raw as
+            | { type: 'ANNOUNCE_PACK_READY'; packId: string; registrationId: string }
+            | { type: 'UNLOAD_PACK'; packId: string };
+          if (event.type === 'ANNOUNCE_PACK_READY') {
+            // Queue behind `SURFACE_STARTED` / `SURFACE_ACTIVATED` deliveries in `postCommitQueue` so a pack's
+            // surfaces always finish startup before the backend hears `packClientReady` and broadcasts back.
+            postCommitQueue.push({ kind: 'announcePackReady', packId: event.packId, registrationId: event.registrationId });
+            schedulePostCommitFlush();
+          } else {
+            packFrontends.unload(event.packId);
+          }
+        }),
     }),
-  }));
+  );
 
-  cleanups.push(sys.peer('shellDeliver', {
-    tell: (_name, raw) => inFlush(() => {
-      if (stopped) return;
-      const event = raw as {
-        type: 'DELIVER';
-        ref: string;
-        event: SurfaceEvent;
-        asker?: SurfaceRequest['sender']['asker'];
-        call?: Pick<Message, 'call' | 'answering' | 'diagnostics'>;
-      };
-      // `shellDeliver` runs during kernel `flush()`, when `sys.port.tell` queues onto `outside` and returns before
-      // executing the target handler. Deferring the `notifySurfaceActor`/`sendToSurfaceActor` wrapper until right
-      // after the step finishes keeps `_runDelivery` active while the target surface's handler runs.
-      postCommitQueue.push({ kind: 'deliver', ref: event.ref, event: event.event, asker: event.asker, call: event.call });
-      schedulePostCommitFlush();
+  cleanups.push(
+    sys.peer('shellDeliver', {
+      tell: (_name, raw) =>
+        inFlush(() => {
+          if (stopped) return;
+          const event = raw as {
+            type: 'DELIVER';
+            ref: string;
+            event: SurfaceEvent;
+            asker?: SurfaceRequest['sender']['asker'];
+            call?: Pick<Message, 'call' | 'answering' | 'diagnostics'>;
+          };
+          // `shellDeliver` runs during kernel `flush()`, when `sys.port.tell` queues onto `outside` and returns before
+          // executing the target handler. Deferring the `notifySurfaceActor`/`sendToSurfaceActor` wrapper until right
+          // after the step finishes keeps `_runDelivery` active while the target surface's handler runs.
+          postCommitQueue.push({ kind: 'deliver', ref: event.ref, event: event.event, asker: event.asker, call: event.call });
+          schedulePostCommitFlush();
+        }),
     }),
-  }));
+  );
 
   const resolveSurface = (ref: string): Surface | undefined =>
     packs.surfaceBindings().get(ref)?.binding ?? packs.getRegisteredSurfaces().find((surface) => surface.id === ref);
 
-  cleanups.push(sys.peer('shellLifecycle', {
-    tell: (_name, raw) => inFlush(() => {
-      if (stopped) return;
-      const event = raw as
-        | { type: 'STOP_FOR_RELOAD'; stopIds: string[]; packId: string; registrationId: string; surfaceIds: string[] | null }
-        | { type: 'START_PACK_SURFACES'; surfaceIds: string[]; packId: string; registrationId: string; packSurfaceIds: string[] | null }
-        | { type: 'UNLOAD_PACK_SURFACES'; surfaceIds: string[]; packId: string; activateId?: string };
+  cleanups.push(
+    sys.peer('shellLifecycle', {
+      tell: (_name, raw) =>
+        inFlush(() => {
+          if (stopped) return;
+          const event = raw as
+            | { type: 'STOP_FOR_RELOAD'; stopIds: string[]; packId: string; registrationId: string; surfaceIds: string[] | null }
+            | { type: 'START_PACK_SURFACES'; surfaceIds: string[]; packId: string; registrationId: string; packSurfaceIds: string[] | null }
+            | { type: 'UNLOAD_PACK_SURFACES'; surfaceIds: string[]; packId: string; activateId?: string };
 
-      if (event.type === 'STOP_FOR_RELOAD') {
-        for (const id of event.stopIds) {
-          if (sys.read({ ref: id })) sys.stop({ ref: id });
-        }
-        sendInternalToShell({
-          type: '_START_PACK_SURFACES',
-          packId: event.packId,
-          registrationId: event.registrationId,
-          surfaceIds: event.surfaceIds,
-        });
-      } else if (event.type === 'START_PACK_SURFACES') {
-        const surfaces: Surface[] = [];
-        for (const id of event.surfaceIds) {
-          const surface = resolveSurface(id);
-          if (!surface) {
-            throw new Error(`Surface "${id}" is not registered in the frontend pack registry`);
+          if (event.type === 'STOP_FOR_RELOAD') {
+            for (const id of event.stopIds) {
+              if (sys.read({ ref: id })) sys.stop({ ref: id });
+            }
+            sendInternalToShell({
+              type: '_START_PACK_SURFACES',
+              packId: event.packId,
+              registrationId: event.registrationId,
+              surfaceIds: event.surfaceIds,
+            });
+          } else if (event.type === 'START_PACK_SURFACES') {
+            const surfaces: Surface[] = [];
+            for (const id of event.surfaceIds) {
+              const surface = resolveSurface(id);
+              if (!surface) {
+                throw new Error(`Surface "${id}" is not registered in the frontend pack registry`);
+              }
+              if (!isState(surface.state)) {
+                throw new Error(`Surface "${surface.id}" must be an @apackdev/state State definition`);
+              }
+              surfaces.push(surface);
+            }
+            for (const surface of surfaces) {
+              sys.start(surface.id, surface.state as State<Shape, SurfaceEvent, Asks>);
+            }
+            sendInternalToShell({
+              type: '_COMMIT_PACK_FRONTEND',
+              packId: event.packId,
+              registrationId: event.registrationId,
+              surfaceIds: event.packSurfaceIds,
+            });
+          } else {
+            for (const id of event.surfaceIds) {
+              if (sys.read({ ref: id })) sys.stop({ ref: id });
+            }
+            sendInternalToShell({
+              type: '_FINISH_PACK_UNLOAD',
+              packId: event.packId,
+              ...(event.activateId ? { activateId: event.activateId } : {}),
+            });
           }
-          if (!isState(surface.state)) {
-            throw new Error(`Surface "${surface.id}" must be an @apackdev/state State definition`);
-          }
-          surfaces.push(surface);
-        }
-        for (const surface of surfaces) {
-          sys.start(surface.id, surface.state as State<any, any, any, never>);
-        }
-        sendInternalToShell({
-          type: '_COMMIT_PACK_FRONTEND',
-          packId: event.packId,
-          registrationId: event.registrationId,
-          surfaceIds: event.packSurfaceIds,
-        });
-      } else {
-        for (const id of event.surfaceIds) {
-          if (sys.read({ ref: id })) sys.stop({ ref: id });
-        }
-        sendInternalToShell({
-          type: '_FINISH_PACK_UNLOAD',
-          packId: event.packId,
-          ...(event.activateId ? { activateId: event.activateId } : {}),
-        });
-      }
+        }),
     }),
-  }));
+  );
 
   const bridge: ShellRuntimeBridge = {
     isConnected: () => (shellHandle && !stopped ? (sys.read(shellHandle)?.data.busSubscribed ?? false) : false),
@@ -450,9 +489,8 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
 
       const initialSurfaces = packs.getRegisteredSurfaces();
       const surfaceIds = withHostLast(initialSurfaces.map((surface) => surface.id));
-      const initialSurfaceId = params.initialSurfaceId && surfaceIds.includes(params.initialSurfaceId)
-        ? params.initialSurfaceId
-        : undefined;
+      const initialSurfaceId =
+        params.initialSurfaceId && surfaceIds.includes(params.initialSurfaceId) ? params.initialSurfaceId : undefined;
       const claimedDefaultId = selectedDefaultSurfaceId(surfaceIds) ?? null;
       const initialActiveSurfaceId = initialSurfaceId ?? claimedDefaultId ?? surfaceIds[0]!;
       const ownsLastActiveSurface = params.ownsLastActiveSurface ?? true;
@@ -480,34 +518,36 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
         return surface;
       });
       for (const surface of orderedSurfaces) {
-        sys.start(surface.id, surface.state as State<any, any, any, never>);
+        sys.start(surface.id, surface.state as State<Shape, SurfaceEvent, Asks>);
         deliverSurfaceNow(surface.id, { type: 'SURFACE_STARTED', ownsAppLayout: ownsLastActiveSurface });
       }
       deliverSurfaceNow(initialActiveSurfaceId, { type: 'SURFACE_ACTIVATED' });
       flushPostCommit();
 
       // Subscribe to the backend connection once initial surfaces are running
-      cleanups.push(subscribeConnection(client, {
-        sendToShell: (event) => {
-          sendToShell(event);
-        },
-        deliverToSurface: (message) => {
-          const { to, event, sender } = message;
-          if (!hasSurface(to)) {
-            const suffix = senderSuffix(message);
-            console.warn(`[shell] No surface is running at ${to} for ${event.type}${suffix && ` sent${suffix}`}`);
-            return;
-          }
-          const asker = sender === undefined ? undefined : ({ kind: 'bus', ref: sender } as const);
-          if (inKernelFlush > 0 || flushingPostCommit || postCommitQueue.length > 0) {
-            postCommitQueue.push({ kind: 'deliver', ref: to, event, asker, call: message });
+      cleanups.push(
+        subscribeConnection(client, {
+          sendToShell: (event) => {
+            sendToShell(event);
+          },
+          deliverToSurface: (message) => {
+            const { to, event, sender } = message;
+            if (!hasSurface(to)) {
+              const suffix = senderSuffix(message);
+              console.warn(`[shell] No surface is running at ${to} for ${event.type}${suffix && ` sent${suffix}`}`);
+              return;
+            }
+            const asker = sender === undefined ? undefined : ({ kind: 'bus', ref: sender } as const);
+            if (inKernelFlush > 0 || flushingPostCommit || postCommitQueue.length > 0) {
+              postCommitQueue.push({ kind: 'deliver', ref: to, event, asker, call: message });
+              flushPostCommit();
+              return;
+            }
+            deliverSurfaceNow(to, event, asker, message);
             flushPostCommit();
-            return;
-          }
-          deliverSurfaceNow(to, event, asker, message);
-          flushPostCommit();
-        },
-      }));
+          },
+        }),
+      );
 
       return runtime;
     },
@@ -556,7 +596,11 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
 
     onEvent(listener: (record: { to: string; event: SurfaceEvent }) => void) {
       eventListeners.add(listener);
-      return { unsubscribe: () => { eventListeners.delete(listener); } };
+      return {
+        unsubscribe: () => {
+          eventListeners.delete(listener);
+        },
+      };
     },
   };
 

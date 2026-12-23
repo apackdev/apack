@@ -46,7 +46,11 @@ describe('services.appData', () => {
       expect(backup).toBe(path.join(dir, 'probe'));
       // What made it, so a backup folder says where it came from without opening its databases
       expect(await services.appData.readBackupSummary(backup)).toEqual({
-        timestamp: expect.any(Number), databases: ['lmdb'], size: expect.any(Number), hasMedia: false, appVersion: '0.4.1',
+        timestamp: expect.any(Number),
+        databases: ['lmdb'],
+        size: expect.any(Number),
+        hasMedia: false,
+        appVersion: '0.4.1',
       });
       const metadata = JSON.parse(fs.readFileSync(path.join(backup, 'metadata.json'), 'utf-8'));
       expect(metadata).toMatchObject({ appVersion: '0.4.1', storageFormats: { lmdb: 'elmdb/1' } });
@@ -72,8 +76,11 @@ describe('services.appData', () => {
     expect(untypedQuery.ids('Prompt-kept').pickOne(['label'])).toMatchObject({ label: 'still here' });
 
     // The app asks the user first, and imports it without that store when they say to
-    expect(await services.appData.importBackup(backup, { skipUnknownDatabases: true }))
-      .toEqual({ databases: ['lmdb'], missingDatabases: [], unknownEntityTypes: [] });
+    expect(await services.appData.importBackup(backup, { skipUnknownDatabases: true })).toEqual({
+      databases: ['lmdb'],
+      missingDatabases: [],
+      unknownEntityTypes: [],
+    });
     expect(untypedQuery.ids('Prompt-kept').pickOne(['label'])).toBeUndefined();
   });
 
@@ -84,9 +91,10 @@ describe('services.appData', () => {
     dirs.push(dir);
     engine.admin.clear();
     const settings = {
-      app: { personal: { name: 'Ada', phoneNumber: '123' }, projects: [
-        { name: 'Restored', directories: ['/second', '/first'], color: 'blue' },
-      ] },
+      app: {
+        personal: { name: 'Ada', phoneNumber: '123' },
+        projects: [{ name: 'Restored', directories: ['/second', '/first'], color: 'blue' }],
+      },
       features: { 'removed/feature': { retained: true } },
     };
     transact(() => {
@@ -120,7 +128,11 @@ describe('services.appData', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-data-gone-pack-backup-'));
     dirs.push(dir);
     // Backed up while the pack that declares Bookmark was installed
-    packs.catalog.setNative([...packs.catalog.getSnapshot().native, { id: 'bookmarks', data: { entities: { Bookmark: {}, Tag: {} } } }, { id: 'tags', data: { entities: { Tag: {} } } }]);
+    packs.catalog.setNative([
+      ...packs.catalog.getSnapshot().native,
+      { id: 'bookmarks', data: { entities: { Bookmark: {}, Tag: {} } } },
+      { id: 'tags', data: { entities: { Tag: {} } } },
+    ]);
     packs.registerPack({
       id: 'bookmarks',
       ears: { entities: { Bookmark: 'Bookmark', Tag: 'Tag' }, relKinds: {}, roles: {} },
@@ -148,30 +160,31 @@ describe('services.appData', () => {
     }
   });
 
-  it.each([
-    { app: { projects: 'invalid' } },
-    { general: { personal: { name: 'obsolete address' } } },
-    null,
-  ])('refuses invalid backup settings before clearing live memory or entering replacement', async data => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-data-invalid-settings-'));
-    dirs.push(dir);
-    const settingsId = 'Settings-app';
-    // Bypass live beforeCommit settings validation to create a corrupted backup fixture on disk.
-    engine.admin.bulkLoadAttr(settingsId as never, 'data' as never, data);
-    await new Promise(resolve => setTimeout(resolve, 0));
-    const backup = await services.appData.exportBackup(dir, 'invalid', ['lmdb']);
-    // Seed valid live data independently before testing import refusal.
-    engine.admin.bulkLoadAttr(settingsId as never, 'data' as never, {});
-    transact(() => settingsAdmin().set({ kind: 'app' }, ['personal', 'name'], 'Keep live'));
-    const before = settingsAdmin().getSnapshot();
-    const heard: string[] = [];
-    const off = settingsAdmin().onChange(change => heard.push(change));
-    try {
-      await expect(services.appData.importBackup(backup)).rejects.toThrow();
-      expect(settingsAdmin().getSnapshot()).toEqual(before);
-      expect(heard).toEqual([]);
-    } finally { off(); }
-  });
+  it.each([{ app: { projects: 'invalid' } }, { general: { personal: { name: 'obsolete address' } } }, null])(
+    'refuses invalid backup settings before clearing live memory or entering replacement',
+    async (data) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-data-invalid-settings-'));
+      dirs.push(dir);
+      const settingsId = 'Settings-app';
+      // Bypass live beforeCommit settings validation to create a corrupted backup fixture on disk.
+      engine.admin.bulkLoadAttr(settingsId as never, 'data' as never, data);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const backup = await services.appData.exportBackup(dir, 'invalid', ['lmdb']);
+      // Seed valid live data independently before testing import refusal.
+      engine.admin.bulkLoadAttr(settingsId as never, 'data' as never, {});
+      transact(() => settingsAdmin().set({ kind: 'app' }, ['personal', 'name'], 'Keep live'));
+      const before = settingsAdmin().getSnapshot();
+      const heard: string[] = [];
+      const off = settingsAdmin().onChange((change) => heard.push(change));
+      try {
+        await expect(services.appData.importBackup(backup)).rejects.toThrow();
+        expect(settingsAdmin().getSnapshot()).toEqual(before);
+        expect(heard).toEqual([]);
+      } finally {
+        off();
+      }
+    },
+  );
 
   it('restores a backup whose listed store it holds nothing for, and says which', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-data-empty-db-backup-'));

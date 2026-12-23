@@ -9,7 +9,11 @@ import { withCompilerFileReads } from '@apackdev/host/build/compiler-inputs';
 import { createPackCompilerInputView } from '@apackdev/host/build/compiler-inputs';
 
 const roots: string[] = [];
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true })); });
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
+});
 
 function pack() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-compiler-scope-'));
@@ -38,12 +42,15 @@ it('adopts startup reads into compilation without replacing their bytes, validat
     expect(() => compilation.assertCurrent()).toThrow('Compiler or installed package inputs changed');
     fs.writeFileSync(file, 'STARTUP');
     expect(() => compilation.assertCurrent()).not.toThrow();
-  } finally { compilation.dispose(); }
+  } finally {
+    compilation.dispose();
+  }
   expect(() => startup.readDataBytes(file)).toThrow(/outlived/);
 });
 
 it('captures once, rejects changed bytes, and accepts exact restoration without a version change', () => {
-  const { root, file } = pack(), original = fs.readFileSync(file);
+  const { root, file } = pack(),
+    original = fs.readFileSync(file);
   const captured = captureCompilationInputs(root);
   expect(() => captured.assertCurrent()).not.toThrow();
   // A dependency file is an input once a compiler reads it
@@ -70,9 +77,14 @@ it('invalidates cached compilation when preload order changes with identical fil
     vi.stubEnv('NODE_OPTIONS', '--require second.cjs --require first.cjs');
     expect(() => captured.assertCurrent()).toThrow('Compiler or installed package inputs changed');
     const reordered = captureCompilationInputs(root);
-    try { expect(reordered.hash).not.toBe(captured.hash); }
-    finally { reordered.dispose(); }
-  } finally { captured.dispose(); }
+    try {
+      expect(reordered.hash).not.toBe(captured.hash);
+    } finally {
+      reordered.dispose();
+    }
+  } finally {
+    captured.dispose();
+  }
 });
 
 it('invalidates compilation when native execution flags change', () => {
@@ -84,20 +96,31 @@ it('invalidates compilation when native execution flags change', () => {
     process.execArgv = [...original, '--preserve-symlinks'];
     expect(() => captured.assertCurrent()).toThrow('Compiler or installed package inputs changed');
     const changed = captureCompilationInputs(root);
-    try { expect(changed.hash).not.toBe(captured.hash); }
-    finally { changed.dispose(); }
-  } finally { process.execArgv = original; captured.dispose(); }
+    try {
+      expect(changed.hash).not.toBe(captured.hash);
+    } finally {
+      changed.dispose();
+    }
+  } finally {
+    process.execArgv = original;
+    captured.dispose();
+  }
 });
 
 it('validates its captured read-set without rebuilding the TypeScript program, including changed bytes and new roots', () => {
   const { root } = pack();
   fs.mkdirSync(path.join(root, 'src'));
-  fs.writeFileSync(path.join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { noLib: true, types: [], moduleResolution: 'bundler' } }));
+  fs.writeFileSync(
+    path.join(root, 'tsconfig.json'),
+    JSON.stringify({ compilerOptions: { noLib: true, types: [], moduleResolution: 'bundler' } }),
+  );
   const source = path.join(root, 'src/index.ts');
   const original = "export type { Value } from 'external';";
   fs.writeFileSync(source, original);
   const captured = captureCompilationInputs(root);
-  const rediscover = vi.spyOn(moduleInputs, 'readCompilerModuleInputs').mockImplementation(() => { throw new Error('Input validation rebuilt the TypeScript program'); });
+  const rediscover = vi.spyOn(moduleInputs, 'readCompilerModuleInputs').mockImplementation(() => {
+    throw new Error('Input validation rebuilt the TypeScript program');
+  });
   expect(() => captured.assertCurrent()).not.toThrow();
   fs.writeFileSync(source, `${original}\nexport const changed = true;`);
   expect(() => captured.assertCurrent()).toThrow('Compiler or installed package inputs changed');
@@ -111,7 +134,9 @@ it('validates its captured read-set without rebuilding the TypeScript program, i
 it('formats diagnostics without materializing or reading the owned tree', () => {
   const { root } = pack();
   const compilation = captureCompilationInputs(root);
-  const allocate = vi.spyOn(fs, 'mkdtempSync').mockImplementation(() => { throw new Error('Diagnostic allocated storage'); });
+  const allocate = vi.spyOn(fs, 'mkdtempSync').mockImplementation(() => {
+    throw new Error('Diagnostic allocated storage');
+  });
   expect(compilation.diagnostic('Missing source input')).toBe('Missing source input');
   expect(allocate).not.toHaveBeenCalled();
   compilation.dispose();
@@ -132,7 +157,9 @@ it('keeps compiler operations native inside captured callbacks and excludes owne
       fs.unlinkSync(scratch);
     });
     expect(() => compilation.assertCurrent()).not.toThrow();
-  } finally { compilation.dispose(); }
+  } finally {
+    compilation.dispose();
+  }
 });
 
 it('refuses retained async reads after disposal without recreating input storage', async () => {
@@ -141,14 +168,18 @@ it('refuses retained async reads after disposal without recreating input storage
   const tree = compilation.readTree();
   const owned = tree.path(file);
   let resume!: () => void;
-  const ready = new Promise<void>(resolve => { resume = resolve; });
+  const ready = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
   const retained = withCompilerFileReads({ compilation, outputDirectory: path.join(root, '.apack/build') }, async () => {
     await ready;
     return fs.promises.readFile(file, 'utf8');
   });
   compilation.dispose();
   expect(fs.existsSync(tree.directory)).toBe(false);
-  const allocate = vi.spyOn(fs, 'mkdtempSync').mockImplementation(() => { throw new Error('Retired read allocated storage'); });
+  const allocate = vi.spyOn(fs, 'mkdtempSync').mockImplementation(() => {
+    throw new Error('Retired read allocated storage');
+  });
   const refused = expect(retained).rejects.toThrow('Compiler input operation outlived its build');
   resume();
   await refused;

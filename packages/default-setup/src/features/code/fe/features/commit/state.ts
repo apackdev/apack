@@ -70,10 +70,7 @@ export type { StashEntry, WorktreeEntry };
 /** A commit as the panel's history draws it: with every parent, and the refs that point at it */
 export type CommitLogEntry = HistoryCommit;
 
-export type GitFailureDetails = Pick<
-  CommitFailure,
-  'code' | 'during' | 'signIn' | 'trust' | 'ownership' | 'hook' | 'missingBranch'
->;
+export type GitFailureDetails = Pick<CommitFailure, 'code' | 'during' | 'signIn' | 'trust' | 'ownership' | 'hook' | 'missingBranch'>;
 
 export type Refusal = { message: string } & Partial<GitFailure>;
 
@@ -152,18 +149,13 @@ const bothChanges = (one: Read<RepositoryChange> | null, other: Read<RepositoryC
     stashes: one.stashes || other.stashes,
     refs: one.refs || other.refs,
     worktrees: one.worktrees || other.worktrees,
-    ...(diffs && named(one) && named(other)
-      ? { files: [...new Set([...(one.files ?? []), ...(other.files ?? [])])] }
-      : {}),
+    ...(diffs && named(one) && named(other) ? { files: [...new Set([...(one.files ?? []), ...(other.files ?? [])])] } : {}),
   };
 };
 
 const sameStashes = (one: readonly Read<StashEntry>[], other: readonly Read<StashEntry>[]) =>
-  one.length === other.length &&
-  one.every(
-    (stash, i) =>
-      stash.ref === other[i]!.ref && stash.date === other[i]!.date && stash.message === other[i]!.message,
-  );
+  one.length === other.length
+  && one.every((stash, i) => stash.ref === other[i]!.ref && stash.date === other[i]!.date && stash.message === other[i]!.message);
 
 // ── 1. `composer` child (1 load, 4 calls) ─────────────────────────────────────────────────────────
 
@@ -200,8 +192,7 @@ export const composerState = state<ComposerShape, ComposerEvent>()({
   loads: (load) => ({
     trailers: load('code', 'commit.READ_TRAILERS', {
       from: ['trailersParagraph', 'trailersRequestMessage'],
-      args: ({ trailersParagraph, trailersRequestMessage }) =>
-        trailersParagraph ? { message: trailersRequestMessage } : null,
+      args: ({ trailersParagraph, trailersRequestMessage }) => (trailersParagraph ? { message: trailersRequestMessage } : null),
       done: (outcome, { data, report }) => {
         if (!outcome.ok) {
           report({ type: 'CHILD_ERROR', failure: outcome.failure });
@@ -354,8 +345,7 @@ export const recoveryState = state<RecoveryShape, RecoveryEvent>()({
   loads: (load) => ({
     discardPreview: load('code', 'commit.PREVIEW_DISCARD', {
       from: ['discardPreviewPaths'],
-      args: ({ discardPreviewPaths }) =>
-        discardPreviewPaths && discardPreviewPaths.length > 0 ? { paths: discardPreviewPaths } : null,
+      args: ({ discardPreviewPaths }) => (discardPreviewPaths && discardPreviewPaths.length > 0 ? { paths: discardPreviewPaths } : null),
       done: (outcome, { report }) => {
         if (!outcome.ok) {
           report({ type: 'CHILD_ERROR', failure: outcome.failure });
@@ -1573,8 +1563,7 @@ export const commitState = state<CommitShape, CommitEvent>()({
         }),
         speedUp: single('code', 'commit.SPEED_UP_STATUS', {
           whenPending: 'restart',
-          done: (outcome) =>
-            outcome.ok ? { data: { slowStatus: null } } : { data: failureShown(outcome.failure) },
+          done: (outcome) => (outcome.ok ? { data: { slowStatus: null } } : { data: failureShown(outcome.failure) }),
         }),
         submodule: single('code', 'commit.UPDATE_SUBMODULE', {
           args: (path) => ({ path }),
@@ -1771,8 +1760,7 @@ export const commitState = state<CommitShape, CommitEvent>()({
           tell(child('history'), { type: 'LOG_LIST' });
         },
         CHILD_PROGRESS: ({ progress }) => ({ data: { progress } }),
-        CHILD_CLEAR_PROGRESS: ({ during }, { data }) =>
-          data.progress?.during === during ? { data: { progress: null } } : undefined,
+        CHILD_CLEAR_PROGRESS: ({ during }, { data }) => (data.progress?.during === during ? { data: { progress: null } } : undefined),
         CHILD_PUBLISHED_REWRITE: ({ message, request }) => ({
           data: { rewriteConfirmation: { message, request } },
         }),
@@ -1803,8 +1791,8 @@ export const commitState = state<CommitShape, CommitEvent>()({
                   }
                   for (const d of data.openDiffs) {
                     if (
-                      missed.files &&
-                      !missed.files.some((named) => named === d.path || (named.endsWith('/') && d.path.startsWith(named)))
+                      missed.files
+                      && !missed.files.some((named) => named === d.path || (named.endsWith('/') && d.path.startsWith(named)))
                     ) {
                       continue;
                     }
@@ -1835,8 +1823,8 @@ export const commitState = state<CommitShape, CommitEvent>()({
                 }
                 for (const d of data.openDiffs) {
                   if (
-                    changed.files &&
-                    !changed.files.some((named) => named === d.path || (named.endsWith('/') && d.path.startsWith(named)))
+                    changed.files
+                    && !changed.files.some((named) => named === d.path || (named.endsWith('/') && d.path.startsWith(named)))
                   ) {
                     continue;
                   }

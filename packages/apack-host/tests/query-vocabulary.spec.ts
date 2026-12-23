@@ -23,18 +23,18 @@ const THE_OPERATION: Record<string, string> = {
   QueryBuilder: 'what it returns',
   QueryExplanation: 'what its `explain()` answers: how the database ran it',
   QueryStage: 'one stage of its plan, in that explanation',
-  TypedQuery: 'its type, checked against a pack\'s entities',
-  TypedQueryEntries: 'its entry points, checked against a pack\'s entities',
-  untypedQuery: 'the bound engine\'s, unchecked',
+  TypedQuery: "its type, checked against a pack's entities",
+  TypedQueryEntries: "its entry points, checked against a pack's entities",
+  untypedQuery: "the bound engine's, unchecked",
   runQueryCode: 'runs console code that may only query',
-  queryFields: 'a trigger\'s fields that the operation reads (`TriggerFacet`)',
+  queryFields: "a trigger's fields that the operation reads (`TriggerFacet`)",
 };
 
 function exportedEntries(): { entry: string; file: string }[] {
   return Object.entries(OWNERS).flatMap(([name, dir]) => {
     const manifest = JSON.parse(fs.readFileSync(path.join(PACKAGES, dir, 'package.json'), 'utf8'));
     return Object.entries<string | Record<string, string>>(manifest.exports ?? {}).flatMap(([sub, target]) => {
-      const source = typeof target === 'string' ? target : target['@apackdev/source'] ?? target.types ?? target.default;
+      const source = typeof target === 'string' ? target : (target['@apackdev/source'] ?? target.types ?? target.default);
       return source?.endsWith('.ts') ? [{ entry: name + sub.slice(1), file: path.join(PACKAGES, dir, source) }] : [];
     });
   });
@@ -46,10 +46,18 @@ function exportedEntries(): { entry: string; file: string }[] {
  */
 function scanExports(): { names: string[]; exported: Set<string> } {
   const entries = population('package exports', exportedEntries(), { atLeast: 3 });
-  const program = ts.createProgram(entries.map((e) => e.file), {
-    noEmit: true, allowImportingTsExtensions: true, skipLibCheck: true, target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, customConditions: ['@apackdev/source'],
-  });
+  const program = ts.createProgram(
+    entries.map((e) => e.file),
+    {
+      noEmit: true,
+      allowImportingTsExtensions: true,
+      skipLibCheck: true,
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      customConditions: ['@apackdev/source'],
+    },
+  );
   const checker = program.getTypeChecker();
   const names = new Set<string>();
   const exported = new Set<string>();
@@ -63,9 +71,10 @@ function scanExports(): { names: string[]; exported: Set<string> } {
       const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
       const declaration = target.declarations?.[0];
       if (!declaration) continue;
-      const type = target.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.Class | ts.SymbolFlags.TypeAlias)
-        ? checker.getDeclaredTypeOfSymbol(target)
-        : checker.getTypeOfSymbolAtLocation(target, declaration);
+      const type =
+        target.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.Class | ts.SymbolFlags.TypeAlias)
+          ? checker.getDeclaredTypeOfSymbol(target)
+          : checker.getTypeOfSymbolAtLocation(target, declaration);
       for (const member of checker.getPropertiesOfType(type)) {
         exported.add(member.getName());
         if (/query/i.test(member.getName())) names.add(`${entry}: ${name}.${member.getName()}`);
@@ -79,7 +88,7 @@ let scanned: ReturnType<typeof scanExports> | undefined;
 const scan = () => (scanned ??= scanExports());
 
 describe('the word query', () => {
-  it('names only the engine\'s read operation in what ears, the SDK and the host export', () => {
+  it("names only the engine's read operation in what ears, the SDK and the host export", () => {
     const { names, exported } = scan();
     population('exported names', [...exported], { atLeast: 100 });
     // The operation is there to be found, so a scan that reads nothing cannot pass

@@ -27,15 +27,7 @@ export default {
     path.join(packagesDir, 'apack-ui/src/**/*.{vue,js,ts,jsx,tsx}'),
     ...devPackDirs.map((dir) => path.join(dir, 'src/**/*.{vue,js,ts,jsx,tsx}')),
   ],
-  safelist: [
-    'bg-red-500',
-    'text-white',
-    'p-4',
-    'hidden',
-    'bg-neutral-900',
-    'text-neutral-100',
-    'block'
-  ],
+  safelist: ['bg-red-500', 'text-white', 'p-4', 'hidden', 'bg-neutral-900', 'text-neutral-100', 'block'],
   // @apackdev/ui's components name primary-*, so its theme comes from the package rather than being
   // repeated here — a pack that bundles @apackdev/ui applies the same preset
   presets: [uiTailwindPreset],
@@ -45,23 +37,21 @@ export default {
         'slide-down': {
           '0%': {
             opacity: '0',
-            transform: 'translateY(-10px)'
+            transform: 'translateY(-10px)',
           },
           '100%': {
             opacity: '1',
-            transform: 'translateY(0)'
-          }
-        }
+            transform: 'translateY(0)',
+          },
+        },
       },
       animation: {
-        'slide-down': 'slide-down 0.2s ease-out'
+        'slide-down': 'slide-down 0.2s ease-out',
       },
       height: {
         header: '42px',
-      }
-    }
+      },
+    },
   },
-  plugins: [
-    containerQueries,
-  ],
+  plugins: [containerQueries],
 } satisfies Config;

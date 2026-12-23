@@ -6,11 +6,7 @@ import { createLogger } from '@apackdev/sdk/logger';
 
 const logger = createLogger('browser');
 
-export const browserSystem = state<
-  {},
-  IncomingOnlyEventsOf<Contract>,
-  NormalizeAsks<ContractAsks<Contract>>
->()({
+export const browserSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAsks<ContractAsks<Contract>>>()({
   on: {
     SYNC_TABS: (ev) => {
       repository.browserCommands.syncTabs(ev.tabs);

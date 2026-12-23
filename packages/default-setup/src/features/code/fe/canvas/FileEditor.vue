@@ -66,11 +66,7 @@
 
         <!-- Video player (native formats) -->
         <div v-show="isVideoFile(activeFile) && isNativeVideo" class="flex items-center justify-center h-full bg-neutral-950">
-          <VideoPlayer
-            v-if="isVideoFile(activeFile) && isNativeVideo"
-            :key="activeFile.path"
-            :file-path="activeFile.path"
-          />
+          <VideoPlayer v-if="isVideoFile(activeFile) && isNativeVideo" :key="activeFile.path" :file-path="activeFile.path" />
         </div>
 
         <!-- Unsupported video format fallback -->
@@ -93,25 +89,32 @@
           <div v-if="isImageDiff" class="flex-1 min-w-0 flex flex-col border-r border-neutral-700">
             <div class="text-neutral-500 text-xs px-3 py-1.5 border-b border-neutral-800 shrink-0">Original</div>
             <div class="flex-1 min-h-0 overflow-auto flex items-center justify-center p-6">
-              <img v-if="diffOriginalContent" :src="diffOriginalContent" alt="Original image" class="max-w-full max-h-full object-contain" />
+              <img
+                v-if="diffOriginalContent"
+                :src="diffOriginalContent"
+                alt="Original image"
+                class="max-w-full max-h-full object-contain"
+              />
               <span v-else class="text-neutral-500 text-sm italic">File added</span>
             </div>
           </div>
           <div v-if="isImageDiff" class="flex-1 min-w-0 flex flex-col">
             <div class="text-neutral-500 text-xs px-3 py-1.5 border-b border-neutral-800 shrink-0">Modified</div>
             <div class="flex-1 min-h-0 overflow-auto flex items-center justify-center p-6">
-              <img v-if="diffModifiedContent" :src="diffModifiedContent" alt="Modified image" class="max-w-full max-h-full object-contain" />
+              <img
+                v-if="diffModifiedContent"
+                :src="diffModifiedContent"
+                alt="Modified image"
+                class="max-w-full max-h-full object-contain"
+              />
               <span v-else class="text-neutral-500 text-sm italic">File deleted</span>
             </div>
           </div>
         </div>
 
         <!-- Deleted file view -->
-        <div v-if="isDeletedFile" class="h-full">
-          <DeletedFileView
-            :file-path="(activeFile as any).deletedFilePath"
-            @close="closeFile(activeFilePath!)"
-          />
+        <div v-if="deletedFilePath" class="h-full">
+          <DeletedFileView :file-path="deletedFilePath" @close="closeFile(activeFilePath!)" />
         </div>
 
         <!-- Binary file info -->
@@ -145,7 +148,19 @@
           @resolve="(side) => emit('resolveConflict', activeDiff!.path, side)"
         />
         <!-- Monaco editor for both regular files and diffs -->
-        <div v-show="!activeConflict && !isTerminal(activeFile) && !isImage(activeFile) && !isVideoFile(activeFile) && !isBinaryFile && !isRichText(activeFile) && !isDeletedFile && !isImageDiff" class="h-full overflow-hidden flex flex-col">
+        <div
+          v-show="
+            !activeConflict
+            && !isTerminal(activeFile)
+            && !isImage(activeFile)
+            && !isVideoFile(activeFile)
+            && !isBinaryFile
+            && !isRichText(activeFile)
+            && !deletedFilePath
+            && !isImageDiff
+          "
+          class="h-full overflow-hidden flex flex-col"
+        >
           <DiffHunkBar
             v-if="diffHunks.length > 0"
             :hunks="diffHunks"
@@ -160,7 +175,15 @@
           <div class="flex-1 min-h-0 overflow-hidden">
             <MonacoEditor
               ref="monacoEditorRef"
-              v-if="!isTerminal(activeFile) && !isImage(activeFile) && !isVideoFile(activeFile) && !isBinaryFile && !isRichText(activeFile) && !isDeletedFile && !isImageDiff"
+              v-if="
+                !isTerminal(activeFile)
+                && !isImage(activeFile)
+                && !isVideoFile(activeFile)
+                && !isBinaryFile
+                && !isRichText(activeFile)
+                && !deletedFilePath
+                && !isImageDiff
+              "
               :model-value="activeFile.content"
               @update:model-value="handleContentChange"
               :file-path="activeFilePath || undefined"
@@ -183,217 +206,216 @@
 </template>
 
 <script setup lang="ts">
-import { within } from '@apackdev/state'
-import { computed, ref } from 'vue'
-import { FileCode, FileWarning, Video as VideoIcon } from 'lucide-vue-next'
-import MonacoEditor from './MonacoEditor.vue'
-import TerminalView from './TerminalView.vue'
-import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor'
-import DeletedFileView from './DeletedFileView.vue'
-import DiffHunkBar from './DiffHunkBar.vue'
-import ConflictView from './ConflictView.vue'
-import VideoPlayer from './VideoPlayer.vue'
-import Tabs from './Tabs.vue'
-import { isEditableDiff, type OpenFile, type TerminalTab, type TabGroup } from '#features/code/fe/state.ts'
-import { nativeVideoExtensions } from '#features/code/fe/utils/file-icons.ts'
-import type { ActionTab } from '#features/code/fe/features/actions/state.ts'
-import type { PromptTab } from '#features/code/fe/features/prompts/state.ts'
-import type { GitDiff } from '#features/code/fe/features/commit/state.ts'
-import { useState } from '#generated/state-fe.ts'
+import { within } from '@apackdev/state';
+import { computed, ref } from 'vue';
+import { FileCode, FileWarning, Video as VideoIcon } from 'lucide-vue-next';
+import MonacoEditor from './MonacoEditor.vue';
+import TerminalView from './TerminalView.vue';
+import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
+import DeletedFileView from './DeletedFileView.vue';
+import DiffHunkBar from './DiffHunkBar.vue';
+import ConflictView from './ConflictView.vue';
+import VideoPlayer from './VideoPlayer.vue';
+import Tabs from './Tabs.vue';
+import { isEditableDiff, type OpenFile, type TerminalTab, type TabGroup } from '#features/code/fe/state.ts';
+import { nativeVideoExtensions } from '#features/code/fe/utils/file-icons.ts';
+import type { TabGroupColor } from '@apackdev/sdk/fe';
+import type { ActionTab } from '#features/code/fe/features/actions/state.ts';
+import type { PromptTab } from '#features/code/fe/features/prompts/state.ts';
+import type { GitDiff } from '#features/code/fe/features/commit/state.ts';
+import { useState } from '#generated/state-fe.ts';
 
 // Props
 const props = defineProps<{
-  openFiles: readonly (OpenFile | TerminalTab | ActionTab | PromptTab)[]
-  activeFilePath: string | null
-  baseDirectory?: string
-  tabGroups: readonly TabGroup[]
+  openFiles: readonly (OpenFile | TerminalTab | ActionTab | PromptTab)[];
+  activeFilePath: string | null;
+  baseDirectory?: string;
+  tabGroups: readonly TabGroup[];
   /** Whether git was asked to stage or unstage one piece of a change and has not answered */
-  isApplyingHunk?: boolean
+  isApplyingHunk?: boolean;
   /** The pieces staged or unstaged since the open diff was read, which it still lists */
-  appliedHunks?: string[]
-}>()
+  appliedHunks?: string[];
+}>();
 
 // Emits
 const emit = defineEmits<{
-  selectFile: [path: string]
-  closeFile: [path: string]
-  contentChange: [path: string, content: string]
-  reorder: [fromIndex: number, toIndex: number]
-  'reveal-in-explorer': [path: string]
-  'pin-tab': [path: string]
-  'unpin-tab': [path: string]
-  'pin-tab-at': [path: string, targetPath: string, side: 'left' | 'right']
-  'unpin-tab-at': [path: string, targetPath: string, side: 'left' | 'right']
-  'create-group': [name: string, tabPaths: string[]]
-  'rename-group': [groupId: string, name: string]
-  'change-group-color': [groupId: string, color: string]
-  'delete-group': [groupId: string]
-  'toggle-group-collapse': [groupId: string]
-  'add-tab-to-group': [tabPath: string, groupId: string]
-  'add-tab-to-group-at': [path: string, groupId: string, targetPath: string, side: 'left' | 'right']
-  'remove-tab-from-group': [path: string]
-  'ungroup-all': [groupId: string]
-  'close-all-in-group': [groupId: string]
-  'pin-group': [groupId: string]
-  'unpin-group': [groupId: string]
-  'rename-terminal': [path: string, customTitle: string]
-  'kill-terminal': [path: string]
-  'move-to-panel': [path: string]
-  'restart-terminal': [path: string]
-  'promote-preview': [path: string]
-  editorMount: []
-  editorFileReady: []
-  applyHunk: [path: string, staged: boolean, hunk: string]
-  resolveConflict: [path: string, side: 'ours' | 'theirs']
-}>()
+  selectFile: [path: string];
+  closeFile: [path: string];
+  contentChange: [path: string, content: string];
+  reorder: [fromIndex: number, toIndex: number];
+  'reveal-in-explorer': [path: string];
+  'pin-tab': [path: string];
+  'unpin-tab': [path: string];
+  'pin-tab-at': [path: string, targetPath: string, side: 'left' | 'right'];
+  'unpin-tab-at': [path: string, targetPath: string, side: 'left' | 'right'];
+  'create-group': [name: string, tabPaths: string[]];
+  'rename-group': [groupId: string, name: string];
+  'change-group-color': [groupId: string, color: TabGroupColor];
+  'delete-group': [groupId: string];
+  'toggle-group-collapse': [groupId: string];
+  'add-tab-to-group': [tabPath: string, groupId: string];
+  'add-tab-to-group-at': [path: string, groupId: string, targetPath: string, side: 'left' | 'right'];
+  'remove-tab-from-group': [path: string];
+  'ungroup-all': [groupId: string];
+  'close-all-in-group': [groupId: string];
+  'pin-group': [groupId: string];
+  'unpin-group': [groupId: string];
+  'rename-terminal': [path: string, customTitle: string];
+  'kill-terminal': [path: string];
+  'move-to-panel': [path: string];
+  'restart-terminal': [path: string];
+  'promote-preview': [path: string];
+  editorMount: [];
+  editorFileReady: [];
+  applyHunk: [path: string, staged: boolean, hunk: string];
+  resolveConflict: [path: string, side: 'ours' | 'theirs'];
+}>();
 
 // Helper to check if a file is a terminal
 const isTerminal = (file: OpenFile | TerminalTab | ActionTab | PromptTab): file is TerminalTab => {
-  return 'isTerminal' in file && file.isTerminal === true
-}
+  return 'isTerminal' in file && file.isTerminal === true;
+};
 
 // Helper to check if a file is an image
 const isImage = (file: OpenFile | TerminalTab | ActionTab | PromptTab): boolean => {
-  return 'isImage' in file && file.isImage === true
-}
+  return 'isImage' in file && file.isImage === true;
+};
 
 // Helper to check if a file is a video
 const isVideoFile = (file: OpenFile | TerminalTab | ActionTab | PromptTab): boolean => {
-  return 'isVideo' in file && file.isVideo === true
-}
+  return 'isVideo' in file && file.isVideo === true;
+};
 
 // Check if the active video file uses a Chromium-native format
 const isNativeVideo = computed(() => {
-  if (!activeFile.value || !isVideoFile(activeFile.value)) return false
-  const ext = activeFile.value.path.split('.').pop()?.toLowerCase() || ''
-  return nativeVideoExtensions.includes(ext)
-})
+  if (!activeFile.value || !isVideoFile(activeFile.value)) return false;
+  const ext = activeFile.value.path.split('.').pop()?.toLowerCase() || '';
+  return nativeVideoExtensions.includes(ext);
+});
 
 // Helper to check if a file should use rich text editor
 const isRichText = (file: OpenFile | TerminalTab | ActionTab | PromptTab): boolean => {
-  return 'isRichText' in file && file.isRichText === true
-}
+  return 'isRichText' in file && file.isRichText === true;
+};
 
 // Helper to check if file is a diff
 const isDiffFile = computed(() => {
-  return activeFile.value && 'isDiff' in activeFile.value && activeFile.value.isDiff === true
-})
+  return activeFile.value && 'isDiff' in activeFile.value && activeFile.value.isDiff === true;
+});
 
 // Regular files are editable; unstaged diffs are editable (right side = working tree); staged diffs stay read-only
 const isDiffReadOnly = computed(() => {
-  if (!activeFile.value) return true
-  if (!isDiffFile.value) return false
-  return !isEditableDiff(activeFile.value as OpenFile)
-})
+  if (!activeFile.value) return true;
+  if (!isDiffFile.value) return false;
+  return !isEditableDiff(activeFile.value as OpenFile);
+});
 
 // Helper to check if file is an image diff (side-by-side comparison)
 const isImageDiff = computed(() => {
-  if (!isDiffFile.value || !activeFile.value) return false
-  const diff = getDiffContent(activeFile.value)
-  return diff?.isImage === true
-})
+  if (!isDiffFile.value || !activeFile.value) return false;
+  const diff = getDiffContent(activeFile.value);
+  return diff?.isImage === true;
+});
 
 // Helper to check if file is binary
 const isBinaryFile = computed(() => {
-  return activeFile.value && 'isBinary' in activeFile.value && activeFile.value.isBinary === true
-})
+  return activeFile.value && 'isBinary' in activeFile.value && activeFile.value.isBinary === true;
+});
 
-// Helper to check if file is a deleted file placeholder
-const isDeletedFile = computed(() => {
-  return activeFile.value && 'isDeleted' in activeFile.value && activeFile.value.isDeleted === true
-})
+// The file a deleted file's placeholder stands for
+const deletedFilePath = computed(() =>
+  activeFile.value && 'deletedFilePath' in activeFile.value ? activeFile.value.deletedFilePath : undefined,
+);
 
 // Get diff content
 const getDiffContent = (file: OpenFile | TerminalTab | ActionTab | PromptTab | undefined): GitDiff | null => {
-  return file && 'gitDiff' in file ? file.gitDiff ?? null : null
-}
+  return file && 'gitDiff' in file ? (file.gitDiff ?? null) : null;
+};
 
 // Who last changed each line of the file shown, when blame was asked for it: its path is from the top of the folder
-const { child } = useState('code')
-const { state: git } = useState(() => child('commit'))
+const { child } = useState('code');
+const { state: git } = useState(() => child('commit'));
 const blameLabels = computed(() => {
-  const asked = git.value && within(git.value, 'open') ? git.value.data.blame : null
-  const base = props.baseDirectory
-  if (!asked || !props.activeFilePath || !base || props.activeFilePath !== `${base}/${asked.path}`) return undefined
+  const asked = git.value && within(git.value, 'open') ? git.value.data.blame : null;
+  const base = props.baseDirectory;
+  if (!asked || !props.activeFilePath || !base || props.activeFilePath !== `${base}/${asked.path}`) return undefined;
   return asked.lines.map(({ line, author, date, summary, commit }) => ({
     line,
     label: `${author.slice(0, 14).padEnd(14, ' ')} ${date.slice(0, 10)}`,
     title: `${commit.slice(0, 7)} ${summary}`,
-  }))
-})
+  }));
+});
 
 // Computed
-const activeFile = computed(() =>
-  props.openFiles.find(f => f.path === props.activeFilePath)
-)
+const activeFile = computed(() => props.openFiles.find((f) => f.path === props.activeFilePath));
 
 const activeDslParams = computed(() => {
-  const file = activeFile.value
-  if (!file) return undefined
+  const file = activeFile.value;
+  if (!file) return undefined;
   if ('isAction' in file && file.isAction) {
-    return (file as ActionTab).actionEntity.input
+    return (file as ActionTab).actionEntity.input;
   }
   if ('isPrompt' in file && file.isPrompt) {
-    return (file as PromptTab).promptEntity.inputs
+    return (file as PromptTab).promptEntity.inputs;
   }
-  return undefined
-})
+  return undefined;
+});
 
 /** The diff the active tab shows, and the pieces of it that can be staged one at a time */
-const activeDiff = computed(() => (isDiffFile.value ? getDiffContent(activeFile.value) : null))
+const activeDiff = computed(() => (isDiffFile.value ? getDiffContent(activeFile.value) : null));
 /** A conflicted file's three sides, which are shown in place of the diff */
-const activeConflict = computed(() => activeDiff.value?.conflict ?? null)
-const diffHunks = computed(() => (activeDiff.value?.hunks ?? []).filter(hunk => !props.appliedHunks?.includes(hunk.id)))
+const activeConflict = computed(() => activeDiff.value?.conflict ?? null);
+const diffHunks = computed(() => (activeDiff.value?.hunks ?? []).filter((hunk) => !props.appliedHunks?.includes(hunk.id)));
 
 const revealLine = (line: number) => {
-  monacoEditorRef.value?.getEditor()?.revealLineInCenter(line)
-}
+  monacoEditorRef.value?.getEditor()?.revealLineInCenter(line);
+};
 
 const diffOriginalContent = computed(() => {
-  if (!isDiffFile.value || !activeFile.value) return undefined
-  const diff = getDiffContent(activeFile.value)
-  return diff?.originalContent
-})
+  if (!isDiffFile.value || !activeFile.value) return undefined;
+  const diff = getDiffContent(activeFile.value);
+  return diff?.originalContent;
+});
 
 const diffModifiedContent = computed(() => {
-  if (!isDiffFile.value || !activeFile.value) return undefined
+  if (!isDiffFile.value || !activeFile.value) return undefined;
   // For editable (unstaged) diffs, don't pass modifiedContent as a prop —
   // let modelValue (activeFile.content) drive the modified editor instead,
   // so user edits aren't overwritten by the static gitDiff.modifiedContent.
-  if (isEditableDiff(activeFile.value as OpenFile)) return undefined
-  const diff = getDiffContent(activeFile.value)
-  return diff?.modifiedContent
-})
+  if (isEditableDiff(activeFile.value as OpenFile)) return undefined;
+  const diff = getDiffContent(activeFile.value);
+  return diff?.modifiedContent;
+});
 
 // Event handlers
 const selectFile = (path: string) => {
-  emit('selectFile', path)
-}
+  emit('selectFile', path);
+};
 
 const closeFile = (path: string) => {
-  emit('closeFile', path)
-}
+  emit('closeFile', path);
+};
 
 const handleContentChange = (value: string) => {
   if (props.activeFilePath) {
-    emit('contentChange', props.activeFilePath, value)
+    emit('contentChange', props.activeFilePath, value);
   }
-}
+};
 
 const openVideoExternal = () => {
   if (activeFile.value) {
-    window.electronAPI?.shell.openPath(activeFile.value.path)
+    window.electronAPI?.shell.openPath(activeFile.value.path);
   }
-}
+};
 
-const monacoEditorRef = ref<InstanceType<typeof MonacoEditor>>()
-const tiptapEditorRef = ref<InstanceType<typeof TiptapEditor>>()
+const monacoEditorRef = ref<InstanceType<typeof MonacoEditor>>();
+const tiptapEditorRef = ref<InstanceType<typeof TiptapEditor>>();
 
 defineExpose({
   getEditor: () => monacoEditorRef.value?.getEditor(),
   getTiptapEditor: () => tiptapEditorRef.value?.editor,
-  isActiveFileRichText: () => activeFile.value ? isRichText(activeFile.value) : false,
-})
+  isActiveFileRichText: () => (activeFile.value ? isRichText(activeFile.value) : false),
+});
 </script>
 
 <style>

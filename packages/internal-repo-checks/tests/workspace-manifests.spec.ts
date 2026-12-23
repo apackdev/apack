@@ -19,32 +19,48 @@ const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies'
 
 /** `<package>: <field>.<dependency> is <spec>` for every `file:` spec the manifests hold */
 function fileSpecs(manifests: ReadonlyArray<{ where: string; manifest: Record<string, unknown> }>): string[] {
-  return manifests.flatMap(({ where, manifest }) => DEPENDENCY_FIELDS.flatMap((field) =>
-    Object.entries((manifest[field] ?? {}) as Record<string, string>)
-      .filter(([, spec]) => spec.startsWith('file:'))
-      .map(([name, spec]) => `${where}: ${field}.${name} is ${spec}`)));
+  return manifests.flatMap(({ where, manifest }) =>
+    DEPENDENCY_FIELDS.flatMap((field) =>
+      Object.entries((manifest[field] ?? {}) as Record<string, string>)
+        .filter(([, spec]) => spec.startsWith('file:'))
+        .map(([name, spec]) => `${where}: ${field}.${name} is ${spec}`),
+    ),
+  );
 }
 
 describe('workspace manifests', () => {
   it('hold no file: spec, which only the root overrides may', () => {
-    const manifests = population('workspace manifests', PACKAGE_DIRS.map((dir) => ({
-      where: `packages/${dir}/package.json`,
-      manifest: JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf8')) as Record<string, unknown>,
-    })), { atLeast: 10 });
+    const manifests = population(
+      'workspace manifests',
+      PACKAGE_DIRS.map((dir) => ({
+        where: `packages/${dir}/package.json`,
+        manifest: JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf8')) as Record<string, unknown>,
+      })),
+      { atLeast: 10 },
+    );
     expect(fileSpecs(manifests), 'name the package by version, and map it in the root package.json\'s "overrides"').toEqual([]);
   });
 
   it('are read in every dependency field', () => {
-    expect(fileSpecs([{ where: 'x', manifest: Object.fromEntries(DEPENDENCY_FIELDS.map((field) => [field, { a: 'file:../a', b: '^1' }])) }]))
-      .toEqual(DEPENDENCY_FIELDS.map((field) => `x: ${field}.a is file:../a`));
+    expect(
+      fileSpecs([{ where: 'x', manifest: Object.fromEntries(DEPENDENCY_FIELDS.map((field) => [field, { a: 'file:../a', b: '^1' }])) }]),
+    ).toEqual(DEPENDENCY_FIELDS.map((field) => `x: ${field}.a is file:../a`));
   });
 
   it("are the root's overrides' to point at a release or a checkout", () => {
     const root = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')) as { overrides?: Record<string, unknown> };
-    const external = Object.entries(root.overrides ?? {})
-      .filter((entry): entry is [string, string] => typeof entry[1] === 'string' && /^(https:|file:)/.test(entry[1]));
-    expect(population('overrides naming a release or a checkout', external).map(([name]) => name).sort())
-      .toEqual(Object.values(REPOSITORIES).flatMap(({ packages }) => Object.keys(packages)).sort());
+    const external = Object.entries(root.overrides ?? {}).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string' && /^(https:|file:)/.test(entry[1]),
+    );
+    expect(
+      population('overrides naming a release or a checkout', external)
+        .map(([name]) => name)
+        .sort(),
+    ).toEqual(
+      Object.values(REPOSITORIES)
+        .flatMap(({ packages }) => Object.keys(packages))
+        .sort(),
+    );
     // A URL is the one `deps:pin` writes for its repository: the release of a commit, and that release's file for it
     for (const [name, spec] of external.filter(([, spec]) => spec.startsWith('https:'))) {
       const release = releaseOf(spec);
@@ -53,10 +69,16 @@ describe('workspace manifests', () => {
     }
     // The scope's packages another repository publishes are third-party to the notices and the bundle records
     // (`isFirstParty`), which knows them by name: the external ones of the scope, and no other
-    expect(external.map(([name]) => name).filter((name) => name.startsWith('@apackdev/')).sort()).toEqual([...OTHER_REPOSITORY_PACKAGES].sort());
+    expect(
+      external
+        .map(([name]) => name)
+        .filter((name) => name.startsWith('@apackdev/'))
+        .sort(),
+    ).toEqual([...OTHER_REPOSITORY_PACKAGES].sort());
     // And so is the platform package `@apackdev/terminal` installs its broker from, which no override names
-    expect(['@apackdev/terminal-darwin-arm64', '@apackdev/terminal-win32-x64', '@apackdev/terminal-view', '@apackdev/sdk'].map(isFirstParty))
-      .toEqual([false, false, false, true]);
+    expect(
+      ['@apackdev/terminal-darwin-arm64', '@apackdev/terminal-win32-x64', '@apackdev/terminal-view', '@apackdev/sdk'].map(isFirstParty),
+    ).toEqual([false, false, false, true]);
   });
 
   it('read a URL as a release only when it is one of ours', () => {

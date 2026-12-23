@@ -6,7 +6,10 @@ import { repository } from '#generated/repository.ts';
 
 /** default-setup's compiled actions, prompts and flows, written as the app's boot apply content them */
 export function writeDefaultFlows(): void {
-  importCompiledContent({ compiledDir: path.resolve(__dirname, '../../dist', 'runtime', 'content'), include: { library: new Set(), notes: new Set(), settings: new Set() } });
+  importCompiledContent({
+    compiledDir: path.resolve(__dirname, '../../dist', 'runtime', 'content'),
+    include: { library: new Set(), notes: new Set(), settings: new Set() },
+  });
 }
 
 /** The label of the action an action step ran */

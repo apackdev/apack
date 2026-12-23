@@ -2,7 +2,18 @@ import { spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createPerformanceScenarioRun, performanceSchedule, manifestSchema, trialSchema, performanceExecutionPolicy, waitForPerformanceTrial, finishPerformanceTrial, type PerformanceInvocation, type PerformanceScheduleEntry, type PerformanceVariant } from '@apackdev/testing/performance';
+import {
+  createPerformanceScenarioRun,
+  performanceSchedule,
+  manifestSchema,
+  trialSchema,
+  performanceExecutionPolicy,
+  waitForPerformanceTrial,
+  finishPerformanceTrial,
+  type PerformanceInvocation,
+  type PerformanceScheduleEntry,
+  type PerformanceVariant,
+} from '@apackdev/testing/performance';
 
 // One closed immutable seed; every scheduled mode gets a copied profile and a fresh process.
 const root = path.resolve(import.meta.dirname, '../..');
@@ -11,7 +22,8 @@ const mode = process.env.APACK_PERFORMANCE_MODE ?? 'lightweight';
 const comparison = process.env.APACK_PERFORMANCE_COMPARE_MODE;
 const schedule = performanceSchedule(mode, measured, comparison);
 if (process.env.E2E_DATA_DIR) throw Error('Startup controller owns its disposable profiles; unset E2E_DATA_DIR');
-const output = process.env.APACK_PERFORMANCE_RUN_OUTPUT ? path.resolve(process.env.APACK_PERFORMANCE_RUN_OUTPUT)
+const output = process.env.APACK_PERFORMANCE_RUN_OUTPUT
+  ? path.resolve(process.env.APACK_PERFORMANCE_RUN_OUTPUT)
   : path.join(root, '.apack/performance', `populated-startup-${mode}${comparison ? `-vs-${comparison}` : ''}-${Date.now()}`);
 mkdirSync(output, { recursive: true });
 const work = mkdtempSync(path.join(tmpdir(), 'apack-startup-qualification-'));
@@ -27,16 +39,39 @@ const save = () => {
 async function run(phase: 'seed' | 'populated-startup', profile: string, entry?: PerformanceScheduleEntry) {
   const variant = entry?.variant ?? 'A';
   const own = comparison && entry ? path.join(output, variant) : output;
-  const environment: NodeJS.ProcessEnv = { ...process.env, E2E_DATA_DIR: profile, APACK_PERFORMANCE_SCENARIO: phase,
+  const environment: NodeJS.ProcessEnv = {
+    ...process.env,
+    E2E_DATA_DIR: profile,
+    APACK_PERFORMANCE_SCENARIO: phase,
     APACK_PERFORMANCE_EXECUTION_POLICY: performanceExecutionPolicy(comparison),
-    APACK_PERFORMANCE_MODE: entry?.mode ?? mode, APACK_PERFORMANCE_SEED_REPORT: seedReport,
-    APACK_PERFORMANCE_INDEX: String(entry?.index ?? 0), APACK_PERFORMANCE_OUTPUT: path.join(own, `trial-${entry?.index ?? 'seed'}`) };
+    APACK_PERFORMANCE_MODE: entry?.mode ?? mode,
+    APACK_PERFORMANCE_SEED_REPORT: seedReport,
+    APACK_PERFORMANCE_INDEX: String(entry?.index ?? 0),
+    APACK_PERFORMANCE_OUTPUT: path.join(own, `trial-${entry?.index ?? 'seed'}`),
+  };
   delete environment.APACK_PERFORMANCE_STARTUP;
   delete environment.APACK_PERFORMANCE_COMPARE_MODE;
   const result = await new Promise<{ exitCode: number | null; signal: NodeJS.Signals | null }>((resolve, reject) => {
-    const child = spawn(process.execPath, ['scripts/with-source.mjs', 'tsx', 'scripts/bounded.ts', 'scenario', 'playwright', 'test', '--config', 'tests/performance/playwright.config.ts', '--output', path.join(environment.APACK_PERFORMANCE_OUTPUT!, 'playwright')], {
-      cwd: root, env: environment, stdio: 'inherit',
-    });
+    const child = spawn(
+      process.execPath,
+      [
+        'scripts/with-source.mjs',
+        'tsx',
+        'scripts/bounded.ts',
+        'scenario',
+        'playwright',
+        'test',
+        '--config',
+        'tests/performance/playwright.config.ts',
+        '--output',
+        path.join(environment.APACK_PERFORMANCE_OUTPUT!, 'playwright'),
+      ],
+      {
+        cwd: root,
+        env: environment,
+        stdio: 'inherit',
+      },
+    );
     child.once('error', reject);
     child.once('exit', (exitCode, signal) => resolve({ exitCode, signal }));
   });
@@ -48,10 +83,25 @@ async function run(phase: 'seed' | 'populated-startup', profile: string, entry?:
       const file = path.join(environment.APACK_PERFORMANCE_OUTPUT!, 'driver-failure.json');
       try {
         const driver = JSON.parse(readFileSync(file, 'utf8'));
-        journal!.append(entry, trialSchema.parse({ scenario: 'populated-startup', index: entry.index, warmup: entry.warmup, outcome: 'incomplete', correct: false,
-          completion: 'missing', work: {}, processes: { driver }, failure: 'startup-process-failed' }));
-      } catch { /* Invocation failure remains explicit even when the worker could not write a capture. */ }
-      save(); throw error;
+        journal!.append(
+          entry,
+          trialSchema.parse({
+            scenario: 'populated-startup',
+            index: entry.index,
+            warmup: entry.warmup,
+            outcome: 'incomplete',
+            correct: false,
+            completion: 'missing',
+            work: {},
+            processes: { driver },
+            failure: 'startup-process-failed',
+          }),
+        );
+      } catch {
+        /* Invocation failure remains explicit even when the worker could not write a capture. */
+      }
+      save();
+      throw error;
     }
   }
   save();
@@ -66,9 +116,16 @@ try {
     await waitForPerformanceTrial(entry);
     const profile = path.join(work, `profile-${entry.ordinal}`);
     cpSync(seed, profile, { recursive: true });
-    try { journal.begin(entry); await run('populated-startup', profile, entry); }
-    finally { rmSync(profile, { recursive: true, force: true }); }
+    try {
+      journal.begin(entry);
+      await run('populated-startup', profile, entry);
+    } finally {
+      rmSync(profile, { recursive: true, force: true });
+    }
     await finishPerformanceTrial(entry, 'passed');
   }
-} finally { save(); rmSync(work, { recursive: true, force: true }); }
+} finally {
+  save();
+  rmSync(work, { recursive: true, force: true });
+}
 console.log(`Startup evidence: ${output}`);

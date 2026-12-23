@@ -8,30 +8,47 @@ export * from './pure.ts';
 // --- Paths (direct) ---
 export {
   getUserDataPath,
-  _getLmdbPath, _getRunHistoryPath, _getSecretsFilePath, _getMediaPath,
-  ensureDirectoryExists, createExportDir,
-  _resolvePath, _appDataPaths, _packDataDir, type _AppDataPaths,
+  _getLmdbPath,
+  _getRunHistoryPath,
+  _getSecretsFilePath,
+  _getMediaPath,
+  ensureDirectoryExists,
+  createExportDir,
+  _resolvePath,
+  _appDataPaths,
+  _packDataDir,
+  type _AppDataPaths,
 } from './paths.ts';
 
 // --- Media (direct) ---
 export {
-  extractMediaRefs, copyMediaByRef, rewriteMediaUrls, copyFlatMedia,
-  resolveMedia, readMediaBuffer, extractAndResolveImages, extractImageParts, stripMediaRefs,
-  restoreJsonMediaRefs, restoreMarkdownMediaRefs,
+  extractMediaRefs,
+  copyMediaByRef,
+  rewriteMediaUrls,
+  copyFlatMedia,
+  resolveMedia,
+  readMediaBuffer,
+  extractAndResolveImages,
+  extractImageParts,
+  stripMediaRefs,
+  restoreJsonMediaRefs,
+  restoreMarkdownMediaRefs,
 } from './media.ts';
 export type { MediaRef, ResolvedMedia, ImagePart } from './media.ts';
 
 // --- Export utilities (direct) ---
-export {
-  writeExportJson, writeExportFile, stripInternalFields,
-  toSlug, uniqueFilename,
-} from './export.ts';
+export { writeExportJson, writeExportFile, stripInternalFields, toSlug, uniqueFilename } from './export.ts';
 
 // --- Content (direct) ---
-export {
-  importCompiledContent,
-  loadJSON, selectsAll, filterBySelection,
-  registeredContentKeys, applyRecord,
+export { importCompiledContent, loadJSON, selectsAll, filterBySelection, registeredContentKeys, applyRecord } from './apply.ts';
+export type {
+  ApplyResult,
+  ImportResult,
+  ContentSelection,
+  ImportMode,
+  ApplyContext,
+  AppliedItem,
+  ContentOffer,
+  ApplyRecord,
+  ContentApplier,
 } from './apply.ts';
-export type { ApplyResult, ImportResult, ContentSelection, ImportMode, ApplyContext, AppliedItem, ContentOffer, ApplyRecord, ContentApplier } from './apply.ts';
-

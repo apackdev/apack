@@ -5,7 +5,7 @@ import { afterEach, expect, it } from 'vitest';
 import { createBuildOutputs } from '../../src/build/build-outputs.ts';
 
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true })));
+afterEach(() => roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 it('refuses missing, changed or escaped writer output and accepts byte restoration', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-build-outputs-'));
   roots.push(root);

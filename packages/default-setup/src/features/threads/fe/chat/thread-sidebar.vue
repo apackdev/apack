@@ -35,7 +35,8 @@
         <div v-if="messageSearch.searching" class="py-6 text-center text-xs text-neutral-500">Searching…</div>
         <div v-else-if="messageSearch.results.length === 0" class="py-6 text-center text-xs text-neutral-500">No messages match</div>
         <button
-          v-for="result in messageSearch.results" :key="result.messageId"
+          v-for="result in messageSearch.results"
+          :key="result.messageId"
           class="block w-full text-left px-3 py-2 hover:bg-neutral-800 transition-colors"
           data-testid="message-search-result"
           @click="emit('open-message', result)"
@@ -45,8 +46,11 @@
             <span class="shrink-0 text-[10px] text-neutral-600">{{ formatWhen(result.timestamp) }}</span>
           </div>
           <p class="mt-0.5 text-xs leading-snug text-neutral-500 line-clamp-3 break-words">
-            <span v-if="result.clippedStart">…</span><template v-for="(part, at) in snippetParts(result)" :key="at"><mark
-              v-if="part.marked" class="rounded-sm bg-yellow-500/25 px-0.5 text-neutral-100">{{ part.text }}</mark><span v-else>{{ part.text }}</span></template><span v-if="result.clippedEnd">…</span>
+            <span v-if="result.clippedStart">…</span
+            ><template v-for="(part, at) in snippetParts(result)" :key="at"
+              ><mark v-if="part.marked" class="rounded-sm bg-yellow-500/25 px-0.5 text-neutral-100">{{ part.text }}</mark
+              ><span v-else>{{ part.text }}</span></template
+            ><span v-if="result.clippedEnd">…</span>
           </p>
         </button>
       </template>
@@ -68,8 +72,11 @@
             </button>
           </ContextMenuTrigger>
           <ThreadContextMenu
-            :is-pinned="false" :is-archived="true" :copy-text="thread.shortCode || thread.id"
-            @unarchive="handleUnarchive(thread.id!)" @delete="handleDelete(thread)"
+            :is-pinned="false"
+            :is-archived="true"
+            :copy-text="thread.shortCode || thread.id"
+            @unarchive="handleUnarchive(thread.id!)"
+            @delete="handleDelete(thread)"
           />
         </ContextMenuRoot>
       </template>
@@ -111,13 +118,21 @@
                 </button>
                 <div v-if="!collapsed.has(pg.group.id)" class="ml-[13px] border-l border-neutral-700/25">
                   <SidebarThreadItem
-                    v-for="thread in pg.threads" :key="thread.id"
-                    :thread="thread" :is-active="thread.id === currentThreadId" :is-pinned="!!thread.pinned"
-                    :dot-color="getDotColor(thread.id)" :is-busy="getBusy(thread.id)"
-                    :group-id="pg.group.id" :tab-groups="tabGroups"
-                    @select="emit('select-thread', thread.id!)" @rename="handleRename(thread.id!, thread.topic)"
-                    @pin="handlePin(thread.id!)" @unpin="handleUnpin(thread.id!)"
-                    @archive="handleArchive(thread.id!)" @delete="handleDelete(thread)"
+                    v-for="thread in pg.threads"
+                    :key="thread.id"
+                    :thread="thread"
+                    :is-active="thread.id === currentThreadId"
+                    :is-pinned="!!thread.pinned"
+                    :dot-color="getDotColor(thread.id)"
+                    :is-busy="getBusy(thread.id)"
+                    :group-id="pg.group.id"
+                    :tab-groups="tabGroups"
+                    @select="emit('select-thread', thread.id!)"
+                    @rename="handleRename(thread.id!, thread.topic)"
+                    @pin="handlePin(thread.id!)"
+                    @unpin="handleUnpin(thread.id!)"
+                    @archive="handleArchive(thread.id!)"
+                    @delete="handleDelete(thread)"
                     @add-to-group="(gId: string) => handleAddToGroup(thread.id!, gId)"
                     @remove-from-group="handleRemoveFromGroup(thread.id!)"
                     @create-group="handleCreateGroup(thread.id!)"
@@ -127,13 +142,21 @@
 
               <!-- Ungrouped pinned threads -->
               <SidebarThreadItem
-                v-for="thread in ungroupedPinnedThreads" :key="thread.id"
-                :thread="thread" :is-active="thread.id === currentThreadId" :is-pinned="!!thread.pinned"
-                :dot-color="getDotColor(thread.id)" :is-busy="getBusy(thread.id)"
-                :group-id="undefined" :tab-groups="tabGroups"
-                @select="emit('select-thread', thread.id!)" @rename="handleRename(thread.id!, thread.topic)"
-                @pin="handlePin(thread.id!)" @unpin="handleUnpin(thread.id!)"
-                @archive="handleArchive(thread.id!)" @delete="handleDelete(thread)"
+                v-for="thread in ungroupedPinnedThreads"
+                :key="thread.id"
+                :thread="thread"
+                :is-active="thread.id === currentThreadId"
+                :is-pinned="!!thread.pinned"
+                :dot-color="getDotColor(thread.id)"
+                :is-busy="getBusy(thread.id)"
+                :group-id="undefined"
+                :tab-groups="tabGroups"
+                @select="emit('select-thread', thread.id!)"
+                @rename="handleRename(thread.id!, thread.topic)"
+                @pin="handlePin(thread.id!)"
+                @unpin="handleUnpin(thread.id!)"
+                @archive="handleArchive(thread.id!)"
+                @delete="handleDelete(thread)"
                 @add-to-group="(gId: string) => handleAddToGroup(thread.id!, gId)"
                 @create-group="handleCreateGroup(thread.id!)"
               />
@@ -155,13 +178,21 @@
             </button>
             <div v-if="!collapsed.has(ug.group.id)" class="ml-[15px] border-l border-neutral-700/30">
               <SidebarThreadItem
-                v-for="thread in ug.threads" :key="thread.id"
-                :thread="thread" :is-active="thread.id === currentThreadId" :is-pinned="!!thread.pinned"
-                :dot-color="getDotColor(thread.id)" :is-busy="getBusy(thread.id)"
-                :group-id="ug.group.id" :tab-groups="tabGroups"
-                @select="emit('select-thread', thread.id!)" @rename="handleRename(thread.id!, thread.topic)"
-                @pin="handlePin(thread.id!)" @unpin="handleUnpin(thread.id!)"
-                @archive="handleArchive(thread.id!)" @delete="handleDelete(thread)"
+                v-for="thread in ug.threads"
+                :key="thread.id"
+                :thread="thread"
+                :is-active="thread.id === currentThreadId"
+                :is-pinned="!!thread.pinned"
+                :dot-color="getDotColor(thread.id)"
+                :is-busy="getBusy(thread.id)"
+                :group-id="ug.group.id"
+                :tab-groups="tabGroups"
+                @select="emit('select-thread', thread.id!)"
+                @rename="handleRename(thread.id!, thread.topic)"
+                @pin="handlePin(thread.id!)"
+                @unpin="handleUnpin(thread.id!)"
+                @archive="handleArchive(thread.id!)"
+                @delete="handleDelete(thread)"
                 @add-to-group="(gId: string) => handleAddToGroup(thread.id!, gId)"
                 @remove-from-group="handleRemoveFromGroup(thread.id!)"
                 @create-group="handleCreateGroup(thread.id!)"
@@ -183,13 +214,21 @@
             </button>
             <div v-if="!collapsed.has(tg.label)" class="ml-[15px] border-l border-neutral-700/30">
               <SidebarThreadItem
-                v-for="thread in tg.threads" :key="thread.id"
-                :thread="thread" :is-active="thread.id === currentThreadId" :is-pinned="!!thread.pinned"
-                :dot-color="getDotColor(thread.id)" :is-busy="getBusy(thread.id)"
-                :group-id="tabGroupMap.get(thread.id!)" :tab-groups="tabGroups"
-                @select="emit('select-thread', thread.id!)" @rename="handleRename(thread.id!, thread.topic)"
-                @pin="handlePin(thread.id!)" @unpin="handleUnpin(thread.id!)"
-                @archive="handleArchive(thread.id!)" @delete="handleDelete(thread)"
+                v-for="thread in tg.threads"
+                :key="thread.id"
+                :thread="thread"
+                :is-active="thread.id === currentThreadId"
+                :is-pinned="!!thread.pinned"
+                :dot-color="getDotColor(thread.id)"
+                :is-busy="getBusy(thread.id)"
+                :group-id="tabGroupMap.get(thread.id!)"
+                :tab-groups="tabGroups"
+                @select="emit('select-thread', thread.id!)"
+                @rename="handleRename(thread.id!, thread.topic)"
+                @pin="handlePin(thread.id!)"
+                @unpin="handleUnpin(thread.id!)"
+                @archive="handleArchive(thread.id!)"
+                @delete="handleDelete(thread)"
                 @add-to-group="(gId: string) => handleAddToGroup(thread.id!, gId)"
                 @remove-from-group="handleRemoveFromGroup(thread.id!)"
                 @create-group="handleCreateGroup(thread.id!)"
@@ -215,190 +254,195 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watchEffect } from 'vue'
-import { X, ChevronDown, ChevronRight, ChevronLeft, Archive, Search } from 'lucide-vue-next'
-import { useDebounce } from '@apackdev/ui/composables/useDebounce'
-import type { MessageSearchResult } from '#generated/types.ts'
-import type { ThreadListItem } from '#features/threads/fe/state.ts'
-import { useState } from '#generated/state-fe.ts'
-import { getThreadDotColor, isThreadBusy } from './thread-status.ts'
-import { ContextMenuRoot, ContextMenuTrigger } from 'reka-ui'
-import ThreadContextMenu from '#features/threads/fe/canvas/components/thread-context-menu.vue'
-import SidebarThreadItem from './sidebar-thread-item.vue'
+import { computed, reactive, ref, watchEffect } from 'vue';
+import { X, ChevronDown, ChevronRight, ChevronLeft, Archive, Search } from 'lucide-vue-next';
+import { useDebounce } from '@apackdev/ui/composables/useDebounce';
+import type { MessageSearchResult } from '#generated/types.ts';
+import type { ThreadListItem } from '#features/threads/fe/state.ts';
+import { useState } from '#generated/state-fe.ts';
+import { getThreadDotColor, isThreadBusy } from './thread-status.ts';
+import { ContextMenuRoot, ContextMenuTrigger } from 'reka-ui';
+import ThreadContextMenu from '#features/threads/fe/canvas/components/thread-context-menu.vue';
+import SidebarThreadItem from './sidebar-thread-item.vue';
 
 const emit = defineEmits<{
-  'select-thread': [threadId: string]
-  'open-message': [result: MessageSearchResult]
-  'close': []
-}>()
+  'select-thread': [threadId: string];
+  'open-message': [result: MessageSearchResult];
+  'close': [];
+}>();
 
 // State from threads surface children
-const { child } = useState('threads')
-const { state: catalog, send: sendCatalog } = useState(() => child('catalog'))
-const { state: tabBar, send: sendTabBar } = useState(() => child('tabBar'))
-const { state: activeChat } = useState(() => child('activeChat'))
+const { child } = useState('threads');
+const { state: catalog, send: sendCatalog } = useState(() => child('catalog'));
+const { state: tabBar, send: sendTabBar } = useState(() => child('tabBar'));
+const { state: activeChat } = useState(() => child('activeChat'));
 
-const messageSearch = computed(() => catalog.value?.data.messageSearch ?? { query: '', results: [], searching: false })
-const sidebarArchivedThreads = computed(() => catalog.value?.data.sidebarArchivedThreads ?? [])
-const tabGroups = computed(() => tabBar.value?.data.tabGroups ?? [])
-const currentThreadId = computed(() => activeChat.value?.data.currentThread?.id)
+const messageSearch = computed(() => catalog.value?.data.messageSearch ?? { query: '', results: [], searching: false });
+const sidebarArchivedThreads = computed(() => catalog.value?.data.sidebarArchivedThreads ?? []);
+const tabGroups = computed(() => tabBar.value?.data.tabGroups ?? []);
+const currentThreadId = computed(() => activeChat.value?.data.currentThread?.id);
 
 // The message search box: what is typed is sent once typing pauses, and its results are the surface's
-const searchText = ref(messageSearch.value.query)
+const searchText = ref(messageSearch.value.query);
 const { debounced: debouncedSearch, cancel: cancelSearch } = useDebounce(() => {
-  sendCatalog({ type: 'SEARCH_MESSAGES', query: searchText.value })
-}, 200)
+  sendCatalog({ type: 'SEARCH_MESSAGES', query: searchText.value });
+}, 200);
 function clearSearch() {
-  cancelSearch()
-  searchText.value = ''
-  sendCatalog({ type: 'SEARCH_MESSAGES', query: '' })
+  cancelSearch();
+  searchText.value = '';
+  sendCatalog({ type: 'SEARCH_MESSAGES', query: '' });
 }
 
 /** A result's snippet as runs of text, each marked where the search matched it */
 function snippetParts(result: MessageSearchResult): Array<{ text: string; marked: boolean }> {
-  const parts: Array<{ text: string; marked: boolean }> = []
-  let at = 0
+  const parts: Array<{ text: string; marked: boolean }> = [];
+  let at = 0;
   for (const [start, end] of result.marks) {
-    if (start > at) parts.push({ text: result.snippet.slice(at, start), marked: false })
-    parts.push({ text: result.snippet.slice(start, end), marked: true })
-    at = end
+    if (start > at) parts.push({ text: result.snippet.slice(at, start), marked: false });
+    parts.push({ text: result.snippet.slice(start, end), marked: true });
+    at = end;
   }
-  if (at < result.snippet.length) parts.push({ text: result.snippet.slice(at), marked: false })
-  return parts
+  if (at < result.snippet.length) parts.push({ text: result.snippet.slice(at), marked: false });
+  return parts;
 }
 
 function formatWhen(timestamp: number): string {
-  const date = new Date(timestamp)
+  const date = new Date(timestamp);
   return date.toDateString() === new Date().toDateString()
     ? date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    : date.toLocaleDateString([], { month: 'short', day: 'numeric' })
+    : date.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
 // Collapsible groups & sections (local UI state — non-overlapping key spaces)
-const collapsed = reactive(new Set<string>())
-const hasInitializedCollapse = ref(false)
+const collapsed = reactive(new Set<string>());
+const hasInitializedCollapse = ref(false);
 
 function toggleCollapsed(key: string) {
-  if (collapsed.has(key)) collapsed.delete(key)
-  else collapsed.add(key)
+  if (collapsed.has(key)) collapsed.delete(key);
+  else collapsed.add(key);
 }
 
 // Thread status helpers
 function getDotColor(threadId: string | undefined): string | undefined {
-  const data = catalog.value?.data
-  if (!threadId || !data) return undefined
-  return getThreadDotColor(threadId, data.chatStates, data.chatStateOverrides, data.settings)
+  const data = catalog.value?.data;
+  if (!threadId || !data) return undefined;
+  return getThreadDotColor(threadId, data.chatStates, data.chatStateOverrides, data.settings);
 }
 
 function getBusy(threadId: string | undefined): boolean {
-  const data = catalog.value?.data
-  if (!threadId || !data) return false
-  return isThreadBusy(threadId, data.chatStates, data.chatStateOverrides, data.settings)
+  const data = catalog.value?.data;
+  if (!threadId || !data) return false;
+  return isThreadBusy(threadId, data.chatStates, data.chatStateOverrides, data.settings);
 }
 
 // Render limiting
-const BATCH_SIZE = 30
-const displayCount = ref(BATCH_SIZE)
-const archiveDisplayCount = ref(BATCH_SIZE)
+const BATCH_SIZE = 30;
+const displayCount = ref(BATCH_SIZE);
+const archiveDisplayCount = ref(BATCH_SIZE);
 
 function onSidebarScroll(e: Event) {
-  const el = e.target as HTMLElement
+  const el = e.target as HTMLElement;
   if (el.scrollHeight - el.scrollTop - el.clientHeight < 100) {
     if (showArchive.value) {
-      archiveDisplayCount.value = Math.min(archiveDisplayCount.value + BATCH_SIZE, sidebarArchivedThreads.value.length)
+      archiveDisplayCount.value = Math.min(archiveDisplayCount.value + BATCH_SIZE, sidebarArchivedThreads.value.length);
     } else {
-      displayCount.value += BATCH_SIZE
+      displayCount.value += BATCH_SIZE;
     }
   }
 }
 
 // Group color mapping
 const groupColorMap: Record<string, string> = {
-  blue: '#3B82F6', purple: '#8B5CF6', pink: '#EC4899', red: '#EF4444',
-  orange: '#F97316', yellow: '#EAB308', green: '#22C55E', teal: '#14B8A6', gray: '#6B7280',
+  blue: '#3B82F6',
+  purple: '#8B5CF6',
+  pink: '#EC4899',
+  red: '#EF4444',
+  orange: '#F97316',
+  yellow: '#EAB308',
+  green: '#22C55E',
+  teal: '#14B8A6',
+  gray: '#6B7280',
+};
+function groupColor(c: string) {
+  return groupColorMap[c] || '#6B7280';
 }
-function groupColor(c: string) { return groupColorMap[c] || '#6B7280' }
 
 // Sort timestamp for a thread
 function sortTs(t: ThreadListItem): number {
-  return t.lastVisitedTimestamp || t.lastMessageTimestamp || t.timestamp || 0
+  return t.lastVisitedTimestamp || t.lastMessageTimestamp || t.timestamp || 0;
 }
 
 // All threads sorted by recency
 const allThreads = computed(() =>
   Object.values(catalog.value?.data.threadMap ?? {})
-    .filter(t => !t.archived)
-    .sort((a, b) => sortTs(b) - sortTs(a))
-)
+    .filter((t) => !t.archived)
+    .sort((a, b) => sortTs(b) - sortTs(a)),
+);
 
-const pinnedThreads = computed(() => allThreads.value.filter(t => t.pinned))
-const unpinnedThreads = computed(() => allThreads.value.filter(t => !t.pinned))
+const pinnedThreads = computed(() => allThreads.value.filter((t) => t.pinned));
+const unpinnedThreads = computed(() => allThreads.value.filter((t) => !t.pinned));
 
 // Map threadId -> groupId from open tabs
 const tabGroupMap = computed(() => {
-  const map = new Map<string, string>()
+  const map = new Map<string, string>();
   for (const tab of tabBar.value?.data.tabs ?? []) {
-    if (tab.groupId) map.set(tab.id, tab.groupId)
+    if (tab.groupId) map.set(tab.id, tab.groupId);
   }
-  return map
-})
+  return map;
+});
 
 // Pinned groups
 const pinnedGroups = computed(() =>
   tabGroups.value
-    .filter(g => g.isPinned)
+    .filter((g) => g.isPinned)
     .sort((a, b) => a.order - b.order)
-    .map(group => ({
+    .map((group) => ({
       group,
-      threads: pinnedThreads.value.filter(t => tabGroupMap.value.get(t.id!) === group.id),
+      threads: pinnedThreads.value.filter((t) => tabGroupMap.value.get(t.id!) === group.id),
     }))
-    .filter(g => g.threads.length > 0)
-)
+    .filter((g) => g.threads.length > 0),
+);
 
 // Ungrouped pinned threads
 const ungroupedPinnedThreads = computed(() => {
-  const inGroup = new Set(pinnedGroups.value.flatMap(pg => pg.threads.map(t => t.id)))
-  return pinnedThreads.value.filter(t => !inGroup.has(t.id))
-})
+  const inGroup = new Set(pinnedGroups.value.flatMap((pg) => pg.threads.map((t) => t.id)));
+  return pinnedThreads.value.filter((t) => !inGroup.has(t.id));
+});
 
 // Unpinned groups
 const unpinnedGroups = computed(() =>
   tabGroups.value
-    .filter(g => !g.isPinned)
+    .filter((g) => !g.isPinned)
     .sort((a, b) => a.order - b.order)
-    .map(group => ({
+    .map((group) => ({
       group,
-      threads: unpinnedThreads.value.filter(t => tabGroupMap.value.get(t.id!) === group.id),
+      threads: unpinnedThreads.value.filter((t) => tabGroupMap.value.get(t.id!) === group.id),
     }))
-    .filter(g => g.threads.length > 0)
-)
+    .filter((g) => g.threads.length > 0),
+);
 
 // Time-based groups for ungrouped unpinned threads
 const timeGroups = computed(() => {
-  const now = new Date()
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-  const yesterdayStart = todayStart - 86_400_000
-  const weekAgoStart = todayStart - 7 * 86_400_000
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const yesterdayStart = todayStart - 86_400_000;
+  const weekAgoStart = todayStart - 7 * 86_400_000;
 
-  const unpinnedGroupedIds = new Set(
-    unpinnedGroups.value.flatMap(ug => ug.threads.map(t => t.id))
-  )
+  const unpinnedGroupedIds = new Set(unpinnedGroups.value.flatMap((ug) => ug.threads.map((t) => t.id)));
 
-  const ungrouped = unpinnedThreads.value
-    .filter(t => !unpinnedGroupedIds.has(t.id))
-    .slice(0, displayCount.value)
+  const ungrouped = unpinnedThreads.value.filter((t) => !unpinnedGroupedIds.has(t.id)).slice(0, displayCount.value);
 
-  const today: ThreadListItem[] = []
-  const yesterday: ThreadListItem[] = []
-  const week: ThreadListItem[] = []
-  const older: ThreadListItem[] = []
+  const today: ThreadListItem[] = [];
+  const yesterday: ThreadListItem[] = [];
+  const week: ThreadListItem[] = [];
+  const older: ThreadListItem[] = [];
 
   for (const thread of ungrouped) {
-    const ts = sortTs(thread)
-    if (ts >= todayStart) today.push(thread)
-    else if (ts >= yesterdayStart) yesterday.push(thread)
-    else if (ts >= weekAgoStart) week.push(thread)
-    else older.push(thread)
+    const ts = sortTs(thread);
+    if (ts >= todayStart) today.push(thread);
+    else if (ts >= yesterdayStart) yesterday.push(thread);
+    else if (ts >= weekAgoStart) week.push(thread);
+    else older.push(thread);
   }
 
   return [
@@ -406,69 +450,69 @@ const timeGroups = computed(() => {
     { label: 'Yesterday', threads: yesterday },
     { label: 'Previous 7 Days', threads: week },
     { label: 'Older', threads: older },
-  ].filter(g => g.threads.length > 0)
-})
+  ].filter((g) => g.threads.length > 0);
+});
 
 // Collapse all sections by default on first data load
 watchEffect(() => {
-  if (hasInitializedCollapse.value || allThreads.value.length === 0) return
-  hasInitializedCollapse.value = true
-  if (pinnedThreads.value.length > 0) collapsed.add('pinned')
-  for (const pg of pinnedGroups.value) collapsed.add(pg.group.id)
-  for (const ug of unpinnedGroups.value) collapsed.add(ug.group.id)
-  for (const tg of timeGroups.value) collapsed.add(tg.label)
-})
+  if (hasInitializedCollapse.value || allThreads.value.length === 0) return;
+  hasInitializedCollapse.value = true;
+  if (pinnedThreads.value.length > 0) collapsed.add('pinned');
+  for (const pg of pinnedGroups.value) collapsed.add(pg.group.id);
+  for (const ug of unpinnedGroups.value) collapsed.add(ug.group.id);
+  for (const tg of timeGroups.value) collapsed.add(tg.label);
+});
 
 // Actions
 function handlePin(threadId: string) {
-  sendCatalog({ type: 'PIN_THREAD', threadId })
+  sendCatalog({ type: 'PIN_THREAD', threadId });
 }
 
 function handleUnpin(threadId: string) {
-  sendCatalog({ type: 'UNPIN_THREAD', threadId })
+  sendCatalog({ type: 'UNPIN_THREAD', threadId });
 }
 
 function handleRename(threadId: string, topic: string | undefined) {
-  const newName = prompt('Rename thread:', topic || '')
+  const newName = prompt('Rename thread:', topic || '');
   if (newName?.trim()) {
-    sendCatalog({ type: 'RENAME_THREAD', threadId, topic: newName.trim() })
+    sendCatalog({ type: 'RENAME_THREAD', threadId, topic: newName.trim() });
   }
 }
 
 function handleArchive(threadId: string) {
   if (catalog.value?.data.settings?.skipArchiveConfirm || confirm('Archive this thread? It will be hidden from all lists.')) {
-    sendCatalog({ type: 'ARCHIVE_THREAD', threadId })
+    sendCatalog({ type: 'ARCHIVE_THREAD', threadId });
   }
 }
 
 function handleDelete(thread: ThreadListItem) {
   if (confirm(`Permanently delete thread "${thread.topic || 'Untitled'}"? This cannot be undone.`)) {
-    sendCatalog({ type: 'DELETE_THREAD', threadId: thread.id! })
+    sendCatalog({ type: 'DELETE_THREAD', threadId: thread.id! });
   }
 }
 
 function handleUnarchive(threadId: string) {
-  sendCatalog({ type: 'UNARCHIVE_THREAD', threadId })
+  sendCatalog({ type: 'UNARCHIVE_THREAD', threadId });
 }
 
 function handleAddToGroup(tabId: string, groupId: string) {
-  sendTabBar({ type: 'ADD_TAB_TO_GROUP', tabId, groupId })
+  sendTabBar({ type: 'ADD_TAB_TO_GROUP', tabId, groupId });
 }
 
 function handleRemoveFromGroup(tabId: string) {
-  sendTabBar({ type: 'REMOVE_TAB_FROM_GROUP', tabId })
+  sendTabBar({ type: 'REMOVE_TAB_FROM_GROUP', tabId });
 }
 
 function handleCreateGroup(tabId: string) {
-  sendTabBar({ type: 'CREATE_TAB_GROUP', tabIds: [tabId] })
+  sendTabBar({ type: 'CREATE_TAB_GROUP', tabIds: [tabId] });
 }
 
 // Archive view
-const showArchive = ref(false)
+const showArchive = ref(false);
 
 function toggleArchive() {
-  showArchive.value = !showArchive.value
-  displayCount.value = BATCH_SIZE
-  archiveDisplayCount.value = BATCH_SIZE
+  showArchive.value = !showArchive.value;
+  displayCount.value = BATCH_SIZE;
+  archiveDisplayCount.value = BATCH_SIZE;
 }
 </script>

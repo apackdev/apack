@@ -59,7 +59,7 @@ function classifyRewindFailure(raw: string | undefined): { text: string; isHealt
   }
   if (/did not restore any files|session not found at the spawn cwd/.test(detail)) {
     return {
-      text: '⚠️ Rewind ran but the Claude CLI couldn\'t find the session\'s file-history on disk. The session was likely recorded in a different cwd (e.g. a worktree) than we\'re invoking rewind from. Check the server logs.',
+      text: "⚠️ Rewind ran but the Claude CLI couldn't find the session's file-history on disk. The session was likely recorded in a different cwd (e.g. a worktree) than we're invoking rewind from. Check the server logs.",
       isHealthIssue: false,
     };
   }
@@ -69,10 +69,7 @@ function classifyRewindFailure(raw: string | undefined): { text: string; isHealt
   };
 }
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId, messageId, userCliUuid } = params as {
     threadId: string;
     messageId: string;
@@ -110,9 +107,7 @@ async function rewind(services: Services, threadId: string, messageId: string, u
   // updates), so we can't gate the re-read on "backfill did something".
   if (!userCliUuid) {
     await backfillUserCliUuids(services, threadId as EntityId);
-    const msg = services.repository.chatQueries.messageById(messageId as EntityId) as
-      | { context?: Record<string, unknown> }
-      | null;
+    const msg = services.repository.chatQueries.messageById(messageId as EntityId);
     const recovered = msg?.context?.cliUuid;
     if (typeof recovered === 'string' && recovered.length > 0) {
       userCliUuid = recovered;
@@ -160,7 +155,8 @@ async function rewind(services: Services, threadId: string, messageId: string, u
       filesRestored = true;
       log.debug('files restored successfully', { stdout: result.stdout.trim() });
     } else if (result.exitCode === 0) {
-      failureDetail = 'Claude CLI exited cleanly but did not restore any files — session not found at the spawn cwd, or no file-history snapshots were recorded for this turn.';
+      failureDetail =
+        'Claude CLI exited cleanly but did not restore any files — session not found at the spawn cwd, or no file-history snapshots were recorded for this turn.';
       log.warn('rewind silent no-op', {
         threadId,
         sessionId,
@@ -172,9 +168,9 @@ async function rewind(services: Services, threadId: string, messageId: string, u
       failureDetail = (result.stderr || '').trim() || `exit ${result.exitCode}`;
       log.warn('file restore exited with non-zero', { exitCode: result.exitCode, stderr: result.stderr });
     }
-  } catch (rewindErr: any) {
-    failureDetail = rewindErr?.message || 'unknown error';
-    log.warn('file restore failed', { message: rewindErr?.message });
+  } catch (rewindErr) {
+    failureDetail = (rewindErr as Error)?.message || 'unknown error';
+    log.warn('file restore failed', { message: failureDetail });
   }
 
   if (!filesRestored) {
@@ -186,10 +182,10 @@ async function rewind(services: Services, threadId: string, messageId: string, u
       // "not enabled" error. Seeing it means Claude renamed the flag or
       // the installed version predates SDK file checkpointing — worth
       // surfacing in server logs at error level.
-      log.error(
-        'Claude CLI does not recognize CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING — possible rename in installed Claude version',
-        { threadId, stderr: failureDetail },
-      );
+      log.error('Claude CLI does not recognize CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING — possible rename in installed Claude version', {
+        threadId,
+        stderr: failureDetail,
+      });
     }
     services.chat.sendBlockMessage({
       threadId: threadId as EntityId,

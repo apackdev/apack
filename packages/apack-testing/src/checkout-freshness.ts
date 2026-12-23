@@ -5,7 +5,15 @@
 // @apackdev/host, since the bundle inlines it — so the harness says so instead of passing quietly.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { CHECKOUT_MARKER, REPO_ROOT, runningPackageBuild, stalePackageUnits, staleMessage, waitForPackageBuild, type StaleUnit } from '@apackdev/host/build/packages-built';
+import {
+  CHECKOUT_MARKER,
+  REPO_ROOT,
+  runningPackageBuild,
+  stalePackageUnits,
+  staleMessage,
+  waitForPackageBuild,
+  type StaleUnit,
+} from '@apackdev/host/build/packages-built';
 
 /** What the check reads. The defaults are this checkout's; a test passes its own. */
 export interface CheckoutFreshnessOptions {
@@ -26,10 +34,12 @@ export interface CheckoutFreshnessOptions {
  * It does not catch: `stalePackageUnits` reports an unreadable input as a reason rather than throwing, so
  * anything that does throw here is a bug in the check and should be seen, not swallowed into a pass.
  */
-export function assertCheckoutPackagesFresh(
-  { root = REPO_ROOT, stalePackages = stalePackageUnits, runningBuild = runningPackageBuild,
-    waitForBuild = waitForPackageBuild }: CheckoutFreshnessOptions = {},
-): void {
+export function assertCheckoutPackagesFresh({
+  root = REPO_ROOT,
+  stalePackages = stalePackageUnits,
+  runningBuild = runningPackageBuild,
+  waitForBuild = waitForPackageBuild,
+}: CheckoutFreshnessOptions = {}): void {
   if (!fs.existsSync(path.join(root, CHECKOUT_MARKER))) return;
   if (stalePackages().length === 0) return;
   /**
@@ -52,12 +62,12 @@ export function assertCheckoutPackagesFresh(
   if (building) {
     throw new Error(
       `A package build has been running in this checkout longer than the wait allows (pid ${building.pid}, `
-      + `${building.label}), so its packages are part-written and this run would test a mixture of two builds. `
-      + 'Wait for that build to finish, then run this again.',
+        + `${building.label}), so its packages are part-written and this run would test a mixture of two builds. `
+        + 'Wait for that build to finish, then run this again.',
     );
   }
   throw new Error(
     `@apackdev/testing was built before the checkout's current sources, so this run would test the previous ones:\n${staleMessage(stale)}\n`
-    + 'Run: npm run packages:ensure in the checkout (apack pack test and apack pack dev do it for you).',
+      + 'Run: npm run packages:ensure in the checkout (apack pack test and apack pack dev do it for you).',
   );
 }

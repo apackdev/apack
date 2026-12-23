@@ -21,7 +21,7 @@ it('keeps helper-generated test and drive output out of the authored input ident
   const authored = packInputsHash(root);
   vi.stubEnv('PACK_DIR', root);
   vi.stubEnv('E2E_REPORT_DIR', undefined);
-  const screenshot = vi.fn<Page['screenshot']>(async options => {
+  const screenshot = vi.fn<Page['screenshot']>(async (options) => {
     if (!options?.path) throw new Error('The driver must supply a screenshot path');
     fs.writeFileSync(options.path, 'screenshot bytes');
     return Buffer.from('screenshot bytes');
@@ -30,7 +30,10 @@ it('keeps helper-generated test and drive output out of the authored input ident
   await app.screenshot('view');
   const report = await app.report('state', { ready: true });
   expect(JSON.parse(fs.readFileSync(report, 'utf8'))).toEqual({ ready: true });
-  for (const [directory, config] of [[root, definePackE2EConfig()], [path.join(root, 'drive'), defineDriveConfig()]] as const) {
+  for (const [directory, config] of [
+    [root, definePackE2EConfig()],
+    [path.join(root, 'drive'), defineDriveConfig()],
+  ] as const) {
     const output = path.resolve(directory, config.outputDir!);
     fs.mkdirSync(output, { recursive: true });
     fs.writeFileSync(path.join(output, 'app-0.log'), 'run output');

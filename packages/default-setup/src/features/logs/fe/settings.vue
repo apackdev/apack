@@ -45,23 +45,13 @@
 
     <!-- Excluded Sources Section -->
     <CollapsibleSection label="Excluded Sources" :default-open="true" class="mb-8">
-      <p class="text-sm text-neutral-500 mb-4">
-        Hide logs from noisy sources
-      </p>
-      
+      <p class="text-sm text-neutral-500 mb-4"> Hide logs from noisy sources </p>
+
       <div class="space-y-3">
         <!-- Current exclusions -->
         <div v-if="excludedSources.length > 0" class="space-y-1">
-          <div
-            v-for="(source, index) in excludedSources"
-            :key="index"
-            class="flex items-center gap-2 text-sm"
-          >
-            <button
-              @click="removeExclusion(index)"
-              class="text-neutral-500 hover:text-red-400 transition-colors"
-              title="Remove"
-            >
+          <div v-for="(source, index) in excludedSources" :key="index" class="flex items-center gap-2 text-sm">
+            <button @click="removeExclusion(index)" class="text-neutral-500 hover:text-red-400 transition-colors" title="Remove">
               <X class="w-4 h-4" />
             </button>
             <code class="text-neutral-300">{{ source }}</code>
@@ -89,8 +79,8 @@
 
         <!-- Quick filters -->
         <div class="text-xs text-neutral-600">
-          Quick filters: 
-          <button 
+          Quick filters:
+          <button
             v-for="(pattern, i) in commonExclusions.slice(0, 4)"
             :key="pattern"
             @click="addCommonExclusion(pattern)"
@@ -106,85 +96,79 @@
 </template>
 
 <script setup lang="ts">
-import { useSettingsDraft } from '@apackdev/sdk/fe'
-import { X } from 'lucide-vue-next'
-import { ref } from 'vue'
-import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts'
-import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection'
+import { useSettingsDraft } from '@apackdev/sdk/fe';
+import { X } from 'lucide-vue-next';
+import { ref } from 'vue';
+import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
+import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 
 interface Props {
-  settings?: SettingsOf<'logs'>
+  settings?: SettingsOf<'logs'>;
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  settings: undefined
-})
+  settings: undefined,
+});
 
 const emit = defineEmits<{
-  'update-setting': [SettingUpdate<'logs'>]
-}>()
+  'update-setting': [SettingUpdate<'logs'>];
+}>();
 
 // State
-const maxLogs = useSettingsDraft(() => props.settings?.maxLogs || 1000)
-const excludedSources = useSettingsDraft(() => props.settings?.excludedSources || [])
-const newExclusion = ref<string>('')
+const maxLogs = useSettingsDraft(() => props.settings?.maxLogs || 1000);
+const excludedSources = useSettingsDraft(() => props.settings?.excludedSources || []);
+const newExclusion = ref<string>('');
 
 // Common exclusion patterns
-const commonExclusions = [
-  'app-events',
-  'debug.*',
-  'trace.*',
-  'verbose.*',
-  'system.*'
-]
+const commonExclusions = ['app-events', 'debug.*', 'trace.*', 'verbose.*', 'system.*'];
 
 // Methods
 const handleMaxLogsChange = () => {
   // Validate the input
-  if (maxLogs.value < 100) maxLogs.value = 100
-  if (maxLogs.value > 10000) maxLogs.value = 10000
-  
+  if (maxLogs.value < 100) maxLogs.value = 100;
+  if (maxLogs.value > 10000) maxLogs.value = 10000;
+
   emit('update-setting', {
     path: ['maxLogs'],
-    value: maxLogs.value
-  })
-}
+    value: maxLogs.value,
+  });
+};
 
 const setMaxLogs = (value: number) => {
-  maxLogs.value = value
-  handleMaxLogsChange()
-}
+  maxLogs.value = value;
+  handleMaxLogsChange();
+};
 
 const addExclusion = () => {
-  const pattern = newExclusion.value.trim()
+  const pattern = newExclusion.value.trim();
   if (pattern && !excludedSources.value.includes(pattern)) {
-    excludedSources.value.push(pattern)
-    newExclusion.value = ''
-    
+    excludedSources.value.push(pattern);
+    newExclusion.value = '';
+
     emit('update-setting', {
       path: ['excludedSources'],
-      value: excludedSources.value
-    })
+      value: excludedSources.value,
+    });
   }
-}
+};
 
 const addCommonExclusion = (pattern: string) => {
   if (!excludedSources.value.includes(pattern)) {
-    excludedSources.value.push(pattern)
-    
+    excludedSources.value.push(pattern);
+
     emit('update-setting', {
       path: ['excludedSources'],
-      value: excludedSources.value
-    })
+      value: excludedSources.value,
+    });
   }
-}
+};
 
 const removeExclusion = (index: number) => {
-  excludedSources.value.splice(index, 1)
-  
+  excludedSources.value.splice(index, 1);
+
   emit('update-setting', {
     path: ['excludedSources'],
-    value: excludedSources.value
-  })
-}
+    value: excludedSources.value,
+  });
+};
 </script>

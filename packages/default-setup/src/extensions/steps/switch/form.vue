@@ -1,17 +1,10 @@
 <template>
-  <BaseForm
-    v-if="node"
-    :node="node"
-    @update-node="$emit('update-node', $event)"
-    @close="$emit('close')"
-  >
+  <BaseForm v-if="node" :node="node" @update-node="$emit('update-node', $event)" @close="$emit('close')">
     <div class="space-y-6">
       <!-- Branches Section -->
       <div>
         <div class="flex items-center justify-between mb-3">
-          <h3 class="text-xs font-semibold tracking-wider uppercase text-neutral-500">
-            Branches
-          </h3>
+          <h3 class="text-xs font-semibold tracking-wider uppercase text-neutral-500"> Branches </h3>
           <button
             @click="addBranch"
             class="flex items-center gap-1 px-2 py-1 text-xs font-medium text-blue-400 transition-colors rounded hover:bg-neutral-700/50 hover:text-blue-300"
@@ -38,9 +31,11 @@
                 <button
                   @click="toggleBranchMode(getConditionIndex(condition))"
                   class="p-1 rounded transition-colors"
-                  :class="condition.mode === 'code'
-                    ? 'text-blue-400 bg-blue-500/10 hover:bg-blue-500/20'
-                    : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-700/50'"
+                  :class="
+                    condition.mode === 'code'
+                      ? 'text-blue-400 bg-blue-500/10 hover:bg-blue-500/20'
+                      : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-700/50'
+                  "
                   :title="condition.mode === 'code' ? 'Switch to expression mode' : 'Switch to code mode'"
                 >
                   <Code class="w-3.5 h-3.5" />
@@ -86,16 +81,15 @@
                   class="w-full px-3 py-2 text-sm font-mono border rounded-md bg-neutral-800/50 border-neutral-700 text-neutral-200 placeholder-neutral-500 focus:border-neutral-600 focus:outline-none focus:ring-1 focus:ring-neutral-600"
                 />
                 <p class="mt-1 text-[11px] text-neutral-500">
-                  If set, resolved value is available as <code class="text-neutral-400">params.value</code>. If empty, <code class="text-neutral-400">params</code> contains the full context (event, steps, lastStep).
+                  If set, resolved value is available as <code class="text-neutral-400">params.value</code>. If empty,
+                  <code class="text-neutral-400">params</code> contains the full context (event, steps, lastStep).
                 </p>
               </div>
 
               <!-- Code Editor -->
               <div>
-                <div class="block mb-1.5 text-xs font-medium text-neutral-400">
-                  Code <span class="text-red-500">*</span>
-                </div>
-                <div class="overflow-hidden border rounded-md border-neutral-700" style="height: 150px;">
+                <div class="block mb-1.5 text-xs font-medium text-neutral-400"> Code <span class="text-red-500">*</span> </div>
+                <div class="overflow-hidden border rounded-md border-neutral-700" style="height: 150px">
                   <SimpleMonacoEditor
                     :model-value="condition.code || ''"
                     language="typescript"
@@ -148,9 +142,7 @@
 
               <!-- Predicate: Value (hidden for unary operators) -->
               <div v-if="!isUnaryOperator(getPredicateObject(condition.predicate)?.operator)">
-                <label :for="fieldId(condition, 'value')" class="block mb-1.5 text-xs font-medium text-neutral-400">
-                  Value
-                </label>
+                <label :for="fieldId(condition, 'value')" class="block mb-1.5 text-xs font-medium text-neutral-400"> Value </label>
                 <input
                   :id="fieldId(condition, 'value')"
                   :value="getPredicateObject(condition.predicate)?.value ?? ''"
@@ -173,14 +165,9 @@
           </div>
 
           <!-- Else / Default Branch -->
-          <div
-            v-if="elseCondition"
-            class="p-3 border rounded-md bg-neutral-800/30 border-orange-500/30"
-          >
+          <div v-if="elseCondition" class="p-3 border rounded-md bg-neutral-800/30 border-orange-500/30">
             <div class="flex items-center gap-2 mb-3">
-              <span class="px-2 py-0.5 text-xs font-medium rounded bg-orange-500/20 text-orange-300">
-                Else
-              </span>
+              <span class="px-2 py-0.5 text-xs font-medium rounded bg-orange-500/20 text-orange-300"> Else </span>
               <span class="text-[11px] text-neutral-500">Matches when no other branch does</span>
             </div>
             <div>
@@ -207,31 +194,31 @@
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef, useId, watch } from 'vue'
-import { Plus, Trash2, Code } from 'lucide-vue-next'
-import BaseForm from '@apackdev/ui/components/BaseForm'
-import TipSection from '@apackdev/ui/components/TipSection'
-import SimpleMonacoEditor from '@apackdev/ui/components/SimpleMonacoEditor'
-import type { NodeEntity } from '#generated/types.ts'
-import type { SwitchNode, Condition, Predicate } from '#extensions/steps/switch/types.ts'
-import type { BinaryOperator } from '@apackdev/sdk/utils'
+import { computed, shallowRef, useId, watch } from 'vue';
+import { Plus, Trash2, Code } from 'lucide-vue-next';
+import BaseForm from '@apackdev/ui/components/BaseForm';
+import TipSection from '@apackdev/ui/components/TipSection';
+import SimpleMonacoEditor from '@apackdev/ui/components/SimpleMonacoEditor';
+import type { NodeEntity } from '#generated/types.ts';
+import type { SwitchNode, Condition, Predicate } from '#extensions/steps/switch/types.ts';
+import type { BinaryOperator } from '@apackdev/sdk/utils';
 
 // Type guard and accessor for object predicates (vs function predicates)
-function getPredicateObject(predicate?: Predicate): { key: string; operator: BinaryOperator; value?: any } | undefined {
-  if (!predicate || typeof predicate === 'function') return undefined
-  return predicate
+function getPredicateObject(predicate?: Predicate): { key: string; operator: BinaryOperator; value?: unknown } | undefined {
+  if (!predicate || typeof predicate === 'function') return undefined;
+  return predicate;
 }
 
 function getCodeDslParams(condition: Condition): Record<string, { type: string }> {
-  const predObj = getPredicateObject(condition.predicate)
+  const predObj = getPredicateObject(condition.predicate);
   if (predObj?.key) {
-    return { value: { type: 'any' } }
+    return { value: { type: 'any' } };
   }
   return {
     event: { type: 'ExecutionEvent' },
     steps: { type: 'StepRun[]' },
     lastStep: { type: 'Omit<StepRun, "timestamp">' },
-  }
+  };
 }
 
 const codeEditorOptions = {
@@ -240,17 +227,17 @@ const codeEditorOptions = {
   folding: false,
   lineDecorationsWidth: 8,
   lineNumbersMinChars: 0,
-}
+};
 
 const props = defineProps<{
-  node: NodeEntity
-}>()
+  node: NodeEntity;
+}>();
 
 const emit = defineEmits<{
-  'update-node': [updates: Record<string, any>]
-  'reindex-branches': [data: { type: 'inserted' | 'removed'; index: number }]
-  'close': []
-}>()
+  'update-node': [updates: Partial<SwitchNode>];
+  'reindex-branches': [data: { type: 'inserted' | 'removed'; index: number }];
+  'close': [];
+}>();
 
 // Operator options for dropdown
 const operators = [
@@ -266,117 +253,100 @@ const operators = [
   { value: 'matches', label: 'Matches (regex)' },
   { value: 'is_empty', label: 'Is Empty' },
   { value: 'is_null', label: 'Is Null' },
-]
+];
 
 // Check if operator is unary (doesn't need value)
 function isUnaryOperator(operator?: string): boolean {
-  return operator === 'is_empty' || operator === 'is_null'
+  return operator === 'is_empty' || operator === 'is_null';
 }
 
 // Ensure an else branch exists in the conditions array
 function ensureElseBranch(conditions: Condition[]): Condition[] {
-  const hasElse = conditions.some(c => c.predicate === undefined)
-  if (hasElse) return conditions
-  return [...conditions, { predicate: undefined, label: 'Else' }]
+  const hasElse = conditions.some((c) => c.predicate === undefined);
+  if (hasElse) return conditions;
+  return [...conditions, { predicate: undefined, label: 'Else' }];
 }
 
 // Local state decoupled from prop reactivity — prevents v-for re-render from resetting inputs
-const localConditions = shallowRef<Condition[]>(
-  ensureElseBranch(structuredClone((props.node as SwitchNode).conditions || []))
-)
+const localConditions = shallowRef<Condition[]>(ensureElseBranch(structuredClone((props.node as SwitchNode).conditions || [])));
 
 // Reset when node identity changes (covers temp→permanent ID reconciliation)
 watch(
   () => props.node.id,
   () => {
-    localConditions.value = ensureElseBranch(
-      structuredClone((props.node as SwitchNode).conditions || [])
-    )
-  }
-)
+    localConditions.value = ensureElseBranch(structuredClone((props.node as SwitchNode).conditions || []));
+  },
+);
 
 // Separate regular conditions from the else condition
-const regularConditions = computed(() =>
-  localConditions.value.filter(c => c.predicate !== undefined)
-)
+const regularConditions = computed(() => localConditions.value.filter((c) => c.predicate !== undefined));
 
-const elseCondition = computed(() =>
-  localConditions.value.find(c => c.predicate === undefined)
-)
+const elseCondition = computed(() => localConditions.value.find((c) => c.predicate === undefined));
 
-const elseIndex = computed(() =>
-  localConditions.value.findIndex(c => c.predicate === undefined)
-)
+const elseIndex = computed(() => localConditions.value.findIndex((c) => c.predicate === undefined));
 
 // Map a regular condition back to its index in localConditions
 function getConditionIndex(condition: Condition): number {
-  return localConditions.value.indexOf(condition)
+  return localConditions.value.indexOf(condition);
 }
 
-const formId = useId()
+const formId = useId();
 const fieldId = (condition: Condition, field: 'label' | 'key' | 'operator' | 'value') =>
-  `${formId}-${getConditionIndex(condition)}-${field}`
+  `${formId}-${getConditionIndex(condition)}-${field}`;
 
 function addBranch() {
-  const insertedAt = elseIndex.value
+  const insertedAt = elseIndex.value;
   const newCondition: Condition = {
     predicate: { key: '', operator: 'equals' as BinaryOperator, value: '' },
-    label: ''
-  }
-  const updated = [...localConditions.value]
-  updated.splice(insertedAt, 0, newCondition)
-  localConditions.value = updated
-  emit('update-node', { conditions: localConditions.value })
-  emit('reindex-branches', { type: 'inserted', index: insertedAt })
+    label: '',
+  };
+  const updated = [...localConditions.value];
+  updated.splice(insertedAt, 0, newCondition);
+  localConditions.value = updated;
+  emit('update-node', { conditions: localConditions.value });
+  emit('reindex-branches', { type: 'inserted', index: insertedAt });
 }
 
 function removeBranch(index: number) {
-  if (localConditions.value[index]?.predicate === undefined) return
-  localConditions.value = localConditions.value.filter((_, i) => i !== index)
-  emit('update-node', { conditions: localConditions.value })
-  emit('reindex-branches', { type: 'removed', index })
+  if (localConditions.value[index]?.predicate === undefined) return;
+  localConditions.value = localConditions.value.filter((_, i) => i !== index);
+  emit('update-node', { conditions: localConditions.value });
+  emit('reindex-branches', { type: 'removed', index });
 }
 
 function updateBranch(index: number, field: 'label', value: string) {
-  localConditions.value = localConditions.value.map((cond, i) =>
-    i === index ? { ...cond, [field]: value } : cond
-  )
-  emit('update-node', { conditions: localConditions.value })
+  localConditions.value = localConditions.value.map((cond, i) => (i === index ? { ...cond, [field]: value } : cond));
+  emit('update-node', { conditions: localConditions.value });
 }
 
 function toggleBranchMode(index: number) {
-  const current = localConditions.value[index]
-  const newMode = (current.mode === 'code') ? 'expression' : 'code'
-  localConditions.value = localConditions.value.map((cond, i) =>
-    i === index ? { ...cond, mode: newMode } : cond
-  )
-  emit('update-node', { conditions: localConditions.value })
+  const current = localConditions.value[index];
+  const newMode = current.mode === 'code' ? 'expression' : 'code';
+  localConditions.value = localConditions.value.map((cond, i) => (i === index ? { ...cond, mode: newMode } : cond));
+  emit('update-node', { conditions: localConditions.value });
 }
 
 function updateBranchCode(index: number, code: string) {
-  localConditions.value = localConditions.value.map((cond, i) =>
-    i === index ? { ...cond, code } : cond
-  )
-  emit('update-node', { conditions: localConditions.value })
+  localConditions.value = localConditions.value.map((cond, i) => (i === index ? { ...cond, code } : cond));
+  emit('update-node', { conditions: localConditions.value });
 }
 
 function updatePredicate(index: number, field: 'key' | 'operator' | 'value', value: string) {
   localConditions.value = localConditions.value.map((cond, i) => {
-    if (i !== index) return cond
-    const currentPredicate = cond.predicate && typeof cond.predicate !== 'function'
-      ? cond.predicate
-      : { key: '', operator: 'equals' as BinaryOperator }
-    let parsedValue: any = value
+    if (i !== index) return cond;
+    const currentPredicate =
+      cond.predicate && typeof cond.predicate !== 'function' ? cond.predicate : { key: '', operator: 'equals' as BinaryOperator };
+    let parsedValue: string | number | boolean = value;
     if (field === 'value' && !value.startsWith('$.')) {
-      if (value === 'true') parsedValue = true
-      else if (value === 'false') parsedValue = false
-      else if (!isNaN(Number(value)) && value !== '') parsedValue = Number(value)
+      if (value === 'true') parsedValue = true;
+      else if (value === 'false') parsedValue = false;
+      else if (!isNaN(Number(value)) && value !== '') parsedValue = Number(value);
     }
     return {
       ...cond,
-      predicate: { ...currentPredicate, [field]: field === 'value' ? parsedValue : value }
-    }
-  })
-  emit('update-node', { conditions: localConditions.value })
+      predicate: { ...currentPredicate, [field]: field === 'value' ? parsedValue : value },
+    };
+  });
+  emit('update-node', { conditions: localConditions.value });
 }
 </script>

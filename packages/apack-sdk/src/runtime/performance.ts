@@ -2,7 +2,10 @@ import { _isBackendHostBound, _boundBackendHost } from './backend-port.ts';
 import { _isFeHostBound, boundFeHost } from './fe-host.ts';
 
 /** Standard trace context only; never stored alongside business data. */
-export interface PerformanceCarrier { traceparent?: string; tracestate?: string }
+export interface PerformanceCarrier {
+  traceparent?: string;
+  tracestate?: string;
+}
 
 /** @internal Shared process/window admission vocabulary. */
 export const _RECORDING_MODES = ['disabled', 'lightweight', 'detailed'] as const;
@@ -46,9 +49,7 @@ export function _parseStartupPerformance(input: string): { mode: _RecordingMode;
   if (typeof mode !== 'string' || !(_RECORDING_MODES as readonly string[]).includes(mode)) {
     throw new Error('Invalid startup recording mode');
   }
-  return carrier === undefined
-    ? { mode: mode as _RecordingMode }
-    : { mode: mode as _RecordingMode, carrier: parseCarrier(carrier) };
+  return carrier === undefined ? { mode: mode as _RecordingMode } : { mode: mode as _RecordingMode, carrier: parseCarrier(carrier) };
 }
 
 /** Execution context owned by a development recording, separate from message return addresses. */
@@ -124,7 +125,12 @@ export function _withPerformanceDelivery<T>(event: object, carrier: unknown, run
 
 /** @internal Portable diagnostic data shared by app processes. */
 export interface _PerformanceProfiles {
-  sampling: { cpuIntervalMicros: number; allocationIntervalBytes: number; allocationStackDepth: number; includeCollectedAllocations: boolean };
+  sampling: {
+    cpuIntervalMicros: number;
+    allocationIntervalBytes: number;
+    allocationStackDepth: number;
+    includeCollectedAllocations: boolean;
+  };
   cpu?: string;
   allocation?: string;
   bytes: number;
@@ -136,7 +142,6 @@ export interface _PerformanceProfiles {
   durationMs: number;
   stoppedBy: 'owner' | 'limit';
 }
-
 
 /** @internal Renderer process observations, separate from action attribution. */
 export interface _RendererPerformanceStatistics {

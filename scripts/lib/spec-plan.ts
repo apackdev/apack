@@ -232,9 +232,7 @@ export const packageOf = (rel: string): string | null => /^packages\/([^/]+)\//.
  */
 export function affectedPackSuites(editedPackages: readonly (string | null)[], root?: string): string[] {
   const edited = new Set(editedPackages.filter((p): p is string => p !== null));
-  return PACK_SUITES
-    .filter((suite) => workspaceDeps(suite.dir, root).some((dep) => edited.has(dep)))
-    .map((suite) => suite.workspace);
+  return PACK_SUITES.filter((suite) => workspaceDeps(suite.dir, root).some((dep) => edited.has(dep))).map((suite) => suite.workspace);
 }
 
 /** Every pack-kind suite: the ones that resolve `dist`, and so the ones no root project can reach */
@@ -255,14 +253,15 @@ const PACK_SUITES = UNIT_SUITES.filter((suite) => suite.kind === 'pack');
  */
 export function affectedIntegrationSuites(editedPackages: readonly (string | null)[], root?: string): string[] {
   const edited = new Set(editedPackages.filter((pkg): pkg is string => pkg !== null));
-  return INTEGRATION_SUITES
-    .filter((suite) => edited.has(suite.dir) || workspaceDeps(suite.dir, root).some((dep) => edited.has(dep)))
-    .map((suite) => suite.workspace);
+  return INTEGRATION_SUITES.filter((suite) => edited.has(suite.dir) || workspaceDeps(suite.dir, root).some((dep) => edited.has(dep))).map(
+    (suite) => suite.workspace,
+  );
 }
 
 /** What a run says about the integration halves it did not reach — nothing under `--full`, where they run */
 const integrationNote = (affected: readonly string[], full = false): string | undefined =>
-  affected.length === 0 || full ? undefined
+  affected.length === 0 || full
+    ? undefined
     : `not in this answer: ${affected.join(', ')}'s integration half also covers this and runs from a second `
       + 'config, which the root projects exclude — npm run spec:full, or npm run test:integration';
 
@@ -283,9 +282,11 @@ const integrationRun = (root: string): Run => ({
   cwd: root,
   command: 'npm',
   args: ['run', 'test:integration'],
-  specs: INTEGRATION_SUITES.flatMap((suite) => specsUnder(path.join(root, 'packages', suite.dir, 'tests'))
-    .filter((spec) => halfOfPath(spec) === 'integration')
-    .map((spec) => path.relative(root, spec))).sort(),
+  specs: INTEGRATION_SUITES.flatMap((suite) =>
+    specsUnder(path.join(root, 'packages', suite.dir, 'tests'))
+      .filter((spec) => halfOfPath(spec) === 'integration')
+      .map((spec) => path.relative(root, spec)),
+  ).sort(),
 });
 
 /**
@@ -351,12 +352,16 @@ export function packBuildEdge(rel: string, root: string): { suite: UnitSuite; sp
 
 /** What covers a build-edge target, in the words the note and the `--full` label both use */
 const edgeCovers = (suite: UnitSuite, specs: readonly string[]): string =>
-  specs.length === 0 ? `${suite.workspace}'s whole suite, which resolves through what its build inputs configure`
+  specs.length === 0
+    ? `${suite.workspace}'s whole suite, which resolves through what its build inputs configure`
     : `${suite.workspace} ${specs.join(' ')}, which read what building its content produces`;
 
 /** The edge as the command reports it, for one target */
-const beyondOf = (edge: { suite: UnitSuite; specs: readonly string[] }, rel: string): BuildEdge =>
-  ({ target: rel, covers: edgeCovers(edge.suite, edge.specs), how: `npm run spec:full -- ${rel}` });
+const beyondOf = (edge: { suite: UnitSuite; specs: readonly string[] }, rel: string): BuildEdge => ({
+  target: rel,
+  covers: edgeCovers(edge.suite, edge.specs),
+  how: `npm run spec:full -- ${rel}`,
+});
 
 /** The build that makes the edge traversable: the pack's own, which is what the root `build:default-setup` wraps */
 const packBuildRun = (root: string, suite: UnitSuite): Run => ({
@@ -371,7 +376,8 @@ const packBuildRun = (root: string, suite: UnitSuite): Run => ({
  * nothing under `--full`, where the run below is the answer rather than a thing to go and do next.
  */
 export const packSuiteNote = (affected: readonly string[], full = false): string | undefined =>
-  affected.length === 0 || full ? undefined
+  affected.length === 0 || full
+    ? undefined
     : `not in this answer: ${affected.join(', ')} reaches this only through a rebuilt dist, so no module `
       + 'graph connects the two — npm run spec:full, or npm run test:unit:pack';
 
@@ -393,10 +399,17 @@ const packSuiteRun = (root: string, affected: readonly string[]): Run => ({
  * *"if any"*, because saying "every spec covering CLAUDE.md" over a run that finds nothing and exits 0 is
  * the sentence exit 3 exists to stop the command from saying.
  */
-const packRelatedRun = (root: string, suite: UnitSuite, relToPack: string, flags: readonly string[],
-  claimsCoverageOf?: string, beyond?: BuildEdge): Run => ({
-  label: `${suite.workspace}: ${claimsCoverageOf === undefined
-    ? `the specs that import ${relToPack}, if any` : `every spec covering ${relToPack}`}`,
+const packRelatedRun = (
+  root: string,
+  suite: UnitSuite,
+  relToPack: string,
+  flags: readonly string[],
+  claimsCoverageOf?: string,
+  beyond?: BuildEdge,
+): Run => ({
+  label: `${suite.workspace}: ${
+    claimsCoverageOf === undefined ? `the specs that import ${relToPack}, if any` : `every spec covering ${relToPack}`
+  }`,
   cwd: path.join(root, 'packages', suite.dir),
   command: 'npx',
   args: ['vitest', 'related', '--run', relToPack, ...flags],
@@ -411,10 +424,12 @@ const packRelatedRun = (root: string, suite: UnitSuite, relToPack: string, flags
  */
 export function rootProjects(root: string): string[] {
   const config = fs.readFileSync(path.join(root, CONFIG_BY_HALF.fast), 'utf-8');
-  return [...new Set([
-    ...[...config.matchAll(/^\s*'packages\/([\w-]+)',$/gm)].map(([, dir]) => dir!),
-    ...[...config.matchAll(/from '\.\/packages\/([\w-]+)\/vitest\.config\.ts'/g)].map(([, dir]) => dir!),
-  ])];
+  return [
+    ...new Set([
+      ...[...config.matchAll(/^\s*'packages\/([\w-]+)',$/gm)].map(([, dir]) => dir!),
+      ...[...config.matchAll(/from '\.\/packages\/([\w-]+)\/vitest\.config\.ts'/g)].map(([, dir]) => dir!),
+    ]),
+  ];
 }
 
 /** The one run the command does not announce: it is a precondition, not an answer */
@@ -432,8 +447,14 @@ const ensurePackages = (root: string): Run => ({
  * One vitest over every host project: `related --run <file>` after an edit, `--changed --run` for the
  * change set. `args` is everything after `vitest`, in order, so the call site reads as the command does.
  */
-const rootRun = (root: string, label: string, args: readonly string[], flags: readonly string[],
-  notes: readonly (string | undefined)[] = [], claimsCoverageOf?: string): Run => ({
+const rootRun = (
+  root: string,
+  label: string,
+  args: readonly string[],
+  flags: readonly string[],
+  notes: readonly (string | undefined)[] = [],
+  claimsCoverageOf?: string,
+): Run => ({
   label,
   cwd: root,
   command: 'npx',
@@ -454,8 +475,14 @@ const rootRun = (root: string, label: string, args: readonly string[], flags: re
  * each package's `test:integration` script *is* that flag and a second mapping would be a third place for
  * the same fact to be written.
  */
-const packageRun = (root: string, pkg: string, args: readonly string[], flags: readonly string[], label: string,
-  half: Half = 'fast'): Run => ({
+const packageRun = (
+  root: string,
+  pkg: string,
+  args: readonly string[],
+  flags: readonly string[],
+  label: string,
+  half: Half = 'fast',
+): Run => ({
   label: `packages/${pkg}: ${label}`,
   cwd: path.join(root, 'packages', pkg),
   command: 'npm',
@@ -464,12 +491,15 @@ const packageRun = (root: string, pkg: string, args: readonly string[], flags: r
   // producers hands it a directory: the apply edge's `tests/content`, which vitest resolves as a filter and a
   // cost record has no row for. Unexpanded it priced that run at one unrecorded spec — zero — which is the
   // whole of what `--full` adds. `args` is untouched, so the run is the same run
-  specs: args.length === 0 ? undefined : args.flatMap((arg) => {
-    const abs = path.join(root, 'packages', pkg, arg);
-    return fs.existsSync(abs) && fs.statSync(abs).isDirectory()
-      ? specsUnder(abs).map((spec) => path.relative(root, spec))
-      : [path.join('packages', pkg, arg)];
-  }),
+  specs:
+    args.length === 0
+      ? undefined
+      : args.flatMap((arg) => {
+          const abs = path.join(root, 'packages', pkg, arg);
+          return fs.existsSync(abs) && fs.statSync(abs).isDirectory()
+            ? specsUnder(abs).map((spec) => path.relative(root, spec))
+            : [path.join('packages', pkg, arg)];
+        }),
   // Only a run with no spec named executes the suite in full; anything else is a subset
   covers: args.length === 0 ? UNIT_SUITES.filter((suite) => suite.dir === pkg).map((suite) => suite.workspace) : undefined,
 });
@@ -494,7 +524,9 @@ const IS_VITEST_CONFIG = /(^|\/)vitest\.[\w.]*config\.ts$/;
 const CONFIG_READER = 'internal-repo-checks';
 
 /** `--full` asks for the answer a rebuild would give as well, which costs a build and the pack suite */
-export interface PlanOptions { readonly full?: boolean }
+export interface PlanOptions {
+  readonly full?: boolean;
+}
 
 /**
  * The flags the command consumes rather than passing to vitest, as a leading run of the arguments.
@@ -519,7 +551,11 @@ export type OwnFlag = (typeof OWN_FLAGS)[number];
  * and `npm run spec -- --no-bail src/x.ts` is the shape it has to have.
  */
 export function splitArgs(argv: readonly string[]): {
-  full: boolean; bail: boolean; dry: boolean; targets: string[]; flags: string[];
+  full: boolean;
+  bail: boolean;
+  dry: boolean;
+  targets: string[];
+  flags: string[];
 } {
   // `Set<OwnFlag>`, so each `own.has` below is checked against the list rather than spell-checked: adding a
   // flag to `OWN_FLAGS` and reading a different spelling here is a compile error, which is what makes the
@@ -547,17 +583,21 @@ export interface Planned {
   readonly ambiguous: readonly { readonly query: string; readonly specs: readonly string[] }[];
 }
 
-export function planTargets(targets: readonly string[], flags: readonly string[], root: string,
-  { full = false }: PlanOptions = {}): Planned {
+export function planTargets(
+  targets: readonly string[],
+  flags: readonly string[],
+  root: string,
+  { full = false }: PlanOptions = {},
+): Planned {
   const runs: Run[] = [];
   const unmatched: string[] = [];
   const ambiguous: { query: string; specs: string[] }[] = [];
   // Keyed by what a run would be, so two content sources plan one build and one spec run rather than two of each
   const edges = new Map<string, { suite: UnitSuite; specs: readonly string[] }>();
-  const named: string[] = [];          // spec files the targets name, grouped at the end
-  const sourcePackages: (string | null)[] = [];   // whose pack-suite dependents a rebuild would reach
-  let wantsRoot = false;      // a root run was planned, so the pack suites it cannot reach are worth naming
-  let needsEnsure = false;    // a run was planned that npm fires no `pretest` for
+  const named: string[] = []; // spec files the targets name, grouped at the end
+  const sourcePackages: (string | null)[] = []; // whose pack-suite dependents a rebuild would reach
+  let wantsRoot = false; // a root run was planned, so the pack suites it cannot reach are worth naming
+  let needsEnsure = false; // a run was planned that npm fires no `pretest` for
 
   for (const arg of targets) {
     const abs = path.resolve(root, arg);
@@ -587,16 +627,33 @@ export function planTargets(targets: readonly string[], flags: readonly string[]
         edges.set(`${edge.suite.dir}:${edge.specs.join(' ')}`, edge);
       } else if (own !== undefined) {
         needsEnsure = true;
-        runs.push(packRelatedRun(root, own, path.relative(path.join('packages', own.dir), rel), flags, coverable,
-          edge === undefined ? undefined : beyondOf(edge, rel)));
+        runs.push(
+          packRelatedRun(
+            root,
+            own,
+            path.relative(path.join('packages', own.dir), rel),
+            flags,
+            coverable,
+            edge === undefined ? undefined : beyondOf(edge, rel),
+          ),
+        );
       } else {
         wantsRoot = true;
         needsEnsure = true;
         sourcePackages.push(packageOf(rel));
-        runs.push(rootRun(root, coverable === undefined ? `the specs that import ${rel}, if any` : `every spec covering ${rel}`,
-          ['related', '--run', rel], flags,
-          [packSuiteNote(affectedPackSuites([packageOf(rel)], root), full),
-            integrationNote(affectedIntegrationSuites([packageOf(rel)], root), full)], coverable));
+        runs.push(
+          rootRun(
+            root,
+            coverable === undefined ? `the specs that import ${rel}, if any` : `every spec covering ${rel}`,
+            ['related', '--run', rel],
+            flags,
+            [
+              packSuiteNote(affectedPackSuites([packageOf(rel)], root), full),
+              integrationNote(affectedIntegrationSuites([packageOf(rel)], root), full),
+            ],
+            coverable,
+          ),
+        );
       }
     } else {
       const matches = matchByName(arg, root);
@@ -609,15 +666,17 @@ export function planTargets(targets: readonly string[], flags: readonly string[]
   if (full) {
     for (const { suite, specs } of edges.values()) {
       needsEnsure = true;
-      runs.push(packBuildRun(root, suite),
-        packageRun(root, suite.dir, specs, flags, edgeCovers(suite, specs)));
+      runs.push(packBuildRun(root, suite), packageRun(root, suite.dir, specs, flags, edgeCovers(suite, specs)));
     }
   }
 
   // Grouped by package *and half*: the two halves are two configs, so naming one spec of each in a package
   // is two runs. One run with both would load a single config and silently drop whichever specs it excludes
   for (const [pkg, specs] of groupByPackage(named, root)) {
-    if (pkg === null) { runs.push(e2eRun(root, specs, flags)); continue; }
+    if (pkg === null) {
+      runs.push(e2eRun(root, specs, flags));
+      continue;
+    }
     const inPackage = (spec: string) => path.relative(path.join(root, 'packages', pkg), spec);
     for (const half of HALVES) {
       const ofHalf = specs.filter((spec) => halfOfPath(spec) === half);
@@ -650,8 +709,12 @@ const notYetCovered = (affected: readonly string[], runs: readonly Run[]): strin
  * `git status`, and deciding is this file's job. It also needs the paths themselves, to say whether anything
  * that changed was code a spec could cover.
  */
-export function planChanged(changedPaths: readonly string[], flags: readonly string[], root: string,
-  { full = false }: PlanOptions = {}): Planned {
+export function planChanged(
+  changedPaths: readonly string[],
+  flags: readonly string[],
+  root: string,
+  { full = false }: PlanOptions = {},
+): Planned {
   // The claim is over the part of the change set a spec could cover. A doc-only change set has none — which
   // is also why this takes the paths: a package name cannot say whether what changed inside it was code.
   const coverable = changedPaths.filter(couldBeCovered);
@@ -672,9 +735,16 @@ export function planChanged(changedPaths: readonly string[], flags: readonly str
   // stopped paying for
   const runs: Run[] = [ensurePackages(root)];
   if (coverable.length > 0) {
-    runs.push(rootRun(root, 'the specs your changes affect', ['--changed', '--run'], flags,
-      [packSuiteNote(affected, full), integrationNote(affectedIntegration, full)],
-      `${coverable.length} changed file${coverable.length === 1 ? '' : 's'} a spec could cover`));
+    runs.push(
+      rootRun(
+        root,
+        'the specs your changes affect',
+        ['--changed', '--run'],
+        flags,
+        [packSuiteNote(affected, full), integrationNote(affectedIntegration, full)],
+        `${coverable.length} changed file${coverable.length === 1 ? '' : 's'} a spec could cover`,
+      ),
+    );
   }
   const pack = rootProjects(root);
   for (const pkg of changedPackages) {

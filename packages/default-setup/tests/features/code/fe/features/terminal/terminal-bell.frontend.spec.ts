@@ -7,7 +7,8 @@ import { startMachine } from '../../_support/asks.ts';
 const pool = vi.hoisted(() => ({ dispose: vi.fn(), syncProcesses: vi.fn(), noteExit: vi.fn(), describe: vi.fn() }));
 vi.mock('#features/code/fe/utils/terminal-pool.ts', () => ({ terminalPool: pool }));
 
-const { terminalState, BELL_FLASH_MS, BELL_WINDOW_MS, BELL_NOTIFY_WINDOW_MS } = await import('#features/code/fe/features/terminal/state.ts');
+const { terminalState, BELL_FLASH_MS, BELL_WINDOW_MS, BELL_NOTIFY_WINDOW_MS } =
+  await import('#features/code/fe/features/terminal/state.ts');
 
 const TERMINAL_REPORTS = [
   'TERMINAL_LIST_LOADED',

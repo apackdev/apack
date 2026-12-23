@@ -61,10 +61,7 @@ async function runDiskRefusal(refuse: DiskRefuse, run: () => Promise<void>): Pro
 }
 
 /** Runs an async disk operation returning an empty `{}` answer without any state move. */
-async function runDiskRefusalEmpty(
-  refuse: DiskRefuse,
-  run: () => Promise<void>,
-): Promise<Answered<{}, { data: () => void }>> {
+async function runDiskRefusalEmpty(refuse: DiskRefuse, run: () => Promise<void>): Promise<Answered<{}, { data: () => void }>> {
   await runDiskRefusal(refuse, run);
   return answered({}, { data: () => {} });
 }
@@ -73,8 +70,7 @@ async function runDiskRefusalEmpty(
  * Tells every window that something on disk under a symlinked folder changed, which no view can see: `folderId`'s
  * contents, or with `null`, a symlinked folder's not known. A notification — whoever is showing one fetches it again.
  */
-const diskChanged = (broadcast: LibraryBroadcast, folderId: string | null) =>
-  broadcast('library', { type: 'FOLDER_CHANGED', folderId });
+const diskChanged = (broadcast: LibraryBroadcast, folderId: string | null) => broadcast('library', { type: 'FOLDER_CHANGED', folderId });
 
 /** The folder on disk an item on disk sits in, or `null` when that can't be worked out */
 function diskParentOf(id: string): string | null {
@@ -99,7 +95,13 @@ type CommitSettlement = (result: { ok: true } | { ok: false; error: unknown }) =
 type LibraryInternalEvent =
   | { type: 'DISK_CHANGED'; folderId: string | null }
   | { type: 'COMMIT_DELETE_ITEMS'; regularIds: EARS.EntityId[]; notifyDisk: boolean; settle: CommitSettlement }
-  | { type: 'COMMIT_MOVE_ITEMS'; regularIds: EARS.EntityId[]; targetFolderId: EARS.EntityId | null; notifyDisk: boolean; settle: CommitSettlement }
+  | {
+      type: 'COMMIT_MOVE_ITEMS';
+      regularIds: EARS.EntityId[];
+      targetFolderId: EARS.EntityId | null;
+      notifyDisk: boolean;
+      settle: CommitSettlement;
+    }
   | { type: 'COMMIT_UPDATE_SYMLINK_PATH'; collectionId: EARS.EntityId; resolvedPath: string; settle: CommitSettlement };
 
 /**
@@ -108,10 +110,7 @@ type LibraryInternalEvent =
  * so DB writes and `FOLDER_CHANGED` broadcasts still commit after irreversible disk I/O even if the
  * asking client disconnects.
  */
-function commitInStep(
-  raiseCommit: (settle: CommitSettlement) => void,
-  onExit: (release: () => void) => void,
-): Promise<void> {
+function commitInStep(raiseCommit: (settle: CommitSettlement) => void, onExit: (release: () => void) => void): Promise<void> {
   let settled = false;
   let syncResult: { ok: true } | { ok: false; error: unknown } | undefined;
   let resolveAsync: (() => void) | undefined;
@@ -248,12 +247,15 @@ export const librarySystem = state<
       }
       updateDbDocument({ id: args.id, name: args.name, content: args.content, tags: args.tags });
     },
-    DELETE_DOCUMENT: (args) => { repository.libraryCommands.deleteDocument(args.id); },
-    GET_DOCUMENT: (args, { refuse }) => withDiskRefusal(refuse, async () => {
-      const document = await libraryService.find(args.id);
-      if (!document) throw refuse('not-found', 'Document not found');
-      return { document };
-    }),
+    DELETE_DOCUMENT: (args) => {
+      repository.libraryCommands.deleteDocument(args.id);
+    },
+    GET_DOCUMENT: (args, { refuse }) =>
+      withDiskRefusal(refuse, async () => {
+        const document = await libraryService.find(args.id);
+        if (!document) throw refuse('not-found', 'Document not found');
+        return { document };
+      }),
     CREATE_COLLECTION: (args, { raise, refuse }) => {
       if (args.parentId && repository.libraryQueries.isDiskFolder(args.parentId)) {
         const parentId = args.parentId;
@@ -268,9 +270,15 @@ export const librarySystem = state<
       // Only the window that asked names it; every window's folder shows it through the folder view
       return { collection: repository.libraryCommands.createCollection(args.name, args.description, args.parentId) };
     },
-    UPDATE_COLLECTION: (args) => { repository.libraryCommands.updateCollection(args.id, args.name, args.description); },
-    DELETE_COLLECTION: (args) => { repository.libraryCommands.deleteCollection(args.id); },
-    MOVE_DOCUMENT: (args) => { repository.libraryCommands.moveDocument(args.documentId, args.collectionId); },
+    UPDATE_COLLECTION: (args) => {
+      repository.libraryCommands.updateCollection(args.id, args.name, args.description);
+    },
+    DELETE_COLLECTION: (args) => {
+      repository.libraryCommands.deleteCollection(args.id);
+    },
+    MOVE_DOCUMENT: (args) => {
+      repository.libraryCommands.moveDocument(args.documentId, args.collectionId);
+    },
     // File browser
     GET_FOLDER_CONTENTS: (args, { refuse }) => withDiskRefusal(refuse, () => repository.libraryQueries.getFolderContents(args.folderId)),
     CHECK_SYMLINKS: async (args) => ({ ids: args.ids, broken: await repository.libraryQueries.brokenSymlinks(args.ids) }),
@@ -294,10 +302,7 @@ export const librarySystem = state<
       }
       return runDiskRefusal(refuse, async () => {
         await removeSymlinkItems(symlinkIds);
-        await commitInStep(
-          (settle) => raise({ type: 'COMMIT_DELETE_ITEMS', regularIds, notifyDisk: true, settle }),
-          onExit,
-        );
+        await commitInStep((settle) => raise({ type: 'COMMIT_DELETE_ITEMS', regularIds, notifyDisk: true, settle }), onExit);
       });
     },
     MOVE_ITEMS: (args, { raise, onExit, broadcast, refuse }) => {
@@ -312,10 +317,7 @@ export const librarySystem = state<
       }
       return runDiskRefusal(refuse, async () => {
         await moveSymlinkItems(symlinkIds, args.targetFolderId);
-        await commitInStep(
-          (settle) => raise({ type: 'COMMIT_MOVE_ITEMS', regularIds, targetFolderId, notifyDisk, settle }),
-          onExit,
-        );
+        await commitInStep((settle) => raise({ type: 'COMMIT_MOVE_ITEMS', regularIds, targetFolderId, notifyDisk, settle }), onExit);
       });
     },
     // Symlinked folders

@@ -18,14 +18,28 @@ function binding() {
   const dispose = vi.fn();
   const cleanup = vi.fn();
   let port!: SettingsPort;
-  const hook = vi.fn((accepted: SettingsPort) => { port = accepted; return { activate() {}, dispose: cleanup }; });
-  return { source, dispose, cleanup, hook, get port() { return port; }, transport: { port: source, dispose } };
+  const hook = vi.fn((accepted: SettingsPort) => {
+    port = accepted;
+    return { activate() {}, dispose: cleanup };
+  });
+  return {
+    source,
+    dispose,
+    cleanup,
+    hook,
+    get port() {
+      return port;
+    },
+    transport: { port: source, dispose },
+  };
 }
 
 const registration = (name: string, hook?: PackFERegistration['bindSettings']): PackFERegistration => ({
-  id: 'owner', bindSettings: hook,
+  id: 'owner',
+  bindSettings: hook,
   features: { code: { designation: 'editor', surface: { label: name, state: state()({}) } } },
-  settingsForms: { preferences: { name } }, appExtensions: { toolbar: { name } },
+  settingsForms: { preferences: { name } },
+  appExtensions: { toolbar: { name } },
 });
 
 describe('prepared frontend replacement', () => {
@@ -37,7 +51,15 @@ describe('prepared frontend replacement', () => {
     const notified = vi.fn();
     packs.onChanged(notified);
     const next = binding();
-    expect(() => packs.replaceFixture(registration('New', port => { next.hook(port); throw new Error('refused'); }), next.transport)).toThrow('refused');
+    expect(() =>
+      packs.replaceFixture(
+        registration('New', (port) => {
+          next.hook(port);
+          throw new Error('refused');
+        }),
+        next.transport,
+      ),
+    ).toThrow('refused');
     expect(packs.settingsForm(formTarget)).toBe(previous);
     expect(packs.getRegisteredSurfaces()[0].label).toBe('Old');
     expect(old.dispose).not.toHaveBeenCalled();
@@ -56,7 +78,12 @@ describe('prepared frontend replacement', () => {
     const next = binding();
     const step: StepDefinition = { type: 'taken', node: { label: 'Taken' } };
     packs.registerFixture({ id: 'neighbour', features: { occupied: { designation: 'reserved' } } });
-    expect(() => packs.replaceFixture({ ...registration('New', next.hook), features: { code: { designation: 'reserved' } }, steps: [step] }, next.transport)).toThrow(/Designation collision/);
+    expect(() =>
+      packs.replaceFixture(
+        { ...registration('New', next.hook), features: { code: { designation: 'reserved' } }, steps: [step] },
+        next.transport,
+      ),
+    ).toThrow(/Designation collision/);
     expect(next.hook).not.toHaveBeenCalled();
     expect(old.cleanup).not.toHaveBeenCalled();
     expect(old.port.get(target)).toEqual({ limit: 1 });
@@ -123,7 +150,11 @@ describe('prepared frontend replacement', () => {
     packs.registerFixture(registration('Old'));
     const next = binding();
     const candidate = packs.prepareFixture(registration('New', next.hook), next.transport, true);
-    expect(() => candidate.commit(() => { throw new Error('style commit refused'); })).toThrow('style commit refused');
+    expect(() =>
+      candidate.commit(() => {
+        throw new Error('style commit refused');
+      }),
+    ).toThrow('style commit refused');
     expect(packs.settingsForm(formTarget)).toMatchObject({ name: 'Old' });
     expect(next.dispose).toHaveBeenCalledOnce();
     candidate.dispose();
@@ -133,29 +164,61 @@ describe('prepared frontend replacement', () => {
   // Activation runs before the irreversible stylesheet commit, so a refusal there can follow it. The window
   // runtime queues a binding's write for a microtask and drops it once the binding is disposed in the same turn.
   it.each([
-    ['refused', () => { throw new Error('style commit refused'); }, 0],
+    [
+      'refused',
+      () => {
+        throw new Error('style commit refused');
+      },
+      0,
+    ],
     ['accepted', () => {}, 1],
   ] as const)('sends a write made while activating only when the commit is %s', async (_outcome, beforePublish, sent) => {
     const messages: Message[] = [];
-    const window = createWindowSettingsRuntime({ send: async message => { messages.push(message); } });
+    const window = createWindowSettingsRuntime({
+      send: async (message) => {
+        messages.push(message);
+      },
+    });
     window.connected();
-    await Promise.resolve(); await Promise.resolve();
-    const snapshot: SettingsSnapshot = { runId: 'run', revision: 0, status: 'ready',
+    await Promise.resolve();
+    await Promise.resolve();
+    const snapshot: SettingsSnapshot = {
+      runId: 'run',
+      revision: 0,
+      status: 'ready',
       catalog: createContributionCatalog(appSettingsDefinition).settings(),
-      values: { app: structuredClone(appSettingsDefinition.defaults) as unknown as SettingsSnapshot['values']['app'], packs: {}, features: {} } };
-    window.receive({ to: 'host/settings', event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot } }, answering: messages[0].call });
+      values: {
+        app: structuredClone(appSettingsDefinition.defaults) as unknown as SettingsSnapshot['values']['app'],
+        packs: {},
+        features: {},
+      },
+    };
+    window.receive({
+      to: 'host/settings',
+      event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot } },
+      answering: messages[0].call,
+    });
     const writes: Message[] = [];
-    const bound = window.bindPort('owner', async message => { writes.push(message); });
+    const bound = window.bindPort('owner', async (message) => {
+      writes.push(message);
+    });
     const packs = createNativeFrontendTestRegistry();
     packs.registerFixture(registration('Old'));
-    const candidate = packs.prepareFixture(registration('New', port => ({
-      activate() { void port.update({ kind: 'app' }, ['personal', 'name'], 'Written while activating'); },
-      dispose() {},
-    })), { port: bound.port, dispose: bound.dispose }, true);
+    const candidate = packs.prepareFixture(
+      registration('New', (port) => ({
+        activate() {
+          void port.update({ kind: 'app' }, ['personal', 'name'], 'Written while activating');
+        },
+        dispose() {},
+      })),
+      { port: bound.port, dispose: bound.dispose },
+      true,
+    );
     if (sent) candidate.commit(beforePublish);
     else expect(() => candidate.commit(beforePublish)).toThrow('style commit refused');
-    await Promise.resolve(); await Promise.resolve();
-    expect(writes.filter(message => message.event.type === 'UPDATE_SETTINGS')).toHaveLength(sent);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(writes.filter((message) => message.event.type === 'UPDATE_SETTINGS')).toHaveLength(sent);
     expect(packs.getRegisteredSurfaces()[0].label).toBe(sent ? 'New' : 'Old');
     candidate.dispose();
     window.dispose();
@@ -165,10 +228,15 @@ describe('prepared frontend replacement', () => {
     const packs = createNativeFrontendTestRegistry();
     packs.registerFixture(registration('Old'));
     const next = binding();
-    expect(() => packs.replaceFixture(registration('New', () => {
-      packs.registerFixture({ id: 'nested' });
-      return { activate() {}, dispose() {} };
-    }), next.transport)).toThrow('already in progress');
+    expect(() =>
+      packs.replaceFixture(
+        registration('New', () => {
+          packs.registerFixture({ id: 'nested' });
+          return { activate() {}, dispose() {} };
+        }),
+        next.transport,
+      ),
+    ).toThrow('already in progress');
     expect(packs.hasPackFE('nested')).toBe(false);
     expect(packs.settingsForm(formTarget)).toMatchObject({ name: 'Old' });
   });
@@ -178,7 +246,10 @@ describe('prepared frontend replacement', () => {
     const old = binding();
     const stop = vi.fn();
     let deliver!: () => void;
-    old.source.subscribe = listener => { deliver = listener; return stop; };
+    old.source.subscribe = (listener) => {
+      deliver = listener;
+      return stop;
+    };
     packs.registerFixture(registration('Old', old.hook), old.transport);
     const listener = vi.fn();
     old.port.subscribe(listener);
@@ -192,8 +263,12 @@ describe('prepared frontend replacement', () => {
   it('contains retirement failures after publication', () => {
     const packs = createNativeFrontendTestRegistry();
     const old = binding();
-    old.cleanup.mockImplementation(() => { throw new Error('cleanup refused'); });
-    old.dispose.mockImplementation(() => { throw new Error('transport refused'); });
+    old.cleanup.mockImplementation(() => {
+      throw new Error('cleanup refused');
+    });
+    old.dispose.mockImplementation(() => {
+      throw new Error('transport refused');
+    });
     packs.registerFixture(registration('Old', old.hook), old.transport);
     expect(() => packs.replaceFixture(registration('New'))).not.toThrow();
     expect(packs.settingsForm(formTarget)).toMatchObject({ name: 'New' });
@@ -203,9 +278,12 @@ describe('prepared frontend replacement', () => {
   it('refuses duplicate roles within one owner before binding or loading components', () => {
     const packs = createNativeFrontendTestRegistry();
     const next = binding();
-    expect(() => packs.registerFixture({ id: 'owner', bindSettings: next.hook,
-      features: { first: { designation: 'editor' }, second: { designation: 'editor' } },
-    }, next.transport)).toThrow('declares designation "editor" twice');
+    expect(() =>
+      packs.registerFixture(
+        { id: 'owner', bindSettings: next.hook, features: { first: { designation: 'editor' }, second: { designation: 'editor' } } },
+        next.transport,
+      ),
+    ).toThrow('declares designation "editor" twice');
     expect(next.hook).not.toHaveBeenCalled();
     expect(next.dispose).toHaveBeenCalledOnce();
     expect(packs.designation('editor')).toBeUndefined();
@@ -215,9 +293,24 @@ describe('prepared frontend replacement', () => {
     const packs = createNativeFrontendTestRegistry();
     const id = vi.fn(() => 'owner');
     const role = vi.fn(() => 'editor');
-    const features = vi.fn(() => ({ code: { get designation() { return role(); } } }));
-    packs.registerPackFE({ kind: 'native', declaration: { id: 'owner', features: { code: { description: 'Fixture.', designation: 'editor' } } } },
-      { get id() { return id(); }, get features() { return features(); } });
+    const features = vi.fn(() => ({
+      code: {
+        get designation() {
+          return role();
+        },
+      },
+    }));
+    packs.registerPackFE(
+      { kind: 'native', declaration: { id: 'owner', features: { code: { description: 'Fixture.', designation: 'editor' } } } },
+      {
+        get id() {
+          return id();
+        },
+        get features() {
+          return features();
+        },
+      },
+    );
     packs.registerFixture({ id: 'other' });
     packs.unregisterPackFE('owner');
     expect(id).toHaveBeenCalledOnce();
@@ -247,8 +340,18 @@ describe('prepared frontend replacement', () => {
   it('never rereads authored collection membership during another commit or removal', () => {
     const packs = createNativeFrontendTestRegistry();
     const type = vi.fn(() => 'captured');
-    const steps: StepDefinition[] = [{ get type() { return type(); }, node: { label: 'Captured' } }];
-    packs.registerPackFE({ kind: 'native', declaration: { id: 'owner', steps: { captured: { node: { label: 'Captured' } } } } }, { id: 'owner', steps });
+    const steps: StepDefinition[] = [
+      {
+        get type() {
+          return type();
+        },
+        node: { label: 'Captured' },
+      },
+    ];
+    packs.registerPackFE(
+      { kind: 'native', declaration: { id: 'owner', steps: { captured: { node: { label: 'Captured' } } } } },
+      { id: 'owner', steps },
+    );
     steps.length = 0;
     packs.registerFixture({ id: 'other' });
     expect(type).toHaveBeenCalledOnce();
@@ -265,10 +368,19 @@ it('preserves the incumbent when candidate activation throws before host resourc
   const next = binding();
   const dispose = vi.fn();
   const beforePublish = vi.fn();
-  const candidate = packs.prepareFixture(registration('New', port => {
-    next.hook(port);
-    return { activate() { throw new Error('activation refused'); }, dispose };
-  }), next.transport, true);
+  const candidate = packs.prepareFixture(
+    registration('New', (port) => {
+      next.hook(port);
+      return {
+        activate() {
+          throw new Error('activation refused');
+        },
+        dispose,
+      };
+    }),
+    next.transport,
+    true,
+  );
   expect(() => candidate.commit(beforePublish)).toThrow('activation refused');
   expect(beforePublish).not.toHaveBeenCalled();
   expect(packs.getRegisteredSurfaces()[0].label).toBe('Old');

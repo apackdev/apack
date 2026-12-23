@@ -53,7 +53,7 @@ import { IDLE_MS } from '../../packages/apack-sdk/src/progress.ts';
  * deadline from what a step costs would let a cost change silently move when it is killed.
  */
 export const rungForKind = (work: { installs: boolean; fansOut: boolean; builds: boolean }): BudgetClass =>
-  work.installs ? 'scenario' : (work.fansOut || work.builds) ? 'suite' : 'quick';
+  work.installs ? 'scenario' : work.fansOut || work.builds ? 'suite' : 'quick';
 
 /** How long a process tree may go without CPU or output before `boundedSpawn` ends it as stalled */
 export { IDLE_MS };
@@ -82,7 +82,9 @@ export function ceilingSetting(env: NodeJS.ProcessEnv = process.env): 'on' | 'lo
   const value = env.APACK_CEILING;
   if (value === undefined || value === 'on') return 'on';
   if (value === 'loose') return 'loose';
-  throw new Error(`APACK_CEILING is ${JSON.stringify(value)}: set it to loose to hold ceilings at ten times their size, or on (the default)`);
+  throw new Error(
+    `APACK_CEILING is ${JSON.stringify(value)}: set it to loose to hold ceilings at ten times their size, or on (the default)`,
+  );
 }
 
 /** Each class's deadline, in milliseconds of CPU time (of the clock where the tree cannot be read) — what `boundedSpawn` is given */
@@ -113,23 +115,36 @@ export function budgetMsFor(className: string): number {
 }
 
 /** A class as a span, for a message that names what was spent rather than a number nobody chose */
-export const budgetText = (className: BudgetClass): string =>
-  `${BUDGET_MS[className].ms / 1000}s (${className})`;
+export const budgetText = (className: BudgetClass): string => `${BUDGET_MS[className].ms / 1000}s (${className})`;
 
 /**
  * Report the enforced bound and the step's recorded cost here, without diagnosing the cause from elapsed time.
  * `seconds` is the median from `step-durations.ts`, absent where this machine has no reading.
  */
-export function whyKilled({ what, budget, seconds, stalled }: { what: string; budget: BudgetClass; seconds?: number; stalled?: boolean }): string {
+export function whyKilled({
+  what,
+  budget,
+  seconds,
+  stalled,
+}: {
+  what: string;
+  budget: BudgetClass;
+  seconds?: number;
+  stalled?: boolean;
+}): string {
   if (stalled) {
-    return `${what} stalled: its process tree used no CPU and wrote no output for ${IDLE_MS / 1000}s, so its process group`
-      + ' was killed before its budget. Inspect the run output for what it was waiting on.';
+    return (
+      `${what} stalled: its process tree used no CPU and wrote no output for ${IDLE_MS / 1000}s, so its process group`
+      + ' was killed before its budget. Inspect the run output for what it was waiting on.'
+    );
   }
-  const recorded = seconds !== undefined && seconds > 0
-    ? ` It usually takes ${seconds}s here.`
-    : ' This machine has no recorded cost for it.';
-  return `${what} timed out: it spent its ${budgetText(budget)} budget of CPU time, or of the clock where its CPU`
-    + ' could not be read, and its process group was killed.' + recorded
+  const recorded =
+    seconds !== undefined && seconds > 0 ? ` It usually takes ${seconds}s here.` : ' This machine has no recorded cost for it.';
+  return (
+    `${what} timed out: it spent its ${budgetText(budget)} budget of CPU time, or of the clock where its CPU`
+    + ' could not be read, and its process group was killed.'
+    + recorded
     + ' The [bounded] line at the end of its output says which, and what it spent: CPU close to its wall time with no'
-    + ' recent output is a loop that spins. Inspect the run output before retrying or changing its budget.';
+    + ' recent output is a loop that spins. Inspect the run output before retrying or changing its budget.'
+  );
 }

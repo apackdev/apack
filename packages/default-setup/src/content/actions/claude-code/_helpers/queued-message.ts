@@ -2,7 +2,7 @@
 
 import type { Services, EntityId } from '#generated/services.ts';
 import type { TurnClaim } from '#features/code/be/services/claude-code/turn-slots.ts';
-import { dequeueMessage, persistClaudeState, updateChatState } from './thread-context.ts';
+import { dequeueMessage, persistClaudeState, updateChatState, type QueuedMessage } from './thread-context.ts';
 
 /**
  * Gives the thread back at the end of its turn, and starts the message that
@@ -13,22 +13,18 @@ export async function giveThreadBack(services: Services, claim: TurnClaim): Prom
   if (!services.cli.claudeCode.holdsTurn(claim)) return false;
   const threadId = claim.threadId as EntityId;
   services.cli.claudeCode.releaseTurn(claim);
-  persistClaudeState(services, threadId, { autoAcceptEdits: undefined });
+  persistClaudeState(services, threadId, { autoAcceptEdits: undefined, turnStage: undefined });
   const queued = dequeueMessage(services, threadId);
-  if (queued) await replayQueuedMessage(services, threadId, queued, services.logger);
+  if (queued) await replayQueuedMessage(services, threadId, queued);
   return !!queued;
 }
 
 /** Replay a previously-dequeued message by re-invoking the chat action. */
-export async function replayQueuedMessage(
-  services: Services,
-  threadId: EntityId,
-  queued: { text: string; mode?: string; phase?: string; messageId?: string; references?: any },
-  log: any,
-): Promise<void> {
+export async function replayQueuedMessage(services: Services, threadId: EntityId, queued: QueuedMessage): Promise<void> {
+  const log = services.logger;
   log.debug('draining queued message', { threadId, textLen: queued.text?.length });
   if (queued.messageId) {
-    services.chat.updateMessageState(queued.messageId as any, { status: null } as any);
+    services.chat.updateMessageState(queued.messageId as EntityId, { status: null });
   }
 
   try {
@@ -40,12 +36,12 @@ export async function replayQueuedMessage(
       messageId: queued.messageId,
       references: queued.references,
     });
-  } catch (drainErr: any) {
+  } catch (drainErr) {
     // The replayed chat action threw before its own try/catch (placeholder /
     // artifact setup), which leaves chatState='working' behind with no turn
     // running. Normalise state and surface the failure to the thread.
-    const message = drainErr?.message || 'Queued message replay failed';
-    log.error('queued message drain failed', { message, stack: drainErr?.stack });
+    const message = (drainErr as Error)?.message || 'Queued message replay failed';
+    log.error('queued message drain failed', { message, stack: (drainErr as Error)?.stack });
     updateChatState(services, threadId, 'idle');
     services.chat.sendBlockMessage({
       threadId,

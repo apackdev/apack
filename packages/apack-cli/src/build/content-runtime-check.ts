@@ -89,14 +89,30 @@ export async function checkContentRuntimeLoads(
     });
     // Bounded by its progress: ended when it stalls or spins, never because the machine is busy
     let ended: string | undefined;
-    const watch = child.pid === undefined ? undefined : watchWork({
-      work: processWork(child.pid), ceilingMs: LOAD_CPU_MS, fallbackMs: LOAD_CPU_MS,
-      onRefused: (refusal) => { ended = describeRefusal(refusal); child.kill('SIGKILL'); },
-    });
+    const watch =
+      child.pid === undefined
+        ? undefined
+        : watchWork({
+            work: processWork(child.pid),
+            ceilingMs: LOAD_CPU_MS,
+            fallbackMs: LOAD_CPU_MS,
+            onRefused: (refusal) => {
+              ended = describeRefusal(refusal);
+              child.kill('SIGKILL');
+            },
+          });
     let output = '';
-    child.stderr.on('data', (chunk: Buffer) => { output += chunk.toString(); });
-    child.on('error', (error) => { watch?.stop(); reject(error); });
-    child.on('close', (exitCode) => { watch?.stop(); resolve({ code: exitCode, output, ended }); });
+    child.stderr.on('data', (chunk: Buffer) => {
+      output += chunk.toString();
+    });
+    child.on('error', (error) => {
+      watch?.stop();
+      reject(error);
+    });
+    child.on('close', (exitCode) => {
+      watch?.stop();
+      resolve({ code: exitCode, output, ended });
+    });
   });
   if (code === 0) return { success: true };
   const reason = output.trim() || (ended === undefined ? `the load exited with code ${code}` : `the load was ended: it ${ended}`);

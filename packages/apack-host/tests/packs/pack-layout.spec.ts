@@ -8,7 +8,8 @@ import { crc32, gzipSync } from 'node:zlib';
 import * as tar from 'tar';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  PACK_LAYOUT, PACK_LAYOUT_VERSION,
+  PACK_LAYOUT,
+  PACK_LAYOUT_VERSION,
   createPackArchive,
   extractPackArchive,
   readPackIntegrity,
@@ -20,7 +21,14 @@ import {
   stagePack,
   verifyPack,
 } from '../../src/packs/layout.ts';
-import { installPack, installPackFromGitHub, installPackFromLocal, installPackFromUrl, uninstallPack, zipCommand } from '../../src/packs/installer.ts';
+import {
+  installPack,
+  installPackFromGitHub,
+  installPackFromLocal,
+  installPackFromUrl,
+  uninstallPack,
+  zipCommand,
+} from '../../src/packs/installer.ts';
 import { readInstalledPacks, writeInstalledPacks } from '../../src/packs/installed.ts';
 import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
@@ -43,19 +51,33 @@ function builtPack(overrides: Record<string, unknown> = {}): string {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   };
-  write('apack.json', JSON.stringify({
-    id: 'demo-pack',
-    name: 'Demo Pack',
-    version: '1.2.3',
-    hostVersion: '>=0.3.0',
-    ...overrides,
-  }));
+  write(
+    'apack.json',
+    JSON.stringify({
+      id: 'demo-pack',
+      name: 'Demo Pack',
+      version: '1.2.3',
+      hostVersion: '>=0.3.0',
+      ...overrides,
+    }),
+  );
   write('dist/runtime/index.cjs', 'module.exports = { registration: { id: "demo-pack" } };');
   write('dist/runtime/index.cjs.map', '{}');
   write('dist/runtime/fe.js', 'export default {};');
   write('dist/runtime/content/actions.content.json', '[]');
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf8'));
-  write('dist/types/snapshot.json', JSON.stringify({ declarationRevision: _declarationRevision(manifest), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {}, manifest, eventContracts: eventContractsFixture(manifest), format: PACK_SNAPSHOT_FORMAT }));
+  write(
+    'dist/types/snapshot.json',
+    JSON.stringify({
+      declarationRevision: _declarationRevision(manifest),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+      manifest,
+      eventContracts: eventContractsFixture(manifest),
+      format: PACK_SNAPSHOT_FORMAT,
+    }),
+  );
   write('src/ignored.ts', 'not part of the pack');
   sealBuild(root);
   return root;
@@ -66,7 +88,14 @@ describe('stagePack', () => {
     const stage = path.join(tmp, 'stage');
     const info = stagePack(builtPack(), stage, { sdkVersion: '0.1.0', provenance: { commit: 'abc' } });
 
-    expect(info).toMatchObject({ formatVersion: PACK_LAYOUT_VERSION, id: 'demo-pack', version: '1.2.3', hostVersion: '>=0.3.0', sdkVersion: '0.1.0', provenance: { commit: 'abc' } });
+    expect(info).toMatchObject({
+      formatVersion: PACK_LAYOUT_VERSION,
+      id: 'demo-pack',
+      version: '1.2.3',
+      hostVersion: '>=0.3.0',
+      sdkVersion: '0.1.0',
+      provenance: { commit: 'abc' },
+    });
     expect(Object.keys(info.files).sort()).toEqual([
       'apack.json',
       'runtime/content/actions.content.json',
@@ -76,7 +105,9 @@ describe('stagePack', () => {
     ]);
     expect(info.files['runtime/index.cjs']).toBe(sha256File(path.join(stage, 'runtime/index.cjs')));
 
-    expect(JSON.parse(fs.readFileSync(path.join(stage, 'apack.json'), 'utf-8'))).toEqual(JSON.parse(fs.readFileSync(path.join(tmp, 'src-pack', 'apack.json'), 'utf-8')));
+    expect(JSON.parse(fs.readFileSync(path.join(stage, 'apack.json'), 'utf-8'))).toEqual(
+      JSON.parse(fs.readFileSync(path.join(tmp, 'src-pack', 'apack.json'), 'utf-8')),
+    );
     expect(readPackIntegrity(stage)).toEqual(info);
   });
 
@@ -96,11 +127,14 @@ describe('stagePack', () => {
     const integrity = stagePack(root, stage);
 
     const staged = (rel: string) => JSON.parse(fs.readFileSync(path.join(stage, rel), 'utf-8'));
-    expect([integrity.version, staged('apack.json').version, staged('types/snapshot.json').manifest.version])
-      .toEqual(['1.2.3', '1.2.3', '1.2.3']);
+    expect([integrity.version, staged('apack.json').version, staged('types/snapshot.json').manifest.version]).toEqual([
+      '1.2.3',
+      '1.2.3',
+      '1.2.3',
+    ]);
   });
 
-  it.each(['version', 'name', 'features'])('refuses edited %s declarations before replacing an existing stage', field => {
+  it.each(['version', 'name', 'features'])('refuses edited %s declarations before replacing an existing stage', (field) => {
     const root = builtPack();
     const stage = path.join(tmp, 'stage');
     stagePack(root, stage);
@@ -126,15 +160,18 @@ describe('stagePack', () => {
     expect(() => stagePack(root, stage)).toThrow('snapshot.json facades.bad');
     expect(packFileHashes(stage)).toEqual(before);
   });
-  it.each(['runtime/index.cjs', 'runtime/index.cjs.map', 'types/snapshot.json'])('refuses edited output %s without replacing an accepted stage', file => {
-    const root = builtPack();
-    const stage = path.join(tmp, 'stage');
-    stagePack(root, stage);
-    const before = packFileHashes(stage);
-    fs.appendFileSync(path.join(root, 'dist', file), '\n');
-    expect(() => stagePack(root, stage)).toThrow(`checksum mismatch ${file}`);
-    expect(packFileHashes(stage)).toEqual(before);
-  });
+  it.each(['runtime/index.cjs', 'runtime/index.cjs.map', 'types/snapshot.json'])(
+    'refuses edited output %s without replacing an accepted stage',
+    (file) => {
+      const root = builtPack();
+      const stage = path.join(tmp, 'stage');
+      stagePack(root, stage);
+      const before = packFileHashes(stage);
+      fs.appendFileSync(path.join(root, 'dist', file), '\n');
+      expect(() => stagePack(root, stage)).toThrow(`checksum mismatch ${file}`);
+      expect(packFileHashes(stage)).toEqual(before);
+    },
+  );
 
   it('refuses an output without its producer receipt', () => {
     const root = builtPack();
@@ -156,10 +193,12 @@ describe('stagePack', () => {
     try {
       expect(() => stagePack(root, stage)).toThrow('checksum mismatch runtime/index.cjs');
       expect(packFileHashes(stage)).toEqual(before);
-      expect(fs.readdirSync(tmp).some(file => file.startsWith('.apack-stage-'))).toBe(false);
-    } finally { spy.mockRestore(); syncBuiltinESMExports(); }
+      expect(fs.readdirSync(tmp).some((file) => file.startsWith('.apack-stage-'))).toBe(false);
+    } finally {
+      spy.mockRestore();
+      syncBuiltinESMExports();
+    }
   });
-
 });
 
 describe('packFrontendFiles', () => {
@@ -178,8 +217,9 @@ describe('packFrontendFiles', () => {
 });
 
 describe('verifyPack', () => {
-  it.each([PACK_LAYOUT_VERSION + 0.25, PACK_LAYOUT_VERSION - 0.25, PACK_LAYOUT_VERSION + 1, -1, String(PACK_LAYOUT_VERSION), null])
-    ('refuses an inexact format stamp in verification and asset delivery: %j', formatVersion => {
+  it.each([PACK_LAYOUT_VERSION + 0.25, PACK_LAYOUT_VERSION - 0.25, PACK_LAYOUT_VERSION + 1, -1, String(PACK_LAYOUT_VERSION), null])(
+    'refuses an inexact format stamp in verification and asset delivery: %j',
+    (formatVersion) => {
       const stage = path.join(tmp, 'stage');
       stagePack(builtPack(), stage);
       const info = readPackIntegrity(stage);
@@ -191,7 +231,8 @@ describe('verifyPack', () => {
       // Match the malformed receipt's revision, so the format gate must reject it independently.
       const changedRevision = packBuildRevision(readPackIntegrity(stage));
       expect(() => readPackAsset(stage, 'demo-pack', changedRevision, 'runtime/fe.js')).toThrow('build changed');
-    });
+    },
+  );
 
   it('accepts an untouched bundle', () => {
     const stage = path.join(tmp, 'stage');
@@ -206,7 +247,14 @@ describe('verifyPack', () => {
     fs.rmSync(path.join(stage, 'runtime/fe.js'));
     fs.writeFileSync(path.join(stage, 'runtime/extra.js'), '');
 
-    const message = (() => { try { verifyPack(stage); return ''; } catch (e) { return (e as Error).message; } })();
+    const message = (() => {
+      try {
+        verifyPack(stage);
+        return '';
+      } catch (e) {
+        return (e as Error).message;
+      }
+    })();
     expect(message).toContain('checksum mismatch runtime/index.cjs');
     expect(message).toContain('missing runtime/fe.js');
     expect(message).toContain('unexpected runtime/extra.js');
@@ -223,16 +271,23 @@ describe('verifyPack', () => {
 
 describe('compiled content admission', () => {
   function contentBuild() {
-    const root = builtPack({ data: { entities: { Memo: {} } }, content: {
-      formats: { records: { format: 'json', entity: 'Memo', identity: ['id'] }, lookup: { format: 'json' } },
-      sources: { memos: { path: 'src/memos', format: 'records' }, custom: { applier: 'src/custom.ts' } },
-      datasets: { inventory: { path: 'src/inventory', format: 'lookup' } },
-    } });
+    const root = builtPack({
+      data: { entities: { Memo: {} } },
+      content: {
+        formats: { records: { format: 'json', entity: 'Memo', identity: ['id'] }, lookup: { format: 'json' } },
+        sources: { memos: { path: 'src/memos', format: 'records' }, custom: { applier: 'src/custom.ts' } },
+        datasets: { inventory: { path: 'src/inventory', format: 'lookup' } },
+      },
+    });
     const dir = path.join(root, 'dist/runtime/content');
-    const index = { version: 1, packId: 'demo-pack', entries: [
-      { key: 'memos', written: true, count: 0, items: [] },
-      { key: 'inventory', written: false, count: 0, items: [] },
-    ] };
+    const index = {
+      version: 1,
+      packId: 'demo-pack',
+      entries: [
+        { key: 'memos', written: true, count: 0, items: [] },
+        { key: 'inventory', written: false, count: 0, items: [] },
+      ],
+    };
     fs.writeFileSync(path.join(dir, 'content.json'), JSON.stringify(index));
     for (const entry of index.entries) fs.writeFileSync(path.join(dir, `${entry.key}.content.json`), '{"records":[]}');
     sealBuild(root);
@@ -251,7 +306,8 @@ describe('compiled content admission', () => {
     let reads = 0;
     const capture = vi.spyOn(fs, 'readFileSync').mockImplementation(((file: fs.PathOrFileDescriptor, ...args: unknown[]) => {
       const bytes = Reflect.apply(read, fs, [file, ...args]);
-      if (String(file) === indexFile && ++reads === 1) fs.writeFileSync(indexFile, JSON.stringify({ ...index, packId: 'replacement-pack' }));
+      if (String(file) === indexFile && ++reads === 1)
+        fs.writeFileSync(indexFile, JSON.stringify({ ...index, packId: 'replacement-pack' }));
       return bytes;
     }) as typeof fs.readFileSync);
     syncBuiltinESMExports();
@@ -259,33 +315,51 @@ describe('compiled content admission', () => {
       expect(readPackBuild(path.join(root, 'dist')).content).toEqual(index);
       expect(reads).toBe(1);
       expect(() => readPackBuild(path.join(root, 'dist'))).toThrow('checksum mismatch runtime/content/content.json');
-    } finally { capture.mockRestore(); syncBuiltinESMExports(); }
+    } finally {
+      capture.mockRestore();
+      syncBuiltinESMExports();
+    }
   });
 
-  it.each(['index', 'owner', 'missing entry', 'extra entry', 'source policy', 'dataset policy', 'data'] as const)('refuses incomplete or contradictory content: %s', async problem => {
-    const { root, dir, index } = contentBuild();
-    const stage = path.join(tmp, 'stage');
-    stagePack(root, stage);
-    const before = packFileHashes(stage);
-    switch (problem) {
-      case 'owner': index.packId = 'other-pack'; break;
-      case 'missing entry': index.entries.pop(); break;
-      case 'extra entry': index.entries.push({ key: 'ghost', written: true, count: 0, items: [] }); break;
-      case 'source policy': index.entries[0].written = false; break;
-      case 'dataset policy': index.entries[1].written = true; break;
-      case 'data': fs.rmSync(path.join(dir, 'memos.content.json')); break;
-    }
-    fs.writeFileSync(path.join(dir, 'content.json'), JSON.stringify(index));
-    if (problem === 'index') fs.rmSync(path.join(dir, 'content.json'));
-    sealBuild(root);
-    expect(() => readPackBuild(path.join(root, 'dist'))).toThrow(/content/i);
-    expect(packBuildProblem(path.join(root, 'dist'))).toMatchObject({ kind: 'declarations' });
-    expect(() => stagePack(root, stage)).toThrow(/content/i);
-    expect(packFileHashes(stage)).toEqual(before);
-    const beforePlace = vi.fn();
-    await expect(installPackFromLocal(path.join(root, 'dist'), path.join(tmp, 'packs'), { beforePlace })).rejects.toThrow(/content/i);
-    expect(beforePlace).not.toHaveBeenCalled();
-  });
+  it.each(['index', 'owner', 'missing entry', 'extra entry', 'source policy', 'dataset policy', 'data'] as const)(
+    'refuses incomplete or contradictory content: %s',
+    async (problem) => {
+      const { root, dir, index } = contentBuild();
+      const stage = path.join(tmp, 'stage');
+      stagePack(root, stage);
+      const before = packFileHashes(stage);
+      switch (problem) {
+        case 'owner':
+          index.packId = 'other-pack';
+          break;
+        case 'missing entry':
+          index.entries.pop();
+          break;
+        case 'extra entry':
+          index.entries.push({ key: 'ghost', written: true, count: 0, items: [] });
+          break;
+        case 'source policy':
+          index.entries[0].written = false;
+          break;
+        case 'dataset policy':
+          index.entries[1].written = true;
+          break;
+        case 'data':
+          fs.rmSync(path.join(dir, 'memos.content.json'));
+          break;
+      }
+      fs.writeFileSync(path.join(dir, 'content.json'), JSON.stringify(index));
+      if (problem === 'index') fs.rmSync(path.join(dir, 'content.json'));
+      sealBuild(root);
+      expect(() => readPackBuild(path.join(root, 'dist'))).toThrow(/content/i);
+      expect(packBuildProblem(path.join(root, 'dist'))).toMatchObject({ kind: 'declarations' });
+      expect(() => stagePack(root, stage)).toThrow(/content/i);
+      expect(packFileHashes(stage)).toEqual(before);
+      const beforePlace = vi.fn();
+      await expect(installPackFromLocal(path.join(root, 'dist'), path.join(tmp, 'packs'), { beforePlace })).rejects.toThrow(/content/i);
+      expect(beforePlace).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('installed build reader', () => {
@@ -295,13 +369,20 @@ describe('installed build reader', () => {
     sealBuild(root);
     const dist = path.join(root, 'dist');
     expect(() => readPackBuild(dist)).toThrow('missing required runtime/index.cjs');
-    expect(packBuildProblem(dist)).toMatchObject({ kind: 'declarations', message: expect.stringContaining('missing required runtime/index.cjs') });
+    expect(packBuildProblem(dist)).toMatchObject({
+      kind: 'declarations',
+      message: expect.stringContaining('missing required runtime/index.cjs'),
+    });
     const beforePlace = vi.fn();
-    await expect(installPackFromLocal(dist, path.join(tmp, 'packs'), { beforePlace })).rejects.toThrow('missing required runtime/index.cjs');
+    await expect(installPackFromLocal(dist, path.join(tmp, 'packs'), { beforePlace })).rejects.toThrow(
+      'missing required runtime/index.cjs',
+    );
     expect(beforePlace).not.toHaveBeenCalled();
   });
 
-  const feature = (entry: Record<string, unknown>) => ({ features: { view: { description: 'Present a fixture contribution.', ...entry } } });
+  const feature = (entry: Record<string, unknown>) => ({
+    features: { view: { description: 'Present a fixture contribution.', ...entry } },
+  });
   it.each([
     ['surface', feature({ surface: { label: 'View', state: 'src/state.ts' } })],
     ['designation', feature({ designation: 'home' })],
@@ -325,13 +406,25 @@ describe('installed build reader', () => {
     fs.rmSync(path.join(dist, 'runtime/fe.js'));
     sealBuild(root);
     expect(() => readPackBuild(dist)).toThrow('missing required runtime/fe.js');
-    expect(packBuildProblem(dist)).toMatchObject({ kind: 'declarations', message: expect.stringContaining('missing required runtime/fe.js') });
+    expect(packBuildProblem(dist)).toMatchObject({
+      kind: 'declarations',
+      message: expect.stringContaining('missing required runtime/fe.js'),
+    });
     expect(() => stagePack(root, stage)).toThrow('missing required runtime/fe.js');
     expect(packFileHashes(stage)).toEqual(before);
   });
 
   it('accepts backend-only declarations without a frontend entry or authored modules', () => {
-    const root = builtPack({ extensions: { settings: { extra: { schema: { type: 'object' }, defaults: {} } }, steps: {}, blocks: {}, artifacts: {}, textEditor: {}, appExtensions: {} } });
+    const root = builtPack({
+      extensions: {
+        settings: { extra: { schema: { type: 'object' }, defaults: {} } },
+        steps: {},
+        blocks: {},
+        artifacts: {},
+        textEditor: {},
+        appExtensions: {},
+      },
+    });
     fs.rmSync(path.join(root, 'dist/runtime/fe.js'));
     sealBuild(root);
     const stage = path.join(tmp, 'stage');
@@ -353,7 +446,10 @@ describe('installed build reader', () => {
       for (const file of [PACK_LAYOUT.manifest, PACK_LAYOUT.snapshot]) {
         expect(reads.mock.calls.filter(([name]) => name === path.join(stage, file))).toHaveLength(1);
       }
-    } finally { reads.mockRestore(); syncBuiltinESMExports(); }
+    } finally {
+      reads.mockRestore();
+      syncBuiltinESMExports();
+    }
     expect(build.snapshot.manifest.id).toBe('demo-pack');
     expect(build.revision).toMatch(/^[a-f0-9]{64}$/);
     const copy = path.join(tmp, 'copy');
@@ -414,7 +510,7 @@ describe('installed build reader', () => {
     expect(() => readPackBuild(stage)).toThrow('identity does not match');
   });
 
-  it.each(['id', 'version'] as const)('refuses mismatched integrity %s before replacing an installed pack', async field => {
+  it.each(['id', 'version'] as const)('refuses mismatched integrity %s before replacing an installed pack', async (field) => {
     const stage = path.join(tmp, 'stage');
     stagePack(builtPack(), stage);
     const packsDir = path.join(tmp, 'installed');
@@ -429,16 +525,19 @@ describe('installed build reader', () => {
     expect(fs.readFileSync(path.join(installed.dir, 'integrity.json'), 'utf8')).toBe(before);
   });
 
-  it.each(['../outside', '/absolute', 'runtime/../index.cjs', 'runtime\\index.cjs', 'integrity.json'])('refuses a nonportable checksum path: %s', file => {
-    const stage = path.join(tmp, 'stage');
-    stagePack(builtPack(), stage);
-    const integrity = readPackIntegrity(stage);
-    integrity.files[file] = 'a'.repeat(64);
-    fs.writeFileSync(path.join(stage, 'integrity.json'), JSON.stringify(integrity));
-    expect(() => readPackBuild(stage)).toThrow(`invalid checksum entry ${file}`);
-  });
+  it.each(['../outside', '/absolute', 'runtime/../index.cjs', 'runtime\\index.cjs', 'integrity.json'])(
+    'refuses a nonportable checksum path: %s',
+    (file) => {
+      const stage = path.join(tmp, 'stage');
+      stagePack(builtPack(), stage);
+      const integrity = readPackIntegrity(stage);
+      integrity.files[file] = 'a'.repeat(64);
+      fs.writeFileSync(path.join(stage, 'integrity.json'), JSON.stringify(integrity));
+      expect(() => readPackBuild(stage)).toThrow(`invalid checksum entry ${file}`);
+    },
+  );
 
-  it.each([null, [], {}, { files: {} }])('refuses malformed integrity data: %j', integrity => {
+  it.each([null, [], {}, { files: {} }])('refuses malformed integrity data: %j', (integrity) => {
     const stage = path.join(tmp, 'stage');
     stagePack(builtPack(), stage);
     fs.writeFileSync(path.join(stage, 'integrity.json'), JSON.stringify(integrity));
@@ -489,7 +588,12 @@ describe('bundle archives', () => {
 });
 
 describe('what an archive may unpack', () => {
-  interface Entry { path: string; type?: tar.Header['type']; linkpath?: string; body?: string }
+  interface Entry {
+    path: string;
+    type?: tar.Header['type'];
+    linkpath?: string;
+    body?: string;
+  }
   /** A .tgz written header by header, since tar's own `create` can't be asked for most of these */
   function archiveOf(...entries: Entry[]): string {
     const blocks = entries.flatMap(({ path: name, type = 'File', linkpath, body = '' }) => {
@@ -506,7 +610,8 @@ describe('what an archive may unpack', () => {
   }
   /** A zip of stored entries, each with its Unix mode, which is what makes one a link */
   function zipOf(...entries: Array<{ path: string; body: string; mode: number }>): Buffer {
-    const locals: Buffer[] = [], directory: Buffer[] = [];
+    const locals: Buffer[] = [],
+      directory: Buffer[] = [];
     for (const { path: name, body, mode } of entries) {
       // Version needed 10, no flags, stored, no date, then checksum, both sizes and the name's length
       const shared = Buffer.alloc(26);
@@ -529,7 +634,10 @@ describe('what an archive may unpack', () => {
     end.writeUInt32LE(Buffer.concat(locals).length, 16);
     return Buffer.concat([...locals, ...directory, end]);
   }
-  const pack: Entry[] = [{ path: 'demo/', type: 'Directory' }, { path: 'demo/apack.json', body: '{}' }];
+  const pack: Entry[] = [
+    { path: 'demo/', type: 'Directory' },
+    { path: 'demo/apack.json', body: '{}' },
+  ];
 
   it.each<[string, Entry, string]>([
     ['a symbolic link', { path: 'demo/link', type: 'SymbolicLink', linkpath: '/etc' }, 'demo/link (SymbolicLink)'],
@@ -542,7 +650,9 @@ describe('what an archive may unpack', () => {
   ])('refuses %s, writing nothing', async (_what, entry, named) => {
     const destination = path.join(tmp, 'extract/into');
 
-    await expect(extractPackArchive(archiveOf(...pack, entry), destination)).rejects.toThrow(`Pack archive crafted.tgz holds what a pack can't: ${named}`);
+    await expect(extractPackArchive(archiveOf(...pack, entry), destination)).rejects.toThrow(
+      `Pack archive crafted.tgz holds what a pack can't: ${named}`,
+    );
 
     expect(fs.existsSync(destination)).toBe(false);
     expect(fs.existsSync(path.join(tmp, 'escaped'))).toBe(false);
@@ -563,12 +673,21 @@ describe('what an archive may unpack', () => {
   ])('refuses a zip holding %s', async (_what, entry, named) => {
     const file = path.join(tmp, 'crafted.zip');
     fs.writeFileSync(file, zipOf(zippedPack, entry));
-    await expect(installPackFromLocal(file, path.join(tmp, 'packs'))).rejects.toThrow(`Pack archive crafted.zip holds what a pack can't: ${named}`);
+    await expect(installPackFromLocal(file, path.join(tmp, 'packs'))).rejects.toThrow(
+      `Pack archive crafted.zip holds what a pack can't: ${named}`,
+    );
   });
 
   it.each<[string, () => Buffer]>([
     ['is cut short', () => zipOf(zippedPack).subarray(0, -10)],
-    ['lists more than it holds', () => { const zip = zipOf(zippedPack); zip.writeUInt16LE(2, zip.length - 12); return zip; }],
+    [
+      'lists more than it holds',
+      () => {
+        const zip = zipOf(zippedPack);
+        zip.writeUInt16LE(2, zip.length - 12);
+        return zip;
+      },
+    ],
     ['is empty', () => Buffer.alloc(0)],
   ])('refuses a zip that %s', async (_what, bytes) => {
     const file = path.join(tmp, 'crafted.zip');
@@ -577,8 +696,10 @@ describe('what an archive may unpack', () => {
   });
 
   it("unpacks a zip on Windows with the system's own tar, which has no unzip", () => {
-    expect(zipCommand('C:\\pack.zip', 'C:\\out', 'win32', { SystemRoot: 'D:\\Windows' }))
-      .toEqual(['D:\\Windows\\System32\\tar.exe', ['-xf', 'C:\\pack.zip', '-C', 'C:\\out']]);
+    expect(zipCommand('C:\\pack.zip', 'C:\\out', 'win32', { SystemRoot: 'D:\\Windows' })).toEqual([
+      'D:\\Windows\\System32\\tar.exe',
+      ['-xf', 'C:\\pack.zip', '-C', 'C:\\out'],
+    ]);
     expect(zipCommand('/pack.zip', '/out', 'linux', {})).toEqual(['unzip', ['-o', '/pack.zip', '-d', '/out']]);
   });
 });
@@ -624,51 +745,60 @@ describe('what a file browser leaves in an installed pack', () => {
 });
 
 describe('verified installation candidate', () => {
-  it.each(['unsealed-change', 'valid-replacement', 'changed-provenance'])('refuses %s during copying before teardown or replacement', async kind => {
-    const packsDir = path.join(tmp, 'packs');
-    const installed = await installPackFromLocal(builtPack(), packsDir);
-    const before = readPackBuild(installed.dir).revision;
-    const source = path.join(tmp, 'incoming-layout');
-    stagePack(builtPack({ version: '2.0.0' }), source);
-    const copy = fs.cpSync;
-    const spy = vi.spyOn(fs, 'cpSync').mockImplementation((from, to, options) => {
-      if (String(from) === fs.realpathSync(source)) {
-        const receipt = readPackIntegrity(source);
-        if (kind === 'changed-provenance') receipt.provenance = { commit: 'different-origin' };
-        else fs.appendFileSync(path.join(source, 'runtime/index.cjs'), '\n// changed during copying');
-        if (kind === 'valid-replacement') receipt.files = packFileHashes(source);
-        fs.writeFileSync(path.join(source, 'integrity.json'), JSON.stringify(receipt));
+  it.each(['unsealed-change', 'valid-replacement', 'changed-provenance'])(
+    'refuses %s during copying before teardown or replacement',
+    async (kind) => {
+      const packsDir = path.join(tmp, 'packs');
+      const installed = await installPackFromLocal(builtPack(), packsDir);
+      const before = readPackBuild(installed.dir).revision;
+      const source = path.join(tmp, 'incoming-layout');
+      stagePack(builtPack({ version: '2.0.0' }), source);
+      const copy = fs.cpSync;
+      const spy = vi.spyOn(fs, 'cpSync').mockImplementation((from, to, options) => {
+        if (String(from) === fs.realpathSync(source)) {
+          const receipt = readPackIntegrity(source);
+          if (kind === 'changed-provenance') receipt.provenance = { commit: 'different-origin' };
+          else fs.appendFileSync(path.join(source, 'runtime/index.cjs'), '\n// changed during copying');
+          if (kind === 'valid-replacement') receipt.files = packFileHashes(source);
+          fs.writeFileSync(path.join(source, 'integrity.json'), JSON.stringify(receipt));
+        }
+        copy(from, to, options);
+      });
+      syncBuiltinESMExports();
+      const beforePlace = vi.fn();
+      try {
+        await expect(installPackFromLocal(source, packsDir, { beforePlace })).rejects.toThrow(
+          kind === 'unsealed-change' ? 'checksum mismatch runtime/index.cjs' : 'Pack changed while preparing installation',
+        );
+        expect(beforePlace).not.toHaveBeenCalled();
+        expect(readPackBuild(installed.dir).revision).toBe(before);
+        expect(fs.readdirSync(packsDir)).toEqual(['demo-pack']);
+      } finally {
+        spy.mockRestore();
+        syncBuiltinESMExports();
       }
-      copy(from, to, options);
-    });
-    syncBuiltinESMExports();
-    const beforePlace = vi.fn();
-    try {
-      await expect(installPackFromLocal(source, packsDir, { beforePlace })).rejects.toThrow(
-        kind === 'unsealed-change' ? 'checksum mismatch runtime/index.cjs' : 'Pack changed while preparing installation');
-      expect(beforePlace).not.toHaveBeenCalled();
-      expect(readPackBuild(installed.dir).revision).toBe(before);
-      expect(fs.readdirSync(packsDir)).toEqual(['demo-pack']);
-    } finally { spy.mockRestore(); syncBuiltinESMExports(); }
-  });
+    },
+  );
 
   it('keeps the verified candidate independent of changes to the source during teardown', async () => {
     const source = path.join(tmp, 'incoming-layout');
     stagePack(builtPack(), source);
     const expected = readPackBuild(source);
-    const result = await installPackFromLocal(source, path.join(tmp, 'packs'), { beforePlace: manifest => {
-      expect(manifest.id).toBe(expected.snapshot.manifest.id);
-      fs.appendFileSync(path.join(source, 'runtime/index.cjs'), '\n// changed after candidate acceptance');
-      const receipt = readPackIntegrity(source);
-      receipt.files = packFileHashes(source);
-      fs.writeFileSync(path.join(source, 'integrity.json'), JSON.stringify(receipt));
-    } });
+    const result = await installPackFromLocal(source, path.join(tmp, 'packs'), {
+      beforePlace: (manifest) => {
+        expect(manifest.id).toBe(expected.snapshot.manifest.id);
+        fs.appendFileSync(path.join(source, 'runtime/index.cjs'), '\n// changed after candidate acceptance');
+        const receipt = readPackIntegrity(source);
+        receipt.files = packFileHashes(source);
+        fs.writeFileSync(path.join(source, 'integrity.json'), JSON.stringify(receipt));
+      },
+    });
     expect(readPackBuild(result.dir).revision).toBe(expected.revision);
     expect(result.integrity).toEqual(expected.integrity);
     expect(readPackBuild(source).revision).not.toBe(expected.revision);
   });
 
-  it.each(['hostVersion', 'id'] as const)('checks copied %s when the source changed after its initial hint was read', async field => {
+  it.each(['hostVersion', 'id'] as const)('checks copied %s when the source changed after its initial hint was read', async (field) => {
     const packsDir = path.join(tmp, 'packs');
     const installed = await installPackFromLocal(builtPack(), packsDir);
     const before = readPackBuild(installed.dir).revision;
@@ -696,25 +826,32 @@ describe('verified installation candidate', () => {
     syncBuiltinESMExports();
     const beforePlace = vi.fn();
     try {
-      await expect(installPackFromLocal(source, packsDir, { hostVersion: '0.3.14', beforePlace })).rejects.toThrow(field === 'hostVersion' ? '>=9.0.0' : 'Pack identity changed');
+      await expect(installPackFromLocal(source, packsDir, { hostVersion: '0.3.14', beforePlace })).rejects.toThrow(
+        field === 'hostVersion' ? '>=9.0.0' : 'Pack identity changed',
+      );
       expect(changed).toBe(true);
       expect(beforePlace).not.toHaveBeenCalled();
       expect(readPackBuild(source).snapshot.manifest[field]).toBe(field === 'hostVersion' ? '>=9.0.0' : 'other-pack');
       expect(readPackBuild(installed.dir).revision).toBe(before);
       expect(fs.readdirSync(packsDir)).toEqual(['demo-pack']);
-    } finally { spy.mockRestore(); syncBuiltinESMExports(); }
+    } finally {
+      spy.mockRestore();
+      syncBuiltinESMExports();
+    }
   });
 
   it('does not let hook-owned metadata edits change the installation target or result', async () => {
     const source = path.join(tmp, 'incoming-layout');
     stagePack(builtPack({ dependencies: { dep: '*' } }), source);
     const expected = readPackBuild(source);
-    const result = await installPackFromLocal(source, path.join(tmp, 'packs'), { beforePlace: manifest => {
-      const editable = manifest as { id: string; version: string; dependencies: Record<string, string> };
-      editable.id = '../outside';
-      editable.version = 'changed';
-      editable.dependencies = { other: '*' };
-    } });
+    const result = await installPackFromLocal(source, path.join(tmp, 'packs'), {
+      beforePlace: (manifest) => {
+        const editable = manifest as { id: string; version: string; dependencies: Record<string, string> };
+        editable.id = '../outside';
+        editable.version = 'changed';
+        editable.dependencies = { other: '*' };
+      },
+    });
     expect(result.id).toBe('demo-pack');
     expect(result.version).toBe('1.2.3');
     expect(result.missingDependencies).toEqual(['dep']);
@@ -727,9 +864,13 @@ describe('verified installation candidate', () => {
     const packsDir = path.join(tmp, 'packs');
     const installed = await installPackFromLocal(builtPack(), packsDir);
     const before = readPackBuild(installed.dir).revision;
-    await expect(installPackFromLocal(builtPack({ version: '2.0.0' }), packsDir, { beforePlace: () => {
-      throw new Error('teardown refused');
-    } })).rejects.toThrow('teardown refused');
+    await expect(
+      installPackFromLocal(builtPack({ version: '2.0.0' }), packsDir, {
+        beforePlace: () => {
+          throw new Error('teardown refused');
+        },
+      }),
+    ).rejects.toThrow('teardown refused');
     expect(readPackBuild(installed.dir).revision).toBe(before);
     expect(fs.readdirSync(packsDir)).toEqual(['demo-pack']);
   });
@@ -740,14 +881,15 @@ describe('installation acceptance', () => {
     const packsDir = path.join(tmp, 'packs');
     const installed = await installPackFromLocal(builtPack(), packsDir);
     const previous = readPackBuild(installed.dir);
-    const accept = vi.fn(candidate => {
+    const accept = vi.fn((candidate) => {
       expect(candidate).toMatchObject({ id: installed.id, version: '2.0.0', dir: installed.dir });
       expect(readPackBuild(candidate.dir).integrity).toEqual(candidate.integrity);
       expect(readPackBuild(candidate.dir).revision).not.toBe(previous.revision);
       throw new Error('runtime registration refused');
     });
-    await expect(installPackFromLocal(builtPack({ version: '2.0.0' }), packsDir, { accept }))
-      .rejects.toThrow('runtime registration refused');
+    await expect(installPackFromLocal(builtPack({ version: '2.0.0' }), packsDir, { accept })).rejects.toThrow(
+      'runtime registration refused',
+    );
     expect(accept).toHaveBeenCalledOnce();
     expect(readPackBuild(installed.dir)).toEqual(previous);
     expect(fs.readdirSync(packsDir)).toEqual([installed.id]);
@@ -755,22 +897,28 @@ describe('installation acceptance', () => {
 
   it('removes a refused first installation', async () => {
     const packsDir = path.join(tmp, 'packs');
-    await expect(installPackFromLocal(builtPack(), packsDir, { accept: candidate => {
-      expect(readPackBuild(candidate.dir).integrity).toEqual(candidate.integrity);
-      throw new Error('runtime registration refused');
-    } })).rejects.toThrow('runtime registration refused');
+    await expect(
+      installPackFromLocal(builtPack(), packsDir, {
+        accept: (candidate) => {
+          expect(readPackBuild(candidate.dir).integrity).toEqual(candidate.integrity);
+          throw new Error('runtime registration refused');
+        },
+      }),
+    ).rejects.toThrow('runtime registration refused');
     expect(fs.readdirSync(packsDir)).toEqual([]);
   });
 
   it('publishes accepted bytes and keeps result metadata independent of the callback', async () => {
     const packsDir = path.join(tmp, 'packs');
     await installPackFromLocal(builtPack(), packsDir);
-    const result = await installPackFromLocal(builtPack({ version: '2.0.0' }), packsDir, { accept: candidate => {
-      expect(readPackBuild(candidate.dir).integrity).toEqual(candidate.integrity);
-      candidate.integrity.files['runtime/index.cjs'] = 'callback mutation';
-      candidate.missingDependencies.push('callback mutation');
-      return undefined;
-    } });
+    const result = await installPackFromLocal(builtPack({ version: '2.0.0' }), packsDir, {
+      accept: (candidate) => {
+        expect(readPackBuild(candidate.dir).integrity).toEqual(candidate.integrity);
+        candidate.integrity.files['runtime/index.cjs'] = 'callback mutation';
+        candidate.missingDependencies.push('callback mutation');
+        return undefined;
+      },
+    });
     expect(result.integrity).toEqual(readPackBuild(result.dir).integrity);
     expect(result.missingDependencies).toEqual([]);
     expect(result.version).toBe('2.0.0');
@@ -787,7 +935,10 @@ describe('installPackFromLocal (pack layout path)', () => {
     fs.writeFileSync(file, JSON.stringify(manifest));
     const staging = vi.spyOn(fs, 'mkdtempDisposableSync');
     syncBuiltinESMExports();
-    const created = () => staging.mock.results.flatMap(result => result.type === 'return' && typeof result.value?.path === 'string' ? [result.value.path] : []);
+    const created = () =>
+      staging.mock.results.flatMap((result) =>
+        result.type === 'return' && typeof result.value?.path === 'string' ? [result.value.path] : [],
+      );
     try {
       await expect(installPackFromLocal(root, path.join(tmp, 'packs'))).rejects.toThrow('manifest does not match its built declarations');
       expect(created()).toHaveLength(1);
@@ -801,34 +952,44 @@ describe('installPackFromLocal (pack layout path)', () => {
   });
 
   it.each([
-    ['source', undefined], ['source', PACK_SNAPSHOT_FORMAT],
-    ['layout', undefined], ['layout', PACK_SNAPSHOT_FORMAT],
-  ] as const)('retains an installed build and skips teardown when a %s has mismatched declarations (app format %s)', async (kind, packFormat) => {
-    const packsDir = path.join(tmp, 'packs');
-    const installed = await installPackFromLocal(builtPack(), packsDir);
-    const before = packFileHashes(installed.dir);
-    const root = builtPack();
-    const stage = path.join(tmp, 'stage');
-    if (kind === 'layout') stagePack(root, stage);
-    const input = kind === 'layout' ? stage : root;
-    const file = path.join(input, 'apack.json');
-    const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
-    manifest.features = { newFeature: { description: 'Exercise changed declarations.' } };
-    fs.writeFileSync(file, JSON.stringify(manifest));
-    if (kind === 'layout') {
-      // Valid checksums prove file integrity, not agreement with the built declarations.
-      const integrity = readPackIntegrity(input);
-      fs.writeFileSync(path.join(input, 'integrity.json'), JSON.stringify({ ...integrity, files: packFileHashes(input) }));
-      expect(verifyPack(input).id).toBe('demo-pack');
-      expect(() => readPackBuild(input)).toThrow('manifest does not match its built declarations');
-      expect(packBuildProblem(input)).toMatchObject({ kind: 'declarations', message: expect.stringContaining('manifest does not match its built declarations') });
-    }
-    const beforePlace = vi.fn();
-    await expect(installPackFromLocal(input, packsDir, { packFormat, beforePlace })).rejects.toThrow('manifest does not match its built declarations');
-    expect(beforePlace).not.toHaveBeenCalled();
-    expect(packFileHashes(installed.dir)).toEqual(before);
-    expect(verifyPack(installed.dir).version).toBe('1.2.3');
-  });
+    ['source', undefined],
+    ['source', PACK_SNAPSHOT_FORMAT],
+    ['layout', undefined],
+    ['layout', PACK_SNAPSHOT_FORMAT],
+  ] as const)(
+    'retains an installed build and skips teardown when a %s has mismatched declarations (app format %s)',
+    async (kind, packFormat) => {
+      const packsDir = path.join(tmp, 'packs');
+      const installed = await installPackFromLocal(builtPack(), packsDir);
+      const before = packFileHashes(installed.dir);
+      const root = builtPack();
+      const stage = path.join(tmp, 'stage');
+      if (kind === 'layout') stagePack(root, stage);
+      const input = kind === 'layout' ? stage : root;
+      const file = path.join(input, 'apack.json');
+      const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+      manifest.features = { newFeature: { description: 'Exercise changed declarations.' } };
+      fs.writeFileSync(file, JSON.stringify(manifest));
+      if (kind === 'layout') {
+        // Valid checksums prove file integrity, not agreement with the built declarations.
+        const integrity = readPackIntegrity(input);
+        fs.writeFileSync(path.join(input, 'integrity.json'), JSON.stringify({ ...integrity, files: packFileHashes(input) }));
+        expect(verifyPack(input).id).toBe('demo-pack');
+        expect(() => readPackBuild(input)).toThrow('manifest does not match its built declarations');
+        expect(packBuildProblem(input)).toMatchObject({
+          kind: 'declarations',
+          message: expect.stringContaining('manifest does not match its built declarations'),
+        });
+      }
+      const beforePlace = vi.fn();
+      await expect(installPackFromLocal(input, packsDir, { packFormat, beforePlace })).rejects.toThrow(
+        'manifest does not match its built declarations',
+      );
+      expect(beforePlace).not.toHaveBeenCalled();
+      expect(packFileHashes(installed.dir)).toEqual(before);
+      expect(verifyPack(installed.dir).version).toBe('1.2.3');
+    },
+  );
 
   it.each(['directory', 'archive'])('routes a local %s through the sourceKind selector', async (kind) => {
     let inputPath = builtPack();
@@ -875,7 +1036,17 @@ describe('installPackFromLocal (pack layout path)', () => {
     expect(fs.existsSync(path.join(packsDir, 'demo-pack'))).toBe(false);
 
     const source = builtPack();
-    fs.writeFileSync(path.join(source, 'dist', 'types', 'snapshot.json'), JSON.stringify({ declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8'))), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {}, manifest: JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8')), format: appFormat }));
+    fs.writeFileSync(
+      path.join(source, 'dist', 'types', 'snapshot.json'),
+      JSON.stringify({
+        declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8'))),
+        types: { entities: {}, relKinds: {}, roles: {} },
+        entityDestinations: {},
+        facades: {},
+        manifest: JSON.parse(fs.readFileSync(path.join(source, 'apack.json'), 'utf-8')),
+        format: appFormat,
+      }),
+    );
     sealBuild(source);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
@@ -957,7 +1128,9 @@ describe('installPackFromLocal (pack layout path)', () => {
   });
 
   it('accepts prerelease hosts within range', async () => {
-    const result = await installPackFromLocal(builtPack({ hostVersion: '>=0.3.0' }), path.join(tmp, 'packs'), { hostVersion: '0.4.0-beta.1' });
+    const result = await installPackFromLocal(builtPack({ hostVersion: '>=0.3.0' }), path.join(tmp, 'packs'), {
+      hostVersion: '0.4.0-beta.1',
+    });
     expect(result.id).toBe('demo-pack');
   });
 });
@@ -1006,11 +1179,14 @@ describe('installPackFromGitHub', () => {
       ...(published === null ? [] : [{ name: `${name}.sha256`, browser_download_url: `https://example.test/${name}.sha256` }]),
     ];
 
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.startsWith('https://api.github.com/')) return new Response(JSON.stringify({ assets }), { status: 200 });
-      if (url.endsWith('.sha256')) return new Response(`${published}  ${name}\n`, { status: 200 });
-      return new Response(fs.readFileSync(file), { status: 200 });
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.startsWith('https://api.github.com/')) return new Response(JSON.stringify({ assets }), { status: 200 });
+        if (url.endsWith('.sha256')) return new Response(`${published}  ${name}\n`, { status: 200 });
+        return new Response(fs.readFileSync(file), { status: 200 });
+      }),
+    );
     return { name };
   }
 
@@ -1018,14 +1194,14 @@ describe('installPackFromGitHub', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(['', 'invalid', 'a'.repeat(63)])('refuses a malformed explicit pin before any GitHub request: %s', async sha256 => {
+  it.each(['', 'invalid', 'a'.repeat(63)])('refuses a malformed explicit pin before any GitHub request: %s', async (sha256) => {
     const request = vi.fn();
     vi.stubGlobal('fetch', request);
     await expect(installPackFromGitHub('acme/pack@v1.2.3', path.join(tmp, 'packs'), { sha256 })).rejects.toThrow(/64-character SHA-256/);
     expect(request).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, 'github'])('routes a GitHub release with sourceKind %s', async sourceKind => {
+  it.each([undefined, 'github'])('routes a GitHub release with sourceKind %s', async (sourceKind) => {
     await mockRelease();
 
     const result = await installPack('acme/pack', sourceKind, path.join(tmp, 'packs'));
@@ -1043,17 +1219,30 @@ describe('installPackFromGitHub', () => {
     const installedPacksFile = path.join(tmp, 'installed-packs.json');
     const packsDir = path.join(tmp, 'packs');
     const rows = () => readInstalledPacks(installedPacksFile, { strict: true });
-    const retained = { id: 'demo-pack', enabled: false, updatesWith: 'user' as const,
-      installedAt: new Date(0).toISOString(), lastError: 'content failed' };
-    writeInstalledPacks([{ ...retained, installedFrom: 'old/source', availableVersion: '1.2.3',
-      availableTag: 'v1.2.3', updateCheckError: 'stale check' }], installedPacksFile);
+    const retained = {
+      id: 'demo-pack',
+      enabled: false,
+      updatesWith: 'user' as const,
+      installedAt: new Date(0).toISOString(),
+      lastError: 'content failed',
+    };
+    writeInstalledPacks(
+      [{ ...retained, installedFrom: 'old/source', availableVersion: '1.2.3', availableTag: 'v1.2.3', updateCheckError: 'stale check' }],
+      installedPacksFile,
+    );
     const installedFrom = 'acme/pack@v1.2.3';
     await installPackFromGitHub(installedFrom, packsDir, {
-      installedPacksFile, accept: () => { expect(rows()).toEqual([{ ...retained, installedFrom }]); },
+      installedPacksFile,
+      accept: () => {
+        expect(rows()).toEqual([{ ...retained, installedFrom }]);
+      },
     });
     expect(rows()).toEqual([{ ...retained, installedFrom }]);
     await installPackFromLocal(builtPack({ version: '2.0.0' }), packsDir, {
-      installedPacksFile, accept: () => { expect(rows()).toEqual([retained]); },
+      installedPacksFile,
+      accept: () => {
+        expect(rows()).toEqual([retained]);
+      },
     });
     expect(rows()).toEqual([retained]);
   });
@@ -1085,7 +1274,7 @@ describe('installPackFromUrl', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each([undefined, 'url'])('routes a URL with sourceKind %s under a timeout', async sourceKind => {
+  it.each([undefined, 'url'])('routes a URL with sourceKind %s under a timeout', async (sourceKind) => {
     const stage = path.join(tmp, 'stage');
     stagePack(builtPack(), stage);
     const { file, sha256 } = await createPackArchive(stage, path.join(tmp, 'out'));
@@ -1098,7 +1287,12 @@ describe('installPackFromUrl', () => {
   });
 
   it('names the URL when the download times out', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('The operation was aborted due to timeout'); }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error('The operation was aborted due to timeout');
+      }),
+    );
 
     await expect(installPackFromUrl('https://example.test/demo-pack-1.2.3.tgz', path.join(tmp, 'packs'))).rejects.toThrow(
       'Downloading https://example.test/demo-pack-1.2.3.tgz failed: The operation was aborted due to timeout',
@@ -1112,7 +1306,9 @@ describe('uninstallPack', () => {
     const packsDir = path.join(tmp, 'data', 'packs');
     fs.mkdirSync(path.join(packsDir, 'demo-pack'), { recursive: true });
 
-    await expect(uninstallPack(packId, packsDir, { installedPacksFile: path.join(tmp, 'installed-packs.json') })).rejects.toThrow(`"${packId}" is not a pack id`);
+    await expect(uninstallPack(packId, packsDir, { installedPacksFile: path.join(tmp, 'installed-packs.json') })).rejects.toThrow(
+      `"${packId}" is not a pack id`,
+    );
     expect(fs.existsSync(path.join(packsDir, 'demo-pack'))).toBe(true);
   });
 

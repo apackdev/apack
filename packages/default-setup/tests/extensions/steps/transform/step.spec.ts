@@ -18,16 +18,26 @@ function run(node: Record<string, unknown>, lastResult?: unknown) {
 
 describe('transform step', () => {
   it("completes with the script's JSON value, from the previous step's result as params.input", async () => {
-    const sent = await run({ script: 'return { total: params.input.items.length, at: new Date(0) }', outputType: 'json' }, { items: [1, 2, 3] });
+    const sent = await run(
+      { script: 'return { total: params.input.items.length, at: new Date(0) }', outputType: 'json' },
+      { items: [1, 2, 3] },
+    );
 
     // A Date becomes its JSON string: the result is the value as JSON holds it
     expect(sent).toEqual([{ type: 'COMPLETE', result: { total: 3, at: '1970-01-01T00:00:00.000Z' } }]);
   });
 
-  it('defaults to json and fails when the returned value isn\'t JSON-serializable', async () => {
+  it("defaults to json and fails when the returned value isn't JSON-serializable", async () => {
     const sent = await run({ script: 'return undefined' });
 
-    expect(sent).toEqual([expect.objectContaining({ type: 'ERROR', error: expect.objectContaining({ message: expect.stringContaining('Transform step "Shape": the script returned undefined, which isn\'t JSON-serializable') }) })]);
+    expect(sent).toEqual([
+      expect.objectContaining({
+        type: 'ERROR',
+        error: expect.objectContaining({
+          message: expect.stringContaining('Transform step "Shape": the script returned undefined, which isn\'t JSON-serializable'),
+        }),
+      }),
+    ]);
   });
 
   it('completes with String(value) for text', async () => {
@@ -46,18 +56,29 @@ describe('transform step', () => {
   it("fails the step with the script's error message", async () => {
     const sent = await run({ script: 'throw new Error("no items to shape")' });
 
-    expect(sent).toEqual([expect.objectContaining({ type: 'ERROR', error: expect.objectContaining({ message: expect.stringMatching(/^Transform step "[^"]+" script failed: .*no items to shape/) }) })]);
+    expect(sent).toEqual([
+      expect.objectContaining({
+        type: 'ERROR',
+        error: expect.objectContaining({ message: expect.stringMatching(/^Transform step "[^"]+" script failed: .*no items to shape/) }),
+      }),
+    ]);
   });
 
-  it('runs in a flow with the previous step\'s result and its mapped fields, and the next step reads its result', async () => {
+  it("runs in a flow with the previous step's result and its mapped fields, and the next step reads its result", async () => {
     importFlows({
       Shaping: {
         root: true,
         tracks: [
-          on('go', [[
-            transform('return { words: params.input.text.split(" ") }', { label: 'split', map: { input: '$.event.data.payload' } }),
-            transform('return params.input.words.length + " words, " + params.greeting', { label: 'count', outputType: 'text', map: { greeting: 'hi' } }),
-          ]]),
+          on('go', [
+            [
+              transform('return { words: params.input.text.split(" ") }', { label: 'split', map: { input: '$.event.data.payload' } }),
+              transform('return params.input.words.length + " words, " + params.greeting', {
+                label: 'count',
+                outputType: 'text',
+                map: { greeting: 'hi' },
+              }),
+            ],
+          ]),
         ],
       },
     });

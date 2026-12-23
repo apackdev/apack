@@ -23,14 +23,16 @@ import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { bundleExternals } from '../_support/pack-builds';
 
 const tmpDirs: string[] = [];
-afterEach(() => { for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
 
 /** One specifier from each population the host shares, and one it deliberately does not */
 const ENTRY = [
-  "export { ref } from 'vue';",                                              // a third-party dep
-  "export { useShell } from '@apackdev/sdk/fe';",                               // an SDK frontend module
-  "export { useDebounce } from '@apackdev/ui/composables/useDebounce';",       // a UI kit module
-  "export { b64Encode } from '@elmdb/ears';",                               // NOT shared: the renderer keeps no EARS data
+  "export { ref } from 'vue';", // a third-party dep
+  "export { useShell } from '@apackdev/sdk/fe';", // an SDK frontend module
+  "export { useDebounce } from '@apackdev/ui/composables/useDebounce';", // a UI kit module
+  "export { b64Encode } from '@elmdb/ears';", // NOT shared: the renderer keeps no EARS data
 ].join('\n');
 
 async function buildFE(manifest: Record<string, unknown> = {}, entrySource = ENTRY): Promise<string[]> {
@@ -60,8 +62,7 @@ it('leaves a specifier from every population the host shares', async () => {
 it('inlines what the host does not share', async () => {
   const externals = await buildFE();
 
-  expect(externals, '@elmdb/ears is inlined on the frontend: the renderer keeps no EARS data to share')
-    .not.toContain('@elmdb/ears');
+  expect(externals, '@elmdb/ears is inlined on the frontend: the renderer keeps no EARS data to share').not.toContain('@elmdb/ears');
   expect(fs.existsSync(path.join(REPO_ROOT, 'node_modules', '@elmdb', 'ears', 'package.json'))).toBe(true);
 });
 
@@ -80,10 +81,10 @@ it('leaves bare only specifiers the host publishes a module for', async () => {
 // build.bundleUi is the opt-out, and it opts out of @apackdev/ui alone: a pack carrying its own UI kit still has
 // to share ProseMirror and tiptap's Vue menus, which is where "two ProseMirror instances" actually comes from.
 it('inlines @apackdev/ui with build.bundleUi, and still shares what @apackdev/ui depends on', async () => {
-  const externals = await buildFE({ build: { bundleUi: true } }, [
-    "export { useDebounce } from '@apackdev/ui/composables/useDebounce';",
-    "export { EditorState } from '@tiptap/pm/state';",
-  ].join('\n'));
+  const externals = await buildFE(
+    { build: { bundleUi: true } },
+    ["export { useDebounce } from '@apackdev/ui/composables/useDebounce';", "export { EditorState } from '@tiptap/pm/state';"].join('\n'),
+  );
 
   expect(externals).not.toContain('@apackdev/ui/composables/useDebounce');
   expect(externals).toContain('@tiptap/pm/state');

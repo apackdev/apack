@@ -57,14 +57,12 @@
 
     <!-- Actions List -->
     <div v-else class="flex-1 overflow-auto" @scroll="onScroll">
-      <EmptyState
-        v-if="actions.length === 0"
-        :icon="Play"
-        title="No actions found"
-        subtitle="Create a new action to get started"
-      />
+      <EmptyState v-if="actions.length === 0" :icon="Play" title="No actions found" subtitle="Create a new action to get started" />
 
-      <div v-else-if="isSearchMode && searchQuery.trim() && filteredActions.length === 0" class="flex flex-col items-center pt-10 h-full px-6 text-center">
+      <div
+        v-else-if="isSearchMode && searchQuery.trim() && filteredActions.length === 0"
+        class="flex flex-col items-center pt-10 h-full px-6 text-center"
+      >
         <div class="flex items-center justify-center w-12 h-12 mb-3 rounded-full bg-neutral-800/30">
           <Search class="w-6 h-6 text-neutral-500" />
         </div>
@@ -210,9 +208,7 @@
                   </ContextMenuPortal>
                 </ContextMenuRoot>
               </div>
-              <div v-else-if="addingParameterForAction !== action.id" class="text-xs italic text-neutral-500">
-                No parameters
-              </div>
+              <div v-else-if="addingParameterForAction !== action.id" class="text-xs italic text-neutral-500"> No parameters </div>
 
               <!-- Add Parameter Input -->
               <div v-if="addingParameterForAction === action.id" class="mt-1 relative">
@@ -264,260 +260,255 @@
         <span class="text-xs text-neutral-500">Loading more actions...</span>
       </div>
     </div>
-
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from 'vue'
-import { openEntity } from '@apackdev/sdk/fe'
-import { useState } from '#generated/state-fe.ts'
-import { useView } from '#generated/fe.ts'
-import { ExternalLink, Plus, X, Pencil, Trash2, Play, Search, ChevronDown, ChevronRight } from 'lucide-vue-next'
-import CodePanelHeader from '#features/code/fe/features/CodePanelHeader.vue'
-import EmptyState from '#features/code/fe/features/EmptyState.vue'
-import type { ActionEntity } from '@apackdev/sdk'
-import {
-  ContextMenuRoot,
-  ContextMenuTrigger,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuPortal,
-} from 'reka-ui'
-import { MENU_CONTENT_CLASS, MENU_ITEM_CLASS } from '../explorer/constants.ts'
-import { useInfiniteScroll } from '@apackdev/ui/composables/useInfiniteScroll'
-import Button from '@apackdev/ui/design/button'
-import uFuzzy from '@leeoniya/ufuzzy'
+import { ref, computed, watch, nextTick } from 'vue';
+import { openEntity } from '@apackdev/sdk/fe';
+import { useState } from '#generated/state-fe.ts';
+import { useView } from '#generated/fe.ts';
+import { ExternalLink, Plus, X, Pencil, Trash2, Play, Search, ChevronDown, ChevronRight } from 'lucide-vue-next';
+import CodePanelHeader from '#features/code/fe/features/CodePanelHeader.vue';
+import EmptyState from '#features/code/fe/features/EmptyState.vue';
+import type { ActionEntity } from '@apackdev/sdk';
+import { ContextMenuRoot, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuPortal } from 'reka-ui';
+import { MENU_CONTENT_CLASS, MENU_ITEM_CLASS } from '../explorer/constants.ts';
+import { useInfiniteScroll } from '@apackdev/ui/composables/useInfiniteScroll';
+import Button from '@apackdev/ui/design/button';
+import uFuzzy from '@leeoniya/ufuzzy';
 
 // The code surface's codeActions child for tab management
-const { child } = useState('code')
-const { send: sendCodeActions } = useState(() => child('codeActions'))
+const { child } = useState('code');
+const { send: sendCodeActions } = useState(() => child('codeActions'));
 
 // The actions, as the actions feature's list view reads them: this panel's own page of it, a page more each time it's
 // read to the end and all of it while searching
-const PAGE_SIZE = 20
-const limit = ref<number | null>(PAGE_SIZE)
-const list = useView('actions', 'list', () => ({ limit: limit.value, categories: [] }), { keepPrevious: true })
-const actions = computed(() => list.data?.actions ?? [])
-const hasMore = computed(() => actions.value.length < (list.data?.totalCount ?? 0))
-const loadingMore = computed(() => list.status === 'loading')
-const isLoading = ref(false)
-const error = ref<string | null>(null)
+const PAGE_SIZE = 20;
+const limit = ref<number | null>(PAGE_SIZE);
+const list = useView('actions', 'list', () => ({ limit: limit.value, categories: [] }), { keepPrevious: true });
+const actions = computed(() => list.data?.actions ?? []);
+const hasMore = computed(() => actions.value.length < (list.data?.totalCount ?? 0));
+const loadingMore = computed(() => list.status === 'loading');
+const isLoading = ref(false);
+const error = ref<string | null>(null);
 
 // Search state
-const isSearchMode = ref(false)
-const searchQuery = ref('')
-const searchInput = ref<HTMLInputElement | null>(null)
-const pendingRename = ref(false)
+const isSearchMode = ref(false);
+const searchQuery = ref('');
+const searchInput = ref<HTMLInputElement | null>(null);
+const pendingRename = ref(false);
 
-const fuzzy = new uFuzzy({ intraMode: 1, interLft: 2, intraSub: 1, intraTrn: 1, intraDel: 1, intraIns: 1 })
+const fuzzy = new uFuzzy({ intraMode: 1, interLft: 2, intraSub: 1, intraTrn: 1, intraDel: 1, intraIns: 1 });
 
 const handleSearchClick = () => {
-  isSearchMode.value = true
-  if (hasMore.value) limit.value = null
-  nextTick(() => searchInput.value?.focus())
-}
+  isSearchMode.value = true;
+  if (hasMore.value) limit.value = null;
+  nextTick(() => searchInput.value?.focus());
+};
 
 const closeSearch = () => {
-  isSearchMode.value = false
-  searchQuery.value = ''
-}
+  isSearchMode.value = false;
+  searchQuery.value = '';
+};
 
 const filteredActions = computed(() => {
-  if (!searchQuery.value.trim()) return actions.value
-  const haystack = actions.value.map((a: ActionEntity) => `${a.label} ${a.category || ''}`.toLowerCase())
-  const idxs = fuzzy.search(haystack, searchQuery.value.toLowerCase())
-  if (!idxs) return []
-  const [matchedIndexes, , order] = idxs
-  if (!order || !matchedIndexes) return []
-  return order.map(i => actions.value[matchedIndexes[i]])
-})
+  if (!searchQuery.value.trim()) return actions.value;
+  const haystack = actions.value.map((a: ActionEntity) => `${a.label} ${a.category || ''}`.toLowerCase());
+  const idxs = fuzzy.search(haystack, searchQuery.value.toLowerCase());
+  if (!idxs) return [];
+  const [matchedIndexes, , order] = idxs;
+  if (!order || !matchedIndexes) return [];
+  return order.map((i) => actions.value[matchedIndexes[i]]);
+});
 
 // Auto-rename after inline creation
 watch(actions, (newVal, oldVal) => {
   if (pendingRename.value && newVal.length > oldVal.length) {
-    pendingRename.value = false
-    const created = newVal[newVal.length - 1]
-    nextTick(() => startEditName(created))
+    pendingRename.value = false;
+    const created = newVal[newVal.length - 1];
+    nextTick(() => startEditName(created));
   }
-})
+});
 
 // State for adding/editing parameters
-const addingParameterForAction = ref<string | null>(null)
-const newParameterName = ref('')
-const editingParameter = ref<{ actionId: string, key: string } | null>(null)
-const editedParameterName = ref('')
+const addingParameterForAction = ref<string | null>(null);
+const newParameterName = ref('');
+const editingParameter = ref<{ actionId: string; key: string } | null>(null);
+const editedParameterName = ref('');
 
 // State for expanded inputs
-const expandedActions = ref<Set<string>>(new Set())
+const expandedActions = ref<Set<string>>(new Set());
 
 const toggleInputs = (actionId: string) => {
-  const next = new Set(expandedActions.value)
+  const next = new Set(expandedActions.value);
   if (next.has(actionId)) {
-    next.delete(actionId)
+    next.delete(actionId);
   } else {
-    next.add(actionId)
+    next.add(actionId);
   }
-  expandedActions.value = next
-}
+  expandedActions.value = next;
+};
 
 // State for editing name
-const editingNameForAction = ref<string | null>(null)
-const editedName = ref('')
+const editingNameForAction = ref<string | null>(null);
+const editedName = ref('');
 
 function startAddParameter(action: ActionEntity) {
-  addingParameterForAction.value = action.id
-  newParameterName.value = ''
+  addingParameterForAction.value = action.id;
+  newParameterName.value = '';
   nextTick(() => {
-    const input = document.querySelector(`[data-add-param="${action.id}"]`) as HTMLInputElement
-    input?.focus()
-  })
+    const input = document.querySelector(`[data-add-param="${action.id}"]`) as HTMLInputElement;
+    input?.focus();
+  });
 }
 
 function confirmAddParameter(action: ActionEntity) {
   if (newParameterName.value.trim()) {
-    const paramKey = newParameterName.value.trim()
+    const paramKey = newParameterName.value.trim();
     const updatedInput = {
       ...action.input,
-      [paramKey]: { type: 'any' as const, required: false }
-    }
+      [paramKey]: { type: 'any' as const, required: false },
+    };
     sendCodeActions({
       type: 'codeActions.UPDATE_INPUT',
       actionId: action.id,
-      input: updatedInput
-    })
+      input: updatedInput,
+    });
   }
-  addingParameterForAction.value = null
-  newParameterName.value = ''
+  addingParameterForAction.value = null;
+  newParameterName.value = '';
 }
 
 function cancelAddParameter() {
-  addingParameterForAction.value = null
-  newParameterName.value = ''
+  addingParameterForAction.value = null;
+  newParameterName.value = '';
 }
 
 function startEditParameter(actionId: string, key: string) {
-  editingParameter.value = { actionId, key }
+  editingParameter.value = { actionId, key };
   // For actions, the key IS the display name (no separate name field like prompts)
-  editedParameterName.value = key
+  editedParameterName.value = key;
   nextTick(() => {
-    const input = document.querySelector(`[data-edit-param="${actionId}-${key}"]`) as HTMLInputElement
-    input?.focus()
-    input?.select()
-  })
+    const input = document.querySelector(`[data-edit-param="${actionId}-${key}"]`) as HTMLInputElement;
+    input?.focus();
+    input?.select();
+  });
 }
 
 function confirmEditParameter(action: ActionEntity) {
   if (editingParameter.value && editedParameterName.value.trim()) {
-    const { key: oldKey } = editingParameter.value
-    const newKey = editedParameterName.value.trim()
+    const { key: oldKey } = editingParameter.value;
+    const newKey = editedParameterName.value.trim();
 
     // Only update if the key actually changed
     if (oldKey !== newKey && action.input) {
-      const updatedInput = { ...action.input }
+      const updatedInput = { ...action.input };
       // Use newKey as the new key
       updatedInput[newKey] = {
-        ...updatedInput[oldKey]
-      }
-      delete updatedInput[oldKey]
+        ...updatedInput[oldKey],
+      };
+      delete updatedInput[oldKey];
       sendCodeActions({
         type: 'codeActions.UPDATE_INPUT',
         actionId: action.id,
-        input: updatedInput
-      })
+        input: updatedInput,
+      });
     }
   }
-  editingParameter.value = null
-  editedParameterName.value = ''
+  editingParameter.value = null;
+  editedParameterName.value = '';
 }
 
 function cancelEditParameter() {
-  editingParameter.value = null
-  editedParameterName.value = ''
+  editingParameter.value = null;
+  editedParameterName.value = '';
 }
 
 function removeParameter(action: ActionEntity, key: string) {
   if (action.input) {
-    const updatedInput = { ...action.input }
-    delete updatedInput[key]
+    const updatedInput = { ...action.input };
+    delete updatedInput[key];
     sendCodeActions({
       type: 'codeActions.UPDATE_INPUT',
       actionId: action.id,
-      input: updatedInput
-    })
+      input: updatedInput,
+    });
   }
 }
 
 function startEditName(action: ActionEntity) {
-  editingNameForAction.value = action.id
-  editedName.value = action.label
+  editingNameForAction.value = action.id;
+  editedName.value = action.label;
   setTimeout(() => {
-    const input = document.querySelector(`[data-edit-name="${action.id}"]`) as HTMLInputElement
-    input?.focus()
-    input?.select()
-  }, 0)
+    const input = document.querySelector(`[data-edit-name="${action.id}"]`) as HTMLInputElement;
+    input?.focus();
+    input?.select();
+  }, 0);
 }
 
 function confirmEditName(action: ActionEntity) {
   if (editingNameForAction.value && editedName.value.trim()) {
-    const newName = editedName.value.trim()
+    const newName = editedName.value.trim();
     if (newName !== action.label) {
       sendCodeActions({
         type: 'codeActions.UPDATE_LABEL',
         actionId: action.id,
-        label: newName
-      })
+        label: newName,
+      });
     }
   }
-  editingNameForAction.value = null
-  editedName.value = ''
+  editingNameForAction.value = null;
+  editedName.value = '';
 }
 
 function cancelEditName() {
-  editingNameForAction.value = null
-  editedName.value = ''
+  editingNameForAction.value = null;
+  editedName.value = '';
 }
 
 /** Ends the rename from the keyboard, which goes on from the row's name */
 async function endNameByKey(event: KeyboardEvent, end: () => void) {
-  const row = (event.target as HTMLElement).closest('[data-action-row]')
-  end()
-  await nextTick()
-  row?.querySelector('button')?.focus()
+  const row = (event.target as HTMLElement).closest('[data-action-row]');
+  end();
+  await nextTick();
+  row?.querySelector('button')?.focus();
 }
 
 function deleteAction(action: ActionEntity) {
   sendCodeActions({
     type: 'codeActions.DELETE',
-    actionId: action.id
-  })
+    actionId: action.id,
+  });
 }
 
 const { onScroll } = useInfiniteScroll({
   hasMore,
   loading: loadingMore,
-  onLoadMore: () => { if (limit.value !== null) limit.value += PAGE_SIZE },
-})
+  onLoadMore: () => {
+    if (limit.value !== null) limit.value += PAGE_SIZE;
+  },
+});
 
 // Event handlers
 const selectAction = (action: ActionEntity) => {
-  sendCodeActions({ type: 'codeActions.OPEN_ACTION', actionId: action.id })
-}
+  sendCodeActions({ type: 'codeActions.OPEN_ACTION', actionId: action.id });
+};
 
 const goToAction = (action: ActionEntity) => {
-  openEntity(action.id)
-}
+  openEntity(action.id);
+};
 
 const createActionInline = () => {
-  const defaultLabel = `Action ${actions.value.length + 1}`
-  pendingRename.value = true
+  const defaultLabel = `Action ${actions.value.length + 1}`;
+  pendingRename.value = true;
   sendCodeActions({
     type: 'codeActions.CREATE_INLINE',
     label: defaultLabel,
     actionFn: '// Your action function body here\nreturn { success: true };',
     input: {},
-  })
-}
+  });
+};
 </script>
 
 <style scoped>
@@ -527,5 +518,4 @@ const createActionInline = () => {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-
 </style>

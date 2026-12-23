@@ -21,7 +21,7 @@ describe('coresFor', () => {
     expect(coresFor('typecheck:no-such-leg', TEN)).toBe(1);
   });
 
-  it('weighs an uncapped pool at vitest\'s default of one less than the box', () => {
+  it("weighs an uncapped pool at vitest's default of one less than the box", () => {
     expect(coresFor('test:unit:host', TEN)).toBe(9);
     expect(coresFor('test:unit:host', 8)).toBe(7);
   });
@@ -60,9 +60,12 @@ describe('coresFor', () => {
 const VITEST_CONFIG = /^vitest(?:[.-][\w.-]+)?\.config\.ts$/;
 const configs = (): string[] => [
   ...fs.readdirSync(REPO_ROOT).filter((entry) => VITEST_CONFIG.test(entry)),
-  ...PACKAGE_DIRS.flatMap((dir) => fs.readdirSync(path.join(REPO_ROOT, 'packages', dir))
-    .filter((entry) => VITEST_CONFIG.test(entry))
-    .map((entry) => path.join('packages', dir, entry))),
+  ...PACKAGE_DIRS.flatMap((dir) =>
+    fs
+      .readdirSync(path.join(REPO_ROOT, 'packages', dir))
+      .filter((entry) => VITEST_CONFIG.test(entry))
+      .map((entry) => path.join('packages', dir, entry)),
+  ),
 ];
 
 /**
@@ -84,10 +87,11 @@ describe('a config that caps its workers has told the budget', () => {
    * bundler and no config sets it, and `UNCAPPED` claims its config sets nothing — `chain-table` holds
    * that half.
    */
-  const declared = (): string[] => Object.keys(POOL_WIDTH)
-    .map((step) => shareOf(step))
-    .filter((share): share is number => share !== undefined)
-    .map(asPercent);
+  const declared = (): string[] =>
+    Object.keys(POOL_WIDTH)
+      .map((step) => shareOf(step))
+      .filter((share): share is number => share !== undefined)
+      .map(asPercent);
 
   it('finds the caps, so the cases below are not asking about an empty set', () => {
     const found = configs().flatMap(capsIn);
@@ -97,8 +101,11 @@ describe('a config that caps its workers has told the budget', () => {
   it('declares every cap it finds as a share the chain weighs that pool by', () => {
     for (const config of population('the vitest configs', configs())) {
       for (const cap of capsIn(config)) {
-        expect(declared(), `${config} caps its workers at ${cap}, which no POOL_WIDTH entry declares — `
-          + 'the chain would admit that pool on a weight nobody chose').toContain(cap);
+        expect(
+          declared(),
+          `${config} caps its workers at ${cap}, which no POOL_WIDTH entry declares — `
+            + 'the chain would admit that pool on a weight nobody chose',
+        ).toContain(cap);
       }
     }
   });
@@ -107,13 +114,12 @@ describe('a config that caps its workers has told the budget', () => {
     // The mutation, over text rather than the tree: the subject is the scan, and a scan that missed a
     // declaration would let a new pool take the box while the chain went on weighing it at one core
     expect(capsInText("maxWorkers: '75%',")).toEqual(['75%']);
-    expect(declared(), '75% is no declared share, so the case above fails on a config carrying it')
-      .not.toContain('75%');
+    expect(declared(), '75% is no declared share, so the case above fails on a config carrying it').not.toContain('75%');
   });
 
   it('reads a declaration and not the prose about one', () => {
     // This sits in `vitest.integration.config.ts`'s doc block, and read as a cap would make that file claim
     // a width it does not set
-    expect(capsInText('A percentage, because `maxWorkers` replaces vitest\'s default of `cpus - 1`')).toEqual([]);
+    expect(capsInText("A percentage, because `maxWorkers` replaces vitest's default of `cpus - 1`")).toEqual([]);
   });
 });

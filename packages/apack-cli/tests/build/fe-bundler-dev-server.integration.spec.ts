@@ -53,7 +53,9 @@ beforeAll(async () => {
   origin = `http://${DEV_SERVER_HOST}:${typeof address === 'object' && address !== null ? address.port : 0}`;
 });
 
-afterAll(async () => { await server?.close(); });
+afterAll(async () => {
+  await server?.close();
+});
 
 // Through the dev environment's own plugin container, which is the context `apack pack dev` puts a pack's frontend through —
 // rather than a `/@id/` URL, whose encoding is Vite's business and not what this is about
@@ -75,9 +77,11 @@ it('serves the pack entry with the specifier still bare', async () => {
   const code = await res.text();
 
   expect(res.ok, `the dev server answered ${res.status} for the pack entry`).toBe(true);
-  expect(code, `${SHARED} was rewritten to a URL only this server could answer, so the import map never sees it`)
-    .not.toContain(`/@id/${SHARED}`);
+  expect(code, `${SHARED} was rewritten to a URL only this server could answer, so the import map never sees it`).not.toContain(
+    `/@id/${SHARED}`,
+  );
   expect(code).toContain(`"${SHARED}"`);
-  expect(code, 'the dev server pre-bundled the shared module, so the pack would get its own copy')
-    .not.toContain('/node_modules/.vite/deps/');
+  expect(code, 'the dev server pre-bundled the shared module, so the pack would get its own copy').not.toContain(
+    '/node_modules/.vite/deps/',
+  );
 });

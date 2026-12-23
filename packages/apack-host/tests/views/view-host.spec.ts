@@ -27,9 +27,15 @@ const notesPack = (prefix = ''): PackRegistration => ({
   features: {
     notes: {
       views: defineViews({
-        titles: () => engine.query('Note').ids().map((id) => `${prefix}${String(engine.getAttr(id, 'title'))}`),
+        titles: () =>
+          engine
+            .query('Note')
+            .ids()
+            .map((id) => `${prefix}${String(engine.getAttr(id, 'title'))}`),
         byId: ({ id }: { id: string }) => engine.getAttr(id as never, 'title') ?? null,
-        broken: () => { throw new Error('the view threw'); },
+        broken: () => {
+          throw new Error('the view threw');
+        },
       }),
     },
   },
@@ -38,7 +44,9 @@ const notesPack = (prefix = ''): PackRegistration => ({
 /** A window's subscription: what it heard, and how to leave */
 function subscribe(view: string, args?: unknown, diagnostics?: ViewRequest['diagnostics']) {
   const heard: ViewUpdate[] = [];
-  const sub = views.watch({ ref: 'notes/notes', view, diagnostics, ...(args === undefined ? {} : { args }) }, (update) => heard.push(update));
+  const sub = views.watch({ ref: 'notes/notes', view, diagnostics, ...(args === undefined ? {} : { args }) }, (update) =>
+    heard.push(update),
+  );
   return {
     heard,
     last: () => heard.at(-1),
@@ -163,7 +171,9 @@ describe('views', () => {
     late.stop();
     const rawStopped = views.watch({ ref: 'notes/notes', view: 'titles' }, () => {});
     rawStopped.stop();
-    rawStopped.caughtUp(() => { stoppedSync = true; }, true);
+    rawStopped.caughtUp(() => {
+      stoppedSync = true;
+    }, true);
     expect(stoppedSync).toBe(true);
 
     const missing = subscribe('does-not-exist');
@@ -173,7 +183,6 @@ describe('views', () => {
     list.stop();
   });
 });
-
 
 it('attributes initial reads to their subscriber and links coalesced reads to both writes without an invented parent', async () => {
   views.close();
@@ -190,21 +199,22 @@ it('attributes initial reads to their subscriber and links coalesced reads to bo
   opening.end();
   const first = recording.begin('app.search')!;
   const second = recording.begin('app.search')!;
-  const writeTraces = [first, second].map(action => action.carrier().traceparent!.split('-')[1]);
+  const writeTraces = [first, second].map((action) => action.carrier().traceparent!.split('-')[1]);
   first.within(() => engine.write(note).set('title', 'first'));
   second.within(() => engine.write(note).set('title', 'second'));
-  first.end(); second.end();
+  first.end();
+  second.end();
   await settled();
   expect(subscription.last()).toMatchObject({ value: ['second'] });
   const report = await recording.stop();
   expect(report.complete).toBe(true);
-  const spans = report.observations.map(value => JSON.parse(value));
-  const reads = spans.filter(span => span.name === 'app.view.read');
+  const spans = report.observations.map((value) => JSON.parse(value));
+  const reads = spans.filter((span) => span.name === 'app.view.read');
   expect(reads).toHaveLength(2);
   expect(reads[0].traceId).toBe(openingTrace);
   expect(writeTraces).not.toContain(reads[1].traceId);
   expect(reads[1].parentSpanId).toBeUndefined();
   expect(reads[1].links.map((link: { traceId: string }) => link.traceId)).toEqual(writeTraces);
   expect(reads[1].attributes).toMatchObject({ 'app.coalesced_commits': 2, 'app.unattributed_commits': 0 });
-  expect(spans.some(span => span.name === 'ears.read' && span.parentSpanId === reads[0].spanId)).toBe(true);
+  expect(spans.some((span) => span.name === 'ears.read' && span.parentSpanId === reads[0].spanId)).toBe(true);
 });

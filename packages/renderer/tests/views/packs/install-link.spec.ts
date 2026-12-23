@@ -8,8 +8,14 @@ import { globalToast } from '@/adapters/toast';
 import InstallLink from '@/views/packs/InstallLink.vue';
 
 /** The shell as far as this reads it: where it is, moved from place to place as the user gets on */
-const shellState = state<{ data: { activeSurfaceId: string; pendingSurfaceId: string | null }; states: { onboarding: { states: { letter: object; wizard: object } }; running: { states: { connecting: object; connected: object } } } },
-  { type: 'AT'; place: 'onboarding.letter' | 'onboarding.wizard' | 'running.connected' } | { type: 'SHOW'; surface: string; pending?: string }>()({
+const shellState = state<
+  {
+    data: { activeSurfaceId: string; pendingSurfaceId: string | null };
+    states: { onboarding: { states: { letter: object; wizard: object } }; running: { states: { connecting: object; connected: object } } };
+  },
+  | { type: 'AT'; place: 'onboarding.letter' | 'onboarding.wizard' | 'running.connected' }
+  | { type: 'SHOW'; surface: string; pending?: string }
+>()({
   data: { activeSurfaceId: HOST.packs, pendingSurfaceId: null },
   initial: 'running',
   states: {
@@ -28,9 +34,18 @@ let sys: ReturnType<typeof system>;
 let error: ReturnType<typeof vi.spyOn>;
 /** What the Packs surface asked the backend for, which answers nothing here */
 let asked: unknown[];
-const send = async (event: Record<string, unknown>) => { sys.send({ ref: HOST.packs } as never, event as never); await nextTick(); };
-const at = async (place: string) => { sys.send({ ref: HOST.application } as never, { type: 'AT', place } as never); await nextTick(); };
-const show = async (surface: string, pending?: string) => { sys.send({ ref: HOST.application } as never, { type: 'SHOW', surface, pending } as never); await nextTick(); };
+const send = async (event: Record<string, unknown>) => {
+  sys.send({ ref: HOST.packs } as never, event as never);
+  await nextTick();
+};
+const at = async (place: string) => {
+  sys.send({ ref: HOST.application } as never, { type: 'AT', place } as never);
+  await nextTick();
+};
+const show = async (surface: string, pending?: string) => {
+  sys.send({ ref: HOST.application } as never, { type: 'SHOW', surface, pending } as never);
+  await nextTick();
+};
 const packs = () => (sys.read({ ref: HOST.packs }) as { data: Record<string, unknown> }).data;
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const press = async (label: string) => {
@@ -44,7 +59,10 @@ beforeEach(() => {
   asked = [];
   sys.attach({
     tell: () => {},
-    ask: (_to, name, args) => { asked.push([name, args]); return () => {}; },
+    ask: (_to, name, args) => {
+      asked.push([name, args]);
+      return () => {};
+    },
     follow: () => ({ stop: () => {} }),
   });
   sys.start(HOST.application, shellState);

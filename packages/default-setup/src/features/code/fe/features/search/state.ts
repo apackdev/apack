@@ -84,8 +84,7 @@ export const searchState = state<CodeSearchShape, CodeSearchEvent>()({
         searchProgress: null,
       },
     }),
-    'search.CANCEL': (_event, { snapshot }) =>
-      snapshot.at === 'searching' ? { at: 'idle', data: { searchProgress: null } } : undefined,
+    'search.CANCEL': (_event, { snapshot }) => (snapshot.at === 'searching' ? { at: 'idle', data: { searchProgress: null } } : undefined),
     'search.CLEAR': (_event, { snapshot }) =>
       snapshot.at === 'searching'
         ? { at: 'idle', data: { searchQuery: '', searchResults: [], searchError: null, searchProgress: null } }
@@ -102,8 +101,7 @@ export const searchState = state<CodeSearchShape, CodeSearchEvent>()({
       },
     }),
     // Nothing to search on start: a search with no directory says so when it is asked for
-    CODE_STARTED: ({ baseDirectory }) =>
-      baseDirectory !== undefined ? { data: { baseDirectory } } : undefined,
+    CODE_STARTED: ({ baseDirectory }) => (baseDirectory !== undefined ? { data: { baseDirectory } } : undefined),
   },
   states: {
     idle: {},

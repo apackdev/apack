@@ -5,7 +5,9 @@ import { test, expect } from '@apackdev/testing';
 test('renders and edits with its bundled @apackdev/ui editor', async ({ appPage, app }) => {
   const errors: string[] = [];
   appPage.on('pageerror', (error) => errors.push(error.message));
-  appPage.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  appPage.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
 
   await app.waitForSurface('scribbles');
   await app.navigate('scribbles');

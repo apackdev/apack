@@ -39,7 +39,10 @@ export interface InputSubscriptions {
  * @param refused builds the error for a watch that could not open or that later failed, and reports it
  */
 export function createInputSubscriptions(refused: (watched: string, error: unknown) => Error): InputSubscriptions {
-  interface Held { receive: fs.WatchListener<string>; readonly native: fs.FSWatcher }
+  interface Held {
+    receive: fs.WatchListener<string>;
+    readonly native: fs.FSWatcher;
+  }
   const held = new Map<string, Held>();
   const open = (subscription: InputSubscription): Held => {
     const { key, path: watched, recursive } = subscription;
@@ -49,7 +52,7 @@ export function createInputSubscriptions(refused: (watched: string, error: unkno
         if (held.get(key) === entry) entry.receive(event, file);
       }),
     };
-    entry.native.on('error', error => {
+    entry.native.on('error', (error) => {
       if (held.get(key) !== entry || isVanishedSubdirectory(error, watched)) return;
       refused(watched, error);
     });
@@ -57,7 +60,7 @@ export function createInputSubscriptions(refused: (watched: string, error: unkno
   };
   return {
     hold(wanted) {
-      const keys = new Set(wanted.map(subscription => subscription.key));
+      const keys = new Set(wanted.map((subscription) => subscription.key));
       const opened = new Map<string, Held>();
       try {
         for (const subscription of wanted) {
@@ -66,10 +69,13 @@ export function createInputSubscriptions(refused: (watched: string, error: unkno
         }
       } catch (error) {
         for (const entry of opened.values()) entry.native.close();
-        throw refused(wanted.find(subscription => !held.has(subscription.key) && !opened.has(subscription.key))?.path ?? '', error);
+        throw refused(wanted.find((subscription) => !held.has(subscription.key) && !opened.has(subscription.key))?.path ?? '', error);
       }
       const retired = [...held].filter(([key]) => !keys.has(key));
-      for (const [key, entry] of retired) { held.delete(key); entry.native.close(); }
+      for (const [key, entry] of retired) {
+        held.delete(key);
+        entry.native.close();
+      }
       for (const [key, entry] of opened) held.set(key, entry);
       for (const subscription of wanted) held.get(subscription.key)!.receive = subscription.receive;
       return opened.size > 0 || retired.length > 0;
@@ -137,16 +143,25 @@ export function createFileWatches(warn: (message: string) => void, platform: Nod
         const identity = identityOf(fs.statSync(file, { throwIfNoEntry: false }));
         if (!identity) continue;
         const key = JSON.stringify([file, identity.ino, identity.dev]);
-        wanted.push({ key, path: file, recursive: false, receive: event => {
-          const watch = held.get(key);
-          if (watch && event === 'rename') watch.gone = true;
-          receive();
-        } });
+        wanted.push({
+          key,
+          path: file,
+          recursive: false,
+          receive: (event) => {
+            const watch = held.get(key);
+            if (watch && event === 'rename') watch.gone = true;
+            receive();
+          },
+        });
         receivers.set(key, receive);
         if (!held.has(key)) fresh.push({ file, identity, receive });
       }
-      try { subscriptions.hold(wanted); }
-      catch { subscriptions.close(); return; }
+      try {
+        subscriptions.hold(wanted);
+      } catch {
+        subscriptions.close();
+        return;
+      }
       const previous = held;
       held = new Map([...receivers].map(([key, receive]) => [key, previous.get(key) ?? { receive, gone: false }]));
       for (const [key, watch] of previous) if (!held.has(key) && !watch.gone) watch.receive();
@@ -154,9 +169,12 @@ export function createFileWatches(warn: (message: string) => void, platform: Nod
       // Resolves on the poll that armed the new watches; only a read started after it sees what they would miss
       const polled = fs.promises.stat(fresh[0]!.file).catch(() => undefined);
       for (const { file, identity, receive } of fresh) {
-        void polled.then(() => fs.promises.stat(file)).then(identityOf, () => undefined).then(now => {
-          if (failed || JSON.stringify(now) !== JSON.stringify(identity)) receive();
-        });
+        void polled
+          .then(() => fs.promises.stat(file))
+          .then(identityOf, () => undefined)
+          .then((now) => {
+            if (failed || JSON.stringify(now) !== JSON.stringify(identity)) receive();
+          });
       }
     },
     close() {

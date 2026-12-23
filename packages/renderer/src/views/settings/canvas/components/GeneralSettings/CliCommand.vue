@@ -13,17 +13,19 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Copy, Check } from 'lucide-vue-next'
+import { ref } from 'vue';
+import { Copy, Check } from 'lucide-vue-next';
 
-const commandRef = ref<HTMLElement>()
-const copied = ref(false)
+const commandRef = ref<HTMLElement>();
+const copied = ref(false);
 
 function copy() {
-  const text = commandRef.value?.textContent?.trim()
-  if (!text) return
-  navigator.clipboard.writeText(text)
-  copied.value = true
-  setTimeout(() => { copied.value = false }, 1500)
+  const text = commandRef.value?.textContent?.trim();
+  if (!text) return;
+  navigator.clipboard.writeText(text);
+  copied.value = true;
+  setTimeout(() => {
+    copied.value = false;
+  }, 1500);
 }
 </script>

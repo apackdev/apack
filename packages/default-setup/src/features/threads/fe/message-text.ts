@@ -18,10 +18,7 @@
  * onto — concatenating would silently drop the middle, and the row is the honest answer until the next
  * durable write reaches the offset.
  */
-export function messageStreamText(
-  row: string | undefined,
-  run: { at: number; text: string } | undefined,
-): string | undefined {
+export function messageStreamText(row: string | undefined, run: { at: number; text: string } | undefined): string | undefined {
   if (!run) return row;
   const text = row ?? '';
   if (run.at > text.length) return row;
@@ -79,12 +76,9 @@ interface GrowingBlock {
  * matches the first of them — so a run would splice one block's characters into another block's content,
  * which reads as text rather than as an error.
  */
-export function messageStreamBlocks<T extends GrowingBlock>(
-  blocks: T[] | undefined,
-  run: BlockRun | undefined,
-): T[] | undefined {
+export function messageStreamBlocks<T extends GrowingBlock>(blocks: T[] | undefined, run: BlockRun | undefined): T[] | undefined {
   if (!run || !blocks) return blocks;
-  const at = blocks.findIndex(block => block.id === run.blockId);
+  const at = blocks.findIndex((block) => block.id === run.blockId);
   if (at < 0) return blocks;
   const held = blocks[at];
   const content = typeof held.props.content === 'string' ? held.props.content : '';
@@ -113,6 +107,6 @@ export function runCaughtUp(held: string | undefined, run: { at: number; text: s
 /** The same question for the block a run names, whose text is a prop of it */
 export function blockRunCaughtUp<T extends GrowingBlock>(blocks: T[] | undefined, run: BlockRun | undefined): boolean {
   if (!run) return false;
-  const held = blocks?.find(block => block.id === run.blockId);
+  const held = blocks?.find((block) => block.id === run.blockId);
   return runCaughtUp(typeof held?.props.content === 'string' ? held.props.content : '', run);
 }

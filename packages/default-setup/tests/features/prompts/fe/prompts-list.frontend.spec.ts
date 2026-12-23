@@ -8,8 +8,16 @@ afterEach(unmountAll);
 it('opens the prompt whose name is pressed, once', async () => {
   const open = vi.fn();
   await mount(PromptsList, {
-    prompts: [{ id: 'prompt-a', label: 'First' }, { id: 'prompt-b', label: 'Second' }],
-    categories: [], selectedCategories: [], hasPrompts: true, hasMore: false, loadingMore: false, onSelect: open,
+    prompts: [
+      { id: 'prompt-a', label: 'First' },
+      { id: 'prompt-b', label: 'Second' },
+    ],
+    categories: [],
+    selectedCategories: [],
+    hasPrompts: true,
+    hasMore: false,
+    loadingMore: false,
+    onSelect: open,
   });
 
   button('Second').focus();

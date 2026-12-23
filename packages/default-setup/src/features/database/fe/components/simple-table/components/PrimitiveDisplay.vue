@@ -8,8 +8,8 @@
 
 <script setup lang="ts">
 interface Props {
-  value: any;
+  value: unknown;
 }
 
 defineProps<Props>();
-</script> 
+</script>

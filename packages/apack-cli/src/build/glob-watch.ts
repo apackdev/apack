@@ -14,10 +14,16 @@ export function globWatchPlugin(root: string, directories: Set<string>): Plugin 
       const visit = (node: ts.Node) => {
         if (ts.isCallExpression(node)) {
           const expression = node.expression;
-          const glob = ts.isPropertyAccessExpression(expression) && expression.name.text === 'glob'
-            && ts.isMetaProperty(expression.expression) && expression.expression.keywordToken === ts.SyntaxKind.ImportKeyword;
-          const dynamic = expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0]
-            && ts.isTemplateExpression(node.arguments[0]) && !/\/\*\s*@vite-ignore\s*\*\//.test(node.getText(source));
+          const glob =
+            ts.isPropertyAccessExpression(expression)
+            && expression.name.text === 'glob'
+            && ts.isMetaProperty(expression.expression)
+            && expression.expression.keywordToken === ts.SyntaxKind.ImportKeyword;
+          const dynamic =
+            expression.kind === ts.SyntaxKind.ImportKeyword
+            && node.arguments[0]
+            && ts.isTemplateExpression(node.arguments[0])
+            && !/\/\*\s*@vite-ignore\s*\*\//.test(node.getText(source));
           if (glob || dynamic) calls.push(node);
         }
         ts.forEachChild(node, visit);
@@ -36,24 +42,35 @@ export function globWatchPlugin(root: string, directories: Set<string>): Plugin 
         }
         const patterns = ts.isArrayLiteralExpression(argument) ? argument.elements : [argument];
         const options = call.arguments[1];
-        const base = options && ts.isObjectLiteralExpression(options) ? options.properties.find(
-          property => ts.isPropertyAssignment(property)
-            && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) && property.name.text === 'base',
-        ) : undefined;
-        const baseValue = base && ts.isPropertyAssignment(base) && ts.isStringLiteralLike(base.initializer)
-          ? base.initializer.text : undefined;
-        const relativeRoot = baseValue ? (baseValue.startsWith('/')
-          ? path.join(root, baseValue) : path.resolve(importer, baseValue)) : importer;
+        const base =
+          options && ts.isObjectLiteralExpression(options)
+            ? options.properties.find(
+                (property) =>
+                  ts.isPropertyAssignment(property)
+                  && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
+                  && property.name.text === 'base',
+              )
+            : undefined;
+        const baseValue =
+          base && ts.isPropertyAssignment(base) && ts.isStringLiteralLike(base.initializer) ? base.initializer.text : undefined;
+        const relativeRoot = baseValue
+          ? baseValue.startsWith('/')
+            ? path.join(root, baseValue)
+            : path.resolve(importer, baseValue)
+          : importer;
         for (const pattern of patterns) {
           if (!ts.isStringLiteralLike(pattern) || pattern.text.startsWith('!')) continue;
-          const glob = ts.isNoSubstitutionTemplateLiteral(pattern) ? pattern.rawText ?? pattern.text : pattern.text;
+          const glob = ts.isNoSubstitutionTemplateLiteral(pattern) ? (pattern.rawText ?? pattern.text) : pattern.text;
           let resolved: string | undefined;
           if (glob.startsWith('/')) resolved = path.join(root, glob);
           else if (glob.startsWith('./') || glob.startsWith('../')) resolved = path.resolve(relativeRoot, glob);
           else if (glob.startsWith('**')) resolved = path.resolve(root, glob);
-          else resolved = (await this.resolve(glob, id, {
-            custom: { 'vite:import-glob': { isSubImportsPattern: glob.startsWith('#') && glob.includes('*') } },
-          }))?.id;
+          else
+            resolved = (
+              await this.resolve(glob, id, {
+                custom: { 'vite:import-glob': { isSubImportsPattern: glob.startsWith('#') && glob.includes('*') } },
+              })
+            )?.id;
           if (!resolved || !path.isAbsolute(resolved)) continue;
           // Keep the static directory prefix; negatives filter matches, not subscription roots.
           const dynamic = resolved.search(/[*?{[(!]/);

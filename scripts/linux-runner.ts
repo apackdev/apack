@@ -50,16 +50,24 @@ const RUN_LOCK = '.apack-run.lock';
  * this repo writes, and the disk it filled surfaced as failures that named anything but the disk.
  */
 const FILTERS = [
-  '--include=/node_modules/', '--include=/node_modules/.cache/', '--include=/node_modules/.cache/tsbuildinfo/***',
-  '--exclude=/node_modules/.cache/*', '--exclude=/node_modules/*',
-  '--include=/packages/renderer/node_modules/', '--include=/packages/renderer/node_modules/.tmp/***',
+  '--include=/node_modules/',
+  '--include=/node_modules/.cache/',
+  '--include=/node_modules/.cache/tsbuildinfo/***',
+  '--exclude=/node_modules/.cache/*',
+  '--exclude=/node_modules/*',
+  '--include=/packages/renderer/node_modules/',
+  '--include=/packages/renderer/node_modules/.tmp/***',
   '--exclude=/packages/renderer/node_modules/*',
   '--exclude=node_modules',
-  ...['apack-sdk', 'apack-ui', 'apack-testing', 'apack-cli'].flatMap((pkg) =>
-    [`--exclude=/packages/${pkg}/dist`, `--exclude=/packages/${pkg}/publish`]),
-  '--exclude=/packages/default-setup/dist', '--exclude=/packages/default-setup/.apack',
-  ...['server', 'main', 'preload', 'renderer'].map(pkg => `--exclude=/packages/${pkg}/dist`),
-  '--exclude=/build-manifest.json', '--exclude=/build-integrity.json',
+  ...['apack-sdk', 'apack-ui', 'apack-testing', 'apack-cli'].flatMap((pkg) => [
+    `--exclude=/packages/${pkg}/dist`,
+    `--exclude=/packages/${pkg}/publish`,
+  ]),
+  '--exclude=/packages/default-setup/dist',
+  '--exclude=/packages/default-setup/.apack',
+  ...['server', 'main', 'preload', 'renderer'].map((pkg) => `--exclude=/packages/${pkg}/dist`),
+  '--exclude=/build-manifest.json',
+  '--exclude=/build-integrity.json',
   '--exclude=/.apack/performance',
   // Scratch, at any depth: a test run's temp dirs and a package build's staging, which other chain steps create and
   // remove while this copy runs, so a file in one vanishes mid-copy and rsync exits 24
@@ -80,8 +88,14 @@ const FILTERS = [
  */
 const COMPILER_CACHE = 'apack-compilers';
 const CONTAINER_CACHES = [
-  'apack-chain', COMPILER_CACHE, 'apack-fixtures', 'apack-packages-build',
-  'apack-spec-durations', 'apack-step-durations', 'apack-unit-pool', 'tsbuildinfo',
+  'apack-chain',
+  COMPILER_CACHE,
+  'apack-fixtures',
+  'apack-packages-build',
+  'apack-spec-durations',
+  'apack-step-durations',
+  'apack-unit-pool',
+  'tsbuildinfo',
 ];
 
 /**
@@ -137,9 +151,7 @@ if (docker(['image', 'inspect', IMAGE]).status !== 0) {
 function pruneAbandonedVolumes(): void {
   const listed = docker(['volume', 'ls', '--format', '{{.Name}}']);
   if (listed.status !== 0) return;
-  const kinds = [
-    { prefix: 'apack-linux-work-', mine: WORK_VOLUME, file: CHECKOUT_FILE, what: 'work' },
-  ];
+  const kinds = [{ prefix: 'apack-linux-work-', mine: WORK_VOLUME, file: CHECKOUT_FILE, what: 'work' }];
   for (const name of listed.stdout.split('\n').map((line) => line.trim())) {
     const kind = kinds.find(({ prefix }) => name.startsWith(prefix));
     if (kind === undefined || name === kind.mine) continue;
@@ -158,10 +170,12 @@ function refuseWithoutSpace(): void {
   const free = Number(read.stdout.trim().split('\n').at(-1)?.split(/\s+/)[3]) / 1024 ** 2;
   if (read.status !== 0 || !Number.isFinite(free)) refuse(`Could not read Docker's free space: ${read.stderr.trim()}`);
   if (free < DOCKER_FREE_FLOOR_GB) {
-    refuse([
-      `Docker has ${free.toFixed(1)} GB free, and a run needs ${DOCKER_FREE_FLOOR_GB}.`,
-      'What holds it, volumes by size: docker system df -v. A volume no container uses (LINKS 0) can go: docker volume rm <name>.',
-    ].join('\n'));
+    refuse(
+      [
+        `Docker has ${free.toFixed(1)} GB free, and a run needs ${DOCKER_FREE_FLOOR_GB}.`,
+        'What holds it, volumes by size: docker system df -v. A volume no container uses (LINKS 0) can go: docker volume rm <name>.',
+      ].join('\n'),
+    );
   }
 }
 
@@ -191,13 +205,17 @@ refuseWithoutSpace();
  * the very builds it is there to make. A volume warmed by a run outside the chain hides this, which is why
  * it survived: the excluded paths persist, so only the first container run in a checkout is refused.
  */
-const forwarded = Object.keys(process.env)
-  .filter((key) => (key.startsWith('APACK_') && key !== PACKAGES_PREBUILT_ENV && key !== 'APACK_CEILING') || key === 'FORCE_COLOR');
+const forwarded = Object.keys(process.env).filter(
+  (key) => (key.startsWith('APACK_') && key !== PACKAGES_PREBUILT_ENV && key !== 'APACK_CEILING') || key === 'FORCE_COLOR',
+);
 
 /** Where the volume can hold an exclusive lock: the caches, and each pack's `.apack/`, which the sync leaves alone */
 const EXCLUSIVE_LOCK_GLOBS = [
-  '/work/node_modules/.cache/*/*.lock', '/work/node_modules/.cache/*/*/*.lock',
-  '/work/.apack/*.lock', '/work/packages/*/.apack/*.lock', '/work/tests/packs/*/.apack/*.lock',
+  '/work/node_modules/.cache/*/*.lock',
+  '/work/node_modules/.cache/*/*/*.lock',
+  '/work/.apack/*.lock',
+  '/work/packages/*/.apack/*.lock',
+  '/work/tests/packs/*/.apack/*.lock',
 ];
 const quote = (arg: string): string => `'${arg.replace(/'/g, `'\\''`)}'`;
 /**
@@ -275,31 +293,55 @@ const CONTAINER = `apack-linux-${process.pid}-${randomBytes(4).toString('hex')}`
 const RUN_LIMIT_MS = BUDGET_MS.acceptance.ms;
 let ranOut = false;
 
-const child = spawn('docker', [
-  // IPv4 loopback only, as on CI's Linux runners: with IPv6 up, `localhost` resolves to ::1 first here, so a
-  // dev server binds where a client dialling 127.0.0.1 cannot reach it
-  'run', '--rm', '--init', '--name', CONTAINER, ...RESOURCE_LIMITS, ...scratchArgs, '--sysctl', 'net.ipv6.conf.all.disable_ipv6=1',
-  '-v', `${REPO_ROOT}:/src:ro`, '-v', `${WORK_VOLUME}:/work`, '-v', `${NPM_CACHE_VOLUME}:/root/.npm`,
-  ...gitDirMount(),
-  ...forwarded.flatMap((key) => ['-e', key]),
-  // Set here and never forwarded: the VM counts the host's load as its CPU, so a ceiling held to its size there fires
-  // on a busy host (`ceilingSetting`, `scripts/lib/step-budgets.ts`), whatever the Mac's own setting is
-  '-e', 'APACK_CEILING=loose',
-  // One file for every watcher in the run and the next, on the volume: a spec gives each worker a store of its own,
-  // and the bytes these digests stand for are the ones this disk is slowest to give
-  '-e', `APACK_PACKAGE_DIGESTS=/work/node_modules/.cache/${COMPILER_CACHE}/package-digests.json`,
-  ...(compilerStore ? ['-e', `APACK_COMPILER_STORE=${compilerStore}`] : []),
-  IMAGE, 'bash', '-c', script,
-], { stdio: 'inherit' });
+const child = spawn(
+  'docker',
+  [
+    // IPv4 loopback only, as on CI's Linux runners: with IPv6 up, `localhost` resolves to ::1 first here, so a
+    // dev server binds where a client dialling 127.0.0.1 cannot reach it
+    'run',
+    '--rm',
+    '--init',
+    '--name',
+    CONTAINER,
+    ...RESOURCE_LIMITS,
+    ...scratchArgs,
+    '--sysctl',
+    'net.ipv6.conf.all.disable_ipv6=1',
+    '-v',
+    `${REPO_ROOT}:/src:ro`,
+    '-v',
+    `${WORK_VOLUME}:/work`,
+    '-v',
+    `${NPM_CACHE_VOLUME}:/root/.npm`,
+    ...gitDirMount(),
+    ...forwarded.flatMap((key) => ['-e', key]),
+    // Set here and never forwarded: the VM counts the host's load as its CPU, so a ceiling held to its size there fires
+    // on a busy host (`ceilingSetting`, `scripts/lib/step-budgets.ts`), whatever the Mac's own setting is
+    '-e',
+    'APACK_CEILING=loose',
+    // One file for every watcher in the run and the next, on the volume: a spec gives each worker a store of its own,
+    // and the bytes these digests stand for are the ones this disk is slowest to give
+    '-e',
+    `APACK_PACKAGE_DIGESTS=/work/node_modules/.cache/${COMPILER_CACHE}/package-digests.json`,
+    ...(compilerStore ? ['-e', `APACK_COMPILER_STORE=${compilerStore}`] : []),
+    IMAGE,
+    'bash',
+    '-c',
+    script,
+  ],
+  { stdio: 'inherit' },
+);
 
 // Docker forwards these to the container's init, which stops the command and lets `--rm` clean up
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => child.kill(signal));
 const limit = setTimeout(() => {
   ranOut = true;
-  console.error(`\ntest:linux ran past its ${RUN_LIMIT_MS / 3_600_000}h limit on the clock, which only a loop that spins reaches: stopping ${CONTAINER}`);
+  console.error(
+    `\ntest:linux ran past its ${RUN_LIMIT_MS / 3_600_000}h limit on the clock, which only a loop that spins reaches: stopping ${CONTAINER}`,
+  );
   spawnSync('docker', ['stop', '--time', '10', CONTAINER], { stdio: 'ignore' });
 }, RUN_LIMIT_MS);
 child.on('close', (code, signal) => {
   clearTimeout(limit);
-  process.exitCode = ranOut ? 124 : code ?? (signal === null ? 1 : 128);
+  process.exitCode = ranOut ? 124 : (code ?? (signal === null ? 1 : 128));
 });

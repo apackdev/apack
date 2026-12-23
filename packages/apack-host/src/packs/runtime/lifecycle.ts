@@ -21,10 +21,7 @@ export interface PackBusTarget {
  * Runs a pack commit/start function inside a nested EARS savepoint while buffering bus events until the
  * savepoint commits. If `fn` throws, its DB mutations roll back and no buffered bus events are emitted.
  */
-export function runPackCommit<T>(
-  bus: PackBusTarget,
-  fn: (bufferedBus: PackBusTarget) => T,
-): T {
+export function runPackCommit<T>(bus: PackBusTarget, fn: (bufferedBus: PackBusTarget) => T): T {
   const queued: { type: string; [key: string]: unknown }[] = [];
   const result = savepoint(() => fn({ send: (event) => queued.push(event) }));
   for (const event of queued) bus.send(event);
@@ -36,11 +33,7 @@ export function runPackCommit<T>(
  * The pinned runtime can still be awaiting an asynchronous exit handler then. A caller that wants to reuse
  * an exclusive resource must wait separately for its owner to confirm release.
  */
-export function teardownPack(
-  registry: PackRegistry,
-  packId: string,
-  busActor: PackBusTarget,
-): Promise<void> {
+export function teardownPack(registry: PackRegistry, packId: string, busActor: PackBusTarget): Promise<void> {
   const systemIds = registry.getRegisteredPackSystemIds(packId);
 
   logger.info(`Tearing down pack: ${packId}`);
@@ -73,8 +66,14 @@ export function teardownPack(
 
     logger.info(`Pack torn down: ${packId} (${systemIds.length} systems stopped)`);
   };
-  return new Promise(resolve => {
-    const finished = () => { try { finish(); } finally { resolve(); } };
+  return new Promise((resolve) => {
+    const finished = () => {
+      try {
+        finish();
+      } finally {
+        resolve();
+      }
+    };
     if (systemIds.length > 0) busActor.send({ type: 'TEARDOWN_PACK', packId, systemIds, afterStop: finished });
     else finished();
   });
@@ -83,13 +82,19 @@ export function teardownPack(
 /** Publish checked bindings first; revoke the incumbent only after its actors finish cleanup. */
 export function replacePackRuntime(registry: PackRegistry, pack: LoadedPack, busActor: PackBusTarget): string[] {
   const systemIds = registry.getRegisteredPackSystemIds(pack.registration.id);
-  return registry.replacePack(pack.registration, pack.origin, { retireBinding: dispose => {
-    busActor.send({ type: 'TEARDOWN_PACK', packId: pack.registration.id, systemIds,
-      afterStop: () => {
-        for (const problem of dispose()) logger.error(`Pack ${pack.registration.id} accepted, but old binding cleanup failed: ${problem}`);
-      },
-    });
-  } });
+  return registry.replacePack(pack.registration, pack.origin, {
+    retireBinding: (dispose) => {
+      busActor.send({
+        type: 'TEARDOWN_PACK',
+        packId: pack.registration.id,
+        systemIds,
+        afterStop: () => {
+          for (const problem of dispose())
+            logger.error(`Pack ${pack.registration.id} accepted, but old binding cleanup failed: ${problem}`);
+        },
+      });
+    },
+  });
 }
 
 export interface PreparedActivation {
@@ -103,10 +108,7 @@ export interface PreparedActivation {
  * a handle whose `start(bus)` runs `onInit`, migrations, content apply, and bus activation inside a step.
  * Returns `undefined` when it can't be read, loaded or registered, with why recorded as the pack's load problem.
  */
-export function prepareActivatePack(
-  registry: PackRegistry,
-  packId: string,
-): PreparedActivation | undefined {
+export function prepareActivatePack(registry: PackRegistry, packId: string): PreparedActivation | undefined {
   const { packsDir } = resolveAppEnvironment();
   registry.refreshCatalog(packsDir);
   const packDir = path.join(packsDir, packId);
@@ -137,8 +139,11 @@ export function prepareActivatePack(
     },
     abort(): void {
       if (started) return;
-      try { registry.unregisterPack(packId); }
-      catch (err) { logger.error(`Cleaning up aborted activation of ${packId}:`, err as Error); }
+      try {
+        registry.unregisterPack(packId);
+      } catch (err) {
+        logger.error(`Cleaning up aborted activation of ${packId}:`, err as Error);
+      }
     },
   };
 }
@@ -148,11 +153,7 @@ export function prepareActivatePack(
  * (hash-checked, so unchanged data isn't imported again). Returns false when it can't be read, loaded or registered,
  * with why recorded as the pack's load problem in `registry`.
  */
-export function activatePack(
-  registry: PackRegistry,
-  packId: string,
-  busActor: PackBusTarget,
-): boolean {
+export function activatePack(registry: PackRegistry, packId: string, busActor: PackBusTarget): boolean {
   const prepared = prepareActivatePack(registry, packId);
   return prepared ? prepared.start(busActor) : false;
 }
@@ -161,11 +162,7 @@ export function activatePack(
  * Accept the candidate currently at its final install path, preserving the incumbent on refusal.
  * Call the returned starter only after filesystem publication succeeds: initialization can write data.
  */
-export function acceptInstalledPack(
-  registry: PackRegistry,
-  packId: string,
-  busActor: PackBusTarget,
-): () => boolean {
+export function acceptInstalledPack(registry: PackRegistry, packId: string, busActor: PackBusTarget): () => boolean {
   const packDir = path.join(resolveAppEnvironment().packsDir, packId);
   const previous = registry.getPackRegistration(packId);
   const previousSystemIds = previous ? packSystemIds(previous) : undefined;
@@ -208,12 +205,7 @@ export function initializePack(registry: PackRegistry, registration: LoadedPack[
   });
 }
 
-function startAcceptedPack(
-  registry: PackRegistry,
-  pack: LoadedPack,
-  busActor: PackBusTarget,
-  previousSystemIds?: string[],
-): boolean {
+function startAcceptedPack(registry: PackRegistry, pack: LoadedPack, busActor: PackBusTarget, previousSystemIds?: string[]): boolean {
   const packId = pack.registration.id;
   const systemIds = packSystemIds(pack.registration);
   const affectedSystemIds = [...new Set([...(previousSystemIds ?? []), ...systemIds])];
@@ -225,8 +217,11 @@ function startAcceptedPack(
     initializePack(registry, pack.registration);
   } catch (error) {
     registry.runShutdownHooksForKey(packId);
-    try { registry.unregisterPack(packId); }
-    catch (cleanupError) { logger.error(`Cleaning up failed activation of ${packId}:`, cleanupError as Error); }
+    try {
+      registry.unregisterPack(packId);
+    } catch (cleanupError) {
+      logger.error(`Cleaning up failed activation of ${packId}:`, cleanupError as Error);
+    }
     if (affectedSystemIds.length) busActor.send({ type: 'TEARDOWN_PACK', systemIds: affectedSystemIds });
     busActor.send({ type: 'PACK_CHANGED', packId });
     const problem = `initialization failed: ${errorMessage(error)}`;

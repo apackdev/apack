@@ -2,7 +2,10 @@
 export async function withBuildSignals(run: (signal: AbortSignal) => Promise<void>, onInterrupted?: () => void): Promise<void> {
   const controller = new AbortController();
   let received: 'SIGINT' | 'SIGTERM' | undefined;
-  const stop = (signal: 'SIGINT' | 'SIGTERM') => { received ??= signal; controller.abort(); };
+  const stop = (signal: 'SIGINT' | 'SIGTERM') => {
+    received ??= signal;
+    controller.abort();
+  };
   const interrupt = () => stop('SIGINT');
   const terminate = () => stop('SIGTERM');
   {

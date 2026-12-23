@@ -44,13 +44,22 @@ export class MachineLockRefused extends Error {
 
 const HELD = new Error('held');
 
-const sleep = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, POLL_MS); });
+const sleep = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, POLL_MS);
+  });
 
 /**
  * What a chain's scheduler asks before an expensive step starts and tells when it ends. One hold for as long as any of its
  * steps is inside, so its own steps overlap as its budget allows, and the lock goes back between them.
  */
-export function expensiveSteps({ what, file = MACHINE_LOCK, onWait, now = Date.now, pause = sleep }: {
+export function expensiveSteps({
+  what,
+  file = MACHINE_LOCK,
+  onWait,
+  now = Date.now,
+  pause = sleep,
+}: {
   what: string;
   /** The spec passes its own: it runs inside a chain that may hold the real one */
   file?: string;
@@ -68,7 +77,8 @@ export function expensiveSteps({ what, file = MACHINE_LOCK, onWait, now = Date.n
   const wait = (): void => {
     const at = now();
     const lock = readLock(file);
-    const heldFor = lock === null || Number.isNaN(Date.parse(lock.since)) ? '' : `, held for ${Math.round((at - Date.parse(lock.since)) / 60_000)} min`;
+    const heldFor =
+      lock === null || Number.isNaN(Date.parse(lock.since)) ? '' : `, held for ${Math.round((at - Date.parse(lock.since)) / 60_000)} min`;
     const holder = lock === null ? "a tool whose lock can't be read" : `${lock.what} (pid ${lock.pid}, on ${lock.machine}${heldFor})`;
     waitingSince ??= at;
     if (reportedAt === undefined || at - reportedAt >= REPORT_EVERY_MS) {
@@ -76,7 +86,7 @@ export function expensiveSteps({ what, file = MACHINE_LOCK, onWait, now = Date.n
       onWait?.(`${holder}\n  lock: ${file}`);
     }
     const resolvable = lock !== null && lock.machine === os.hostname() && lock.pid !== process.pid;
-    unresolvedSince = resolvable ? undefined : unresolvedSince ?? at;
+    unresolvedSince = resolvable ? undefined : (unresolvedSince ?? at);
     const tooLong = at - waitingSince >= MACHINE_WAIT_MS;
     if (tooLong || (unresolvedSince !== undefined && at - unresolvedSince >= UNRESOLVED_WAIT_MS)) {
       throw new MachineLockRefused(holder, file);

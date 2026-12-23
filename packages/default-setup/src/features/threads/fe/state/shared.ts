@@ -66,9 +66,21 @@ export function getInitialView(): 'list' | 'kanban' | 'dashboard' {
 export const saveGroups = (groups: readonly TabGroup[]): void => saveTabGroups(storage, 'tab-groups', groups);
 export const loadGroups = (): TabGroup[] => loadTabGroups(storage, 'tab-groups');
 
-export function persistListView() { try { storage.set('view-preference', 'list'); } catch {} }
-export function persistKanbanView() { try { storage.set('view-preference', 'kanban'); } catch {} }
-export function persistDashboardView() { try { storage.set('view-preference', 'dashboard'); } catch {} }
+export function persistListView() {
+  try {
+    storage.set('view-preference', 'list');
+  } catch {}
+}
+export function persistKanbanView() {
+  try {
+    storage.set('view-preference', 'kanban');
+  } catch {}
+}
+export function persistDashboardView() {
+  try {
+    storage.set('view-preference', 'dashboard');
+  } catch {}
+}
 
 export interface StoredTabData {
   tabs: { id: string; label: string; groupId?: string }[];
@@ -77,10 +89,13 @@ export interface StoredTabData {
 
 export function saveTabsToStorage(tabs: readonly Tab[], activeTabId: string) {
   try {
-    storage.set('open-tabs', JSON.stringify({
-      tabs: tabs.filter(t => !t.pinned).map(t => ({ id: t.id, label: t.label, ...(t.groupId && { groupId: t.groupId }) })),
-      activeTabId,
-    } satisfies StoredTabData));
+    storage.set(
+      'open-tabs',
+      JSON.stringify({
+        tabs: tabs.filter((t) => !t.pinned).map((t) => ({ id: t.id, label: t.label, ...(t.groupId && { groupId: t.groupId }) })),
+        activeTabId,
+      } satisfies StoredTabData),
+    );
   } catch {}
 }
 
@@ -89,7 +104,9 @@ export function loadTabsFromStorage(): StoredTabData | null {
     const raw = storage.get('open-tabs');
     if (!raw) return null;
     return JSON.parse(raw);
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export function extractChatSettings(chatSettings: AgentSettings) {
@@ -108,25 +125,15 @@ export function resolveDefaultModePhase(
   fallbackMode: string,
   fallbackPhase: string | undefined,
 ): { mode: string; phase: string | undefined } {
-  const preferredMode = settings?.defaultMode
-    ? modes.find(m => m.name === settings.defaultMode)
-    : undefined;
-  const fallbackModeConfig = modes.find(m => m.name === fallbackMode);
-  const modeConfig = preferredMode && !preferredMode.hidden && !preferredMode.disabled
-    ? preferredMode
-    : fallbackModeConfig;
+  const preferredMode = settings?.defaultMode ? modes.find((m) => m.name === settings.defaultMode) : undefined;
+  const fallbackModeConfig = modes.find((m) => m.name === fallbackMode);
+  const modeConfig = preferredMode && !preferredMode.hidden && !preferredMode.disabled ? preferredMode : fallbackModeConfig;
   const mode = modeConfig?.name ?? fallbackMode;
 
   const hasPhases = !!modeConfig?.phases?.length;
-  const preferredPhase = settings?.defaultPhase
-    ? modeConfig?.phases?.find(p => p.id === settings.defaultPhase)
-    : undefined;
-  const fallbackPhaseConfig = fallbackPhase
-    ? modeConfig?.phases?.find(p => p.id === fallbackPhase)
-    : undefined;
-  const phase = hasPhases
-    ? (preferredPhase?.id ?? fallbackPhaseConfig?.id ?? modeConfig!.phases![0].id)
-    : fallbackPhase;
+  const preferredPhase = settings?.defaultPhase ? modeConfig?.phases?.find((p) => p.id === settings.defaultPhase) : undefined;
+  const fallbackPhaseConfig = fallbackPhase ? modeConfig?.phases?.find((p) => p.id === fallbackPhase) : undefined;
+  const phase = hasPhases ? (preferredPhase?.id ?? fallbackPhaseConfig?.id ?? modeConfig!.phases![0].id) : fallbackPhase;
 
   return { mode, phase };
 }
@@ -165,13 +172,13 @@ export function pruneMessageStore(
 ) {
   const listed = [...new Set(ids)];
   const nextContents = Object.fromEntries(
-    listed.flatMap(messageId => (messageContents[messageId] ? [[messageId, messageContents[messageId]]] : [])),
+    listed.flatMap((messageId) => (messageContents[messageId] ? [[messageId, messageContents[messageId]]] : [])),
   );
   const nextStreams = Object.fromEntries(
-    listed.flatMap(messageId => (messageStreams[messageId] ? [[messageId, messageStreams[messageId]]] : [])),
+    listed.flatMap((messageId) => (messageStreams[messageId] ? [[messageId, messageStreams[messageId]]] : [])),
   );
   const nextBlockStreams = Object.fromEntries(
-    listed.flatMap(messageId => (messageBlockStreams[messageId] ? [[messageId, messageBlockStreams[messageId]]] : [])),
+    listed.flatMap((messageId) => (messageBlockStreams[messageId] ? [[messageId, messageBlockStreams[messageId]]] : [])),
   );
   return {
     messageViews: listed,
@@ -182,7 +189,7 @@ export function pruneMessageStore(
 }
 
 export function threadsFromStore<T>(threadMap: Readonly<Record<string, T>>, threadIds: readonly string[]): T[] {
-  return threadIds.map(id => threadMap[id]).filter((thread): thread is T => Boolean(thread));
+  return threadIds.map((id) => threadMap[id]).filter((thread): thread is T => Boolean(thread));
 }
 
 export function applyMessageUpdate(

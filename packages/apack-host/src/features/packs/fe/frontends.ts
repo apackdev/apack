@@ -50,7 +50,13 @@ export interface PackFrontendIO {
  * a build failure rather than a warning that stops firing.
  */
 const REGISTRATION_KEYS = [
-  'features', 'settingsForms', 'steps', 'artifacts', 'blocks', 'textEditor', 'appExtensions',
+  'features',
+  'settingsForms',
+  'steps',
+  'artifacts',
+  'blocks',
+  'textEditor',
+  'appExtensions',
 ] as const satisfies readonly (keyof PackFERegistration)[];
 
 /** A revision belongs in the base URL so relative imports retain it too. */
@@ -81,15 +87,21 @@ export async function loadPackFEEntry(
   }
   const registration = mod.default;
   if (!registration || typeof registration !== 'object') {
-    console.warn(`[pack-loader] FE entry ${url} registers nothing: ${registration === undefined
-      ? 'it has no default export — export the registration as default'
-      : 'its default export is not a registration'}.`);
+    console.warn(
+      `[pack-loader] FE entry ${url} registers nothing: ${
+        registration === undefined
+          ? 'it has no default export — export the registration as default'
+          : 'its default export is not a registration'
+      }.`,
+    );
     return null;
   }
   // A default export declaring registration fields, even empty ones, is deliberate: the generated entry of a pack
   // without FE extensions is { features: {} }
   if (!REGISTRATION_KEYS.some((key) => key in registration)) {
-    console.warn(`[pack-loader] FE entry ${url} registers nothing (no ${REGISTRATION_KEYS.join('/')}): its default export declares none of them.`);
+    console.warn(
+      `[pack-loader] FE entry ${url} registers nothing (no ${REGISTRATION_KEYS.join('/')}): its default export declares none of them.`,
+    );
   }
   return registration as PackFERegistration;
 }
@@ -128,7 +140,8 @@ export function createPackFrontends(io: PackFrontendIO, packs: FePackRegistry): 
       unwind.defer(cancel);
       checkCurrent();
       if (pack.manifest) {
-        if (_settingsJsonProblems(pack.manifest).length) throw new Error(`Pack "${pack.id}" declarations must contain JSON data properties`);
+        if (_settingsJsonProblems(pack.manifest).length)
+          throw new Error(`Pack "${pack.id}" declarations must contain JSON data properties`);
         pack.manifest = structuredClone(pack.manifest);
       }
       // Served from source, the pack's styles come through its own module graph with the rest of it
@@ -158,20 +171,25 @@ export function createPackFrontends(io: PackFrontendIO, packs: FePackRegistry): 
         checkCurrent();
         if (packs.hasPackFE(pack.id)) {
           prepared = packs.prepareUnregisterPackFE(pack.id);
-          prepared.commit(() => { checkCurrent(); commitStyles(); });
+          prepared.commit(() => {
+            checkCurrent();
+            commitStyles();
+          });
         } else commitStyles();
         unwind.move();
         return null;
       }
 
-      if (!pack.manifest || pack.manifest.id !== pack.id) throw new Error(`Pack "${pack.id}" frontend has no matching accepted declarations`);
+      if (!pack.manifest || pack.manifest.id !== pack.id)
+        throw new Error(`Pack "${pack.id}" frontend has no matching accepted declarations`);
       const entry = await loadPackFEEntry(io, pack.feEntry ?? '', packBaseUrl, source);
       checkCurrent();
       if (!entry) throw new Error(`Pack "${pack.id}" has no frontend registration`);
       const registration = captureFrontendBindings(entry, pack.manifest);
       const problem = _packDeclarationProblem(pack, registration) ?? frontendBindingProblem(pack.manifest, registration);
       if (problem) throw new Error(problem);
-      if (registration.bindSettings && !io.settingsForPack) throw new Error(`Pack "${pack.id}" frontend requires host-bound settings access`);
+      if (registration.bindSettings && !io.settingsForPack)
+        throw new Error(`Pack "${pack.id}" frontend requires host-bound settings access`);
       await loadStyles();
       checkCurrent();
       using pendingSettings = new DisposableStack();
@@ -183,15 +201,22 @@ export function createPackFrontends(io: PackFrontendIO, packs: FePackRegistry): 
       pendingSettings.move();
       prepared = packs.preparePackFE({ kind: 'loaded', pack }, registration, settings, replacing);
       checkCurrent();
-      const surfaces = prepared.commit(() => { checkCurrent(); commitStyles(); });
+      const surfaces = prepared.commit(() => {
+        checkCurrent();
+        commitStyles();
+      });
       unwind.move();
       return surfaces;
     },
 
     unload(packId: string): void {
       attempts.delete(packId);
-      try { packs.unregisterPackFE(packId); }
-      finally { acceptedStyles.delete(packId); io.styles.remove(packId); }
+      try {
+        packs.unregisterPackFE(packId);
+      } finally {
+        acceptedStyles.delete(packId);
+        io.styles.remove(packId);
+      }
     },
   };
 }

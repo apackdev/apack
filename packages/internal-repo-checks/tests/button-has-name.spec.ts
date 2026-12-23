@@ -5,15 +5,22 @@ import { describe, expect, it } from 'vitest';
 import * as vueParser from 'vue-eslint-parser';
 import { buttonHasName } from '../../../scripts/lib/button-has-name.ts';
 
-const reports = (template: string): number => new Linter().verify(`<template>${template}</template>`, {
-  files: ['**/*.vue'],
-  languageOptions: { parser: vueParser as Linter.Parser },
-  plugins: { apack: { rules: { 'button-has-name': buttonHasName } } },
-  rules: { 'apack/button-has-name': 'error' },
-}, 'Panel.vue').map((message) => {
-  expect(message.ruleId, message.message).toBe('apack/button-has-name');
-  return message;
-}).length;
+const reports = (template: string): number =>
+  new Linter()
+    .verify(
+      `<template>${template}</template>`,
+      {
+        files: ['**/*.vue'],
+        languageOptions: { parser: vueParser as Linter.Parser },
+        plugins: { apack: { rules: { 'button-has-name': buttonHasName } } },
+        rules: { 'apack/button-has-name': 'error' },
+      },
+      'Panel.vue',
+    )
+    .map((message) => {
+      expect(message.ruleId, message.message).toBe('apack/button-has-name');
+      return message;
+    }).length;
 
 describe('a button a screen reader has no name for', () => {
   it.each([
@@ -23,7 +30,7 @@ describe('a button a screen reader has no name for', () => {
     ['text no one is read', '<button><span aria-hidden="true">x</span></button>'],
     ['an image with no text', '<button><img src="a.png"></button>'],
     ['something else in the role', '<div role="button" tabindex="0"><X /></div>'],
-    ['the design system\'s button', '<Button size="icon"><X /></Button>'],
+    ["the design system's button", '<Button size="icon"><X /></Button>'],
     ['a trigger that draws its own', '<DialogClose><X /></DialogClose>'],
   ])('is reported: %s', (_what, template) => {
     expect(reports(template)).toBe(1);

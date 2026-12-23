@@ -8,13 +8,11 @@
 
 <script setup lang="ts">
 interface Props {
-  label: string
+  label: string;
 }
 
 defineProps<Props>();
 defineEmits<(e: 'panel-toggle' | 'panel-back') => void>();
 </script>
 
-<style lang="scss" module>
-
-</style> 
+<style lang="scss" module></style>

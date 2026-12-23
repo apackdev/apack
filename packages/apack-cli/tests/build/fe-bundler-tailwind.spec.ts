@@ -33,9 +33,7 @@ function makePack({ manifest = {}, tailwindConfig, entry, linkNodeModules = true
   fs.writeFileSync(path.join(packDir, 'package.json'), JSON.stringify({ name: 'tw-pack', type: 'module' }));
   fs.writeFileSync(
     path.join(packDir, 'apack.json'),
-    typeof manifest === 'string'
-      ? manifest
-      : JSON.stringify({ id: 'tw-pack', name: 'TW Pack', version: '1.0.0', ...manifest }),
+    typeof manifest === 'string' ? manifest : JSON.stringify({ id: 'tw-pack', name: 'TW Pack', version: '1.0.0', ...manifest }),
   );
   if (linkNodeModules) fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(packDir, 'node_modules'), 'dir');
   if (tailwindConfig !== undefined) fs.writeFileSync(path.join(packDir, 'tailwind.config.ts'), tailwindConfig);
@@ -50,7 +48,8 @@ function build(packDir: string) {
 
 function emittedCss(packDir: string): string {
   const dist = path.join(packDir, 'dist');
-  return fs.readdirSync(dist)
+  return fs
+    .readdirSync(dist)
     .filter((f) => f.endsWith('.css'))
     .map((f) => fs.readFileSync(path.join(dist, f), 'utf-8'))
     .join('\n');
@@ -103,7 +102,10 @@ describe('pack FE Tailwind setup', () => {
       fs.symlinkSync(path.join(REPO_ROOT, 'node_modules', entry), path.join(packDir, 'node_modules', entry), 'dir');
     }
     fs.symlinkSync(path.join(REPO_ROOT, 'packages', 'apack-sdk'), path.join(modules, 'sdk'), 'dir');
-    fs.writeFileSync(path.join(modules, 'ui', 'package.json'), JSON.stringify({ name: '@apackdev/ui', version: '0.0.0', exports: { '.': './dist/index.js', './package.json': './package.json' } }));
+    fs.writeFileSync(
+      path.join(modules, 'ui', 'package.json'),
+      JSON.stringify({ name: '@apackdev/ui', version: '0.0.0', exports: { '.': './dist/index.js', './package.json': './package.json' } }),
+    );
     return packDir;
   }
 
@@ -166,7 +168,9 @@ describe('pack FE Tailwind setup', () => {
 describe('pack FE Tailwind setup when Tailwind cannot be loaded', () => {
   async function buildWithoutTailwind(packDir: string) {
     vi.resetModules();
-    vi.doMock('tailwindcss', () => { throw new Error('Cannot find module tailwindcss'); });
+    vi.doMock('tailwindcss', () => {
+      throw new Error('Cannot find module tailwindcss');
+    });
     try {
       const { bundlePackFE: bundle } = await import('../../src/build/fe-bundler');
       return await bundle({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: path.join(packDir, 'src', 'entry.ts') });

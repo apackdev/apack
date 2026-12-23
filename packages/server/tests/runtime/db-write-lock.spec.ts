@@ -12,7 +12,9 @@ const { setupBackend } = await import('../../src/runtime/index.ts');
 const { holdDatabaseWriteLock } = await import('@apackdev/host/database');
 
 const locks: Array<{ release(): void }> = [];
-afterEach(() => { for (const lock of locks.splice(0)) lock.release(); });
+afterEach(() => {
+  for (const lock of locks.splice(0)) lock.release();
+});
 afterAll(() => fs.rmSync(dataDir, { recursive: true, force: true }));
 
 describe('the API boot', () => {

@@ -6,8 +6,11 @@ import { relativeCompilerPath } from './compiler-paths.ts';
 import type { CompilerFileReadInputs } from './compiler-file-reads.ts';
 
 /** Record possible lookup inputs; Node retains module selection and its errors. */
-export function observeCompilerModuleResolution(inputs: CompilerFileReadInputs, specifier: string,
-  context: Pick<ResolveHookContext, 'parentURL' | 'conditions'> & { lookupPaths?: readonly string[] }): void {
+export function observeCompilerModuleResolution(
+  inputs: CompilerFileReadInputs,
+  specifier: string,
+  context: Pick<ResolveHookContext, 'parentURL' | 'conditions'> & { lookupPaths?: readonly string[] },
+): void {
   const parent = context.parentURL;
   if (!parent?.startsWith('file:') || isBuiltin(specifier)) return;
   const parentFile = fileURLToPath(parent);
@@ -15,8 +18,7 @@ export function observeCompilerModuleResolution(inputs: CompilerFileReadInputs, 
   const directory = parentFile.endsWith(path.sep) ? parentFile : path.dirname(parentFile);
   const require = createRequire(parent);
   const commonJS = Array.from(context.conditions).includes('require');
-  if (!commonJS && !path.isAbsolute(specifier) && /^[a-z][\w+.-]*:/i.test(specifier)
-    && !specifier.startsWith('file:')) return;
+  if (!commonJS && !path.isAbsolute(specifier) && /^[a-z][\w+.-]*:/i.test(specifier) && !specifier.startsWith('file:')) return;
   const extensions = Object.keys(require.extensions);
   const probeType = (file: string) => {
     if (!inputs.isInput(file)) return;
@@ -37,10 +39,12 @@ export function observeCompilerModuleResolution(inputs: CompilerFileReadInputs, 
     const file = path.join(root, 'package.json');
     if (!inputs.isInput(file)) return;
     const captured = inputs.readDataPath(file);
-    try { return JSON.parse(fs.readFileSync(captured, 'utf8')); }
-    catch (error) {
+    try {
+      return JSON.parse(fs.readFileSync(captured, 'utf8'));
+    } catch (error) {
       // The resolver owns invalid declarations and absent-package diagnostics.
-      if (!(error instanceof SyntaxError) && !['ENOENT', 'ENOTDIR', 'EISDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
+      if (!(error instanceof SyntaxError) && !['ENOENT', 'ENOTDIR', 'EISDIR'].includes((error as NodeJS.ErrnoException).code ?? ''))
+        throw error;
     }
   };
   const probeCommonJS = (target: string, metadata: { main?: unknown } | undefined) => {
@@ -49,13 +53,17 @@ export function observeCompilerModuleResolution(inputs: CompilerFileReadInputs, 
     probeFile(path.join(target, 'index'));
     if (typeof metadata?.main === 'string') {
       const main = path.resolve(target, metadata.main);
-      probeFile(main); probeFile(path.join(main, 'index'));
+      probeFile(main);
+      probeFile(path.join(main, 'index'));
     }
   };
   // These are possible inputs, not a second resolver. Inspect all conditional/array candidates;
   // Node alone chooses a branch, validates mappings and reports resolution errors.
   const observeTarget = (target: unknown, root: string, imports: boolean, match?: string): void => {
-    if (Array.isArray(target)) { for (const value of target) observeTarget(value, root, imports, match); return; }
+    if (Array.isArray(target)) {
+      for (const value of target) observeTarget(value, root, imports, match);
+      return;
+    }
     if (target && typeof target === 'object') {
       for (const value of Object.values(target)) observeTarget(value, root, imports, match);
       return;
@@ -64,27 +72,43 @@ export function observeCompilerModuleResolution(inputs: CompilerFileReadInputs, 
     const value = match === undefined ? target : target.replaceAll('*', match);
     if (value.startsWith('./')) {
       let file: string;
-      try { file = fileURLToPath(new URL(value, pathToFileURL(root + path.sep))); }
-      catch { return; }
+      try {
+        file = fileURLToPath(new URL(value, pathToFileURL(root + path.sep)));
+      } catch {
+        return;
+      }
       probeType(file);
     } else if (imports && !value.startsWith('#') && !value.startsWith('.') && !path.isAbsolute(value)) {
       observeCompilerModuleResolution(inputs, value, {
-        parentURL: pathToFileURL(path.join(root, 'package.json')).href, conditions: ['import'],
+        parentURL: pathToFileURL(path.join(root, 'package.json')).href,
+        conditions: ['import'],
       });
     }
   };
   const observeMapping = (mapping: unknown, key: string, root: string, imports = false) => {
-    if (!imports && (typeof mapping === 'string' || Array.isArray(mapping)
-      || (mapping && typeof mapping === 'object' && !Object.keys(mapping).some(name => name.startsWith('.'))))) {
+    if (
+      !imports
+      && (typeof mapping === 'string'
+        || Array.isArray(mapping)
+        || (mapping && typeof mapping === 'object' && !Object.keys(mapping).some((name) => name.startsWith('.'))))
+    ) {
       if (key === '.') observeTarget(mapping, root, false);
       return;
     }
     if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) return;
-    if (Object.hasOwn(mapping, key)) { observeTarget(Reflect.get(mapping, key), root, imports); return; }
+    if (Object.hasOwn(mapping, key)) {
+      observeTarget(Reflect.get(mapping, key), root, imports);
+      return;
+    }
     for (const [pattern, target] of Object.entries(mapping)) {
       const star = pattern.indexOf('*');
-      if (star === -1 || !key.startsWith(pattern.slice(0, star)) || !key.endsWith(pattern.slice(star + 1))
-        || key.length < pattern.length - 1) continue;
+      if (
+        star === -1
+        || !key.startsWith(pattern.slice(0, star))
+        || !key.endsWith(pattern.slice(star + 1))
+        || key.length < pattern.length - 1
+      )
+        continue;
       observeTarget(target, root, imports, key.slice(star, key.length - (pattern.length - star - 1)));
     }
   };
@@ -112,19 +136,30 @@ export function observeCompilerModuleResolution(inputs: CompilerFileReadInputs, 
       }
     } else {
       let target: string;
-      try { target = fileURLToPath(new URL(specifier, parent)); }
-      catch { return; }
+      try {
+        target = fileURLToPath(new URL(specifier, parent));
+      } catch {
+        return;
+      }
       probeType(target);
     }
     return;
   }
-  const name = specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/');
-  if (!name.split('/').every(part => part && part !== '.' && part !== '..')) return;
+  const name = specifier
+    .split('/')
+    .slice(0, specifier.startsWith('@') ? 2 : 1)
+    .join('/');
+  if (!name.split('/').every((part) => part && part !== '.' && part !== '..')) return;
   for (const lookup of context.lookupPaths ?? require.resolve.paths(specifier) ?? []) {
     if (!commonJS) {
       const relative = relativeCompilerPath(path.dirname(lookup), directory);
-      if (path.basename(lookup) !== 'node_modules' || relative === '..'
-        || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) continue;
+      if (
+        path.basename(lookup) !== 'node_modules'
+        || relative === '..'
+        || relative.startsWith(`..${path.sep}`)
+        || path.isAbsolute(relative)
+      )
+        continue;
     }
     const root = path.resolve(lookup, name);
     const metadata = readDeclaration(root);

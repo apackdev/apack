@@ -6,7 +6,27 @@ import { describe, expect, it } from 'vitest';
 import { firstChange, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { CHAIN_STEPS, orderedSteps } from '../../../scripts/lib/chain-steps.ts';
 import { withRecordedSeconds } from '../../../scripts/lib/step-durations.ts';
-import { briefly, criticalPathLine, pathSavingsLine, declaredAt, dim, DRY_REASON_COLUMN, howLong, identicalRewrites, marker, movedWhileItRan, oneLine, REASON_COLUMN, staleLines, STEP_NAME_WIDTH, TIME_COLUMN, voidedLine, whenChanged, wrapAt, writerOf } from '../../../scripts/lib/chain-output.ts';
+import {
+  briefly,
+  criticalPathLine,
+  pathSavingsLine,
+  declaredAt,
+  dim,
+  DRY_REASON_COLUMN,
+  howLong,
+  identicalRewrites,
+  marker,
+  movedWhileItRan,
+  oneLine,
+  REASON_COLUMN,
+  staleLines,
+  STEP_NAME_WIDTH,
+  TIME_COLUMN,
+  voidedLine,
+  whenChanged,
+  wrapAt,
+  writerOf,
+} from '../../../scripts/lib/chain-output.ts';
 
 describe('wrapAt', () => {
   /**
@@ -152,7 +172,11 @@ describe('identicalRewrites', () => {
   };
   const under = (differing: string[] = [], window: [number | undefined, number | undefined] = [from, until]) =>
     identicalRewrites({
-      recorded: Object.keys(at), differing: new Set(differing), mtimeOf: (file) => at[file], from: window[0], until: window[1],
+      recorded: Object.keys(at),
+      differing: new Set(differing),
+      mtimeOf: (file) => at[file],
+      from: window[0],
+      until: window[1],
     });
 
   it('counts a file whose bytes match and which was written inside the run', () => {
@@ -192,8 +216,7 @@ describe('firstChange', () => {
   });
 
   it('counts the rest across all three kinds, since the row has no room for them', () => {
-    expect(firstChange({ ...nothing, changed: ['a.ts', 'b.ts'], added: ['c.ts'], removed: ['d.ts'] }))
-      .toBe('changed a.ts (and 3 more)');
+    expect(firstChange({ ...nothing, changed: ['a.ts', 'b.ts'], added: ['c.ts'], removed: ['d.ts'] })).toBe('changed a.ts (and 3 more)');
   });
 
   /** A unit that gained a watched path is stale before a byte moved, so naming a file would name a non-cause */
@@ -209,11 +232,19 @@ describe('firstChange', () => {
 });
 
 describe('staleLines', () => {
-  const under = (found: Partial<Parameters<typeof staleLines>[0]>) => staleLines({
-    name: 'typecheck', nameWidth: 'typecheck'.length, gained: [], lost: [], files: [], identical: [], undiffable: undefined, ...found,
-  // Matching the control character is the job: the chain's own output is coloured, and this reads it plain.
-  // eslint-disable-next-line no-control-regex
-  }).map((line) => line.replace(/\u001B\[\d+m/g, '').trimEnd());
+  const under = (found: Partial<Parameters<typeof staleLines>[0]>) =>
+    staleLines({
+      name: 'typecheck',
+      nameWidth: 'typecheck'.length,
+      gained: [],
+      lost: [],
+      files: [],
+      identical: [],
+      undiffable: undefined,
+      ...found,
+      // Matching the control character is the job: the chain's own output is coloured, and this reads it plain.
+      // eslint-disable-next-line no-control-regex
+    }).map((line) => line.replace(/\u001B\[\d+m/g, '').trimEnd());
 
   // A step with nothing to name still has to print its own name, or it vanishes from a report about it. Which
   // sentence fills that row is the stamp reader's to say: `diffableStamp` owns the wording, and this used to
@@ -231,19 +262,24 @@ describe('staleLines', () => {
    * of one step and one file. Each path is padded to the widest this step names, so the qualifiers form a column.
    */
   it('names each file with what happened to it, when, and whose output it is', () => {
-    expect(under({ files: [
-      { file: 'tests/packs/probe.txt', how: 'changed', when: 'while it ran' },
-      { file: 'packages/demo-pack/dist/content.json', how: 'added', when: 'since it ran', writer: 'build:default-setup' },
-    ] })).toEqual([
-        '  typecheck  tests/packs/probe.txt                 changed while it ran',
+    expect(
+      under({
+        files: [
+          { file: 'tests/packs/probe.txt', how: 'changed', when: 'while it ran' },
+          { file: 'packages/demo-pack/dist/content.json', how: 'added', when: 'since it ran', writer: 'build:default-setup' },
+        ],
+      }),
+    ).toEqual([
+      '  typecheck  tests/packs/probe.txt                 changed while it ran',
       "             packages/demo-pack/dist/content.json  added since it ran, build:default-setup's declared output",
     ]);
   });
 
   /** The verdict is the header's, not the row's — except when it is not the one every step here shares */
   it('prints a reason only when it is not the ordinary one', () => {
-    expect(under({ reason: 'not built (no packages/apack-sdk/dist)', files: [{ file: 'src/a.ts', how: 'changed', when: '' }] }))
-      .toEqual(['  typecheck  not built (no packages/apack-sdk/dist)']);
+    expect(under({ reason: 'not built (no packages/apack-sdk/dist)', files: [{ file: 'src/a.ts', how: 'changed', when: '' }] })).toEqual([
+      '  typecheck  not built (no packages/apack-sdk/dist)',
+    ]);
   });
 
   /**
@@ -252,10 +288,12 @@ describe('staleLines', () => {
    * during every run is worth knowing about — and worth naming, since a count is not something anyone can know.
    */
   it('names the file whose mtime moved while its bytes did not', () => {
-    expect(under({
-      files: [{ file: 'tests/packs/probe.txt', how: 'changed', when: 'while it ran' }],
-      identical: ['packages/demo-pack/dist/library.content.json', 'packages/demo-pack/dist/notes.content.json'],
-    })).toEqual([
+    expect(
+      under({
+        files: [{ file: 'tests/packs/probe.txt', how: 'changed', when: 'while it ran' }],
+        identical: ['packages/demo-pack/dist/library.content.json', 'packages/demo-pack/dist/notes.content.json'],
+      }),
+    ).toEqual([
       '  typecheck  tests/packs/probe.txt  changed while it ran',
       '             · packages/demo-pack/dist/library.content.json and 1 more — touched during the run, not changed',
     ]);
@@ -266,8 +304,9 @@ describe('staleLines', () => {
    * printing both would read as a contradiction, and printing only the files would read as a bug.
    */
   it('reports a declared-set change instead of files, because no file moved', () => {
-    expect(under({ gained: ['tests/acceptance'], lost: ['tests/old'] }))
-      .toEqual(['  typecheck  its declared inputs moved: +tests/acceptance, -tests/old']);
+    expect(under({ gained: ['tests/acceptance'], lost: ['tests/old'] })).toEqual([
+      '  typecheck  its declared inputs moved: +tests/acceptance, -tests/old',
+    ]);
   });
 
   it('counts the rest past the cap rather than filling the screen', () => {
@@ -276,12 +315,11 @@ describe('staleLines', () => {
     expect(lines).toHaveLength(4);
     expect(lines.at(-1)).toBe('             and 5 more');
   });
-
 });
 
 describe('declaredAt', () => {
   it('finds the line a step is declared on', () => {
-    const table = ["  // why it is never cached", "  { name: 'test', neverCachedBecause: '…',", '  },'].join('\n');
+    const table = ['  // why it is never cached', "  { name: 'test', neverCachedBecause: '…',", '  },'].join('\n');
     expect(declaredAt(table, 'test')).toBe(2);
   });
 
@@ -315,8 +353,9 @@ describe('briefly', () => {
    * kept, `--dry` prints it, and the argument stays in the comment above the step, its only copy.
    */
   it('points at the reasoning for a step that is never cached, rather than repeating it', () => {
-    expect(briefly('never cached: it drives real Electron, and a flaky pass cached green hides a failure',
-      'scripts/lib/chain-steps.ts:518')).toBe('never cached — scripts/lib/chain-steps.ts:518');
+    expect(
+      briefly('never cached: it drives real Electron, and a flaky pass cached green hides a failure', 'scripts/lib/chain-steps.ts:518'),
+    ).toBe('never cached — scripts/lib/chain-steps.ts:518');
   });
 
   it('still says the verdict when there is nowhere to point', () => {
@@ -383,8 +422,7 @@ it('lines every row up with what sits under it, for the widest step name', () =>
 /** So a step name longer than the column fails by name, rather than knocking every line under it one to the left */
 it('keeps the name column at least as wide as the widest step name', () => {
   const widest = [...CHAIN_STEPS].sort((a, b) => b.name.length - a.name.length)[0]!.name;
-  expect(STEP_NAME_WIDTH, `${widest} does not fit; widen STEP_NAME_WIDTH to ${widest.length}`)
-    .toBeGreaterThanOrEqual(widest.length);
+  expect(STEP_NAME_WIDTH, `${widest} does not fit; widen STEP_NAME_WIDTH to ${widest.length}`).toBeGreaterThanOrEqual(widest.length);
 });
 
 describe('howLong', () => {
@@ -431,8 +469,7 @@ describe('criticalPathLine', () => {
   ];
 
   it('names the longest chain and what it costs, in order', () => {
-    expect(criticalPathLine(chain, 'recorded'))
-      .toBe('critical path 109s from recent runs (a -> d)');
+    expect(criticalPathLine(chain, 'recorded')).toBe('critical path 109s from recent runs (a -> d)');
   });
 
   // Measured wears no label, because the figure is the run's own
@@ -441,8 +478,9 @@ describe('criticalPathLine', () => {
   });
 
   it('says how many steps it assumed a cost for', () => {
-    expect(criticalPathLine(chain, 'recorded', 2))
-      .toBe('critical path 109s from recent runs; 2 of 4 steps have no reading here and count as 10s (a -> d)');
+    expect(criticalPathLine(chain, 'recorded', 2)).toBe(
+      'critical path 109s from recent runs; 2 of 4 steps have no reading here and count as 10s (a -> d)',
+    );
   });
 
   /**
@@ -453,8 +491,7 @@ describe('criticalPathLine', () => {
    */
   it('counts only the steps it was given, so a cached dependency is free', () => {
     const planned = chain.filter((step) => step.name === 'b' || step.name === 'c');
-    expect(criticalPathLine(planned, 'measured'), "a's 10s is not this run's")
-      .toBe('critical path 20s (b -> c)');
+    expect(criticalPathLine(planned, 'measured'), "a's 10s is not this run's").toBe('critical path 20s (b -> c)');
   });
 
   it('says nothing of a path of one, where the step is its own line already', () => {
@@ -471,7 +508,9 @@ describe('criticalPathLine', () => {
   it('finds a path through the chain this repo actually has', () => {
     const { steps, unread } = withRecordedSeconds(orderedSteps(CHAIN_STEPS), new Map());
     const line = criticalPathLine(steps, 'recorded', unread.length);
-    expect(line, 'the chain is a graph, so it has a longest route through it').toMatch(/^critical path \d+s from recent runs; .+ \(.+ -> .+\)$/);
+    expect(line, 'the chain is a graph, so it has a longest route through it').toMatch(
+      /^critical path \d+s from recent runs; .+ \(.+ -> .+\)$/,
+    );
   });
 });
 

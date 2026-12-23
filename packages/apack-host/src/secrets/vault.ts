@@ -65,13 +65,15 @@ export function osKeyVault(service: string): KeyVault {
     protection: 'os-keystore',
     get: (account) => call(() => entry(account).getPassword() ?? undefined),
     set: (account, value) => call(() => entry(account).setPassword(value)),
-    delete: (account) => { call(() => entry(account).deleteCredential()); },
+    delete: (account) => {
+      call(() => entry(account).deleteCredential());
+    },
   };
 }
 
 /** Data keys in a file only the user can read, next to the stored keys: no protection beyond file permissions */
 export function fileKeyVault(file: string): KeyVault {
-  const read = (): Record<string, string> => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf-8')) : {};
+  const read = (): Record<string, string> => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf-8')) : {});
   const write = (keys: Record<string, string>) => writePrivateFile(file, JSON.stringify(keys));
   return {
     backend: 'a file on this system',
@@ -93,7 +95,11 @@ export function memoryKeyVault(protection: KeyVault['protection'] = 'os-keystore
     backend: 'memory',
     protection,
     get: (account) => keys.get(account),
-    set: (account, value) => { keys.set(account, value); },
-    delete: (account) => { keys.delete(account); },
+    set: (account, value) => {
+      keys.set(account, value);
+    },
+    delete: (account) => {
+      keys.delete(account);
+    },
   };
 }

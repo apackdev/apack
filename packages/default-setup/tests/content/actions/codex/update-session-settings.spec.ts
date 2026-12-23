@@ -36,9 +36,12 @@ describe('CDX: Update Session Settings', () => {
 
     expect(result).toEqual({ success: true });
     expect(respondToApproval).toHaveBeenCalledWith(0, 'acceptForSession');
-    expect(updateMessageState).toHaveBeenCalledWith('approval-1', expect.objectContaining({
-      blockResponse: { approved: true, decision: 'acceptForSession' },
-    }));
+    expect(updateMessageState).toHaveBeenCalledWith(
+      'approval-1',
+      expect.objectContaining({
+        blockResponse: { approved: true, decision: 'acceptForSession' },
+      }),
+    );
     expect(updateChatState).toHaveBeenCalledWith(threadId, 'working');
     const state = codexState(threadId);
     expect(state).toMatchObject({ approvalMode: 'auto_review' });

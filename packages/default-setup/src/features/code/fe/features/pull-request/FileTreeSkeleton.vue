@@ -36,5 +36,5 @@ const rows = [
   { key: 'b1', isFolder: false, padLeft: 36, width: 108 },
   { key: 'b2', isFolder: false, padLeft: 36, width: 76 },
   { key: 'c1', isFolder: false, padLeft: 36, width: 84 },
-]
+];
 </script>

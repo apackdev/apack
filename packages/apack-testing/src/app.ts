@@ -22,9 +22,7 @@ export type { Message };
 export type SurfaceEvent = Message['event'];
 
 /** Explicit test-fixture authority; never serialized or inferred from sender/client labels. */
-export type TestSettingsAccess =
-  | { kind: 'host'; service: SettingsAdmin }
-  | { kind: 'pack'; service: SettingsService };
+export type TestSettingsAccess = { kind: 'host'; service: SettingsAdmin } | { kind: 'pack'; service: SettingsService };
 
 export interface StartAppOptions {
   /**
@@ -144,7 +142,11 @@ export interface TestApp {
    * answered `unavailable`. With `client`, the ask arrives on that connection, as a window's does, and its handler is
    * handed it; without, it arrives as another system's would.
    */
-  ask(systemId: string, event: { type: string; [key: string]: unknown }, options?: { client?: string; signal?: AbortSignal; heard?: (update: unknown) => void }): Promise<UntypedAskOutcome>;
+  ask(
+    systemId: string,
+    event: { type: string; [key: string]: unknown },
+    options?: { client?: string; signal?: AbortSignal; heard?: (update: unknown) => void },
+  ): Promise<UntypedAskOutcome>;
   /**
    * The events delivered to one frontend surface (by `broadcast`, once connected), in order, exactly as
    * sent; the surface named as the pack names it (its own by feature id, any other as `<packId>/<featureId>`).
@@ -217,7 +219,6 @@ interface AppPacks {
   /** What a view's code is, which the view host reads and follows */
   getPackRegistration(packId: string): PackRegistration | null;
   onRegistrationChanged(listener: (packId: string) => void): () => void;
-
 }
 
 const running = new Set<TestApp>();
@@ -315,7 +316,12 @@ const resolveSurfaceId = (name: string): string =>
 /** One event loop turn, after zero-delay timers already queued */
 const macrotask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-type RunNodeSpawned = SurfaceEvent & { type: 'RUN_NODE_SPAWNED'; runNode: { id: string; label?: string; kind?: string; eventType?: string }; flowRunNodeId: string; eventRunNodeId?: string };
+type RunNodeSpawned = SurfaceEvent & {
+  type: 'RUN_NODE_SPAWNED';
+  runNode: { id: string; label?: string; kind?: string; eventType?: string };
+  flowRunNodeId: string;
+  eventRunNodeId?: string;
+};
 type RunNodeUpdated = SurfaceEvent & { type: 'RUN_NODE_UPDATED'; data: { runNodeId: string; status: string } };
 
 const isSpawn = (event: SurfaceEvent): event is RunNodeSpawned => event.type === 'RUN_NODE_SPAWNED';
@@ -354,7 +360,9 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
   const taken = new Set<number>();
   /** Pending waits for emitted events or run reports: each checks again on every event, and ends when the app stops */
   const waits = new Set<{ attempt(): boolean; end(error: Error): void }>();
-  const wakeWaits = () => { for (const wait of waits) wait.attempt(); };
+  const wakeWaits = () => {
+    for (const wait of waits) wait.attempt();
+  };
   /** The brain's run reports (RUN_NODE_SPAWNED, RUN_NODE_UPDATED), from its start: recorded before a client connects too */
   const reports: Array<RunNodeSpawned | RunNodeUpdated> = [];
   /** The label of the flow each reported node ran in, and of the flow each flow node runs (`flow:<id>`) */
@@ -380,7 +388,8 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
     }),
   ];
 
-  const finished = (runNodeId: string) => reports.some((e) => isUpdate(e) && e.data.runNodeId === runNodeId && (e.data.status === 'completed' || e.data.status === 'failed'));
+  const finished = (runNodeId: string) =>
+    reports.some((e) => isUpdate(e) && e.data.runNodeId === runNodeId && (e.data.status === 'completed' || e.data.status === 'failed'));
   const brainRunning = () => {
     const brainId = hasDesignation('brain') ? getDesignated('brain') : undefined;
     const snap = brainId === undefined ? undefined : bus.read(brainId);
@@ -388,13 +397,21 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
   };
   /** The running flows' run nodes and labels: the root flow's, and each subflow's not yet finished */
   /** The brain's session root: the newest root run still active */
-  const rootRun = () => testRunHistory().findRuns().find((run) => run.parentId === undefined && run.status === 'active');
+  const rootRun = () =>
+    testRunHistory()
+      .findRuns()
+      .find((run) => run.parentId === undefined && run.status === 'active');
   const runningFlows = (): Array<{ runNodeId: string; label: string }> => [
     ...(brainRunning() && rootRun() ? [{ runNodeId: rootRun()!.id, label: flowLabelOf(rootRun()!.id) ?? '' }] : []),
-    ...reports.filter(isSpawn).filter((e) => e.runNode.kind === 'flow' && !finished(e.runNode.id))
+    ...reports
+      .filter(isSpawn)
+      .filter((e) => e.runNode.kind === 'flow' && !finished(e.runNode.id))
       .map((e) => ({ runNodeId: e.runNode.id, label: flowLabels.get(`flow:${e.runNode.id}`) ?? '' })),
   ];
-  const runningFlowRunNodes = (label: string) => runningFlows().filter((flow) => flow.label === label).map((flow) => flow.runNodeId);
+  const runningFlowRunNodes = (label: string) =>
+    runningFlows()
+      .filter((flow) => flow.label === label)
+      .map((flow) => flow.runNodeId);
   const runningFlowLabels = () => runningFlows().map((flow) => flow.label);
 
   let activity = 0;
@@ -437,36 +454,38 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
    * With `clockMs`, the wait ends on the clock, for a case asserting that nothing comes; without it, once this
    * process's tree stops working (`watchWork`), so that load makes an answer late and never makes it a failure
    */
-  const waitForEmitted = <T>(check: () => T | undefined, clockMs: number | undefined, describe: () => string) => new Promise<T>((resolve, reject) => {
-    if (stopped) return reject(stoppedError());
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let watch: ReturnType<typeof watchWork> | undefined;
-    const end = (settleWait: () => void) => {
-      clearTimeout(timer);
-      watch?.stop();
-      waits.delete(wait);
-      settleWait();
-    };
-    const wait = {
-      attempt: () => {
-        const found = check();
-        if (found === undefined) return false;
-        end(() => resolve(found));
-        return true;
-      },
-      end: (error: Error) => end(() => reject(error)),
-    };
-    if (wait.attempt()) return;
-    waits.add(wait);
-    if (clockMs !== undefined) {
-      timer = setTimeout(() => wait.end(new Error(`${describe()} (waited ${clockMs}ms)`)), clockMs);
-      return;
-    }
-    watch = watchWork({
-      work: processWork(process.pid),
-      onRefused: (refusal) => wait.end(new Error(`${describe()} Waited while the test's processes worked, until they ${describeRefusal(refusal)}.`)),
+  const waitForEmitted = <T>(check: () => T | undefined, clockMs: number | undefined, describe: () => string) =>
+    new Promise<T>((resolve, reject) => {
+      if (stopped) return reject(stoppedError());
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let watch: ReturnType<typeof watchWork> | undefined;
+      const end = (settleWait: () => void) => {
+        clearTimeout(timer);
+        watch?.stop();
+        waits.delete(wait);
+        settleWait();
+      };
+      const wait = {
+        attempt: () => {
+          const found = check();
+          if (found === undefined) return false;
+          end(() => resolve(found));
+          return true;
+        },
+        end: (error: Error) => end(() => reject(error)),
+      };
+      if (wait.attempt()) return;
+      waits.add(wait);
+      if (clockMs !== undefined) {
+        timer = setTimeout(() => wait.end(new Error(`${describe()} (waited ${clockMs}ms)`)), clockMs);
+        return;
+      }
+      watch = watchWork({
+        work: processWork(process.pid),
+        onRefused: (refusal) =>
+          wait.end(new Error(`${describe()} Waited while the test's processes worked, until they ${describeRefusal(refusal)}.`)),
+      });
     });
-  });
 
   /**
    * The app's calls still running: a stop ends them, and nobody need await one after that. A call made after the stop
@@ -506,139 +525,182 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
    * another app's `connect()` in the same test would set a flag on this one. The actor's own state is the
    * answer, read when the wait fails rather than when it started.
    */
-  const heldForAClient = (): string => (bus.status === 'awaitingClient'
-    ? ' No client has connected, and the bus holds sends to surfaces until one does, so a reply had nowhere to go:'
-      + ' `await app.connect()` before the send.'
-    : '');
+  const heldForAClient = (): string =>
+    bus.status === 'awaitingClient'
+      ? ' No client has connected, and the bus holds sends to surfaces until one does, so a reply had nowhere to go:'
+        + ' `await app.connect()` before the send.'
+      : '';
 
   const app: TestApp = {
-    connect: () => call(async () => {
-      testRootEvents.emitConnected();
-      await settle();
-    }),
-    endConnection: (client) => call(async () => {
-      testRootEvents.emitConnectionEnded(client);
-      await settle();
-    }),
-    send: (systemId, event, options) => call(async () => {
-      // Whether there is a `client` is the whole of what `reply` reads it for, which makes '' the one string
-      // that lies: the field is present, so `reply` answers that connection, while the app delivers only to
-      // the connection whose id matches (`api/src/transport/bus.ts`) and none is ever named ''. Refused rather
-      // than passed, because the answer would otherwise be addressed to nobody and dropped in silence.
-      if (options?.client === '') {
-        throw new Error(
-          "app.send was given client: '', which says the ask arrived on a connection and names none, so the "
-          + 'reply would be addressed to nobody. Pass any non-empty name to stand in for a window or a driver, '
-          + 'or leave it out to stand in for a system.',
-        );
-      }
-      const sender = options?.sender === undefined ? {} : { sender: resolveSystemId(options.sender, systems) };
-      // Unresolved: a connection id is not a ref
-      const client = options?.client === undefined ? {} : { client: options.client };
-      // Minted here when the caller gave none, so every ask a test makes carries one as every real send does —
-      // a handler's `reply` then has a call to echo whether or not the spec cares which. Named `sentUnder`
-      // rather than `call`, which is the enclosing helper this body runs inside
-      const sentUnder = options?.call ?? newCall();
-      const request = { ...event };
-      const settingsAccess = options?.settingsAccess;
-      if (settingsAccess) bindSettingsRequest(request, () => settingsAccess);
-      testRootEvents.emitIncoming({ to: resolveSystemId(systemId, systems), event: request, call: sentUnder, ...sender, ...client });
-      await settle();
-      return sentUnder;
-    }),
-    ask: (systemId, event, options) => call(async () => {
-      if (options?.client === '') throw new Error("app.ask was given client: '', which names no connection. Pass any non-empty name, or leave it out to ask as a system would.");
-      const to = resolveSystemId(systemId, systems);
-      const { client, ...asking } = options ?? {};
-      return client === undefined ? untypedAsk(to, event, asking) : _askOnConnection(client, to, event, asking);
-    }),
+    connect: () =>
+      call(async () => {
+        testRootEvents.emitConnected();
+        await settle();
+      }),
+    endConnection: (client) =>
+      call(async () => {
+        testRootEvents.emitConnectionEnded(client);
+        await settle();
+      }),
+    send: (systemId, event, options) =>
+      call(async () => {
+        // Whether there is a `client` is the whole of what `reply` reads it for, which makes '' the one string
+        // that lies: the field is present, so `reply` answers that connection, while the app delivers only to
+        // the connection whose id matches (`api/src/transport/bus.ts`) and none is ever named ''. Refused rather
+        // than passed, because the answer would otherwise be addressed to nobody and dropped in silence.
+        if (options?.client === '') {
+          throw new Error(
+            "app.send was given client: '', which says the ask arrived on a connection and names none, so the "
+              + 'reply would be addressed to nobody. Pass any non-empty name to stand in for a window or a driver, '
+              + 'or leave it out to stand in for a system.',
+          );
+        }
+        const sender = options?.sender === undefined ? {} : { sender: resolveSystemId(options.sender, systems) };
+        // Unresolved: a connection id is not a ref
+        const client = options?.client === undefined ? {} : { client: options.client };
+        // Minted here when the caller gave none, so every ask a test makes carries one as every real send does —
+        // a handler's `reply` then has a call to echo whether or not the spec cares which. Named `sentUnder`
+        // rather than `call`, which is the enclosing helper this body runs inside
+        const sentUnder = options?.call ?? newCall();
+        const request = { ...event };
+        const settingsAccess = options?.settingsAccess;
+        if (settingsAccess) bindSettingsRequest(request, () => settingsAccess);
+        testRootEvents.emitIncoming({ to: resolveSystemId(systemId, systems), event: request, call: sentUnder, ...sender, ...client });
+        await settle();
+        return sentUnder;
+      }),
+    ask: (systemId, event, options) =>
+      call(async () => {
+        if (options?.client === '')
+          throw new Error(
+            "app.ask was given client: '', which names no connection. Pass any non-empty name, or leave it out to ask as a system would.",
+          );
+        const to = resolveSystemId(systemId, systems);
+        const { client, ...asking } = options ?? {};
+        return client === undefined ? untypedAsk(to, event, asking) : _askOnConnection(client, to, event, asking);
+      }),
     emitted(surface) {
       const id = resolveSurfaceId(surface);
       return emitted.filter((message) => message.to === id).map((message) => message.event);
     },
-    nextEmit: (surface, type, { timeoutMs, answering } = {}) => call(async () => {
-      const id = resolveSurfaceId(surface);
-      const wanted = answering === undefined ? '' : ` answering ${answering}`;
-      // Named per send, since "an answer arrived but answered something else" is the failure this option
-      // exists to tell apart from "no answer arrived", and only the envelope says which
-      const describeSend = (m: Message) => `${m.to}:${m.event.type}${m.answering === undefined ? '' : ` answering ${m.answering}`}`;
-      return waitForEmitted(() => {
-        const index = emitted.findIndex((message, i) => !taken.has(i) && message.to === id && message.event.type === type
-          && (answering === undefined || message.answering === answering));
-        if (index === -1) return undefined;
-        taken.add(index);
-        return emitted[index].event;
-      }, timeoutMs, () => `No ${type}${wanted} sent to ${id}. Sent: ${emitted.map(describeSend).join(', ') || 'nothing'}.${heldForAClient()}`);
-    }),
+    nextEmit: (surface, type, { timeoutMs, answering } = {}) =>
+      call(async () => {
+        const id = resolveSurfaceId(surface);
+        const wanted = answering === undefined ? '' : ` answering ${answering}`;
+        // Named per send, since "an answer arrived but answered something else" is the failure this option
+        // exists to tell apart from "no answer arrived", and only the envelope says which
+        const describeSend = (m: Message) => `${m.to}:${m.event.type}${m.answering === undefined ? '' : ` answering ${m.answering}`}`;
+        return waitForEmitted(
+          () => {
+            const index = emitted.findIndex(
+              (message, i) =>
+                !taken.has(i)
+                && message.to === id
+                && message.event.type === type
+                && (answering === undefined || message.answering === answering),
+            );
+            if (index === -1) return undefined;
+            taken.add(index);
+            return emitted[index].event;
+          },
+          timeoutMs,
+          () => `No ${type}${wanted} sent to ${id}. Sent: ${emitted.map(describeSend).join(', ') || 'nothing'}.${heldForAClient()}`,
+        );
+      }),
     settle: () => call(() => settle()),
-    runFlow: (label, { event, data, timeoutMs } = {}) => call(async () => {
-      const brainId = hasDesignation('brain') ? getDesignated('brain') : undefined;
-      if (!brainId || !systems.has(brainId)) {
-        throw new Error("runFlow runs flows on the brain: start the app with the brain system, startApp({ systems: ['brain', …] })");
-      }
-      const flows = untypedQuery('Flow').pickAll() as Array<{ label?: string }>;
-      if (!flows.some((flow) => flow.label === label)) {
-        throw new Error(`No flow "${label}". Flows: ${flows.map((flow) => flow.label).join(', ') || 'none (apply the content first)'}`);
-      }
-      const flowRunNodeIds = runningFlowRunNodes(label);
-      if (flowRunNodeIds.length === 0) {
-        const runningLabels = [...new Set(runningFlowLabels())];
-        const ranAndFinished = reports.some((e) => isSpawn(e) && e.runNode.kind === 'flow' && flowLabels.get(`flow:${e.runNode.id}`) === label);
-        const why = ranAndFinished
-          ? 'it ran and finished'
-          : 'the brain runs the root flow (root: true) and the subflows running flows spawn: make it one of those, and import flows before startApp';
-        throw new Error(`Flow "${label}" isn't running: ${why}. ${runningLabels.length > 0 ? `Running: ${runningLabels.join(', ')}` : 'No flow is running'}.`);
-      }
-
-      const eventType = event ?? 'flow.entry';
-      const deadline = timeoutMs === undefined ? Infinity : Date.now() + timeoutMs;
-      // An event's tracks are the ones it triggers from here; entry tracks ran when the flow started
-      const cursor = event === undefined ? 0 : reports.length;
-      const since = () => reports.slice(cursor);
-      const timedOut = () => `Flow "${label}" didn't finish "${eventType}"${timeoutMs === undefined ? '' : ` within ${timeoutMs}ms`}. Steps so far: ${since().filter(isSpawn).filter((e) => e.runNode.kind !== 'event' && flowRunNodeIds.includes(e.flowRunNodeId)).map((e) => `${e.runNode.label} (${runStep(e).status})`).join(', ') || 'none'}.`;
-      if (event !== undefined) {
-        testRootEvents.emitIncoming({ to: brainId, event: { type: 'TRIGGER_BRAIN_EVENT', eventType: event, payload: data } });
-        await settle(deadline, timedOut);
-      }
-
-      const triggered = () => since().filter((e): e is RunNodeSpawned =>
-        isSpawn(e) && flowRunNodeIds.includes(e.flowRunNodeId) && e.runNode.kind === 'event' && e.runNode.eventType === eventType);
-      if (triggered().length === 0) {
-        throw new Error(`Flow "${label}" has no track for "${eventType}".`);
-      }
-      const done = (id: string) => since().some((e) => isUpdate(e) && e.data.runNodeId === id && (e.data.status === 'completed' || e.data.status === 'failed'));
-      /** Finished, or waiting by design: a waiting step, or a subflow whose own steps are all done or waiting */
-      const settledNode = (spawned: RunNodeSpawned): boolean => {
-        if (done(spawned.runNode.id)) return true;
-        if (spawned.runNode.kind === 'flow') {
-          const inner = since().filter((e): e is RunNodeSpawned => isSpawn(e) && e.flowRunNodeId === spawned.runNode.id && e.runNode.kind !== 'event');
-          return inner.length > 0 && inner.every(settledNode);
+    runFlow: (label, { event, data, timeoutMs } = {}) =>
+      call(async () => {
+        const brainId = hasDesignation('brain') ? getDesignated('brain') : undefined;
+        if (!brainId || !systems.has(brainId)) {
+          throw new Error("runFlow runs flows on the brain: start the app with the brain system, startApp({ systems: ['brain', …] })");
         }
-        const stepType = readRunNode(spawned.runNode.id)?.stepNodeType;
-        return stepType !== undefined && stepRegistry.get(stepType)?.runtime?.waits === true;
-      };
-      const trackFinished = (eventRunNodeId: string) =>
-        done(eventRunNodeId) || since().filter((e): e is RunNodeSpawned => isSpawn(e) && e.eventRunNodeId === eventRunNodeId && e.runNode.id !== eventRunNodeId).every(settledNode);
-      const finishedTracks = () => {
-        const ids = triggered().map((e) => e.runNode.id);
-        return ids.every(trackFinished) ? ids : undefined;
-      };
-      let eventRunNodeIds: string[] | undefined;
-      // A step reports completion before its flow starts the next step, so every started step can look settled
-      // in between: check again once the systems have settled
-      while (!eventRunNodeIds) {
-        await waitForEmitted(finishedTracks, timeoutMs === undefined ? undefined : Math.max(deadline - Date.now(), 0), timedOut);
-        await settle(deadline, timedOut);
-        eventRunNodeIds = finishedTracks();
-      }
-      const tracks = new Set(eventRunNodeIds);
-      return {
-        eventRunNodeIds,
-        steps: since().filter(isSpawn).filter((e) => e.runNode.kind !== 'event' && e.eventRunNodeId !== undefined && tracks.has(e.eventRunNodeId)).map((e) => runStep(e)),
-      };
-    }),
+        const flows = untypedQuery('Flow').pickAll() as Array<{ label?: string }>;
+        if (!flows.some((flow) => flow.label === label)) {
+          throw new Error(`No flow "${label}". Flows: ${flows.map((flow) => flow.label).join(', ') || 'none (apply the content first)'}`);
+        }
+        const flowRunNodeIds = runningFlowRunNodes(label);
+        if (flowRunNodeIds.length === 0) {
+          const runningLabels = [...new Set(runningFlowLabels())];
+          const ranAndFinished = reports.some(
+            (e) => isSpawn(e) && e.runNode.kind === 'flow' && flowLabels.get(`flow:${e.runNode.id}`) === label,
+          );
+          const why = ranAndFinished
+            ? 'it ran and finished'
+            : 'the brain runs the root flow (root: true) and the subflows running flows spawn: make it one of those, and import flows before startApp';
+          throw new Error(
+            `Flow "${label}" isn't running: ${why}. ${runningLabels.length > 0 ? `Running: ${runningLabels.join(', ')}` : 'No flow is running'}.`,
+          );
+        }
+
+        const eventType = event ?? 'flow.entry';
+        const deadline = timeoutMs === undefined ? Infinity : Date.now() + timeoutMs;
+        // An event's tracks are the ones it triggers from here; entry tracks ran when the flow started
+        const cursor = event === undefined ? 0 : reports.length;
+        const since = () => reports.slice(cursor);
+        const timedOut = () =>
+          `Flow "${label}" didn't finish "${eventType}"${timeoutMs === undefined ? '' : ` within ${timeoutMs}ms`}. Steps so far: ${
+            since()
+              .filter(isSpawn)
+              .filter((e) => e.runNode.kind !== 'event' && flowRunNodeIds.includes(e.flowRunNodeId))
+              .map((e) => `${e.runNode.label} (${runStep(e).status})`)
+              .join(', ') || 'none'
+          }.`;
+        if (event !== undefined) {
+          testRootEvents.emitIncoming({ to: brainId, event: { type: 'TRIGGER_BRAIN_EVENT', eventType: event, payload: data } });
+          await settle(deadline, timedOut);
+        }
+
+        const triggered = () =>
+          since().filter(
+            (e): e is RunNodeSpawned =>
+              isSpawn(e) && flowRunNodeIds.includes(e.flowRunNodeId) && e.runNode.kind === 'event' && e.runNode.eventType === eventType,
+          );
+        if (triggered().length === 0) {
+          throw new Error(`Flow "${label}" has no track for "${eventType}".`);
+        }
+        const done = (id: string) =>
+          since().some((e) => isUpdate(e) && e.data.runNodeId === id && (e.data.status === 'completed' || e.data.status === 'failed'));
+        /** Finished, or waiting by design: a waiting step, or a subflow whose own steps are all done or waiting */
+        const settledNode = (spawned: RunNodeSpawned): boolean => {
+          if (done(spawned.runNode.id)) return true;
+          if (spawned.runNode.kind === 'flow') {
+            const inner = since().filter(
+              (e): e is RunNodeSpawned => isSpawn(e) && e.flowRunNodeId === spawned.runNode.id && e.runNode.kind !== 'event',
+            );
+            return inner.length > 0 && inner.every(settledNode);
+          }
+          const stepType = readRunNode(spawned.runNode.id)?.stepNodeType;
+          return stepType !== undefined && stepRegistry.get(stepType)?.runtime?.waits === true;
+        };
+        const trackFinished = (eventRunNodeId: string) =>
+          done(eventRunNodeId)
+          || since()
+            .filter((e): e is RunNodeSpawned => isSpawn(e) && e.eventRunNodeId === eventRunNodeId && e.runNode.id !== eventRunNodeId)
+            .every(settledNode);
+        const finishedTracks = () => {
+          const ids = triggered().map((e) => e.runNode.id);
+          return ids.every(trackFinished) ? ids : undefined;
+        };
+        let eventRunNodeIds: string[] | undefined;
+        // A step reports completion before its flow starts the next step, so every started step can look settled
+        // in between: check again once the systems have settled
+        while (!eventRunNodeIds) {
+          await waitForEmitted(finishedTracks, timeoutMs === undefined ? undefined : Math.max(deadline - Date.now(), 0), timedOut);
+          await settle(deadline, timedOut);
+          eventRunNodeIds = finishedTracks();
+        }
+        const tracks = new Set(eventRunNodeIds);
+        return {
+          eventRunNodeIds,
+          steps: since()
+            .filter(isSpawn)
+            .filter((e) => e.runNode.kind !== 'event' && e.eventRunNodeId !== undefined && tracks.has(e.eventRunNodeId))
+            .map((e) => runStep(e)),
+        };
+      }),
     flowSteps(label) {
-      return reports.filter(isSpawn)
+      return reports
+        .filter(isSpawn)
         .filter((e) => e.runNode.kind !== 'event' && flowLabels.get(e.runNode.id) === label)
         .map((e) => runStep(e));
     },
@@ -667,11 +729,15 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
       });
       const subscription: TestView<Result> = {
         updates,
-        next: ({ timeoutMs } = {}) => call(() => waitForEmitted(
-          () => (read < updates.length ? updates[read++] : undefined),
-          timeoutMs,
-          () => `No update from view "${view}" of "${feature}" after the ${read} already read; it delivered: ${JSON.stringify(updates)}`,
-        )),
+        next: ({ timeoutMs } = {}) =>
+          call(() =>
+            waitForEmitted(
+              () => (read < updates.length ? updates[read++] : undefined),
+              timeoutMs,
+              () =>
+                `No update from view "${view}" of "${feature}" after the ${read} already read; it delivered: ${JSON.stringify(updates)}`,
+            ),
+          ),
         stop: () => {
           sub.stop();
           watched.delete(subscription);

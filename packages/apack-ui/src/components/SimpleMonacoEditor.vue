@@ -22,25 +22,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import UnifiedMonacoEditor from './UnifiedMonacoEditor.vue'
-import type { editor } from 'monaco-editor'
-import type { EditorAction } from './monaco-config.ts'
+import { computed } from 'vue';
+import UnifiedMonacoEditor from './UnifiedMonacoEditor.vue';
+import type { editor } from 'monaco-editor';
+import type { EditorAction } from './monaco-config.ts';
 
 export interface SimpleMonacoEditorProps {
-  modelValue: string
-  language?: string
-  readOnly?: boolean
-  minimal?: boolean
-  theme?: string
-  height?: string
-  options?: editor.IStandaloneEditorConstructionOptions
-  placeholder?: string
-  functionBody?: boolean
-  dslType?: 'database' | 'action' | 'prompt'
-  dslParams?: Record<string, { type: string }>
-  actions?: EditorAction[]
-  executeKeybinding?: { key: string; modifiers: string[] }
+  modelValue: string;
+  language?: string;
+  readOnly?: boolean;
+  minimal?: boolean;
+  theme?: string;
+  height?: string;
+  options?: editor.IStandaloneEditorConstructionOptions;
+  placeholder?: string;
+  functionBody?: boolean;
+  dslType?: 'database' | 'action' | 'prompt';
+  dslParams?: Record<string, { type: string }>;
+  actions?: EditorAction[];
+  executeKeybinding?: { key: string; modifiers: string[] };
 }
 
 const props = withDefaults(defineProps<SimpleMonacoEditorProps>(), {
@@ -49,42 +49,42 @@ const props = withDefaults(defineProps<SimpleMonacoEditorProps>(), {
   minimal: false,
   theme: 'vs-dark',
   functionBody: false,
-})
+});
 
 const emit = defineEmits<{
-  'update:modelValue': [value: string]
-  'execute': []
-  'change': [value: string]
-  'cursorChange': [position: { line: number; col: number }]
-  'mount': [editor: editor.IStandaloneCodeEditor]
-}>()
+  'update:modelValue': [value: string];
+  'execute': [];
+  'change': [value: string];
+  'cursorChange': [position: { line: number; col: number }];
+  'mount': [editor: editor.IStandaloneCodeEditor];
+}>();
 
 // Compute the preset based on props
 const resolvedPreset = computed(() => {
-  if (props.readOnly) return 'readonly'
-  if (props.minimal) return 'minimal'
-  if (props.functionBody || props.dslType) return 'dsl'
-  return 'default'
-})
+  if (props.readOnly) return 'readonly';
+  if (props.minimal) return 'minimal';
+  if (props.functionBody || props.dslType) return 'dsl';
+  return 'default';
+});
 
 // Pass through event handlers
 const handleUpdate = (value: string) => {
-  emit('update:modelValue', value)
-}
+  emit('update:modelValue', value);
+};
 
 const handleExecute = () => {
-  emit('execute')
-}
+  emit('execute');
+};
 
 const handleChange = (value: string) => {
-  emit('change', value)
-}
+  emit('change', value);
+};
 
 const handleCursorChange = (position: { line: number; col: number }) => {
-  emit('cursorChange', position)
-}
+  emit('cursorChange', position);
+};
 
 const handleMount = (editor: editor.IStandaloneCodeEditor) => {
-  emit('mount', editor)
-}
+  emit('mount', editor);
+};
 </script>

@@ -15,27 +15,50 @@ const compilation = {
   hash: 'test-compiler',
   configuration: undefined,
   declarationConfiguration: undefined,
-  readTree() { throw new Error('No tree in hash-only fixture'); },
-  sourcePath(file: string) { return file; },
-  diagnostic(message: string) { return message; },
-  isInput() { return true; },
+  readTree() {
+    throw new Error('No tree in hash-only fixture');
+  },
+  sourcePath(file: string) {
+    return file;
+  },
+  diagnostic(message: string) {
+    return message;
+  },
+  isInput() {
+    return true;
+  },
   prepareNative() {},
-  requireParent() { throw new Error('No module loading in hash-only fixture'); },
-  nativeModule() { throw new Error('No native module loading in hash-only fixture'); },
+  requireParent() {
+    throw new Error('No module loading in hash-only fixture');
+  },
+  nativeModule() {
+    throw new Error('No native module loading in hash-only fixture');
+  },
   retainInputs() {},
-  async finish(): Promise<never> { throw new Error('No completion in hash-only fixture'); },
+  async finish(): Promise<never> {
+    throw new Error('No completion in hash-only fixture');
+  },
   prepareNativeSource() {},
-  readMetadata(): never { throw new Error('Unexpected metadata read'); },
-  openDirectory(): never { throw new Error('Unexpected directory open'); },
-  readDirectory(): never { throw new Error('Unexpected directory read'); },
-  readDataPath(): never { throw new Error('Unexpected data read'); },
+  readMetadata(): never {
+    throw new Error('Unexpected metadata read');
+  },
+  openDirectory(): never {
+    throw new Error('Unexpected directory open');
+  },
+  readDirectory(): never {
+    throw new Error('Unexpected directory read');
+  },
+  readDataPath(): never {
+    throw new Error('Unexpected data read');
+  },
   dispose() {},
   [Symbol.dispose]() {},
-  readFile() { return undefined; },
+  readFile() {
+    return undefined;
+  },
   captureGenerated() {},
   assertCurrent() {},
 };
-
 
 let tmpDir: string;
 
@@ -162,15 +185,22 @@ describe('apack pack generate-entries', () => {
       dependencies: { 'dep-pack': '>=0.1.0' },
     });
 
-    const depManifest: PackManifest = { id: 'dep-pack', name: 'Dep Pack', version: '0.1.0',
-      data: { entities: { DepWidget: {} }, relations: { dep_rel: {} } } };
-    const snapshot: PackSnapshot = { declarationRevision: _declarationRevision(depManifest),
+    const depManifest: PackManifest = {
+      id: 'dep-pack',
+      name: 'Dep Pack',
+      version: '0.1.0',
+      data: { entities: { DepWidget: {} }, relations: { dep_rel: {} } },
+    };
+    const snapshot: PackSnapshot = {
+      declarationRevision: _declarationRevision(depManifest),
       format: PACK_SNAPSHOT_FORMAT,
       types: {
         entities: { DepWidget: 'DepWidget' },
-        relKinds: { DEP_REL: 'dep_rel' }, roles: {},
+        relKinds: { DEP_REL: 'dep_rel' },
+        roles: {},
       },
-      entityDestinations: {}, facades: {},
+      entityDestinations: {},
+      facades: {},
       manifest: depManifest,
     };
 
@@ -244,7 +274,9 @@ describe('the inputs stamp', () => {
     const output = fs.readFileSync(generated('settings.ts'), 'utf8');
     const stamp = fs.readFileSync(path.join(tmpDir, '.apack/generate-entries.json'), 'utf8');
     let refuse!: (error: Error) => void;
-    const pending = new Promise<Record<string, string>>((_, reject) => { refuse = reject; });
+    const pending = new Promise<Record<string, string>>((_, reject) => {
+      refuse = reject;
+    });
     const spy = vi.spyOn(sdkBuild, 'generatePackFiles').mockReturnValueOnce(pending);
     try {
       const result = expect(generateEntries(['--force'], tmpDir, undefined, compilation)).rejects.toThrow('type generation failed');
@@ -262,7 +294,6 @@ describe('the inputs stamp', () => {
     expect(fs.existsSync(generated('.generating.lock'))).toBe(false);
   });
 
-
   it('rechecks changed module exports outside src without forcing codegen', async () => {
     writeManifest({ id: 'test-pack', name: 'Test', version: '0.1.0', extensions: { services: { service: 'modules/service.ts#service' } } });
     fs.mkdirSync(path.join(tmpDir, 'modules'));
@@ -276,13 +307,15 @@ describe('the inputs stamp', () => {
   });
 
   it('regenerates a file that was deleted, rather than reporting the tree unchanged', async () => {
-    writeManifest({ id: 'test-pack', name: 'Test Pack', version: '0.1.0', data: { entities: { Widget: {} }, relations: {} }, });
+    writeManifest({ id: 'test-pack', name: 'Test Pack', version: '0.1.0', data: { entities: { Widget: {} }, relations: {} } });
     await generateEntries([], tmpDir, undefined, compilation);
     expect(fs.existsSync(generated('ears.ts'))).toBe(true);
 
     fs.rmSync(generated('ears.ts'));
     const said: string[] = [];
-    const log = vi.spyOn(console, 'log').mockImplementation((m) => { said.push(String(m)); });
+    const log = vi.spyOn(console, 'log').mockImplementation((m) => {
+      said.push(String(m));
+    });
     await generateEntries([], tmpDir, undefined, compilation);
     log.mockRestore();
 
@@ -296,7 +329,9 @@ describe('the inputs stamp', () => {
     await generateEntries([], tmpDir, undefined, compilation);
     const original = readGenerated();
     fs.writeFileSync(generated('ears.ts'), original + '\n// edited\n');
-    expect(() => assertGeneratedCurrent(tmpDir, manifest, dependencyTypes(new Map()), compilation)).toThrow('modified src/__generated__/ears.ts');
+    expect(() => assertGeneratedCurrent(tmpDir, manifest, dependencyTypes(new Map()), compilation)).toThrow(
+      'modified src/__generated__/ears.ts',
+    );
     await generateEntries([], tmpDir, undefined, compilation);
     expect(readGenerated()).toBe(original);
     expect(() => assertGeneratedCurrent(tmpDir, manifest, dependencyTypes(new Map()), compilation)).not.toThrow();
@@ -313,11 +348,13 @@ describe('the inputs stamp', () => {
   });
 
   it('still skips when every recorded file is there', async () => {
-    writeManifest({ id: 'test-pack', name: 'Test Pack', version: '0.1.0', data: { entities: { Widget: {} }, relations: {} }, });
+    writeManifest({ id: 'test-pack', name: 'Test Pack', version: '0.1.0', data: { entities: { Widget: {} }, relations: {} } });
     await generateEntries([], tmpDir, undefined, compilation);
 
     const said: string[] = [];
-    const log = vi.spyOn(console, 'log').mockImplementation((m) => { said.push(String(m)); });
+    const log = vi.spyOn(console, 'log').mockImplementation((m) => {
+      said.push(String(m));
+    });
     await generateEntries([], tmpDir, undefined, compilation);
     log.mockRestore();
     expect(said.join('\n')).toMatch(/inputs unchanged/);
@@ -339,15 +376,19 @@ describe('the inputs stamp', () => {
   // The case that makes the list recorded rather than fixed: a pack with no surfaces never writes `fe.ts`,
   // and an expectation hard-coded from a fuller pack would call it stale on every run, forever.
   it('does not treat a file this pack never generates as missing', async () => {
-    writeManifest({ id: 'test-pack', name: 'Test Pack', version: '0.1.0', data: { entities: { Widget: {} }, relations: {} }, });
+    writeManifest({ id: 'test-pack', name: 'Test Pack', version: '0.1.0', data: { entities: { Widget: {} }, relations: {} } });
     await generateEntries([], tmpDir, undefined, compilation);
     expect(fs.existsSync(generated('fe.ts')), 'no surfaces, so no fe.ts').toBe(false);
 
-    const stamp = JSON.parse(fs.readFileSync(path.join(tmpDir, '.apack/generate-entries.json'), 'utf-8')) as { files: Record<string, string> };
+    const stamp = JSON.parse(fs.readFileSync(path.join(tmpDir, '.apack/generate-entries.json'), 'utf-8')) as {
+      files: Record<string, string>;
+    };
     expect(Object.keys(stamp.files), 'and it is not recorded as an output').not.toContain('src/__generated__/fe.ts');
 
     const said: string[] = [];
-    const log = vi.spyOn(console, 'log').mockImplementation((m) => { said.push(String(m)); });
+    const log = vi.spyOn(console, 'log').mockImplementation((m) => {
+      said.push(String(m));
+    });
     await generateEntries([], tmpDir, undefined, compilation);
     log.mockRestore();
     expect(said.join('\n')).toMatch(/inputs unchanged/);
@@ -372,5 +413,7 @@ it('keeps Markdown help out of executable generation and its cache inputs', asyn
       expect(fs.readFileSync(entry, 'utf8')).toBe(before);
       expect(log).toHaveBeenLastCalledWith(expect.stringContaining('inputs unchanged'));
     }
-  } finally { log.mockRestore(); }
+  } finally {
+    log.mockRestore();
+  }
 });

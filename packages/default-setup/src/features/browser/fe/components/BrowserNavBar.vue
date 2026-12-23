@@ -9,7 +9,19 @@
       :disabled="!canGoBack"
       @click="emit('back')"
     >
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <polyline points="15 18 9 12 15 6" />
+      </svg>
     </button>
 
     <!-- Forward -->
@@ -21,7 +33,19 @@
       :disabled="!canGoForward"
       @click="emit('forward')"
     >
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <polyline points="9 18 15 12 9 6" />
+      </svg>
     </button>
 
     <!-- Reload / Stop -->
@@ -31,8 +55,36 @@
       class="p-1.5 rounded-md text-neutral-300 hover:bg-neutral-800 transition-colors"
       @click="props.isLoading ? emit('stop') : emit('reload')"
     >
-      <svg v-if="props.isLoading" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      <svg v-else xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+      <svg
+        v-if="props.isLoading"
+        xmlns="http://www.w3.org/2000/svg"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <line x1="18" y1="6" x2="6" y2="18" />
+        <line x1="6" y1="6" x2="18" y2="18" />
+      </svg>
+      <svg
+        v-else
+        xmlns="http://www.w3.org/2000/svg"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <polyline points="23 4 23 10 17 10" />
+        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+      </svg>
     </button>
 
     <!-- Address bar -->
@@ -45,9 +97,14 @@
         aria-autocomplete="both"
         :aria-expanded="showSuggestions"
         :aria-controls="suggestionListId"
-        :aria-activedescendant="showSuggestions && props.selectedSuggestionIndex >= 0 ? `${suggestionListId}-${props.selectedSuggestionIndex}` : undefined"
+        :aria-activedescendant="
+          showSuggestions && props.selectedSuggestionIndex >= 0 ? `${suggestionListId}-${props.selectedSuggestionIndex}` : undefined
+        "
         @input="onInput"
-        @focus="isFocused = true; emit('focus')"
+        @focus="
+          isFocused = true;
+          emit('focus');
+        "
         @blur="handleBlur"
         @keydown="onKeydown"
         @auxclick.prevent="onMiddleClick"
@@ -73,7 +130,19 @@
       :title="props.isBookmarked ? 'Remove bookmark' : 'Bookmark this page'"
       @click="emit('toggle-bookmark')"
     >
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" :fill="props.isBookmarked ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        :fill="props.isBookmarked ? 'currentColor' : 'none'"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+      </svg>
     </button>
 
     <!-- Bookmarks dropdown trigger -->
@@ -86,12 +155,27 @@
         :aria-expanded="showBookmarkDropdown"
         @click="showBookmarkDropdown = !showBookmarkDropdown"
       >
-        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+        </svg>
       </button>
       <BrowserBookmarkDropdown
         v-if="showBookmarkDropdown"
         :bookmarks="props.bookmarks"
-        @navigate="showBookmarkDropdown = false; emit('bookmark-navigate', $event)"
+        @navigate="
+          showBookmarkDropdown = false;
+          emit('bookmark-navigate', $event);
+        "
         @remove="emit('bookmark-remove', $event)"
         @close="closeBookmarks"
       />
@@ -104,7 +188,20 @@
       title="Toggle DevTools"
       @click="emit('toggle-devtools')"
     >
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <polyline points="16 18 22 12 16 6" />
+        <polyline points="8 6 2 12 8 18" />
+      </svg>
     </button>
   </div>
 </template>
@@ -224,6 +321,15 @@ function onKeydown(e: KeyboardEvent) {
   const hasSuggestions = props.suggestions.length > 0;
 
   switch (e.key) {
+    // In a tab of its own, as the middle button opens it; Enter alone opens it in this one
+    case 'Enter':
+      if (e.metaKey || e.ctrlKey) {
+        e.preventDefault();
+        // One tab, however long the keys are held
+        if (!e.repeat) openInNewTab(e.target as HTMLInputElement);
+      }
+      break;
+
     case 'ArrowDown':
       if (hasSuggestions) {
         e.preventDefault();
@@ -280,8 +386,11 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 function onMiddleClick(e: MouseEvent) {
-  if (e.button !== 1) return;
-  const value = (e.target as HTMLInputElement).value.trim();
+  if (e.button === 1) openInNewTab(e.target as HTMLInputElement);
+}
+
+function openInNewTab(input: HTMLInputElement) {
+  const value = input.value.trim();
   if (value) {
     emit('open-in-new-tab', value);
   }

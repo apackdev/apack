@@ -1,69 +1,70 @@
-import {getNodeMajorVersion} from '@app/internal-electron-versions';
-import {realpathSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
-import {spawn} from 'child_process';
+import { getNodeMajorVersion } from '@app/internal-electron-versions';
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { spawn } from 'child_process';
 import electronPath from 'electron';
-import {defineConfig, defaultServerConditions} from 'vite';
-import {viteStaticCopy} from 'vite-plugin-static-copy';
-import {appBuildOutput, recordBundledPackages} from '../../build/build-metadata.ts';
-import {rollupBundledPackages} from '@apackdev/host/build/bundled-packages';
+import { defineConfig, defaultServerConditions } from 'vite';
+import { viteStaticCopy } from 'vite-plugin-static-copy';
+import { appBuildOutput, recordBundledPackages } from '../../build/build-metadata.ts';
+import { rollupBundledPackages } from '@apackdev/host/build/bundled-packages';
 
-export default defineConfig(({mode}) => /** @type {import('vite').UserConfig} */ ({
-  // Bundle SDK and host source into main: packaged builds strip .ts files, so they can't be imported at runtime
-  ssr: {
-    noExternal: [/^@apackdev\/(sdk|host)/],
-    // A native module, loaded where it is installed rather than bundled; linked from the elmdb checkout, which Vite
-    // would otherwise read as source
-    external: ['elmdb'],
-    // Workspace @apackdev/* packages resolve to source (see their package.json exports)
-    resolve: {conditions: ['@apackdev/source', ...defaultServerConditions]},
-  },
-  build: {
-    ssr: true,
-    sourcemap: mode === 'development' ? 'inline' : false,
-    outDir: appBuildOutput('main'),
-    assetsDir: '.',
-    target: `node${getNodeMajorVersion()}`,
-    lib: {
-      entry: 'src/index.ts',
-      formats: ['es'],
-    },
-    rollupOptions: {
-      output: {
-        entryFileNames: '[name].js',
+export default defineConfig(
+  ({ mode }) =>
+    /** @type {import('vite').UserConfig} */ ({
+      // Bundle SDK and host source into main: packaged builds strip .ts files, so they can't be imported at runtime
+      ssr: {
+        noExternal: [/^@apackdev\/(sdk|host)/],
+        // A native module, loaded where it is installed rather than bundled; linked from the elmdb checkout, which Vite
+        // would otherwise read as source
+        external: ['elmdb'],
+        // Workspace @apackdev/* packages resolve to source (see their package.json exports)
+        resolve: { conditions: ['@apackdev/source', ...defaultServerConditions] },
       },
-    },
-    emptyOutDir: true,
-    reportCompressedSize: false,
-  },
-  plugins: [
-    viteStaticCopy({
-      environment: 'ssr', // Required: Vite 7 Environment API defaults to 'client', skipping copies in SSR builds
-      targets: [
-        {
-          src: 'src/modules/splash-screen/assets/*',
-          dest: 'assets'
+      build: {
+        ssr: true,
+        sourcemap: mode === 'development' ? 'inline' : false,
+        outDir: appBuildOutput('main'),
+        assetsDir: '.',
+        target: `node${getNodeMajorVersion()}`,
+        lib: {
+          entry: 'src/index.ts',
+          formats: ['es'],
         },
-        {
-          src: '../../resources/logo.svg',
-          dest: 'assets',
-          rename: 'logo.svg'
-        }
-      ]
+        rollupOptions: {
+          output: {
+            entryFileNames: '[name].js',
+          },
+        },
+        emptyOutDir: true,
+        reportCompressedSize: false,
+      },
+      plugins: [
+        viteStaticCopy({
+          environment: 'ssr', // Required: Vite 7 Environment API defaults to 'client', skipping copies in SSR builds
+          targets: [
+            {
+              src: 'src/modules/splash-screen/assets/*',
+              dest: 'assets',
+            },
+            {
+              src: '../../resources/logo.svg',
+              dest: 'assets',
+              rename: 'logo.svg',
+            },
+          ],
+        }),
+        handleHotReload(),
+        // What the bundle inlined, for the app's third-party notices (scripts/lib/third-party-notices.ts)
+        rollupBundledPackages((packages) => recordBundledPackages('main', packages), { fromDir: import.meta.dirname }),
+      ],
     }),
-    handleHotReload(),
-    // What the bundle inlined, for the app's third-party notices (scripts/lib/third-party-notices.ts)
-    rollupBundledPackages(packages => recordBundledPackages('main', packages), {fromDir: import.meta.dirname}),
-  ],
-}));
-
+);
 
 /**
  * Implement Electron app reload when some file was changed
  * @return {import('vite').Plugin}
  */
 function handleHotReload() {
-
   /** @type {ChildProcess} */
   let electronApp = null;
 
@@ -78,7 +79,7 @@ function handleHotReload() {
         return;
       }
 
-      const rendererWatchServerProvider = config.plugins.find(p => p.name === '@app/renderer-watch-server-provider');
+      const rendererWatchServerProvider = config.plugins.find((p) => p.name === '@app/renderer-watch-server-provider');
       if (!rendererWatchServerProvider) {
         throw new Error('Renderer watch server provider not found');
       }
@@ -168,7 +169,7 @@ function handleHotReload() {
           if (spawned.pid === undefined) return;
           // For as long as Electron works to start: the port appears once Chromium is up
           const debugPort = await readDevToolsPort(userDataDir, { after: launchedAt, work: processWork(spawned.pid) });
-          if (spawned !== electronApp) return;  // a rebuild replaced it while the port was being waited for
+          if (spawned !== electronApp) return; // a rebuild replaced it while the port was being waited for
           // **No fallback to this process's pid.** The field means "the process to signal to end this", and
           // for this launcher that is Electron: the watcher exits *with* it (the listener below), never the
           // other way, so a record naming the watcher would have `profiles stop` end the watcher and leave
@@ -176,9 +177,12 @@ function handleHotReload() {
           // throws rather than publishing a record that names the wrong process.
           if (spawned.pid === undefined) throw new Error('the app was spawned without a pid');
           const unpublish = publishSession({
-            host: {kind: 'source', root: realpathSync(fileURLToPath(new URL('../../', import.meta.url)))},
+            host: { kind: 'source', root: realpathSync(fileURLToPath(new URL('../../', import.meta.url))) },
             env: 'development',
-            debugPort, dataDir: userDataDir, supervisorPid: spawned.pid, startedBy: 'dev',
+            debugPort,
+            dataDir: userDataDir,
+            supervisorPid: spawned.pid,
+            startedBy: 'dev',
           });
           spawned.addListener('exit', unpublish);
         } catch (error) {

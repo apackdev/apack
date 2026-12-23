@@ -13,7 +13,7 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
 import { getClaudeState, updateClaudeState, updateChatState, endGoal } from './_helpers/thread-context.ts';
-import { parseUnifiedDiff } from './_helpers/parse-diff.ts';
+import { createTurnDiff } from './_helpers/turn-diff.ts';
 import type { AgentTurnChanges } from '#features/threads/be/types.ts';
 
 export const meta: ActionMeta = {
@@ -29,21 +29,20 @@ export const meta: ActionMeta = {
     mutatedFileCount: { type: 'number', description: 'Files mutated', required: false },
     mutatedPaths: { type: 'array', description: 'File paths that were mutated', required: false },
     hadErrors: { type: 'boolean', description: 'Whether errors occurred', required: false },
+    stopped: { type: 'boolean', description: 'Whether the user stopped the turn', required: false },
     error: { type: 'string', description: 'Error message if failed', required: false },
     userText: { type: 'string', description: 'Original user message', required: false },
     turn: { type: 'object', description: 'What the turn changed, and the copies it can be taken back from', required: false },
   },
 };
 
-export async function action(
-  params: Record<string, any>,
-  services: Services,
-) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const {
     threadId,
     costUsd,
     durationMs,
     hadErrors,
+    stopped,
     error: errorMsg,
     mutatedPaths,
     turn,
@@ -56,6 +55,7 @@ export async function action(
     mutatedFileCount?: number;
     mutatedPaths?: string[];
     hadErrors?: boolean;
+    stopped?: boolean;
     error?: string;
     userText?: string;
     turn?: AgentTurnChanges;
@@ -89,35 +89,37 @@ export async function action(
   const ccState = getClaudeState(services, threadId);
   const running = services.cli.claudeCode.hasTurn(threadId);
 
+  // The next turn of a goal starts below, and this one's changes are kept all the same
+  const diffArtifact = createTurnDiff(services, { threadId: threadId as EntityId, turn, mutatedPaths, cwd: ccState?.cwd });
+
   // ─── Goal loop (checked before chatState transition to avoid success flash) ──
+  // Stopping a turn stops the loop too, until the user says something more
   const goalState = ccState?.goal;
-  if (goalState?.status === 'active' && !running) {
+  if (goalState?.status === 'active' && !running && !stopped) {
     const MAX_GOAL_ITERATIONS = 20;
 
     // Check if model signaled goal met in the most recent assistant message
-    const threadData = services.repository.chatQueries.threadData(threadId as any);
+    const threadData = services.repository.chatQueries.threadData(threadId as EntityId);
     const messages = threadData?.messages ?? [];
-    const lastAssistant = messages.findLast(
-      (m: any) => m.sender !== 'user' && m.text && !m.compacted,
-    );
+    const lastAssistant = messages.findLast((m) => m.sender !== 'user' && m.text && !m.compacted);
     const goalMet = lastAssistant?.text ? /\bGOAL_MET\b/.test(lastAssistant.text) : false;
 
     if (goalMet) {
       endGoal(services, threadId, 'met');
       services.chat.sendBlockMessage({
-        threadId: threadId as any,
+        threadId: threadId as EntityId,
         text: `Goal achieved: ${goalState.condition}`,
         blocks: [],
       });
-      // Fall through to chatState transition + diff artifact below
+      // Fall through to chatState transition below
     } else if (goalState.iterations + 1 >= MAX_GOAL_ITERATIONS) {
       endGoal(services, threadId, 'failed');
       services.chat.sendBlockMessage({
-        threadId: threadId as any,
+        threadId: threadId as EntityId,
         text: `Goal failed after ${MAX_GOAL_ITERATIONS} iterations: ${goalState.condition}`,
         blocks: [],
       });
-      // Fall through to chatState transition + diff artifact below
+      // Fall through to chatState transition below
     } else {
       // Increment iteration and auto-continue — skip chatState transition
       updateClaudeState(services, threadId as EntityId, {
@@ -136,17 +138,18 @@ export async function action(
           threadId,
           text: prompt,
         });
-      } catch (goalErr: any) {
-        log.warn('goal continuation failed', { message: goalErr?.message });
+      } catch (goalErr) {
+        const reason = (goalErr as Error)?.message;
+        log.warn('goal continuation failed', { message: reason });
         endGoal(services, threadId, 'failed');
         services.chat.sendBlockMessage({
-          threadId: threadId as any,
-          text: `Goal loop error: ${goalErr?.message || 'Unknown error'}`,
+          threadId: threadId as EntityId,
+          text: `Goal loop error: ${reason || 'Unknown error'}`,
           blocks: [],
         });
       }
 
-      return { success: true, goalContinuation: true };
+      return { success: true, goalContinuation: true, artifactId: await diffArtifact };
     }
   }
 
@@ -155,47 +158,25 @@ export async function action(
     // markSessionBroken already set it and the user needs to see it.
     const currentChatState = ccState?.chatState;
     if (currentChatState !== 'error') {
-      // If chatState is already 'idle', the turn was paused/cancelled by the
-      // user (pause-turn sets 'idle' before this action fires). Skip the
-      // success state — the turn didn't complete, it was interrupted.
-      const wasPaused = currentChatState === 'idle';
-      const nextState = !hadErrors && !wasPaused ? 'success' : 'idle';
+      // A turn the user stopped didn't complete, so it is no success either
+      const nextState = !hadErrors && !stopped ? 'success' : 'idle';
       log.debug('turn-completed chatState decision', {
-        threadId, hadErrors, currentChatState, wasPaused, nextState,
+        threadId,
+        hadErrors,
+        currentChatState,
+        stopped,
+        nextState,
       });
       updateChatState(services, threadId as EntityId, nextState);
       if (nextState === 'success') {
         services.emitter.broadcast('default-setup/threads', {
-          type: 'FLASH_CHAT_STATE', threadId, stateId: 'success', durationMs: 3000,
+          type: 'FLASH_CHAT_STATE',
+          threadId,
+          stateId: 'success',
+          durationMs: 3000,
         });
       }
     }
-  }
-
-  // ─── Diff artifact ────────────────────────────────────────────────
-  let artifactId: string | undefined;
-  try {
-    // Every file the turn changed, whatever wrote it. Without a copy to read that against, the files the agent's
-    // own tools wrote
-    const paths = turn ? turn.changes.map(change => change.path) : Array.isArray(mutatedPaths) ? mutatedPaths : [];
-    if (paths.length > 0) {
-      log.debug('collecting diff for mutated files', { paths });
-      const unified = await services.cli.git.readDiff(paths, { cwd: turn?.directory ?? ccState?.cwd });
-      const parsed = parseUnifiedDiff(unified);
-      if (parsed.files.length > 0 || (turn?.changes.length ?? 0) > 0) {
-        const diffTitle = deriveDiffTitle(parsed.files.length > 0 ? parsed.files : paths.map(path => ({ path })));
-        const result = services.artifact.create({
-          artifactType: 'diff',
-          title: diffTitle,
-          content: { ...parsed, ...(turn && { turn }) },
-          threadId: threadId as EntityId,
-        });
-        artifactId = result.artifactId;
-        log.debug('diff artifact created', { artifactId, fileCount: parsed.files.length });
-      }
-    }
-  } catch (diffErr: any) {
-    log.warn('diff artifact assembly failed', { message: diffErr?.message });
   }
 
   return {
@@ -204,25 +185,6 @@ export async function action(
     error: errorMsg,
     costUsd,
     durationMs,
-    artifactId,
+    artifactId: await diffArtifact,
   };
-}
-
-// ─── Helpers ──────────────────────────────────────────────────────────
-
-function deriveDiffTitle(files: { path: string }[]): string {
-  if (files.length === 0) return '[Diff] No changes';
-  const basenames = files.map(f => f.path.split('/').pop() ?? f.path);
-  const prefix = `[Diff][${files.length}] `;
-  const joined = basenames.join(', ');
-  if (prefix.length + joined.length <= 80) return prefix + joined;
-  let result = '';
-  for (let i = 0; i < basenames.length; i++) {
-    const next = result ? result + ', ' + basenames[i] : basenames[i];
-    if (prefix.length + next.length + 1 > 80) {
-      return prefix + result + '…';
-    }
-    result = next;
-  }
-  return prefix + result;
 }

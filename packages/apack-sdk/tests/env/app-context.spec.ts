@@ -11,7 +11,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const [key, value] of [['APACK_ENV', saved.env], ['APACK_USER_DATA_DIR', saved.userDataDir]] as const) {
+  for (const [key, value] of [
+    ['APACK_ENV', saved.env],
+    ['APACK_USER_DATA_DIR', saved.userDataDir],
+  ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }

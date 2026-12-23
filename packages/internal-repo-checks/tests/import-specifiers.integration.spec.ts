@@ -2,13 +2,73 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CHECKS, findAppImportsInPackTests, findEmulatorImports, findNodePtyImports, findContractLeafImports, findCrossCheckoutResolution, findCrossFeatureImports, findExtensionlessOwnModules, findHostImports, findJsSpecifiers, findCompilerRunsInFastSpecs, findLiveWatchersInIntegrationSpecs, findMissingSourceConditions, findPackageScriptImports, findPackBackendConsole, findPackWindowStorage, findComponentSends, findPackOwnAliases, findRawGitListings, findRawPackHelpers, findRawTransport, findRawWatchesInBuild, findReservedEventKeys, findStateTransact, findStateModuleSends, findStateWallClock, findStateUpdateBackdoor, findHandWrittenAnswers, findInternalPackageImports, findElmdbImports, findRepositoryCasts, findSchemeRegistrations, findSharedPackageLists, findUpwardImports, jsSpecifierFixes, LAYERS, UNLAYERED_BY_DESIGN, repoRootDir, findUnimportedDependencies, ELMDB_RULES, MANIFEST_FIELDS, packOwnModuleFixes, packageSourceDirs, CHECK_IDS, type CoveredRuleId, DECLARES_SOURCE_BY_DESIGN, type ImportRuleId, SHARED_LIST_CONSUMERS, sourceConditionPackages, SOURCE_CONDITION, checkedDirs, type ImportRule, packCodeDirs, packDirs, packRule, packRuleProblems, ruleRows, ruleTable, findClockedDeadlinesInSource, findSyncSpawnsInSpecs } from '../../../scripts/check-import-specifiers.ts';
+import {
+  CHECKS,
+  findAppImportsInPackTests,
+  findEmulatorImports,
+  findNodePtyImports,
+  findContractLeafImports,
+  findCrossCheckoutResolution,
+  findCrossFeatureImports,
+  findExtensionlessOwnModules,
+  findHostImports,
+  findJsSpecifiers,
+  findCompilerRunsInFastSpecs,
+  findLiveWatchersInIntegrationSpecs,
+  findMissingSourceConditions,
+  findPackageScriptImports,
+  findPackBackendConsole,
+  findPackWindowStorage,
+  findComponentSends,
+  findPackOwnAliases,
+  findRawGitListings,
+  findRawPackHelpers,
+  findRawTransport,
+  findRawWatchesInBuild,
+  findReservedEventKeys,
+  findStateTransact,
+  findStateModuleSends,
+  findStateWallClock,
+  findStateUpdateBackdoor,
+  findHandWrittenAnswers,
+  findInternalPackageImports,
+  findElmdbImports,
+  findRepositoryCasts,
+  findSchemeRegistrations,
+  findSharedPackageLists,
+  findUpwardImports,
+  jsSpecifierFixes,
+  LAYERS,
+  UNLAYERED_BY_DESIGN,
+  repoRootDir,
+  findUnimportedDependencies,
+  ELMDB_RULES,
+  MANIFEST_FIELDS,
+  packOwnModuleFixes,
+  packageSourceDirs,
+  CHECK_IDS,
+  type CoveredRuleId,
+  DECLARES_SOURCE_BY_DESIGN,
+  type ImportRuleId,
+  SHARED_LIST_CONSUMERS,
+  sourceConditionPackages,
+  SOURCE_CONDITION,
+  checkedDirs,
+  type ImportRule,
+  packCodeDirs,
+  packDirs,
+  packRule,
+  packRuleProblems,
+  ruleRows,
+  ruleTable,
+  findClockedDeadlinesInSource,
+  findSyncSpawnsInSpecs,
+} from '../../../scripts/check-import-specifiers.ts';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { packFixture as buildPackFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { population } from '@apackdev/sdk/testing';
 import { RUNTIME_ONLY_DEPS, workspaceDeps } from '../../../scripts/lib/workspace-deps.ts';
 import { filesUnder } from '../../../scripts/lib/import-populations.ts';
-
 
 /** scripts/check-import-specifiers.ts, over a temp tree holding the modules the checks resolve against */
 let root: string;
@@ -22,7 +82,8 @@ beforeEach(() => {
     'module.mts': 'export const m = 1;',
     'common.cts': 'export const c = 1;',
     'declared.d.ts': 'export declare const d: number;',
-  })) write(file, content);
+  }))
+    write(file, content);
 });
 afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });
@@ -41,8 +102,10 @@ afterEach(() => {
  */
 function writeAt(file: string, content: string): void {
   if (written.has(file)) {
-    throw new Error(`${file} was already written by this case, and a second write would replace it in silence. `
-      + 'Two cases of one path is usually a collapsed fixture; use rewriteAt if replacing it is the point.');
+    throw new Error(
+      `${file} was already written by this case, and a second write would replace it in silence. `
+        + 'Two cases of one path is usually a collapsed fixture; use rewriteAt if replacing it is the point.',
+    );
   }
   written.add(file);
   rewriteAt(file, content);
@@ -101,17 +164,23 @@ describe('findJsSpecifiers', () => {
   });
 
   it('checks .vue script blocks with their line numbers', () => {
-    expect(problems('Widget.vue', "<template><div /></template>\n<script setup lang=\"ts\">\nimport { q } from './query.js';\n</script>\n"))
-      .toEqual(['src/Widget.vue:3: ./query.js']);
+    expect(
+      problems('Widget.vue', '<template><div /></template>\n<script setup lang="ts">\nimport { q } from \'./query.js\';\n</script>\n'),
+    ).toEqual(['src/Widget.vue:3: ./query.js']);
   });
 
   it('allows .ts specifiers, declaration-only modules and packages', () => {
-    expect(problems('consumer.ts', [
-      "import { q } from './query.ts';",
-      "import type { d } from './declared.js';",
-      "import { x } from 'some-package/x.js';",
-      "vi.mock('./missing.js');",
-    ].join('\n'))).toEqual([]);
+    expect(
+      problems(
+        'consumer.ts',
+        [
+          "import { q } from './query.ts';",
+          "import type { d } from './declared.js';",
+          "import { x } from 'some-package/x.js';",
+          "vi.mock('./missing.js');",
+        ].join('\n'),
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -120,7 +189,7 @@ const ALLOWED = [
   "// import { untypedBroadcast } from '@apackdev/sdk/events'; _rootEvents; electronAPI.backendPort; console.log('x')",
   "/* import * as events from '@apackdev/sdk/events'; console.log('x') */",
   "const url = 'https://console.anthropic.com/settings/keys';",
-  "const prompt = `_rootEvents.emitOutgoing(event); console.log(ev.type)`;",
+  'const prompt = `_rootEvents.emitOutgoing(event); console.log(ev.type)`;',
   "import { untypedBroadcast, untypedTell } from '#generated/events';",
   "import { onConnected, onIncoming } from '@apackdev/sdk/events';",
   "import { state as makeState } from '@apackdev/state';",
@@ -145,14 +214,17 @@ describe('findInternalPackageImports', () => {
   });
 
   it('allows public names, a public name aliased to an underscore, a pack-local one and other packages', () => {
-    write('pack/feature.ts', [
-      "import { importCompiledContent, ensureDirectoryExists } from '@apackdev/sdk/utils';",
-      "import { formatProviderError as _formatProviderError } from '@apackdev/sdk/actions';",
-      "import { _fmt } from './_helpers/format.ts';",
-      "import * as utils from '@apackdev/sdk/utils';",
-      "import { _ } from 'lodash';",
-      ALLOWED,
-    ].join('\n'));
+    write(
+      'pack/feature.ts',
+      [
+        "import { importCompiledContent, ensureDirectoryExists } from '@apackdev/sdk/utils';",
+        "import { formatProviderError as _formatProviderError } from '@apackdev/sdk/actions';",
+        "import { _fmt } from './_helpers/format.ts';",
+        "import * as utils from '@apackdev/sdk/utils';",
+        "import { _ } from 'lodash';",
+        ALLOWED,
+      ].join('\n'),
+    );
     write('pack/__generated__/events.ts', "import { _rootEvents } from '@apackdev/sdk/runtime';\n");
     expect(findInternalPackageImports(['src/pack'], root)).toEqual([]);
   });
@@ -182,7 +254,10 @@ describe('findRawPackHelpers', () => {
   });
 
   it('checks .vue script blocks with their line numbers', () => {
-    write('pack/Widget.vue', "<template><pre>import { untypedBroadcast } from '@apackdev/sdk/events'</pre></template>\n<script setup lang=\"ts\">\n\nimport { untypedBroadcast } from '@apackdev/sdk/events';\n</script>\n");
+    write(
+      'pack/Widget.vue',
+      "<template><pre>import { untypedBroadcast } from '@apackdev/sdk/events'</pre></template>\n<script setup lang=\"ts\">\n\nimport { untypedBroadcast } from '@apackdev/sdk/events';\n</script>\n",
+    );
     expect(findRawPackHelpers(['src/pack'], root)).toEqual(['src/pack/Widget.vue:4: untypedBroadcast from @apackdev/sdk/events']);
   });
 });
@@ -236,7 +311,8 @@ describe('findPackBackendConsole', () => {
       'features/memos/be/__tests__/helpers.ts',
       'lib/features/memos/be/system.ts',
       'content/actions/run.ts',
-    ]) write(`pack/${file}`, "console.log('x');");
+    ])
+      write(`pack/${file}`, "console.log('x');");
     expect(findPackBackendConsole(['src/pack'], root)).toEqual([]);
   });
 });
@@ -260,7 +336,10 @@ describe('findHostImports', () => {
   });
 
   it('checks generated files and allows the SDK', () => {
-    write('pack/feature.ts', `import { findRelations, untypedQuery } from '@apackdev/sdk/ears';\nimport { services } from '#generated/services';\n${ALLOWED}`);
+    write(
+      'pack/feature.ts',
+      `import { findRelations, untypedQuery } from '@apackdev/sdk/ears';\nimport { services } from '#generated/services';\n${ALLOWED}`,
+    );
     write('pack/__generated__/ears.ts', "import { query } from '@apackdev/host/ears';\n");
     expect(findHostImports(['src/pack'], root)).toEqual(['src/pack/__generated__/ears.ts:1: @apackdev/host/ears']);
   });
@@ -269,7 +348,10 @@ describe('findHostImports', () => {
 describe('findAppImportsInPackTests', () => {
   it.each([
     ["const { init } = await import('../../../apack-cli/src/commands/init');", '../../../apack-cli/src/commands/init'],
-    ["import { installPackFromLocal } from '../../../apack-host/src/packs/pack-installer';", '../../../apack-host/src/packs/pack-installer'],
+    [
+      "import { installPackFromLocal } from '../../../apack-host/src/packs/pack-installer';",
+      '../../../apack-host/src/packs/pack-installer',
+    ],
     ["import { openAppStore } from '../../../server/src/runtime/index.ts';", '../../../server/src/runtime/index.ts'],
   ])('flags %s', (code, specifier) => {
     write('pack-tests/unit/feature.spec.ts', code);
@@ -280,13 +362,16 @@ describe('findAppImportsInPackTests', () => {
   // write. The two shapes it used to claim as well — `@apackdev/host` and a `@/` alias — are rows 1 and 2 of the
   // derived tests-half sweep, which asserts *exactly one* claimant across every rule that reads a pack's tests.
   it('allows the SDK, the harness and the pack itself', () => {
-    write('pack-tests/unit/feature.spec.ts', [
-      "import { untypedQuery } from '@apackdev/sdk/ears';",
-      "import { startApp } from '@apackdev/testing/harness';",
-      "import { repository } from '#generated/repository.ts';",
-      "import { handler } from '../../src/extensions/steps/llm/runtime';",
-      ALLOWED,
-    ].join('\n'));
+    write(
+      'pack-tests/unit/feature.spec.ts',
+      [
+        "import { untypedQuery } from '@apackdev/sdk/ears';",
+        "import { startApp } from '@apackdev/testing/harness';",
+        "import { repository } from '#generated/repository.ts';",
+        "import { handler } from '../../src/extensions/steps/llm/runtime';",
+        ALLOWED,
+      ].join('\n'),
+    );
     expect(findAppImportsInPackTests(['src/pack-tests'], root)).toEqual([]);
   });
 });
@@ -303,27 +388,45 @@ describe('findUpwardImports', () => {
   // repo` and the two coverage cases at the end of this block.
   const modelled = ['apack-sdk', 'apack-host', 'server', 'renderer'];
   const modelledAllowed = new Set(['@apackdev/sdk', '@apackdev/host', '@apackdev/ui']);
-  const layers = LAYERS.filter((l) => modelled.includes(path.basename(l.dir)))
-    .map((l) => ({
-      ...l,
-      allowed: l.allowed.filter((name) => modelledAllowed.has(name)),
-      dir: `layers/${path.basename(l.dir).replace(/^apack-/, '')}`,
-    }));
+  const layers = LAYERS.filter((l) => modelled.includes(path.basename(l.dir))).map((l) => ({
+    ...l,
+    allowed: l.allowed.filter((name) => modelledAllowed.has(name)),
+    dir: `layers/${path.basename(l.dir).replace(/^apack-/, '')}`,
+  }));
   const allowed = () => {
-    layer('layers/sdk', { dependencies: { '@elmdb/ears': '^0.1.0', yaml: '*' } }, {
-      'src/index.ts': "import { untypedWrite } from '@apackdev/sdk/ears';\nexport type { Q } from '@elmdb/ears/database';\nexport * from '@apackdev/sdk/events';\n",
-    });
-    layer('layers/host', { dependencies: { '@elmdb/ears': '*', '@apackdev/sdk': '*' } }, {
-      'src/index.ts': "import { createActionEmitter } from '@apackdev/sdk/services';\nimport { untypedQuery } from '@apackdev/sdk/ears';\nimport { x } from '../x.ts';\n",
-      'tests/a.spec.ts': "vi.mock('@elmdb/ears');\n",
-    });
-    layer('layers/server', { devDependencies: { '@elmdb/ears': '*', '@apackdev/host': '*', '@apackdev/sdk': '*' } }, {
-      'src/setup/backend.ts': "import { openLmdbStore } from '@elmdb/ears/database';\nimport { createHostRuntime } from '@apackdev/host/services';\nimport { bindHost } from '@apackdev/sdk/runtime';\n",
-    });
-    layer('layers/renderer', { dependencies: { '@apackdev/host': '*', '@apackdev/sdk': '*', '@apackdev/ui': '*' } }, {
-      'src/main.ts': "import { createFePackRegistry } from '@apackdev/host/fe';\nimport { bindFeHost } from '@apackdev/sdk/runtime';\n",
-      'src/App.vue': "<script setup lang=\"ts\">\nimport Button from '@apackdev/ui/design/button';\n</script>\n",
-    });
+    layer(
+      'layers/sdk',
+      { dependencies: { '@elmdb/ears': '^0.1.0', yaml: '*' } },
+      {
+        'src/index.ts':
+          "import { untypedWrite } from '@apackdev/sdk/ears';\nexport type { Q } from '@elmdb/ears/database';\nexport * from '@apackdev/sdk/events';\n",
+      },
+    );
+    layer(
+      'layers/host',
+      { dependencies: { '@elmdb/ears': '*', '@apackdev/sdk': '*' } },
+      {
+        'src/index.ts':
+          "import { createActionEmitter } from '@apackdev/sdk/services';\nimport { untypedQuery } from '@apackdev/sdk/ears';\nimport { x } from '../x.ts';\n",
+        'tests/a.spec.ts': "vi.mock('@elmdb/ears');\n",
+      },
+    );
+    layer(
+      'layers/server',
+      { devDependencies: { '@elmdb/ears': '*', '@apackdev/host': '*', '@apackdev/sdk': '*' } },
+      {
+        'src/setup/backend.ts':
+          "import { openLmdbStore } from '@elmdb/ears/database';\nimport { createHostRuntime } from '@apackdev/host/services';\nimport { bindHost } from '@apackdev/sdk/runtime';\n",
+      },
+    );
+    layer(
+      'layers/renderer',
+      { dependencies: { '@apackdev/host': '*', '@apackdev/sdk': '*', '@apackdev/ui': '*' } },
+      {
+        'src/main.ts': "import { createFePackRegistry } from '@apackdev/host/fe';\nimport { bindFeHost } from '@apackdev/sdk/runtime';\n",
+        'src/App.vue': '<script setup lang="ts">\nimport Button from \'@apackdev/ui/design/button\';\n</script>\n',
+      },
+    );
   };
 
   it('allows imports down the layers', () => {
@@ -332,14 +435,49 @@ describe('findUpwardImports', () => {
   });
 
   it.each([
-    ['sdk', 'src/services/app.ts', "import { createHostRuntime } from '@apackdev/host/services';", 'layers/sdk/src/services/app.ts:1: @apackdev/host/services'],
-    ['sdk', 'src/fe/ui.ts', "export type { Button } from '@apackdev/ui/design/button';", 'layers/sdk/src/fe/ui.ts:1: @apackdev/ui/design/button'],
-    ['host', 'src/bus/app.ts', "import { rootEvents } from '@app/server/core/router/bus-emitter';", 'layers/host/src/bus/app.ts:1: @app/server/core/router/bus-emitter'],
-    ['host', 'src/bus/app.ts', "import { rootEvents } from '../../../server/src/core/router/bus-emitter.ts';", 'layers/host/src/bus/app.ts:1: ../../../server/src/core/router/bus-emitter.ts'],
-    ['host', 'src/bus/app.ts', "import { logger } from '@/core/shared/debug/logger';", 'layers/host/src/bus/app.ts:1: @/core/shared/debug/logger'],
+    [
+      'sdk',
+      'src/services/app.ts',
+      "import { createHostRuntime } from '@apackdev/host/services';",
+      'layers/sdk/src/services/app.ts:1: @apackdev/host/services',
+    ],
+    [
+      'sdk',
+      'src/fe/ui.ts',
+      "export type { Button } from '@apackdev/ui/design/button';",
+      'layers/sdk/src/fe/ui.ts:1: @apackdev/ui/design/button',
+    ],
+    [
+      'host',
+      'src/bus/app.ts',
+      "import { rootEvents } from '@app/server/core/router/bus-emitter';",
+      'layers/host/src/bus/app.ts:1: @app/server/core/router/bus-emitter',
+    ],
+    [
+      'host',
+      'src/bus/app.ts',
+      "import { rootEvents } from '../../../server/src/core/router/bus-emitter.ts';",
+      'layers/host/src/bus/app.ts:1: ../../../server/src/core/router/bus-emitter.ts',
+    ],
+    [
+      'host',
+      'src/bus/app.ts',
+      "import { logger } from '@/core/shared/debug/logger';",
+      'layers/host/src/bus/app.ts:1: @/core/shared/debug/logger',
+    ],
     ['host', 'scripts/x.ts', "import { cli } from '@apackdev/cli';", 'layers/host/scripts/x.ts:1: @apackdev/cli'],
-    ['server', 'src/router.ts', "import Button from '@apackdev/ui/design/button';", 'layers/server/src/router.ts:1: @apackdev/ui/design/button'],
-    ['renderer', 'tests/store.spec.ts', "const { startTestRuntime } = await import('@apackdev/testing');", 'layers/renderer/tests/store.spec.ts:1: @apackdev/testing'],
+    [
+      'server',
+      'src/router.ts',
+      "import Button from '@apackdev/ui/design/button';",
+      'layers/server/src/router.ts:1: @apackdev/ui/design/button',
+    ],
+    [
+      'renderer',
+      'tests/store.spec.ts',
+      "const { startTestRuntime } = await import('@apackdev/testing');",
+      'layers/renderer/tests/store.spec.ts:1: @apackdev/testing',
+    ],
   ])('flags an upward import in %s: %s', (pkg, file, code, problem) => {
     allowed();
     writeAt(path.join('layers', pkg, file), code);
@@ -349,7 +487,11 @@ describe('findUpwardImports', () => {
   it.each([
     ['sdk', { peerDependencies: { '@apackdev/ui': '*' } }, 'layers/sdk/package.json: peerDependencies: @apackdev/ui'],
     ['sdk', { dependencies: { '@elmdb/ears': '*', '@apackdev/host': '*' } }, 'layers/sdk/package.json: dependencies: @apackdev/host'],
-    ['host', { dependencies: { '@elmdb/ears': '*', '@apackdev/sdk': '*' }, devDependencies: { '@apackdev/cli': '*' } }, 'layers/host/package.json: devDependencies: @apackdev/cli'],
+    [
+      'host',
+      { dependencies: { '@elmdb/ears': '*', '@apackdev/sdk': '*' }, devDependencies: { '@apackdev/cli': '*' } },
+      'layers/host/package.json: devDependencies: @apackdev/cli',
+    ],
   ])("flags an @apackdev package %s's manifest may not declare", (pkg, manifest, problem) => {
     allowed();
     rewriteAt(path.join('layers', pkg, 'package.json'), JSON.stringify({ name: 'x', ...manifest }));
@@ -358,16 +500,26 @@ describe('findUpwardImports', () => {
 
   // `@apackdev/git` and the terminal's two are another repository's (`scripts/lib/external-packages.mjs`): they share
   // the scope and are no layer, so a layer imports and declares them as any outside package
-  it("reads an @apackdev package another repository publishes as an outside one, and only that one", () => {
+  it('reads an @apackdev package another repository publishes as an outside one, and only that one', () => {
     allowed();
-    writeAt('layers/host/src/broker.ts', "import type { Event } from '@apackdev/terminal';\nimport Button from '@apackdev/ui/design/button';\n");
-    rewriteAt('layers/host/package.json', JSON.stringify({ name: 'x', dependencies: { '@elmdb/ears': '*', '@apackdev/sdk': '*', '@apackdev/terminal': '0.1.0' } }));
+    writeAt(
+      'layers/host/src/broker.ts',
+      "import type { Event } from '@apackdev/terminal';\nimport Button from '@apackdev/ui/design/button';\n",
+    );
+    rewriteAt(
+      'layers/host/package.json',
+      JSON.stringify({ name: 'x', dependencies: { '@elmdb/ears': '*', '@apackdev/sdk': '*', '@apackdev/terminal': '0.1.0' } }),
+    );
     expect(findUpwardImports(layers, root)).toEqual(['layers/host/src/broker.ts:2: @apackdev/ui/design/button']);
   });
 
   it.each([
     ['server', { devDependencies: { '@elmdb/ears': '*', '@apackdev/sdk': '*' } }, 'layers/server/package.json: undeclared: @apackdev/host'],
-    ['renderer', { dependencies: { '@apackdev/host': '*', '@apackdev/sdk': '*' } }, 'layers/renderer/package.json: undeclared: @apackdev/ui'],
+    [
+      'renderer',
+      { dependencies: { '@apackdev/host': '*', '@apackdev/sdk': '*' } },
+      'layers/renderer/package.json: undeclared: @apackdev/ui',
+    ],
     ['host', { dependencies: { '@elmdb/ears': '*' } }, 'layers/host/package.json: undeclared: @apackdev/sdk'],
   ])('flags an @apackdev package %s imports without declaring it', (pkg, manifest, problem) => {
     allowed();
@@ -386,14 +538,16 @@ describe('findUpwardImports', () => {
    */
   it('reports a workspace that holds code and has no layer', () => {
     const short = LAYERS.filter((layer) => layer.dir !== 'packages/preload');
-    expect(findUpwardImports(short))
-      .toEqual(['packages/preload: holds code and has no layer, so nothing says which @apackdev packages it may import']);
+    expect(findUpwardImports(short)).toEqual([
+      'packages/preload: holds code and has no layer, so nothing says which @apackdev packages it may import',
+    ]);
   });
 
   it('reports a workspace that is both layered and excused', () => {
     const also = [...LAYERS, { name: '@app/default-setup', dir: 'packages/default-setup', allowed: [] }];
-    expect(findUpwardImports(also).filter((problem) => problem.startsWith('packages/default-setup:')))
-      .toEqual([`packages/default-setup: has a layer and is also excused as "${UNLAYERED_BY_DESIGN.get('packages/default-setup')!}" — drop one`]);
+    expect(findUpwardImports(also).filter((problem) => problem.startsWith('packages/default-setup:'))).toEqual([
+      `packages/default-setup: has a layer and is also excused as "${UNLAYERED_BY_DESIGN.get('packages/default-setup')!}" — drop one`,
+    ]);
   });
 
   /**
@@ -406,8 +560,9 @@ describe('findUpwardImports', () => {
   it('reports a permission a row has and imports nowhere', () => {
     allowed();
     const wider = layers.map((l) => (l.name === '@app/server' ? { ...l, allowed: [...l.allowed, '@apackdev/ui'] } : l));
-    expect(findUpwardImports(wider, root))
-      .toEqual(['layers/server: allows @apackdev/ui and imports it nowhere, so the permission grants nothing']);
+    expect(findUpwardImports(wider, root)).toEqual([
+      'layers/server: allows @apackdev/ui and imports it nowhere, so the permission grants nothing',
+    ]);
   });
 
   // The reason comes from RUNTIME_ONLY_DEPS, which `workspaceDeps` reads too — a permission is unused because
@@ -416,8 +571,9 @@ describe('findUpwardImports', () => {
     allowed();
     const WHY = 'kept for the packaged app rather than for an import';
     const runtimeOnly = new Map([['layers/server @apackdev/host', WHY]]);
-    expect(findUpwardImports(layers, root, UNLAYERED_BY_DESIGN, runtimeOnly))
-      .toEqual([`layers/server: imports @apackdev/host, so its unusedBecause ("${WHY}") no longer applies`]);
+    expect(findUpwardImports(layers, root, UNLAYERED_BY_DESIGN, runtimeOnly)).toEqual([
+      `layers/server: imports @apackdev/host, so its unusedBecause ("${WHY}") no longer applies`,
+    ]);
   });
 
   // The third clause the sibling exemption lists carry too: an entry whose
@@ -428,8 +584,9 @@ describe('findUpwardImports', () => {
   it('reports an excused workspace that holds no code', () => {
     const WHY = 'a pack, governed by the pack rules';
     const unlayered = new Map([...UNLAYERED_BY_DESIGN, ['packages/not-here', WHY]]);
-    expect(findUpwardImports(LAYERS, repoRootDir(), unlayered))
-      .toEqual([`packages/not-here: listed in UNLAYERED_BY_DESIGN (${WHY}) but it holds no code, or is gone`]);
+    expect(findUpwardImports(LAYERS, repoRootDir(), unlayered)).toEqual([
+      `packages/not-here: listed in UNLAYERED_BY_DESIGN (${WHY}) but it holds no code, or is gone`,
+    ]);
   });
 
   it('holds for the repo', () => {
@@ -450,14 +607,16 @@ describe('findUnimportedDependencies', () => {
 
   it('reports an entry no manifest declares any more', () => {
     const stale = new Map([...RUNTIME_ONLY_DEPS, ['packages/main @apackdev/nope', WHY]]);
-    expect(findUnimportedDependencies(repoRootDir(), stale))
-      .toEqual([`packages/main @apackdev/nope: listed in RUNTIME_ONLY_DEPS (${WHY}) but no manifest declares it`]);
+    expect(findUnimportedDependencies(repoRootDir(), stale)).toEqual([
+      `packages/main @apackdev/nope: listed in RUNTIME_ONLY_DEPS (${WHY}) but no manifest declares it`,
+    ]);
   });
 
   it('reports an entry whose package imports it after all', () => {
     const stale = new Map([...RUNTIME_ONLY_DEPS, ['packages/main @apackdev/sdk', WHY]]);
-    expect(findUnimportedDependencies(repoRootDir(), stale))
-      .toEqual([`packages/main: imports @apackdev/sdk, so its RUNTIME_ONLY_DEPS entry (${WHY}) no longer applies`]);
+    expect(findUnimportedDependencies(repoRootDir(), stale)).toEqual([
+      `packages/main: imports @apackdev/sdk, so its RUNTIME_ONLY_DEPS entry (${WHY}) no longer applies`,
+    ]);
   });
 
   // The other reader. Without it `typecheck:main` declared 1868 files, 195 of them from packages main imports
@@ -476,7 +635,7 @@ describe('findUnimportedDependencies', () => {
 describe('filesUnder', () => {
   // A build stages its output under the pack's `.apack/`, and a test run writes `results/`, while other steps read
   // the tree: neither is source, and walking them reads files that can vanish between the listing and the read
-  it('lists a package\'s source and not what tools write beside it', () => {
+  it("lists a package's source and not what tools write beside it", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'files-under-'));
     try {
       for (const file of ['pkg/src/a.ts', 'pkg/.apack/staged/b.ts', 'pkg/results/c.ts', 'pkg/dist/d.js']) {
@@ -527,10 +686,8 @@ describe('findElmdbImports', () => {
     const parity = CHECKS.find((rule) => rule.id === 'findElmdbImports')?.repoOnly;
     if (parity?.kind !== 'covered') throw new Error('findElmdbImports no longer names a pack rule that covers it');
     const routed = [...new Set(ELMDB_RULES.flatMap((rule) => (rule.rule === undefined ? [] : [rule.rule])))];
-    expect(routed, 'no ELMDB_RULES entry delegates to a pack rule, so the parity note names a rule nothing runs')
-      .not.toEqual([]);
-    expect(routed, `the pack population is checked by these, while --list tells a pack author it is \`${parity.by}\``)
-      .toEqual([parity.by]);
+    expect(routed, 'no ELMDB_RULES entry delegates to a pack rule, so the parity note names a rule nothing runs').not.toEqual([]);
+    expect(routed, `the pack population is checked by these, while --list tells a pack author it is \`${parity.by}\``).toEqual([parity.by]);
   });
 
   it('holds for the repo', () => {
@@ -549,14 +706,17 @@ describe('findSharedPackageLists', () => {
   });
 
   it('allows imports of the packages and their specific modules', () => {
-    write('consumer.ts', [
-      "import { untypedWrite } from '@apackdev/sdk/ears';",
-      "export * from '@apackdev/sdk';",
-      "const sdk = await import('@apackdev/sdk');",
-      "const runtime = resolve('@apackdev/sdk/runtime');",
-      "// '@apackdev/sdk' in a comment",
-      "const message = 'packs import @apackdev/sdk instead';",
-    ].join('\n'));
+    write(
+      'consumer.ts',
+      [
+        "import { untypedWrite } from '@apackdev/sdk/ears';",
+        "export * from '@apackdev/sdk';",
+        "const sdk = await import('@apackdev/sdk');",
+        "const runtime = resolve('@apackdev/sdk/runtime');",
+        "// '@apackdev/sdk' in a comment",
+        "const message = 'packs import @apackdev/sdk instead';",
+      ].join('\n'),
+    );
     expect(findSharedPackageLists(['src/consumer.ts'], root)).toEqual([]);
   });
 
@@ -611,8 +771,7 @@ function packFixture(files: Record<string, string> = {}): void {
 }
 
 /** The same table read by id-as-a-string, for the sweeps, which derive their ids from the widened `CHECKS` */
-const exampleFor = (id: string): (() => string[]) | undefined =>
-  (FIRES as Record<string, () => string[]>)[id];
+const exampleFor = (id: string): (() => string[]) | undefined => (FIRES as Record<string, () => string[]>)[id];
 
 const FIRES: Record<ImportRuleId, () => string[]> = {
   findJsSpecifiers: () => {
@@ -648,19 +807,30 @@ const FIRES: Record<ImportRuleId, () => string[]> = {
     return findReservedEventKeys(PACK_SRC, root);
   },
   findStateTransact: () => {
-    packFixture({ 'src/features/memos/be/system.ts': "import { state } from '#generated/state.ts';\nimport { transact } from '@apackdev/sdk/ears';\nexport const run = () => { void state; return transact(() => 1); };" });
+    packFixture({
+      'src/features/memos/be/system.ts':
+        "import { state } from '#generated/state.ts';\nimport { transact } from '@apackdev/sdk/ears';\nexport const run = () => { void state; return transact(() => 1); };",
+    });
     return findStateTransact(PACK_SRC, root);
   },
   findStateModuleSends: () => {
-    packFixture({ 'src/features/memos/be/system.ts': "import { state } from '#generated/state.ts';\nimport { tell } from '#generated/events.ts';\nexport const s = [state, tell];" });
+    packFixture({
+      'src/features/memos/be/system.ts':
+        "import { state } from '#generated/state.ts';\nimport { tell } from '#generated/events.ts';\nexport const s = [state, tell];",
+    });
     return findStateModuleSends(PACK_SRC, root);
   },
   findStateWallClock: () => {
-    packFixture({ 'src/features/memos/fe/state.ts': "import { state } from '#generated/state.ts';\nexport const now = [state, Date.now()];" });
+    packFixture({
+      'src/features/memos/fe/state.ts': "import { state } from '#generated/state.ts';\nexport const now = [state, Date.now()];",
+    });
     return findStateWallClock(PACK_SRC, root);
   },
   findStateUpdateBackdoor: () => {
-    packFixture({ 'src/features/memos/fe/state.ts': "import { state } from '#generated/state.ts';\nexport const on = { UPDATE_STATE: () => { void state; } };\nexport const ask = () => confirm('sure?');" });
+    packFixture({
+      'src/features/memos/fe/state.ts':
+        "import { state } from '#generated/state.ts';\nexport const on = { UPDATE_STATE: () => { void state; } };\nexport const ask = () => confirm('sure?');",
+    });
     return findStateUpdateBackdoor(PACK_SRC, root);
   },
   findPackBackendConsole: () => {
@@ -692,8 +862,10 @@ const FIRES: Record<ImportRuleId, () => string[]> = {
   findUpwardImports: () => {
     // Only the rows this tree builds a directory for: one with no tree behind it makes the manifest read throw
     const modelled = ['apack-sdk', 'apack-host', 'server', 'renderer'];
-    const layers = LAYERS.filter((l) => modelled.includes(path.basename(l.dir)))
-      .map((l) => ({ ...l, dir: `layers/${path.basename(l.dir).replace(/^apack-/, '')}` }));
+    const layers = LAYERS.filter((l) => modelled.includes(path.basename(l.dir))).map((l) => ({
+      ...l,
+      dir: `layers/${path.basename(l.dir).replace(/^apack-/, '')}`,
+    }));
     // Every layer has to be there, since the rule walks all of them; only the lowest one imports upward
     const upward = { 'src/index.ts': "import { createHostRuntime } from '@apackdev/host/services';\n" };
     for (const { dir } of layers) layer(dir, {}, dir === 'layers/sdk' ? upward : {});
@@ -720,7 +892,7 @@ const FIRES: Record<ImportRuleId, () => string[]> = {
     return findEmulatorImports(PACK_SRC, root);
   },
   findSchemeRegistrations: () => {
-    write('schemes.ts', "protocol.registerSchemesAsPrivileged([]);");
+    write('schemes.ts', 'protocol.registerSchemesAsPrivileged([]);');
     return findSchemeRegistrations(['src'], root);
   },
   findRawGitListings: () => {
@@ -735,21 +907,33 @@ const FIRES: Record<ImportRuleId, () => string[]> = {
   findClockedDeadlinesInSource: () => {
     // A clock through promisify(execFile), a CPU ceiling that is not one, an unlisted AbortSignal.timeout and a
     // by-design entry with nothing left: each its own finding except the CPU ceiling
-    write('clocked.ts', "import { execFile } from 'node:child_process'; import { promisify } from 'node:util';"
-      + " const run = promisify(execFile); await run('ps', [], { timeout: 5_000 });");
+    write(
+      'clocked.ts',
+      "import { execFile } from 'node:child_process'; import { promisify } from 'node:util';"
+        + " const run = promisify(execFile); await run('ps', [], { timeout: 5_000 });",
+    );
     write('working.ts', "import { execFileWhileWorking } from './progress.ts'; await execFileWhileWorking('ps', [], { timeout: 5_000 });");
     write('signal.ts', 'AbortSignal.timeout(1_000);');
-    const found = findClockedDeadlinesInSource(['clocked.ts', 'working.ts', 'signal.ts'].map((file) => path.join(root, 'src', file)),
-      root, { 'src/gone.ts': 'network' });
+    const found = findClockedDeadlinesInSource(
+      ['clocked.ts', 'working.ts', 'signal.ts'].map((file) => path.join(root, 'src', file)),
+      root,
+      { 'src/gone.ts': 'network' },
+    );
     return found.length === 3 && !found.some((line) => line.includes('working')) ? found : [];
   },
   findCompilerRunsInFastSpecs: () => {
     // Called through a namespace and by name, each its own finding, beside a native spec that may
-    write('namespace.spec.ts', "import * as installation from './compiler-installation.ts'; installation.captureCompilerInstallation('.');");
+    write(
+      'namespace.spec.ts',
+      "import * as installation from './compiler-installation.ts'; installation.captureCompilerInstallation('.');",
+    );
     write('named.spec.ts', "import { createPackBuilder } from './build-process.ts'; createPackBuilder('.');");
     write('allowed.native.spec.ts', "import { createPackBuilder } from './build-process.ts'; createPackBuilder('.');");
-    const found = findCompilerRunsInFastSpecs(['namespace.spec.ts', 'named.spec.ts', 'allowed.native.spec.ts']
-      .map((file) => path.join(root, 'src', file)), root, {});
+    const found = findCompilerRunsInFastSpecs(
+      ['namespace.spec.ts', 'named.spec.ts', 'allowed.native.spec.ts'].map((file) => path.join(root, 'src', file)),
+      root,
+      {},
+    );
     return found.length === 2 && found.every((line) => !line.includes('allowed')) ? found : [];
   },
   findLiveWatchersInIntegrationSpecs: () => {
@@ -758,14 +942,21 @@ const FIRES: Record<ImportRuleId, () => string[]> = {
     write('chokidar.integration.spec.ts', "import { watch } from 'chokidar'; watch('.');");
     write('factory.integration.spec.ts', "import { createFrontendWatcher } from './frontend-watch.ts'; createFrontendWatcher();");
     write('allowed.native.spec.ts', "import fs from 'node:fs'; fs.watch('.');");
-    const found = findLiveWatchersInIntegrationSpecs(['fs.integration.spec.ts', 'chokidar.integration.spec.ts', 'factory.integration.spec.ts', 'allowed.native.spec.ts']
-      .map((file) => path.join(root, 'src', file)), root);
+    const found = findLiveWatchersInIntegrationSpecs(
+      ['fs.integration.spec.ts', 'chokidar.integration.spec.ts', 'factory.integration.spec.ts', 'allowed.native.spec.ts'].map((file) =>
+        path.join(root, 'src', file),
+      ),
+      root,
+    );
     return found.length === 3 && found.every((line) => !line.includes('allowed')) ? found : [];
   },
   findRawWatchesInBuild: () => {
     write('watcher.ts', "import fs from 'node:fs'; fs.watch('.');");
     write('quiet.ts', "import fs from 'node:fs'; fs.statSync('.');");
-    const found = findRawWatchesInBuild(['watcher.ts', 'quiet.ts'].map((file) => path.join(root, 'src', file)), root);
+    const found = findRawWatchesInBuild(
+      ['watcher.ts', 'quiet.ts'].map((file) => path.join(root, 'src', file)),
+      root,
+    );
     return found.length === 1 && found[0]!.includes('watcher.ts') ? found : [];
   },
   findSharedPackageLists: () => {
@@ -804,7 +995,10 @@ const FIRES: Record<ImportRuleId, () => string[]> = {
     const inner = path.join(outer, 'nested', 'worktree');
     for (const checkout of [outer, inner]) {
       writeAt(path.relative(root, path.join(checkout, 'package.json')), JSON.stringify({ name: 'root', workspaces: ['packages/*'] }));
-      writeAt(path.relative(root, path.join(checkout, 'packages', 'server', 'package.json')), JSON.stringify({ name: '@app/server', types: 'dist/types.d.ts' }));
+      writeAt(
+        path.relative(root, path.join(checkout, 'packages', 'server', 'package.json')),
+        JSON.stringify({ name: '@app/server', types: 'dist/types.d.ts' }),
+      );
       fs.mkdirSync(path.join(checkout, 'node_modules', '@app'), { recursive: true });
       fs.symlinkSync(path.join(checkout, 'packages', 'server'), path.join(checkout, 'node_modules', '@app', 'server'), 'dir');
     }
@@ -865,8 +1059,9 @@ const sweepers = (half: 'src' | 'tests'): readonly ImportRule[] =>
 
 /** Every rule but `id` that also claims the offence sitting in `dirs` */
 const alsoClaiming = (id: string, dirs: readonly string[], half: 'src' | 'tests'): string[] =>
-  sweepers(half).filter((rule) => rule.id !== id && rule.overPaths!([...dirs], root).length > 0).map((rule) => rule.id);
-
+  sweepers(half)
+    .filter((rule) => rule.id !== id && rule.overPaths!([...dirs], root).length > 0)
+    .map((rule) => rule.id);
 
 /**
  * The walk behind `packDirs` is memoised, and the memo is keyed on this repo's root and nothing else.
@@ -884,8 +1079,7 @@ describe("this checkout's pack list", () => {
         fs.mkdirSync(path.join(tree, name), { recursive: true });
         fs.writeFileSync(path.join(tree, name, 'apack.json'), '{}');
         // Asked after each, so the second answer has a first one to be stale against
-        expect(packDirs(tree), 'a memo ignoring the root would still be answering with the first walk')
-          .toContain(name);
+        expect(packDirs(tree), 'a memo ignoring the root would still be answering with the first walk').toContain(name);
       }
     } finally {
       fs.rmSync(tree, { recursive: true, force: true });
@@ -918,11 +1112,13 @@ describe('CHECKS', () => {
    * rule with the next rule's key left the table saying `findRawPackHelpers -> internal-package-imports` and the
    * whole suite green, because every string was still somewhere in the output.
    */
-  it('lists a rule, and never another rule, in each rule\'s own answer', () => {
+  it("lists a rule, and never another rule, in each rule's own answer", () => {
     const rows = ruleRows();
     expect(CHECKS.length, 'no rules, so this would pass over nothing').toBeGreaterThan(0);
-    expect(rows.map((row) => row.id), '--list reaches a different set of rules than the runner does')
-      .toEqual(CHECKS.map((rule) => rule.id));
+    expect(
+      rows.map((row) => row.id),
+      '--list reaches a different set of rules than the runner does',
+    ).toEqual(CHECKS.map((rule) => rule.id));
 
     for (const rule of CHECKS) {
       const cell = rows.find((row) => row.id === rule.id)!.parity;
@@ -944,26 +1140,30 @@ describe('CHECKS', () => {
    */
   it('lists no rule a pack can break while only this repo checks it', () => {
     const repoOnly = CHECKS.filter((rule) => rule.repoOnly !== undefined);
-    expect(repoOnly.length, 'no rule is this repo\'s alone, so this would pass over nothing').toBeGreaterThan(0);
-    expect(repoOnly.filter((rule) => rule.repoOnly!.kind === 'unenforced').map((rule) => rule.id),
-      'an external pack can break this and nothing refuses it — move it to PACK_RULES, or say which kind it really is')
-      .toEqual([]);
+    expect(repoOnly.length, "no rule is this repo's alone, so this would pass over nothing").toBeGreaterThan(0);
+    expect(
+      repoOnly.filter((rule) => rule.repoOnly!.kind === 'unenforced').map((rule) => rule.id),
+      'an external pack can break this and nothing refuses it — move it to PACK_RULES, or say which kind it really is',
+    ).toEqual([]);
   });
 
   it('has evidence for every rule that claims a pack rule covers it, and for no other', () => {
     const covered = CHECKS.filter((rule) => rule.repoOnly?.kind === 'covered').map((rule) => rule.id);
     population('the covered parity entries', covered);
-    expect(Object.keys(COVERED_BY).sort(), 'COVERED_BY and the entries disagree about which rules claim coverage')
-      .toEqual([...covered].sort());
+    expect(Object.keys(COVERED_BY).sort(), 'COVERED_BY and the entries disagree about which rules claim coverage').toEqual(
+      [...covered].sort(),
+    );
   });
 
   it.each(Object.entries(COVERED_BY))('%s is held for a pack by the rule it names', (id, { files, finding }) => {
     const parity = CHECKS.find((rule) => rule.id === id)?.repoOnly;
     if (parity?.kind !== 'covered') throw new Error(`${id} no longer claims a pack rule covers it, so this row is stale`);
     packFixture(files);
-    expect(packRule(parity.by, PACK_SRC, root),
+    expect(
+      packRule(parity.by, PACK_SRC, root),
       `${id} says an external pack is held to this as \`${parity.by}\`, but that rule does not report the offence in a `
-      + 'pack written to commit it — so the rule named is not the rule that covers it').toEqual([finding]);
+        + 'pack written to commit it — so the rule named is not the rule that covers it',
+    ).toEqual([finding]);
   });
 
   /**
@@ -985,9 +1185,10 @@ describe('CHECKS', () => {
     expect(viaPack, `${id}'s example offends nothing when a pack author builds it`).not.toEqual([]);
     // `replaceAll`: a finding that names two paths carries the prefix twice — `contract-leaves` writes
     // `… (reached from <path>)` — and stripping only the first reads as a rule disagreeing with itself
-    expect(viaRepo.map((line) => line.replaceAll(`${PACK_FIXTURE}/`, '')).sort(),
-      `${id} reports a different offence to a pack author than to this repo, so the rule is not the same rule `
-      + 'wherever it runs').toEqual([...viaPack].sort());
+    expect(
+      viaRepo.map((line) => line.replaceAll(`${PACK_FIXTURE}/`, '')).sort(),
+      `${id} reports a different offence to a pack author than to this repo, so the rule is not the same rule ` + 'wherever it runs',
+    ).toEqual([...viaPack].sort());
   });
 
   /**
@@ -1013,9 +1214,11 @@ describe('CHECKS', () => {
       const file = /^(.+?):\d+: /.exec(finding)?.[1];
       expect(file, `${id} reports a finding with no path, so there is nowhere to point a run at`).toBeDefined();
       for (const target of [file!, path.dirname(file!)]) {
-        expect(packRule(key, [target], root),
+        expect(
+          packRule(key, [target], root),
           `${id} reports this under ${PACK_SRC[0]} and not under ${target}, so what it finds depends on what the `
-          + 'run was pointed at rather than on what the pack says').toContain(finding);
+            + 'run was pointed at rather than on what the pack says',
+        ).toContain(finding);
       }
     }
   });
@@ -1034,12 +1237,13 @@ describe('CHECKS', () => {
       'src/features/calendar/be/system.ts': "console.log('two');",
     });
     const both = packRule('backend-console', PACK_SRC, root);
-    expect(both, 'both offences must be reported over the half, or pointing at one of them proves nothing')
-      .toHaveLength(2);
+    expect(both, 'both offences must be reported over the half, or pointing at one of them proves nothing').toHaveLength(2);
     const [first] = both;
-    expect(packRule('backend-console', [/^(.+?):\d+: /.exec(first!)![1]!], root),
+    expect(
+      packRule('backend-console', [/^(.+?):\d+: /.exec(first!)![1]!], root),
       'pointing at one file reported more than that file, so a per-path run reads the pack and the mode that '
-      + 'exists to be cheap is not').toEqual([first]);
+        + 'exists to be cheap is not',
+    ).toEqual([first]);
   });
 
   /** And every rule reaches the printed table, under a header, one line each */
@@ -1068,8 +1272,9 @@ describe('CHECKS', () => {
    */
   it.each([...sweepers('src')].map((rule) => rule.id))('%s claims its own example and no other pack rule does', (id) => {
     expect(exampleFor(id)!(), `${id} must fire on its own example`).not.toEqual([]);
-    expect(alsoClaiming(id, PACK_SRC, 'src'),
-      `${id}'s offence is also reported by these, so only the first to run is ever read`).toEqual([]);
+    expect(alsoClaiming(id, PACK_SRC, 'src'), `${id}'s offence is also reported by these, so only the first to run is ever read`).toEqual(
+      [],
+    );
 
     // And the key the entry declares is the rule that fires. `backed(id, key, find, over)` takes the key twice
     // over — once as `key`, which picks the sentence printed above the findings, and once inside `find`, which is
@@ -1081,9 +1286,11 @@ describe('CHECKS', () => {
     // own packs to while an external pack is free of it, which is the gap, not an exemption from this case.
     const declared = CHECKS.find((rule) => rule.id === id)?.packRule;
     expect(declared, `${id} reads a pack's src and names no pack rule, so an external pack is not held to it`).toBeDefined();
-    expect(packRule(declared!, PACK_SRC, root),
+    expect(
+      packRule(declared!, PACK_SRC, root),
       `${id} declares \`${declared}\`, which finds nothing in a tree written to offend ${id}: the key it names is `
-      + 'not the rule it runs, so its findings print under the wrong sentence').not.toEqual([]);
+        + 'not the rule it runs, so its findings print under the wrong sentence',
+    ).not.toEqual([]);
   });
 
   /**
@@ -1098,9 +1305,8 @@ describe('CHECKS', () => {
     const packs = packDirs();
     expect(packs, 'the packs are derived from where a manifest is, so this should never be empty').not.toEqual([]);
     const overlap = checkedDirs().filter((dir) => packs.some((pack) => dir === pack || dir.startsWith(`${pack}/`)));
-    expect(overlap, 'a pack\'s own code belongs to own-modules, which names the file to write').toEqual([]);
+    expect(overlap, "a pack's own code belongs to own-modules, which names the file to write").toEqual([]);
   });
-
 
   /**
    * The population a rule about a pack's own code reads. A rule that covered `src` alone was narrower in this repo
@@ -1110,9 +1316,11 @@ describe('CHECKS', () => {
   it("covers every pack's src and its tests", () => {
     const packs = packDirs();
     expect(packs, 'the packs are derived from where a manifest is, so this should never be empty').not.toEqual([]);
-    const missing = packs.flatMap((pack) => ['src', 'tests']
-      .filter((half) => fs.existsSync(path.join(REPO_ROOT, pack, half)) && !packCodeDirs().includes(`${pack}/${half}`))
-      .map((half) => `${pack}/${half}`));
+    const missing = packs.flatMap((pack) =>
+      ['src', 'tests']
+        .filter((half) => fs.existsSync(path.join(REPO_ROOT, pack, half)) && !packCodeDirs().includes(`${pack}/${half}`))
+        .map((half) => `${pack}/${half}`),
+    );
     expect(missing, 'a pack half that exists and is not in the population is a tree no such rule reads').toEqual([]);
   });
 
@@ -1145,11 +1353,27 @@ describe('CHECKS', () => {
    * this side reports both, and that is the difference, not a bug: pinned so nobody 'fixes' one to match the other.
    */
   it('reports a leaf reaching another feature under both rules, running one rule at a time', () => {
-    writeAt('pack/apack.json', JSON.stringify({
-      id: 'demo-pack', name: 'Demo', version: '1.0.0',
-      features: { memos: { surface: { label: 'Fixture', state: 'src/features/memos/fe/surface.ts', contract: 'src/features/memos/fe/contract.ts#Contract' } } },
-    }));
-    writeAt('pack/src/features/memos/fe/contract.ts', "import type { T } from '../../calendar/fe/state.ts';\nexport type Contract = { state: { t: T } };");
+    writeAt(
+      'pack/apack.json',
+      JSON.stringify({
+        id: 'demo-pack',
+        name: 'Demo',
+        version: '1.0.0',
+        features: {
+          memos: {
+            surface: {
+              label: 'Fixture',
+              state: 'src/features/memos/fe/surface.ts',
+              contract: 'src/features/memos/fe/contract.ts#Contract',
+            },
+          },
+        },
+      }),
+    );
+    writeAt(
+      'pack/src/features/memos/fe/contract.ts',
+      "import type { T } from '../../calendar/fe/state.ts';\nexport type Contract = { state: { t: T } };",
+    );
     writeAt('pack/src/features/memos/fe/surface.ts', 'export type P = { id: string };');
     writeAt('pack/src/features/calendar/fe/state.ts', 'export type T = { id: string };');
     const offence = 'pack/src/features/memos/fe/contract.ts:1: ../../calendar/fe/state.ts';
@@ -1222,8 +1446,7 @@ describe('CHECKS', () => {
     src: 'src/decoy.ts',
     tests: 'tests/decoy.spec.ts',
   } as const;
-  const DECOY_FILES = Object.fromEntries(Object.values(DECOY)
-    .map((file) => [file, "import { edgeStore } from '@apackdev/host/ears';\n"]));
+  const DECOY_FILES = Object.fromEntries(Object.values(DECOY).map((file) => [file, "import { edgeStore } from '@apackdev/host/ears';\n"]));
 
   /**
    * A cell two rules both claim, with the verdict a reader can check. Hand-written, because a real overlap needs a
@@ -1268,7 +1491,9 @@ describe('CHECKS', () => {
     for (const [n, { where, file, offence, code }] of cells.entries()) {
       // Per cell, for the reason the hook above gives: this case alone is 22s of synchronous work, and one
       // block that long is a third of birpc's window before the box has any other load on it
-      await new Promise<void>((resolve) => { setImmediate(resolve); });
+      await new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      });
       /**
        * A pack of its own per cell, under a *name* of its own — and removed once the cell is done.
        *
@@ -1306,9 +1531,7 @@ describe('CHECKS', () => {
         // rule that claims here and is silent there was dropped by the dedupe. Rule keys, not lines — the two
         // runners spell a path differently on purpose.
         const told = [...packRuleProblems(path.join(root, at), [half])];
-        const reported = told
-          .filter(([, found]) => found.some((line) => line.startsWith(`${file}:`)))
-          .map(([rule]) => rule as string);
+        const reported = told.filter(([, found]) => found.some((line) => line.startsWith(`${file}:`))).map(([rule]) => rule as string);
 
         // The unrelated offence must survive whatever the cell's own does: a drop only happens where two rules
         // claim one site, and every such cell is accepted below, so without this a dedupe suppressing far too much
@@ -1336,12 +1559,20 @@ describe('CHECKS', () => {
     }
 
     population('cells where some rule claims the offence', firing, { atLeast: 8 });
-    expect(overlapping, 'each is one offence two rules claim, so which a reader is told depends on precedence — '
-      + 'fix it, or record the pair in ACCEPTED_OVERLAP with the verdict').toEqual([]);
-    expect(mismatched, 'a rule claims an offence that reaches a pack author under another rule or under none: the '
-      + 'dedupe is dropping or re-attributing findings the one-rule-at-a-time run says are there').toEqual([]);
-    expect(Object.keys(ACCEPTED_OVERLAP).filter((key) => !accepted.has(key)),
-      'these no longer report one offence under two rules, so drop them from ACCEPTED_OVERLAP').toEqual([]);
+    expect(
+      overlapping,
+      'each is one offence two rules claim, so which a reader is told depends on precedence — '
+        + 'fix it, or record the pair in ACCEPTED_OVERLAP with the verdict',
+    ).toEqual([]);
+    expect(
+      mismatched,
+      'a rule claims an offence that reaches a pack author under another rule or under none: the '
+        + 'dedupe is dropping or re-attributing findings the one-rule-at-a-time run says are there',
+    ).toEqual([]);
+    expect(
+      Object.keys(ACCEPTED_OVERLAP).filter((key) => !accepted.has(key)),
+      'these no longer report one offence under two rules, so drop them from ACCEPTED_OVERLAP',
+    ).toEqual([]);
   });
 
   it('offends no rule before a case adds an offence', () => {
@@ -1353,9 +1584,11 @@ describe('CHECKS', () => {
   /** And every rule that reads a pack's src is swept, derived from what each declares rather than listed here */
   it("sweeps every rule that reads a pack's src", () => {
     const swept = [...sweepers('src')].map((rule) => rule.id);
-    expect(swept.length, 'no rule declares a population holding a pack\'s src, so the sweep runs over nothing').toBeGreaterThan(5);
-    expect(swept.filter((id) => exampleFor(id) === undefined),
-      'a swept rule with no offending example in FIRES cannot be checked for double-claiming').toEqual([]);
+    expect(swept.length, "no rule declares a population holding a pack's src, so the sweep runs over nothing").toBeGreaterThan(5);
+    expect(
+      swept.filter((id) => exampleFor(id) === undefined),
+      'a swept rule with no offending example in FIRES cannot be checked for double-claiming',
+    ).toEqual([]);
   });
 
   /**
@@ -1373,7 +1606,7 @@ describe('CHECKS', () => {
   ])("in a pack's tests, %s is claimed by exactly one rule", (_shape, code, owner) => {
     packFixture({ 'tests/unit/feature.spec.ts': code });
     const claimed = [...sweepers('tests')].filter((rule) => rule.overPaths!(PACK_TESTS, root).length > 0).map((rule) => rule.id);
-    expect(claimed, 'one offence, one owner — in a pack\'s tests as in its src').toEqual([owner]);
+    expect(claimed, "one offence, one owner — in a pack's tests as in its src").toEqual([owner]);
   });
 });
 
@@ -1411,16 +1644,18 @@ describe('findExtensionlessOwnModules', () => {
     writeAt('pack/package.json', JSON.stringify({ name: 'p', type: 'module', imports: { '#generated/*': './src/__generated__/*' } }));
     writeAt('pack/src/__generated__/events.ts', 'export const a = 1;');
     writeAt('pack/src/f.js', "import { a } from '#generated/events';");
-    expect(findExtensionlessOwnModules(['pack/src'], root))
-      .toEqual(["pack/src/f.js:1: '#generated/events' names no file — write '#generated/events.ts'"]);
+    expect(findExtensionlessOwnModules(['pack/src'], root)).toEqual([
+      "pack/src/f.js:1: '#generated/events' names no file — write '#generated/events.ts'",
+    ]);
   });
 
   it('names a .json target, which a bundler resolves and Node wants an attribute for', () => {
     writeAt('pack/package.json', JSON.stringify({ name: 'p', type: 'module', imports: { '#data/*': './src/data/*' } }));
     writeAt('pack/src/data/providers.json', '{}');
     writeAt('pack/src/f.ts', "import providers from '#data/providers';");
-    expect(findExtensionlessOwnModules(['pack/src'], root))
-      .toEqual(["pack/src/f.ts:1: '#data/providers' names no file — write '#data/providers.json'"]);
+    expect(findExtensionlessOwnModules(['pack/src'], root)).toEqual([
+      "pack/src/f.ts:1: '#data/providers' names no file — write '#data/providers.json'",
+    ]);
   });
 });
 
@@ -1447,31 +1682,39 @@ describe('the repairs the rules compute', () => {
     fs.readFileSync(path.join(root, file), 'utf-8').slice(start, end);
 
   it.each(['pack/src', 'pack/src/features', 'pack/src/features/memos', 'pack/src/features/memos/f.ts'])(
-    'packOwnModuleFixes answers alike for %s', (target) => {
+    'packOwnModuleFixes answers alike for %s',
+    (target) => {
       offendingPack();
-      expect(packOwnModuleFixes([target], root)).toEqual([{
-        file: 'pack/src/features/memos/f.ts',
-        line: 1,
-        start: expect.any(Number),
-        end: expect.any(Number),
-        specifier: '#generated/events',
-        named: '#generated/events.ts',
-      }]);
-    });
+      expect(packOwnModuleFixes([target], root)).toEqual([
+        {
+          file: 'pack/src/features/memos/f.ts',
+          line: 1,
+          start: expect.any(Number),
+          end: expect.any(Number),
+          specifier: '#generated/events',
+          named: '#generated/events.ts',
+        },
+      ]);
+    },
+  );
 
   it.each(['packages/thing/src', 'packages/thing/src/nested', 'packages/thing/src/nested/consumer.ts'])(
-    'jsSpecifierFixes answers alike for %s', (target) => {
+    'jsSpecifierFixes answers alike for %s',
+    (target) => {
       writeAt('packages/thing/src/nested/query.ts', 'export const q = 1;');
       writeAt('packages/thing/src/nested/consumer.ts', "import { q } from './query.js';");
-      expect(jsSpecifierFixes([target], root)).toEqual([{
-        file: 'packages/thing/src/nested/consumer.ts',
-        line: 1,
-        start: expect.any(Number),
-        end: expect.any(Number),
-        specifier: './query.js',
-        named: './query.ts',
-      }]);
-    });
+      expect(jsSpecifierFixes([target], root)).toEqual([
+        {
+          file: 'packages/thing/src/nested/consumer.ts',
+          line: 1,
+          start: expect.any(Number),
+          end: expect.any(Number),
+          specifier: './query.js',
+          named: './query.ts',
+        },
+      ]);
+    },
+  );
 
   // The seam with the writer: a fix is a span plus what to put there, and a span that does not hold the
   // specifier the fix names is one `applyFixes` refuses — which reads as "nothing to fix" from the command
@@ -1505,10 +1748,15 @@ describe('findPackOwnAliases', () => {
    * spelling reports it, and what resolves specifiers does not resolve it at all.
    */
   it('is the only rule that reacts to one, the resolvers skipping it', () => {
-    writeAt('pack/apack.json', JSON.stringify({
-      id: 'demo-pack', name: 'Demo', version: '1.0.0',
-      features: { memos: { surface: { contract: 'src/features/memos/fe/contract.ts#Contract' } } },
-    }));
+    writeAt(
+      'pack/apack.json',
+      JSON.stringify({
+        id: 'demo-pack',
+        name: 'Demo',
+        version: '1.0.0',
+        features: { memos: { surface: { contract: 'src/features/memos/fe/contract.ts#Contract' } } },
+      }),
+    );
     writeAt('pack/src/features/memos/fe/contract.ts', "import type { P } from '@/__generated__/fe';");
     writeAt('pack/src/features/code/fe/panel.ts', "import { id } from '@/features/memos/fe/state';");
     expect(findPackOwnAliases(['pack/src'], root).sort()).toEqual([
@@ -1533,8 +1781,11 @@ describe('findPackageScriptImports', () => {
     for (const [file, content] of Object.entries(files)) writeAt(`packages/thing/${file}`, content);
   }
 
-  it('passes the package\'s own source, a declared dependency and a builtin', () => {
-    pkg({ esbuild: '*' }, { 'scripts/build.ts': "import { own } from '../src/own.ts';\nimport * as fs from 'node:fs';\nimport esbuild from 'esbuild';" });
+  it("passes the package's own source, a declared dependency and a builtin", () => {
+    pkg(
+      { esbuild: '*' },
+      { 'scripts/build.ts': "import { own } from '../src/own.ts';\nimport * as fs from 'node:fs';\nimport esbuild from 'esbuild';" },
+    );
     expect(findPackageScriptImports(root)).toEqual([]);
   });
 
@@ -1594,11 +1845,14 @@ describe("the CLI's scaffold, a pack with no manifest", () => {
       'src/features/memos/be/sibling.ts': 'export const y = 1;\n',
       'src/features/memos/be/relative.ts': "import { y } from './sibling.js';\nexport const z = y;\n",
     });
-    expect(packRule('contract-leaves', [`${TEMPLATE}/src`], root),
-      'contract-leaves reads the layout where no manifest names the contracts, and the scaffold has none')
-      .not.toEqual([]);
-    expect(packRule('own-modules', [`${TEMPLATE}/src`], root),
-      "own-modules' relative branch needs nothing but the file beside it").not.toEqual([]);
+    expect(
+      packRule('contract-leaves', [`${TEMPLATE}/src`], root),
+      'contract-leaves reads the layout where no manifest names the contracts, and the scaffold has none',
+    ).not.toEqual([]);
+    expect(
+      packRule('own-modules', [`${TEMPLATE}/src`], root),
+      "own-modules' relative branch needs nothing but the file beside it",
+    ).not.toEqual([]);
   });
 
   /**
@@ -1613,9 +1867,10 @@ describe("the CLI's scaffold, a pack with no manifest", () => {
     expect(packRule('own-modules', [`${TEMPLATE}/src`], root)).toEqual([]);
 
     packFixture({ 'src/f.ts': offence });
-    expect(packRule('own-modules', PACK_SRC, root),
-      'the same specifier in a pack that declares an imports map must fire, or this proves nothing')
-      .not.toEqual([]);
+    expect(
+      packRule('own-modules', PACK_SRC, root),
+      'the same specifier in a pack that declares an imports map must fire, or this proves nothing',
+    ).not.toEqual([]);
   });
 });
 
@@ -1645,7 +1900,7 @@ describe('findContractLeafImports', () => {
    * guess at a filename; surface.state now names the machine explicitly. This case deliberately gives it
    * an unconventional filename, so the declaration must determine the forbidden import.
    */
-  it("flags a leaf that imports an entry apack.json names, whatever the file is called", () => {
+  it('flags a leaf that imports an entry apack.json names, whatever the file is called', () => {
     pack({
       'features/memos/fe/contract.ts': "import type { P } from './surface';",
       'features/memos/be/contract.ts': 'export type Contract = { outgoing: { type: "A" } };',
@@ -1660,12 +1915,23 @@ describe('findContractLeafImports', () => {
 
   // It is the entry's path that matters, not its name: a pack whose machine is `machine.ts` is caught the same way
   it('flags an entry the manifest names under an unconventional filename', () => {
-    writeAt('pack/apack.json', JSON.stringify({
-      id: 'demo-pack', name: 'Demo', version: '1.0.0',
-      features: {
-        memos: { surface: { label: 'Fixture', state: 'src/features/memos/fe/machine.ts', contract: 'src/features/memos/fe/contract.ts#Contract' } },
-      },
-    }));
+    writeAt(
+      'pack/apack.json',
+      JSON.stringify({
+        id: 'demo-pack',
+        name: 'Demo',
+        version: '1.0.0',
+        features: {
+          memos: {
+            surface: {
+              label: 'Fixture',
+              state: 'src/features/memos/fe/machine.ts',
+              contract: 'src/features/memos/fe/contract.ts#Contract',
+            },
+          },
+        },
+      }),
+    );
     writeAt(`${src}/features/memos/fe/contract.ts`, "import type { M } from './machine';");
     writeAt(`${src}/features/memos/fe/machine.ts`, 'export type M = { id: string };');
     expect(findContractLeafImports([src], root)).toEqual([`${src}/features/memos/fe/contract.ts:1: ./machine`]);
@@ -1749,7 +2015,8 @@ describe('findContractLeafImports', () => {
     pack({
       'features/memos/be/contract.ts': "import type { A } from './children/one';\nimport type { B } from './children/two';",
       'features/memos/be/children/one.ts': "import type { A } from '#generated/system-specs.ts';",
-      'features/memos/be/children/two.ts': "import type { B } from '#generated/pack-entry.ts';\nimport type { C } from '#generated/pack-entry-fe.ts';",
+      'features/memos/be/children/two.ts':
+        "import type { B } from '#generated/pack-entry.ts';\nimport type { C } from '#generated/pack-entry-fe.ts';",
       'features/memos/fe/contract.ts': 'export type Contract = { state: {} };',
     });
     const from = `(reached from ${src}/features/memos/be/contract.ts)`;
@@ -1769,7 +2036,8 @@ describe('findContractLeafImports', () => {
     pack({
       'features/memos/be/contract.ts': "import type { Ev } from './types.ts';",
       'features/memos/be/types.ts': "import type { H } from '#features/calendar/be/helper.ts';\nexport type Ev = H;",
-      'features/calendar/be/helper.ts': "import { untypedBroadcast } from '#generated/events.ts';\nexport type H = typeof untypedBroadcast;",
+      'features/calendar/be/helper.ts':
+        "import { untypedBroadcast } from '#generated/events.ts';\nexport type H = typeof untypedBroadcast;",
       'features/memos/fe/contract.ts': 'export type Contract = { state: {} };',
     });
     expect(findContractLeafImports([src], root)).toEqual([
@@ -1793,7 +2061,8 @@ describe('findContractLeafImports', () => {
 
   it('ignores one written inside a template literal', () => {
     pack({
-      'features/memos/fe/contract.ts': "export const SNIPPET = `import type { Ctx } from './state.ts'`;\nexport type Contract = { state: {} };",
+      'features/memos/fe/contract.ts':
+        "export const SNIPPET = `import type { Ctx } from './state.ts'`;\nexport type Contract = { state: {} };",
       'features/memos/fe/state.ts': 'export type Ctx = { ready: boolean };',
       'features/memos/be/contract.ts': 'export type Contract = { outgoing: { type: "A" } };',
     });
@@ -1841,7 +2110,10 @@ describe('findCrossFeatureImports', () => {
   // The line a pack author is shown is the file's, not the script block's
   it('reports the line inside a .vue script block', () => {
     manifest();
-    writeAt(`${src}/features/code/fe/panel.vue`, "<script setup lang=\"ts\">\nimport { id } from '#features/actions/fe/state.ts'\n</script>");
+    writeAt(
+      `${src}/features/code/fe/panel.vue`,
+      '<script setup lang="ts">\nimport { id } from \'#features/actions/fe/state.ts\'\n</script>',
+    );
     expect(findCrossFeatureImports([src], root)).toEqual([`${src}/features/code/fe/panel.vue:2: #features/actions/fe/state.ts`]);
   });
 
@@ -1857,12 +2129,15 @@ describe('findCrossFeatureImports', () => {
 
   it("allows a feature's own frontend, another's backend and shared modules, and generated code", () => {
     manifest();
-    writeAt(`${src}/features/code/fe/panel.ts`, [
-      "import { codeChild } from '#features/code/fe/utils/parent-communication.ts';",
-      "import { useSurfaceState } from '#generated/fe.ts';",
-      "import { featureSettings } from '#features/settings/feature-settings.ts';",
-      "import type { ActionEntity } from '#features/actions/be/types.ts';",
-    ].join('\n'));
+    writeAt(
+      `${src}/features/code/fe/panel.ts`,
+      [
+        "import { codeChild } from '#features/code/fe/utils/parent-communication.ts';",
+        "import { useSurfaceState } from '#generated/fe.ts';",
+        "import { featureSettings } from '#features/settings/feature-settings.ts';",
+        "import type { ActionEntity } from '#features/actions/be/types.ts';",
+      ].join('\n'),
+    );
     writeAt(`${src}/features/code/fe/features/list.ts`, "import state from '../state';");
     writeAt(`${src}/__generated__/pack-entry-fe.ts`, "import surface from '../features/memos/fe/surface.js';");
     // A feature's own modules outside fe/ may use its frontend, exporting what they make of it
@@ -1877,7 +2152,10 @@ describe('findCrossFeatureImports', () => {
    */
   it('flags a feature that passes its own frontend on', () => {
     writeAt(`${src}/features/memos/index.ts`, "export { id, memosMachine } from './fe/state';\nexport * from './fe/public';");
-    writeAt(`${src}/features/calendar/door.ts`, "import { threadsMachine as machine } from './fe/state';\nimport * as ui from './fe/canvas';\nexport { machine };\nexport default ui;");
+    writeAt(
+      `${src}/features/calendar/door.ts`,
+      "import { threadsMachine as machine } from './fe/state';\nimport * as ui from './fe/canvas';\nexport { machine };\nexport default ui;",
+    );
     // Path order, which is the walk's (`sourceFiles` sorts), with each file's lines ascending inside it
     expect(findCrossFeatureImports([src], root)).toEqual([
       `${src}/features/calendar/door.ts:1: ./fe/state`,
@@ -1892,7 +2170,7 @@ describe('findCrossFeatureImports', () => {
    * `exports`, so nothing has to be listed here, and a module that merely sits outside every feature gets no
    * licence from that: the case above about one is flagged exactly as a feature would be.
    */
-  it("excepts the entry a package publishes, and nothing else outside a feature", () => {
+  it('excepts the entry a package publishes, and nothing else outside a feature', () => {
     manifest({ './fe': './src/fe/index.ts' });
     writeAt(`${src}/fe/index.ts`, "export { memosMachine } from '../features/memos/fe/state';");
     writeAt(`${src}/fe/helpers.ts`, "export { memosMachine } from '../features/memos/fe/state';");
@@ -1925,10 +2203,13 @@ describe('findCrossFeatureImports', () => {
     writeAt(`${src}/features/code/fe/panel.ts`, "// import { id } from '#features/actions/fe/state.ts';");
     writeAt(`${src}/features/code/fe/block.ts`, "/* import { id } from '#features/actions/fe/state.ts'; */");
     writeAt(`${src}/features/code/fe/help.ts`, "export const help = `import { id } from '#features/actions/fe/state.ts'`;");
-    writeAt(`${src}/features/code/fe/canvas.vue`, [
-      '<template><code>import { id } from \'#features/actions/fe/state.ts\'</code></template>',
-      '<style scoped>@import \'../../actions/fe/theme.css\';</style>',
-    ].join('\n'));
+    writeAt(
+      `${src}/features/code/fe/canvas.vue`,
+      [
+        "<template><code>import { id } from '#features/actions/fe/state.ts'</code></template>",
+        "<style scoped>@import '../../actions/fe/theme.css';</style>",
+      ].join('\n'),
+    );
     expect(findCrossFeatureImports([src], root)).toEqual([]);
   });
 
@@ -1948,9 +2229,7 @@ describe('findNodePtyImports', () => {
 
   it('reports a subpath too, which is how a binding is reached when the root is watched', () => {
     packFixture({ 'src/terminal.ts': "import { spawn } from 'node-pty/lib/index.js';" });
-    expect(findNodePtyImports(PACK_SRC, root)).toEqual([
-      `${PACK_FIXTURE}/src/terminal.ts:1: node-pty/lib/index.js`,
-    ]);
+    expect(findNodePtyImports(PACK_SRC, root)).toEqual([`${PACK_FIXTURE}/src/terminal.ts:1: node-pty/lib/index.js`]);
   });
 
   it('leaves a pack that asks the host for a session alone', () => {
@@ -1962,9 +2241,7 @@ describe('findNodePtyImports', () => {
 describe('findEmulatorImports', () => {
   it('reports a pack file reaching the emulator outside the seam', () => {
     packFixture({ 'src/panel.vue.ts': "import type { ViewOptions } from '@apackdev/terminal-view';" });
-    expect(findEmulatorImports(PACK_SRC, root)).toEqual([
-      `${PACK_FIXTURE}/src/panel.vue.ts:1: @apackdev/terminal-view`,
-    ]);
+    expect(findEmulatorImports(PACK_SRC, root)).toEqual([`${PACK_FIXTURE}/src/panel.vue.ts:1: @apackdev/terminal-view`]);
   });
 
   it('allows the one module that owns the emulator, and its spec', () => {
@@ -2006,36 +2283,55 @@ describe('findSchemeRegistrations', () => {
 
 describe('findRepositoryCasts', () => {
   it.each([
-    ['packages/apack-sdk/src/content/format-applier.ts', "import { repository } from '@apackdev/sdk/services';\nexport const flows = repository as unknown as { flowsCommands: object };"],
+    [
+      'packages/apack-sdk/src/content/format-applier.ts',
+      "import { repository } from '@apackdev/sdk/services';\nexport const flows = repository as unknown as { flowsCommands: object };",
+    ],
     ['packages/apack-host/src/settings/index.ts', 'export const settings = (repository as unknown) as Settings;'],
-    ['packages/default-setup/src/features/notes/be/system.ts', 'const notes = (services.repository as unknown as Record<string, unknown>).noteQueries;'],
+    [
+      'packages/default-setup/src/features/notes/be/system.ts',
+      'const notes = (services.repository as unknown as Record<string, unknown>).noteQueries;',
+    ],
     ['packages/renderer/src/view.vue', '<script setup lang="ts">\nconst r = repository as unknown as Repos;\n</script>'],
   ])('flags %s', (file, code) => {
     write(file, code);
     const line = file.endsWith('.vue') || file.includes('applier') ? 2 : 1;
-    expect(findRepositoryCasts([`src/${file}`], root)).toEqual([expect.stringMatching(new RegExp(`^src/${file}:${line}: .*repository as unknown`))]);
+    expect(findRepositoryCasts([`src/${file}`], root)).toEqual([
+      expect.stringMatching(new RegExp(`^src/${file}:${line}: .*repository as unknown`)),
+    ]);
   });
 
   it('allows typed repositories, other casts and mentions in comments', () => {
-    write('packages/default-setup/src/features/notes/be/system.ts', [
-      "import { repository } from '#generated/repository.ts';",
-      '// never `repository as unknown as X`',
-      'const notes = repository.noteQueries;',
-      'const value = data as unknown as Record<string, unknown>;',
-      'const repo = repository as Repositories;',
-    ].join('\n'));
+    write(
+      'packages/default-setup/src/features/notes/be/system.ts',
+      [
+        "import { repository } from '#generated/repository.ts';",
+        '// never `repository as unknown as X`',
+        'const notes = repository.noteQueries;',
+        'const value = data as unknown as Record<string, unknown>;',
+        'const repo = repository as Repositories;',
+      ].join('\n'),
+    );
     expect(findRepositoryCasts(['src/packages/default-setup/src'], root)).toEqual([]);
   });
 
   it("checks every package's src/", () => {
-    expect(packageSourceDirs()).toEqual(expect.arrayContaining([
-      'packages/apack-sdk/src', 'packages/apack-host/src', 'packages/apack-testing/src',
-      'packages/server/src', 'packages/default-setup/src', 'packages/renderer/src',
-    ]));
+    expect(packageSourceDirs()).toEqual(
+      expect.arrayContaining([
+        'packages/apack-sdk/src',
+        'packages/apack-host/src',
+        'packages/apack-testing/src',
+        'packages/server/src',
+        'packages/default-setup/src',
+        'packages/renderer/src',
+      ]),
+    );
     writeAt('packages/new-package/src/index.ts', 'export const x = (repository as unknown as Repos).x;');
     fs.mkdirSync(path.join(root, 'packages', 'no-sources'), { recursive: true });
     expect(packageSourceDirs(root)).toEqual(['packages/new-package/src']);
-    expect(findRepositoryCasts(packageSourceDirs(root), root)).toEqual(['packages/new-package/src/index.ts:1: repository as unknown as Repos']);
+    expect(findRepositoryCasts(packageSourceDirs(root), root)).toEqual([
+      'packages/new-package/src/index.ts:1: repository as unknown as Repos',
+    ]);
   });
 
   it('holds for the repo', () => {
@@ -2045,10 +2341,13 @@ describe('findRepositoryCasts', () => {
 
 /** A workspace package whose exports resolve source under the condition, and a consumer that imports it */
 function workspace(): void {
-  writeAt('packages/lib/package.json', JSON.stringify({
-    name: '@apackdev/lib',
-    exports: { '.': { [SOURCE_CONDITION]: './src/index.ts', default: './dist/index.js' } },
-  }));
+  writeAt(
+    'packages/lib/package.json',
+    JSON.stringify({
+      name: '@apackdev/lib',
+      exports: { '.': { [SOURCE_CONDITION]: './src/index.ts', default: './dist/index.js' } },
+    }),
+  );
   writeAt('packages/lib/src/index.ts', 'export const x = 1;');
   writeAt('packages/consumer/package.json', JSON.stringify({ name: '@app/consumer' }));
   writeAt('packages/consumer/src/app.ts', "import { x } from '@apackdev/lib';\nexport const y = x;\n");
@@ -2082,7 +2381,10 @@ describe('findCrossCheckoutResolution', () => {
     const inner = path.join(outer, 'nested', 'worktree');
     for (const checkout of [outer, inner]) {
       writeAt(path.relative(root, path.join(checkout, 'package.json')), JSON.stringify({ name: 'root', workspaces: ['packages/*'] }));
-      writeAt(path.relative(root, path.join(checkout, 'packages', 'server', 'package.json')), JSON.stringify({ name: '@app/server', types: 'dist/types.d.ts' }));
+      writeAt(
+        path.relative(root, path.join(checkout, 'packages', 'server', 'package.json')),
+        JSON.stringify({ name: '@app/server', types: 'dist/types.d.ts' }),
+      );
     }
     // Only the outer checkout is built, and the inner one links the package it hasn't built
     writeAt(path.relative(root, path.join(outer, 'packages', 'server', 'dist', 'types.d.ts')), 'export {};\n');
@@ -2094,7 +2396,9 @@ describe('findCrossCheckoutResolution', () => {
     expect(findCrossCheckoutResolution(outer)).toEqual([]);
     expect(findCrossCheckoutResolution(inner)).toEqual([
       // realpath: on macOS the temp dir is /var/… and resolves to /private/var/…
-      expect.stringContaining(`@app/server resolves to ${fs.realpathSync(path.join(outer, 'packages', 'server', 'dist', 'types.d.ts'))}, outside this checkout`),
+      expect.stringContaining(
+        `@app/server resolves to ${fs.realpathSync(path.join(outer, 'packages', 'server', 'dist', 'types.d.ts'))}, outside this checkout`,
+      ),
     ]);
   });
 });
@@ -2133,9 +2437,21 @@ describe('findMissingSourceConditions', () => {
   it.each([
     ['declared directly', 'tsconfig.json', '{ "compilerOptions": { "customConditions": ["@apackdev/source"] } }'],
     ['a vite config listing it', 'vite.config.ts', "export default { resolve: { conditions: ['@apackdev/source'] } };"],
-    ['a list the file declares', 'vitest.config.ts', `const conditions = ['${SOURCE_CONDITION}', 'node'];\nexport default { resolve: { conditions } };\n`],
-    ['a spread of a list the file declares', 'vitest.config.ts', `const base = ['${SOURCE_CONDITION}'];\nexport default { resolve: { conditions: [...base, 'node'] } };\n`],
-    ['an option set by assignment', 'vitest.config.ts', `export default { esbuildOptions(o) { o.conditions = ['${SOURCE_CONDITION}', 'module']; } };\n`],
+    [
+      'a list the file declares',
+      'vitest.config.ts',
+      `const conditions = ['${SOURCE_CONDITION}', 'node'];\nexport default { resolve: { conditions } };\n`,
+    ],
+    [
+      'a spread of a list the file declares',
+      'vitest.config.ts',
+      `const base = ['${SOURCE_CONDITION}'];\nexport default { resolve: { conditions: [...base, 'node'] } };\n`,
+    ],
+    [
+      'an option set by assignment',
+      'vitest.config.ts',
+      `export default { esbuildOptions(o) { o.conditions = ['${SOURCE_CONDITION}', 'module']; } };\n`,
+    ],
   ])('accepts a config declaring the condition with %s', (_form, file, content) => {
     writeAt(`packages/consumer/${file}`, content);
     expect(conditionProblems()).toEqual([]);
@@ -2155,7 +2471,10 @@ describe('findMissingSourceConditions', () => {
     ['a tsconfig extending a file named anything', '{ "extends": "./base.tsconfig.json" }'],
   ])('follows %s', (_form, content) => {
     writeAt('packages/consumer/node_modules/@app/tsconfig/package.json', JSON.stringify({ name: '@app/tsconfig' }));
-    writeAt('packages/consumer/node_modules/@app/tsconfig/base.json', `{ "compilerOptions": { "customConditions": ["${SOURCE_CONDITION}"] } }`);
+    writeAt(
+      'packages/consumer/node_modules/@app/tsconfig/base.json',
+      `{ "compilerOptions": { "customConditions": ["${SOURCE_CONDITION}"] } }`,
+    );
     writeAt('packages/consumer/base.tsconfig.json', `{ "compilerOptions": { "customConditions": ["${SOURCE_CONDITION}"] } }`);
     writeAt('packages/consumer/tsconfig.json', content);
     expect(conditionProblems()).toEqual([]);
@@ -2163,7 +2482,10 @@ describe('findMissingSourceConditions', () => {
 
   it('takes the conditions a config sets over the ones it merged, which they replace', () => {
     writeAt('packages/consumer/vite.config.ts', `export default { resolve: { conditions: ['${SOURCE_CONDITION}'] } };\n`);
-    writeAt('packages/consumer/vitest.config.ts', "import viteConfig from './vite.config';\nexport default mergeConfig(viteConfig, { resolve: { conditions: ['node'] } });\n");
+    writeAt(
+      'packages/consumer/vitest.config.ts',
+      "import viteConfig from './vite.config';\nexport default mergeConfig(viteConfig, { resolve: { conditions: ['node'] } });\n",
+    );
     expect(conditionProblems()).toEqual([NEEDS('packages/consumer/vitest.config.ts', VITE_OPTION)]);
   });
 
@@ -2171,8 +2493,14 @@ describe('findMissingSourceConditions', () => {
     ['the condition named in another option', `export default { test: { exclude: ['${SOURCE_CONDITION}'] } };\n`],
     ['the condition named in an unrelated string', `export default { name: '${SOURCE_CONDITION} demo', test: {} };\n`],
     ['a comment before a closing token', `export default { test: {\n  // '${SOURCE_CONDITION}' would go here\n} };\n`],
-    ['a comment after the last element', `export default { resolve: { conditions: [\n  'node',\n  // and '${SOURCE_CONDITION}', one day\n] } };\n`],
-    ['the condition named only in a comment', `// resolve.conditions carries '${SOURCE_CONDITION}' — in a comment, so it declares nothing\nexport default { test: {} };\n`],
+    [
+      'a comment after the last element',
+      `export default { resolve: { conditions: [\n  'node',\n  // and '${SOURCE_CONDITION}', one day\n] } };\n`,
+    ],
+    [
+      'the condition named only in a comment',
+      `// resolve.conditions carries '${SOURCE_CONDITION}' — in a comment, so it declares nothing\nexport default { test: {} };\n`,
+    ],
   ])('declares nothing with %s', (_form, content) => {
     writeAt('packages/consumer/vitest.config.ts', content);
     expect(conditionProblems()).toEqual([NEEDS('packages/consumer/vitest.config.ts', VITE_OPTION)]);
@@ -2205,20 +2533,30 @@ describe('findMissingSourceConditions', () => {
   });
 
   it('asks nothing of the config in a directory whose own code imports nothing', () => {
-    writeAt('packages/consumer/tsconfig.json', `{ "compilerOptions": { "customConditions": ["${SOURCE_CONDITION}"] }, "include": ["src/**/*"] }`);
+    writeAt(
+      'packages/consumer/tsconfig.json',
+      `{ "compilerOptions": { "customConditions": ["${SOURCE_CONDITION}"] }, "include": ["src/**/*"] }`,
+    );
     writeAt('packages/consumer/tsconfig.scripts.json', '{ "compilerOptions": { "strict": true }, "include": ["scripts/**/*.ts"] }');
     writeAt('packages/consumer/scripts/run.ts', "import { readFile } from 'node:fs/promises';\nexport const r = readFile;\n");
     expect(conditionProblems()).toEqual([]);
   });
 
   it('compiles the include of a tsconfig that lists no files but references others', () => {
-    writeAt('packages/consumer/tsconfig.json', '{ "files": [], "references": [{ "path": "./tsconfig.node.json" }], "include": ["src/**/*"] }');
+    writeAt(
+      'packages/consumer/tsconfig.json',
+      '{ "files": [], "references": [{ "path": "./tsconfig.node.json" }], "include": ["src/**/*"] }',
+    );
     expect(conditionProblems()).toEqual([NEEDS('packages/consumer/tsconfig.json', TSCONFIG_OPTION)]);
   });
 
   it.each([
     ['a tsconfig whose include reaches another package', 'packages/other/tsconfig.json', '{ "include": ["../consumer/src/**/*"] }'],
-    ['a bundler config whose root is another package', 'packages/other/vite.config.ts', "export default defineConfig(() => ({ root: '../consumer' }));\n"],
+    [
+      'a bundler config whose root is another package',
+      'packages/other/vite.config.ts',
+      "export default defineConfig(() => ({ root: '../consumer' }));\n",
+    ],
   ])('sees %s', (_form, file, content) => {
     otherPackage();
     writeAt(file, content);
@@ -2237,7 +2575,10 @@ describe('findMissingSourceConditions', () => {
     // Vitest's older field for the same thing
     ['the older workspace field', "export default { test: { workspace: ['packages/consumer', 'packages/lib'] } };\n"],
     // A list the file declares is still a list of paths
-    ['a projects list the file declares', "const projects = ['packages/consumer', 'packages/lib'];\nexport default { test: { projects } };\n"],
+    [
+      'a projects list the file declares',
+      "const projects = ['packages/consumer', 'packages/lib'];\nexport default { test: { projects } };\n",
+    ],
   ])('asks nothing of a vitest config whose projects all name another config: %s', (_form, content) => {
     writeAt('vitest.config.ts', content);
     expect(conditionProblems()).toEqual([]);
@@ -2247,11 +2588,20 @@ describe('findMissingSourceConditions', () => {
     // One project defined inline has no config of its own, so this config resolves for it
     ['a project defined inline', "export default { test: { projects: ['packages/consumer', { test: { root: 'packages/lib' } }] } };\n"],
     // A config that lists projects and also runs test files of its own compiles those files
-    ['a projects list beside its own include', "export default { test: { projects: ['packages/consumer'], include: ['packages/consumer/**/*.spec.ts'] } };\n"],
-    ['a projects list beside its own setupFiles', "export default { test: { projects: ['packages/consumer'], setupFiles: ['./setup.ts'] } };\n"],
+    [
+      'a projects list beside its own include',
+      "export default { test: { projects: ['packages/consumer'], include: ['packages/consumer/**/*.spec.ts'] } };\n",
+    ],
+    [
+      'a projects list beside its own setupFiles',
+      "export default { test: { projects: ['packages/consumer'], setupFiles: ['./setup.ts'] } };\n",
+    ],
     // `projects` is somebody else's option here: vite-tsconfig-paths takes one
     ['a projects option that is not the test one', "export default { define: { projects: ['packages/consumer'] }, test: { } };\n"],
-    ['a surface option named projects', "export default { surfaces: [tsconfigPaths({ projects: ['./tsconfig.test.json'] })], test: {} };\n"],
+    [
+      'a surface option named projects',
+      "export default { surfaces: [tsconfigPaths({ projects: ['./tsconfig.test.json'] })], test: {} };\n",
+    ],
   ])('flags a vitest config with %s', (_form, content) => {
     writeAt('vitest.config.ts', content);
     expect(conditionProblems()).toEqual([expect.stringContaining('vitest.config.ts: needs resolve.conditions')]);
@@ -2287,8 +2637,9 @@ describe('findMissingSourceConditions', () => {
     ['the config is gone', 'gone.config.ts', 'the config is gone'],
   ])('reports an exception that no longer applies: %s', (_form, file, why) => {
     writeAt('packages/consumer/tsconfig.json', '{ "compilerOptions": { "customConditions": ["@apackdev/source"] } }');
-    expect(conditionProblems(new Map([[`packages/consumer/${file}`, REASON]])))
-      .toEqual([`packages/consumer/${file}: listed in RESOLVES_DIST_BY_DESIGN (${REASON}) but ${why}`]);
+    expect(conditionProblems(new Map([[`packages/consumer/${file}`, REASON]]))).toEqual([
+      `packages/consumer/${file}: listed in RESOLVES_DIST_BY_DESIGN (${REASON}) but ${why}`,
+    ]);
   });
 
   it('names the manifest that does not parse', () => {
@@ -2360,18 +2711,24 @@ describe('findMissingSourceConditions', () => {
         const dir = pack();
         writeAt(`${dir}/vite.config.ts`, `export default { resolve: { conditions: ['${SOURCE_CONDITION}'] } };`);
         writeAt(`${dir}/vitest.config.ts`, `export default { resolve: { conditions: ['${SOURCE_CONDITION}'] } };`);
-        expect(conditionProblems(undefined, new Map([[`${dir}/vite.config.ts`, WHY]])))
-          .toEqual([MUST_NOT(`${dir}/vitest.config.ts`, VITE_OPTION)]);
+        expect(conditionProblems(undefined, new Map([[`${dir}/vite.config.ts`, WHY]]))).toEqual([
+          MUST_NOT(`${dir}/vitest.config.ts`, VITE_OPTION),
+        ]);
       });
 
       it.each([
-        ['the config no longer declares the condition', 'export default { test: {} };\n', 'it declares no condition, so it needs no exception'],
+        [
+          'the config no longer declares the condition',
+          'export default { test: {} };\n',
+          'it declares no condition, so it needs no exception',
+        ],
         ['the config is gone', undefined, 'the config is gone'],
       ])('reports an exception that no longer applies: %s', (_form, content, why) => {
         const dir = pack();
         if (content !== undefined) writeAt(`${dir}/vite.config.ts`, content);
-        expect(conditionProblems(undefined, new Map([[`${dir}/vite.config.ts`, WHY]])))
-          .toEqual([`${dir}/vite.config.ts: listed in DECLARES_SOURCE_BY_DESIGN (${WHY}) but ${why}`]);
+        expect(conditionProblems(undefined, new Map([[`${dir}/vite.config.ts`, WHY]]))).toEqual([
+          `${dir}/vite.config.ts: listed in DECLARES_SOURCE_BY_DESIGN (${WHY}) but ${why}`,
+        ]);
       });
 
       // Every case so far has been better served by moving the file, and the table's doc comment says so

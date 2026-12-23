@@ -11,11 +11,9 @@
   mean anything; the whole row is the affordance for acting on it, so the line only has to be legible.
 -->
 <template>
-  <p
-    v-if="count > 0"
-    class="text-xs text-amber-400/90 mt-1"
-    data-testid="pack-content-offer-count"
-  >You've changed {{ label }} this pack ships — open to review</p>
+  <p v-if="count > 0" class="text-xs text-amber-400/90 mt-1" data-testid="pack-content-offer-count"
+    >You've changed {{ label }} this pack ships — open to review</p
+  >
 </template>
 
 <script setup lang="ts">

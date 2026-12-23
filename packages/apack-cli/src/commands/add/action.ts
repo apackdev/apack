@@ -3,7 +3,6 @@ import { validateName, toLabel, writeIfNotExists, logCreated, parseFlag, hasFlag
 import { renderTemplate } from '../../templates.ts';
 import { contentSourceDir, readManifest } from './manifest';
 
-
 const HELP = `
 Usage: apack pack add action <name> [options]
 

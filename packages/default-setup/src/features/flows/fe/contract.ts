@@ -2,10 +2,10 @@
 //
 // A leaf: no machine, no other feature, and nothing from `#generated/*` but `types` and `ears`. `apack.json` names
 // it at `features[].surface.contract`.
-import type { NavHistory, SurfaceInbox } from '@apackdev/sdk/fe'
-import type { ModelCatalogEntry } from '@apackdev/sdk/models'
-import type { EARS } from '#generated/ears.ts'
-import type { EdgeEntity, NodeEntity } from '#generated/types.ts'
+import type { NavHistory, SurfaceInbox } from '@apackdev/sdk/fe';
+import type { ModelCatalogEntry } from '@apackdev/sdk/models';
+import type { EARS } from '#generated/ears.ts';
+import type { EdgeEntity, NodeEntity } from '#generated/types.ts';
 
 export interface FlowsContext {
   /** A flow the user asked to open, until its graph's view reads it; what the user does next cancels it */
@@ -61,10 +61,10 @@ export interface FlowsContext {
 export type FlowsInboxEvent =
   | { type: 'FLOW.SELECT'; flowId: EARS.EntityId }
   | { type: 'NODE.DOUBLE_CLICK'; nodeId: string }
-  | { type: 'NODE.REVEAL'; flowId: EARS.EntityId; nodeId: string }
+  | { type: 'NODE.REVEAL'; flowId: EARS.EntityId; nodeId: string };
 
 export type Contract = {
-  opens: 'Flow'
-  state: FlowsContext
-  inbox: SurfaceInbox<{ pack: FlowsInboxEvent }>
-}
+  opens: 'Flow';
+  state: FlowsContext;
+  inbox: SurfaceInbox<{ pack: FlowsInboxEvent }>;
+};

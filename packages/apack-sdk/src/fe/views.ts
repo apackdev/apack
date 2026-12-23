@@ -5,9 +5,9 @@
 //
 // `useView` from a pack's `#generated/fe` is the typed door, checking the feature, the view's name, its arguments
 // and its result against the declaration. This is its untyped twin, for a view named by data or another pack's.
-import { getCurrentScope, onScopeDispose, shallowReactive, shallowReadonly, toValue, watch, type MaybeRefOrGetter } from 'vue'
-import { boundFeHost } from '../runtime/fe-host.ts'
-import { viewKey, type ViewRequest } from '../framework/views.ts'
+import { getCurrentScope, onScopeDispose, shallowReactive, shallowReadonly, toValue, watch, type MaybeRefOrGetter } from 'vue';
+import { boundFeHost } from '../runtime/fe-host.ts';
+import { viewKey, type ViewRequest } from '../framework/views.ts';
 
 /** A view as a component reads it. Reactive: read its members where they're used, not destructured in setup. */
 export interface ViewState<Result> {
@@ -58,58 +58,68 @@ export function untypedUseView<Result = unknown>(
   ...args: [] | [args: MaybeRefOrGetter<unknown>, options?: UseViewOptions]
 ): ViewState<Result> {
   if (!getCurrentScope()) {
-    throw new Error(`useView("${ref}", "${view}") runs in a component's setup or an effect scope: it follows the view until that scope is disposed`)
+    throw new Error(
+      `useView("${ref}", "${view}") runs in a component's setup or an effect scope: it follows the view until that scope is disposed`,
+    );
   }
   const state = shallowReactive<{ -readonly [K in keyof ViewState<Result>]: ViewState<Result>[K] }>({
-    status: 'idle', data: undefined, error: undefined, commit: 0, refresh: () => subscribe(true),
-  })
-  const takesArgs = args.length > 0
-  let stop: (() => void) | undefined
+    status: 'idle',
+    data: undefined,
+    error: undefined,
+    commit: 0,
+    refresh: () => subscribe(true),
+  });
+  const takesArgs = args.length > 0;
+  let stop: (() => void) | undefined;
 
   // The request the arguments ask for now, or nothing; its key is what decides whether anything new was asked
   const current = (): ViewRequest | undefined => {
-    if (!takesArgs) return { ref, view }
-    const value = toValue(args[0])
-    return value === null || value === undefined ? undefined : { ref, view, args: value }
-  }
+    if (!takesArgs) return { ref, view };
+    const value = toValue(args[0]);
+    return value === null || value === undefined ? undefined : { ref, view, args: value };
+  };
 
   /** Subscribes to what the arguments ask for now, starting from no result unless asked to keep what is shown */
   const subscribe = (keep: boolean) => {
-    stop?.()
-    stop = undefined
-    state.error = undefined
-    const request = current()
-    if (!request || !keep) state.data = undefined
+    stop?.();
+    stop = undefined;
+    state.error = undefined;
+    const request = current();
+    if (!request || !keep) state.data = undefined;
     if (!request) {
-      state.status = 'idle'
-      return
+      state.status = 'idle';
+      return;
     }
-    state.status = 'loading'
-    let open = true
+    state.status = 'loading';
+    let open = true;
     const unsubscribe = boundFeHost().client.watchView(request, (update) => {
-      if (!open) return
+      if (!open) return;
       // A failed subscription knows no commit and says 0, which mustn't move the state back
-      state.commit = Math.max(state.commit, update.commit)
+      state.commit = Math.max(state.commit, update.commit);
       if (update.ok) {
-        state.status = 'ready'
-        state.data = update.value as Result
-        state.error = undefined
+        state.status = 'ready';
+        state.data = update.value as Result;
+        state.error = undefined;
       } else {
-        state.status = 'error'
-        state.error = update.error
+        state.status = 'error';
+        state.error = update.error;
       }
-    })
+    });
     stop = () => {
-      open = false
-      unsubscribe()
-    }
-  }
+      open = false;
+      unsubscribe();
+    };
+  };
 
-  watch(() => {
-    const request = current()
-    return request ? viewKey(request) : undefined
-  }, () => subscribe(args[1]?.keepPrevious === true), { immediate: true })
+  watch(
+    () => {
+      const request = current();
+      return request ? viewKey(request) : undefined;
+    },
+    () => subscribe(args[1]?.keepPrevious === true),
+    { immediate: true },
+  );
 
-  onScopeDispose(() => stop?.())
-  return shallowReadonly(state)
+  onScopeDispose(() => stop?.());
+  return shallowReadonly(state);
 }

@@ -134,7 +134,9 @@ export function durationsOf(run: ReportedRun, covered: readonly UnitSuite[]): Fi
     if (module.skipped) continue;
     const suite = byWorkspace.get(module.project);
     if (suite === undefined) {
-      throw new Error(`the run reported ${module.file} under the project '${module.project}', which is none of the ${covered.length} suite(s) this run covered (${covered.map((one) => one.workspace).join(', ')}) — a workspace name and its vitest project name have diverged, and reading past it would drop the file from the ranking, the gate and the cache at once`);
+      throw new Error(
+        `the run reported ${module.file} under the project '${module.project}', which is none of the ${covered.length} suite(s) this run covered (${covered.map((one) => one.workspace).join(', ')}) — a workspace name and its vitest project name have diverged, and reading past it would drop the file from the ranking, the gate and the cache at once`,
+      );
     }
     // Posix separators, because every other consumer names a spec the way a config glob and a git path do
     const file = module.file.split(path.sep).join('/');
@@ -165,7 +167,10 @@ export function quantileOf(values: readonly number[], q: number): number | undef
  * integration files, so a single ranking would never show a slow fast-half spec at all.
  */
 export const tailBar = (rows: readonly FileDuration[], half: Half, q = SLOW_QUANTILE): number | undefined =>
-  quantileOf(rows.filter((row) => row.half === half).map((row) => row.ms), q);
+  quantileOf(
+    rows.filter((row) => row.half === half).map((row) => row.ms),
+    q,
+  );
 
 /**
  * The costliest files of a half: what each one took the run, tests and overhead together.
@@ -179,7 +184,10 @@ export const tailBar = (rows: readonly FileDuration[], half: Half, q = SLOW_QUAN
  * Bounded rather than thresholded, for the same reason as `slowestFiles`.
  */
 export const costliestFiles = (rows: readonly FileDuration[], half: Half, limit = 5): FileDuration[] =>
-  rows.filter((row) => row.half === half).sort((a, b) => costOf(b) - costOf(a)).slice(0, limit);
+  rows
+    .filter((row) => row.half === half)
+    .sort((a, b) => costOf(b) - costOf(a))
+    .slice(0, limit);
 
 /**
  * The slowest files of a half by test time, which is the figure the console prints.
@@ -193,7 +201,10 @@ export const costliestFiles = (rows: readonly FileDuration[], half: Half, limit 
  * ordering — vitest prints every file's time, in the order they finished.
  */
 export const slowestFiles = (rows: readonly FileDuration[], half: Half, limit = 5): FileDuration[] =>
-  rows.filter((row) => row.half === half).sort((a, b) => b.ms - a.ms).slice(0, limit);
+  rows
+    .filter((row) => row.half === half)
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, limit);
 
 /**
  * A half's whole weight, which is the number the ranking cannot give.
@@ -249,8 +260,15 @@ export const halfTotal = (rows: readonly FileDuration[], half: Half): { ms: numb
  * `cores` is a parameter rather than read here, so the answer is a function of its inputs and a spec can
  * ask it about a ten-core box from any box.
  */
-export const halfBound = (rows: readonly FileDuration[], half: Half, cores: number): {
-  floorMs: number; perCoreMs: number; binds: 'floor' | 'work' | 'unknown'; unmeasured: number;
+export const halfBound = (
+  rows: readonly FileDuration[],
+  half: Half,
+  cores: number,
+): {
+  floorMs: number;
+  perCoreMs: number;
+  binds: 'floor' | 'work' | 'unknown';
+  unmeasured: number;
 } => {
   const held = rows.filter((row) => row.half === half);
   const total = halfTotal(rows, half);
@@ -391,8 +409,13 @@ export function cachedDurations(root: string, suites: readonly UnitSuite[], half
     // projects whose inputs moved, so a step that ran and found none of them stale measured nothing — and
     // without this the caller printed that step's *previous* numbers as though they were its own.
     if (since !== undefined && new Date(record.measuredAt) < since) return [];
-    return Object.entries(record.ms).map(([file, ms]) =>
-      ({ dir: suite.dir, file, half: halfOfPath(file), ms, overheadMs: record.overheadMs[file] ?? 0 }));
+    return Object.entries(record.ms).map(([file, ms]) => ({
+      dir: suite.dir,
+      file,
+      half: halfOfPath(file),
+      ms,
+      overheadMs: record.overheadMs[file] ?? 0,
+    }));
   });
 }
 
@@ -463,8 +486,8 @@ export type Unchecked = 'too few files' | 'a partial run';
  */
 const UNCHECKED_NOTE: Readonly<Record<Unchecked, (facts: UncheckedFacts) => string>> = {
   'too few files': ({ files }) => `${files} file(s) is too few for a tail, so its p90 is its slowest`,
-  'a partial run': ({ covered, all }) => `this run covered ${covered} of ${all} project(s), and a bar from`
-    + ' part of a half cannot say a marked spec has left its tail',
+  'a partial run': ({ covered, all }) =>
+    `this run covered ${covered} of ${all} project(s), and a bar from` + ' part of a half cannot say a marked spec has left its tail',
 };
 
 /** What a reader needs to be told about an unchecked half; each shape reads one part of it */
@@ -546,8 +569,12 @@ export function placementOf(
    * `whole` says the run covered every project in the pool, and it has no default on purpose: it is what
    * decides whether the gate may fire, and a caller that forgot it would get the permissive answer.
    */
-  { whole, q = SLOW_QUANTILE, limit = 5, worthNamingMs = WORTH_NAMING_MS }:
-    { whole: boolean; q?: number; limit?: number; worthNamingMs?: number },
+  {
+    whole,
+    q = SLOW_QUANTILE,
+    limit = 5,
+    worthNamingMs = WORTH_NAMING_MS,
+  }: { whole: boolean; q?: number; limit?: number; worthNamingMs?: number },
 ): Placement {
   const stale: Placement['stale'] = [];
   const unmarked: FileDuration[] = [];
@@ -665,7 +692,7 @@ export function readWindow<R>(file: string, sound: (value: unknown) => R | undef
 /** `record` prepended to the window at `file`, the oldest dropped past `KEPT_RUNS` */
 export function prependToWindow<R>(file: string, record: R, sound: (value: unknown) => R | undefined): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const runs = [record, ...readWindow(file, sound) ?? []].slice(0, KEPT_RUNS);
+  const runs = [record, ...(readWindow(file, sound) ?? [])].slice(0, KEPT_RUNS);
   fs.writeFileSync(file, `${JSON.stringify({ runs }, null, 2)}\n`);
 }
 
@@ -753,9 +780,13 @@ export function pruneDurationCache(root: string): void {
   // one config can hold no integration record, so a cross product admits names no run would ever write and
   // a prune that admits them never removes them. `livePoolStamps` derives its set from the pools for the
   // same reason, and this is the same question asked of the configs the pools are themselves derived from.
-  const live = new Set(UNIT_SUITES.flatMap((suite) => HALVES
-    .filter((half) => fs.existsSync(path.join(root, 'packages', suite.dir, CONFIG_BY_HALF[half])))
-    .map((half) => `${suite.dir}.${half}.json`)));
+  const live = new Set(
+    UNIT_SUITES.flatMap((suite) =>
+      HALVES.filter((half) => fs.existsSync(path.join(root, 'packages', suite.dir, CONFIG_BY_HALF[half]))).map(
+        (half) => `${suite.dir}.${half}.json`,
+      ),
+    ),
+  );
   for (const file of fs.readdirSync(dir)) {
     if (file.endsWith('.json') && !live.has(file)) fs.rmSync(path.join(dir, file));
   }

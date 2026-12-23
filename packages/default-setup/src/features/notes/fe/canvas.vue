@@ -13,9 +13,7 @@
       v-if="isDraggingFile"
       class="absolute inset-0 z-50 flex items-center justify-center bg-blue-500/10 border-2 border-dashed border-blue-500/50 pointer-events-none"
     >
-      <div class="px-6 py-3 text-sm font-medium rounded-lg bg-neutral-800/90 text-blue-400">
-        Drop file to create note
-      </div>
+      <div class="px-6 py-3 text-sm font-medium rounded-lg bg-neutral-800/90 text-blue-400"> Drop file to create note </div>
     </div>
     <!-- Welcome State -->
     <div v-if="notesMachine.at === 'welcome'" class="flex flex-col h-full overflow-y-auto">
@@ -63,10 +61,10 @@
 
           <!-- Search results (when typing) -->
           <div v-if="searchQuery.trim()" class="flex-1">
-            <div v-if="searchResults.length === 0" class="text-sm text-neutral-500 text-center py-8">
-              No notes found
-            </div>
-            <button v-for="note in searchResults" :key="note.id"
+            <div v-if="searchResults.length === 0" class="text-sm text-neutral-500 text-center py-8"> No notes found </div>
+            <button
+              v-for="note in searchResults"
+              :key="note.id"
               class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-neutral-300 hover:bg-neutral-800 transition-colors text-left"
               @click="handleSelectNote(note.id)"
             >
@@ -80,118 +78,133 @@
 
           <!-- Recently visited + Favorites (when not searching) -->
           <div v-else class="pb-6">
-
-          <!-- Recently visited cards -->
-          <div class="flex items-center gap-2 mb-3">
-            <Clock :size="16" class="text-neutral-500" />
-            <p class="text-sm font-medium text-neutral-400">Recently visited</p>
-          </div>
-          <div v-if="recentNotes.length === 0" class="text-sm text-neutral-500 text-center py-8">
-            No recently viewed notes
-          </div>
-          <div v-else class="relative mb-6">
-            <!-- Left edge shadow + arrow -->
-            <div
-              v-show="canScrollLeft"
-              role="presentation"
-              class="absolute left-0 top-0 bottom-2 z-10 w-12 bg-gradient-to-r from-neutral-900/80 to-transparent group/left cursor-pointer"
-              @click="scrollCarousel(-1)"
-            >
-              <button type="button" aria-label="Scroll recently visited left" class="absolute -left-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/left:opacity-100">
-                <ChevronLeft :size="16" class="text-neutral-200" />
-              </button>
+            <!-- Recently visited cards -->
+            <div class="flex items-center gap-2 mb-3">
+              <Clock :size="16" class="text-neutral-500" />
+              <p class="text-sm font-medium text-neutral-400">Recently visited</p>
             </div>
-            <div
-              ref="carouselRef"
-              class="flex gap-3 pb-2 overflow-x-auto scroll-smooth carousel-hide-scrollbar"
-              @scroll="updateScrollState"
-            >
-              <button
-                v-for="note in recentNotes" :key="note.id"
-                class="flex-shrink-0 w-40 bg-neutral-800 hover:bg-neutral-750 rounded-xl p-4 flex flex-col justify-between text-left transition-colors border border-neutral-700/50 hover:border-neutral-600/50"
-                style="min-height: 110px"
-                @click="handleSelectNote(note.id)"
+            <div v-if="recentNotes.length === 0" class="text-sm text-neutral-500 text-center py-8"> No recently viewed notes </div>
+            <div v-else class="relative mb-6">
+              <!-- Left edge shadow + arrow -->
+              <div
+                v-show="canScrollLeft"
+                role="presentation"
+                class="absolute left-0 top-0 bottom-2 z-10 w-12 bg-gradient-to-r from-neutral-900/80 to-transparent group/left cursor-pointer"
+                @click="scrollCarousel(-1)"
               >
-                <div class="-ml-0.5">
-                  <span v-if="note.icon" class="text-3xl leading-none">{{ note.icon }}</span>
-                  <ListChecks v-else-if="note.noteType === 'tasklist'" :size="28" class="text-neutral-600" />
-                  <CircleCheck v-else-if="note.noteType === 'task'" :size="28" class="text-neutral-600" />
-                  <FileText v-else :size="28" class="text-neutral-600" />
-                </div>
-                <div class="mt-1">
-                  <p class="text-sm font-medium text-neutral-200 line-clamp-2 leading-snug">{{ note.title || 'Untitled' }}</p>
-                  <p class="text-xs text-neutral-500 mt-1.5">{{ formatRelativeTime(note.updatedAt) }}</p>
-                </div>
-              </button>
-            </div>
-            <!-- Right edge shadow + arrow -->
-            <div
-              v-show="canScrollRight"
-              role="presentation"
-              class="absolute right-0 top-0 bottom-2 z-10 w-12 bg-gradient-to-l from-neutral-900/80 to-transparent group/right cursor-pointer"
-              @click="scrollCarousel(1)"
-            >
-              <button type="button" aria-label="Scroll recently visited right" class="absolute -right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/right:opacity-100">
-                <ChevronRight :size="16" class="text-neutral-200" />
-              </button>
-            </div>
-          </div>
-
-          <!-- Favorites carousel -->
-          <div v-if="favoriteNotes.length > 0">
-          <div class="flex items-center gap-2 mb-3">
-            <Star :size="16" class="text-yellow-400" />
-            <p class="text-sm font-medium text-neutral-400">Favorites</p>
-          </div>
-          <div class="relative">
-            <!-- Left edge shadow + arrow -->
-            <div
-              v-show="favCanScrollLeft"
-              role="presentation"
-              class="absolute left-0 top-0 bottom-2 z-10 w-12 bg-gradient-to-r from-neutral-900/80 to-transparent group/left cursor-pointer"
-              @click="scrollFavCarousel(-1)"
-            >
-              <button type="button" aria-label="Scroll favorites left" class="absolute -left-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/left:opacity-100">
-                <ChevronLeft :size="16" class="text-neutral-200" />
-              </button>
-            </div>
-            <div
-              ref="favCarouselRef"
-              class="flex gap-3 pb-2 overflow-x-auto scroll-smooth carousel-hide-scrollbar"
-              @scroll="updateFavScrollState"
-            >
-              <button
-                v-for="note in favoriteNotes" :key="note.id"
-                class="flex-shrink-0 w-40 bg-neutral-800 hover:bg-neutral-750 rounded-xl p-4 flex flex-col justify-between text-left transition-colors border border-yellow-600/30 hover:border-yellow-500/40"
-                style="min-height: 110px"
-                @click="handleSelectNote(note.id)"
+                <button
+                  type="button"
+                  aria-label="Scroll recently visited left"
+                  class="absolute -left-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/left:opacity-100"
+                >
+                  <ChevronLeft :size="16" class="text-neutral-200" />
+                </button>
+              </div>
+              <div
+                ref="carouselRef"
+                class="flex gap-3 pb-2 overflow-x-auto scroll-smooth carousel-hide-scrollbar"
+                @scroll="updateScrollState"
               >
-                <div class="-ml-0.5">
-                  <span v-if="note.icon" class="text-3xl leading-none">{{ note.icon }}</span>
-                  <ListChecks v-else-if="note.noteType === 'tasklist'" :size="28" class="text-neutral-600" />
-                  <CircleCheck v-else-if="note.noteType === 'task'" :size="28" class="text-neutral-600" />
-                  <FileText v-else :size="28" class="text-neutral-600" />
-                </div>
-                <div class="mt-1">
-                  <p class="text-sm font-medium text-neutral-200 line-clamp-2 leading-snug">{{ note.title || 'Untitled' }}</p>
-                  <p class="text-xs text-neutral-500 mt-1.5">{{ formatRelativeTime(note.updatedAt) }}</p>
-                </div>
-              </button>
+                <button
+                  v-for="note in recentNotes"
+                  :key="note.id"
+                  class="flex-shrink-0 w-40 bg-neutral-800 hover:bg-neutral-750 rounded-xl p-4 flex flex-col justify-between text-left transition-colors border border-neutral-700/50 hover:border-neutral-600/50"
+                  style="min-height: 110px"
+                  @click="handleSelectNote(note.id)"
+                >
+                  <div class="-ml-0.5">
+                    <span v-if="note.icon" class="text-3xl leading-none">{{ note.icon }}</span>
+                    <ListChecks v-else-if="note.noteType === 'tasklist'" :size="28" class="text-neutral-600" />
+                    <CircleCheck v-else-if="note.noteType === 'task'" :size="28" class="text-neutral-600" />
+                    <FileText v-else :size="28" class="text-neutral-600" />
+                  </div>
+                  <div class="mt-1">
+                    <p class="text-sm font-medium text-neutral-200 line-clamp-2 leading-snug">{{ note.title || 'Untitled' }}</p>
+                    <p class="text-xs text-neutral-500 mt-1.5">{{ formatRelativeTime(note.updatedAt) }}</p>
+                  </div>
+                </button>
+              </div>
+              <!-- Right edge shadow + arrow -->
+              <div
+                v-show="canScrollRight"
+                role="presentation"
+                class="absolute right-0 top-0 bottom-2 z-10 w-12 bg-gradient-to-l from-neutral-900/80 to-transparent group/right cursor-pointer"
+                @click="scrollCarousel(1)"
+              >
+                <button
+                  type="button"
+                  aria-label="Scroll recently visited right"
+                  class="absolute -right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/right:opacity-100"
+                >
+                  <ChevronRight :size="16" class="text-neutral-200" />
+                </button>
+              </div>
             </div>
-            <!-- Right edge shadow + arrow -->
-            <div
-              v-show="favCanScrollRight"
-              role="presentation"
-              class="absolute right-0 top-0 bottom-2 z-10 w-12 bg-gradient-to-l from-neutral-900/80 to-transparent group/right cursor-pointer"
-              @click="scrollFavCarousel(1)"
-            >
-              <button type="button" aria-label="Scroll favorites right" class="absolute -right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/right:opacity-100">
-                <ChevronRight :size="16" class="text-neutral-200" />
-              </button>
+
+            <!-- Favorites carousel -->
+            <div v-if="favoriteNotes.length > 0">
+              <div class="flex items-center gap-2 mb-3">
+                <Star :size="16" class="text-yellow-400" />
+                <p class="text-sm font-medium text-neutral-400">Favorites</p>
+              </div>
+              <div class="relative">
+                <!-- Left edge shadow + arrow -->
+                <div
+                  v-show="favCanScrollLeft"
+                  role="presentation"
+                  class="absolute left-0 top-0 bottom-2 z-10 w-12 bg-gradient-to-r from-neutral-900/80 to-transparent group/left cursor-pointer"
+                  @click="scrollFavCarousel(-1)"
+                >
+                  <button
+                    type="button"
+                    aria-label="Scroll favorites left"
+                    class="absolute -left-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/left:opacity-100"
+                  >
+                    <ChevronLeft :size="16" class="text-neutral-200" />
+                  </button>
+                </div>
+                <div
+                  ref="favCarouselRef"
+                  class="flex gap-3 pb-2 overflow-x-auto scroll-smooth carousel-hide-scrollbar"
+                  @scroll="updateFavScrollState"
+                >
+                  <button
+                    v-for="note in favoriteNotes"
+                    :key="note.id"
+                    class="flex-shrink-0 w-40 bg-neutral-800 hover:bg-neutral-750 rounded-xl p-4 flex flex-col justify-between text-left transition-colors border border-yellow-600/30 hover:border-yellow-500/40"
+                    style="min-height: 110px"
+                    @click="handleSelectNote(note.id)"
+                  >
+                    <div class="-ml-0.5">
+                      <span v-if="note.icon" class="text-3xl leading-none">{{ note.icon }}</span>
+                      <ListChecks v-else-if="note.noteType === 'tasklist'" :size="28" class="text-neutral-600" />
+                      <CircleCheck v-else-if="note.noteType === 'task'" :size="28" class="text-neutral-600" />
+                      <FileText v-else :size="28" class="text-neutral-600" />
+                    </div>
+                    <div class="mt-1">
+                      <p class="text-sm font-medium text-neutral-200 line-clamp-2 leading-snug">{{ note.title || 'Untitled' }}</p>
+                      <p class="text-xs text-neutral-500 mt-1.5">{{ formatRelativeTime(note.updatedAt) }}</p>
+                    </div>
+                  </button>
+                </div>
+                <!-- Right edge shadow + arrow -->
+                <div
+                  v-show="favCanScrollRight"
+                  role="presentation"
+                  class="absolute right-0 top-0 bottom-2 z-10 w-12 bg-gradient-to-l from-neutral-900/80 to-transparent group/right cursor-pointer"
+                  @click="scrollFavCarousel(1)"
+                >
+                  <button
+                    type="button"
+                    aria-label="Scroll favorites right"
+                    class="absolute -right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/right:opacity-100"
+                  >
+                    <ChevronRight :size="16" class="text-neutral-200" />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
-          </div>
-        </div>
         </div>
       </template>
     </div>
@@ -225,7 +238,9 @@
         @toggle-show-completed="send({ type: 'TASK.TOGGLE_SHOW_COMPLETED' })"
         @toggle-expand="(nodeId: string) => send({ type: 'TASK.TOGGLE_EXPAND', nodeId })"
         @move-task="(noteIds: string[], newParentId: string | null) => send({ type: 'NOTE.MOVE', noteIds, newParentId })"
-        @reorder-task="(noteId: string, newParentId: string | null, newIndex: number) => send({ type: 'NOTE.REORDER', noteId, newParentId, newIndex })"
+        @reorder-task="
+          (noteId: string, newParentId: string | null, newIndex: number) => send({ type: 'NOTE.REORDER', noteId, newParentId, newIndex })
+        "
         @update-icon="(noteId: string, icon: string | null) => send({ type: 'NOTE.UPDATE_ICON', noteId, icon })"
         @open-note="(noteId: string) => send({ type: 'NOTE.OPEN', noteId })"
         @delete-tasklist="send({ type: 'NOTE.DELETE', noteId: notesMachine.data.currentNote.id })"
@@ -235,17 +250,10 @@
       <!-- Editor area -->
       <div role="presentation" class="flex flex-col flex-1 h-full min-w-0 relative" @keydown="handleEditorKeydown">
         <!-- Search bar -->
-        <TiptapSearchBar
-          v-if="editorRef?.editor"
-          ref="searchBarRef"
-          :editor="editorRef.editor"
-        />
+        <TiptapSearchBar v-if="editorRef?.editor" ref="searchBarRef" :editor="editorRef.editor" />
 
         <!-- Editor -->
-        <div
-          :ref="(el) => (scrollContainerRef = el as HTMLElement | null)"
-          class="flex-1 overflow-y-auto pl-1 pr-4"
-        >
+        <div :ref="(el) => (scrollContainerRef = el as HTMLElement | null)" class="flex-1 overflow-y-auto pl-1 pr-4">
           <!-- Title row -->
           <div class="flex items-center gap-1 px-4 py-3">
             <EmojiPicker :model-value="editingNote.icon" @update:model-value="handleIconUpdate">
@@ -302,338 +310,358 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, provide, nextTick, onMounted } from 'vue'
-import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag'
-import type { NoteSummary } from '#generated/types.ts'
-import { useView } from '#generated/fe.ts'
-import { useSettings } from '#generated/settings-fe.ts'
-import { useState } from '#generated/state-fe.ts'
-import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor'
-import { EXTRA_BLOCK_ITEMS_KEY, type BlockItem } from '@apackdev/sdk/fe'
-import { NotebookText, FileText, ListChecks, CircleCheck, Search, Clock, ChevronLeft, ChevronRight, Star, Plus } from 'lucide-vue-next'
-import EmojiPicker from '@apackdev/ui/design/EmojiPicker'
-import { useDebounce } from '@apackdev/ui/composables/useDebounce'
-import { useNoteFocus } from './composables/useNoteFocus.ts'
-import { useNoteScroll } from './composables/useNoteScroll.ts'
-import { useSubDocumentInsert } from './composables/useSubDocumentInsert.ts'
-import TaskListPanel from './components/TaskListPanel.vue'
-import ImageLightbox from '@apackdev/ui/design/ImageLightbox'
-import TiptapSearchBar from '@apackdev/ui/components/tiptap/TiptapSearchBar'
+import { ref, computed, watch, provide, nextTick, onMounted } from 'vue';
+import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag';
+import type { NoteSummary } from '#generated/types.ts';
+import { useView } from '#generated/fe.ts';
+import { useSettings } from '#generated/settings-fe.ts';
+import { useState } from '#generated/state-fe.ts';
+import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
+import { EXTRA_BLOCK_ITEMS_KEY, type BlockItem } from '@apackdev/sdk/fe';
+import { NotebookText, FileText, ListChecks, CircleCheck, Search, Clock, ChevronLeft, ChevronRight, Star, Plus } from 'lucide-vue-next';
+import EmojiPicker from '@apackdev/ui/design/EmojiPicker';
+import { useDebounce, useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
+import { useNoteFocus } from './composables/useNoteFocus.ts';
+import { useNoteScroll } from './composables/useNoteScroll.ts';
+import { useSubDocumentInsert } from './composables/useSubDocumentInsert.ts';
+import TaskListPanel from './components/TaskListPanel.vue';
+import ImageLightbox from '@apackdev/ui/design/ImageLightbox';
+import TiptapSearchBar from '@apackdev/ui/components/tiptap/TiptapSearchBar';
 
-const { state: notesMachine, send } = useState('notes')
-const settings = useSettings('notes')
-const notesSettings = computed(() => settings.value.value ?? { tasklistPanelPosition: 'left' as const, showCollapseIcon: false })
-const isTaskList = computed(() => notesMachine.value.data.currentNote?.noteType === 'tasklist')
-const editingNote = computed(() => notesMachine.value.data.selectedTask ?? notesMachine.value.data.currentNote!)
-const editingContent = computed(() => (editingNote.value ? notesMachine.value.data.contents[editingNote.value.id] ?? '' : ''))
+const { state: notesMachine, send } = useState('notes');
+const settings = useSettings('notes');
+const notesSettings = computed(() => settings.value.value ?? { tasklistPanelPosition: 'left' as const, showCollapseIcon: false });
+const isTaskList = computed(() => notesMachine.value.data.currentNote?.noteType === 'tasklist');
+const editingNote = computed(() => notesMachine.value.data.selectedTask ?? notesMachine.value.data.currentNote!);
+const editingContent = computed(() => (editingNote.value ? (notesMachine.value.data.contents[editingNote.value.id] ?? '') : ''));
 
-const localTitle = ref(editingNote.value?.title ?? '')
+const localTitle = ref(editingNote.value?.title ?? '');
 
-const scrollContainerRef = useNoteScroll(() => editingNote.value?.id)
+const scrollContainerRef = useNoteScroll(() => editingNote.value?.id);
 
-watch(() => editingNote.value?.id, () => {
-  localTitle.value = editingNote.value?.title ?? ''
-})
-const taskChildren = computed(() =>
-  notesMachine.value.data.notes
-    .filter(n => n.parentId === notesMachine.value.data.currentNote?.id)
-)
+watch(
+  () => editingNote.value?.id,
+  () => {
+    localTitle.value = editingNote.value?.title ?? '';
+  },
+);
+const taskChildren = computed(() => notesMachine.value.data.notes.filter((n) => n.parentId === notesMachine.value.data.currentNote?.id));
 const taskDescendants = computed(() => {
-  if (!notesMachine.value.data.currentNote) return []
-  const rootId = notesMachine.value.data.currentNote.id
-  const result: NoteSummary[] = [notesMachine.value.data.currentNote]
-  const queue = [rootId]
+  if (!notesMachine.value.data.currentNote) return [];
+  const rootId = notesMachine.value.data.currentNote.id;
+  const result: NoteSummary[] = [notesMachine.value.data.currentNote];
+  const queue = [rootId];
   while (queue.length > 0) {
-    const parentId = queue.shift()!
+    const parentId = queue.shift()!;
     for (const n of notesMachine.value.data.notes) {
       if (n.parentId === parentId) {
-        result.push(n)
-        queue.push(n.id)
+        result.push(n);
+        queue.push(n.id);
       }
     }
   }
-  return result
-})
+  return result;
+});
 
-const searchQuery = ref('')
-const searchText = ref('')
-const search = useView('notes', 'search', () => (searchText.value ? { text: searchText.value } : null), { keepPrevious: true })
-const searchResults = computed(() => search.data ?? [])
+const searchQuery = ref('');
+const searchText = ref('');
+const search = useView('notes', 'search', () => (searchText.value ? { text: searchText.value } : null), { keepPrevious: true });
+const searchResults = computed(() => search.data ?? []);
 
 const greeting = computed(() => {
-  const hour = new Date().getHours()
-  if (hour < 12) return 'Good morning'
-  if (hour < 18) return 'Good afternoon'
-  return 'Good evening'
-})
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+});
 
 function formatRelativeTime(timestamp: number): string {
-  if (!timestamp) return ''
-  const diff = Date.now() - timestamp
-  const minutes = Math.floor(diff / 60000)
-  if (minutes < 1) return 'Just now'
-  if (minutes < 60) return `${minutes}m ago`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.floor(hours / 24)
-  if (days < 30) return `${days}d ago`
-  return new Date(timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+  if (!timestamp) return '';
+  const diff = Date.now() - timestamp;
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-const recentNotes = computed(() => notesMachine.value.data.recentNotes)
-const favoriteNotes = computed(() => notesMachine.value.data.favoriteNotes)
+const recentNotes = computed(() => notesMachine.value.data.recentNotes);
+const favoriteNotes = computed(() => notesMachine.value.data.favoriteNotes);
 
-const SEARCH_DEBOUNCE_MS = 50
+const SEARCH_DEBOUNCE_MS = 50;
 const { debounced: debouncedSearch } = useDebounce((query: string) => {
-  searchText.value = query.trim()
-}, SEARCH_DEBOUNCE_MS)
+  searchText.value = query.trim();
+}, SEARCH_DEBOUNCE_MS);
 
 watch(searchQuery, (query) => {
   if (!query.trim()) {
-    searchText.value = ''
+    searchText.value = '';
   } else {
-    debouncedSearch(query)
+    debouncedSearch(query);
   }
-})
+});
 
-const editorRef = ref<InstanceType<typeof TiptapEditor> | null>(null)
-const searchBarRef = ref<InstanceType<typeof TiptapSearchBar> | null>(null)
-const titleRef = ref<HTMLInputElement | null>(null)
-const carouselRef = ref<HTMLDivElement | null>(null)
-const canScrollLeft = ref(false)
-const canScrollRight = ref(false)
-const favCarouselRef = ref<HTMLDivElement | null>(null)
-const favCanScrollLeft = ref(false)
-const favCanScrollRight = ref(false)
-const lightboxOpen = ref(false)
-const lightboxSrc = ref('')
+const editorRef = ref<InstanceType<typeof TiptapEditor> | null>(null);
+const searchBarRef = ref<InstanceType<typeof TiptapSearchBar> | null>(null);
+const titleRef = ref<HTMLInputElement | null>(null);
+const carouselRef = ref<HTMLDivElement | null>(null);
+const canScrollLeft = ref(false);
+const canScrollRight = ref(false);
+const favCarouselRef = ref<HTMLDivElement | null>(null);
+const favCanScrollLeft = ref(false);
+const favCanScrollRight = ref(false);
+const lightboxOpen = ref(false);
+const lightboxSrc = ref('');
 
 function openLightbox(src: string) {
-  lightboxSrc.value = src
-  lightboxOpen.value = true
+  lightboxSrc.value = src;
+  lightboxOpen.value = true;
 }
 
 function updateScrollState() {
-  const el = carouselRef.value
-  if (!el) return
-  canScrollLeft.value = el.scrollLeft > 0
-  canScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+  const el = carouselRef.value;
+  if (!el) return;
+  canScrollLeft.value = el.scrollLeft > 0;
+  canScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
 }
 
 function scrollCarousel(direction: -1 | 1) {
-  const el = carouselRef.value
-  if (!el) return
-  el.scrollBy({ left: direction * 320, behavior: 'smooth' })
+  const el = carouselRef.value;
+  if (!el) return;
+  el.scrollBy({ left: direction * 320, behavior: 'smooth' });
 }
 
 function updateFavScrollState() {
-  const el = favCarouselRef.value
-  if (!el) return
-  favCanScrollLeft.value = el.scrollLeft > 0
-  favCanScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+  const el = favCarouselRef.value;
+  if (!el) return;
+  favCanScrollLeft.value = el.scrollLeft > 0;
+  favCanScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
 }
 
 function scrollFavCarousel(direction: -1 | 1) {
-  const el = favCarouselRef.value
-  if (!el) return
-  el.scrollBy({ left: direction * 320, behavior: 'smooth' })
+  const el = favCarouselRef.value;
+  if (!el) return;
+  el.scrollBy({ left: direction * 320, behavior: 'smooth' });
 }
 
-watch(recentNotes, () => nextTick(updateScrollState))
-watch(favoriteNotes, () => nextTick(updateFavScrollState))
-watch(() => notesMachine.value.at === 'welcome', (isWelcome) => {
-  if (isWelcome) nextTick(() => { updateScrollState(); updateFavScrollState() })
-})
-onMounted(() => nextTick(() => { updateScrollState(); updateFavScrollState() }))
+watch(recentNotes, () => nextTick(updateScrollState));
+watch(favoriteNotes, () => nextTick(updateFavScrollState));
+watch(
+  () => notesMachine.value.at === 'welcome',
+  (isWelcome) => {
+    if (isWelcome)
+      nextTick(() => {
+        updateScrollState();
+        updateFavScrollState();
+      });
+  },
+);
+onMounted(() =>
+  nextTick(() => {
+    updateScrollState();
+    updateFavScrollState();
+  }),
+);
 
 // Composables
-useNoteFocus(titleRef, editorRef)
-useSubDocumentInsert(editorRef, editingNote)
+useNoteFocus(titleRef, editorRef);
+useSubDocumentInsert(editorRef, editingNote);
 
-// Debounced handlers
-const SAVE_DEBOUNCE_MS = 150
-const { debounced: debouncedUpdateContent, flush: flushContentUpdate } = useDebounce((noteId: string, content: string) => {
-  send({ type: 'NOTE.UPDATE_CONTENT', noteId, content })
-}, SAVE_DEBOUNCE_MS)
-const { debounced: debouncedUpdateTitle, flush: flushTitleUpdate } = useDebounce((noteId: string, title: string) => {
-  send({ type: 'NOTE.UPDATE_TITLE', noteId, title })
-}, SAVE_DEBOUNCE_MS)
-const { debounced: debouncedUpdateTaskContent, flush: flushTaskContentUpdate } = useDebounce((taskId: string, content: string) => {
-  send({ type: 'TASK.UPDATE_CONTENT', taskId, content })
-}, SAVE_DEBOUNCE_MS)
-const { debounced: debouncedUpdateTaskTitle, flush: flushTaskTitleUpdate } = useDebounce((taskId: string, title: string) => {
-  send({ type: 'TASK.UPDATE_TITLE', taskId, title })
-}, SAVE_DEBOUNCE_MS)
+// What is typed is saved after a pause, and at once when the canvas closes, as when another surface is opened
+const SAVE_DEBOUNCE_MS = 150;
+const { debounced: debouncedUpdateContent, flush: flushContentUpdate } = useDebouncedSave((noteId: string, content: string) => {
+  send({ type: 'NOTE.UPDATE_CONTENT', noteId, content });
+}, SAVE_DEBOUNCE_MS);
+const { debounced: debouncedUpdateTitle, flush: flushTitleUpdate } = useDebouncedSave((noteId: string, title: string) => {
+  send({ type: 'NOTE.UPDATE_TITLE', noteId, title });
+}, SAVE_DEBOUNCE_MS);
+const { debounced: debouncedUpdateTaskContent, flush: flushTaskContentUpdate } = useDebouncedSave((taskId: string, content: string) => {
+  send({ type: 'TASK.UPDATE_CONTENT', taskId, content });
+}, SAVE_DEBOUNCE_MS);
+const { debounced: debouncedUpdateTaskTitle, flush: flushTaskTitleUpdate } = useDebouncedSave((taskId: string, title: string) => {
+  send({ type: 'TASK.UPDATE_TITLE', taskId, title });
+}, SAVE_DEBOUNCE_MS);
 
-// Flush pending debounced updates when the edited note/task changes (covers deletion, switching, deselection)
+// The canvas stays when the edited note or task changes (one is opened, closed or deleted), so what waits is saved here
 watch(editingNote, () => {
-  flushContentUpdate()
-  flushTitleUpdate()
-  flushTaskContentUpdate()
-  flushTaskTitleUpdate()
-})
+  flushContentUpdate();
+  flushTitleUpdate();
+  flushTaskContentUpdate();
+  flushTaskTitleUpdate();
+});
 
 // Provide extra block items for the "Document" action
 const documentBlockItem: BlockItem[] = [
   {
     label: 'Document',
     icon: FileText,
-    command: (editor: any) => {
-      const noteId = editingNote.value?.id
-      if (!noteId) return
-      const cursorPos = editor.state.selection.from
-      send({ type: 'NOTE.REQUEST_DOCUMENT_INSERT', parentId: noteId, cursorPos })
+    command: (editor) => {
+      const noteId = editingNote.value?.id;
+      if (!noteId) return;
+      const cursorPos = editor.state.selection.from;
+      send({ type: 'NOTE.REQUEST_DOCUMENT_INSERT', parentId: noteId, cursorPos });
     },
   },
-]
-provide(EXTRA_BLOCK_ITEMS_KEY, documentBlockItem)
+];
+provide(EXTRA_BLOCK_ITEMS_KEY, documentBlockItem);
 
 function focusTitleEnd() {
-  const el = titleRef.value
-  if (!el) return
-  el.focus()
-  el.setSelectionRange(el.value.length, el.value.length)
+  const el = titleRef.value;
+  if (!el) return;
+  el.focus();
+  el.setSelectionRange(el.value.length, el.value.length);
 }
 
 function handleSelectNote(noteId: string) {
-  send({ type: 'NOTE.SELECT', noteId })
+  send({ type: 'NOTE.SELECT', noteId });
 }
 
 function handleCreateNote(parentId?: string) {
-  send({ type: 'NOTE.CREATE', parentId })
+  send({ type: 'NOTE.CREATE', parentId });
 }
 
 // File drag-and-drop
-const ALLOWED_EXTENSIONS = ['.md', '.txt']
+const ALLOWED_EXTENSIONS = ['.md', '.txt'];
 
 function processDroppedFiles(event: DragEvent) {
-  event.preventDefault()
-  event.stopPropagation()
+  event.preventDefault();
+  event.stopPropagation();
 
-  const files = event.dataTransfer?.files
-  if (!files) return
+  const files = event.dataTransfer?.files;
+  if (!files) return;
 
   for (const file of Array.from(files)) {
-    const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
-    if (!ALLOWED_EXTENSIONS.includes(ext)) continue
+    const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+    if (!ALLOWED_EXTENSIONS.includes(ext)) continue;
 
-    const reader = new FileReader()
+    const reader = new FileReader();
     reader.onload = () => {
-      const content = reader.result as string
-      const title = file.name.replace(/\.(md|txt)$/i, '')
-      send({ type: 'NOTE.CREATE', title, content })
-    }
-    reader.readAsText(file)
+      const content = reader.result as string;
+      const title = file.name.replace(/\.(md|txt)$/i, '');
+      send({ type: 'NOTE.CREATE', title, content });
+    };
+    reader.readAsText(file);
   }
 }
 
-const { isDragging: isDraggingFile, onDragEnter: handleDragEnter, onDragLeave: handleDragLeave, onDrop: handleFileDrop } = useExternalFileDrag({
+const {
+  isDragging: isDraggingFile,
+  onDragEnter: handleDragEnter,
+  onDragLeave: handleDragLeave,
+  onDrop: handleFileDrop,
+} = useExternalFileDrag({
   onDrop: processDroppedFiles,
-})
+});
 
-const isSyncingSubDocumentLinks = ref(false)
+const isSyncingSubDocumentLinks = ref(false);
 
 function handleContentUpdate(content: string) {
-  const note = editingNote.value
-  if (!note) return
-  if (content === editingContent.value) return
-  if (isSyncingSubDocumentLinks.value) return
+  const note = editingNote.value;
+  if (!note) return;
+  if (content === editingContent.value) return;
+  if (isSyncingSubDocumentLinks.value) return;
   if (notesMachine.value.data.selectedTask) {
-    debouncedUpdateTaskContent(notesMachine.value.data.selectedTask.id, content)
+    debouncedUpdateTaskContent(notesMachine.value.data.selectedTask.id, content);
   } else {
-    debouncedUpdateContent(note.id, content)
+    debouncedUpdateContent(note.id, content);
   }
 }
 
 function handleTitleInput() {
-  const title = localTitle.value
+  const title = localTitle.value;
   if (notesMachine.value.data.selectedTask) {
-    debouncedUpdateTaskTitle(notesMachine.value.data.selectedTask.id, title)
+    debouncedUpdateTaskTitle(notesMachine.value.data.selectedTask.id, title);
   } else if (notesMachine.value.data.currentNote) {
-    debouncedUpdateTitle(notesMachine.value.data.currentNote.id, title)
+    debouncedUpdateTitle(notesMachine.value.data.currentNote.id, title);
   }
 }
 
 function handleNoteLinkClick(noteId: string) {
-  send({ type: 'NOTE.LINK_CLICKED', noteId })
+  send({ type: 'NOTE.LINK_CLICKED', noteId });
 }
 
 function handleSubDocumentLinkDeleted(noteId: string) {
-  send({ type: 'NOTE.SOFT_DELETE', noteId })
+  send({ type: 'NOTE.SOFT_DELETE', noteId });
 }
 
 function handleSubDocumentLinkRestored(noteId: string) {
-  send({ type: 'NOTE.RESTORE', noteId })
+  send({ type: 'NOTE.RESTORE', noteId });
 }
 
 function handleTitleRight(event: KeyboardEvent) {
-  const el = event.target as HTMLInputElement
+  const el = event.target as HTMLInputElement;
   if (el.selectionStart === el.value.length && el.selectionEnd === el.value.length) {
-    event.preventDefault()
-    editorRef.value?.editor?.commands.focus('start')
+    event.preventDefault();
+    editorRef.value?.editor?.commands.focus('start');
   }
 }
 
 function handleTitleEnter() {
-  const editor = editorRef.value?.editor
-  if (!editor) return
-  editor.commands.focus('start')
+  const editor = editorRef.value?.editor;
+  if (!editor) return;
+  editor.commands.focus('start');
 }
 
 function handleEditorKeydown(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === 'f') {
-    e.preventDefault()
-    send({ type: 'NOTE.TOGGLE_PANEL_SEARCH' })
-    return
+    e.preventDefault();
+    send({ type: 'NOTE.TOGGLE_PANEL_SEARCH' });
+    return;
   }
   if ((e.metaKey || e.ctrlKey) && e.key === 'f') {
-    e.preventDefault()
-    searchBarRef.value?.open()
+    e.preventDefault();
+    searchBarRef.value?.open();
   }
 }
 
 function handleIconUpdate(icon: string | null) {
-  const note = editingNote.value
-  if (!note) return
-  send({ type: 'NOTE.UPDATE_ICON', noteId: note.id, icon })
+  const note = editingNote.value;
+  if (!note) return;
+  send({ type: 'NOTE.UPDATE_ICON', noteId: note.id, icon });
 }
 
 // Clear search when leaving welcome state
-watch(() => notesMachine.value.at === 'welcome', (isWelcome) => {
-  if (!isWelcome) searchQuery.value = ''
-})
+watch(
+  () => notesMachine.value.at === 'welcome',
+  (isWelcome) => {
+    if (!isWelcome) searchQuery.value = '';
+  },
+);
 
 // Sync sub-document link node attrs (title/icon) when child notes change
 watch(
   () => notesMachine.value.data.notes,
   (allNotes) => {
-    const editor = editorRef.value?.editor
-    if (!editor || !notesMachine.value.data.currentNote) return
+    const editor = editorRef.value?.editor;
+    if (!editor || !notesMachine.value.data.currentNote) return;
 
     // Collect all needed changes first (positions are from the current document)
-    const changes: { pos: number; attrs: Record<string, any> }[] = []
+    const changes: { pos: number; attrs: Record<string, unknown> }[] = [];
     editor.state.doc.descendants((node, pos) => {
       if (node.type.name === 'subDocumentLink' && node.attrs.noteId) {
-        const child = allNotes.find(n => n.id === node.attrs.noteId)
+        const child = allNotes.find((n) => n.id === node.attrs.noteId);
         if (child && (node.attrs.title !== child.title || node.attrs.icon !== child.icon)) {
-          changes.push({ pos, attrs: { ...node.attrs, title: child.title, icon: child.icon } })
+          changes.push({ pos, attrs: { ...node.attrs, title: child.title, icon: child.icon } });
         }
       }
-    })
+    });
 
-    if (changes.length === 0) return
+    if (changes.length === 0) return;
 
     // Apply all changes in a single transaction (reverse order keeps positions valid)
-    isSyncingSubDocumentLinks.value = true
-    let tr = editor.state.tr
+    isSyncingSubDocumentLinks.value = true;
+    let tr = editor.state.tr;
     for (let i = changes.length - 1; i >= 0; i--) {
-      tr = tr.setNodeMarkup(changes[i].pos, undefined, changes[i].attrs)
+      tr = tr.setNodeMarkup(changes[i].pos, undefined, changes[i].attrs);
     }
-    editor.view.dispatch(tr)
-    isSyncingSubDocumentLinks.value = false
+    editor.view.dispatch(tr);
+    isSyncingSubDocumentLinks.value = false;
   },
-  { deep: true }
-)
+  { deep: true },
+);
 </script>
 
 <style scoped>

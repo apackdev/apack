@@ -55,14 +55,12 @@ export type AppDelivery =
   | { status: 'unreachable'; detail: string };
 
 /** What handing a build to the app came to, which may also be that it already runs it */
-export type DevDelivery = AppDelivery
+export type DevDelivery =
+  | AppDelivery
   /** The app already runs this build's backend; Vite serves the rest */
   | { status: 'current' };
 
-async function withToolClient(
-  place: AppPlace,
-  run: (client: ToolClient) => Promise<void>,
-): Promise<AppDelivery> {
+async function withToolClient(place: AppPlace, run: (client: ToolClient) => Promise<void>): Promise<AppDelivery> {
   const found = findAppToolSocket(place);
   if ('problem' in found) return { status: 'not-running', detail: found.problem };
 

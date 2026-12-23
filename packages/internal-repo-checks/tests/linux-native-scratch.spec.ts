@@ -32,7 +32,8 @@ it.each([
 it('lets focused native cases select scratch without forwarding the runner flag', () => {
   const command = ['npx', 'vitest', 'run', 'case.native.spec.ts', '-t', 'one case'];
   expect(linuxTestInvocation(['--native-scratch', ...command])).toEqual({
-    command, scratchArgs: linuxTestInvocation(['npm', 'run', 'test:native']).scratchArgs,
+    command,
+    scratchArgs: linuxTestInvocation(['npm', 'run', 'test:native']).scratchArgs,
   });
   expect(linuxTestInvocation(['--native-scratch']).command).toEqual([]);
 });
@@ -51,12 +52,12 @@ it('combines native and compiler scratch in either option order', () => {
   const first = linuxTestInvocation(['--compiler-scratch', '--native-scratch', ...command]);
   expect(first).toEqual(linuxTestInvocation(['--native-scratch', '--compiler-scratch', ...command]));
   expect(first.command).toEqual(command);
-  expect(first.scratchArgs.filter(arg => arg === '--tmpfs')).toHaveLength(2);
+  expect(first.scratchArgs.filter((arg) => arg === '--tmpfs')).toHaveLength(2);
 });
 
 it('includes the resource policy in outer and per-project native cache inputs', () => {
   const expected = ['scripts/linux-runner.ts', 'scripts/lib/linux-native-scratch.ts', 'scripts/linux/Dockerfile'];
-  const native = CHAIN_STEPS.find(step => step.name === 'test:native')!;
+  const native = CHAIN_STEPS.find((step) => step.name === 'test:native')!;
   for (const file of expected) expect(native.inputs).toContain(file);
   for (const suite of NATIVE_SUITES) {
     for (const file of expected) expect(suiteInputs(suite, 'native')).toContain(file);

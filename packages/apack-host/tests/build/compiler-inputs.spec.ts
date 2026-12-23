@@ -14,7 +14,10 @@ it('attributes namespace refusals with recorded and replayed states', () => {
     const observations = view.observations();
     fs.mkdirSync(file);
     expect(() => assertNativeCompilerObservations(observations)).toThrow(/expected .*missing.*; observed .*directory/);
-  } finally { view.dispose(); fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    view.dispose();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 /**
@@ -22,7 +25,7 @@ it('attributes namespace refusals with recorded and replayed states', () => {
  * records the bytes: touching an unchanged file leaves the record current, a changed file refuses, and the
  * compiler itself still sees the real time.
  */
-it('records a file\'s content where a compiler read its modification time', () => {
+it("records a file's content where a compiler read its modification time", () => {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-mtime-content-')));
   const file = path.join(root, 'module.js');
   fs.writeFileSync(file, 'export default 1;');
@@ -39,7 +42,10 @@ it('records a file\'s content where a compiler read its modification time', () =
     expect(() => assertNativeCompilerObservations(observations), 'a touch is not a change').not.toThrow();
     fs.writeFileSync(file, 'export default 2;');
     expect(() => assertNativeCompilerObservations(observations)).toThrow(/input changed/);
-  } finally { view.dispose(); fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    view.dispose();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 it('keeps native, authored and extended root spellings in one input identity', () => {
@@ -48,8 +54,9 @@ it('keeps native, authored and extended root spellings in one input identity', (
   fs.writeFileSync(path.join(root, 'value.txt'), 'VALUE');
   fs.mkdirSync(path.join(root, 'src/__generated__'), { recursive: true });
   fs.writeFileSync(path.join(root, 'src/__generated__/ignored.ts'), 'GENERATED');
-  const views = [...new Set([root, canonical, path.toNamespacedPath(canonical)])].map(spelling => ({
-    spelling, view: createCompilerFileView(spelling, { authoredFiles: ['value.txt'] }),
+  const views = [...new Set([root, canonical, path.toNamespacedPath(canonical)])].map((spelling) => ({
+    spelling,
+    view: createCompilerFileView(spelling, { authoredFiles: ['value.txt'] }),
   }));
   try {
     for (const { spelling, view } of views) {
@@ -79,12 +86,16 @@ it.skipIf(process.platform !== 'win32')('replays missing probes containing an em
     expect(() => assertNativeCompilerObservations(view.observations())).not.toThrow();
     expect((view.readMetadata('stat', root, []) as fs.Stats).isDirectory()).toBe(true);
     expect(() => assertNativeCompilerObservations(view.observations())).not.toThrow();
-  } finally { view.dispose(); fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    view.dispose();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 it('preserves a root link and its metadata when replaying input facts', () => {
   const temporary = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-root-link-')));
-  const root = path.join(temporary, 'pack'), replacement = path.join(temporary, 'replacement');
+  const root = path.join(temporary, 'pack'),
+    replacement = path.join(temporary, 'replacement');
   const alias = path.join(temporary, 'linked-pack');
   for (const directory of [root, replacement]) {
     fs.mkdirSync(directory);
@@ -103,7 +114,10 @@ it('preserves a root link and its metadata when replaying input facts', () => {
     fs.symlinkSync(replacement, alias, 'dir');
     expect(() => view.assertCurrent()).toThrow(/changed/);
     expect(() => assertNativeCompilerObservations(observations)).toThrow(/changed/);
-  } finally { view.dispose(); fs.rmSync(temporary, { recursive: true, force: true }); }
+  } finally {
+    view.dispose();
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
 });
 
 it('reports nested namespace probes for recursive native listings and consumed cursor entries', () => {
@@ -111,7 +125,11 @@ it('reports nested namespace probes for recursive native listings and consumed c
   const nested = path.join(root, 'nested/empty');
   fs.mkdirSync(nested, { recursive: true });
   const observed = new Set<string>();
-  const view = createCompilerFileView(root, { observe: (file, kind) => { if (kind === 'entries') observed.add(file); } });
+  const view = createCompilerFileView(root, {
+    observe: (file, kind) => {
+      if (kind === 'entries') observed.add(file);
+    },
+  });
   try {
     for (const options of [{ recursive: true }, { recursive: true, withFileTypes: true }]) {
       observed.clear();
@@ -120,9 +138,14 @@ it('reports nested namespace probes for recursive native listings and consumed c
     }
     observed.clear();
     const cursor = view.openDirectoryData(root, { recursive: true });
-    for (let index = 0; cursor.read(index); index++) { /* consume the listing */ }
+    for (let index = 0; cursor.read(index); index++) {
+      /* consume the listing */
+    }
     expect(observed.has(nested)).toBe(true);
-  } finally { view.dispose(); fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    view.dispose();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 it('keeps source directory observations current when a fresh build publishes output', () => {
@@ -134,7 +157,9 @@ it('keeps source directory observations current when a fresh build publishes out
     view.readDirectoryData(root, { withFileTypes: true });
     view.readDirectoryData(root, { recursive: true });
     const cursor = view.openDirectoryData(root, {});
-    for (let index = 0; cursor.read(index); index++) { /* consume the source namespace */ }
+    for (let index = 0; cursor.read(index); index++) {
+      /* consume the source namespace */
+    }
     const observations = view.observations();
     for (const directory of ['dist', '.apack', '.git', 'src/__generated__']) {
       fs.mkdirSync(path.join(root, directory), { recursive: true });
@@ -149,7 +174,10 @@ it('keeps source directory observations current when a fresh build publishes out
     expect(() => assertNativeCompilerObservations(observations)).not.toThrow();
     fs.writeFileSync(path.join(root, 'src/added.txt'), 'ADDED');
     expect(() => assertNativeCompilerObservations(observations)).toThrow(/input changed/);
-  } finally { view.dispose(); fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    view.dispose();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 it('replays pack input facts without activating a compiler or installing filesystem interception', async () => {
@@ -182,11 +210,14 @@ it('replays pack input facts without activating a compiler or installing filesys
     `;
     let failure: { code?: unknown; stderr?: string } | undefined;
     try {
-      await execFileWhileWorking(process.execPath, ['--conditions=@apackdev/source', '--import', 'tsx',
-        '--input-type=module', '-e', probe, observations], {
-        cwd: path.resolve(import.meta.dirname, '../../../..'),
-        env: { ...process.env, NODE_OPTIONS: undefined },
-      });
+      await execFileWhileWorking(
+        process.execPath,
+        ['--conditions=@apackdev/source', '--import', 'tsx', '--input-type=module', '-e', probe, observations],
+        {
+          cwd: path.resolve(import.meta.dirname, '../../../..'),
+          env: { ...process.env, NODE_OPTIONS: undefined },
+        },
+      );
     } catch (error) {
       failure = error as { code?: unknown; stderr?: string };
     }

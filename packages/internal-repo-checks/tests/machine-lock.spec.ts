@@ -2,7 +2,14 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MACHINE_LOCK, MACHINE_WAIT_MS, MachineLockRefused, REPORT_EVERY_MS, UNRESOLVED_WAIT_MS, expensiveSteps } from '../../../scripts/lib/machine-lock.ts';
+import {
+  MACHINE_LOCK,
+  MACHINE_WAIT_MS,
+  MachineLockRefused,
+  REPORT_EVERY_MS,
+  UNRESOLVED_WAIT_MS,
+  expensiveSteps,
+} from '../../../scripts/lib/machine-lock.ts';
 
 const EXPENSIVE = { expensive: true, name: 'test:integration', dependsOn: [] } as const;
 const CHEAP = { name: 'lint:check', dependsOn: [] } as const;
@@ -19,7 +26,16 @@ afterEach(() => {
 });
 
 const lockAs = (fields: { pid?: number; machine?: string; what?: string; since?: string }): void => {
-  fs.writeFileSync(file, JSON.stringify({ pid: process.ppid, machine: os.hostname(), what: 'npm run chain in /a/checkout', since: new Date().toISOString(), ...fields }));
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      pid: process.ppid,
+      machine: os.hostname(),
+      what: 'npm run chain in /a/checkout',
+      since: new Date().toISOString(),
+      ...fields,
+    }),
+  );
 };
 
 describe('where the lock lives', () => {
@@ -29,7 +45,7 @@ describe('where the lock lives', () => {
   });
 });
 
-describe('a chain\'s steps', () => {
+describe("a chain's steps", () => {
   it('leave a cheap step alone', () => {
     const lock = expensiveSteps({ what: 'a chain', file });
     expect(lock.admit(CHEAP)).toBe(true);
@@ -50,7 +66,7 @@ describe('a chain\'s steps', () => {
   });
 });
 
-describe('another chain\'s hold', () => {
+describe("another chain's hold", () => {
   it('names the step that holds it', () => {
     const holding = expensiveSteps({ what: 'npm run chain in /a/checkout', file });
     expect(holding.admit(EXPENSIVE)).toBe(true);
@@ -110,9 +126,24 @@ describe('another chain\'s hold', () => {
 
 describe('a lock nothing can resolve', () => {
   it.each([
-    ['unreadable', () => { fs.writeFileSync(file, ''); }],
-    ['naming another machine', () => { lockAs({ machine: 'elsewhere.local' }); }],
-    ['naming this process, which holds none', () => { lockAs({ pid: process.pid }); }],
+    [
+      'unreadable',
+      () => {
+        fs.writeFileSync(file, '');
+      },
+    ],
+    [
+      'naming another machine',
+      () => {
+        lockAs({ machine: 'elsewhere.local' });
+      },
+    ],
+    [
+      'naming this process, which holds none',
+      () => {
+        lockAs({ pid: process.pid });
+      },
+    ],
   ])('is refused soon rather than waited on: %s', (_what, leave) => {
     leave();
     let at = 0;
@@ -125,7 +156,7 @@ describe('a lock nothing can resolve', () => {
   });
 });
 
-describe('an error that isn\'t the lock being held', () => {
+describe("an error that isn't the lock being held", () => {
   it('surfaces as itself instead of being waited on', () => {
     fs.chmodSync(dir, 0o500);
     const lock = expensiveSteps({ what: 'this chain', file });

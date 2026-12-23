@@ -40,8 +40,9 @@ export const profileNameProblem = (name: string): string | undefined => {
   const segment = _pathSegmentProblem(name, 'profile name');
   if (segment) return segment;
   if ((APP_ENVS as readonly string[]).includes(name)) {
-    return `"${name}" is a built-in profile, so it cannot name a custom profile.`
-      + ` Choose ${name}-work as a custom profile name instead.`;
+    return (
+      `"${name}" is a built-in profile, so it cannot name a custom profile.` + ` Choose ${name}-work as a custom profile name instead.`
+    );
   }
   return undefined;
 };
@@ -110,8 +111,7 @@ const writeRecord = (dir: string, record: ProfileRecord): void => {
  * the dir open.
  */
 export function dataDirInUse(dir: string): boolean {
-  return readApiRuntime(resolveAppEnvironment({ env: 'development', userDataDir: dir }).appDir) !== undefined
-    || chromiumLockHeld(dir);
+  return readApiRuntime(resolveAppEnvironment({ env: 'development', userDataDir: dir }).appDir) !== undefined || chromiumLockHeld(dir);
 }
 
 /**
@@ -169,7 +169,6 @@ export function chromiumLockHeld(dir: string): boolean {
   return lock.host !== os.hostname() || lockIsHeld(lock.pid);
 }
 
-
 export interface OpenedProfile {
   name: string;
   dir: string;
@@ -198,7 +197,12 @@ export async function endAppHolding(dir: string, pid: number): Promise<void> {
   }
   // For as long as it is working to quit: an app shutting down on a busy machine is slow, and only a stall is stuck
   let stalled: string | undefined;
-  const watch = watchWork({ work: fromNow(processWork(pid)), onRefused: (refusal) => { stalled = describeRefusal(refusal); } });
+  const watch = watchWork({
+    work: fromNow(processWork(pid)),
+    onRefused: (refusal) => {
+      stalled = describeRefusal(refusal);
+    },
+  });
   try {
     for (;;) {
       if (!lockIsHeld(pid) && !dataDirInUse(dir)) return;
@@ -231,7 +235,13 @@ export async function endAppHolding(dir: string, pid: number): Promise<void> {
  * which is what makes them Chromium's alone to rebuild.
  */
 export const REGENERABLE_DIRS = [
-  'Cache', 'Code Cache', 'GPUCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'Shared Dictionary', 'blob_storage',
+  'Cache',
+  'Code Cache',
+  'GPUCache',
+  'DawnGraphiteCache',
+  'DawnWebGPUCache',
+  'Shared Dictionary',
+  'blob_storage',
 ] as const;
 
 /** What a trim freed on one data dir, and what it left alone because an app is using it. */
@@ -285,9 +295,7 @@ export function openProfile(dirs: CliDirs, name: string): OpenedProfile {
  */
 export function mintProfile(dirs: CliDirs, ephemeral: boolean): OpenedProfile {
   const name = freshProfileName();
-  const dir = ephemeral
-    ? path.join(profilesRoot(dirs), EPHEMERAL, `${process.pid}-${name}`)
-    : profileDir(dirs, name);
+  const dir = ephemeral ? path.join(profilesRoot(dirs), EPHEMERAL, `${process.pid}-${name}`) : profileDir(dirs, name);
   fs.mkdirSync(path.dirname(dir), { recursive: true });
   fs.mkdirSync(dir);
   writeRecord(dir, { created: new Date().toISOString(), ...(ephemeral ? { pid: process.pid } : {}) });
@@ -326,14 +334,19 @@ export function listProfiles(dirs: CliDirs): ListedProfile[] {
       leaked: ephemeral && !inUse && (record?.pid === undefined || !lockIsHeld(record.pid)),
     };
   };
-  const named = entries(root).filter(name => name !== EPHEMERAL).map(name => read(path.join(root, name), false));
-  const ephemeral = entries(path.join(root, EPHEMERAL)).map(name => read(path.join(root, EPHEMERAL, name), true));
+  const named = entries(root)
+    .filter((name) => name !== EPHEMERAL)
+    .map((name) => read(path.join(root, name), false));
+  const ephemeral = entries(path.join(root, EPHEMERAL)).map((name) => read(path.join(root, EPHEMERAL, name), true));
   return [...named, ...ephemeral];
 }
 
 const entries = (dir: string): string[] => {
   try {
-    return fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name);
+    return fs
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name);
   } catch {
     return [];
   }
@@ -341,7 +354,7 @@ const entries = (dir: string): string[] => {
 
 /** Bytes as a person reads them. Beside `dirBytes` because two commands format what it returns. */
 export const size = (bytes: number): string =>
-  (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)}GB` : bytes >= 1e6 ? `${Math.round(bytes / 1e6)}MB` : `${Math.round(bytes / 1e3)}kB`);
+  bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)}GB` : bytes >= 1e6 ? `${Math.round(bytes / 1e6)}MB` : `${Math.round(bytes / 1e3)}kB`;
 
 /** What a directory holds, for a command deciding whether reclaiming it is worth it */
 export function dirBytes(dir: string): number {
@@ -379,9 +392,7 @@ function notAProfile(root: string, resolved: string): string | undefined {
 
   const parts = rel.split(path.sep);
   const isProfile = parts.length === 1 || (parts.length === 2 && parts[0] === EPHEMERAL);
-  return isProfile
-    ? undefined
-    : `a profile is a directory in ${root}, or one under ${EPHEMERAL}/.`;
+  return isProfile ? undefined : `a profile is a directory in ${root}, or one under ${EPHEMERAL}/.`;
 }
 
 /**
@@ -428,10 +439,7 @@ export function removeProfile(dirs: CliDirs, dir: string): void {
  * command is a property of the dir asked for, not a different kind of request, so it is a boolean on both
  * rather than two more members. `--rm` is the spelling `docker run --rm` made ordinary for exactly this.
  */
-export type ProfileMode =
-  | { kind: 'shared' }
-  | { kind: 'named'; name: string; rm: boolean }
-  | { kind: 'fresh'; rm: boolean };
+export type ProfileMode = { kind: 'shared' } | { kind: 'named'; name: string; rm: boolean } | { kind: 'fresh'; rm: boolean };
 
 export const PROFILE_USAGE = [
   '  --profile <name>    a data dir of its own, created the first time you name it',
@@ -483,11 +491,11 @@ export function parseProfileFlags(argv: string[]): { mode: ProfileMode; withSecr
   // an app that outlives the command has to have a findable dir while it lives. `profileFor` holds the other
   // half: a profile that was already there is somebody's data, and `--rm` is refused rather than honoured.
   if (rm && !fresh && named === undefined) {
-    throw new Error('--rm removes the profile this command creates: add --fresh, or --profile <name> for a name you choose. `apack profiles rm <name>` removes one that is already there.');
+    throw new Error(
+      '--rm removes the profile this command creates: add --fresh, or --profile <name> for a name you choose. `apack profiles rm <name>` removes one that is already there.',
+    );
   }
-  const mode: ProfileMode = fresh
-    ? { kind: 'fresh', rm }
-    : named !== undefined ? { kind: 'named', name: named, rm } : { kind: 'shared' };
+  const mode: ProfileMode = fresh ? { kind: 'fresh', rm } : named !== undefined ? { kind: 'named', name: named, rm } : { kind: 'shared' };
   // Nothing to copy into: the shared data dir already has the keys, so this would be a no-op that reads
   // as if it did something
   if (withSecrets && mode.kind === 'shared') {
@@ -512,7 +520,7 @@ export function profileFor(mode: ProfileMode, dirs: CliDirs): OpenedProfile | un
   if (!opened.created) {
     throw new Error(
       `The profile ${mode.name} is already there, so --rm won't remove it: it removes a profile this run creates.`
-      + `\n  Use --fresh --rm for a throwaway one, or \`apack profiles rm ${mode.name}\` to remove this one.`,
+        + `\n  Use --fresh --rm for a throwaway one, or \`apack profiles rm ${mode.name}\` to remove this one.`,
     );
   }
   return { ...opened, ephemeral: true };
@@ -532,10 +540,14 @@ export function freshProfileName(): string {
 
 /** Stored-state operations look up existing custom profiles; built-ins have canonical locations. */
 export function resolveStoredProfile(dirs: CliDirs, name: string): string {
-  const env = APP_ENVS.find(env => env === name);
+  const env = APP_ENVS.find((env) => env === name);
   if (env) return appDataDirFor(env);
   const dir = resolveProfileDir(dirs, name);
   if (fs.existsSync(dir)) return dir;
-  const names = listProfiles(dirs).map(profile => profile.name).sort();
-  throw new Error(`No profile named "${name}". ${names.length ? `There is: ${names.join(', ')}.` : 'There are none: apack pack dev --fresh makes one.'}`);
+  const names = listProfiles(dirs)
+    .map((profile) => profile.name)
+    .sort();
+  throw new Error(
+    `No profile named "${name}". ${names.length ? `There is: ${names.join(', ')}.` : 'There are none: apack pack dev --fresh makes one.'}`,
+  );
 }
