@@ -5,17 +5,14 @@ import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import ActionForm from '#extensions/steps/action/form.vue';
 import SwitchForm from '#extensions/steps/switch/form.vue';
 import TransformForm from '#extensions/steps/transform/form.vue';
-import { fakeMonaco } from '../../_support/monaco.ts';
+import { fake } from '../../_support/monaco.ts';
 import { mount, unmountAll } from '../../_support/page.ts';
 
-const load = vi.hoisted(() => ({ monaco: undefined as unknown }));
-vi.mock('@apackdev/ui/monaco/load', () => ({ loadMonaco: async () => load.monaco }));
+vi.mock('monaco-editor', async () => (await import('../../_support/monaco.ts')).monaco);
 
-let fake: ReturnType<typeof fakeMonaco>;
 beforeEach(() => {
   startFeTestRuntime({ catalog: { dsl: () => [], subscribe: () => () => {} } as never });
-  fake = fakeMonaco();
-  load.monaco = fake.monaco;
+  fake.empty();
 });
 afterEach(() => {
   unmountAll();
