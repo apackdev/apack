@@ -8,17 +8,13 @@ import QuickPromptsPopup from '#features/threads/fe/chat/QuickPromptsPopup.vue';
 import RecentThreads from '#features/threads/fe/chat/recent-threads.vue';
 import MessageList from '#features/threads/fe/canvas/components/message-list.vue';
 import threadsState from '#features/threads/fe/state.ts';
-import { bindSettings } from '#generated/settings-fe.ts';
 import { provide } from '#generated/state-fe.ts';
 import { button, mount, press, unmountAll } from '../../../_support/page.ts';
 
 let sys: ReturnType<typeof system>;
-let settings: ReturnType<typeof bindSettings>;
 
 beforeEach(() => {
-  startFeTestRuntime();
-  settings = bindSettings(fakeSettings());
-  settings.activate();
+  startFeTestRuntime({ settings: fakeSettings() });
   sys = system({ side: 'window' });
   sys.start('default-setup/threads', threadsState);
 });
@@ -26,7 +22,6 @@ beforeEach(() => {
 afterEach(() => {
   unmountAll();
   sys.stop();
-  settings.dispose();
   stopFeTestRuntime();
   vi.unstubAllGlobals();
 });
