@@ -1,6 +1,6 @@
 import type { FlowStep } from '@apackdev/sdk/define';
 import { describe, expect, it } from 'vitest';
-import { stepInWords, triggerInWords } from '#features/flows/model/catalog.ts';
+import { BY_HAND, eventInWords, SCHEDULED, stepInWords, triggerInWords } from '#features/flows/model/catalog.ts';
 import { catalog } from '../../../_support/flow-catalog.ts';
 
 describe('a step is called', () => {
@@ -27,4 +27,11 @@ it('a trigger is said as what starts the flow', () => {
   expect(triggerInWords(catalog, { event: 'my.own' })).toBe('my.own');
   expect(triggerInWords(catalog, { event: '' })).toBe('Nothing yet');
   expect(triggerInWords(catalog, { schedule: '0 9 * * 1-5' })).toBe('Every weekday at 09:00');
+});
+
+it('says what a run started on, of an event nobody declares any more too', () => {
+  expect(eventInWords(catalog, 'page.created')).toBe('A page was created');
+  expect(eventInWords(catalog, 'my.own')).toBe('my.own');
+  expect(eventInWords(catalog, SCHEDULED)).toBe('On its schedule');
+  expect(eventInWords(catalog, BY_HAND)).toBe('Run by hand');
 });
