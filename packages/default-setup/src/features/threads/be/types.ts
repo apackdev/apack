@@ -304,6 +304,8 @@ export interface MessageEntity extends BaseEntity {
   asideContext?: string;
   /** When true, message is hidden because a marker message compacted it. */
   compacted?: boolean;
+  /** The agent's turn it belongs to: what the user said to start one, and all that one wrote */
+  turn?: EARS.EntityId;
 }
 
 /**
@@ -352,6 +354,12 @@ export interface ThreadShape extends BaseEntity {
   archived?: boolean; // Thread is archived and hidden from lists
   chatState?: string; // Chat state indicator (idle, working, paused, error, success)
   context?: ThreadContext; // Free-form per-feature state (e.g. claudeCode.sessionId)
+  /** The agent its messages go to, by its id (`agents/be/providers/index.ts`) */
+  agent?: string;
+  /** Whether the agent is to plan first, changing nothing until the plan is approved */
+  plan?: boolean;
+  /** The agent's turn under way, or the last there was: one still waiting for it to be over is not this one yet */
+  turn?: EARS.EntityId;
 }
 
 export interface ArtifactEntity extends BaseEntity {

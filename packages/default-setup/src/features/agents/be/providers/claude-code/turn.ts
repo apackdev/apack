@@ -27,6 +27,12 @@ const READ_ONLY_TOOLS = [
   'SyntheticOutput',
 ];
 
+/** What it is told beside the thread's instructions, as it plans and as it builds */
+const PLANNING =
+  "If the user's message is unrelated to the planning task, handle it directly. Take the user's request literally before reinterpreting "
+  + "through prior context. Use the simplest tool for the job — don't launch agents when a single Read/Grep suffices.";
+const BUILDING = 'Implement only what the plan specifies. If something unexpected comes up, flag it instead of working around it.';
+
 /** What it says of a session it can't go on with, or not from where it is told to */
 const SESSION_GONE = /No conversation found with session ID|No message found with message\.uuid|Failed to resume session/i;
 
@@ -50,7 +56,8 @@ export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<Runnin
     turn.plan ? 'plan' : String(permissionMode),
     '--allowed-tools',
     ...READ_ONLY_TOOLS,
-    ...(turn.instructions ? ['--append-system-prompt', turn.instructions] : []),
+    '--append-system-prompt',
+    [turn.instructions, turn.plan ? PLANNING : BUILDING].filter(Boolean).join('\n\n'),
     ...(turn.addDirs.length > 0 ? ['--add-dir', ...turn.addDirs] : []),
   ];
   const afresh: Opening = {
@@ -105,7 +112,8 @@ export async function converse(
       cli.write({ type: 'control_response', response: { subtype: 'error', request_id: id, error: `apack does not answer ${subtype}` } });
       return;
     }
-    const request = isAllowed(tool, input, settings().permissionMode, planning) ? undefined : requestFor(tool, input);
+    const { permissionMode } = settings();
+    const request = isAllowed(tool, input, permissionMode, planning) ? undefined : requestFor(tool, input, permissionMode);
     if (!request) {
       respond(id, { behavior: 'allow', updatedInput: input });
       return;

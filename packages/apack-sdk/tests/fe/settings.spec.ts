@@ -153,6 +153,14 @@ it('typed handles follow their feature, write through the port and reset its ove
   expect(code.value.value).toBeUndefined();
 });
 
+it('resets the one setting a path names', async () => {
+  settings.set({ features: { [CODE]: { mdEditorDefault: true, enablePreview: false } } });
+  const { value: code, stop } = inScope(() => untypedUseSettings<{ mdEditorDefault: boolean }>({ kind: 'feature', featureRef: CODE }));
+  await code.reset(['mdEditorDefault']);
+  expect(code.value.value).toEqual({ enablePreview: false });
+  stop();
+});
+
 it('binds reactive pack-group reads and mutations to one namespaced target', async () => {
   settings.set({ packs: { examples: { assistant: { name: 'Ada' } } } });
   const target = { kind: 'pack', packId: 'examples', groupId: 'assistant' } as const;

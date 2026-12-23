@@ -68,7 +68,7 @@ export function registrationOf({ definition }: Pack, manifest: PackManifest): Pa
         ...(generateAsideText && { be: { generateAsideText } }),
       })),
     ),
-    scripts: inBoth('scripts', idsOf(manifest.scripts), byId(definition.scripts)).map(([, script]) => script),
+    scripts: manifest.scripts,
     flows: inBoth('flows', idsOf(manifest.flows), byId(definition.flows)).map(([, flow]) => flow),
     contentWriters: Object.fromEntries(inBoth('contentWriters', manifest.contentWriters, definition.contentWriters)),
     ...(manifest.settings && {

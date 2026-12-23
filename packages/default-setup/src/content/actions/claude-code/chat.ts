@@ -37,7 +37,7 @@ import { startOfTurn } from '../_helpers/turn-changes.ts';
 import { threadFolder } from '../_helpers/working-folder.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 import type { UserInputMessage } from '#features/code/be/services/claude-code/types.ts';
-import type { TurnClaim } from '#features/code/be/services/claude-code/turn-slots.ts';
+import type { TurnClaim } from '#features/agents/be/turn-slots.ts';
 
 export const meta: ActionMeta = {
   label: 'Claude Code Chat',
@@ -61,13 +61,13 @@ export const meta: ActionMeta = {
 };
 
 /**
- * Tools auto-approved without prompting — matches the CLI's `isReadOnly()` set.
- * With `--permission-prompt-tool stdio`, the CLI delegates ALL permission
- * decisions to our wrapper. Without this list, every read-only tool would
- * trigger an approval block.
+ * Tools that run without asking: those that change nothing of the user's. With
+ * `--permission-prompt-tool stdio` the CLI asks the app about every tool that
+ * needs a permission, so one left out of this list shows an approval block each
+ * time.
  *
- * Excludes AskUserQuestion/ExitPlanMode (handled via control_request flow)
- * and Brief/SyntheticOutput (internal coordinator signals).
+ * AskUserQuestion and ExitPlanMode are left out on purpose: the request each
+ * makes is what its block is shown for.
  */
 const DEFAULT_ALLOWED_TOOLS = [
   'Read',

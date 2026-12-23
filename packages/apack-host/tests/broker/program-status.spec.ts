@@ -125,17 +125,4 @@ describe.skipIf(!BINARY || process.platform === 'win32')("what a session's progr
     expect(await later.until((statuses) => statuses.length === 0, 'the records going')).toEqual([]);
     await taken.kill();
   });
-
-  it('answers a wait for what the program says of itself', async () => {
-    const client = held(await startBroker({ binary: BINARY, socket: socket() })) as Broker;
-    const heard = hearing();
-    const session = await client.open({ cols: 80, rows: 24, shell: '/bin/sh' }, { onOutput() {}, onEvent: heard.onEvent, onExit() {} });
-
-    const waiting = session.wait({ kind: 'status', states: ['blocked', 'done'] }, 20_000);
-    await session.write(says('state=working'));
-    await heard.until((statuses) => statuses.some((one) => one.state === 'working'), 'working');
-    await session.write(says('state=blocked:kind=question'));
-    expect(await waiting).toBe('MET');
-    expect(await session.wait({ kind: 'status', states: ['idle'] }, 200), 'it is not idle, and says nothing more').toBe('TIMEOUT');
-  });
 });

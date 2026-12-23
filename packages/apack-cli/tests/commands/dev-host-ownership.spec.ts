@@ -10,9 +10,9 @@ vi.mock('../../src/app/pack-host', async (importOriginal) => ({
   resolvePackHost: () => ({ kind: 'packaged', executable: path.join(root, 'apack Beta.app/Contents/MacOS/apack Beta'), version: '0.4.0' }),
 }));
 vi.mock('../../src/build/watch.ts', () => ({ runPackBuild: async () => {}, readWatchedInputs: () => ({ hashes: {}, savedAt: 0 }) }));
-vi.mock('@apackdev/host/transport/tool-client', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@apackdev/host/transport/tool-client')>()),
-  readApiRuntime: () => ({ pid: process.pid }),
+vi.mock('@apackdev/host/transport/tool-socket', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@apackdev/host/transport/tool-socket')>()),
+  readApiRuntimeFile: () => ({ pid: process.pid }),
 }));
 const { spawn } = vi.hoisted(() => ({ spawn: vi.fn() }));
 vi.mock('node:child_process', async (importOriginal) => ({

@@ -150,7 +150,7 @@ export function sealPackBuild(dir: string, manifest: PackManifest, sdkVersion?: 
 }
 
 /** The installation variant excludes build source maps and carries the same manifest bytes. */
-export function stagedFileHashes(integrity: PackIntegrity): Record<string, string> {
+function stagedFileHashes(integrity: PackIntegrity): Record<string, string> {
   return Object.fromEntries(
     Object.entries(integrity.files).filter(
       ([file]) => file === PACK_LAYOUT.manifest || (!file.endsWith('.map') && SECTIONS.some((section) => file.startsWith(`${section}/`))),

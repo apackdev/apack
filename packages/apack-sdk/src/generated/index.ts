@@ -220,7 +220,7 @@ export interface PackWindow<Parts extends WindowParts> {
   useState: ReturnType<typeof vueBinding<Parts['machines']>>['useState'];
   /** Gives a mounted app the machines `useState` reads. The app does so; a test that mounts a component does it itself */
   provide: ReturnType<typeof vueBinding<Parts['machines']>>['provide'];
-  /** A feature's settings, for a component that changes them: `value`, `set({ path, value })` and `reset()` */
+  /** A feature's settings, for a component that changes them: `value`, `set({ path, value })`, and `reset()` or `reset(path)` */
   useSettings<Id extends keyof Parts['settings'] & string>(feature: Id): FeSettingsHandle<Held<Parts['settings'][Id]>>;
   usePackSettings<Id extends keyof Parts['settingsGroups'] & string>(group: Id): FeSettingsHandle<Held<Parts['settingsGroups'][Id]>>;
   useAppSettings(): FeSettingsHandle<AppSettings>;

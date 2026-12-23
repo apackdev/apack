@@ -13,6 +13,7 @@
 // bug, a disk that gave out), and `unavailable`, for an ask nothing took — the system is not running, or the state
 // it is in does not accept the ask — which the bus answers itself.
 import type { Port, PortSending } from '@apackdev/state';
+import type { CommandScope } from '../framework/commands.ts';
 import type { Outcome } from '../helpers/outcome.ts';
 
 /** One ask a system answers, as its contract declares it under `asks` */
@@ -45,17 +46,24 @@ export type StandardFailureKind = 'failed' | 'unavailable';
 /** The asks a contract declares, by name; none when it declares none */
 export type ContractAsks<C> = C extends { asks: infer Asks } ? Asks : {};
 
+/** What a command's scope says it may refuse as, and tells whoever asked before the answer. Nothing of what it leaves open */
+type SaidInScope<Scope> =
+  Scope extends CommandScope<infer Refuses, infer Progress>
+    ? ([Refuses] extends [string] ? (string extends Refuses ? {} : { refuses: Record<Refuses, {}> }) : { refuses: Refuses })
+        & (unknown extends Progress ? {} : { progress: Progress })
+    : {};
+
 /**
  * A feature's commands (`FeatureCommands`) as asks: each takes what its `run` does, answers with what that returns or
- * resolves to, and is refused as the kinds it lists
+ * resolves to, and is refused as what its scope's type says (`CommandScope`), or as the kinds it lists
  */
 export type CommandAsks<Commands> = {
-  [K in keyof Commands & string]: Commands[K] extends { run: (args: infer Args, ...scope: never[]) => infer Answer }
+  [K in keyof Commands & string]: Commands[K] extends { run: (args: infer Args, scope: infer Scope) => infer Answer }
     ? { args: unknown extends Args ? {} : Args; answer: Awaited<Answer> } & (Commands[K] extends {
         refuses: readonly (infer Kind extends string)[];
       }
         ? { refuses: Record<Kind, {}> }
-        : {})
+        : SaidInScope<Scope>)
     : never;
 };
 

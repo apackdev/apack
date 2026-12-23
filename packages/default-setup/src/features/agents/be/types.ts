@@ -26,6 +26,8 @@ export interface AgentSession extends BaseEntity {
   model?: string;
   /** How full the conversation is, as the agent last said */
   window?: ContextWindow;
+  /** How full the thread was last told it is, of the shares it is told at (`context-window.ts`) */
+  alertedAt?: number;
   goal?: AgentGoal;
 }
 
@@ -44,13 +46,10 @@ export interface ContextWindow {
 /** What an agent was told to work towards, turn after turn, until it says it is there */
 export interface AgentGoal {
   text: string;
-  /** `ended`: it ran out of turns or of tokens before the agent said it was there */
+  /** `ended`: it had its turns (`goal.ts`) and did not say it was there */
   state: 'active' | 'paused' | 'reached' | 'ended';
-  /** The turns it has taken so far */
+  /** The turns it has had since it was set, or gone on with */
   turns: number;
-  /** The tokens it may take, and has taken */
-  tokenBudget?: number;
-  tokens?: number;
 }
 
 /**
@@ -64,9 +63,17 @@ export interface Turn extends BaseEntity {
   entityType: EARS.Entity.Turn;
   thread: EARS.EntityId;
   session: EARS.EntityId;
+  /** Its place among the thread's turns */
+  index: number;
   state: TurnState;
-  /** The user's message it answers; absent for one the app started: to go on with a goal, or to compact the session */
+  /** The user's message it answers; absent for one the app started, to go on with a goal or to compact the session */
   message?: EARS.EntityId;
+  /** What the agent is told, where that is not what the user's message says */
+  text?: string;
+  /** It plans, and changes nothing until the plan is approved */
+  plan?: true;
+  /** It shortens the session to a summary, which is not a reply */
+  compacts?: true;
   /** The last message it wrote */
   reply?: EARS.EntityId;
   /** What it waits for the user to answer */
@@ -93,10 +100,20 @@ export interface TurnUsage {
 
 /** A request the user has not answered. What it asks is its block's, which keeps the answer beside it */
 export interface OpenRequest {
+  /** What the agent names it by */
   id: string;
   kind: AgentRequest['kind'];
   messageId: EARS.EntityId;
   blockId: EARS.EntityId;
+}
+
+/** What a block of type `request` holds */
+export interface RequestBlockProps {
+  request: AgentRequest;
+  /** What the user answered, but for what is to be kept secret */
+  answer?: RequestAnswer;
+  /** Nothing waits for an answer any more: it was given, or the turn went on or ended without one */
+  closed?: true;
 }
 
 /** Something a turn asks the user, which it cannot go on without. A block of type `request` shows it */
@@ -107,6 +124,8 @@ export interface PermissionRequest {
   kind: 'permission';
   /** What it wants to do, in a line */
   title: string;
+  /** What that is about in a few words: the command, the files, the host */
+  about: string;
   /** Why it has to, where it says */
   reason?: string;
   tool: string;
@@ -127,7 +146,10 @@ export interface PermissionChoice {
 /** Shall it do what it planned? */
 export interface PlanRequest {
   kind: 'plan';
-  /** The plan's artifact */
+  plan: string;
+  /** What of the session's settings approving it changes, for it to be carried out without asking about each step */
+  settings?: Record<string, unknown>;
+  /** Where the plan is kept */
   artifactId: EARS.EntityId;
 }
 
@@ -156,6 +178,8 @@ export interface InputField {
 /** Which folder shall it work in? Asked before a turn starts, where neither the thread nor the app has one */
 export interface FolderRequest {
   kind: 'folder';
+  /** The agent can work in a git worktree of its own there */
+  worktree?: true;
 }
 
 /** What a request is answered with, by its kind */

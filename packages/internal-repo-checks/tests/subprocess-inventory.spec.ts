@@ -62,6 +62,18 @@ const INVENTORY: Record<string, { calls: number; why: string }> = {
       + 'and one declaring a schema, and one resetting the data, after a repl opened, which a handle in this process would '
       + "not read as another's",
   },
+  'packages/apack-cli/tests/build/pack-build.integration.spec.ts': {
+    calls: 2,
+    why: 'a build held midway while another starts, or killed there, which only a process can be; and one started with another NODE_ENV, which the modules read as they load',
+  },
+  'packages/apack-cli/tests/build/watch.integration.spec.ts': {
+    calls: 1,
+    why: 'the loop as `npm run dev` forks it: it answers over IPC, builds in children of its own and ends on a signal',
+  },
+  'packages/apack-cli/tests/commands/doctor.integration.spec.ts': {
+    calls: 3,
+    why: 'the command reads the home directory its process has, and following a log ends only with its process',
+  },
   'packages/apack-cli/tests/_support/run-command.ts': {
     calls: 1,
     why: "the runner for process trees: the CLI and nested vitest, started off the worker's event loop with their process group stopped however they end",

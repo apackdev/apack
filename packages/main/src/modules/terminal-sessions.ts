@@ -1,6 +1,5 @@
+import type { App } from 'electron';
 import { holdTerminalSessions } from '@apackdev/host/services';
-import type { AppModule } from '../AppModule.ts';
-import { connectTerminalViews } from './terminal-views.ts';
 
 /**
  * Holds every terminal session open for as long as the app is running, and ends them when it stops.
@@ -18,31 +17,24 @@ import { connectTerminalViews } from './terminal-views.ts';
  * `before-quit` until its process has stopped, so releasing there would end every session while the API was
  * still running and have it broadcast a crash to windows that are already closing.
  *
- * **Registered before the API server**, so the hold exists before anything can ask for a session.
- *
  * **A failure here is logged and nothing else.** The broker binary is absent in a checkout that has not
  * staged it into its package, and refusing to start the app over a terminal would be wildly out of
  * proportion. What is lost is persistence across an API restart, not safety: with no owner the broker ends its sessions when the
  * last client leaves, which is what it has always done and is why getting this wrong cannot leave a shell
  * running after the app is gone.
  */
-export function holdTerminalSessionsForTheApp(): AppModule {
-  return {
-    async enable({ app }) {
-      connectTerminalViews();
+export async function holdTerminalSessionsForTheApp(app: App): Promise<void> {
+  try {
+    const held = await holdTerminalSessions();
+    app.once('will-quit', () => {
       try {
-        const held = await holdTerminalSessions();
-        app.once('will-quit', () => {
-          try {
-            held.close();
-          } catch (error) {
-            // The socket may already be gone, which is the same outcome by another route
-            console.warn('[terminal] the session hold would not close', error);
-          }
-        });
+        held.close();
       } catch (error) {
-        console.warn('[terminal] no session hold; a terminal will not survive an API restart', error);
+        // The socket may already be gone, which is the same outcome by another route
+        console.warn('[terminal] the session hold would not close', error);
       }
-    },
-  };
+    });
+  } catch (error) {
+    console.warn('[terminal] no session hold; a terminal will not survive an API restart', error);
+  }
 }

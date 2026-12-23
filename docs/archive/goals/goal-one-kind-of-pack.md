@@ -328,7 +328,7 @@ got wrong*.
 refinement's own reason is *"before external packs load"*, which cannot hold for a pack that is external —
 and it would let an arbitrary pack's system run before the data layer exists. Moving `logs` to the host
 would also have removed the privilege, and is deferred rather than rejected
-([`plans/logs-to-host.md`](../plans/logs-to-host.md)): whether the Logs surface should become a core app
+(`plans/logs-to-host.md`): whether the Logs surface should become a core app
 feature, updated only by a full app release, is a product question this goal does not need answered. Deleting the field removes more than the move would and touches nothing else.
 **The cost, which is the reason this is a decision and not a tidy-up:** `logs` stops starting before
 hydration, so hydration, `onInit`, migrations and applying stop reaching the in-app viewer. They still reach
@@ -476,7 +476,7 @@ does, and the frontend loads over `pack://` for every pack.
 **What this step does not touch, and the two config files are why it is worth saying:** the generated entries
 those virtual modules import. `pack-entry.ts` and `pack-entry-fe.ts` stay on disk, written by `apack
 generate-entries` on the triggers and under the stamp
-[`codegen-staleness.md`](../plans/codegen-staleness.md) records — a pack's own typecheck reads them through
+`codegen-staleness.md` records — a pack's own typecheck reads them through
 `#generated/*`, so they could not be synthesised by a surface even if this step wanted them to be. What changes
 is only who imports them: after this, each pack's own `apack build` rather than the renderer's and the api's.
 
@@ -597,7 +597,7 @@ problems anyway.
 sets `early` afterwards, which is exactly what Decision 5 deletes `partitionPolicy` for, and a mechanism
 with no caller is a mechanism nobody is testing against reality. Against: `hostRegistration` writes its
 `PackFeatureSystem` literally, so re-expressing `early` for a host feature is one property rather than a
-manifest field — and [`plans/logs-to-host.md`](../plans/logs-to-host.md) is the deferred move that would
+manifest field — and `plans/logs-to-host.md` is the deferred move that would
 want it back the same day. Decide it when Phase 4 is implemented; either answer keeps the capability out
 of the pack contract, which is the part that is settled.
 

@@ -31,9 +31,9 @@ type Handler = (args: string[], services: Services, threadId?: EntityId) => Prom
 
 // ── Passthrough commands ─────────────────────────────────────────────
 // Commands that map directly to `claude <subcommand> [...args]` and
-// relay stdout. Only commands registered as top-level CLI subcommands
-// (via Commander.js in main.tsx) work here — REPL-only slash commands
-// need dedicated handlers instead.
+// relay stdout. Only what the CLI reference lists as a command works
+// here: a slash command of its interactive session needs a handler of
+// its own.
 
 const PASSTHROUGH: Record<string, { cmd: string; defaultArgs?: string[] }> = {
   doctor: { cmd: 'doctor' },

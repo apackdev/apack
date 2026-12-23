@@ -1,0 +1,70 @@
+// The typed doors a build writes into `src/__generated__/`. What they are typed as and what they do is proved in the SDK,
+// over the small pack in its `tests/generated/mini`: the doors there are the ones written here. After a change to the
+// generator, `vitest -u` writes them again.
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { describePack, frontendModulesOf } from '@apackdev/sdk/framework';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import mini from '../../../apack-sdk/tests/generated/mini/pack.ts';
+import { typedDoors } from '../../src/pack/doors.ts';
+import { FRONTEND_ENTRY, frontendModules } from '../../src/pack/frontend.ts';
+import { listPack } from '../../src/pack/listing.ts';
+
+const miniRoot = path.join(import.meta.dirname, '../../../apack-sdk/tests/generated/mini');
+
+it('writes the doors whose types and behavior the SDK proves', async () => {
+  const modules = frontendModulesOf(mini).map((module) => ({ ...module, file: `${miniRoot}/src/features/${module.at[1]}/feature.ts` }));
+  const doors = {
+    ...typedDoors(listPack(miniRoot)),
+    ...frontendModules(miniRoot, describePack(mini, { version: '1.0.0' }), modules),
+    [FRONTEND_ENTRY]: undefined,
+  };
+  for (const [file, text] of Object.entries(doors)) {
+    // The SDK's own specs import its source, which has no package name there
+    const inTheSdk = text?.replaceAll(/'@apackdev\/sdk\/(\w+)'/g, "'../../../../../src/$1/index.ts'");
+    if (inTheSdk) await expect(inTheSdk).toMatchFileSnapshot(path.join(miniRoot, file));
+  }
+});
+
+describe('the listing a door is written from', () => {
+  let root: string;
+  const write = (file: string, text = '') => {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), text);
+  };
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-listing-'));
+    write('pack.ts', "export default definePack({ name: 'Mine', id: 'my-pack', features: {} });");
+  });
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  it('is of the folders that hold a feature, with the modules of its that a door reads', () => {
+    write('src/features/notes/feature.ts');
+    write('src/features/notes/entities.ts');
+    write('src/features/notes/be/contract.ts');
+    write('src/features/boards/feature.ts');
+    write('src/features/shared/format.ts');
+    expect(listPack(root)).toEqual({
+      id: 'my-pack',
+      settingsGroups: false,
+      features: [
+        { id: 'boards', entities: false, settings: false, systemContract: false, surfaceContract: false },
+        { id: 'notes', entities: true, settings: false, systemContract: true, surfaceContract: false },
+      ],
+    });
+  });
+
+  it('is of a pack with no feature yet', () => {
+    expect(listPack(root).features).toEqual([]);
+    expect(Object.values(typedDoors(listPack(root))).join('')).not.toContain('undefined');
+  });
+
+  it('says which folder cannot be a feature, and that the id has to be written out', () => {
+    write('src/features/my-notes/feature.ts');
+    expect(() => listPack(root)).toThrow('src/features/my-notes');
+    write('pack.ts', "const id = 'mine';\nexport default definePack({ id, features: {} });");
+    fs.rmSync(path.join(root, 'src'), { recursive: true });
+    expect(() => listPack(root)).toThrow('pack.ts');
+  });
+});

@@ -480,7 +480,7 @@ describe('closing a terminal tab without blocking confirm()', () => {
     h.send({ type: 'CONFIRM_CLOSE_TERMINAL' });
     expect(dataOf(h).pendingTerminalClose).toBeNull();
     expect(h.tellsOf('explorer.CLOSE_FILE')).toHaveLength(0);
-    expect(h.asksOf('terminal.CLOSE_TERMINAL')).toHaveLength(0);
+    expect(h.asksOf('CLOSE')).toHaveLength(0);
     expect(dataOf(h).openFiles.map((f) => f.path)).toEqual(['/src/other.ts']);
   });
 });

@@ -1,21 +1,13 @@
 /**
- * ExitPlanMode input parsing — narrow the CLI-normalised SDK input for
- * the ExitPlanMode tool into the fields we actually surface in the UI.
+ * What a request to leave plan mode says, narrowed to the fields the app shows.
  *
- * Shape (from leaked CLI source at
- *   packages/claude-code/src/tools/ExitPlanModeTool/ExitPlanModeV2Tool.ts:77-108):
+ * The input of `ExitPlanMode` is documented (`ExitPlanModeInput`, Agent SDK
+ * reference) as `allowedPrompts`, the permissions a plan asks for, beside keys it
+ * does not name. The plan is observed under two of those: `plan`, its text, and
+ * `planFilePath`, the file the CLI saved it to.
  *
- *   {
- *     plan?: string,                                  // injected from disk by normalizeToolInput
- *     planFilePath?: string,                          // injected from disk by normalizeToolInput
- *     allowedPrompts?: Array<{ tool: 'Bash', prompt: string }>
- *   }
- *
- * Defensively typed as `unknown` — our onPermissionRequest closure
- * receives an `any`-ish shape, and we want malformed payloads to
- * degrade gracefully rather than throw from inside the pump. If the
- * CLI ever extends the input shape (e.g. adds `planOutline`, etc.),
- * this helper is where the new field gets plumbed through.
+ * It takes `unknown` and never throws: a request is read inside the turn's stream,
+ * which one of another shape must not end.
  *
  * Files without `export const meta` are auto-inlined into the consuming
  * action at compile time (see packages/default-setup/CLAUDE.md), so this
