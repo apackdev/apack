@@ -24,18 +24,9 @@ async function codeOverPlainDirectory() {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-external-')));
   dirs.push(directory);
   const broker = recordingBroker();
-  app = await startApp({ systems: ['code', 'terminal', 'host/settings'] });
+  app = await startApp({ systems: ['code', 'terminal'] });
   await app.connect();
-  await app.send(
-    'host/settings',
-    {
-      type: 'UPDATE_SETTINGS',
-      target: { kind: 'feature', featureRef: 'default-setup/code' },
-      path: ['defaultBaseDirectory'],
-      value: directory,
-    },
-    { settingsAccess: { kind: 'host', service: getTestSettings() } },
-  );
+  getTestSettings().set({ kind: 'feature', featureRef: 'default-setup/code' }, ['defaultBaseDirectory'], directory);
   await app.settle();
   await expect
     .poll(() =>

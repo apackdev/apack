@@ -4,13 +4,12 @@ import type { OpenEntity } from '@apackdev/sdk/events';
 // through these ports, so it runs the same in the renderer, over the API and the window, and in a pack's tests.
 import type { HotkeyEvent, SurfaceEvent, ShellPanelSizes } from '@apackdev/sdk/fe';
 import type { HostSurfaceEvents, Message, _Asker } from '@apackdev/sdk/events';
-import type { ApplicationHotkeys } from '@apackdev/sdk/types';
 import type { PackCommand } from '@apackdev/sdk/commands';
 import type { ShellClient, ShellFailure } from '../../../fe/client.ts';
 import type { ShellPackFrontends } from '../../../fe/pack-frontends.ts';
 import type { ShellSurfaceCatalog } from '../../../fe/surface-selection.ts';
 import type { FePackRegistry } from '../../../fe/pack-store.ts';
-import type { ApplicationSurfaceEvents } from '../events.ts';
+import type { WindowSettings } from '../../../fe/window-settings.ts';
 
 /** Where the panel sizes the user sets are kept, so the next window opens with them */
 export interface ShellStorage {
@@ -34,6 +33,7 @@ export interface ShellOptions {
   packs: Pick<FePackRegistry, 'getRegisteredSurfaces' | 'surfaceBindings' | 'designation'>;
   catalog: ShellSurfaceCatalog;
   client: ShellClient;
+  settings: Pick<WindowSettings, 'port' | 'onFeatureChanged'>;
   packFrontends: ShellPackFrontends;
   storage: ShellStorage;
   notify: ShellNotify;
@@ -132,7 +132,6 @@ export interface ShellContext {
   surfaceGenerations: Record<string, number>;
   panelSizes: ShellPanelSizes;
   hotkeysDisabled: boolean;
-  hotkeys: ApplicationHotkeys;
   /** A main window's: it opens on the surface last open and records the one it opens. A popout's surface isn't the app's */
   ownsLastActiveSurface: boolean;
   /**
@@ -151,9 +150,9 @@ export interface ShellContext {
   busSubscribed: boolean;
   /** Whether the pack frontend loader is running: one run at a time, so a pack is never loaded twice */
   packLoadRunning: boolean;
-  /** A load was asked for while one was running — the list it read may predate the request — so it runs again */
+  /** The packs changed while the loader was running, over what ran when it started, so it runs again */
   packLoadQueued: boolean;
-  /** Accepted frontends need fresh backend-bound resources after reconnect. */
+  /** The connection was lost: every frontend is loaded again, since its surfaces missed what was sent meanwhile */
   packFrontendsNeedRefresh: boolean;
   /** Accepted frontend resources by backend lifetime; failed candidates retain the prior revision. */
   acceptedPackRuntimes: Record<string, string>;
@@ -163,10 +162,8 @@ export interface ShellContext {
    * already. Which surfaces each contributed isn't kept: a surface's id names its pack.
    */
   packsWithFrontend: string[];
-  /** Packs unloaded while the loader was running: a result that arrives for one of them is dropped */
-  packsUnloadedWhileLoading: string[];
-  /** Whether the loaded packs were ever read: until it is, a failed read is worth telling the user about */
-  loadedPacksRead: boolean;
+  /** Whether the loader has finished once: until it has, a surface that isn't here may be one it brings */
+  packFrontendsLoaded: boolean;
 }
 
 export type ShellEvent =
@@ -177,7 +174,6 @@ export type ShellEvent =
    * restored. Unlike `SELECT_SURFACE`, a person's choice, it cancels no entity open and supersedes no waiting open.
    */
   | { type: 'SELECT_SURFACE_BY_SHELL'; surface: string }
-  | ApplicationSurfaceEvents
   | { type: 'SURFACE_DECLARATIONS_CHANGED' }
   | { type: 'SELECT_SURFACE'; surface: string; historyIndex?: number }
   | { type: 'OPEN_SURFACE'; surface: string; events: SurfaceEvent[]; entityToken?: string }
@@ -232,20 +228,14 @@ export type ShellEvent =
   | { type: 'BACKEND_ERROR'; error: ShellFailure }
   | { type: 'BUS_SUBSCRIBED' }
   | { type: 'BUS_CONNECTION_LOST' }
-  /** Load the frontends of the packs this window hasn't loaded: on connecting, and when a pack activates */
+  /** Bring this window's frontends in line with the packs the backend runs */
   | { type: 'LOAD_PACK_FRONTENDS' }
-  /**
-   * The loader finished: `loadedPacksError` is why the loaded packs couldn't be read, when they couldn't,
-   * and `failedPacks` the packs that threw while loading, which that read reached
-   */
-  | { type: 'PACK_FRONTENDS_SETTLED'; loadedPacksError?: string; failedPacks?: { packId: string; error: string }[] }
+  /** The loader finished; `failedPacks` threw while loading */
+  | { type: 'PACK_FRONTENDS_SETTLED'; failedPacks: { packId: string; error: string }[] }
   /**
    * A pack's frontend was accepted, with its surface refs, or null for a pack without frontend code.
    * Refused candidates do not emit this event.
    */
   | { type: 'PACK_FRONTEND_LOADED'; packId: string; registrationId: string; surfaceIds: string[] | null }
-  /**
-   * A pack's frontend is gone from this window. `refused`: its replacement was refused, so the incumbent it
-   * would have replaced is unloaded too, and no load of it is in flight to discard.
-   */
-  | { type: 'PACK_SURFACES_UNLOADED'; packId: string; refused?: true };
+  /** A pack's frontend is to go from this window: the backend no longer runs the pack, or refused what replaced it */
+  | { type: 'PACK_SURFACES_UNLOADED'; packId: string };

@@ -1,131 +1,113 @@
-// The Packs surface asks the `host/packs` system for what it shows, and tells the shell when a pack's surfaces
-// are gone. It doesn't unload the pack's frontend itself: the shell loads a pack's frontend and the shell
-// unloads it, so a pack that comes back is loaded once and taken out once.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Surface } from '@apackdev/sdk/fe';
-import { _answered, _failedAnswer } from '@apackdev/sdk/events';
-import { createShell, HOST, type ShellRuntime } from '../../../../src/fe/index.ts';
-import packsMachine, { packsChrome } from '../../../../src/features/packs/fe/machine.ts';
-import { fakeShell, settle, surface } from '../../application/fe/fakes.ts';
+// The Packs surface: it shows the packs as the backend lists them, and what came of each operation it was asked for.
+import { expect, it } from 'vitest';
+import packsMachine from '../../../../src/features/packs/fe/machine.ts';
+import { startHostSurface } from '../../host-surface.ts';
 
-let app: ShellRuntime;
-let shell: ReturnType<typeof fakeShell>;
+const start = () => startHostSurface('host/packs', packsMachine);
+const list = (packs: unknown[] = [], appPackSources: unknown[] = []) => ({ packs, appPackSources, appPackSourceProblems: [] });
+const refused = (message: string) => ({ ok: false, failure: { kind: 'refused', message } }) as const;
+const source = { id: 'default-pack', name: 'Default', version: '1.0.0', sourceRevision: 'a'.repeat(64) };
 
-/** The Packs tab as the renderer registers it: the host's state, with its declarative chrome */
-const packsSurface = {
-  id: 'host/packs',
-  label: 'Packs',
-  icon: 'Package',
-  state: packsMachine,
-  chrome: packsChrome,
-  canvas: {},
-} as unknown as Surface;
-
-beforeEach(() => {
-  shell = fakeShell({ surfaces: [surface('notes'), packsSurface] });
-  app = createShell(shell.options, { ownsLastActiveSurface: false }).start();
-  shell.client.connect();
-  shell.client.receive({ to: 'host/application', event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {} } });
+it('shows the packs that are installed, and apart from them those the app could install', () => {
+  using packs = start();
+  packs.show('host/packs list', list([{ id: 'memo-pack', name: 'Memos' }], [source]));
+  expect(packs.data()).toMatchObject({ packs: [{ id: 'memo-pack', name: 'Memos' }], appPackSources: [source] });
+  packs.show('host/packs list', list());
+  expect(packs.data()).toMatchObject({ packs: [], appPackSources: [] });
 });
 
-afterEach(() => {
-  app.stop();
+it('installs, replaces or restores one pack at a time', async () => {
+  using packs = start();
+  packs.send({ type: 'UI.INSTALL', packSlug: 'owner/first', sourceKind: 'github' });
+  // Asked again before the first is done, whichever way
+  packs.send({ type: 'UI.INSTALL', packSlug: 'owner/second', sourceKind: 'github' });
+  packs.send({ type: 'UI.REPLACE', packId: 'first', packSlug: '/fork', sourceKind: 'local' });
+  packs.send({ type: 'UI.RESTORE', packId: source.id, sourceRevision: source.sourceRevision });
+  expect(packs.asked.map(({ ask, args }) => [ask, args])).toEqual([
+    ['host/packs install', { packSlug: 'owner/first', sourceKind: 'github' }],
+  ]);
+  expect(packs.data().installing).toBe('owner/first');
+
+  await packs.asked[0]!.answer({ ok: true, value: { packId: 'first', version: '1.0.0' } });
+  expect(packs.data()).toMatchObject({ installing: null, error: null });
+  packs.send({ type: 'UI.RESTORE', packId: source.id, sourceRevision: source.sourceRevision });
+  await packs.asked[1]!.answer({ ok: true, value: { packId: source.id, version: source.version } });
+  packs.send({ type: 'UI.REPLACE', packId: source.id, packSlug: '/fork', sourceKind: 'local' });
+  expect(packs.asked.slice(1).map(({ ask, args }) => [ask, args])).toEqual([
+    ['host/packs restore', { packId: source.id, sourceRevision: source.sourceRevision }],
+    ['host/packs replace', { packId: source.id, packSlug: '/fork', sourceKind: 'local' }],
+  ]);
 });
 
-/** What the `host/packs` system sent its surface */
-const receive = (event: Record<string, unknown>) => shell.client.receive({ to: 'host/packs', event: event as never });
-const packsTab = () => ({ send: (event: Record<string, unknown>) => app.sendToSurface('host/packs', event as never) });
-const packsData = () => (app.system.read({ ref: 'host/packs' }) as { data: Record<string, unknown> }).data;
-
-describe('the Packs surface', () => {
-  it("has the shell unload a deactivated pack's frontend, rather than unloading it itself", () => {
-    receive({ type: 'PACK_DEACTIVATED', packId: 'memo-pack' });
-
-    expect(shell.packFrontends.unload).toHaveBeenCalledWith('memo-pack');
-  });
-
-  it('shows the packs the system lists', () => {
-    receive({ type: 'PACKS_LIST', packs: [{ id: 'memo-pack', name: 'Memos' }], appPackSources: [], appPackSourceProblems: [] });
-
-    expect(packsData().packs).toEqual([{ id: 'memo-pack', name: 'Memos' }]);
-    expect(packsData().appPackSources).toEqual([]);
-  });
+it('updates one pack at a time, from wherever its updates come', () => {
+  using packs = start();
+  packs.send({ type: 'UI.UPDATE', packId: 'pack-a' });
+  packs.send({ type: 'UI.UPDATE', packId: 'pack-b' });
+  packs.send({ type: 'UI.UPDATE_APP', packId: 'pack-c', sourceRevision: 'b'.repeat(64) });
+  expect(packs.asked.map(({ ask, args }) => [ask, args])).toEqual([['host/packs update', { packId: 'pack-a' }]]);
+  expect(packs.data().updatingPackId).toBe('pack-a');
 });
 
-it('keeps app default offers separate from installed rows and forwards explicit selection intent', async () => {
-  const source = { id: 'default-pack', name: 'Default', version: '1.0.0', sourceRevision: 'a'.repeat(64) };
-  receive({ type: 'PACKS_LIST', packs: [], appPackSources: [source], appPackSourceProblems: [] });
-  expect(packsData().packs).toEqual([]);
-  expect(packsData().appPackSources).toEqual([source]);
-  packsTab().send({ type: 'UI.RESTORE', packId: source.id, sourceRevision: source.sourceRevision });
-  const restoreCall = shell.client.send.mock.calls.at(-1)?.[0] as { call?: string } | undefined;
-  expect(restoreCall).toMatchObject({
-    to: 'host/packs',
-    event: {
-      type: 'RESTORE_PACK',
-      packId: source.id,
-      sourceRevision: source.sourceRevision,
-    },
+it('keeps why an operation was refused in view as the packs are listed again, until the next', async () => {
+  using packs = start();
+  packs.send({ type: 'UI.UPDATE_APP', packId: 'default-pack', sourceRevision: source.sourceRevision });
+  await packs.asked[0]!.answer(refused('The version of "Default" the app ships changed; refresh and try again'));
+  packs.show('host/packs list', list());
+  expect(packs.data()).toMatchObject({
+    error: 'The version of "Default" the app ships changed; refresh and try again',
+    updatingPackId: null,
   });
-  // Complete restore before issuing replace so the in-flight install guard lets the next operation through
-  shell.client.receive({
-    to: HOST.application,
-    answering: restoreCall?.call,
-    event: _answered('RESTORE_PACK', { packId: source.id, packName: source.name, version: source.version }),
-  });
-  await settle();
-  packsTab().send({ type: 'UI.REPLACE', packId: source.id, packSlug: '/fork', sourceKind: 'local' });
-  expect(shell.client.send.mock.calls.at(-1)?.[0]).toMatchObject({
-    to: 'host/packs',
-    event: {
-      type: 'REPLACE_PACK',
-      packId: source.id,
-      packSlug: '/fork',
-      sourceKind: 'local',
-    },
-  });
+  packs.send({ type: 'UI.INSTALL', packSlug: 'owner/first' });
+  expect(packs.data().error).toBeNull();
 });
 
-it('ignores overlapping install/replace/restore and update/updateApp clicks without corrupting pending state', () => {
-  packsTab().send({ type: 'UI.INSTALL', packSlug: 'owner/first', sourceKind: 'github' });
-  const countAfterFirstInstall = shell.client.send.mock.calls.length;
-  expect(packsData().installing).toBe('owner/first');
-
-  // Repeated UI.INSTALL and overlapping UI.REPLACE are ignored while first install is pending
-  packsTab().send({ type: 'UI.INSTALL', packSlug: 'owner/second', sourceKind: 'github' });
-  packsTab().send({ type: 'UI.REPLACE', packId: 'first', packSlug: '/fork', sourceKind: 'local' });
-  expect(shell.client.send.mock.calls.length).toBe(countAfterFirstInstall);
-  expect(packsData().installing).toBe('owner/first');
-
-  packsTab().send({ type: 'UI.UPDATE', packId: 'pack-a' });
-  const countAfterFirstUpdate = shell.client.send.mock.calls.length;
-  expect(packsData().updatingPackId).toBe('pack-a');
-
-  // Repeated UI.UPDATE and overlapping UI.UPDATE_APP are ignored while first update is pending
-  packsTab().send({ type: 'UI.UPDATE', packId: 'pack-b' });
-  packsTab().send({ type: 'UI.UPDATE_APP', packId: 'pack-c', sourceRevision: 'b'.repeat(64) });
-  expect(shell.client.send.mock.calls.length).toBe(countAfterFirstUpdate);
-  expect(packsData().updatingPackId).toBe('pack-a');
+it('turns several packs on or off at once, and says of each what went wrong', async () => {
+  using packs = start();
+  packs.send({ type: 'UI.TOGGLE_ENABLED', packId: 'a' });
+  packs.send({ type: 'UI.TOGGLE_ENABLED', packId: 'b' });
+  expect(packs.asked.map(({ args }) => args)).toEqual([{ packId: 'a' }, { packId: 'b' }]);
+  await packs.asked[1]!.answer(refused('b was enabled but its actions could not be written'));
+  expect(packs.data().error).toBe('b was enabled but its actions could not be written');
 });
 
-it('forwards selected app revisions and keeps a failed update visible through list refresh', async () => {
-  packsTab().send({ type: 'UI.UPDATE_APP', packId: 'default-pack', sourceRevision: 'a'.repeat(64) });
-  const sent = shell.client.send.mock.calls.at(-1)?.[0] as { call?: string } | undefined;
-  expect(sent).toMatchObject({
-    to: 'host/packs',
-    event: {
-      type: 'UPDATE_APP_PACK',
-      packId: 'default-pack',
-      sourceRevision: 'a'.repeat(64),
-    },
-  });
-  shell.client.receive({
-    to: HOST.application,
-    answering: sent?.call,
-    event: _failedAnswer('UPDATE_APP_PACK', { kind: 'refused', message: 'Source changed; refresh before updating' }),
-  });
-  await settle();
-  receive({ type: 'PACKS_LIST', packs: [], appPackSources: [], appPackSourceProblems: [] });
-  expect(packsData().error).toBe('Source changed; refresh before updating');
-  expect(packsData().updatingPackId).toBeNull();
+it('asks before a pack is taken off, and is done asking once it is', async () => {
+  using packs = start();
+  packs.send({ type: 'UI.CONFIRM_UNINSTALL', packId: 'memo-pack' });
+  packs.send({ type: 'UI.CANCEL_UNINSTALL' });
+  expect(packs.data().confirmingUninstall).toBeNull();
+  packs.send({ type: 'UI.CONFIRM_UNINSTALL', packId: 'memo-pack' });
+  expect(packs.asked).toEqual([]);
+  packs.send({ type: 'UI.UNINSTALL', packId: 'memo-pack' });
+  expect(packs.asked[0]).toMatchObject({ ask: 'host/packs uninstall', args: { packId: 'memo-pack' } });
+  await packs.asked[0]!.answer({ ok: true, value: undefined });
+  expect(packs.data().confirmingUninstall).toBeNull();
+});
+
+it('installs what a link asked for only once the user agrees, and never over another install', async () => {
+  using packs = start();
+  const request = { packSlug: 'owner/linked', sourceKind: 'github' } as const;
+  packs.send({ type: 'UI.REVIEW_INSTALL', request });
+  // A second link can't change what the user is about to agree to
+  packs.send({ type: 'UI.REVIEW_INSTALL', request: { ...request, packSlug: 'owner/other' } });
+  expect(packs.data().reviewingInstall).toEqual(request);
+  expect(packs.asked).toEqual([]);
+  packs.send({ type: 'UI.CONFIRM_INSTALL' });
+  expect(packs.asked.map(({ ask, args }) => [ask, args])).toEqual([['host/packs install', request]]);
+
+  packs.send({ type: 'UI.REVIEW_INSTALL', request: { ...request, packSlug: 'owner/other' } });
+  packs.send({ type: 'UI.CONFIRM_INSTALL' });
+  expect(packs.asked).toHaveLength(1);
+  expect(packs.data()).toMatchObject({ reviewingInstall: null, error: expect.stringContaining('owner/other was not installed') });
+});
+
+it('resolves what a pack offers of its content, one item at a time', () => {
+  using packs = start();
+  packs.send({ type: 'UI.RESTORE_CONTENT', packId: 'memo-pack', key: 'notes/a' });
+  packs.send({ type: 'UI.DISMISS_OFFER', packId: 'memo-pack', key: 'notes/b' });
+  packs.send({ type: 'UI.DELETE_CONTENT', packId: 'memo-pack', key: 'notes/c' });
+  expect(packs.asked.map(({ ask, args }) => [ask, args])).toEqual([
+    ['host/packs restoreContentItem', { packId: 'memo-pack', key: 'notes/a' }],
+    ['host/packs dismissContentOffer', { packId: 'memo-pack', key: 'notes/b' }],
+    ['host/packs deleteContentItem', { packId: 'memo-pack', key: 'notes/c' }],
+  ]);
 });

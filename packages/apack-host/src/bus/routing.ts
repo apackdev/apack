@@ -25,7 +25,6 @@ import {
 import { SYSTEM_EVENT_TYPES, type FeatureCommand } from '@apackdev/sdk/framework';
 import { reportError } from '@apackdev/sdk/logger';
 import { isPlainObject } from '@apackdev/sdk/utils/pure';
-import { carrySettingsRequest } from '../features/settings/be/access.ts';
 import type { PackRegistry } from '../packs/registry.ts';
 import { HOST } from '../refs.ts';
 import { carryMessageOrigin, messageOrigin } from '../transport/link-protocol.ts';
@@ -123,7 +122,6 @@ function dispatchAsk(ref: string, take: TakeAsk, options: DispatchAskOptions): (
 function dispatchIncomingAsk(message: Message, kinds: readonly string[], take: (args: object, how?: PortSending) => TakeAsk): void {
   const { to: ref, event: incoming, sender, client, call } = message;
   const { type: asked, [_CALL_KEY]: _ignoredCall, ...args } = incoming;
-  carrySettingsRequest(incoming, args);
 
   const origin = messageOrigin(message);
   let reply: ReturnType<typeof _replyTo> | undefined;
@@ -325,7 +323,6 @@ export function createRouter({ sys, commands, registry, isRunning, onOutgoing, p
         _CALL_KEY in incoming
           ? (Object.fromEntries(Object.entries(incoming).filter(([key]) => key !== _CALL_KEY)) as StateEvent)
           : incoming;
-      if (delivered !== incoming) carrySettingsRequest(incoming, delivered);
       const origin = messageOrigin(message);
       deliverAs({ to, sender, client, call }, delivered, () => {
         sys.port.tell(to, delivered, origin ? { origin } : undefined);

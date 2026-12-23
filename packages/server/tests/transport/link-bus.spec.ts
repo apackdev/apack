@@ -69,14 +69,9 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
       getEventValidationMap: () =>
         new Map([
           ['memo-pack/memos', new Set(['ADD_MEMO'])],
-          [HOST.settings, new Set(['GET_SETTINGS', 'UPDATE_SETTINGS', 'RESET_APP'])],
           [HOST.application, new Set(['ENTITY_EXISTS'])],
         ]),
-      getSurfaceEventValidationMap: () =>
-        new Map([
-          ['memo-pack/memos', new Set(['MEMO_ADDED'])],
-          [HOST.settings, new Set(['SETTINGS_LOADED'])],
-        ]),
+      getSurfaceEventValidationMap: () => new Map([['memo-pack/memos', new Set(['MEMO_ADDED'])]]),
       getPackRegistration: () => null,
     };
     const views: ViewHost = options.views ?? {
@@ -136,7 +131,7 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
     expect(incoming).toEqual([{ ...whole, client: 'window:1:1' }]);
   });
 
-  it('refuses unaddressable senders and refuses SETTINGS_MUTATIONS over the link lane', async () => {
+  it('refuses a sender an answer could not reach', async () => {
     const { connectClient } = setup();
     const client = connectClient('window:2:1');
 
@@ -147,17 +142,6 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
       encodeBusSendPayload({ to: 'memo-pack/memos', event: { type: 'ADD_MEMO' }, sender: 'memo-pack/typo' }),
     );
     expect(badSender).toMatchObject({ ok: false, failure: { kind: 'BAD_REQUEST' } });
-
-    const forbiddenSettings = await askPromise(
-      client.remote,
-      BUS_LINK_TARGET,
-      BUS_SEND_ASK,
-      encodeBusSendPayload({ to: HOST.settings, event: { type: 'UPDATE_SETTINGS' } }),
-    );
-    expect(forbiddenSettings).toMatchObject({ ok: false, failure: { kind: 'FORBIDDEN' } });
-
-    const forbiddenAsk = await askPromise(client.remote, HOST.settings, 'UPDATE_SETTINGS', {});
-    expect(forbiddenAsk).toMatchObject({ ok: false, failure: { kind: 'FORBIDDEN' } });
   });
 
   it('enforces exclusive participant claims, accepts claimed senders, and releases claims when the link ends', async () => {

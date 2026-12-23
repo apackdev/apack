@@ -73,9 +73,9 @@
           :key="secret.id"
           :secret="secret"
           :selectable="true"
-          :rename="(label) => run(() => secretsClient.rename(secret.id, label))"
-          :replace="(value) => run(() => secretsClient.replaceValue(secret.id, value))"
-          :select="() => run(() => secretsClient.select(secret.id))"
+          :rename="(label) => change('rename', { id: secret.id, label })"
+          :replace="(value) => change('replaceValue', { id: secret.id, value })"
+          :select="() => change('select', { id: secret.id })"
           @delete="confirmDelete(secret)"
         />
 
@@ -109,8 +109,8 @@
         :key="secret.id"
         :secret="secret"
         :selectable="false"
-        :rename="(label) => run(() => secretsClient.rename(secret.id, label))"
-        :replace="(value) => run(() => secretsClient.replaceValue(secret.id, value))"
+        :rename="(label) => change('rename', { id: secret.id, label })"
+        :replace="(value) => change('replaceValue', { id: secret.id, value })"
         @delete="confirmDelete(secret)"
       />
       <NewSecretRow
@@ -127,7 +127,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { ExternalLink, ShieldAlert, ShieldCheck } from 'lucide-vue-next';
-import { confirm, openLink, secretsClient } from '@apackdev/sdk/fe';
+import { confirm, openLink } from '@apackdev/sdk/fe';
 import { providerLabels } from '@apackdev/sdk/models';
 import type { SecretMetadata, SecretProvider } from '@apackdev/sdk/services';
 import { API_KEY_URLS, REQUIRED_PROVIDERS } from '@/views/settings/constants';
@@ -136,6 +136,7 @@ import SecretKeyRow from './SecretKeyRow.vue';
 import NewSecretRow from './NewSecretRow.vue';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { useHostState } from '@apackdev/host/fe';
+import { changeSecrets } from '@/transport/secrets';
 
 const { state: settings } = useHostState('settings');
 const error = ref<string | null>(null);
@@ -165,11 +166,11 @@ const protectionClass = computed(() =>
     : 'border-amber-500/30 bg-amber-500/10 text-amber-200',
 );
 
-/** Runs a secrets procedure, resolving whether it succeeded; the settings system sends the updated list, so only errors are kept here */
-async function run(call: () => Promise<unknown>): Promise<boolean> {
+/** Asks for a change, resolving whether it was made: the keys shown are followed, so only an error is kept here */
+async function change(...asked: Parameters<typeof changeSecrets>): Promise<boolean> {
   error.value = null;
   try {
-    await call();
+    await changeSecrets(...asked);
     return true;
   } catch (err) {
     error.value = errorMessage(err);
@@ -177,12 +178,11 @@ async function run(call: () => Promise<unknown>): Promise<boolean> {
   }
 }
 
-const add = (provider: SecretProvider, label: string, value: string) => run(() => secretsClient.add(provider, label, value));
+const add = (provider: SecretProvider, label: string, value: string) => change('add', { provider, label, value });
 
-const allowUnprotected = () => run(() => secretsClient.allowUnprotected());
+const allowUnprotected = () => change('allowUnprotected', {});
 
 async function confirmDelete(secret: SecretMetadata) {
-  if (await confirm({ title: `Delete the key “${secret.label}”?`, action: 'Delete', danger: true }))
-    void run(() => secretsClient.delete(secret.id));
+  if (await confirm({ title: `Delete the key “${secret.label}”?`, action: 'Delete', danger: true })) change('delete', { id: secret.id });
 }
 </script>

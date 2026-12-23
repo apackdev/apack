@@ -33,14 +33,13 @@ export function createAppBus(registry: PackRegistry, { claims, clock }: AppBusOp
     listen: (send) => {
       const unsubscribes = [
         _rootEvents.onConnected(() => send({ type: 'CLIENT_CONNECTED' })),
-        _rootEvents.onPackClientConnected((packId) => send({ type: 'PACK_CLIENT_CONNECTED', packId })),
         // Sends to surfaces from outside a system go through the bus, which drops them until a client connects
         _rootEvents.onSurfaceSend((message) => send({ type: 'OUTGOING', message })),
         _rootEvents.onIncoming((message) => send({ type: 'INCOMING', message })),
       ];
       return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
     },
-    // Each client asks for these packs' startup data once it has tried loading their frontends (bus.packClientReady)
+    // Each client asks for these packs' startup data once it has tried loading their frontends (`clientReady` of `host/packs`)
     clientLoadedPacks: () => getPacksWithClientLoadedFrontends(registry),
     connectedEvents: () => {
       const { hasOnboarded, lastActiveSurface } = appState.get();

@@ -132,7 +132,6 @@ describe('with a frontend bound too', () => {
     bindFeHost({
       catalog: {} as never,
       stateSystem: {} as never,
-      secrets: {} as never,
       settings: {} as never,
       prompts: {} as never,
       client: { send: (message) => sentByFrontend.push(message), watchView: () => () => {} },

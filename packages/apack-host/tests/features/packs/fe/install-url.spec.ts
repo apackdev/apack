@@ -68,7 +68,7 @@ describe('a link opened', () => {
   const installs = () =>
     shell.client.send.mock.calls
       .map(([message]) => (message as { event: Record<string, unknown> }).event)
-      .filter((event) => event.type === 'INSTALL_PACK');
+      .filter((event) => event.type === 'install');
 
   it('shows what it asks for, on the Packs surface, and installs nothing', () => {
     installFromProtocol({ pack: 'acme/memos@v1.0.0', sha256: SHA });
@@ -82,7 +82,7 @@ describe('a link opened', () => {
     installFromProtocol({ pack: 'acme/memos@v1.0.0', sha256: SHA });
     answer('UI.CONFIRM_INSTALL');
 
-    expect(installs()).toEqual([{ type: 'INSTALL_PACK', packSlug: 'acme/memos@v1.0.0', sourceKind: 'github', sha256: SHA }]);
+    expect(installs()).toEqual([{ type: 'install', packSlug: 'acme/memos@v1.0.0', sourceKind: 'github', sha256: SHA }]);
     expect(packsData().reviewingInstall).toBeNull();
   });
 

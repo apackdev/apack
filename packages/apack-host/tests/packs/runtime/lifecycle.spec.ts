@@ -11,14 +11,14 @@ import * as os from 'node:os';
 import type { SurfaceDefinition } from '@apackdev/sdk/fe';
 
 import { resetTestData } from '@apackdev/sdk/testing';
-import { registry } from './test-host.ts';
+import { registry, settings } from './test-host.ts';
 import { appliedContent, appState } from '../../../src/app-state/index.ts';
 
 import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { _appDirOf } from '@apackdev/sdk/env';
 import { PACK_LAYOUT } from '../../../src/packs/layout.ts';
 import { createNativePackTestRegistry } from '@apackdev/host/testing';
-import { _createPackServices, type SettingsService } from '@apackdev/sdk/services';
+import { _createPackServices } from '@apackdev/sdk/services';
 import { acceptInstalledPack } from '../../../src/packs/runtime/lifecycle.ts';
 import { loadSingleExternalPack } from '../../../src/packs/runtime/loader.ts';
 import { readPackBuild } from '../../../src/packs/layout.ts';
@@ -137,20 +137,7 @@ describe('installed runtime acceptance', () => {
     const previousBuild = readPackBuild(installed.dir);
     const loaded = loadSingleExternalPack(registry, installed.dir);
     if ('problem' in loaded) throw new Error(loaded.problem);
-    const listeners = new Set<() => void>();
-    const settings: SettingsService = {
-      get: <T>() => ({ retained: true }) as T,
-      set() {},
-      reset() {},
-      onChange(listener) {
-        const notify = () => listener('written');
-        listeners.add(notify);
-        return () => {
-          listeners.delete(notify);
-        };
-      },
-    };
-    const isolated = createNativePackTestRegistry({ settingsForPack: () => settings });
+    const isolated = createNativePackTestRegistry();
     const generated = _createPackServices();
     const handle = generated.settingsHandle({ kind: 'app' });
     const registration = { ...loaded.registration, bindServices: generated.bindServices };
@@ -176,16 +163,16 @@ describe('installed runtime acceptance', () => {
       expect(restored.origin.version).toBe('1.0.0');
       expect(isolated.getPackRegistration(id)).toBe(registration);
       expect(isolated.getPackRuntime(id)).toEqual(previousRuntime);
-      expect(handle.get()).toEqual({ retained: true });
-      for (const listener of listeners) listener();
+      expect(handle.get()).toEqual(settings.get({ kind: 'app' }));
+      settings.set({ kind: 'app' }, ['personal', 'name'], 'Ada');
       expect(changed).toHaveBeenCalledOnce();
-      expect(listeners.size).toBe(1);
       expect(bus.send).not.toHaveBeenCalled();
       expect(isolated.loadProblem(id)).toBeUndefined();
     } finally {
       if (isolated.getPackRegistration(id)) isolated.unregisterPack(id);
     }
-    expect(listeners.size).toBe(0);
+    settings.resetAll();
+    expect(changed).toHaveBeenCalledOnce();
     expect(() => handle.get()).toThrow();
   });
 });

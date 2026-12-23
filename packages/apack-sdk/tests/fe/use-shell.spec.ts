@@ -40,7 +40,6 @@ beforeEach(() => {
   bindFeHost({
     catalog: {} as never,
     stateSystem: stateSystem as never,
-    secrets: {} as never,
     settings: {} as never,
     prompts,
     client: { send() {}, watchView: () => () => {} },

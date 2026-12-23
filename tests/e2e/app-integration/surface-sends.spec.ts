@@ -12,8 +12,6 @@ interface Received {
   surface: string;
   type: string;
   data?: unknown;
-  asked?: string;
-  answer?: { savedBookmarks?: Array<{ url: string }> };
 }
 
 type RecordingWindow = {
@@ -69,7 +67,7 @@ test("the code system's file watcher and a terminal's news reach the code surfac
   await app.send(builtIn('code'), { type: 'SET_BASE_DIRECTORY', path: workDir, fromUserNavigation: false });
   // The watcher reports changes to open files, and a read opens one. The system sets its base directory after
   // the send is accepted, and refuses a read asked before then, so the read is asked until it is answered with the file
-  await expect.poll(async () => (await app.ask(builtIn('code'), { type: 'explorer.READ_FILE', path: changed })).type).toBe('ASK_ANSWERED');
+  await expect.poll(async () => (await app.ask(builtIn('code'), { type: 'explorer.READ_FILE', path: changed })).ok).toBe(true);
   // Written again on each check, since the watcher may be a moment from reporting when the read is answered.
   // The broadcast is what this test is about
   let writes = 0;
@@ -88,8 +86,8 @@ test("the code system's file watcher and a terminal's news reach the code surfac
   // What a terminal is goes in the answer, to whoever asked; every window hears that one was made, by its id alone,
   // which is the news this test is about
   const opened = await app.ask(builtIn('terminal'), { type: 'CREATE', title: 'e2e surface sends', cwd: workDir });
-  expect(opened.type).toBe('ASK_ANSWERED');
-  const terminalId = (opened.answer as { id: string }).id;
+  expect(opened).toMatchObject({ ok: true });
+  const terminalId = (opened as { value: { id: string } }).value.id;
   await expect
     .poll(async () =>
       (await received(appPage, 'code', 'terminal.CREATED')).map((event) => (event.data as { terminalId: string }).terminalId),
@@ -115,7 +113,7 @@ test("the code system's file watcher and a terminal's news reach the code surfac
   }
 });
 
-test("a reloaded pack's browser surface restores what its system saved, asking as it starts", async ({ app, appPage, connection }) => {
+test("a reloaded pack's browser surface restores what its system saved, asking as it starts", async ({ app, appPage }) => {
   const url = `https://example.com/e2e-surface-sends-${Date.now()}`;
   await recordSurfaceEvents(appPage);
   await app.send(builtIn('browser'), { type: 'SYNC_BOOKMARKS', bookmarks: [{ url, title: 'E2E bookmark', displayOrder: 0 }] });
@@ -124,7 +122,7 @@ test("a reloaded pack's browser surface restores what its system saved, asking a
     // The reload restarts the pack's systems and replaces its frontend's actors, each of which the shell starts
     // Asked once and awaited to its answer: a reload loads the pack's runtime from disk, which a busy disk makes
     // slow, and an assertion's backstop around the request would give up on one still in flight
-    await connection.reloadPack('default-setup');
+    await app.reloadPack('default-setup');
 
     // The answer is no event of the surface's: it is the output of the ask its machine invoked, so what shows it
     // arrived is the surface holding the bookmark

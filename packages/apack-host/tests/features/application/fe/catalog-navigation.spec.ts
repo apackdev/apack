@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { state } from '@apackdev/state';
 import { resolveName } from '@apackdev/sdk/ids';
 import type { NativePackDeclaration } from '@apackdev/sdk/framework';
+import type { LoadedPackEntry } from '../../../../src/fe/index.ts';
 import { createFePackRegistry } from '../../../../src/fe/pack-store.ts';
 import { createShell, type ShellRuntime } from '../../../../src/features/application/fe/shell.ts';
 import type { SurfaceCatalogEntry } from '../../../../src/packs/catalog.ts';
@@ -43,9 +44,11 @@ function fixture() {
     },
   ];
   const listeners = new Set<() => void>();
+  const running: LoadedPackEntry[] = [];
   const catalog = {
     status: vi.fn<() => 'loading' | 'ready' | 'disconnected'>(() => 'ready'),
     surfaces: () => entries,
+    running: () => running,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {
@@ -92,8 +95,10 @@ function fixture() {
       entry,
       pack,
       registration,
+      /** The pack is installed: declared, and running unless it is disabled */
       declare() {
         entries.push(entry);
+        if (enabled) running.push(pack as LoadedPackEntry);
         publish();
       },
       accept() {
@@ -164,27 +169,20 @@ it('distinguishes unknown, disabled and failed destinations, without waiting for
   expect(app!.read()!.data.awaitingSurface).toEqual([]);
 });
 
-it('reconciles admission before the catalog frame and rejects a stale completion without replacing the current actor', () => {
+it('opens none but its own surfaces while it is not connected to say which packs run', () => {
   const f = fixture();
-  const next = f.candidate('external', true);
-  f.catalog.status.mockReturnValue('loading');
-  const surfaces = next.accept();
-  expect(app!.readSurface('external/view')).toBeUndefined();
-  f.entries.push(next.entry);
-  f.catalog.status.mockReturnValue('ready');
-  f.publish();
-  expect(app!.readSurface('external/view')).toBeDefined();
-  const gen = app!.read()!.data.surfaceGenerations['external/view'];
-  expect(app!.read()!.data.activeSurfaceId).toBe('external/view');
-  app!.send({ type: 'PACK_FRONTEND_LOADED', packId: 'external', registrationId: 'retired', surfaceIds: surfaces.map((s) => s.id) });
-  expect(app!.read()!.data.surfaceGenerations['external/view']).toBe(gen);
-  expect(app!.read()!.data.acceptedPackRuntimes.external).toBe(next.pack.registrationId);
+  const external = f.candidate('external');
+  external.declare();
+  external.accept();
   f.catalog.status.mockReturnValue('disconnected');
   f.publish();
-  app!.send({ type: 'SELECT_SURFACE', surface: 'host/settings' });
-  expect(app!.read()!.data.activeSurfaceId).toBe('host/settings');
   app!.send({ type: 'OPEN_SURFACE', surface: 'external/view', events: [] });
   expect(app!.read()!.data.activeSurfaceId).toBe('host/settings');
+  expect(f.shell.notify.error).toHaveBeenLastCalledWith("Couldn't open external/view", 'Surface declarations are unavailable.');
+  f.catalog.status.mockReturnValue('ready');
+  f.publish();
+  app!.send({ type: 'OPEN_SURFACE', surface: 'external/view', events: [] });
+  expect(app!.read()!.data.activeSurfaceId).toBe('external/view');
 });
 
 it('does not route new requests to an actor while its replacement binding awaits shell admission', () => {
@@ -225,26 +223,10 @@ it('steps the switch-surface hotkeys over a declared tab whose frontend has not 
   expect(app!.read()!.data.activeSurfaceId).toBe('alpha/view');
 });
 
-it('takes back a frontend whose pack the catalog disabled while it loaded, and ignores one only while the catalog settles', () => {
-  const f = fixture();
-  const disabled = f.candidate('gone', false, false);
-  const settling = f.candidate('later');
-  disabled.declare();
-  disabled.accept();
-  expect(f.shell.packFrontends.unload).toHaveBeenCalledWith('gone');
-  expect(app!.readSurface('gone/view')).toBeUndefined();
-  expect(app!.read()!.data.acceptedPackRuntimes).not.toHaveProperty('gone');
-  f.catalog.status.mockReturnValue('loading');
-  settling.declare();
-  settling.accept();
-  expect(f.shell.packFrontends.unload).not.toHaveBeenCalledWith('later');
-});
-
 it('starts every newly loaded surface actor before notifying shell subscribers', async () => {
   const f = fixture();
   const next = f.candidate('external');
   next.declare();
-  f.shell.client.loadedPacks.mockResolvedValue([next.pack as any]);
   f.shell.packFrontends.load.mockImplementation(async () => f.packs.registerPackFE({ kind: 'loaded', pack: next.pack }, next.registration));
 
   const missingOnNotify: string[] = [];

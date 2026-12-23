@@ -1,7 +1,6 @@
 // The file tree used from the keyboard, over the explorer's own state
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { bindSettings } from '#generated/settings-fe.ts';
 import { provide } from '#generated/state-fe.ts';
 import codeState from '#features/code/fe/state.ts';
 import ExplorerPanel from '#features/code/fe/features/explorer/ExplorerPanel.vue';
@@ -11,15 +10,12 @@ import { startMachine } from '../../_support/asks.ts';
 const selected = () => [...document.querySelectorAll('[role="treeitem"][aria-selected="true"]')].map((item) => item.textContent);
 const started = () => startMachine(codeState, { id: 'default-setup/code' });
 let h: ReturnType<typeof started>;
-let settings: ReturnType<typeof bindSettings>;
 const tree = () => document.querySelector<HTMLElement>('[role="tree"]')!;
 /** The item the tree says the keys are on, by the name it shows */
 const current = () => document.getElementById(tree().getAttribute('aria-activedescendant') ?? '')?.textContent?.trim();
 
 beforeEach(async () => {
-  startFeTestRuntime();
-  settings = bindSettings(fakeSettings());
-  settings.activate();
+  startFeTestRuntime({ settings: fakeSettings() });
   // What a browser has and jsdom does not
   vi.stubGlobal('CSS', { escape: (text: string) => text });
   Element.prototype.scrollIntoView = () => {};
@@ -39,7 +35,6 @@ beforeEach(async () => {
 afterEach(() => {
   unmountAll();
   h.stop();
-  settings.dispose();
   stopFeTestRuntime();
   vi.unstubAllGlobals();
 });

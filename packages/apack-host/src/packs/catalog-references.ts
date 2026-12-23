@@ -1,9 +1,9 @@
-import type { PackCatalogSnapshot } from './catalog-types.ts';
+import type { DeclaredPacks } from './catalog-types.ts';
 import type { ReferenceCatalogEntry, DeclarationData, ReferenceDeclarations } from '@apackdev/sdk/framework';
 import { resolveName } from '@apackdev/sdk/ids';
 
 /** The same immutable reference projection for backend and window catalog readers. */
-export function referenceCatalogEntries(snapshot: PackCatalogSnapshot): readonly ReferenceCatalogEntry[] {
+export function referenceCatalogEntries(snapshot: DeclaredPacks): readonly ReferenceCatalogEntry[] {
   const collect = (
     packId: string,
     features: Record<string, { references?: DeclarationData<ReferenceDeclarations> }> | undefined,
@@ -34,7 +34,7 @@ export function referenceCatalogEntries(snapshot: PackCatalogSnapshot): readonly
  * Reference type and category names are global: two enabled owners of one name are both refused, as entity
  * destinations are, so no owner is chosen by load order and the reader is never left with an ambiguous name.
  */
-export function referenceNameConflicts(snapshot: PackCatalogSnapshot): Map<string, string> {
+export function referenceNameConflicts(snapshot: DeclaredPacks): Map<string, string> {
   const owners = new Map<string, ReferenceCatalogEntry[]>();
   for (const entry of referenceCatalogEntries(snapshot)) {
     if (entry.origin === 'source' || entry.enabled !== true) continue;

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import { system } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { bindSettings } from '#generated/settings-fe.ts';
 import { provide } from '#generated/state-fe.ts';
 import type { NoteSummary } from '#generated/types.ts';
 import NotesPanel from '#features/notes/fe/panel.vue';
@@ -123,9 +122,7 @@ it('opens the menu of the focused note, on its first item, and gives the focus b
 
 it('moves and selects notes in the tree of all of them', async () => {
   stopFeTestRuntime();
-  startFeTestRuntime({ client: { watchView: () => () => {} } as never });
-  const settings = bindSettings(fakeSettings());
-  settings.activate();
+  startFeTestRuntime({ settings: fakeSettings(), client: { watchView: () => () => {} } });
   const asked: unknown[] = [];
   let pushTree = (_notes: NoteSummary[]) => {};
   const sys = system({ side: 'window' });
@@ -157,6 +154,5 @@ it('moves and selects notes in the tree of all of them', async () => {
   } finally {
     unmountAll();
     sys.stop();
-    settings.dispose();
   }
 });
