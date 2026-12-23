@@ -1,5 +1,6 @@
 import type { AnyExtension } from '@tiptap/vue-3';
 import { markInputRule } from '@tiptap/core';
+import type { Node as DocumentNode } from '@tiptap/pm/model';
 import Code from '@tiptap/extension-code';
 import StarterKit from '@tiptap/starter-kit';
 import Link from '@tiptap/extension-link';
@@ -29,9 +30,9 @@ import { CommandSuggestion, type SlashCommand } from './extensions/command-sugge
 import { TextColor } from './internal/text-color.ts';
 
 declare module '@tiptap/core' {
-  // `Markdown` keeps this on every editor made here. Its package doesn't declare it, nor the parser that is part of it
+  // `Markdown` keeps this on every editor made here. Its package doesn't declare it, nor the two that do its work
   interface Storage {
-    markdown: MarkdownStorage & { parser: { parse(markdown: string): string } };
+    markdown: MarkdownStorage & { parser: { parse(markdown: string): string }; serializer: { serialize(document: DocumentNode): string } };
   }
 }
 
