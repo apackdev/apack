@@ -122,9 +122,9 @@ export interface PackDefinition<F> {
    */
   onInit?(): void;
   /**
-   * Runs when the pack stops: when the app closes, or the pack is replaced or turned off. When it still has something to
-   * write then, it returns a promise of that: an app that closes waits for it before it closes the database, for as long
-   * as anything is being done
+   * Runs when the pack stops: when the app closes, when its data is reset, and when the pack is replaced or turned off.
+   * When it still has something to write then, it returns a promise of that, which is waited for before the database is
+   * closed or emptied, for as long as anything is being done
    */
   onShutdown?(): void | Promise<void>;
 }

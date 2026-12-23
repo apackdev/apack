@@ -88,7 +88,7 @@ function reloadInPlace(registry: PackRegistry, packId: string, packDir: string, 
     throw new Error(`Failed to register pack ${packId}: ${registry.loadProblem(packId) ?? 'see the app logs'}`);
   }
 
-  registry.runShutdownHooksForKey(packId);
+  void registry.runShutdownHooksForKey(packId);
   const onShutdown = loaded.registration.lifecycle?.onShutdown;
   if (onShutdown) registry.registerShutdownHook(onShutdown, packId);
   // By here the old registration is gone and its shutdown hooks have run, so the systems are restarted whatever

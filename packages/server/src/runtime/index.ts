@@ -16,7 +16,7 @@ import {
   hostRegistration,
 } from '@apackdev/host/features';
 import { createPackRegistry, installShippedPacks, prepareHostDataDirs, type PackRegistry } from '@apackdev/host/packs';
-import { loadAppPacks, startPacks } from '@apackdev/host/packs/runtime';
+import { loadAppPacks, startPacks, untilEnded } from '@apackdev/host/packs/runtime';
 import { forwardSecretsChanges } from '@apackdev/host/secrets';
 import { createHostRuntime } from '@apackdev/host/services';
 import { compileSettingsCatalog, tellFeaturesTheirSettings } from '@apackdev/host/settings';
@@ -24,7 +24,6 @@ import { createViewHost, type ViewHost } from '@apackdev/host/views';
 import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { createLogger, reportError } from '@apackdev/sdk/logger';
-import { answerWhileWorking, processWork } from '@apackdev/sdk/progress';
 import { bindHost, type HostRuntimeServices } from '@apackdev/sdk/runtime';
 import { _getLmdbPath, _getRunHistoryPath } from '@apackdev/sdk/utils';
 import type { EarsDatabase, EarsEngine } from '@elmdb/ears';
@@ -60,13 +59,6 @@ export interface App extends AsyncDisposable {
   /** Stops it without waiting for anything, which is all that the end of a process has time for */
   stopNow(): void;
 }
-
-/**
- * How long what is still ending may go without doing any work before the app stops without it. Less than Electron main
- * gives the process to end (`SHUTDOWN_TIMEOUT`, `packages/main/src/modules/api-server/config.ts`), so that when a pack is
- * stuck the logs say so and the databases are closed.
- */
-const ENDING_IDLE_MS = 3_000;
 
 /**
  * Names claimed by a connection rather than registered by a pack: `host/drive`, which an agent driving the app
@@ -144,13 +136,12 @@ export async function startApp(): Promise<App> {
   /** The ends of the systems and packs that were told to stop */
   const packsEnding: Promise<void>[] = [];
 
-  const couldNotStop = (part: string) => (error: unknown) => logger.error(`Stopping ${part} failed`, { error });
   const onStop = (part: string, stop: () => void, parts = opened) =>
     parts.defer(() => {
       try {
         stop();
       } catch (error) {
-        couldNotStop(part)(error);
+        logger.error(`Stopping ${part} failed`, { error });
       }
     });
 
@@ -278,9 +269,6 @@ export async function startApp(): Promise<App> {
     allRunning.dispose();
     allOpened.dispose();
   };
-  /** Waits for what was told to stop, for as long as the process does any work */
-  const untilEnded = (part: string, end: Promise<unknown>) =>
-    answerWhileWorking(end, { work: processWork(process.pid), what: `One of ${part}`, idleMs: ENDING_IDLE_MS }).catch(couldNotStop(part));
   let stopped: Promise<void> | undefined;
   const stop = () =>
     (stopped ??= (async () => {

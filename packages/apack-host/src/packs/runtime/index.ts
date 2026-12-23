@@ -10,4 +10,5 @@ export { installDevPack } from './dev-install.ts';
 export { contentRevision, applyPacks, type PackContentTarget } from './apply.ts';
 export type { PackApplyFailure } from './apply.ts';
 export { startPacks } from './start.ts';
+export { untilEnded } from './stop.ts';
 export { activationProblem } from './activation-outcome.ts';

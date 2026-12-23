@@ -67,6 +67,12 @@ const externalOrigin = (id: string, name: string) => ({
   manifest: { id, name, version: '1.0.0' },
 });
 
+/** A pack's `onShutdown` that ends a turn after it was called */
+const endingLate = (ended: () => void) => async () => {
+  await new Promise((resolve) => setImmediate(resolve));
+  ended();
+};
+
 describe('createHostRuntime', () => {
   describe('hearing another process committed', () => {
     const SETTINGS_ROW = 'Settings-app' as EARS.EntityId;
@@ -91,16 +97,18 @@ describe('createHostRuntime', () => {
         told.push('run history watches');
         return true;
       });
+      const packs = createNativePackTestRegistry();
       const runtime = createHostRuntime({
         runHistory,
         database: mockDatabase(),
         engine,
         transport: { rootEvents: testRootEvents },
         appVersion: '1.2.3',
-        packs: createNativePackTestRegistry(),
+        packs,
       });
       return {
         engine,
+        packs,
         runHistoryEngine: runHistory.engine,
         runtime,
         found: () => found(),
@@ -189,15 +197,15 @@ describe('createHostRuntime', () => {
       stop();
     });
 
-    it('starts over when another process replaced the data, instead of refreshing', async () => {
-      const { engine, found, told, stop } = running();
+    it('starts over once its packs have ended when another process replaced the data, instead of refreshing', async () => {
+      const { engine, packs, found, told, stop } = running();
       vi.spyOn(engine.admin, 'replacedElsewhere').mockImplementation(() => 1);
-      const adopted = vi.spyOn(engine.admin, 'adoptReplacement').mockImplementation(() => true);
+      vi.spyOn(engine.admin, 'adoptReplacement').mockImplementation((epoch) => told.push(`adopted ${epoch}`) > 0);
+      packs.registerShutdownHook(endingLate(() => told.push('a pack ended')));
       found();
-      await vi.advanceTimersByTimeAsync(250);
-      expect(adopted).toHaveBeenCalledWith(1);
-      expect(told).toContain('host/bus DATA_REPLACED');
-      expect(told).not.toContain('host/bus DATA_CHANGED_ELSEWHERE');
+      // The end of the burst, and then of the pack
+      await vi.advanceTimersByTimeAsync(300);
+      expect(told).toEqual(['a pack ended', 'adopted 1', 'host/bus DATA_REPLACED']);
       vi.restoreAllMocks();
       stop();
     });
@@ -430,7 +438,10 @@ describe('createHostRuntime', () => {
     });
     secretsStore.add('openai', 'Work', 'sk-proj-resetspec1234567890');
     // An external pack the app loaded, holding something open between its onInit and onShutdown
-    const boot = { onInit: () => order.push(`onInit (${secretsStore.list().length} keys)`), onShutdown: () => order.push('onShutdown') };
+    const boot = {
+      onInit: () => order.push(`onInit (${secretsStore.list().length} keys)`),
+      onShutdown: endingLate(() => order.push('onShutdown')),
+    };
     const origin = externalOrigin('reset-pack', 'Reset');
     packs.registerPack(
       { id: 'reset-pack', lifecycle: boot },

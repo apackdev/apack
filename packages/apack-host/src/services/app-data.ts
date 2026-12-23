@@ -8,6 +8,7 @@ import { _getMediaPath } from '@apackdev/sdk/utils';
 import { getAppVersion } from '@apackdev/sdk/env';
 import type { PackRegistry } from '../packs/registry.ts';
 import { startPacks } from '../packs/runtime/start.ts';
+import { untilEnded } from '../packs/runtime/stop.ts';
 import { runAppMigrations, runPackMigrations } from '../migrations/index.ts';
 import { createSettingsBackupValidator } from '../features/settings/be/backup.ts';
 
@@ -69,7 +70,7 @@ export function createAppData({
     async reset() {
       await exclusive(() =>
         replaceData(async () => {
-          registry.runShutdownHooks();
+          await untilEnded('the packs', registry.runShutdownHooks());
           // The engine reads the database, so emptying the database empties the engine, in one unit; its schema stays
           engine.admin.clear();
           history.database.reset();
@@ -91,7 +92,7 @@ export function createAppData({
       if (app === undefined && runs === undefined) return;
       await exclusive(() =>
         replaceData(async () => {
-          registry.runShutdownHooks();
+          await untilEnded('the packs', registry.runShutdownHooks());
           const adopted =
             (app === undefined || engine.admin.adoptReplacement(app))
             && (runs === undefined || history.engine.admin.adoptReplacement(runs));
