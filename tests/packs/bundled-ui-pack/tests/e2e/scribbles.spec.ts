@@ -19,7 +19,8 @@ test('keeps what is written in its bundled editor', async ({ appPage, app }) => 
   await appPage.getByLabel('Title').fill('Shopping');
   await editor.fill('Bundled editor typed');
   await save.click();
-  const shopping = appPage.getByRole('button', { name: 'Shopping' });
+  // Not the breadcrumb of the open one, which is a button of that name too
+  const shopping = appPage.getByRole('navigation', { name: 'Scribbles', exact: true }).getByRole('button', { name: 'Shopping' });
   await expect(shopping).toBeVisible();
   await expect(save).toBeDisabled();
 
