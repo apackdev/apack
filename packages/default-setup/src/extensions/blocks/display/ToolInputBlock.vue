@@ -15,19 +15,15 @@
 
     <!-- Edit: Monaco diff viewer -->
     <template v-if="toolName === 'Edit'">
-      <div class="diff-container h-48">
-        <UnifiedMonacoEditor
+      <div class="h-48">
+        <DiffEditor
           v-if="visible"
-          model-value=""
-          :diff-original="field('old_string')"
-          :diff-modified="field('new_string')"
-          :file-path="filePath || undefined"
-          mode="diff"
-          preset="readonly"
-          :read-only="true"
-          theme="vs-dark"
-          :diff-options="diffOptions"
-          class="h-full"
+          inline
+          readonly
+          :original="field('old_string')"
+          :modified="field('new_string')"
+          :language="language"
+          :label="`Changes to ${fileName}`"
         />
         <pre v-else class="p-3 h-full overflow-hidden text-neutral-500 leading-relaxed">{{ placeholderText }}</pre>
       </div>
@@ -36,15 +32,7 @@
     <!-- Write: Monaco code preview -->
     <template v-else-if="toolName === 'Write'">
       <div class="h-48">
-        <UnifiedMonacoEditor
-          v-if="visible"
-          :model-value="truncatedContent"
-          :file-path="filePath || undefined"
-          mode="simple"
-          preset="readonly"
-          theme="vs-dark"
-          class="h-full"
-        />
+        <CodeEditor v-if="visible" readonly :value="truncatedContent" :language="language" :label="`Text of ${fileName}`" />
         <pre v-else class="p-3 h-full overflow-hidden text-neutral-500 leading-relaxed">{{ placeholderText }}</pre>
       </div>
     </template>
@@ -71,7 +59,9 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import { FileCode } from 'lucide-vue-next';
-import UnifiedMonacoEditor, { type UnifiedMonacoEditorProps } from '@apackdev/ui/components/UnifiedMonacoEditor';
+import CodeEditor from '@apackdev/ui/design/CodeEditor';
+import DiffEditor from '@apackdev/ui/design/DiffEditor';
+import { getLanguageFromPath } from '@apackdev/ui/monaco/languages';
 
 const props = withDefaults(
   defineProps<{
@@ -83,7 +73,7 @@ const props = withDefaults(
   },
 );
 
-// Lazy-mount Monaco editors to prevent 200+ listener leak in long threads
+// A thread can hold hundreds of these, so each has its editor only once it is near the part of the thread in view
 const containerRef = ref<HTMLElement>();
 const visible = ref(false);
 let observer: IntersectionObserver | null = null;
@@ -120,22 +110,7 @@ const fileName = computed(() => {
   if (!filePath.value) return '';
   return filePath.value.split('/').pop() || filePath.value;
 });
-
-const diffOptions: UnifiedMonacoEditorProps['diffOptions'] = {
-  // Diff-specific
-  renderSideBySide: false,
-  renderMarginRevertIcon: false,
-  renderGutterMenu: false,
-  renderIndicators: false,
-  renderOverviewRuler: false,
-  compactMode: true,
-  // Editor chrome
-  lineNumbers: 'off',
-  glyphMargin: false,
-  folding: false,
-  lineDecorationsWidth: 0,
-  scrollBeyondLastLine: false,
-};
+const language = computed(() => getLanguageFromPath(fileName.value));
 
 const MAX_CONTENT_LENGTH = 2000;
 const truncatedContent = computed(() => {
@@ -156,30 +131,3 @@ const placeholderText = computed(() => {
   return text.split('\n').slice(0, 10).join('\n');
 });
 </script>
-
-<style scoped>
-/* Soften Monaco's default diff colors */
-.diff-container :deep(.monaco-editor .line-delete) {
-  background-color: rgba(248, 81, 73, 0.1) !important;
-}
-.diff-container :deep(.monaco-editor .char-delete) {
-  background-color: rgba(248, 81, 73, 0.22) !important;
-}
-.diff-container :deep(.monaco-editor .line-insert) {
-  background-color: rgba(63, 185, 80, 0.1) !important;
-}
-.diff-container :deep(.monaco-editor .char-insert) {
-  background-color: rgba(63, 185, 80, 0.22) !important;
-}
-
-/* Horizontal padding inside diff highlighted regions */
-.diff-container :deep(.monaco-editor .view-lines > .view-line) {
-  padding-left: 12px !important;
-  padding-right: 12px !important;
-}
-/* Deleted lines rendered as view zones in inline diff */
-.diff-container :deep(.monaco-editor .line-delete .view-line) {
-  padding-left: 12px !important;
-  padding-right: 12px !important;
-}
-</style>

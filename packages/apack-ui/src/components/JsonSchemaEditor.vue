@@ -6,7 +6,7 @@
     </p>
     <div class="relative">
       <div class="overflow-hidden border rounded-md border-neutral-700" :class="{ '!border-red-500': hasError }" style="height: 250px">
-        <SimpleMonacoEditor :model-value="jsonString" language="json" @change="handleChange" class="h-full" />
+        <CodeEditor :value="text" language="json" label="Output schema" @update:value="typed" />
       </div>
       <div v-if="hasError || (value && !hasError)" class="absolute top-2 right-2 z-10">
         <span
@@ -23,8 +23,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
-import SimpleMonacoEditor from './SimpleMonacoEditor.vue';
+import { ref, watch } from 'vue';
+import CodeEditor from '../design/CodeEditor.vue';
 
 const props = defineProps<{
   value: unknown;
@@ -34,48 +34,34 @@ const emit = defineEmits<{
   update: [value: unknown];
 }>();
 
+const format = (value: unknown): string => (value ? JSON.stringify(value, null, 2) : '');
+
 const hasError = ref(false);
+const text = ref(format(props.value));
+/** What `text` says, as the caller knows it. A value that says the same leaves the text as it was typed. */
+let said = format(props.value);
 
-const jsonString = computed(() => {
-  if (props.value) {
-    try {
-      return JSON.stringify(props.value, null, 2);
-    } catch {
-      return '';
-    }
-  }
-  return '';
-});
-
-const handleChange = (newValue: string) => {
-  if (!newValue.trim()) {
-    hasError.value = false;
-    emit('update', undefined);
-    return;
-  }
-
+function typed(next: string) {
+  text.value = next;
+  let value: unknown;
   try {
-    const parsed = JSON.parse(newValue);
-    hasError.value = false;
-    emit('update', parsed);
+    value = next.trim() ? JSON.parse(next) : undefined;
   } catch {
     hasError.value = true;
-    // Don't emit if invalid
+    return;
   }
-};
+  hasError.value = false;
+  said = format(value);
+  emit('update', value);
+}
 
-// Watch for external changes and update validation state
 watch(
-  () => props.value,
-  () => {
-    if (props.value && jsonString.value) {
-      try {
-        JSON.parse(jsonString.value);
-        hasError.value = false;
-      } catch {
-        hasError.value = true;
-      }
-    }
+  () => format(props.value),
+  (given) => {
+    if (given === said) return;
+    said = given;
+    text.value = given;
+    hasError.value = false;
   },
 );
 </script>

@@ -8,6 +8,7 @@ import type { SettingsSnapshot } from '@apackdev/sdk/types';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { test, expect } from '@apackdev/testing';
 import { acceptedRuntime, frontendAccepted } from './_support/pack-frontend.ts';
+import { openSettingsJson } from './_support/settings-json.ts';
 
 const companion = fileURLToPath(new URL('../../../bundled-ui-pack/', import.meta.url));
 test('backup import restores all settings owners and updates an open window', async ({ app, appPage, electronApp }) => {
@@ -17,35 +18,15 @@ test('backup import restores all settings owners and updates an open window', as
     appPage.evaluate(() =>
       (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'bundled-ui-fixture' }),
     );
-  const openJson = async () => {
-    await app.navigate('host/settings');
-    await appPage.evaluate(() => {
-      const app = (window as any).applicationState;
-      app.sendToSurface('host/settings', { type: 'TAB.SELECT', tab: 'general' });
-      app.sendToSurface('host/settings', { type: 'GENERAL_NAV.SELECT', item: 'json' });
-    });
-    await expect(appPage.getByRole('heading', { name: 'Settings JSON' })).toBeVisible();
-    await expect(appPage.locator('.monaco-editor')).toBeVisible();
-  };
   const change = async (prefix: string) => {
-    await openJson();
-    const original = await appPage.evaluate((prefix) => {
-      const model = (window as any).monaco.editor
-        .getEditors()
-        .find((editor: any) => editor.getDomNode()?.getBoundingClientRect().width > 0 && editor.getModel()?.getLanguageId() === 'json')
-        .getModel();
-      const original = model.getValue() as string;
-      const values = JSON.parse(original);
-      values.app.personal.name = `${prefix} Person`;
-      values.packs['e2e-fixture'].assistant.name = `${prefix} Memo assistant`;
-      values.packs['bundled-ui-fixture'].assistant.name = `${prefix} Scribbles assistant`;
-      values.features['e2e-fixture/memos'].listTitle = `${prefix} Memos`;
-      model.setValue(JSON.stringify(values, null, 2));
-      return original;
-    }, prefix);
-    await expect(appPage.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
-    await appPage.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
+    const settings = await openSettingsJson(appPage, app);
+    const original = await settings.text();
+    const values = JSON.parse(original);
+    values.app.personal.name = `${prefix} Person`;
+    values.packs['e2e-fixture'].assistant.name = `${prefix} Memo assistant`;
+    values.packs['bundled-ui-fixture'].assistant.name = `${prefix} Scribbles assistant`;
+    values.features['e2e-fixture/memos'].listTitle = `${prefix} Memos`;
+    await settings.save(JSON.stringify(values, null, 2));
     return original;
   };
   const backupResult = () =>
@@ -120,14 +101,7 @@ test('backup import restores all settings owners and updates an open window', as
     // Exactly this shape: an import that succeeded carries its message and no error at all
     await expect.poll(backupResult).toEqual({ operation: 'import', message: expect.stringContaining('restart the brain manually') });
     await expect(other).toHaveValue('Saved Memos');
-    await openJson();
-    const restored = await appPage.evaluate(() => {
-      const model = (window as any).monaco.editor
-        .getEditors()
-        .find((editor: any) => editor.getDomNode()?.getBoundingClientRect().width > 0 && editor.getModel()?.getLanguageId() === 'json')
-        .getModel();
-      return JSON.parse(model.getValue());
-    });
+    const restored = JSON.parse(await (await openSettingsJson(appPage, app)).text());
     expect(restored.app.personal.name).toBe('Saved Person');
     expect(restored.packs['e2e-fixture'].assistant.name).toBe('Saved Memo assistant');
     expect(restored.packs['bundled-ui-fixture'].assistant.name).toBe('Saved Scribbles assistant');
@@ -138,15 +112,7 @@ test('backup import restores all settings owners and updates an open window', as
     await appPage.getByText('bundled-ui-fixture/assistant', { exact: true }).click();
     await expect(appPage.getByLabel('Scribbles assistant name', { exact: true })).toHaveValue('Saved Scribbles assistant');
     // These fixtures share an app within a worker; restore the incoming preferences for subsequent cases.
-    await openJson();
-    await appPage.evaluate((original) => {
-      const editor = (window as any).monaco.editor
-        .getEditors()
-        .find((editor: any) => editor.getDomNode()?.getBoundingClientRect().width > 0 && editor.getModel()?.getLanguageId() === 'json');
-      editor.getModel().setValue(original);
-    }, original);
-    await appPage.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
+    await (await openSettingsJson(appPage, app)).save(original);
     await appPage.locator('[data-onboarding-id="settings-packs-tab"]').click();
     await appPage.getByText('e2e-fixture/assistant', { exact: true }).click();
     await expect(appPage.getByLabel('Fixture assistant name', { exact: true })).toHaveValue(

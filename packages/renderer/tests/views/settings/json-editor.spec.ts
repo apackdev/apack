@@ -1,20 +1,25 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createApp, defineComponent, h, nextTick, onMounted, readonly, shallowRef, type App } from 'vue';
+import { createApp, defineComponent, h, nextTick, readonly, shallowRef, type App } from 'vue';
 import type { SettingsSnapshot } from '@apackdev/sdk/types';
-import type * as Monaco from 'monaco-editor';
+import type { JsonDefaults } from '@/views/settings/schema';
 
-const { replaceAll } = vi.hoisted(() => ({ replaceAll: vi.fn(async () => ({ status: 'saved' })) }));
+const { replaceAll, monaco } = vi.hoisted(() => ({
+  replaceAll: vi.fn(async () => ({ status: 'saved' })),
+  monaco: { json: { jsonDefaults: undefined as unknown } },
+}));
 vi.mock('@/runtime/settings', () => ({ useWindowSettingsSnapshot: () => readonly(snapshot), windowSettings: { replaceAll } }));
-vi.mock('@apackdev/ui/components/SimpleMonacoEditor', () => ({
+vi.mock('@apackdev/ui/monaco/load', () => ({ loadMonaco: async () => monaco }));
+vi.mock('@apackdev/ui/design/CodeEditor', () => ({
   default: defineComponent({
-    props: ['modelValue'],
-    emits: ['update:modelValue', 'mount'],
-    setup(props, { emit }) {
-      onMounted(() => emit('mount', { getModel: () => ({ uri: { toString: () => 'inmemory://settings/test' } }) }));
+    props: ['value'],
+    emits: ['update:value', 'save'],
+    setup(props, { emit, expose }) {
+      expose({ editor: { getModel: () => ({ uri: { toString: () => 'inmemory://settings/test' } }) } });
       return () =>
         h('textarea', {
-          value: props.modelValue,
-          onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLTextAreaElement).value),
+          value: props.value,
+          onInput: (event: Event) => emit('update:value', (event.target as HTMLTextAreaElement).value),
+          onKeydown: () => emit('save'),
         });
     },
   }),
@@ -27,8 +32,7 @@ const group = {
 };
 const snapshot = shallowRef<SettingsSnapshot>();
 let app: App | undefined;
-let options: Monaco.json.DiagnosticsOptions;
-const originalMonaco = Object.getOwnPropertyDescriptor(window, 'monaco');
+let options: JsonDefaults['diagnosticsOptions'];
 beforeEach(() => {
   snapshot.value = {
     runId: 'editor-run',
@@ -48,28 +52,19 @@ beforeEach(() => {
     },
   };
   options = { validate: true, enableSchemaRequest: false, schemas: [] };
-  Object.defineProperty(window, 'monaco', {
-    configurable: true,
-    value: {
-      json: {
-        jsonDefaults: {
-          get diagnosticsOptions() {
-            return options;
-          },
-          setDiagnosticsOptions(value: Monaco.json.DiagnosticsOptions) {
-            options = value;
-          },
-        },
-      },
+  monaco.json.jsonDefaults = {
+    get diagnosticsOptions() {
+      return options;
     },
-  });
+    setDiagnosticsOptions(value: typeof options) {
+      options = value;
+    },
+  };
 });
 afterEach(() => {
   app?.unmount();
   app = undefined;
   vi.clearAllMocks();
-  if (originalMonaco) Object.defineProperty(window, 'monaco', originalMonaco);
-  else Reflect.deleteProperty(window, 'monaco');
 });
 function render() {
   const el = document.createElement('div');
@@ -114,8 +109,18 @@ it('saves a complete document with retained orphans and the original draft compa
   expect(replaceAll).toHaveBeenCalledWith(next, { runId: 'editor-run', expected: { exists: true, value: original } });
 });
 
+it('saves from the text by the save key', async () => {
+  const el = render();
+  const next = structuredClone(snapshot.value!.values);
+  next.packs.fixture.assistant = { name: 'Ada' };
+  await edit(el, next);
+  el.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's' }));
+  expect(replaceAll).toHaveBeenCalledOnce();
+});
+
 it('revalidates a dirty draft on catalog changes and removes schemas on disposal', async () => {
   const el = render();
+  await vi.waitFor(() => expect(options.schemas).not.toEqual([]));
   const next = structuredClone(snapshot.value!.values);
   next.packs.fixture.assistant = { name: 'Ada' };
   await edit(el, next);

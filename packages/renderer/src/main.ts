@@ -3,13 +3,12 @@ import { hostDeclaration, installFromProtocol, provideHostState, runWindowStorag
 import { createApp } from 'vue';
 import App from './views/App.vue';
 import './style.css';
-import './boot/monaco';
+import { loadMonacoWhenIdle } from './boot/monaco.ts';
 // highlight.js's stylesheet is global (.hljs, pre code.hljs), so the app owns it: imported from
 // @apackdev/ui it would ship again inside every build.bundleUi pack and restyle code everywhere.
 import 'highlight.js/styles/github-dark.css';
 import { hostFrontend } from '@/views/packs/surface';
 import { createAppShell } from '@/runtime/shell';
-import 'virtual:host-shared-modules';
 import { bindRendererHost, onRendererDispose } from '@/runtime';
 import { fePacks } from '@/runtime/packs';
 import { handleVueError, installGlobalErrorHandling, reportRendererError } from '@/boot/errors';
@@ -105,6 +104,7 @@ app.mount('#app');
 onRendererDispose(() => app.unmount());
 
 window.electronAPI?.rendererReady?.();
+loadMonacoWhenIdle();
 
 // External pack FE extensions load from the application actor, each time this window's bus
 // subscription is established: a failed query is retried on the next connection.

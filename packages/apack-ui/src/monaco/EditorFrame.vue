@@ -1,0 +1,81 @@
+<template>
+  <!-- Tab belongs to the text, so what leaves it is Escape and then Tab -->
+  <div
+    class="editor-frame relative h-full w-full"
+    role="presentation"
+    @keydown.capture="tabExit.keydownCapture"
+    @keydown="tabExit.keydown"
+    @mousedown.capture="tabExit.mousedown"
+  >
+    <div ref="host" class="h-full w-full" />
+    <div
+      v-if="failure"
+      role="alert"
+      class="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-sm text-neutral-300"
+    >
+      <p>The editor could not be loaded: {{ failure }}</p>
+      <Button variant="ghost" @click="open">Try again</Button>
+    </div>
+    <p v-else-if="loading" class="absolute left-4 top-3 text-sm text-neutral-500">Loading the editor…</p>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { effectScope, onMounted, ref, useTemplateRef } from 'vue';
+import Button from '../design/button.vue';
+import { createCodeTabExit } from './internal/tab-exit.ts';
+import { loadMonaco, type Monaco } from './load.ts';
+
+const props = defineProps<{
+  /**
+   * Makes the editor in `element`, once Monaco is here. What it watches stops and what it hands `onScopeDispose` runs
+   * as the frame goes, before its elements do.
+   */
+  create: (monaco: Monaco, element: HTMLElement) => void;
+}>();
+
+const host = useTemplateRef<HTMLElement>('host');
+const tabExit = createCodeTabExit();
+const loading = ref(true);
+const failure = ref<string>();
+const scope = effectScope();
+
+async function open() {
+  loading.value = true;
+  failure.value = undefined;
+  try {
+    const monaco = await loadMonaco();
+    // The frame can go while Monaco loads
+    if (scope.active) scope.run(() => props.create(monaco, host.value!));
+  } catch (error) {
+    console.error('The editor could not be loaded:', error);
+    failure.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(open);
+</script>
+
+<style>
+.editor-frame {
+  min-height: 100px;
+}
+
+/* What Monaco opens over its text it opens over the app around the editor too */
+.editor-frame :is(.monaco-hover, .monaco-editor-overlaymessage, .zone-widget) {
+  z-index: 100 !important;
+}
+.editor-frame .suggest-widget {
+  z-index: 1000 !important;
+}
+.editor-frame .suggest-details {
+  z-index: 1001 !important;
+}
+
+/* Monaco draws a button's tooltip outside the editor and over the button (monaco-editor#5177), where it would take the
+   click. The rest of what it draws there, its menus among them, keeps its clicks. */
+.context-view:has(.monaco-hover[role='tooltip']) {
+  pointer-events: none !important;
+}
+</style>

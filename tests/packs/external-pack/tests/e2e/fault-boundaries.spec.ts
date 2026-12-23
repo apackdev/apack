@@ -1,4 +1,5 @@
 import { test, expect } from '@apackdev/testing';
+import { openSettingsJson } from './_support/settings-json.ts';
 
 test('pack pane and form failures leave other panes and host settings usable', async ({ appPage, app }) => {
   await app.waitForSurface('faults');
@@ -24,17 +25,8 @@ test('pack pane and form failures leave other panes and host settings usable', a
   await expect(form.getByRole('alert')).toContainText('Fixture custom form setup failed');
   await expect(appPage.getByRole('heading', { name: 'Fault fixture', exact: true })).toBeVisible();
   await expect(appPage.getByTitle('Reset to defaults')).toBeEnabled();
-  await appPage.evaluate(() => {
-    const app = (window as any).applicationState;
-    app.sendToSurface('host/settings', { type: 'TAB.SELECT', tab: 'general' });
-    app.sendToSurface('host/settings', { type: 'GENERAL_NAV.SELECT', item: 'json' });
-  });
-  await expect(appPage.getByRole('heading', { name: 'Settings JSON', exact: true })).toBeVisible();
-  const defaults = await appPage.evaluate(() => {
-    const model = (window as any).monaco.editor.getModels().find((model: any) => model.getLanguageId() === 'json');
-    return JSON.parse(model.getValue()).features['e2e-fixture/faults'];
-  });
-  expect(defaults).toEqual({ message: 'Still here' });
+  const settings = await openSettingsJson(appPage, app);
+  expect(JSON.parse(await settings.text()).features['e2e-fixture/faults']).toEqual({ message: 'Still here' });
   await appPage.evaluate(() => {
     (window as any).applicationState.sendToSurface('host/settings', { type: 'GENERAL_NAV.SELECT', item: 'personal' });
   });

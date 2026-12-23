@@ -80,7 +80,7 @@ cd "$PACK"
 npm pkg set "dependencies.@apackdev/sdk=file:$SDK_TGZ" "devDependencies.@apackdev/cli=file:$CLI_TGZ" "devDependencies.@apackdev/testing=file:$TESTING_TGZ" "overrides.elmdb=$ELMDB_SPEC" "overrides.@elmdb/ears=$EARS_SPEC" "overrides.@apackdev/state=$STATE_SPEC"
 npm install --loglevel=error --no-audit --no-fund
 # @apackdev/sdk carries the platform API only; the component library and its editors come with @apackdev/ui
-for lib in @tiptap highlight.js lowlight @guolao/vue-monaco-editor; do
+for lib in @tiptap highlight.js lowlight monaco-editor; do
   [ ! -e "node_modules/$lib" ] || fail "a backend-only pack installed $lib"
 done
 # From here on, `apack` is the pack's own pinned CLI
@@ -91,9 +91,9 @@ npm pkg set "dependencies.@apackdev/ui=file:$UI_TGZ"
 npm install --loglevel=error --no-audit --no-fund
 cat > src/features/notes/fe/editors.ts <<'TS'
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
-import SimpleMonacoEditor from '@apackdev/ui/components/SimpleMonacoEditor';
+import CodeEditor from '@apackdev/ui/design/CodeEditor';
 
-export const editors = { TiptapEditor, SimpleMonacoEditor };
+export const editors = { TiptapEditor, CodeEditor };
 TS
 node -e '
   const fs = require("fs");

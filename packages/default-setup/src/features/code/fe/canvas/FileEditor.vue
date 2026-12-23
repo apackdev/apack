@@ -55,13 +55,8 @@
         </div>
 
         <!-- Image preview -->
-        <div v-show="isImage(activeFile) && !isImageDiff" class="flex items-center justify-center h-full overflow-auto bg-neutral-950 p-4">
-          <img
-            v-if="isImage(activeFile) && !isImageDiff"
-            :src="activeFile.content"
-            :alt="activeFile.path.split('/').pop()"
-            class="max-w-full max-h-full object-contain"
-          />
+        <div v-if="isImage(activeFile) && !imageDiff" class="flex items-center justify-center h-full overflow-auto bg-neutral-950 p-4">
+          <img :src="activeFile.content" :alt="activeFile.path.split('/').pop()" class="max-w-full max-h-full object-contain" />
         </div>
 
         <!-- Video player (native formats) -->
@@ -85,25 +80,25 @@
         </div>
 
         <!-- Image diff side-by-side view -->
-        <div v-show="isImageDiff" class="h-full flex" style="background: #1e1e1e">
-          <div v-if="isImageDiff" class="flex-1 min-w-0 flex flex-col border-r border-neutral-700">
+        <div v-if="imageDiff" class="h-full flex" style="background: #1e1e1e">
+          <div class="flex-1 min-w-0 flex flex-col border-r border-neutral-700">
             <div class="text-neutral-500 text-xs px-3 py-1.5 border-b border-neutral-800 shrink-0">Original</div>
             <div class="flex-1 min-h-0 overflow-auto flex items-center justify-center p-6">
               <img
-                v-if="diffOriginalContent"
-                :src="diffOriginalContent"
+                v-if="imageDiff.originalContent"
+                :src="imageDiff.originalContent"
                 alt="Original image"
                 class="max-w-full max-h-full object-contain"
               />
               <span v-else class="text-neutral-500 text-sm italic">File added</span>
             </div>
           </div>
-          <div v-if="isImageDiff" class="flex-1 min-w-0 flex flex-col">
+          <div class="flex-1 min-w-0 flex flex-col">
             <div class="text-neutral-500 text-xs px-3 py-1.5 border-b border-neutral-800 shrink-0">Modified</div>
             <div class="flex-1 min-h-0 overflow-auto flex items-center justify-center p-6">
               <img
-                v-if="diffModifiedContent"
-                :src="diffModifiedContent"
+                v-if="imageDiff.modifiedContent"
+                :src="imageDiff.modifiedContent"
                 alt="Modified image"
                 class="max-w-full max-h-full object-contain"
               />
@@ -136,7 +131,7 @@
             show-gutter
             :model-value="activeFile.content"
             @update:model-value="handleContentChange"
-            @vue:mounted="emit('editorMount')"
+            @vue:mounted="emit('editorReady')"
             class="h-full p-4 ml-2"
           />
         </div>
@@ -147,56 +142,40 @@
           :conflict="activeConflict"
           @resolve="(side) => emit('resolveConflict', activeDiff!.path, side)"
         />
-        <!-- Monaco editor for both regular files and diffs -->
-        <div
-          v-show="
-            !activeConflict
-            && !isTerminal(activeFile)
-            && !isImage(activeFile)
-            && !isVideoFile(activeFile)
-            && !isBinaryFile
-            && !isRichText(activeFile)
-            && !deletedFilePath
-            && !isImageDiff
-          "
-          class="h-full overflow-hidden flex flex-col"
-        >
+        <!-- The text of every open file, action and prompt, which stays while the tab in front holds something else -->
+        <div v-show="isText(activeFile)" class="h-full overflow-hidden">
+          <TextEditor
+            v-if="textTabs.length > 0"
+            ref="textEditor"
+            :tabs="textTabs"
+            :shown="isText(activeFile) ? activeFile.path : undefined"
+            :blame="blameLabels"
+            @change="(path, content) => emit('contentChange', path, content)"
+            @show="textShown"
+          />
+        </div>
+        <div v-if="textDiff" class="h-full overflow-hidden flex flex-col">
           <DiffHunkBar
             v-if="diffHunks.length > 0"
             :hunks="diffHunks"
-            :staged="activeDiff!.staged"
+            :staged="textDiff.staged"
             :unsaved="'modified' in activeFile && activeFile.modified === true"
             :busy="isApplyingHunk === true"
-            @reveal="revealLine"
-            @apply="(hunk) => emit('applyHunk', activeDiff!.path, activeDiff!.staged, hunk.id)"
+            @reveal="(line) => getEditor()?.revealLineInCenter(line)"
+            @apply="(hunk) => emit('applyHunk', textDiff!.path, textDiff!.staged, hunk.id)"
           />
           <!-- The editor's own box: its line-number layer is taller than it and slides upward as it scrolls, and
                would be drawn over the bar above without something to clip it -->
           <div class="flex-1 min-h-0 overflow-hidden">
-            <MonacoEditor
-              ref="monacoEditorRef"
-              v-if="
-                !isTerminal(activeFile)
-                && !isImage(activeFile)
-                && !isVideoFile(activeFile)
-                && !isBinaryFile
-                && !isRichText(activeFile)
-                && !deletedFilePath
-                && !isImageDiff
-              "
-              :model-value="activeFile.content"
-              @update:model-value="handleContentChange"
-              :file-path="activeFilePath || undefined"
-              theme="vs-dark"
-              :diff-mode="isDiffFile"
-              :original-content="diffOriginalContent"
-              :modified-content="diffModifiedContent"
-              :read-only="isDiffReadOnly"
-              :dsl-params="activeDslParams"
-              :blame="blameLabels"
-              class="h-full"
-              @mount="emit('editorMount')"
-              @file-ready="emit('editorFileReady')"
+            <DiffEditor
+              ref="diffEditor"
+              :key="activeFile.path"
+              :original="textDiff.originalContent ?? ''"
+              :modified="isEditableDiff(activeFile) ? activeFile.content : (textDiff.modifiedContent ?? '')"
+              :language="getLanguageFromPath(textDiff.path)"
+              :readonly="!isEditableDiff(activeFile)"
+              :options="{ wordWrap: 'off' }"
+              @update:modified="handleContentChange"
             />
           </div>
         </div>
@@ -207,11 +186,13 @@
 
 <script setup lang="ts">
 import { within } from '@apackdev/state';
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import { FileCode, FileWarning, Video as VideoIcon } from 'lucide-vue-next';
-import MonacoEditor from './MonacoEditor.vue';
+import TextEditor, { type TextTab } from './TextEditor.vue';
 import TerminalView from './TerminalView.vue';
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
+import DiffEditor from '@apackdev/ui/design/DiffEditor';
+import { getLanguageFromPath } from '@apackdev/ui/monaco/languages';
 import DeletedFileView from './DeletedFileView.vue';
 import DiffHunkBar from './DiffHunkBar.vue';
 import ConflictView from './ConflictView.vue';
@@ -222,7 +203,6 @@ import { nativeVideoExtensions } from '#features/code/fe/utils/file-icons.ts';
 import type { TabGroupColor } from '@apackdev/sdk/fe';
 import type { ActionTab } from '#features/code/fe/features/actions/state.ts';
 import type { PromptTab } from '#features/code/fe/features/prompts/state.ts';
-import type { GitDiff } from '#features/code/fe/features/commit/state.ts';
 import { useState } from '#generated/state-fe.ts';
 
 // Props
@@ -265,8 +245,8 @@ const emit = defineEmits<{
   'move-to-panel': [path: string];
   'restart-terminal': [path: string];
   'promote-preview': [path: string];
-  editorMount: [];
-  editorFileReady: [];
+  /** The editor of the tab in front is there, where a line of it can be gone to */
+  editorReady: [];
   applyHunk: [path: string, staged: boolean, hunk: string];
   resolveConflict: [path: string, side: 'ours' | 'theirs'];
 }>();
@@ -298,25 +278,6 @@ const isRichText = (file: OpenFile | TerminalTab | ActionTab | PromptTab): boole
   return 'isRichText' in file && file.isRichText === true;
 };
 
-// Helper to check if file is a diff
-const isDiffFile = computed(() => {
-  return activeFile.value && 'isDiff' in activeFile.value && activeFile.value.isDiff === true;
-});
-
-// Regular files are editable; unstaged diffs are editable (right side = working tree); staged diffs stay read-only
-const isDiffReadOnly = computed(() => {
-  if (!activeFile.value) return true;
-  if (!isDiffFile.value) return false;
-  return !isEditableDiff(activeFile.value as OpenFile);
-});
-
-// Helper to check if file is an image diff (side-by-side comparison)
-const isImageDiff = computed(() => {
-  if (!isDiffFile.value || !activeFile.value) return false;
-  const diff = getDiffContent(activeFile.value);
-  return diff?.isImage === true;
-});
-
 // Helper to check if file is binary
 const isBinaryFile = computed(() => {
   return activeFile.value && 'isBinary' in activeFile.value && activeFile.value.isBinary === true;
@@ -326,11 +287,6 @@ const isBinaryFile = computed(() => {
 const deletedFilePath = computed(() =>
   activeFile.value && 'deletedFilePath' in activeFile.value ? activeFile.value.deletedFilePath : undefined,
 );
-
-// Get diff content
-const getDiffContent = (file: OpenFile | TerminalTab | ActionTab | PromptTab | undefined): GitDiff | null => {
-  return file && 'gitDiff' in file ? (file.gitDiff ?? null) : null;
-};
 
 // Who last changed each line of the file shown, when blame was asked for it: its path is from the top of the folder
 const { child } = useState('code');
@@ -349,43 +305,35 @@ const blameLabels = computed(() => {
 // Computed
 const activeFile = computed(() => props.openFiles.find((f) => f.path === props.activeFilePath));
 
-const activeDslParams = computed(() => {
+/** Whether a tab holds text: a file's, an action's or a prompt's. A diff is drawn in an editor of its own. */
+const isText = (file: (typeof props.openFiles)[number]): boolean =>
+  !isTerminal(file)
+  && !file.isDiff
+  && !isImage(file)
+  && !isVideoFile(file)
+  && !isRichText(file)
+  && !('isBinary' in file && file.isBinary)
+  && !('deletedFilePath' in file && file.deletedFilePath);
+
+const textTabs = computed(() =>
+  props.openFiles.filter(isText).map((file): TextTab => {
+    const { path, content } = file;
+    if ('isAction' in file) return { path, content, script: { type: 'action', params: file.actionEntity.input } };
+    if ('isPrompt' in file) return { path, content, script: { type: 'prompt', params: file.promptEntity.inputs } };
+    return { path, content };
+  }),
+);
+
+/** The diff the active tab shows: of two texts, of two images, or of a conflicted file, whose three sides are shown instead */
+const activeDiff = computed(() => {
   const file = activeFile.value;
-  if (!file) return undefined;
-  if ('isAction' in file && file.isAction) {
-    return (file as ActionTab).actionEntity.input;
-  }
-  if ('isPrompt' in file && file.isPrompt) {
-    return (file as PromptTab).promptEntity.inputs;
-  }
-  return undefined;
+  return file && 'gitDiff' in file && file.isDiff ? (file.gitDiff ?? null) : null;
 });
-
-/** The diff the active tab shows, and the pieces of it that can be staged one at a time */
-const activeDiff = computed(() => (isDiffFile.value ? getDiffContent(activeFile.value) : null));
-/** A conflicted file's three sides, which are shown in place of the diff */
 const activeConflict = computed(() => activeDiff.value?.conflict ?? null);
+const imageDiff = computed(() => (activeDiff.value?.isImage ? activeDiff.value : null));
+const textDiff = computed(() => (activeConflict.value || imageDiff.value ? null : activeDiff.value));
+/** The pieces of the diff that can be staged one at a time */
 const diffHunks = computed(() => (activeDiff.value?.hunks ?? []).filter((hunk) => !props.appliedHunks?.includes(hunk.id)));
-
-const revealLine = (line: number) => {
-  monacoEditorRef.value?.getEditor()?.revealLineInCenter(line);
-};
-
-const diffOriginalContent = computed(() => {
-  if (!isDiffFile.value || !activeFile.value) return undefined;
-  const diff = getDiffContent(activeFile.value);
-  return diff?.originalContent;
-});
-
-const diffModifiedContent = computed(() => {
-  if (!isDiffFile.value || !activeFile.value) return undefined;
-  // For editable (unstaged) diffs, don't pass modifiedContent as a prop —
-  // let modelValue (activeFile.content) drive the modified editor instead,
-  // so user edits aren't overwritten by the static gitDiff.modifiedContent.
-  if (isEditableDiff(activeFile.value as OpenFile)) return undefined;
-  const diff = getDiffContent(activeFile.value);
-  return diff?.modifiedContent;
-});
 
 // Event handlers
 const selectFile = (path: string) => {
@@ -408,11 +356,34 @@ const openVideoExternal = () => {
   }
 };
 
-const monacoEditorRef = ref<InstanceType<typeof MonacoEditor>>();
+const textEditor = useTemplateRef('textEditor');
+const diffEditor = useTemplateRef('diffEditor');
 const tiptapEditorRef = ref<InstanceType<typeof TiptapEditor>>();
 
+/** Monaco's editor of the tab in front, when it has one: for a diff, the one of the changed text */
+const getEditor = () => (textDiff.value ? diffEditor.value?.editor?.getModifiedEditor() : textEditor.value?.editor);
+watch(
+  () => diffEditor.value?.editor,
+  (shown) => shown && emit('editorReady'),
+);
+
+// A file opened from its diff is shown where the diff was, which is asked of its editor while it is still drawn
+let leftDiff: { path: string; line: number } | undefined;
+watch([() => props.activeFilePath, () => textDiff.value?.path], ([path], [before, diff]) => {
+  if (path === before) return;
+  const line = diffEditor.value?.editor?.getModifiedEditor().getVisibleRanges()[0]?.startLineNumber;
+  leftDiff = diff !== undefined && line !== undefined ? { path: diff, line } : undefined;
+});
+function textShown() {
+  const editor = textEditor.value?.editor;
+  if (editor && leftDiff && props.activeFilePath?.endsWith(`/${leftDiff.path}`)) {
+    editor.setScrollTop(editor.getTopForLineNumber(leftDiff.line));
+  }
+  emit('editorReady');
+}
+
 defineExpose({
-  getEditor: () => monacoEditorRef.value?.getEditor(),
+  getEditor,
   getTiptapEditor: () => tiptapEditorRef.value?.editor,
   isActiveFileRichText: () => (activeFile.value ? isRichText(activeFile.value) : false),
 });
