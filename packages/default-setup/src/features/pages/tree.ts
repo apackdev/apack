@@ -2,8 +2,11 @@
 // one list, in the order the tree is drawn, and the window and the commands both read it through what is here.
 import { TOP, type Document, type PageId } from './entities.ts';
 
-/** A page as the tree shows it. Typing in a page changes none of this, so typing never draws the tree again */
-export interface PageEntry extends Pick<Document, 'id' | 'title' | 'type' | 'icon' | 'favorite' | 'completed' | 'hideCompleted' | 'path'> {
+/** What the tree shows of a page. Typing in a page changes none of it, so typing never draws the tree again */
+export const ENTRY_FIELDS = ['title', 'type', 'icon', 'favorite', 'completed', 'hideCompleted', 'path', 'filesChangedAt'] as const;
+
+export interface PageEntry extends Pick<Document, (typeof ENTRY_FIELDS)[number]> {
+  id: PageId;
   /** The page it is under, unless it is at the top */
   parent?: PageId;
 }
@@ -100,6 +103,10 @@ export function moveProblem(tree: PageTree, ids: readonly string[], { target, po
   if (parent && parent.path !== undefined) return `"${titleOf(parent)}" is a folder on disk, which holds files only`;
   return undefined;
 }
+
+/** Those of some pages that aren't under another of them: moving or deleting these takes the rest along */
+export const outermost = (tree: PageTree, ids: readonly PageId[]): PageId[] =>
+  ids.filter((id) => !tree.above(id).some((page) => ids.includes(page.id)));
 
 /**
  * The pages under a parent once `moved` are put there: beside one of them, or at the end. Those of `moved` that are there
