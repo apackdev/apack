@@ -69,9 +69,8 @@ describe('what an editor says was changed', () => {
       'onUpdate:modelValue': (text: string) => { told.push(text); value.value = text },
     } as never)
     await mount(Holder, {})
-    await vi.waitFor(() => expect(instance?.editor).toBeDefined())
-    // The editor is ready a moment after it is there
-    await new Promise((resolve) => { setTimeout(resolve) })
+    // It takes in its text a moment after it is there
+    await vi.waitFor(() => expect(instance?.editor?.isInitialized).toBe(true))
     return { value, told, editor: instance!.editor }
   }
 
