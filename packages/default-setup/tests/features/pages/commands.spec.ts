@@ -58,7 +58,7 @@ describe('a new page', () => {
       { name: 'Trip to Rome.md', text: '# Day one\n' },
       { name: 'x.md', text: '---\nid: Document-elsewhere\ntitle: Greet\ntype: command\ntags: [chat]\npath: /etc\n---\n\nSay hello\n' },
     ];
-    const [trip, greet] = await answerOf(pages.run.addFiles({ files, target: Home, position: 'after' }));
+    const [trip, greet] = await answerOf(pages.run.addPages({ files, target: Home, position: 'after' }));
     expect(drawn()).toBe('Home Trip to Rome Greet Ideas');
     expect(row(trip)).toMatchObject({ content: '# Day one' });
     expect(row(greet)).toMatchObject({ type: 'command', content: 'Say hello', tags: ['chat'] });
@@ -149,6 +149,15 @@ describe('what is typed', () => {
     expect(row(id)?.title).toBe('Plan A');
   });
 
+  it('may be what a command does, which is said no more once it is emptied', async () => {
+    const { run } = await startPages();
+    const id = await answerOf(run.add({ title: 'review', type: 'command' }));
+    await answerOf(run.save({ id, field: 'description', text: 'Reads a change', base: '' }));
+    expect(row(id)?.description).toBe('Reads a change');
+    expect(await answerOf(run.save({ id, field: 'description', text: '', base: 'Reads a change' }))).toEqual({ text: '' });
+    expect(row(id)).not.toHaveProperty('description');
+  });
+
   it('is no edit when it is what is there', async () => {
     const { run } = await startPages();
     const id = create('Document', { content: 'one', createdAt: 5, updatedAt: 5 }).id();
@@ -166,7 +175,7 @@ describe('what is typed', () => {
     await answerOf(run.save({ id, field: 'content', text: 'one two', base: 'one' }));
     expect(views.byId({ id })).toMatchObject({ content: 'one two', trashedAt: expect.any(Number) });
     await answerOf(run.destroy({ ids: [id] }));
-    expect((await refusalOf(run.save({ id, field: 'content', text: 'x', base: 'one two' }))).kind).toBe('gone');
+    expect((await refusalOf(run.save({ id, field: 'content', text: 'x', base: 'one two' }))).kind).toBe('not-found');
   });
 });
 
@@ -179,7 +188,7 @@ describe('a change', () => {
     expect(row(id)).not.toHaveProperty('icon');
     await answerOf(run.change({ id, changes: { completed: null, type: null } }));
     expect(row(id)).not.toHaveProperty('completed');
-    expect((await refusalOf(run.change({ id: 'Document-none' as PageId, changes: {} }))).kind).toBe('gone');
+    expect((await refusalOf(run.change({ id: 'Document-none' as PageId, changes: {} }))).kind).toBe('not-found');
   });
 });
 
@@ -240,7 +249,7 @@ describe('the trash', () => {
     await answerOf(pages.run.destroy({ ids: [Plans] }));
     expect([Plans, Now].map(row)).toEqual([undefined, undefined]);
     expect(row(Ideas)).toMatchObject({ content: `See now and ${linkTo(Ideas, 'ideas')}`, updatedAt: before });
-    expect((await refusalOf(pages.run.restore({ ids: [Plans] }))).kind).toBe('gone');
+    expect((await refusalOf(pages.run.restore({ ids: [Plans] }))).kind).toBe('not-found');
     await answerOf(pages.run.restore({ ids: [Old] }));
     expect(drawn()).toBe('Ideas Old');
   });
@@ -253,6 +262,26 @@ describe('the trash', () => {
     await answerOf(pages.run.emptyTrash());
     expect([views.trash(), drawn()]).toEqual([[], 'Ideas More']);
   });
+});
+
+it('the trash keeps pages for a week, and is cleared of older ones when the app starts', async () => {
+  const day = 24 * 60 * 60 * 1000;
+  const [old, under, young] = ['Old', 'Under', 'Young'].map((title) => create('Document', { title }).id());
+  write(old).link('contains', under, { weight: 1 });
+  create('Document', { title: 'Home', content: `${linkTo(old, 'old')} ${linkTo(young, 'young')}` });
+  write(old).trash(Date.now() - 8 * day);
+  for (const id of [under, young]) write(id).trash(Date.now() - 6 * day);
+
+  const { run } = await startPages();
+  expect(
+    views
+      .trash()
+      .map(({ title }) => title)
+      .toSorted(),
+  ).toEqual(['Under', 'Young']);
+  expect(query('Document').pickOne(['content'])?.content).toBe(`old ${linkTo(young, 'young')}`);
+  await answerOf(run.restore({ ids: [under] }));
+  expect(drawn()).toBe('Home Under');
 });
 
 describe('a tag', () => {
@@ -286,6 +315,17 @@ describe('a tag', () => {
     await answerOf(run.removeTag({ name: 'x' }));
     await answerOf(run.removeTag({ name: 'Reference' }));
     expect([row(id)?.tags, Object.keys(colours()).length]).toEqual([[], Object.keys(before).length - 2]);
+  });
+
+  it('is offered before a page has it, in the colour it was given last', async () => {
+    const { run } = await startPages();
+    const before = colours();
+    await answerOf(run.keepTag({ name: ' Garden ', color: '#111111' }));
+    await answerOf(run.keepTag({ name: 'Research', color: '#222222' }));
+    expect(colours()).toEqual({ ...before, Garden: '#111111', Research: '#222222' });
+    await answerOf(run.keepTag({ name: 'Garden' }));
+    expect(colours()).toEqual({ ...before, Garden: undefined, Research: '#222222' });
+    expect((await refusalOf(run.keepTag({ name: ' ' }))).kind).toBe('invalid');
   });
 });
 

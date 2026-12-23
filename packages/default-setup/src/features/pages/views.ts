@@ -151,8 +151,8 @@ export const views = {
     return [...counts].map(([name, pages]) => ({ name, count: pages.length })).toSorted((a, b) => byName.compare(a.name, b.name));
   },
 
-  /** When a file of a folder on disk was last saved from one of the windows */
-  fileSavedAt: ({ id }: { id: PageId }): number | null => query.ids(id).pickOne(['fileSavedAt'])?.fileSavedAt ?? null,
+  /** How often the text of a file in a folder on disk was saved from one of the windows */
+  fileSaves: ({ id }: { id: PageId }): number => query.ids(id).pickOne(['fileSaves'])?.fileSaves ?? 0,
 };
 
 /** The word a slash command is typed by: its title, without the slash some give it and without spaces */
