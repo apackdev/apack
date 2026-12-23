@@ -1,5 +1,5 @@
 <template>
-  <div ref="whole" role="presentation" class="flex h-full min-h-0 flex-col" @keydown.capture="onKey">
+  <div role="presentation" class="flex h-full min-h-0 flex-col" @keydown.capture="onKey">
     <div class="flex h-9 shrink-0 items-center gap-1 border-b border-line px-2">
       <Button v-if="isRunning && kind === 'query'" variant="solid" size="sm" :icon="Square" @click="stop">Stop</Button>
       <!-- A transaction goes on to its end: stopped halfway, nobody could tell what it wrote -->
@@ -32,7 +32,8 @@
       <Button v-else type="submit" :disabled="!words.trim()">Write it</Button>
     </form>
 
-    <div class="shrink-0" :style="{ height: `min(${height}px, calc(100% - ${RESULT_HEIGHT}px))` }">
+    <!-- Where there is less room than the two of them have, the editor gives up its own first, down to the least it can do with -->
+    <div ref="slot" class="min-h-[100px] shrink-[1000]" :style="{ flexBasis: `${height}px` }">
       <CodeEditor
         :value="code ?? ''"
         language="javascript"
@@ -43,9 +44,9 @@
         @save="save"
       />
     </div>
-    <PanelResizer orientation="vertical" subtle label="Resize the editor" @resize="resize" />
+    <PanelResizer orientation="vertical" subtle label="Resize the editor" @resize="height = slot!.offsetHeight + $event" />
     <CodeResult
-      class="min-h-0 flex-1 border-t border-line"
+      class="shrink grow basis-36 overflow-auto border-t border-line"
       :kind="kind"
       :last="last"
       :is-type="isType"
@@ -95,13 +96,9 @@ const libs = useDslLibs('database');
 const declarations = useDslDeclarations();
 const hasTypes = computed(() => declarations.value.some(({ type }) => type === 'database'));
 
-const whole = useTemplateRef<HTMLElement>('whole');
-const height = usePanelSize('console', { initial: 260, min: 120, max: 1_200 });
-/** What is left for the result at least */
-const RESULT_HEIGHT = 160;
-const resize = (by: number) => {
-  height.value = Math.min(height.value + by, whole.value!.clientHeight - RESULT_HEIGHT);
-};
+const slot = useTemplateRef<HTMLElement>('slot');
+/** How high the editor was made. It is lower than that where there is too little room */
+const height = usePanelSize('console', { initial: 260, min: 100, max: 1_200 });
 
 function onKey(event: KeyboardEvent) {
   if (!matchesHotkey(event, { key: 'Enter', modifiers: ['cmd'] }) && event.key !== 'F5') return;

@@ -3,7 +3,7 @@
  * Builds the publishable packages when their build output no longer matches the sources it was built
  * from, and is the repo's entry to that rule for everything that is not a package:
  *
- *   tsx scripts/ensure-packages-built.ts        (npm run packages:ensure, @apackdev/cli's pretest)
+ *   node scripts/ensure-packages-built.ts       (npm run packages:ensure, and each suite's pretest that reads them)
  *
  * The rule itself lives in `@apackdev/host/build/packages-built`, which everything that needs it imports
  * by that name: a relative import of this file would put the repo root into `@apackdev/testing`'s

@@ -16,7 +16,7 @@ const packagesDir = path.join(__dirname, '..');
  * A built app renders each pack's own bundle, whose `apack pack build` ran Tailwind over that pack's sources and
  * wrote `dist/runtime/fe.css`. Scanning them here as well would put a pack's classes in the app's
  * stylesheet twice, and — the reason it matters more than the duplication — it would make the app's build
- * read every pack's source, so `build:runtime` could no longer be cached on its own inputs.
+ * read every pack's source, so its step could not be cached on its own inputs.
  */
 const devPackDirs = (process.env.APACK_DEV_PACK_SOURCES ?? '').split(path.delimiter).filter(Boolean);
 

@@ -1,7 +1,6 @@
 /**
- * `replaceDir` is the one swap the installer and all six derived-tree builds share, and until it was extracted
- * its only coverage was `placePack`'s — where the staging directory and the destination share a parent, so the
- * one decision this module makes of its own was unobservable.
+ * `replaceDir` is the one swap that placing a pack, building one and building a package share. Asked here directly,
+ * because where a caller stages beside its destination, the one decision this module makes of its own can't be seen.
  */
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -62,14 +61,17 @@ describe('replaceDir', () => {
    * **Where the aside-copy goes**, asked on the one path that leaves one on disk: the old tree cannot be
    * removed, so the swap stands and the tree it replaced stays. A caller stages somewhere it has arranged to be
    * ignored, and the directory holding the destination is usually tracked — so an aside-copy beside the
-   * destination is a directory `git ls-files -co` reports for as long as a build runs, which is the population
-   * eight of this repo's specs derive from.
+   * destination is a directory `git ls-files -co` reports for as long as a build runs, which is where the specs
+   * over the whole repository take their files from.
    *
    * It is also the case for the other half of that path: the swap has already happened when the removal fails,
    * so failing the call would report a build that did not happen and have its caller drop a stamp describing
    * the tree now in place.
+   *
+   * Not on Windows, where no permission of a folder keeps what is in it from being removed. What does is a file that is
+   * open, and with one of those in it the tree can't be moved aside in the first place.
    */
-  it('keeps the previous tree beside the staged one when it cannot be removed, and still reports the swap', () => {
+  it.skipIf(process.platform === 'win32')('keeps a previous tree it cannot remove beside the staged one, and reports the swap', () => {
     const { root, staged, dest, stagingParent } = tree();
     // A sub-directory nothing may unlink from. Not `dest` itself: renaming a directory rewrites its `..`, so
     // taking write permission off it would stop the first rename rather than the removal after the last

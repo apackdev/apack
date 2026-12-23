@@ -82,7 +82,12 @@ function watchedFiles(root: string): string[] {
 /** The linked packages that aren't the checkout's own, as `npm run deps:local` links them */
 function linkedElsewhere(root: string, linked: Iterable<string>): string[] {
   const checkout = checkoutFor(root);
-  return [...linked].filter((directory) => checkout === undefined || path.relative(checkout, directory).startsWith('..'));
+  if (checkout === undefined) return [...linked];
+  return [...linked].filter((directory) => {
+    const relative = path.relative(checkout, directory);
+    // Absolute when it is on another drive
+    return relative.startsWith('..') || path.isAbsolute(relative);
+  });
 }
 
 export function readWatchedInputs(root: string): WatchedInputs {

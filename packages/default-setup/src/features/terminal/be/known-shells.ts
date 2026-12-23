@@ -1,15 +1,9 @@
 // Which shells this machine will start, and why that is a question with a derived answer.
 //
-// **F13: the list that was here could not refuse anything.** It was eleven hardcoded paths, and a shell it
-// rejected fell back to `defaultShell` — which is `$SHELL`, the same value that had just failed it on any
-// machine whose login shell is not one of the eleven. So the check ran and changed nothing, which is the
-// worst of both: a reader sees a guard, and there is none.
-//
-// **S3 is what makes that matter.** A restored terminal spawns the `shell` its row holds, and a row is data:
-// the database console writes one, `apack db exec` writes one, and a backup import replaces the whole store
-// with no row-level validation. "Import a backup someone sent you" is enough to turn a stored string into an
-// executable at the next boot. So a shell that arrives as data has to be checked against something that is
-// not itself.
+// **A shell can arrive as data.** A restored terminal spawns the `shell` its row holds, and a row is data: a
+// console over the database writes one, `apack db exec` writes one, and restoring a backup replaces the whole
+// store with no row-level validation. "Import a backup someone sent you" is enough to turn a stored string into
+// an executable at the next boot. So such a shell has to be checked against something that is not itself.
 //
 // **The answer the system already has is `/etc/shells`.** It is what `chsh` validates against, so it covers
 // fish, nushell and a Homebrew bash without anyone enumerating them, and it moves when the user installs a
@@ -27,13 +21,12 @@ const ETC_SHELLS = '/etc/shells';
  *
  * **Measured on a stock Windows Server 2025 image, 2026-11-07**: `powershell.exe` and `cmd.exe` are in
  * System32, `wsl.exe` is there too, and `pwsh.exe` and `bash.exe` are absent — PowerShell 7 and Git Bash are
- * separate installs. So the list that was here named two of five and silently replaced `pwsh.exe` with
- * PowerShell 5.1, which is X12.
+ * separate installs.
  *
- * It is a list of **names**, not paths, and a name only counts once the machine resolves it — which is what
+ * So it is a list of **names**, not paths, and a name only counts once the machine resolves it — which is what
  * keeps this the same kind of answer as `/etc/shells`: what this machine will start, rather than what
  * somebody typed into this file. A path whose basename is one of these but which resolves somewhere else is
- * refused, since `C:\evil\cmd.exe` is exactly the stored string S3 is about.
+ * refused, since `C:\evil\cmd.exe` is exactly the stored string this is for.
  */
 const WINDOWS_SHELLS = ['powershell.exe', 'pwsh.exe', 'cmd.exe', 'bash.exe', 'wsl.exe'];
 
@@ -62,14 +55,10 @@ export function defaultShell(platform: NodeJS.Platform = process.platform, env =
   return env.SHELL || '/bin/sh';
 }
 
-/** Every shell `/etc/shells` lists, ignoring comments and blank lines. Empty when there is no such file. */
 /**
- * The shells this machine lists, read once.
- *
- * **It is a machine fact, and it was being read per question.** `shellIsKnown` asks on every create,
- * restart, adopt and restored row, so a boot restoring terminals read and parsed the file once per
- * terminal. Memoised by path, so the specs' own file is still answered for — they pass `file` — and a
- * caller that wants the real one unmemoised has `readListedShells`.
+ * The shells this machine lists, read once: `shellIsKnown` asks on every create, restart, adopt and restored row.
+ * Memoised by path, so the specs' own file is still answered for — they pass `file` — and a caller that wants the
+ * real one unmemoised has `readListedShells`.
  */
 const listed = new Map<string, string[]>();
 export function listedShells(file = ETC_SHELLS): string[] {
@@ -80,7 +69,7 @@ export function listedShells(file = ETC_SHELLS): string[] {
   return shells;
 }
 
-/** The file as it is now. `listedShells` is this, remembered */
+/** Every shell the file lists now, without comments and blank lines; none when there is no such file */
 export function readListedShells(file = ETC_SHELLS): string[] {
   let text: string;
   try {
@@ -112,8 +101,7 @@ export function shellIsKnown(
   if (candidate === defaultShell(platform, env)) return true;
   if (platform === 'win32') {
     // **`path.win32`, not `path`**: a Windows path read on a Mac has no separators as far as `node:path` is
-    // concerned, so its basename is the whole string — which is X7 and X8's mistake made again, here where
-    // it would have meant refusing every shell named by its full path
+    // concerned, so its basename is the whole string, and every shell named by its full path would be refused
     const name = path.win32.basename(candidate).toLowerCase();
     if (!WINDOWS_SHELLS.includes(name)) return false;
     const resolve = options.resolve ?? ((one: string) => resolvedOnPath(one, env));
@@ -129,8 +117,8 @@ export function shellIsKnown(
 /**
  * `shell` if this machine will start it, and the user's own shell if it will not.
  *
- * **The fallback is a different value from the one refused**, which is the whole of F13: returning the
- * rejected value is a check that cannot change an outcome.
+ * **The fallback is a different value from the one refused**: returning the rejected value is a check that
+ * cannot change an outcome.
  */
 export function shellToStart(
   shell: string | undefined,
@@ -165,7 +153,7 @@ export function directoryToStart(cwd: string | undefined): { cwd: string; refuse
 }
 
 /**
- * What ends a typed line for a shell on `platform` — X6.
+ * What ends a typed line for a shell on `platform`.
  *
  * **Measured on Windows, 2026-11-07**, through a real ConPTY: `\n` is echoed and never runs, `\r` alone
  * does not get that far, and `\r\n` both echoes and runs. A POSIX pty's line discipline takes `\n`.

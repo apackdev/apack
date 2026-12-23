@@ -30,8 +30,7 @@ function write(root: string, file: string, content: string): void {
 }
 
 /** A nested vitest or CLI run, off this worker's event loop */
-const run = (command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = {}) =>
-  runCommand(command, args, cwd, { env: { CI: '', NO_COLOR: '1', ...env } });
+const run = (command: string, args: string[], cwd: string) => runCommand(command, args, cwd, { env: { CI: '', NO_COLOR: '1' } });
 
 /** A pack with no dependencies whose unit tests run its data code on the harness */
 function dataPack(spec: string, manifest: Record<string, unknown> = {}): string {
@@ -127,11 +126,10 @@ it('writes nothing', async () => {
       `
 import { definePackTestConfig } from '@apackdev/testing/vitest';
 const base = await definePackTestConfig({ dataDirPrefix: 'harness-setup-' });
-export default { ...base, test: { ...base.test, isolate: false } };`,
+export default { ...base, test: { ...base.test, isolate: false, fileParallelism: false } };`,
     );
-    // inherent: runs a pack's own vitest suite — the nested runner is the thing under test. One process for both files,
-    // by the variable a check of this repository sets, since that wins over what a config says
-    const result = await run(process.execPath, [VITEST, 'run'], root, { VITEST_MAX_WORKERS: '1' });
+    // inherent: runs a pack's own vitest suite — the nested runner is the thing under test
+    const result = await run(process.execPath, [VITEST, 'run'], root);
     expect(result.output).toContain('setupPackTests() already ran in this process');
     expect(result.output).toContain('`isolate` on (the default)');
   });

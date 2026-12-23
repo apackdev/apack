@@ -109,9 +109,7 @@ describe('installedPacks', () => {
   });
 
   // The version lives in the pack's manifest and nowhere else, so an `apack pack install` outside the app —
-  // which writes the directory and never the record — cannot cost the pack the slug its updates come
-  // from. A record that copied the version had to be rewritten when it changed, and that rewrite is what
-  // used to take `installedFrom` with it.
+  // which writes the directory and never the record — cannot cost the pack the slug its updates come from
   it('keeps what only the record can say when the pack on disk changes version', () => {
     onDisk('memo-pack', '1.0.0');
     writeInstalledPacks([{ id: 'memo-pack', enabled: true, installedFrom: 'acme/memo-pack', installedAt: '2020-01-01T00:00:00.000Z' }]);

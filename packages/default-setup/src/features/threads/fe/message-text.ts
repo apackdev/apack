@@ -1,5 +1,5 @@
 /**
- * The message as a window shows it, when two channels describe it (G1).
+ * The message as a window shows it, when two channels describe it.
  *
  * A streamed reply arrives as a feed of characters (`MESSAGE_TEXT_APPENDED`) while the message's own view
  * delivers the row on a slower clock, so a window holds a run and a row and has to give one answer.
@@ -25,14 +25,13 @@ export function messageStreamText(row: string | undefined, run: { at: number; te
   return text.slice(0, run.at) + run.text;
 }
 
-/** What a window holds of a block's growth: which block, from where, and what has arrived. */
 /**
  * What a run becomes when its stream says `done`: the completed run, or nothing.
  *
  * **The last event carries the tail, and the row reaches a window by another road.** The writer writes the
  * row and then sends what it had not fed yet beside `done` — but the row travels through the message's view
  * subscription and the feed through the bus, two channels nothing orders. A window that simply dropped its
- * run rendered the row as it last knew it, without that tail, until the view caught up: the end of a reply
+ * run would render the row as it last knew it, without that tail, until the view caught up: the end of a reply
  * visibly missing and then appearing.
  *
  * Spliced in, the answer is complete at once and already equals what the row will say, so the run it leaves
@@ -51,6 +50,7 @@ export function finishedRun(
   return { at: held.at, text: held.text + event.text };
 }
 
+/** What a window holds of a block's growth: which block, from where, and what has arrived. */
 export interface BlockRun {
   blockId: string;
   at: number;
@@ -96,8 +96,7 @@ export function messageStreamBlocks<T extends GrowingBlock>(blocks: T[] | undefi
  * message is read, since that is the only thing that learns what the row now holds.
  *
  * **One rule for both runs.** A message's own text and a block's text are two feeds with two targets, and
- * this arithmetic is the whole of what "caught up" means for either; it was stated inline for the text and
- * again inside the block's reader, so the two could drift apart while reading as one idea.
+ * this arithmetic is the whole of what "caught up" means for either.
  */
 export function runCaughtUp(held: string | undefined, run: { at: number; text: string } | undefined): boolean {
   if (!run) return false;

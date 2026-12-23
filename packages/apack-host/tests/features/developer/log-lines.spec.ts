@@ -62,6 +62,17 @@ describe("the main process's lines", () => {
     ]);
   });
 
+  it('have none of the colours that the server prints for a terminal', () => {
+    const red = (text: string) => `\u001b[31m${text}\u001b[39m`;
+    const message = `[API Server]: Sent { to: ${red("'host/developer'")} }`;
+    expect(readLogLine(line({ message, args: [message] }))[0]).toMatchObject({ message: "Sent { to: 'host/developer' }" });
+    const failed = `${red('Error: no port')}\n    at ${red('listen')} (net.ts:1:2)`;
+    expect(readLogLine(line({ message: failed, args: [failed] }))[0]).toMatchObject({
+      message: 'Error: no port',
+      stack: 'Error: no port\n    at listen (net.ts:1:2)',
+    });
+  });
+
   it('keep words that are only a name in brackets', () => {
     expect(readLogLine(line({ message: '[main]', args: ['[main]'] }))[0]).toMatchObject({ message: '[main]' });
   });

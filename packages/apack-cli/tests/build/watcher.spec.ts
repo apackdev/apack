@@ -7,6 +7,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import type { AppDelivery } from '../../src/app/app-api.ts';
 import { backendRevision, readWatchedInputs, startPackBuildWatcher, type WatchOptions } from '../../src/build/watch.ts';
 import { sealedPack, sealDist } from '../_support/sealed-pack.ts';
@@ -90,7 +91,8 @@ beforeEach(() => {
   build.mockReset().mockImplementation(buildSources);
   reloadPack.mockReset().mockResolvedValue({ status: 'delivered' });
   for (const level of ['log', 'warn', 'error'] as const) vi.spyOn(console, level).mockImplementation(() => {});
-  parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-watcher-')));
+  // As the disk spells it, which is how a linked package is watched: a temporary folder on Windows may come by a short name
+  parent = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-watcher-')));
   root = sealedPack(path.join(parent, 'pack'), { files: { [SOURCE]: 'first' }, runtime: 'first' });
 });
 afterEach(() => {
@@ -337,6 +339,24 @@ describe('the watches', () => {
     held(modules)[0]!.receive('change', '.package-lock.json');
     await pass();
     expect(build).toHaveBeenCalledTimes(2);
+    await watcher.close();
+  });
+
+  // The checkout may be on another drive of Windows than that package
+  it('cover a package linked from outside the checkout the others come from', async () => {
+    const linked = path.join(parent, 'linked');
+    fs.mkdirSync(path.join(linked, 'dist'), { recursive: true });
+    const modules = path.join(root, 'node_modules');
+    for (const [name, directory] of [
+      ['@elmdb/ears', linked],
+      ['@apackdev/sdk', path.join(REPO_ROOT, 'packages/apack-sdk')],
+    ] as const) {
+      fs.mkdirSync(path.dirname(path.join(modules, name)), { recursive: true });
+      fs.symlinkSync(directory, path.join(modules, name), 'dir');
+    }
+    const watcher = await start();
+    expect(held(path.join(REPO_ROOT, 'packages/apack-sdk/src'))).toHaveLength(1);
+    expect(held(path.join(linked, 'dist'))).toHaveLength(1);
     await watcher.close();
   });
 

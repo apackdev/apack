@@ -42,7 +42,7 @@ export default ({ path }: { path: string }) => readdirSync(path).map((file) => J
 let parent: string;
 let watching: ChildProcess | undefined;
 beforeAll(() => {
-  parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-watch-')));
+  parent = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-watch-')));
 });
 afterEach(async () => {
   if (watching && watching.exitCode === null && watching.signalCode === null) {
@@ -52,7 +52,8 @@ afterEach(async () => {
   }
   watching = undefined;
 });
-afterAll(() => fs.rmSync(parent, { recursive: true, force: true }));
+// Windows keeps the folder of a process until that is gone, and a build ends after its watcher there
+afterAll(() => fs.rmSync(parent, { recursive: true, force: true, maxRetries: 10 }));
 
 function watch(name: string, files: Record<string, string> = {}) {
   const root = packFixture({
@@ -94,9 +95,9 @@ it('builds the pack, and again after a save of its code, of its content and of i
     expect(built(made), file).toContain(holds);
   }
 
-  // As it is when the session that started it is gone
+  // As it is when the session that started it is gone. A process that ends itself by a signal exits with 1 on Windows
   child.disconnect();
-  expect(await once(child, 'exit')).toEqual([null, 'SIGTERM']);
+  expect(await once(child, 'exit')).toEqual(process.platform === 'win32' ? [1, null] : [null, 'SIGTERM']);
 });
 
 // Windows ends a process without telling it, so a build outlives its watcher there by as long as it takes to finish

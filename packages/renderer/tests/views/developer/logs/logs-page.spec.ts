@@ -30,12 +30,9 @@ let stop: () => void;
 /** Finds as the backend does, as far as a case needs it: by level, by one word, by source and by time */
 function find({ limit, levels, text, hidden = [], after }: LogRequest): LogPage {
   if (problem) throw new Error(problem);
-  const found = held.filter(
-    ({ level, message, source, at }) =>
-      (levels?.includes(level) ?? true)
-      && message.includes(text ?? '')
-      && !hidden.includes(source ?? '')
-      && (after === undefined || at! > after),
+  const since = held.filter(({ at }) => after === undefined || at! > after);
+  const found = since.filter(
+    ({ level, message, source }) => (levels?.includes(level) ?? true) && message.includes(text ?? '') && !hidden.includes(source ?? ''),
   );
   return {
     file: '/logs/app-events.log',
@@ -43,7 +40,7 @@ function find({ limit, levels, text, hidden = [], after }: LogRequest): LogPage 
     matching: found.length,
     levels: { error: 1, warn: 0, info: 1_200, debug: 0 },
     sources: [...new Set(held.map(({ source }) => source!))].map((name) => ({ name, lines: 1 })),
-    total: held.length,
+    total: since.length,
   };
 }
 const start = () => fakeFeature<ViewsOf<DeveloperFeature>, FeatureAsks<DeveloperFeature>>({ views: { log: find } });
@@ -177,7 +174,7 @@ describe('the lines shown', () => {
     const { messages, text } = await logs();
     await choose('button', 'Clear');
     expect(messages()).toEqual([]);
-    expect(text()).toContain('No line has that');
+    expect(text()).toContain('Nothing was logged since');
     held = [line('4', { at: Date.now() + 1_000 }), ...held];
     feature.changed();
     await settle();
@@ -191,11 +188,12 @@ describe('without lines', () => {
   it('says why, and leads back to all of them', async () => {
     const { text, messages } = await logs();
     await choose('button', 'Clear');
+    held = [line('4', { at: Date.now() + 1_000 }), ...held];
     await look('nothing like it');
     await choose('radio', 'Warnings 0');
     expect(text()).toContain('No line has that');
     await choose('button', 'Show every line');
-    expect(messages()).toHaveLength(3);
+    expect(messages()).toHaveLength(4);
     expect((byRole('searchbox', 'Find lines') as HTMLInputElement).value).toBe('');
   });
 

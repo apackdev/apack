@@ -7,10 +7,9 @@ import * as path from 'node:path';
  * able to fire. Which module is a contract is what `apack.json` says, not what a file looks like, so a fixture
  * without a manifest is one several pack rules cannot speak about at all.
  *
- * **The feature id is deliberately not one `@app/default-setup` has.** It was `notes`, which that pack really
- * ships, so `src/features/notes/` named a fixture's invention and a real feature at once — in a grep, in a
- * failure message, and in a spec that writes a path meant to read as the real pack's (`findRepositoryCasts`
- * does, a few hundred lines into `import-specifiers.integration.spec.ts`). Keep it a name no pack takes.
+ * **The feature id is deliberately not one `@app/default-setup` has.** Under a name that pack ships, its path
+ * would name a fixture's invention and a real feature at once: in a grep, in a failure message, and in a spec
+ * that writes a path meant to read as the real pack's. Keep it a name no pack takes.
  */
 const DEFAULT_MANIFEST = {
   id: 'demo-pack',
@@ -44,11 +43,8 @@ export interface PackFixtureOptions {
    * Merged over the default manifest, one key deep — `{ id: 'other' }` keeps the feature the default
    * declares, and `{ dependencies: {…} }` adds one without restating the rest.
    *
-   * **Merge rather than replace, because that is what the call sites want.** Surveyed 2026-10-02 over the 54
-   * manifest-writing sites in the two packages that may import this: 23 of the 28 written inline are the
-   * minimum plus at most one key — `{ id, name, version }`, sometimes with `features`, `dependencies`,
-   * `entities` or `hostVersion`. Replacing meant each of those restated a whole manifest, which is how they came
-   * to differ from each other in ways no case was about.
+   * **Merge rather than replace, because that is what the call sites want.** Most manifests a case writes are the
+   * minimum plus one key, and one that restated the whole would differ from the others in ways no case is about.
    */
   readonly manifest?: Record<string, unknown>;
   /**
@@ -60,7 +56,7 @@ export interface PackFixtureOptions {
   readonly nodeModules?: string;
   /**
    * Written verbatim, for a case whose subject *is* the manifest: one the installer must reject, one missing
-   * a required key, one that is not an object. Five of the 28 are this.
+   * a required key, one that is not an object.
    *
    * Separate from `manifest` rather than a mode on it, because a merge cannot express a *missing* key and a
    * reader should not have to work out which of two meanings applies. Passing both is refused.
@@ -72,19 +68,14 @@ export interface PackFixtureOptions {
  * A pack on disk, complete by default: both subpath maps, a manifest declaring a feature's two halves, and the
  * files those paths name.
  *
- * **It is a helper, and the preamble is what it saves.** Eleven specs wrote some version of `mkdtemp`, a
- * manifest, a `package.json` and a symlinked `node_modules` before getting to what they were about, and four
- * of them wrote that symlink identically. Complete *by default* is a convenience on top: a case that adds one
- * offending file gets a tree where every rule can speak, so it does not have to think about which parts of a
- * pack a rule needs.
+ * **It is a helper, and the preamble is what it saves**: `mkdtemp`, a manifest, a `package.json` and a symlinked
+ * `node_modules`. Complete *by default* is a convenience on top: a case that adds one offending file gets a tree
+ * where every rule can speak, so it does not have to think about which parts of a pack a rule needs.
  *
- * **It is not what catches a fixture too thin for a rule to fire** — that reading of it is how a mandate gets
- * built on top, and one was. `import-specifiers.integration.spec.ts` asserts per rule that it *found something
- * in a tree written to offend it*, so a rule that cannot fire fails loudly, naming itself, whatever wrote the
- * tree. That assertion landed in `1ee9b5a4c` on 2026-09-27, five days before this fixture existed, and it is
- * the mechanism. A check sweeping every spec for hand-written manifests was a second record of the same fact
- * and is deleted (`487a8c115`); if a thin fixture is ever the worry again, the answer is an assertion in the
- * spec that would be wrong, not a rule about how other specs write files.
+ * **It is not what catches a fixture too thin for a rule to fire.** `import-specifiers.integration.spec.ts`
+ * asserts per rule that it *found something in a tree written to offend it*, so a rule that cannot fire fails
+ * loudly, naming itself, whatever wrote the tree. Where a thin fixture is the worry, the answer is such an
+ * assertion in the spec that would be wrong, not a rule about how specs write files.
  *
  * **No pack can reach it.** It is `@apackdev/sdk/testing/pack-fixture`, an entry whose only branch is
  * `@apackdev/source`, a condition a pack's config may not declare (`check:specifiers`), and `testing/index.ts`,
@@ -95,8 +86,7 @@ export interface PackFixtureOptions {
  * `setupPackTests`, which takes a registration rather than a tree.
  *
  * **It makes a pack's *source* tree and stops there.** Building one is `buildPack(dir)` and installing one is
- * the installer's own helper: composition, not options, because both already take a directory. A `built: true`
- * option was considered and dropped for that reason — it would own a second way to call something that works.
+ * the installer's own helper: composition, not options, because both already take a directory.
  * The *installed* shape (a manifest beside `integrity.json`, a snapshot and `dist/runtime`) is a different
  * build whose layout `@apackdev/host` owns (`PACK_LAYOUT`), and host's own tests build it in host, where the
  * layer rule keeps it.

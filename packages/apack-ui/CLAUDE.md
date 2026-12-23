@@ -40,6 +40,7 @@ The app compiles `src/`. Packs and their tests use `dist/`, which `npm run packa
 - **One component for one job.** Look for it here first, and give the one there is what it lacks before writing a second. What is drawn by hand on a screen misses the keys, the focus and the names these have, so lint refuses a `<button>`, `<input>`, `<select>` or `<textarea>` outside `src/design/`.
 - **No compatibility copies.** A new name or a changed prop changes every user in the same commit: no alias, and no old component beside the new one.
 - **Every control has a name.** `label` is required where the control has no text of its own, and `hideLabel` is for one that is not to be seen.
+- **Words.** A label is in sentence case and has no period at its end. The help under it is a sentence, and has one.
 - **Importing a module does nothing**, since any screen may be the first to load it: no listener and no registration at the top of a file (`tests/import-side-effects.spec.ts`).
 - **It imports `@apackdev/sdk` and nothing else of the app's**, and the SDK never imports it. What there is one of in a window, and a pack needs with or without this package, is in `@apackdev/sdk/fe`: the shell, the settings, whether a menu is open.
 - **Classes are written whole** in the source, since the app's Tailwind, not this package's build, reads them there, and never two that set the same property. What no class says is plain CSS in `<style scoped>`.
