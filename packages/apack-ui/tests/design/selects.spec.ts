@@ -2,9 +2,9 @@
 // The lists chosen from while something else keeps the focus: a screen reader is told where the highlight is
 import { afterEach, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
+import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import Autocomplete from '../../src/design/Autocomplete.vue';
 import DirectorySelect from '../../src/design/DirectorySelect.vue';
-import { byRole, mount, press, unmountAll } from '../_support/mount.ts';
 
 afterEach(unmountAll);
 

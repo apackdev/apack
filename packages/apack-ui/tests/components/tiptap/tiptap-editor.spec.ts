@@ -4,10 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick, ref } from 'vue';
 import type { Editor } from '@tiptap/vue-3';
 import { Selection } from '@tiptap/pm/state';
-import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing/fe';
+import { mount, press, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import ConversationViewer from '../../../src/components/tiptap/ConversationViewer.vue';
 import TiptapEditor from '../../../src/components/tiptap/TiptapEditor.vue';
-import { mount, press, unmountAll } from '../../_support/mount.ts';
 
 beforeEach(() => {
   startFeTestRuntime({ packs: { textEditor: () => [], onChanged: () => () => {} } as never });

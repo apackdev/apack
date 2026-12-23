@@ -354,10 +354,7 @@ describe('frontendModulesOf', () => {
 describe('registrationOf', () => {
   it('registers what the manifest says with the code of the definition', () => {
     const registration = registrationOf(pack, manifest);
-    expect(registration.scripts).toEqual([
-      { ...manifest.scripts![0], run: notify.run },
-      { ...manifest.scripts![1], run: summary.run },
-    ]);
+    expect(registration.scripts).toEqual(manifest.scripts);
     expect(registration.flows).toEqual([greet]);
     expect(registration).toMatchObject({
       id: 'mine',

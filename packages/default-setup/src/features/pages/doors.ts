@@ -4,7 +4,7 @@ import { packEars } from '@apackdev/sdk/ears';
 import type { EntitiesIn, PackEars, PackEarsSchema, PackSettings, RelationsIn } from '@apackdev/sdk/generated';
 import type { NewOf, RowOf } from '@apackdev/sdk/define';
 import type { BaseEntity } from '@apackdev/sdk/ears';
-import { packSettings } from '@apackdev/sdk/services';
+import { services } from '@apackdev/sdk/services';
 import type * as entities from './entities.ts';
 import type { settings } from './settings.ts';
 
@@ -24,4 +24,14 @@ interface PagesSchema extends PackEarsSchema {
 export const PACK = 'pages';
 
 export const { query, create, upsert, write, update, transact, now }: PackEars<PagesSchema> = packEars<PagesSchema>();
-export const { settingsOf } = packSettings<{ pages: typeof settings }, {}>(PACK) satisfies PackSettings<{ pages: typeof settings }, {}>;
+
+type Settings = PackSettings<{ pages: typeof settings }, {}>;
+export const settingsOf: Settings['settingsOf'] = (feature) => {
+  const target = { kind: 'feature', featureRef: `${PACK}/${feature}` } as const;
+  return {
+    get: () => services.settings.get(target),
+    set: ({ path, value, condition }) => services.settings.set(target, path, value, condition),
+    reset: (path) => services.settings.reset(target, path),
+    onChange: (listener) => services.settings.onChange(() => listener(services.settings.get(target))),
+  };
+};

@@ -3,10 +3,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { h, nextTick, reactive } from 'vue';
 import { Copy } from 'lucide-vue-next';
+import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import ContextMenuPopup from '../../src/design/ContextMenuPopup.vue';
 import CategoryFilter from '../../src/design/CategoryFilter.vue';
 import EmojiPicker from '../../src/design/EmojiPicker.vue';
-import { byRole, mount, press, unmountAll } from '../_support/mount.ts';
 
 afterEach(unmountAll);
 
