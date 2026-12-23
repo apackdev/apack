@@ -411,6 +411,11 @@
       "types": "./dist/design/Popover.d.ts",
       "default": "./dist/design/Popover.js"
     },
+    "./design/RenameField": {
+      "@apackdev/source": "./src/design/RenameField.ts",
+      "types": "./dist/design/RenameField.d.ts",
+      "default": "./dist/design/RenameField.js"
+    },
     "./design/ReorderHandle": {
       "@apackdev/source": "./src/design/ReorderHandle.ts",
       "types": "./dist/design/ReorderHandle.d.ts",
