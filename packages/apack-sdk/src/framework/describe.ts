@@ -39,10 +39,13 @@ export interface PackPackage {
   readonly license?: string;
 }
 
-/** The manifest of a pack: what it has, as plain data. Throws for a pack that contradicts itself, saying where */
-export function describePack(pack: Pack, from: PackPackage): PackManifest {
+/**
+ * The manifest of a pack: what it has, as plain data. Throws for a pack that contradicts itself, saying where, along with
+ * the problems the caller knows of already
+ */
+export function describePack(pack: Pack, from: PackPackage, known: readonly string[] = []): PackManifest {
   const manifest = describe(pack, from, () => {});
-  const problems = [...manifestProblems(manifest), ...asksOfTwo(pack)];
+  const problems = [...known, ...manifestProblems(manifest), ...asksOfTwo(pack)];
   if (problems.length > 0) throw new Error(`Pack "${manifest.id}" is not right yet:\n${problems.map((line) => `  ${line}`).join('\n')}`);
   return manifest;
 }

@@ -2269,6 +2269,9 @@
       },
       "additionalProperties": false,
       "description": "Build-time source-check policy; does not change runtime permissions."
+    },
+    "definition": {
+      "description": "Written by the build of a pack that is defined by a pack.ts."
     }
   },
   "required": [
