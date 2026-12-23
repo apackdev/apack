@@ -262,9 +262,11 @@ function createActionRepository(
  * logger and sends that say which script it is (`via`) and which pack ran it (`from`).
  */
 export function scriptServices(sender: ActionSender): Readonly<Record<string, unknown>> {
-  const { packs, ears } = boundHost();
+  const { packs, ears, services: app } = boundHost();
   return {
     ...services,
+    // A script has no `#generated/settings` to keep a secret with, so it has its pack's own here
+    secrets: app.secrets.forPack(sender.from),
     repository: createActionRepository(packs, () => ears),
     logger: createLogger(sender.via),
     emitter: createActionEmitter(sender),
