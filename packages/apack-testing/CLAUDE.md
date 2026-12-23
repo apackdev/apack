@@ -337,7 +337,7 @@ Things worth knowing before changing it:
   makes it ask again.** A surface reading through its feature's views does see one, at the commit. For the rest,
   navigating between surfaces changes nothing (the surface's state survives), while a new connection has the bus ask
   every system to publish (`SEND_STATE`), and `reload` is that connection. It must not be `window.location.reload()`: the app
-  blocks renderer-initiated navigation (`BlockNotAllowedOrigins`, `packages/main`), so that call returns having done
+  blocks renderer-initiated navigation (`guardAppPages`, `packages/main`), so that call returns having done
   nothing.
 - **An answer arrives addressed, and is matched by the call its ask was sent under.** The session
   claims `host/drive` and stamps `sender` on every bus send, so a system's answer comes back on this

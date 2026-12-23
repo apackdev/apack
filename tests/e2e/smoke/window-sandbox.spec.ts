@@ -124,3 +124,52 @@ test('a window has no Node, and runs in the operating system’s sandbox', async
   expect(pages.length).toBeGreaterThan(0);
   if (process.platform !== 'linux') expect(pages.filter((page) => !page.sandboxed)).toEqual([]);
 });
+
+test('a window stays on its page, opens no other, and has only the permissions the app uses', async ({ appPage, electronApp }) => {
+  // Where a link goes, in place of the browser of whoever runs this
+  await electronApp.evaluate(({ shell }) => {
+    const main = globalThis as typeof globalThis & { __followed?: string[] };
+    main.__followed = [];
+    shell.openExternal = async (url) => void main.__followed!.push(url);
+  });
+  const popout = await popOut(electronApp, appPage);
+  try {
+    for (const page of [appPage, popout]) {
+      const address = page.url();
+      const window = await electronApp.browserWindow(page);
+      const kept = window.evaluate(
+        ({ webContents }) =>
+          new Promise<boolean>((resolve) => {
+            webContents.once('will-navigate', (event: { defaultPrevented: boolean }) => resolve(event.defaultPrevented));
+          }),
+      );
+      await page.evaluate(() => {
+        location.href = 'https://elsewhere.invalid/';
+      });
+      expect(await kept).toBe(true);
+      expect(page.url()).toBe(address);
+
+      expect(await page.evaluate(() => open('https://elsewhere.invalid/followed'))).toBeNull();
+
+      const permissions = await page.evaluate(async () => {
+        const names = ['clipboard-read', 'clipboard-write', 'notifications', 'geolocation', 'camera', 'microphone', 'midi', 'local-fonts'];
+        const states = names.map(async (name) => [name, (await navigator.permissions.query({ name: name as PermissionName })).state]);
+        return Object.fromEntries(await Promise.all(states)) as Record<string, string>;
+      });
+      expect(permissions).toEqual({
+        'clipboard-read': 'granted',
+        'clipboard-write': 'granted',
+        notifications: 'granted',
+        geolocation: 'denied',
+        camera: 'denied',
+        microphone: 'denied',
+        midi: 'denied',
+        'local-fonts': 'denied',
+      });
+    }
+    const followed = await electronApp.evaluate(() => (globalThis as typeof globalThis & { __followed?: string[] }).__followed);
+    expect(followed).toEqual(['https://elsewhere.invalid/followed', 'https://elsewhere.invalid/followed']);
+  } finally {
+    await popout.close();
+  }
+});
