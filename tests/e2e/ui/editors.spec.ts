@@ -128,6 +128,21 @@ const remember = (page: Page) =>
     seen.push(...Array.from(document.querySelectorAll('.editor-frame'), (frame) => new WeakRef(frame)));
   });
 
+// Whether its text is in the part of it that is seen, which only a page with its stylesheets as they are built can say
+test('an editor that is given a height shows its text in it', async ({ appPage }) => {
+  const app = appPage.url();
+  await appPage.goto(new URL('gallery.html', app).href);
+  const editors = appPage.locator('#editors .editor-frame');
+  await expect(editors).toHaveCount(3);
+  for (const editor of await editors.all()) {
+    await editor.scrollIntoViewIfNeeded();
+    // A diff holds two editors, the last with the text as it is now
+    await expect(editor.locator('.monaco-editor').last().locator('.view-line').nth(1)).toBeInViewport({ ratio: 1 });
+  }
+  await appPage.goto(app);
+  await waitForAppReady(appPage);
+});
+
 test('an editor that was closed is let go of', async ({ app, appPage }) => {
   write('greet.ts', "export const greeting = 'hello';\n");
   await git('init', '--quiet');
