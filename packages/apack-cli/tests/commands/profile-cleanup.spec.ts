@@ -53,7 +53,7 @@ it.each(['open', 'drive'])('cleans an ephemeral %s profile when secret copying f
   const args = ['--fresh', '--rm', '--with-secrets'];
   const run = operation === 'open' ? holdSession(args, 'app') : drive(args);
   await expect(run).rejects.toThrow('secret copy failed');
-  expect(listProfiles({ cache: path.join(root, 'cache'), data: path.join(root, 'data') })).toEqual([]);
+  expect(listProfiles({ data: path.join(root, 'data') })).toEqual([]);
 });
 
 it.each(['--rm', '--with-secrets'])('refuses %s when a live question would only attach', async (flag) => {

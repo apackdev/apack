@@ -541,11 +541,27 @@ const rejectPrivatePackagesPlugin: VitePlugin = {
   },
 };
 
-/** Bundles the pack's frontend into `outputDir`: `fe.js` with a chunk per dynamic import, and one stylesheet */
-export async function bundlePackFE({ packDir, outputDir, entryPoint, build, release = false }: BundleFEOptions): Promise<void> {
+/** Hands over every file a bundle was made of: its modules, what the stylesheets import and Tailwind read, and its assets */
+function reportReadsPlugin(packDir: string, report: (files: readonly string[]) => void): VitePlugin {
+  return {
+    name: 'apack-build-reads',
+    generateBundle(_options, bundle) {
+      const assets = Object.values(bundle).flatMap((output) => (output.type === 'asset' ? output.originalFileNames : []));
+      // A module id says which part of its file it is in a query, and an asset is named from the pack
+      report([...this.getWatchFiles().map((id) => id.replace(/\?.*$/, '')), ...assets.map((file) => path.resolve(packDir, file))]);
+    },
+  };
+}
+
+/**
+ * Bundles the pack's frontend into `outputDir`: `fe.js` with a chunk per dynamic import, and one stylesheet. Answers the
+ * files it read.
+ */
+export async function bundlePackFE({ packDir, outputDir, entryPoint, build, release = false }: BundleFEOptions): Promise<string[]> {
   const vite = await import('vite');
   const vue = (await import('@vitejs/plugin-vue')).default;
   const opaque = build?.opaqueDeps ?? [];
+  const read: string[] = [];
   await vite.build({
     root: packDir,
     configFile: false,
@@ -555,6 +571,7 @@ export async function bundlePackFE({ packDir, outputDir, entryPoint, build, rele
       packExternalsPlugin(packDir, build),
       ...(opaque.length > 0 ? [opaqueVendorPlugin(opaque)] : []),
       vue(),
+      reportReadsPlugin(packDir, (files) => read.push(...files)),
     ],
     css: { postcss: { plugins: await tailwindPostcssPlugins(packDir, build?.bundleUi === true) } },
     resolve: {
@@ -588,4 +605,5 @@ export async function bundlePackFE({ packDir, outputDir, entryPoint, build, rele
     },
     logLevel: 'warn',
   });
+  return read;
 }

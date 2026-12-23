@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { PLAYWRIGHT_VERSION } from '../../src/commands/init-tests.ts';
+import { PLAYWRIGHT_VERSION } from '../../src/commands/init.ts';
 
 it("pins the Playwright the repo's own tests install", () => {
   const { devDependencies } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')) as {
