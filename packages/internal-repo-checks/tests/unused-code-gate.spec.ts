@@ -3,7 +3,6 @@ import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { population } from '@apackdev/sdk/testing';
 import { PACKAGE_DIRS } from '../../../scripts/lib/workspace-deps.ts';
 
@@ -24,7 +23,6 @@ import { PACKAGE_DIRS } from '../../../scripts/lib/workspace-deps.ts';
  * through a `tsconfig.package.json`. All of those inherit the flag today, and a narrower population would
  * pass while one of them turned it off. What is excluded is derived rather than named — a config whose
  * parsed file list is empty compiles nothing, which is what a solution config like the renderer's root is.
- * A config whose input a build generates is judged by that, not by whether the build has run in this tree.
  *
  * The option is read *effective* rather than literal, through the same parser `tsc` uses. That matters
  * twice: these configs carry `//` comments, which `JSON.parse` rejects, and most of them inherit the flag
@@ -33,56 +31,17 @@ import { PACKAGE_DIRS } from '../../../scripts/lib/workspace-deps.ts';
 
 const packageDirs = (): string[] => [...PACKAGE_DIRS];
 
-/**
- * A config that compiles source and is still not gated, and why. API Extractor reads a package's built
- * declarations to produce its report; an unused local in that input is not a finding it should refuse to
- * run over, and `api:update` is not where dead code is meant to surface.
- */
-const NOT_GATED: Record<string, string> = {
-  'packages/apack-sdk/tsconfig.api-extractor.json': "API Extractor's input, not a check",
-  'packages/apack-ui/tsconfig.api-extractor.json': "API Extractor's input, not a check",
-  'packages/apack-testing/tsconfig.api-extractor.json': "API Extractor's input, not a check",
-};
-
 interface Config {
   readonly rel: string;
   readonly file: string;
   readonly compiles: number;
   readonly gated: boolean;
-  readonly generated: boolean;
 }
 
-/** Whether git ignores `target`, which needn't exist: what a build writes is ignored, and may not be there yet */
-const ignored = (target: string): Promise<boolean> =>
-  execFileWhileWorking('git', ['check-ignore', '-q', target], { cwd: REPO_ROOT }).then(
-    () => true,
-    () => false,
-  );
-
-/**
- * Whether everything a config includes is generated: each pattern's directory is one git ignores, so the config
- * compiles whatever a build left there, and nothing in a tree where that build hasn't run. The UI's API Extractor
- * input, `.temp/api-types`, is one: `api:build` writes it
- */
-const readsGenerated = async (include: unknown, dir: string): Promise<boolean> => {
-  if (!Array.isArray(include) || include.length === 0) return false;
-  for (const pattern of include) {
-    const parts = String(pattern).split('/');
-    const wild = parts.findIndex((part) => /[*?{]/.test(part));
-    const literal = (wild === -1 ? parts : parts.slice(0, wild)).join('/');
-    if (literal === '' || !(await ignored(path.join(dir, literal)))) return false;
-  }
-  return true;
-};
-
-const parse = async (file: string): Promise<{ compiles: number; gated: boolean; generated: boolean }> => {
+const parse = (file: string): { compiles: number; gated: boolean } => {
   const read = ts.readConfigFile(file, ts.sys.readFile);
   const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, path.dirname(file));
-  return {
-    compiles: parsed.fileNames.length,
-    gated: parsed.options.noUnusedLocals === true,
-    generated: await readsGenerated(read.config?.include, path.dirname(file)),
-  };
+  return { compiles: parsed.fileNames.length, gated: parsed.options.noUnusedLocals === true };
 };
 
 const tsconfigsIn = (workspace: string): string[] => {
@@ -94,18 +53,14 @@ const tsconfigsIn = (workspace: string): string[] => {
     .sort();
 };
 
-/**
- * Every tsconfig in the tree that compiles at least one file, or compiles what a build generates, so an empty
- * solution config drops out on its own and a generated input's config stays in whether or not the build has run
- */
-const compilingConfigs = async (): Promise<Config[]> =>
-  (
-    await Promise.all(
-      packageDirs()
-        .flatMap(tsconfigsIn)
-        .map(async (file) => ({ rel: path.relative(REPO_ROOT, file), file, ...(await parse(file)) })),
-    )
-  ).filter((config) => config.compiles > 0 || config.generated);
+/** Every tsconfig in the tree, with what it compiles */
+const configs = (): Config[] =>
+  packageDirs()
+    .flatMap(tsconfigsIn)
+    .map((file) => ({ rel: path.relative(REPO_ROOT, file), file, ...parse(file) }));
+
+/** The ones that compile at least one file, so an empty solution config drops out on its own */
+const compilingConfigs = (): Config[] => configs().filter((config) => config.compiles > 0);
 
 const hasTypeScript = (workspace: string): boolean => {
   const src = path.join(REPO_ROOT, 'packages', workspace, 'src');
@@ -118,13 +73,12 @@ const hasTypeScript = (workspace: string): boolean => {
 };
 
 describe('every workspace is checked for unused code', () => {
-  it('sets noUnusedLocals in every config that compiles source', async () => {
-    const configs = population('the tsconfigs that compile source', await compilingConfigs(), { atLeast: 15 });
-    const missing = configs.filter((config) => !config.gated && !(config.rel in NOT_GATED)).map((config) => config.rel);
+  it('sets noUnusedLocals in every config that compiles source', () => {
+    const compiling = population('the tsconfigs that compile source', compilingConfigs(), { atLeast: 15 });
     expect(
-      missing,
-      'add "noUnusedLocals": true to these, or to NOT_GATED with a reason: a config without it '
-        + 'is one the compiler stops reporting dead code through, and nothing else reports the kind it finds',
+      compiling.filter((config) => !config.gated).map((config) => config.rel),
+      'add "noUnusedLocals": true to these: a config without it is one the compiler stops reporting dead code '
+        + 'through, and nothing else reports the kind it finds',
     ).toEqual([]);
   });
 
@@ -141,15 +95,6 @@ describe('every workspace is checked for unused code', () => {
       'give these a tsconfig.json: a workspace with TypeScript and no config to compile '
         + 'it is one the unused-code flag above cannot reach',
     ).toEqual([]);
-  });
-
-  // A list of exceptions is only honest while each one is still an exception
-  it('lists no exception that has stopped applying', async () => {
-    const compiling = new Set((await compilingConfigs()).map((config) => config.rel));
-    const ungrounded = Object.keys(NOT_GATED).filter((rel) => !compiling.has(rel));
-    expect(ungrounded, 'these are gone or no longer compile anything, so nothing exempts them; drop them ' + 'from NOT_GATED').toEqual([]);
-    const gatedAnyway = (await compilingConfigs()).filter((config) => config.rel in NOT_GATED && config.gated).map((config) => config.rel);
-    expect(gatedAnyway, 'these set the flag despite being listed as not gated; drop them from NOT_GATED').toEqual([]);
   });
 
   /**
@@ -185,30 +130,9 @@ describe('every workspace is checked for unused code', () => {
       ).toBe(false);
     });
 
-    // A config reading generated input is recognised by where its input is, so this rule has something to apply to
-    it('recognises a config whose input a build generates, and only by where that input is', async () => {
-      const files = packageDirs().flatMap(tsconfigsIn);
-      const parsed = await Promise.all(files.map(parse));
-      const generated = population(
-        'the configs reading generated input',
-        files.filter((_, index) => parsed[index]!.generated),
-        { atLeast: 1 },
-      );
-      expect(
-        generated.every((file) => !/[/\\]tsconfig\.json$/.test(file)),
-        "a package's own tsconfig reads its " + 'source, which git tracks',
-      ).toBe(true);
-    });
-
     // The one config excluded from the population is excluded for what it compiles, not for its name
-    it('excludes a config that compiles nothing, and only that', async () => {
-      const empty = (
-        await Promise.all(
-          packageDirs()
-            .flatMap(tsconfigsIn)
-            .map(async (file) => ({ rel: path.relative(REPO_ROOT, file), ...(await parse(file)) })),
-        )
-      ).filter((config) => config.compiles === 0 && !config.generated);
+    it('excludes a config that compiles nothing, and only that', () => {
+      const empty = configs().filter((config) => config.compiles === 0);
       expect(
         empty.map((config) => config.rel),
         "the only config compiling nothing should be the renderer's "

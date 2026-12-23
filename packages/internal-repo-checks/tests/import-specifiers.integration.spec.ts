@@ -2624,12 +2624,12 @@ describe('findMissingSourceConditions', () => {
     expect(Date.now() - started).toBeLessThan(5_000);
   });
 
-  const REASON = 'API Extractor analyses .d.ts';
+  const REASON = 'it reads the built declarations';
 
   it('takes an exception with its reason instead of flagging the config', () => {
-    writeAt('packages/consumer/tsconfig.api-extractor.json', '{ "compilerOptions": { "strict": true } }');
+    writeAt('packages/consumer/tsconfig.declarations.json', '{ "compilerOptions": { "strict": true } }');
     expect(conditionProblems()).toHaveLength(1);
-    expect(conditionProblems(new Map([['packages/consumer/tsconfig.api-extractor.json', REASON]]))).toEqual([]);
+    expect(conditionProblems(new Map([['packages/consumer/tsconfig.declarations.json', REASON]]))).toEqual([]);
   });
 
   it.each([

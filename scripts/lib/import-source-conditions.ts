@@ -46,16 +46,13 @@ const TEST_FILE_OPTIONS = ['include', 'includeSource', 'dir', 'root', 'setupFile
  * **Never to make a pack's own build or test run work.** That pack then builds unlike every pack
  * author's, which is the failure this rule exists to prevent. A pack build that needs source is one
  * whose `dist` is stale: run `npm run packages:ensure`. Same for a "canary" pack compiled against SDK
- * source to catch breaking changes early — it reports on a world no pack author lives in, and
- * `npm run typecheck:sdk` and the `api:check` reports already cover that surface against the real
- * declarations.
+ * source to catch breaking changes early — it reports on a world no pack author lives in, and the packs in
+ * this repository already compile against the built declarations.
  *
  * **Keep it much smaller than `RESOLVES_DIST_BY_DESIGN`.** The two are not mirror images. An exception
  * there resolves `dist`, the layout every consumer has, so a wrong entry costs a stale build and surfaces
  * as a type error. An exception here resolves this checkout's source, so a wrong entry costs a build
- * nobody outside this checkout can reproduce — and nothing notices, because
- * `types-bundler-determinism.integration.spec.ts` compares a synthetic fixture pack against the published tarballs,
- * never the packs in this repository. So a row excepting a pack's *build* owes a test that builds that
+ * unlike every other pack's — and nothing notices. So a row excepting a pack's *build* owes a test that builds that
  * pack both ways and compares the output; a row for a host config that merely sits in the tree owes
  * nothing, having never been a pack build.
  */
@@ -74,14 +71,6 @@ export const DECLARES_SOURCE_BY_DESIGN = new Map<string, string>([
  * either declares it or is listed here.
  */
 export const RESOLVES_DIST_BY_DESIGN = new Map<string, string>([
-  // API Extractor reads the .d.ts rollup of a package's dependencies, so they must resolve to built
-  // declarations; with the source condition tsc would analyse the dependency's .ts instead and report
-  // diagnostics for source the report never covers.
-  ['packages/apack-ui/tsconfig.api-extractor.json', 'API Extractor analyses .d.ts: @apackdev/sdk resolves to its built declarations'],
-  [
-    'packages/apack-testing/tsconfig.api-extractor.json',
-    'API Extractor analyses .d.ts: @apackdev/sdk and /host resolve to their built declarations',
-  ],
   // tsdown keeps every dependency and peer external (deps.neverBundle), so it never resolves
   // @apackdev/sdk at all; vue-tsc emits the declarations under tsconfig.package.json, which declares it.
   ['packages/apack-ui/tsdown.config.ts', 'every @apackdev dependency stays external (deps.neverBundle), so nothing is resolved'],
@@ -338,8 +327,8 @@ function configScope(file: string, scan: ConditionScan): ConfigScope {
     raw.include === undefined ? emptyList(raw.files) : emptyList(raw.include) && (raw.files === undefined || emptyList(raw.files));
   if (listsNothing) return { kind: 'none' };
   if (parsed.fileNames.length > 0) return { kind: 'files', files: parsed.fileNames };
-  // Its specs name files that aren't on disk in this state (a generated .temp/api-types, an unbuilt
-  // dist). Fall back to the directory it sits in rather than read it as compiling nothing.
+  // Its specs name files that aren't on disk in this state (an unbuilt dist). Fall back to the directory it
+  // sits in rather than read it as compiling nothing.
   return { kind: 'trees', dirs: [dir] };
 }
 

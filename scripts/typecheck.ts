@@ -20,13 +20,12 @@
  * resolve what it found, which is what keeps that one honest.
  */
 import { boundedSpawn } from './lib/bounded-spawn.ts';
-import { CHAIN_STEPS } from './lib/chain-steps.ts';
 import { schedule } from './lib/chain-schedule.ts';
 import { box, coresFor } from './lib/core-budget.ts';
 import { pruneDepFiles } from './lib/dep-files.ts';
 import { asCount, parseFlags } from './lib/measure.ts';
 import { BUDGET_MS, whyKilled, type BudgetClass } from './lib/step-budgets.ts';
-import { RECORDED_FILE_CHECKS, CODEGEN, GENERATE_ENTRIES, type TypecheckCommand } from './lib/typecheck-jobs.ts';
+import { CODEGEN, GENERATE_ENTRIES } from './lib/typecheck-jobs.ts';
 import { ENSURE, LEG_BUDGET, TYPECHECK_LEGS } from './lib/typecheck-legs.ts';
 
 /**
@@ -49,7 +48,7 @@ import { ENSURE, LEG_BUDGET, TYPECHECK_LEGS } from './lib/typecheck-legs.ts';
  */
 const budgetFrom = (cores: string | undefined, jobs: number): number => asCount(cores, 'cores') ?? Math.min(jobs, Math.max(2, box()));
 
-/** One thing this runner spawns: a leg, a prerequisite that writes, or a recorded file's check */
+/** One thing this runner spawns: a leg, or the prerequisite that generates the pack's code */
 interface Job {
   readonly name: string;
   readonly command: string;
@@ -59,22 +58,11 @@ interface Job {
   readonly dependsOn: readonly string[];
 }
 
-/** Borrow chain ownership, allowing a different derivation mode to declare its own deadline class. */
-function borrowed({ name, command, cwd, budget }: TypecheckCommand): Job {
-  const step = CHAIN_STEPS.find((candidate) => candidate.name === name);
-  if (!step)
-    throw new Error(
-      `${name} is not a chain step, so there is no class or cost to borrow — ` + 'either it was renamed or it belongs in TYPECHECK_LEGS',
-    );
-  return { name, command, cwd, budget: budget ?? step.budget, cores: coresFor(name), dependsOn: [ENSURE, CODEGEN] };
-}
-
 /**
  * Everything this command runs, in the order a failure is reported in.
  *
  * Two ordered prerequisites and then the rest at once. `cores` is `coresFor`, not one per job: the budget is
- * cores, and weighing a four-core `api:check` at one admits more work than the box has — the
- * two-schedulers-with-different-weights defect this file's header describes, which the legs were also paying.
+ * cores, and weighing a two-core `typecheck:pack` at one admits more work than the box has.
  */
 const JOBS: readonly Job[] = [
   ...TYPECHECK_LEGS.map((leg) => ({
@@ -87,7 +75,6 @@ const JOBS: readonly Job[] = [
   // Generation captures the compiler/dependency installation before compiling declarations; it is a
   // pack compilation prerequisite, rather than one of the single-tsc reader legs.
   { ...GENERATE_ENTRIES, budget: 'suite', cores: 1, dependsOn: [ENSURE] },
-  ...RECORDED_FILE_CHECKS.map(borrowed),
 ];
 
 const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
@@ -117,8 +104,7 @@ const result = await schedule({
   skip: () => false,
   async run(leg) {
     const [command, ...args] = leg.command.split(' ');
-    // The class is the job's own — `LEG_BUDGET` for a leg, and for a borrowed step the one its chain entry
-    // declares, so a step that fans out keeps the rung sized for that rather than a leg's.
+    // The class is the job's own: `LEG_BUDGET` for a leg, and a longer one for generation
     const outcome = await boundedSpawn(command!, args, BUDGET_MS[leg.budget].ms, { cwd: leg.cwd });
     done.set(leg.name, outcome);
     // One line as it finishes, so a ten-second command is not ten seconds of silence. Completion order, since

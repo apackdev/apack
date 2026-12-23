@@ -550,7 +550,7 @@ describe('startHostTransport end-to-end wiring', () => {
     const packs = {
       getEventValidationMap: () => new Map([[HOST.settings, new Set(['GET_SETTINGS', 'UPDATE_SETTINGS', 'RESET_SETTINGS', 'RESET_APP'])]]),
       getSurfaceEventValidationMap: () => new Map([[HOST.settings, new Set(['SETTINGS_LOADED'])]]),
-      askKinds: () => undefined,
+      getPackRegistration: () => null,
     };
     const fakeService = {
       get: () => undefined,

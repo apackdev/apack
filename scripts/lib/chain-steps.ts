@@ -2,14 +2,12 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { BUILD_UNITS, repoRelative, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { isPackInputPath } from '@apackdev/host/build/pack-inputs';
-import { PUBLISH_TREE } from '@apackdev/host/build/published-manifest';
 import { coresFor } from './core-budget.ts';
 import type { BudgetClass } from './step-budgets.ts';
 import { UNIT_SUITES, type UnitSuite } from './unit-suites.ts';
 import { CONFIG_BY_HALF, hasHalf, type Half } from './spec-halves.ts';
 import { dependencySource, PACKAGE_DIRS, workspaceDeps } from './workspace-deps.ts';
 import { LEG_BUDGET, scopeOf, TYPECHECK_LEGS, type Leg } from './typecheck-legs.ts';
-import { API_CHECK_BUDGET } from './api-report-packages.ts';
 
 /**
  * The pre-merge chain's steps and what each is allowed to read. Separate from `scripts/chain.ts` because
@@ -50,11 +48,6 @@ export interface ChainStep {
    * the tree, so it belongs with evidence.
    */
   readonly excludes?: readonly string[];
-  /**
-   * Suffixes inside `inputs` this step does not read — `excludes` by extension rather than by path. The
-   * rule, what it is sound over and why it exists is on `BuildUnit.excludeSuffixes`, which carries it.
-   */
-  readonly excludeSuffixes?: readonly string[];
   /**
    * What this step leaves on disk that says *why* it failed, kept before anything can overwrite it.
    *
@@ -255,13 +248,8 @@ export function conflictsOf(step: ChainStep, steps: readonly ChainStep[] = CHAIN
   const overlaps = (a: readonly string[], b: readonly string[]): boolean =>
     a.some((one) => b.some((two) => inside(one, two) || inside(two, one)));
   // Two writers of one path, in either order. **A reader is not one of them**, and needs no mutex: a reader of
-  // what a step produces is ordered after it by `dependsOn`, which is derived from these same outputs.
-  //
-  // It had a second arm, for a step writing *transiently* where another reads — a disturbance a reader must
-  // not see, as against a product a reader waits for. `packages:check` was its only user, through `attw
-  // --pack` packing a tarball inside each tree it checked, and that is a mutex against 29 of 30 steps for a
-  // tool that takes a tarball path. `scripts/packages-check.ts` packs outside the repository instead, so the
-  // distinction has no subject here; it is written down because it is what a future transient writer needs.
+  // what a step produces is ordered after it by `dependsOn`, which is derived from these same outputs. A step that
+  // writes where another reads without producing what it reads writes outside the repository instead.
   const writes = (one: ChainStep) => [...(one.outputs ?? []), ...(one.evidence ?? [])];
   return steps
     .filter((other) => other.name !== step.name && overlaps(writes(other), writes(step)))
@@ -379,10 +367,8 @@ const rootConfigFor = (suite: UnitSuite, half: Half): string[] => (half === 'fas
 const PACKAGES = PACKAGE_DIRS;
 
 /**
- * A package's own source, its tests, its own tooling, its recorded files, and the files that say how it
- * compiles, tests and lints. `etc` is there because a spec reads it back — `api:check` regenerates the
- * `*.api.md` reports it holds and compares, so a hand-edited report has to re-run what asserts on it. An
- * empty `etc` is skipped by the walk. The config files are inputs in the plain sense — a vitest config decides which specs run at all,
+ * A package's own source, its tests, its own tooling, and the files that say how it compiles, tests and
+ * lints. The config files are inputs in the plain sense — a vitest config decides which specs run at all,
  * and the renderer's tailwind and postcss configs decide what `build` emits. A name that the package does
  * not have costs nothing: the walk skips what is not there.
  *
@@ -401,7 +387,6 @@ export const WORKSPACE_PARTS = [
   'tests',
   'scripts',
   'bin',
-  'etc',
   'templates',
   'index.js',
   // A pack's manifest, which `default-setup`'s specs import directly. Eleven workspaces have none
@@ -418,7 +403,6 @@ export const WORKSPACE_PARTS = [
   'tsconfig.vitest.json',
   'tsconfig.test.json',
   'tsconfig.build.json',
-  'tsconfig.api-extractor.json',
   // The two vitest configs from `CONFIG_BY_HALF`, which is where that naming is declared
   ...Object.values(CONFIG_BY_HALF),
   'vite.config.ts',
@@ -479,8 +463,6 @@ const EVERY_SOURCE = [
   '.prettierignore',
   '.gitignore',
   'drive/.gitignore',
-  'packages/apack-sdk/.gitignore',
-  'packages/apack-ui/.gitignore',
   'packages/default-setup/.gitignore',
   'packages/renderer/.gitignore',
   'tests/packs/bundled-ui-pack/.gitignore',
@@ -513,29 +495,9 @@ const PACKAGE_BUILD_INPUTS = [...new Set(Object.values(BUILD_UNITS).flatMap((uni
   .sort();
 const PACKAGE_BUILD_OUTPUTS = [...new Set(Object.values(BUILD_UNITS).flatMap((unit) => unit.outputs.map(relative)))].sort();
 
-/**
- * What a consumer reads: built outputs and package resolution metadata, excluding staged publish trees.
- *
- * `publish/` is a copy of what `files` names plus a derived manifest (`stagePublishTree`), written so a
- * tarball ships no `src/` — and **only `packages:check` opens one**, running `publint --strict` and `attw`
- * over each of the three staged trees by name. Nothing resolves *through* a staged tree: a
- * published source branch is a resolution failure rather than a fallback, which is why the tree exists.
- *
- * So a consuming step declares this rather than the whole build-output constant: the `publish/` trees could
- * change none of its answers, and declaring them would let an edit to a package's `files` or `exports` map —
- * which rewrites the derived `publish/package.json` — invalidate every consumer over the shape of a tarball.
- * Leaving them out moves no ordering edge or mutex: the edge to `packages:ensure` runs through the `dist`
- * trees, which every consumer reads.
- *
- * `chain-inputs.spec.ts` holds the rule, so a new step spreading the wrong constant is a failure rather
- * than a key nobody looks at. The narrowing stops here deliberately — `dep-files.ts` records why the same
- * move over a package's `dist` is a judgement this one is not.
- */
+/** What a consumer of the built packages reads: their outputs, and the manifests that resolve them. */
 const PACKAGE_BUILD_READS = [
-  ...new Set([
-    ...PACKAGE_BUILD_OUTPUTS.filter((out) => !out.endsWith(`/${PUBLISH_TREE}`)),
-    ...PACKAGE_BUILD_INPUTS.filter((input) => input.endsWith('/package.json')),
-  ]),
+  ...new Set([...PACKAGE_BUILD_OUTPUTS, ...PACKAGE_BUILD_INPUTS.filter((input) => input.endsWith('/package.json'))]),
 ].sort();
 
 /** What `build` writes: the app that `needsApp` steps read */
@@ -654,7 +616,7 @@ const SUITE_RUNNER = [
 export const PACK_OUTPUTS = ['packages/default-setup/dist', 'packages/default-setup/src/__generated__'];
 
 /**
- * Authored pack inputs for its build and facade: the pack's whole tree as `apack pack build` scopes it (`isPackInputPath`),
+ * Authored pack inputs for its build: the pack's whole tree as `apack pack build` scopes it (`isPackInputPath`),
  * tests and their configs included, since the compiler's freshness record covers every authored file under the pack
  * root. Declaring only `src` and the manifests left the chain keeping a build after a test edit that the compiler then
  * refused to replay ("Compiler startup input changed"), failing the steps that consume it. Runtime app checks consume
@@ -669,15 +631,6 @@ const PACK_SOURCES = fs
   .map((name) => `${PACK_DIR}/${name}`);
 
 /**
- * What a step reads to derive something from the pack's sources, which `build:default-setup` and `facade:check` both do:
- * those sources, the tsconfig the declaration bundler compiles them with, the committed facade report, and
- * the `@apackdev/cli` bundle that does the deriving.
- *
- * Named once because the two lists are identical and nothing would notice them drifting apart — the failure
- * `packages:ensure`' inputs are derived to avoid, a few hundred lines up. The two steps differ in what they
- * *write*, not in what they read: `build:default-setup` declares `PACK_OUTPUTS`, and the check declares nothing.
- */
-/**
  * The root manifest, for a step that runs `apack pack build`: the exception to `ROOT`'s leaving it out.
  *
  * The pack compiler records every file it reads, and Node's package-scope lookup reads this one whole, so a
@@ -687,6 +640,11 @@ const PACK_SOURCES = fs
  */
 const PACK_BUILD_MANIFEST = ['package.json'];
 
+/**
+ * What a step reads to derive something from the pack's sources: those sources, the tsconfig the declaration
+ * bundler compiles them with, and the `@apackdev/cli` bundle that does the deriving. Named once because
+ * `build:default-setup` and the fork step read the same list.
+ */
 const PACK_DERIVED_READS = [
   ...new Set([
     ...ROOT,
@@ -694,7 +652,6 @@ const PACK_DERIVED_READS = [
     ...PACK_BUILD_MANIFEST,
     ...PACK_SOURCES,
     'packages/default-setup/tsconfig.json',
-    'packages/default-setup/etc',
     // The pack compiler records raw workspace source hashes in `build-inputs.json`, including comments and types
     // stripped by esbuild when bundling `@apackdev/cli`. Including compiler and pack workspace sources here keeps
     // `build:default-setup` from staying cached with a stale `build-inputs.json` that fails `test:external-pack:fork`.
@@ -756,8 +713,7 @@ export const SUITE_READS: Record<
 > = {
   // `pretest: ensure-packages-built`, `@apackdev/testing`'s bundle, and its own compiled content under `dist/`
   'default-setup': { packages: true, pack: true },
-  // `pretest: ensure-packages-built`; it packs and installs the published packages, and `dependency-runtime`
-  // builds a fixture pack against default-setup's `dist`
+  // `pretest: ensure-packages-built`; `dependency-runtime` builds a fixture pack against default-setup's `dist`
   'apack-cli': { packages: true, pack: true },
   // Resolves the published testing bundle.
   'apack-testing': { packages: true },
@@ -767,7 +723,7 @@ export const SUITE_READS: Record<
   // Boots the app runtime, which loads the built-in pack: `dist/runtime/index.cjs` and `settings.content.json`.
   // The runtime also imports root package metadata for the app version.
   server: { pack: true, inputs: ['package.json'] },
-  // `pretest: ensure-packages-built`; `published-sdk-peers` reads the built `dist` and skips without it.
+  // `pretest: ensure-packages-built`; `packaged-app-files` and `published-imports` read the built `dist`.
   // `repo`: six of its specs ask git what the repo holds — the chain's input coverage, spec placement,
   // the lint's scope, the import rules — so every one of them is about files this package does not own
   // The integration HMR check traverses the fixture packs' generated frontend entries.
@@ -775,8 +731,6 @@ export const SUITE_READS: Record<
   // dead link fails nothing on its own — so the tree it reads has to be in this step's key or the check
   // caches over a move. Only here, since a typo in a guide should not re-run `typecheck`.
   'internal-repo-checks': { packages: true, repo: true, inputs: ['docs'], integrationInputs: FIXTURE_OUTPUTS },
-  // `pretest: ensure-packages-built`; it npm-packs the built packages into a consumer and compiles it
-  'internal-publish-checks': { packages: true },
 };
 
 /**
@@ -805,8 +759,8 @@ export const STEP_TABLES = ['scripts/lib/chain-steps.ts', 'scripts/lib/typecheck
  * Over the 200 commits to 2026-10-02 (by prefix match against each declared path, with the files a
  * fingerprint skips removed): `test:unit:host` was stale in 154 of them, and when it ran **3.2 of its 11
  * projects** ran; `test:integration` 154, and 1.7 of 3. So a step declaring 365 paths pays its own startup
- * and hands the rest to the inner cache. 288 of those 365 were never a reason to run at all — `dist` and
- * `publish` trees, `bin/`, `env.d.ts`, `eslint.config.ts` — the same breadth the typecheck legs' 0-21% is
+ * and hands the rest to the inner cache. 288 of those 365 were never a reason to run at all — `dist`
+ * trees, `bin/`, `env.d.ts`, `eslint.config.ts` — the same breadth the typecheck legs' 0-21% is
  * mostly made of (`scripts/lib/dep-files.ts`).
  *
  * **The one project that never benefits is `internal-repo-checks`**, stale in 154 of 154 — it declares `EVERY_SOURCE`
@@ -893,8 +847,8 @@ function inputsForSuites(suites: readonly UnitSuite[], half: Half): Pick<ChainSt
  *
  * **Every leg still declares the built `@apackdev` packages**, which is broader than most read and is kept
  * that way on purpose: the single `typecheck` step this replaces declared them, the edge into
- * `packages:ensure` derives from them, and the legs with no dep file — the lint, the import rules, the
- * API stamp — are exactly the ones whose reads nothing reports.
+ * `packages:ensure` derives from them, and the legs with no dep file — the lint, the import rules — are
+ * exactly the ones whose reads nothing reports.
  *
  * **It does not declare the pack's `dist`, because no leg reads it.** Checked against the dep files: not
  * one of the fourteen reads `packages/default-setup/dist`. What `typecheck:pack` really reads is the 19
@@ -993,91 +947,6 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
     inputs: [...PACKAGE_BUILD_INPUTS, 'scripts/ensure-packages-built.ts'],
     outputs: PACKAGE_BUILD_OUTPUTS,
   },
-  // publint and attw over the five trees npm publishes, at seconds of cost, so a chain step rather than a
-  // check left to the publish workflow.
-  //
-  // Not the dangling-path check, and the difference matters: publint skips any target behind a custom
-  // condition (`hasCustomCondition`) and attw resolves standard conditions only, which is how 99 published
-  // paths named files no tarball held. `@app/internal-publish-checks`' `published-manifest-paths` is that check.
-  //
-  // It reads the published trees, which `PACKAGE_BUILD_OUTPUTS` covers along with the `dist` they are staged
-  // from — the same constant `packages:ensure` declares as its outputs, so every input here is an ancestor's
-  // output and the gitignored-input accounting holds without a second list to keep.
-  /**
-   * The reviewed reports of the published API, regenerated and compared.
-   *
-   * **A derivation, not a proxy.** It regenerates the reports and compares, so it has no record of its own to
-   * go stale, and at its cost a hash of the declarations would buy nothing. A proxy's remedy is a *write*, so
-   * one racing a rebuild in flight would record a hash of a half-written tree and look like it worked.
-   *
-   * Its inputs are the declarations it reads and the reports it compares against, so a hand-edited `etc/`
-   * invalidates it.
-   */
-  // `suite` because it fans out — three extractions at once (`scripts/api-check.ts`) — which is the kind of
-  // work that rung names. `chain-graph.spec.ts` holds every step to the rung its work implies
-  {
-    name: 'api:check',
-    budget: API_CHECK_BUDGET,
-    // The three packages it reports on, and nothing else that was built: not the CLI and testing bundles it
-    // never opens, nor the `publish/` trees, which are a staged copy of the same declarations.
-    //
-    // Each package's own `package.json` is where the entry set comes from (`reportEntries` over `exports`),
-    // so it is declared outright — an entry added to a map must invalidate this step.
-    //
-    // The extractor and its config decide what a report says, so they belong in the key beside the trees.
-    // `component-contracts.ts` writes every `.component.md` and `api-entries.ts` decides which entries get a
-    // report at all, so each is a module whose edit moves a report while the script that imports it does not.
-    // The closure check in `chain-inputs.spec.ts` is what found them and what keeps the next one from hiding
-    inputs: [
-      ...ROOT,
-      ...TSCONFIG_PRESETS,
-      'packages/apack-sdk/dist',
-      'packages/apack-ui/dist',
-      'packages/apack-sdk/package.json',
-      'packages/apack-ui/package.json',
-      'scripts/api-check.ts',
-      'scripts/lib/api-report-packages.ts',
-      'scripts/lib/exit-on-epipe.ts',
-      // `bounded-spawn` is how this runs the three extractions
-      'scripts/lib/bounded-spawn.ts',
-      'scripts/lib/left-running.ts',
-      'packages/apack-sdk/src/progress.ts',
-      'scripts/api-reports.ts',
-      'scripts/component-contracts.ts',
-      'scripts/lib/api-entries.ts',
-      'packages/apack-sdk/etc',
-      'packages/apack-ui/etc',
-      'packages/apack-sdk/tsconfig.api-extractor.json',
-      'packages/apack-ui/tsconfig.package.json',
-    ],
-    // A report is a function of the declarations a package built. The compiled output beside them is what
-    // `declaration: true` emits past them, and no report has ever read one
-    excludeSuffixes: ['.js', '.mjs', '.cjs', '.js.map', '.mjs.map', '.cjs.map', '.css', '.css.map'],
-  },
-  // Nothing it runs writes into a tree another step reads, so it takes no mutex: `scripts/packages-check.ts`
-  // packs each tarball `attw` wants into a temp directory outside the repository, where `attw --pack` packed
-  // it inside the tree it was checking, which conflicted with every other step reading those trees.
-  {
-    name: 'packages:check',
-    budget: 'quick',
-    // Its own script and what that reaches, as `api:check` declares its own: `packages-check-plan.ts` decides
-    // which tool is asked of which tree, and `published-manifest.ts` is where `packTree` lives — so an edit to
-    // either moves what this step checks while a fingerprint over the trees alone would read fresh. The two
-    // modules beside it are that module's own imports, which the closure check in `chain-inputs.spec.ts`
-    // follows: over-declaring costs a cache hit, under-declaring is silent
-    inputs: [
-      ...ROOT,
-      ...PACKAGE_BUILD_OUTPUTS,
-      'scripts/packages-check.ts',
-      'scripts/lib/packages-check-plan.ts',
-      'scripts/lib/exit-on-epipe.ts',
-      'packages/apack-host/src/build/published-manifest.ts',
-      'packages/apack-host/src/build/source-resolution.ts',
-      'packages/apack-host/src/build/node-options.js',
-      'packages/apack-host/src/build/node-options.d.ts',
-      'packages/apack-host/src/replace-dir.ts',
-    ],
-  },
   // Build the built-in pack before build:runtime reads its outputs.
   // Includes cold compiler capture, codegen, all bundles and final source/input verification.
   {
@@ -1089,15 +958,8 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
     // The CLI's sources reach here through `PACKAGE_BUILD_OUTPUTS`, since an edit to them makes the
     // `@apackdev/cli` build unit stale and `packages:ensure` rewrites the bundle this declares — and what the
     // bundle does decides what this step writes.
-    //
-    // `etc` is the committed facade report, which the build reads to warn when the bundle it has just
-    // produced has outgrown it. A read is a read, so a hand-edited report invalidates this step, even though
-    // what it buys here is a warning rather than a verdict — `facade:check` below is the step that fails
     inputs: PACK_DERIVED_READS,
   },
-  // Compare the committed report with a verified current build; never regenerate shared inputs here.
-  // Source/dependency freshness uses the build's recorded context, not this inspecting command's compiler.
-  { name: 'facade:check', budget: 'quick', inputs: [...PACK_DERIVED_READS, ...PACK_OUTPUTS] },
   // The fixture packs depend on default-setup, so they need its snapshot from build:default-setup
   //
   // The third place in this chain with a cache inside a cached step, and the one that is benign: `apack
@@ -1266,10 +1128,8 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
     budget: 'suite',
     neverCachedBecause: 'it drives real Electron, and a flaky pass cached green hides an intermittent failure',
     evidence: ['.apack/tests/results'],
-    // The published trees, because the fixture every spec imports resolves `@apackdev/testing`'s built bundle
-    // from one of them — and `packages:check` packs a tarball inside those trees and recreates them, which a
-    // reader must not observe. Declaring them is what makes that a mutex instead of a scheduling accident;
-    // the step is never cached, so it buys the ordering and costs no precision
+    // The built packages, because the fixture every spec imports resolves `@apackdev/testing`'s built bundle: the step
+    // is never cached, so declaring them buys the ordering
     inputs: [
       ...ROOT,
       'tests/e2e',

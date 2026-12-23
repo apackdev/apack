@@ -3,11 +3,6 @@
   "version": "0.1.0",
   "description": "Vue components, editors and composables for apack pack UIs",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/spankyed/apack.git",
-    "directory": "packages/apack-ui"
-  },
   "type": "module",
   "files": [
     "dist"
@@ -17,9 +12,6 @@
     "exports:update": "node scripts/exports.ts",
     "test": "vitest run",
     "typecheck": "vue-tsc --noEmit",
-    "api:build": "node -e \"require('fs').rmSync('.temp/api-types', { recursive: true, force: true })\" && vue-tsc -p tsconfig.package.json --outDir .temp/api-types",
-    "api:check": "npm run api:build && node ../../scripts/api-reports.ts .",
-    "api:update": "npm run api:build && node ../../scripts/api-reports.ts . --local",
     "exports:check": "node scripts/exports.ts --check"
   },
   "exports": {
@@ -472,10 +464,6 @@
     "lowlight": "^3.3.0",
     "prosemirror-markdown": "^1.13.9",
     "tiptap-markdown": "^0.9.0"
-  },
-  "publishConfig": {
-    "access": "public",
-    "provenance": true
   },
   "devDependencies": {
     "@types/markdown-it": "^14.1.2",

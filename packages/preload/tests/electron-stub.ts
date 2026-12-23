@@ -17,8 +17,8 @@ export const ipcRenderer = {
   invoked: [] as { channel: string; args: unknown[] }[],
   /** The listeners `on` registered, by channel, so a case can see an unsubscribe remove one */
   listeners: new Map<string, ((...args: unknown[]) => void)[]>(),
-  /** What a synchronous read answers with */
-  syncAnswers: new Map<string, unknown>(),
+  /** Every message sent with ports, in order */
+  posted: [] as { channel: string; message: unknown; ports: MessagePort[] }[],
 
   send(channel: string, ...args: unknown[]) {
     ipcRenderer.sent.push({ channel, args });
@@ -27,8 +27,8 @@ export const ipcRenderer = {
     ipcRenderer.invoked.push({ channel, args });
     return Promise.resolve(undefined);
   },
-  sendSync(channel: string): unknown {
-    return ipcRenderer.syncAnswers.get(channel);
+  postMessage(channel: string, message: unknown, ports: MessagePort[]) {
+    ipcRenderer.posted.push({ channel, message, ports });
   },
   on(channel: string, listener: (...args: unknown[]) => void) {
     ipcRenderer.listeners.set(channel, [...(ipcRenderer.listeners.get(channel) ?? []), listener]);

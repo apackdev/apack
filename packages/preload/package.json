@@ -7,7 +7,8 @@
     "test": "vitest run"
   },
   "exports": {
-    "./exposed.mjs": "./dist/exposed.mjs"
+    "./index.cjs": "./dist/index.cjs",
+    "./port-bytes": "./src/port-bytes.ts"
   },
   "devDependencies": {
     "@apackdev/sdk": "*",

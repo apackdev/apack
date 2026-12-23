@@ -210,7 +210,7 @@
               <span class="hidden @lg:inline">Pause</span>
               <PauseIcon :size="22" />
             </Button>
-            <Button type="submit" :disabled="(!hasTextContent && !hasAttachments) || disabled" class="px-2 @lg:px-4">
+            <Button type="submit" aria-label="Send" :disabled="(!hasTextContent && !hasAttachments) || disabled" class="px-2 @lg:px-4">
               <span class="hidden @lg:inline">Send</span>
               <CornerDownLeft class="-rotate-45" :size="16" />
             </Button>

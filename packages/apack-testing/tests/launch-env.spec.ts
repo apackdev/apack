@@ -15,7 +15,15 @@ describe('appLaunchEnv', () => {
       APACK_USER_DATA_DIR: '/tmp/data',
       ZDOTDIR: path.join('/tmp/data', 'zsh-config'),
       APACK_BASHRC: path.join('/tmp/data', 'bash-config', '.bashrc'),
+      CLAUDE_CONFIG_DIR: path.join('/tmp/data', 'claude-config'),
+      CODEX_HOME: path.join('/tmp/data', 'codex-home'),
     });
+  });
+
+  it("keeps the agents it starts out of the developer's own sessions, wherever the runner has them", () => {
+    const { CLAUDE_CONFIG_DIR, CODEX_HOME } = appLaunchEnv({ CLAUDE_CONFIG_DIR: '/home/.claude', CODEX_HOME: '/home/.codex' }, '/tmp/data');
+
+    expect([CLAUDE_CONFIG_DIR, CODEX_HOME]).toEqual([path.join('/tmp/data', 'claude-config'), path.join('/tmp/data', 'codex-home')]);
   });
 
   it("points the app's zsh away from the developer's configuration, whatever ZDOTDIR the runner had", () => {

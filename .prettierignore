@@ -1,4 +1,4 @@
-# Ignored by git already, so by the formatter too: node_modules, dist, publish, .temp, .apack, src/__generated__.
+# Ignored by git already, so by the formatter too: node_modules, dist, .temp, .apack, src/__generated__.
 
 # Prose. Tables and hard-wrapped paragraphs would be rewritten in 364 files, some of which specs and golden rows read.
 *.md
@@ -19,13 +19,9 @@ packages/apack-sdk/src/types/app-settings.ts
 # npm run content-parity:update, and the exported flows
 **/__golden__/
 # Other tools' own settings
-.changeset/
 .vscode/
 # Icon Composer's documents
 resources/**/icon.json
-
-# API Extractor's reports (npm run api:update, facade:update)
-packages/*/etc/
 
 # License texts, compared byte for byte
 build/licenses/

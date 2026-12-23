@@ -367,7 +367,6 @@ describe('every spawn an orchestrator makes is bounded', () => {
     };
 
     const all = rootScripts();
-    /** An install, and not `attw --pack`, which is a tarball being analysed rather than a dependency tree */
     const installs = (name: string): boolean => /npm (ci|install)\b/.test(reachableText(name, all).text);
     const factsFor = (step: ChainStep) => ({
       installs: installs(step.name),
@@ -602,14 +601,6 @@ describe('every spawn an orchestrator makes is bounded', () => {
     const combined = read('tests/acceptance/external-pack/test-external-pack.sh');
     expect(combined.indexOf('test-external-pack-contract.sh')).toBeLessThan(combined.indexOf('prepare-default-pack-fork.ts'));
     expect(combined.indexOf('prepare-default-pack-fork.ts')).toBeLessThan(combined.indexOf('test-external-pack-app.sh'));
-  });
-
-  it('checks the current built facade after its producer without running codegen', () => {
-    expect(rootScripts()['facade:check']).toContain('--from-build');
-    const step = CHAIN_STEPS.find((candidate) => candidate.name === 'facade:check');
-    expect(step, 'no facade:check step, so this would pass over nothing').toBeDefined();
-
-    expect(dependsOn(step!)).toContain('build:default-setup');
   });
 
   it('prepares external fixture frontends before integration reads their module graph', () => {
