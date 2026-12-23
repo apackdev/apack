@@ -2,10 +2,10 @@
 // The kit's two code editors over a stand-in for Monaco (`_support/monaco.ts`)
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
+import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import CodeEditor from '../../src/design/CodeEditor.vue';
 import DiffEditor from '../../src/design/DiffEditor.vue';
 import { scriptScopePath } from '../../src/monaco/script-paths.ts';
-import { byRole, mount, press, unmountAll } from '../_support/mount.ts';
 import { fakeMonaco } from '../_support/monaco.ts';
 
 const load = vi.hoisted(() => ({ monaco: vi.fn<() => Promise<unknown>>() }));
@@ -123,7 +123,8 @@ describe('DiffEditor', () => {
     expect(typed).toEqual(['two!']);
 
     unmountAll();
-    expect([editor.disposed, original.disposed, modified.disposed]).toEqual([true, true, true]);
+    expect(editor.disposed).toBe(true);
+    expect(fake.models.filter((model) => !model.disposed)).toEqual([]);
   });
 });
 

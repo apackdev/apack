@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 // Choosing from a list, with and without a search over it
-import '../_support/browser.ts';
 import { isAnyMenuOpen } from '@apackdev/sdk/fe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
+import { byRole, mountHeld, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import Select from '../../src/design/Select.vue';
 import TagField from '../../src/design/TagField.vue';
-import { byRole, mountHeld, press, settle, unmountAll } from '../_support/mount.ts';
 
 afterEach(unmountAll);
 
@@ -43,24 +42,24 @@ describe.each([{ searchable: false }, { searchable: true }])('a select, searchab
   });
 
   it('chooses with the keys, past what is disabled, and gives the focus back', async () => {
-    const { select, changed } = await openSelect({ searchable });
+    const { select, changes } = await openSelect({ searchable });
     await press('ArrowDown');
     await settle();
     expect(highlighted()).toContain('Gamma');
     await press('Enter');
     await settle();
-    expect(changed).toHaveBeenCalledExactlyOnceWith('modelValue', 'g');
+    expect(changes).toEqual([['modelValue', 'g']]);
     expect(select.textContent).toContain('Gamma');
     expect(select.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(select);
   });
 
   it('leaves what is chosen on Escape', async () => {
-    const { select, changed } = await openSelect({ searchable });
+    const { select, changes } = await openSelect({ searchable });
     await press('ArrowDown');
     await press('Escape');
     await settle();
-    expect(changed).not.toHaveBeenCalled();
+    expect(changes).toEqual([]);
     expect(select.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(select);
   });
@@ -85,12 +84,12 @@ describe('the search over a select', () => {
   const headings = () => document.body.textContent!.includes('Projects');
 
   it('finds by a label and by its description, and chooses the first found', async () => {
-    const { changed } = await openSelect({ searchable: true, modelValue: 'g' });
+    const { changes } = await openSelect({ searchable: true, modelValue: 'g' });
     await search('first');
     expect(shown()).toEqual(['Alpha']);
     expect(headings()).toBe(true);
     await press('Enter');
-    expect(changed).toHaveBeenCalledExactlyOnceWith('modelValue', 'a');
+    expect(changes).toEqual([['modelValue', 'a']]);
   });
 
   it('leaves out a heading with nothing under it, and says when nothing matches', async () => {
@@ -104,10 +103,10 @@ describe('the search over a select', () => {
   });
 
   it('closes when what is chosen is chosen again, without a change', async () => {
-    const { select, changed } = await openSelect({ searchable: true });
+    const { select, changes } = await openSelect({ searchable: true });
     await press('Enter');
     await settle();
-    expect(changed).not.toHaveBeenCalled();
+    expect(changes).toEqual([]);
     expect(select.getAttribute('aria-expanded')).toBe('false');
   });
 });
@@ -129,18 +128,18 @@ describe('a field of tags', () => {
   const offered = () => [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent!.trim());
 
   it('adds the tag that was found, and is ready for the next', async () => {
-    const { input, changed } = await openTags();
+    const { input, changes } = await openTags();
     await write(input, 'wo');
     expect(offered()).toEqual(['work']);
     await press('Enter');
     await settle();
-    expect(changed).toHaveBeenCalledExactlyOnceWith('modelValue', ['later', 'work']);
+    expect(changes).toEqual([['modelValue', ['later', 'work']]]);
     expect(input.value).toBe('');
     expect(document.activeElement).toBe(input);
   });
 
   it('takes one away in the list, where it is checked, with Backspace, and with its button', async () => {
-    const { input, changed, props } = await openTags({ modelValue: ['later', 'idea'] });
+    const { input, changes, props } = await openTags({ modelValue: ['later', 'idea'] });
     await write(input, 'later');
     await press('Enter');
     await settle();
@@ -152,14 +151,14 @@ describe('a field of tags', () => {
     props.modelValue = ['work'];
     await nextTick();
     byRole('button', 'Remove work').click();
-    expect(changed).toHaveBeenLastCalledWith('modelValue', []);
+    expect(changes.at(-1)).toEqual(['modelValue', []]);
   });
 
   it('leaves the tags alone while Backspace has text to take', async () => {
-    const { input, changed } = await openTags();
+    const { input, changes } = await openTags();
     await write(input, 'x');
     await press('Backspace');
-    expect(changed).not.toHaveBeenCalled();
+    expect(changes).toEqual([]);
   });
 
   it('adds a new name only where it may, and never one that is there already', async () => {
