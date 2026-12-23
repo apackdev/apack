@@ -34,7 +34,7 @@ function act(step: ActionStep, data: FlowData, scope: StepScope, tools: StepTool
   if (step.code !== undefined) {
     // Its params are the whole run so far, which the run's other steps show already
     return runScript(
-      { kind: 'action', label: step.label || 'Run code', params: NO_PARAMS, run: step.code },
+      { kind: 'action', label: step.label || 'Run code', params: NO_PARAMS, code: step.code },
       { ...data },
       tools.servicesFor,
       scope,

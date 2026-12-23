@@ -8,6 +8,7 @@ import {
   type PackManifest,
 } from '@apackdev/sdk/framework';
 import { CONTENT_COMPILERS_FILE } from '@apackdev/pack-format';
+import type { ContentCompilerModule } from './items.ts';
 
 /** What resolving a dependency's formats needs: its manifest, and its build dir for compiler modules */
 export interface ContentDependency {
@@ -46,8 +47,8 @@ export type ResolvedContentSource =
       /** The format reference as written: `name` or `pack:name` */
       formatRef: string;
       format: ContentFormatConfig;
-      /** Set when the format compiles with a compiler module */
-      compiler?: ContentCompilerModuleRef;
+      /** What compiles it, when no built-in format does: a function, or where to find one */
+      compiler?: ContentCompilerModule | ContentCompilerModuleRef;
       /** The pack module writing the compiled items instead of the format applier */
       applier?: string;
     };

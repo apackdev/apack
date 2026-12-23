@@ -103,6 +103,11 @@ export {
 } from './generate-entries.ts';
 export type { GenerateEntriesOptions } from './generate-entries.ts';
 
+// A pack that is defined by a `pack.ts`
+export { listPack, type PackListing } from './pack/listing.ts';
+export { typedDoors } from './pack/doors.ts';
+export { describePackSource, type DescribedPack } from './pack/read.ts';
+
 // Pack validation & settings codegen
 export { validateManifest, validatePackSources } from './validate.ts';
 export { hasDeclaredStateEntries, validatePackGraphs } from './validate-graphs.ts';

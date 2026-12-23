@@ -26,6 +26,8 @@ describe('a script as a file', () => {
   it.each<[string, object, string]>([
     ['a flow', { triggers: [] }, 'It is a flow: import it in Flows'],
     ['no id', { id: undefined }, 'id is missing'],
+    ['the id of something else', { id: 'Thread-1' }, 'id should be "Script-…", or "<pack>/<name>" for one that a pack ships'],
+    ['half an id', { id: 'Script-' }, 'id should be "Script-…"'],
     ['another kind', { kind: 'step' }, 'kind should be one of action, prompt'],
     ['params that are a list', { params: [] }, 'params should be an object'],
     [
@@ -39,9 +41,9 @@ describe('a script as a file', () => {
   });
 
   it('is named after what it is called', () => {
-    expect(fileNameOf('Greet a new thread!')).toBe('greet-a-new-thread.json');
-    expect(fileNameOf('Übersicht / täglich')).toBe('übersicht-täglich.json');
-    expect(fileNameOf('…')).toBe('untitled.json');
-    expect(fileNameOf('../../etc')).toBe('etc.json');
+    expect(fileNameOf('Greet a new thread!')).toBe('greet-a-new-thread');
+    expect(fileNameOf('Übersicht / täglich')).toBe('übersicht-täglich');
+    expect(fileNameOf('…')).toBe('untitled');
+    expect(fileNameOf('../../etc')).toBe('etc');
   });
 });
