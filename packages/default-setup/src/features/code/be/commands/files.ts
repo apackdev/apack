@@ -17,11 +17,16 @@ interface NamedFile {
   checkoutOf?: string;
 }
 
+/** A path as the disk has it. One that isn't whole would lead on from wherever the app was started */
+function whole(path: string): string {
+  if (!isAbsolute(path)) throw new files.FileError('INVALID_PATH', `${path || 'Nothing'} is not a whole path`, path);
+  return normalize(path);
+}
+
 /** Works on a file, or refuses with why it couldn't and where: at `path`, unless what failed says another */
 async function at<T>(path: string, refuse: FileScope['refuse'], work: (path: string) => Promise<T>): Promise<T> {
   try {
-    if (!isAbsolute(path)) throw new files.FileError('INVALID_PATH', `${path || 'Nothing'} is not a whole path`, path);
-    return await work(normalize(path));
+    return await work(whole(path));
   } catch (error) {
     const { message, code, path: where } = files.fileErrorOf(error, path);
     throw refuse('file', message, { code, path: where });
@@ -87,8 +92,9 @@ export async function deleteFile({ path }: { path: string }, { refuse }: FileSco
 
 export async function renameFile({ path, to }: { path: string; to: string }, { refuse }: FileScope): Promise<void> {
   await at(path, refuse, async (file) => {
-    await files.renameFile(file, to);
-    await noteUserChange(file, to);
+    const target = whole(to);
+    await files.renameFile(file, target);
+    await noteUserChange(file, target);
   });
 }
 
@@ -97,22 +103,23 @@ export async function moveFiles(
   { paths, folder }: { paths: string[]; folder: string },
   { refuse }: FileScope,
 ): Promise<{ from: string; to: string }[]> {
-  // What is in a folder that is moving goes with it, and is not at its own path by the time its turn comes
-  const moving = paths.filter((path) => !paths.some((other) => path.startsWith(other + sep)));
   const moved: { from: string; to: string }[] = [];
-  await at(folder, refuse, (target) =>
-    files.moveFiles(moving, target, async (from, to) => {
+  await at(folder, refuse, async (target) => {
+    const named = paths.map(whole);
+    // What is in a folder that is moving goes with it, and is not at its own path by the time its turn comes
+    const moving = named.filter((path) => !named.some((other) => path.startsWith(other + sep)));
+    await files.moveFiles(moving, target, async (from, to) => {
       moved.push({ from, to });
       await noteUserChange(from, to);
-    }),
-  );
+    });
+  });
   return moved;
 }
 
 /** Copies files into a folder. One whose name is taken there gets a number after it */
 export async function copyFiles({ paths, folder }: { paths: string[]; folder: string }, { refuse }: FileScope): Promise<void> {
   await at(folder, refuse, async (target) => {
-    for (const path of paths) await noteUserChange(await files.copyInto(path, target));
+    for (const path of paths.map(whole)) await noteUserChange(await files.copyInto(path, target));
   });
 }
 
