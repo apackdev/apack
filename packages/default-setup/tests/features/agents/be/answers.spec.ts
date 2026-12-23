@@ -1,0 +1,324 @@
+// What an agent asks the user in a thread, and what each answer comes to: whichever agent it is.
+import { describe, expect, it } from 'vitest';
+import { settles } from '@apackdev/sdk/testing';
+import { addTurn, changeTurn, sessionById, turnById } from '#features/agents/be/repository.ts';
+import { findOpenRequest, putRequest, settleRequest } from '#features/agents/be/requests.ts';
+import { endAllTurns, settleTurns } from '#features/agents/be/turn.ts';
+import type { PlanArtifactContent } from '#features/threads/be/types.ts';
+import { EARS, query, transact } from '#generated/ears.ts';
+import { repository } from '#generated/repository.ts';
+import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
+import { AGENTS, askedIn, chatWith, permit, quietIn, reply, shownIn } from './_support/chats.ts';
+
+const work = agentsAtWork();
+
+/** How far each plan of a thread is, in the order they were made */
+const plansOf = (thread: EARS.EntityId) =>
+  query
+    .ids(thread)
+    .out(EARS.RelKind.HAS, EARS.Entity.Artifact)
+    .pick(['content'] as const)
+    .map(({ content }) => {
+      const { notes, status } = content as PlanArtifactContent;
+      return `${notes}: ${status}`;
+    });
+
+describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict }) => {
+  const chat = (settings: Record<string, unknown> = strict) => chatWith(work, provider, settings);
+  /** Every request that is open, in the order it was asked */
+  const allAsked = (of: ReturnType<typeof chat>, count: number) =>
+    settles(() => {
+      const open = of.turns().at(-1)!.requests;
+      expect(open).toHaveLength(count);
+      return open.map(({ messageId, blockId }) => findOpenRequest(messageId, blockId)!);
+    });
+
+  describe('a permission', () => {
+    it('is asked in a message of its own, and what comes after it is said below', async () => {
+      const one = chat();
+      one.say('run make it then say done');
+      const asked = await one.asked();
+      expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
+      permit(asked);
+      expect(one.turns()).toMatchObject([{ state: 'running', requests: [] }]);
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [ok]', 'asked: ✓ Approved — make it', 'assistant: done']);
+    });
+
+    it('that is not given ends the turn, and takes back the message that waits', async () => {
+      const one = chat();
+      one.say('run make it then say done');
+      const asked = await one.asked();
+      permit(asked, false);
+      expect(await one.quiet()).toMatchObject({ state: 'stopped' });
+      expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [denied]', 'asked: ✗ Denied — make it']);
+    });
+
+    it('is asked for each of several tools at once, and each is answered on its own', async () => {
+      const one = chat();
+      one.say('run one & two then say done');
+      const [first, second] = await allAsked(one, 2);
+      permit(second);
+      expect(one.turns()).toMatchObject([{ state: 'waiting', requests: [{ blockId: first.open.blockId }] }]);
+      permit(first);
+      await one.quiet();
+      expect(one.shown()).toEqual([
+        'user: run one & two then say done',
+        'assistant: [ok]',
+        'asked: ✓ Approved — one',
+        'assistant: [ok]',
+        'asked: ✓ Approved — two',
+        'assistant: done',
+      ]);
+    });
+
+    it('that is not given to one takes back what is asked for the others', async () => {
+      const one = chat();
+      one.say('run one & two then say done');
+      const [first] = await allAsked(one, 2);
+      permit(first, false);
+      await one.quiet();
+      expect(one.shown().slice(1)).toEqual([
+        'assistant: [denied]',
+        'asked: ✗ Denied — one',
+        'assistant: [denied]',
+        'asked: Cancelled — two',
+      ]);
+    });
+
+    it('is given to what waits for it once the thread is set to ask nothing', async () => {
+      const one = chat();
+      one.say('run one & two then run three then say done');
+      await allAsked(one, 2);
+      one.set(provider.bypass);
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(one.shown().at(-1)).toBe('assistant: [ok] done');
+      expect(one.shown().filter((line) => line.startsWith('asked'))).toEqual(['asked: ✓ Approved — one', 'asked: ✓ Approved — two']);
+    });
+
+    it('is asked for no more once it is given, over a restart of the app', async () => {
+      const one = chat();
+      one.say('run make it then say done');
+      await one.asked();
+      endAllTurns();
+      settleTurns();
+      permit(await one.asked());
+      const { id } = one.turns()[1];
+      await one.quiet();
+      expect(one.turns().map((turn) => turn.id)).toContain(id);
+      expect(toldTo(work.fakes)).toContain('waited for the user to allow this');
+    });
+  });
+
+  describe('something said in place of an answer', () => {
+    it('takes back what was asked, and goes next', async () => {
+      const one = chat();
+      one.say('run make it then say done');
+      await one.asked();
+      one.say('recall');
+      expect(one.shown().slice(1)).toEqual(['assistant: [running]', 'asked: Cancelled — make it', 'user: (queued) recall']);
+      await one.quiet();
+      expect(one.shown().slice(1)).toEqual([
+        'assistant: [denied]',
+        'asked: Cancelled — make it',
+        'user: recall',
+        'assistant: I was told: run make it then say done | recall',
+      ]);
+      expect(one.turns()).toMatchObject([{ state: 'stopped' }, { state: 'done' }]);
+    });
+
+    it('comes too soon for a plan that is still being made, which is not carried on with then', async () => {
+      const one = chat();
+      one.say('wait go then plan a house then say built', { plan: true });
+      one.say('say something else');
+      work.fakes.release('go');
+      await one.quiet();
+      expect(one.shown()).toEqual([
+        'user: wait go then plan a house then say built',
+        'asked: Cancelled — Plan',
+        'user: say something else',
+        'assistant: something else',
+      ]);
+      expect(plansOf(one.thread)).toEqual(['a house: draft']);
+    });
+  });
+
+  describe('an answer', () => {
+    it('that comes too late is refused, and does nothing', async () => {
+      const one = chat();
+      one.say('run make it then say done');
+      const asked = await one.asked();
+      one.stop();
+      await one.quiet();
+      const before = one.shown();
+      expect(() => permit(asked)).toThrow(expect.objectContaining({ kind: 'gone' }));
+      expect(one.shown()).toEqual(before);
+    });
+
+    it('to something else is refused, and leaves the question open', async () => {
+      const one = chat();
+      one.say('run make it then say done');
+      const asked = await one.asked();
+      for (const response of [
+        { kind: 'plan', decision: 'approve' },
+        { kind: 'permission', choice: 'whatever' },
+      ] as const) {
+        expect(() => reply(asked, response)).toThrow(expect.objectContaining({ kind: 'invalid' }));
+      }
+      expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
+      permit(asked);
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+    });
+  });
+
+  describe('a question', () => {
+    it('is answered by an option', async () => {
+      const one = chat();
+      one.say('ask Which colour? red, blue');
+      const asked = await one.asked();
+      if (asked.request.kind !== 'question') throw new Error(`It asks for ${asked.request.kind}`);
+      const [{ id }] = asked.request.questions;
+      reply(asked, { kind: 'question', answers: { [id]: { selected: ['blue'] } } });
+      await one.quiet();
+      expect(one.shown().slice(-2)).toEqual([expect.stringMatching(/^asked: Answered — /), 'assistant: You chose blue.']);
+    });
+
+    it('is closed where the agent goes on without the answer', async () => {
+      const one = chat();
+      one.say('wonder Which colour? red, blue then say blue it is');
+      const asked = await one.asked();
+      work.fakes.release('wonder');
+      await one.quiet();
+      expect(one.shown().slice(-2)).toEqual([expect.stringMatching(/^asked: Cancelled — /), 'assistant: blue it is']);
+      const { props } = query.ids(asked.open.blockId).ofType(EARS.Entity.Block).pickOne(['props'])!;
+      expect(props).toMatchObject({ closed: true });
+    });
+
+    it('is still the user s to answer where the thread is set to ask nothing', async () => {
+      const one = chat();
+      one.say('ask Which colour? red, blue');
+      await one.asked();
+      one.set(provider.bypass);
+      expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
+    });
+
+    it('answered after a restart of the app is told in words', async () => {
+      const one = chat();
+      one.say('ask Which colour? red, blue');
+      await one.asked();
+      endAllTurns();
+      settleTurns();
+      const asked = await one.asked();
+      if (asked.request.kind !== 'question') throw new Error(`It asks for ${asked.request.kind}`);
+      reply(asked, { kind: 'question', answers: { [asked.request.questions[0].id]: { selected: ['blue'], words: 'but dark' } } });
+      await one.quiet();
+      expect(toldTo(work.fakes)).toMatch(/The user answered what you asked:.*Which colour\?.*blue, but dark/);
+    });
+  });
+
+  describe('a plan', () => {
+    const planned = async (text = 'plan # A house then say built') => {
+      const one = chat(free);
+      one.say(text, { plan: true });
+      return { one, asked: await one.asked() };
+    };
+    const planning = (thread: EARS.EntityId) => repository.threadQueries.byId(thread)!.plan;
+
+    it('is kept, and carried out in the same turn once it is approved', async () => {
+      const elsewhere = chat(free);
+      elsewhere.say('say hello', { plan: true });
+      await elsewhere.quiet();
+      const { one, asked } = await planned();
+      expect(plansOf(one.thread)).toEqual(['# A house: draft']);
+      reply(asked, { kind: 'plan', decision: 'approve' });
+      expect(plansOf(one.thread)).toEqual(['# A house: approved']);
+      expect([planning(one.thread), planning(elsewhere.thread)]).toEqual([false, true]);
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+      expect(one.turns()).toHaveLength(1);
+      expect(one.shown()).toEqual(['user: plan # A house then say built', 'asked: ✓ Approved — Plan', 'assistant: built']);
+    });
+
+    it('is made again as the user says', async () => {
+      const { one, asked } = await planned();
+      reply(asked, { kind: 'plan', decision: 'revise', words: 'plan # A shed then say built smaller' });
+      const second = await one.asked();
+      expect(plansOf(one.thread)).toEqual(['# A house: rejected', '# A shed: draft']);
+      expect(planning(one.thread)).toBe(true);
+      reply(second, { kind: 'plan', decision: 'approve' });
+      await one.quiet();
+      expect(one.shown().at(-1)).toBe('assistant: built smaller');
+    });
+
+    it('that is turned down ends the turn, and the thread goes on planning', async () => {
+      const { one, asked } = await planned();
+      reply(asked, { kind: 'plan', decision: 'deny' });
+      expect(await one.quiet()).toMatchObject({ state: 'stopped' });
+      expect(plansOf(one.thread)).toEqual(['# A house: rejected']);
+      expect(planning(one.thread)).toBe(true);
+      expect(one.shown().at(-1)).toBe('asked: ✗ Denied — Plan');
+    });
+
+    it('can be carried out afresh, in a thread of its own that knows nothing else', async () => {
+      const { one, asked } = await planned();
+      const { threadId } = reply(asked, { kind: 'plan', decision: 'approve-afresh' });
+      expect(await one.quiet()).toMatchObject({ state: 'stopped' });
+      expect(plansOf(one.thread)).toEqual(['# A house: approved']);
+      expect(repository.threadQueries.byId(threadId!)).toMatchObject({ topic: 'A house', plan: false, agent: provider.id });
+      const turn = await quietIn(threadId!);
+      expect(turn).toMatchObject({ state: 'done' });
+      expect(sessionById(turn.session)).toMatchObject({ cwd: work.folder, settings: free });
+      expect(shownIn(threadId!)[0]).toBe('user: Implement the following plan:\n\n# A house');
+    });
+
+    it.each([
+      ['approve', 'The user approved the plan you made', undefined],
+      ['revise', 'The user wants the plan you made changed', true],
+    ] as const)('answered after a restart of the app goes to a turn that takes it up: %s', async (decision, words, plan) => {
+      const { one } = await planned();
+      endAllTurns();
+      settleTurns();
+      reply(await askedIn(one.thread), { kind: 'plan', decision, words: 'smaller' });
+      expect(one.turns()[1].plan).toBe(plan);
+      await one.quiet();
+      expect(toldTo(work.fakes)).toContain(words);
+    });
+  });
+});
+
+describe('a secret', () => {
+  const [{ provider }] = AGENTS;
+  const field = { label: 'Key', required: true };
+  /** A turn that waits for the user to type two things, one of them a secret */
+  const waiting = () => {
+    const one = chatWith(work, provider);
+    const turn = transact(() => {
+      const id = addTurn({ thread: one.thread, session: one.session().id, state: 'waiting', requests: [] });
+      const request = {
+        kind: 'input' as const,
+        title: 'Sign in',
+        fields: [
+          { ...field, id: 'name' },
+          { ...field, id: 'key', secret: true },
+        ],
+      };
+      changeTurn(id, { requests: [putRequest(turnById(id)!, 'ask-1', request)] });
+      return id;
+    });
+    const [open] = turnById(turn)!.requests;
+    return { one, turn, open, props: () => query.ids(open.blockId).ofType(EARS.Entity.Block).pickOne(['props'])!.props };
+  };
+
+  it('is kept nowhere', () => {
+    const { turn, open, props } = waiting();
+    transact(() => settleRequest(turnById(turn)!, open, { kind: 'input', values: { name: 'me', key: 'hunter2' } }));
+    expect(props()).toMatchObject({ closed: true, answer: { kind: 'input', values: { name: 'me' } } });
+    expect(JSON.stringify(query(EARS.Entity.Message).pickAll()) + JSON.stringify(props())).not.toContain('hunter2');
+  });
+
+  it('is asked for no more once the app was restarted, since only the agent that asked could be told it', () => {
+    const { turn, props } = waiting();
+    settleTurns();
+    expect(turnById(turn)).toMatchObject({ state: 'failed', requests: [], error: expect.stringContaining('restarted') });
+    expect(props()).toMatchObject({ closed: true });
+  });
+});

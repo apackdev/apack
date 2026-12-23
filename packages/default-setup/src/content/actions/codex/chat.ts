@@ -26,7 +26,7 @@ import { buildSessionBootstrapPrompt } from '../_helpers/session-bootstrap.ts';
 import { startOfTurn } from '../_helpers/turn-changes.ts';
 import { threadFolder } from '../_helpers/working-folder.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
-import type { TurnClaim } from '#features/code/be/services/claude-code/turn-slots.ts';
+import type { TurnClaim } from '#features/agents/be/turn-slots.ts';
 import { renderContinuationPrompt, renderBudgetLimitPrompt, renderObjectiveUpdatedPrompt } from './_helpers/goal-prompts.ts';
 
 export const meta: ActionMeta = {
