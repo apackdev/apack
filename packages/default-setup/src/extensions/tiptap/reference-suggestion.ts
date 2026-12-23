@@ -89,3 +89,5 @@ export const ReferenceSuggestion = Extension.create({
     return [plugin(this.editor)];
   },
 });
+
+export default ReferenceSuggestion;

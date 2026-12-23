@@ -6,7 +6,7 @@ import { system } from '@apackdev/state';
 import { resetTestData } from '@apackdev/testing/harness';
 import { librarySystem } from '#features/library/be/system.ts';
 import { buildSymlinkId } from '#features/library/be/repository/symlink.ts';
-import { repository } from '#generated/repository.ts';
+import { libraryCommands, libraryQueries } from '#features/library/be/repository/index.ts';
 
 const tempDirs: string[] = [];
 
@@ -95,8 +95,8 @@ describe('librarySystem step transactions & disconnect-safe commits', () => {
     const lib = startInstrumentedLibrary();
     try {
       const seenDepths: boolean[] = [];
-      const origCreateDoc = repository.libraryCommands.createDocument.bind(repository.libraryCommands);
-      vi.spyOn(repository.libraryCommands, 'createDocument').mockImplementation((...args) => {
+      const origCreateDoc = libraryCommands.createDocument.bind(libraryCommands);
+      vi.spyOn(libraryCommands, 'createDocument').mockImplementation((...args) => {
         seenDepths.push(lib.inTransaction());
         return origCreateDoc(...args);
       });
@@ -107,7 +107,7 @@ describe('librarySystem step transactions & disconnect-safe commits', () => {
 
       // Sync throw inside CREATE_COLLECTION must abort the savepoint (rollbacks > 0) rather than committing a rejected Promise
       const rollbacksBefore = lib.rollbacks();
-      vi.spyOn(repository.libraryCommands, 'createCollection').mockImplementation(() => {
+      vi.spyOn(libraryCommands, 'createCollection').mockImplementation(() => {
         expect(lib.inTransaction()).toBe(true);
         throw new Error('simulated DB failure');
       });
@@ -139,19 +139,19 @@ describe('librarySystem step transactions & disconnect-safe commits', () => {
       const collectionId = (symCol as { ok: true; value: { collection: { id: string } } }).value.collection.id;
 
       // Create a regular DB document too
-      const doc = repository.libraryCommands.createDocument('DB Doc', [{ type: 'markdown', text: 'db' }], []);
+      const doc = libraryCommands.createDocument('DB Doc', [{ type: 'markdown', text: 'db' }], []);
 
       // Spy on deleteItems & updateSymlinkPath to assert both execute strictly inside transact
       const deleteInTx: boolean[] = [];
-      const origDeleteItems = repository.libraryCommands.deleteItems.bind(repository.libraryCommands);
-      vi.spyOn(repository.libraryCommands, 'deleteItems').mockImplementation((ids) => {
+      const origDeleteItems = libraryCommands.deleteItems.bind(libraryCommands);
+      vi.spyOn(libraryCommands, 'deleteItems').mockImplementation((ids) => {
         deleteInTx.push(lib.inTransaction());
         return origDeleteItems(ids);
       });
 
       const updatePathInTx: boolean[] = [];
-      const origUpdatePath = repository.libraryCommands.updateSymlinkPath.bind(repository.libraryCommands);
-      vi.spyOn(repository.libraryCommands, 'updateSymlinkPath').mockImplementation((id, nextPath) => {
+      const origUpdatePath = libraryCommands.updateSymlinkPath.bind(libraryCommands);
+      vi.spyOn(libraryCommands, 'updateSymlinkPath').mockImplementation((id, nextPath) => {
         updatePathInTx.push(lib.inTransaction());
         return origUpdatePath(id, nextPath);
       });
@@ -162,7 +162,7 @@ describe('librarySystem step transactions & disconnect-safe commits', () => {
       cancel();
 
       await vi.waitFor(() => {
-        expect(repository.libraryQueries.findDocument(doc.id)).toBeNull();
+        expect(libraryQueries.findDocument(doc.id)).toBeNull();
       });
       expect(fs.existsSync(diskFile)).toBe(false);
       expect(deleteInTx).toEqual([true]);
@@ -191,13 +191,13 @@ describe('librarySystem step transactions & disconnect-safe commits', () => {
       expect(symCol.ok).toBe(true);
       const collectionId = (symCol as { ok: true; value: { collection: { id: string } } }).value.collection.id;
 
-      const docA = repository.libraryCommands.createDocument('Doc A', [{ type: 'markdown', text: 'a' }], []);
-      const docB = repository.libraryCommands.createDocument('Doc B', [{ type: 'markdown', text: 'b' }], []);
+      const docA = libraryCommands.createDocument('Doc A', [{ type: 'markdown', text: 'a' }], []);
+      const docB = libraryCommands.createDocument('Doc B', [{ type: 'markdown', text: 'b' }], []);
 
       // Fail on the second document inside deleteItems; savepoint inside deleteItems must roll back docA too
-      const origDeleteDocument = repository.libraryCommands.deleteDocument.bind(repository.libraryCommands);
+      const origDeleteDocument = libraryCommands.deleteDocument.bind(libraryCommands);
       let callCount = 0;
-      vi.spyOn(repository.libraryCommands, 'deleteDocument').mockImplementation((docId) => {
+      vi.spyOn(libraryCommands, 'deleteDocument').mockImplementation((docId) => {
         callCount += 1;
         if (callCount === 2) throw new Error('disk full on second delete');
         return origDeleteDocument(docId);
@@ -207,8 +207,8 @@ describe('librarySystem step transactions & disconnect-safe commits', () => {
       const symlinkItemId = buildSymlinkId(collectionId, 'item.md');
       const failed = await lib.ask('DELETE_ITEMS', { ids: [symlinkItemId, docA.id, docB.id] });
       expect(failed).toMatchObject({ ok: false, failure: { kind: 'failed', message: 'disk full on second delete' } });
-      expect(repository.libraryQueries.findDocument(docA.id)).not.toBeNull();
-      expect(repository.libraryQueries.findDocument(docB.id)).not.toBeNull();
+      expect(libraryQueries.findDocument(docA.id)).not.toBeNull();
+      expect(libraryQueries.findDocument(docB.id)).not.toBeNull();
       expect(lib.broadcasts).toEqual([]);
       expect(lib.defects).toEqual([]);
 

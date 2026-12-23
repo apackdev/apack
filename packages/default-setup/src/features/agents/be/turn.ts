@@ -8,10 +8,11 @@
 import { isDeepStrictEqual } from 'node:util';
 import { createLogger, reportError } from '@apackdev/sdk/logger';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { EARS, query, transact, write } from '#generated/ears.ts';
+import { query, transact, write } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { tell } from '#generated/events.ts';
-import { repository } from '#generated/repository.ts';
-import { services } from '#generated/services.ts';
+import { chatCommands } from '#features/threads/be/repository/index.ts';
+import { cliService } from '#features/code/be/services/cli.ts';
 import { diffOfTurn, startOfTurn } from './changes.ts';
 import { noteWindow } from './context-window.ts';
 import { dropTurn, dropTurns, forgetDropped } from './cut.ts';
@@ -39,7 +40,8 @@ import { toldBefore } from './said.ts';
 import { inputOf, movedByWorktree, needsWorktree } from './session-settings.ts';
 import { createSummary } from './summary.ts';
 import { createTurnSlots } from './turn-slots.ts';
-import type { AgentRequest, OpenRequest, PermissionRequest, RequestAnswer, Turn } from './types.ts';
+import type { AgentRequest, OpenRequest, PermissionRequest, RequestAnswer } from './types.ts';
+import type { Turn } from '../entities.ts';
 
 const logger = createLogger('agents');
 
@@ -68,7 +70,7 @@ export const untilStopped = (): AbortSignal => asides.signal;
  * Holds a thread for as long as `begin`'s work runs, which starts once what is written now is kept. `held` says whether
  * it still has the thread: once it was taken from it, nothing of the thread is its to write.
  */
-export function holdThread(thread: EARS.EntityId, begin: (held: () => boolean) => Work): void {
+export function holdThread(thread: IdOf, begin: (held: () => boolean) => Work): void {
   const claim = slots.claimTurn(thread);
   if (!claim) throw new Error(`Thread ${thread} is held already`);
   const { run, ...work } = begin(() => slots.holdsTurn(claim));
@@ -90,22 +92,22 @@ export function holdThread(thread: EARS.EntityId, begin: (held: () => boolean) =
   slots.storeHandle(claim, { ...work, over });
 }
 
-export const isHeld = (thread: EARS.EntityId): boolean => slots.hasTurn(thread);
+export const isHeld = (thread: IdOf): boolean => slots.hasTurn(thread);
 
 /** Has a thread take the turn that waits in it. One that is held takes it once it is free */
-export function takeNext(thread: EARS.EntityId): void {
+export function takeNext(thread: IdOf): void {
   const [next] = queuedTurnsOf(thread);
   if (next && !isHeld(thread)) startTurn(next.id);
 }
 
 /** Throws where something under way in a thread keeps it from what can't wait for it to be over */
-export function assertFree(thread: EARS.EntityId): void {
+export function assertFree(thread: IdOf): void {
   if (latestTurnOf(thread)?.state === 'waiting') throw new Error('The agent waits for your answer. Give that first, or stop it');
   if (isHeld(thread)) throw new Error('A turn is under way. Wait for it, or stop it first');
 }
 
 /** Takes a thread from what holds it, which stops and writes nothing more. Settles once nothing of it runs */
-export function endTurn(thread: EARS.EntityId): Promise<void> {
+export function endTurn(thread: IdOf): Promise<void> {
   const over = slots.getHandle(thread)?.over ?? Promise.resolve();
   slots.endTurn(thread);
   return over;
@@ -122,18 +124,15 @@ export function endAllTurns(): void {
 export type AllowedAlready = Pick<PermissionRequest, 'tool' | 'input'> & { choice: string };
 
 /** Starts a turn, which its thread has to be free for. One with no folder to work in asks for one first */
-export function startTurn(
-  id: EARS.EntityId,
-  { pickFolder = false, allowed }: { pickFolder?: boolean; allowed?: AllowedAlready } = {},
-): void {
+export function startTurn(id: IdOf, { pickFolder = false, allowed }: { pickFolder?: boolean; allowed?: AllowedAlready } = {}): void {
   transact(() => {
     const turn = turnById(id)!;
     const before = sessionById(turn.session)!;
     changeSession(before.id, movedByWorktree(before));
     const session = sessionById(before.id)!;
-    const cwd = session.cwd ?? services.cli.workingFolder();
+    const cwd = session.cwd ?? cliService.workingFolder();
     write(turn.thread).set('turn', id);
-    if (turn.message) repository.chatCommands.updateMessageState({ messageId: turn.message, updates: { status: null } });
+    if (turn.message) chatCommands.updateMessageState({ messageId: turn.message, updates: { status: null } });
     if (!cwd || pickFolder) {
       const { settings } = providerOf(session.provider);
       ask(turn, 'folder', { kind: 'folder', ...(settings.properties.worktree && { worktree: true }) });
@@ -146,7 +145,7 @@ export function startTurn(
 }
 
 /** Has a thread's turn end where it is, keeping what it did. The thread is held until nothing of it runs */
-export function stopTurn(thread: EARS.EntityId): void {
+export function stopTurn(thread: IdOf): void {
   const hold = slots.getHandle(thread);
   if (hold) return hold.stop();
   // Nothing runs of one that waits for a folder, or that waited when the app was restarted
@@ -169,7 +168,7 @@ const endedAs = (how: TurnEnd): TurnChange => ({
 });
 
 /** Goes on with a turn whose request was answered. False where nothing of the turn runs any more */
-export function goOnWith(thread: EARS.EntityId, open: OpenRequest, answer: RequestAnswer): boolean {
+export function goOnWith(thread: IdOf, open: OpenRequest, answer: RequestAnswer): boolean {
   const hold = slots.getHandle(thread);
   hold?.answer?.(open, answer);
   return hold !== undefined;
@@ -201,7 +200,7 @@ export function settleTurns(): void {
 }
 
 /** The turn itself: what its thread is held for */
-function takeTurn(id: EARS.EntityId, held: () => boolean, allowed: AllowedAlready | undefined): Work {
+function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undefined): Work {
   let agent: Promise<RunningTurn> | undefined;
   let reply: Reply | undefined;
   let stopping = false;
@@ -315,7 +314,7 @@ function takeTurn(id: EARS.EntityId, held: () => boolean, allowed: AllowedAlread
     transact(() => {
       changeTurn(id, endedAs(how));
       if (diff) {
-        const { artifactId } = repository.chatCommands.createArtifact({ artifactType: 'diff', threadId: turn.thread, ...diff });
+        const { artifactId } = chatCommands.createArtifact({ artifactType: 'diff', threadId: turn.thread, ...diff });
         written.linkChanges({ artifactId, label: diff.content.summary });
       }
       if (how.outcome === 'done' && !turn.compacts) goOnWithGoal(turnById(id)!);
@@ -349,7 +348,7 @@ async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink): Promi
     if (ref === undefined) throw new Error(`There is nothing to compact: ${provider.name} has no session of this thread`);
     return provider.compact({ ...at, ref, words: turn.text }, sink);
   }
-  const message = turn.message && query.ids(turn.message).ofType(EARS.Entity.Message).pickOne(['text', 'references']);
+  const message = turn.message && query.ids(turn.message).ofType('Message').pickOne(['text', 'references']);
   const attached = readAttached(message ? message.references : undefined);
   const words = turn.text ?? (message ? message.text : '');
   return provider.start(
@@ -376,7 +375,7 @@ function ask(turn: Turn, requestId: string, request: AgentRequest): void {
 const named = ({ id, thread }: Turn, agent: string) => ({ threadId: thread, turnId: id, agent });
 
 /** Closes what a turn still asks: nobody waits for the answer any more */
-function closeRequests(id: EARS.EntityId): void {
+function closeRequests(id: IdOf): void {
   const { requests } = turnById(id)!;
   if (requests.length === 0) return;
   for (const open of requests) closeRequest(open);
@@ -384,7 +383,7 @@ function closeRequests(id: EARS.EntityId): void {
 }
 
 /** How full the session is by now, for the agents that say so only when asked */
-async function readWindowOf(id: EARS.EntityId, provider: AgentProvider): Promise<void> {
+async function readWindowOf(id: IdOf, provider: AgentProvider): Promise<void> {
   try {
     const session = sessionById(id);
     if (session?.ref === undefined) return;

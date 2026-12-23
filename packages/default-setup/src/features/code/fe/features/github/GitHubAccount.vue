@@ -46,7 +46,7 @@ import ActionRow from '@apackdev/ui/design/ActionRow';
 import Button from '@apackdev/ui/design/Button';
 import CopyButton from '@apackdev/ui/design/CopyButton';
 import Spinner from '@apackdev/ui/design/Spinner';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 /** Who the app is signed in to GitHub as, and the way in and out */
 const { child } = useState('code');

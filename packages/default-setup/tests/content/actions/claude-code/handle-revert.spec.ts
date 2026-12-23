@@ -1,20 +1,21 @@
 import { vi, describe, expect, it } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
-import { services, type Services } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { services } from '../../../_support/script-services.ts';
+import type { Services } from '../../../../src/replaced/services.ts';
+import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import { action as handleRevert } from '../../../../src/content/actions/claude-code/handle-revert.ts';
 import { action as handleRewind } from '../../../../src/content/actions/claude-code/handle-rewind.ts';
 import * as turns from '#features/code/be/services/claude-code/handle-store.ts';
 import { claudeThread, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
-import type { EARS } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 
 // The action runs on the harness's services: a real thread and messages in the in-memory database,
 // with the CLI and the chat, threads, settings and artifact services it drives mocked
 async function createServices(viewSessionResult: unknown[] | Error = [], sendBlockMessage = vi.fn()) {
-  const { id: threadId } = repository.threadCommands.create({ topic: 'Revert', instructions: '', tags: ['claude-code'] });
-  repository.threadCommands.update(threadId, { context: { claudeCode: { sessionId: 'session-1', cwd: '/project' } } });
-  repository.chatCommands.addMessage({ threadId, sender: 'user', text: 'hello' });
-  const assistant = repository.chatCommands.addMessage({ threadId, sender: 'assistant', text: 'hi', context: { cliUuid: 'uuid-1' } });
+  const { id: threadId } = threadCommands.create({ topic: 'Revert', instructions: '', tags: ['claude-code'] });
+  threadCommands.update(threadId, { context: { claudeCode: { sessionId: 'session-1', cwd: '/project' } } });
+  chatCommands.addMessage({ threadId, sender: 'user', text: 'hello' });
+  const assistant = chatCommands.addMessage({ threadId, sender: 'assistant', text: 'hi', context: { cliUuid: 'uuid-1' } });
 
   mockService<Services, 'cli'>('cli', {
     claudeCode: {
@@ -29,7 +30,7 @@ async function createServices(viewSessionResult: unknown[] | Error = [], sendBlo
   const updateChatState = vi.fn();
   mockService<Services, 'threads'>('threads', { updateChatState });
   mockService<Services, 'artifact'>('artifact', {
-    findOrCreateByType: vi.fn(() => ({ artifactId: 'Artifact-art-1' as EARS.EntityId, created: true })),
+    findOrCreateByType: vi.fn(() => ({ artifactId: 'Artifact-art-1' as IdOf, created: true })),
   });
   const warn = vi.fn();
   mockService<Services, 'logger'>('logger', { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() });
@@ -93,13 +94,13 @@ describe('a message sent while a thread is turned back', () => {
     const files = slowly({ exitCode: 0, stdout: 'Files rewound to state at message uuid-0', stderr: '' });
     const claude = standInClaude({ cli: { viewSession: session.asked, exec: files.asked } as never });
     const threadId = claudeThread('/project', { sessionId: 'session-1' });
-    const { id: messageId } = repository.chatCommands.addMessage({
+    const { id: messageId } = chatCommands.addMessage({
       threadId,
       sender: 'user',
       text: 'hello',
       context: { cliUuid: 'uuid-0' },
     });
-    repository.chatCommands.addMessage({ threadId, sender: 'assistant', text: 'hi', context: { cliUuid: 'uuid-1' } });
+    chatCommands.addMessage({ threadId, sender: 'assistant', text: 'hi', context: { cliUuid: 'uuid-1' } });
     return { claude, session, files, params: { threadId, messageId, userCliUuid: 'uuid-0' }, threadId };
   }
 

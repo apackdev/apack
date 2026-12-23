@@ -4,7 +4,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import { stopTurn, updateChatState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {

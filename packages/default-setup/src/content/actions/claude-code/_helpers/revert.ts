@@ -1,6 +1,6 @@
 /** Turning a thread back to an earlier message: the thread held while that is done, and the CLI session cut to match */
 
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../../replaced/services.ts';
 import { getClaudeState, killTurn, persistClaudeState, updateChatState } from './thread-context.ts';
 import { giveThreadBack } from './queued-message.ts';
 

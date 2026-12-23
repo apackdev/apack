@@ -25,7 +25,7 @@
 
 <script setup lang="ts">
 import { X } from 'lucide-vue-next';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import TabBar from '#features/threads/fe/canvas/agent/tabs/tab-bar.vue';
 
 defineProps<{

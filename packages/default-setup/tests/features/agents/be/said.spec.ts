@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { addSession, addTurn, sessionById, turnById } from '#features/agents/be/repository.ts';
 import { toldBefore } from '#features/agents/be/said.ts';
 import { createSummary } from '#features/agents/be/summary.ts';
-import type { Turn } from '#features/agents/be/types.ts';
-import { transact, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import type { Turn } from '#features/agents/entities.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, quietIn, shownIn } from './_support/chats.ts';
 
@@ -13,18 +14,18 @@ const work = agentsAtWork();
 
 /** A thread two agents have a session of */
 function thread() {
-  const id = transact(() => repository.threadCommands.create({ topic: 'A chat', instructions: '' }).id);
+  const id = transact(() => threadCommands.create({ topic: 'A chat', instructions: '' }).id);
   const [one, other] = transact(() => ['claude-code', 'codex'].map((provider) => addSession({ thread: id, provider, ref: 'a session' })));
-  const add = (session: EARS.EntityId, over: Partial<Turn> = {}) =>
+  const add = (session: IdOf, over: Partial<Turn> = {}) =>
     addTurn({ thread: id, session, state: 'done', requests: [], ref: 'a turn', endedAt: 1, ...over });
   const say = (sender: 'user' | 'assistant' | 'system', text: string, over = {}) =>
-    repository.chatCommands.addMessage({ threadId: id, text, sender, ...over });
+    chatCommands.addMessage({ threadId: id, text, sender, ...over });
   return {
     one,
     other,
     say: (...message: Parameters<typeof say>) => transact(() => say(...message)),
     /** What the user told an agent, which is answered, and what it answered */
-    turn: (session: EARS.EntityId, text: string, over: Partial<Turn> = {}): EARS.EntityId =>
+    turn: (session: IdOf, text: string, over: Partial<Turn> = {}): IdOf =>
       transact(() => {
         const turn = add(session, over);
         const { id: message } = say('user', text, { turn });
@@ -32,14 +33,14 @@ function thread() {
         return message;
       }),
     /** What an agent shortened its session to, or what was said from a message on */
-    summary(session: EARS.EntityId, text: string, compactsFrom?: EARS.EntityId): void {
+    summary(session: IdOf, text: string, compactsFrom?: IdOf): void {
       const turn = transact(() => add(session, { ref: undefined, compacts: true, compactsFrom }));
       const summary = createSummary(turnById(turn)!, 'An agent');
       summary.say(text, 'all of it');
       summary.end({ outcome: 'done' });
     },
     /** What an agent is told above what the user says to it next */
-    told(session: EARS.EntityId, over: { ref?: undefined } = {}) {
+    told(session: IdOf, over: { ref?: undefined } = {}) {
       const next = turnById(transact(() => add(session, { state: 'queued', ref: undefined, endedAt: undefined })))!;
       const { history, unheard } = toldBefore(next, { ...sessionById(session)!, ...over });
       return { history: linesOf(history), unheard: linesOf(unheard) };

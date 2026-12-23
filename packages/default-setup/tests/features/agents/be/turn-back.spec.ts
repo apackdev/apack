@@ -5,8 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { changeSession } from '#features/agents/be/repository.ts';
 import { revert, summarize } from '#features/agents/be/turn-back.ts';
-import { transact, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadQueries, chatCommands } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, failing, namesLate, scope, slowly, toldToFlows } from './_support/chats.ts';
 
@@ -19,23 +20,23 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     return {
       ...one,
       /** Says things one after another, and answers the message each is */
-      async converse(...texts: string[]): Promise<EARS.EntityId[]> {
-        const messages: EARS.EntityId[] = [];
+      async converse(...texts: string[]): Promise<IdOf[]> {
+        const messages: IdOf[] = [];
         for (const text of texts) {
           messages.push(say(text).messageId);
           await quiet();
         }
         return messages;
       },
-      revert: (messageId: EARS.EntityId, restoreFiles?: boolean) => revert({ threadId: thread, messageId, restoreFiles }, scope),
-      summarize: (messageId: EARS.EntityId) => summarize({ threadId: thread, messageId }, scope),
+      revert: (messageId: IdOf, restoreFiles?: boolean) => revert({ threadId: thread, messageId, restoreFiles }, scope),
+      summarize: (messageId: IdOf) => summarize({ threadId: thread, messageId }, scope),
       /** What its agent remembers it was told */
       async recalled(): Promise<string> {
         say('recall');
         await quiet();
         return one.shown().at(-1)!;
       },
-      hidden: () => repository.threadQueries.messages(thread).flatMap(({ compacted, text }) => (compacted ? [text] : [])),
+      hidden: () => threadQueries.messages(thread).flatMap(({ compacted, text }) => (compacted ? [text] : [])),
     };
   };
 
@@ -254,9 +255,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it('is refused where no agent has answered since', async () => {
       const one = chat();
       await one.converse('say one');
-      const { id } = transact(() =>
-        repository.chatCommands.addMessage({ threadId: one.thread, text: '/status', sender: 'user', isCommand: true }),
-      );
+      const { id } = transact(() => chatCommands.addMessage({ threadId: one.thread, text: '/status', sender: 'user', isCommand: true }));
       expect(() => one.summarize(id)).toThrow('There is nothing to sum up');
       expect(one.turns()).toHaveLength(1);
     });

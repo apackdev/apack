@@ -6,7 +6,7 @@ import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { startApp } from '@apackdev/testing/harness';
 import { writeCommitMessage } from '#features/sourceControl/be/commit-message.ts';
 import { transact } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { promptCommands } from '#features/prompts/be/repository/index.ts';
 import { answered, refused } from '../../../_support/asks.ts';
 import { agentsAtWork } from '../../agents/be/_support/agents-at-work.ts';
 
@@ -15,7 +15,7 @@ const { signal } = new AbortController();
 
 beforeEach(() => {
   const templateFn = 'return `Describe ${params.diff} on ${params.branch} of ${params.repoName}`';
-  transact(() => repository.promptCommands.create({ label: 'Commit Message', inputs: {}, templateFn }));
+  transact(() => promptCommands.create({ label: 'Commit Message', inputs: {}, templateFn }));
 });
 
 const write = (diff = '+a line') => writeCommitMessage({ diff, branch: 'main', repoName: 'house', signal });

@@ -3,7 +3,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { EntityId, Services } from '#generated/services.ts';
+import type { EntityId, Services } from '../../../replaced/services.ts';
 import { commandArgs, type CommandParams, type CommandReply } from '../_helpers/slash-command.ts';
 import { getClaudeState, persistClaudeState, updateChatState } from './_helpers/thread-context.ts';
 import { giveThreadBack } from './_helpers/queued-message.ts';

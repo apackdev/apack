@@ -1,7 +1,7 @@
 /** CDX: Answer Questions — gives a turn the answers to what it asked the user, and it goes on with them. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { Services } from '../../../replaced/services.ts';
 import type { BlockResponse } from '#features/threads/be/types.ts';
 import { goOnWithTurn, requestOn, settleRequest, withdrawRequest } from './_helpers/thread-context.ts';
 import { answersTo } from './_helpers/user-requests.ts';

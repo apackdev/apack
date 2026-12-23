@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, type App } from 'vue';
 import { state, system, type AnyEvent } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { provide as providePackState } from '#generated/state-fe.ts';
+import { provide as providePackState } from '#generated/fe.ts';
 import {
   commitState,
   type CommitEvent,

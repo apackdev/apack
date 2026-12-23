@@ -1,5 +1,5 @@
 import { ref, computed } from 'vue';
-import type { FileReference, ImageReference, MessageReferences } from '#generated/types.ts';
+import type { FileReference, ImageReference, MessageReferences } from '../../../be/types.ts';
 
 export interface PendingImage {
   dataUrl: string;

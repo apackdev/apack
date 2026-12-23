@@ -1,31 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { dedupeMatchingTriggerNodes } from '#features/brain/be/trigger-dedupe.ts';
 import type { FlowTriggerNode } from '#features/brain/be/types.ts';
-import { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
 describe('brain trigger dedupe', () => {
   it('skips duplicate compiled trigger tracks with the same trackKey', () => {
     const nodes: FlowTriggerNode[] = [
       {
-        id: 'Node-a' as EARS.EntityId,
+        id: 'Node-a' as IdOf,
         triggerType: 'listener',
         eventType: 'user.message',
         label: 'Claude Code',
         trackKey: 'Claude Code:track:1',
       },
       {
-        id: 'Node-b' as EARS.EntityId,
+        id: 'Node-b' as IdOf,
         triggerType: 'listener',
         eventType: 'user.message',
         label: 'Claude Code',
         trackKey: 'Claude Code:track:1',
       },
-      { id: 'Node-c' as EARS.EntityId, triggerType: 'listener', eventType: 'user.message', label: 'Codex', trackKey: 'Codex:track:1' },
+      { id: 'Node-c' as IdOf, triggerType: 'listener', eventType: 'user.message', label: 'Codex', trackKey: 'Codex:track:1' },
     ];
 
     const deduped = dedupeMatchingTriggerNodes(nodes, {
-      flowId: 'Flow-root' as EARS.EntityId,
-      flowRunNodeId: 'RunNode-root' as EARS.EntityId,
+      flowId: 'Flow-root' as IdOf,
+      flowRunNodeId: 'RunNode-root' as IdOf,
       eventType: 'user.message',
     });
 
@@ -44,13 +44,13 @@ describe('brain trigger dedupe', () => {
 
   it('preserves nodes without trackKey without warning', () => {
     const nodes: FlowTriggerNode[] = [
-      { id: 'Node-a' as EARS.EntityId, triggerType: 'listener', eventType: 'user.message', label: 'Claude Code' },
-      { id: 'Node-b' as EARS.EntityId, triggerType: 'listener', eventType: 'user.message', label: 'Claude Code' },
+      { id: 'Node-a' as IdOf, triggerType: 'listener', eventType: 'user.message', label: 'Claude Code' },
+      { id: 'Node-b' as IdOf, triggerType: 'listener', eventType: 'user.message', label: 'Claude Code' },
     ];
 
     const deduped = dedupeMatchingTriggerNodes(nodes, {
-      flowId: 'Flow-root' as EARS.EntityId,
-      flowRunNodeId: 'RunNode-root' as EARS.EntityId,
+      flowId: 'Flow-root' as IdOf,
+      flowRunNodeId: 'RunNode-root' as IdOf,
       eventType: 'user.message',
     });
 
@@ -60,13 +60,13 @@ describe('brain trigger dedupe', () => {
 
   it('preserves parallel tracks with the same event and label when trackKeys differ', () => {
     const nodes: FlowTriggerNode[] = [
-      { id: 'Node-a' as EARS.EntityId, triggerType: 'listener', eventType: 'user.message', label: 'Claude Code', trackKey: 'Root:track:0' },
-      { id: 'Node-b' as EARS.EntityId, triggerType: 'listener', eventType: 'user.message', label: 'Claude Code', trackKey: 'Root:track:1' },
+      { id: 'Node-a' as IdOf, triggerType: 'listener', eventType: 'user.message', label: 'Claude Code', trackKey: 'Root:track:0' },
+      { id: 'Node-b' as IdOf, triggerType: 'listener', eventType: 'user.message', label: 'Claude Code', trackKey: 'Root:track:1' },
     ];
 
     const deduped = dedupeMatchingTriggerNodes(nodes, {
-      flowId: 'Flow-root' as EARS.EntityId,
-      flowRunNodeId: 'RunNode-root' as EARS.EntityId,
+      flowId: 'Flow-root' as IdOf,
+      flowRunNodeId: 'RunNode-root' as IdOf,
       eventType: 'user.message',
     });
 

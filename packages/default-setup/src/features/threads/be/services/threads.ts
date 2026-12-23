@@ -4,9 +4,10 @@
  * Thread-level state writes for actions and systems. A window sees each through the threads views.
  */
 
-import { EARS, transact } from '#generated/ears.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
-import { repository } from '#generated/repository.ts';
+import { threadCommands } from '../repository/index.ts';
 
 /**
  * Update a thread's chatState.
@@ -15,9 +16,9 @@ import { repository } from '#generated/repository.ts';
  * `updateChatState()` in thread-context.ts handles the thread context side,
  * then delegates here for the thread write.
  */
-export function updateChatState(threadId: EARS.EntityId, chatState: string): void {
+export function updateChatState(threadId: IdOf, chatState: string): void {
   try {
-    transact(() => repository.threadCommands.update(threadId, { chatState }));
+    transact(() => threadCommands.update(threadId, { chatState }));
   } catch {
     /* thread may have been deleted */
   }

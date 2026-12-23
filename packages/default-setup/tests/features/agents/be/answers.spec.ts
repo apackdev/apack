@@ -5,18 +5,19 @@ import { addTurn, changeTurn, sessionById, turnById } from '#features/agents/be/
 import { findOpenRequest, putRequest, settleRequest } from '#features/agents/be/requests.ts';
 import { settleTurns } from '#features/agents/be/turn.ts';
 import type { PlanArtifactContent } from '#features/threads/be/types.ts';
-import { EARS, query, transact } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { query, transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS, askedIn, chatWith, permit, quietIn, reply, restartApp, shownIn } from './_support/chats.ts';
 
 const work = agentsAtWork();
 
 /** How far each plan of a thread is, in the order they were made */
-const plansOf = (thread: EARS.EntityId) =>
+const plansOf = (thread: IdOf) =>
   query
     .ids(thread)
-    .out(EARS.RelKind.HAS, EARS.Entity.Artifact)
+    .out('has', 'Artifact')
     .pick(['content'] as const)
     .map(({ content }) => {
       const { notes, status } = content as PlanArtifactContent;
@@ -202,7 +203,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       work.fakes.release('wonder');
       await one.quiet();
       expect(one.shown().slice(-2)).toEqual([expect.stringMatching(/^asked: Cancelled — /), 'assistant: blue it is']);
-      const { props } = query.ids(asked.open.blockId).ofType(EARS.Entity.Block).pickOne(['props'])!;
+      const { props } = query.ids(asked.open.blockId).ofType('Block').pickOne(['props'])!;
       expect(props).toMatchObject({ closed: true });
     });
 
@@ -233,7 +234,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       one.say(text, { plan: true });
       return { one, asked: await one.asked() };
     };
-    const planning = (thread: EARS.EntityId) => repository.threadQueries.byId(thread)!.plan;
+    const planning = (thread: IdOf) => threadQueries.byId(thread)!.plan;
 
     it('is kept, and carried out in the same turn once it is approved', async () => {
       const elsewhere = chat(free);
@@ -274,7 +275,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const { threadId } = reply(asked, { kind: 'plan', decision: 'approve-afresh' });
       expect(await one.quiet()).toMatchObject({ state: 'stopped' });
       expect(plansOf(one.thread)).toEqual(['# A house: approved']);
-      expect(repository.threadQueries.byId(threadId!)).toMatchObject({ topic: 'A house', plan: false, agent: provider.id });
+      expect(threadQueries.byId(threadId!)).toMatchObject({ topic: 'A house', plan: false, agent: provider.id });
       const turn = await quietIn(threadId!);
       expect(turn).toMatchObject({ state: 'done' });
       expect(sessionById(turn.session)).toMatchObject({ cwd: work.folder, settings: free });
@@ -318,7 +319,7 @@ it('says how many questions it has where they are several, as the block shows ea
       const id = addTurn({ thread: one.thread, session: one.session().id, state: 'waiting', requests: [] });
       const request = { kind: 'question' as const, questions: questions.map((question) => ({ id: question, question, options: [] })) };
       const { messageId } = putRequest(turnById(id)!, 'ask-1', request);
-      return query.ids(messageId).ofType(EARS.Entity.Message).pickOne(['text'])!.text;
+      return query.ids(messageId).ofType('Message').pickOne(['text'])!.text;
     });
   expect(asked('Which colour?')).toBe('Which colour?');
   expect(asked('Which colour?', 'How big?')).toBe('It has 2 questions');
@@ -344,14 +345,14 @@ describe('a secret', () => {
       return id;
     });
     const [open] = turnById(turn)!.requests;
-    return { one, turn, open, props: () => query.ids(open.blockId).ofType(EARS.Entity.Block).pickOne(['props'])!.props };
+    return { one, turn, open, props: () => query.ids(open.blockId).ofType('Block').pickOne(['props'])!.props };
   };
 
   it('is kept nowhere', () => {
     const { turn, open, props } = waiting();
     transact(() => settleRequest(turnById(turn)!, open, { kind: 'input', values: { name: 'me', key: 'hunter2' } }));
     expect(props()).toMatchObject({ closed: true, answer: { kind: 'input', values: { name: 'me' } } });
-    expect(JSON.stringify(query(EARS.Entity.Message).pickAll()) + JSON.stringify(props())).not.toContain('hunter2');
+    expect(JSON.stringify(query('Message').pickAll()) + JSON.stringify(props())).not.toContain('hunter2');
   });
 
   it('is asked for no more once the app was restarted, since only the agent that asked could be told it', () => {

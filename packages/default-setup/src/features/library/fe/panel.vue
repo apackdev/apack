@@ -164,7 +164,7 @@
 import { computed, ref } from 'vue';
 import type { FieldContent, ListContent, MarkdownContent, TextContent } from '#features/library/be/types.ts';
 import { pathOnDisk } from './utils/naming.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 const { state: library } = useState('library');
 

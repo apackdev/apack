@@ -1,8 +1,9 @@
 // A thread that goes on from a point of another. It holds what was said there up to a message, and each agent that was in
 // on that has a session of its own there, which remembers as much.
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { transact, write, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { transact, write } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { chatCommands, threadQueries, threadCommands } from '#features/threads/be/repository/index.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
 import type { Refusing } from './agents.ts';
 import { cutSession, cutThread, goOnWithLeft } from './cut.ts';
@@ -12,16 +13,17 @@ import { completeMessages } from './reply.ts';
 import { addSession, addTurn, changeTurn, sessionsOf } from './repository.ts';
 import { inputOf } from './session-settings.ts';
 import { holdThread } from './turn.ts';
-import type { AgentSession, SessionCut } from './types.ts';
+import type { SessionCut } from './types.ts';
+import type { AgentSession } from '../entities.ts';
 
 export interface ForkArgs {
-  threadId: EARS.EntityId;
+  threadId: IdOf;
   /** The last message the new thread holds */
-  messageId: EARS.EntityId;
+  messageId: IdOf;
 }
 
 /** Starts a thread that goes on from a message of another, which stays as it is */
-export function fork({ threadId, messageId }: ForkArgs, { refuse }: Refusing<'gone'>): { threadId: EARS.EntityId } {
+export function fork({ threadId, messageId }: ForkArgs, { refuse }: Refusing<'gone'>): { threadId: IdOf } {
   return transact(() => {
     const cut = cutThread(threadId, messageId, 'after');
     if (!cut) throw refuse('gone', 'That message is not in the thread any more');
@@ -52,20 +54,20 @@ export function fork({ threadId, messageId }: ForkArgs, { refuse }: Refusing<'go
         }),
       ]),
     );
-    const messages = repository.chatCommands.copyMessagesUpTo({
+    const messages = chatCommands.copyMessagesUpTo({
       sourceThreadId: threadId,
       targetThreadId: thread,
       upToMessageId: messageId,
       turns,
     });
-    const copyOf = (message: EARS.EntityId | undefined) => message && messages.get(message);
+    const copyOf = (message: IdOf | undefined) => message && messages.get(message);
     for (const { id, message, reply, compactsFrom } of cut.kept) {
       changeTurn(turns.get(id)!, { message: copyOf(message), reply: copyOf(reply), compactsFrom: copyOf(compactsFrom) });
     }
     const last = cut.kept.at(-1);
     if (last) write(thread).set('turn', turns.get(last.id)!);
     // Some of it may have been under way there, and nothing goes on with the copy
-    completeMessages(repository.threadQueries.messages(thread), 'stopped');
+    completeMessages(threadQueries.messages(thread), 'stopped');
 
     holdThread(thread, (held) => ({
       stop() {},
@@ -79,8 +81,7 @@ export function fork({ threadId, messageId }: ForkArgs, { refuse }: Refusing<'go
 }
 
 /** Starts a thread as another is, but for what was said in it */
-function startThreadLike(source: EARS.EntityId): EARS.EntityId {
-  const { threadCommands, threadQueries } = repository;
+function startThreadLike(source: IdOf): IdOf {
   const { topic, instructions, agent, plan } = threadQueries.byId(source)!;
   const { id } = threadCommands.create({
     topic: `Fork ${threadCommands.forkCount(source) + 1} - ${topic || 'Untitled'}`,
@@ -94,8 +95,8 @@ function startThreadLike(source: EARS.EntityId): EARS.EntityId {
 
 /** Has an agent copy its session of the other thread. Where it can't, it starts one here, and is told what was said */
 async function copySession(
-  thread: EARS.EntityId,
-  { id, of, cut }: { id: EARS.EntityId; of: AgentSession; cut: SessionCut },
+  thread: IdOf,
+  { id, of, cut }: { id: IdOf; of: AgentSession; cut: SessionCut },
   held: () => boolean,
 ): Promise<void> {
   // It was in on nothing of what the thread holds

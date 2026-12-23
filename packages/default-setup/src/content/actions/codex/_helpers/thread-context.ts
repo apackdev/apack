@@ -1,6 +1,6 @@
 /** Helpers for reading/writing `thread.context.codex`. */
 
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../../replaced/services.ts';
 import type { BlockResponse, MessageReferences } from '#features/threads/be/types.ts';
 import type { CodexQuestion } from '#features/code/be/services/codex/types.ts';
 

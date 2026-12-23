@@ -6,25 +6,27 @@ import { settles, testRootEvents } from '@apackdev/sdk/testing';
 import { changeSession, findSession, queuedTurnsOf } from '#features/agents/be/repository.ts';
 import { slash, type SlashArgs } from '#features/agents/be/slash.ts';
 import { commandsOf } from '#features/agents/be/slash-commands.ts';
-import type { MessageEntity } from '#features/threads/be/types.ts';
-import { transact, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
-import { featureSettings } from '#generated/settings.ts';
+import type { Message } from '#features/threads/entities.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadQueries, threadCommands } from '#features/threads/be/repository/index.ts';
+import { promptCommands } from '#features/prompts/be/repository/index.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, inThread, scope, toldToFlows, type Chat } from './_support/chats.ts';
 
 const work = agentsAtWork();
 
-const messagesIn = (thread: EARS.EntityId) => repository.threadQueries.messages(thread) as MessageEntity[];
+const messagesIn = (thread: IdOf) => threadQueries.messages(thread) as Message[];
 
 /** Types a line in a chat, `/name text` */
-function type(thread: EARS.EntityId | undefined, line: string, over: Partial<SlashArgs> = {}) {
+function type(thread: IdOf | undefined, line: string, over: Partial<SlashArgs> = {}) {
   const [, name, text] = /^\/(\S+) ?([^]*)$/.exec(line)!;
   return slash({ threadId: thread, name, text, ...over }, scope);
 }
 
 /** What is said of a command in the end, which is not that it is being done. A message that waits stays below it */
-const answerIn = (thread: EARS.EntityId) =>
+const answerIn = (thread: IdOf) =>
   settles(() => {
     const { sender, text, blocks = [] } = messagesIn(thread).findLast(({ status }) => status !== 'queued')!;
     if (sender === 'user' || text.endsWith('…')) throw new Error(`Nothing came of it yet: ${text}`);
@@ -32,17 +34,17 @@ const answerIn = (thread: EARS.EntityId) =>
   });
 
 /** The threads that are shown while `during` runs */
-async function shownDuring(during: () => Promise<unknown>): Promise<EARS.EntityId[]> {
-  const shown: EARS.EntityId[] = [];
+async function shownDuring(during: () => Promise<unknown>): Promise<IdOf[]> {
+  const shown: IdOf[] = [];
   const stopListening = testRootEvents.onSurfaceSend(({ event }) => {
-    if (event.type === 'SHOW_THREAD') shown.push((event as unknown as { threadId: EARS.EntityId }).threadId);
+    if (event.type === 'SHOW_THREAD') shown.push((event as unknown as { threadId: IdOf }).threadId);
   });
   await during();
   stopListening();
   return shown;
 }
 
-const threadOf = (id: EARS.EntityId) => repository.threadQueries.byId(id)!;
+const threadOf = (id: IdOf) => threadQueries.byId(id)!;
 
 describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict }) => {
   /** A chat, and what comes of a line that is typed in it */
@@ -107,7 +109,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   it('says nothing in a thread that was deleted meanwhile', async () => {
     const one = chat();
     type(one.thread, '/status');
-    transact(() => repository.threadCommands.delete(one.thread));
+    transact(() => threadCommands.delete(one.thread));
     await settles(() => expect(work.fakes.journal().filter(({ agent }) => agent).length).toBeGreaterThan(1));
     expect(() => type(one.thread, '/status')).toThrow('That thread was deleted');
   });
@@ -126,7 +128,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(later).toContain('- Turns: 1');
 
     provider.close?.();
-    featureSettings.forFeature('agents').set({ path: ['agents', provider.id], value: { program: '/no/such/program' } });
+    settingsOf('agents').set({ path: ['agents', provider.id], value: { program: '/no/such/program' } });
     const missing = (await one.types('/status')).text;
     expect(missing).toMatch(/- Version: .*\/no\/such\/program/);
     expect(missing).toMatch(/- Signed in: .*\/no\/such\/program/);
@@ -303,7 +305,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect((await one.types('/recap')).text).toBe('Nothing was said in this thread yet.');
     await one.hears('read notes.txt then say done');
     expect((await one.types('/recap')).text).toContain('There is no prompt "Recap System" any more');
-    transact(() => repository.promptCommands.create({ label: 'Recap System', inputs: {}, templateFn: 'return "Sum it up"' }));
+    transact(() => promptCommands.create({ label: 'Recap System', inputs: {}, templateFn: 'return "Sum it up"' }));
     work.fakes.answerOneShotsWith('It read the notes.');
     expect((await one.types('/recap')).text).toBe('It read the notes.');
     const [asked] = work.fakes.journal().flatMap((entry) => entry.asked ?? []);
@@ -345,7 +347,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     fs.mkdirSync(other);
     const one = chat();
     expect((await one.types('/set-dir other')).text).toBe(`It works in \`${other}\`.`);
-    expect(featureSettings.forFeature('code').get().defaultBaseDirectory).toBe(other);
+    expect(settingsOf('code').get().defaultBaseDirectory).toBe(other);
     await one.hears('say hello');
     expect(one.session().cwd).toBe(other);
 

@@ -1,6 +1,6 @@
 // What was said in a thread, told in short: a recap for the user, and a name for the thread.
-import type { EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadQueries } from '#features/threads/be/repository/index.ts';
 import type { ToolActivityEntry } from '#features/threads/be/types.ts';
 import { askOnce } from './one-off.ts';
 import { promptNamed } from './prompts.ts';
@@ -12,7 +12,7 @@ const MOST = 400_000;
 const TITLE_LENGTH = 60;
 
 /** Sums a thread up for the user. Nothing where nothing was said in it */
-export async function recapOf(thread: EARS.EntityId, signal: AbortSignal): Promise<string | undefined> {
+export async function recapOf(thread: IdOf, signal: AbortSignal): Promise<string | undefined> {
   const said = saidIn(thread, { tools: true }).join('\n\n');
   if (!said) return undefined;
   const text = said.length > MOST ? `[What came before this is left out]\n\n${said.slice(-MOST)}` : said;
@@ -20,7 +20,7 @@ export async function recapOf(thread: EARS.EntityId, signal: AbortSignal): Promi
 }
 
 /** Makes up a name for a thread from what was said in it last. Nothing where nothing was */
-export async function titleOf(thread: EARS.EntityId, signal: AbortSignal): Promise<string | undefined> {
+export async function titleOf(thread: IdOf, signal: AbortSignal): Promise<string | undefined> {
   const said = saidIn(thread).slice(-10).join('\n\n');
   if (!said) return undefined;
   const system =
@@ -31,8 +31,8 @@ export async function titleOf(thread: EARS.EntityId, signal: AbortSignal): Promi
 }
 
 /** What the user and the agents said, and with `tools` what those did, but for what was taken back or summed up since */
-function saidIn(thread: EARS.EntityId, { tools = false } = {}): string[] {
-  return repository.threadQueries.messages(thread).flatMap(({ sender, text, status, compacted, isCommand, blocks = [] }) => {
+function saidIn(thread: IdOf, { tools = false } = {}): string[] {
+  return threadQueries.messages(thread).flatMap(({ sender, text, status, compacted, isCommand, blocks = [] }) => {
     // A command, and what came of it, is no part of the conversation
     if (compacted || status || sender === 'system' || isCommand) return [];
     const used = tools

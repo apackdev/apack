@@ -6,9 +6,10 @@ import { afterCommit } from '@apackdev/sdk/ears';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { reportError } from '@apackdev/sdk/logger';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { EARS, query, transact } from '#generated/ears.ts';
+import { query, transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { broadcast, sendToWindow } from '#generated/events.ts';
-import { repository } from '#generated/repository.ts';
+import { chatCommands } from '#features/threads/be/repository/index.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 import { placeFor, type Place, type Sent, type Where } from './agents.ts';
@@ -31,7 +32,7 @@ export function slash({ name, text, references, ...where }: SlashArgs, scope: Co
   return transact(() => {
     const place = placeFor(where, typed, scope);
     const { thread, agent, plan, started } = place;
-    const { id: messageId } = repository.chatCommands.addMessage({
+    const { id: messageId } = chatCommands.addMessage({
       threadId: thread,
       text: typed,
       sender: 'user',
@@ -54,7 +55,7 @@ async function carryOut(name: string, text: string, { thread, session, agent }: 
   if (!Object.hasOwn(commands, name)) return;
   const { usage, run } = commands[name];
   const say = createAnswer(thread);
-  const show = (threadId: EARS.EntityId) => {
+  const show = (threadId: IdOf) => {
     if (client) sendToWindow(client, 'threads', { type: 'SHOW_THREAD', threadId });
     else broadcast('threads', { type: 'SHOW_THREAD', threadId });
   };
@@ -67,18 +68,18 @@ async function carryOut(name: string, text: string, { thread, session, agent }: 
 }
 
 /** What is said of a command, in one message: at first that it is being done, where it takes a while, and then what came of it */
-function createAnswer(thread: EARS.EntityId): (answer: CommandAnswer) => void {
-  let message: EARS.EntityId | undefined;
+function createAnswer(thread: IdOf): (answer: CommandAnswer) => void {
+  let message: IdOf | undefined;
   return (answer) => {
     const { text, blocks = [] } = typeof answer === 'string' ? { text: answer } : answer;
     transact(() => {
       // Its thread, or the message itself, may have been deleted while it was carried out
       if (!query.ids(message ?? thread).exists()) return;
       if (message === undefined) {
-        message = repository.chatCommands.addMessage({ threadId: thread, text, sender: 'assistant', isCommand: true, blocks }).id;
+        message = chatCommands.addMessage({ threadId: thread, text, sender: 'assistant', isCommand: true, blocks }).id;
         return;
       }
-      repository.chatCommands.updateMessageState({ messageId: message, updates: { text } });
+      chatCommands.updateMessageState({ messageId: message, updates: { text } });
       for (const block of blocks) chat.updateMessageBlock(message, block);
     });
   };

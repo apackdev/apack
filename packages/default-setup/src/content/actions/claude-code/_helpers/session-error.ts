@@ -1,6 +1,6 @@
 /** A turn that failed: what its message says of it, and whether its session can be gone on with */
 
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../../replaced/services.ts';
 import type { createStreamWriter } from './stream-writer.ts';
 import { extractStaleSessionId, markSessionBroken, updateChatState } from './thread-context.ts';
 

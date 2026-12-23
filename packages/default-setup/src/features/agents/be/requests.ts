@@ -1,13 +1,15 @@
 // What a turn asks the user, kept where the user sees it: each request is a message of the thread, whose block of type
 // `request` shows it and takes the answer. The turn's row names the ones that are open.
-import { EARS, query } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { query } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { chatCommands } from '#features/threads/be/repository/index.ts';
 import { changeTurn, turnById } from './repository.ts';
-import type { AgentRequest, OpenRequest, PermissionChoice, RequestAnswer, RequestBlockProps, Turn } from './types.ts';
+import type { AgentRequest, OpenRequest, PermissionChoice, RequestAnswer, RequestBlockProps } from './types.ts';
+import type { Turn } from '../entities.ts';
 
 /** Adds the message a request is asked in, as the turn names it from then on */
 export function putRequest(turn: Turn, id: string, request: AgentRequest): OpenRequest {
-  const { id: messageId, blocks = [] } = repository.chatCommands.addMessage({
+  const { id: messageId, blocks = [] } = chatCommands.addMessage({
     threadId: turn.thread,
     text: titleOf(request),
     sender: 'assistant',
@@ -25,9 +27,9 @@ export function closeRequest({ messageId, blockId }: Pick<OpenRequest, 'messageI
   // The user may have deleted the message
   if (!request) return;
   const kept = answer && withoutSecrets(request, answer);
-  repository.chatCommands.changeBlockProps({ blockId, props: { closed: true, ...(kept && { answer: kept }) } });
+  chatCommands.changeBlockProps({ blockId, props: { closed: true, ...(kept && { answer: kept }) } });
   const updates = { asideText: summaryOf(request, answer), responseTimestamp: Date.now() };
-  repository.chatCommands.updateMessageState({ messageId, updates });
+  chatCommands.updateMessageState({ messageId, updates });
 }
 
 /** Takes one of a turn's requests off it. Answers whether the turn waits for no other */
@@ -46,16 +48,16 @@ export interface AskedOfUser {
 }
 
 /** What a block asks, if it is still open */
-export function findOpenRequest(messageId: EARS.EntityId, blockId: EARS.EntityId): AskedOfUser | undefined {
-  const turnId = query.ids(messageId).ofType(EARS.Entity.Message).pickOne(['turn'])?.turn;
+export function findOpenRequest(messageId: IdOf, blockId: IdOf): AskedOfUser | undefined {
+  const turnId = query.ids(messageId).ofType('Message').pickOne(['turn'])?.turn;
   const turn = turnId && turnById(turnId);
   const open = turn?.requests.find((each) => each.blockId === blockId);
   const request = open && requestIn(blockId);
   return turn && open && request ? { turn, open, request } : undefined;
 }
 
-export function requestIn(blockId: EARS.EntityId): AgentRequest | undefined {
-  const props = query.ids(blockId).ofType(EARS.Entity.Block).pickOne(['props'])?.props as RequestBlockProps | undefined;
+export function requestIn(blockId: IdOf): AgentRequest | undefined {
+  const props = query.ids(blockId).ofType('Block').pickOne(['props'])?.props as RequestBlockProps | undefined;
   return props?.request;
 }
 

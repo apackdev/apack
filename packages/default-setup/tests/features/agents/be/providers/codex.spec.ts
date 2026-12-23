@@ -11,7 +11,7 @@ import { answerWithoutAsking, requestFor, resultOf } from '#features/agents/be/p
 import type { CodexSettings } from '#features/agents/be/providers/codex/settings.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { RequestAnswer } from '#features/agents/be/types.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { agentsAtWork, listener, takeTurn } from '../_support/agents-at-work.ts';
 
 const work = agentsAtWork();
@@ -115,9 +115,9 @@ describe('the app server', () => {
 
   it('is started again where it could not be the first time', async () => {
     const program = work.fakes.paths.codex;
-    featureSettings.forFeature('agents').set({ path: ['agents', 'codex'], value: { program: '/no/such/codex' } });
+    featureSettingsOf('agents').set({ path: ['agents', 'codex'], value: { program: '/no/such/codex' } });
     await expect(turn('say one')).rejects.toThrow('nothing is at /no/such/codex');
-    featureSettings.forFeature('agents').set({ path: ['agents', 'codex'], value: { program } });
+    featureSettingsOf('agents').set({ path: ['agents', 'codex'], value: { program } });
     expect(await (await turn('say one')).ended).toEqual({ outcome: 'done' });
   });
 
@@ -161,7 +161,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
 `,
       { mode: 0o700 },
     );
-    featureSettings.forFeature('agents').set({ path: ['agents', 'codex'], value: { program } });
+    featureSettingsOf('agents').set({ path: ['agents', 'codex'], value: { program } });
     const server = await connect();
     const asked: CodexRequest[] = [];
     const answers: object[] = [];
@@ -298,7 +298,7 @@ describe('its sessions', () => {
   });
 
   it('are not taken for gone where it is the agent that can not be started', async () => {
-    featureSettings.forFeature('agents').set({ path: ['agents', 'codex'], value: {} });
+    featureSettingsOf('agents').set({ path: ['agents', 'codex'], value: {} });
     await expect(codexAgent.fork(sessionAt('thread-1'), { kept: [], dropped: [] })).rejects.toThrow('A test run starts only the Codex');
   });
 });

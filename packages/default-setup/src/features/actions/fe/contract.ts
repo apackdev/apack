@@ -1,23 +1,22 @@
 // The actions surface's contract: the state it publishes and what other surfaces may send it.
 //
-// A leaf: no machine, no other feature, and nothing from `#generated/*` but `types` and `ears` — which is what lets
-// codegen read the contract without resolving the machine, whose imports cycle back through `#generated/events`.
-// `apack.json` names it at `features[].surface.contract`.
+// A leaf: it imports no machine and no other feature. `#generated/state` takes it from here, and the type of every machine
+// is worked out from that.
 //
 // What the surface publishes is what the user is doing: which action is open, how far down the list they've read, the
 // form they're filling. The machine follows the feature's views (`be/views.ts`) directly via `follows`, keeping the
 // fetched rows in internal machine data rather than exposing copies on the public contract.
 import type { SurfaceInbox } from '@apackdev/sdk/fe';
 import type { ActionParameter } from '@apackdev/sdk';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
 export interface ActionsContext {
   /** The action open in the detail view */
-  selectedActionId?: EARS.EntityId;
+  selectedActionId?: IdOf;
   /** The open action's label, for the breadcrumb, as its view last read it */
   selectedLabel?: string;
   /** The action the form was filled from, so its view changing doesn't overwrite what the user has typed */
-  formFor?: EARS.EntityId;
+  formFor?: IdOf;
   /** How many actions the list shows: a page more each time the user scrolls to its end */
   listLimit: number;
   selectedCategories: string[]; // Filter state
@@ -43,12 +42,11 @@ export type ActionsInboxEvent =
   | { type: 'ACTION.CREATE' }
   | { type: 'ACTION.UPDATE_INPUT'; actionId: string; input: Record<string, ActionParameter> }
   | { type: 'ACTION.UPDATE_LABEL'; actionId: string; label: string }
-  | { type: 'ACTION.DELETE'; actionId: EARS.EntityId }
+  | { type: 'ACTION.DELETE'; actionId: IdOf }
   | { type: 'ACTION.CREATE_INLINE'; label: string; actionFn: string; input: Record<string, ActionParameter> }
-  | { type: 'ACTION.SELECT'; actionId: EARS.EntityId };
+  | { type: 'ACTION.SELECT'; actionId: IdOf };
 
 export type Contract = {
-  opens: 'Action';
   state: ActionsContext;
   inbox: SurfaceInbox<{ pack: ActionsInboxEvent }>;
 };

@@ -242,7 +242,7 @@ import type { Component } from 'vue';
 import Button from '@apackdev/ui/design/Button';
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import StatusIndicator from './status-indicator.vue';
-import type { AgentThreadData, AgentMode, MessageReferences, QuickPrompt } from '#generated/types.ts';
+import type { AgentThreadData, AgentMode, MessageReferences, QuickPrompt } from '../../be/types.ts';
 import { commandSuggestionKey } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
 import { matchesHotkey, surfaceStorage, type HotkeyEvent, type HotkeysMap } from '@apackdev/sdk/fe';
 import type { SettingsWriteResult } from '@apackdev/sdk/types';

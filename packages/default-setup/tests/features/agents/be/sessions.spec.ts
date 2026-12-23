@@ -8,16 +8,17 @@ import { importSessions, type ImportArgs } from '#features/agents/be/import.ts';
 import { findSession } from '#features/agents/be/repository.ts';
 import { findNamed, startThreadWith } from '#features/agents/be/sessions.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
-import type { MessageEntity } from '#features/threads/be/types.ts';
-import { transact, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import type { Message } from '#features/threads/entities.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork, takeTurn } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, inThread, scope } from './_support/chats.ts';
 
 const work = agentsAtWork();
 
-const threadOf = (id: EARS.EntityId) => repository.threadQueries.byId(id)!;
-const messagesIn = (thread: EARS.EntityId) => repository.threadQueries.messages(thread) as MessageEntity[];
+const threadOf = (id: IdOf) => threadQueries.byId(id)!;
+const messagesIn = (thread: IdOf) => threadQueries.messages(thread) as Message[];
 
 describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider }) => {
   /** Has a session made in a terminal, and answers what the agent calls it */

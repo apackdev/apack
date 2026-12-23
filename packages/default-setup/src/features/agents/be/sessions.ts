@@ -1,16 +1,17 @@
 // The sessions an agent has of its own, from the app or a terminal: which there are, and a thread that goes on with one.
-import { EARS, query, write } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { query, write } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import type { AgentProvider, SessionSummary, SessionTranscript } from './provider.ts';
 import { addSession, addTurn, changeSession, changeTurn, turnsOf } from './repository.ts';
-import type { AgentSession } from './types.ts';
+import type { AgentSession } from '../entities.ts';
 
 /** The most that are looked through for one by its title */
 const LOOKED_THROUGH = 200;
 
 /** Which of an agent's sessions a thread goes on with, by what the agent calls each */
-export function threadsBySession(agent: AgentProvider): Map<string, EARS.EntityId> {
-  const rows = query(EARS.Entity.AgentSession)
+export function threadsBySession(agent: AgentProvider): Map<string, IdOf> {
+  const rows = query('AgentSession')
     .where('provider', agent.id)
     .pick(['ref', 'thread'] as const);
   return new Map(rows.flatMap(({ ref, thread }) => (ref === undefined ? [] : [[agent.sessions.nameOf(ref), thread]])));
@@ -30,24 +31,24 @@ export async function findNamed(agent: AgentProvider, named: string, cwd: string
 }
 
 /** Whether nothing was said in a thread yet, so that it can take up what was said elsewhere */
-export const isUnused = (thread: EARS.EntityId): boolean => turnsOf(thread).length === 0;
+export const isUnused = (thread: IdOf): boolean => turnsOf(thread).length === 0;
 
 /** Starts a thread that goes on with a session, in the unit of whoever calls it */
-export function startThreadWith(agent: AgentProvider, session: SessionTranscript, topic: string, tags: string[] = []): EARS.EntityId {
-  const { id: thread } = repository.threadCommands.create({ topic, instructions: '', tags });
+export function startThreadWith(agent: AgentProvider, session: SessionTranscript, topic: string, tags: string[] = []): IdOf {
+  const { id: thread } = threadCommands.create({ topic, instructions: '', tags });
   write(thread).set('agent', agent.id);
   takeOver(addSession({ thread, provider: agent.id }), thread, session);
   return thread;
 }
 
 /** Has a thread that is unused hold what was said in a session, and go on with it. In the unit of whoever calls it */
-export function takeOver(id: AgentSession['id'], thread: EARS.EntityId, { ref, cwd, updatedAt, turns }: SessionTranscript): void {
+export function takeOver(id: AgentSession['id'], thread: IdOf, { ref, cwd, updatedAt, turns }: SessionTranscript): void {
   changeSession(id, { ref, cwd, worktreeOf: undefined, cut: undefined, window: undefined, model: undefined });
-  let last: EARS.EntityId | undefined;
+  let last: IdOf | undefined;
   for (const { ref: name, user, reply, at = updatedAt ?? Date.now() } of turns) {
     const turn = addTurn({ thread, session: id, state: 'done', requests: [], ref: name, startedAt: at, endedAt: at });
     const add = (sender: 'user' | 'assistant', text: string) =>
-      repository.chatCommands.addMessage({ threadId: thread, text, sender, turn, timestamp: at, skipRelink: true }).id;
+      chatCommands.addMessage({ threadId: thread, text, sender, turn, timestamp: at, skipRelink: true }).id;
     changeTurn(turn, { message: user ? add('user', user) : undefined, reply: reply ? add('assistant', reply) : undefined });
     last = turn;
   }

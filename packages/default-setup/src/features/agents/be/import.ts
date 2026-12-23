@@ -2,7 +2,8 @@
 import * as path from 'node:path';
 import { createLogger } from '@apackdev/sdk/logger';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { transact, type EARS } from '#generated/ears.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { eachAtMost } from './at-most.ts';
 import type { AgentProvider } from './provider.ts';
 import { startThreadWith, threadsBySession } from './sessions.ts';
@@ -13,7 +14,7 @@ const logger = createLogger('agents');
 const TAG = 'imported';
 
 export interface Imported {
-  threads: EARS.EntityId[];
+  threads: IdOf[];
   /** How many had a thread already */
   known: number;
   failed: number;

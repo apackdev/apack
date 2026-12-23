@@ -5,9 +5,10 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { transact, write, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
-import { services } from '#generated/services.ts';
+import { transact, write } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
+import { cliService } from '#features/code/be/services/cli.ts';
 import type { BlockConfig } from '#features/threads/be/types.ts';
 import { runAgent } from './agent-process.ts';
 import { changeSettings, workFrom } from './agents.ts';
@@ -22,17 +23,17 @@ import { inputOf } from './session-settings.ts';
 import { findNamed, isUnused, startThreadWith, takeOver, threadsBySession } from './sessions.ts';
 import { settingsOf } from './settings-schema.ts';
 import { assertFree, takeNext } from './turn.ts';
-import type { AgentSession } from './types.ts';
+import type { AgentSession } from '../entities.ts';
 
 /** Where a command is said, and what it may say and show meanwhile */
 export interface CommandPlace {
-  thread: EARS.EntityId;
+  thread: IdOf;
   /** The thread's session with the agent it is said to */
-  session: EARS.EntityId;
+  session: IdOf;
   /** Says what is being done, in the place of the answer: for a command that takes a while */
   meanwhile(text: string): void;
   /** Shows whoever said it another thread */
-  show(thread: EARS.EntityId): void;
+  show(thread: IdOf): void;
   /** Aborts once nobody waits for it any more */
   signal: AbortSignal;
 }
@@ -173,7 +174,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
       if (!name) meanwhile('Thinking of a name…');
       const topic = name || (await titleOf(thread, signal));
       if (!topic) return 'Nothing was said yet to name it after.';
-      transact(() => repository.threadCommands.update(thread, { topic }));
+      transact(() => threadCommands.update(thread, { topic }));
       const { provider, ref } = sessionById(id)!;
       const { sessions } = providerOf(provider);
       if (ref !== undefined) await sessions.rename(sessions.nameOf(ref), topic);
@@ -246,7 +247,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
       const whole = { ...found, cwd: found.cwd ?? cwd };
       if (isUnused(thread)) {
         transact(() => {
-          repository.threadCommands.update(thread, { topic: found.title });
+          threadCommands.update(thread, { topic: found.title });
           takeOver(id, thread, whole);
         });
         return `It goes on with **${found.title}**.`;
@@ -313,7 +314,6 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
         }
         // A session stays where it was started
         const { provider, addDirs, settings } = session;
-        const { threadCommands, threadQueries } = repository;
         const { id: other } = threadCommands.create({ topic: `New session in ${path.basename(folder)}`, instructions: '' });
         write(other).setMany({ agent: provider, plan: threadQueries.byId(thread)!.plan });
         addSession({ thread: other, provider, cwd: folder, addDirs, settings });
@@ -338,7 +338,7 @@ function valueTyped(text: string): unknown {
 }
 
 /** Where a session works, or would if it took a turn now */
-const folderOf = ({ cwd }: AgentSession): string | undefined => cwd ?? services.cli.workingFolder();
+const folderOf = ({ cwd }: AgentSession): string | undefined => cwd ?? cliService.workingFolder();
 
 /** A folder as it is typed, which has to be there */
 function folderTyped(text: string, from = os.homedir()): string {
@@ -347,7 +347,7 @@ function folderTyped(text: string, from = os.homedir()): string {
   return folder;
 }
 
-const topicOf = (thread: EARS.EntityId): string => repository.threadQueries.byId(thread)?.topic ?? '';
+const topicOf = (thread: IdOf): string => threadQueries.byId(thread)?.topic ?? '';
 
 const counted = (sessions: number): string => `${sessions} session${sessions === 1 ? '' : 's'}`;
 
