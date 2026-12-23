@@ -4,6 +4,7 @@
 // fetched over `pack://` is outside it. So the graph is walked from the page's entry, as a browser does it, rather than
 // asked for the pack's file. Which packs are in the map is `@apackdev/host`'s `tests/build/dev-pack-frontends.spec.ts`.
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createServer, normalizePath, type ViteDevServer } from 'vite';
@@ -16,7 +17,10 @@ const PACKS = [
 ];
 
 let server: ViteDevServer;
+let cacheDir: string;
 let walked = 0;
+let prepared: string[];
+let served: string[];
 
 beforeAll(async () => {
   const external = path.join(REPO_ROOT, 'tests', 'packs', 'external-pack');
@@ -27,8 +31,19 @@ beforeAll(async () => {
   // How a pack outside `packages/` joins the loop, by its absolute path: a relative one would be read from wherever
   // vitest was started
   vi.stubEnv('APACK_DEV_PACK_DIRS', external);
-  server = await createServer({ mode: 'development', root: path.join(REPO_ROOT, 'packages', 'renderer'), logLevel: 'error' });
+  // A cache of its own, as empty as a new checkout's: one that was used before holds what a window once had to wait for
+  cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dev-server-'));
+  server = await createServer({
+    mode: 'development',
+    root: path.join(REPO_ROOT, 'packages', 'renderer'),
+    cacheDir,
+    logLevel: 'error',
+  });
   await server.listen();
+  const packages = server.environments.client.depsOptimizer!;
+  const known = () => [...new Set([...Object.keys(packages.metadata.discovered), ...Object.keys(packages.metadata.optimized)])];
+  await packages.scanProcessing;
+  prepared = known();
 
   // Populate the graph the way a browser loading the page does: from the entry, following every import edge
   // the transforms discover, the pack map's dynamic ones included. Not the files a stylesheet watches:
@@ -55,6 +70,7 @@ beforeAll(async () => {
     queue = [...next];
   }
   walked = seen.size;
+  served = known();
 });
 
 afterAll(async () => {
@@ -62,12 +78,20 @@ afterAll(async () => {
     await server?.close();
   } finally {
     vi.unstubAllEnvs();
+    fs.rmSync(cacheDir, { recursive: true, force: true });
   }
 });
 
 describe('a pack whose source this machine has', () => {
   it('walks a graph, so the cases below are not asking about nothing', () => {
     expect(walked, 'the entry transformed nothing — the dev server config is broken, not the packs').toBeGreaterThan(500);
+  });
+
+  // The server prepares a package in one go with the rest, so one it first hears of from an open window means doing
+  // them again, and that window is reloaded
+  it('has the packages it imports prepared before a window asks for them', () => {
+    expect(prepared).toContain('@apackdev/terminal-view');
+    expect(served.filter((name) => !prepared.includes(name))).toEqual([]);
   });
 
   it.each(PACKS)("has $label in the renderer's own module graph, accepting its own updates", ({ component }) => {
