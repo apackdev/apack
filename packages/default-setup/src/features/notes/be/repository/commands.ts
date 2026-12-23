@@ -1,12 +1,12 @@
 import { create, write, query } from '#generated/ears.ts';
-import { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/repositories';
 
-import type { NoteEntity } from '#features/notes/be/types.ts';
+import type { Note } from '../../entities.ts';
 
 /** Strips the sub-document link to a note from its parent's content */
-function removeParentLink(parentId: EARS.EntityId, id: EARS.EntityId): void {
-  const parent = query.ids(parentId).ofType(EARS.Entity.Note).pickOne();
+function removeParentLink(parentId: IdOf, id: IdOf): void {
+  const parent = query.ids(parentId).ofType('Note').pickOne();
   if (parent?.content) {
     const escaped = (id as string).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const documentPattern = new RegExp(`\\n?\\n?\\\\?\\[([^\\]\\\\]*)\\\\?\\]\\(document:\\/\\/${escaped}(?:\\?[^)]*)?\\)`, 'g');
@@ -18,25 +18,25 @@ function removeParentLink(parentId: EARS.EntityId, id: EARS.EntityId): void {
 }
 
 /** Appends a sub-document link to a note to its parent's content; tasks get none */
-function appendParentLink(parentId: EARS.EntityId, id: EARS.EntityId, noteType: string): void {
-  const parent = query.ids(parentId).ofType(EARS.Entity.Note).pickOne();
+function appendParentLink(parentId: IdOf, id: IdOf, noteType: string): void {
+  const parent = query.ids(parentId).ofType('Note').pickOne();
   if (parent && noteType !== 'task') {
-    const title = query.ids(id).ofType(EARS.Entity.Note).pickOne()?.title ?? 'Untitled';
+    const title = query.ids(id).ofType('Note').pickOne()?.title ?? 'Untitled';
     const linkMarkdown = `\n\n[${title}](document://${id})`;
     write(parentId).setMany({ content: (parent.content || '') + linkMarkdown });
   }
 }
 
-function reparent(id: EARS.EntityId, oldParentId: string | null, newParentId: EARS.EntityId | null, noteType: string): void {
+function reparent(id: IdOf, oldParentId: string | null, newParentId: IdOf | null, noteType: string): void {
   // Remove old CONTAINS relation and strip sub-document link from old parent content
   if (oldParentId) {
-    write(oldParentId as EARS.EntityId).unlink(EARS.RelKind.CONTAINS, id);
-    removeParentLink(oldParentId as EARS.EntityId, id);
+    write(oldParentId as IdOf).unlink('contains', id);
+    removeParentLink(oldParentId as IdOf, id);
   }
 
   // Create new CONTAINS relation and append sub-document link to new parent content
   if (newParentId) {
-    write(newParentId).link(EARS.RelKind.CONTAINS, id);
+    write(newParentId).link('contains', id);
     appendParentLink(newParentId, id, noteType);
   }
 }
@@ -51,7 +51,7 @@ export const noteCommands = {
     noteType?: 'document' | 'tasklist' | 'task';
     completed?: boolean;
     id?: string;
-  }): NoteEntity => {
+  }): Note => {
     if (!input.title?.trim()) {
       throw new RepositoryError('Title is required', RepositoryErrorCode.VALIDATION_ERROR);
     }
@@ -61,28 +61,28 @@ export const noteCommands = {
     if (displayOrder == null) {
       if (input.parentId) {
         const siblings = query
-          .ids(input.parentId as EARS.EntityId)
-          .out(EARS.RelKind.CONTAINS, EARS.Entity.Note)
+          .ids(input.parentId as IdOf)
+          .out('contains', 'Note')
           .ids();
         displayOrder = siblings.length;
       } else {
         // Count root notes (notes with no parent)
-        const rootCount = query(EARS.Entity.Note).unlinkedFrom(EARS.RelKind.CONTAINS).count();
+        const rootCount = query('Note').unlinkedFrom('contains').count();
         displayOrder = rootCount;
       }
     } else {
       // Explicit displayOrder: shift existing siblings at/after this index up by 1
       const siblingIds = input.parentId
         ? query
-            .ids(input.parentId as EARS.EntityId)
-            .out(EARS.RelKind.CONTAINS, EARS.Entity.Note)
+            .ids(input.parentId as IdOf)
+            .out('contains', 'Note')
             .ids()
-        : query(EARS.Entity.Note).unlinkedFrom(EARS.RelKind.CONTAINS).ids();
+        : query('Note').unlinkedFrom('contains').ids();
 
       for (const sid of siblingIds) {
         const sib = query
-          .ids(sid as EARS.EntityId)
-          .ofType(EARS.Entity.Note)
+          .ids(sid as IdOf)
+          .ofType('Note')
           .pickOne();
         if (sib && sib.displayOrder >= displayOrder) {
           write(sib.id).setMany({ displayOrder: sib.displayOrder + 1 });
@@ -90,7 +90,7 @@ export const noteCommands = {
       }
     }
 
-    const note = create(EARS.Entity.Note, {
+    const note = create('Note', {
       title: input.title,
       content: input.content || '',
       icon: input.icon ?? null,
@@ -99,19 +99,19 @@ export const noteCommands = {
       hideCompletedChildren: false,
       displayOrder,
       lastSeen: 0,
-      ...(input.id && { id: input.id as EARS.EntityId<'Note'> }),
+      ...(input.id && { id: input.id as IdOf<'Note'> }),
     }).row();
 
     // Create parent-child relationship
     if (input.parentId) {
-      write(input.parentId as EARS.EntityId).link(EARS.RelKind.CONTAINS, note.id);
+      write(input.parentId as IdOf).link('contains', note.id);
     }
 
     return note;
   },
 
   update: (
-    id: EARS.EntityId,
+    id: IdOf,
     updates: {
       title?: string;
       content?: string;
@@ -126,7 +126,7 @@ export const noteCommands = {
     },
     skipTimestamp?: boolean,
   ): void => {
-    const existing = query.ids(id).ofType(EARS.Entity.Note).pickOne();
+    const existing = query.ids(id).ofType('Note').pickOne();
     if (!existing) {
       throw new RepositoryError(`Note ${id} not found`, RepositoryErrorCode.NOT_FOUND);
     }
@@ -152,7 +152,7 @@ export const noteCommands = {
     }
 
     // A task has no sub-document link in its parent's content; a note that stops being one gets it
-    const parentId = query.ids(id).in(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids()[0];
+    const parentId = query.ids(id).in('contains', 'Note').ids()[0];
     if (parentId && updates.noteType !== undefined && (updates.noteType === 'task') !== (existing.noteType === 'task')) {
       if (updates.noteType === 'task') removeParentLink(parentId, id);
       else appendParentLink(parentId, id, updates.noteType);
@@ -160,12 +160,9 @@ export const noteCommands = {
   },
 
   /** Moves a note and its sub-notes to the trash; returns the ids moved */
-  softDelete: (id: EARS.EntityId): string[] => {
-    if (!query.ids(id).ofType(EARS.Entity.Note).pickOne()) return [];
-    const subtree = (noteId: EARS.EntityId): EARS.EntityId[] => [
-      noteId,
-      ...query.ids(noteId).out(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids().flatMap(subtree),
-    ];
+  softDelete: (id: IdOf): string[] => {
+    if (!query.ids(id).ofType('Note').pickOne()) return [];
+    const subtree = (noteId: IdOf): IdOf[] => [noteId, ...query.ids(noteId).out('contains', 'Note').ids().flatMap(subtree)];
     // A note in the trash takes its sub-notes with it; any already there keep when they went
     const ids = subtree(id);
     for (const noteId of ids) write(noteId).trash();
@@ -173,30 +170,30 @@ export const noteCommands = {
   },
 
   /** Takes a note and its trashed sub-notes out of the trash; returns the ids restored */
-  restore: (id: EARS.EntityId): string[] => {
+  restore: (id: IdOf): string[] => {
     if (!query.trashed.ids(id).exists()) return [];
     write(id).restore();
     const restoredIds: string[] = [id];
     // If parent is still in the trash, detach so note restores at root
-    const parentIds = query.withTrashed.ids(id).in(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
+    const parentIds = query.withTrashed.ids(id).in('contains', 'Note').ids();
     if (parentIds.length > 0 && query.trashed.ids(parentIds[0]).exists()) {
-      write(parentIds[0]).unlink(EARS.RelKind.CONTAINS, id);
+      write(parentIds[0]).unlink('contains', id);
     }
-    const childIds = query.withTrashed.ids(id).out(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
+    const childIds = query.withTrashed.ids(id).out('contains', 'Note').ids();
     for (const childId of childIds) {
       restoredIds.push(...noteCommands.restore(childId));
     }
     return restoredIds;
   },
 
-  move: (id: EARS.EntityId, newParentId: EARS.EntityId | null): { oldParentId: string | null } => {
-    const note = query.ids(id).ofType(EARS.Entity.Note).pickOne();
+  move: (id: IdOf, newParentId: IdOf | null): { oldParentId: string | null } => {
+    const note = query.ids(id).ofType('Note').pickOne();
     if (!note) {
       throw new RepositoryError(`Note ${id} not found`, RepositoryErrorCode.NOT_FOUND);
     }
 
     // Find current parent
-    const parentIds = query.ids(id).in(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
+    const parentIds = query.ids(id).in('contains', 'Note').ids();
     const oldParentId = parentIds.length > 0 ? parentIds[0] : null;
 
     // Early return if already has this parent
@@ -206,29 +203,25 @@ export const noteCommands = {
 
     if (newParentId) {
       // Update displayOrder to end of new parent's children
-      const newSiblings = query.ids(newParentId).out(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
+      const newSiblings = query.ids(newParentId).out('contains', 'Note').ids();
       write(id).setMany({ displayOrder: newSiblings.length - 1 });
     } else {
       // Moving to root: calculate root-level displayOrder
-      const rootCount = query(EARS.Entity.Note).unlinkedFrom(EARS.RelKind.CONTAINS).count();
+      const rootCount = query('Note').unlinkedFrom('contains').count();
       write(id).setMany({ displayOrder: rootCount - 1 });
     }
 
     return { oldParentId };
   },
 
-  reorder: (
-    id: EARS.EntityId,
-    newParentId: EARS.EntityId | null,
-    newIndex: number,
-  ): { oldParentId: string | null; affectedIds: string[] } => {
-    const note = query.ids(id).ofType(EARS.Entity.Note).pickOne();
+  reorder: (id: IdOf, newParentId: IdOf | null, newIndex: number): { oldParentId: string | null; affectedIds: string[] } => {
+    const note = query.ids(id).ofType('Note').pickOne();
     if (!note) {
       throw new RepositoryError(`Note ${id} not found`, RepositoryErrorCode.NOT_FOUND);
     }
 
     // Find current parent
-    const parentIds = query.ids(id).in(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
+    const parentIds = query.ids(id).in('contains', 'Note').ids();
     const oldParentId = parentIds.length > 0 ? parentIds[0] : null;
     const parentChanged = oldParentId !== newParentId;
     const affectedIds: string[] = [];
@@ -239,18 +232,16 @@ export const noteCommands = {
     }
 
     // Get siblings under new parent, sorted by displayOrder
-    const siblingIds = newParentId
-      ? query.ids(newParentId).out(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids()
-      : query(EARS.Entity.Note).unlinkedFrom(EARS.RelKind.CONTAINS).ids();
+    const siblingIds = newParentId ? query.ids(newParentId).out('contains', 'Note').ids() : query('Note').unlinkedFrom('contains').ids();
 
     const siblings = siblingIds
       .map((sid) =>
         query
-          .ids(sid as EARS.EntityId)
-          .ofType(EARS.Entity.Note)
+          .ids(sid as IdOf)
+          .ofType('Note')
           .pickOne(),
       )
-      .filter((n): n is NoteEntity => n !== undefined)
+      .filter((n): n is Note => n !== undefined)
       .sort((a, b) => a.displayOrder - b.displayOrder);
 
     // Remove the moved note from siblings list
@@ -271,15 +262,15 @@ export const noteCommands = {
 
     // If parent changed, also re-index old parent's remaining children
     if (parentChanged && oldParentId) {
-      const oldSiblingIds = query.ids(oldParentId).out(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
+      const oldSiblingIds = query.ids(oldParentId).out('contains', 'Note').ids();
       const oldSiblings = oldSiblingIds
         .map((sid) =>
           query
-            .ids(sid as EARS.EntityId)
-            .ofType(EARS.Entity.Note)
+            .ids(sid as IdOf)
+            .ofType('Note')
             .pickOne(),
         )
-        .filter((n): n is NoteEntity => n !== undefined)
+        .filter((n): n is Note => n !== undefined)
         .sort((a, b) => a.displayOrder - b.displayOrder);
       for (let i = 0; i < oldSiblings.length; i++) {
         const sib = oldSiblings[i];
@@ -293,33 +284,33 @@ export const noteCommands = {
     return { oldParentId, affectedIds };
   },
 
-  delete: (id: EARS.EntityId): void => {
+  delete: (id: IdOf): void => {
     if (!query.withTrashed.ids(id).exists()) {
       throw new RepositoryError(`Note ${id} not found`, RepositoryErrorCode.NOT_FOUND);
     }
 
     // Recursively delete children first; a note being deleted, and its family, are often in the trash
-    const childIds = query.withTrashed.ids(id).out(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
+    const childIds = query.withTrashed.ids(id).out('contains', 'Note').ids();
     for (const childId of childIds) {
       noteCommands.delete(childId);
     }
 
     // Remove parent relationship (if any)
-    const parentIds = query.withTrashed.ids(id).in(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
+    const parentIds = query.withTrashed.ids(id).in('contains', 'Note').ids();
     for (const parentId of parentIds) {
-      write(parentId).unlink(EARS.RelKind.CONTAINS, id);
+      write(parentId).unlink('contains', id);
     }
 
     // Remove CONTAINS relationships to children (already deleted)
-    write(id).unlink(EARS.RelKind.CONTAINS);
+    write(id).unlink('contains');
 
     // Clean up REFERENCES relations (outgoing)
-    write(id).unlink(EARS.RelKind.REFERENCES);
+    write(id).unlink('references');
 
     // Clean up incoming REFERENCES (other notes pointing to this one)
-    const referencingIds = query.withTrashed.ids(id).in(EARS.RelKind.REFERENCES, EARS.Entity.Note).ids();
+    const referencingIds = query.withTrashed.ids(id).in('references', 'Note').ids();
     for (const refId of referencingIds) {
-      write(refId).unlink(EARS.RelKind.REFERENCES, id);
+      write(refId).unlink('references', id);
     }
 
     // Destroy the entity

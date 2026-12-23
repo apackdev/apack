@@ -27,7 +27,7 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, type Component } fr
 import { notify } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import CopyButton from '@apackdev/ui/design/CopyButton';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { ask, sendToSurface } from '#generated/events.ts';
 import type { AgentRequest, RequestAnswer } from '#features/agents/be/types.ts';
 import FolderChoices from './request/FolderChoices.vue';
@@ -47,9 +47,9 @@ const { request, threadId, messageId, blockId } = defineProps<{
   answer?: RequestAnswer;
   /** Nothing waits for an answer any more */
   closed?: true;
-  threadId: EARS.EntityId;
-  messageId: EARS.EntityId;
-  blockId: EARS.EntityId;
+  threadId: IdOf;
+  messageId: IdOf;
+  blockId: IdOf;
 }>();
 
 // What the chat gives every block that takes an answer is not for this one, which keeps its own
@@ -81,7 +81,7 @@ let pressed: HTMLElement | null = null;
 
 async function send(answer: RequestAnswer, instead?: Instead) {
   if (!begin(answer)) return;
-  const outcome = await ask('agents', { type: 'answer', messageId, blockId, response: answer });
+  const outcome = await ask('agents', 'answer', { messageId, blockId, response: answer });
   if (!outcome.ok) {
     const { kind, message } = outcome.failure;
     if (kind !== 'gone') return again(message);
@@ -94,7 +94,7 @@ async function send(answer: RequestAnswer, instead?: Instead) {
   if (started) sendToSurface('threads', { type: 'OPEN_THREAD_CHAT', threadId: started });
   if (!instead) return;
   // A "no" has ended the turn: what to do instead is the next thing said to the agent
-  const told = await ask('agents', { type: 'send', threadId, ...instead });
+  const told = await ask('agents', 'send', { threadId, ...instead });
   if (told.ok) return;
   unsaid.value = instead.text;
   notify({ kind: 'error', title: "It wasn't told what to do instead", text: told.failure.message });
@@ -103,7 +103,7 @@ async function send(answer: RequestAnswer, instead?: Instead) {
 /** Ends the turn, which has nothing to go on with */
 async function decline() {
   if (!begin('nothing')) return;
-  const outcome = await ask('agents', { type: 'stop', threadId });
+  const outcome = await ask('agents', 'stop', { threadId });
   if (!outcome.ok) await again(outcome.failure.message);
 }
 

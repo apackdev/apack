@@ -19,7 +19,7 @@
  * many stretches there are does not decide how often its text is written again.
  */
 
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../../replaced/services.ts';
 import type { ThinkingBlockProps } from './thinking-types.ts';
 import { formatDuration } from './duration.ts';
 import { ROW_INTERVAL_MS } from './row-interval.ts';

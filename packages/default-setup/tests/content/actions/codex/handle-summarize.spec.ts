@@ -1,14 +1,14 @@
 // Compacting a Codex thread is a turn of it, and its text hides every message before it: only a summary may
 import { expect, it, vi } from 'vitest';
-import { services } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { services } from '../../../_support/script-services.ts';
+import { chatQueries } from '#features/threads/be/repository/index.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import { action as pauseTurn } from '../../../../src/content/actions/codex/pause-turn.ts';
 import { action as summarize } from '../../../../src/content/actions/codex/handle-summarize.ts';
 import { killTurn } from '../../../../src/content/actions/codex/_helpers/thread-context.ts';
 import { codexThread, sendToCodex, standInCodex } from '../_support/stand-in-codex.ts';
 
-const messages = (threadId: any) => repository.chatQueries.threadData(threadId)!.messages! as any[];
+const messages = (threadId: any) => chatQueries.threadData(threadId)!.messages! as any[];
 /** What the thread was summed up as, each hiding the messages before it */
 const summaries = (threadId: any) =>
   messages(threadId)

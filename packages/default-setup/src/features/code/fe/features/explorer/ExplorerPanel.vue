@@ -88,8 +88,7 @@
 </template>
 
 <script setup lang="ts">
-import { useSettings } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useSettings, useState } from '#generated/fe.ts';
 import { ref, computed, provide, nextTick, watch } from 'vue';
 import Dialog from '@apackdev/ui/design/Dialog';
 import { announce } from '@apackdev/ui/composables/announce';

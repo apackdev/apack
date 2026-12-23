@@ -1,4 +1,6 @@
-import { services } from '#generated/services.ts';
+import { chatCommands } from '#features/threads/be/repository/index.ts';
+import { createLogger } from '@apackdev/sdk/logger';
+import { services } from '@apackdev/sdk/services';
 import { endAllTurns as endClaudeTurns } from './code/be/services/claude-code/handle-store.ts';
 import { stopCodex } from './code/be/services/codex/index.ts';
 
@@ -15,8 +17,8 @@ import { stopCodex } from './code/be/services/codex/index.ts';
  * index for good.
  */
 export const onInit = () => {
-  const folded = services.repository.chatCommands.foldStrandedMessageText();
-  if (folded > 0) services.logger.info('folded the text of messages a turn left unfinished', { messages: folded });
+  const folded = chatCommands.foldStrandedMessageText();
+  if (folded > 0) createLogger('default-setup').info('folded the text of messages a turn left unfinished', { messages: folded });
 };
 
 /**

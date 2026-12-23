@@ -13,7 +13,7 @@
  * threads views.
  */
 
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../../replaced/services.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 import type { ContextUsageData } from './context-parser.ts';
 import { resolvePlanDraft } from './plan-artifact.ts';

@@ -151,7 +151,7 @@
 import { Archive, ArchiveRestore, CornerDownRight, MessageCircleMore, PanelLeft, Pin, SquarePen, Trash2 } from 'lucide-vue-next';
 import { ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuRoot, ContextMenuTrigger } from 'reka-ui';
 import type { ThreadListItem } from '#features/threads/fe/state.ts';
-import type { ThreadTagOption, ThreadsSettings } from '#generated/types.ts';
+import type { ThreadTagOption, ThreadsSettings } from '../../../be/types.ts';
 import BaseThreadRow from '../components/base-thread-row.vue';
 import ThreadContextMenu from '../components/thread-context-menu.vue';
 

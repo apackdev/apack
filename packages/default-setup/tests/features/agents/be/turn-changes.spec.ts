@@ -6,10 +6,11 @@ import { settles } from '@apackdev/sdk/testing';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { changeSession } from '#features/agents/be/repository.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
-import type { MessageEntity } from '#features/threads/be/types.ts';
-import { transact, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
-import { services } from '#generated/services.ts';
+import type { Message } from '#features/threads/entities.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { chatQueries } from '#features/threads/be/repository/index.ts';
+import { services } from '../../../_support/script-services.ts';
 import { action as takeBackTurn } from '../../../../src/content/actions/git/take-back-turn.ts';
 import { diffsOf, folderAt, linesOf, repositoryFolder } from '../../../content/actions/_support/repository-folder.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
@@ -18,7 +19,7 @@ import { AGENTS, chatWith, permit } from './_support/chats.ts';
 const work = agentsAtWork();
 
 /** What each of a thread's turns changed, line by line, the first turn's first */
-const changesIn = (thread: EARS.EntityId) => diffsOf(thread).map(({ content }) => linesOf(content));
+const changesIn = (thread: IdOf) => diffsOf(thread).map(({ content }) => linesOf(content));
 
 describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free }) => {
   /** A thread that works in a repository holding `a.txt` and `b.txt`, committed */
@@ -49,7 +50,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       // No tool of the agent's says it wrote this one, so it may be the user's
       maybeYours: ['made.txt'],
     });
-    const message = repository.chatQueries.threadData(one.thread)!.messages!.at(-1) as MessageEntity;
+    const message = chatQueries.threadData(one.thread)!.messages!.at(-1) as Message;
     expect(message.blocks!.find(({ type }) => type === 'tool-activity')!.props.artifactRef).toEqual({
       artifactId: id,
       label: '2 files, +2 -1',

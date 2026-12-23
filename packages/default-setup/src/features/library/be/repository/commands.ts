@@ -1,6 +1,6 @@
 import { create, write, query, transact } from '#generated/ears.ts';
 import * as path from 'path';
-import { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import type { DocumentDTO, CollectionDTO, LibraryItem } from '../types.ts';
 import { libraryQueries } from './queries.ts';
 import {
@@ -20,7 +20,7 @@ export const libraryCommands = {
     name: string,
     content: ContentSection[],
     tags: string[],
-    collectionId?: EARS.EntityId,
+    collectionId?: IdOf,
     id?: string,
     contentHash?: string,
     /** What the document is: `commands` makes it a slash-command list, as frontmatter does for content */
@@ -35,15 +35,15 @@ export const libraryCommands = {
       contentHash,
       documentType,
     });
-    return libraryQueries.findDocument(row.id as EARS.EntityId)!;
+    return libraryQueries.findDocument(row.id as IdOf)!;
   },
 
   updateDocument(
-    id: EARS.EntityId,
+    id: IdOf,
     name: string,
     content: ContentSection[],
     tags: string[],
-    collectionId?: EARS.EntityId,
+    collectionId?: IdOf,
     contentHash?: string,
     /** What the document is: `commands` makes it a slash-command list */
     documentType?: string,
@@ -60,15 +60,15 @@ export const libraryCommands = {
     return libraryQueries.findDocument(id)!;
   },
 
-  deleteDocument(id: EARS.EntityId): void {
+  deleteDocument(id: IdOf): void {
     documentRepository.remove(id);
   },
 
-  createCollection(name: string, description?: string, parentId?: EARS.EntityId, id?: string, contentHash?: string): CollectionDTO {
+  createCollection(name: string, description?: string, parentId?: IdOf, id?: string, contentHash?: string): CollectionDTO {
     const now = Date.now();
     const displayOrder = nextDisplayOrder(parentId || null);
-    const collectionId = create(EARS.Entity.Collection, {
-      ...(id && { id: id as EARS.EntityId }),
+    const collectionId = create('Collection', {
+      ...(id && { id: id as IdOf }),
       createdAt: now,
       name,
       displayOrder,
@@ -76,7 +76,7 @@ export const libraryCommands = {
       ...(description && { description }),
     }).id();
     if (parentId) {
-      write(parentId).link(EARS.RelKind.PARENT_OF, collectionId);
+      write(parentId).link('parent_of', collectionId);
     }
 
     const path = collectionPath(collectionId);
@@ -95,7 +95,7 @@ export const libraryCommands = {
     };
   },
 
-  updateCollection(id: EARS.EntityId, name: string, description?: string, contentHash?: string): CollectionDTO {
+  updateCollection(id: IdOf, name: string, description?: string, contentHash?: string): CollectionDTO {
     const collectionId = id;
 
     const attrs: Record<string, unknown> = {
@@ -110,12 +110,9 @@ export const libraryCommands = {
     write(collectionId).setMany(attrs);
     const collections = query.ids(collectionId).pickAll();
     const collection = collections[0];
-    const documentCount = query.ids(collectionId).out(EARS.RelKind.CONTAINS, EARS.Entity.Document).pickAll().length;
+    const documentCount = query.ids(collectionId).out('contains', 'Document').pickAll().length;
 
-    const childCollections = query
-      .ids(collectionId)
-      .out(EARS.RelKind.PARENT_OF, EARS.Entity.Collection)
-      .pick(['name', 'description', 'createdAt', 'updatedAt']);
+    const childCollections = query.ids(collectionId).out('parent_of', 'Collection').pick(['name', 'description', 'createdAt', 'updatedAt']);
 
     const path = collectionPath(collectionId);
 
@@ -124,15 +121,15 @@ export const libraryCommands = {
         id: child.id,
         name: child.name as string,
         description: child.description as string | undefined,
-        path: collectionPath(child.id as EARS.EntityId),
+        path: collectionPath(child.id as IdOf),
         documentCount: query
-          .ids(child.id as EARS.EntityId)
-          .out(EARS.RelKind.CONTAINS, EARS.Entity.Document)
+          .ids(child.id as IdOf)
+          .out('contains', 'Document')
           .count(),
         childCollections: buildChildren(
           query
-            .ids(child.id as EARS.EntityId)
-            .out(EARS.RelKind.PARENT_OF, EARS.Entity.Collection)
+            .ids(child.id as IdOf)
+            .out('parent_of', 'Collection')
             .pick(['name', 'description', 'createdAt', 'updatedAt']),
         ),
         displayOrder: displayOrderOf(child),
@@ -153,17 +150,17 @@ export const libraryCommands = {
     };
   },
 
-  deleteCollection(id: EARS.EntityId): void {
+  deleteCollection(id: IdOf): void {
     collectionRepository.remove(id);
   },
 
   /** A document with no folder given moves to the root, which is `null` to the repository */
-  moveDocument(documentId: EARS.EntityId, newCollectionId?: EARS.EntityId): DocumentDTO {
+  moveDocument(documentId: IdOf, newCollectionId?: IdOf): DocumentDTO {
     documentRepository.update(documentId, { parentId: newCollectionId ?? null });
     return libraryQueries.findDocument(documentId)!;
   },
 
-  renameItem(id: EARS.EntityId, name: string, type: 'document' | 'folder'): LibraryItem {
+  renameItem(id: IdOf, name: string, type: 'document' | 'folder'): LibraryItem {
     const entityId = id;
     const now = Date.now();
 
@@ -214,12 +211,12 @@ export const libraryCommands = {
     }
   },
 
-  deleteItems(ids: EARS.EntityId[]): void {
+  deleteItems(ids: IdOf[]): void {
     transact(() => {
       for (const id of ids) {
         // Check entity type from ID prefix
         if (id.startsWith('Document-')) {
-          libraryCommands.deleteDocument(id as EARS.EntityId);
+          libraryCommands.deleteDocument(id as IdOf);
         } else if (id.startsWith('Collection-')) {
           libraryCommands.deleteCollection(id);
         }
@@ -227,7 +224,7 @@ export const libraryCommands = {
     });
   },
 
-  moveItems(ids: EARS.EntityId[], targetFolderId: EARS.EntityId | null): void {
+  moveItems(ids: IdOf[], targetFolderId: IdOf | null): void {
     transact(() => {
       for (const id of ids) {
         if (id.startsWith('Document-')) {
@@ -235,18 +232,18 @@ export const libraryCommands = {
         } else if (id.startsWith('Collection-')) {
           // Move collection to new parent, unless that would put the folder inside itself
           const collectionId = id;
-          if (targetFolderId && wouldCreateCycle(targetFolderId, collectionId, [EARS.RelKind.PARENT_OF])) continue;
+          if (targetFolderId && wouldCreateCycle(targetFolderId, collectionId, ['parent_of'])) continue;
 
           const currentParent = parentCollectionOf(collectionId);
 
           // Remove from current parent if exists
           if (currentParent) {
-            write(currentParent).unlink(EARS.RelKind.PARENT_OF, collectionId);
+            write(currentParent).unlink('parent_of', collectionId);
           }
 
           // Add to new parent if specified
           if (targetFolderId) {
-            write(targetFolderId).link(EARS.RelKind.PARENT_OF, collectionId);
+            write(targetFolderId).link('parent_of', collectionId);
           }
 
           // Update display order
@@ -257,11 +254,11 @@ export const libraryCommands = {
     });
   },
 
-  createSymlinkCollection(name: string, symlinkPath: string, parentId?: EARS.EntityId, id?: string): CollectionDTO {
+  createSymlinkCollection(name: string, symlinkPath: string, parentId?: IdOf, id?: string): CollectionDTO {
     const now = Date.now();
     const displayOrder = nextDisplayOrder(parentId || null);
-    const collectionId = create(EARS.Entity.Collection, {
-      ...(id && { id: id as EARS.EntityId }),
+    const collectionId = create('Collection', {
+      ...(id && { id: id as IdOf }),
       createdAt: now,
       name,
       symlinkPath,
@@ -269,7 +266,7 @@ export const libraryCommands = {
     }).id();
 
     if (parentId) {
-      write(parentId).link(EARS.RelKind.PARENT_OF, collectionId);
+      write(parentId).link('parent_of', collectionId);
     }
 
     const path = collectionPath(collectionId);
@@ -288,7 +285,7 @@ export const libraryCommands = {
     };
   },
 
-  updateSymlinkPath(collectionId: EARS.EntityId, newPath: string): CollectionDTO {
+  updateSymlinkPath(collectionId: IdOf, newPath: string): CollectionDTO {
     const now = Date.now();
     const newName = path.basename(newPath) || 'Symlink';
     write(collectionId).setMany({ symlinkPath: newPath, name: newName });
@@ -311,7 +308,7 @@ export const libraryCommands = {
     };
   },
 
-  updateDocumentTags(documentId: EARS.EntityId, tags: string[]): void {
+  updateDocumentTags(documentId: IdOf, tags: string[]): void {
     documentRepository.update(documentId, { tags });
   },
 } as const;

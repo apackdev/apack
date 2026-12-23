@@ -2,10 +2,12 @@
  * Prompt template types and definitions
  */
 import type { TemplateInput } from '@apackdev/sdk';
+import type { Held } from '@apackdev/sdk/define';
+import type { settings } from '../settings.ts';
 
 // ── This feature's settings ───────────────────────────────────────────────
 // Its own shape, which the app stores without knowing: the app owns the document, each feature its slice.
-export type PromptsSettings = import('#generated/settings.ts').SettingsOf<'prompts'>;
+export type PromptsSettings = Held<typeof settings>;
 
 /**
  * A window's writes to its prompts, each answered once: that it landed, or why it was refused. What a write changed

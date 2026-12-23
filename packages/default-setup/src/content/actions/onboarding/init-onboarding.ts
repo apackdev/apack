@@ -1,5 +1,5 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { Services } from '../../../replaced/services.ts';
 import { persistOnboardingState, type OnboardingState } from './onboarding-helpers.ts';
 
 export const meta: ActionMeta = {

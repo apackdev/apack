@@ -1,6 +1,6 @@
 /** What the CLI says of the session a turn runs in, kept on the thread so the next turn can go on with it */
 
-import type { EntityId } from '#generated/services.ts';
+import type { EntityId } from '../../../../replaced/services.ts';
 import { startOfTurn } from '../../_helpers/turn-changes.ts';
 import type { TurnContext } from './turn-types.ts';
 import { persistClaudeState } from './thread-context.ts';

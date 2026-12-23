@@ -10,3 +10,5 @@ import { referenceSuggestionKey } from './reference-suggestion.ts';
 export function isSuggestionActive(state: EditorState): boolean {
   return referenceSuggestionKey.getState(state)?.active === true;
 }
+
+export default isSuggestionActive;

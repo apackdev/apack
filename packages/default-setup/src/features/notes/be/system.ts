@@ -2,19 +2,18 @@ import { state } from '#generated/state.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import { query } from '#generated/ears.ts';
 import { wouldCreateCycle } from '@apackdev/sdk/ears';
-import { EARS } from '#generated/ears.ts';
+import type { IdOf, SystemOf } from '@apackdev/sdk/define';
 import type { Contract } from './contract.ts';
-import { repository } from '#generated/repository.ts';
+import { noteQueries, noteCommands } from './repository/index.ts';
 import { exportNotes } from './export-notes.ts';
 import { importNotes } from './import-notes.ts';
 import { createLogger } from '@apackdev/sdk/logger';
-import type { NoteEntity } from '#features/notes/be/types.ts';
+import type { Note } from '../entities.ts';
 
 const logger = createLogger('notes');
 
 /** Whether putting `noteId` under `newParentId` would put a note inside itself */
-const wouldNestInItself = (noteId: EARS.EntityId, newParentId: EARS.EntityId) =>
-  wouldCreateCycle(newParentId, noteId, [EARS.RelKind.CONTAINS]);
+const wouldNestInItself = (noteId: IdOf, newParentId: IdOf) => wouldCreateCycle(newParentId, noteId, ['contains']);
 
 /**
  * A window's writes to its notes and its imports and exports, each answered to whoever asked: with the note it made,
@@ -23,13 +22,13 @@ const wouldNestInItself = (noteId: EARS.EntityId, newParentId: EARS.EntityId) =>
  * handler ends. The write runs whether or not anybody asked: an applier's or a migration's has none, and its refusal
  * is reported.
  */
-export const notesSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAsks<ContractAsks<Contract>>>()({
+export const notesSystem: SystemOf<Contract> = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAsks<ContractAsks<Contract>>>()({
   run: () => {
-    const expired = repository.noteQueries.expiredSoftDeleted(7);
+    const expired = noteQueries.expiredSoftDeleted(7);
     if (expired.length === 0) return;
     for (const note of expired) {
       try {
-        repository.noteCommands.delete(note.id as EARS.EntityId);
+        noteCommands.delete(note.id as IdOf);
       } catch {
         // Already deleted or missing — skip
       }
@@ -38,13 +37,13 @@ export const notesSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAs
   },
   on: {
     VIEW_NOTE: (ev, { now }) => {
-      if (!repository.noteQueries.byId(ev.id as EARS.EntityId)) return;
-      repository.noteCommands.update(ev.id as EARS.EntityId, { lastSeen: now }, true);
+      if (!noteQueries.byId(ev.id as IdOf)) return;
+      noteCommands.update(ev.id as IdOf, { lastSeen: now }, true);
     },
   },
   answers: {
     CREATE_NOTE: (args) => {
-      const note = repository.noteCommands.create({
+      const note = noteCommands.create({
         title: args.title,
         content: args.content,
         icon: args.icon,
@@ -56,21 +55,21 @@ export const notesSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAs
 
       // If this note has a parent, append sub-document link to parent content
       if (args.parentId && !args.skipContentSync) {
-        const parentNote = repository.noteQueries.byId(args.parentId as EARS.EntityId);
+        const parentNote = noteQueries.byId(args.parentId as IdOf);
         if (parentNote) {
           const linkMarkdown = `\n\n[${args.title}](document://${note.id})`;
           const newContent = (parentNote.content || '') + linkMarkdown;
-          repository.noteCommands.update(args.parentId as EARS.EntityId, { content: newContent });
+          noteCommands.update(args.parentId as IdOf, { content: newContent });
         }
       }
 
-      const summary = repository.noteQueries.summary(note.id as EARS.EntityId);
+      const summary = noteQueries.summary(note.id as IdOf);
       // Only the window that asked opens it; every window's tree has it through the tree view
       return summary ? { note: summary } : {};
     },
     UPDATE_NOTE: (args, { refuse }) => {
-      const noteId = args.id as EARS.EntityId;
-      const noteBeforeUpdate = repository.noteQueries.byId(noteId) as NoteEntity | undefined;
+      const noteId = args.id as IdOf;
+      const noteBeforeUpdate = noteQueries.byId(noteId) as Note | undefined;
       if (!noteBeforeUpdate) throw refuse('not-found', `No note ${noteId}`);
       const updates: Record<string, unknown> = {};
 
@@ -87,22 +86,22 @@ export const notesSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAs
         }
       }
 
-      repository.noteCommands.update(noteId, updates);
+      noteCommands.update(noteId, updates);
 
       // When uncompleting: restore saved position
       // A cleared position is removed, so the note holds none
       if (args.completed === false && noteBeforeUpdate.savedDisplayOrder != null) {
-        const parentIds = query.ids(noteId).in(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
+        const parentIds = query.ids(noteId).in('contains', 'Note').ids();
         const parentId = parentIds.length > 0 ? parentIds[0] : null;
-        repository.noteCommands.reorder(noteId, parentId, noteBeforeUpdate.savedDisplayOrder);
-        repository.noteCommands.update(noteId, { savedDisplayOrder: null }, true);
+        noteCommands.reorder(noteId, parentId, noteBeforeUpdate.savedDisplayOrder);
+        noteCommands.update(noteId, { savedDisplayOrder: null }, true);
       }
 
-      const updatedNote = repository.noteQueries.byIdDTO(noteId);
+      const updatedNote = noteQueries.byIdDTO(noteId);
       if (updatedNote) {
         // Sync sub-document link title in parent note when child is renamed
         if (args.title !== undefined && updatedNote.parentId) {
-          const parentNote = repository.noteQueries.byId(updatedNote.parentId as EARS.EntityId);
+          const parentNote = noteQueries.byId(updatedNote.parentId as IdOf);
           if (parentNote?.content) {
             const linkPattern = new RegExp(
               `\\[([^\\]]*)\\]\\(document:\\/\\/${(noteId as string).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`,
@@ -110,7 +109,7 @@ export const notesSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAs
             );
             const newContent = parentNote.content.replace(linkPattern, `[${args.title}](document://${noteId})`);
             if (newContent !== parentNote.content) {
-              repository.noteCommands.update(updatedNote.parentId as EARS.EntityId, { content: newContent });
+              noteCommands.update(updatedNote.parentId as IdOf, { content: newContent });
             }
           }
         }
@@ -118,20 +117,20 @@ export const notesSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAs
     },
     DELETE_NOTE: (args) => {
       // Get parent before deletion for update
-      const noteDTO = repository.noteQueries.byIdDTO(args.id as EARS.EntityId);
+      const noteDTO = noteQueries.byIdDTO(args.id as IdOf);
       const parentId = noteDTO?.parentId;
 
       // Collect all descendant IDs before soft-deletion
-      const collectDescendants = (id: EARS.EntityId): string[] => {
-        const children = repository.noteQueries.children(id);
+      const collectDescendants = (id: IdOf): string[] => {
+        const children = noteQueries.children(id);
         const descendantIds: string[] = [];
         for (const child of children) {
           descendantIds.push(child.id);
-          descendantIds.push(...collectDescendants(child.id as EARS.EntityId));
+          descendantIds.push(...collectDescendants(child.id as IdOf));
         }
         return descendantIds;
       };
-      const descendantIds = collectDescendants(args.id as EARS.EntityId);
+      const descendantIds = collectDescendants(args.id as IdOf);
 
       // Remove link markdown from referencing notes before deletion
       const allDeletedIds = [args.id, ...descendantIds];
@@ -139,7 +138,7 @@ export const notesSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAs
       const affectedRefIds = new Set<string>();
 
       for (const deletedId of allDeletedIds) {
-        const refIds = repository.noteQueries.referencedBy(deletedId as EARS.EntityId);
+        const refIds = noteQueries.referencedBy(deletedId as IdOf);
         for (const refId of refIds) {
           if (!deletedSet.has(refId)) {
             affectedRefIds.add(refId);
@@ -148,7 +147,7 @@ export const notesSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAs
       }
 
       for (const refId of affectedRefIds) {
-        const note = repository.noteQueries.byId(refId as EARS.EntityId);
+        const note = noteQueries.byId(refId as IdOf);
         if (!note?.content) continue;
 
         let newContent = note.content;
@@ -159,12 +158,12 @@ export const notesSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAs
         }
         if (newContent === note.content) continue;
 
-        repository.noteCommands.update(refId as EARS.EntityId, { content: newContent });
+        noteCommands.update(refId as IdOf, { content: newContent });
       }
 
       // Strip document:// links from parent note content (no REFERENCES relation for these)
       if (parentId) {
-        const parentNote = repository.noteQueries.byId(parentId as EARS.EntityId);
+        const parentNote = noteQueries.byId(parentId as IdOf);
         if (parentNote?.content) {
           let newContent = parentNote.content;
           for (const deletedId of allDeletedIds) {
@@ -173,52 +172,52 @@ export const notesSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAs
             newContent = newContent.replace(documentPattern, '');
           }
           if (newContent !== parentNote.content) {
-            repository.noteCommands.update(parentId as EARS.EntityId, { content: newContent });
+            noteCommands.update(parentId as IdOf, { content: newContent });
           }
         }
       }
 
       // Soft-delete instead of hard-delete (moves to trash)
-      repository.noteCommands.softDelete(args.id as EARS.EntityId);
+      noteCommands.softDelete(args.id as IdOf);
     },
     SOFT_DELETE_NOTE: (args) => {
-      repository.noteCommands.softDelete(args.id as EARS.EntityId);
+      noteCommands.softDelete(args.id as IdOf);
     },
     RESTORE_NOTE: (args) => {
-      repository.noteCommands.restore(args.id as EARS.EntityId);
+      noteCommands.restore(args.id as IdOf);
     },
     MOVE_NOTE: (args) => {
-      const newParentId = args.newParentId as EARS.EntityId | null;
+      const newParentId = args.newParentId as IdOf | null;
 
       for (const noteId of args.ids) {
-        const id = noteId as EARS.EntityId;
+        const id = noteId as IdOf;
 
         // Skip a drop onto itself or into its own subtree
         if (newParentId && wouldNestInItself(id, newParentId)) continue;
 
         // Find current parent to skip same-parent no-op
-        const currentParentIds = query.ids(id).in(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
+        const currentParentIds = query.ids(id).in('contains', 'Note').ids();
         const currentParentId = currentParentIds.length > 0 ? currentParentIds[0] : null;
         if (currentParentId === newParentId) continue;
 
-        repository.noteCommands.move(id, newParentId);
+        noteCommands.move(id, newParentId);
       }
     },
     REORDER_NOTE: (args) => {
-      const noteId = args.id as EARS.EntityId;
-      const newParentId = args.newParentId as EARS.EntityId | null;
+      const noteId = args.id as IdOf;
+      const newParentId = args.newParentId as IdOf | null;
 
       // Skip a drop onto itself or into its own subtree
       if (newParentId && wouldNestInItself(noteId, newParentId)) return;
-      repository.noteCommands.reorder(noteId, newParentId, args.newIndex);
+      noteCommands.reorder(noteId, newParentId, args.newIndex);
     },
     PERMANENTLY_DELETE_NOTE: (args) => {
-      repository.noteCommands.delete(args.id as EARS.EntityId);
+      noteCommands.delete(args.id as IdOf);
     },
     EMPTY_TRASH: () => {
-      for (const note of repository.noteQueries.trashedDTOs()) {
+      for (const note of noteQueries.trashedDTOs()) {
         try {
-          repository.noteCommands.delete(note.id as EARS.EntityId);
+          noteCommands.delete(note.id as IdOf);
         } catch {
           // Gone already: deleted with its parent, or by another window
         }

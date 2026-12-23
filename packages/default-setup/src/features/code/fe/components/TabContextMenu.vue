@@ -175,7 +175,7 @@ import {
   UserPen,
 } from 'lucide-vue-next';
 import { within } from '@apackdev/state';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import type { OpenFile, TerminalTab, TabGroup as TabGroupType } from '#features/code/fe/state.ts';
 import type { ActionTab } from '#features/code/fe/features/actions/state.ts';
 import type { PromptTab } from '#features/code/fe/features/prompts/state.ts';

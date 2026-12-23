@@ -1,5 +1,5 @@
 import type { FlowDSL } from '@apackdev/sdk/build';
-import { entry, on, keepAlive, action, branch, kill } from '#generated/flow-helpers.ts';
+import { entry, on, keepAlive, action, branch, kill } from '#extensions/steps/flow-helpers.ts';
 
 export default {
   'Onboarding Flow': [

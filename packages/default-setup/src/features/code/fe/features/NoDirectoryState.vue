@@ -43,7 +43,7 @@
 
 <script setup lang="ts">
 import { FolderOpen } from 'lucide-vue-next';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import { useProjectActions } from './explorer/composables/useProjectActions.ts';
 
 const { child } = useState('code');

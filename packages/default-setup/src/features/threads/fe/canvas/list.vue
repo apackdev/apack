@@ -110,7 +110,7 @@ import Button from '@apackdev/ui/design/Button';
 import ThreadRow from './list/thread-row.vue';
 import ThreadsHeader from './components/ThreadsHeader.vue';
 import { threadsFromStore } from '#features/threads/fe/state.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import { useThreadSelection } from '#features/threads/fe/composables/useThreadSelection.ts';
 import { useThreadDragDrop } from '#features/threads/fe/composables/useThreadDragDrop.ts';
 

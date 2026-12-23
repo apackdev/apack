@@ -1,10 +1,9 @@
 // What a window follows of the browser.
-import { defineViews } from '@apackdev/sdk/framework';
 import { query } from '#generated/ears.ts';
 import type { BrowserWindow } from './types.ts';
 import { suggestPages } from './visits.ts';
 
-export const browserViews = defineViews({
+export const browserViews = {
   /** A window's tabs in their order, and the groups they are in */
   tabs: ({ window }: { window: BrowserWindow }) => {
     const tabs = query('BrowserTab').where('window', window).orderBy('place').pick(['url', 'title', 'icon', 'isMuted', 'group']);
@@ -17,4 +16,4 @@ export const browserViews = defineViews({
 
   /** What the address bar suggests for what is typed. The window says what time it is, which nothing here may read. */
   suggestions: ({ typed, now }: { typed: string; now: number }) => suggestPages(typed, now),
-});
+};
