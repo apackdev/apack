@@ -1,7 +1,9 @@
 // What an agent is set to in a thread: its own defaults, what the thread changed of them, and what holds for now.
 import { isDeepStrictEqual } from 'node:util';
+import { EARS, query } from '#generated/ears.ts';
+import type { SessionInput } from './provider.ts';
 import { providerOf } from './providers/index.ts';
-import type { SessionChange } from './repository.ts';
+import { sessionById, type SessionChange } from './repository.ts';
 import { settingsOf } from './settings-schema.ts';
 import type { AgentSession } from './types.ts';
 
@@ -12,6 +14,18 @@ export function settingsNow({ provider: id, settings, worktreeOf, goal }: AgentS
     // It is in the worktree it was to make
     ...(worktreeOf !== undefined && { worktree: false }),
     ...(goal?.state === 'active' && provider.towardsGoal),
+  };
+}
+
+/** A session as its provider is given it, but for what the agent calls it. It has to have a folder by now */
+export function inputOf(session: AgentSession): Omit<SessionInput, 'ref'> {
+  const { id, thread, cwd, addDirs = [] } = session;
+  const instructions = query.ids(thread).ofType(EARS.Entity.Thread).pickOne(['instructions'])?.instructions;
+  return {
+    cwd: cwd!,
+    addDirs,
+    ...(instructions && { instructions }),
+    settings: () => settingsNow(sessionById(id) ?? session),
   };
 }
 

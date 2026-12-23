@@ -7,7 +7,7 @@ import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { AgentSession } from '#features/agents/be/types.ts';
 import { transact } from '#generated/ears.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, quietIn, shownIn } from './_support/chats.ts';
+import { AGENTS, chatWith, quietIn, scope, shownIn } from './_support/chats.ts';
 
 const work = agentsAtWork();
 const [claude, codex] = AGENTS;
@@ -59,7 +59,7 @@ it('is one session for each agent of a thread, made as it is first needed, for t
 });
 
 it('is a folder of its own for a thread that is started in one', async () => {
-  const { threadId } = send({ text: 'say hello', agent: claude.provider.id, plan: false, folder: work.folder });
+  const { threadId } = send({ text: 'say hello', agent: claude.provider.id, plan: false, folder: work.folder }, scope);
   await quietIn(threadId);
   expect(findSession(threadId, claude.provider.id)).toMatchObject({ cwd: work.folder });
   expect(shownIn(threadId)).toEqual(['user: say hello', 'assistant: hello']);

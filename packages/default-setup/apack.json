@@ -589,10 +589,13 @@
     },
     "agents": {
       "description": "Coding agents: starting them, their sessions and turns, and what they ask.",
+      "commands": "src/features/agents/be/commands.ts#agentCommands",
+      "views": "src/features/agents/be/views.ts#agentViews",
       "entities": {
         "AgentSession": { "shape": "src/features/agents/be/types.ts#AgentSession", "indexes": ["thread"] },
         "Turn": { "shape": "src/features/agents/be/types.ts#Turn", "indexes": ["thread", "session", "state"] }
       },
+      "designation": "agents",
       "settings": {
         "title": "Agents",
         "schema": {
@@ -605,6 +608,16 @@
               "additionalProperties": {
                 "type": "object",
                 "properties": {
+                  "name": {
+                    "type": "string",
+                    "title": "Name",
+                    "description": "What it is called here"
+                  },
+                  "off": {
+                    "type": "boolean",
+                    "title": "Turned off",
+                    "description": "It can not be chosen for what is said next"
+                  },
                   "program": {
                     "type": "string",
                     "title": "Program",
@@ -614,22 +627,32 @@
                 "additionalProperties": false
               }
             },
+            "defaultAgent": {
+              "type": "string",
+              "title": "New threads",
+              "description": "The agent a new thread talks to. While none is chosen, the one that was talked to last"
+            },
+            "plansFirst": {
+              "type": "boolean",
+              "title": "Plan first",
+              "description": "A new thread starts by planning: its agent changes nothing until its plan is approved"
+            },
             "oneOffAgent": {
               "type": "string",
               "title": "Short answers",
-              "description": "The agent that writes commit messages, database queries and recaps"
+              "description": "The agent that writes commit messages, database queries and recaps. While none is chosen, the one of new threads"
             }
           },
           "required": [
             "agents",
-            "oneOffAgent"
+            "plansFirst"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "defaults": {
           "agents": {},
-          "oneOffAgent": "claude-code"
+          "plansFirst": true
         }
       }
     },

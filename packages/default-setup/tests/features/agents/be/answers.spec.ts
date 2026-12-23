@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { addTurn, changeTurn, sessionById, turnById } from '#features/agents/be/repository.ts';
 import { findOpenRequest, putRequest, settleRequest } from '#features/agents/be/requests.ts';
-import { endAllTurns, settleTurns } from '#features/agents/be/turn.ts';
+import { settleTurns } from '#features/agents/be/turn.ts';
 import type { PlanArtifactContent } from '#features/threads/be/types.ts';
 import { EARS, query, transact } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, askedIn, chatWith, permit, quietIn, reply, shownIn } from './_support/chats.ts';
+import { AGENTS, askedIn, chatWith, permit, quietIn, reply, restartApp, shownIn } from './_support/chats.ts';
 
 const work = agentsAtWork();
 
@@ -22,6 +22,9 @@ const plansOf = (thread: EARS.EntityId) =>
       const { notes, status } = content as PlanArtifactContent;
       return `${notes}: ${status}`;
     });
+
+/** A turn of which nothing runs, the user having said no */
+const over = { state: 'stopped', requests: [], endedAt: expect.any(Number) };
 
 describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict }) => {
   const chat = (settings: Record<string, unknown> = strict) => chatWith(work, provider, settings);
@@ -100,13 +103,22 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat();
       one.say('run make it then say done');
       await one.asked();
-      endAllTurns();
-      settleTurns();
+      restartApp();
       permit(await one.asked());
       const { id } = one.turns()[1];
       await one.quiet();
       expect(one.turns().map((turn) => turn.id)).toContain(id);
       expect(toldTo(work.fakes)).toContain('waited for the user to allow this');
+    });
+
+    it('that is not given after a restart of the app ends the turn', async () => {
+      const one = chat();
+      one.say('run make it then say done');
+      await one.asked();
+      restartApp();
+      permit(await one.asked(), false);
+      expect(one.turns()).toMatchObject([over]);
+      expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [denied]', 'asked: ✗ Denied — make it']);
     });
   });
 
@@ -206,8 +218,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat();
       one.say('ask Which colour? red, blue');
       await one.asked();
-      endAllTurns();
-      settleTurns();
+      restartApp();
       const asked = await one.asked();
       if (asked.request.kind !== 'question') throw new Error(`It asks for ${asked.request.kind}`);
       reply(asked, { kind: 'question', answers: { [asked.request.questions[0].id]: { selected: ['blue'], words: 'but dark' } } });
@@ -275,12 +286,27 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       ['revise', 'The user wants the plan you made changed', true],
     ] as const)('answered after a restart of the app goes to a turn that takes it up: %s', async (decision, words, plan) => {
       const { one } = await planned();
-      endAllTurns();
-      settleTurns();
+      restartApp();
       reply(await askedIn(one.thread), { kind: 'plan', decision, words: 'smaller' });
       expect(one.turns()[1].plan).toBe(plan);
       await one.quiet();
       expect(toldTo(work.fakes)).toContain(words);
+    });
+
+    it('that is turned down after a restart of the app ends the turn', async () => {
+      const { one } = await planned();
+      restartApp();
+      reply(await askedIn(one.thread), { kind: 'plan', decision: 'deny' });
+      expect(one.turns()).toMatchObject([over]);
+      expect(plansOf(one.thread)).toEqual(['# A house: rejected']);
+    });
+
+    it('can be carried out afresh after a restart of the app, which ends the turn that made it', async () => {
+      const { one } = await planned();
+      restartApp();
+      const { threadId } = reply(await askedIn(one.thread), { kind: 'plan', decision: 'approve-afresh' });
+      expect(one.turns()).toMatchObject([over]);
+      expect(await quietIn(threadId!)).toMatchObject({ state: 'done' });
     });
   });
 });
