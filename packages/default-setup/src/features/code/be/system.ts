@@ -187,6 +187,8 @@ const DELEGATED_CHILD_ASKS: DelegatedAskHandlers = {
     answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.LIST_FILES', args), refuse), { data: () => {} }),
   'explorer.READ_FILE': async (args, { ask, child, refuse }) =>
     answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.READ_FILE', args), refuse), { data: () => {} }),
+  'explorer.RESOLVE_PATH': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.RESOLVE_PATH', args), refuse), { data: () => {} }),
   'explorer.WRITE_FILE': async (args, { ask, child, refuse }) =>
     answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.WRITE_FILE', args), refuse), { data: () => {} }),
   'explorer.DELETE_FILE': async (args, { ask, child, refuse }) =>
@@ -706,6 +708,9 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
         },
         GIT_STATUS_CHANGED: (_event, { tell, child }) => {
           tell(child('pr'), { type: 'pr.GIT_STATUS_CHANGED' });
+        },
+        OPEN_FILES_MAY_HAVE_CHANGED: (_event, { tell, child }) => {
+          tell(child('explorer'), { type: 'explorer.CHECK_OPEN_FILES' });
         },
         COMMIT_GIT_STATUS_CHANGED: (_event, { tell, child }) => {
           tell(child('commit'), { type: 'commit.GIT_STATUS_CHANGED' });

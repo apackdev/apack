@@ -288,7 +288,6 @@ const error = ref<string | null>(null);
 const isSearchMode = ref(false);
 const searchQuery = ref('');
 const searchInput = ref<HTMLInputElement | null>(null);
-const pendingRename = ref(false);
 
 const fuzzy = new uFuzzy({ intraMode: 1, interLft: 2, intraSub: 1, intraTrn: 1, intraDel: 1, intraIns: 1 });
 
@@ -313,13 +312,13 @@ const filteredPrompts = computed(() => {
   return order.map((i) => prompts.value[matchedIndexes[i]]);
 });
 
-// Auto-rename after inline creation
-watch(prompts, (newVal, oldVal) => {
-  if (pendingRename.value && newVal.length > oldVal.length) {
-    pendingRename.value = false;
-    const created = newVal[newVal.length - 1];
-    nextTick(() => startEditName(created));
-  }
+/** How many prompts there were when a new one was asked for, until the new one's row is there to be named */
+let countBefore: number | undefined;
+watch(prompts, (now) => {
+  if (countBefore === undefined || now.length <= countBefore) return;
+  countBefore = undefined;
+  const created = now[now.length - 1];
+  nextTick(() => startEditName(created));
 });
 
 // State for adding/editing parameters
@@ -498,8 +497,10 @@ const goToPrompt = (prompt: PromptEntity) => {
 };
 
 const createPromptInline = () => {
-  const defaultLabel = `Prompt ${prompts.value.length + 1}`;
-  pendingRename.value = true;
+  countBefore = list.data?.totalCount ?? 0;
+  const defaultLabel = `Prompt ${countBefore + 1}`;
+  // They are listed as they were made, so the new one's row comes after every other
+  limit.value = null;
   sendCodePrompts({
     type: 'codePrompts.CREATE_INLINE',
     label: defaultLabel,

@@ -78,6 +78,16 @@ describe('a file named as git names it', () => {
     expect(await answered(ask({ type: 'explorer.READ_FILE', path: 'packages/app/a.txt', checkoutOf: link }))).toMatchObject({ path: file });
   });
 
+  it('is told where it is, one that is no longer there included', async () => {
+    const { top, inside, file } = await checkout();
+    await codeOver(inside);
+
+    const placed = (named: string) => answered(ask({ type: 'explorer.RESOLVE_PATH', path: named, checkoutOf: inside }));
+
+    expect(await placed('packages/app/a.txt')).toEqual({ path: file });
+    expect(await placed('deleted/b.txt')).toEqual({ path: path.join(top, 'deleted', 'b.txt') });
+  });
+
   it('is refused where there is no checkout to look in', async () => {
     const directory = temporaryDirectory();
     await codeOver(directory);

@@ -118,7 +118,6 @@ export type CodeContext = {
   settings: CodeSettings | undefined;
   pendingRevealLine: { filePath: string; line: number; column: number; lineText?: string } | null;
   searchFocusTrigger: number;
-  searchPrefillText: string;
   panelTerminalId: string | null;
   panelTerminalExpanded: boolean;
   pendingTerminalTabIds: string[] | undefined;

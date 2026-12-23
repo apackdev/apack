@@ -234,7 +234,6 @@
           :baseBranch="openPr.data.prBaseBranch"
           :currentBranch="displayBranch ?? undefined"
           :isLoading="isPrLoading"
-          :baseDirectory="code.data.baseDirectory"
           @select-file="handleFileSelect"
           @open-file="handleOpenFile"
         />
