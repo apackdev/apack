@@ -4,14 +4,17 @@ import type { LibraryItem } from '#generated/types.ts';
 const MAX_PROXIMITY = 25;
 
 interface DragDropOptions {
+  /** What the folder the list is of holds */
   items: Ref<LibraryItem[]>;
+  /** Every row the list shows: `items`, and what the folders open among them hold */
+  shownItems: Ref<LibraryItem[]>;
   selectedItems: Ref<string[]>;
   isInSymlinkContext: Ref<boolean>;
   currentFolderId: Ref<string | null>;
   onMove: (itemIds: string[], targetFolderId: string | null) => void;
 }
 
-export function useDragDrop({ items, selectedItems, isInSymlinkContext, currentFolderId, onMove }: DragDropOptions) {
+export function useDragDrop({ items, shownItems, selectedItems, isInSymlinkContext, currentFolderId, onMove }: DragDropOptions) {
   const draggedItems = ref<string[]>([]);
   const draggedOverId = ref<string | null>(null);
   const isDragging = ref(false);
@@ -33,7 +36,7 @@ export function useDragDrop({ items, selectedItems, isInSymlinkContext, currentF
     const sourceIsSymlink = ids.some((id) => id.startsWith('symlink:'));
     const sourceIsRegular = ids.some((id) => !id.startsWith('symlink:'));
     const targetIsSymlink = targetId.startsWith('symlink:');
-    const targetItem = items.value.find((i) => i.id === targetId);
+    const targetItem = shownItems.value.find((i) => i.id === targetId);
     const targetIsSymlinkRoot = targetItem?.type === 'folder' && targetItem.isSymlink;
 
     if ((sourceIsSymlink && !targetIsSymlink && !targetIsSymlinkRoot) || (sourceIsRegular && (targetIsSymlink || targetIsSymlinkRoot))) {

@@ -8,6 +8,7 @@ import { decodeNdjson } from './claude-code/ndjson.ts';
 import { openGitRepository } from './app-git-repository.ts';
 import { agentChildEnvironment } from './shell-environment.ts';
 import { resolveGitPath } from '../utils/resolve-cli.ts';
+import { isNameTaken } from '../utils/taken-name.ts';
 
 const logger = createLogger('filesystem');
 
@@ -44,9 +45,6 @@ type RipgrepMessage =
 
 /** A value's text, with what cannot be read of its bytes replaced */
 const ripgrepText = (value: RipgrepValue): string => value.text ?? Buffer.from(value.bytes ?? '', 'base64').toString('utf-8');
-
-/** Whether two paths are one spelled two ways, on a disk that tells neither case nor how an accent is written apart */
-const sameSpelling = (one: string, other: string): boolean => one.normalize('NFC').toLowerCase() === other.normalize('NFC').toLowerCase();
 
 export class FileSystemRepository {
   private projectRoot: string;
@@ -259,17 +257,9 @@ export class FileSystemRepository {
     }
   }
 
-  /**
-   * Refuses when something already has the name `source` is about to take, which `fs.rename` would write over.
-   * `source` itself is not something else: where the disk does not tell names apart by case, a file's own name in
-   * another case finds that file.
-   */
+  /** Refuses when something else already has the name `source` is about to take, which `fs.rename` would write over */
   private async refuseTaken(source: string, target: string): Promise<void> {
-    const there = await fs.lstat(target).catch(() => undefined);
-    if (!there) return;
-    const moving = await fs.lstat(source);
-    if (sameSpelling(source, target) && there.dev === moving.dev && there.ino === moving.ino) return;
-    throw this.createError('IO_ERROR', `${target} already exists`, target);
+    if (await isNameTaken(source, target)) throw this.createError('IO_ERROR', `${target} already exists`, target);
   }
 
   async renameFile(oldPath: string, newPath: string): Promise<void> {
