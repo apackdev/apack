@@ -53,8 +53,7 @@ const CONFIGS: Record<string, BundleConfig> = {
   '@apackdev/testing': {
     bundles: [
       {
-        // vitest-exit-with-parent, vitest-progress-guard, vitest-git-config, vitest-worker and vitest-teardown are
-        // loaded by path from dist/vitest.js's isolatedDataDir()
+        // Each vitest-* is loaded by path, from dist/vitest.js's isolatedDataDir()
         entries: {
           index: 'src/index.ts',
           playwright: 'src/playwright.ts',
@@ -63,6 +62,7 @@ const CONFIGS: Record<string, BundleConfig> = {
           'vitest-exit-with-parent': 'src/vitest-exit-with-parent.ts',
           'vitest-progress-guard': 'src/vitest-progress-guard.ts',
           'vitest-git-config': 'src/vitest-git-config.ts',
+          'vitest-fresh-listeners': 'src/vitest-fresh-listeners.ts',
           'vitest-teardown': 'src/vitest-teardown.ts',
         },
         sharedExternalEntries: { harness: 'src/harness.ts' },

@@ -96,6 +96,11 @@ and every host config's): `GIT_CONFIG_GLOBAL` is the null device, `GIT_CONFIG_NO
 to its own repository or command; one testing what git does with a user's config writes that file and points
 `GIT_CONFIG_GLOBAL` at it, which outranks `HOME`. `scripts/lib/host-suite.ts` is where every host config gets both.
 
+**A click in a test is heard however soon it comes** (`src/vitest-fresh-listeners.ts`, in the same two places). Vue passes
+over a listener made in the millisecond an event was first heard in, which a spec that draws and clicks at once hits on a
+fast machine and misses on a slow one. Every event counts as later than whatever is drawn, so `await nextTick()` between
+the two is for what a change draws, never for the clock.
+
 **A file fails when it ends with a process it started running on out of its worker's reach**
 (`src/leftover-processes.ts`, read by the guard from one `ps` listing as each file ends). Two shapes: a descendant
 of the worker in a process group of its own (a broker started detached), and a process in the worker's group whose

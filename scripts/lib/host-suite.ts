@@ -21,8 +21,8 @@ export function hostSuite(file: string, adds: ViteUserConfig = {}): ViteUserConf
       // One that says how it resolves is asked for no more
       ...(adds.resolve?.conditions ? {} : { resolve: { conditions }, ssr: { resolve: { conditions } } }),
       test: {
-        setupFiles: ['vitest-exit-with-parent.ts', 'vitest-progress-guard.ts', 'vitest-git-config.ts'].map((name) =>
-          path.join(TESTING, name),
+        setupFiles: ['exit-with-parent', 'progress-guard', 'git-config', 'fresh-listeners'].map((name) =>
+          path.join(TESTING, `vitest-${name}.ts`),
         ),
         testTimeout: 0,
         hookTimeout: 0,
