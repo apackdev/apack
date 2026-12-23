@@ -1,5 +1,5 @@
 <template>
-  <div role="presentation" class="flex h-full min-h-0 bg-surface text-fg" @keydown="onKey">
+  <div class="flex h-full min-h-0 bg-surface text-fg">
     <PagesPanel ref="panel" class="shrink-0 border-r border-line" :style="{ width: `${width}px` }" />
     <PanelResizer orientation="horizontal" subtle label="Width of the tree" @resize="width = widthOf(width + $event)" />
 
@@ -34,7 +34,6 @@ import { usePageCommands } from '@apackdev/sdk/fe';
 import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import DiskFile from './fe/DiskFile.vue';
-import { openSurface, ref as refOf } from './fe/doors.ts';
 import FolderDialog from './fe/FolderDialog.vue';
 import { providePages } from './fe/pages.ts';
 import PagesPanel from './fe/PagesPanel.vue';
@@ -75,11 +74,6 @@ usePageCommands({
   import: () => pages.importPages(),
   export: () => pages.exportPages(),
 });
-function onKey(event: KeyboardEvent) {
-  if (event.key.toLowerCase() !== 'f' || !(event.metaKey || event.ctrlKey) || event.altKey) return;
-  event.preventDefault();
-  openSurface(refOf('pages'), { type: 'PAGE.RUN', name: event.shiftKey ? 'search-pages' : 'find' });
-}
 
 /** Files that hold text become pages. A picture is the editor's, which puts it where it is dropped */
 const isText = ({ type, kind }: DataTransferItem) => kind === 'file' && !type.startsWith('image/');
