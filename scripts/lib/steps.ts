@@ -195,7 +195,8 @@ const HOST_CONFIGURATIONS = [
 /** What a suite's specs read from disk besides what they import */
 const ALSO_READS: Record<string, readonly string[]> = {
   [`test:unit:${PACK}`]: [GENERATED, `${BUILT_PACK}/runtime/content`],
-  'test:unit:server': [BUILT_PACK, `${PACK_DIR}/pack.ts`],
+  // An app started from source asks each package for its source, the kit too
+  'test:unit:server': [BUILT_PACK, `${PACK_DIR}/pack.ts`, 'packages/apack-ui/package.json'],
   // Every module of the kit is one that a pack's frontend can share with the window
   'test:unit:apack-host': ['packages/apack-ui/package.json'],
   // What finds the packages to build, and the check of what the packaged app carries, which it starts
