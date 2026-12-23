@@ -15,6 +15,7 @@ import {
   readLines,
   released,
   scriptIn,
+  sightOf,
   stepsIn,
   wordsOf,
   writeFile,
@@ -32,6 +33,9 @@ if (args[0] === '--version') print('codex-cli 0.150.0');
 else if (args[0] === 'exec') print(oneShotAnswer());
 else if (args[0] === 'app-server') serve();
 else print(`The fake Codex does not answer ${args.join(' ')}`, 2);
+
+/** What a thread's sandbox is as a turn is told it */
+const POLICIES = { 'read-only': 'readOnly', 'workspace-write': 'workspaceWrite', 'danger-full-access': 'dangerFullAccess' };
 
 const textOf = (input) =>
   input
@@ -52,13 +56,28 @@ function serve() {
     if (!thread) throw new Error(`no rollout found for thread id ${id}`);
     return thread;
   };
-  const open = (thread, { cwd, model, sandbox, approvalsReviewer, config }) => {
-    const settings = { cwd, model, sandbox, approvalsReviewer, config };
+  /** The threads this run of the server has open. A turn is taken, or dropped, in one of these alone */
+  const loaded = new Set();
+  const live = (id) => {
+    if (!loaded.has(id)) throw new Error(`thread not found: ${id}`);
+    return known(id);
+  };
+  const open = (thread, { cwd, model, sandbox, approvalsReviewer, config, developerInstructions }) => {
+    // One that is open keeps what it was opened with, whatever it is resumed with
+    if (loaded.has(thread.id)) return opened(thread);
+    loaded.add(thread.id);
+    const settings = { cwd, model, sandbox, approvalsReviewer, config, developerInstructions };
     for (const [name, value] of Object.entries(settings)) if (value !== undefined) thread[name] = value;
     threads.set(thread.id, thread);
     keep();
-    return { thread: described(thread), model: thread.model ?? 'fake-codex', reasoningEffort: 'medium', cwd: thread.cwd };
+    return opened(thread);
   };
+  const opened = (thread) => ({
+    thread: described(thread),
+    model: thread.model ?? 'fake-codex',
+    reasoningEffort: 'medium',
+    cwd: thread.cwd,
+  });
   const described = ({ id, name, cwd, updatedAt, turns }, withTurns = false) => ({
     id,
     name,
@@ -90,14 +109,14 @@ function serve() {
     'thread/read': ({ threadId, includeTurns }) => ({ thread: described(known(threadId), includeTurns) }),
     'thread/fork': ({ threadId, ...params }) => open(newThread(structuredClone(known(threadId))), params),
     'thread/rollback': ({ threadId, numTurns }) => {
-      const thread = known(threadId);
+      const thread = live(threadId);
       thread.turns = thread.turns.slice(0, Math.max(0, thread.turns.length - numTurns));
       thread.compacted = Math.min(thread.compacted, thread.turns.length);
       keep();
       return { thread: described(thread, true) };
     },
     'thread/compact/start': ({ threadId }) => {
-      begin(known(threadId), compact);
+      begin(live(threadId), compact);
       return {};
     },
     'thread/list': ({ cwd, searchTerm }) => ({
@@ -114,7 +133,7 @@ function serve() {
       return {};
     },
     'turn/start': ({ threadId, ...params }) => {
-      const thread = known(threadId);
+      const thread = live(threadId);
       if (going.has(threadId)) throw new Error('a turn is already going on');
       return { turn: { id: begin(thread, (turn) => act(turn, params)) } };
     },
@@ -229,8 +248,8 @@ function serve() {
         say('item/reasoning/summaryTextDelta', { itemId: item.id, delta: word, summaryIndex: 0 });
       add({ ...item, summary: [words] });
     }
-    /** Asks the app for something, until it answers or the turn is stopped, which it says it no longer waits for */
-    function ask(method, params) {
+    /** Asks the app for something, until it answers, the turn is stopped or `takenBack` aborts, and says it waits no more */
+    function ask(method, params, takenBack) {
       const requestId = ++requests;
       emit({ id: requestId, method, params: { threadId: thread.id, turnId: id, ...params } });
       return new Promise((resolve) => {
@@ -240,7 +259,8 @@ function serve() {
           resolve(result);
         };
         asked.set(requestId, answered);
-        signal.addEventListener('abort', () => asked.has(requestId) && answered(undefined));
+        const waits = AbortSignal.any([signal, ...(takenBack ? [takenBack] : [])]);
+        waits.addEventListener('abort', () => asked.has(requestId) && answered(undefined));
       });
     }
     /** Uses a tool: asks first where it has to, and says how it went */
@@ -262,7 +282,7 @@ function serve() {
     const planned = scriptIn(text) === undefined ? thread.planned : undefined;
     thread.planned = undefined;
     const steps = planned ?? stepsIn(text);
-    const mayWrite = thread.sandbox !== 'read-only';
+    const sandbox = thread.sandboxPolicy?.type ?? POLICIES[thread.sandbox];
     for (const [index, { verb, words }] of steps.entries()) {
       if (signal.aborted) break;
       switch (verb) {
@@ -282,7 +302,7 @@ function serve() {
           await use(
             { type: 'commandExecution', id: randomUUID(), command: words, cwd: thread.cwd },
             {
-              asks: thread.sandbox !== 'danger-full-access' && !thread.accepted?.includes(words),
+              asks: sandbox !== 'dangerFullAccess' && !thread.accepted?.includes(words),
               request: { method: 'item/commandExecution/requestApproval', key: words, params: { command: words, cwd: thread.cwd } },
               act: () => ({ exitCode: 0, aggregatedOutput: `ran ${words}` }),
             },
@@ -294,7 +314,7 @@ function serve() {
           await use(
             { type: 'fileChange', id: randomUUID(), changes: [{ path: change.file, kind, diff: '' }] },
             {
-              asks: !mayWrite && !thread.accepted?.includes(change.file),
+              asks: sandbox === 'readOnly' && !thread.accepted?.includes(change.file),
               request: { method: 'item/fileChange/requestApproval', key: change.file, params: { grantRoot: null } },
               act: () => {
                 writeFile(change);
@@ -304,15 +324,30 @@ function serve() {
           );
           break;
         }
+        case 'make': {
+          const made = fileIn(words, thread.cwd);
+          await use(
+            { type: 'commandExecution', id: randomUUID(), command: `echo ${made.content.trim()}`, cwd: thread.cwd },
+            {
+              asks: false,
+              act: () => {
+                writeFile(made);
+                return { exitCode: 0, aggregatedOutput: '' };
+              },
+            },
+          );
+          break;
+        }
         case 'ask': {
-          const { question, options } = questionIn(words);
-          const asking = { id: 'choice', header: 'A choice', question, isOther: true, isSecret: false };
-          const given = await ask('item/tool/requestUserInput', {
-            itemId: randomUUID(),
-            questions: [{ ...asking, options: options.map((label) => ({ label, description: `Take ${label}` })) }],
-          });
+          const given = await ask('item/tool/requestUserInput', questionsOf(words));
           const chosen = given?.answers?.choice?.answers;
           if (chosen?.length) await write('agentMessage', `You chose ${chosen.join(', ')}.`);
+          break;
+        }
+        case 'wonder': {
+          const takenBack = new AbortController();
+          void released('wonder', signal).then(() => takenBack.abort());
+          await ask('item/tool/requestUserInput', questionsOf(words), takenBack.signal);
           break;
         }
         case 'plan':
@@ -326,6 +361,12 @@ function serve() {
         case 'recall':
           await write('agentMessage', `I was told: ${told(thread).join(' | ')}`);
           break;
+        case 'look':
+          await write('agentMessage', sightOf(imagesIn(input)));
+          break;
+        case 'rules':
+          await write('agentMessage', `My rules: ${thread.developerInstructions ?? 'none'}`);
+          break;
         case 'fail':
           throw new TurnFailed(words);
         case 'die':
@@ -335,6 +376,23 @@ function serve() {
       }
     }
   }
+}
+
+/** The images of a message that came with all of them in their address */
+const imagesIn = (input) =>
+  input.flatMap(({ type, url = '' }) => {
+    const [, mimeType, data] = (type === 'image' && /^data:([^;]+);base64,(.*)$/s.exec(url)) || [];
+    return data === undefined ? [] : [{ mimeType, data }];
+  });
+
+/** What it asks the app to ask the user, for what a step says */
+function questionsOf(words) {
+  const { question, options } = questionIn(words);
+  const choices = options.map((label) => ({ label, description: `Take ${label}` }));
+  return {
+    itemId: randomUUID(),
+    questions: [{ id: 'choice', header: 'A choice', question, isOther: true, isSecret: false, options: choices }],
+  };
 }
 
 /** The messages of the user's a thread holds, what it compacted aside */

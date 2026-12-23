@@ -268,6 +268,7 @@ export interface PackFeatureEntry {
   services?: Record<string, string>;
   repositories?: Record<string, string>;
   views?: string;
+  commands?: string;
   projections?: string;
   references?: ReferenceDeclarations;
 }
