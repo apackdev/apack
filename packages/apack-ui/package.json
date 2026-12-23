@@ -61,6 +61,11 @@
       "types": "./dist/components/TipSection.d.ts",
       "default": "./dist/components/TipSection.js"
     },
+    "./components/TransferEnd": {
+      "@apackdev/source": "./src/components/TransferEnd.ts",
+      "types": "./dist/components/TransferEnd.d.ts",
+      "default": "./dist/components/TransferEnd.js"
+    },
     "./components/TransferPanel": {
       "@apackdev/source": "./src/components/TransferPanel.ts",
       "types": "./dist/components/TransferPanel.d.ts",
