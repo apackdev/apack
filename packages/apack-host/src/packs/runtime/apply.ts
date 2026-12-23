@@ -88,7 +88,7 @@ const OFFER_SENTENCE: Record<ContentOffer['kind'], string> = {
 
 /**
  * One line per kind of decision the user now has, so an apply says what it left outstanding even when
- * nobody opens the Packs view.
+ * nobody opens the page that asks for them.
  *
  * Named rather than keyed, because a content key is `%5B%22Action%22...` and nobody reads that: the key
  * holds the entity type and the item's identity, and `describeContentKey` is what renders them. The keys
@@ -160,7 +160,7 @@ export function applyPacks(
      * destroyed is known to be theirs, and the only reason the user's edit to one part of an item does not
      * freeze the rest of it.
      *
-     * A user-requested import (`IMPORT_PACK_CONTENT`) passes none, which is what makes asking for a pack's
+     * A user-requested import (`importContent`) passes none, which is what makes asking for a pack's
      * data back ask for the entities to come back.
      */
     const record = applyRecord(new Map(Object.entries(applied.items)));

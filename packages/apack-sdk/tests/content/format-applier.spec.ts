@@ -333,7 +333,7 @@ describe('an entity the user deleted outright', () => {
 
   /**
    * **An import carrying no record creates it**, which is what a user asking for a pack's data back is
-   * (`IMPORT_PACK_CONTENT`), and what makes the first case about the record rather than about the writer
+   * (`importContent`), and what makes the first case about the record rather than about the writer
    * having stopped creating entities.
    */
   it('is created again by an import that carries no record', () => {

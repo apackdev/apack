@@ -407,7 +407,7 @@ describe('frontend @apackdev/state shell system', () => {
       canvas: {},
     };
 
-    const { fake, shell } = startFakeShell([emptySurface('host/packs'), makeNotesSurface(), boardSurface]);
+    const { fake, shell } = startFakeShell([emptySurface('host/settings'), makeNotesSurface(), boardSurface]);
     await settle();
     expect(shell.system.read({ ref: NOTES_REF })).toBeDefined();
     expect(shell.system.read({ ref: OTHER_REF })).toBeDefined();
@@ -457,7 +457,7 @@ describe('frontend @apackdev/state shell system', () => {
       state: notesState,
       canvas: {},
     };
-    const { fake, shell } = startFakeShell([emptySurface('host/packs'), notesSurface]);
+    const { fake, shell } = startFakeShell([emptySurface('host/settings'), notesSurface]);
     fake.packFrontends.unload.mockImplementation(() => {
       order.push('packFrontends:unload');
     });
@@ -546,7 +546,7 @@ describe('frontend @apackdev/state shell system', () => {
     const probeRef = `${PACK_ID}/probe` as FeatureRef;
     const probeSurface: Surface = { id: probeRef, label: 'Probe', state: probeState, canvas: {} };
 
-    const { fake } = startFakeShell([emptySurface('host/packs')]);
+    const { fake } = startFakeShell([emptySurface('host/settings')]);
     fake.client.connect();
     await settle();
 
@@ -600,7 +600,7 @@ describe('frontend @apackdev/state shell system', () => {
     const targetSurface: Surface = { id: targetRef, label: 'Target', state: targetState, canvas: {} };
     const senderSurface: Surface = { id: senderRef, label: 'Sender', state: senderState, canvas: {} };
 
-    const { fake, shell } = startFakeShell([emptySurface('host/packs'), senderSurface, targetSurface]);
+    const { fake, shell } = startFakeShell([emptySurface('host/settings'), senderSurface, targetSurface]);
     await settle();
 
     const observed: Array<{ to: string; type: string }> = [];
@@ -658,7 +658,7 @@ describe('frontend @apackdev/state shell system', () => {
     };
 
     const notesSurface = emptySurface(NOTES_REF);
-    const { fake, shell } = startFakeShell([emptySurface('host/packs'), notesSurface]);
+    const { fake, shell } = startFakeShell([emptySurface('host/settings'), notesSurface]);
     fake.declarations.set(NOTES_REF, { ...fake.declarations.get(NOTES_REF)!, opens: ['Note'] });
     fake.bindings.set(NOTES_REF, { ...fake.bindings.get(NOTES_REF)!, opens: ['Note'] });
     fake.client.connect();

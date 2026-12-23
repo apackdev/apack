@@ -38,7 +38,7 @@ export function hostRegistration({
       },
       developer: { ...developer, surface: hostEventContracts.developer.surface },
       help: { views: { catalog: hostView(getPackHelp, onPackCatalogChanged) } },
-      packs: { ...packs, surface: hostEventContracts.packs.surface },
+      packs: { ...packs },
       secrets: { commands: secretsCommands, views: { stored: hostView(secretsSnapshot, (listener) => secretsStore.onChange(listener)) } },
       settings: {
         commands: { ...settingsCommands, ...dataCommands },

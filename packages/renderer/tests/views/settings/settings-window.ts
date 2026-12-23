@@ -13,6 +13,7 @@ import { windowCatalog } from '@/runtime/catalog';
 import { fePacks } from '@/runtime/packs';
 import { settingsPort, windowSettings } from '@/runtime/settings';
 import { windowTransport } from '@/transport';
+import { feClient } from '@/transport/client';
 import Settings from '@/views/settings/canvas.vue';
 import { settingsSurface } from '@/views/settings/surface';
 import { arrived, mainProcess } from '../../transport/main-process.ts';
@@ -88,7 +89,7 @@ export async function openSettingsWindow({
       for (const each of event.events!) surfaces.send({ ref: event.surface! } as never, each as never);
     },
   } as unknown as System;
-  startFeTestRuntime({ stateSystem, settings: settingsPort, prompts, packs: fePacks });
+  startFeTestRuntime({ stateSystem, settings: settingsPort, prompts, packs: fePacks, client: feClient });
 
   const backend = main.connect();
   // They end with the window when a case shows no settings

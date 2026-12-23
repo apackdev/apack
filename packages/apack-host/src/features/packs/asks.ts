@@ -1,11 +1,11 @@
-// What the packs feature is asked to do, and what a window follows of it. A leaf both halves of the feature read.
+// What the packs feature is asked to do, and what a window follows of it. A leaf that the window's code reads too.
 import type { PackContentPreview } from '@apackdev/sdk/content';
 import type { ImportResult } from '@apackdev/sdk/utils';
 import type { DeclaredPacks } from '../../packs/catalog-types.ts';
 import type { LoadedPackEntry } from '../../packs/layout-types.ts';
 import type { AppPackSourceSummary, InstalledPackSummary } from '../../packs/registry.ts';
 
-/** `follow('host/packs', 'list')`: the packs as the Packs view shows them */
+/** `follow('host/packs', 'list')`: the packs as the page of Settings about them shows them */
 export interface PackListView {
   packs: InstalledPackSummary[];
   /** What the app itself ships, which a pack can be restored or updated from */

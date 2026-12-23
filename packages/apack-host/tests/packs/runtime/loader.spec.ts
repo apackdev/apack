@@ -1267,7 +1267,7 @@ describe('contentRevision', () => {
   // **The hash is content, so a rewrite with the same bytes is not a change.** It used to be: file times were in
   // here so that reinstalling a pack would re-apply it, since `placePack` replaces every file. That made a `touch`
   // re-apply too, and made every `apack pack dev` backend rebuild re-import every item, because that loop reinstalls.
-  // Asking for a pack's data to be put back is `IMPORT_PACK_CONTENT` now, which says so.
+  // Asking for a pack's data to be put back is `importContent` now, which says so.
   it('returns the same hash when the same bytes are put back in new files', () => {
     const distDir = path.join(tmpDir, 'hash-replaced');
     fs.mkdirSync(distDir, { recursive: true });

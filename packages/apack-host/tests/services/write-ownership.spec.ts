@@ -319,7 +319,7 @@ describe('host write ownership under enforced bare-write guard', () => {
     expect(env.runtime.services.onboarding.isComplete()).toBe(true);
   });
 
-  it('declares the entity types of a pack that is installed outside every unit, from the Packs view and by its author', async () => {
+  it('declares the entity types of a pack that is installed outside every unit, from a window and by its author', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-ownership-packs-'));
     const origEnv = { env: process.env.APACK_ENV, userDataDir: process.env.APACK_USER_DATA_DIR };
     process.env.APACK_ENV = 'test';

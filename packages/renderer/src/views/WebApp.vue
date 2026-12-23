@@ -2,7 +2,6 @@
   <!-- data-active-surface is the active surface as rendered. Vue writes it in the same flush that swaps the
      canvas below, so a test can wait for a navigation to be on screen rather than sleep after it. -->
   <div class="flex flex-col h-screen" :data-active-surface="shell.data.activeSurfaceId">
-    <InstallLink />
     <div class="flex flex-grow overflow-hidden">
       <!-- Left Toolbar (hidden during onboarding) -->
       <Toolbar
@@ -112,7 +111,6 @@ import { applicationState } from '@/main';
 import { notifySurfaceActor, useHostState } from '@apackdev/host/fe';
 import { openSettings } from '@apackdev/sdk/fe';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
-import InstallLink from '@/views/packs/InstallLink.vue';
 import { useSurfaceTrail } from '@/views/layout/useSurfaceTrail';
 import { useContextualHelp } from '@/views/settings/contextual-help';
 const { hasHelp, openFeatureHelp } = useContextualHelp();

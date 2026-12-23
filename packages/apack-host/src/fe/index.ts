@@ -6,7 +6,6 @@
 import { vueBinding } from '@apackdev/state/vue';
 import { HOST_PACK_ID, resolveName } from '@apackdev/sdk/ids';
 import type { ShellState } from '../features/application/fe/machine.ts';
-import type packsMachineRef from '../features/packs/fe/machine.ts';
 import type { createSettingsMachine as createSettingsMachineRef } from '../features/settings/fe/machine.ts';
 
 export type { Surface } from '@apackdev/sdk/fe';
@@ -52,16 +51,7 @@ export {
 export { createSearch, type AskSource, type SearchSource, type SourceAnswer } from '../features/application/fe/palette/search.ts';
 export { keepSelection, moveSelection, selectRow, selectTop } from '../features/application/fe/palette/selection.ts';
 
-// The Packs surface, the pack-frontend loader the shell is given, and the install a deep link asks for
-// (`features/packs/fe/`)
-export {
-  default as packsMachine,
-  packsChrome,
-  type PacksContext,
-  type PacksState,
-  type InstalledPackSummary,
-  type AppPackSourceSummary,
-} from '../features/packs/fe/machine.ts';
+// The pack-frontend loader the shell is given (`features/packs/fe/`)
 export {
   createPackFrontends,
   loadPackFEEntry,
@@ -70,7 +60,6 @@ export {
   type PackFrontendStyles,
   type PackFrontendStyle,
 } from '../features/packs/fe/frontends.ts';
-export { installFromProtocol, readInstallLink, type InstallLink, type PackInstallRequest } from '../features/packs/fe/install-url.ts';
 
 // The Settings view's machine, as the renderer pairs it with the view's components (`features/settings/fe/`)
 export {
@@ -105,7 +94,6 @@ export { LOG_FIELDS, LOG_LEVELS, type LogLine, type LogName, type LogPage, type 
 
 export type HostSurfaces = {
   application: ShellState;
-  packs: typeof packsMachineRef;
   settings: ReturnType<typeof createSettingsMachineRef>;
 };
 
@@ -121,7 +109,8 @@ export { createWindowSettings, type AskSettings, type WindowSettings } from './w
 export { settingsProblems, isEqual } from '../features/settings/document.ts';
 export { settingsDefinition } from '../features/settings/target.ts';
 
-export type { PacksAsks } from '../features/packs/asks.ts';
+export type { PackListView, PacksAsks } from '../features/packs/asks.ts';
+export type { AppPackSourceSummary, InstalledPackSummary } from '../packs/registry.ts';
 export type { SecretsAsks } from '../features/secrets/asks.ts';
 export { createWindowPackCatalog } from './pack-catalog.ts';
 export type { PackCatalogSnapshot } from '../packs/catalog-types.ts';
