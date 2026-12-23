@@ -11,6 +11,7 @@ import { loadAppPacks, startPacks } from '@apackdev/host/packs/runtime';
 import {
   APPLICATION_SYSTEM_EVENTS,
   createApplicationSystem,
+  createDeveloper,
   createPacks,
   hostDeclaration,
   hostRegistration,
@@ -230,12 +231,17 @@ export async function setupBackend(): Promise<void> {
   }
 
   const { views, commands } = createPacks(packs, { send: (event) => backendActor.send(event) });
+  const developer = createDeveloper(packs);
   packs.registerPack(
     hostRegistration(
       // A window still shows what is installed while the settings are repaired, and changes none of it
       recoveringSettings
-        ? { packs: { views } }
-        : { application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS }, packs: { views, commands } },
+        ? { developer, packs: { views } }
+        : {
+            application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
+            developer,
+            packs: { views, commands },
+          },
     ),
   );
 

@@ -34,6 +34,7 @@ export const hostDeclaration: NativePackDeclaration = {
   },
   features: {
     application: { description: 'Manage sidebar visibility and the last active surface.' },
+    developer: { description: "Look through the app's data and its logs." },
     help: { description: 'Browse help articles from installed packs.' },
     packs: { description: 'Manage installed packs and their update choices.', surface: hostSurfaceDeclarations.packs },
     secrets: { description: 'Keep API keys for model providers.' },
