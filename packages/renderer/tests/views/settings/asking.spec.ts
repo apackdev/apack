@@ -1,9 +1,7 @@
 // What Settings asks before it takes something away, and what it says of what it could not do
-import '../../../../apack-ui/tests/_support/browser.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { fakePrompts, startFeTestRuntime } from '@apackdev/sdk/testing/fe';
-import { byRole, mount, settle, unmountAll } from '../../../../apack-ui/tests/_support/mount.ts';
+import { byRole, fakePrompts, mount, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 
 const { send, resetSettings, deleteKey } = vi.hoisted(() => ({
   send: vi.fn(),

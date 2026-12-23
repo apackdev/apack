@@ -3,8 +3,8 @@
 import { afterEach, expect, it } from 'vitest';
 import { Editor } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
+import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import TiptapBlockMenu from '../../../src/components/tiptap/TiptapBlockMenu.vue';
-import { byRole, mount, press, unmountAll } from '../../_support/mount.ts';
 
 let editor: Editor;
 afterEach(() => {

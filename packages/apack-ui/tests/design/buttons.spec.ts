@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 // Buttons that are at work, and the words that explain one
-import '../_support/browser.ts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { h, nextTick, reactive } from 'vue';
 import { Plus } from 'lucide-vue-next';
+import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import Button from '../../src/design/Button.vue';
 import IconButton from '../../src/design/IconButton.vue';
 import Tooltip from '../../src/design/Tooltip.vue';
-import { byRole, mount, press, unmountAll } from '../_support/mount.ts';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
