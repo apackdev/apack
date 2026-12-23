@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { system } from '@apackdev/state';
-import type { BrowserPage } from '@apackdev/sdk/fe';
+import type { BrowserPage, NoticesCorner } from '@apackdev/sdk/fe';
 import { fakePrompts, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide } from '#generated/fe.ts';
 import BrowserCanvas from '#features/browser/fe/canvas.vue';
@@ -20,6 +20,10 @@ vi.mock(import('#generated/events.ts'), async (load) => ({
     return { ok: true, value: undefined };
   }) as never,
 }));
+
+/** What the window's notices take of it, which its shell says */
+const noticesCorner = await vi.hoisted(async () => (await import('vue')).shallowRef<NoticesCorner>());
+vi.mock(import('@apackdev/sdk/fe'), async (load) => ({ ...(await load()), noticesCorner: noticesCorner as never }));
 
 const tab = (id: string, more: Partial<Tab> = {}): Tab => ({
   id: tabId(id),
@@ -158,6 +162,22 @@ describe('the page', () => {
     expect(pages.last('setPlace')).toEqual([null]);
     await press('Escape');
     expect(pages.last('setPlace')).toEqual([PLACE]);
+  });
+
+  it('ends above the window’s notices while there are any, which would be under it', async () => {
+    vi.stubGlobal('innerWidth', 300);
+    vi.stubGlobal('innerHeight', 150);
+    await show();
+    const notices = async (corner: NoticesCorner | undefined) => {
+      noticesCorner.value = corner;
+      await nextTick();
+      return pages.last('setPlace')?.[0];
+    };
+    expect(await notices({ width: 100, height: 60 }), 'from 40 to 90').toEqual({ ...PLACE, height: 75 });
+    expect(await notices({ width: 90, height: 60 }), 'beside it, where it ends at 210').toEqual(PLACE);
+    expect(await notices({ width: 100, height: 5 }), 'below it, where it ends at 140').toEqual(PLACE);
+    expect(await notices({ width: 100, height: 140 }), 'all of it').toEqual({ ...PLACE, height: 0 });
+    expect(await notices(undefined)).toEqual(PLACE);
   });
 
   it('gives way to an empty tab, whose address is typed next', async () => {

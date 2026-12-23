@@ -90,7 +90,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-vue-next';
-import { confirm, isAnyMenuOpen, notify, type BrowserKey, type BrowserPage, type BrowserPageAction } from '@apackdev/sdk/fe';
+import { confirm, isAnyMenuOpen, noticesCorner, notify, type BrowserKey, type BrowserPage, type BrowserPageAction } from '@apackdev/sdk/fe';
 import { errorMessage, shortcutOf } from '@apackdev/sdk/utils/pure';
 import { useDebounce } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
@@ -272,11 +272,15 @@ const isDrawn = computed(() => address.value !== '' && !isAnyMenuOpen.value);
 function place() {
   if (!area.value) return;
   const { x, y, width, height } = area.value.getBoundingClientRect();
+  // The window's notices would be under it, so it ends above them
+  const notices = noticesCorner.value;
+  const room = notices && x + width > innerWidth - notices.width ? innerHeight - notices.height - y : height;
+  const shown = Math.max(0, Math.min(height, room));
   const size = window.electronAPI?.zoom.getZoomFactor() ?? 1;
   const scaled = (length: number) => Math.round(length * size);
-  browser?.setPlace(isDrawn.value ? { x: scaled(x), y: scaled(y), width: scaled(width), height: scaled(height) } : null);
+  browser?.setPlace(isDrawn.value ? { x: scaled(x), y: scaled(y), width: scaled(width), height: scaled(shown) } : null);
 }
-watch(isDrawn, place);
+watch([isDrawn, noticesCorner], place);
 const sizes = new ResizeObserver(place);
 
 let stopHearing: (() => void) | undefined;
