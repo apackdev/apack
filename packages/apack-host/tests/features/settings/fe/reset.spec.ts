@@ -1,22 +1,24 @@
-import { expect, it, vi } from 'vitest';
-import { system } from '@apackdev/state';
-import { defectGuard } from '@apackdev/state/testing';
-import { createSettingsMachine } from '../../../../src/features/settings/fe/machine.ts';
+import { expect, it } from 'vitest';
+import { startSettings } from './settings-surface.ts';
 
-it('submits app resets through injected host administration and reports ingress failures', async () => {
-  const reset = vi.fn(async () => {
-    throw new Error('connection closed');
-  });
-  const report = vi.fn();
-  using guard = defectGuard();
-  using sys = system({ side: 'window', onDefect: guard.onDefect });
-  sys.attach({ tell: () => {}, ask: () => () => {}, follow: () => ({ stop: () => {} }) });
-  const handle = sys.start('host/settings', createSettingsMachine({ reset, report, restart() {} }));
+it('resets the app once however often it is asked to, and starts it over when that is done', async () => {
+  using settings = startSettings();
+  settings.send({ type: 'APP.RESET' });
+  settings.send({ type: 'APP.RESET' });
+  expect(settings.asked.map(({ ask }) => ask)).toEqual(['host/settings resetApp']);
+  expect(settings.data().resetting).toBe(true);
+  expect(settings.io.restart).not.toHaveBeenCalled();
+  await settings.asked[0]!.answer({ ok: true, value: undefined });
+  expect(settings.io.restart).toHaveBeenCalledOnce();
+});
 
-  sys.send(handle, { type: 'APP.RESET' });
-  sys.send(handle, { type: 'APP.RESET' });
-  expect(reset).toHaveBeenCalledTimes(1);
-  await Promise.resolve();
-  expect(report).toHaveBeenCalledWith('Reset failed: Error: connection closed');
-  expect(sys.read(handle).data.resetting).toBe(false);
+it('says why the app was not reset, which can then be asked again', async () => {
+  using settings = startSettings();
+  settings.send({ type: 'APP.RESET' });
+  await settings.asked[0]!.answer({ ok: false, failure: { kind: 'busy', message: 'A backup is being imported' } });
+  expect(settings.io.report).toHaveBeenCalledExactlyOnceWith('Reset failed: A backup is being imported');
+  expect(settings.io.restart).not.toHaveBeenCalled();
+  expect(settings.data().resetting).toBe(false);
+  settings.send({ type: 'APP.RESET' });
+  expect(settings.asked).toHaveLength(2);
 });

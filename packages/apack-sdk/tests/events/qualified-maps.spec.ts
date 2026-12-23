@@ -3,7 +3,7 @@ import { expectTypeOf, it } from 'vitest';
 import type { Qualified, WithOwnNames } from '../../src/events/index.ts';
 
 type Own = { memos: { type: 'MEMO_ADDED' } };
-type Host = { 'host/application': { type: 'APPLICATION_HOTKEYS' } };
+type Host = { 'host/application': { type: 'COMMANDS_UPDATED' } };
 
 it("keys a pack's map by ref", () => {
   expectTypeOf<Qualified<'memo-pack', Own>>().toEqualTypeOf<{ 'memo-pack/memos': { type: 'MEMO_ADDED' } }>();

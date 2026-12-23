@@ -2,12 +2,15 @@ import type { Value } from '@apackdev/state';
 import type { SurfaceChrome, TrailClickEvent } from '@apackdev/sdk/fe';
 import type { PackContentPreview } from '@apackdev/sdk/framework';
 import { splitRef, type FeatureRef } from '@apackdev/sdk/ids';
+import { createLogger } from '@apackdev/sdk/logger';
 import type { SecretMetadata, SecretsStatus } from '@apackdev/sdk/services';
 import { hostState } from '../../../state.ts';
-import type { OutgoingSettingsEvents } from '../be/types.ts';
+import type { PacksAsks } from '../../packs/asks.ts';
 import { createHelpContext, reduceHelp, type HelpContext, type HelpEvent } from './help.ts';
 
 export const id = 'settings' as const;
+
+const logger = createLogger('host/settings');
 
 export type ImportMode = 'keep-existing' | 'replace-on-collision' | 'wipe-and-replace';
 
@@ -52,7 +55,7 @@ export interface SettingsContext {
   help: HelpContext;
   generalNavItem: 'personal' | 'secrets' | 'projects' | 'application' | 'json';
   selectedFeatureId: string | null;
-  /** True while a RESET_APP mutation is in flight; used to disable the reset button. */
+  /** Whether the app is being reset, which is answered once its data, settings and keys are gone */
   resetting: boolean;
 }
 
@@ -75,21 +78,12 @@ type UIEvent =
 
 export type SettingsEvents =
   | UIEvent
-  | Extract<OutgoingSettingsEvents, { type: 'SECRETS_UPDATED' }>
   | TrailClickEvent
   | HelpEvent
-  | { type: 'PACK_CONTENT_IMPORTED'; result: Record<string, { created: number; updated: number; skipped: number }>; errors: string[] }
-  | { type: 'PACK_CONTENT_IMPORT_FAILED'; error: string }
-  | { type: 'PACK_CONTENT_PREVIEW'; preview: PackContentPreview }
-  | { type: 'PACK_CONTENT_PREVIEW_FAILED'; error: string }
-  | { type: 'APP_RESET_COMPLETE' }
-  | { type: 'APP_RESET_FAILED'; error: string }
   | { type: 'CLI_TEST_RESULT'; provider: string; success: boolean; error?: string; resolvedPath?: string };
 
-/** Window operations, including explicitly authorized host administration. */
+/** What only a window can do */
 export interface SettingsIO {
-  /** Submit an app reset through the trusted window connection. Completion arrives from the backend. */
-  reset(): Promise<void>;
   /** Start the app over, once a reset has finished */
   restart(): void;
   /** Tell the user something went wrong */
@@ -98,9 +92,10 @@ export interface SettingsIO {
 
 type SettingsShape = {
   data: SettingsContext;
-  states: {
-    idle: {};
-    resetting: {};
+  calls: {
+    previewContent: { readonly single: PacksAsks['previewContent']['args'] };
+    importContent: { readonly single: PacksAsks['importContent']['args'] };
+    resetApp: 'single';
   };
 };
 
@@ -108,13 +103,9 @@ export const settingsChrome: SurfaceChrome<Value<SettingsShape>> = {
   default: { label: 'Settings', target: 'idle' },
 };
 
-/**
- * The Settings surface's state, over the two acts only a window can do: starting the app over once a reset has
- * finished, and telling the user a reset failed. The renderer passes the window's; a test passes fakes.
- */
+/** The Settings surface's state. The renderer passes the window's `io`; a test passes fakes. */
 export function createSettingsMachine(io: SettingsIO) {
   return hostState<SettingsShape, SettingsEvents>()({
-    initial: 'idle',
     data: {
       secrets: [],
       secretsStatus: null,
@@ -126,12 +117,58 @@ export function createSettingsMachine(io: SettingsIO) {
       selectedFeatureId: null,
       resetting: false,
     },
-    run: ({ tell }) => {
-      tell('help', { type: 'GET_HELP' });
-    },
+    follows: (follow) => ({
+      secrets: follow('secrets', 'stored', {
+        updated: (update) => {
+          if (update.ok) return { data: { secrets: update.value.secrets, secretsStatus: update.value.status } };
+          logger.error(`The API keys can't be shown: ${update.failure.message}`);
+        },
+      }),
+      help: follow('help', 'catalog', {
+        updated: (update, { data }) => {
+          if (update.ok) return { data: { help: { ...data.help, catalog: update.value, loading: false } } };
+          logger.error(`Help can't be shown: ${update.failure.message}`);
+        },
+      }),
+    }),
+    calls: ({ single }) => ({
+      previewContent: single('packs', 'previewContent', {
+        // Another directory chosen before the first was read
+        whenPending: 'restart',
+        done: (outcome, { data }) => ({
+          data: {
+            packContentImport: outcome.ok
+              ? {
+                  ...data.packContentImport,
+                  status: 'selecting' as const,
+                  preview: outcome.value,
+                  selection: Object.fromEntries(
+                    Object.entries(outcome.value.content).map(([key, items]) => [key, items.map((item) => item.key)]),
+                  ),
+                }
+              : { ...data.packContentImport, status: 'error' as const, error: outcome.failure.message },
+          },
+        }),
+      }),
+      importContent: single('packs', 'importContent', {
+        done: (outcome, { data }) => ({
+          data: {
+            packContentImport: outcome.ok
+              ? { ...data.packContentImport, status: 'success' as const, result: outcome.value.result, errors: outcome.value.errors }
+              : { ...data.packContentImport, status: 'error' as const, error: outcome.failure.message },
+          },
+        }),
+      }),
+      resetApp: single('settings', 'resetApp', {
+        done: (outcome) => {
+          if (outcome.ok) return io.restart();
+          io.report(`Reset failed: ${outcome.failure.message}`);
+          return { data: { resetting: false } };
+        },
+      }),
+    }),
     on: {
       TRAIL_CLICK: () => {},
-      HELP_CATALOG: (event, { data }) => ({ data: { help: reduceHelp(data.help, event) } }),
       'HELP.OPEN': (event, { data }) => ({ data: { help: reduceHelp(data.help, event), activeTab: 'help' } }),
       'HELP.READ': (event, { data }) => ({ data: { help: reduceHelp(data.help, event) } }),
       'HELP.BACK': (event, { data }) => ({ data: { help: reduceHelp(data.help, event) } }),
@@ -146,9 +183,6 @@ export function createSettingsMachine(io: SettingsIO) {
         }
         return { data: { selectedFeatureId: event.featureId } };
       },
-      SECRETS_UPDATED: (event) => ({
-        data: { secrets: event.secrets, secretsStatus: event.status },
-      }),
       'CLI.TEST': (event, { data, tell }) => {
         // The code feature resolves CLIs: `resolve-cli` and the stored paths are its own
         tell(
@@ -176,57 +210,21 @@ export function createSettingsMachine(io: SettingsIO) {
           },
         },
       }),
-      'PACK_CONTENT.PREVIEW': (event, { data, tell }) => {
-        // The packs system owns content orchestration; its answers come back to this surface, which draws them
-        tell('packs', {
-          type: 'PREVIEW_PACK_CONTENT',
-          directory: event.directory,
-        });
+      'PACK_CONTENT.PREVIEW': (event, { data, call }) => {
+        call('previewContent', { directory: event.directory });
+        const { importMode, restartBrain } = data.packContentImport;
         return {
           data: {
             packContentImport: {
-              ...data.packContentImport,
+              ...freshContentImport(),
+              importMode,
+              restartBrain,
               status: 'previewing' as const,
               directory: event.directory,
-              preview: null,
-              selection: {},
-              expanded: {},
-              result: null,
-              errors: [],
-              error: null,
             },
           },
         };
       },
-      PACK_CONTENT_PREVIEW: (event, { data }) => {
-        const selection = Object.fromEntries(Object.entries(event.preview.content).map(([key, items]) => [key, items.map((i) => i.key)]));
-        return {
-          data: {
-            packContentImport: {
-              ...data.packContentImport,
-              status: 'selecting' as const,
-              preview: event.preview,
-              selection,
-              expanded: {},
-              result: null,
-              errors: [],
-              error: null,
-            },
-          },
-        };
-      },
-      PACK_CONTENT_PREVIEW_FAILED: (event, { data }) => ({
-        data: {
-          packContentImport: {
-            ...data.packContentImport,
-            status: 'error' as const,
-            preview: null,
-            result: null,
-            errors: [],
-            error: event.error,
-          },
-        },
-      }),
       'PACK_CONTENT.TOGGLE_EXPAND': (event, { data }) => ({
         data: {
           packContentImport: {
@@ -287,7 +285,7 @@ export function createSettingsMachine(io: SettingsIO) {
           },
         },
       }),
-      'PACK_CONTENT.CONFIRM_IMPORT': (_event, { data, tell }) => {
+      'PACK_CONTENT.CONFIRM_IMPORT': (_event, { data, call }) => {
         const { directory, preview, selection, importMode, restartBrain } = data.packContentImport;
         if (!directory || !preview) return;
 
@@ -300,8 +298,7 @@ export function createSettingsMachine(io: SettingsIO) {
           return selected.length === total ? null : [...selected];
         };
 
-        tell('packs', {
-          type: 'IMPORT_PACK_CONTENT',
+        call('importContent', {
           directory,
           include: Object.fromEntries(Object.keys(preview.content).map((key) => [key, toIncludeField(key)])),
           mode: importMode,
@@ -320,58 +317,16 @@ export function createSettingsMachine(io: SettingsIO) {
           },
         };
       },
-      'PACK_CONTENT.CANCEL': () => ({
-        data: { packContentImport: freshContentImport() },
-      }),
+      'PACK_CONTENT.CANCEL': (_event, { cancel }) => {
+        cancel('previewContent');
+        return { data: { packContentImport: freshContentImport() } };
+      },
       'PACK_CONTENT.RESET_STATUS': () => ({
         data: { packContentImport: freshContentImport() },
       }),
-      PACK_CONTENT_IMPORTED: (event, { data }) => ({
-        data: {
-          packContentImport: {
-            ...data.packContentImport,
-            status: 'success' as const,
-            result: event.result,
-            errors: event.errors,
-            error: null,
-          },
-        },
-      }),
-      PACK_CONTENT_IMPORT_FAILED: (event, { data }) => ({
-        data: {
-          packContentImport: {
-            ...data.packContentImport,
-            status: 'error' as const,
-            result: null,
-            errors: [],
-            error: event.error,
-          },
-        },
-      }),
-      APP_RESET_COMPLETE: () => {
-        // Starting over is the window's act, not this machine's
-        io.restart();
-      },
-      APP_RESET_FAILED: (event) => {
-        io.report(`Reset failed: ${event.error}`);
-        return { at: 'idle', data: { resetting: false } };
-      },
-    },
-    states: {
-      idle: {
-        on: {
-          'APP.RESET': () => ({ at: 'resetting', data: { resetting: true } }),
-        },
-      },
-      resetting: {
-        run: () => io.reset(),
-        failed: (error) => {
-          io.report(`Reset failed: ${String(error)}`);
-          return { at: 'idle', data: { resetting: false } };
-        },
-        on: {
-          'APP.RESET': () => {},
-        },
+      'APP.RESET': (_event, { call }) => {
+        call('resetApp');
+        return { data: { resetting: true } };
       },
     },
   });

@@ -40,8 +40,17 @@ const named = (name: string) => [...document.querySelectorAll('button')].find((b
 
 beforeEach(async () => {
   sys = system({ side: 'window' });
+  let show!: (update: unknown) => void;
+  sys.attach({
+    tell: () => {},
+    ask: () => () => {},
+    follow(_feature, _view, _args, updated) {
+      show = updated;
+      return { stop: () => {} };
+    },
+  });
   packs = start();
-  sys.send(packs, { type: 'PACKS_LIST', packs: [memos], appPackSources: [], appPackSourceProblems: [] });
+  show({ ok: true, value: { packs: [memos], appPackSources: [], appPackSourceProblems: [] } });
   app = createApp(Packs);
   provideHostState(app, sys);
   app.mount(document.body.appendChild(document.createElement('div')));

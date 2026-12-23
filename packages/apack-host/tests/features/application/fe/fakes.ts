@@ -1,5 +1,6 @@
-// The shell's I/O, faked for its specs: a client to no API that the test plays the connection of, pack frontends the
-// test loads, storage kept in memory, and records of what the shell reported to the user
+// The shell's I/O, faked for its specs: a client to no API that the test plays the connection of, the packs the test says
+// the backend runs, pack frontends the test loads, settings and storage kept in memory, and records of what the shell
+// reported to the user
 import { vi } from 'vitest';
 import { state } from '@apackdev/state';
 import type { FeatureRef } from '@apackdev/sdk/ids';
@@ -7,6 +8,7 @@ import type { SurfaceCatalogEntry } from '../../../../src/packs/catalog.ts';
 import type { SurfaceFrontendBinding } from '../../../../src/fe/pack-store.ts';
 import type { Message } from '@apackdev/sdk/events';
 import type { Surface, ShellPanelSizes } from '@apackdev/sdk/fe';
+import { fakeSettings } from '@apackdev/sdk/testing';
 import type { LoadedPackEntry, ShellClient, ShellConnection, ShellFailure, ShellOptions } from '../../../../src/fe/index.ts';
 
 /** A surface with an empty `@apackdev/state` state */
@@ -25,14 +27,11 @@ export function fakeClient() {
     entityExists: vi.fn<ShellClient['entityExists']>(() => Promise.resolve(true)),
     send: vi.fn<(message: Message) => void>(),
     packClientReady: vi.fn<(packId: string, registrationId: string) => Promise<void>>(() => Promise.resolve()),
-    // A test gives only the fields of a loaded pack the shell reads
-    loadedPacks: vi.fn<() => Promise<Array<Partial<LoadedPackEntry> & { id: string }>>>(() => Promise.resolve([])),
     describeConnection: vi.fn<() => Promise<string>>(() => Promise.resolve('')),
     watchView: vi.fn<ShellClient['watchView']>(() => () => {}),
   };
   const client: ShellClient = {
     ...mocks,
-    loadedPacks: async () => (await mocks.loadedPacks()).map((pack) => ({ registrationId: 'runtime', ...pack })) as LoadedPackEntry[],
     subscribe: (next) => {
       connection = next;
       return () => {
@@ -75,8 +74,9 @@ export function fakeShell(start: { surfaces: Surface[]; defaultSurface?: Surface
   };
   const declarations = new Map<string, SurfaceCatalogEntry>();
   const bindings = new Map<string, SurfaceFrontendBinding>();
-  const accept = (value: Surface) => {
-    const entry: SurfaceCatalogEntry = {
+  const declare = (value: Surface) => {
+    if (declarations.has(value.id)) return;
+    declarations.set(value.id, {
       featureRef: value.id as FeatureRef,
       packId: value.id.split('/')[0]!,
       origin: 'native',
@@ -86,20 +86,20 @@ export function fakeShell(start: { surfaces: Surface[]; defaultSurface?: Surface
         state: 'native/state.ts',
         ...(value.id === (start.defaultSurface ?? start.surfaces[0])?.id && { default: true }),
       },
-    };
-    if (!declarations.has(value.id)) declarations.set(value.id, entry);
-    bindings.set(value.id, {
-      packId: entry.packId,
-      declaration: declarations.get(value.id)!.declaration,
-      opens: declarations.get(value.id)!.opens,
-      binding: value,
     });
+  };
+  const accept = (value: Surface) => {
+    declare(value);
+    const { packId, declaration, opens } = declarations.get(value.id)!;
+    bindings.set(value.id, { packId, declaration, opens, binding: value });
   };
   start.surfaces.forEach(accept);
   const catalogListeners = new Set<() => void>();
+  let running: LoadedPackEntry[] = [];
   const catalog = {
-    status: vi.fn<() => 'loading' | 'ready'>(() => 'loading'),
+    status: vi.fn<() => 'loading' | 'ready' | 'disconnected'>(() => 'loading'),
     surfaces: () => [...declarations.values()],
+    running: () => running,
     subscribe(listener: () => void) {
       catalogListeners.add(listener);
       return () => {
@@ -107,13 +107,11 @@ export function fakeShell(start: { surfaces: Surface[]; defaultSurface?: Surface
       };
     },
   };
-  const pending = new Set<string>();
-  const ready = () => {
-    if (!pending.size) {
-      catalog.status.mockReturnValue('ready');
-      for (const listener of catalogListeners) listener();
-    }
+  const publishCatalog = () => {
+    for (const listener of catalogListeners) listener();
   };
+  const settings = fakeSettings();
+  const settingsListeners = new Set<(ref: FeatureRef, value: unknown) => void>();
   const options: ShellOptions = {
     packs: {
       getRegisteredSurfaces: () => start.surfaces,
@@ -121,26 +119,21 @@ export function fakeShell(start: { surfaces: Surface[]; defaultSurface?: Surface
       designation: (role) => start.designations?.[role],
     },
     catalog,
-    client: {
-      ...client.client,
-      async loadedPacks() {
-        const packs = await client.client.loadedPacks();
-        pending.clear();
-        for (const pack of packs) if (pack.feEntry) pending.add(pack.id);
-        ready();
-        return packs;
+    client: client.client,
+    settings: {
+      port: settings,
+      onFeatureChanged(listener) {
+        settingsListeners.add(listener);
+        return () => {
+          settingsListeners.delete(listener);
+        };
       },
     },
     packFrontends: {
       async load(pack) {
-        try {
-          const surfaces = await packFrontends.load(pack);
-          surfaces?.forEach(accept);
-          return surfaces;
-        } finally {
-          pending.delete(pack.id);
-          ready();
-        }
+        const surfaces = await packFrontends.load(pack);
+        surfaces?.forEach(accept);
+        return surfaces;
       },
       unload(id) {
         packFrontends.unload(id);
@@ -152,7 +145,33 @@ export function fakeShell(start: { surfaces: Surface[]; defaultSurface?: Surface
   };
   return {
     options,
-    client,
+    client: {
+      ...client,
+      /** This window is connected: it holds what the backend runs, and then the shell is told */
+      connect() {
+        catalog.status.mockReturnValue('ready');
+        publishCatalog();
+        client.connect();
+      },
+      dropConnection() {
+        catalog.status.mockReturnValue('disconnected');
+        publishCatalog();
+        client.dropConnection();
+      },
+    },
+    /**
+     * The backend runs these packs: a connected window hears of it at once, any other as it connects. A test gives only
+     * the fields of a pack the shell reads
+     */
+    run(...packs: Array<Partial<LoadedPackEntry> & { id: string }>) {
+      running = packs.map((pack) => ({ registrationId: 'runtime', ...pack }) as LoadedPackEntry);
+      if (catalog.status() === 'ready') publishCatalog();
+    },
+    settings,
+    /** The settings of the feature at `ref` changed */
+    changeFeature(ref: string, value: unknown) {
+      for (const listener of settingsListeners) listener(ref as FeatureRef, value);
+    },
     packFrontends,
     notify,
     storage,
@@ -160,14 +179,14 @@ export function fakeShell(start: { surfaces: Surface[]; defaultSurface?: Surface
     bindings,
     catalog,
     catalogListeners,
+    /** Has a pack declare a surface, which its frontend has yet to bring */
+    declareSurface: declare,
     acceptSurface: accept,
-    publishCatalog() {
-      for (const listener of catalogListeners) listener();
-    },
+    publishCatalog,
   };
 }
 
-/** Lets the loader's `outside()` read of the loaded packs and its frontend loads settle across macrotask turns */
+/** Lets the loader's frontend loads settle across macrotask turns */
 export const settle = async () => {
   for (let i = 0; i < 6; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 };

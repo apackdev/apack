@@ -5,7 +5,6 @@ import { system } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import ChatInput from '#features/threads/fe/chat/input.vue';
 import threadsState from '#features/threads/fe/state.ts';
-import { bindSettings } from '#generated/settings-fe.ts';
 import { provide } from '#generated/state-fe.ts';
 import { button, mount, press, unmountAll } from '../../../_support/page.ts';
 
@@ -15,7 +14,6 @@ const SHELL = {
 };
 
 let sys: ReturnType<typeof system>;
-let settings: ReturnType<typeof bindSettings>;
 let paused: number;
 
 beforeEach(async () => {
@@ -29,9 +27,10 @@ beforeEach(async () => {
   vi.stubGlobal('IntersectionObserver', observer);
   Element.prototype.scrollIntoView = () => {};
   Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-  startFeTestRuntime({ stateSystem: { read: () => SHELL, subscribe: () => () => {}, send() {} } as never });
-  settings = bindSettings(fakeSettings());
-  settings.activate();
+  startFeTestRuntime({
+    settings: fakeSettings(),
+    stateSystem: { read: () => SHELL, subscribe: () => () => {}, send() {} } as never,
+  });
   sys = system({ side: 'window' });
   sys.start('default-setup/threads', threadsState);
   paused = 0;
@@ -52,7 +51,6 @@ beforeEach(async () => {
 afterEach(() => {
   unmountAll();
   sys.stop();
-  settings.dispose();
   stopFeTestRuntime();
   vi.unstubAllGlobals();
 });

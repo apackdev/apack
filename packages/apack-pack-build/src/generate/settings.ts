@@ -99,17 +99,13 @@ export const packSettings = {
 export function generateSettingsFe(context: GenerationContext): string {
   const { manifest } = context;
   return `${HEADER}
-import { _createFeSettings, type FeSettingsHandle, type ReadonlyFeSettingsHandle } from '@apackdev/sdk/fe';
+import { untypedUseSettings, type FeSettingsHandle, type ReadonlyFeSettingsHandle } from '@apackdev/sdk/fe';
 import type { AppSettings } from '@apackdev/sdk/types';
 import { ref } from './ref.ts';
 import type { SettingsOf, SettingsName, ReadonlyFeatureSettingsName, PackSettingsOf, PackSettingsName, ReadonlyPackSettingsName } from './settings.ts';
 export type { SettingsOf, SettingUpdate, PackSettingsOf, PackSettingsName } from './settings.ts';
 
-const frontendSettings = _createFeSettings();
-export const bindSettings = frontendSettings.bindSettings;
-
-export const useAppSettings = (): FeSettingsHandle<AppSettings> =>
-  frontendSettings.useSettings<AppSettings>({ kind: 'app' });
+export const useAppSettings = (): FeSettingsHandle<AppSettings> => untypedUseSettings<AppSettings>({ kind: 'app' });
 
 export type FeatureSettingsHandle<K extends SettingsName> = K extends ReadonlyFeatureSettingsName
   ? ReadonlyFeSettingsHandle<SettingsOf<K>> : FeSettingsHandle<SettingsOf<K>>;
@@ -117,13 +113,13 @@ export type PackSettingsHandle<K extends PackSettingsName> = K extends ReadonlyP
   ? ReadonlyFeSettingsHandle<PackSettingsOf<K>> : FeSettingsHandle<PackSettingsOf<K>>;
 
 export const useSettings = <K extends SettingsName>(name: K): FeatureSettingsHandle<K> =>
-  frontendSettings.useSettings<SettingsOf<K>>({ kind: 'feature', featureRef: ref(name) }) as FeatureSettingsHandle<K>;
+  untypedUseSettings<SettingsOf<K>>({ kind: 'feature', featureRef: ref(name) }) as FeatureSettingsHandle<K>;
 
 export const usePackSettings = <K extends PackSettingsName>(name: K): PackSettingsHandle<K> => {
   const selector: string = name;
-    const qualified = selector.includes('/') ? selector : ${dataLiteral(manifest.id)} + '/' + selector;
+  const qualified = selector.includes('/') ? selector : ${dataLiteral(manifest.id)} + '/' + selector;
   const [packId, groupId] = qualified.split('/');
-  return frontendSettings.useSettings<PackSettingsOf<K>>({ kind: 'pack', packId, groupId }) as PackSettingsHandle<K>;
+  return untypedUseSettings<PackSettingsOf<K>>({ kind: 'pack', packId, groupId }) as PackSettingsHandle<K>;
 };
 `;
 }

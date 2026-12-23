@@ -18,12 +18,12 @@ describe("the pack's boot hooks", () => {
   it('run once for the apps a test runs together', async () => {
     const before = journal.timesOpened;
     const memosApp = await startApp({ systems: ['memos'] });
-    const settingsApp = await startApp({ systems: ['host/settings'] });
+    const applicationApp = await startApp({ systems: ['host/application'] });
     expect(journal.timesOpened).toBe(before + 1);
 
     memosApp.stop();
     expect(journal.isOpen).toBe(true);
-    settingsApp.stop();
+    applicationApp.stop();
     expect(journal.isOpen).toBe(false);
   });
 });

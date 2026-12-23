@@ -32,17 +32,14 @@ import {
   APPLICATION_SYSTEM_EVENTS,
   createApplicationSystem,
   createOnboarding,
-  createPacksSystem,
-  createSettingsSystem,
+  createPacks,
   hostRegistration,
   hostDeclaration,
-  packsEvents,
-  settingsEvents,
 } from '@apackdev/host/features';
 import { HOST_ENTITY_TYPES } from '@apackdev/host/app-state';
-import { createSettingsService, createSettingsStore, settingsDeclarationDiagnostics } from '@apackdev/host/settings';
+import { createSettingsStore, settingsDeclarationDiagnostics } from '@apackdev/host/settings';
 import { getSettingsCatalog, onPackCatalogChanged, type ContentRuntime } from '@apackdev/sdk/framework';
-import { setAppPacks, stopRunningApps } from './app.ts';
+import { sendToRunningApps, setAppPacks, stopRunningApps } from './app.ts';
 import { startShell as startShellFor, stopRunningShells, type StartShellOptions, type TestShell } from './shell.ts';
 import { PROJECT_ROOT_KEY } from './vitest-teardown.ts';
 import { compileFlowDSL, type FlowDSL } from '@apackdev/sdk/build';
@@ -102,22 +99,13 @@ const serviceMocks = new Map<string, unknown>();
 let inTest = false;
 
 /** The test file's registered packs: the pack under test, and any other pack a test registers */
-const registry = createPackRegistry({
-  nativeDeclarations: [hostDeclaration],
-  serviceOverrides: serviceMocks,
-  settingsForPack: (packId) => _settingsAdmin().forPack(packId),
-});
-// The app's own surfaces (the shell, the Packs tab, Settings), which a pack's systems may send to. The harness runs
-// three of the host's systems: settings, because a feature's own settings are the app's to store and hand back and a
-// pack's code reads them in almost every test; packs, which owns content import and preview — a pack's tests write
-// their own compiled output constantly, and that is the system those events reach; and application, which publishes
-// the facts a window holds whatever surface is open, so a pack contributing one (the chat's commands, through the
-// `commands` designation) is tested through the system that serves it rather than through a fake.
+const registry = createPackRegistry({ nativeDeclarations: [hostDeclaration], serviceOverrides: serviceMocks });
+// The app's own features as the app registers them, so what a pack asks of them, follows or contributes to them (its
+// settings, its content import, the chat's commands) is tested through what serves it in the app
 registry.registerPack(
   hostRegistration({
-    settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
-    packs: { machine: createPacksSystem(registry), receives: [...packsEvents] },
     application: { machine: createApplicationSystem(registry), receives: APPLICATION_SYSTEM_EVENTS },
+    packs: createPacks(registry, { send: sendToRunningApps }),
   }),
 );
 setAppPacks(registry);
@@ -338,9 +326,7 @@ export async function setupPackTests(options: PackTestOptions): Promise<void> {
     ...(options.clock && { clock: options.clock }),
     onboarding: createOnboarding(boundEars),
     // The app's own settings store, so a test writes and reads settings the way the app does rather than a fake
-    settings: createSettingsService(
-      createSettingsStore({ ears: boundEars, catalog: getSettingsCatalog, onCatalogChanged: onPackCatalogChanged }),
-    ),
+    settings: createSettingsStore({ ears: boundEars, catalog: getSettingsCatalog, onCatalogChanged: onPackCatalogChanged }),
   });
   const ears = options.registration ? options.registration.ears : options.contentRuntime;
   startTestRuntime({

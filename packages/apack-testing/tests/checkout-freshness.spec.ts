@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { assertCheckoutPackagesFresh } from '../src/checkout-freshness.ts';
-import { CHECKOUT_MARKER, REPO_ROOT, type StaleUnit } from '@apackdev/host/build/packages-built';
+import { CHECKOUT_MARKER, type StaleUnit } from '@apackdev/host/build/packages-built';
 
 const tmpDirs: string[] = [];
 afterEach(() => {
@@ -106,17 +106,9 @@ describe('the packages a pack test run loads', () => {
     expect(() => assertCheckoutPackagesFresh({ root: root('checkout'), stalePackages: threw })).toThrow('the layout could not be read');
   });
 
-  // Whether this checkout is fresh right now is a property of the working tree, not of the check, so
-  // this compares the two calls rather than asserting either outcome
-  it('reads this checkout by default, so the fixture and the harness need pass nothing', () => {
-    const verdict = (options?: Parameters<typeof assertCheckoutPackagesFresh>[0]): string | null => {
-      try {
-        assertCheckoutPackagesFresh(options);
-        return null;
-      } catch (err) {
-        return (err as Error).message;
-      }
-    };
-    expect(verdict()).toEqual(verdict({ root: REPO_ROOT }));
+  it('looks at the checkout it is in when it is told no other', () => {
+    // Whether a build is running in it right now is not this case's to say
+    const nothingBuilding = { runningBuild: () => undefined, waitForBuild: () => undefined };
+    expect(() => assertCheckoutPackagesFresh({ stalePackages: () => STALE, ...nothingBuilding })).toThrow('@apackdev/sdk: its inputs');
   });
 });

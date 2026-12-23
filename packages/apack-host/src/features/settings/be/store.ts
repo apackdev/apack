@@ -18,8 +18,8 @@ import {
   type SettingsWriteCondition,
 } from '@apackdev/sdk/types';
 import type { SettingsChange } from '@apackdev/sdk/services';
-import { authorizeSettings, settingsDefinition } from '../authorization.ts';
 import { getIn, isEqual, removeIn, SettingsRefusedError, setIn } from '../document.ts';
+import { assertSettingsTarget, settingsDefinition } from '../target.ts';
 import { compileSettingsCatalog } from '../validation.ts';
 export type { SettingsChange, SettingsDocument };
 
@@ -88,9 +88,14 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     adopted ??= structuredClone(overrides);
     return structuredClone(deepMerge(base, overrides)) as SettingsDocument;
   }
-  /** In recovery the stored row is invalid, and only `recover()` may change it. */
-  function refuseDuringRecovery(): void {
+  /**
+   * In recovery the stored row is invalid, and only `recover()` may change it. While the app's data is replaced, only the
+   * replacement writes: anyone else's change would be lost with the data, or taken for one the new data came with.
+   */
+  function assertWritable(): void {
     if (recovering) throw new SettingsRefusedError(['Settings require recovery. Reset the invalid values and restart.']);
+    if (replacingData && !replacement.getStore()?.active)
+      throw new SettingsRefusedError(['App data is being replaced. Change the settings once it has finished.']);
   }
   function getRecovery(): SettingsRecovery | undefined {
     if (!recovering) return undefined;
@@ -106,12 +111,8 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
       }
     }
   };
-  const targetDefinition = (target: SettingsTarget) => settingsDefinition(declarations(), target);
-  function authorize(target: SettingsTarget, caller?: string, mutation = false): void {
-    authorizeSettings(declarations(), target, caller, mutation);
-    if (caller !== undefined && mutation && replacingData && !replacement.getStore()?.active) {
-      throw new SettingsRefusedError(['Data is being replaced. Wait before changing settings.']);
-    }
+  function assertDeclared(target: SettingsTarget): void {
+    if (!settingsDefinition(declarations(), target)) throw new SettingsRefusedError(['This settings definition is unavailable']);
   }
 
   function checkPath(path: readonly string[]): void {
@@ -158,12 +159,6 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     );
   }
 
-  function removeOverrides(path: readonly string[]): void {
-    const before = stored();
-    const next = removeIn(before, path);
-    if (next !== before) write(next);
-  }
-
   return {
     getAll: effective,
     enterRecovery: () => {
@@ -196,7 +191,7 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     },
     getRecovery,
     recover(request: SettingsRecoveryRequest): void {
-      if (replacingData) throw new SettingsRefusedError(['Data is being replaced. Wait before repairing settings.']);
+      if (replacingData) throw new SettingsRefusedError(['App data is being replaced. Repair the settings once it has finished.']);
       const current = getRecovery();
       if (
         !current?.problems.length
@@ -216,7 +211,7 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
       const affected = new Set(current.problems.map((problem) => JSON.stringify(settingsTargetPath(problem.target!))));
       let next = rawStored();
       for (const target of request.reset) {
-        targetDefinition(target);
+        assertSettingsTarget(target);
         if (!affected.has(JSON.stringify(settingsTargetPath(target))))
           throw new SettingsRefusedError(['Only affected settings groups can be reset during recovery.']);
         next = removeIn(next, settingsTargetPath(target));
@@ -234,38 +229,35 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
       return { runId, revision, status: replacingData ? 'replacing' : 'ready', ...structuredClone(published) };
     },
     getOverrides: stored,
-    get<T = unknown>(target: SettingsTarget, caller?: string): T {
-      authorize(target, caller);
+    get<T = unknown>(target: SettingsTarget): T {
+      assertDeclared(target);
       return getIn(effective(), settingsTargetPath(target)) as T;
     },
-    set(target: SettingsTarget, path: readonly string[], value: unknown, caller?: string, condition?: SettingsWriteCondition): void {
-      authorize(target, caller, true);
-      refuseDuringRecovery();
+    set(target: SettingsTarget, path: readonly string[], value: unknown, condition?: SettingsWriteCondition): void {
+      assertDeclared(target);
+      assertWritable();
       checkPath(path);
       if (condition) compare(condition, getIn(effective(), [...settingsTargetPath(target), ...path]));
       write(setIn(stored(), [...settingsTargetPath(target), ...path], value));
     },
-    reset(target: SettingsTarget, path: readonly string[] = [], caller?: string): void {
-      // Host reset may remove an orphan; pack code requires a current authorized declaration.
-      if (caller !== undefined) authorize(target, caller, true);
-      else targetDefinition(target);
-      refuseDuringRecovery();
+    /** Works for settings nothing declares any more too: an uninstalled pack's leftovers */
+    reset(target: SettingsTarget, path: readonly string[] = []): void {
+      assertSettingsTarget(target);
+      assertWritable();
       checkPath(path);
-      removeOverrides([...settingsTargetPath(target), ...path]);
+      const before = stored();
+      const next = removeIn(before, [...settingsTargetPath(target), ...path]);
+      if (next !== before) write(next);
     },
     replaceAll(next: unknown, condition?: SettingsWriteCondition): void {
-      refuseDuringRecovery();
+      assertWritable();
       declarations();
       if (condition) compare(condition, effective());
       validation.validateEffective(next);
       write(next);
     },
-    removeOverrides(path: readonly string[]): void {
-      refuseDuringRecovery();
-      removeOverrides(path);
-    },
     resetAll: () => {
-      refuseDuringRecovery();
+      assertWritable();
       write({});
     },
     onChange(listener: (change: SettingsChange) => void): () => void {

@@ -54,20 +54,15 @@ const test = base.extend<{ chat: ReturnType<typeof chatIn> }, { agents: FakeAgen
     },
     { scope: 'worker' },
   ],
-  chat: async ({ app, appPage, agents, connection }, use) => {
+  chat: async ({ app, appPage, agents }, use) => {
     await app.waitForSurface('default-setup/threads');
-    const pack = (await connection.loadedPacks()).find(({ id }) => id === 'default-setup')!;
-    const saved = await connection.ask(
-      'host/settings',
-      {
-        type: 'UPDATE_SETTINGS',
-        target: { kind: 'feature', featureRef: 'default-setup/code' },
-        path: ['cliPaths'],
-        value: agents.paths,
-      },
-      { settingsCredential: await connection.openPackSettings(pack) },
-    );
-    expect(saved).toMatchObject({ type: 'ASK_ANSWERED' });
+    const saved = await app.ask('host/settings', {
+      type: 'update',
+      target: { kind: 'feature', featureRef: 'default-setup/code' },
+      path: ['cliPaths'],
+      value: agents.paths,
+    });
+    expect(saved).toMatchObject({ ok: true });
     await app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: agents.folder });
     await use(chatIn(app, appPage));
   },

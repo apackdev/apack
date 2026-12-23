@@ -20,7 +20,7 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'api-packaged-boot-'));
 process.env.APACK_ENV = 'test';
 process.env.APACK_USER_DATA_DIR = dataDir;
 const { openAppStore } = await import('../../src/runtime/index.ts');
-const { loadAppPacks } = await import('@apackdev/host/packs/runtime');
+const { getBridgedSdkSpecifiers, loadAppPacks } = await import('@apackdev/host/packs/runtime');
 const { installPackFromLocal, installShippedPacks } = await import('@apackdev/host/packs');
 const { resolveAppEnvironment } = await import('@apackdev/sdk/env');
 const { unbindHost } = await import('@apackdev/sdk/runtime/internals');
@@ -101,6 +101,17 @@ it('installs each shipped pack and loads its built runtime, with its systems and
     expect(app.packs.systemIds()).toContain('default-setup/threads');
     expect(app.packs.surfaceIds()).toContain('default-setup/threads');
   });
+});
+
+// Loading the runtime finds a module the app gives no pack only when it is required as the file loads: one required
+// later would fail in use
+it('requires no @apackdev module that the app does not give a pack', () => {
+  const runtime = fs.readFileSync(path.join(PACKAGES_DIR, 'default-setup', 'dist', 'runtime', 'index.cjs'), 'utf8');
+  const required = new Set([...runtime.matchAll(/['"](@apackdev\/(?:sdk|ears|host|state)(?:\/[\w./-]+)?)['"]/g)].map((match) => match[1]!));
+  const given = new Set(getBridgedSdkSpecifiers());
+
+  expect(required).toContain('@apackdev/sdk/ears');
+  expect([...required].filter((name) => !given.has(name) && !/\/fe(\/|$)/.test(name))).toEqual([]);
 });
 
 // The bug this covers: an installed pack claiming a role the shipped pack designates took it, because the

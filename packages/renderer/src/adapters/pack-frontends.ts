@@ -3,7 +3,6 @@
 // (`@apackdev/host/fe`, `fe/packs/frontends.ts`), which takes this as its I/O.
 import type { PackFrontendIO, PackFrontendStyle } from '@apackdev/host/fe';
 import devFrontends from 'virtual:dev-pack-frontends';
-import { settingsForPack } from '@/runtime/settings';
 
 interface StyleEntry {
   link: HTMLLinkElement;
@@ -107,7 +106,6 @@ function prepareStyle(packId: string, href: string): PackFrontendStyle {
 }
 
 export const packFrontendIO: PackFrontendIO = {
-  settingsForPack,
   importModule: (url) => import(/* @vite-ignore */ url),
   devFrontends,
   styles: {

@@ -30,7 +30,6 @@ describe('frontend reference declaration access', () => {
     ];
     const catalog: PackCatalogView = {
       status: () => 'ready',
-      problem: () => undefined,
       frontend: () => [],
       artifacts: () => [],
       blocks: () => [],
@@ -53,7 +52,6 @@ describe('frontend reference declaration access', () => {
       packs: forbidden as never,
       stateSystem: forbidden as never,
       client: forbidden as never,
-      secrets: forbidden as never,
       settings: forbidden as never,
       prompts: forbidden as never,
     });
@@ -67,7 +65,6 @@ describe('frontend reference declaration access', () => {
     const listeners = new Set<() => void>();
     const catalog: PackCatalogView = {
       status: () => 'disconnected',
-      problem: () => undefined,
       frontend: () => [],
       artifacts: () => [],
       blocks: () => [],
@@ -87,7 +84,6 @@ describe('frontend reference declaration access', () => {
       packs: {} as never,
       stateSystem: {} as never,
       client: {} as never,
-      secrets: {} as never,
       settings: {} as never,
       prompts: {} as never,
     });

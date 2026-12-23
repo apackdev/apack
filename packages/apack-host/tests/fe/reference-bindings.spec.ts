@@ -99,16 +99,13 @@ describe('frontend reference admission', () => {
       },
       'references.categories',
     ],
-  ] as const)('refuses %s before settings binding', (_label, change, path) => {
+  ] as const)('refuses %s', (_label, change, path) => {
     const f = fixture();
     change(f.bindings);
-    const bindSettings = vi.fn();
-    const registration = { ...f.registration, bindSettings };
     const packs = createNativeFrontendTestRegistry([f.declaration]);
-    expect(frontendBindingProblem(f.declaration, registration)).toContain(path);
-    expect(() => packs.registerFixture(registration)).toThrow(path);
+    expect(frontendBindingProblem(f.declaration, f.registration)).toContain(path);
+    expect(() => packs.registerFixture(f.registration)).toThrow(path);
     expect(packs.referenceTypes().size).toBe(0);
-    expect(bindSettings).not.toHaveBeenCalled();
   });
 
   it.each(['types', 'categories'])('rejects global %s collisions naming both owners, preserving the accepted pack', (kind) => {
@@ -122,16 +119,14 @@ describe('frontend reference admission', () => {
     expect(packs.hasPackFE('second-pack')).toBe(false);
   });
 
-  it('refuses a conflicting replacement before running its resources and retains incumbent references', () => {
+  it('refuses a conflicting replacement and retains incumbent references', () => {
     const packs = createNativeFrontendTestRegistry();
     const first = fixture('first-pack');
     const second = fixture('second-pack', 'other', 'other');
     packs.registerFixture(first.registration);
     packs.registerFixture(second.registration);
     const candidate = fixture('second-pack');
-    const bindSettings = vi.fn();
-    expect(() => packs.replaceFixture({ ...candidate.registration, bindSettings })).toThrow('Reference types');
-    expect(bindSettings).not.toHaveBeenCalled();
+    expect(() => packs.replaceFixture(candidate.registration)).toThrow('Reference types');
     expect(packs.referenceTypes().get('other')?.binding.icon).toBe(second.icon);
     expect(packs.referenceTypes().get('note')?.binding.icon).toBe(first.icon);
   });
@@ -141,7 +136,7 @@ describe('frontend reference admission', () => {
     const first = fixture('first-pack');
     packs.registerFixture(first.registration);
     const replacement = fixture('first-pack', 'other', 'other');
-    const prepared = packs.prepareFixture(replacement.registration, undefined, true);
+    const prepared = packs.prepareFixture(replacement.registration, true);
     expect(packs.referenceTypes().has('note')).toBe(true);
     expect(packs.referenceTypes().has('other')).toBe(false);
     prepared.commit();
@@ -193,7 +188,6 @@ describe('frontend reference admission', () => {
         pack: { ...identity, declarationRevision: 'declaration-two', registrationId: 'runtime-two', buildRevision: 'b'.repeat(64) },
       },
       { ...replacement.registration, declarationRevision: 'declaration-two' },
-      undefined,
       true,
     );
     next.commit();

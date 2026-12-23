@@ -1,32 +1,20 @@
-// The protocol a live drive session speaks, against a fake page. What is checked here is that every verb
-// answers rather than throws, and that the two things the real app would make expensive to discover —
-// a result that cannot cross the process boundary, and two bus round-trips sharing an answer that names
-// neither — are handled before anything launches Electron.
-//
-// The correlation is the envelope's call: an ask carries `Message.call` and its answer `Message.answering`,
-// so `answer` names the call it answers and the bridge path builds the same thing with `answerTo`, which is
-// what a window's delivery door puts on the event. Nothing is in the event itself, which is why these cases
-// read the call off the send rather than out of a payload.
+// The verbs a live drive session answers, against a fake page and a fake connection to the app. What is checked is that
+// every verb answers rather than throws, and what each asks of the page or the app.
 import { describe, expect, it, vi } from 'vitest';
 import {
   BRIDGE_FLAG,
   BRIDGE_FUNCTION,
   createSession,
   DATABASE_SYSTEM,
-  DRIVE_REF,
   evalSource,
   MAX_SEEN_EVENTS,
-  REPLY_TIMEOUT_MS,
   type EngineResult,
   type SeenEvent,
   type SessionApi,
   type SessionPage,
 } from '../../src/engine/session.ts';
-import type { BusMessage } from '../../src/engine/api-client.ts';
-import type { EngineSession, SettingsTarget } from '../../src/engine/session.ts';
 import { asSessionPage } from '../../src/engine/index.ts';
 import type { Page } from '@playwright/test';
-import { answerTo } from '@apackdev/sdk/testing';
 
 /** A page that records what it was asked and lets a test answer for it, plus the bridge's own callback */
 function fakePage() {
@@ -89,57 +77,12 @@ function fakePage() {
   };
 }
 
-/**
- * A connection that records what it was asked to send and lets a test answer for it.
- *
- * The bus verbs travel over this now rather than through the page, so this is where a round-trip's send is
- * asserted and where its reply comes from. `finish` sets `failure` *and* tells the listeners, as the real
- * client does — the point of `onFinished` being that the state is announced rather than only readable.
- */
+/** The app as a session reaches it: records what it was asked, and answers as a test says */
 function fakeApi() {
-  let deliver: ((message: BusMessage) => void) | undefined;
-  const finishListeners = new Set<(reason: string) => void>();
-  const send = vi.fn(async (_message: { to: string; event: Record<string, unknown>; sender?: string }) => {});
-  let failure: string | null = null;
-  const api: SessionApi = {
-    send,
-    sendSettings: vi.fn(async (message) => send(message)),
-    onMessage: (listener) => {
-      deliver = listener;
-      return () => {
-        deliver = undefined;
-      };
-    },
-    onFinished: (listener) => {
-      finishListeners.add(listener);
-      return () => finishListeners.delete(listener);
-    },
-    get failure() {
-      return failure;
-    },
-  };
-  return {
-    api,
-    send,
-    /** The channel finishing, as the client reports it: the state, then everyone who asked to be told */
-    finish: (reason: string) => {
-      failure = reason;
-      for (const listener of finishListeners) listener(reason);
-    },
-    /** Only the state, for the case about a round-trip armed after the channel had already gone */
-    fail: (reason: string) => {
-      failure = reason;
-    },
-    /**
-     * What the app answered on the session's own connection.
-     *
-     * `answering` is the call it answers, which is what `reply` stamps and what the session matches on — so a
-     * case that wants its answer taken passes the call its ask was sent under, and one that wants an orphan
-     * passes another or none. It is on the envelope, never in the event.
-     */
-    answer: (event: Record<string, unknown> & { type: string }, { answering, to = DRIVE_REF }: { answering?: string; to?: string } = {}) =>
-      deliver?.({ to, event, sender: DATABASE_SYSTEM, ...(answering === undefined ? {} : { answering }) }),
-  };
+  const ask = vi.fn(async (_to: string, _name: string, _args: object): Promise<unknown> => undefined);
+  const send = vi.fn(async (_to: string, _event: { type: string }) => {});
+  const read = vi.fn(async (_feature: string, _view: string): Promise<unknown> => undefined);
+  return { api: { ask, send, read } as SessionApi, ask, send, read };
 }
 
 const sessionWith = (overrides: Partial<SessionPage> = {}) => {
@@ -155,30 +98,6 @@ const sessionWith = (overrides: Partial<SessionPage> = {}) => {
   });
   return { ...fake, ...client, session };
 };
-
-/**
- * The envelope the connection was last asked to send, or a failure that says nothing was sent.
- *
- * Reading straight off `calls.at(-1)?.[0]` throws an opaque `TypeError` when no send happened, which is the
- * likeliest thing to go wrong in a test about sends — so it is named here instead.
- */
-const lastSend = (calls: {
-  mock: { calls: unknown[][] };
-}): { to: string; event: Record<string, unknown>; sender?: string; call?: string } => {
-  const sent = calls.mock.calls.at(-1);
-  if (sent === undefined) throw new Error('nothing was sent over the connection');
-  return sent[0] as { to: string; event: Record<string, unknown>; sender?: string; call?: string };
-};
-
-/** The call the last send was made under, which an answer to it has to name */
-const sentCall = (calls: { mock: { calls: unknown[][] } }): string => {
-  const { call } = lastSend(calls);
-  if (call === undefined) throw new Error('the last send carried no call, so nothing could answer it');
-  return call;
-};
-
-/** Lets the microtasks a verb queues run, without waiting on any real timer */
-const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 /** `drainEvents` answers with the batch and what it had to drop */
 const drained = (result: { ok: boolean; value?: unknown }) => (result as { value: { events: SeenEvent[]; dropped: number } }).value;
@@ -272,10 +191,10 @@ describe('the in-page bridge', () => {
     const { session, emit } = sessionWith();
     await session.ready();
 
-    emit({ type: 'ASK_ANSWERED', event: { asked: 'EXECUTE_QUERY', answer: { result: 1 } } });
+    emit({ type: 'SELECT_SURFACE', event: { surface: 'default-setup/notes' } });
     emit({ type: 'SOMETHING_ELSE', event: {} });
 
-    expect(drained(session.drainEvents()).events.map((e) => e.type)).toEqual(['ASK_ANSWERED', 'SOMETHING_ELSE']);
+    expect(drained(session.drainEvents()).events.map((e) => e.type)).toEqual(['SELECT_SURFACE', 'SOMETHING_ELSE']);
     expect(drained(session.drainEvents()).events, 'read and cleared').toEqual([]);
   });
 
@@ -382,39 +301,14 @@ describe('the in-page bridge', () => {
       { to: 'b', type: 'CIRCULAR', event: {} },
     ]);
   });
-
-  it('still wakes a waiter when the buffer is full', async () => {
-    const { session, emit, send } = sessionWith();
-    await session.ready();
-
-    for (let n = 0; n < MAX_SEEN_EVENTS; n += 1) emit({ type: `E${n}`, event: {} });
-    const pending = session.query('return 1');
-    await settle();
-    // Through the bridge, so the call is on the delivered event where a window's door put it — `answerTo`
-    // builds exactly that, which is why the session reads both places into one field
-    emit({
-      type: 'ASK_ANSWERED',
-      event: answerTo(sentCall(send), { type: 'ASK_ANSWERED', asked: 'EXECUTE_QUERY', answer: { result: 'through a full buffer' } }),
-    });
-
-    await expect(pending).resolves.toEqual({ ok: true, value: 'through a full buffer' });
-  });
 });
 
-/**
- * `/query` and `/transact` go to the system that already runs code against the live engine, and each reply names
- * the request it answers — so the engine takes its own and leaves everything else alone.
- *
- * It used to run one round-trip at a time instead, because the reply named nothing and the next one of
- * the right type therefore had to be this request's. That held only while nothing was abandoned, which
- * is the case the last two tests here are about.
- */
 /**
  * Reloading is the one thing that makes a surface re-read its data, so the verb has to leave the session
  * usable. The port returns when the window is usable again — waiting, and dismissing the onboarding a
  * reload brings back, belong to the implementation that knows Playwright. What is left here is the half
- * the session owns: a reload that forgot the bridge would leave `/events` and every round-trip deaf for
- * the rest of the session, over a document that no longer carries the hook.
+ * the session owns: a reload that forgot the bridge would leave `/events` deaf for the rest of the
+ * session, over a document that no longer carries the hook.
  */
 describe('reload', () => {
   it('reloads and puts the bridge back over the fresh document', async () => {
@@ -498,125 +392,42 @@ describe('reading and using the page', () => {
 });
 
 describe('settings', () => {
-  it('reads effective values and catalog metadata from the host settings snapshot', async () => {
-    const { session, send, answer } = sessionWith();
-    await session.ready();
+  it('answers with the settings as they apply', async () => {
+    const { session, read } = sessionWith();
+    const snapshot = { runId: 'run', revision: 1, values: { app: { personal: { name: 'Ada' } } } };
+    read.mockResolvedValue({ snapshot });
 
-    const reading = session.settings();
-    await settle();
-    expect(lastSend(send)).toMatchObject({ to: 'host/settings', event: { type: 'GET_SETTINGS' } });
-    const snapshot = { runId: 'run', revision: 1, values: { app: { personal: { name: 'Ada' } } }, catalog: { revision: 2 } };
-    answer({ type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot } }, { answering: sentCall(send) });
-
-    await expect(reading).resolves.toEqual({ ok: true, value: snapshot });
+    expect(await session.settings()).toEqual({ ok: true, value: snapshot });
+    expect(read).toHaveBeenCalledWith('host/settings', 'snapshot');
   });
 
-  /** Writes the setting, then answers it, which is the round trip a caller is told the outcome of */
-  const write = async (
-    session: EngineSession,
-    send: { mock: { calls: unknown[][] } },
-    answer: (event: Record<string, unknown> & { type: string }, options?: { answering?: string }) => void,
-    target: SettingsTarget,
-    reply: Record<string, unknown> & { type: string },
-  ) => {
-    const writing = session.setSetting(target, 'personal.name', 'Ada');
-    await settle();
-    const sent = lastSend(send);
-    answer(reply, { answering: sentCall(send) });
-    return { sent, result: await writing };
-  };
+  it('says so when they need repair, since there is nothing that applies', async () => {
+    const { session, read } = sessionWith();
+    read.mockResolvedValue({ recovery: { problems: [] } });
 
-  it("writes one of a feature's settings, by the ref they are keyed under", async () => {
-    const { session, send, answer, api } = sessionWith();
-    await session.ready();
-
-    const { sent, result } = await write(
-      session,
-      send,
-      answer,
-      { kind: 'feature', featureRef: 'default-setup/code' },
-      { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: {} } },
-    );
-
-    expect(sent).toMatchObject({
-      to: 'host/settings',
-      event: {
-        type: 'UPDATE_SETTINGS',
-        target: { kind: 'feature', featureRef: 'default-setup/code' },
-        path: ['personal', 'name'],
-        value: 'Ada',
-      },
-    });
-    expect(api.sendSettings).toHaveBeenCalledOnce();
-    expect(result).toEqual({ ok: true, value: undefined });
+    expect(await session.settings()).toEqual({ ok: false, error: expect.stringContaining('need repair') });
   });
 
-  it.each([{ kind: 'app' }, { kind: 'pack', packId: 'default-setup', groupId: 'assistant' }] as const)(
-    'writes settings relative to $kind ownership',
-    async (target) => {
-      const { session, send, answer } = sessionWith();
-      await session.ready();
-      const { sent } = await write(session, send, answer, target, {
-        type: 'ASK_ANSWERED',
-        asked: 'UPDATE_SETTINGS',
-        answer: { snapshot: {} },
-      });
-      expect(sent).toMatchObject({
-        to: 'host/settings',
-        event: { type: 'UPDATE_SETTINGS', target, path: ['personal', 'name'], value: 'Ada' },
-      });
-    },
-  );
+  it.each([
+    { kind: 'app' },
+    { kind: 'pack', packId: 'default-setup', groupId: 'assistant' },
+    { kind: 'feature', featureRef: 'default-setup/code' },
+  ] as const)("writes one of a $kind's settings, by a dotted path", async (target) => {
+    const { session, ask } = sessionWith();
 
-  /**
-   * The defect this round trip exists for. It resolved on the send being accepted, so a write the store
-   * refused answered `ok: true` and wrote nothing — and the refusal went to the Settings surface, where the
-   * session could not see it. A refusal carries `problems` rather than one `error`, because a document can
-   * be wrong in more than one place.
-   */
-  it('answers with the refusal when the store would not take the write', async () => {
-    const { session, send, answer } = sessionWith();
-    await session.ready();
+    expect(await session.setSetting(target, 'personal.name', 'Ada')).toEqual({ ok: true, value: undefined });
+    expect(ask).toHaveBeenCalledWith('host/settings', 'update', { target, path: ['personal', 'name'], value: 'Ada' });
+  });
 
-    const { result } = await write(
-      session,
-      send,
-      answer,
-      { kind: 'pack', packId: 'default-setup', groupId: 'missing' },
-      {
-        type: 'ASK_FAILED',
-        asked: 'UPDATE_SETTINGS',
-        failure: {
-          kind: 'refused',
-          message: 'This settings definition is unavailable',
-          problems: ['This settings definition is unavailable'],
-        },
-      },
-    );
+  // `ok: true` for a write the store would not take is the answer that costs an hour
+  it('answers with why a write was refused', async () => {
+    const { session, ask } = sessionWith();
+    ask.mockRejectedValue(new Error('first reason; second reason'));
 
-    expect(result).toEqual({
+    expect(await session.setSetting({ kind: 'app' }, 'personal.name', 7)).toEqual({
       ok: false,
-      error: 'setSetting: This settings definition is unavailable',
+      error: 'setSetting: first reason; second reason',
     });
-  });
-
-  it('joins several reasons, since a document can be wrong in more than one place', async () => {
-    const { session, send, answer } = sessionWith();
-    await session.ready();
-
-    const { result } = await write(
-      session,
-      send,
-      answer,
-      { kind: 'app' },
-      {
-        type: 'ASK_FAILED',
-        asked: 'UPDATE_SETTINGS',
-        failure: { kind: 'refused', message: 'first reason; second reason', problems: ['first reason', 'second reason'] },
-      },
-    );
-
-    expect(result).toEqual({ ok: false, error: 'setSetting: first reason; second reason' });
   });
 });
 
@@ -721,259 +532,51 @@ describe('the app log', () => {
   });
 });
 
-describe('a bus round-trip', () => {
-  /** The id the engine minted, read back off the send so a test can answer as the app would */
-  it('sends to the database system with an id, and resolves on the reply that carries it', async () => {
-    const { session, send, answer } = sessionWith();
-    await session.ready();
+describe('asking the app', () => {
+  it.each([
+    ['query', 'EXECUTE_QUERY'],
+    ['transact', 'EXECUTE_TRANSACTION'],
+  ] as const)('runs code for %s in the database system, and answers with its result', async (verb, name) => {
+    const { session, ask } = sessionWith();
+    ask.mockResolvedValue({ result: 42 });
 
-    const pending = session.query('return 42');
-    await settle();
-    const sent = lastSend(send);
-    expect(sent.to).toBe(DATABASE_SYSTEM);
-    expect(sent.event).toMatchObject({ type: 'EXECUTE_QUERY', code: 'return 42' });
-    expect(sent.call, 'minted by the asker, not the answerer, and on the envelope rather than in the event').toEqual(expect.any(String));
-    expect(sent.event, 'nothing correlating in the event the system receives').toEqual({ type: 'EXECUTE_QUERY', code: 'return 42' });
-    // The field the system turns into a reply address: without it `reply` has nobody to answer
-    expect(sent.sender, 'so the system can answer this session').toBe(DRIVE_REF);
-
-    answer({ type: 'ASK_ANSWERED', asked: 'EXECUTE_QUERY', answer: { result: 42 } }, { answering: sentCall(send) });
-    await expect(pending).resolves.toEqual({ ok: true, value: 42 });
+    expect(await session[verb]('return 42')).toEqual({ ok: true, value: 42 });
+    expect(ask).toHaveBeenCalledWith(DATABASE_SYSTEM, name, { code: 'return 42' });
   });
 
-  it('turns the error reply into ok false, carrying the system message', async () => {
-    const { session, send, answer } = sessionWith();
-    await session.ready();
+  it('answers with what was wrong with the code, and goes on serving', async () => {
+    const { session, ask } = sessionWith();
+    ask.mockRejectedValueOnce(new Error('boom is not defined')).mockResolvedValue({ result: 'still here' });
 
-    const pending = session.query('return boom');
-    await settle();
-    answer(
-      { type: 'ASK_FAILED', asked: 'EXECUTE_QUERY', failure: { kind: 'failed', message: 'boom is not defined' } },
-      { answering: sentCall(send) },
-    );
-
-    await expect(pending).resolves.toEqual({ ok: false, error: 'query: boom is not defined' });
+    expect(await session.query('return boom')).toEqual({ ok: false, error: 'query: boom is not defined' });
+    expect(await session.query('return 1')).toEqual({ ok: true, value: 'still here' });
   });
 
-  it('asks for a transaction for transact, and takes its answer', async () => {
-    const { session, send, answer } = sessionWith();
-    await session.ready();
+  it('gives each of two questions at once its own answer', async () => {
+    const { session, ask } = sessionWith();
+    const answers = new Map<string, (answer: unknown) => void>();
+    ask.mockImplementation((_to, _name, args) => new Promise((resolve) => answers.set((args as { code: string }).code, resolve)));
 
-    const pending = session.transact('return write(...)');
-    await settle();
-    expect(lastSend(send).event).toMatchObject({ type: 'EXECUTE_TRANSACTION', code: 'return write(...)' });
-
-    answer({ type: 'ASK_ANSWERED', asked: 'EXECUTE_TRANSACTION', answer: { result: 'right' } }, { answering: sentCall(send) });
-    await expect(pending).resolves.toEqual({ ok: true, value: 'right' });
+    const [slow, quick] = [session.query('slow'), session.query('quick')];
+    answers.get('quick')!({ result: 'the quick one' });
+    answers.get('slow')!({ result: 'the slow one' });
+    expect([await slow, await quick]).toEqual([
+      { ok: true, value: 'the slow one' },
+      { ok: true, value: 'the quick one' },
+    ]);
   });
 
-  /**
-   * The bridge is still a reply path, and this is the only case that says so.
-   *
-   * An app built before `host/drive` existed answers with a broadcast, which never reaches this session's
-   * connection — the in-page inspector is the only way to see it. `apack pack drive --channel beta` can be exactly that
-   * app, so waiters hear both channels and this case is what stops the page path being deleted as redundant.
-   */
-  it('still resolves a round-trip from a reply seen only in the page', async () => {
-    const { session, emit, send } = sessionWith();
-    await session.ready();
+  it('sends a system an event, and answers with why the app would not take it', async () => {
+    const { session, send } = sessionWith();
 
-    const pending = session.query('return 1');
-    await settle();
-    emit({
-      type: 'ASK_ANSWERED',
-      event: answerTo(sentCall(send), { type: 'ASK_ANSWERED', asked: 'EXECUTE_QUERY', answer: { result: 'through the bridge' } }),
-    });
+    expect(await session.system('default-setup/notes', { type: 'CREATE_NOTE' })).toEqual({ ok: true, value: null });
+    expect(send).toHaveBeenCalledWith('default-setup/notes', { type: 'CREATE_NOTE' });
 
-    await expect(pending).resolves.toEqual({ ok: true, value: 'through the bridge' });
-  });
-
-  /**
-   * The channel dying ends what is waiting on it, at once.
-   *
-   * It used to end at `REPLY_TIMEOUT_MS` instead: `failure` was a state nothing announced, so a round-trip
-   * could only discover it by being asked, and an agent sat fifteen seconds for a sentence that was true
-   * immediately. The real client tells its listeners from the same place it records the state
-   * (`ApiClient.onFinished`).
-   */
-  it('ends a round-trip in flight as soon as the channel finishes', async () => {
-    const { session, finish } = sessionWith();
-    await session.ready();
-
-    const pending = session.query('return 1');
-    await settle();
-    finish('the app closed the connection');
-
-    await expect(pending).resolves.toMatchObject({
+    send.mockRejectedValue(new Error('No "default-setup/gone" system is running'));
+    expect(await session.system('default-setup/gone', { type: 'X' })).toEqual({
       ok: false,
-      error: expect.stringContaining('the app closed the connection'),
+      error: 'system: No "default-setup/gone" system is running',
     });
-  });
-
-  // And one armed after it has gone needs no wait at all: there is nothing to wait for
-  it('refuses a round-trip started once the channel has finished', async () => {
-    const { session, fail } = sessionWith();
-    await session.ready();
-    fail('the app closed the connection');
-
-    await expect(session.query('return 1')).resolves.toMatchObject({
-      ok: false,
-      error: expect.stringContaining('restart the session'),
-    });
-  });
-
-  /** Someone else's query — a person in the Database surface while a session drives */
-  it('ignores a reply for a request it did not make', async () => {
-    const { session, send, answer } = sessionWith();
-    await session.ready();
-
-    const pending = session.query('return mine');
-    await settle();
-    answer({ type: 'ASK_ANSWERED', asked: 'EXECUTE_QUERY', answer: { result: 'someone else' } }, { answering: 'c-elsewhere' });
-    await settle();
-
-    answer({ type: 'ASK_ANSWERED', asked: 'EXECUTE_QUERY', answer: { result: 'mine' } }, { answering: sentCall(send) });
-    await expect(pending).resolves.toEqual({ ok: true, value: 'mine' });
-  });
-
-  /**
-   * The defect this whole change exists for, and it could not be written before.
-   *
-   * A request is abandoned at the timeout; its answer arrives afterwards, when the next request is the
-   * one waiting. With no id in the reply the next request took it and reported it as its own. Now the
-   * orphan matches nobody.
-   */
-  it("does not give an abandoned request's late reply to the next one", async () => {
-    vi.useFakeTimers();
-    try {
-      const { session, send, answer } = sessionWith();
-      await session.ready();
-
-      const abandoned = session.query('return slow');
-      await vi.advanceTimersByTimeAsync(0);
-      const orphan = sentCall(send);
-      await vi.advanceTimersByTimeAsync(REPLY_TIMEOUT_MS + 10);
-      await expect(abandoned).resolves.toMatchObject({ ok: false });
-
-      const next = session.query('return quick');
-      await vi.advanceTimersByTimeAsync(0);
-      // The slow query finishes at last, with nobody waiting for it
-      answer({ type: 'ASK_ANSWERED', asked: 'EXECUTE_QUERY', answer: { result: 'the abandoned one' } }, { answering: orphan });
-      await vi.advanceTimersByTimeAsync(0);
-
-      answer({ type: 'ASK_ANSWERED', asked: 'EXECUTE_QUERY', answer: { result: 'its own' } }, { answering: sentCall(send) });
-      await expect(next).resolves.toEqual({ ok: true, value: 'its own' });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  /**
-   * The causes changed when the send stopped going through the page, and the message had to change with them.
-   *
-   * It used to lead with a serialisation failure in the *renderer's* subscription, because that killed every
-   * later round-trip. It cannot any more — this session has its own connection — so that cause is gone from here
-   * entirely rather than demoted.
-   */
-  it('names what is left to go wrong when no reply comes', async () => {
-    vi.useFakeTimers();
-    try {
-      const { session, send } = sessionWith();
-      await session.ready();
-      const pending = session.query('return 1');
-      // Advanced rather than `settle()`, which is `setImmediate` and so is itself faked here
-      await vi.advanceTimersByTimeAsync(1);
-      // The ask's own call, so the message is held to naming *that* one rather than to looking like an id
-      const call = sentCall(send);
-      await vi.advanceTimersByTimeAsync(REPLY_TIMEOUT_MS + 10);
-      const result = await pending;
-
-      expect(result.ok).toBe(false);
-      expect(result, 'which ask went unanswered').toMatchObject({ error: expect.stringContaining(call) });
-      expect(result, 'and that a broadcast cannot be matched at all, whichever channel brings it').toMatchObject({
-        error: expect.stringContaining('answers no call at all'),
-      });
-      expect(result, 'no pack providing it is still a cause').toMatchObject({
-        error: expect.stringContaining(DATABASE_SYSTEM),
-      });
-      expect(result, 'and an app too old to answer a participant').toMatchObject({
-        error: expect.stringContaining(DRIVE_REF),
-      });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  /**
-   * When the channel itself is the reason, the message says so instead of listing possibilities.
-   *
-   * This is what `api.failure` is for: a dead connection is not a slow query, and an agent reading "restart the
-   * session" acts on it, where a list of three maybes sends it to `/state` for nothing.
-   */
-  it('quotes the channel when the connection is what failed', async () => {
-    vi.useFakeTimers();
-    try {
-      const { session, fail } = sessionWith();
-      await session.ready();
-      const pending = session.query('return 1');
-      fail('the app ended the event subscription');
-      await vi.advanceTimersByTimeAsync(REPLY_TIMEOUT_MS + 10);
-
-      await expect(pending).resolves.toMatchObject({
-        ok: false,
-        error: expect.stringContaining('the app ended the event subscription'),
-      });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('keeps serving after a request fails', async () => {
-    const { session, send, answer } = sessionWith();
-    await session.ready();
-
-    const bad = session.query('return boom');
-    await settle();
-    answer({ type: 'ASK_FAILED', asked: 'EXECUTE_QUERY', failure: { kind: 'failed', message: 'nope' } }, { answering: sentCall(send) });
-    await expect(bad).resolves.toMatchObject({ ok: false });
-
-    const good = session.query('return 1');
-    await settle();
-    answer({ type: 'ASK_ANSWERED', asked: 'EXECUTE_QUERY', answer: { result: 'still here' } }, { answering: sentCall(send) });
-    await expect(good).resolves.toEqual({ ok: true, value: 'still here' });
-  });
-});
-
-describe('what /events says about an inbound message', () => {
-  /**
-   * The one case the page bridge cannot see at all.
-   *
-   * A message addressed to `host/drive` carries a `client`, so the subscription delivers it to this connection
-   * and nowhere else — the renderer never sees it, so the in-page inspector cannot report it. `/events` is
-   * therefore the only way an agent notices one, and without the sender it learns that something arrived for it
-   * but not who asked: enough to notice a question, not enough to answer it.
-   */
-  it('keeps the sender of a message addressed to the session', async () => {
-    const { session, answer } = sessionWith();
-    await session.ready();
-
-    answer({ type: 'DRIVER_QUESTION', question: 'which file?' });
-    await settle();
-
-    const [seen] = drained(session.drainEvents()).events;
-    expect(seen.to).toBe(DRIVE_REF);
-    expect(seen.sender, 'so an agent can answer whoever asked').toBe(DATABASE_SYSTEM);
-  });
-
-  // A bridged event is an event rather than an envelope, so it has no sender to keep and must not invent one
-  it('leaves it absent for an event seen only in the page', async () => {
-    const { session, emit } = sessionWith();
-    await session.ready();
-
-    emit({ type: 'SELECT_SURFACE', event: {} });
-    await settle();
-
-    expect(drained(session.drainEvents()).events[0].sender).toBeUndefined();
   });
 });
 

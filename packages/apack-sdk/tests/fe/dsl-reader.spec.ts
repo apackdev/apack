@@ -25,7 +25,6 @@ it('selects owned static definitions without consulting activation and follows c
     }),
     catalog: {
       status: () => 'disconnected',
-      problem: () => undefined,
       references: () => [],
       frontend: () => [],
       steps: () => [],
