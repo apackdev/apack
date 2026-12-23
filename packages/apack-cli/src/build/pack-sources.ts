@@ -1,8 +1,8 @@
 // Reading a pack's sources: the files, an SFC's script blocks, and every module specifier in them. One reader
 // for every rule in `pack-rules.ts` and for the repo's own `check:specifiers`, because they all ask the same
-// question of the same files, and a second copy of "what does this file import" is a second thing to get wrong. `typescript` and `vue` are this package's dependencies, so a syntax tree costs
-// nothing here: a string that looks like an import inside a comment or a template literal is not one, and no
-// regex over the text can tell.
+// question of the same files, and a second copy of "what does this file import" is a second thing to get wrong.
+// `typescript` and `vue` are this package's dependencies, so a syntax tree costs nothing here: a string that
+// looks like an import inside a comment or a template literal is not one, and no regex over the text can tell.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
@@ -13,17 +13,15 @@ import type { OwnModuleSpecifier } from '@apackdev/host/build/own-module-specifi
  * A pack's source: TypeScript, JavaScript and SFCs. `.d.ts` declares, and imports nothing of the pack's.
  *
  * JavaScript counts because a pack may be authored in it — `apack pack init` writes TypeScript, and nothing
- * requires a pack to. Leaving `.js` out meant the rules over a pack's sources simply did not apply to such a
- * pack, silently, which is the worse half of not supporting it.
+ * requires a pack to. Without `.js` here the rules over a pack's sources would simply not apply to such a
+ * pack, silently.
  */
 const SOURCE_FILE = /(?<!\.d)\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$|\.vue$/;
 
 /** Every source file under `dir`, skipping `node_modules` and whatever else `skip` names by entry name */
 export function* sourceFiles(dir: string, skip: (entryName: string) => boolean = () => false): Generator<string> {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    // Dependencies and build output are not a pack's source, whoever walks: the repo's own rules used to have a
-    // second walk that skipped neither, which is how a `node_modules` under a checked directory would have been
-    // read as source — latent, since none sits under one today
+    // Dependencies and build output are not a pack's source, whoever walks
     if (entry.name === 'node_modules' || entry.name === 'dist' || skip(entry.name)) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) yield* sourceFiles(full, skip);

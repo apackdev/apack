@@ -132,8 +132,7 @@ export function cliVersion(): string {
 
 /**
  * The vitest CLI the pack resolves. `createRequire` walks up, so this finds a pack's own devDependency and,
- * for a fixture pack inside this monorepo that declares none, the hoisted copy — which is the same binary
- * `tests/scripts/` used to invoke by path.
+ * for a fixture pack inside this monorepo that declares none, the hoisted copy.
  */
 export function resolveVitestCli(packDir: string): string {
   const from = path.join(packDir, 'package.json');

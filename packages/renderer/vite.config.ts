@@ -57,10 +57,9 @@ function devPackFrontendsPlugin(serving: boolean): Plugin {
     async resolveId(source, importer) {
       if (source === VIRTUAL_ID) return RESOLVED_VIRTUAL;
 
-      // The renderer's own `@/`, and only the renderer's: `tsconfig.app.json` maps it to ./src/*. It used to
-      // mean "the importer's pack, or the renderer" — a per-importer rule, which is why four bundler configs
-      // each had to implement it. Packs name their own modules with `#` subpath imports now, which Node, Vite
-      // and esbuild resolve from the pack's own package.json with no help from here.
+      // The renderer's own `@/`, and only the renderer's: `tsconfig.app.json` maps it to ./src/*. A pack names its own
+      // modules with `#` subpath imports, which Node, Vite and esbuild resolve from the pack's own package.json with no
+      // help from here.
       if (source.startsWith('@/') && importer) {
         return this.resolve(resolve(rendererSrcDir, source.slice(2)), importer, { skipSelf: true });
       }

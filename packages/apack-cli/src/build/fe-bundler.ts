@@ -578,7 +578,7 @@ export async function bundlePackFE({ packDir, outputDir, entryPoint, build, rele
     resolve: {
       // No alias map: a pack names its own modules with `#` subpath imports, which Vite resolves from the
       // pack's own `package.json` — extensionless included, and from inside another package's build graph.
-      // A pack's `compilerOptions.paths` is TypeScript's business and no longer this build's.
+      // A pack's `compilerOptions.paths` is TypeScript's business and not this build's.
       conditions: [...vite.defaultClientConditions],
     },
     build: {

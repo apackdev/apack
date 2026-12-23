@@ -92,8 +92,8 @@ describe('the canvas terminal host', () => {
     const view = surface.mount<{ focus(): void }>(TerminalView, { terminalInfo: info });
     await surface.settle();
 
-    // F15. A terminal mounts on a tab switch, a panel drag and an actor replacement, none of which is the
-    // user asking for it — and taking focus from what they were typing in is the defect
+    // A terminal mounts on a tab switch, a panel drag and an actor replacement, none of which is the user
+    // asking for it, so mounting must not take the focus from what they are typing in
     expect(lastView().focused, 'mounting took the focus').toBe(0);
 
     view.value!.focus();

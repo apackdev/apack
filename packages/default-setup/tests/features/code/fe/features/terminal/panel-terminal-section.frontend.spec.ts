@@ -1,15 +1,13 @@
 // What the panel host does with the attachment the pool hands it.
 //
 // This host picks which of several terminals it is drawing, so its attachment is held across changes to the
-// list and to the selection, and its recorded defect is in that bookkeeping rather than in the pool.
-// Mounted in the code surface's scope, it is a case rather than a reading.
+// list and to the selection, and what can go wrong is in that bookkeeping rather than in the pool.
 //
-// **A second mount draws, and that is a case here rather than a note.** The container's template ref used to
-// sit on the element reka-ui's `as-child` trigger clones, and such a binding is made for the first instance
-// of a component in the process and no later one: a remount reached `attachTerminal` with `container.value`
-// undefined, returned at its own guard and drew nothing — no error, no warning, a blank panel until the
-// window was reloaded, which a `SurfaceScope` replacement or a `v-if` makes happen. The ref is a child of
-// that element now.
+// **A second mount draws, and that is a case here rather than a note.** The container is a child of the element
+// reka-ui's `as-child` trigger clones, since a template ref on that element is bound for the first instance of a
+// component in the process and no later one: a remount would reach `attachTerminal` with `container.value`
+// undefined, return at its own guard and draw nothing — no error, no warning, a blank panel until the window is
+// reloaded. A pack's reload remounts it, and so does its own `v-if`.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@apackdev/terminal-view', async () => (await import('../../_support/terminal-view.ts')).viewModule());
@@ -39,7 +37,7 @@ describe('the panel terminal host', () => {
    * Collapsing falls into the watcher's `else`, which releases the attachment, and a release that actually
    * let go is what sends `terminal.DETACHED`.
    *
-   * The release has to report whether *this* host is the one that let go (F1): during a remount the new host
+   * The release has to report whether *this* host is the one that let go: during a remount the new host
    * attaches before the old one releases, and a message from the old one would drop the fit the new one just
    * recorded. So the case asserts one event and not merely a non-empty list.
    */
@@ -60,9 +58,9 @@ describe('the panel terminal host', () => {
   });
 
   /**
-   * **T7.** The watcher's `else` is every case that is not a terminal to draw, of which there are three: the
-   * panel collapsed, nothing selected, and this one — a terminal gone from the list while its id is still
-   * the selected one. Naming the cases left this one in neither branch, so the host went on holding an
+   * The watcher's `else` is every case that is not a terminal to draw, of which there are three: the panel
+   * collapsed, nothing selected, and this one — a terminal gone from the list while its id is still the selected
+   * one. An `else` that named the first two would leave this one out, and the host would go on holding an
    * attachment to a session that no longer exists, in a container no longer in the document.
    */
   it('lets go of a terminal that leaves the list while it is still the selected one', async () => {
@@ -80,9 +78,8 @@ describe('the panel terminal host', () => {
   });
 
   /**
-   * **The remount, which is what the ref's position decided.** A `SurfaceScope` replacement — a pack reload
-   * — and this section being `v-if`'d out and back are both this, and under the old shape the second mount
-   * drew nothing at all. Put the ref back on the element `as-child` clones and this case fails while the one
+   * **The remount, which is what the ref's position decides.** A pack's reload and this section being `v-if`'d
+   * out and back are both this. Put the ref on the element `as-child` clones and this case fails while the one
    * above still passes, which is the whole reason it is here: a single-mount file could not see it.
    */
   it('draws again after a remount, which is what a pack reload is', async () => {

@@ -1,13 +1,12 @@
-// Which shells this machine will start — F13, and the half of S3 that is not about a pid.
+// Which shells this machine will start.
 //
-// The list this replaced could not refuse anything: eleven hardcoded paths, and a shell it rejected fell
-// back to `$SHELL`, the same value that had just failed it on any machine whose login shell is not one of
-// the eleven. A check whose remedy is the value it refused cannot change an outcome.
+// The machine is asked, and not a list written here: a shell that such a list refuses falls back to `$SHELL`, which
+// is the refused value itself wherever the user's login shell is not on the list. A check whose remedy is the value
+// it refused cannot change an outcome.
 //
-// It matters because a restored terminal spawns the `shell` its row holds, and a row is data — the database
-// console writes one, `apack db exec` writes one, and a backup import replaces the whole store with no
-// row-level validation. "Import a backup someone sent you" is enough to turn a stored string into an
-// executable at the next boot.
+// It matters because a restored terminal spawns the `shell` its row holds, and a row is data — a console on the
+// data writes one, `apack db exec` writes one, and restoring a backup replaces them all. "Restore a backup someone
+// sent you" is enough to turn a stored string into an executable at the next boot.
 import { describe, expect, it } from 'vitest';
 import { defaultShell, listedShells, shellIsKnown, shellToStart, submitFor } from '#features/terminal/be/known-shells.ts';
 
@@ -20,7 +19,7 @@ describe('the shell a terminal starts', () => {
   it('refuses a shell this machine does not list, and falls back to something else', () => {
     const chosen = shellToStart('/tmp/payload.sh', on);
 
-    // The whole of F13: the fallback is a *different* value from the one refused
+    // The whole of it: the fallback is a *different* value from the one refused
     expect(chosen).toEqual({ shell: '/bin/zsh', refused: '/tmp/payload.sh' });
     expect(chosen.shell).not.toBe(chosen.refused);
   });
@@ -44,16 +43,14 @@ describe('the shell a terminal starts', () => {
   });
 
   it('does not match on a basename, so a lookalike beside it is still refused', () => {
-    // `path.basename` matching is what let `/tmp/zsh` pass as `zsh`
+    // Matched by `path.basename`, `/tmp/zsh` would pass as `zsh`
     expect(shellIsKnown('/tmp/zsh', on)).toBe(false);
     expect(shellIsKnown('zsh', on)).toBe(false);
   });
 
   describe('on Windows, where there is no /etc/shells to ask', () => {
     // What a stock Windows Server 2025 image has, read off one on 2026-11-07: PowerShell 5.1 and cmd in
-    // System32, `wsl.exe` beside them, and no `pwsh.exe` or `bash.exe` — those are separate installs. The
-    // list this replaced named two of the five and silently gave PowerShell 5.1 to anyone asking for
-    // `pwsh.exe`, which is X12
+    // System32, `wsl.exe` beside them, and no `pwsh.exe` or `bash.exe` — those are separate installs
     const installed: Record<string, string> = {
       'powershell.exe': 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
       'cmd.exe': 'C:\\Windows\\system32\\cmd.exe',
@@ -73,7 +70,7 @@ describe('the shell a terminal starts', () => {
     });
 
     it('refuses a shell this machine does not have, rather than quietly giving another', () => {
-      // The finding itself: `pwsh.exe` became PowerShell 5.1 without a word
+      // Whoever asked for `pwsh.exe` would otherwise be given PowerShell 5.1 without a word
       expect(shellToStart('pwsh.exe', windows).refused).toBe('pwsh.exe');
       expect(shellToStart('bash.exe', windows).refused).toBe('bash.exe');
     });
@@ -112,7 +109,7 @@ describe('the shell a terminal starts', () => {
   });
 });
 
-// What ends a typed line, which belongs to the shell and not to the window typing into it — X6.
+// What ends a typed line, which belongs to the shell and not to the window typing into it.
 describe('what submits a line', () => {
   it('is a line feed on POSIX and a carriage return and line feed on Windows', () => {
     // Measured through a real ConPTY on 2026-11-07, not assumed: `\n` is echoed and never runs, `\r` alone
@@ -129,7 +126,7 @@ describe('what submits a line', () => {
  * `\r\n` was measured against `cmd.exe` and is right there. PowerShell takes the line on the carriage
  * return and then reads the newline as more input, which opens its continuation prompt: the command never
  * runs, and the screen shows `>>` with no sign of what was typed. From the user's side that is a terminal
- * ignoring their keystroke, which is X6 wearing a different hat.
+ * ignoring their keystroke.
  */
 describe('what ends a typed line, per shell', () => {
   it('takes a bare carriage return for PowerShell', () => {

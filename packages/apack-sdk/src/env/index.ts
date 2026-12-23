@@ -15,7 +15,7 @@ import { boundHost } from '../runtime/host-runtime.ts';
  * The environments, and the type of one.
  *
  * The list is the declaration and the union is derived from it, rather than the two being written side by side:
- * `APP_ENVS: readonly AppEnv[]` accepted a list missing a member, and the one thing that reads it is the guard
+ * `APP_ENVS: readonly AppEnv[]` would accept a list missing a member, and the one thing that reads it is the guard
  * below — so an environment left out of the array would be rejected at startup as invalid.
  */
 export const APP_ENVS = ['production', 'beta', 'preview', 'development', 'test'] as const;
@@ -56,7 +56,7 @@ export interface AppEnvironment {
    */
   appDir: string;
   packsDir: string;
-  /** Build output (types/, build/) of the app's built-in packs, for pack authors' dependency resolution. */
+  /** What the app has recorded about the packs it has: whether each is turned on, where it came from, what went wrong */
   installedPacksFile: string;
   urlScheme: string;
 }
@@ -80,10 +80,6 @@ function platformDataDir(appName: string): string {
 }
 
 /**
- * Resolve environment and data paths. Explicit input wins, then APACK_ENV /
- * APACK_USER_DATA_DIR. Throws when the environment can't be determined.
- */
-/**
  * Where an environment's app keeps its data on this machine, whatever `APACK_USER_DATA_DIR` says: the dir a tool
  * means when it names an app (`apack db --profile development`), rather than the one a shell happens to point at.
  */
@@ -102,6 +98,7 @@ export const _appDirOf = (userDataDir: string): string => path.join(userDataDir,
 /**
  * Resolve runtime identity and storage independently. Explicit inputs override the parent's
  * APACK_ENV and APACK_USER_DATA_DIR handoffs; omitted storage uses the environment's default.
+ * Throws when the environment can't be determined.
  */
 export function resolveAppEnvironment(input: { env?: AppEnv; userDataDir?: string } = {}): AppEnvironment {
   const env = input.env ?? parseAppEnv(process.env.APACK_ENV);
@@ -160,17 +157,16 @@ export function getAppVersion(): string {
 }
 
 /**
- * The variables the app sets on a process it starts: its identity, its paths, its port and its token.
+ * The variables the app sets on a process it starts: its identity and its paths.
  *
  * The list is the declaration and {@link AppProcessEnv} is derived from it, so the construction that sets them
  * (`getEnvironment`, `@app/main`'s api-server module) cannot add one the list does not name and cannot omit one
  * it does — the record it builds is typed by this, and either direction fails the typecheck.
  *
  * That is what makes the strip at the other end safe. A terminal spawns the user's shell from the API process's
- * own environment, so everything here is inherited by it, and every one of them is the app talking to itself:
- * `ELECTRON_RUN_AS_NODE=1` breaks any Electron app the user launches from that shell, `NODE_ENV=production`
- * changes what their `npm install` does, and the token is app-process-level access to their own data. The
- * hand-written deny-list that used to sit beside the spawn named two of these.
+ * own environment, so everything here would be inherited by it, and every one of them is the app talking to
+ * itself: `ELECTRON_RUN_AS_NODE=1` breaks any Electron app the user launches from that shell, `NODE_ENV=production`
+ * changes what their `npm install` does, and `APACK_USER_DATA_DIR` points whatever reads it at their data.
  */
 export const APP_PROCESS_ENV_VARS = [
   'NODE_ENV',
@@ -205,8 +201,7 @@ export const BLOCKED_LOADER_VARS = ['NODE_OPTIONS', 'LD_PRELOAD', 'LD_LIBRARY_PA
  *
  * **Derived, not written**, which is the whole point: `APP_PROCESS_ENV_VARS` is the same declaration the
  * construction that sets them is typed by, so a variable added there is stripped here without anyone
- * remembering to add it. A hand-written deny-list is the shape that rots, and this repo has the finding to
- * prove it.
+ * remembering to add it.
  */
 export function withoutAppProcessEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const clean: NodeJS.ProcessEnv = { ...env };

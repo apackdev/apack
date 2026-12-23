@@ -1,4 +1,5 @@
-// Checker 5 of the package-freshness doors (the doors are listed in packages/apack-testing/CLAUDE.md):
+// Whether the bundle a pack loads this harness from is the checkout's current source.
+//
 // A pack loads this harness from the @apackdev/testing bundle, and in a checkout that bundle is built on
 // demand: `apack pack test` and `apack pack dev` refresh it first, but `npx vitest` and `npx playwright test` in
 // a pack repo do not. A stale bundle is the dangerous case — it loads and silently tests the previous
@@ -43,15 +44,12 @@ export function assertCheckoutPackagesFresh({
   if (!fs.existsSync(path.join(root, CHECKOUT_MARKER))) return;
   if (stalePackages().length === 0) return;
   /**
-   * **A build in flight is waited for, not reported.** A build removes each stamp before rewriting it, so one
-   * running beside this makes its packages read as unbuilt — and this check runs as a spec file loads, which
-   * is whenever the scheduler happened to start it. Refusing there fails about the race rather than the code:
-   * two of the chain's pool steps each ensure the packages, so one can be building while the other's first
-   * spec loads, and that run died on a message telling the reader to try again.
+   * **A build in flight is waited for, not reported.** Its packages read as stale until it is through, and this
+   * check runs as a spec file loads, which is whenever the scheduler happened to start it: refusing there would
+   * fail about the race rather than the code.
    *
-   * Waiting is not repairing, which is the rule a checker is held to (`apack-testing/CLAUDE.md`'s doors):
-   * nothing is built here, the bound belongs to the lock, and `packagesBuiltOrRefuse` — door 5, the same
-   * question asked at the other door — has waited for exactly this since it existed.
+   * Waiting is not repairing: nothing is built here, and the bound belongs to the lock, as in
+   * `packagesBuiltOrRefuse`, which asks the same question for a suite that runs with no harness.
    */
   waitForBuild();
   const stale = stalePackages();

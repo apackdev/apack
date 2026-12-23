@@ -4,7 +4,7 @@
  *
  * **What it does not carry is the conflicts and removals**, which are on the record the run was given
  * (`ApplyRecord`) — the one place they already are, where a copy here would be a second account of the same
- * fact, and absent from an import by construction rather than by being left empty.
+ * fact.
  */
 export interface ApplyResult {
   created: number;
@@ -20,8 +20,8 @@ export interface ApplyResult {
  * Two names for one shape on purpose, and the shape is all they are: this is an alias, so the compiler
  * cannot tell them apart and nothing checks which one a signature names. It is a label for the reader —
  * `apply` converges the database toward what a pack declares, `import` puts a pack's content back because
- * the user asked — and what actually separates the two operations is the record (`ApplyRecord`), which an
- * apply carries and an import does not.
+ * the user asked — and what actually separates the two operations is the record (`ApplyRecord`), whose
+ * `before` holds what the last apply wrote and is empty for an import.
  */
 export type ImportResult = ApplyResult;
 
@@ -77,11 +77,11 @@ export interface ContentOffer {
 /**
  * The record one apply reads and writes: what the last one wrote, what this one wrote, and what it found.
  *
- * It is the whole of what makes an apply a three-way merge — `before` is the side nothing used to store, so
- * "did the user change this" was answerable only as "did anything in it move" and "is it still here" only
- * as "did we ever name it". A caller that keeps the record allocates this and reads it back; an apply given
- * none records nothing and detects no removal, which is what makes the import path structurally unable to
- * reach it (`features/packs/be/system.ts`).
+ * It is the whole of what makes an apply a three-way merge: `before` is what the last apply wrote, and without
+ * it nothing tells an edit of the user's from a change of the pack's, or an item they deleted from one they
+ * never had. A caller that keeps the record allocates this and reads it back. An import starts with an empty
+ * `before`, so it reads nothing as the user's edit or deletion and removes nothing
+ * (`@apackdev/host`'s `features/packs/be/commands.ts`).
  *
  * `before` and `defined` are the inputs, the other three what the run found:
  *

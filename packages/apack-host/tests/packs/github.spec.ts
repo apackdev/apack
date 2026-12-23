@@ -95,8 +95,7 @@ describe('githubFetch', () => {
       expect(err.message).toContain('set GITHUB_TOKEN');
     });
 
-    // The message used to name GITHUB_TOKEN whichever variable supplied the token, sending the user
-    // to check a variable they never set
+    // Naming the other would send the user to check a variable they never set
     it('names the variable the token actually came from on a 401', async () => {
       process.env.GH_TOKEN = 'from-gh-token';
       const err = await fail(respond(401));

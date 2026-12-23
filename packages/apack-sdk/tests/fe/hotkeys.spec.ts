@@ -1,7 +1,7 @@
 // `cmd` in a hotkey config names the platform's accelerator, and the app ships almost every hotkey written
-// with it (X10 in the terminal integration review): comparing it against `metaKey` meant Cmd+W, Cmd+S,
-// Cmd+P and the rest could never match off a Mac, where the accelerator is Control. The two exceptions are
-// written with `ctrl` on purpose — Ctrl+` opens a terminal on every platform — so `ctrl` must not move.
+// with it: compared against `metaKey`, Cmd+W, Cmd+S, Cmd+P and the rest would never match off a Mac, where the
+// accelerator is Control. The two exceptions are written with `ctrl` on purpose — Ctrl+` opens a terminal on
+// every platform — so `ctrl` must not move.
 import { describe, expect, it } from 'vitest';
 import {
   hotkeyOf,
@@ -96,7 +96,7 @@ describe('the shipped defaults, driven through processHotkeys', () => {
   });
 
   it('do not collide off a Mac, where both resolve to Control', () => {
-    // The one thing normalisation could have broken: two configs, two keys, one modifier
+    // The one thing normalisation could break: two configs, two keys, one modifier
     expect(processHotkeys(pressed('w', { ctrlKey: true }), hotkeys, actions, OFF_A_MAC)).toBe('CLOSE_TAB');
     expect(processHotkeys(pressed('`', { ctrlKey: true }), hotkeys, actions, OFF_A_MAC)).toBe('OPEN_TERMINAL');
   });

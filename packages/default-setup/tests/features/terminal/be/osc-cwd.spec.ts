@@ -1,10 +1,9 @@
-// The directory a shell reported, shaped for the platform it names — X5.
+// The directory a shell reported, shaped for the platform it names.
 //
 // A shell with shell integration announces where it is with OSC 7, 633 or 1337. The broker reads the
 // sequence and percent-decodes an OSC 7 URL, which on Windows leaves `/C:/Users/someone`: a slash before a
-// drive letter, and forward slashes throughout. Nothing opened it. It was stored on the Terminal row and
-// spawned from at the next launch; with the restore path checking its directory the symptom only got
-// quieter — the terminal comes back in the user's home rather than where they were.
+// drive letter, and forward slashes throughout. Nothing opens that, so a terminal restored from it would come
+// back in the user's home rather than where they were, without a word.
 import { describe, expect, it } from 'vitest';
 import { cwdAsReported } from '#features/terminal/be/osc-cwd.ts';
 

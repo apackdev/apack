@@ -24,8 +24,8 @@ export function removeTabs<T extends BaseTab>(
   const pathsSet = new Set(Array.isArray(pathsToRemove) ? pathsToRemove : [pathsToRemove]);
 
   // Pinning is about where a tab sits, not about outliving what it shows. Every caller of this is a subject
-  // that is gone — a terminal that exited, a file deleted, a file that no longer loads — so exempting a
-  // pinned tab left a permanent ghost pointing at nothing. A user closing a tab does not come through here
+  // that is gone — a terminal that exited, a file deleted, a file that no longer loads — so a pinned tab
+  // left standing would be a permanent ghost pointing at nothing. A user closing a tab does not come through here
   const filteredTabs = openFiles.filter((tab) => !pathsSet.has(tab.path));
 
   // Determine new active file if current was removed

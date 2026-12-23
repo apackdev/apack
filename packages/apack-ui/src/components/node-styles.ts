@@ -77,9 +77,8 @@ const NODE_STYLE_CLASSES = {
     red: 'ring-red-500/20',
     yellow: 'ring-yellow-500/20',
   },
-  // A node's icon colour, which each step used to spell out beside the token it is a function of. Written
-  // out rather than built from the token at runtime: Tailwind finds class names by reading the source, so
-  // a `text-${key}-400` would generate no CSS at all.
+  // A node's icon colour. Written out rather than built from the token at runtime: Tailwind finds class names by
+  // reading the source, so a `text-${key}-400` would generate no CSS at all.
   iconText: {
     purple: 'text-purple-400',
     blue: 'text-blue-400',

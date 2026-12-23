@@ -175,10 +175,9 @@ export function takeOneShotFlags(argv: string[]): { ask?: AskName; argument?: st
 /**
  * What a scaffolder left alone, so the caller can say so.
  *
- * Write-if-absent is right for both of these files — one holds a pack's own verbs, the other is a call to
- * a helper that owns every setting — but it means a file written before the helper existed is never
- * updated and nothing notices. Reporting is the half that makes the delegation reachable: a config still
- * assembling its own settings is named once, with the two lines that replace it.
+ * A file that is already there is kept, whatever it holds, so nothing updates a config that writes out its own
+ * settings. Reporting is the half that makes the delegation reachable: such a config is named, with the two lines
+ * that replace it.
  */
 export interface DriveScaffold {
   /** Files written, as paths relative to the pack */
@@ -187,7 +186,7 @@ export interface DriveScaffold {
   keptStale: string[];
 }
 
-/** The helper a scaffolded drive config delegates to. One kind of run is left, and so one entry */
+/** The helper each scaffolded drive config delegates to */
 const CONFIG_HELPERS: Record<string, readonly string[]> = {
   'playwright.config.ts': ['defineDriveConfig'],
 };
@@ -218,9 +217,8 @@ export function driveScripts(root: string): string[] {
 /**
  * Writes the layer the first time, so driving needs no setup step of its own.
  *
- * It keeps a config that is already there, which is why it reports one that has stopped delegating: a pack
- * scaffolded before `defineDriveConfig` existed would otherwise never hear that its settings had stopped
- * following the package.
+ * It keeps a config that is already there, which is why it reports one that doesn't delegate: a pack that
+ * writes out its own settings would otherwise never hear that they don't follow the package.
  */
 export function scaffold(root: string, scope: 'app' | 'pack' = 'app'): DriveScaffold {
   const dir = path.join(root, DRIVE_DIR);
@@ -474,7 +472,7 @@ export async function drive(args: string[], scope: 'app' | 'pack' = 'app') {
 
   /**
    * Reachable from every way this ends, and set up the moment the profile exists — a signal or a throw
-   * in between used to leak it, and `ensureCheckoutPackages` below is a package rebuild that takes
+   * in between would leak it, and `ensureCheckoutPackages` below is a package rebuild that takes
    * seconds and throws on failure, so "in between" is where an interrupt actually lands.
    *
    * It declines rather than throws when an app still holds the dir: this runs in a `finally`, where a
@@ -494,8 +492,8 @@ export async function drive(args: string[], scope: 'app' | 'pack' = 'app') {
 
   let child: ChildProcess | undefined;
   let interrupted = false;
-  // A handler is also what stops the default action killing this process where it stands, which is how
-  // the teardown was skipped before there was one
+  // A handler is also what stops the default action killing this process where it stands, which would skip
+  // the teardown
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.on(signal, () => {
       interrupted = true;

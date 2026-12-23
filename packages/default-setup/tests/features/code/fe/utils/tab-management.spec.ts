@@ -1,9 +1,8 @@
 // A pinned tab is about where it sits, not about outliving what it shows.
 //
-// `removeTabs` exempted pinned tabs, and every caller of it is a subject that is gone: a terminal that
-// exited, a file that was deleted, a file that no longer loads. So a pinned tab survived the thing it was
-// showing and became a permanent ghost — the explorer even documented it in a comment rather than fixing it
-// (T2 in the terminal integration review). A user closing a tab does not come through here.
+// Every caller of `removeTabs` is a subject that is gone: a terminal that exited, a file that was deleted, a file
+// that no longer loads. A pinned tab left standing would survive the thing it was showing, a permanent ghost. A user
+// closing a tab does not come through here.
 import { describe, expect, it } from 'vitest';
 import { removeTabs } from '#features/code/fe/utils/tab-management.ts';
 
