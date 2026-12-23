@@ -1,5 +1,6 @@
 // An agent's sessions in a list, as `/sessions` and `/resume` answer with
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { byRole, mount, settle, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import SessionListBlock from '../../../src/extensions/blocks/display/SessionListBlock.vue';
 import type { SessionSummary } from '../../../src/features/agents/be/provider.ts';
@@ -13,6 +14,7 @@ afterEach(() => {
   unmountAll();
   stopFeTestRuntime();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   writeText.mockClear();
 });
 
@@ -28,6 +30,14 @@ it('says what each is called, where it works and when it was last at work', asyn
   for (const said of ['Fix the leak', '0190a1b2', '/projects/release', '3h ago']) expect(first).toContain(said);
   // Its agent said neither where nor when
   expect(second?.trim()).toBe('Read the notes77ff00aa');
+});
+
+it('says it anew as the time goes on', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  await mount(SessionListBlock, { sessions });
+  vi.advanceTimersByTime(2 * HOUR);
+  await nextTick();
+  expect(document.querySelector('li')?.textContent).toContain('5h ago');
 });
 
 it('copies the whole id of one, which is what it is taken up again by', async () => {

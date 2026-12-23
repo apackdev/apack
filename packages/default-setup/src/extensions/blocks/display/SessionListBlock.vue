@@ -19,7 +19,7 @@
             <PathText v-if="cwd" :path="cwd" />
           </p>
         </div>
-        <span class="shrink-0 tabular-nums text-fg-subtle">{{ formatRelativeTime(updatedAt) }}</span>
+        <span class="shrink-0 tabular-nums text-fg-subtle">{{ formatRelativeTime(updatedAt, now) }}</span>
         <CopyButton :text="ref" :label="`Copy the id of ${title}`" class="opacity-0 focus-visible:opacity-100 group-hover:opacity-100" />
       </li>
     </ul>
@@ -27,6 +27,7 @@
 </template>
 
 <script setup lang="ts">
+import { useNow } from '@apackdev/ui/composables/useNow';
 import CopyButton from '@apackdev/ui/design/CopyButton';
 import Tooltip from '@apackdev/ui/design/Tooltip';
 import { formatRelativeTime } from '@apackdev/ui/format';
@@ -35,4 +36,6 @@ import PathText from './PathText.vue';
 
 /** An agent's sessions. The id of one is what a session is taken up again by, so it is what is copied */
 defineProps<{ sessions: readonly SessionSummary[] }>();
+
+const now = useNow();
 </script>
