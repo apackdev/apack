@@ -1496,7 +1496,7 @@ const codeState = state<CodeShape, CodeEvent>()({
       }
       const patch = { panelTerminalId: terminalId, panelTerminalExpanded: true };
       saveTabs({ ...data, ...patch });
-      tell('host/application', { type: 'SHOW_SIDE_PANEL' });
+      tell({ surface: 'host/application' }, { type: 'SHOW_SIDE_PANEL' });
       return { data: patch };
     },
     SELECT_PANEL_TERMINAL: ({ terminalId }, { data }) => {

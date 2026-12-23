@@ -337,7 +337,8 @@ describe('a form that saves by itself', () => {
 
   it('has none for a default as well as anything else', async () => {
     const none = { type: 'object', properties: { note: { type: ['string', 'null'], title: 'Note' } } };
-    const { props } = await mountHeld(SchemaForm, { schema: none, defaults: { note: null }, modelValue: { note: 'mine' }, reset: vi.fn() });
+    const modelValue: { note: string | null } = { note: 'mine' };
+    const { props } = await mountHeld(SchemaForm, { schema: none, defaults: { note: null }, modelValue, reset: vi.fn() });
     expect(byRole('button', 'Reset Note')).toBeTruthy();
     props.modelValue = { note: null };
     await answered();

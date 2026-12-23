@@ -49,7 +49,8 @@ beforeEach(async () => {
       offers: () => [offer('board', 'Board', BOARD), offer('chat', 'Chat', CHAT)],
     },
     client: {
-      send() {},
+      tell() {},
+      ask: () => () => {},
       subscribe: unfollowed,
       watchView: unfollowed,
       packClientReady: () => Promise.resolve(),

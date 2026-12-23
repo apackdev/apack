@@ -9,6 +9,7 @@
 // And moving a terminal from a tab into the panel removed the tab without pruning the group it emptied,
 // where every other removal in this machine prunes.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { state } from '@apackdev/state';
 import type { OpenFile } from '#features/code/fe/contract.ts';
 import { startMachine } from './_support/asks.ts';
 
@@ -187,10 +188,16 @@ describe('settling a restore that did not finish', () => {
 });
 
 describe('showing a terminal that needs the person', () => {
-  const askedOfTheShell = (h: ReturnType<typeof started>) => h.tellsOf('SHOW_SIDE_PANEL').map(({ to }) => to);
+  /** How often the shell of the window was told to show the side panel, in place of the shell */
+  const shellOf = ({ sys }: ReturnType<typeof started>) => {
+    const shown = vi.fn();
+    sys.start('host/application', state<{}, { type: 'SHOW_SIDE_PANEL' }>()({ on: { SHOW_SIDE_PANEL: () => void shown() } }));
+    return shown;
+  };
 
   it('goes to its tab, where it has one', () => {
     const h = started();
+    const shown = shellOf(h);
     h.send({
       type: 'ADD_TAB',
       tab: { path: 'terminal:t-1', isTerminal: true, terminalInfo: { id: 't-1', title: 't-1', cwd: '/tmp' } } as never,
@@ -200,16 +207,17 @@ describe('showing a terminal that needs the person', () => {
     h.send({ type: 'SHOW_TERMINAL', terminalId: 't-1' });
 
     expect(dataOf(h)).toMatchObject({ activeFilePath: 'terminal:t-1', panelTerminalId: null });
-    expect(askedOfTheShell(h)).toEqual([]);
+    expect(shown).not.toHaveBeenCalled();
   });
 
   it('opens the panel on it otherwise, whichever terminal was there, and the side panel that is in', () => {
     const h = started();
+    const shown = shellOf(h);
     h.send({ type: 'SELECT_PANEL_TERMINAL', terminalId: 't-1' });
 
     h.send({ type: 'SHOW_TERMINAL', terminalId: 't-2' });
     expect(dataOf(h)).toMatchObject({ panelTerminalId: 't-2', panelTerminalExpanded: true });
-    expect(askedOfTheShell(h)).toEqual(['host/application']);
+    expect(shown).toHaveBeenCalledOnce();
 
     h.send({ type: 'SHOW_TERMINAL', terminalId: 't-2' });
     expect(dataOf(h).panelTerminalExpanded, 'asked again, it stays open').toBe(true);
