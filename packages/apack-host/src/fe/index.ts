@@ -121,6 +121,7 @@ export { createWindowSettings, type AskSettings, type WindowSettings } from './w
 export { settingsProblems, isEqual } from '../features/settings/document.ts';
 export { settingsDefinition } from '../features/settings/target.ts';
 
+export type { PacksAsks } from '../features/packs/asks.ts';
 export type { SecretsAsks } from '../features/secrets/asks.ts';
 export { createWindowPackCatalog } from './pack-catalog.ts';
 export type { PackCatalogSnapshot } from '../packs/catalog-types.ts';

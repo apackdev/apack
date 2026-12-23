@@ -43,7 +43,6 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/apack-ui/src/design/DirectorySelect.vue',
     'packages/default-setup/src/extensions/settings/**',
     'packages/renderer/src/views/packs/**',
-    'packages/renderer/src/views/settings/**',
   ],
   'rework/pages': ['packages/default-setup/src/features/library/**', 'packages/default-setup/src/features/notes/**'],
   'rework/palette': ['packages/renderer/src/views/layout/**'],

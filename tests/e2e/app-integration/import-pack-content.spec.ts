@@ -1,8 +1,7 @@
-// Settings → Import Pack Content end to end: a content directory compiled from default-setup's own content
-// entries (a notes markdown tree and its commands, the SDK's document compiler), previewed from its content.json,
-// imported with an item deselected, then imported again in keep-existing mode. The imported document's image,
-// which the API copies into its media folder, loads through main's media:// protocol.
-import type { PackContentPreview } from '@apackdev/sdk/content';
+// Importing a pack's content end to end, as Settings → Application asks for it: a content directory compiled from
+// default-setup's own content entries (a notes markdown tree and its commands, the SDK's document compiler), previewed
+// from its content.json, imported without one of its items, then imported again keeping what exists. The imported
+// document's image, which the API copies into its media folder, loads through main's media:// protocol.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -16,16 +15,6 @@ const RUN = Date.now().toString(36);
 const PIC = `e2e-pic-${RUN}.png`;
 // A 1×1 PNG
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
-
-type PackContentImport = {
-  status: string;
-  // The published type rather than a copy of its shape: a restatement here went on compiling after the
-  // field was renamed, so the one spec that reads a preview was the last thing to know
-  preview: PackContentPreview | null;
-  selection: Record<string, string[]>;
-  result: Record<string, { created: number; updated: number; skipped: number; errors?: string[] }> | null;
-  error: string | null;
-};
 
 function write(file: string, content: string): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -79,40 +68,26 @@ test('previews a compiled content directory by its content.json and imports the 
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-import-content-'));
   try {
     const directory = await compileContent(work);
-    await app.navigate('host/settings');
-
-    const send = (event: Record<string, unknown>) =>
-      appPage.evaluate((e) => {
-        (window as any).applicationState.sendToSurface('host/settings', e);
-      }, event);
-    const importState = () =>
-      appPage.evaluate(
-        () => (window as any).applicationState.readSurface('host/settings').data.packContentImport,
-      ) as Promise<PackContentImport>;
-    const waitForStatus = (status: string) =>
-      appPage.waitForFunction(
-        (s) => ['error', s].includes((window as any).applicationState.readSurface('host/settings').data.packContentImport.status),
-        status,
-      );
-
-    await send({ type: 'PACK_CONTENT.PREVIEW', directory });
-    await waitForStatus('selecting');
-    const previewed = await importState();
-    expect(previewed.error).toBeNull();
-    expect(previewed.preview!.content).toEqual({
-      commands: [{ key: `E2E Guide ${RUN}` }],
-      notes: [{ key: `E2E Plan ${RUN}`, childCount: 1 }, { key: `E2E Skipped ${RUN}` }],
+    expect(await app.ask('host/packs', { type: 'previewContent', directory })).toEqual({
+      ok: true,
+      value: expect.objectContaining({
+        content: {
+          commands: [{ key: `E2E Guide ${RUN}` }],
+          notes: [{ key: `E2E Plan ${RUN}`, childCount: 1 }, { key: `E2E Skipped ${RUN}` }],
+        },
+        unavailable: [],
+      }),
     });
-    expect(previewed.preview!.unavailable).toEqual([]);
-    expect(previewed.selection).toEqual({ commands: [`E2E Guide ${RUN}`], notes: [`E2E Plan ${RUN}`, `E2E Skipped ${RUN}`] });
 
-    await send({ type: 'PACK_CONTENT.TOGGLE_ITEM', key: 'notes', item: `E2E Skipped ${RUN}` });
-    await send({ type: 'PACK_CONTENT.CONFIRM_IMPORT' });
-    await waitForStatus('success');
-    const imported = await importState();
-    expect(imported.error).toBeNull();
-    expect(imported.result!.notes).toEqual({ created: 2, updated: 0, skipped: 0 });
-    expect(imported.result!.commands).toEqual({ created: 1, updated: 0, skipped: 0 });
+    const importContent = (mode?: string) =>
+      app.ask('host/packs', { type: 'importContent', directory, include: { commands: null, notes: [`E2E Plan ${RUN}`] }, mode });
+    expect(await importContent()).toEqual({
+      ok: true,
+      value: {
+        result: { notes: { created: 2, updated: 0, skipped: 0 }, commands: { created: 1, updated: 0, skipped: 0 } },
+        errors: [],
+      },
+    });
 
     // The API copied the image into the document's media folder, wherever it keeps media; main serves it from there
     const userData = await electronApp.evaluate(({ app: electron }) => electron.getPath('userData'));
@@ -132,15 +107,9 @@ test('previews a compiled content directory by its content.json and imports the 
     expect(loaded).toEqual({ width: 1 });
 
     // The same items again, keeping what exists: every imported row is found
-    await send({ type: 'PACK_CONTENT.PREVIEW', directory });
-    await waitForStatus('selecting');
-    await send({ type: 'PACK_CONTENT.TOGGLE_ITEM', key: 'notes', item: `E2E Skipped ${RUN}` });
-    await send({ type: 'PACK_CONTENT.SET_MODE', mode: 'keep-existing' });
-    await send({ type: 'PACK_CONTENT.CONFIRM_IMPORT' });
-    await waitForStatus('success');
-    const kept = await importState();
-    expect(kept.result!.notes).toEqual({ created: 0, updated: 0, skipped: 1 });
-    expect(kept.result!.commands).toEqual({ created: 0, updated: 0, skipped: 1 });
+    expect(await importContent('keep-existing')).toMatchObject({
+      value: { result: { notes: { created: 0, updated: 0, skipped: 1 }, commands: { created: 0, updated: 0, skipped: 1 } } },
+    });
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }

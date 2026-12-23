@@ -61,6 +61,11 @@
       "types": "./dist/components/TipSection.d.ts",
       "default": "./dist/components/TipSection.js"
     },
+    "./components/TransferPanel": {
+      "@apackdev/source": "./src/components/TransferPanel.ts",
+      "types": "./dist/components/TransferPanel.d.ts",
+      "default": "./dist/components/TransferPanel.js"
+    },
     "./components/node-dimensions": {
       "@apackdev/source": "./src/components/node-dimensions.ts",
       "types": "./dist/components/node-dimensions.d.ts",
@@ -271,6 +276,11 @@
       "types": "./dist/composables/useTabKeys.d.ts",
       "default": "./dist/composables/useTabKeys.js"
     },
+    "./design/ActionRow": {
+      "@apackdev/source": "./src/design/ActionRow.ts",
+      "types": "./dist/design/ActionRow.d.ts",
+      "default": "./dist/design/ActionRow.js"
+    },
     "./design/Autocomplete": {
       "@apackdev/source": "./src/design/Autocomplete.ts",
       "types": "./dist/design/Autocomplete.d.ts",
@@ -440,6 +450,11 @@
       "@apackdev/source": "./src/design/SearchBox.ts",
       "types": "./dist/design/SearchBox.d.ts",
       "default": "./dist/design/SearchBox.js"
+    },
+    "./design/Section": {
+      "@apackdev/source": "./src/design/Section.ts",
+      "types": "./dist/design/Section.d.ts",
+      "default": "./dist/design/Section.js"
     },
     "./design/Segmented": {
       "@apackdev/source": "./src/design/Segmented.ts",

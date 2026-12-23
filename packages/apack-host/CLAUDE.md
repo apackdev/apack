@@ -334,11 +334,11 @@ through the supplied provider because a test reset replaces it.
   and consumers use generated owner-bound handles. A form emits an edit to its host-owned presenter,
   which submits it through the common writer and follows the correlated result. A save acknowledgement applies
   its authoritative snapshot before resolving, so a sequential write compares against committed data even
-  before its broadcast arrives. Personal autosave awaits one save at a time and preserves typing beyond its
-  acknowledged draft; a remote change/reset still cancels and replaces the draft.
+  before its broadcast arrives. A field that saves by itself awaits one save at a time and preserves typing beyond
+  its acknowledged draft; a remote change/reset still cancels and replaces the draft.
 - **One target is one place in the document.** A change names the app, a pack and its local group, or a
-  qualified feature ref (`SettingsTarget`), and the whole of `path` is inside it. The Settings view's own General tab
-  addresses `app.personal`, `app.projects` and `app.hotkeys`; its navigation labels do not add document levels.
+  qualified feature ref (`SettingsTarget`), and the whole of `path` is inside it. The app's own pages of the Settings
+  view address `app.personal`, `app.projects` and `app.hotkeys`; their titles do not add document levels.
   Reset can remove existing orphan fields without permitting new writes to undeclared owners.
 
 
@@ -347,7 +347,7 @@ through the supplied provider because a test reset replaces it.
 - `secretsStore` (`secrets/index.ts`) is a lazy facade over `createSecretsStore` (`secrets/store.ts`). It uses the file vault in the `test` environment, and in `development` when `APACK_SECRETS_VAULT=file` is set. Otherwise it uses `osKeyVault(appName)`, backed by `@napi-rs/keyring` and loaded with `createRequire` on first use.
 - `secrets.json` holds `{ format: 1, protection, keyId, secrets[] }`. Metadata is stored in plain text. Each value is AES-256-GCM encrypted with a 12-byte IV and a 16-byte tag, using the AAD `<id>:<provider>`. The 32-byte data key is stored in the vault under the account `secrets:<keyId>`, and an unprotected store keeps it in `secrets.key` beside the file. Both are facts about a store on disk rather than about either vault, so `dataKeyAccount` and `dataKeyFile` (`secrets/vault.ts`) are where they are written: a tool reading a store this process didn't create — `apack pack dev --with-secrets` — addresses it through them.
 - `list`, `select`, `rename` and `delete` never load a data key. Selection and label rules come from `_secretRules` (`@apackdev/sdk/services`).
-- `keyFor(provider)` decrypts the selected key on every call. An unreadable value throws an error that tells the user to enter it again in Settings, then Secrets.
+- `keyFor(provider)` decrypts the selected key on every call. An unreadable value throws an error that tells the user to enter it again in Settings → Providers.
 - Every value the store encrypts or decrypts is passed to `registerSecretValue` (`secrets/redaction.ts`), so logs can mask it without keeping the plaintext. That module is the host's `SecretRedaction`, which `createHostRuntime` puts on the `HostRuntime` and `bindHost` installs as log redaction's matcher: the host owns the values and the SDK only reads the predicate, so no pack can install its own (`apack-sdk/tests/utils/secret-matcher-reach.spec.ts`).
 - `status()` probes the OS vault once per process by reading the unused account `secrets:probe`. `KeyVaultUnavailableError` switches the status to `unavailable`, and a later successful vault call switches it back. Listeners from `onChange` hear these status changes as well as data changes.
 - `allowUnprotected()` re-encrypts the readable values under a new key in the file vault, sets `protection: 'unprotected'` and deletes the old OS vault entries.
