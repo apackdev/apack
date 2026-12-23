@@ -478,7 +478,7 @@ supported data changes may declare versioned migrations in `pack.ts` (`migration
 
 ## Build
 
-- `apack pack build` bundles the types a code editor completes against, one text per `dsl` entry of `pack.ts` with a `monaco` target, and writes them into the pack's snapshot (`dslDefinitions`), where the app reads them
+- `apack pack build` bundles the types a code editor completes against, one text per `dsl` entry of `pack.ts`, and writes them into the pack's snapshot (`dslDefinitions`), where the app reads them
 - `npm run build:default-setup` from the repo root runs this package's `npm run build`
 - `npm run build:dev` runs `apack pack build --dev`, which leaves out the pack rules, and the frontend bundle, since the app's dev server compiles this pack's frontend from source
 - **The pack names its own modules one way: `#` subpath imports.** `#generated/*`, `#features/*`,

@@ -77,7 +77,7 @@ const declaration = {
   artifacts: { document: { icon: 'File', fe: 'native/document.vue' } },
   blocks: { answer: { kind: 'input', fe: 'native/answer.vue', be: 'native/block.ts#Answer' } },
   dslDefinitions: { items: 'export interface Item {}' },
-  dsl: { items: { entry: 'native/items.ts', targets: ['monaco'], prefix: 'items', globals: { item: 'Item' } } },
+  dsl: { items: { entry: 'native/items.ts', globals: { item: 'Item' } } },
 } satisfies NativePackDeclaration;
 
 describe('native declaration admission', () => {
@@ -94,7 +94,7 @@ describe('native declaration admission', () => {
     for (const contributions of [
       { artifacts: { document: { icon: 'invalid-icon' } } },
       { blocks: { answer: { kind: 'unknown' } } },
-      { dsl: { items: { entry: 'native/types.ts#Export', targets: ['monaco'] } } },
+      { dsl: { items: { entry: 'native/types.ts#Export' } } },
     ]) {
       expect(_nativePackDeclarationProblem({ id, ...contributions })).toBeTypeOf('string');
       expect(ManifestSchema.safeParse({ id, name: 'Native', version: '1.0.0', extensions: contributions }).success).toBe(false);
@@ -103,11 +103,11 @@ describe('native declaration admission', () => {
 
   it('requires compiled native text editor data and rejects definitions without a declared target', () => {
     const { dslDefinitions, ...missing } = declaration;
-    expect(_nativePackDeclarationProblem(missing)).toContain('Missing compiled Monaco');
+    expect(_nativePackDeclarationProblem(missing)).toContain('Missing compiled script definitions');
     expect(_nativePackDeclarationProblem({ ...declaration, dslDefinitions: { ...dslDefinitions, foreign: '' } })).toContain(
       'undeclared DSL "foreign"',
     );
-    expect(_nativePackDeclarationProblem({ id: 'native', dslDefinitions: {} })).toContain('no declared Monaco');
+    expect(_nativePackDeclarationProblem({ id: 'native', dslDefinitions: {} })).toContain('no declared "dsl"');
   });
 
   it('refuses impure declarations before reading accessors or normalizing prototypes', () => {

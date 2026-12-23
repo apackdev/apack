@@ -116,6 +116,18 @@ it('sends the host the surface opened, to open on next time', () => {
   );
 });
 
+// Which surface is drawn until a pack brings the one to open with is nobody's choice, so opening that one is one
+it('sends the host the surface opened, also when it was drawn while the one last open was on its way', () => {
+  connect({ lastActiveSurface: 'memo-pack/memos' });
+  app.send({ type: 'SELECT_SURFACE', surface: 'default-setup/notes' });
+  loadMemoPack();
+
+  expect(context().activeSurfaceId).toBe('default-setup/notes');
+  expect(mutate).toHaveBeenCalledWith(
+    expect.objectContaining({ to: 'host/application', event: { type: 'SET_LAST_ACTIVE_SURFACE', surface: 'default-setup/notes' } }),
+  );
+});
+
 // A pack's frontend loads after the window starts, and its surfaces join before the app's own
 it("keeps the host's surfaces after every pack's, each group in its order", () => {
   expect(withHostLast([notes.id, 'host/settings', threads.id, 'memo-pack/memos'])).toEqual([
