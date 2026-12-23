@@ -17,7 +17,7 @@ it('distinguishes loading, disconnected, unclaimed, disabled, declared and ambig
     opens: ['Action'],
   };
   const entries = [declaration];
-  const catalog = { status: () => status, surfaces: () => entries, subscribe: vi.fn(() => () => {}) };
+  const catalog = { status: () => status, surfaces: () => entries, running: () => [], subscribe: vi.fn(() => () => {}) };
   expect(selectEntityDestination(catalog, 'Prompt')).toEqual({ status: 'unclaimed' });
   expect(selectEntityDestination(catalog, 'Action')).toMatchObject({ status: 'disabled' });
   entries[0] = { ...declaration, enabled: true };
@@ -43,7 +43,12 @@ it('ties native destination claims to the accepted frontend even when its machin
   };
   const contributions = createContributionCatalog(appSettingsDefinition);
   contributions.setNative([declaration]);
-  const catalog = { status: () => 'ready' as const, surfaces: contributions.surfaces, subscribe: contributions.onChanged };
+  const catalog = {
+    status: () => 'ready' as const,
+    surfaces: contributions.surfaces,
+    running: () => [],
+    subscribe: contributions.onChanged,
+  };
   const registry = createFePackRegistry();
   const registration = { id: 'native', features: { view: { surface: { label: 'View', state: state()({}) } } } };
   registry.registerPackFE({ kind: 'native', declaration }, registration);

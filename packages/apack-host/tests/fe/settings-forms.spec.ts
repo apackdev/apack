@@ -45,14 +45,8 @@ it('publishes accepted forms atomically and never publishes a refused registrati
   const read = vi.fn(() => packs.settingsForm(group));
   const stop = packs.onChanged(read);
   expect(() =>
-    packs.registerFixture({
-      id: 'owner',
-      settingsForms: { shared: groupForm },
-      bindSettings: () => {
-        throw new Error('refused');
-      },
-    }),
-  ).toThrow('requires host-bound');
+    packs.registerPackFE({ kind: 'native', declaration: { id: 'owner' } }, { id: 'owner', settingsForms: { shared: groupForm } }),
+  ).toThrow('settings');
   expect(read).not.toHaveBeenCalled();
   expect(packs.settingsForm(group)).toBeUndefined();
   packs.registerFixture({ id: 'owner', settingsForms: { shared: groupForm } });
@@ -88,7 +82,7 @@ it('retires frontend instance identity even when a replacement reuses the same c
   packs.registerFixture({ id: 'owner', settingsForms: { shared: groupForm } });
   const original = packs.frontendIdentity('owner');
   expect(original).toBeDefined();
-  expect(() => packs.preparePackFE({ kind: 'native', declaration: { id: 'owner' } }, { id: 'other' }, undefined, true)).toThrow();
+  expect(() => packs.preparePackFE({ kind: 'native', declaration: { id: 'owner' } }, { id: 'other' }, true)).toThrow();
   expect(packs.frontendIdentity('owner')).toBe(original);
   packs.unregisterPackFE('owner');
   expect(packs.frontendIdentity('owner')).toBeUndefined();

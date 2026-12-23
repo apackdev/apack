@@ -4,25 +4,23 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
-import { PACK_FILE } from '@apackdev/pack-format';
 import type { AnyFeature, FilePath, Pack } from '@apackdev/sdk/define';
 import type { FrontendModule } from '@apackdev/sdk/framework';
 import { exportsOf } from './exports.ts';
-import { moduleFile } from './frontend.ts';
 import { listPack, type FeatureListing } from './listing.ts';
+import { moduleFile, packPath } from './paths.ts';
 
 /** What has to change before the pack can be built, each as a sentence that names the file */
 export function definitionProblems(root: string, pack: Pack, modules: readonly FrontendModule[]): string[] {
   const { features: listed } = listPack(root);
   const { features, settings = {} } = pack.definition;
+  const isInItsFolder = ({ id }: FeatureListing) => {
+    const { file } = features[id];
+    return file !== undefined && path.relative(root, file) === path.normalize(featureFile(id));
+  };
   return [
-    ...listed
-      .filter(({ id }) => !Object.hasOwn(features, id))
-      .map(({ id }) => `${featureFile(id)} is a feature that ${PACK_FILE} doesn't list`),
-    ...Object.keys(features)
-      .filter((id) => !listed.some((feature) => feature.id === id))
-      .map((id) => `The feature ${id} has to be in ${featureFile(id)}`),
-    ...listed.filter(({ id }) => Object.hasOwn(features, id)).flatMap((feature) => nameProblems(root, feature, features[feature.id])),
+    ...listed.filter((feature) => !isInItsFolder(feature)).map(({ id }) => `The feature ${id} has to be in ${featureFile(id)}`),
+    ...listed.filter(isInItsFolder).flatMap((feature) => nameProblems(root, feature, features[feature.id])),
     ...missingExports(root, 'src/settings.ts', Object.keys(settings)),
     ...namedFiles(root, pack, modules).flatMap((named) => fileProblems(root, named)),
   ];
@@ -58,7 +56,7 @@ const isEntity = (value: ts.Node | undefined): boolean =>
   value !== undefined && ts.isCallExpression(value) && ts.isIdentifier(value.expression) && value.expression.text === 'entity';
 
 interface NamedFile {
-  /** Where the definition names it: `features.memos.surface.page` */
+  /** Where the definition names it: `features.<id>.surface.page` */
   readonly at: string;
   /** From the pack's root */
   readonly file: string;
@@ -67,13 +65,9 @@ interface NamedFile {
 }
 
 /** Every file and folder a definition names by its path */
-function namedFiles(root: string, { definition, file: packFile }: Pack, modules: readonly FrontendModule[]): NamedFile[] {
-  const { content = {}, help, dsl = {}, build } = definition;
-  const fromPack = (at: string, named: FilePath): NamedFile => ({
-    at,
-    file: moduleFile(root, { at: [at], path: named, file: packFile, onDemand: false }),
-    isModule: false,
-  });
+function namedFiles(root: string, pack: Pack, modules: readonly FrontendModule[]): NamedFile[] {
+  const { content = {}, help, dsl = {}, build } = pack.definition;
+  const fromPack = (at: string, named: FilePath): NamedFile => ({ at, file: packPath(root, pack, named), isModule: false });
   return [
     ...modules.map((module) => ({ at: module.at.join('.'), file: moduleFile(root, module), isModule: true })),
     ...Object.entries(content).map(([key, source]) => fromPack(`content.${key}`, typeof source === 'string' ? source : source.path)),

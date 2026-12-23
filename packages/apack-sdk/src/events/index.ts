@@ -6,7 +6,6 @@ import { getDesignated, hasDesignation } from '../designations/index.ts';
 import { afterCommit } from '../ears/index.ts';
 import { resolveName, splitRef, type FeatureRef } from '../ids/refs.ts';
 import { randomId } from '../utils/random-id.ts';
-import type { ApplicationHotkeys } from '../types/index.ts';
 import { eventTypes } from './event-types.ts';
 import { _currentDelivery, type _Delivery } from './delivery.ts';
 import {
@@ -23,6 +22,7 @@ import {
   type AskPayload,
   type NormalizeAsks,
   type SystemAskMap,
+  type UntypedAskOutcome,
 } from './ask.ts';
 import type { ContractIncoming, ContractOutgoing, SystemEvents } from '../framework/define-system.ts';
 
@@ -34,6 +34,7 @@ export {
   isAskAnswer,
   _answered,
   _askFailureOf,
+  _askOver,
   _failedAnswer,
   _progressed,
   _refuse,
@@ -61,6 +62,7 @@ export {
   type AsksEvents,
   type ProgressEventOf,
   type ProgressPayload,
+  type UntypedAskOutcome,
 } from './ask.ts';
 export { _currentDelivery, _runDelivery, type _Delivery, type _Asker, type _AskDelivery } from './delivery.ts';
 export { packSends } from './pack-sends.ts';
@@ -428,7 +430,6 @@ export type HostSurfaceEvents = {
     // The app's own send after each client connection (`ApplicationConnectedEvent`, @apackdev/host/bus): whether
     // the user onboarded, which surfaces' tabs show, and the surface the user last had open
     | { type: 'CLIENT_CONNECTED'; hasOnboarded: boolean; surfaceVisibility: Record<string, boolean>; lastActiveSurface?: string }
-    | { type: 'APPLICATION_HOTKEYS'; hotkeys: ApplicationHotkeys }
     // The app's own send when a surface's tab is shown or hidden, or a pack's defaults change
     | { type: 'SURFACE_VISIBILITY_UPDATED'; surfaceVisibility: Record<string, boolean> }
     // The app's own send when the chat's slash commands change: the feature playing the `commands` designation came,
@@ -482,7 +483,6 @@ export const HOST_SYSTEM_EVENT_TYPES = {
 export const HOST_SURFACE_EVENT_TYPES = {
   'host/application': eventTypes<HostSurfaceEvents['host/application']>()(
     'CLIENT_CONNECTED',
-    'APPLICATION_HOTKEYS',
     'SURFACE_VISIBILITY_UPDATED',
     'COMMANDS_UPDATED',
     'ONBOARDING_COMPLETE',
@@ -705,9 +705,6 @@ export interface AskOptions<P = unknown> {
   /** Called with each thing the handler tells its asker before the answer (`progress`) */
   heard?: (update: P) => void;
 }
-
-/** How an ask ended, where nothing types it */
-export type UntypedAskOutcome = { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly failure: AskFailure };
 
 /**
  * The asks this process is waiting on, by the call each was sent under: settled by the answer that names the call

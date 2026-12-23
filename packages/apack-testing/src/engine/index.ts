@@ -14,9 +14,9 @@
 import * as fs from 'node:fs';
 import type { Page } from '@playwright/test';
 import { _appDirOf } from '@apackdev/sdk/env';
-import { DRIVE_REF, createSession, type EngineSession, type SessionPage } from './session.ts';
+import { createSession, type EngineSession, type SessionPage } from './session.ts';
 import { createAppDriver, waitForAppReady } from '../index.ts';
-import { CLAIM_CONFLICT, connectApiClient, type ApiClient } from './api-client.ts';
+import { connectApiClient } from './api-client.ts';
 
 /** The `AppDriver` members the engine serves, taken whole rather than one callback at a time */
 export type EngineAppDriver = {
@@ -91,17 +91,15 @@ export const asSessionPage = (page: Page, app: EngineAppDriver, window?: EngineW
 /**
  * Runs `work` with an unwind stack, closing any registered handles in reverse order if it throws.
  *
- * **A handle left open does not fail, it hangs.** Node keeps running while one is, so a refused claim left
- * both the CDP connection and the socket open and `npm run dev:drive -- --eval` printed its refusal and then sat
- * there for ever — which reads as the verb hanging rather than as a refusal that was reported. Every handle
+ * **A handle left open does not fail, it hangs.** Node keeps running while one is, so a step that failed with the CDP
+ * connection open would print its reason and then sit there for ever, which reads as the verb hanging. Every handle
  * opened during attach is registered as soon as it is acquired, so a failure rethrows unchanged while closing
  * everything already open.
  *
  * **A failure in the cleanup must not replace the one being cleaned up after.** `close` here is a socket
  * and a CDP connection, either of which can throw on a connection that has already gone — and letting that
- * through would hand the caller an error about tidying up in place of the refusal or timeout it needs,
- * which is the one thing this function exists to deliver. So each close is attempted and its own failure
- * dropped; the work's error is always what is rethrown.
+ * through would hand the caller an error about tidying up in place of the one it needs. So each close is attempted and
+ * its own failure dropped; the work's error is always what is rethrown.
  *
  * @internal
  */
@@ -121,33 +119,6 @@ export async function _attachRollback<T>(work: (deferClose: (close: () => Promis
   return result;
 }
 
-/**
- * Takes `host/drive`, waiting out a holder that is about to let go.
- *
- * **The claim is refused rather than taken over**, which is right — two drivers running at once must not
- * receive each other's answers — but every claim is now a *question's*, held for about a second, so two
- * agents asking at once is ordinary rather than a conflict to report. Waiting is compatible with that
- * design: it never takes a live claim, it waits for one to end.
- *
- * The window is short because the thing being waited for is short. A claim still held after it is a driver
- * that is genuinely running, and the refusal says so.
- */
-const CLAIM_WAIT_MS = 10_000;
-
-export async function _claimDrive(api: Pick<ApiClient, 'claim'>, windowMs = CLAIM_WAIT_MS): Promise<void> {
-  const deadline = Date.now() + windowMs;
-  for (;;) {
-    try {
-      await api.claim(DRIVE_REF);
-      return;
-    } catch (error) {
-      const conflict = (error as { code?: string }).code === CLAIM_CONFLICT;
-      if (!conflict || Date.now() >= deadline) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-  }
-}
-
 export async function attachedSession(options: AttachedSessionOptions): Promise<AttachedSession> {
   const { attachToApp } = await import('./cdp-page.ts');
   return _attachRollback(async (deferClose) => {
@@ -165,7 +136,6 @@ export async function attachedSession(options: AttachedSessionOptions): Promise<
 
     const api = await connectApiClient({ appDir: _appDirOf(options.dataDir) });
     deferClose(() => api.close());
-    await _claimDrive(api);
 
     const session = createSession({
       page: sessionPage,
@@ -174,8 +144,6 @@ export async function attachedSession(options: AttachedSessionOptions): Promise<
       // Read per call, as the launched session does: the app writes to it for as long as it is up
       readLog: () => (options.logPath !== undefined && fs.existsSync(options.logPath) ? fs.readFileSync(options.logPath, 'utf-8') : ''),
     });
-    // `ready` is what listens on the session's connection, where every addressed answer arrives. The serving
-    // session runs it before its first verb; a one-off question gets its session from here, so it runs here too
     await session.ready();
 
     return {
@@ -205,5 +173,4 @@ export interface AttachedSession {
   readonly detach: () => Promise<void>;
 }
 
-export { connectApiClient, type ApiAddress, type ApiClient, type BusMessage } from './api-client.ts';
 export type { EngineResult, EngineSession, SessionApi, SessionPage } from './session.ts';

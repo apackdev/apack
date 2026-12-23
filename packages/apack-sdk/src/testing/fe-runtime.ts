@@ -3,7 +3,6 @@
 // startTestRuntime, rather than a pack reaching for the host's own unbind.
 import type { System } from '@apackdev/state';
 import { bindFeHost, unbindFeHost, type FeClient, type FeHostRuntime, type FePackRegistryView } from '../runtime/fe-host.ts';
-import type { SecretsClient } from '../fe/secrets-client.ts';
 import type { PackCatalogView } from '../framework/catalog-view.ts';
 import type { SettingsPort } from '../fe/settings.ts';
 import { fakePrompts } from './prompts.ts';
@@ -50,12 +49,6 @@ const noSettings = new Proxy({} as SettingsPort, {
   },
 });
 
-const noSecrets = new Proxy({} as SecretsClient, {
-  get: (_target, member) => {
-    throw new Error(`This test has no secrets client (it reached for ${String(member)}): pass secrets to startFeTestRuntime`);
-  },
-});
-
 const noClient = new Proxy({} as FeClient, {
   get: (_target, member) => {
     throw new Error(`This test has no API client (it reached for ${String(member)}): pass client to startFeTestRuntime`);
@@ -96,7 +89,6 @@ export function startFeTestRuntime(options: FeTestRuntimeOptions = {}): () => vo
   bindFeHost({
     catalog: options.catalog ?? noCatalog,
     stateSystem: options.stateSystem ?? noStateSystem,
-    secrets: options.secrets ?? noSecrets,
     settings: options.settings ?? noSettings,
     prompts: options.prompts ?? fakePrompts(),
     client: options.client ? partClient(options.client) : noClient,

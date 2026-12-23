@@ -26,6 +26,22 @@ import {
 import { splitRef } from '@apackdev/sdk/ids';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
+/**
+ * A view of what the host keeps outside the database (the settings as they apply, the stored keys, the packs), which
+ * says itself when it changed.
+ *
+ * A change is delivered as it is made, before the call that made it returns, so a window has it ahead of the answer to
+ * the ask that caused it and of everything that follows from it.
+ */
+interface HostView {
+  (): unknown;
+  /** Calls `listener` after each change; returns the unsubscribe */
+  onChange(listener: () => void): () => void;
+}
+
+/** A view of `read`'s value, read again whenever `onChange` calls back */
+export const hostView = (read: () => unknown, onChange: HostView['onChange']): HostView => Object.assign(() => read(), { onChange });
+
 type ViewObserver = (update: ViewUpdate) => void;
 
 /** What the views read: the engine, and the packs that declare them */
@@ -100,6 +116,29 @@ export function createViewHost({ ears, packs }: ViewHostOptions): ViewHost {
     return read;
   };
 
+  const startHostView = (shared: SharedView, view: HostView) => {
+    let running = true;
+    let shown = false;
+    const show = () => {
+      if (!running) return;
+      shown = true;
+      deliver(shared, readHostView(view, ears().lastCommit()));
+    };
+    const unlisten = view.onChange(show);
+    // As every view, its first result comes after the caller has returned
+    queueMicrotask(() => {
+      if (!shown) show();
+    });
+    shared.stop = () => {
+      running = false;
+      unlisten();
+    };
+    shared.caughtUp = (then) => {
+      if (shown || !running) then();
+      else queueMicrotask(then);
+    };
+  };
+
   const start = (shared: SharedView) => {
     const read = resolve(shared);
     if (typeof read === 'string') {
@@ -119,6 +158,10 @@ export function createViewHost({ ears, packs }: ViewHostOptions): ViewHost {
         if (stopped || delivered) then();
         else queueMicrotask(then);
       };
+      return;
+    }
+    if ('onChange' in read) {
+      startHostView(shared, read as HostView);
       return;
     }
     const args = shared.request.args;
@@ -227,6 +270,14 @@ export function createViewHost({ ears, packs }: ViewHostOptions): ViewHost {
       views.clear();
     },
   };
+}
+
+function readHostView(view: HostView, commit: number): ViewUpdate {
+  try {
+    return { ok: true, value: view(), commit };
+  } catch (error) {
+    return { ok: false, error: errorMessage(error), commit };
+  }
 }
 
 /**

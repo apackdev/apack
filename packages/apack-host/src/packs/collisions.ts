@@ -89,7 +89,8 @@ function firstTaken(
 /** Throws when the pack provides a service or a repository under a name the host or another pack provides one under */
 export function checkProvided(registration: PackRegistration, staying: readonly AdmittedPackContributions[]): void {
   const providedServices = Object.keys(registration.services ?? {});
-  const hostService = providedServices.find((key) => (_HOST_SERVICE_NAMES as readonly string[]).includes(key));
+  // `repository` is what a user's scripts reach a pack's rows by, and the pack may gather it itself
+  const hostService = providedServices.find((key) => key !== 'repository' && (_HOST_SERVICE_NAMES as readonly string[]).includes(key));
   if (hostService)
     throw new Error(`Service collision: key "${hostService}" — pack "${registration.id}" vs the host's own "${hostService}" service`);
   const service = firstTaken(providedServices, staying, (pack) => pack.services);

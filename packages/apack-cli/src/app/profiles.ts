@@ -8,7 +8,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { APP_ENVS, appDataDirFor, resolveAppEnvironment } from '@apackdev/sdk/env';
 import { lockIsHeld } from '@apackdev/host/process-liveness';
-import { readApiRuntime } from '@apackdev/host/transport/tool-client';
+import { readApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
 import { describeRefusal, fromNow, processWork, watchWork } from '@apackdev/sdk/progress';
 import { _pathSegmentProblem, randomId } from '@apackdev/sdk/utils/pure';
 import type { CliDirs } from './pack-host';
@@ -111,7 +111,7 @@ const writeRecord = (dir: string, record: ProfileRecord): void => {
  * the dir open.
  */
 export function dataDirInUse(dir: string): boolean {
-  return readApiRuntime(resolveAppEnvironment({ env: 'development', userDataDir: dir }).appDir) !== undefined || chromiumLockHeld(dir);
+  return readApiRuntimeFile(resolveAppEnvironment({ env: 'development', userDataDir: dir }).appDir) !== undefined || chromiumLockHeld(dir);
 }
 
 /**

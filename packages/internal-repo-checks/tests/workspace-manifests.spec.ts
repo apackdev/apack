@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { population } from '@apackdev/sdk/testing';
 import { REPO_ROOT } from '../../../scripts/lib/packaged-app.ts';
-import { PACKAGE_DIRS } from '../../../scripts/lib/workspace-deps.ts';
+import { WORKSPACES } from '../../../scripts/lib/steps.ts';
 import { OTHER_REPOSITORY_PACKAGES, isFirstParty } from '@apackdev/host/build/bundled-packages';
 import { REPOSITORIES, releaseOf, releaseUrl, repositoryOf } from '../../../scripts/lib/external-packages.mjs';
 
@@ -32,7 +32,7 @@ describe('workspace manifests', () => {
   it('hold no file: spec, which only the root overrides may', () => {
     const manifests = population(
       'workspace manifests',
-      PACKAGE_DIRS.map((dir) => ({
+      [...WORKSPACES.keys()].map((dir) => ({
         where: `packages/${dir}/package.json`,
         manifest: JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf8')) as Record<string, unknown>,
       })),

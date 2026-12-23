@@ -1,14 +1,12 @@
 import * as path from 'node:path';
 import { resolveAppEnvironment, type AppEnv } from '@apackdev/sdk/env';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { ControlRpcError } from '@apackdev/host/transport/mux';
-import { connectToolClient, inspectApiRuntime, type ToolClient } from '@apackdev/host/transport/tool-client';
-import { runtimeFilePath } from '@apackdev/host/transport/tool-socket';
+import { connectToolClient, ToolAskError, type ToolClient } from '@apackdev/host/transport/tool-client';
+import { inspectApiRuntimeFile, runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 
 /**
- * Asking a running app to do something for a local tool, and what that came to: Control Lane RPC
- * `dev.reload` and `dev.install` over the user-private local tool socket discovered through
- * `<appDir>/api-runtime.json`.
+ * Handing a build to a running app, and what that came to: `devReload` and `devInstall`, which its packs answer over
+ * the local tool socket.
  */
 
 /**
@@ -23,10 +21,10 @@ export interface AppPlace {
 }
 
 /** The running app's local tool socket address and auth token, from `<appDir>/api-runtime.json`. */
-function findAppToolSocket(place: AppPlace): { socket: string; token: string } | { problem: string } {
+function findAppToolSocket(place: AppPlace): { socket: string; token: string; pid: number } | { problem: string } {
   const { appDir } = resolveAppEnvironment(place);
   const file = runtimeFilePath(appDir);
-  const inspected = inspectApiRuntime(appDir);
+  const inspected = inspectApiRuntimeFile(appDir);
   if (inspected.status === 'missing' || inspected.status === 'stale') {
     return { problem: `no running ${place.env} app in ${file}` };
   }
@@ -37,7 +35,7 @@ function findAppToolSocket(place: AppPlace): { socket: string; token: string } |
   if (!record.socket || !record.token) {
     return { problem: `the running ${place.env} app (pid ${record.pid}) exposes no local tool socket` };
   }
-  return { socket: record.socket, token: record.token };
+  return { socket: record.socket, token: record.token, pid: record.pid };
 }
 
 /**
@@ -54,38 +52,33 @@ export type AppDelivery =
   /** Nothing answered on the local tool socket the app published */
   | { status: 'unreachable'; detail: string };
 
-async function withToolClient(place: AppPlace, run: (client: ToolClient) => Promise<void>): Promise<AppDelivery> {
+async function askPacks(place: AppPlace, name: 'devReload' | 'devInstall', args: object): Promise<AppDelivery> {
   const found = findAppToolSocket(place);
   if ('problem' in found) return { status: 'not-running', detail: found.problem };
 
   let client: ToolClient;
   try {
-    client = await connectToolClient({ socket: found.socket, token: found.token });
+    client = await connectToolClient(found);
   } catch (err) {
     return { status: 'unreachable', detail: `${found.socket}: ${errorMessage(err)}` };
   }
 
   try {
-    await run(client);
+    await client.ask('host/packs', name, args);
     return { status: 'delivered' };
   } catch (err) {
-    if (err instanceof ControlRpcError) {
-      if (err.code === 'TRANSPORT_CLOSED') {
-        return { status: 'unreachable', detail: `${found.socket}: ${err.message}` };
-      }
-      return { status: 'failed', detail: `${err.code}: ${err.message}` };
+    if (err instanceof ToolAskError && err.kind === 'disconnected') {
+      return { status: 'unreachable', detail: `${found.socket}: ${err.message}` };
     }
     return { status: 'failed', detail: errorMessage(err) };
   } finally {
-    await client.close().catch(() => {});
+    await client.close();
   }
 }
 
-/** Asks the running app to reload a pack's runtime over the Control RPC lane. */
+/** Asks the running app to reload a pack's runtime */
 export function reloadPack(packId: string, place: AppPlace = { env: 'development' }): Promise<AppDelivery> {
-  return withToolClient(place, async (client) => {
-    await client.control.call('dev.reload', { packId });
-  });
+  return askPacks(place, 'devReload', { packId });
 }
 
 /**
@@ -93,8 +86,5 @@ export function reloadPack(packId: string, place: AppPlace = { env: 'development
  * files and loads them itself, so nothing else it does can load a half-copied build.
  */
 export function installPackInApp(root: string, place: AppPlace = { env: 'development' }): Promise<AppDelivery> {
-  const absoluteRoot = path.resolve(root);
-  return withToolClient(place, async (client) => {
-    await client.control.call('dev.install', { root: absoluteRoot });
-  });
+  return askPacks(place, 'devInstall', { root: path.resolve(root) });
 }

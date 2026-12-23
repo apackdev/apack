@@ -7,6 +7,7 @@ import type { ContentSource, Pack, SettingsGroup } from '../define/pack.ts';
 import { scriptText } from '../define/script-text.ts';
 import { outputSchema, paramsSchema, type ParamSchema, type ScriptDefinition } from '../define/script.ts';
 import type { FilePath } from '../define/source.ts';
+import { inWords } from '../utils/shared.ts';
 import { manifestProblems } from './manifest-problems.ts';
 import { systemAnswers } from './system-takes.ts';
 import type {
@@ -39,27 +40,26 @@ export interface PackPackage {
   readonly license?: string;
 }
 
-/** The manifest of a pack: what it has, as plain data. Throws for a pack that contradicts itself, saying where */
-export function describePack(pack: Pack, from: PackPackage): PackManifest {
+/**
+ * The manifest of a pack: what it has, as plain data. Throws for a pack that contradicts itself, saying where, along with
+ * the problems the caller knows of already
+ */
+export function describePack(pack: Pack, from: PackPackage, known: readonly string[] = []): PackManifest {
   const manifest = describe(pack, from, () => {});
-  const problems = [...manifestProblems(manifest), ...asksOfTwo(pack)];
+  const problems = [...known, ...manifestProblems(manifest), ...asksOfTwo(pack)];
   if (problems.length > 0) throw new Error(`Pack "${manifest.id}" is not right yet:\n${problems.map((line) => `  ${line}`).join('\n')}`);
   return manifest;
 }
 
 /** What a feature's command and its system would both answer. The command would, and the system never hear of it */
 const asksOfTwo = ({ definition }: Pack): string[] =>
-  Object.entries(definition.features).flatMap(
-    ([
-      id,
-      {
-        definition: { commands = {}, system },
-      },
-    ]) =>
-      (system ? systemAnswers(system) : [])
-        .filter((name) => Object.hasOwn(commands, name))
-        .map((name) => `The ask "${name}" of ${id} is answered twice: features.${id}.commands, features.${id}.system`),
-  );
+  Object.entries(definition.features).flatMap(([id, { definition: feature }]) => {
+    const { commands = {}, search, system } = feature;
+    return (system ? systemAnswers(system) : []).flatMap((name) => {
+      const other = Object.hasOwn(commands, name) ? 'commands' : search && name === 'search' ? 'search' : undefined;
+      return other ? [`The ask "${name}" of ${id} is answered twice: features.${id}.${other}, features.${id}.system`] : [];
+    });
+  });
 
 /** Every frontend module a pack names, each with where it names it */
 export function frontendModulesOf(pack: Pack): FrontendModule[] {
@@ -102,7 +102,7 @@ function describe({ definition, file }: Pack, { version, license }: PackPackage,
     description,
     license,
     hostVersion,
-    features: each(features, (feature, featureId) => describeFeature(feature, ['features', featureId], takeFrom)),
+    features: each(features, (feature, featureId) => describeFeature(feature, featureId, takeFrom)),
     settings: each(settings, (group, groupId) => describeSettings(group, ['settings', groupId], take)),
     scripts: scripts?.map(describeScript),
     flows: flows?.map(({ id, label, description }) => ({ id, label, description })),
@@ -124,7 +124,12 @@ function describe({ definition, file }: Pack, { version, license }: PackPackage,
   } satisfies PackManifest);
 }
 
-function describeFeature({ definition, file }: AnyFeature, at: string[], takeFrom: (file: string | undefined) => Take): FeatureManifest {
+function describeFeature(
+  { definition, file }: AnyFeature,
+  featureId: string,
+  takeFrom: (file: string | undefined) => Take,
+): FeatureManifest {
+  const at = ['features', featureId];
   const { description, designation, entities, relations, roles, ranks, settings, settingsLayout, settingsForm } = definition;
   const take = takeFrom(file);
   return {
@@ -134,10 +139,19 @@ function describeFeature({ definition, file }: AnyFeature, at: string[], takeFro
     relations: each(relations, ({ weighted, ...rules }) => ({ ...rules, ...(weighted && { weighted }) })),
     roles,
     ranks,
-    settings: settings && describeSettings({ fields: settings, layout: settingsLayout, form: settingsForm }, [...at, 'settings'], take),
+    settings:
+      settings
+      && describeSettings(
+        // A surface's label is what its settings go by
+        { fields: settings, layout: settingsLayout, form: settingsForm, title: definition.surface ? undefined : inWords(featureId) },
+        [...at, 'settings'],
+        take,
+      ),
     views: namesOf(definition.views),
     commands: namesOf(definition.commands),
     system: definition.system && true,
+    search: definition.search && true,
+    attention: definition.attention && true,
     surface: definition.surface && describeSurface(definition.surface, [...at, 'surface'], take),
     services: namesOf(definition.services),
     projections: namesOf(definition.projections),

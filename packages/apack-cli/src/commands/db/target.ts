@@ -10,7 +10,8 @@ import {
   type AppDatabase,
   type RunningApp,
 } from '@apackdev/host/database';
-import { connectToolClient, createToolLinkClient, inspectApiRuntime, type ToolClient } from '@apackdev/host/transport/tool-client';
+import { connectToolClient, type ToolClient } from '@apackdev/host/transport/tool-client';
+import { inspectApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
 import { consoleEars, type ConsoleScope } from '@apackdev/sdk/database-console';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { cliDirs } from '../../app/pack-host';
@@ -115,7 +116,7 @@ export async function connectRunningAppTransactions(target: DbTarget, io: DbIo):
   assertNoDatabaseWriter(target.userDataDir);
 
   const appDir = _appDirOf(target.userDataDir);
-  const inspected = inspectApiRuntime(appDir);
+  const inspected = inspectApiRuntimeFile(appDir);
   if (inspected.status !== 'live' || !inspected.record.socket || !inspected.record.token) {
     throw new Error(
       `apack is running on ${target.userDataDir} (${running.why}) and exposes no local tool socket to route this write through: `
@@ -125,7 +126,8 @@ export async function connectRunningAppTransactions(target: DbTarget, io: DbIo):
 
   let client: ToolClient;
   try {
-    client = await connectToolClient({ socket: inspected.record.socket, token: inspected.record.token });
+    const { socket, token, pid } = inspected.record;
+    client = await connectToolClient({ socket, token, pid });
   } catch (error) {
     throw new Error(
       `Couldn't reach the running apack on ${target.userDataDir} (${errorMessage(error)}): `
@@ -134,11 +136,10 @@ export async function connectRunningAppTransactions(target: DbTarget, io: DbIo):
     );
   }
 
-  const link = createToolLinkClient(client);
   io.err(`Database: ${target.userDataDir} (via running app)`);
   return {
     execute: async (code: string) => {
-      const answer = await link.ask<{ result?: unknown }>(DATABASE_SYSTEM, 'EXECUTE_TRANSACTION', { code });
+      const answer = await client.ask<{ result?: unknown }>(DATABASE_SYSTEM, 'EXECUTE_TRANSACTION', { code });
       return answer?.result;
     },
     close: () => client.close(),

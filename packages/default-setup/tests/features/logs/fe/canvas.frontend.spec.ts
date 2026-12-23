@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, type App } from 'vue';
 import { system } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { bindSettings } from '#generated/settings-fe.ts';
 import { provide as providePackState } from '#generated/state-fe.ts';
 import logsState, { type LogEntry } from '#features/logs/fe/state.ts';
 import LogsCanvas from '#features/logs/fe/canvas.vue';
@@ -13,7 +12,6 @@ let app: App | undefined;
 let sys: ReturnType<typeof system>;
 const startLogs = () => sys.start('default-setup/logs', logsState);
 let logs: ReturnType<typeof startLogs>;
-let settings: { dispose(): void };
 /** The end of what is drawn coming into view, as scrolling down to it brings it */
 let reachEnd: () => void;
 
@@ -41,10 +39,7 @@ beforeEach(async () => {
       disconnect() {}
     },
   );
-  startFeTestRuntime();
-  const bound = bindSettings(fakeSettings({ features: { 'default-setup/logs': { maxLogs: 1000, excludedSources: [] } } }));
-  bound.activate();
-  settings = bound;
+  startFeTestRuntime({ settings: fakeSettings({ features: { 'default-setup/logs': { maxLogs: 1000, excludedSources: [] } } }) });
   sys = system({ side: 'window' });
   logs = startLogs();
   for (let number = 0; number < 350; number++)
@@ -58,7 +53,6 @@ beforeEach(async () => {
 afterEach(() => {
   app?.unmount();
   sys.stop();
-  settings.dispose();
   stopFeTestRuntime();
   vi.unstubAllGlobals();
   document.body.replaceChildren();

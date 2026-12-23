@@ -4,17 +4,9 @@ import * as path from 'node:path';
 import { iconsOf, type BuiltPackManifest as PackManifest, type FrontendModule } from '@apackdev/sdk/framework';
 import { propertyKey } from '../code-literals.ts';
 import { HEADER, generatedFile } from './doors.ts';
+import { moduleFile } from './paths.ts';
 
 export const FRONTEND_ENTRY = generatedFile('pack-entry-fe.ts');
-
-/** Where a module a definition names is, from the pack's root */
-export function moduleFile(root: string, { at, path: named, file }: FrontendModule): string {
-  if (file === undefined) throw new Error(`${at.join('.')} was not read from a file, so ${named} is relative to nothing`);
-  return path
-    .relative(root, path.resolve(root, path.dirname(file), named))
-    .split(path.sep)
-    .join('/');
-}
 
 /** The frontend's generated modules, by path from the pack's root */
 export function frontendModules(root: string, manifest: PackManifest, modules: readonly FrontendModule[]): Record<string, string> {

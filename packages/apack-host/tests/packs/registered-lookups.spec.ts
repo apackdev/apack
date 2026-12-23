@@ -29,9 +29,7 @@ import { SURFACE_EVENT_TYPES } from '@apackdev/sdk/events';
 const receives = (...types: string[]) => new Set([...types, ...SURFACE_EVENT_TYPES]);
 
 // How this spec registers and unregisters packs: a registry it creates, bound for the SDK's lookups
-const registry = createNativePackTestRegistry({
-  settingsForPack: () => ({ get: <T>() => ({}) as T, set() {}, reset() {}, onChange: () => () => {} }),
-});
+const registry = createNativePackTestRegistry();
 startTestRuntime({ packs: registry });
 const register = (pack: PackRegistration) => registry.registerPack(pack);
 const unregister = (packId: string) => registry.unregisterPack(packId);
@@ -447,9 +445,7 @@ describe('a pack whose registration is refused', () => {
 });
 
 it('reads declared visibility before runtime registration and follows declaration replacement', () => {
-  const isolated = createNativePackTestRegistry({
-    settingsForPack: () => ({ get: <T>() => ({}) as T, set() {}, reset() {}, onChange: () => () => {} }),
-  });
+  const isolated = createNativePackTestRegistry();
   isolated.catalog.setNative([
     {
       id: 'static-pack',

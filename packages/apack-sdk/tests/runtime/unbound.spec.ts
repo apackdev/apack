@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { effectScope } from 'vue';
 import { _createTestEngine } from '../../src/testing/index.ts';
 import { untypedQuery, untypedCreate } from '@apackdev/sdk/ears';
 import { repository } from '@apackdev/sdk/services';
@@ -23,7 +24,7 @@ import { _contentWriterRegistry } from '../../src/content/writers.ts';
 import { getSettingsCatalog, onPackCatalogChanged } from '../../src/framework/index.ts';
 import { getCommands } from '../../src/commands/index.ts';
 import { importCompiledContent, registeredContentKeys } from '../../src/utils/apply.ts';
-import { getDslDeclarations } from '../../src/fe/dsl-reader.ts';
+import { useDslDeclarations } from '../../src/fe/dsl-reader.ts';
 import { textEditorExtensionsRegistry } from '../../src/fe/text-editor-extensions.ts';
 import { testPacksView } from '../../src/testing/packs.ts';
 
@@ -90,10 +91,8 @@ const runtime: HostRuntime = {
       getRecovery: unused,
       recover: unused,
       replaceAll: unused,
-      removeOverrides: unused,
       resetAll: unused,
       whileReplacingData: unused,
-      forPack: unused,
       onChange: unused,
     },
   },
@@ -160,7 +159,7 @@ describe('with no app bound', () => {
     ];
     for (const [name, use] of backendLookups) expect(use, name).toThrow('bindHost(runtime)');
     for (const [name, use] of [
-      ['getDslDeclarations', () => getDslDeclarations()],
+      ['useDslDeclarations', () => effectScope().run(() => useDslDeclarations())],
       ['textEditorExtensionsRegistry.getAll', () => textEditorExtensionsRegistry.getAll()],
     ] as const) {
       expect(use, name).toThrow('bindFeHost(runtime)');

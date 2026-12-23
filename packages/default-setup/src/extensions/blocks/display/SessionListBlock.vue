@@ -1,90 +1,30 @@
 <template>
-  <div class="rounded-lg bg-neutral-850 border border-neutral-800 animate-fade-in min-w-[480px]">
-    <!-- Header -->
-    <div class="flex items-center justify-between px-4 py-3 border-b border-neutral-800">
-      <span class="text-xs text-neutral-400">Sessions</span>
-      <span class="text-xs tabular-nums text-neutral-500">{{ sessions.length }}</span>
-    </div>
-
-    <!-- Session list -->
-    <div class="max-h-[400px] overflow-y-auto">
-      <div
-        v-for="s in sessions"
-        :key="s.id"
-        class="flex items-center gap-3 px-4 py-2.5 border-b border-neutral-800/50 last:border-b-0 hover:bg-neutral-800/30 transition-colors group"
-      >
-        <!-- Truncated ID -->
-        <span class="text-[11px] font-mono text-neutral-500 shrink-0 w-16">{{ s.id.slice(0, 8) }}</span>
-
-        <!-- Title -->
-        <span class="text-xs truncate flex-1" :class="s.title === '(untitled)' ? 'text-neutral-500 italic' : 'text-neutral-200'">
-          {{ s.title }}
-        </span>
-
-        <!-- Size -->
-        <span v-if="s.size" class="text-[10px] text-neutral-600 tabular-nums shrink-0">{{ formatSize(s.size) }}</span>
-
-        <!-- Date -->
-        <span class="text-[11px] text-neutral-500 tabular-nums shrink-0 w-16 text-right">{{ formatDate(s.modifiedAt) }}</span>
-
-        <!-- Copy button -->
-        <button
-          @click="copy(s.id)"
-          class="p-1 text-neutral-600 hover:text-neutral-300 transition-colors opacity-0 group-hover:opacity-100 shrink-0"
-          :title="copied === s.id ? 'Copied!' : 'Copy session ID'"
-        >
-          <Check v-if="copied === s.id" :size="12" class="text-green-500" />
-          <Copy v-else :size="12" />
-        </button>
-      </div>
-
-      <!-- Empty state -->
-      <div v-if="!sessions.length" class="px-4 py-6 text-center text-xs text-neutral-500"> No sessions found. </div>
-    </div>
+  <div class="w-[560px] max-w-full overflow-hidden rounded-lg border border-line bg-surface">
+    <p class="flex h-8 items-center justify-between border-b border-line px-3 text-xs">
+      <span class="font-medium text-fg-muted">Sessions</span>
+      <span class="tabular-nums text-fg-subtle">{{ sessions.length }}</span>
+    </p>
+    <p v-if="sessions.length === 0" class="px-3 py-6 text-center text-sm text-fg-subtle">There are no sessions yet.</p>
+    <ul v-else class="max-h-96 overflow-y-auto py-1">
+      <li v-for="session in sessions" :key="session.id" class="group flex h-8 items-center gap-3 pl-3 pr-1 text-xs hover:bg-hover">
+        <span class="shrink-0 font-mono text-fg-subtle">{{ session.id.slice(0, 8) }}</span>
+        <span class="min-w-0 flex-1 truncate text-sm" :class="session.title === '(untitled)' ? 'text-fg-subtle' : 'text-fg'">{{
+          session.title
+        }}</span>
+        <span v-if="session.size" class="shrink-0 tabular-nums text-fg-subtle">{{ formatSize(session.size) }}</span>
+        <span class="w-14 shrink-0 text-right tabular-nums text-fg-subtle">{{ formatRelativeTime(session.modifiedAt) }}</span>
+        <CopyButton :text="session.id" label="Copy the session's id" class="opacity-0 group-hover:opacity-100" />
+      </li>
+    </ul>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { Copy, Check } from 'lucide-vue-next';
+import CopyButton from '@apackdev/ui/design/CopyButton';
+import { formatRelativeTime, formatSize } from '@apackdev/ui/format';
 
-interface SessionItem {
-  id: string;
-  title: string;
-  modifiedAt: string;
-  size: number;
-}
-
-defineProps<{ sessions: SessionItem[] }>();
-
-const copied = ref<string | null>(null);
-
-async function copy(id: string) {
-  try {
-    await navigator.clipboard.writeText(id);
-    copied.value = id;
-    setTimeout(() => {
-      copied.value = null;
-    }, 1500);
-  } catch {
-    /* clipboard denied */
-  }
-}
-
-function formatDate(iso: string): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const now = Date.now();
-  const delta = now - d.getTime();
-  if (delta < 60_000) return 'just now';
-  if (delta < 3_600_000) return `${Math.round(delta / 60_000)}m ago`;
-  if (delta < 86_400_000) return `${Math.round(delta / 3_600_000)}h ago`;
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-}
-
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes}B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)}KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
-}
+defineProps<{
+  /** An id is what a session is taken up again by, so it is what is copied */
+  sessions: { id: string; title: string; modifiedAt: string; size: number }[];
+}>();
 </script>

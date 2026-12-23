@@ -827,6 +827,7 @@ describe('the snapshot format', () => {
   /** The snapshot's manifest, which a dependent's codegen reads (features, services, content formats, version…) */
   const MANIFEST_FIELDS: Record<keyof PackManifest, true> = {
     $schema: true,
+    definition: true,
     lifecycle: true,
     build: true,
     checks: true,
@@ -1007,6 +1008,7 @@ describe('the snapshot format', () => {
           'consumes',
           'content',
           'data',
+          'definition',
           'dependencies',
           'description',
           'extensions',

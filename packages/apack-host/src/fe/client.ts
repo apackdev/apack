@@ -3,7 +3,6 @@ import type { EARS } from '@elmdb/ears';
 // the shell reads. The renderer implements it over its API client; tests pass a fake.
 import type { Message } from '@apackdev/sdk/events';
 import type { FeClient } from '@apackdev/sdk/runtime';
-import type { LoadedPackEntry } from '../packs/layout-types.ts';
 
 /**
  * Why the backend failed: a message, or an error with its stack, which the error page shows as a message over the
@@ -39,8 +38,6 @@ export interface ShellClient extends FeClient {
   subscribe(connection: ShellConnection): () => void;
   /** Acknowledges this window's accepted frontend lifetime before requesting startup data. */
   packClientReady(packId: string, registrationId: string): Promise<void>;
-  /** The packs the backend loaded, the built-in ones first */
-  loadedPacks(): Promise<LoadedPackEntry[]>;
   /** What the platform knows about the backend, for the error page when it doesn't answer */
   describeConnection(): Promise<string>;
 }

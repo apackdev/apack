@@ -274,9 +274,7 @@ describe('the stamp protocol', () => {
     expect(unitStaleReason(widened, stamp)).toMatch(/inputs changed/);
   });
 
-  // These modules decide whether to build; none can change what a build emits. The list is
-  // `NOT_A_BUILD_INPUT`, shared with `chain-inputs.spec.ts`' closure guard, which would otherwise demand
-  // exactly what this refuses — two lists here would be two answers to one question.
+  // These modules decide whether to build; none can change what a build emits (`NOT_A_BUILD_INPUT`).
   //
   // Asked over **resolved** files rather than the declared strings, because an input may be a directory. This
   // compared declarations until 2026-09-27, and a declaration of the whole `apack-host/src/build` then
@@ -335,7 +333,7 @@ describe('covers', () => {
 /**
  * The other half of `covers`: both sides of every comparison it makes have to be spelled the same way.
  *
- * One side is always a hand-written POSIX literal — `chain-steps.ts` declares `'packages/default-setup/dist'` —
+ * One side is always a hand-written POSIX literal, such as a unit's declared `packages/apack-sdk/dist`,
  * and the other came from `path.relative`, which is backslash-separated on Windows, where nothing matched and a
  * unit hashed its own declared outputs into its own fingerprint. Neither case below can fail on this platform,
  * because here `path.sep` is already `/`; what they hold is the thing that makes the other platform correct.
@@ -353,12 +351,7 @@ describe('repoRelative', () => {
    * notice — so the check is on the source rather than on a result.
    */
   it('is the only way these modules make a repo-relative path', () => {
-    const onTheCachePath = [
-      'packages/apack-host/src/build/packages-built.ts',
-      'scripts/lib/chain-steps.ts',
-      'scripts/lib/chain-output.ts',
-      'scripts/chain.ts',
-    ];
+    const onTheCachePath = ['packages/apack-host/src/build/packages-built.ts'];
     const offenders = onTheCachePath.flatMap((file) => {
       const source = fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8');
       return (

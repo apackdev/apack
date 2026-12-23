@@ -1,30 +1,23 @@
-// A spec may wait for something to have happened. It may not assert how long that takes.
-//
-// A sleep puts a guess about duration into every passing run, and when the guess is short the failure reads
-// exactly like the bug it was meant to catch — "no answer arrived" — which buys an investigation every time it
-// fires. `@apackdev/sdk/testing/waiting` is the alternative and its header carries the rule: a wait is driven by
-// the thing it waits for and names what never happened. An event where there is one; a poll where there is none,
-// as `apack-host/tests/database/write-lock.spec.ts` does for a file lock. A bare duration is never the answer.
-//
-// This exists because sixteen of them grew up on one branch, not through carelessness: the only event-driven
-// waiter was private to the test harness, so at the point of need a sleep was the cheapest thing available.
-// Making the right thing the cheapest thing is what the shared waiter did; this is what stops the count going
-// back up.
-//
-// **Two things the mechanism gets right that a text scan cannot**, both measured on this repo. A third of the
-// textual matches for a delayed `setTimeout` are inside string literals — subprocess bodies, an `actionFn`, a
-// script the CLI runs — and all nine are correctly ignored here. And a `setTimeout` that calls `reject` is a
-// kill deadline, which is the thing being promoted, so only a timer reaching the promise's own `resolve`
-// counts. `scripts/lib/test-timeouts.ts` has both rules, and the module's header records the regex attempts
-// that failed in both directions before it read the tree.
+// A spec may wait for something to have happened. It may not assert how long that takes: a sleep puts a guess about
+// duration into every passing run, and when the guess is short the failure reads like the bug the spec looks for. A wait
+// is driven by what it waits for, and names what never happened (`settles`, `@apackdev/sdk/testing`), and what bounds a
+// test is the progress guard every configuration loads.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { population } from '@apackdev/sdk/testing';
-import { UNIT_SUITES } from '../../../scripts/lib/unit-suites.ts';
-import { bareWaitKey, bareWaits, clockedDeadlines, specFilesUnder, type BareWait, type Clock } from '../../../scripts/lib/test-timeouts.ts';
+import { WORKSPACES } from '../../../scripts/lib/steps.ts';
+import {
+  bareWaitKey,
+  bareWaits,
+  clockedDeadlines,
+  clockedTests,
+  specFilesUnder,
+  type BareWait,
+  type Clock,
+} from '../../../scripts/lib/test-timeouts.ts';
 import { tsFilesUnder } from '../../../scripts/lib/process-spawns.ts';
 
 /**
@@ -59,35 +52,21 @@ const BARE_WAIT_BY_DESIGN: Record<string, string> = {
   'packages/apack-host/tests/database/write-lock.spec.ts > waitFor':
     'polls a file lock, which has no event to subscribe to, and already deadlines naming what it waited for — '
     + 'the poll half of the rule, done properly',
-  'packages/internal-repo-checks/tests/decision-mutations.spec.ts > MUTATIONS':
-    'a race sentinel: the timer resolves "hung", so the duration is the definition of hung rather than a guess '
-    + 'at how long something takes',
 };
 
-/**
- * Waits that predate this check and have not been looked at.
- *
- * Named for what it is, as `spec-placement.spec.ts`'s `NOT_MIRRORED_YET` is. Writing a reason for a spec
- * nobody has examined would be inheriting a justification, which is worse than admitting the backlog — so
- * these carry none, the count is reported below, and an entry graduates to `BARE_WAIT_BY_DESIGN` or to an
- * awaited event when somebody reads it.
- */
-const NOT_CONVERTED_YET: readonly string[] = [
-  'packages/apack-cli/tests/commands/db.integration.spec.ts > writerDuring',
-  'packages/internal-repo-checks/tests/chain-schedule.spec.ts > done',
-];
+const testTrees = [...WORKSPACES.keys()].map((dir) => path.join(REPO_ROOT, 'packages', dir, 'tests'));
 
-/** Every spec file the unit suites hold — the population a finding can come from */
-const specs = (): string[] => UNIT_SUITES.flatMap((suite) => specFilesUnder(path.join(REPO_ROOT, 'packages', suite.dir, 'tests')));
+/** Every spec file of the workspaces */
+const specs = (): string[] => testTrees.flatMap(specFilesUnder);
 
 /** Every bare wait in them */
 const waits = (): BareWait[] => specs().flatMap((file) => bareWaits(file, REPO_ROOT));
 
-const accounted = new Set([...Object.keys(BARE_WAIT_BY_DESIGN), ...NOT_CONVERTED_YET]);
+const accounted = new Set(Object.keys(BARE_WAIT_BY_DESIGN));
 
 describe('a spec waits for the thing it waits for', () => {
   // The population, not a spot check: a check that walked no files reports nothing and looks the same as a pass
-  it('reads every spec the unit suites hold', () => {
+  it('reads every spec', () => {
     population('spec files', specs(), { atLeast: 300 });
   });
 
@@ -115,16 +94,6 @@ describe('a spec waits for the thing it waits for', () => {
       'drop these: the wait they name is no longer there',
     ).toEqual([]);
   });
-
-  /**
-   * The backlog is reported rather than hidden, so it going down is visible and going up is not free.
-   *
-   * Asserted as an exact number for the same reason `spec-cost`'s records are: a count that drifts upward
-   * without anyone noticing is how a list of deliberate exceptions becomes a list of everything.
-   */
-  it('has two waits left to examine', () => {
-    expect(NOT_CONVERTED_YET).toHaveLength(2);
-  });
 });
 
 /**
@@ -134,37 +103,14 @@ describe('a spec waits for the thing it waits for', () => {
  * progress, and a clock inside it fails healthy work on a busy machine. What qualifies is a wait on this process's
  * own state, where nothing outside it is slowed by load and a quick failure beats the guard's stall window.
  */
-const CLOCK_BY_DESIGN: Record<string, string> = {
-  // Empty, and the three cases below are what keep it honest rather than this table: scoped to the vitest
-  // trees, every clock left in them has become a progress bound, and the planted file above is what proves
-  // the reader still finds one. An entry is a claim about a named file, so the list going back up is a
-  // finding and not paperwork.
-};
+const CLOCK_BY_DESIGN: Record<string, string> = {};
 
 /**
- * Every test file the clocks are counted over: **the vitest trees, and only those.**
- *
- * The rule's remedy is "drop the timeout, the progress guard bounds the test", and that guard is
- * `@apackdev/testing`'s `vitest-progress-guard`. It runs under vitest. It does not run under Playwright,
- * where a test and a wait are given a clock and nothing else — so in a Playwright suite the remedy is false
- * and `expect.poll(…, { timeout })` is the correct way to write the wait, not a defect to be excused.
- *
- * This walked `tests/` and `drive/` as well, and the cost was not theoretical: a branch bringing a real
- * Playwright suite reported **1005 clocked waits across 175 files** — 471 `expect.poll`, 206
- * `waitForTimeout`, 157 `test.setTimeout`, and Playwright's assertion timeouts — every one of which would
- * have needed a per-file entry saying the same sentence. A list that grows one entry per Playwright file is
- * a list of everything, which is the shape this repo refuses; and the five entries it held for those suites
- * were paperwork rather than findings.
- *
- * **What is worth checking there is a different question with a true premise**: whether a wait outlasts the
- * budget of the test it runs in. `suite-timeouts.spec.ts` asks it, over the `ms` each `Clock` now carries.
- *
- * `drive/` is out for a second reason besides: nothing collects or gates those scripts.
+ * Every test file the clocks are counted over: vitest's, and only those. The remedy is to drop the timeout, because the
+ * progress guard bounds the test, and that guard runs under vitest. Playwright gives a test and a wait nothing but a clock
  */
 const testFiles = (): string[] =>
-  UNIT_SUITES.map((suite) => path.join(REPO_ROOT, 'packages', suite.dir, 'tests'))
-    .flatMap((dir) => tsFilesUnder(dir))
-    .filter((file) => !/\/(node_modules|dist|\.apack)\//.test(file));
+  testTrees.flatMap((dir) => tsFilesUnder(dir)).filter((file) => !/\/(node_modules|dist|\.apack)\//.test(file));
 
 const clocksByFile = (): Map<string, Clock[]> => {
   const byFile = new Map<string, Clock[]>();
@@ -239,5 +185,27 @@ describe('a test is bounded by its progress, not a clock', () => {
   it('lists nothing by design that no longer holds a clock', () => {
     const byFile = clocksByFile();
     expect(Object.keys(CLOCK_BY_DESIGN).filter((file) => !byFile.has(file))).toEqual([]);
+  });
+
+  it('gives no test or hook a timeout, which vitest measures on the clock', () => {
+    const found = specs().flatMap((file) => clockedTests(file).map((line) => `${path.relative(REPO_ROOT, file)}:${line}`));
+    expect(found, 'drop it: the progress guard ends a test that stalls. One that works for long declares cpuBudget(ms)').toEqual([]);
+  });
+
+  it('reads a timeout in any place a test or a hook takes one, and a CPU budget as none', () => {
+    using temporary = fs.mkdtempDisposableSync(path.join(os.tmpdir(), 'clocked-tests-'));
+    const file = path.join(temporary.path, 'case.spec.ts');
+    const lines = [
+      "it('trailing', () => {}, 5_000);",
+      "it.each([1])('each', async () => {}, 60_000);",
+      "it('options', { timeout: 9_000 }, () => {});",
+      'beforeAll(async () => {}, 240_000);',
+      // None: CPU, an option that is no clock, a body that sets a timer
+      "it('budget', { meta: cpuBudget(60_000) }, () => {});",
+      "it('retried', { retry: 1 }, () => {});",
+      "it('timer', () => { setTimeout(() => {}, 500); });",
+    ];
+    fs.writeFileSync(file, lines.join('\n'));
+    expect(clockedTests(file)).toEqual([1, 2, 3, 4]);
   });
 });
