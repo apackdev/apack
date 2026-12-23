@@ -19,26 +19,13 @@
       @dragend="endDrag"
     >
       <TreeRow
-        v-for="(row, index) in rows"
-        :id="rowId(index)"
-        :key="row.node.id"
-        :index="index"
-        :row="row"
-        :is-selected="selected.has(row.node.id)"
-        :is-active="index === activeIndex"
-        :is-renaming="row.node.id === renamingId"
-        :is-dragged="dragged.includes(row.node)"
-        :is-draggable="movable"
-        :drop="drop?.target?.id === row.node.id ? drop.position : undefined"
-        :has-branches="hasBranches"
-        :height="rowHeight"
-        :indent="indent"
-        :query="query"
-        :empty-text="emptyText"
+        v-for="given in drawnRows"
+        :key="given.row.node.id"
+        v-memo="[...Object.values(given), $slots.icon, $slots.name, $slots.after]"
+        v-bind="given"
         :validate="problemWith"
-        :file-names="fileNames"
-        @rename="emit('rename', row.node, $event)"
-        @renamed="endRename(row.node, $event)"
+        @rename="emit('rename', given.row.node, $event)"
+        @renamed="endRename(given.row.node, $event)"
       >
         <template v-if="$slots.icon" #icon="scope"><slot name="icon" v-bind="scope" /></template>
         <template v-if="$slots.name" #name="scope"><slot name="name" v-bind="scope" /></template>
@@ -375,6 +362,31 @@ function selectForMenu(clicked: Element) {
 
 const dragged = shallowRef<TreeNode<T>[]>([]);
 const drop = shallowRef<TreePlace<T>>();
+
+/**
+ * All that each row is drawn from. One that is given what it had isn't drawn again, so a key that goes from one row to the
+ * next draws two of them and not the thousand there are.
+ */
+const drawnRows = computed(() =>
+  rows.value.map((row, index) => ({
+    id: rowId(index),
+    index,
+    row,
+    isSelected: selected.value.has(row.node.id),
+    isActive: index === activeIndex.value,
+    isRenaming: row.node.id === renamingId.value,
+    isDragged: dragged.value.includes(row.node),
+    isDraggable: props.movable,
+    drop: drop.value?.target?.id === row.node.id ? drop.value.position : undefined,
+    hasBranches: hasBranches.value,
+    height: props.rowHeight,
+    indent: props.indent,
+    query: props.query,
+    emptyText: props.emptyText,
+    fileNames: props.fileNames,
+  })),
+);
+
 let opening: ReturnType<typeof setTimeout> | undefined;
 
 function startDrag(event: DragEvent) {

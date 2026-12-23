@@ -5,7 +5,7 @@ import { createShell } from '../../../../src/fe/index.ts';
 import { fakeShell, surface } from './fakes.ts';
 
 it.each([
-  { role: undefined, ids: ['host/settings', 'host/packs'], selected: 'host/settings' },
+  { role: undefined, ids: ['host/settings', 'host/developer'], selected: 'host/settings' },
   { role: undefined, ids: ['other/notes'], selected: 'other/notes' },
   { role: 'custom/inbox' as const, ids: ['other/notes', 'custom/inbox'], selected: 'custom/inbox' },
   { role: 'backend-only/inbox' as const, ids: ['other/notes'], selected: 'other/notes' },
