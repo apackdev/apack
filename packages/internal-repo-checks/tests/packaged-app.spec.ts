@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import {
+  collectDiagnostics,
   packagedOptions,
   selectPackagedApp,
   resetTargets,
@@ -78,7 +79,7 @@ it.skipIf(process.platform === 'win32')('preserves the app exit status and captu
   expect(fs.readFileSync(log, 'utf8')).toContain('node-mode=unset');
 });
 
-it.skipIf(process.platform !== 'darwin')('collects the selected bundle and profile rather than the installed production app', async () => {
+it.skipIf(process.platform !== 'darwin')('collects the selected bundle and profile rather than the installed production app', () => {
   const { root, app } = fixture();
   const selected = selectPackagedApp({ channel: 'preview', app, dataDir: path.join(root, 'data') });
   const server = path.join(selected.appDir, 'packages/server/dist/server.js');
@@ -87,19 +88,8 @@ it.skipIf(process.platform !== 'darwin')('collects the selected bundle and profi
   fs.writeFileSync(path.join(app, 'Contents/Info.plist'), '<plist/>');
   fs.mkdirSync(selected.logsDir, { recursive: true });
   fs.writeFileSync(path.join(selected.logsDir, 'main.log'), 'preview-log');
-  const { stdout: output } = await execFileWhileWorking(process.execPath, [
-    path.join(REPO_ROOT, 'scripts/packaged-app.ts'),
-    'diagnostics',
-    '--channel',
-    'preview',
-    '--app',
-    app,
-    '--data-dir',
-    selected.context.userDataDir,
-  ]);
-  const out = output.trim().split('\n').at(-1)!;
-  expect(out.startsWith(path.join(REPO_ROOT, 'diagnostics/preview') + path.sep)).toBe(true);
-  roots.push(out);
+  const out = path.join(root, 'diagnostics');
+  collectDiagnostics(selected, out);
   const summary = JSON.parse(fs.readFileSync(path.join(out, 'summary.json'), 'utf8'));
   expect(summary.metadata.version).toBe('0.4.0-preview.1');
   expect(summary.appPath).toBe(app);

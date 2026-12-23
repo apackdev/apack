@@ -62,7 +62,8 @@ export const surfaceRequestHandlers = ({ catalog, runtime, entityOpening, curren
         refuse({ tell, child }, request, reason);
         return { data: { awaitingSurface } };
       }
-      if (!currentSurface(data, surface)) {
+      const accepted = currentSurface(data, surface);
+      if (!accepted) {
         if (catalog.status() === 'loading' || packFrontendsPending(data)) {
           return { data: { awaitingSurface: [...awaitingSurface, request] } };
         }
@@ -71,7 +72,9 @@ export const surfaceRequestHandlers = ({ catalog, runtime, entityOpening, curren
       }
 
       if (entityToken) tell(child('entityOpening'), { type: 'READY', token: entityToken });
-      if (data.activeSurfaceId !== surface) raise({ type: 'SELECT_SURFACE_BY_SHELL', surface });
+      // A maximized chat is over the surface that is open too, unless that is the one that has it
+      const isHidden = data.panelSizes.chatMaximized && !accepted.chat;
+      if (data.activeSurfaceId !== surface || isHidden) raise({ type: 'SELECT_SURFACE_BY_SHELL', surface });
       if (data.defaultToggles.canvas) raise({ type: 'DEFAULT_TOGGLE', area: 'canvas' });
       if (events.length > 0 || entityToken) {
         raise({ type: 'DELIVER_SURFACE_EVENTS', surface, events, entityToken });

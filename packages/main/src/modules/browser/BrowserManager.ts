@@ -24,7 +24,7 @@ export function installBrowser(): void {
   const pagesOf = (window: BrowserWindow): WindowPages => {
     const known = windows.get(window);
     if (known) return known;
-    const pages = createWindowPages(window, start().session);
+    const pages = createWindowPages(window, () => start().session);
     windows.set(window, pages);
     // The window's page loads anew, and says where its pages go once it has drawn itself
     window.webContents.on('did-navigate', () => pages.setPlace(null));
@@ -43,6 +43,8 @@ export function installBrowser(): void {
   onTell('browser:set-zoom', (window, tab, zoom) => pagesOf(window).setZoom(tab, zoom));
   onTell('browser:find', (window, tab, text, step) => pagesOf(window).find(tab, text, step));
   onTell('browser:focus', (window, tab) => pagesOf(window).focus(tab));
+  onTell('browser:set-shortcuts', (window, shortcuts) => pagesOf(window).setShortcuts(shortcuts));
+  onTell('browser:give-back-keys', (window) => pagesOf(window).giveBackKeys());
   onTell('browser:remove-download', (_window, id) => start().downloads.remove(id));
 
   onAsk('browser:get-state', (window) => ({ pages: pagesOf(window).state(), downloads: start().downloads.list() }));

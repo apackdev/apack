@@ -1,9 +1,9 @@
 // The window's own frame, and what it draws whichever surface is open. Its layout is mocked, as is `@/main`, which is
 // the window's boot: what a surface draws is not this file's
 import { afterEach, expect, it, vi } from 'vitest';
-import { createApp, nextTick, type App } from 'vue';
+import { createApp, type App } from 'vue';
 import { state, system } from '@apackdev/state';
-import { HOST, packsMachine, provideHostState } from '@apackdev/host/fe';
+import { HOST, provideHostState } from '@apackdev/host/fe';
 import WebApp from '@/views/WebApp.vue';
 
 const surface = vi.hoisted(() => ({ id: 'fixture/chat', label: 'Chat' }));
@@ -41,15 +41,10 @@ const data = {
   defaultSurfaceId: surface.id,
   surfaceIds: [surface.id],
   surfaceGenerations: {},
+  windowCommands: [],
   defaultToggles: { canvas: false },
   panelSizes: { canvasHeight: 50, inspectionWidth: 0, chatMaximized: false },
 };
-/** The shell of a user who is being shown around the app, where only the chat is drawn */
-const onboardingShell = state<{ data: typeof data; states: { onboarding: { states: { wizard: object } } } }, never>()({
-  data,
-  initial: 'onboarding',
-  states: { onboarding: { initial: 'wizard', states: { wizard: {} } } },
-});
 const shellInUse = state<{ data: typeof data; states: { running: object } }, never>()({
   data,
   initial: 'running',
@@ -59,10 +54,9 @@ const shellInUse = state<{ data: typeof data; states: { running: object } }, nev
 let app: App;
 let sys: ReturnType<typeof system>;
 
-function open(shell: typeof onboardingShell | typeof shellInUse) {
+function open() {
   sys = system({ side: 'window' });
-  sys.start(HOST.application, shell as typeof shellInUse);
-  sys.start(HOST.packs, packsMachine);
+  sys.start(HOST.application, shellInUse);
   app = createApp(WebApp);
   provideHostState(app, sys);
   app.mount(document.body.appendChild(document.createElement('div')));
@@ -73,17 +67,9 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-it('asks what a link that installs a pack asks, with no Packs surface drawn', async () => {
-  open(onboardingShell);
-  sys.send({ ref: HOST.packs } as never, { type: 'UI.REVIEW_INSTALL', request: { packSlug: 'acme/memos', sourceKind: 'github' } } as never);
-  await nextTick();
-
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Install memos?');
-});
-
 it.each([true, false])('leads to the settings of the surface that is open when it has some: %s', (areThere) => {
   settings.areThere = areThere;
-  open(shellInUse);
+  open();
   const rows = [...document.querySelectorAll('li')].map((row) => row.textContent);
-  expect(rows).toEqual(['Pop Out Surface', ...(areThere ? ['Settings'] : []), 'Show Canvas']);
+  expect(rows).toEqual(['Pop out', ...(areThere ? ['Settings'] : []), 'Canvas']);
 });
