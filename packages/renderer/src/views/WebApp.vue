@@ -7,7 +7,7 @@
       <Toolbar
         v-if="!isOnboarding"
         :surfaces="surfaces"
-        :active-surface="activeSurface"
+        :active-surface="isAwaited ? undefined : activeSurface"
         :attention="shell.data.attention"
         :attention-problems="Object.values(shell.data.attentionProblems)"
         :search-shortcut="shortcutOf(PALETTE_COMMAND)"
@@ -43,12 +43,12 @@
             :style="
               isOnboarding || chatMaximized ? { flex: '0 0 auto', height: 'auto' } : { height: `${shell.data.panelSizes.canvasHeight}%` }
             "
-            :breadcrumbs="isOnboarding ? [] : trail.crumbs"
-            :menu-items="isOnboarding ? [] : allMenuItems"
+            :breadcrumbs="isOnboarding || isAwaited ? [] : trail.crumbs"
+            :menu-items="isOnboarding || isAwaited ? [] : allMenuItems"
             :label="`${canvasSurface.label} Canvas`"
             :header-class="canvasSurface.options?.headerClass"
           >
-            <SurfacePane :surface="canvasSurface" area="canvas" :target="trail.target ?? ''" />
+            <SurfacePane v-if="!isAwaited" :surface="canvasSurface" area="canvas" :target="trail.target ?? ''" />
           </CanvasArea>
 
           <!-- Vertical Resizer (hidden during onboarding) -->
@@ -119,6 +119,7 @@ import { NEXT_ATTENTION_COMMAND, PALETTE_COMMAND, SIDE_PANEL_COMMAND, useHostSta
 import { openSettings } from '@apackdev/sdk/fe';
 import { useHasSettings } from '@/runtime/settings';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
+import { useSurfaceAwaited } from '@/views/layout/useSurfaceAwaited';
 import { useSurfaceTrail } from '@/views/layout/useSurfaceTrail';
 import { useContextualHelp } from '@/views/settings/contextual-help';
 const { hasHelp, openFeatureHelp } = useContextualHelp();
@@ -132,6 +133,7 @@ const shortcutOf = (command: string) => shell.value.data.windowCommands.find(({ 
 const hasSettings = useHasSettings();
 const chatMaximized = computed(() => shell.value.data.panelSizes.chatMaximized ?? false);
 const isOnboarding = computed(() => within(shell.value, 'onboarding'));
+const isAwaited = useSurfaceAwaited();
 
 const activeSurface = computed(() => {
   void shell.value.data.surfaceGenerations[shell.value.data.activeSurfaceId];

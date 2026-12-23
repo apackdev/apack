@@ -9,8 +9,8 @@
         }"
       >
         <SurfaceHeader
-          :breadcrumbs="trail.crumbs"
-          :menu-items="allMenuItems"
+          :breadcrumbs="isAwaited ? [] : trail.crumbs"
+          :menu-items="isAwaited ? [] : allMenuItems"
           :header-class="activeSurface.options?.headerClass"
           @crumb-click="(target: string, info?: unknown) => send({ type: 'TRAIL_CLICK', target, info })"
           @menu-action="handleMenuAction"
@@ -18,7 +18,7 @@
           <div class="mr-3 flex h-full items-center border-r border-line pr-3"><WindowControls /></div>
         </SurfaceHeader>
         <div class="min-h-0 flex-1 overflow-y-auto">
-          <SurfacePane :surface="activeSurface" area="canvas" :target="trail.target ?? ''" />
+          <SurfacePane v-if="!isAwaited" :surface="activeSurface" area="canvas" :target="trail.target ?? ''" />
         </div>
       </div>
 
@@ -51,6 +51,7 @@ import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import SurfaceHeader, { type HeaderMenuItem } from '@/views/layout/SurfaceHeader.vue';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
 import WindowControls from '@/views/layout/WindowControls.vue';
+import { useSurfaceAwaited } from '@/views/layout/useSurfaceAwaited';
 import { useSurfaceTrail } from '@/views/layout/useSurfaceTrail';
 import type { ContextMenuItem } from '@apackdev/sdk/fe';
 import { SIDE_PANEL_COMMAND, useHostState } from '@apackdev/host/fe';
@@ -63,6 +64,7 @@ const activeSurface = computed(() => {
   return applicationState.surface(shell.value.data.activeSurfaceId)!;
 });
 const trail = useSurfaceTrail(activeSurface);
+const isAwaited = useSurfaceAwaited();
 
 const canShowPanel = computed(() => !!activeSurface.value.panel);
 const isPanelOpen = computed(() => shell.value.data.panelSizes.inspectionWidth > 0);
