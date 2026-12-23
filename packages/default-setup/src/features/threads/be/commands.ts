@@ -1,4 +1,5 @@
 // What is done to threads: by a window, and by the app's own code (`ask('threads', { type: 'pin', … })`).
+import type { SearchArgs } from '@apackdev/sdk/define';
 import { afterCommit } from '@apackdev/sdk/ears';
 import type { CommandScope, FeatureCommands } from '@apackdev/sdk/framework';
 import { RepositoryError } from '@apackdev/sdk/repositories';
@@ -9,8 +10,14 @@ import { tell } from '#generated/events.ts';
 import { repository } from '#generated/repository.ts';
 import { services } from '#generated/services.ts';
 import { exportThreads } from './export-threads.ts';
+import { searchThreads, type ThreadHit } from './find.ts';
 import { importThreads } from './import-threads.ts';
 import type { ThreadLinkRelation } from './types.ts';
+
+export interface ThreadLink {
+  relation: ThreadLinkRelation;
+  id: EARS.EntityId;
+}
 
 /** What a thread says of itself */
 export interface ThreadFields {
@@ -20,7 +27,7 @@ export interface ThreadFields {
   status: string;
   tags: string[];
   /** The threads it leads to, and those that block it. Which one it stands under is that one's to say */
-  linkedThreads: Array<{ relation: ThreadLinkRelation; id: EARS.EntityId }>;
+  linkedThreads: ThreadLink[];
 }
 
 export interface NewThread extends Partial<ThreadFields> {
@@ -99,6 +106,11 @@ export const threadsCommands = {
     },
   },
 
+  /** What the search across everything finds here */
+  search: {
+    run: (args: SearchArgs): ThreadHit[] => searchThreads(args),
+  },
+
   /** Writes every thread that isn't archived to a folder, with all that was said in it */
   export: {
     run({ directory }: { directory: string }): { filePath: string; threadCount: number } {
@@ -130,7 +142,7 @@ function hasName({ topic }: { topic?: string }, refuse: Refuse): void {
   if (topic !== undefined && !topic.trim()) throw refuse('invalid', 'A thread needs a name');
 }
 
-const link = (id: EARS.EntityId, links: ThreadFields['linkedThreads'], refuse: Refuse): void =>
+const link = (id: EARS.EntityId, links: readonly ThreadLink[], refuse: Refuse): void =>
   orRefuse(refuse, () => repository.threadCommands.addLinks(id, links));
 
 /** Tells whoever asked what the repository says no to: a link that closes a loop, by the threads it goes through */

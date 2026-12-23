@@ -35,7 +35,7 @@ describe('a list of threads', () => {
   it('holds the threads all of what is asked for holds for', () => {
     const release = thread('Release', { made: 6, status: 'Open', tags: ['work', 'soon'], chatState: 'working' });
     thread('Sign-in', { made: 5, status: 'Open', tags: ['work'], under: release });
-    thread('Holiday', { made: 4, status: 'Done', tags: ['home'] });
+    thread('Holiday', { made: 4, status: 'Done', tags: ['home'], pinned: true });
     thread('Old plan', { made: 3, status: 'Gone', archived: true, tags: ['work'] });
     const last = thread('Signs', { made: 2, status: 'Gone' });
 
@@ -43,6 +43,8 @@ describe('a list of threads', () => {
       [undefined, ['Release', 'Sign-in', 'Holiday', 'Old plan', 'Signs']],
       [{ archived: false }, ['Release', 'Sign-in', 'Holiday', 'Signs']],
       [{ archived: true }, ['Old plan']],
+      [{ pinned: true }, ['Holiday']],
+      [{ pinned: false, archived: false }, ['Release', 'Sign-in', 'Signs']],
       [{ statuses: ['Open', 'Done'] }, ['Release', 'Sign-in', 'Holiday']],
       [{ exceptStatuses: ['Open', 'Done'] }, ['Old plan', 'Signs']],
       [{ tags: ['soon', 'home'] }, ['Release', 'Holiday']],
@@ -50,6 +52,9 @@ describe('a list of threads', () => {
       [{ states: ['idle'], archived: false }, ['Sign-in', 'Holiday', 'Signs']],
       [{ isRoot: true, archived: false }, ['Release', 'Holiday', 'Signs']],
       [{ text: ' SIGN' }, ['Sign-in', 'Signs']],
+      [{ text: 'plan old' }, ['Old plan']],
+      [{ text: 'in thr-' }, ['Sign-in']],
+      [{ text: 'sign plan' }, []],
       [{ text: repository.threadQueries.byId(last)!.shortCode.toLowerCase() }, ['Signs']],
       [{ ids: [last, release] }, ['Release', 'Signs']],
       [{ ids: [] }, []],

@@ -1,8 +1,8 @@
 /**
  * Artifact Service
  *
- * Creates and updates the artifacts a thread holds. A window sees them through the thread's `tab` view, which runs
- * again after each of these writes, so nothing here tells a window anything.
+ * Creates and updates the artifacts a thread holds. A window sees them through the views `artifacts` and `artifact`,
+ * which run again after each of these writes, so nothing here tells a window anything.
  */
 
 import { EARS, getAttr, transact } from '#generated/ears.ts';

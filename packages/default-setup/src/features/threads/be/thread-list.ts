@@ -9,6 +9,8 @@ export interface ThreadFilter {
   ids?: readonly EARS.EntityId[];
   /** Whether it was archived */
   archived?: boolean;
+  /** Whether it is pinned */
+  pinned?: boolean;
   /** It has one of these statuses */
   statuses?: readonly string[];
   /** It has none of these statuses: with those there are, the threads left in one that is gone */
@@ -17,7 +19,7 @@ export interface ThreadFilter {
   tags?: readonly string[];
   /** What goes on in it is one of these */
   states?: readonly string[];
-  /** This is in its name or its short code */
+  /** Each word of this is in its name or its short code */
   text?: string;
   /** It stands under no other thread */
   isRoot?: true;
@@ -89,15 +91,16 @@ const TIMES: Record<ThreadOrder, (thread: Stored) => number> = {
     Math.max(timestamp, lastVisitedTimestamp, lastMessageTimestamp),
 };
 
-function holdsFor({ archived, statuses, exceptStatuses, tags, states, text }: ThreadFilter): (thread: Stored) => boolean {
-  const part = text?.trim().toLowerCase();
+function holdsFor({ archived, pinned, statuses, exceptStatuses, tags, states, text }: ThreadFilter): (thread: Stored) => boolean {
+  const words = text?.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
   return (thread) =>
     (archived === undefined || archived === (thread.archived === true))
+    && (pinned === undefined || pinned === (thread.pinned === true))
     && (!statuses || statuses.includes(thread.status))
     && !exceptStatuses?.includes(thread.status)
     && (!tags || tags.some((tag) => thread.tags?.includes(tag)))
     && (!states || states.includes(stateOf(thread)))
-    && (!part || [thread.topic, thread.shortCode].some((name) => name.toLowerCase().includes(part)));
+    && words.every((word) => [thread.topic, thread.shortCode].some((name) => name.toLowerCase().includes(word)));
 }
 
 const stateOf = ({ chatState }: Stored): string => chatState ?? 'idle';

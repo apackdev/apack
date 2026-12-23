@@ -1,154 +1,121 @@
 <template>
-  <div class="@container flex items-center justify-between gap-4 px-6 py-3 border-b border-neutral-800">
-    <!-- Left section: Title and subtitle -->
-    <div class="hidden @4xl:flex items-center gap-6">
-      <div class="flex items-center gap-2">
-        <component :is="showArchived ? Archive : History" class="w-4 h-4 text-neutral-500" />
-        <p class="text-sm text-neutral-400">{{ showArchived ? 'Viewing archived threads' : 'Manage agent threads' }}</p>
-      </div>
-    </div>
-
-    <!-- Right section: Search and New Thread button -->
-    <div class="flex items-center gap-3 flex-1 min-w-0 justify-end">
-      <!-- View toggle buttons -->
-      <div class="flex gap-1 pr-3 border-r border-neutral-700 flex-shrink-0">
-        <button
-          @click="send({ type: 'VIEW_LIST' })"
-          class="p-1.5 rounded-md transition-colors"
-          :class="isListView ? 'bg-neutral-700 text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'"
-          :aria-pressed="isListView"
-          title="List View"
-        >
-          <List :size="16" />
-        </button>
-        <button
-          @click="send({ type: 'VIEW_KANBAN' })"
-          class="p-1.5 rounded-md transition-colors"
-          :class="isKanbanView ? 'bg-neutral-700 text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'"
-          :aria-pressed="isKanbanView"
-          title="Kanban Board"
-        >
-          <Columns3 :size="16" />
-        </button>
-        <button
-          @click="send({ type: 'VIEW_DASHBOARD' })"
-          class="p-1.5 rounded-md transition-colors"
-          :class="isDashboardView ? 'bg-neutral-700 text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'"
-          :aria-pressed="isDashboardView"
-          title="Dashboard"
-        >
-          <PanelLeft :size="16" />
-        </button>
-      </div>
-      <!-- Filter buttons -->
-      <div class="flex gap-2 flex-shrink-0 whitespace-nowrap">
-        <FilterPopover
-          :statuses="statuses"
-          :tags="allTags"
-          :chat-state-configs="chatStateConfigs"
-          :selected-statuses="filters.statuses"
-          :selected-tags="filters.tags"
-          :selected-chat-states="filters.chatStates"
-          :show-root-only="filters.showRootOnly"
-          :show-archived="showArchived"
-          @toggle-status="(s) => sendCatalog({ type: 'TOGGLE_FILTER_STATUS', status: s })"
-          @toggle-tag="(t) => sendCatalog({ type: 'TOGGLE_FILTER_TAG', tag: t })"
-          @toggle-chat-state="(s) => sendCatalog({ type: 'TOGGLE_FILTER_CHAT_STATE', chatState: s })"
-          @toggle-root-only="sendCatalog({ type: 'TOGGLE_ROOT_ONLY_FILTER' })"
-          @toggle-view-archive="sendCatalog({ type: 'TOGGLE_VIEW_ARCHIVE' })"
-        >
-          <Button variant="ghost" :icon="Filter">Filter</Button>
-        </FilterPopover>
-        <Button v-if="activeFilterCount > 0" variant="ghost" @click="sendCatalog({ type: 'CLEAR_FILTERS' })">
-          <span>Clear filters</span>
-          <span class="text-fg-subtle">({{ activeFilterCount }})</span>
-        </Button>
-      </div>
-      <!-- Search input -->
-      <div class="relative">
-        <Search class="absolute w-4 h-4 -translate-y-1/2 left-3 top-1/2 text-neutral-500" />
-        <input
-          v-model="searchKeyword"
-          type="text"
-          aria-label="Search threads"
-          placeholder="Search threads..."
-          class="w-32 @3xl:w-64 px-10 py-1.5 text-sm transition-all duration-200 border rounded-md bg-neutral-800 border-neutral-700 placeholder-neutral-600 text-neutral-100 focus:outline-none focus:border-neutral-600 focus:bg-neutral-800"
-        />
-        <button
-          v-if="searchKeyword"
-          aria-label="Clear search"
-          @click="searchKeyword = ''"
-          class="absolute -translate-y-1/2 right-2.5 top-1/2 text-neutral-500 hover:text-neutral-300 transition-colors"
-        >
-          <X :size="14" />
-        </button>
-      </div>
-
-      <Button
-        @click="send({ type: 'SHOW_CREATE_FORM' })"
-        variant="solid"
-        tone="accent"
-        class="whitespace-nowrap"
-        data-onboarding-id="thread-create-button"
-      >
-        <span>New Thread</span>
+  <header class="@container flex h-header shrink-0 items-center gap-2 border-b border-line px-3">
+    <Segmented v-model="view" label="How to show the threads" hide-label size="sm" :options="VIEWS" />
+    <template v-if="view !== 'dashboard'">
+      <Menu :items="filters" align="start">
+        <Button variant="ghost" size="sm" :icon="Filter">Filter</Button>
+      </Menu>
+      <Button v-if="chosen > 0" variant="ghost" size="sm" @click="clear">
+        Clear filters <span class="tabular-nums text-fg-subtle">({{ chosen }})</span>
       </Button>
-    </div>
-  </div>
+      <Badge v-if="filter.archived" :icon="Archive" remove-label="Leave the archive" @remove="showArchive(false)"> Archived threads </Badge>
+    </template>
+    <span class="flex-1" />
+    <SearchBox v-if="view !== 'dashboard'" v-model="text" label="Search threads" size="sm" class="min-w-0 max-w-56 flex-1" />
+    <Button variant="solid" tone="accent" size="sm" :icon="Plus" @click="send({ type: 'SHOW_CREATE_FORM' })">New thread</Button>
+  </header>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
-import { Search, Filter, List, Columns3, PanelLeft, History, Archive, X } from 'lucide-vue-next';
+import { computed, ref, watch } from 'vue';
+import { Archive, Columns3, Filter, List, PanelLeft, Plus } from 'lucide-vue-next';
+import { useDebounce } from '@apackdev/ui/composables/useDebounce';
+import Badge from '@apackdev/ui/design/Badge';
 import Button from '@apackdev/ui/design/Button';
-import FilterPopover from './FilterPopover.vue';
+import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
+import SearchBox from '@apackdev/ui/design/SearchBox';
+import Segmented from '@apackdev/ui/design/Segmented';
+import { useView } from '#generated/fe.ts';
+import { useSettings } from '#generated/settings-fe.ts';
 import { useState } from '#generated/state-fe.ts';
-import type { ThreadTagOption } from '#generated/types.ts';
+import { dotOf } from '../../components/dot-of.ts';
+import { useListFilter } from '../../composables/useListFilter.ts';
 
-const { state: threads, send, child } = useState('threads');
-const { state: catalog, send: sendCatalog } = useState(() => child('catalog'));
-const isDashboardView = computed(() => threads.value.at === 'dashboard');
-const isListView = computed(() => threads.value.at === 'list');
-const isKanbanView = computed(() => threads.value.at === 'kanban');
+/** Over the list, the board and the dashboard: which of the three it is, and what the first two leave out */
+const { state: threads, send } = useState('threads');
+const { filter, change, clear } = useListFilter();
+const { value: settings } = useSettings('threads');
+const tagsInUse = useView('threads', 'tags');
 
-const showArchived = computed(() => catalog.value?.data.showArchived ?? false);
-const filters = computed(() => catalog.value?.data.filters ?? { statuses: [], tags: [], chatStates: [], search: '', showRootOnly: true });
-const statuses = computed(() => catalog.value?.data.settings?.statuses || []);
-const chatStateConfigs = computed(() => catalog.value?.data.settings?.chatStates || []);
-
-const allTags = computed<readonly ThreadTagOption[]>(() => {
-  const settingsTags = catalog.value?.data.availableTags || [];
-  const settingsTagNames = new Set(settingsTags.map((t) => t.name));
-  const adHocNames = new Set<string>();
-  for (const thread of Object.values(catalog.value?.data.threadMap ?? {})) {
-    if (thread.tags) {
-      for (const tag of thread.tags) {
-        if (!settingsTagNames.has(tag)) adHocNames.add(tag);
-      }
-    }
-  }
-  if (adHocNames.size === 0) return settingsTags;
-  return [...settingsTags, ...[...adHocNames].sort().map((name) => ({ name }))];
+const VIEWS = [
+  { value: 'list', label: 'List', icon: List },
+  { value: 'kanban', label: 'Board', icon: Columns3 },
+  { value: 'dashboard', label: 'Dashboard', icon: PanelLeft },
+] as const;
+const SHOW = { list: 'VIEW_LIST', kanban: 'VIEW_KANBAN', dashboard: 'VIEW_DASHBOARD' } as const;
+const view = computed({
+  get: () => VIEWS.find(({ value }) => value === threads.value.at)?.value,
+  set: (value) => value && send({ type: SHOW[value] }),
 });
 
-const activeFilterCount = computed(() => filters.value.statuses.length + filters.value.tags.length + filters.value.chatStates.length);
-
-const searchKeyword = ref(filters.value.search ?? '');
-let searchTimeout: ReturnType<typeof setTimeout> | undefined;
-watch(searchKeyword, (val) => {
-  clearTimeout(searchTimeout);
-  searchTimeout = setTimeout(() => {
-    sendCatalog({ type: 'SET_SEARCH', keyword: val });
-  }, 200);
-});
-
-// Sync search input when filters are cleared externally
+const text = ref(filter.value.text);
+const { debounced: search } = useDebounce(() => change({ text: text.value }), 200);
+watch(text, search);
 watch(
-  () => filters.value.search,
-  (val) => {
-    if (val === '' && searchKeyword.value !== '') {
-      searchKeyword.value = '';
-    }
+  () => filter.value.text,
+  (now) => {
+    if (now === '') text.value = '';
   },
 );
+
+const chosen = computed(() => filter.value.statuses.length + filter.value.tags.length + filter.value.states.length);
+
+/** The tags of the settings, then those that only threads have */
+const tags = computed(() => {
+  const known = settings.value?.tags ?? [];
+  const others = (tagsInUse.data ?? []).filter((name) => known.every((tag) => tag.name !== name));
+  return [...known, ...others.map((name) => ({ name, color: undefined }))];
+});
+
+function filters(): MenuItem[] {
+  const { statuses = [], chatStates = [] } = settings.value ?? {};
+  const { isRoot, archived } = filter.value;
+  return [
+    ...choices(
+      'Status',
+      'statuses',
+      statuses.map(({ label, color }) => ({ value: label, label, color })),
+    ),
+    ...choices(
+      'What goes on',
+      'states',
+      chatStates.map(({ id, label, color }) => ({ value: id, label, color })),
+    ),
+    ...choices(
+      'Tags',
+      'tags',
+      tags.value.map(({ name, color }) => ({ value: name, label: name, color })),
+    ),
+    { separator: true },
+    // On the board a thread stands under its status, whatever else it stands under
+    ...(view.value === 'list'
+      ? [{ label: 'Only threads under no other', checked: isRoot, staysOpen: true, run: () => change({ isRoot: !isRoot }) }]
+      : []),
+    { label: 'Archived threads', checked: archived, run: () => showArchive(!archived) },
+  ];
+}
+
+/** Each of these to choose or not, one after another */
+function choices(
+  heading: string,
+  key: 'statuses' | 'states' | 'tags',
+  options: readonly { value: string; label: string; color: string | undefined }[],
+): MenuItem[] {
+  if (options.length === 0) return [];
+  const now = filter.value[key];
+  return [
+    { heading },
+    ...options.map(({ value, label, color }) => {
+      const isOn = now.includes(value);
+      const run = () => change({ [key]: isOn ? now.filter((other) => other !== value) : [...now, value] });
+      return { label, icon: dotOf(color), checked: isOn, staysOpen: true, run };
+    }),
+  ];
+}
+
+/** Goes to the list as well, wherever it was asked for */
+function showArchive(archived: boolean) {
+  change({ archived });
+  send({ type: 'VIEW_LIST' });
+}
 </script>

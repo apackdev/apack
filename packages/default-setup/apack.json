@@ -476,7 +476,7 @@
               "busy": false
             }
           ],
-          "showOnlyRootThreads": false,
+          "showOnlyRootThreads": true,
           "clickToChat": true,
           "recentThreadsLimit": 7,
           "recentThreadsSortOrder": "visited",

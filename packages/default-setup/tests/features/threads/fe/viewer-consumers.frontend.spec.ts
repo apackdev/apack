@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, type App } from 'vue';
 import { system } from '@apackdev/state';
-import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import type { ArtifactFrontendBinding, BlockFrontendBinding } from '@apackdev/sdk/fe';
 import type { ArtifactCatalogEntry, BlockCatalogEntry } from '@apackdev/sdk/framework';
-import ContentViewer from '#features/threads/fe/canvas/agent/content-viewer.vue';
+import Canvas from '#features/threads/fe/canvas/agent/canvas.vue';
 import ChatMessage from '#features/threads/fe/chat/message.vue';
 import threadsState from '#features/threads/fe/state.ts';
 import { provide as providePackState } from '#generated/state-fe.ts';
@@ -22,7 +22,8 @@ afterEach(() => {
   stopFeTestRuntime();
 });
 
-function fixture() {
+/** A window with one pack's artifact and block, over what these views answer */
+function fixture(views: Record<string, unknown> = {}) {
   const owner = { packId: 'external', origin: 'native' as const, enabled: true };
   const artifact: ArtifactCatalogEntry = { ...owner, type: 'card', declaration: { icon: 'Folder', fe: 'src/card.vue' } };
   const block: BlockCatalogEntry = { ...owner, type: 'approval', declaration: { kind: 'input', fe: 'src/approval.vue' } };
@@ -32,6 +33,13 @@ function fixture() {
   const catalogListeners = new Set<() => void>();
   const bindingListeners = new Set<() => void>();
   startFeTestRuntime({
+    settings: fakeSettings(),
+    client: {
+      watchView: ({ view }, observer) => {
+        if (view in views) observer({ ok: true, value: views[view], commit: 1 });
+        return () => {};
+      },
+    },
     catalog: {
       status: () => 'ready',
       references: () => [],
@@ -68,14 +76,24 @@ function fixture() {
   return { artifact, block, state, artifacts, blocks, catalogListeners, bindingListeners, publish, root };
 }
 
-it('updates an already-mounted artifact list and viewer across independent declaration and binding publications', async () => {
-  const f = fixture();
-  app = createApp(ContentViewer, {
-    artifacts: [{ id: 'a', type: 'card', title: 'Saved card', content: 'Saved text' }],
-    selectedArtifactId: 'a',
+it('updates what is drawn of an artifact across independent declaration and binding publications', async () => {
+  const card = { id: 'a', type: 'card', title: 'Saved card' };
+  const f = fixture({ artifact: { ...card, content: 'Saved text' } });
+  stateSys = system({ side: 'window' });
+  stateSys.attach({
+    tell: () => {},
+    ask: () => () => {},
+    follow: (_feature, view, _args, updated) => {
+      if (view === 'artifacts') queueMicrotask(() => updated({ ok: true, value: [card] }));
+      return { stop: () => {} };
+    },
   });
+  const threads = stateSys.start('default-setup/threads', threadsState);
+  stateSys.send(threads, { type: 'OPEN_THREAD_CHAT', threadId: 'Thread-a' });
+  app = createApp(Canvas, { inline: true });
+  providePackState(app, stateSys);
   app.mount(f.root);
-  expect(f.root.textContent).toContain('Saved text');
+  await vi.waitFor(() => expect(f.root.textContent).toContain('Saved text'));
   expect(f.root.querySelector('.lucide-file-text')).not.toBeNull();
   const icon = { render: () => h('svg', { class: 'custom-icon' }) };
   const component = { render: () => h('div', { class: 'custom-viewer' }, 'Custom card') };

@@ -1,334 +1,88 @@
-<script setup lang="ts">
-import { ref, reactive, computed, watch } from 'vue';
-import { ArrangeableList, type MovingItem } from 'vue-arrange';
-import { threadsFromStore, type ThreadListItem } from '#features/threads/fe/state.ts';
-import { useState } from '#generated/state-fe.ts';
-import ThreadsHeader from './components/ThreadsHeader.vue';
-import { SquarePen } from 'lucide-vue-next';
-import { useMoveKeys } from '@apackdev/ui/composables/useMoveKeys';
-
-// import type { ThreadsSettings } from '#generated/types.ts'
-
-const { send, child } = useState('threads');
-const { state: catalog, send: sendCatalog } = useState(() => child('catalog'));
-const threads = computed(() => (catalog.value ? threadsFromStore(catalog.value.data.threadMap, catalog.value.data.threadIds) : []));
-const filters = computed(() => catalog.value?.data.filters ?? { statuses: [], tags: [], chatStates: [], search: '', showRootOnly: true });
-const settings = computed(() => catalog.value?.data.settings ?? null);
-
-/* -------------------------------------------------------------------------- */
-/*  Types                                                                     */
-/* -------------------------------------------------------------------------- */
-
-type WorkItem = ThreadListItem & {
-  listId: symbol;
-  index: number;
-  time: string;
-  date: string;
-};
-
-type KanbanList = {
-  id: symbol;
-  name: string;
-  color: string;
-  index: number;
-};
-
-/* -------------------------------------------------------------------------- */
-/*  Computed Data                                                             */
-/* -------------------------------------------------------------------------- */
-
-// Build lists from settings statuses
-const lists = computed<KanbanList[]>(() => {
-  if (!settings.value?.statuses || settings.value.statuses.length === 0) {
-    // Fallback to default statuses
-    return [
-      { id: Symbol('backlog'), name: 'Backlog', color: 'bg-neutral-800 border-b border-neutral-700/50', index: 0 },
-      { id: Symbol('in-progress'), name: 'In Progress', color: 'bg-blue-900/50 border-b border-blue-800/30', index: 1 },
-      { id: Symbol('done'), name: 'Done', color: 'bg-emerald-900/40 border-b border-emerald-800/30', index: 2 },
-    ];
-  }
-
-  return settings.value.statuses.map((status, index) => ({
-    id: Symbol(status.label),
-    name: status.label,
-    color: `bg-neutral-800 border-b border-neutral-700/50`, // Base color, can be enhanced with status.color
-    index,
-  }));
-});
-
-// Map status label to list index
-const statusToListIndex = computed(() => {
-  const map: Record<string, number> = {};
-  lists.value.forEach((list, index) => {
-    map[list.name.toLowerCase().replace(/\s+/g, '-')] = index;
-    map[list.name] = index;
-  });
-  return map;
-});
-
-// Initialize items from threads
-const items = ref<WorkItem[]>([]);
-let droppingItem = false;
-
-function initializeItems() {
-  if (!threads.value || threads.value.length === 0) {
-    items.value = [];
-    return;
-  }
-
-  let source = threads.value;
-
-  if (filters.value.statuses.length > 0) {
-    source = source.filter((t) => filters.value.statuses.includes(t.status));
-  }
-  if (filters.value.tags.length > 0) {
-    source = source.filter((t) => t.tags && t.tags.some((tag) => filters.value.tags.includes(tag)));
-  }
-  if (filters.value.search) {
-    const keyword = filters.value.search.toLowerCase();
-    source = source.filter((t) => t.topic?.toLowerCase().includes(keyword));
-  }
-  if (filters.value.chatStates.length > 0) {
-    const now = Date.now();
-    const overrides = catalog.value?.data.chatStateOverrides ?? {};
-    const states = catalog.value?.data.chatStates ?? {};
-    source = source.filter((t) => {
-      const override = overrides[t.id];
-      const effectiveState = override && override.expiresAt > now ? override.id : states[t.id] || 'idle';
-      return filters.value.chatStates.includes(effectiveState);
-    });
-  }
-
-  const workItemsByStatus: Record<string, WorkItem[]> = {};
-
-  source.forEach((thread) => {
-    const status = thread.status || lists.value[0]?.name || 'Backlog';
-    const listIndex = statusToListIndex.value[status] ?? statusToListIndex.value[status.toLowerCase().replace(/\s+/g, '-')] ?? 0;
-    const listId = lists.value[listIndex]?.id || lists.value[0].id;
-
-    if (!workItemsByStatus[status]) {
-      workItemsByStatus[status] = [];
-    }
-
-    const timestamp = thread.updatedAt || thread.createdAt || thread.timestamp || Date.now();
-
-    workItemsByStatus[status].push({
-      ...thread,
-      listId,
-      index: workItemsByStatus[status].length,
-      time: new Date(timestamp).toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }),
-      date: new Date(timestamp).toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }),
-    });
-  });
-
-  items.value = Object.values(workItemsByStatus).flat();
-}
-
-// Initialize and watch for changes
-initializeItems();
-watch([threads, settings, filters], () => {
-  if (droppingItem) {
-    droppingItem = false;
-    return;
-  }
-  initializeItems();
-  resetColumnCounts();
-});
-
-/* -------------------------------------------------------------------------- */
-/*  Per-column render limiting                                                 */
-/* -------------------------------------------------------------------------- */
-
-const BATCH_SIZE = 20;
-const columnDisplayCounts = reactive(new Map<symbol, number>());
-
-function resetColumnCounts() {
-  for (const list of lists.value) {
-    columnDisplayCounts.set(list.id, BATCH_SIZE);
-  }
-}
-resetColumnCounts();
-
-function visibleColumnItems(listId: symbol) {
-  const count = columnDisplayCounts.get(listId) ?? BATCH_SIZE;
-  return items.value.filter((i) => i.listId === listId).slice(0, count);
-}
-
-function onColumnScroll(e: Event, listId: symbol) {
-  const el = e.target as HTMLElement;
-  if (el.scrollHeight - el.scrollTop - el.clientHeight < 100) {
-    const current = columnDisplayCounts.get(listId) ?? BATCH_SIZE;
-    const total = items.value.filter((i) => i.listId === listId).length;
-    if (current < total) {
-      columnDisplayCounts.set(listId, current + BATCH_SIZE);
-    }
-  }
-}
-
-/* -------------------------------------------------------------------------- */
-/*  Drag‑&‑drop config                                                        */
-/* -------------------------------------------------------------------------- */
-
-const dropGroup = Symbol('kanban-group');
-
-const arrangeableOptions = {
-  hoverClass: 'opacity-90 cursor-grabbing shadow-2xl',
-  pickedItemClass: 'opacity-70',
-  handle: true,
-  // liftDelay: 150,
-};
-
-/* -------------------------------------------------------------------------- */
-/*  Event handlers                                                            */
-/* -------------------------------------------------------------------------- */
-
-function onCardClick(item: WorkItem) {
-  send({ type: 'OPEN_THREAD_CHAT', threadId: item.id });
-}
-
-const board = ref<HTMLElement | null>(null);
-const columnOf = (id: string) => lists.value.findIndex((list) => list.id === items.value.find((item) => item.id === id)?.listId);
-
-/** Gives a thread the status of the column beside its own. Where a card is within a column is not kept, so no key sets it */
-function moveCard(id: string, by: 1 | -1) {
-  const column = columnOf(id);
-  const status = column === -1 ? undefined : lists.value[column + by]?.name;
-  if (status === undefined) return false;
-  sendCatalog({ type: 'UPDATE_THREAD_STATUS', id, status });
-}
-
-const { onMoveKey, shortcuts } = useMoveKeys<string>({
-  moves: { ArrowLeft: (id) => moveCard(id, -1), ArrowRight: (id) => moveCard(id, 1) },
-  placeOf: (id) => lists.value[columnOf(id)]?.name,
-  nameOf: (id) => items.value.find((item) => item.id === id)?.topic || 'Untitled Thread',
-  // In its own column: the one it left keeps a card on the page until its transition has played
-  controlOf: (id) => board.value?.children[columnOf(id)]?.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"] [data-card-name]`),
-});
-
-/** Puts a dropped card where it was let go, and gives its thread the status of the column it is in. Dropped anywhere else, it goes back */
-function dropItem({ payload, destination }: MovingItem<WorkItem>) {
-  const list = lists.value.find(({ id }) => id === destination?.identifier);
-  if (!list) return;
-
-  destination?.listItems?.forEach((item, index) => {
-    item.index = index;
-    item.listId = list.id;
-  });
-  items.value.sort((a, b) => a.index - b.index);
-
-  // Skip the next watcher rebuild — vue-arrange already has the correct state
-  droppingItem = true;
-  sendCatalog({ type: 'UPDATE_THREAD_STATUS', id: payload.id, status: list.name });
-}
-</script>
-
 <template>
-  <div class="flex flex-col h-full min-h-[300px] bg-neutral-900">
+  <div class="flex h-full min-h-0 flex-col">
     <ThreadsHeader />
-    <main class="flex-1 flex flex-col p-6 bg-transparent overflow-hidden min-h-0">
-      <div v-if="lists.length === 0" class="flex items-center justify-center h-full">
-        <p class="text-neutral-500">No status columns configured. Please configure thread statuses in settings.</p>
-      </div>
-      <div v-else ref="board" class="flex flex-1 gap-4 min-h-0 w-full select-none">
-        <section
-          v-for="list in lists"
-          :key="String(list.id)"
-          class="flex flex-col flex-1 overflow-hidden shadow-sm rounded-xl bg-neutral-900 min-h-0 border border-neutral-800"
-        >
-          <!-- column header -->
-          <header class="flex items-center gap-3 px-4 py-2.5 text-sm font-medium whitespace-nowrap" :class="list.color">
-            <span class="text-sm text-neutral-200">{{ list.name }}</span>
-            <span class="text-xs text-neutral-500"> ({{ items.filter(({ listId }) => listId === list.id).length }}) </span>
-          </header>
-
-          <!-- inner list = cards -->
-          <ArrangeableList
-            :identifier="list.id"
-            :group="dropGroup"
-            :targets="[dropGroup]"
-            :list="visibleColumnItems(list.id)"
-            list-key="id"
-            class="kanban-list flex-1 flex flex-col p-3 space-y-2 overflow-y-auto min-h-[6rem]"
-            @scroll="onColumnScroll($event, list.id)"
-            :options="arrangeableOptions"
-            @drop-item="dropItem"
-          >
-            <template #default="{ item: card }">
-              <article
-                data-handle
-                :data-card="card.id"
-                class="group p-3 transition-all duration-200 border rounded-lg cursor-grab bg-neutral-800/50 hover:bg-neutral-800/80 border-neutral-800/50 hover:border-neutral-700/50"
-              >
-                <div
-                  class="flex items-center justify-between gap-2 mb-1 pointer-events-none"
-                  role="presentation"
-                  @keydown="onMoveKey($event, card.id)"
-                  :title="card.topic || 'Untitled Thread'"
-                >
-                  <p class="flex-1 min-w-0 text-sm font-medium leading-snug text-neutral-100">
-                    <button
-                      type="button"
-                      data-card-name
-                      :aria-keyshortcuts="shortcuts"
-                      class="block max-w-full truncate pointer-events-auto cursor-pointer hover:underline underline-offset-2 decoration-neutral-400"
-                      @click.stop="onCardClick(card)"
-                    >
-                      {{ card.topic || 'Untitled Thread' }}
-                    </button>
-                  </p>
-                  <button
-                    type="button"
-                    class="flex-shrink-0 text-neutral-400 opacity-0 group-hover:opacity-100 transition-all duration-200 hover:text-blue-400 rounded pointer-events-auto cursor-pointer"
-                    title="Edit details"
-                    @click.stop="send({ type: 'SELECT_THREAD', id: card.id })"
-                  >
-                    <SquarePen class="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                <!-- <div class="flex items-center gap-2 mt-2">
-                <span class="text-xs text-neutral-500">{{ card.date }}</span>
-                <span class="text-xs text-neutral-600">•</span>
-                <span class="text-xs text-neutral-500">{{ card.time }}</span>
-              </div> -->
-                <div v-if="card.tags && card.tags.length > 0" class="flex flex-wrap gap-1 mt-2 pointer-events-none">
-                  <span v-for="tag in card.tags" :key="tag" class="px-2 py-0.5 text-xs rounded-full bg-neutral-700/50 text-neutral-300">
-                    {{ tag }}
-                  </span>
-                </div>
-              </article>
-            </template>
-            <template #after>
-              <div class="after-spacer" />
-            </template>
-          </ArrangeableList>
-        </section>
-      </div>
-    </main>
+    <EmptyState
+      v-if="settings && statuses.length === 0"
+      title="No statuses"
+      text="The board has a column for each status a thread can have."
+      :icon="Columns3"
+    >
+      <Button @click="openSettings({ kind: 'feature', featureRef: ref('threads') })">Add statuses in Settings</Button>
+    </EmptyState>
+    <div
+      v-else
+      class="flex min-h-0 flex-1 gap-3 overflow-x-auto p-3"
+      role="presentation"
+      @keydown="(event) => selection.length > 0 && onMoveKey(event, selection[0])"
+      @dragend="dragged = []"
+    >
+      <BoardColumn
+        v-for="(status, index) in statuses"
+        :key="status.label"
+        ref="columns"
+        v-model:selection="selection"
+        v-model:dragged="dragged"
+        :status="status"
+        :filter="filterOf(status.label, index === 0)"
+        @chat="(threadId) => send({ type: 'OPEN_THREAD_CHAT', threadId })"
+      />
+    </div>
   </div>
 </template>
 
-<style scoped>
-:deep(.cursor-grabbing) {
-  position: fixed !important;
+<script setup lang="ts">
+import { computed, shallowRef, useTemplateRef } from 'vue';
+import { Columns3 } from 'lucide-vue-next';
+import { openSettings } from '@apackdev/sdk/fe';
+import { useMoveKeys } from '@apackdev/ui/composables/useMoveKeys';
+import Button from '@apackdev/ui/design/Button';
+import EmptyState from '@apackdev/ui/design/EmptyState';
+import type { ThreadFilter, ThreadRow } from '#features/threads/be/thread-list.ts';
+import { ref } from '#generated/ref.ts';
+import { useSettings } from '#generated/settings-fe.ts';
+import { useState } from '#generated/state-fe.ts';
+import { useListFilter } from '../composables/useListFilter.ts';
+import { threadFilter } from '../state/catalog.ts';
+import { nameOf, setStatus } from '../thread-actions.ts';
+import BoardColumn from './components/BoardColumn.vue';
+import ThreadsHeader from './components/ThreadsHeader.vue';
+
+/** A column for each status. A thread goes to another by being dragged there, or with Alt and an arrow */
+const { send } = useState('threads');
+const { value: settings } = useSettings('threads');
+const { filter } = useListFilter();
+
+const statuses = computed(() => settings.value?.statuses ?? []);
+const selection = shallowRef<readonly string[]>([]);
+const dragged = shallowRef<readonly ThreadRow[]>([]);
+
+/** The threads of a column. The first has those too whose status is one there is no column for any more */
+function filterOf(status: string, isFirst: boolean): ThreadFilter {
+  const { statuses: chosen, ...others } = threadFilter({ ...filter.value, isRoot: false });
+  if (chosen && !chosen.includes(status)) return { ids: [] };
+  if (!isFirst || chosen) return { ...others, statuses: [status] };
+  return { ...others, exceptStatuses: statuses.value.slice(1).map(({ label }) => label) };
 }
 
-/* Make the #after slot's <li> wrapper grow to fill remaining column space */
-.kanban-list :deep(li:has(> .after-spacer)) {
-  flex: 1;
+const columns = useTemplateRef<InstanceType<typeof BoardColumn>[]>('columns');
+const columnOf = (threadId: string) => columns.value?.find((column) => column.threadOf(threadId));
+
+function step(threadId: string, by: 1 | -1): boolean {
+  const column = columnOf(threadId);
+  const thread = column?.threadOf(threadId);
+  const to = statuses.value[statuses.value.findIndex(({ label }) => label === column?.label) + by];
+  if (!thread || !to) return false;
+  void setStatus([thread], to.label).then(() => columnOf(threadId)?.reveal(threadId));
+  return true;
 }
 
-.line-clamp-2 {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-</style>
+const { onMoveKey } = useMoveKeys<string>({
+  moves: { ArrowLeft: (id) => step(id, -1), ArrowRight: (id) => step(id, 1) },
+  placeOf: (id) => columnOf(id)?.label,
+  nameOf(id) {
+    const thread = columnOf(id)?.threadOf(id);
+    return thread ? nameOf(thread) : '';
+  },
+  controlOf: (id) => columnOf(id)?.element(),
+});
+</script>

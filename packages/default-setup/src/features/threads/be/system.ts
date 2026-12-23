@@ -8,13 +8,10 @@ import type { HostLifecycleEvents, StateMatchesContract } from '@apackdev/sdk/fr
 import { write, type EARS } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
 import type { Contract } from './contract.ts';
-import type { MessageEntity, ThreadContext, ThreadLinkItem } from './types.ts';
+import type { MessageEntity, ThreadContext } from './types.ts';
 import { toMap, toIdentifierSet, mapScalar, mapArray } from '@apackdev/sdk/utils';
-import { exportThreads } from './export-threads.ts';
-import { importThreads } from './import-threads.ts';
 import { generateAsideText } from './services/chat.ts';
-import { createLogger, reportError } from '@apackdev/sdk/logger';
-import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/repositories';
+import { createLogger } from '@apackdev/sdk/logger';
 
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
@@ -40,45 +37,6 @@ function stopActiveThreadTurns(threadId: string): void {
  */
 const codexTurnsIn = (messages: { context?: Record<string, unknown> }[]) =>
   messages.filter(({ context }) => context?.agent === 'Codex' && context.startedTurn).length;
-
-function reportThreadOperationError(
-  operation: 'create' | 'update' | 'delete' | 'archive' | 'unarchive' | 'pin' | 'unpin' | 'status' | 'parent',
-  error: unknown,
-  threadId?: string,
-) {
-  const operationLabels: Record<typeof operation, string> = {
-    create: 'create',
-    update: 'update',
-    delete: 'delete',
-    archive: 'archive',
-    unarchive: 'unarchive',
-    pin: 'pin',
-    unpin: 'unpin',
-    status: 'update status for',
-    parent: 'move',
-  };
-
-  reportError({
-    error,
-    title: `Could not ${operationLabels[operation]} thread`,
-    source: 'threads',
-    operation,
-    entityId: threadId,
-  });
-}
-
-/**
- * A thread operation's failure, reported as well as answered: a window shows its own refusal, and the report is what
- * says it anywhere else
- */
-function reported<T>(refused: (error: unknown) => void, run: () => T): T {
-  try {
-    return run();
-  } catch (error) {
-    refused(error);
-    throw error;
-  }
-}
 
 /**
  * What deleting a thread's last messages took with it, by agent: each agent's flow leaves a revert alone when none of
@@ -252,87 +210,6 @@ export const threadsSystem = state<
     },
   },
   answers: {
-    // The thread and its parent's link run in the step's transaction, so a refused link leaves no thread behind
-    CREATE_THREAD: (thread) =>
-      reported(
-        (error) => reportThreadOperationError('create', error),
-        () => {
-          const { id } = repository.threadCommands.create({
-            topic: thread.topic,
-            instructions: thread.instructions,
-            tags: thread.tags as string[],
-            linkedThreads: thread.linkedThreads as ThreadLinkItem[],
-          });
-          if (thread.parentThreadId) {
-            repository.threadCommands.addLinks(thread.parentThreadId as EARS.EntityId, [{ id, relation: 'parent_of' }]);
-          }
-          return { id };
-        },
-      ),
-    UPDATE_THREAD_FIELD: ({ key, value, threadId }) => {
-      const operation = key === 'archived' ? (value ? 'archive' : 'unarchive') : key === 'pinned' ? (value ? 'pin' : 'unpin') : 'update';
-      reported(
-        (error) => {
-          logger.warn('Failed to update thread field', { threadId, key, error });
-          // A link closing a loop is the form's to show, answered to it with the reason
-          if (key === 'linkedThreads' && error instanceof RepositoryError && error.code === RepositoryErrorCode.VALIDATION_ERROR) return;
-          reportThreadOperationError(operation, error, threadId);
-        },
-        () => {
-          repository.threadCommands.update(threadId as EARS.EntityId, { [key]: value });
-        },
-      );
-    },
-    UPDATE_THREAD_STATUS: ({ threadId, status }, { tell }) => {
-      reported(
-        (error) => {
-          logger.warn('Failed to update thread status', { threadId, status, error });
-          reportThreadOperationError('status', error, threadId);
-        },
-        () => {
-          repository.threadCommands.update(threadId as EARS.EntityId, { status });
-        },
-      );
-      // Notify flows — all logic lives in the flow layer
-      tell('brain', {
-        type: 'TRIGGER_BRAIN_EVENT',
-        eventType: 'thread.status.changed',
-        payload: { threadId, status, userInduced: true },
-      });
-    },
-    SET_THREAD_PARENT: ({ childIds, parentId }) => {
-      reported(
-        (error) => {
-          logger.warn('Failed to set thread parent', { childIds, parentId, error });
-          reportThreadOperationError('parent', error, parentId);
-        },
-        () => {
-          repository.threadCommands.setParent(
-            parentId as EARS.EntityId,
-            childIds.map((id) => id as EARS.EntityId),
-          );
-        },
-      );
-    },
-    DELETE_THREAD: ({ threadId }) => {
-      // Stop active processes before hard-deleting the thread.
-      stopActiveThreadTurns(threadId);
-      reported(
-        (error) => {
-          logger.warn('Failed to delete thread (may already be deleted)', { threadId, error });
-          reportThreadOperationError('delete', error, threadId);
-        },
-        () => {
-          repository.threadCommands.delete(threadId as EARS.EntityId);
-        },
-      );
-    },
-    EXPORT_THREADS: ({ directory }) => exportThreads(directory),
-    IMPORT_THREADS: ({ directory }, { refuse }) => {
-      const result = importThreads(directory);
-      if (result.created === 0 && result.errors.length > 0) throw refuse('invalid', result.errors.join('\n'));
-      return { count: result.created, ...(result.errors.length > 0 ? { errors: result.errors } : {}) };
-    },
     GET_CHAT_START: () => repository.chatQueries.chatStart(),
     OPEN_THREAD_CHAT: ({ threadId, restore }, { refuse }) => {
       try {

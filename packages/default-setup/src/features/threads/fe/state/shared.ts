@@ -1,18 +1,7 @@
 import type { Read } from '@apackdev/state';
-import { loadTabGroups, saveTabGroups, surfaceStorage, type HotkeysMap, type TabGroup } from '@apackdev/sdk/fe';
+import { surfaceStorage, type HotkeysMap } from '@apackdev/sdk/fe';
 import { ref as featureRef } from '#generated/ref.ts';
-import type {
-  AgentMode as AgentModeConfig,
-  AgentSettings,
-  AgentThreadData,
-  MessageEntity,
-  Tab,
-  ThreadCreateData,
-  ThreadEntity,
-  ThreadViewData,
-  ThreadsSettings,
-} from '#generated/types.ts';
-import type { RecentThreadsSortOrder } from '#features/threads/be/repository/index.ts';
+import type { AgentMode as AgentModeConfig, AgentSettings, AgentThreadData, MessageEntity } from '#generated/types.ts';
 import { blockRunCaughtUp, messageStreamBlocks, messageStreamText, runCaughtUp } from '../message-text.ts';
 
 /** This surface's window storage: the prefix is its ref, so these names are scoped to it. */
@@ -21,28 +10,8 @@ export const storage = surfaceStorage(featureRef('threads'));
 /** How many messages a page of the chat holds, and how many more each `LOAD_MORE_MESSAGES` asks for */
 export const MESSAGE_PAGE_SIZE = 50;
 
-/** Duration (ms) a freshly created thread stays marked `isNew` for its list entrance animation. */
-export const NEW_THREAD_ANIMATION_MS = 1000;
-
-export type RecentViewArgs = { limit: number; sortOrder: RecentThreadsSortOrder };
-
 export type MessageStreamRun = { readonly at: number; readonly text: string };
 export type MessageBlockStreamRun = { readonly blockId: string; readonly at: number; readonly text: string };
-
-export const defaultThread: ThreadCreateData = {
-  topic: '',
-  instructions: '',
-  tags: [],
-  linkedThreads: [],
-};
-
-export const defaultViewThread: ThreadViewData = {
-  id: '' as ThreadEntity['id'],
-  shortCode: '',
-  status: '',
-  timestamp: 0,
-  ...defaultThread,
-};
 
 export const defaultChatThread: AgentThreadData = {
   id: undefined,
@@ -63,9 +32,6 @@ export function getInitialView(): 'list' | 'kanban' | 'dashboard' {
   return 'list';
 }
 
-export const saveGroups = (groups: readonly TabGroup[]): void => saveTabGroups(storage, 'tab-groups', groups);
-export const loadGroups = (): TabGroup[] => loadTabGroups(storage, 'tab-groups');
-
 export function persistListView() {
   try {
     storage.set('view-preference', 'list');
@@ -80,33 +46,6 @@ export function persistDashboardView() {
   try {
     storage.set('view-preference', 'dashboard');
   } catch {}
-}
-
-export interface StoredTabData {
-  tabs: { id: string; label: string; groupId?: string }[];
-  activeTabId: string;
-}
-
-export function saveTabsToStorage(tabs: readonly Tab[], activeTabId: string) {
-  try {
-    storage.set(
-      'open-tabs',
-      JSON.stringify({
-        tabs: tabs.filter((t) => !t.pinned).map((t) => ({ id: t.id, label: t.label, ...(t.groupId && { groupId: t.groupId }) })),
-        activeTabId,
-      } satisfies StoredTabData),
-    );
-  } catch {}
-}
-
-export function loadTabsFromStorage(): StoredTabData | null {
-  try {
-    const raw = storage.get('open-tabs');
-    if (!raw) return null;
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
 }
 
 export function extractChatSettings(chatSettings: AgentSettings) {
@@ -136,15 +75,6 @@ export function resolveDefaultModePhase(
   const phase = hasPhases ? (preferredPhase?.id ?? fallbackPhaseConfig?.id ?? modeConfig!.phases![0].id) : fallbackPhase;
 
   return { mode, phase };
-}
-
-export function recentArgs(settings: Read<ThreadsSettings> | null): RecentViewArgs {
-  const limit = settings?.recentThreadsLimit;
-  const sortOrder = settings?.recentThreadsSortOrder;
-  return {
-    limit: typeof limit === 'number' && limit > 0 ? limit : 7,
-    sortOrder: sortOrder === 'visited' || sortOrder === 'message' ? sortOrder : 'created',
-  };
 }
 
 /** The messages `ids` name: the row each view last gave, with a streamed reply's run spliced in (G1) */
@@ -186,10 +116,6 @@ export function pruneMessageStore(
     messageStreams: nextStreams,
     messageBlockStreams: nextBlockStreams,
   };
-}
-
-export function threadsFromStore<T>(threadMap: Readonly<Record<string, T>>, threadIds: readonly string[]): T[] {
-  return threadIds.map((id) => threadMap[id]).filter((thread): thread is T => Boolean(thread));
 }
 
 export function applyMessageUpdate(

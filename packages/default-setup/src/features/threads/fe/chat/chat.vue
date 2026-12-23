@@ -6,16 +6,10 @@
       <ThreadSidebar
         v-if="showThreadSidebar && !isOnboarding"
         :style="{ width: sidebarWidthPx + 'px' }"
-        @select-thread="
-          (threadId: string) => {
+        @open="
+          (event) => {
             expandChatIfCollapsed();
-            send({ type: 'OPEN_THREAD_CHAT', threadId });
-          }
-        "
-        @open-message="
-          (result: MessageSearchResult) => {
-            expandChatIfCollapsed();
-            sendChat({ type: 'OPEN_MESSAGE', threadId: result.threadId, messageId: result.messageId });
+            send(event);
           }
         "
         @close="showThreadSidebar = false"
@@ -150,9 +144,9 @@
         <!-- Thread bar — stays within chat column (hidden during onboarding) -->
         <div v-if="!isOnboarding" class="flex-shrink-0 w-full">
           <RecentThreads
-            :current-thread="currentThread"
-            :recent-threads="recentThreads"
-            @view-thread="(threadId: string) => handleViewDetails(threadId)"
+            :has-sidebar="showThreadSidebar"
+            :has-artifacts="showInlineDashboard"
+            :has-tabs="showInlineTabs"
             @open-thread-chat="
               (threadId: string) => {
                 expandChatIfCollapsed();
@@ -163,7 +157,6 @@
             @toggle-inline-dashboard="handleToggleInlineDashboard"
             @toggle-thread-sidebar="handleToggleThreadSidebar"
             @toggle-inline-tabs="handleToggleInlineTabs"
-            @view-artifacts="(threadId: string) => handleViewArtifacts(threadId)"
             @new-thread="
               () => {
                 expandChatIfCollapsed();
@@ -254,9 +247,8 @@ import { useShell } from '@apackdev/sdk/fe';
 import ToastNotification from '@apackdev/ui/design/ToastNotification';
 import { within } from '@apackdev/state';
 import { openSurface } from '#generated/fe.ts';
-import { threadsFromStore } from '#features/threads/fe/state.ts';
 import { useState } from '#generated/state-fe.ts';
-import type { MessageEntity, MessageSearchResult, ThreadEntity, MessageReferences, QuickPrompt } from '#generated/types.ts';
+import type { MessageEntity, MessageReferences, QuickPrompt } from '#generated/types.ts';
 import { tell } from '#generated/events.ts';
 import { useSettings } from '#generated/settings-fe.ts';
 
@@ -325,9 +317,6 @@ watch(
   { flush: 'sync' },
 );
 onUnmounted(() => scrollPositioning.reset());
-const recentThreads = computed(() =>
-  catalog.value ? (threadsFromStore(catalog.value.data.threadMap, catalog.value.data.recentThreadIds) as ThreadEntity[]) : [],
-);
 const quickPrompts = computed(() => (activeChat.value?.data.chatSettings?.quickPrompts || []) as QuickPrompt[]);
 const quickPromptNumberKeyInserts = computed(() => activeChat.value?.data.chatSettings?.quickPromptNumberKeyInserts ?? true);
 const recordingLimitMinutes = computed(() => catalog.value?.data.settings?.recordingLimitMinutes ?? 3);
@@ -338,8 +327,7 @@ const recordingLimitMinutes = computed(() => catalog.value?.data.settings?.recor
 // Pause/Esc to act when the agent is actually in the busy state.
 const isBusy = computed(() => {
   const busyId = catalog.value?.data.settings?.chatStates?.find((c) => c.busy)?.id;
-  const threadId = activeChat.value?.data.currentThread?.id;
-  return !!busyId && !!threadId && catalog.value?.data.chatStates[threadId] === busyId;
+  return !!busyId && !!currentThread.value?.id && currentThread.value.chatState === busyId;
 });
 const statusLineCwd = computed(() => {
   return currentThread.value?.context?.claudeCode?.cwd;
@@ -504,14 +492,6 @@ function handleViewDashboard() {
   openSurface('threads', { type: 'VIEW_DASHBOARD' });
   // If canvas is collapsed (chat dominant), give it room to show the dashboard
   if (shell.panelSizes.value.canvasHeight < 20) shell.resizeCanvas(50);
-}
-
-function handleViewArtifacts(threadId: string) {
-  openSurface('threads', { type: 'OPEN_THREAD_CHAT', threadId });
-}
-
-function handleViewDetails(threadId: string) {
-  openSurface('threads', { type: 'VIEW_THREAD', threadId });
 }
 
 let pendingRestoreFiles = false;

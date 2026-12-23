@@ -12,7 +12,6 @@ import type {
   ThreadsSettings,
 } from '#generated/types.ts';
 import { finishedRun } from '../message-text.ts';
-import type { ChatState } from '../contract.ts';
 import {
   MESSAGE_PAGE_SIZE,
   applyMessageUpdate,
@@ -40,7 +39,6 @@ export interface ActiveChatRootData {
   messagePagination: { hasMore: boolean; isLoading: boolean };
   focusMessage: { threadId: string; messageId: string } | null;
   sendFailures: readonly { readonly message: string }[];
-  writesLocked: boolean;
 }
 
 export interface ActiveChatOpenData {
@@ -51,8 +49,6 @@ export interface ActiveChatOpenData {
   messageStreams: Record<string, MessageStreamRun>;
   messageBlockStreams: Record<string, MessageBlockStreamRun>;
   messageViews: string[];
-  serverChat: ChatPage | null | undefined;
-  heldChat: boolean;
 }
 
 export interface ActiveChatPageData {
@@ -62,15 +58,12 @@ export interface ActiveChatPageData {
 export type ActiveChatReport =
   | { type: 'CHAT_SHOW_THREAD'; threadId: string }
   | { type: 'THREAD_DROP_TAB'; threadId: string; quiet?: boolean }
-  | { type: 'CHAT_STATE_OBSERVED'; threadId: string; chatState: ChatState }
   | { type: 'CHAT_OPEN_THREAD'; threadId: string; restore?: boolean };
 
 export type ActiveChatEvent =
   | { type: 'SETTINGS_UPDATED'; settings: ThreadsSettings; initial?: boolean }
   | { type: 'OPEN_CHAT'; threadId: string; restore?: boolean; askBackend: boolean }
   | { type: 'CLOSE_IF_MATCHING'; threadId: string }
-  | { type: 'SET_WRITES_LOCKED'; locked: boolean; refused?: boolean }
-  | { type: 'OPTIMISTIC_FIELD'; threadId: string; key: string; value: unknown }
   | { type: 'MESSAGE_TEXT_APPENDED'; messageId: EARS.EntityId; at: number; text: string; done?: true }
   | { type: 'MESSAGE_BLOCK_TEXT_APPENDED'; messageId: EARS.EntityId; blockId: EARS.EntityId; at: number; text: string; done?: true }
   | { type: 'TOGGLE_QUICK_PROMPTS'; cursor: { x: number; y: number } }
@@ -124,8 +117,6 @@ const openStart = (threadId: string): ActiveChatOpenData => ({
   messageStreams: {},
   messageBlockStreams: {},
   messageViews: [],
-  serverChat: undefined,
-  heldChat: false,
 });
 
 type ApplyChatPageResult =
@@ -159,12 +150,6 @@ function applyChatPage(
     messages: messagesOf(pruned.messageContents, pruned.messageStreams, pruned.messageBlockStreams, nextChatIds),
   };
 
-  report({
-    type: 'CHAT_STATE_OBSERVED',
-    threadId,
-    chatState: (header.chatState as ChatState | undefined) ?? 'idle',
-  });
-
   // The thread this window just opened takes its forced mode once, as it opens
   let modePatch: Partial<ActiveChatRootData & ActiveChatOpenData> = {};
   if (data.openedThreadId === threadId) {
@@ -183,8 +168,6 @@ function applyChatPage(
   }
 
   const baseData = {
-    serverChat: chat,
-    heldChat: false,
     currentThread: nextCurrentThread,
     chatMessageIds: [...nextChatIds],
     ...pruned,
@@ -237,7 +220,6 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
     messagePagination: { hasMore: false, isLoading: false },
     focusMessage: null,
     sendFailures: [],
-    writesLocked: false,
   },
   calls: ({ many }) => ({
     opened: many('threads', 'OPEN_THREAD_CHAT', {
@@ -328,10 +310,6 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
                   focusMessage: null,
                 },
               }
-            : undefined,
-        OPTIMISTIC_FIELD: ({ threadId, key, value }, { data }) =>
-          data.threadId === threadId
-            ? { data: { currentThread: { ...(data.currentThread as AgentThreadData), [key]: value } } }
             : undefined,
         MESSAGE_TEXT_APPENDED: (ev, { data }) => {
           const { [ev.messageId]: held, ...others } = data.messageStreams;
@@ -426,29 +404,11 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
               args: ({ threadId, chatLimit }) => (threadId ? { threadId, limit: chatLimit } : false),
               updated: (update, { data, report }) => {
                 if (!update.ok) return;
-                const chat = update.value as ChatPage | null;
-                if (data.writesLocked) {
-                  return { data: { serverChat: chat, heldChat: true } };
-                }
-                return applyChatPage(data, chat, report);
+                return applyChatPage(data, update.value as ChatPage | null, report);
               },
             }),
           }),
           on: {
-            SET_WRITES_LOCKED: ({ locked, refused }, { data, report }) => {
-              if (locked) return { data: { writesLocked: true } };
-              if ((data.heldChat || refused) && data.serverChat !== undefined) {
-                const applied = applyChatPage(data, data.serverChat as ChatPage | null, report);
-                if (applied.at === 'empty') {
-                  return { at: 'empty', data: { ...applied.data, writesLocked: false } };
-                }
-                if (applied.at === 'open.page') {
-                  return { at: 'open.page', data: { ...applied.data, writesLocked: false } };
-                }
-                return { data: { ...applied.data, writesLocked: false } };
-              }
-              return { data: { writesLocked: false, heldChat: false } };
-            },
             LOAD_MORE_MESSAGES: (_event, { data }) => {
               const { hasMore, isLoading } = data.messagePagination;
               if (!hasMore || isLoading) return;
@@ -505,7 +465,6 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
         },
       };
     },
-    SET_WRITES_LOCKED: ({ locked }) => ({ data: { writesLocked: locked } }),
     OPEN_CHAT: ({ threadId, restore, askBackend }, { data, snapshot, call }) => {
       if (askBackend) {
         call('opened', { threadId, ...(restore && { restore }) });
