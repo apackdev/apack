@@ -21,7 +21,7 @@ export function scriptProblems({ definition: { scripts = [] } }: Pack): string[]
   }
   const program = ts.createProgram({
     rootNames: [...sources.keys()],
-    // Without a library's names: what else there is, this process knows, being the Node that the app's backend is
+    // Without TypeScript's own declarations: what else a script may name, this process has, being the Node the backend is
     options: { noLib: true, noResolve: true, target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
     host: {
       getSourceFile: (file) => sources.get(file),
