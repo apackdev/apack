@@ -66,9 +66,9 @@ import { settingsOf } from '#generated/settings.ts';
 it('answers what is asked of it, and a page follows what that changed', async () => {
   const app = await startApp();
   const titles = app.watchView('memos', 'titles');
-  expect(await titles.next()).toMatchObject({ result: [] });
+  expect(await titles.next()).toMatchObject({ value: [] });
   expect(await app.ask('memos', { type: 'add', title: 'Milk' })).toMatchObject({ ok: true });
-  expect(await titles.next()).toMatchObject({ result: ['- Milk'] });
+  expect(await titles.next()).toMatchObject({ value: ['- Milk'] });
   expect(await app.ask('memos', { type: 'add', title: 'Milk' })).toMatchObject({ ok: false, failure: { kind: 'taken' } });
   expect(titles.updates).toHaveLength(2);
 });
@@ -77,13 +77,13 @@ it('reads what the user set, and starts each test with nothing of the last', asy
   settingsOf('memos').set({ path: ['prefix'], value: '* ' });
   const app = await startApp();
   await app.ask('memos', { type: 'add', title: 'Bread' });
-  expect(await app.watchView('memos', 'titles').next()).toMatchObject({ result: ['* Bread'] });
+  expect(await app.watchView('memos', 'titles').next()).toMatchObject({ value: ['* Bread'] });
 });
 
 it('writes the content it ships', async () => {
   expect(await importContent()).toMatchObject({ memos: { created: 1 } });
   const app = await startApp();
-  expect(await app.watchView('memos', 'titles').next()).toMatchObject({ result: ['- Shipped'] });
+  expect(await app.watchView('memos', 'titles').next()).toMatchObject({ value: ['- Shipped'] });
 });
 `,
 };
