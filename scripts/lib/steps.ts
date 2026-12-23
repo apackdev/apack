@@ -122,6 +122,13 @@ const ALSO_READS: Record<string, readonly string[]> = {
   'test:unit:apack-cli': [`packages/${PACK}/apack.json`],
   'test:unit:apack-host': [`packages/${PACK}/apack.json`],
   'test:unit:apack-pack-format': [`packages/${PACK}/apack.json`],
+  // The window's dev server, with the frontends of the shipped pack and of one that is no workspace
+  'test:integration:renderer': [
+    `packages/${PACK}/src`,
+    GENERATED,
+    'tests/packs/external-pack',
+    'tests/packs/external-pack/src/__generated__',
+  ],
   // The generated doors that the SDK's type tests are written over, which it holds to what the generator writes
   'test:unit:apack-pack-build': ['packages/apack-sdk/tests/generated/mini'],
 };

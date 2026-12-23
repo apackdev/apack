@@ -1,26 +1,8 @@
-/**
- * **The devex requirement of [`goal-one-kind-of-pack`](../../../docs/archive/goals/goal-one-kind-of-pack.md): from
- * `npm run dev`, editing a `.vue` in *any* workspace pack patches the component rather than reloading the
- * window.** It outranked every other consideration in that goal, and nothing else here would notice it
- * going: the app would still boot, every pack would still load, and a component edit would quietly start
- * costing the app's state.
- *
- * What makes it true is one structural fact, which is what this asserts: the pack's modules are in the
- * renderer dev server's **own** module graph, so Vite has a self-accepting module with importers to stop the
- * update at. `virtual:dev-pack-frontends` is the mechanism — it statically names each local pack's generated
- * frontend entry, and the entry imports the pack's components. A pack fetched over `pack://` is outside that
- * graph entirely, which is why a component edit there reloads the window instead (measured 2026-10-07, and
- * recorded where `apack pack dev` prints it).
- *
- * The graph is walked from the real entry rather than by requesting the pack's file directly, because what
- * is being checked is that *the page reaches it*: a module transformed on its own is in the graph with no
- * importers, which is not the condition HMR needs and not what a browser does.
- *
- * What is **not** here: which payload Vite then sends. That is Vite's and plugin-vue's behaviour over a
- * self-accepting module, identical for every module in the graph, and asserting it would be testing Vite.
- * The map's own contents — which packs are in it, and why a directory is not — are `@apackdev/host`'s
- * `tests/build/dev-pack-frontends.spec.ts`, where they cost nothing.
- */
+// From `npm run dev`, an edit to a component of any pack whose source this machine has patches that component, and does not
+// reload the window and lose what it held. That holds while the pack's modules are in this dev server's own graph, where
+// the update finds a module that accepts it: `virtual:dev-pack-frontends` names each local pack's frontend, and a pack
+// fetched over `pack://` is outside it. So the graph is walked from the page's entry, as a browser does it, rather than
+// asked for the pack's file. Which packs are in the map is `@apackdev/host`'s `tests/build/dev-pack-frontends.spec.ts`.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -42,11 +24,8 @@ beforeAll(async () => {
     fs.existsSync(path.join(external, 'src', '__generated__', 'pack-entry-fe.ts')),
     'External fixture frontend is missing; run npm run test:external-pack:contract first',
   ).toBe(true);
-  // How a pack outside `packages/` joins the loop. The workspace packs need no naming.
-  // **Absolute**, because the variable is resolved against `process.cwd()` and this suite has two runners:
-  // the pooled config from the repo root, and `npm run spec`, which runs it with the package as cwd. A
-  // relative path is the repo's from one and names nothing from the other, so the pack went undiscovered
-  // and the case read as "its pack is fetched over pack://" — a true sentence about the wrong cause.
+  // How a pack outside `packages/` joins the loop, by its absolute path: a relative one would be read from wherever
+  // vitest was started
   vi.stubEnv('APACK_DEV_PACK_DIRS', external);
   server = await createServer({ mode: 'development', root: path.join(REPO_ROOT, 'packages', 'renderer'), logLevel: 'error' });
   await server.listen();

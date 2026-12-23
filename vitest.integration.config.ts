@@ -16,7 +16,11 @@ export default defineConfig({
      * `check:specifiers` reads this file as text and cannot read a computed list. A suite missing here leaves specs that
      * nothing finds, which `spec-placement.integration.spec.ts` reports.
      */
-    projects: ['packages/apack-cli/vitest.integration.config.ts', 'packages/internal-repo-checks/vitest.integration.config.ts'],
+    projects: [
+      'packages/apack-cli/vitest.integration.config.ts',
+      'packages/internal-repo-checks/vitest.integration.config.ts',
+      'packages/renderer/vitest.integration.config.ts',
+    ],
     /**
      * Half the cores: each spec keeps more than one busy with what it starts, and on ten cores half was the faster, 48s
      * against 52s (2026-09-29). A share, because a number would raise the count on a machine smaller than it.

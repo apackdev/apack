@@ -24,7 +24,7 @@ export default mergeConfig(
       // Specs live in tests/, mirroring src/ (tests/source-layout.spec.ts). Both spellings, so a file named
       // *.test.ts isn't silently never run
       include: ['tests/**/*.{spec,test}.?(c|m)[jt]s?(x)'],
-      exclude: [...configDefaults.exclude, 'e2e/**'],
+      exclude: [...configDefaults.exclude, '**/*.integration.spec.ts'],
       root: fileURLToPath(new URL('./', import.meta.url)),
       // TypeScript's 9 MB are in it, which Node reads as they are
       server: { deps: { external: [/\/monaco-editor\//] } },
