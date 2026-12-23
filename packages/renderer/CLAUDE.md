@@ -45,7 +45,7 @@ It runs in this order:
 8. Provides the shell's state system to the components (`provideHostState`), sets a Vue `errorHandler`, mounts `views/App.vue`, then calls `electronAPI.rendererReady()`, which tells main to show the window. The error page calls it too, for an app that failed before it got here.
 9. `loadMonacoWhenIdle()` (`src/boot/monaco.ts`), a few seconds later (see [Monaco](#monaco)).
 
-`App.vue` renders `SurfacePopoutApp.vue` (one surface, with the window's buttons in its header) for popouts, else `WebApp.vue` (toolbar, canvas, chat, inspection panel), plus the `welcome` app extension while the shell is at `onboarding.letter`, and an overlay while it is at `running.connecting`. Stored settings the catalog refuses draw `SettingsRecovery.vue` in place of all of it. The palette (`palette/WindowPalette.vue`, over the shell's) and `ShellPrompts.vue` are drawn over each of them. What a feature finds for the palette is asked over this window's connection (`src/runtime/search.ts`). The error page is `index.html`'s own markup and `public/error-page.js`, a script of its own that runs before the app and loads nothing, so it can say that the app didn't load: `window.__showErrorPage(title, detail)`, and buttons that call `electronAPI.apiStatus.reload/relaunch/openLogFile`.
+`App.vue` renders `SurfacePopoutApp.vue` (one surface, with the window's buttons in its header) for popouts, else `WebApp.vue` (toolbar, canvas, chat, inspection panel), plus the `welcome` app extension while the shell is at `onboarding.letter`, and an overlay while it is at `running.connecting`. Stored settings the catalog refuses draw `SettingsRecovery.vue` in place of all of it. The palette (`palette/WindowPalette.vue`, over the shell's) and `ShellPrompts.vue` are drawn over each of them. What a feature finds for the palette is asked over this window's connection (`src/runtime/search.ts`), and what Settings finds of its own search, in the window (`views/settings/search.ts`). The error page is `index.html`'s own markup and `public/error-page.js`, a script of its own that runs before the app and loads nothing, so it can say that the app didn't load: `window.__showErrorPage(title, detail)`, and buttons that call `electronAPI.apiStatus.reload/relaunch/openLogFile`.
 
 ## Vite (`vite.config.ts`)
 
@@ -147,8 +147,10 @@ that is open and what is searched for. The settings themselves are the app's
   `AppSettingsPage` (`@apackdev/sdk/fe`), whose `openSettings(page)` opens any page from anywhere.
 - `SettingsForm.vue` draws settings from what their owner declares of them, with the kit's `SchemaForm`, and saves each
   as it is changed. `pages/Owner.vue`, every feature's and pack group's page, takes the form its pack registered where
-  there is one (`forms.ts`). `SettingsSearch.vue` draws what it finds with the same form, so the settings that a page's
-  entry names are found one by one, and a page that draws its own is found by its title and its `words`.
+  there is one (`forms.ts`).
+- `search.ts` has what a text finds, for the list's own search and for the palette. The settings that a page's entry names
+  are found one by one, and `SettingsSearch.vue` draws them with the same form; a page that draws its own is found by its
+  title and its `words`.
 - What a page saves without that form goes through `save.ts`, and `SaveStatus.vue` says whether it was stored.
 - `pages/Packs.vue` shows the installed packs (`PackRow.vue`, and `PackDetails.vue` once one is open) and what the app
   ships that isn't installed. What it changes is asked of `host/packs` through `changePack` (`src/runtime/pack-changes.ts`),
