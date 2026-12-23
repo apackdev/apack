@@ -2,35 +2,34 @@
 // app's data does with them, and logs and error reports that redact them. What the app does when a window asks it to
 // change them is the host's (`apack-host/tests/features/secrets/commands.spec.ts`).
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { secretsStore } from '@apackdev/host/secrets';
 import type { Message } from '@apackdev/sdk/events';
+import { createLogger, reportError } from '@apackdev/sdk/logger';
+import { _getSecretsFilePath } from '@apackdev/sdk/utils';
 import type { EARS } from '@elmdb/ears';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { startApp } from '../../src/runtime/index.ts';
+import { rootEvents } from '../../src/transport/emitter.ts';
+import { useDataDir } from '../_support/data-dir.ts';
 
-// Opening the app's stores: a throwaway data dir (the test environment keeps keys' data key in a file)
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'api-secrets-'));
-const logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'api-secrets-logs-'));
-process.env.APACK_ENV = 'test';
-process.env.APACK_USER_DATA_DIR = dataDir;
-process.env.APACK_LOG_DIR = logDir;
-const { openAppStore } = await import('../../src/runtime/index.ts');
-const { database: store, engine } = openAppStore();
-const { rootEvents } = await import('../../src/transport/emitter.ts');
-const { createLogger, reportError } = await import('@apackdev/sdk/logger');
-const { originalConsole, initializeLogCapture, restoreConsole } = await import('../../src/adapters/logging.ts');
-const { secretsStore } = await import('@apackdev/host/secrets');
-const { boundHost } = await import('@apackdev/sdk/runtime/internals');
-const { services } = boundHost();
-const { _getSecretsFilePath } = await import('@apackdev/sdk/utils');
+const logDir = path.join(useDataDir('secrets'), 'logs');
+vi.stubEnv('APACK_LOG_DIR', logDir);
+// The app prints with the methods the console has when it starts
+const original = {
+  log: vi.spyOn(console, 'log').mockImplementation(() => {}),
+  warn: vi.spyOn(console, 'warn').mockImplementation(() => {}),
+  error: vi.spyOn(console, 'error').mockImplementation(() => {}),
+};
+const app = await startApp();
+afterAll(async () => {
+  await app.stop();
+  vi.restoreAllMocks();
+});
+const { engine, services } = app;
 
 const KEY = 'sk-proj-SPECKEY1234567890abcdefghij';
 
-afterAll(() => {
-  store.close();
-  fs.rmSync(dataDir, { recursive: true, force: true });
-  fs.rmSync(logDir, { recursive: true, force: true });
-});
 beforeEach(() => secretsStore.clearAll());
 
 describe('the app’s services', () => {
@@ -62,63 +61,46 @@ describe('the app’s services', () => {
     ['is in a format the store does not know', JSON.stringify({ format: 99, secrets: [] })],
   ])('reset the app’s data when the stored keys file %s, and delete it', async (_name, contents) => {
     fs.writeFileSync(_getSecretsFilePath(), contents);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      await expect(services.appData.reset()).resolves.toBeUndefined();
-    } finally {
-      warn.mockRestore();
-    }
+    await expect(services.appData.reset()).resolves.toBeUndefined();
     expect(fs.existsSync(_getSecretsFilePath())).toBe(false);
     expect(services.secrets.list()).toEqual([]);
   });
 });
 
 describe('logs and error reports', () => {
-  it('redact key-shaped strings and credential fields in every sink', () => {
+  /** What the app prints with the console's `method` while `run` runs, and the log events of that time */
+  function heard(method: 'log' | 'error', run: () => void) {
     const logged: Array<Record<string, unknown>> = [];
     const stop = rootEvents.onLog((event) => {
       logged.push(event);
     });
-    const console = vi.spyOn(originalConsole, 'error').mockImplementation(() => {});
+    original[method].mockClear();
+    try {
+      run();
+    } finally {
+      stop();
+    }
+    return { printed: [...original[method].mock.calls], logged };
+  }
 
-    createLogger('spec').error(`Provider said: Incorrect API key provided: ${KEY}`, {
-      event: { type: 'UPDATE', value: { apiKey: 'plain-credential', note: `pasted ${KEY}` } },
-      error: new Error(`401 for ${KEY}`),
+  it('redact key-shaped strings and credential fields in every sink', () => {
+    const { printed, logged } = heard('error', () => {
+      createLogger('spec').error(`Provider said: Incorrect API key provided: ${KEY}`, {
+        event: { type: 'UPDATE', value: { apiKey: 'plain-credential', note: `pasted ${KEY}` } },
+        error: new Error(`401 for ${KEY}`),
+      });
     });
-    stop();
-    const printed = JSON.stringify(console.mock.calls);
-    console.mockRestore();
 
     const file = fs.readFileSync(path.join(logDir, 'app-events.log'), 'utf-8');
-    for (const sink of [JSON.stringify(logged), printed, file]) {
+    for (const sink of [JSON.stringify(logged), JSON.stringify(printed), file]) {
       expect(sink).not.toContain('SPECKEY');
       expect(sink).not.toContain('plain-credential');
       expect(sink).toContain('[redacted]');
     }
   });
 
-  /** What `run`'s console calls print through the console method `method` replaces, and emit as log events */
-  function captureConsole(method: 'log' | 'error', run: () => void) {
-    const logged: Array<Record<string, unknown>> = [];
-    const stop = rootEvents.onLog((event) => {
-      logged.push(event);
-    });
-    // The capture keeps the console method it replaces: spy on it first
-    const printed = vi.spyOn(originalConsole, method).mockImplementation(() => {});
-    initializeLogCapture();
-    try {
-      run();
-    } finally {
-      restoreConsole();
-      stop();
-    }
-    const calls = printed.mock.calls;
-    printed.mockRestore();
-    return { printed: calls, logged };
-  }
-
   it('redact what console calls print and capture', () => {
-    const { printed, logged } = captureConsole('error', () => {
+    const { printed, logged } = heard('error', () => {
       console.error(new Error(`401 for ${KEY}`), { apiKey: 'plain-credential', body: `echo ${KEY}` });
     });
 
@@ -146,7 +128,7 @@ describe('logs and error reports', () => {
     const root = deep;
     for (let depth = 0; depth < 20_000; depth++) deep = (deep.next = {}) as Record<string, unknown>;
 
-    const { printed, logged } = captureConsole('log', () => {
+    const { printed, logged } = heard('log', () => {
       console.log('%s failed:', 'sync', error, argument);
       console.log(root);
     });
@@ -173,27 +155,21 @@ describe('logs and error reports', () => {
     secretsStore.add('mistral', 'Work', MISTRAL);
     expect(secretsStore.keyFor('mistral')).toBe(MISTRAL);
 
-    const logged: Array<Record<string, unknown>> = [];
     const outgoing: Message[] = [];
-    const stopLog = rootEvents.onLog((event) => {
-      logged.push(event);
-    });
     const stopOutgoing = rootEvents.onOutgoing((event) => {
       outgoing.push(event);
     });
-    const printedError = vi.spyOn(originalConsole, 'error').mockImplementation(() => {});
-    createLogger('spec').error(`Provider said: Incorrect API key provided: ${MISTRAL} (job ${OTHER})`);
-    reportError({ error: new Error(`401 for ${MISTRAL} (job ${OTHER})`), source: 'spec' });
-    stopLog();
+    const { printed, logged } = heard('error', () => {
+      createLogger('spec').error(`Provider said: Incorrect API key provided: ${MISTRAL} (job ${OTHER})`);
+      reportError({ error: new Error(`401 for ${MISTRAL} (job ${OTHER})`), source: 'spec' });
+    });
     stopOutgoing();
-    const printed = JSON.stringify(printedError.mock.calls);
-    printedError.mockRestore();
-
-    const captured = captureConsole('error', () => {
+    const captured = heard('error', () => {
       console.error(`echo ${MISTRAL} (job ${OTHER})`);
     });
+
     const file = fs.readFileSync(path.join(logDir, 'app-events.log'), 'utf-8');
-    for (const sink of [JSON.stringify(logged), printed, JSON.stringify(outgoing), JSON.stringify(captured), file]) {
+    for (const sink of [JSON.stringify(logged), JSON.stringify(printed), JSON.stringify(outgoing), JSON.stringify(captured), file]) {
       expect(sink).not.toContain(MISTRAL);
       expect(sink).toContain('[redacted]');
       expect(sink).toContain(OTHER);
