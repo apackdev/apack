@@ -2,7 +2,7 @@
   <div class="overflow-hidden rounded-lg border border-line bg-surface">
     <Disclosure v-model:open="open" :label="label" :icon="icon" :busy="busy">
       <template v-if="$slots.about" #about><slot name="about" /></template>
-      <div ref="body" class="max-h-80 overflow-y-auto border-t border-line" @scroll="isAtEnd = endIsShown()"><slot /></div>
+      <div ref="body" class="max-h-80 overflow-y-auto border-t border-line" @scroll="noteScroll"><slot /></div>
     </Disclosure>
     <slot name="after" />
   </div>
@@ -34,9 +34,9 @@ defineSlots<{
 const body = useTemplateRef<HTMLElement>('body');
 let isAtEnd = true;
 
-function endIsShown(): boolean {
-  const element = body.value;
-  return !element || element.scrollHeight - element.scrollTop - element.clientHeight < 8;
+function noteScroll() {
+  const { scrollHeight, scrollTop, clientHeight } = body.value!;
+  isAtEnd = scrollHeight - scrollTop - clientHeight < 8;
 }
 
 watch(open, () => (isAtEnd = true));
