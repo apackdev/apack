@@ -1,4 +1,4 @@
-import { state } from '../../../doors/state.ts';
+import { state } from '../../../__generated__/state.ts';
 import type { Contract as SystemContract } from '../be/contract.ts';
 import type { Contract } from './contract.ts';
 

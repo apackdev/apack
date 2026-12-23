@@ -65,6 +65,18 @@ export function frontendModulesOf(pack: Pack): FrontendModule[] {
   return modules;
 }
 
+/** The icons a manifest names, by their Lucide names. The pack's frontend holds each (`PackFrontend.icons`) */
+export function iconsOf({ features }: PackManifest): string[] {
+  const icons = Object.values(features).flatMap(({ surface, references, steps, artifacts }) => [
+    ...(surface ? [surface] : []),
+    ...Object.values(references?.types ?? {}),
+    ...Object.values(references?.categories ?? {}),
+    ...Object.values(steps ?? {}).map(({ fe }) => fe.nodeConfig),
+    ...Object.values(artifacts ?? {}),
+  ]);
+  return [...new Set(icons.map(({ icon }) => icon))].sort();
+}
+
 type Found = (module: FrontendModule) => void;
 
 /** Takes the module named at one place: a component a window loads when it draws it, or with `atStart` one it starts with */

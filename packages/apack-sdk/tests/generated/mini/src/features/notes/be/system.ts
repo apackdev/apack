@@ -1,10 +1,10 @@
-import type { SystemOf } from '../../../../../../src/define/index.ts';
-import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '../../../../../../src/events/index.ts';
-import type { HostLifecycleEvents } from '../../../../../../src/framework/index.ts';
-import { query } from '../../../doors/ears.ts';
-import { ask, broadcast, tell } from '../../../doors/events.ts';
-import { settingsOf } from '../../../doors/settings.ts';
-import { state } from '../../../doors/state.ts';
+import type { SystemOf } from '../../../../../../../src/define/index.ts';
+import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '../../../../../../../src/events/index.ts';
+import type { HostLifecycleEvents } from '../../../../../../../src/framework/index.ts';
+import { query } from '../../../__generated__/ears.ts';
+import { ask, broadcast, tell } from '../../../__generated__/events.ts';
+import { settingsOf } from '../../../__generated__/settings.ts';
+import { state } from '../../../__generated__/state.ts';
 import type { Contract } from './contract.ts';
 
 export const notesSystem: SystemOf<Contract> = state<

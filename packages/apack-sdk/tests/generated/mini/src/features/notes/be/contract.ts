@@ -1,4 +1,4 @@
-import type { IdOf } from '../../../../../../src/define/index.ts';
+import type { IdOf } from '../../../../../../../src/define/index.ts';
 import type { Note } from '../entities.ts';
 
 export type Contract = {

@@ -9,9 +9,9 @@ import {
   type CommandScope,
   type IdOf,
   type RowOf,
-} from '../../../../../src/define/index.ts';
-import { create, query, update } from '../../doors/ears.ts';
-import { ask, tell } from '../../doors/events.ts';
+} from '../../../../../../src/define/index.ts';
+import { create, query, update } from '../../__generated__/ears.ts';
+import { ask, tell } from '../../__generated__/events.ts';
 
 export const Memo = entity({ label: text(), category: text({ default: 'General' }), schema: optional(text()) }, { shortCode: 'MEM' });
 export type Memo = RowOf<typeof Memo>;

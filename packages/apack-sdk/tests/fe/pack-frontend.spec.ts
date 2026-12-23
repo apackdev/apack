@@ -3,7 +3,7 @@
 import { state } from '@apackdev/state';
 import { describe, expect, it } from 'vitest';
 import { defineFeature, definePack, defineStep, text } from '../../src/define/index.ts';
-import { describePack, frontendModulesOf } from '../../src/framework/describe.ts';
+import { describePack, frontendModulesOf, iconsOf } from '../../src/framework/describe.ts';
 import { frontendRegistrationOf, type PackFrontend } from '../../src/fe/pack-frontend.ts';
 
 const drawn = (name: string) => ({ name });
@@ -63,7 +63,7 @@ const machine = state<{ data: { n: number } }>()({ data: { n: 0 } });
 function bundle(leaveOut?: string): PackFrontend {
   const frontend: Record<string, unknown> = {
     id: 'mine',
-    icons: Object.fromEntries(['Kanban', 'Square', 'Stamp', 'File'].map((icon) => [icon, drawn(icon)])),
+    icons: Object.fromEntries(iconsOf(manifest).map((icon) => [icon, drawn(icon)])),
   };
   for (const { at, path } of frontendModulesOf(pack)) {
     if (at.join('.') === leaveOut) continue;

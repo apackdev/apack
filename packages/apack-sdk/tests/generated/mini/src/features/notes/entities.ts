@@ -1,4 +1,16 @@
-import { bool, choice, entity, id, json, nullable, number, optional, relation, text, type RowOf } from '../../../../../src/define/index.ts';
+import {
+  bool,
+  choice,
+  entity,
+  id,
+  json,
+  nullable,
+  number,
+  optional,
+  relation,
+  text,
+  type RowOf,
+} from '../../../../../../src/define/index.ts';
 
 export const Note = entity(
   {
