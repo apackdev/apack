@@ -3,8 +3,8 @@
 **Status: in work, 2026-12-23, by a shorter way than D1 and D2.** A feature offers what needs the person as its live view
 `attention` (`defineFeature`), so nothing is raised, settled or replaced by hand, and no service holds a list. The
 window's half is built: the list in the toolbar and in the palette, the key for the next one, the notification, the badge
-and the two settings. No shipped feature offers anything yet (D9, D10), so in the app the list is empty, and Phase 5 is not
-driven. The plan below is as it was written on 2026-11-16, but for its handoff and [where the result
+and the two settings. So are the feeders: the terminals and the agents offer what they wait for. Phase 5 is not driven yet.
+The plan below is as it was written on 2026-11-16, but for its handoff and [where the result
 differs](#where-the-result-differs). [The terminal program status
 goal](../archive/goals/goal-terminal-program-status.md), whose Phases 1 to 3 this one waited for, is done.
 Owners: a new host service (`packages/apack-sdk`, `packages/apack-host`), the shell
@@ -27,6 +27,13 @@ Written so that an implementer who did not write it can finish it. Seams were re
   nothing is listed, so there is no badge then.
 - **D7.** The key is a command of the window (`next-attention`, ⇧⌘U), which the palette lists too. It goes to the first, and
   pressed again on through the list.
+- **D9.** The `terminal` feature offers it, read again as its system's statuses change. An item is another one when its state,
+  its kind or `since` is: `changed` moves with every word a program says of the same wait, and each would be a notification
+  more. Choosing one sends Code `SHOW_TERMINAL`. The terminals' own notification went with its setting
+  `terminalStatusNotification`, so what needs the person is told of by one switch, that of the app.
+- **D10.** The `agents` feature offers it, not the threads: an agent's request is on the row of its turn, and is gone from it
+  once it is answered or cancelled, or the turn ends. A plan to agree to is a `permission`, as an action is. Choosing one opens
+  the message in its thread. Nothing asks whether onboarding is complete, for no turn of an agent is part of it.
 
 ## Prompt
 
@@ -300,9 +307,8 @@ Done when, recorded in the evidence:
 
 ## Current handoff
 
-- **Source:** the window's half, D3 to D8, D11 and D12.
-- **Next:** the feeders, as what Code and the agents offer (D9, D10), with the terminal's own notification and its setting
-  removed; then Phase 5.
-- **Blocked:** until the shipped packs are written with `defineFeature`, which is where a feature offers it.
+- **Source:** the whole of it, D3 to D12.
+- **Next:** Phase 5, in the real app.
 - **Proven:** by the specs of the shell, main and the window: the order, the key, a notification for each while nobody is
-  in the app and where its click leads, the count, and what each setting leaves out.
+  in the app and where its click leads, the count, and what each setting leaves out. By those of the two features: what
+  each lists, that it goes when it no longer waits, and what makes it another one.

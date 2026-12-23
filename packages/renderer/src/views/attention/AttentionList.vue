@@ -2,7 +2,7 @@
   <ul ref="list" class="min-h-0 overflow-y-auto p-1.5">
     <li v-for="item in items" :key="item.key">
       <RowButton
-        :aria-label="[item.title, describeAttention(item), formatRelativeTime(item.since)].join(', ')"
+        :aria-label="[item.title, describeAttention(item), formatRelativeTime(item.since, now)].join(', ')"
         @click="emit('open', item.key)"
         @keydown="onKey"
       >
@@ -11,7 +11,7 @@
         </template>
         <span class="block truncate text-base font-medium text-fg" :title="item.title">{{ item.title }}</span>
         <span class="line-clamp-2 whitespace-normal break-words">{{ describeAttention(item) }}</span>
-        <template #after>{{ formatRelativeTime(item.since) }}</template>
+        <template #after>{{ formatRelativeTime(item.since, now) }}</template>
       </RowButton>
     </li>
   </ul>
@@ -22,6 +22,7 @@
 // word as often as not, so both are drawn as the plain text they are.
 import { useTemplateRef } from 'vue';
 import { describeAttention, type WindowAttention } from '@apackdev/host/fe';
+import { useNow } from '@apackdev/ui/composables/useNow';
 import RowButton from '@apackdev/ui/design/RowButton';
 import { formatRelativeTime } from '@apackdev/ui/format';
 import { REASONS } from './reasons';
@@ -30,6 +31,7 @@ defineProps<{ items: readonly WindowAttention[] }>();
 
 const emit = defineEmits<{ open: [key: string] }>();
 
+const now = useNow();
 const list = useTemplateRef('list');
 
 function onKey(event: KeyboardEvent) {

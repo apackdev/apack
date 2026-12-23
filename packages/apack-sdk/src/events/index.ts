@@ -439,7 +439,9 @@ export type HostSurfaceEvents = {
     | { type: 'ONBOARDING_COMPLETE' }
     // Opens a surface, by its ref, in the app's main windows (a popout keeps the surface it shows) and hands its actor
     // `events`; the shell waits for a surface whose pack's frontend is still loading
-    | { type: 'OPEN_SURFACE'; surface: string; events?: Array<{ type: string; [key: string]: unknown }> };
+    | { type: 'OPEN_SURFACE'; surface: string; events?: Array<{ type: string; [key: string]: unknown }> }
+    // From a surface that is to show something in its side panel, which the user may have hidden
+    | { type: 'SHOW_SIDE_PANEL' };
   /**
    * The app's Settings view. A pack sends it what only that pack can find out about its own things, for the view to
    * show — the code feature's CLI resolution, for one. The settings themselves are the app's.
@@ -489,6 +491,7 @@ export const HOST_SURFACE_EVENT_TYPES = {
     'COMMANDS_UPDATED',
     'ONBOARDING_COMPLETE',
     'OPEN_SURFACE',
+    'SHOW_SIDE_PANEL',
   ),
   'host/settings': eventTypes<HostSurfaceEvents['host/settings']>()('CLI_TEST_RESULT', 'HELP.OPEN', 'PAGE.OPEN'),
 } satisfies Record<keyof HostSurfaceEvents, readonly string[]>;

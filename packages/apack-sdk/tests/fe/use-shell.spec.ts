@@ -18,6 +18,7 @@ const withSizes = (canvasHeight: number, at = 'running.connected'): { at: string
     activeSurfaceId: 'memo-pack/memos',
     surfaceVisibility: {},
     commands: [],
+    windowCommands: [],
     panelSizes: { canvasHeight, inspectionWidth: 400 },
   },
 });
