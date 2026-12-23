@@ -1,8 +1,22 @@
 # What a window reaches its backend over
 
-Status: deferred, 2026-11-22. Not designed. It waits on apack-state's host port (spankyed/apack#590, its order of
-work, step 3), which puts the app on [apack-link](https://github.com/spankyed/apack-link), and on one measurement. This records what would
-change, what it would take, and what is not known.
+Status: **done**, 2026-11-26, in spankyed/apack#649 and #687: see the outcome. Written on 2026-11-22, when it waited on the app
+being on [apack-link](https://github.com/spankyed/apack-link) and on one measurement: what would change, what it would
+take, and what was not known.
+
+## Outcome (2026-12-23)
+
+It is what "What it would be" says. The server is an Electron `utilityProcess`. Main makes a message channel for each
+window, hands one end to it and the other to the server, and reads nothing of what passes (`port-broker.ts`). A tool on
+this machine connects to a socket only the user can open, in a development or a test app, or in one started with
+`APACK_TOOL_SOCKET=1`, and says the token of this run first. There is no TCP port, and no window holds a token. Nothing is
+built for a window on another machine.
+
+| What was not known | What is known |
+|---|---|
+| Whether it is faster | never measured: it was done to be rid of the port |
+| What the server loses as a utility process | it runs on Electron's own Node, in development too. `--conditions` doesn't reach it as an argument, so it comes in `NODE_OPTIONS` |
+| Where the development endpoints go | they are commands of `host/packs`, over the same link |
 
 ## Where it stands
 

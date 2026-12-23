@@ -45,9 +45,9 @@ A terminal's process is owned by a Rust broker outside the app, installed as a p
 
 ## What the archive holds
 
-Finished, superseded and rejected work that something still points to: a guide, a comment in the code, an open plan, or
-a document of elmdb's. The rest is deleted, and stays readable in git: `git show --stat 023474f474` lists it, and
-`git show 023474f474^:docs/archive/goals/<name>.md` prints one.
+Finished, superseded and rejected work. Of what was archived before 2026-12-23, only the documents that a guide, a comment in
+the code, an open plan or a document of elmdb's points to are here. The rest is deleted, and stays readable in git:
+`git show --stat 023474f474` lists it, and `git show 023474f474^:docs/archive/goals/<name>.md` prints one.
 
 - **Packs, their contracts and settings:**
   [complete settings and discoverable pack contracts](archive/goals/goal-settings-and-pack-contracts.md),
@@ -69,6 +69,9 @@ a document of elmdb's. The rest is deleted, and stays readable in git: `git show
   [decisions not to act](archive/plans/decisions.md),
   [moving the calendar into a pack of its own](archive/issues/postmortem-external-pack-calendar-extraction.md),
   [the compiler's input snapshot](archive/references/evidence/build-input-snapshot-proof.md).
+- **State machines, and how the app's processes talk:** [from XState to `@apackdev/state`](archive/plans/apack-state.md),
+  [what was hardened before it landed](archive/goals/goal-state-cutover-hardening.md),
+  [what a window reaches its backend over](archive/plans/what-a-window-reaches-its-backend-over.md).
 - **Names:** [names that state their contracts](archive/goals/goal-naming-conventions.md),
   [plugins to surfaces](archive/goals/goal-plugins-to-surfaces.md),
   [editor extensions](archive/goals/goal-editor-extensions.md),
@@ -84,6 +87,7 @@ a document of elmdb's. The rest is deleted, and stays readable in git: `git show
   [its readings](archive/references/evidence/ears-query-efficiency.md),
   [attribute filtering](archive/plans/ears-attribute-filtering.md),
   [persistence and write batching](archive/plans/ears-persistence-and-history.md),
+  [an engine that stays in memory](archive/plans/ears-in-memory-path.md),
   [value compression](archive/plans/ears-value-compression.md),
   [a compacted copy that crashed](archive/references/evidence/lmdb-compacted-copy-crash.md),
   [the review of #274](archive/references/pr-274-review.md).
@@ -114,6 +118,7 @@ a document of elmdb's. The rest is deleted, and stays readable in git: `git show
   [the validation budget](archive/plans/validation-feedback-budget.md),
   [one action cache](archive/plans/one-action-cache.md), [observed inputs](archive/plans/observed-inputs.md),
   [reproducible builds](archive/goals/goal-reproducible-builds.md),
+  [the platform roadmap](archive/plans/platform-modernization-roadmap.md),
   [the development loop's readings](archive/references/evidence/dev-loop-freshness-2026-11-04.md),
   [application performance](archive/references/evidence/2026-10-30-application-performance.md).
 

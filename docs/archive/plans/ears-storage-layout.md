@@ -633,7 +633,7 @@ per terminal. 1,000 `query(type).first()` over 40k 3,815 → 0.25 ms, 100 `linke
 ### Writes committed when they return (review item 9) — dropped
 With one copy of the data there is nothing to roll back, so the journal, the adapter, the sink and hydration go in
 the cut-over instead of being reworked. Its design is kept, with moving thread messages out of the engine, in
-[deferred/ears-in-memory-path.md](../../plans/deferred/ears-in-memory-path.md), the path not taken.
+[deferred/ears-in-memory-path.md](ears-in-memory-path.md), the path not taken.
 
 ### Relations are not entities
 Done, 2026-10-24, with two of its follow-ups:
