@@ -28,6 +28,6 @@ export function useSectionVisibilityMenu(codeSettings: Ref<CodeSettings | undefi
       { label: 'Commits', icon: GitCommitHorizontal, key: 'showCommits' as SectionKey },
       { label: 'Stashes', icon: Archive, key: 'showStashes' as SectionKey },
       { label: 'Worktrees', icon: GitFork, key: 'showWorktrees' as SectionKey },
-    ].map(({ label, icon, key }) => ({ label, icon, checked: isVisible(key), run: () => toggle(key) })),
+    ].map(({ label, icon, key }) => ({ label, icon, checked: isVisible(key), staysOpen: true, run: () => toggle(key) })),
   );
 }
