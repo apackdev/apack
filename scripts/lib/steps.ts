@@ -281,7 +281,7 @@ export const PROGRAMS: readonly Step[] = APP_WORKSPACES.map((dir) =>
     name: `build:${dir}`,
     run: WORKSPACES.get(dir)!.scripts!.build!,
     cwd: `packages/${dir}`,
-    inputs: [...TOOLS, ...compiled(dir), 'resources'],
+    inputs: [...TOOLS, ...compiled(dir), 'resources', 'scripts/with-source.mjs'],
     reads: isShipped,
     outputs: [`packages/${dir}/dist`],
     cores: 2,
