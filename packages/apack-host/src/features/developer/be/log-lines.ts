@@ -1,5 +1,6 @@
 // A line of a log file, as what was logged. The server's lines say it outright. The main process writes down what was
 // given to its `console`, and what a window reports is an object among that.
+import { stripVTControlCharacters } from 'node:util';
 import type { LogLevel } from '@apackdev/sdk/logger';
 import { LOG_LEVELS, type LogLine } from '../logs.ts';
 
@@ -74,13 +75,14 @@ interface Said {
 function entryOf({ timestamp, startupId, level, message, source, stack, data }: Said & Record<string, unknown>): LogEntry {
   const at = typeof timestamp === 'string' ? Date.parse(timestamp) : NaN;
   const held = onlyMeta(data);
+  // What the server prints has its colours for a terminal in it
   return {
     ...(!Number.isNaN(at) && { at }),
     level: LOG_LEVELS.find((known) => known === level) ?? ('info' satisfies LogLevel),
     ...(typeof source === 'string' && source && { source }),
-    message,
+    message: stripVTControlCharacters(message),
     ...(held !== undefined && { data: held }),
-    ...(typeof stack === 'string' && stack && { stack }),
+    ...(typeof stack === 'string' && stack && { stack: stripVTControlCharacters(stack) }),
     ...(typeof startupId === 'string' && { run: startupId }),
   };
 }

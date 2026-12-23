@@ -15,6 +15,9 @@ const isBrowserKey = (key: string): key is BrowserKey => Object.hasOwn(KEYS, key
 /** The code of a load that was given up: another began, or it was stopped, or it is a download */
 const ABORTED = -3;
 
+/** A page says its icon as it has loaded. One that said none this long after has the icon that was said last */
+const ICON_MS = 250;
+
 interface OpenPage {
   view: WebContentsView;
   said: BrowserPage;
@@ -93,20 +96,25 @@ export function createWindowPages(window: BrowserWindow, session: () => Session)
       canGoForward: contents.navigationHistory.canGoForward(),
     });
 
-    // Electron says a title or an icon only when it is another than the last: a page loaded again keeps its title, and one that
-    // has loaded has the icon said last, be it of another site
+    /** What Electron said last for an icon, be it of another site: it says one only when it is another than that */
     let lastIcon = '';
+    let iconTimer: NodeJS.Timeout | undefined;
     contents.on('did-start-loading', () => say(id, { isLoading: true }));
-    contents.on('did-stop-loading', () => say(id, { isLoading: false }));
+    contents.on('did-stop-loading', () => {
+      say(id, { isLoading: false });
+      clearTimeout(iconTimer);
+      iconTimer = setTimeout(() => {
+        if (page.said.problem === null && /^https?:/.test(page.said.url)) say(id, { icon: lastIcon });
+      }, ICON_MS);
+    });
     contents.on('did-navigate', (_event, url) => {
+      clearTimeout(iconTimer);
+      // A title is said only when it is another, too
       const title = url === page.said.url ? page.said.title : '';
       // The pages of one site share an icon as a rule
       const icon = URL.parse(url)?.origin === URL.parse(page.said.url)?.origin ? page.said.icon : '';
       say(id, { url, title, icon, problem: null, found: null, zoom: contents.getZoomFactor(), ...history() });
       draw();
-    });
-    contents.on('did-finish-load', () => {
-      if (page.said.problem === null) say(id, { icon: lastIcon });
     });
     contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
       if (isMainFrame) say(id, { url, ...history() });
