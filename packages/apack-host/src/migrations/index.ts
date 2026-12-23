@@ -92,14 +92,20 @@ function migratedVersion(packId: string): string {
   return Object.hasOwn(packVersions, packId) ? packVersions[packId] : '0.0.0';
 }
 
-/** The `pack`-line migrations a pack's rows wait for: while there are any, they aren't in the form its code reads */
-export function pendingPackMigrations({ packId, version, migrations }: PackMigrationTarget): PackMigration[] {
-  return pending(migrations ?? [], migratedVersion(packId), version);
+const isBehind = ({ packId, version }: PackMigrationTarget): boolean => compareVersions(migratedVersion(packId), version) < 0;
+
+/**
+ * The `pack`-line migrations a pack's rows wait for: while there are any, they aren't in the form its code reads. A
+ * prerelease that has run its release's waits for none, though the version recorded is still below theirs
+ */
+export function pendingPackMigrations(pack: PackMigrationTarget): PackMigration[] {
+  return isBehind(pack) ? pending(pack.migrations ?? [], migratedVersion(pack.packId), releaseOf(pack.version)) : [];
 }
 
 /**
  * Packs' `pack`-line migrations, each pack's run when `stored pack version < target <= declared pack version`,
- * recording the pack's version in AppState `packVersions` once they all ran. Run after `runAppMigrations`,
+ * recording the pack's version in AppState `packVersions` once they all ran. A prerelease counts as its release, as on
+ * the app's line, and nothing runs again while the recorded version is the pack's. Run after `runAppMigrations`,
  * which records the app version. A pack that is not loaded (disabled) keeps its recorded version.
  *
  * Answers the packs of which one failed. **Such a pack must not go on**, since its code would run, and its content be
@@ -112,7 +118,7 @@ export function runPackMigrations(packs: Iterable<PackMigrationTarget>): FailedP
 
   for (const pack of packs) {
     const { packId, version, migrations } = pack;
-    if (!migrations?.length || compareVersions(migratedVersion(packId), version) >= 0) continue;
+    if (!migrations?.length || !isBehind(pack)) continue;
     const problem = run(pendingPackMigrations(pack), `:${packId}`);
     if (problem !== undefined) {
       failed.push({ packId, problem });

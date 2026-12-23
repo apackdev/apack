@@ -171,6 +171,36 @@ describe("a pack's start is one unit", () => {
   });
 });
 
+describe('a prerelease of a pack', () => {
+  beforeEach(async () => {
+    await installAndStart();
+    migrate.mockClear();
+    expect(await installAndStart(writeSource({ version: '1.1.0-beta.1' }))).toBe(true);
+  });
+
+  it("runs its release's migration when it starts, and no more until its version changes", async () => {
+    expect(migrate.mock.calls).toEqual([['1.1.0']]);
+    expect(written().migrated).toBe('1.1.0-beta.1');
+
+    await reloadPackById(registry, PACK_ID, bus);
+    expect(migrate.mock.calls).toEqual([['1.1.0']]);
+
+    await installAndStart(writeSource({ version: '1.1.0' }));
+    expect(migrate.mock.calls).toEqual([['1.1.0'], ['1.1.0']]);
+    expect(written().migrated).toBe('1.1.0');
+  });
+
+  it('goes on when a reload of it fails, since its rows are in the form its code reads', async () => {
+    failing.apply = true;
+    bus.send.mockClear();
+
+    await expect(reloadPackById(registry, PACK_ID, bus)).rejects.toThrow("its data wasn't brought up to date: apply failed after writing");
+
+    expect(registry.getPackRegistration(PACK_ID)).not.toBeNull();
+    expect(bus.send.mock.calls.map(([event]) => event.type)).toEqual(['RELOAD_PACK', 'PACK_CHANGED']);
+  });
+});
+
 describe('a pack of which a migration fails', () => {
   const failAt = (failed: string) =>
     migrate.mockImplementation((target) => {
