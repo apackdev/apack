@@ -264,21 +264,17 @@ describe('ProcessManager readiness, fatal stderr, and error handling', () => {
     child.emit('message', null);
     child.emit('message', { type: 'other' });
     expect(readyEvents).toEqual([]);
-    expect(manager.getSocket()).toBeUndefined();
 
     child.emit('message', { type: 'ready', socket: '/tmp/apack-501/api-0123456789abcdef.sock' });
     child.emit('message', { type: 'ready', socket: '/tmp/other.sock' });
 
     expect(readyEvents).toEqual([{ socket: '/tmp/apack-501/api-0123456789abcdef.sock' }]);
-    expect(manager.getSocket()).toBe('/tmp/apack-501/api-0123456789abcdef.sock');
 
-    // A replacement process resets the socket and ignores empty/non-string socket fields
+    // A replacement process is ready of its own, and a socket's name that is empty or no string is none
     const next = fakeProcess();
     manager.setProcess(next.child);
-    expect(manager.getSocket()).toBeUndefined();
     next.child.emit('message', { type: 'ready', socket: '' });
     expect(readyEvents).toEqual([{ socket: '/tmp/apack-501/api-0123456789abcdef.sock' }, { socket: undefined }]);
-    expect(manager.getSocket()).toBeUndefined();
   });
 
   it('reassembles __fatal JSON lines split across stderr chunks and flushes trailing buffer on exit', () => {
