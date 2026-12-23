@@ -93,6 +93,14 @@ it('answers and refuses whoever asked, and nobody else hears of it', async () =>
   ]);
 });
 
+// The name of an ask travels beside its arguments, so one of them may have any name, that of an event's own field included
+it.each(['ECHO', 'echo'])('hands %s its arguments as the window gave them, one called type too', async (name) => {
+  const [window] = await openTwo();
+  window.ask(name, { type: 'note', name: 'milk' });
+  await arrived();
+  expect(window.heard).toEqual([['answered', name, { type: 'note', name: 'milk' }]]);
+});
+
 // The one of the system and the one of a command are asked alike
 it.each(['WAIT', 'wait'])('says what comes before the answer of %s to whoever asked, at the same time as another', async (name) => {
   const [first, second] = await openTwo();

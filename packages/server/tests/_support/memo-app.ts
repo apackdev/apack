@@ -19,6 +19,8 @@ type Asked = {
   COUNT: { args: {}; answer: number };
   CREATE: { args: { text: string }; answer: string; refuses: 'taken' };
   WAIT: { args: {}; answer: string; progress: string };
+  /** Answered with what it was asked with */
+  ECHO: { args: Record<string, string>; answer: Record<string, string> };
 };
 interface Net {
   systems: { [MEMOS]: { events: Told; asks: Asked } };
@@ -72,14 +74,16 @@ export function startMemoApp(options: Pick<TestRuntimeStartOptions, 'clock'> = {
               COUNT: () => texts().length,
               CREATE: ({ text }, scope) => keep(text, scope),
               WAIT: (_args, scope) => wait(scope),
+              ECHO: (args) => ({ ...args }),
             },
           }),
           receives: ['ADD', 'SHOW_ME'],
-          asks: { COUNT: [], CREATE: ['taken'], WAIT: [] },
+          asks: { COUNT: [], CREATE: ['taken'], WAIT: [], ECHO: [] },
         },
         commands: {
           create: { refuses: ['taken'], run: ({ text }: { text: string }, scope: CommandScope) => keep(text, scope) },
           wait: { run: async (_args: object, scope: CommandScope) => wait(scope) },
+          echo: { run: (args: object) => args },
         },
         surface: { receives: ['ADDED', 'SHOWN'] },
         views: defineViews({ texts }),
