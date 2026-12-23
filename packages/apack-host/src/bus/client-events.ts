@@ -4,10 +4,11 @@ import { _rootEvents } from '@apackdev/sdk/runtime';
 import { createLogger } from '@apackdev/sdk/logger';
 import type { PackRegistry } from '../packs/registry.ts';
 import { senderSuffix, type Message } from '@apackdev/sdk/events';
+import { findCommand } from './commands.ts';
 
 const logger = createLogger('app-events');
 
-/** A client sent an event to a system that isn't registered, or of a type that system doesn't accept */
+/** A client sent something no registered feature takes: neither a command of its nor an event its system accepts */
 export class UnknownClientEventError extends Error {
   constructor(message: string) {
     super(message);
@@ -16,21 +17,24 @@ export class UnknownClientEventError extends Error {
 }
 
 /**
- * Checks a client's message against the systems in `registry` (`getEventValidationMap()`; a `*` entry accepts any type),
- * logs it and emits it on the root event bus. Throws `UnknownClientEventError` for an unknown system or event type.
+ * Checks a client's message against the features in `registry`, logs it and emits it on the root event bus: it names one
+ * of the feature's commands, or an event its system accepts (`getEventValidationMap()`; a `*` entry accepts any type).
+ * Throws `UnknownClientEventError` for one that is neither.
  */
-export function receiveClientEvent(registry: Pick<PackRegistry, 'getEventValidationMap'>, message: Message): void {
+export function receiveClientEvent(registry: Pick<PackRegistry, 'getEventValidationMap' | 'getPackRegistration'>, message: Message): void {
   const { to, from, event } = message;
   // The sending pack and what within it made the send, when the send stamped them (`defineEvents`,
   // `createActionEmitter`). A send that stamped neither carries none.
   const suffix = senderSuffix(message);
   const sender = suffix && ` sent${suffix}`;
-  const validTypes = registry.getEventValidationMap().get(to);
-  if (!validTypes) {
-    throw new UnknownClientEventError(`Unknown system: "${to}"${sender}`);
-  }
-  if (!validTypes.has('*') && !validTypes.has(event.type)) {
-    throw new UnknownClientEventError(`Unknown event "${event.type}" for system "${to}"${sender}`);
+  if (!findCommand(registry, to, event.type)) {
+    const validTypes = registry.getEventValidationMap().get(to);
+    if (!validTypes) {
+      throw new UnknownClientEventError(`Unknown system: "${to}"${sender}`);
+    }
+    if (!validTypes.has('*') && !validTypes.has(event.type)) {
+      throw new UnknownClientEventError(`Unknown event "${event.type}" for system "${to}"${sender}`);
+    }
   }
 
   // The type, the target and who sent it — never the payload. `terminal.TERMINAL_INPUT` carries a keystroke,
