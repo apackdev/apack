@@ -35,10 +35,10 @@ async function repository(files: Record<string, string>): Promise<string> {
 async function run(
   root: string,
   steps: Step[],
-  { cores = 4, passes = path.join(root, '.git/passes'), here = path.join(root, '.git/here') } = {},
+  { cores = 4, passes = path.join(root, '.git/passes'), here = path.join(root, '.git/here'), keepGoing = false } = {},
 ): Promise<Record<string, Result['state']>> {
   const runner = new Runner(steps, { root, passes, here });
-  const results = await runner.run(steps, { cores: () => cores, logs: path.join(here, 'logs'), onEnd: () => {} });
+  const results = await runner.run(steps, { cores: () => cores, keepGoing, logs: path.join(here, 'logs'), onEnd: () => {} });
   return Object.fromEntries(results.map(({ step, state }) => [step.name, state]));
 }
 
@@ -131,6 +131,17 @@ it('starts nothing after a failure, and waits for what runs', async () => {
   expect(await run(root, [check, slow, later])).toEqual({ check: 'failed', slow: 'passed' });
   expect(fs.existsSync(path.join(root, '.git/slow'))).toBe(true);
   expect(fs.existsSync(path.join(root, '.git/later'))).toBe(false);
+});
+
+it('goes on after a failure where asked to, with what does not need the step that failed', async () => {
+  const root = await repository({ ...built, 'src/b.txt': 'good' });
+  const broken: Step = { ...build, run: 'exit 1' };
+  const other: Step = { name: 'other', run: 'grep -q good src/b.txt', inputs: ['src/b.txt'], after: ['check'] };
+  expect(await run(root, [broken, reader, check, other], { cores: 1, keepGoing: true })).toEqual({
+    build: 'failed',
+    check: 'passed',
+    other: 'passed',
+  });
 });
 
 it('keeps no more cores busy than there are', async () => {

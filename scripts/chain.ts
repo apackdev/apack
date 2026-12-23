@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { holdExclusiveLockWaiting } from '@apackdev/host/exclusive-lock';
 import { allPassed, HERE, openRunner, Refusal, runCommand, runSteps } from './lib/run-steps.ts';
 import { needsOf, withNeeds, type Runner, type Step } from './lib/runner.ts';
-import { STEPS } from './lib/steps.ts';
+import { STEPS, stepsNamed } from './lib/steps.ts';
 
 const HELP = `npm run chain [-- options]
 
@@ -44,22 +44,6 @@ function readOptions() {
   }
 }
 
-/** The steps `--only` names, each rule applied to what those before it chose */
-function named(only: string): Step[] {
-  const rules = only.split(',').map((rule) => rule.trim());
-  const chosen = new Set<Step>(rules[0]!.startsWith('!') ? STEPS : []);
-  for (const rule of rules) {
-    const name = new RegExp(`^${rule.replace(/^!/, '').replaceAll('*', '.*')}$`);
-    const matched = STEPS.filter((step) => name.test(step.name));
-    if (matched.length === 0) throw new Refusal(`No step is called ${rule}. Steps: ${STEPS.map((step) => step.name).join(', ')}`);
-    for (const step of matched) {
-      if (rule.startsWith('!')) chosen.delete(step);
-      else chosen.add(step);
-    }
-  }
-  return STEPS.filter((step) => chosen.has(step));
-}
-
 /** What `--dry` prints: each step with why it would run */
 function plan(runner: Runner, steps: readonly Step[], all: boolean): string {
   const runs = new Set<Step>();
@@ -81,14 +65,14 @@ await runCommand(async () => {
     console.log(HELP);
     return 0;
   }
-  const steps = named(only);
+  const steps = stepsNamed(only);
   if (dry) {
     console.log(plan(openRunner(STEPS), withNeeds(steps, STEPS), all));
     return 0;
   }
   // One at a time in a checkout: two would build into the same directories
   using _lock = await holdExclusiveLockWaiting({
-    file: path.join(HERE, 'lock'),
+    file: path.join(HERE, 'chain.lock'),
     what: ['npm run chain', ...process.argv.slice(2)].join(' '),
     wait: true,
     onWait: (holder) => console.log(`Waiting for ${holder}, which is at work in this checkout`),

@@ -19,10 +19,8 @@ export default defineConfig({
     /**
      * The host unit suites as one vitest run, so they share one job pool and one worker budget.
      *
-     * Two schedulers with no shared budget was the ceiling: `scripts/test-unit.ts` scheduled suites while
-     * vitest scheduled the files inside each one, so a third lane oversubscribed within a suite rather than
-     * filling idle cores. Vitest's sequencer takes every project's files as one list and sorts it
-     * longest-first, which is the greedy makespan approximation across package boundaries.
+     * `npm run spec` and an editor run from here. `npm run chain` runs each workspace's own configuration, so that a
+     * suite runs only when something it reads has changed.
      *
      * Each project loads its own config, which is where its environment, setup files and per-project
      * settings live — nothing is flattened here. Suites split into `:pure` (`isolate: false`) and
@@ -37,9 +35,8 @@ export default defineConfig({
      * `dist` today — it would not have failed, it would have quietly tested something else. So there are
      * two pools, split on the boundary `check:specifiers` already enforces.
      *
-     * Written out rather than derived from `UNIT_SUITES`, because `check:specifiers` reads this file as
-     * text and cannot read a computed list. `chain-table.spec.ts` asserts it is exactly the host suites,
-     * so it cannot drift.
+     * Written out, because `check:specifiers` reads this file as text and cannot read a computed list. A suite missing
+     * here leaves specs that nothing finds, which `spec-placement.integration.spec.ts` reports.
      */
     projects: [
       ...sdkProjects,

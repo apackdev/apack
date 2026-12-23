@@ -12,8 +12,8 @@ import { randomBytes, hash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { PACKAGES_PREBUILT_ENV, REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { BUDGET_MS } from './lib/step-budgets.ts';
 
+const PACKAGES = fs.readdirSync(path.join(REPO_ROOT, 'packages'));
 const DOCKERFILE = path.join(REPO_ROOT, 'scripts', 'linux', 'Dockerfile');
 const short = (text: string | Buffer): string => hash('sha256', text, 'hex').slice(0, 12);
 /** Keyed by the Dockerfile's bytes, so changing it builds a new image */
@@ -32,61 +32,25 @@ const RESOURCE_LIMITS = ['--memory=6g', '--memory-swap=6g', '--cpus=2', '--shm-s
 const RUN_LOCK = '.apack-run.lock';
 
 /**
- * What the copy carries and leaves out, as rsync filters in order. Every `node_modules` stays out (the container
- * installs its own), except the typecheck legs' build infos — `node_modules/.cache/tsbuildinfo` and the renderer's
- * `node_modules/.tmp`: the Mac's legs write them, the integration specs read them, and they hold relative paths.
- * Everything else the Mac's steps produced is carried too — build outputs, `.apack` build records — because the
- * suites read them. Also out: the builds that are platform-specific, which the container makes for itself — the
- * published packages `packages:ensure` builds, and the built-in pack, whose receipt is over those packages' bytes.
- * Excluded paths in the volume survive each copy, so the container's own installs and builds are kept.
- *
- * **That exemption is why `CONTAINER_CACHES` exists.** `--delete` never touches an excluded path, so everything
- * under `node_modules` is immortal — which is what the container's install needs, and what makes the volume a
- * place anything can be left for ever. One volume reached 40 GB that way, 38.7 GB of it a cache tree nothing in
- * this repo writes, and the disk it filled surfaced as failures that named anything but the disk.
+ * What the copy leaves out, as rsync filters. The container installs its own `node_modules`, and makes for itself what
+ * is built for a platform or over such a build: the published packages, the shipped pack and the app. What is left out
+ * stays as it is in the volume, so its own installs and builds are kept from run to run.
  */
 const FILTERS = [
-  '--include=/node_modules/',
-  '--include=/node_modules/.cache/',
-  '--include=/node_modules/.cache/tsbuildinfo/***',
-  '--exclude=/node_modules/.cache/*',
-  '--exclude=/node_modules/*',
-  '--include=/packages/renderer/node_modules/',
-  '--include=/packages/renderer/node_modules/.tmp/***',
-  '--exclude=/packages/renderer/node_modules/*',
   '--exclude=node_modules',
-  ...['apack-sdk', 'apack-ui', 'apack-testing', 'apack-cli'].map((pkg) => `--exclude=/packages/${pkg}/dist`),
-  '--exclude=/packages/default-setup/dist',
+  ...PACKAGES.map((dir) => `--exclude=/packages/${dir}/dist`),
   '--exclude=/packages/default-setup/.apack',
-  ...['server', 'main', 'preload', 'renderer'].map((pkg) => `--exclude=/packages/${pkg}/dist`),
   '--exclude=/build-manifest.json',
   '--exclude=/build-integrity.json',
-  // Scratch, at any depth: a test run's temp dirs and a package build's staging, which other chain steps create and
-  // remove while this copy runs, so a file in one vanishes mid-copy and rsync exits 24
+  // Scratch, at any depth: other steps create and remove it while this copy runs, and rsync fails on a file that vanished
   '--exclude=.temp/',
 ];
 
 /**
- * The caches this repo's own tooling keeps under `node_modules/.cache`, which the sync leaves alone. Anything
- * else there is deleted on every run, because the rsync exemption above means nothing else ever would.
- *
- * **A name missing from this list costs a rebuild or a reading, never a wrong answer**, which is what makes the
- * list safe to be a little out of date: these are caches, so whatever wanted one makes it again. The durations
- * are the ones worth having right — they are a window of recent runs on this machine, and a deleted window
- * starts empty rather than wrong. Add a name when a new cache is worth keeping between runs, not to fix a bug.
- *
- * Re-derive it from the code that writes them, which is two spellings: a `'.cache', '<name>'` path join, and a
- * `node_modules/.cache/<name>` literal. Deriving from one alone misses the other — the first pass here did.
+ * The caches kept in the volume. Every other one under `node_modules/.cache` is deleted by each run, since nothing else
+ * would: one volume reached 40 GB that way. A name missing here costs a rebuild and never a wrong answer
  */
-const CONTAINER_CACHES = [
-  'apack-chain',
-  'apack-fixtures',
-  'apack-packages-build',
-  'apack-spec-durations',
-  'apack-step-durations',
-  'apack-unit-pool',
-  'tsbuildinfo',
-];
+const CONTAINER_CACHES = ['apack-chain', 'apack-packages-build', 'eslint', 'tsbuildinfo'];
 
 /**
  * The file at a work volume's root naming the checkout it serves, written by every sync.
@@ -185,19 +149,15 @@ function gitDirMount(): string[] {
 pruneAbandonedVolumes();
 refuseWithoutSpace();
 
+/** The store of passes in the volume: the repository's own is mounted read-only */
+const STORE = '/work/node_modules/.cache/apack-chain';
+
 /**
- * What the chain and its pools tell a step about the run it is part of.
- *
- * Two `APACK_` variables must not cross. `APACK_CEILING` is the container's own, set below. `PACKAGES_PREBUILT_ENV` says the publishable packages
- * are already built, which is true of the Mac's tree and false of this volume by construction — the copy
- * below excludes every `packages/<pkg>/dist`, so the container builds its own. Forwarded, it makes the
- * `packages:ensure` in `sync` read that intended absence as a writer rewriting the tree mid-run, and refuse
- * the very builds it is there to make. A volume warmed by a run outside the chain hides this, which is why
- * it survived: the excluded paths persist, so only the first container run in a checkout is refused.
+ * The variables of this process that the command gets too. Not those that are only true here: whether the packages are
+ * built, which the volume does for itself, where passes are recorded, and how high a ceiling is, set below
  */
-const forwarded = Object.keys(process.env).filter(
-  (key) => (key.startsWith('APACK_') && key !== PACKAGES_PREBUILT_ENV && key !== 'APACK_CEILING') || key === 'FORCE_COLOR',
-);
+const OWN = [PACKAGES_PREBUILT_ENV, 'APACK_CHAIN_STORE', 'APACK_CEILING'];
+const forwarded = Object.keys(process.env).filter((key) => (key.startsWith('APACK_') && !OWN.includes(key)) || key === 'FORCE_COLOR');
 
 /** Where the volume can hold an exclusive lock: the caches, and each pack's `.apack/`, which the sync leaves alone */
 const EXCLUSIVE_LOCK_GLOBS = [
@@ -251,8 +211,8 @@ const run = [
   `  echo "Wait for it to finish, or stop it: docker ps --filter ancestor=${IMAGE}" >&2`,
   '  exit 1',
   'fi',
-  // Orphans of a container that was killed: this run holds the only slot, so none of them is live
-  'rm -f /work/node_modules/.cache/apack-unit-pool/*.lock',
+  // What a container that was killed left: this run holds the only slot, so nobody is at work here
+  `rm -rf ${STORE}/at-work`,
   // And every lock `holdExclusiveLock` writes — the chain's, a pack build's, a package build's. Each names its holder's
   // hostname, and a container's is never seen again, so a lock left by one stopped mid-build counts as held for ever
   // and refuses every later run. Recognised by that format rather than listed by name, because a list is how the
@@ -260,23 +220,20 @@ const run = [
   `for f in ${EXCLUSIVE_LOCK_GLOBS.join(' ')}; do [ -f "$f" ] && grep -q '"machine"' "$f" && rm -f "$f"; done; true`,
   `bash -ec ${quote(sync)}`,
   // `exec` keeps fd 9, so the lock is held for as long as the command runs
-  `export APACK_EXECUTION_RECORDS=${quote(JSON.stringify({ source: [RUN_LOCK, CHECKOUT_FILE] }))}`,
   `exec ${command.map(quote).join(' ')}`,
 ].join('\n');
 const script = ['set -e', run].join('\n');
 
 /**
- * The one bound on a run as a whole, on the clock, and as generous as the longest class there is.
- *
- * Inside the container CPU time over-reads work (`APACK_CEILING`, above), so its ceilings are loose and a spin is
- * caught late. This is the bound on the run as a whole — a backstop, the way a CI job's own time limit is, which no
- * run that is working reaches however busy the machine is.
+ * The one bound on a run as a whole, on the clock: a backstop like a CI job's own limit, which no run that is working
+ * reaches however busy the machine is. Inside the container CPU time over-reads work (`APACK_CEILING`), so its ceilings
+ * are loose and a spin is caught late.
  *
  * The container is stopped by the name it was given here, not by its client: a `docker run` killed outright leaves its
  * container running.
  */
 const CONTAINER = `apack-linux-${process.pid}-${randomBytes(4).toString('hex')}`;
-const RUN_LIMIT_MS = BUDGET_MS.acceptance.ms;
+const RUN_LIMIT_MS = 4 * 3_600_000;
 let ranOut = false;
 
 const child = spawn(
@@ -301,9 +258,11 @@ const child = spawn(
     ...gitDirMount(),
     ...forwarded.flatMap((key) => ['-e', key]),
     // Set here and never forwarded: the VM counts the host's load as its CPU, so a ceiling held to its size there fires
-    // on a busy host (`ceilingSetting`, `scripts/lib/step-budgets.ts`), whatever the Mac's own setting is
+    // on a busy host, whatever the Mac's own setting is
     '-e',
     'APACK_CEILING=loose',
+    '-e',
+    `APACK_CHAIN_STORE=${STORE}`,
     IMAGE,
     'bash',
     '-c',

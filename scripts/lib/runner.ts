@@ -109,7 +109,7 @@ export function treeFiles(root: string): Files {
 const readIds = new Map<string, { readonly at: string; readonly id: string }>();
 
 /** What a step built at `input`, a directory or one file, from disk. A file is read again only when it was written since */
-function builtFiles(root: string, input: string): [string, string][] {
+export function builtFiles(root: string, input: string): [string, string][] {
   const from = path.join(root, input);
   if (!fs.existsSync(from)) return [];
   const files = fs.statSync(from).isFile()
@@ -139,7 +139,7 @@ const digest = (parts: Iterable<string>) => {
 const inPathOrder = (files: Iterable<readonly [string, string]>) => [...files].sort(([a], [b]) => (a < b ? -1 : 1));
 
 /** The paths two readings differ in */
-const differing = (before: Files, after: Files): string[] =>
+export const differing = (before: Files, after: Files): string[] =>
   [...new Set([...before.keys(), ...after.keys()])].filter((file) => before.get(file) !== after.get(file)).sort();
 
 /** Whether `step` says it reads a file that git knows */

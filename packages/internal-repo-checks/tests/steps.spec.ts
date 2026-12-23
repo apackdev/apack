@@ -1,0 +1,59 @@
+// What the table of `npm run chain` says, asked of this repository as it is: which steps an edit reaches, that the table
+// names nothing that is gone, and that the jobs of the strict workflow leave no step out.
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { expect, it } from 'vitest';
+import { REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { isUnder, readsFile, treeFiles, withNeeds } from '../../../scripts/lib/runner.ts';
+import { STEPS, stepsNamed, WORKSPACES } from '../../../scripts/lib/steps.ts';
+
+/** The steps that read `file` themselves, or that read what one of those builds */
+const reachedBy = (file: string) =>
+  STEPS.filter((step) => withNeeds([step], STEPS).some((each) => readsFile(each, file))).map(({ name }) => name);
+
+it('runs nothing for a document', () => {
+  for (const file of ['docs/references/cache-layers.md', 'CLAUDE.md', 'packages/default-setup/src/content/CLAUDE.md'])
+    expect(reachedBy(file), file).toEqual([]);
+});
+
+it('runs what a feature is compiled into, and no suite of a package below it', () => {
+  const reached = reachedBy('packages/default-setup/src/features/notes/fe/canvas.vue');
+  expect(reached).toEqual(
+    expect.arrayContaining(['build:default-setup', 'test:unit:default-setup', 'typecheck:default-setup', 'test:e2e']),
+  );
+  for (const dir of ['apack-sdk', 'apack-host', 'apack-ui', 'apack-pack-build', 'main', 'renderer'])
+    expect(reached, dir).not.toContain(`test:unit:${dir}`);
+});
+
+it('reads of a workspace what its importers read, and nothing of what the app starts from disk', () => {
+  const main = STEPS.find(({ name }) => name === 'typecheck:main')!;
+  expect(readsFile(main, 'packages/apack-host/src/fs-atomic.ts')).toBe(true);
+  expect(readsFile(main, 'packages/apack-cli/src/index.ts')).toBe(false);
+});
+
+it('has a step for the types and for the specs of every workspace that has them', () => {
+  for (const [dir, { scripts }] of WORKSPACES) {
+    if (scripts?.typecheck) expect(stepsNamed(`typecheck:${dir}`)).toHaveLength(1);
+    if (fs.existsSync(path.join(REPO_ROOT, 'packages', dir, 'vitest.config.ts'))) expect(stepsNamed(`test:unit:${dir}`)).toHaveLength(1);
+  }
+});
+
+it('names no file that is gone', () => {
+  const files = [...treeFiles(REPO_ROOT).keys()];
+  const outputs = STEPS.flatMap((step) => step.outputs ?? []);
+  const isThere = (input: string) =>
+    outputs.some((output) => isUnder(input, output) || isUnder(output, input)) || files.some((file) => isUnder(file, input));
+  const gone = STEPS.flatMap((step) => step.inputs.filter((input) => !isThere(input)).map((input) => `${step.name}: ${input}`));
+  expect(gone).toEqual([]);
+});
+
+it('refuses a name no step has', () => {
+  expect(() => stepsNamed('typecheck:*,test:unit:gone')).toThrow('No step is called test:unit:gone');
+});
+
+it('is run whole by the jobs of the strict workflow', () => {
+  const workflow = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/strict-chain.yml'), 'utf8');
+  const jobs = [...workflow.matchAll(/(?:--only|steps:) '([^']+)'/g)].map(([, steps]) => stepsNamed(steps!));
+  expect(jobs.length).toBeGreaterThan(1);
+  expect(STEPS.filter((step) => !jobs.some((job) => job.includes(step))).map(({ name }) => name)).toEqual([]);
+});

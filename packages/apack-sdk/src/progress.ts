@@ -1,5 +1,5 @@
 // Whether a process tree is still working: the CPU it adds and the output it writes, for whatever bounds a process by
-// its progress rather than a clock (`scripts/lib/bounded-spawn.ts`, `apack-cli/tests/_support/run-command.ts`, and pack
+// its progress rather than a clock (`scripts/lib/watched-spawn.ts`, `apack-cli/tests/_support/run-command.ts`, and pack
 // code waiting on a process it started). A starved process is slow and still working, and a budget that measures the
 // clock kills it for the machine being busy, which is why the ceiling counts CPU time where a tree can be read.
 //
@@ -10,7 +10,7 @@ import * as fs from 'node:fs';
 
 /**
  * How long a process tree may go without CPU or output before whatever watches it ends it as stalled: one number
- * for every watcher — `boundedSpawn`, `runCommand` and the vitest progress guard — so a stall means the same at
+ * for every watcher — `runWatched`, `runCommand` and the vitest progress guard — so a stall means the same at
  * every layer.
  */
 export const IDLE_MS = 120_000;
@@ -669,7 +669,7 @@ const ceilingFactor = (): number => (process.env.APACK_CEILING === 'loose' ? LOO
  * Watches another party's work and says when it should be given up on: when its work stops growing for `idleMs` —
  * the stall decision (`createStallTracker`) — or when it has spent `ceilingMs` of CPU since the watch began, which
  * only a loop that spins reaches. Every bound in the repo that would otherwise end work on a fixed time is one of
- * these: `boundedSpawn`'s, `runCommand`'s, the vitest progress guard's, and the waits below.
+ * these: `runWatched`'s, `runCommand`'s, the vitest progress guard's, and the waits below.
  *
  * Spent is the reading's own count (`WorkReading`), so a party watched after it started is held to what it does
  * under the watch by a reading that says so (`fromNow`). A reading that cannot be taken repeats the last

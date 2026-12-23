@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { lockIsHeld } from '@apackdev/host/process-liveness';
 import { exitOnEpipe } from './exit-on-epipe.ts';
@@ -67,21 +68,52 @@ export function openRunner(steps: readonly Step[]): Runner {
   });
 }
 
-/** How many cores this process may keep busy: every one, shared evenly with the other runs on this machine */
-function sharedCores(): () => number {
-  const running = path.join(sharedDirectory(), 'running');
-  fs.mkdirSync(running, { recursive: true });
-  const mine = path.join(running, String(process.pid));
-  fs.writeFileSync(mine, '');
-  process.on('exit', () => fs.rmSync(mine, { force: true }));
-  return () => {
-    const runs = fs.readdirSync(running).filter((pid) => {
-      if (lockIsHeld(Number(pid))) return true;
-      fs.rmSync(path.join(running, pid), { force: true });
-      return false;
-    });
-    return Math.max(1, Math.floor(os.availableParallelism() / Math.max(1, runs.length)));
-  };
+/** The pids of those that said here that they are at work, as `run` or as `alone`, and still are */
+function atWork(as: 'run' | 'alone'): number[] {
+  const dir = path.join(sharedDirectory(), 'at-work');
+  return fs.readdirSync(dir).flatMap((name) => {
+    const [kind, pid] = name.split('-');
+    if (kind !== as || Number(pid) === process.pid) return [];
+    if (lockIsHeld(Number(pid))) return [Number(pid)];
+    fs.rmSync(path.join(dir, name), { force: true });
+    return [];
+  });
+}
+
+/** Says that this process is at work, until it is disposed of or ends */
+function sayAtWork(as: 'run' | 'alone'): Disposable {
+  const file = path.join(sharedDirectory(), 'at-work', `${as}-${process.pid}`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, '');
+  const end = () => fs.rmSync(file, { force: true });
+  process.on('exit', end);
+  return { [Symbol.dispose]: end };
+}
+
+/** Waits for the others at work as `as` to end */
+async function othersEnd(as: 'run' | 'alone', onWait: (who: string) => void): Promise<void> {
+  for (let others = atWork(as), told = false; others.length > 0; others = atWork(as)) {
+    if (!told) onWait(`${as === 'run' ? 'the checks' : 'what is being timed'} at work in another worktree (pid ${others.join(', ')})`);
+    told = true;
+    await sleep(1_000);
+  }
+}
+
+/** Has the machine to itself, for something that is timed: waits for the runs at work, and none starts meanwhile */
+export async function holdMachine(onWait: (who: string) => void): Promise<Disposable> {
+  const mine = sayAtWork('alone');
+  await othersEnd('run', onWait);
+  return mine;
+}
+
+/** Joins the runs at work on this machine. It answers how many cores this one may keep busy: all, shared evenly */
+async function joinRuns(): Promise<() => number> {
+  for (;;) {
+    const mine = sayAtWork('run');
+    if (atWork('alone').length === 0) return () => Math.max(1, Math.floor(os.availableParallelism() / (1 + atWork('run').length)));
+    mine[Symbol.dispose]();
+    await othersEnd('alone', (who) => console.log(`Waiting for ${who}`));
+  }
 }
 
 /** Removes the output of all but the last runs, and the passes no run has used for a month */
@@ -115,9 +147,10 @@ export async function runSteps(
     .toISOString()
     .replace(/\.\d+Z$/, 'Z')
     .replaceAll(':', '-')}-${process.pid}`;
+  const shared = await joinRuns();
   const results = await runner.run(named, {
     ...options,
-    cores: cores === undefined ? sharedCores() : () => cores,
+    cores: cores === undefined ? shared : () => cores,
     logs: path.join(RUNS, run),
     onEnd,
   });

@@ -10,6 +10,7 @@ import * as path from 'node:path';
 import { isPackInputPath } from '@apackdev/host/build/pack-inputs';
 import { BUILD_UNITS, PACKAGES_PREBUILT_ENV, repoRelative, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { APP_WORKSPACES } from '../../build/build-metadata.ts';
+import { Refusal } from './run-steps.ts';
 import type { Step } from './runner.ts';
 
 interface Manifest {
@@ -40,7 +41,7 @@ const dirOf = new Map([...WORKSPACES].map(([dir, manifest]) => [manifest.name, d
 const PACK = 'default-setup';
 
 /** What Electron's main process starts from its place on disk, and imports nothing of */
-const STARTED_FROM_DISK = ['@app/server', '@app/renderer', '@apackdev/cli'];
+export const STARTED_FROM_DISK = ['@app/server', '@app/renderer', '@apackdev/cli'];
 
 /** The workspaces `dir` imports, and what they import in turn */
 function importedBy(dir: string, seen = new Set([dir])): string[] {
@@ -68,9 +69,11 @@ const BY_PATH: Record<string, readonly string[]> = {
  */
 function exportedBy(dir: string, toPack: boolean): string[] {
   const { exports, main } = WORKSPACES.get(dir)!;
-  const named = new Set([...JSON.stringify(exports ?? main ?? '').matchAll(/"\.\/([^/"]+)/g)].map(([, name]) => name!));
+  // A path that a colon follows is the name of an export, and not where it is
+  const named = new Set([...JSON.stringify(exports ?? main ?? '').matchAll(/"\.\/([^/"]+)[^"]*"(?!:)/g)].map(([, name]) => name!));
   if (named.has('src') && named.has('dist')) named.delete(toPack ? 'src' : 'dist');
-  return ['package.json', 'tsconfig.json', ...named].map((name) => `packages/${dir}/${name}`);
+  const compiledAs = ['package.json', 'tsconfig.json'].filter((name) => fs.existsSync(path.join(REPO_ROOT, 'packages', dir, name)));
+  return [...compiledAs, ...named].map((name) => `packages/${dir}/${name}`);
 }
 
 /** A workspace's own files, and what it imports */
@@ -257,4 +260,25 @@ const checks: Step[] = [
 ];
 
 /** Of steps that are ready together, the first here starts first */
-export const STEPS: readonly Step[] = [...builds.map(withoutGuides), ...SUITES.map((suite) => suite.step), ...checks.map(withoutGuides)];
+export const STEPS: readonly Step[] = [
+  ...builds.map(withoutGuides),
+  ...PROGRAMS,
+  ...SUITES.map((suite) => suite.step),
+  ...checks.map(withoutGuides),
+];
+
+/** The steps `--only` names, each rule applied to what those before it chose */
+export function stepsNamed(only: string): Step[] {
+  const rules = only.split(',').map((rule) => rule.trim());
+  const chosen = new Set<Step>(rules[0]!.startsWith('!') ? STEPS : []);
+  for (const rule of rules) {
+    const name = new RegExp(`^${rule.replace(/^!/, '').replaceAll('*', '.*')}$`);
+    const matched = STEPS.filter((step) => name.test(step.name));
+    if (matched.length === 0) throw new Refusal(`No step is called ${rule}. Steps: ${STEPS.map((step) => step.name).join(', ')}`);
+    for (const step of matched) {
+      if (rule.startsWith('!')) chosen.delete(step);
+      else chosen.add(step);
+    }
+  }
+  return STEPS.filter((step) => chosen.has(step));
+}

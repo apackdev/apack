@@ -9,8 +9,7 @@
 // `_services`, `_z`, `_flowId`, taking oxlint's own advice ("Unused parameters should start with a '_'"); that
 // broke `add-extensions.integration.spec.ts` and the chain, and shipped a scaffold whose whole API surface was
 // underscore-prefixed in a repo where `_` means @internal and host-only; it was reverted; then the exclusion was
-// added. `chain-inputs.spec.ts` does not catch a deletion of it, because `typecheck` declares `templates` among
-// its inputs either way.
+// added.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { ESLint } from 'eslint';

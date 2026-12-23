@@ -1,6 +1,6 @@
 // The progress guard (`@apackdev/testing`'s `vitest-progress-guard.ts`) over a real vitest run: what it fails and
 // what it leaves alone, read from vitest's own JSON report. Every config in the repo turns vitest's clock off and
-// loads it (`suite-timeouts.spec.ts`), so this is the whole of what bounds a test.
+// loads it, so this is the whole of what bounds a test.
 //
 // Each fixture file acts out one shape. The idle window is the config's (`apack.idleMs`), shortened for these specs
 // alone: the guard counts a tree as working once it adds a second of CPU in a window, so a window much shorter than
@@ -10,8 +10,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { boundedSpawn } from '../../../scripts/lib/bounded-spawn.ts';
-import { SIZE_MS } from '../../../scripts/lib/unit-suites.ts';
+import { runWatched } from '../../../scripts/lib/watched-spawn.ts';
 
 const IDLE_MS = 15_000;
 const GUARD = path.join(REPO_ROOT, 'packages/apack-testing/src/vitest-progress-guard.ts');
@@ -100,9 +99,7 @@ interface Report {
 }
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'progress-guard-'));
-const lifetime = new AbortController();
 afterAll(() => {
-  lifetime.abort();
   fs.rmSync(temp, { recursive: true, force: true });
 });
 
@@ -118,9 +115,10 @@ async function runFixtures(name: string, include: readonly string[], env: NodeJS
     setupFiles: [${JSON.stringify(GUARD)}] } };`,
   );
   const out = path.join(root, 'report.json');
-  const result = await boundedSpawn(
-    process.execPath,
+  let output = '';
+  await runWatched(
     [
+      process.execPath,
       path.join(REPO_ROOT, 'node_modules/vitest/vitest.mjs'),
       'run',
       '--config',
@@ -129,10 +127,9 @@ async function runFixtures(name: string, include: readonly string[], env: NodeJS
       `--outputFile=${out}`,
       `--maxWorkers=${include.length}`,
     ],
-    SIZE_MS.large,
-    { cwd: root, env: { ...process.env, ...env }, signal: lifetime.signal },
+    { cwd: root, env: { ...process.env, ...env }, output: (text) => (output += text.toString()) },
   );
-  expect(fs.existsSync(out), `vitest wrote no report:\n${result.output}`).toBe(true);
+  expect(fs.existsSync(out), `vitest wrote no report:\n${output}`).toBe(true);
   return JSON.parse(fs.readFileSync(out, 'utf-8')) as Report;
 }
 
