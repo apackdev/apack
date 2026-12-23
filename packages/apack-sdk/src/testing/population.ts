@@ -3,9 +3,9 @@
  * proves nothing, and a green run cannot tell you which kind it was.
  *
  * **Where a population is assembled from a written-down list of contributors, guard each one here rather than
- * the total.** A total cannot see one contributor go missing: `published-declarations` named three packages,
- * summed their declarations and put a floor under the sum, and two of the three could fail to install without
- * moving the total past it — so the check compiled what was left and reported green.
+ * the total.** A total cannot see one contributor go missing: with a floor under the sum of what three packages
+ * hold, two of the three can be absent without taking the sum below it, and the check reads what is left and
+ * reports green.
  *
  * **A walk is not immunity, and this comment used to say it was.** It cannot name something absent, but it
  * can fail to follow an edge, and then it is a written-down list wearing a walk's clothes. Five instances in

@@ -2,7 +2,7 @@
 
 The pack-facing API and runtime types for apack packs, used by built-in and external packs alike. It holds the runtime-safe flow DSL helpers (`src/build/`), the content engine the host runs (`src/content/`), and the registries of what registered packs contributed, which read the registry the app binds (it holds no registry of its own). Manifest/snapshot Zod schemas live in `@apackdev/pack-format`, Node codegen/content compilers live in `@apackdev/pack-build`, and host-only modules live in `@apackdev/host`.
 
-The root `CLAUDE.md` covers the subpath split (`/repositories`, `/fe`, `/utils` vs `/utils/pure`), the `@apackdev/source` condition and `.ts` relative specifiers. This file goes one level deeper. The typed EARS contract is in `TYPED-EARS.md`; read it before touching `src/types/entities.ts`, `src/types/sdk-entities.ts`, `@elmdb/ears`'s own types, or `generateEars` in `packages/apack-pack-build/src/generate/ears.ts`. Pack-facing guides: `docs/public-facing/manifest.md`, `content.md`, `services-and-data.md`, `testing.md`, `cli.md`.
+The root `CLAUDE.md` covers the subpath split (`/repositories`, `/fe`, `/utils` vs `/utils/pure`), the `@apackdev/source` condition and `.ts` relative specifiers. This file goes one level deeper. The typed EARS contract is in `TYPED-EARS.md`; read it before touching `src/types/entities.ts`, `src/types/sdk-entities.ts`, `@elmdb/ears`'s own types, or `generateEars` in `packages/apack-pack-build/src/generate/ears.ts`.
 
 ## Layers
 
@@ -106,12 +106,21 @@ Compiling a pack is not the SDK's: the manifest and snapshot schemas are `packag
 
 ## Content engine (`src/content/`, `@apackdev/sdk/content`)
 
-The user-facing rules (change tracking, import modes, content writers) are in `docs/public-facing/content.md`, whose "four
-stages" section is the vocabulary: **a content item is a noun — the content, its identity, its shape and its configuration —
-and the verb is `import`.** So `contentKey`, `content.formats`, `ContentItem` and `ContentIndex` name content, while
-`importCompiledContent`, `ImportMode`, `ApplyResult` and a `ContentApplier`'s `apply()` name the act, what it needs and what it
-produces. Nothing checks this: `ImportResult` is an alias of `ApplyResult`, so which one a signature names is a
-label for the reader rather than a fact a check can read.
+Each stage a pack's content passes through has its own words:
+
+| Stage | What happens | Named |
+|---|---|---|
+| **author** | a pack writes its sources | `src/content/`, `content.sources`, `content.formats`, `content.writers` |
+| **compile** | `apack pack build` turns them into items and hashes each one | `dist/runtime/content/*.content.json`, `content.json`, `contentHash` |
+| **apply** | the app writes the items into the database, then again on every upgrade, leaving the user's edits alone | `applyPacks()`, a `ContentApplier`'s `apply()`, `ApplyResult` |
+| **record** | the app remembers what it last wrote, part by part, which is how the next apply knows an edit | `contentKey`, the pack's applied content |
+| **import** | the user asks for the content back, which reads none of that record, so it writes over their edits unless told to keep what exists | `importContent()`, `ImportMode`, `ImportResult` |
+
+**The content is the noun, and the two verbs are `apply` and `import`.** So `contentKey`, `content.formats`, `ContentItem`
+and `ContentIndex` name content, while `importCompiledContent`, `ImportMode`, `ApplyResult` and `apply()` name the act, what
+it needs and what it produces. Nothing checks this: `ImportResult` is an alias of `ApplyResult`, so which one a signature
+names is a label for the reader rather than a fact a check can read. An item's `contentHash` changes at compile whenever its
+source does, so an edit with no visible effect still rewrites the entity of every user who has not edited it.
 
 Three functions import, in a caller relationship, and each name says its scope: `importCompiledContent({ compiledDir })`
 here runs the registered appliers over one already-compiled directory; `@apackdev/host`'s `applyPacks(packs)`
