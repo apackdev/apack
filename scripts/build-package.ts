@@ -3,11 +3,9 @@
 //
 //   tsx ../../scripts/build-package.ts .        (from the package directory)
 //
-// Its package.json is what the published manifest is derived from: its exports resolve source under the
-// @apackdev/source condition (the repo's own configs) and dist otherwise, and `stagePublishTree` writes the
-// tree npm publishes into publish/, without the branches a tarball cannot satisfy. Relative imports name the .ts
-// source and tsc rewrites them to .js (rewriteRelativeImportExtensions), so the emitted JS resolves in
-// Node and in bundlers as is.
+// Its package.json's exports resolve source under the @apackdev/source condition (the repo's own configs) and
+// dist otherwise, which is what a pack resolves. Relative imports name the .ts source and tsc rewrites them to .js
+// (rewriteRelativeImportExtensions), so the emitted JS resolves in Node and in bundlers as is.
 //
 // It lives here rather than in each package because it reads the repo's build rule
 // (@apackdev/host/build/packages-built), and a package's own scripts import no package above their layer.
@@ -18,7 +16,6 @@ import { createRequire } from 'node:module';
 import { BareImports, assertExportTargetsBuilt, isDeclaration, rewriteDeclarationExtensions, walk } from './lib/published-imports.ts';
 import { runPackageBuild } from '@apackdev/host/build/packages-built';
 import { replaceDir } from '@apackdev/host/replace-dir';
-import { stagePublishTree } from '@apackdev/host/build/published-manifest';
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
 const pkgDir = path.resolve(process.argv[2] ?? '');
@@ -26,7 +23,7 @@ const srcDir = path.join(pkgDir, 'src');
 const outDir = path.join(pkgDir, 'dist');
 /**
  * Built here and renamed over `dist` at the end, so a reader never finds the package unbuilt: every consumer
- * of a derived tree in this repo treats a missing output as *not built*, and clearing `dist` first published
+ * of a derived tree in this repo treats a missing output as *not built*, and clearing `dist` first would give
  * ~14s in which that was the answer. Inside the package, so the rename cannot cross a filesystem, and under
  * `.temp/` because that is already gitignored for every package — a staging directory `git` reports is what
  * the root `.gitignore`'s `*.bundled_*` entry exists for.
@@ -55,8 +52,8 @@ async function main(): Promise<void> {
   // rewriteRelativeImportExtensions rewrites the emitted JS but not the declarations beside it
   rewriteDeclarationExtensions(stagedDir);
 
-  // Every shipped module's imports must be installable by a pack that uses it — declarations included,
-  // because a type-only import is erased from the JS, so an undeclared dependency would ship unseen
+  // Every built module's imports must be declared by the package — declarations included, because a type-only
+  // import is erased from the JS, so an undeclared one would go unseen
   const bareImports = new BareImports(stagedDir);
   for (const file of walk(stagedDir).filter((f) => f.endsWith('.js') || isDeclaration(f))) {
     const contents = fs.readFileSync(file, 'utf-8');
@@ -67,12 +64,7 @@ async function main(): Promise<void> {
   assertExportTargetsBuilt(pkgDir, pkg.exports, stagedDir);
   // Every check above has passed against the staged tree, so this is the moment it becomes the built one
   replaceDir(stagedDir, outDir);
-  // What npm publishes: the derived manifest and a copy of what `files` names, checked against itself
-  const treeDir = stagePublishTree(pkgDir, pkg);
-  console.log(
-    `Built ${pkg.name}@${pkg.version} into ${path.relative(process.cwd(), outDir)}`
-      + `, staged for publishing in ${path.relative(process.cwd(), treeDir)}`,
-  );
+  console.log(`Built ${pkg.name}@${pkg.version} into ${path.relative(process.cwd(), outDir)}`);
 }
 
 // The build's own success stamp: written only if main() returns, and cleared before it touches dist

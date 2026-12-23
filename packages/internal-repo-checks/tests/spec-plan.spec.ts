@@ -550,17 +550,16 @@ describe("what a run's outcome is worth", () => {
 /**
  * **A target the plan reaches no run for**, which is the half the exit code below cannot see.
  *
- * `exitCodeFor` is driven by the *per-run* reports, so a plan with no runs in it had nothing to report and
- * exited 0: `npm run spec -- packages/preload` printed not one line and passed. The command says the
- * sentence and exits 3 now, and this is the fact it rests on — a workspace with no vitest config plans
- * nothing, and is not an unmatched name or a wide one, which have their own codes.
+ * `exitCodeFor` is driven by the *per-run* reports, so a plan with no runs in it has nothing to report, and the
+ * command has to say so and exit 3 rather than pass without a line. This is the fact it rests on — a workspace
+ * with no vitest config plans nothing, and is not an unmatched name or a wide one, which have their own codes.
  *
- * Asserted against the real repo rather than a fixture because that is the claim: *this* tree has
- * workspaces with no suite, and the one named here is the one that found it.
+ * Asserted against the real repo rather than a fixture because that is the claim: *this* tree has a
+ * workspace with no suite.
  */
 describe('a target with no runs at all', () => {
   it('plans nothing for a workspace with no suite, and is neither unmatched nor ambiguous', () => {
-    const planned = planTargets(['packages/internal-typescript-floor'], [], REPO_ROOT);
+    const planned = planTargets(['packages/internal-electron-versions'], [], REPO_ROOT);
 
     expect(planned.runs).toEqual([]);
     expect(planned.unmatched).toEqual([]);

@@ -50,7 +50,7 @@ export function assertCheckoutPackagesFresh({
    * spec loads, and that run died on a message telling the reader to try again.
    *
    * Waiting is not repairing, which is the rule a checker is held to (`apack-testing/CLAUDE.md`'s doors):
-   * nothing is built here, the bound belongs to the lock, and `packagesBuiltOrRefuse` — door 6, the same
+   * nothing is built here, the bound belongs to the lock, and `packagesBuiltOrRefuse` — door 5, the same
    * question asked at the other door — has waited for exactly this since it existed.
    */
   waitForBuild();

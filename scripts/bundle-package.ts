@@ -1,7 +1,7 @@
-// Builds a publishable copy of a workspace package that ships as a bundle (@apackdev/cli,
-// @apackdev/testing) into <package>/dist/package. The shared-instance packages (SHARED_INSTANCE_PACKAGES), what
-// they take from another repository's release (EARS) and the private @apackdev/host are inlined, the host
-// and the SDK from source and EARS from its built `dist`, so the published package can use host-only modules; every
+// Builds a workspace package that runs as a bundle (@apackdev/cli, which the packaged app carries, and
+// @apackdev/testing, which a pack's tests load) into <package>/dist/package. The shared-instance packages
+// (SHARED_INSTANCE_PACKAGES), what they take from another repository's release (EARS) and @apackdev/host are inlined,
+// the host and the SDK from source and EARS from its built `dist`, so the bundle can use host-only modules; every
 // other package stays external and becomes a dependency at the version the workspace uses.
 //
 //   tsx scripts/bundle-package.ts packages/apack-cli
@@ -12,7 +12,6 @@ import { execFileSync } from 'node:child_process';
 import { packageName } from '@apackdev/host/build/specifiers';
 import { recordBundleReads, runPackageBuild } from '@apackdev/host/build/packages-built';
 import { replaceDir } from '@apackdev/host/replace-dir';
-import { manifestPaths, type Manifest } from '@apackdev/host/build/published-manifest';
 import { SHARED_INSTANCE_PACKAGES } from '@apackdev/host/build/shared-deps';
 import ts from 'typescript';
 import { BareImports } from './lib/published-imports.ts';
@@ -27,16 +26,16 @@ interface BundleConfig {
   /**
    * Entries bundled with the shared-instance packages external instead of inlined: they run inside a
    * pack's process and must share the pack's installed instances (the SDK's registries, the EARS
-   * engine), not carry their own copies: the published package declares them as peer dependencies.
+   * engine), not carry their own copies: the bundle's manifest declares them as peer dependencies.
    */
   sharedExternalEntries?: Record<string, string>;
-  /** Extra files copied verbatim into the published package */
+  /** Extra files copied verbatim into the bundled package */
   copy?: string[];
-  /** Extra repo-relative files copied into the published package (dest → repo-relative source) */
+  /** Extra repo-relative files copied into the bundled package (dest → repo-relative source) */
   copyFromRepo?: Record<string, string>;
   /** Emit dist/<entry>.d.ts for each entry */
   declarations?: boolean;
-  /** Fields replacing the workspace ones in the published package.json */
+  /** Fields replacing the workspace ones in the bundled package.json: `bin` or `exports` */
   manifest: Record<string, unknown>;
 }
 
@@ -87,15 +86,19 @@ const CONFIGS: Record<string, BundleConfig> = {
   },
 };
 
-/** Every path the published manifest points at, as [what names it, where it points] */
-function publishedPaths(config: BundleConfig, pkgDir: string): [string, string][] {
-  // The same walk the staged packages' manifests get (`@apackdev/host/build/published-manifest`), so a generated
-  // manifest and a derived one are held to one answer about what a manifest names
-  const paths: [string, string][] = [...manifestPaths(config.manifest as Manifest)];
+/** The files a manifest field names, as [what names it, where it points]: the strings `exports` and `bin` hold, at any depth */
+function namedFiles(node: unknown, what: string): [string, string][] {
+  if (typeof node === 'string') return [[what, node]];
+  return Object.entries(node as Record<string, unknown>).flatMap(([key, value]) => namedFiles(value, `${what}[${JSON.stringify(key)}]`));
+}
+
+/** Every path the bundled package points at, as [what names it, where it points] */
+function bundledPaths(config: BundleConfig, pkgDir: string): [string, string][] {
+  const paths = Object.entries(config.manifest).flatMap(([field, value]) => namedFiles(value, field));
   for (const file of config.copy ?? []) {
     // A directory entry becomes its files, because `existsSync` is true of an empty directory and shipping an
-    // empty `templates/` is exactly the failure this assertion is for: the CLI would scaffold nothing, and only
-    // `test-packaged-authoring.sh` runs the published layout.
+    // empty `templates/` is exactly the failure this assertion is for: the CLI in the packaged app would scaffold
+    // nothing.
     const from = path.join(pkgDir, file);
     if (fs.existsSync(from) && fs.statSync(from).isDirectory()) {
       for (const inside of filesUnder(from)) paths.push(['a copied file', path.join(file, inside)]);
@@ -117,19 +120,19 @@ function filesUnder(dir: string): string[] {
 }
 
 /**
- * Every file the published package points at is there. Declarations are the fragile half: tsc puts them
+ * Every file the bundled package points at is there. Declarations are the fragile half: tsc puts them
  * under the common source directory of the whole program, so one entry importing a file from outside the
- * package moves all of them, and the exports map would point at nothing. npm packs that without a word
- * and a dependent then sees an untyped module, so the build fails here instead. `bin` and the copied
- * files are checked with them: the CLI publishes no exports map, and its bin is how the layout is read.
+ * package moves all of them, and the exports map would point at nothing: a pack would then see an untyped module,
+ * so the build fails here instead. `bin` and the copied files are checked with them: the CLI has no exports map, and
+ * its bin is how the layout is read.
  */
-function assertPublishedPathsExist(config: BundleConfig, pkgDir: string, outDir: string, name: string): void {
-  const missing = publishedPaths(config, pkgDir)
+function assertBundledPathsExist(config: BundleConfig, pkgDir: string, outDir: string, name: string): void {
+  const missing = bundledPaths(config, pkgDir)
     .filter(([, target]) => !fs.existsSync(path.join(outDir, target)))
     .map(([names, target]) => `  ${name} ${names}: ${target}`);
   if (missing.length > 0) {
     throw new Error(
-      `The published package names files this build did not write:\n${missing.join('\n')}\n`
+      `The bundled package names files this build did not write:\n${missing.join('\n')}\n`
         + 'A declaration emitted somewhere else means an entry reached outside the package: import it through a package specifier instead.',
     );
   }
@@ -231,11 +234,10 @@ const sharedOptions = {
 
 /**
  * The declarations a consumer can reach: every `types` target the exports map names, and every declaration
- * those import by relative path, transitively. What lies outside is shipped weight rather than published
- * surface — a different problem from this one, and conflating them makes this check report a file nothing
- * can import.
+ * those import by relative path, transitively. What lies outside is a file nothing can import, which this check
+ * would otherwise report.
  */
-function reachableDeclarations(outDir: string, manifest: Manifest): string[] {
+function reachableDeclarations(outDir: string, manifest: { exports?: unknown }): string[] {
   const exports = (manifest.exports ?? {}) as Record<string, { types?: string }>;
   const queue = Object.values(exports)
     .map((target) => target?.types)
@@ -414,27 +416,20 @@ async function main(): Promise<void> {
     version: pkg.version,
     description: pkg.description,
     license: 'MIT',
-    repository: { type: 'git', url: 'git+https://github.com/spankyed/apack.git', directory: `packages/${path.basename(pkgDir)}` },
     type: 'module',
     engines: pkg.engines,
     ...config.manifest,
     dependencies: Object.fromEntries(Object.entries(dependencies).sort(([a], [b]) => a.localeCompare(b))),
     peerDependencies: Object.keys(peerDependencies).length > 0 ? peerDependencies : undefined,
     peerDependenciesMeta: pkg.peerDependenciesMeta,
-    publishConfig: { access: 'public', provenance: true },
   };
   fs.writeFileSync(path.join(stagedDir, 'package.json'), JSON.stringify(manifest, null, 2) + '\n');
-  // The license the manifest names, as a file: npm publishes a package's LICENSE whatever its `files` say, and MIT
-  // asks a copy to carry its text. The repository's, whose license the published package is under
-  fs.copyFileSync(path.join(repoRoot, 'LICENSE'), path.join(stagedDir, 'LICENSE'));
-  assertPublishedPathsExist(config, pkgDir, stagedDir, pkg.name);
+  assertBundledPathsExist(config, pkgDir, stagedDir, pkg.name);
 
-  // The declarations must name only packages a consumer installs. `tsc --emitDeclarationOnly` copies a bare
+  // The declarations must name only packages the manifest declares. `tsc --emitDeclarationOnly` copies a bare
   // specifier through untouched where esbuild would have inlined the same import — so a type taken from
   // `@apackdev/host`, which is inlined and deliberately absent from `dependencies` above, resolves at runtime
-  // and is `any` to anyone type-checking. `build-package.ts` and `build-ui-package.ts` have asserted this
-  // since they were written; this build emitted declarations without it, which is how one reached
-  // @apackdev/testing's harness and was found by reading the built file rather than by any check.
+  // and is `any` to anyone type-checking.
   if (config.declarations) {
     // Reachable from the exports map, not every file tsc emitted. `build-package.ts` walks the whole tree
     // because for @apackdev/sdk every dist module is an export; a bundled package has three entries
@@ -442,7 +437,7 @@ async function main(): Promise<void> {
     // cannot name — `checkout-freshness.d.ts` takes a host type in an options bag only this package's own
     // spec passes, and no entry's declaration mentions it.
     const bareImports = new BareImports(stagedDir);
-    for (const file of reachableDeclarations(stagedDir, manifest as Manifest)) {
+    for (const file of reachableDeclarations(stagedDir, config.manifest)) {
       bareImports.fromDeclaration(fs.readFileSync(file, 'utf-8'), file);
     }
     bareImports.assertDeclared(

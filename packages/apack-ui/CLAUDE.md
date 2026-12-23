@@ -35,7 +35,7 @@ There is no barrel: every public module is its own export subpath.
   export * from './button.vue';
   ```
   TypeScript can't resolve an exports target that is a `.vue` file, so the entry is what consumers import. An SFC without an entry is internal (`components/JsonViewerDialog.vue`, the tiptap menus, `bubble-menu/*`); other files in this package import it by relative path.
-- `computeExports()` gives each public module `{ "@apackdev/source": "./src/<m>.ts", "types": "./dist/<m>.d.ts", "default": "./dist/<m>.js" }`. There are no wildcards, and the map is checked into `package.json`. The published copy keeps only the last two: `stagePublishTree` drops the source branch, since no tarball ships `src/`. This package is the only one of the three published ones whose map is computed rather than written — `@elmdb/ears` and `@apackdev/sdk` list theirs by hand, where the map *is* the definition of public and cannot fall behind `src/`. Deriving it buys a component being public by default, and costs the two copies being able to disagree, which is what `exports:check` exists for and why no sibling package has one.
+- `computeExports()` gives each public module `{ "@apackdev/source": "./src/<m>.ts", "types": "./dist/<m>.d.ts", "default": "./dist/<m>.js" }`. There are no wildcards, and the map is checked into `package.json`. `@apackdev/sdk` lists its map by hand, where the map *is* the definition of public. Computing this one buys a component being public by default, and costs `src/` and the map being able to disagree, which is what `exports:check` exists for.
 
 Workflow after adding, removing or renaming a public module:
 
@@ -45,8 +45,6 @@ npm run exports:check -w @apackdev/ui    # (part of the root's npm run typecheck
 ```
 
 `findComponentsWithoutEntry()` scans every other `packages/*` and `tests/` for `@apackdev/ui/<path>` imports that name a `.vue` without a public entry. `exports:update`, `exports:check` and `build:package` all fail on those and print the entry to add (`missingEntriesMessage`).
-
-The published surface supports TypeScript 5.7+ (`typescript` peer `>=5.7`). `@app/internal-publish-checks`'s `published-ui-types` compiles consumers against the packed package with both compilers (`packages/internal-typescript-floor`).
 
 ## Build (`npm run build:package`, part of root `packages:build`)
 
@@ -58,9 +56,9 @@ The repo's `scripts/build-ui-package.ts` (it lives there, not here, so this pack
 4. `vue-tsc -p tsconfig.package.json` type-checks and emits declarations. `<name>.vue.d.ts` files are renamed to `<name>.d.vue.ts`, the name TypeScript looks for under node16/nodenext.
 5. `BareImports.assertDeclared` (`scripts/lib/published-imports.ts`) checks that every bare import in `dist/**/*.js` is declared in `package.json`, and `assertExportTargetsBuilt` that every export target exists.
 
-`dist/` checks live in `@app/internal-publish-checks`: `published-ui-dist` (no SFC source shipped, no relative CSS `@import` left, shared modules emitted once), `published-exports`, `published-specifiers`. They skip without `dist/` locally and fail when `dist` is older than `src`. This package's own suite holds `exports` (the map) and `import-side-effects` (its source).
+This package's own suite holds `exports` (the map) and `import-side-effects` (its source); `packages/apack-cli/tests/build/fe-bundler-host-registry.integration.spec.ts` bundles packs against `dist/`.
 
-`package.json` is what the published manifest is derived from (`files: ["dist"]`); the build stages the derived one in `publish/`. Monorepo tooling resolves `src/` through the `@apackdev/source` condition (`tsconfig.json` `customConditions`, the renderer's Vite `resolve.conditions`), which only a checkout can satisfy.
+Monorepo tooling resolves `src/` through the `@apackdev/source` condition (`tsconfig.json` `customConditions`, the renderer's Vite `resolve.conditions`), which only a checkout can satisfy.
 
 ## How packs get it at runtime
 
@@ -79,7 +77,7 @@ Contracts and host-shared state that packs need even without `@apackdev/ui` live
 - registries of what pack frontends registered, which read the renderer's bound registry (`bindFeHost({ packs })`): `textEditorExtensionsRegistry` (`TiptapEditor.vue`); and `EXTRA_BLOCK_ITEMS_KEY` (`TiptapBlockMenu.vue`). DSL readers use static catalog data; `internal/dsl-libraries.ts` shares owned Monaco libraries and follows declaration updates
 - `openLink` (`tiptap/composables/createEditorClickHandler.ts`)
 
-UI modules also read `stepRegistry` from `@apackdev/sdk/steps` (`node-styles.ts`, `node-dimensions.ts`) and types from `@apackdev/sdk/steps` (`RunNodeListItem.vue`) and `@apackdev/sdk/types` (`KeyboardShortcutInput.vue`). The dependency goes one way only: `@apackdev/sdk` must not import `@apackdev/ui`, and the SDK's `package.json` doesn't declare it. `@apackdev/sdk` is a peer (`>=0.1.0 <1.0.0`; the range has to span the 0.x line — Changesets majors a peer dependent whose range excludes the version its peer moves to, and the fixed release group carries that major to all five packages, so `~0.1.0` or `^0.1.0` would turn the next minor into a 1.0.0 release: `apack-cli/tests/build/release-plan.spec.ts`), as are `vue`, `reka-ui`, `lucide-vue-next`, `@vue-flow/core`, the tiptap core packages, `monaco-editor` and `elkjs`. Tiptap extensions, `highlight.js`, `lowlight`, `tiptap-markdown` and `@guolao/vue-monaco-editor` are regular dependencies.
+UI modules also read `stepRegistry` from `@apackdev/sdk/steps` (`node-styles.ts`, `node-dimensions.ts`) and types from `@apackdev/sdk/steps` (`RunNodeListItem.vue`) and `@apackdev/sdk/types` (`KeyboardShortcutInput.vue`). The dependency goes one way only: `@apackdev/sdk` must not import `@apackdev/ui`, and the SDK's `package.json` doesn't declare it. `@apackdev/sdk` is a peer, as are `vue`, `reka-ui`, `lucide-vue-next`, `@vue-flow/core`, the tiptap core packages, `monaco-editor` and `elkjs`. Tiptap extensions, `highlight.js`, `lowlight`, `tiptap-markdown` and `@guolao/vue-monaco-editor` are regular dependencies.
 
 ## Component conventions (as used in `src/`)
 
@@ -106,7 +104,6 @@ UI modules also read `stepRegistry` from `@apackdev/sdk/steps` (`node-styles.ts`
 ```bash
 npm run typecheck:ui                  # vue-tsc --noEmit (src, scripts, tsdown config)
 npm run exports:check -w @apackdev/ui   # exports map + component entries
-npm run packages:build && npm run packages:check   # dist, publint, attw (esm-only)
-npm test -w @app/internal-publish-checks       # the published-* dist checks
+npm run packages:build                # dist
 npm test -w @apackdev/cli               # the fe-bundler-*ui specs
 ```
