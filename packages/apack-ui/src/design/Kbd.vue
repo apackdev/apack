@@ -10,7 +10,7 @@
 </template>
 
 <script setup lang="ts">
-import { shortcutKeys, type Shortcut } from '../format.ts';
+import { shortcutKeys, type Shortcut } from '@apackdev/sdk/utils/pure';
 
 defineProps<{ shortcut: Shortcut }>();
 </script>

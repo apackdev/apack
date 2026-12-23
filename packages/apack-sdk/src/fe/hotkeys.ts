@@ -1,3 +1,5 @@
+import { primaryModifierIsMeta } from '../utils/shortcut.ts';
+
 export interface KeyboardShortcut {
   key: string;
   modifiers: string[];
@@ -23,15 +25,6 @@ export interface SurfaceHotkeyDefinition {
   action: string;
   global?: boolean;
 }
-
-/**
- * Whether this platform's accelerator is Meta, which is macOS and nowhere else.
- *
- * Read from the window, so it answers `false` where there is no window — a spec, a worker — which is also the
- * answer that makes `cmd` mean Control there. Every call site that compares a hotkey takes it as an argument,
- * so nothing here depends on a platform it cannot be told about.
- */
-export const primaryModifierIsMeta = (): boolean => typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
 
 /**
  * Whether `event` is the key combination `config` names.

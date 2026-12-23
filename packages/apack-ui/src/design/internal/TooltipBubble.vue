@@ -16,7 +16,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref, useTemplateRef } from 'vue';
-import type { Shortcut } from '../../format.ts';
+import type { Shortcut } from '@apackdev/sdk/utils/pure';
 import Kbd from '../Kbd.vue';
 import { placeBeside, type Side } from './place-beside.ts';
 
