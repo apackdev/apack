@@ -134,6 +134,7 @@ describe('with a frontend bound too', () => {
       stateSystem: {} as never,
       secrets: {} as never,
       settings: {} as never,
+      prompts: {} as never,
       client: { send: (message) => sentByFrontend.push(message), watchView: () => () => {} },
       packs: { designation: (role: string) => (role === 'brain' ? 'brain-surface' : undefined) } as never,
     });

@@ -1,7 +1,7 @@
-// How the shell tells the user something went wrong in this window: a toast for what it can carry on from, and the
+// How the shell tells the user something went wrong in this window: a notice for what it can carry on from, and the
 // error page `index.html` defines for what it can't.
 import type { ShellNotify } from '@apackdev/host/fe';
-import { globalToast } from '@/adapters/toast';
+import { windowPrompts } from '@/runtime/prompts';
 
 declare global {
   interface Window {
@@ -13,7 +13,7 @@ declare global {
 }
 
 export const windowNotify: ShellNotify = {
-  error: (title, detail) => globalToast.error(title, detail),
+  error: (title, text) => windowPrompts.notify({ kind: 'error', title, text }),
   errorPage: (title, detail) => window.__showErrorPage?.(title, detail),
   clearErrorPage: (title) => window.__hideErrorPage?.(title),
 };
