@@ -13,7 +13,7 @@ import {
   type ShellConnection,
 } from '@apackdev/host/fe';
 import { boundEars } from '@apackdev/sdk/ears';
-import { untypedAsk, type Message } from '@apackdev/sdk/events';
+import { isAskAnswer, untypedAsk, type Message } from '@apackdev/sdk/events';
 import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
 import type { HostShellEvent, HostShellState, ShellPrompts, SurfaceDefinition, SurfaceEvent, PackFERegistration } from '@apackdev/sdk/fe';
 import { fakePrompts, nativeFrontendDeclarationFixture, startFeTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
@@ -177,8 +177,18 @@ export async function startShell(
       else held.push(message);
     }),
   );
+  const followed = new Set<ReturnType<ReturnType<typeof testViews>['watch']>>();
+  const onceShown = async (then: () => void) => {
+    await Promise.all([...followed].map((view) => new Promise<void>((shown) => view.caughtUp(shown, true))));
+    then();
+  };
   const client: ShellClient = {
-    send: (message) => testRootEvents.emitIncoming(message),
+    // The systems answer this window through its own client. As over the app's link, an answer is heard once every view
+    // the window follows shows what was stored before it
+    send: (message) => {
+      if (isAskAnswer(message.event)) void onceShown(() => testRootEvents.emitIncoming(message));
+      else testRootEvents.emitIncoming(message);
+    },
     subscribe: (next) => {
       // Connected once the shell has started, and told the app's state as a window is on connecting
       void settings.connect().then(() => {
@@ -198,8 +208,12 @@ export async function startShell(
     },
     // The test file's views, which a test app's watchView shares: a component's useView is one more subscriber
     watchView: (request, observer) => {
-      const sub = testViews().watch(request, observer);
-      return () => sub.stop();
+      const view = testViews().watch(request, observer);
+      followed.add(view);
+      return () => {
+        followed.delete(view);
+        view.stop();
+      };
     },
     describeConnection: async () => "A unit test's shell: its client is the harness's in-memory bus",
   };
