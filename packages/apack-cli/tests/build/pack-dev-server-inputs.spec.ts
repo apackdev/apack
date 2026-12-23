@@ -1,36 +1,35 @@
-// What a pack's dev server treats as its inputs: what changing means restarting it
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+// What a pack's dev server was configured from: a change to it is what starts the server again, since the rest of an
+// edit Vite follows itself
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { packDevServerInputs } from '../../src/build/fe-bundler.ts';
+import { write } from '../_support/pack-builds.ts';
 
-const roots: string[] = [];
-afterEach(() => {
-  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
+let pack: string;
+beforeEach(() => {
+  pack = packFixture();
+  installUi({ description: 'The kit', exports: { './design/button': './dist/button.js' } });
+});
+afterEach(() => fs.rmSync(pack, { recursive: true, force: true }));
+
+const installUi = (manifest: object) =>
+  write(path.join(pack, 'node_modules/@apackdev/ui'), { 'package.json': JSON.stringify({ name: '@apackdev/ui', ...manifest }) });
+
+it('stands through an edit to the pack and through an install that shares the same modules', () => {
+  const configured = packDevServerInputs(pack, undefined);
+  write(pack, { 'src/sibling.ts': 'export const sibling = 2;\n' });
+  installUi({ description: 'The same kit, described again', exports: { './design/button': './dist/button.js' } });
+  expect(packDevServerInputs(pack, undefined)).toBe(configured);
 });
 
-function packDirectory(): string {
-  const pack = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-dev-server-inputs-'));
-  roots.push(pack);
-  fs.writeFileSync(path.join(pack, 'apack.json'), JSON.stringify({ id: 'builder', name: 'Builder', version: '1.0.0' }));
-  return pack;
-}
-
-it('tracks frontend SDK and UI metadata while leaving bundled EARS outside the shared frontend inputs', () => {
-  const pack = packDirectory();
-  const metadata = (name: string, description: string) => {
-    const directory = path.join(pack, 'node_modules', name);
-    fs.mkdirSync(directory, { recursive: true });
-    fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name, description, exports: {} }));
-  };
-  for (const name of ['@apackdev/sdk', '@apackdev/ui', '@elmdb/ears']) metadata(name, 'original');
-  const before = packDevServerInputs(pack, undefined);
-  metadata('@elmdb/ears', 'changed');
-  expect(packDevServerInputs(pack, undefined)).toBe(before);
-  metadata('@apackdev/sdk', 'changed');
-  const sdkChanged = packDevServerInputs(pack, undefined);
-  expect(sdkChanged).not.toBe(before);
-  metadata('@apackdev/ui', 'changed');
-  expect(packDevServerInputs(pack, undefined)).not.toBe(sdkChanged);
+it('changes with the modules the app shares, with a pack that bundles its own kit, and with its first frontend', () => {
+  const configured = [packDevServerInputs(pack, undefined)];
+  configured.push(packDevServerInputs(pack, { bundleUi: true }));
+  installUi({ exports: { './design/button': './dist/button.js', './design/dialog': './dist/dialog.js' } });
+  configured.push(packDevServerInputs(pack, undefined));
+  write(pack, { 'src/__generated__/pack-entry-fe.ts': 'export {};\n' });
+  configured.push(packDevServerInputs(pack, undefined));
+  expect(new Set(configured).size).toBe(configured.length);
 });

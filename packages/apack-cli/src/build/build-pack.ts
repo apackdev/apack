@@ -106,6 +106,8 @@ export async function buildPack(root: string, { dev = false, release = false, fo
     if (Object.keys(workers).length > 0) used(await bundlePackWorkers(root, staged, workers, { release }));
   });
 
+  const declared = await attempt('snapshot', () => packSnapshot(root, manifest));
+
   const warnings: string[] = [];
   await attempt(
     'content',
@@ -157,7 +159,7 @@ export async function buildPack(root: string, { dev = false, release = false, fo
 
   await stage('seal', () => {
     const snapshot: PackSnapshot = {
-      ...packSnapshot(root, manifest),
+      ...declared!,
       ...(definitions && Object.keys(definitions).length > 0 && { dslDefinitions: definitions }),
     };
     const file = path.join(staged, PACK_LAYOUT.snapshot);

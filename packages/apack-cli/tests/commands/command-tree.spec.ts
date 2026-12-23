@@ -43,7 +43,7 @@ describe('explicit app and pack command routing', () => {
     expect(pack).toHaveBeenCalledWith(['./demo']);
   });
 
-  it.each(['build', 'validate', 'init', 'install'] as const)('does not execute %s when --help is requested', async (name) => {
+  it.each(['build', 'validate', 'list'] as const)('does not execute %s when --help is requested', async (name) => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const load = vi.spyOn(COMMANDS.pack.children[name], 'load');
     await runCommand(['pack', name, '--help']);

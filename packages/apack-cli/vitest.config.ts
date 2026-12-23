@@ -23,7 +23,6 @@ const PURE_SPECS = [
   'tests/build/output-evidence.spec.ts',
   'tests/build/pack-externals.spec.ts',
   'tests/build/pack-workers.spec.ts',
-  'tests/build/snapshot-entity-names.spec.ts',
   'tests/build/soak-rounds.spec.ts',
   'tests/build/step-collisions.spec.ts',
   'tests/build/sweep-forget.spec.ts',
