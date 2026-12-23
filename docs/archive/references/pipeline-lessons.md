@@ -244,9 +244,9 @@ because the cases were not at fault.
 
 **What a stall could not say.** A process waiting on a disk, a file event that never arrived and a child that
 hung all spend no CPU and write nothing. The report now carries what tells them apart: the waits the test had
-not met, in the words the test gave them (`settles` records its last failure, `unmetWaits`); what its event
-loop held open; and each process of the tree with its state and, on Linux, where each of its threads sleeps
-in the kernel (`describeTree`).
+not met, in the words the test gave them (`settles` keeps its last failure); what its event loop held open; and
+each process of the tree with its state and where it sleeps in the kernel (`whatItWaitedFor`,
+`packages/apack-testing/src/vitest-progress-guard.ts`).
 
 **What it said the first time it was asked.** The only process in the tree was the test's own worker, asleep
 in `btrfs_…`, with no wait of its own unmet: blocked in the filesystem. The container's disk is an image on an
@@ -258,13 +258,12 @@ that disk takes 1–2 s at rest and took 13 s behind 1.5 GB of unwritten data.
 
 **The rule had been a clock after all.** *No CPU and no output for 120 s* is a measure of the tree only while
 the machine answers it. So a watch asks, after every reading that found no work, whether the tree is waiting
-on storage (`storageHold`: a process in the uninterruptible state, or a thread asleep in a function of a
-filesystem that lives on a disk or of the layer that queues writes to one) and does not count the interval
-if it is. Held to `STORAGE_ALLOWANCE_FACTOR` idle windows between two pieces of work, because a disk that
-never answers is a run that never ends. Asked of a child writing 1.2 GB in the container, it found the child
-held in 33 of 92 looks; asked while the child only slept, in none of 79. The two are `machineHold` and
-`MACHINE_ALLOWANCE_FACTOR` (`packages/apack-sdk/src/progress.ts`), and a process that wants to run and is given no
-processor is held in the same way.
+on storage, and does not count that reading if it is. It does so for a bounded number of idle windows between
+two pieces of work, because a disk that never answers is a run that never ends. Asked of a child writing 1.2 GB
+in the container, it found the child held in 33 of 92 looks; asked while the child only slept, in none of 79.
+The question is `machineWait` (`packages/apack-sdk/src/progress.ts`): whether a process, or on Linux one of its
+threads, has the state of a disk wait, or is ready to run and was given no processor. The bound is
+`MACHINE_ALLOWANCE`, ten windows.
 
 **What it did not fix.** The next run allowed 44 s of storage waits and failed anyway, on a watcher case that
 ran 43 minutes, spent 22 of them on CPU, printed nothing and then went idle with 1,767 file watches open
@@ -277,10 +276,15 @@ whole compiler package on the test's own thread (`readCompilerWatchTools`) — s
 on that one, and the 43 minutes of the earlier case. Two things, then. The work is real and slow there, and is
 left as it is. And the guard called it a stall: a watch in the same process reads on a timer, synchronous work
 holds the timer off, and the first reading it took — after the work — was taken as a baseline, so a test that
-had spent every minute on CPU had by its account done nothing since the watch began. A reading that counts
-from its watch's start is now measured against nothing done at the start (`countsFromWatch`).
+had spent every minute on CPU had by its account done nothing since the watch began. A watch now gives up only
+on what it found idle as many times in a row as the window has readings (`watchWork`), so the time in which it
+could not look counts for nothing.
 
 ## A signature that read every byte on every pass
+
+The watcher this is about went with the old pack build in December 2026. A build now reads the pack's own files and
+takes the packages from npm's record of the install and from what each linked one built
+(`packages/apack-host/src/build/pack-receipt.ts`), so nothing reads those two trees any more.
 
 The pack watcher signs the package trees its builds read — the compiler package, and the pack's whole dependency
 graph — to decide whether a pass has anything to build. It read every file of both to do it: the compiler package
