@@ -1,5 +1,5 @@
 import type { Component } from 'vue';
-import type { Shortcut } from '../../format.ts';
+import type { Shortcut } from '@apackdev/sdk/utils/pure';
 
 /** Something a menu does, or with `items` a menu of its own */
 export interface MenuAction {

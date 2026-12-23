@@ -139,6 +139,8 @@ const ALSO_READS: Record<string, readonly string[]> = {
     'tests/packs/external-pack',
     'tests/packs/external-pack/src/__generated__',
   ],
+  // What eslint holds the screens to, and those it leaves out, each asked whether it still has to be
+  'test:unit:internal-repo-checks': ['eslint.config.ts', 'packages/apack-ui/src', `packages/${PACK}/src`, 'packages/renderer/src'],
   // The generated doors that the SDK's type tests are written over, which it holds to what the generator writes
   'test:unit:apack-pack-build': ['packages/apack-sdk/tests/generated/mini'],
 };
