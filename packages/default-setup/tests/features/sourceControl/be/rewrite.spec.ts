@@ -132,7 +132,11 @@ it('asks before rewriting a commit a remote branch holds, and rewrites it once t
   });
   expect(await subjects(), 'and nothing was rewritten').toEqual(['four', 'three', 'two', 'one']);
 
-  const call = app!.ask('sourceControl', { type: 'rewriteCommit', directory, hash: three, action: 'drop', evenIfPublished: true }, asWindow);
+  const call = app!.ask(
+    'sourceControl',
+    { type: 'rewriteCommit', directory, hash: three, action: 'drop', evenIfPublished: true },
+    asWindow,
+  );
   await answered(call);
   expect(await subjects()).toEqual(['four', 'two', 'one']);
 });

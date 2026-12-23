@@ -21,7 +21,10 @@ function speedUpOf({ slowStatus }: RepositorySnapshot): SlowStatus | undefined {
 }
 
 /** What a pull would do, worked out without moving anything: asked only when there is something to pull */
-const pullPreviewOf = async (repository: AppGitRepository, { hasUpstream, behind }: RepositorySnapshot): Promise<MergePreview | undefined> =>
+const pullPreviewOf = async (
+  repository: AppGitRepository,
+  { hasUpstream, behind }: RepositorySnapshot,
+): Promise<MergePreview | undefined> =>
   hasUpstream && behind > 0 ? repository.previewMerge('@{upstream}').catch(() => undefined) : undefined;
 
 /** Each file's count is git's own, which takes two more processes: not for more files than a person reads down a list of */

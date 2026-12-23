@@ -56,7 +56,10 @@ export async function readCommitMessage({ directory, hash }: { directory: string
 }
 
 /** The trailers git reads at the end of a message */
-export async function readTrailers({ directory, message }: { directory: string; message: string }, { refuse }: GitScope): Promise<Trailer[]> {
+export async function readTrailers(
+  { directory, message }: { directory: string; message: string },
+  { refuse }: GitScope,
+): Promise<Trailer[]> {
   return reading(directory, refuse, (repository) => repository.trailersIn(message));
 }
 
@@ -124,7 +127,13 @@ async function rewriteOf(
  * Refused as `published` where a remote branch already holds commits it would change
  */
 export async function rewriteCommit(
-  { directory, hash, action, message, evenIfPublished }: {
+  {
+    directory,
+    hash,
+    action,
+    message,
+    evenIfPublished,
+  }: {
     directory: string;
     hash: string;
     action: RewriteAction;
@@ -156,7 +165,10 @@ export async function revertCommit({ directory, hash }: { directory: string; has
   await writing(directory, refuse, (repository) => repository.revertCommit(hash));
 }
 
-export async function resetToCommit({ directory, hash }: { directory: string; hash: string }, { refuse }: GitScope): Promise<UndoableAfter> {
+export async function resetToCommit(
+  { directory, hash }: { directory: string; hash: string },
+  { refuse }: GitScope,
+): Promise<UndoableAfter> {
   return writing(directory, refuse, async (repository) => {
     await repository.resetToCommit(hash);
     return undoableAfter(repository);

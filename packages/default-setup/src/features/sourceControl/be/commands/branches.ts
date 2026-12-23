@@ -56,10 +56,7 @@ export async function renameBranch(
  * Pushes what is checked out. Whoever asked stops it by no longer waiting, which ends git and what it started: nothing
  * has failed then, and nobody is answered
  */
-export async function push(
-  { directory }: { directory: string },
-  { refuse, progress, signal }: GitScope<GitProgressDuring>,
-): Promise<void> {
+export async function push({ directory }: { directory: string }, { refuse, progress, signal }: GitScope<GitProgressDuring>): Promise<void> {
   await writing(
     directory,
     refuse,
@@ -73,9 +70,7 @@ export async function pull(
   { directory }: { directory: string },
   { refuse, progress }: Pick<GitScope<GitProgressDuring>, 'refuse' | 'progress'>,
 ): Promise<void> {
-  await writing(directory, refuse, (repository) =>
-    remotely('pull', repository, repository.pullBranch(progressDuring(progress, 'pull'))),
-  );
+  await writing(directory, refuse, (repository) => remotely('pull', repository, repository.pullBranch(progressDuring(progress, 'pull'))));
 }
 
 /**
@@ -139,10 +134,7 @@ export async function startOperation(
  * Carries on with what git is in the middle of, leaves out the commit a rebase stopped at, or gives it up. Whether it
  * could or not, the repository may be somewhere else afterwards, which its status says
  */
-export async function moveOperation(
-  { directory, move }: { directory: string; move: OperationMove },
-  { refuse }: GitScope,
-): Promise<void> {
+export async function moveOperation({ directory, move }: { directory: string; move: OperationMove }, { refuse }: GitScope): Promise<void> {
   await writing(
     directory,
     refuse,

@@ -392,9 +392,7 @@ export const pullRequestSystem = state<PullRequestShape, Event, NormalizeAsks<Pu
     },
 
     'pr.SELECT_PR': ({ number }, scope) =>
-      onGitHub(scope.data.directory, scope.data.githubRuntime, scope.refuse, (github) =>
-        settledDetails(github, number, () => scope.now),
-      ),
+      onGitHub(scope.data.directory, scope.data.githubRuntime, scope.refuse, (github) => settledDetails(github, number, () => scope.now)),
 
     'pr.CREATE_PR': (args, { data, refuse }) =>
       onGitHub(
