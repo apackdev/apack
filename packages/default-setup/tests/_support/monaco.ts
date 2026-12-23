@@ -136,6 +136,7 @@ export const monaco = {
   editor: {
     defineTheme() {},
     setTheme() {},
+    addKeybindingRule() {},
     createModel(text: string, language: string, path = `inmemory://${fake.models.length}`) {
       if (fake.models.some((model) => !model.disposed && model.uri.toString() === path)) throw new Error(`There is a model of ${path}`);
       const model = new FakeModel(text, language, path);
