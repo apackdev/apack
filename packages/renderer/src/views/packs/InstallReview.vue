@@ -1,26 +1,25 @@
 <template>
-  <ConfirmationDialog
-    :model-value="true"
+  <Dialog
+    open
     :title="`Install ${name}?`"
     description="A link opened outside apack asked for this pack. Packs run with the same access to your files and accounts as you have, so install only from publishers you trust."
-    confirm-text="Install"
-    variant="warning"
-    @confirm="emit('confirm')"
-    @cancel="emit('decline')"
+    action="Install"
+    @submit="emit('confirm')"
+    @update:open="emit('decline')"
   >
     <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm" data-testid="install-review">
       <template v-for="fact in facts" :key="fact.label">
-        <dt class="text-neutral-500">{{ fact.label }}</dt>
-        <dd class="text-neutral-200 break-all">{{ fact.value }}</dd>
+        <dt class="text-fg-muted">{{ fact.label }}</dt>
+        <dd class="break-all text-fg">{{ fact.value }}</dd>
       </template>
     </dl>
-  </ConfirmationDialog>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { PackInstallRequest } from '@apackdev/host/fe';
-import ConfirmationDialog from '@apackdev/ui/design/ConfirmationDialog';
+import Dialog from '@apackdev/ui/design/Dialog';
 
 const props = defineProps<{ request: PackInstallRequest }>();
 const emit = defineEmits<{ confirm: []; decline: [] }>();

@@ -20,13 +20,15 @@
       <p v-else-if="saveStatus === 'saved'" class="text-green-600">Settings saved</p>
       <p v-else-if="saveStatus === 'refused'" class="text-red-400">{{ problems.join('; ') }}</p>
     </div>
-    <ConfirmationDialog
-      v-model="confirmReset"
+    <Dialog
+      v-model:open="confirmReset"
+      role="alertdialog"
+      size="sm"
       title="Reset settings"
       :description="`Forget your changes to ${title}? Its defaults will apply again.`"
-      confirm-text="Reset"
-      variant="danger"
-      @confirm="reset"
+      action="Reset"
+      danger
+      @submit="reset"
     />
   </div>
 </template>
@@ -39,7 +41,7 @@ import { splitRef } from '@apackdev/sdk/ids';
 import { fePacks } from '@/runtime/packs';
 import { useHostState } from '@apackdev/host/fe';
 import { RotateCcw } from 'lucide-vue-next';
-import ConfirmationDialog from '@apackdev/ui/design/ConfirmationDialog';
+import Dialog from '@apackdev/ui/design/Dialog';
 import { useSettingsSaveStatus } from '@/views/settings/save';
 
 const props = defineProps<{
@@ -74,7 +76,10 @@ const update = (event: SettingUpdate) =>
     value: event.value,
     condition: event.condition,
   });
-const reset = () => resetSettings(props.target);
+function reset() {
+  confirmReset.value = false;
+  void resetSettings(props.target);
+}
 function openJson() {
   send({ type: 'TAB.SELECT', tab: 'general' });
   send({ type: 'GENERAL_NAV.SELECT', item: 'json' });

@@ -108,7 +108,7 @@ const PACKAGE_JSON_TEMPLATE = (name: string) =>
         '@apackdev/sdk': SDK_RANGE(),
       },
       devDependencies: {
-        // Pinned per project: a global, Homebrew or app-bundled `apack` hands off to this one
+        // Pinned per project: a global or app-bundled `apack` hands off to this one
         '@apackdev/cli': `^${cliVersion()}`,
         // Unit tests run the pack's content and repositories in memory (@apackdev/testing/harness)
         ...UNIT_TEST_DEV_DEPENDENCIES(SDK_RANGE()),

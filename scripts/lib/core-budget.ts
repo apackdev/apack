@@ -85,11 +85,8 @@ export const POOL_WIDTH: Readonly<Record<string, PoolWidth>> = {
   // else is running. It does assume the work is awaited — a step that detaches a child would read low,
   // and neither of these does.
   'build:default-setup': PACK_BUILD_WIDTH,
-  // Preparation builds the same shipped pack with fixture edits, then archives it serially.
-  'test:external-pack:fork': PACK_BUILD_WIDTH,
-  // Both producers run actual pack builds; authoring also repeats one for release preflight.
+  // It runs the same pack builds
   'test:external-pack:contract': PACK_BUILD_WIDTH,
-  'test:packaged-authoring:author': PACK_BUILD_WIDTH,
   // Each fixture pack's Playwright suite, one worker per three cores, each worker an Electron app of three
   // processes. **Measured as CPU time over wall time, 2026-10-23, two runs on a ten-core box**: 263.1s of CPU
   // in 82.4s and 265.4s in 82.8s, so 3.2 cores, which rounds to three

@@ -38,7 +38,7 @@ describe('the format check', () => {
       expect.arrayContaining([
         'packages/apack-sdk/src/index.ts',
         'packages/renderer/index.html',
-        'packages/apack-ui/src/design/button.vue',
+        'packages/apack-ui/src/design/Button.vue',
         '.github/workflows/ci.yml',
       ]),
     );

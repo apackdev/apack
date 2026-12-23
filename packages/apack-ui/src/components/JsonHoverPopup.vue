@@ -34,7 +34,7 @@
           <div class="max-h-96 overflow-auto">
             <div class="p-3">
               <div class="rounded overflow-hidden border border-neutral-800" :style="{ height: editorHeight }">
-                <SimpleMonacoEditor :model-value="formattedContent" :language="contentLanguage" :read-only="true" class="h-full w-full" />
+                <CodeEditor :value="formattedContent" :language="contentLanguage" readonly :label="label || getJsonTypeLabel(value)" />
               </div>
             </div>
           </div>
@@ -58,7 +58,7 @@
 import { ref, computed } from 'vue';
 import { Copy, Check } from 'lucide-vue-next';
 import { HoverCardRoot, HoverCardTrigger, HoverCardContent, HoverCardPortal, HoverCardArrow } from 'reka-ui';
-import SimpleMonacoEditor from './SimpleMonacoEditor.vue';
+import CodeEditor from '../design/CodeEditor.vue';
 import { isJsonLike, isJsonString, isJsonObject, isJsonArray, formatJsonValue } from '../utils/json-detection.ts';
 
 interface Props {
@@ -73,7 +73,7 @@ let copyTimeout: NodeJS.Timeout | undefined;
 
 const isJson = computed(() => isJsonLike(props.value));
 
-const contentLanguage = computed(() => (isJson.value ? 'json' : 'text'));
+const contentLanguage = computed(() => (isJson.value ? 'json' : 'plaintext'));
 
 const formattedContent = computed(() => {
   if (isJson.value) return formatJsonValue(props.value);

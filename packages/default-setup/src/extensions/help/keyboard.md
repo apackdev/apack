@@ -1,0 +1,28 @@
+---
+order: 4
+---
+# Which keys do what the mouse does?
+
+These keys act on the item that has the focus, which Tab and Shift+Tab move. The app's own hotkeys, for switching surface or showing the panel, are in Settings.
+
+**Menus**
+- **Shift+F10, or the Menu key** opens the menu a right click opens. Mac keyboards have no Menu key, and their F10 needs Fn held as well unless the function keys are set to work as function keys.
+- **Up, Down, Enter and Escape** move between an open menu's items, choose one, and close the menu.
+
+**Selecting several items in a list**
+- **Cmd or Ctrl+Enter** adds this item to the selection, or takes it out.
+- **Shift+Enter** selects from the last item selected to this one.
+- **Shift+Up and Shift+Down** select more or fewer items, in the file explorer and the library.
+- **Cmd or Ctrl+Up and Down** move to a file without selecting it, in the file explorer.
+
+To put the selected files, library items or threads somewhere, open the menu of the place they go: it offers to move what is selected there.
+
+**Moving an item**
+- **Alt+Left and Alt+Right** move a tab along its bar, a card on the thread board to the next column, and a note or a task out of the note it is under or under the one above it.
+- **Alt+Up and Alt+Down** move a note or a task up or down its list. On the grip of a project, a quick prompt or a run script they move that.
+
+**Closing and opening**
+- **Delete or Backspace** closes a tab. In the file explorer it asks whether to delete the item with the focus.
+- **Cmd or Ctrl+Down** opens the selected item, in the library.
+- **Cmd or Ctrl+Enter** opens the address in a tab of its own, in the browser's address bar.
+- **Escape** closes what is open in the chat, and pauses the agent when nothing is. In the message box the first press lets Tab leave the editor, and the second pauses the agent.

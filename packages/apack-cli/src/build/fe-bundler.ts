@@ -229,6 +229,16 @@ export function packExternalsPlugin(packDir: string): VitePlugin {
     enforce: 'pre',
 
     async generateBundle(_options, bundle) {
+      const packRoot = fs.realpathSync(packDir);
+      const imported = new Set(Object.values(bundle).flatMap((out) => (out.type === 'chunk' ? out.imports : [])));
+      for (const [specifier, { loadedBy }] of Object.entries(feDeps)) {
+        if (loadedBy === undefined || !imported.has(specifier)) continue;
+        const importers = this.getModuleInfo(specifier)?.importers.map((id) => path.relative(packRoot, id)) ?? [];
+        this.error(
+          `${importers.join(' and ')} imports ${specifier}, which would load as a window starts. Import only its types, and get the rest from ${loadedBy}.`,
+        );
+      }
+
       // Only code that survives tree-shaking matters (e.g. generated files re-export BE modules)
       const hostId = (await resolveHostBindingPaths(this)).find((file) =>
         Object.values(bundle).some((out) => out.type === 'chunk' && (out.modules[file]?.renderedLength ?? 0) > 0),
@@ -247,7 +257,6 @@ export function packExternalsPlugin(packDir: string): VitePlugin {
         seen.add(next);
         current = next;
       }
-      const packRoot = fs.realpathSync(packDir);
       const rel = (id: string) => (id.startsWith(sdkRoot) ? `@apackdev/sdk/${path.relative(sdkRoot, id)}` : path.relative(packRoot, id));
 
       this.error(
@@ -323,7 +332,7 @@ function keepExternalsBarePlugin(packDir: string): VitePlugin {
   // mapping after the edit on it claiming a column 5 to the right of where it now is. Whitespace before a
   // module specifier is legal wherever one appears, so the padding costs nothing and the map stays exact.
   //
-  // Longest first, so `@apackdev/ui/design/button` is unwrapped before a prefix of it could be.
+  // Longest first, so `@apackdev/ui/design/Button` is unwrapped before a prefix of it could be.
   const wrapped = packSharedSpecifiers(packDir)
     .map((specifier) => [`"/@id/${specifier}"`, `${' '.repeat('/@id/'.length)}"${specifier}"`] as const)
     .sort((a, b) => b[0].length - a[0].length);

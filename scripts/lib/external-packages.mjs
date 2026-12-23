@@ -4,7 +4,8 @@
 // lockfile holds each one's integrity. A workspace manifest names them by version alone, as it would a registry
 // package (`workspace-manifests.spec.ts`).
 //
-// Plain Node, importing nothing outside `node:`: `deps.mjs` runs it before anything is installed.
+// Plain Node, importing nothing outside `node:`: `deps.mjs` runs it before anything is installed, and the janitor
+// runs under launchd with no npm.
 import { existsSync, lstatSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
 

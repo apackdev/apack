@@ -6,6 +6,7 @@ import { EARS } from '#generated/ears.ts';
 import type { LibraryItem, FolderContents, BreadcrumbItem } from '../types.ts';
 import { formatFileSize } from './helpers.ts';
 import { noteUserChange } from '#features/code/be/services/user-changes.ts';
+import { isNameTaken, looseSpelling } from '#features/code/be/utils/taken-name.ts';
 
 const SYMLINK_PREFIX = 'symlink:';
 
@@ -219,9 +220,18 @@ function buildSymlinkBreadcrumbs(collectionId: string, relativePath: string): Br
   return breadcrumbs;
 }
 
-export async function createFile(dirPath: string, name: string): Promise<void> {
+/** Why a file is not written, renamed or moved: something else in the folder has its name, and is left as it is */
+const nameTaken = (filePath: string): Error =>
+  Object.assign(new Error(`"${path.basename(filePath)}" already exists in ${path.dirname(filePath)}`), { code: 'EEXIST' });
+
+/** Writes a new file, and refuses a name that is taken */
+export async function createFile(dirPath: string, name: string, text: string): Promise<void> {
   const filePath = path.join(dirPath, name);
-  await fs.writeFile(filePath, '', 'utf-8');
+  try {
+    await fs.writeFile(filePath, text, { encoding: 'utf-8', flag: 'wx' });
+  } catch (error) {
+    throw (error as NodeJS.ErrnoException).code === 'EEXIST' ? nameTaken(filePath) : error;
+  }
   await noteUserChange(filePath);
 }
 
@@ -230,18 +240,26 @@ export async function createDirectory(dirPath: string, name: string): Promise<vo
   await fs.mkdir(fullPath, { recursive: true });
 }
 
-export async function renameItem(oldPath: string, newName: string): Promise<void> {
-  const dir = path.dirname(oldPath);
-  const newPath = path.join(dir, newName);
-  await fs.rename(oldPath, newPath);
-  await noteUserChange(oldPath, newPath);
+/** Gives a file or folder another name or place, and refuses one that is taken */
+async function relocate(from: string, to: string): Promise<void> {
+  if (await isNameTaken(from, to)) throw nameTaken(to);
+  await fs.rename(from, to);
+  await noteUserChange(from, to);
 }
 
-export async function moveItem(sourcePath: string, targetDirPath: string): Promise<void> {
-  const name = path.basename(sourcePath);
-  const newPath = path.join(targetDirPath, name);
-  await fs.rename(sourcePath, newPath);
-  await noteUserChange(sourcePath, newPath);
+export async function renameItem(oldPath: string, newName: string): Promise<void> {
+  await relocate(oldPath, path.join(path.dirname(oldPath), newName));
+}
+
+/** Moves items into a folder, or none of them where a name is taken there, by another of them included */
+export async function moveItems(sourcePaths: readonly string[], targetDirPath: string): Promise<void> {
+  const moves = sourcePaths.map((from) => ({ from, to: path.join(targetDirPath, path.basename(from)) }));
+  const landing = new Set<string>();
+  for (const { from, to } of moves) {
+    if (landing.has(looseSpelling(to)) || (await isNameTaken(from, to))) throw nameTaken(to);
+    landing.add(looseSpelling(to));
+  }
+  for (const { from, to } of moves) await relocate(from, to);
 }
 
 export async function deleteItems(paths: string[]): Promise<void> {

@@ -165,7 +165,7 @@ describe('sharedFeModules', () => {
     expect(modules['@apackdev/state']).toBe('@apackdev/state');
     expect(modules['@apackdev/state/vue']).toBe('@apackdev/state/vue');
     expect(modules['@apackdev/sdk/fe']).toBe('@apackdev/sdk/fe');
-    expect(modules['@apackdev/ui/design/button']).toBe('@apackdev/ui/design/button');
+    expect(modules['@apackdev/ui/design/Button']).toBe('@apackdev/ui/design/Button');
   });
 
   // The mutation: from a directory with none of the packages installed, the subpaths resolve to nothing, so
@@ -178,7 +178,7 @@ describe('sharedFeModules', () => {
 
       expect(modules).not.toHaveProperty(['prosemirror-model']);
       expect(modules).not.toHaveProperty(['@tiptap/pm/model']);
-      expect(modules).not.toHaveProperty(['@apackdev/ui/design/button']);
+      expect(modules).not.toHaveProperty(['@apackdev/ui/design/Button']);
       // What survives is the list that needs no install to be read
       expect(modules['vue']).toBe('vue');
     } finally {

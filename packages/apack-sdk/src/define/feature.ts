@@ -1,0 +1,289 @@
+// Features: what a pack does, each in one file. A feature's file says what it stores, what its pages read and what they
+// may ask it to do, so an editor completes the names wherever they are used and a wrong one doesn't compile.
+import type { AnyState, State } from '@apackdev/state';
+import type { RankDeclaration } from '@elmdb/ears';
+import type { BlockBEFacet } from '../blocks/types.ts';
+import type { CommandScope } from '../framework/commands.ts';
+import type { StepDSLMeta } from '../framework/declaration-types.ts';
+import type { ProjectionDefinitions } from '../framework/projections.ts';
+import type { ReferenceSvgElement } from '../framework/reference-declaration.ts';
+import type { StepBuildFacet, StepNodeConfig, StepNodeFacet, StepRuntimeFacet, TriggerFacet } from '../steps/types.ts';
+import type { SdkEntityShapes } from '../types/sdk-entities.ts';
+import type { Entity, Relation } from './entity.ts';
+import type { Field, Held, Simplify } from './fields.ts';
+import { definitionFile, type FilePath } from './source.ts';
+
+// Written as methods: a function of any one object is taken then, and one whose argument has no type is told so where
+// its name is first read
+type View = { read(args: object): unknown }['read'];
+type Command = { run(args: object, scope: CommandScope): unknown }['run'];
+export type Views = Readonly<Record<string, View>>;
+export type Commands = Readonly<Record<string, Command>>;
+
+/** Settings always have a value, so a field without a default isn't one, unless it may be absent */
+export type SettingFields = Readonly<Record<string, Field<unknown, true, boolean> | Field<unknown, boolean, true>>>;
+
+/** One part of a settings page: some of the fields, or a component of the pack's own for what fields can't draw */
+export type SettingsPart<K extends string = string> =
+  | { readonly title?: string; readonly fields: readonly K[] }
+  | { readonly title?: string; readonly component: FilePath };
+
+/** What every surface says, whatever draws it */
+interface SurfaceText {
+  /** Its name in the menu and at the top of its page */
+  label: string;
+  /** An icon by its Lucide name: `Sparkle` */
+  icon: string;
+  /** Opens when the app starts. One surface of a pack may say so */
+  default?: true;
+  /** Listed until the user hides it, unless `false`: then only once they show it */
+  defaultVisible?: boolean;
+  /** Among the icons at the bottom of the menu */
+  isPinned?: boolean;
+  /** What the command palette lists for it. Choosing one sends its event to the surface */
+  palette?: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly shortcut?: string;
+    readonly event: { readonly type: string };
+  }[];
+  options?: { readonly headerClass?: string };
+}
+
+/** A surface that is one component. The shell keeps where it is (`usePlace`), so it needs no machine */
+export interface PageSurface<Opens extends string = string> extends SurfaceText {
+  /** The component: `./page.vue` */
+  page: FilePath;
+  /**
+   * The entity types it opens, from a link anywhere in the app. Each has the place named after it: with `['Prompt']`, a
+   * link to a prompt goes where `place.at('Prompt')` answers its `{ id }`
+   */
+  opens?: readonly Opens[];
+}
+
+/** A surface a machine drives. Every module here is taken by its default export */
+export interface MachineSurface<Opens extends string = string> extends SurfaceText {
+  /** The surface's `@apackdev/state` machine */
+  state: FilePath;
+  /** What fills the page: a component, or one for each of the machine's top-level states */
+  canvas: FilePath | Readonly<Record<string, FilePath>>;
+  /** What is drawn beside it */
+  panel?: FilePath;
+  /** What is drawn in the app's chat column */
+  chat?: FilePath;
+  /** Its breadcrumbs and context menu, by state (`SurfaceChrome`) */
+  chrome?: FilePath;
+  /** The entity types it opens, from a link anywhere in the app: its machine hears `OPEN_ENTITY`, with the `id` */
+  opens?: readonly Opens[];
+  /** The feature's settings that hold a shortcut, each by its name in `hotkeys`. A `global` one works in every surface */
+  hotkeys?: readonly { readonly action: string; readonly global?: boolean }[];
+  /** Offers its `panel` beside surfaces that have none, while `isShown` answers true of its state */
+  fallbackPanel?: { readonly label: string; readonly toggle: { readonly type: string }; readonly isShown: FilePath };
+}
+
+/** Either kind, with no part of the other: what one ignores is a mistake at the line that says it */
+type AnySurface<Opens extends string> =
+  | (PageSurface<Opens> & { [Part in Exclude<keyof MachineSurface, keyof PageSurface>]?: never })
+  | (MachineSurface<Opens> & { page?: never });
+
+/** What the text editor's `@` menu offers of this feature, and how a link to one is drawn */
+export interface References {
+  readonly types: Readonly<
+    Record<string, { readonly category: string; readonly icon: string; readonly svgElements: readonly ReferenceSvgElement[] }>
+  >;
+  /** `useItems` default-exports a composable that answers the category's items */
+  readonly categories: Readonly<Record<string, { readonly label: string; readonly icon: string; readonly useItems: FilePath }>>;
+}
+
+/** One kind of step in a flow, or one kind of thing that starts one (`trigger`) */
+export interface StepParts {
+  /** What a new node of it is called and starts with */
+  node: StepNodeFacet;
+  /** Between a flow's source and its nodes */
+  build?: StepBuildFacet;
+  runtime?: StepRuntimeFacet;
+  /** It starts a flow rather than being one of its steps */
+  trigger?: TriggerFacet;
+  dsl?: StepDSLMeta;
+  /** How the flow editor draws it */
+  fe: {
+    readonly nodeConfig: Omit<StepNodeConfig, 'icon'> & { readonly icon: string };
+    readonly colorKey?: string;
+    readonly components?: { readonly node?: FilePath; readonly form?: FilePath };
+    /** A `StepLayoutDescriptor`, for a node that isn't one input and one output */
+    readonly layout?: FilePath;
+    readonly handlePrefix?: string;
+  };
+}
+
+/** One kind of artifact, and the component that shows one */
+export interface ArtifactParts {
+  icon: string;
+  fe?: FilePath;
+}
+
+/** One kind of message block: `display` unless it asks the user something (`input`) */
+export interface BlockParts extends BlockBEFacet {
+  kind?: 'display' | 'input';
+  fe?: FilePath;
+}
+
+/** The file something was defined in, while a build reads it */
+interface Defined {
+  readonly file?: string;
+}
+export type Step = StepParts & Defined;
+export type Artifact = ArtifactParts & Defined;
+export type Block = BlockParts & Defined;
+
+/** A step in a file of its own, so its paths are from there: `steps: { stamp }` lists it in the feature that owns it */
+export const defineStep = (step: StepParts): Step => ({ ...step, file: definitionFile() });
+
+/** Artifacts in a file of their own: `artifacts` of the feature that owns them takes what this returns */
+export const defineArtifacts = <const K extends string>(artifacts: Readonly<Record<K, ArtifactParts>>): Readonly<Record<K, Artifact>> =>
+  inThisFile(artifacts);
+
+/** Message blocks in a file of their own: `blocks` of the feature that owns them takes what this returns */
+export const defineBlocks = <const K extends string>(blocks: Readonly<Record<K, BlockParts>>): Readonly<Record<K, Block>> =>
+  inThisFile(blocks);
+
+function inThisFile<K extends string, T extends object>(parts: Readonly<Record<K, T>>): Readonly<Record<K, T & Defined>> {
+  const file = definitionFile();
+  return Object.fromEntries(Object.entries<T>(parts).map(([name, part]) => [name, { ...part, file }])) as Record<K, T & Defined>;
+}
+
+/** Everything a feature may be made of. Only `description` is asked for */
+export interface FeatureDefinition<E, S, V, C, M, X, Setting extends string = string, Opens extends string = string> {
+  /** What it is for, in a few words */
+  description: string;
+  /** What it stores, by type name (`entity`). Each is exported under that name from `entities.ts`, or from this file */
+  entities?: E;
+  /** The kinds of link it makes between entities (`relation`), and the roles it gives them */
+  relations?: Readonly<Record<string, Relation>>;
+  roles?: readonly string[];
+  /** Orders entities by how linked they are, for `query(type).ranked(name)` */
+  ranks?: Readonly<Record<string, RankDeclaration>>;
+  /** What the user can set, each with what it starts as. The settings page is drawn from these */
+  settings?: S;
+  /** The settings page in parts, in this order. Without one, every setting in the order it is declared */
+  settingsLayout?: readonly SettingsPart<Setting>[];
+  /** Draws the whole settings page instead: a component using `useSettings` */
+  settingsForm?: FilePath;
+  /**
+   * What its pages read, live: each is read again after a write that changes its answer. A view only reads the
+   * database, takes one object of plain data, and answers `null` rather than nothing.
+   */
+  views?: V;
+  /**
+   * What it does when asked, each a function of one object. A plain function is one unit: if it throws, a refusal
+   * included, nothing it wrote is kept. An `async` one opens a unit for each write (`transact`).
+   *
+   * What it returns is the answer. `throw refuse('taken', 'That name is taken')` says no, in words for the user.
+   */
+  commands?: C;
+  /** A machine, for what goes on over time: its `answers` are asked exactly as commands are */
+  system?: M;
+  /** Its place in the app's menu, and what draws it */
+  surface?: AnySurface<Opens>;
+  /** The part it plays for the app, which finds it by this rather than by name: `{ role: 'brain' }` */
+  designation?: string;
+  /** What the user's own scripts call as `services.<name>`. Code in the pack imports what it needs instead */
+  services?: X;
+  /** Rows it keeps in step with other rows, whoever writes those */
+  projections?: ProjectionDefinitions;
+  references?: References;
+  /** The kinds of step it adds to flows, and the kinds of artifact and message block it shows */
+  steps?: Readonly<Record<string, Step>>;
+  artifacts?: Readonly<Record<string, Artifact>>;
+  blocks?: Readonly<Record<string, Block>>;
+}
+
+/** A feature as it was defined. `typeof prompts` is what types everything that uses it */
+export interface Feature<E = {}, S = {}, V = {}, C = {}, M = undefined, X = {}> extends Defined {
+  readonly definition: FeatureDefinition<E, S, V, C, M, X>;
+}
+
+/** Any feature, where its parts are read as data */
+export type AnyFeature = Feature<
+  Readonly<Record<string, Entity>>,
+  SettingFields,
+  Views,
+  Commands,
+  AnyState | undefined,
+  Readonly<Record<string, unknown>>
+>;
+
+/**
+ * One feature of a pack, in `src/features/<id>/feature.ts`, exported under its id and listed in `pack.ts`.
+ *
+ * ```ts
+ * export const prompts = defineFeature({
+ *   description: 'Prompt templates',
+ *   entities: { Prompt },
+ *   settings: { sort: choice({ options: { name: 'Name', changed: 'Last changed' }, default: 'name', label: 'Order' }) },
+ *   views: {
+ *     all: () => query('Prompt').pickAll(),
+ *     byId: ({ id }: { id: IdOf<'Prompt'> }) => query('Prompt').ids(id).pickOne() ?? null,
+ *   },
+ *   commands: {
+ *     add: ({ label }: { label: string }) => create('Prompt', { label }).id(),
+ *     rename: ({ id, label }: { id: IdOf<'Prompt'>; label: string }, { refuse }: CommandScope<'not-found'>) => {
+ *       if (!query('Prompt').ids(id).pickOne()) throw refuse('not-found', 'That prompt was deleted');
+ *       write(id).set('label', label);
+ *     },
+ *   },
+ *   surface: { label: 'Prompts', icon: 'Sparkle', page: './page.vue' },
+ * });
+ * ```
+ *
+ * Its page then has `useFeature('prompts')`: `view.byId({ id })`, `run.rename({ id, label })` and `settings.sort`.
+ */
+export function defineFeature<
+  // `V` and `C` have no default: with one, TypeScript no longer types the parameters of a command written in place
+  V extends Views,
+  C extends Commands,
+  E extends Readonly<Record<string, Entity>> = {},
+  S extends SettingFields = {},
+  M extends AnyState | undefined = undefined,
+  X extends Readonly<Record<string, unknown>> = {},
+>(
+  // A settings page shows the feature's own settings, and a surface opens its own entities or the SDK's
+  definition: FeatureDefinition<E, S, V, C, M, X, keyof NoInfer<S> & string, (keyof NoInfer<E> | keyof SdkEntityShapes) & string>,
+): Feature<E, S, V, C, M, X> {
+  return { definition, file: definitionFile() };
+}
+
+// ── What a feature is, as types ──────────────────────────────────────────────
+//
+// No parameter here is constrained, and none is indexed before it is matched: either would have TypeScript work out every
+// feature of a pack to check one name, and two features that use each other would then have no type at all.
+
+type SystemAsks<M> = M extends State<infer _S, infer _E, infer A, infer _G> ? A : {};
+/** What was given, or nothing: where none was, TypeScript infers the constraint, which has every name */
+type Given<T> = string extends keyof T ? {} : T;
+type CommandAsk<F> = F extends (args: infer A, scope: infer Scope) => infer R
+  ? { args: unknown extends A ? {} : A; answer: Awaited<R> } & (Scope extends CommandScope<infer K, infer P>
+      ? { refuses: K; progress: P }
+      : { refuses: never })
+  : never;
+
+/** What a feature's settings hold: `SettingsOf<typeof prompts>` */
+export type SettingsOf<F> = [F] extends [Feature<infer _E, infer S, infer _V, infer _C, infer _M, infer _X>] ? Held<S> : never;
+
+/** What a feature can be asked, by name: its commands, and what its system answers */
+export type FeatureAsks<F> = [F] extends [Feature<infer _E, infer _S, infer _V, infer C, infer M, infer _X>]
+  ? Simplify<SystemAsks<M> & { [N in keyof Given<C>]: CommandAsk<Given<C>[N]> }>
+  : never;
+
+/** The events a feature's system takes from others */
+export type FeatureEvents<F> = [F] extends [Feature<infer _E, infer _S, infer _V, infer _C, infer M, infer _X>]
+  ? M extends State<infer _Shape, infer E, infer _A, infer _G>
+    ? E
+    : never
+  : never;
+
+/** A feature's views, by name */
+export type ViewsOf<F> = [F] extends [Feature<infer _E, infer _S, infer V, infer _C, infer _M, infer _X>] ? Given<V> : never;
+
+/** What a feature gives the user's scripts, by name */
+export type ServicesOf<F> = [F] extends [Feature<infer _E, infer _S, infer _V, infer _C, infer _M, infer X>] ? X : never;

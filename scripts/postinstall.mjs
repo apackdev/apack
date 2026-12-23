@@ -17,7 +17,7 @@ const require = createRequire(import.meta.url);
  * whole mechanism. 20s doubling to 80s is ~3m20s of patience, which covers the one outage this repo has
  * measured with room over it.
  *
- * **It is still the smaller half.** The cache in `ci.yml` and `strict-chain.yml` is what the ecosystem does
+ * **It is still the smaller half.** The cache in `strict-chain.yml` is what the ecosystem does
  * first and what a warm run needs none of this for. And the condition cannot be named — `electron/index.js`
  * spawns `install.js` with inherited stdio and throws one fixed message whatever happened, so a 404 for a
  * yanked version is indistinguishable from a 504 here. That is the cost of the patience: a genuinely absent

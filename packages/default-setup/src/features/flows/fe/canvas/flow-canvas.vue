@@ -80,15 +80,16 @@
     />
 
     <!-- Centralized Delete Confirmation Dialog -->
-    <ConfirmationDialog
-      v-model="deleteDialogOpen"
+    <Dialog
+      v-model:open="deleteDialogOpen"
+      role="alertdialog"
+      size="sm"
       :title="deleteDialogTitle"
       :description="deleteDialogDescription"
-      :confirm-text="deleteDialogConfirmText"
-      cancel-text="Cancel"
-      variant="danger"
-      @confirm="handleConfirmDelete"
-      @cancel="handleCancelDelete"
+      :action="deleteDialogConfirmText"
+      danger
+      @update:open="handleCancelDelete"
+      @submit="handleConfirmDelete"
     />
 
     <ToastNotification ref="canvasToast" />
@@ -116,7 +117,7 @@ import NodePalette from './components/NodePalette.vue';
 import FlowEditor from './components/FlowEditor.vue';
 import NodeForm from './components/NodeForm.vue';
 import FlowLabelDialog from './components/FlowLabelDialog.vue';
-import ConfirmationDialog from '@apackdev/ui/design/ConfirmationDialog';
+import Dialog from '@apackdev/ui/design/Dialog';
 import ToastNotification from '@apackdev/ui/design/ToastNotification';
 import type { FlowEntity, EARS } from '@apackdev/sdk';
 
@@ -468,6 +469,7 @@ const handleUpdateLabel = (label: string) => {
 };
 
 const handleConfirmDelete = () => {
+  deleteDialogOpen.value = false;
   if (isBulkDelete.value) {
     for (const flowId of multiSelectedFlowIds.value) {
       send({ type: 'FLOW.DELETE', flowId: flowId as EARS.EntityId });
