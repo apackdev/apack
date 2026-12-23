@@ -151,7 +151,7 @@ Three suites, and a spec's file name says which it is in:
 | `npm run` … `-w @apackdev/cli` | Runs |
 |---|---|
 | `test` | `*.spec.ts`: what starts nothing |
-| `test:integration` | `*.integration.spec.ts`: a compiler, a whole build, a live watcher. A test gets more CPU and the pool half the cores |
+| `test:integration` | `*.integration.spec.ts`: a compiler, a whole build, a live watcher |
 | `test:shipped` | `*.shipped.spec.ts`: what reads the pack the app ships, so only these wait for its build and run again when it changes. `tests/shipped-pack-reads.spec.ts` holds that no other spec names it |
 
 - `tests/build/pack-build.integration.spec.ts` holds the build as a whole: what is in `dist`, one build at a time, an edit

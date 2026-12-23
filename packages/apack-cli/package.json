@@ -22,6 +22,7 @@
     "test": "vitest run",
     "pretest:integration": "node ../../scripts/ensure-packages-built.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "pretest:shipped": "node ../../scripts/ensure-packages-built.ts",
     "test:shipped": "vitest run --config vitest.shipped.config.ts"
   },
   "dependencies": {

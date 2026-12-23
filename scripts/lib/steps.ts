@@ -159,7 +159,7 @@ export interface Suite {
   readonly workspace: string;
   readonly cwd: string;
   readonly config: string;
-  /** `unit` for the specs that start nothing, and otherwise what their file names say: `integration` */
+  /** `unit` for the specs that start nothing, and otherwise what their file names say: `integration`, `shipped` */
   readonly half: string;
   /** Whether it resolves the published packages, as a pack's does, rather than their source */
   readonly ofPack: boolean;
@@ -295,6 +295,8 @@ const checks: Step[] = [
   { name: 'format:check', run: 'npm run format:check', ...EVERY_SOURCE, cores: 2 },
   { name: 'check:specifiers', run: 'node scripts/check-import-specifiers.ts', ...EVERY_SOURCE },
   ...recordedFiles,
+  // What holds of the pack's state machines is known from their types, which its build doesn't look at
+  { ...shippedPack, name: `check:${PACK}`, run: 'apack pack validate', inputs: [...shippedPack.inputs, GENERATED] },
   {
     name: 'test:e2e',
     run: 'node scripts/with-source.mjs playwright test',
