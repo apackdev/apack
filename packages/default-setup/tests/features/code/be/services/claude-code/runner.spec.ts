@@ -46,13 +46,8 @@ describe('buildChildEnv', () => {
   });
 
   it("sets ENABLE_TOOL_SEARCH=0 so deferred tools (ExitPlanMode, …) are always in Claude's initial tools list", () => {
-    // Regression guard for the plan-mode UX breakage: Claude Code's
-    // tool-search mode defaults to enabled, which hides every tool
-    // tagged `shouldDefer: true` (including ExitPlanMode) from Claude
-    // on the first turn. Without this env var, plan-mode sessions
-    // never fire our ExitPlanMode approval flow because Claude can't
-    // actually call the tool. See the leaked-source comment in
-    // runner.ts's `buildChildEnv` for the full chain.
+    // Left to look tools up first, a fresh plan-mode session starts without
+    // ExitPlanMode, and no plan is ever put to the user for approval
     const env = buildChildEnv();
     expect(env.ENABLE_TOOL_SEARCH).toBe('0');
   });

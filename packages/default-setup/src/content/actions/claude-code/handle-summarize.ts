@@ -1,11 +1,10 @@
 /**
  * CC: Handle Summarize — "Summarize from here" in the revert menu.
  *
- * Mirrors Claude Code's native `/compact` slash-command with default
- * `direction: 'from'` semantics: pivot X and everything after it are
- * already soft-deleted by the threads system before this action runs,
- * and X's text has been prefilled back into the chat input by the
- * frontend. This action then:
+ * The message X it was chosen on and everything after it are already
+ * soft-deleted by the threads system before this action runs, and X's
+ * text has been prefilled back into the chat input by the frontend.
+ * This action then:
  *
  *   1. Kills any active CLI process.
  *   2. Validates there's a session + a prior assistant `cliUuid` to

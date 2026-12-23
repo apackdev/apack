@@ -324,10 +324,13 @@ describe('the sessions it keeps', () => {
     },
   );
 
-  it('are found where the path is too long for the name of a folder, by the hash the CLI ends it with', async () => {
+  it('are found where the path is too long for the name of a folder, whatever the CLI ends the name with', async () => {
     const cwd = `/${'a'.repeat(250)}`;
-    await keep(`-${'a'.repeat(199)}-1pk7m7i`, 'session-1', [said('hello', { cwd })]);
+    const name = `-${'a'.repeat(199)}`;
+    await keep(`${name}-1b2c3`, 'of-another', [said('hello', { cwd: `${cwd}b` })]);
+    await keep(`${name}-9x8y7`, 'session-1', [said('hello', { cwd })]);
     expect(await claudeCode.sessions.list({ cwd, limit: 5 })).toMatchObject([{ ref: 'session-1' }]);
+    expect(await claudeCode.sessions.list({ cwd: `${cwd}c`, limit: 5 })).toEqual([]);
   });
 
   it('tell two folders apart that the CLI keeps under one name', async () => {

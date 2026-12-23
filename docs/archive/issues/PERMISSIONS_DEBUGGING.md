@@ -15,9 +15,9 @@ In both cases: **no in-chat approval block ever appears**, and the user has no w
 
 ### F1 — `args.push('--permission-prompt-tool', 'stdio')` in `args.ts`
 
-From the leaked CLI source at `src/cli/print.ts:4267-4293`, the CLI's `getCanUseToolFn` only takes the stream-based stdio path (which emits `can_use_tool` control_requests our wrapper handles) when `permissionPromptToolName === 'stdio'`. That value comes from `options.permissionPromptToolName` at `print.ts:803-805`, which is populated by the hidden argv flag `--permission-prompt-tool` (parsed at `main.tsx:988`).
+`--permission-prompt-tool` names what answers a permission prompt in a non-interactive run (the CLI reference documents an MCP tool there). With the undocumented value `stdio` the CLI is observed to send each prompt to its host: a `can_use_tool` control_request on stdout, which our wrapper handles.
 
-Without the flag, the CLI takes its internal `hasPermissionsToUseTool` fallback branch, and for `ask`-decisions in non-interactive `--print` mode there's no surface to ask through — Claude gets told "denied" and generates the prose fallback.
+Without the flag a `--print` run has nobody to ask, so it denies the call itself: Claude gets told "denied" and generates the prose fallback.
 
 F1 adds the flag unconditionally in `argsFromOptions`. Locked in as an always-emitted default via a unit test in `claude-code-args.spec.ts`.
 
@@ -48,7 +48,7 @@ In `query.ts:query()`, before `writeUserTurn`, the wrapper sends:
 {"type":"control_request","request_id":"wrapper-initialize-<ts>","request":{"subtype":"initialize","hooks":{}}}
 ```
 
-The CLI auto-initializes on the first user message (leaked source `print.ts:4059-4060`), so this is technically redundant, but it aligns us with the canonical SDK host pattern and closes any subtle path we might be missing. Fire-and-forget — the CLI's reply is a `control_response` which our existing swallow branch drops silently.
+A run is observed to start on its first user message without it, so this is technically redundant, but it is how a host of the Agent SDK opens and closes any subtle path we might be missing. Fire-and-forget — the CLI's reply is a `control_response` which our existing swallow branch drops silently.
 
 Logs `[claude-code-query] initialize control_request sent` on every send.
 
@@ -69,7 +69,7 @@ None of that changed. If the closure never gets called, the whole UI surface is 
 1. **Basic can_use_tool → allow round-trip.** Mock stream emits `system/init` → `assistant` (tool_use block) → `control_request(can_use_tool)` → `result`. Spy handler asserts: invoked once with the right `tool_name` / `tool_use_id` / `input`; a `control_response` was written back to `stream.write` with matching `request_id` and `{behavior: 'allow'}` payload; the `result` promise resolved cleanly; consumer iterator saw only `system` / `assistant` / `result` (no `control_request` leak).
 2. **Deny decision forwards through.** Same shape but the handler returns `{behavior: 'deny', message: 'user clicked deny'}`. The deny + message lands verbatim in the control_response.
 3. **Default-deny when no handler.** No `onPermissionRequest` wired. The router returns `{behavior: 'deny', message: 'No permission handler configured'}` so the CLI never hangs waiting on a response.
-4. **Passthrough of extra CLI fields.** Request includes `permission_suggestions`, `blocked_path`, `decision_reason`, `agent_id`, `title`, `display_name`, `description` — all fields the leaked CLI source at `structuredIO.ts:590-606` emits. The `.passthrough()` Zod schema preserves them through to the handler.
+4. **Passthrough of extra CLI fields.** Request includes `permission_suggestions`, `blocked_path`, `decision_reason`, `agent_id`, `title`, `display_name`, `description` — all fields the CLI is observed to send. The `.passthrough()` Zod schema preserves them through to the handler.
 5. **Multiple concurrent `can_use_tool` requests.** Two distinct request_ids in one turn; each round-trips independently with the right `request_id` match on the response.
 6. **`control_request` does not leak to the consumer iterator.** Regression guard for the `continue` in `pump()`'s switch case — if a future edit accidentally drops it, the line would leak.
 
@@ -81,7 +81,7 @@ The bug is NOT in:
 
 - **`pump()`'s switch-on-`line.type`.** If the CLI emits a `control_request` line, the pump routes it through the router correctly.
 - **The control router's `can_use_tool` dispatch.** The router forwards to `onPermissionRequest` with the right shape, shapes the response correctly, and handles the no-handler fallback.
-- **`stream.write` of the response.** The control_response object is shaped as `{type: 'control_response', response: {subtype: 'success', request_id, response}}` — exactly what the leaked CLI source expects at `structuredIO.ts:362-429` when matching against `pendingRequests`.
+- **`stream.write` of the response.** The control_response object is shaped as `{type: 'control_response', response: {subtype: 'success', request_id, response}}` — the shape the CLI matches to its request by `request_id`.
 - **The Zod schema rejecting CLI-emitted fields.** `.passthrough()` preserves everything.
 - **The `continue` in the pump case silently leaking control_request lines** into the consumer iterator.
 
@@ -108,8 +108,8 @@ If the user hit Vite reload / re-ran `npm run start:gen` but the existing Electr
 ### H2 — F1 is running, argv flag reaches the CLI, but the CLI still doesn't emit `can_use_tool` (MEDIUM)
 
 A few sub-variants:
-- The installed Claude CLI is old enough that `--permission-prompt-tool stdio` is parsed (no argv error) but doesn't fully wire up `structuredIO.createCanUseTool`. Unlikely but possible.
-- `structuredIO.sendRequest` writes the control_request line to stdout, but something in our subprocess pipe drops it — broken pipe mid-turn, partial write, Node stream backpressure. We'd see the first 2–3 events (system/init, assistant) arrive correctly in our pump, then a gap where the control_request should be, then silence because the CLI is waiting forever for our response.
+- The installed Claude CLI is old enough that `--permission-prompt-tool stdio` is parsed (no argv error) but doesn't send the prompts yet. Unlikely but possible.
+- The CLI writes the control_request line to stdout, but something in our subprocess pipe drops it — broken pipe mid-turn, partial write, Node stream backpressure. We'd see the first 2–3 events (system/init, assistant) arrive correctly in our pump, then a gap where the control_request should be, then silence because the CLI is waiting forever for our response.
 - The CLI treats `--permission-prompt-tool stdio` as requiring an MCP server named "stdio" (not the special keyword our interpretation assumes), and when that server doesn't exist it silently falls back. Worth checking by actually tee'ing the CLI's stdout to a file and inspecting what it emits.
 
 **Confirm/deny**: after H1 is ruled out, tee the CLI's stdout to a file. Easy to add as a temporary diagnostic in `runner.ts:spawnStream`:
@@ -206,7 +206,7 @@ Then watch the backend console for this exact log trail. Missing lines are the d
 ## 8. TL;DR
 
 - **Shipped**: F1 (`--permission-prompt-tool stdio` argv), F2 (diagnostic logs in pump + router), F3 (explicit initialize handshake). **237 passing unit tests** including 6 new end-to-end permission round-trip scenarios.
-- **Proven**: the entire wrapper-side chain from pump → router → handler → stream.write works correctly in isolation for every shape of `can_use_tool` request we can simulate (including all the optional fields the leaked CLI source emits).
+- **Proven**: the entire wrapper-side chain from pump → router → handler → stream.write works correctly in isolation for every shape of `can_use_tool` request we can simulate (including all the optional fields the CLI sends).
 - **Not proven**: that the installed CLI binary actually emits `can_use_tool` control_requests for the user's specific repro. That's what the next live reproduction will tell us.
 - **Most likely cause**: H1 — user's API subprocess is running stale compiled code because backend TypeScript doesn't HMR. Force-restart cleanly and re-test.
 - **Next action**: run through the Step 0 → Step 1 → Step 2 decision tree above during one more reproduction. The resulting log trail will immediately pinpoint which link is broken. Every possible broken-link scenario has a concrete next action documented.

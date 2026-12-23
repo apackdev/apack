@@ -1,18 +1,12 @@
 /**
- * Session management.
+ * The CLI's saved sessions, read from disk: it has no command that lists or prints them.
  *
- * The CLI does not expose a `claude session` subcommand — session data lives
- * on disk as JSONL files under `$CLAUDE_CONFIG_DIR` (default `~/.claude`),
- * organised per-project. This module reads those files directly for list /
- * view / get, and uses file operations for rm.
+ * Where they are is documented ("Where transcripts are stored"): one JSONL file each,
+ * `projects/<project>/<session-id>.jsonl` under the CLI's config folder. What a line holds is not, and changes between
+ * versions, so everything here reads the few fields it needs and passes over the rest.
  *
- * The `_experimental_*` functions (rename, tag, fork) reverse-engineer the
- * CLI's JSONL metadata format and may silently do the wrong thing if the CLI
- * changes its on-disk layout. They stay experimental until we either add
- * golden-file tests against a real CLI or migrate to a supported path.
- *
- * Important: session JSONL files can be large (multi-MB). `view()` parses
- * them fully, so callers should paginate (`limit`/`offset`) on long sessions.
+ * A transcript can be many megabytes and `view()` parses it whole, so a caller pages through a long one with `limit`
+ * and `offset`.
  */
 
 import * as fs from 'fs';
@@ -31,42 +25,41 @@ export function configDir(): string {
   return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 }
 
-/**
- * Project bucket path inside the CLI's config dir.
- *
- * The CLI stores each project's sessions under
- * `$CLAUDE_CONFIG_DIR/projects/<encoded-cwd>/<session-id>.jsonl`.
- */
-function projectBucket(cwd: string): string {
-  return path.join(configDir(), 'projects', encodeProjectPath(cwd));
-}
+/** The length the CLI cuts a project's folder name at */
+const MAX_PROJECT_NAME_LENGTH = 200;
 
-/**
- * Mirror of the CLI's `sanitizePath` — see the leaked source at
- * `src/utils/sessionStoragePortable.ts:311`. Replaces every non-alphanumeric
- * byte with `-`; if the result exceeds `MAX_SANITIZED_LENGTH`, truncate and
- * append a hash suffix so long paths remain distinguishable.
- *
- * Exported for tests.
- */
-export const MAX_SANITIZED_LENGTH = 200;
-
+/** A working directory as the CLI names its project's folder: `-` for every character that is no letter or digit */
 export function encodeProjectPath(cwd: string): string {
-  const sanitized = cwd.replace(/[^a-zA-Z0-9]/g, '-');
-  if (sanitized.length <= MAX_SANITIZED_LENGTH) return sanitized;
-  return `${sanitized.slice(0, MAX_SANITIZED_LENGTH)}-${djb2(cwd).toString(36)}`;
+  return cwd.replace(/[^a-zA-Z0-9]/g, '-');
 }
 
 /**
- * djb2 string hash (Dan Bernstein). Matches the CLI's non-Bun fallback
- * (`simpleHash`) so long-cwd encodings align between the two processes.
+ * The folder a working directory's sessions are kept in, whether or not it is there.
+ *
+ * A name too long is cut and ends in a hash of the path. Which hash is not documented, so such a folder is looked up: by
+ * what the cut left of its name, and by the directory its sessions say they ran in, since two can be cut to one name.
  */
-function djb2(s: string): number {
-  let h = 5381;
-  for (let i = 0; i < s.length; i++) {
-    h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+async function projectFolder(cwd: string): Promise<string> {
+  const projects = path.join(configDir(), 'projects');
+  const name = encodeProjectPath(cwd);
+  if (name.length <= MAX_PROJECT_NAME_LENGTH) return path.join(projects, name);
+
+  const cutName = name.slice(0, MAX_PROJECT_NAME_LENGTH);
+  for (const folder of await fs.promises.readdir(projects).catch(() => [])) {
+    if (!folder.startsWith(`${cutName}-`)) continue;
+    const found = path.join(projects, folder);
+    if ((await folderSessionsRanIn(found)) === cwd) return found;
   }
-  return h >>> 0;
+  return path.join(projects, cutName);
+}
+
+/** The working directory the sessions of a project's folder ran in, as the first of them that says has it */
+async function folderSessionsRanIn(folder: string): Promise<string | undefined> {
+  for (const file of await fs.promises.readdir(folder).catch(() => [])) {
+    const cwd = file.endsWith('.jsonl') ? await recordedFolder(path.join(folder, file)) : undefined;
+    if (cwd) return cwd;
+  }
+  return undefined;
 }
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -109,9 +102,8 @@ export interface SessionViewOptions {
 const CHUNK_SIZE = 4096;
 
 /**
- * Extract a session title from a JSONL file by reading head + tail chunks.
- * Mirrors the CLI's `parseSessionInfoFromLite()` pattern — checks for
- * `customTitle` first, falls back to `aiTitle`.
+ * A session's title, read from the two ends of its file: the one the user gave it (`customTitle`) before the one the CLI
+ * made up (`aiTitle`). Either is a line of its own, added whenever it changes.
  */
 async function extractTitle(filePath: string, fileSize: number): Promise<string | undefined> {
   try {
@@ -224,7 +216,7 @@ async function listBucket(bucketPath: string, cwd?: string): Promise<SessionInfo
 /** List sessions saved for the given working directory. */
 export async function list(opts: SessionListOptions = {}): Promise<SessionInfo[]> {
   const cwd = opts.cwd ?? process.cwd();
-  const infos = await listBucket(projectBucket(cwd), cwd);
+  const infos = await listBucket(await projectFolder(cwd), cwd);
 
   infos.sort((a, b) => b.modifiedAt.getTime() - a.modifiedAt.getTime());
   const offset = opts.offset ?? 0;
@@ -293,7 +285,7 @@ export async function viewByFile(filePath: string, opts: { limit?: number; offse
 export async function find(id: string, opts: { cwd?: string } = {}): Promise<SessionInfo | null> {
   assertSafeId(id);
   const cwd = opts.cwd ?? process.cwd();
-  const file = path.join(projectBucket(cwd), `${id}.jsonl`);
+  const file = path.join(await projectFolder(cwd), `${id}.jsonl`);
   const stat = await fs.promises.stat(file).catch(() => null);
   if (!stat) return null;
   return { id, file, cwd, modifiedAt: stat.mtime, size: stat.size };
@@ -303,7 +295,7 @@ export async function find(id: string, opts: { cwd?: string } = {}): Promise<Ses
 export async function view(id: string, opts: SessionViewOptions = {}): Promise<SessionTranscriptEntry[]> {
   assertSafeId(id);
   const cwd = opts.cwd ?? process.cwd();
-  const file = path.join(projectBucket(cwd), `${id}.jsonl`);
+  const file = path.join(await projectFolder(cwd), `${id}.jsonl`);
   const raw = await fs.promises.readFile(file, 'utf8');
   const lines = raw.split('\n').filter((l) => l.length > 0);
   const offset = opts.offset ?? 0;
@@ -321,12 +313,11 @@ export async function view(id: string, opts: SessionViewOptions = {}): Promise<S
   return entries;
 }
 
-// ─── Experimental write operations ───────────────────────────────────────────
+// ─── Experimental write operation ────────────────────────────────────────────
 //
-// These three write synthetic metadata lines into session JSONL files. The
-// on-disk format is reverse-engineered, so upstream changes will break them
-// silently. They live under `_experimental_` prefixes so call sites see the
-// risk in their import lines, and they log a one-time warning on first use.
+// A rename writes a line of its own into a session's transcript. What the CLI reads
+// back from one is not documented, so a new version can pass it over without a word:
+// the `_experimental_` prefix says so where it is called, and its first use logs it.
 
 /** Reject IDs that could escape the project bucket via path traversal. */
 function assertSafeId(id: string): void {
@@ -340,7 +331,7 @@ function warnExperimental(name: string): void {
   if (_experimentalWarned.has(name)) return;
   _experimentalWarned.add(name);
   logger.warn(
-    `claudeCode.sessions.${name}() is experimental — the JSONL metadata format is reverse-engineered and may break with CLI upgrades. Prefer the CLI's own UI for now.`,
+    `claudeCode.sessions.${name}() is experimental: the line it adds to a transcript is of no documented format, and a new version of the CLI may not read it. Prefer the CLI's own UI for now.`,
   );
 }
 
@@ -359,6 +350,6 @@ export async function _experimental_rename(id: string, title: string, opts: { cw
 
 async function appendMetadata(id: string, entry: Record<string, unknown>, opts: { cwd?: string }): Promise<void> {
   const cwd = opts.cwd ?? process.cwd();
-  const file = path.join(projectBucket(cwd), `${id}.jsonl`);
+  const file = path.join(await projectFolder(cwd), `${id}.jsonl`);
   await fs.promises.appendFile(file, JSON.stringify(entry) + '\n');
 }
