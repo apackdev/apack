@@ -1,7 +1,6 @@
 import type { EventEmitter } from 'node:events';
-import { BrowserWindow, type MessagePortMain } from 'electron';
-import type { _ApiStatusEvent } from '@apackdev/sdk/fe';
-import { API_EVENTS } from './config.ts';
+import type { MessagePortMain } from 'electron';
+import { tellWindows } from '../../ipc.ts';
 import { logInfo, logError, logWarn } from './logger.ts';
 
 /**
@@ -85,7 +84,7 @@ export class ProcessManager {
       if (parsed.__fatal) {
         const entry = { message: parsed.message, stack: parsed.stack, source: parsed.source };
         this.fatalErrors.push(entry);
-        broadcastEvent({ type: API_EVENTS.FATAL, ...entry });
+        tellWindows('api:status', { type: 'api:fatal', ...entry });
       }
     } catch {
       /* not valid JSON, ignore */
@@ -286,11 +285,4 @@ export class ProcessManager {
   getFatalErrors(): { message: string; stack?: string; source?: string }[] {
     return this.fatalErrors;
   }
-}
-
-/** Tells every window what became of the API, on the channel the event's `type` names */
-export function broadcastEvent(event: _ApiStatusEvent): void {
-  BrowserWindow.getAllWindows().forEach((window) => {
-    window.webContents.send(event.type, event);
-  });
 }

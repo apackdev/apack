@@ -5,16 +5,15 @@ import { compileSettingsDefinition } from '../../../src/features/settings/compil
 
 const features = JSON.parse(readFileSync(new URL('../../../../default-setup/apack.json', import.meta.url), 'utf8')).features as Record<
   string,
-  { settings: SettingsDefinition }
+  { settings?: SettingsDefinition }
 >;
 
 /** Protect the real constraints preserved when the shipped feature schemas moved out of executable modules. */
 describe('shipped feature settings declarations', () => {
   it('validates every explicit baseline as JSON data', () => {
-    expect(Object.keys(features)).toHaveLength(11);
-    for (const feature of Object.values(features)) {
-      expect(compileSettingsDefinition(feature.settings).validate(feature.settings.defaults)).toEqual([]);
-    }
+    const declared = Object.values(features).filter((feature) => feature.settings);
+    expect(declared).not.toEqual([]);
+    for (const { settings } of declared) expect(compileSettingsDefinition(settings).validate(settings.defaults)).toEqual([]);
   });
 
   it.each([

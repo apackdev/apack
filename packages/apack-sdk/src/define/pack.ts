@@ -3,6 +3,8 @@ import type { ContentCompilerModule, ContentFieldSpec, ContentTreeSpec } from '.
 import type { ContentWriter } from '../content/writers.ts';
 import type { ContentEditPolicy, PackChecksDeclaration } from '../framework/declaration-types.ts';
 import type { AnyFeature, SettingFields, SettingsPart } from './feature.ts';
+import type { FlowDefinition } from './flow.ts';
+import type { ScriptDefinition } from './script.ts';
 import { definitionFile, type FilePath } from './source.ts';
 
 /** Settings of the pack as a whole, on a page of their own: `{ title: 'Assistant', fields: { name: text({ default: '' }) } }` */
@@ -89,6 +91,10 @@ export interface PackDefinition<F> {
   features: F;
   /** Settings that belong to no one feature, by group */
   settings?: Readonly<Record<string, SettingsGroup>>;
+  /** The actions and prompts it ships (`defineAction`, `definePrompt`). To everyone else each is `<pack>/<id>` */
+  scripts?: readonly ScriptDefinition[];
+  /** The flows it ships (`defineFlow`), each off until the user turns it on */
+  flows?: readonly FlowDefinition[];
   /** What it ships for the app to write: a path for what the SDK reads itself, or a `ContentSource` */
   content?: Readonly<Record<string, FilePath | ContentSource>>;
   /** How an entity of the pack's is written from content, where writing its fields isn't enough */

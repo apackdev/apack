@@ -634,6 +634,12 @@ export function createPackRegistry({
 
   const eventValidationMap = derived(buildEventValidationMap);
   const surfaceEventValidationMap = derived(buildSurfaceEventValidationMap);
+  /** What every registered pack ships of one kind, each by `<pack>/<id>` */
+  const shipped = <T extends { id: string }>(of: (pack: PackRegistration) => readonly T[] | undefined) =>
+    derived(
+      () =>
+        new Map([...registrations.values()].flatMap((pack) => (of(pack) ?? []).map((item) => [`${pack.id}/${item.id}`, item] as const))),
+    );
   const services = derived((): Record<string, unknown> => Object.fromEntries([...admitted.values()].flatMap((pack) => [...pack.services])));
 
   return {
@@ -700,6 +706,8 @@ export function createPackRegistry({
 
     getLifecycleHooks: () => [...registrations.values()].flatMap((reg) => (reg.lifecycle ? [reg.lifecycle] : [])),
     getPackRegistration: (packId) => registrations.get(packId) ?? null,
+    scripts: shipped((pack) => pack.scripts),
+    flows: shipped((pack) => pack.flows),
     projections: () =>
       [...registrations.entries()].flatMap(([packId, pack]) =>
         Object.entries(pack.features ?? {}).flatMap(([featureId, feature]) =>

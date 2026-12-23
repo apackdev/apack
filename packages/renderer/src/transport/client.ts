@@ -3,7 +3,7 @@
 import type { ShellClient, ShellFailure } from '@apackdev/host/fe';
 import type { _ApiStatusEvent } from '@apackdev/sdk/fe';
 import { windowTransport } from '@/transport';
-import { globalToast } from '@/adapters/toast';
+import { windowPrompts } from '@/runtime/prompts';
 import { windowSettings, connectWindowSettings, disconnectWindowSettings } from '@/runtime/settings';
 import { windowCatalog } from '@/runtime/catalog';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
@@ -27,7 +27,7 @@ export const feClient: ShellClient = {
       const report = `Couldn't send ${message.event.type} to ${message.to}: ${errorMessage(error)}`;
       console.error(`[fe-client] ${report}`);
       window.electronAPI?.rendererLog?.write({ level: 'error', source: 'fe-client', message: report }).catch(() => {});
-      if (!message.answering) globalToast.error(report);
+      if (!message.answering) windowPrompts.notify({ kind: 'error', title: report });
       refused?.();
     });
   },
