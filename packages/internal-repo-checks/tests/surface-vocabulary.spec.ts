@@ -274,16 +274,11 @@ const trackedCodeFiles = (): string[] =>
  * never fire, because the file is finished. The archived guides were renamed to the current vocabulary
  * anyway — a reader greps the archive — but that is a readability change, not this gate's subject.
  *
- * `CHANGELOG.md` is released history, and `etc/` is generated from source that this already reads.
+ * `CHANGELOG.md` is released history.
  */
 const trackedGuides = (): string[] =>
   repoFiles().filter(
-    (file) =>
-      file.endsWith('.md')
-      && !file.startsWith('docs/archive/')
-      && file !== 'CHANGELOG.md'
-      && !file.includes('/etc/')
-      && !file.includes('node_modules/'),
+    (file) => file.endsWith('.md') && !file.startsWith('docs/archive/') && file !== 'CHANGELOG.md' && !file.includes('node_modules/'),
   );
 
 /** Which groups a file actually holds, for the staleness case. */

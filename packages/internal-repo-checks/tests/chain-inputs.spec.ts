@@ -19,7 +19,6 @@ import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import {
   BUILD_UNITS,
   covers,
-  excludedBySuffix,
   fingerprintUnit,
   inputFiles,
   NOT_A_BUILD_INPUT,
@@ -70,24 +69,9 @@ const filesUnder = (input: string): readonly string[] => {
   return found;
 };
 
-/**
- * Every tracked file the steps' inputs reach, resolved the way a fingerprint resolves them.
- *
- * `excludeSuffixes` included, through the predicate the key itself uses: a step that declares a tree and
- * says it reads one kind of file out of it does not cover the rest, and a guard that thought otherwise would
- * report a module as declared while the step cached straight past it.
- */
-const coveredBy = (steps: readonly Pick<ChainStep, 'inputs' | 'excludeSuffixes'>[]): Set<string> => {
-  const covered = new Set<string>();
-  for (const step of steps) {
-    for (const input of step.inputs) {
-      for (const file of filesUnder(input)) {
-        if (!excludedBySuffix(step.excludeSuffixes, file)) covered.add(file);
-      }
-    }
-  }
-  return covered;
-};
+/** Every tracked file the steps' inputs reach, resolved the way a fingerprint resolves them */
+const coveredBy = (steps: readonly Pick<ChainStep, 'inputs'>[]): Set<string> =>
+  new Set(steps.flatMap((step) => step.inputs.flatMap((input) => filesUnder(input))));
 
 describe('the chain reads every source file', () => {
   it('has no tracked code that no step names', () => {
@@ -111,12 +95,9 @@ describe('the chain reads every source file', () => {
   // the E2E step leaves it covered and the check above green. This is the per-step half, and it is what can
   // be derived: a path the step *reaches* is a path that step reads, so it must be an input.
   //
-  // Reaches, not names. This used to scan the step's own script text for a `tests/` or `scripts/` path, which
-  // sees nothing through a delegation: `facade:check` is `npm run facade:check -w @app/default-setup`, and
-  // while that script named a repo file rather than a CLI command, the file went undeclared for a commit.
-  // `reachableText` follows
-  // `npm run`, `-w` and the files a script names, and is the same walk `check:tiers` uses for its own
-  // question.
+  // Reaches, not names. A scan of the step's own script text for a `tests/` or `scripts/` path sees nothing
+  // through a delegation (`npm run <name> -w <workspace>`), so `reachableText` follows `npm run`, `-w` and
+  // the files a script names. It is the same walk `check:tiers` uses for its own question.
   /**
    * A linter walks a directory, so the files it reads are not the files its command names — `oxlint .` names one
    * path and reads a hundred. `reachableText` answers what a script *names*, which is the right answer to its own
@@ -260,12 +241,10 @@ describe('the chain reads every source file', () => {
    * there the existence question is the whole point: it names no file, so it contributes nothing to the
    * fingerprint and the step caches over a gap.
    *
-   * It used to ask whether *every* input was missing, which is a different and much weaker claim — a step
-   * with five real inputs and one typo passed. Measured on the day this landed: adding
-   * `packages/apack-sdk/tsconfig.NOPE.json` to `api:check` passed 89 cases in this file.
+   * Asked of each input rather than of the step: a step with five real inputs and one typo has a gap too.
    *
    * The exemption comes from `WORKSPACE_PARTS` itself and never from the *shape* `packages/<pkg>/<part>`,
-   * which the bogus path above also has — a shape test exempts exactly what this is for.
+   * which a typo of one (`packages/apack-sdk/tsconfig.NOPE.json`) also has.
    */
   it('gives every step inputs that exist', () => {
     const parts = new Set<string>(WORKSPACE_PARTS);
@@ -290,11 +269,8 @@ describe('the chain reads every source file', () => {
  * A step declares the modules its script imports, not only the ones its script names.
  *
  * `gives every step the files its script reaches` above reads a step's npm script as *text*, so it finds
- * every path spelled out in a command and nothing a module reaches from there. That is where `api:check`
- * went wrong on the day this landed: it declared `scripts/api-reports.ts`, which imports
- * `scripts/component-contracts.ts` — the module that writes every `.component.md` — and
- * `scripts/lib/api-entries.ts`, which decides which entries get a report at all. Editing either moved what
- * the step would write while the step reported cached.
+ * every path spelled out in a command and nothing a module reaches from there. A module left out that way can
+ * change what the step does while the step reports cached.
  *
  * The same defect, in the same shape, as `chain-table.spec.ts`'s build-unit case: a hand-written list of
  * someone else's inputs is a guess, and the fix is to derive the list and require the hand-written one to
@@ -799,7 +775,6 @@ describe('a step keys on the command it runs', () => {
         + 'with the dep-file evidence that it reads the manifest',
     ).toEqual([
       'build:default-setup',
-      'facade:check',
       'test:external-pack:contract',
       'test:external-pack:fork',
       'typecheck:renderer',

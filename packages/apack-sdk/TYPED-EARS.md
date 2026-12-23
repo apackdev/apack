@@ -152,7 +152,6 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
    - A created row should list the shape's fields and the identity it may bring, never the engine's other fields: `create(type, { | })`.
    - A typo (`where('titel')`) should produce an error that lists the valid fields.
    - Compare against the previous version with the TypeScript language service (`getCompletionsAtPosition`), not just by compiling.
-5. **Update the API reports** (EARS' in elmdb, `npm run api:update` in `packages/apack-sdk` here) and review their diffs (`packages/apack-sdk/etc/types.api.md` for the SDK's entity types) as part of the change.
 
 ## Incidents
 

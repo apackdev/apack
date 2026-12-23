@@ -1,6 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, onUnmounted, reactive, type App } from 'vue';
-import type { ComponentExposed } from 'vue-component-type-helpers';
 import { hostDeclaration } from '@apackdev/host/fe';
 import { createNativeFrontendTestRegistry } from '@apackdev/host/fe/testing';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
@@ -49,7 +48,7 @@ it('renders stored references with only the native host registered and refuses a
   app = createApp(TiptapEditor, { mode: 'viewer', modelValue: '[Saved memo](apack-ref://memo/Memo-saved)' });
   const mounted = app.mount(root);
   await vi.waitFor(() => expect(root.querySelector('.reference-pill')?.textContent).toBe('Saved memo'));
-  const editor = (mounted as ComponentExposed<typeof TiptapEditor>).editor!;
+  const editor = (mounted as InstanceType<typeof TiptapEditor>).editor!;
   const markdown = () => (editor.storage as unknown as { markdown: { getMarkdown(): string } }).markdown.getMarkdown();
   expect(markdown()).toBe('[Saved memo](apack-ref://memo/Memo-saved)');
   expect(editor.getJSON().content?.[0].content?.[0]).toMatchObject({ type: 'reference', attrs: { refType: 'memo', refId: 'Memo-saved' } });
@@ -107,7 +106,7 @@ async function openEditor(content = 'Draft') {
   });
   app = createApp({ render: () => h(TiptapEditor, { ...props, ref: 'input' }) });
   const mounted = app.mount(root);
-  const exposed = () => mounted.$refs.input as ComponentExposed<typeof TiptapEditor>;
+  const exposed = () => mounted.$refs.input as InstanceType<typeof TiptapEditor>;
   await vi.waitFor(() => expect(exposed()?.editor).toBeDefined());
   await vi.waitFor(() => expect(exposed().editor?.isInitialized).toBe(true));
   return { registry, root, props, updates, exposed, unsubscribed, subDocuments };
@@ -412,7 +411,7 @@ it('leaves Escape to the command popup instead of pausing the turn', async () =>
     render: () => h(TiptapEditor, { mode: 'input', variant: 'chat', modelValue: '', pauseAvailable: true, onPause: pause, ref: 'input' }),
   });
   const mounted = app.mount(root);
-  const editor = () => (mounted.$refs.input as ComponentExposed<typeof TiptapEditor>).editor!;
+  const editor = () => (mounted.$refs.input as InstanceType<typeof TiptapEditor>).editor!;
   const pressEscape = () => editor().view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await vi.waitFor(() => expect(editor()?.isInitialized).toBe(true));
 

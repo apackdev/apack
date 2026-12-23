@@ -19,10 +19,7 @@
     "build": "tsc -p tsconfig.json",
     "build:package": "node ../../scripts/build-package.ts .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "api:build": "node -e \"require('fs').rmSync('.temp/api-types', { recursive: true, force: true })\" && tsc -p tsconfig.api-extractor.json",
-    "api:check": "npm run api:build && node ../../scripts/api-reports.ts .",
-    "api:update": "npm run api:build && node ../../scripts/api-reports.ts . --local"
+    "test": "vitest run"
   },
   "exports": {
     ".": {
@@ -217,7 +214,6 @@
   },
   "devDependencies": {
     "@apackdev/state": "0.1.0",
-    "@microsoft/api-extractor": "^7.59.1",
     "ai": "^7.0.100",
     "vite": "^7.3.8",
     "vitest": "^4.1.12",

@@ -93,7 +93,6 @@ The renderer and packs don't import this package's types. `Window.electronAPI` i
 1. Add the main handler (`ipcMain.handle` for `invoke`, `ipcMain.on` for `send`).
 2. Declare it on `_HostBridge` in `electron-api.ts`, and leave it out of `PackFacingBridge`'s `Omit`s unless pack authors should not be pointed at it.
 3. Expose it in `src/index.ts`. The typecheck fails until steps 2 and 3 agree, in either direction.
-4. Run `npm run api:update` in `packages/apack-sdk` (see the root `CLAUDE.md`, "SDK packages").
 
 The declaration marks `electronAPI` optional, because it is missing outside Electron (vitest/jsdom). Callers use `window.electronAPI?.…`.
 

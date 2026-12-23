@@ -17,9 +17,6 @@
     "exports:update": "node scripts/exports.ts",
     "test": "vitest run",
     "typecheck": "vue-tsc --noEmit",
-    "api:build": "node -e \"require('fs').rmSync('.temp/api-types', { recursive: true, force: true })\" && vue-tsc -p tsconfig.package.json --outDir .temp/api-types",
-    "api:check": "npm run api:build && node ../../scripts/api-reports.ts .",
-    "api:update": "npm run api:build && node ../../scripts/api-reports.ts . --local",
     "exports:check": "node scripts/exports.ts --check"
   },
   "exports": {

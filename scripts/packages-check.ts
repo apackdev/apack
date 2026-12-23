@@ -37,7 +37,7 @@ exitOnEpipe();
 /**
  * **A gate must not report success about a package it did not verify**, which is the whole of why this is
  * here: publint and attw over a tree the sources have moved past say the published packages are fine about
- * output nobody would publish. Door 8 of the freshness doors (`packages/apack-testing/CLAUDE.md`, the only
+ * output nobody would publish. Door 7 of the freshness doors (`packages/apack-testing/CLAUDE.md`, the only
  * record that a door exists — add a row before adding a caller).
  *
  * It refuses rather than rebuilding, as door 7 does: this is a chain step, and a step that writes what it

@@ -60,7 +60,6 @@ export function unitFor(step: ChainStep, budget?: number): BuildUnit {
     inputs: step.inputs.map((input) => path.join(REPO_ROOT, input)),
     outputs: (step.outputs ?? []).map((output) => path.join(REPO_ROOT, output)),
     excludes: (step.excludes ?? []).map((excluded) => path.join(REPO_ROOT, excluded)),
-    ...(step.excludeSuffixes === undefined ? {} : { excludeSuffixes: step.excludeSuffixes }),
     // What `npm run <name>` resolves to, so a step's script is in its key without `package.json` being one
     command:
       commandText(step.name, rootScripts())

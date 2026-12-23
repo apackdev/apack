@@ -24,9 +24,6 @@ packages/apack-sdk/src/types/app-settings.ts
 # Icon Composer's documents
 resources/**/icon.json
 
-# API Extractor's reports (npm run api:update, facade:update)
-packages/*/etc/
-
 # License texts, compared byte for byte
 build/licenses/
 
