@@ -13,7 +13,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { holdExclusiveLock, type ExclusiveLock } from '@apackdev/host/exclusive-lock';
 import { diffableStamp, REPO_ROOT, stampedRunAll, type BuildUnit, type StampedUnit } from '@apackdev/host/build/packages-built';
-import { INTEGRATION_SUITES, NATIVE_SUITES, poolStepName, suiteInputs } from './chain-steps.ts';
+import { INTEGRATION_SUITES, poolStepName, suiteInputs } from './chain-steps.ts';
 import { CONFIG_BY_HALF, hasSplit, type Half } from './spec-halves.ts';
 import { coresFor } from './core-budget.ts';
 import { UNIT_SUITES, type UnitSuite } from './unit-suites.ts';
@@ -222,27 +222,6 @@ export const POOLS = {
           '--bail=1',
           '--config',
           CONFIG_BY_HALF.integration,
-          ...projectArgs(stale),
-          ...workerArgs(workers),
-          ...reporterArgs(),
-        ],
-      },
-    ],
-  },
-  native: {
-    half: 'native' as Half,
-    suites: () => NATIVE_SUITES,
-    // The same shape as integration, over the native half's root config
-    run: (stale: readonly UnitSuite[], workers?: number) => [
-      {
-        suites: stale,
-        command: 'npx',
-        args: [
-          'vitest',
-          'run',
-          '--bail=1',
-          '--config',
-          CONFIG_BY_HALF.native,
           ...projectArgs(stale),
           ...workerArgs(workers),
           ...reporterArgs(),

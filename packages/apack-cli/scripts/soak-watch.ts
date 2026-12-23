@@ -1,10 +1,10 @@
 // `npm run soak:watch -- [--rounds N] [--max-delay SECONDS] [--files-only]`: does an edit made during a watcher pass
 // still get picked up?
 //
-// The real watcher over the real inputs of this checkout, with a stand-in for what a pass builds, so no compiler runs. Each
-// round edits one package file, which starts a pass, and edits another at a random moment within it. Worth running on
-// a Mac under load, which is where file events are slow. Exit 1 when an edit was lost, 3 when stalled rounds leave the
-// answer partial. It writes two untracked files under apack-testing/src and removes them.
+// The real watcher over the real inputs of the built-in pack, which has to be built, with a stand-in for the build, so
+// no compiler runs. Each round edits one package file, which starts a pass, and edits another at a random moment within
+// it. Worth running on a Mac under load, which is where file events are slow. Exit 1 when an edit was lost, 3 when
+// stalled rounds leave the answer partial. It writes two untracked files under apack-testing/src and removes them.
 //
 // `--files-only` runs the watcher with no directory watches, so every edit it picks up came through the file watches
 // on known inputs, and any it misses is lost. Each round also reports how long each FSEvents route took to see the
@@ -15,7 +15,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { parseArgs } from 'node:util';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { startPackBuildWatcher } from '../src/build/watch.ts';
+import { backendRevision, readWatchedInputs, startPackBuildWatcher, type PackBuildWatcher } from '../src/build/watch.ts';
 import { judgeSoak, type SoakRound } from './soak-rounds.ts';
 
 const AFTER_BYSTANDER_MS = 150_000;
@@ -34,6 +34,7 @@ const maxDelayMs = Number(values['max-delay']) * 1000;
 const filesOnly = values['files-only'];
 if (filesOnly && process.platform !== 'darwin') throw new Error('--files-only needs macOS: the watcher keeps file watches only there');
 
+const pack = path.join(REPO_ROOT, 'packages/default-setup');
 const directory = path.join(REPO_ROOT, 'packages/apack-testing/src');
 const probe = path.join(directory, '__soak-probe.ts');
 const driver = path.join(directory, '__soak-driver.ts');
@@ -76,31 +77,23 @@ const streamWitness = fs.watch(directory, { recursive: true }, (_event, file) =>
   if (file && path.join(directory, file) === probe) streamSawProbe = true;
 });
 
-let ensured = '';
+/** What the probe held when the last build began, and how many there were */
+let built = '';
 let passes = 0;
-const builder = {
-  async ensurePackages() {
-    passes++;
-    ensured = fs.readFileSync(probe, 'utf8');
-  },
-  async build() {},
-  subscribeFrontendInputs() {
-    return () => {};
-  },
-  async isFrontendCurrent() {
-    return true;
-  },
-};
 
 const rounds: SoakRound[] = [];
 const routes: Array<{ fsWatchMs: number | null; viteRouteMs: number | null; pickedUp: boolean }> = [];
-let watcher: Awaited<ReturnType<typeof startPackBuildWatcher>> | undefined;
+let watcher: PackBuildWatcher | undefined;
 try {
   await bystanderReady;
-  watcher = await startPackBuildWatcher(path.join(REPO_ROOT, 'packages/default-setup'), {
-    builder,
+  watcher = startPackBuildWatcher(pack, {
+    built: readWatchedInputs(pack),
+    delivered: backendRevision(pack),
     signal: stopping.signal,
-    onBuilt: async () => ({ status: 'current' }),
+    build: async () => {
+      passes++;
+      built = fs.readFileSync(probe, 'utf8');
+    },
     directoryWatches: !filesOnly,
   });
   for (let round = 1; round <= roundCount && !stopping.signal.aborted; round++) {
@@ -113,12 +106,12 @@ try {
     fs.writeFileSync(driver, text);
     while (wroteText !== text && !stopping.signal.aborted) await sleep(100);
     const saved = wroteAt;
-    while (!stopping.signal.aborted && ensured !== text && Date.now() - saved < GIVE_UP_MS) {
+    while (!stopping.signal.aborted && built !== text && Date.now() - saved < GIVE_UP_MS) {
       if (!filesOnly && bystanderEventAt >= saved && Date.now() - bystanderEventAt > AFTER_BYSTANDER_MS) break;
       await sleep(250);
     }
     if (stopping.signal.aborted) break;
-    const result: SoakRound = { pickedUp: ensured === text, bystanderSaw: bystanderEventAt >= saved };
+    const result: SoakRound = { pickedUp: built === text, bystanderSaw: bystanderEventAt >= saved };
     rounds.push(result);
     const fsWatchMs = bystanderEventAt >= saved ? bystanderEventAt - saved : null;
     const viteRouteMs = viteEventAt >= saved ? viteEventAt - saved : null;

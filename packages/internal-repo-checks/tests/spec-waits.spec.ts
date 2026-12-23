@@ -41,11 +41,6 @@ const BARE_WAIT_BY_DESIGN: Record<string, string> = {
   // is the subject, which its header says too. Its one clocked wait was on a positive condition and is now a poll
   'packages/default-setup/tests/harness-app-stop.spec.ts > wait':
     'the wait is the assertion: it proves a stopped schedule does not tick, so shortening it removes the check',
-  'packages/apack-cli/tests/build/frontend-watch.native.spec.ts > fileEventsDelivered':
-    'what the cases assert is that an event changes nothing, and an event that has no effect has nothing to await',
-  'packages/apack-cli/tests/build/watch-package-edit.native.spec.ts > publishes one build when a refresh rewrites what the pack builds against':
-    'the subject is a second build that must not start, so there is no event to await; load can only cause a false '
-    + 'pass here, never a false failure',
   'packages/apack-host/tests/broker/lifetime.spec.ts > keeps a session when its client leaves and an owner holds the broker':
     'the subject is a session that must *not* end, and attach is absent from the broker client, so a second '
     + 'client cannot ask about a session it did not open and there is no event that says "still here". Load '

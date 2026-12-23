@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { parseFlag } from './add/write';
 import { findPackRoot, readValidManifest, sdkVersion } from '../utils';
 import { createPackArchive, stagePack, type PackIntegrity } from '@apackdev/host/packs';
-import { readPackBuildInputs, assertPackBuildInputsCurrent } from '@apackdev/host/build/pack-build-inputs';
+import { assertPackBuildCurrent } from '@apackdev/host/build/pack-receipt';
 import { holdPackBuildLock } from '../build/build-lock.ts';
 
 const HELP = `
@@ -44,23 +44,19 @@ export interface PackResult {
 }
 
 export async function buildPackArchive(root: string, outDir = path.join(root, '.apack', 'archives')): Promise<PackResult> {
-  // Keep one producer generation through verification, staging and archive publication.
+  // Held until the archive is made: a build that finished in between would leave it holding files of two builds
   using _lock = await holdPackBuildLock(root, {
-    packId: readValidManifest(root).id,
     what: 'apack pack export',
     onWait: (holder) => console.log(`Waiting for ${holder} to finish...`),
   });
+  assertPackBuildCurrent(root);
   const manifest = readValidManifest(root);
-  // Archive the selected compiler/options context, not this command's ambient environment.
-  const inputs = readPackBuildInputs(path.join(root, 'dist'));
-  assertPackBuildInputsCurrent(root, inputs);
   const stageDir = path.join(root, '.apack', 'staged', manifest.id);
   const integrity = stagePack(root, stageDir, { sdkVersion: sdkVersion(), provenance: gitProvenance(root) });
   using cleanup = new DisposableStack();
   const temporary = fs.mkdtempSync(path.join(root, '.apack', 'archive-'));
   cleanup.defer(() => fs.rmSync(temporary, { recursive: true, force: true, maxRetries: 5 }));
   const archive = await createPackArchive(stageDir, temporary);
-  assertPackBuildInputsCurrent(root, inputs);
   fs.mkdirSync(outDir, { recursive: true });
   const file = path.join(outDir, path.basename(archive.file));
   const checksumFile = `${file}.sha256`;

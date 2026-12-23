@@ -9,19 +9,18 @@ import { withoutSourceCondition } from '@apackdev/host/build/source-resolution';
 import { cliBin, findPackRoot, readManifest, resolveVitestCli } from '../utils';
 import { VITEST_CONFIG_FILES } from './init.ts';
 
-export const TEST_USAGE = `Usage: apack pack test [--host <path|beta>] [--release] [--prebuilt] [playwright args...]
+export const TEST_USAGE = `Usage: apack pack test [--host <path>] [--release] [--prebuilt] [playwright args...]
        apack pack test --contract [vitest args...]
 
-Runs the pack's Playwright tests in isolated test data. --host selects a checkout or .app bundle;
---host beta selects a cached/downloaded host satisfying hostVersion. APACK_HOST supplies the default host selection. With none, resolve a beta
-from hostVersion. No checkout is implicitly derived for tests.
+Runs the pack's Playwright tests in isolated test data, in an app you name with --host or APACK_HOST: an
+apack checkout or an .app bundle. With neither, it is the checkout the pack is linked to.
 
 --prebuilt installs the build already in dist/ instead of making a new one, for a caller that built the
-pack in an earlier step. Its sealed output and recorded source/dependency inputs must still match.
+pack in an earlier step. It must still be the build of the pack's sources, whole and unchanged.
 Combined with --release, it requires a build made with --release.
 
---release builds the pack the way a release does, so the tests run the build that ships.
-\`apack pack release\` passes it; on its own the default build is the faster one to debug.
+--release builds the pack the way a release does, so the tests run the build that ships. The default
+build has source maps and is the faster one to debug.
 
 --contract runs the pack's vitest instead, and starts no app: the checks that read compiled
 output, generated types and the harness. Nothing to download, nothing to build but the pack.`;
@@ -70,12 +69,7 @@ export function fixtureEnv(
   return env;
 }
 
-/**
- * The pack's own vitest, with no app. A pack author can check compiled output, generated types and the
- * harness specs without an apack to run them in — which is the same split the repo's own chain makes
- * between its contract tier and its app tier, offered to packs rather than kept for this repo.
- */
-/** Where a pack keeps its tests: what `apack pack init-tests` scaffolds, and what the harness docs describe */
+/** Where a pack keeps its tests, as `apack pack init` scaffolds them */
 const TEST_DIRS = ['tests'];
 
 export interface ContractRunner {
@@ -85,22 +79,25 @@ export interface ContractRunner {
 
 const spawnContract: ContractRunner = (command, args, options) => spawnSync(command, [...args], { ...options, stdio: 'inherit' }).status;
 
+/**
+ * The pack's own vitest, with no app. A pack author can check compiled output, generated types and the
+ * harness specs without an apack to run them in — which is the same split the repo's own chain makes
+ * between its contract tier and its app tier, offered to packs rather than kept for this repo.
+ */
 export async function contractTest(cwd: string, args: string[], run: ContractRunner = spawnContract): Promise<void> {
   if (!VITEST_CONFIG_FILES.some((file) => fs.existsSync(path.join(cwd, file)))) {
-    console.log('No vitest config in this pack, so there are no contract checks to run. `apack pack init-tests` scaffolds one.');
+    console.log('No vitest config in this pack, so there are no contract checks to run.');
     return;
   }
   // A pack's tests name its modules the way its sources do, and `apack pack build` reads only `src` — so this is
   // where a test file's `#generated/ears` is refused, before a run whose resolution depends on it
   refusePackRuleViolations(cwd, TEST_DIRS);
   // The harness this run loads is built from the checkout's source, so bring it up to date first
-  ensureCheckoutPackages(cwd);
+  await ensureCheckoutPackages(cwd);
   // A pack resolves the packages' published dist, whoever runs it — the same rule the Playwright half
   // follows, and the reason a checkout's own condition must not reach this run
   // **This inherits the environment where `fixtureEnv` scrubs it, and that is deliberate.** No app starts
-  // here, so there is no app to pin — and `tests/acceptance/external-pack/test-external-pack-contract.sh` exports
-  // `APACK_HOST_ROOT` precisely so the pack's build resolves this checkout. Scrubbing it the way the fixture
-  // path does would break that step. Nothing on this path reads `E2E_DATA_DIR`, `E2E_SCREENSHOT_DIR` or
+  // here, so there is no app to pin, and nothing on this path reads `E2E_DATA_DIR`, `E2E_SCREENSHOT_DIR` or
   // `PACK_DIR`, which is why the hermeticity those get in `fixtureEnv` is not needed here.
   const env: NodeJS.ProcessEnv = { ...process.env };
   const nodeOptions = withoutSourceCondition(process.env.NODE_OPTIONS);
@@ -121,7 +118,7 @@ export async function test(args: string[], run?: ContractRunner): Promise<void> 
 
   if (args.some((arg) => /^--(?:profile|fresh|rm|with-secrets|data-dir)(?:=|$)/.test(arg)))
     throw new Error('Pack tests always use disposable state; profile and secret-copy flags are unsupported.');
-  if (args.includes('--contract') && args.some((arg) => /^--(?:host|app|channel|build)(?:=|$)/.test(arg)))
+  if (args.includes('--contract') && args.some((arg) => /^--host(?:=|$)/.test(arg)))
     throw new Error('Contract tests launch no app; executable selection is unsupported.');
   if (args.includes('--contract'))
     return contractTest(
@@ -131,18 +128,18 @@ export async function test(args: string[], run?: ContractRunner): Promise<void> 
     );
 
   if (!fs.existsSync(path.join(cwd, 'playwright.config.ts'))) {
-    throw new Error('No playwright.config.ts found. Run `apack pack init-tests` first.');
+    throw new Error('No playwright.config.ts in this pack, so there are no tests to run in the app.');
   }
 
   const manifest = readManifest(cwd);
 
   const flags = parseHostFlags(args);
   const playwrightCli = resolvePlaywrightCli(cwd);
-  const app = await resolvePackHost({ policy: 'test', flags, hostVersion: manifest.hostVersion ?? '*' });
+  const app = resolvePackHost({ flags, hostVersion: manifest.hostVersion ?? '*', from: cwd });
 
   refusePackRuleViolations(cwd, TEST_DIRS);
   // The harness bundle this run loads is built from the checkout's source, so bring it up to date first
-  ensureCheckoutPackages(cwd);
+  await ensureCheckoutPackages(cwd);
 
   console.log(`Testing in ${hostLabel(app)}`);
   const result = spawnSync(process.execPath, [playwrightCli, 'test', ...flags.args], {
@@ -150,7 +147,5 @@ export async function test(args: string[], run?: ContractRunner): Promise<void> 
     env: fixtureEnv(app, cwd, process.env, { release: flags.release, prebuilt: flags.prebuilt }),
     stdio: 'inherit',
   });
-  // Thrown, not exited: `apack pack release` calls this, and an exit here skipped the message telling the
-  // author their version files are already bumped. The CLI's dispatcher prints the message and exits 1.
   if (result.status !== 0) throw new Error(`E2E tests failed (Playwright exited ${result.status ?? 'without a status'})`);
 }

@@ -111,3 +111,18 @@ export function replaceDir(staged: string, dest: string, accept?: (previous?: st
     throw err;
   }
 }
+
+/**
+ * Finishes what a process killed inside `replaceDir` left in `parent`: the previous tree goes back to `dest` when nothing
+ * took its place, and whatever else was set aside is removed. For a caller that holds `dest` against every other
+ * `replaceDir`, since it takes a running one's trees for leftovers.
+ */
+export function recoverReplacedDir(parent: string, dest: string): void {
+  for (const name of fs.existsSync(parent) ? fs.readdirSync(parent) : []) {
+    const [, id, kind] = OWNED_STAGING_DIR.exec(name) ?? [];
+    if (id !== path.basename(dest)) continue;
+    const leftover = path.join(parent, name);
+    if (kind === 'previous' && !fs.existsSync(dest)) fs.renameSync(leftover, dest);
+    else fs.rmSync(leftover, { recursive: true, force: true, maxRetries: 5 });
+  }
+}

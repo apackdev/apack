@@ -12,9 +12,9 @@
     "typecheck": "vue-tsc --noEmit",
     "pretest": "node ../../scripts/ensure-packages-built.ts",
     "test": "vitest run",
-    "generate:entries": "apack pack generate-entries",
+    "generate:entries": "apack pack build --codegen",
     "build": "apack pack build",
-    "build:dev": "apack pack build",
+    "build:dev": "apack pack build --dev",
     "flow-export:check": "npm test -- tests/extensions/steps/export-example.spec.ts",
     "flow-export:update": "UPDATE_FLOW_EXAMPLE=1 npm test -- tests/extensions/steps/export-example.spec.ts",
     "content-parity:check": "npm test -- tests/content",
@@ -34,7 +34,8 @@
     "croner": "^10.0.1",
     "elkjs": "^0.9.0",
     "vue": "^3.5.18",
-    "vue-arrange": "^1.5.0"
+    "vue-arrange": "^1.5.0",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@apackdev/pack-build": "*",

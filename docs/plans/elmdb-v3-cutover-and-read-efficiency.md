@@ -5,6 +5,8 @@
 today's dependencies, profile format and production code. The next decisions are whether we can
 preserve the independent execution log and whether recovery is safe across a whole profile.
 Prove those before porting the repositories. The [execution order](#execution-order) owns S3 for apack.
+The command that wrote work reports and the application recorder were deleted on 2026-12-23. The specs still
+hold the counts, so compare those where a stage asks for a work report. Latency needs a new instrument.
 
 ## What the two trees establish
 
@@ -112,8 +114,8 @@ declaration with the pack, entity and field named.
 | Batch reconstruction | `getEdges` takes a single source. A deduplicated list of targets loses parent association, repeats, position and metadata. For owned rows use indexed parent and position fields as the authority. For shared relations prove a batch returning both endpoints, role, order and metadata or request that primitive upstream. Reject a per-parent query loop. Test two parents sharing one child and high fan-out. |
 
 Build and run the default pack and an external fixture through compilation, generated declarations,
-actions, runtime and views. Include install, remove and reinstall. Regenerate API and facade reports
-only through their update commands. No unchecked shape casts or silent drops at the boundary.
+actions, runtime and views. Include install, remove and reinstall. No unchecked shape casts or silent
+drops at the boundary.
 
 ## Commit, projection and view correctness
 
@@ -324,7 +326,6 @@ contracts are available. Do not land local dependency overrides or a partially c
 
 Run focused specs per change. Follow [repository validation](../../CLAUDE.md) for the integrated
 head. The baseline uses `npm run chain -- --no-native`. Changes to compilation or generated build
-boundaries require the full chain, relevant packaged checks and release evidence. Use
-`npm run api:update` and `npm run facade:update -w @app/default-setup` when their surfaces change.
+boundaries require the full chain, relevant packaged checks and release evidence.
 Do not use `deps:released` as a read-only check. Recheck the exact release against the
 [upstream decisions](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/api-decisions.md) before pinning.

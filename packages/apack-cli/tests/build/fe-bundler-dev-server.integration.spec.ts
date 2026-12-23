@@ -46,7 +46,7 @@ beforeAll(async () => {
   // **Listening on a real port, not middlewareMode**, because one of the two answers below is a response
   // body: what the `pack://` handler proxies is an HTTP request, and a middleware is the only hook that runs
   // after `vite:import-analysis`.
-  const config = await packDevServerConfig(packDir, entry);
+  const config = await packDevServerConfig(packDir, entry, undefined);
   server = await vite.createServer({ ...config, logLevel: 'silent', server: { ...config.server, port: 0, strictPort: false } });
   await server.listen();
   const address = server.httpServer!.address();

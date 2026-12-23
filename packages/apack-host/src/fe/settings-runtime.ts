@@ -14,7 +14,7 @@ import { getIn } from '../features/settings/document.ts';
 import { authorizeSettings } from '../features/settings/authorization.ts';
 import { HOST } from '../refs.ts';
 import { createLogger } from '@apackdev/sdk/logger';
-import { createSettingsSnapshotReader, readSettingsRecovery } from './settings-snapshot.ts';
+import { readSettingsRecovery, readSettingsSnapshot } from './settings-snapshot.ts';
 
 export interface WindowSettingsIO {
   send(message: Message): Promise<void>;
@@ -27,7 +27,6 @@ const refused = (message: string): SettingsWriteResult => ({ status: 'refused', 
 /** One window owns this resource; the Settings view is an ordinary subscriber. */
 export function createWindowSettingsRuntime(io: WindowSettingsIO) {
   const logger = createLogger('settings-window');
-  const readSnapshot = createSettingsSnapshotReader();
   // `recovery` is this window's alone: packs never run then, and the port reports it as not yet loaded.
   let status: ReturnType<SettingsPort['status']> | 'recovery' = 'loading';
   let snapshot: SettingsSnapshot | undefined;
@@ -100,7 +99,7 @@ export function createWindowSettingsRuntime(io: WindowSettingsIO) {
   function acceptSnapshot(value: unknown): boolean {
     let next: SettingsSnapshot;
     try {
-      next = readSnapshot(value, snapshot);
+      next = readSettingsSnapshot(value, snapshot);
     } catch (error) {
       report(error);
       if (!snapshot) end('disconnected', 'The backend returned an invalid settings snapshot.');

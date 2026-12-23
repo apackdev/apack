@@ -19,7 +19,7 @@ export const settingsSurface: SurfaceDefinition = {
       if (app?.relaunch) void app.relaunch();
       else if (app?.reload) void app.reload();
       // Not `window.location.reload()`, which was here and cannot work: the app blocks renderer-initiated
-      // navigation (`BlockNotAllowedOrigins`, packages/main), so that call returns having done nothing and
+      // navigation (`guardAppPages`, packages/main), so that call returns having done nothing and
       // leaves the user looking at the data from before the reset, believing the app restarted.
       else notify({ kind: 'warning', title: 'Restart apack to finish', text: 'This window could not restart itself.' });
     },

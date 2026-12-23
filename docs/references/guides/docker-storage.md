@@ -93,9 +93,7 @@ succeeds. Coordinate resumption with other sessions rather than automatically re
 
 ## Performance evidence
 
-The external drive changes the storage conditions. `APACK_PERFORMANCE_MACHINE_ID`, when supplied,
-is an assertion of matched conditions: choose a new value when storage or scratch configuration changes.
-The default hostname/CPU identity does not discover the physical disk behind a virtual machine. Existing performance reports retain their original
+The external drive changes the storage conditions. Existing performance reports retain their original
 machine/storage provenance. Run correctness validation on the new location, and identify the new storage
 in subsequent measurements; do not pool old and new timing samples as matched conditions.
 

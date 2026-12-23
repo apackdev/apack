@@ -4,7 +4,7 @@ import { untypedCreate } from '@apackdev/sdk/ears';
 import { effectScope } from 'vue';
 import { expect, it } from 'vitest';
 import { startApp, startShell } from '@apackdev/testing/harness';
-import { openEntity, useShell } from '@apackdev/sdk/fe';
+import { openEntity, untypedOpenSurface, useShell } from '@apackdev/sdk/fe';
 import { openSurface } from '#generated/fe.ts';
 import { sendToSurface } from '#generated/events.ts';
 import memosState from '../../../../src/features/memos/fe/state.ts';
@@ -45,11 +45,11 @@ it('sends a declared event to a surface in this window without opening it', asyn
 it('tells the user about a surface no pack provides, once loading has settled', async () => {
   const shell = await startShell({ surfaces: { memos: { state: memosState } } });
 
-  openSurface('default-setup/logs');
+  untypedOpenSurface('another-pack/logs');
 
   expect(shell.opened()).toBe('e2e-fixture/memos');
   // One function writes every refusal the shell makes, so a pack sees the same sentence whichever branch refused
-  expect(shell.notices).toEqual([{ title: "Couldn't open default-setup/logs", detail: 'No surface is declared at "default-setup/logs".' }]);
+  expect(shell.notices).toEqual([{ title: "Couldn't open another-pack/logs", detail: 'No surface is declared at "another-pack/logs".' }]);
 });
 
 it("reaches its system and hears back over the harness's bus", async () => {

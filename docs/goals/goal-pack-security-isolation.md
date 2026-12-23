@@ -225,8 +225,8 @@ settings mutations, secrets/data access, update grants, revocation and frontend 
 Test actual installed builds and supported platforms, not only mocks of broker checks. Pair denials with
 successful granted operations and verify the tests fail if their relevant enforcement is removed.
 
-Update schema/API reports, SDK/authoring docs, installer permission presentation and reconciled older
-plans. Run focused boundary specs, external-pack/packaged-authoring and app checks, then the chain.
+Update the schema, SDK/authoring docs, installer permission presentation and reconciled older
+plans. Run focused boundary specs, external-pack and app checks, then the chain.
 
 **Done when:** the declared guarantee has adversarial evidence and maintained guards, legitimate pack
 behavior passes, documentation describes the actual trust model, and no descriptive field is presented
