@@ -41,7 +41,7 @@ export interface UsageRow {
 <script setup lang="ts" generic="Row extends UsageRow">
 // What some turns took together, a row for each of what they are told apart by
 import { formatCount } from '@apackdev/ui/format';
-import { formatCost, formatTokens, partOf } from './words.ts';
+import { formatCost, formatTokens, partOf } from '../../words.ts';
 
 defineProps<{
   caption: string;
