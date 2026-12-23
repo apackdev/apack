@@ -81,7 +81,7 @@ Importing `runtime/index.ts` opens and binds nothing. `openAppStore()` creates t
 - Env (`getEnvironment`): `NODE_ENV` (`development` / `production`), `APACK_STARTUP_ID`, `APACK_LOG_DIR` (main's log dir), `SHIPPED_PACKS_DIR` (`packages/`, or `<resources>/app/packages` packaged: the packs the app installs at first boot), `APACK_ENV`, `APACK_USER_DATA_DIR`.
 - `process-manager.ts` line-buffers stderr so `{"__fatal":` JSON lines split across chunks are reassembled before reporting the crash.
 
-Builds: `npm run dev` (root) runs `build:server:dev` → this package's `build:dev` (tsup, ESM `server.js` only, no tsc/dts/minify; the dev launcher builds default-setup first). `npm run build` runs `tsc --noEmit`, then tsup with ESM + CJS, `types.ts` declarations and minification. tsup bundles workspace packages from source (`@apackdev/source` + `module` conditions), stubs `.vue` imports. **It carries no pack's backend**: every pack's runtime is loaded from its own `dist/runtime/index.cjs` at boot.
+Builds: `npm run dev` (root) runs `build:server:dev` → this package's `build:dev` (tsup, ESM `server.js` only, no tsc/dts/minify), beside the shipped pack's own first build; the app starts once both are there. `npm run build` runs `tsc --noEmit`, then tsup with ESM + CJS, `types.ts` declarations and minification. tsup bundles workspace packages from source (`@apackdev/source` + `module` conditions), stubs `.vue` imports. **It carries no pack's backend**: every pack's runtime is loaded from its own `dist/runtime/index.cjs` at boot.
 
 ## Logging and redaction (`src/adapters/logging.ts`)
 

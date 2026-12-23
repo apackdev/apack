@@ -143,7 +143,7 @@ export const registration: PackRegistration = {
 };
 ```
 
-Designations come from the manifest's `features[].designation`, which generate-entries puts on the feature, and `registerPack()` maps each role to the feature's ref, `<packId>/<featureId>`, whether it has a system or none. A designation is a role, not a name, and need not equal the feature id: both registries map the role to the id of the system or surface that plays it. `apack pack validate` rejects one role claimed by two features of a pack; across packs `registerPack` throws.
+Designations come from the manifest's `features[].designation`, which codegen puts on the feature, and `registerPack()` maps each role to the feature's ref, `<packId>/<featureId>`, whether it has a system or none. A designation is a role, not a name, and need not equal the feature id: both registries map the role to the id of the system or surface that plays it. `apack pack validate` rejects one role claimed by two features of a pack; across packs `registerPack` throws.
 
 ## Collision detection
 

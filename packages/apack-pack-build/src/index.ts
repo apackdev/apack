@@ -6,7 +6,7 @@ export { contentPath } from './content-path.ts';
 export type { PackConfig, PackBuildDefinitions, CompilePackOptions, CompilePackResult, PackModuleLoader } from './types.ts';
 
 // Content compiler framework
-export { _clearCompiledContent, compilePack, CONTENT_INDEX_FILE } from './content-compiler.ts';
+export { compilePack, CONTENT_INDEX_FILE } from './content-compiler.ts';
 export {
   compileMarkdownTree,
   parseMarkdownFile,
