@@ -140,7 +140,7 @@ export function stepTab(rows: readonly TabRow[], id: string, by: 1 | -1): TabMov
 type Placed = Pick<StripTab, 'id' | 'group' | 'isPinned'>;
 
 /** The tabs with those of a group beside each other, where the first of them is, which is how they are drawn */
-function gathered<T extends Placed>(tabs: readonly T[]): T[] {
+export function gathered<T extends Placed>(tabs: readonly T[]): T[] {
   return tabs.flatMap((tab, index) => {
     if (tab.group === undefined) return [tab];
     const isFirst = tabs.findIndex((other) => other.group === tab.group) === index;
@@ -149,8 +149,8 @@ function gathered<T extends Placed>(tabs: readonly T[]): T[] {
 }
 
 /**
- * The tabs as they are after a move. A tab takes the group and the row it was moved to; the tabs of a group keep theirs,
- * and the group's own `isPinned` is for whoever holds the groups to change.
+ * The tabs as they are after a move, those of a group beside each other. A tab takes the group and the row it was moved
+ * to; the tabs of a group keep theirs, and the group's own `isPinned` is for whoever holds the groups to change.
  */
 export function moveTab<T extends Placed>(tabs: readonly T[], move: TabMove): T[] {
   const isMoved = (tab: T) => (move.isGroup ? tab.group === move.id : tab.id === move.id);
@@ -158,5 +158,5 @@ export function moveTab<T extends Placed>(tabs: readonly T[], move: TabMove): T[
   const moved = shown.filter(isMoved).map((tab) => (move.isGroup ? tab : { ...tab, group: move.group, isPinned: move.isPinned }));
   const others = shown.filter((tab) => !isMoved(tab));
   const at = others.findIndex((tab) => tab.id === move.before);
-  return at === -1 ? [...others, ...moved] : [...others.slice(0, at), ...moved, ...others.slice(at)];
+  return gathered(at === -1 ? [...others, ...moved] : [...others.slice(0, at), ...moved, ...others.slice(at)]);
 }

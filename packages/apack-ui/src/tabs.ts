@@ -2,7 +2,7 @@
 // goes, and those that can be opened again. They are plain data, and each function answers what they are after a change: a
 // machine keeps them in its data, and `TabStrip` draws `tabs`, `groups` and `active` and has an event for each change.
 import { ALL_COLORS, getNextAvailableColor, type SurfaceStorage } from '@apackdev/sdk/fe';
-import { moveTab, tabRows, type StripGroup, type TabMove } from './design/internal/tab-rows.ts';
+import { gathered, moveTab, tabRows, type StripGroup, type TabMove } from './design/internal/tab-rows.ts';
 
 /** What is known here of a tab. The rest of it, its name and what it shows, is its holder's */
 export interface OpenTab {
@@ -34,9 +34,10 @@ export const noTabs = <T extends OpenTab>(): Tabs<T> => ({ tabs: [], groups: [],
 
 const has = (rows: readonly { id: string }[], id: string | undefined): boolean => rows.some((row) => row.id === id);
 
-/** A group goes with the last of its tabs */
-function withoutEmptyGroups<T extends OpenTab>(state: Tabs<T>): Tabs<T> {
-  return { ...state, groups: state.groups.filter((group) => state.tabs.some((tab) => tab.group === group.id)) };
+/** The tabs of a group stand together, as they are drawn, and a group goes with the last of them */
+function arranged<T extends OpenTab>(state: Tabs<T>): Tabs<T> {
+  const groups = state.groups.filter((group) => state.tabs.some((tab) => tab.group === group.id));
+  return { ...state, tabs: gathered(state.tabs), groups };
 }
 
 /** Brings a tab up. With none given no tab is, and what is shown then is no tab's */
@@ -54,7 +55,7 @@ export function openTab<T extends OpenTab>(state: Tabs<T>, tab: T): Tabs<T> {
   const closed = state.closed.filter((other) => other.tab.id !== tab.id);
   if (!has(state.tabs, tab.id)) {
     const tabs = [...state.tabs.filter((other) => !(tab.isPreview && other.isPreview)), tab];
-    return showTab(withoutEmptyGroups({ ...state, tabs, closed }), tab.id);
+    return showTab(arranged({ ...state, tabs, closed }), tab.id);
   }
   const tabs = state.tabs.map((there) => {
     if (there.id !== tab.id) return there;
@@ -87,7 +88,7 @@ function besideActive({ tabs, groups, active }: Tabs<OpenTab>): string[] {
 function without<T extends OpenTab>(state: Tabs<T>, ids: readonly string[], then: 'seen' | 'beside'): Tabs<T> {
   const tabs = state.tabs.filter((tab) => !ids.includes(tab.id));
   const seen = state.seen.filter((id) => !ids.includes(id));
-  const left = withoutEmptyGroups({ ...state, tabs, seen });
+  const left = arranged({ ...state, tabs, seen });
   if (state.active === undefined || has(tabs, state.active)) return left;
   const next = (then === 'seen' ? seen : besideActive(state)).find((id) => has(tabs, id));
   return showTab({ ...left, active: undefined }, next ?? tabs[0]?.id);
@@ -122,7 +123,7 @@ export function reopenTab<T extends OpenTab>(state: Tabs<T>): Tabs<T> {
   const group = there ?? last.group;
   const tab = { ...last.tab, isPreview: false, ...(group && { isPinned: group.isPinned === true }) };
   const groups = group && !there ? [...state.groups, group] : state.groups;
-  return showTab({ ...state, tabs: state.tabs.toSpliced(last.at, 0, tab), closed, groups }, tab.id);
+  return showTab(arranged({ ...state, tabs: state.tabs.toSpliced(last.at, 0, tab), closed, groups }), tab.id);
 }
 
 /** Moves a tab, or a group with its tabs, as the strip says */
@@ -130,7 +131,7 @@ export function moveTabs<T extends OpenTab>(state: Tabs<T>, move: TabMove): Tabs
   const moved = { ...state, tabs: moveTab(state.tabs, move) };
   if (move.isGroup) return changeGroup(moved, move.id, { isPinned: move.isPinned });
   const isKept = move.isPinned || move.group !== undefined;
-  return withoutEmptyGroups(isKept ? keepTab(moved, move.id) : moved);
+  return arranged(isKept ? keepTab(moved, move.id) : moved);
 }
 
 /** Makes a group of a tab, where the tab is */
@@ -138,7 +139,7 @@ export function groupTab<T extends OpenTab>(state: Tabs<T>, id: string, { id: gr
   const isPinned = state.tabs.find((tab) => tab.id === id)?.isPinned === true;
   const groups = [...state.groups, { id: group, name, isPinned, color: getNextAvailableColor(state.groups, isPinned) }];
   const tabs = state.tabs.map((tab) => (tab.id === id ? { ...tab, group, isPreview: false } : tab));
-  return withoutEmptyGroups({ ...state, tabs, groups });
+  return arranged({ ...state, tabs, groups });
 }
 
 /** Renames, colours, folds or pins a group. Its tabs are pinned as it is */
@@ -153,7 +154,7 @@ export function changeGroup<T extends OpenTab>(state: Tabs<T>, id: string, chang
 
 /** Takes a group away. Its tabs stay, in no group */
 export function ungroupTabs<T extends OpenTab>(state: Tabs<T>, id: string): Tabs<T> {
-  return withoutEmptyGroups({ ...state, tabs: state.tabs.map((tab) => (tab.group === id ? { ...tab, group: undefined } : tab)) });
+  return arranged({ ...state, tabs: state.tabs.map((tab) => (tab.group === id ? { ...tab, group: undefined } : tab)) });
 }
 
 /** Stores the tabs, their groups and which one is up, or was last where that one isn't among them */
@@ -189,7 +190,7 @@ export function loadTabs<T extends OpenTab>(storage: SurfaceStorage, name: strin
     const tabs = firstOfEach(rowsOf(stored.tabs).filter(isOpenTab).filter(isTab));
     const groups = firstOfEach(rowsOf(stored.groups).filter(isGroup));
     const active = tabs.find((tab) => tab.id === stored.active) ?? tabs[0];
-    return showTab(withoutEmptyGroups({ ...noTabs<T>(), tabs, groups }), active?.id);
+    return showTab(arranged({ ...noTabs<T>(), tabs, groups }), active?.id);
   } catch (error) {
     console.error('Failed to read the stored tabs:', error);
     return noTabs();

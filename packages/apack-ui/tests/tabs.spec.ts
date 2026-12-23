@@ -158,6 +158,14 @@ describe('moving and grouping', () => {
     expect(moved.groups.map(({ id }) => id)).toEqual(['Y']);
   });
 
+  it('leaves everything where it is drawn when a group goes, or the first of its tabs does', () => {
+    const state = inGroup(opened('a', 'b', 'c'), 'X', ['a', 'c']);
+    expect(drawn(state)).toBe('X(a c) b ^c');
+    expect(drawn(ungroupTabs(state, 'X'))).toBe('a c b ^c');
+    expect(drawn(closeTabs(state, ['a']))).toBe('X(c) b ^c');
+    expect(drawn(groupTab(state, 'c', { id: 'Y', name: 'Y' }))).toBe('X(a) Y(c) b ^c');
+  });
+
   it('makes a group in the row its tab is in, of another colour than the one before', () => {
     const pinned = moveTabs(opened('a', 'b'), { id: 'a', isGroup: false, before: undefined, group: undefined, isPinned: true });
     const state = groupTab(groupTab(pinned, 'a', { id: 'X', name: 'First' }), 'b', { id: 'Y', name: 'Second' });
