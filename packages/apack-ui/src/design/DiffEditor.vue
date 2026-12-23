@@ -66,6 +66,9 @@ function create(monaco: Monaco, element: HTMLElement) {
   instance.value = editor;
   onScopeDispose(() => {
     instance.value = undefined;
+    // Monaco's overview ruler and the layout it is drawn in each keep the other, and the diff's menus with them, so a
+    // diff that ends with its ruler stays in memory
+    editor.updateOptions({ renderOverviewRuler: false });
     editor.dispose();
     original.dispose();
     modified.dispose();

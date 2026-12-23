@@ -10,7 +10,8 @@ vi.mock('@apackdev/terminal-view', async () => (await import('../_support/termin
 
 const { views, lastView } = await import('../_support/terminal-view.ts');
 const { startCodeSurface, terminalInfo } = await import('../_support/terminal-host.ts');
-const { terminalPool } = await import('#features/code/fe/utils/terminal-pool.ts');
+const { terminalPool, loadDrawing } = await import('#features/code/fe/utils/terminal-pool.ts');
+await loadDrawing();
 const TerminalView = (await import('#features/code/fe/canvas/TerminalView.vue')).default;
 
 let surface: ReturnType<typeof startCodeSurface> | undefined;

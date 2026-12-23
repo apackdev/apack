@@ -97,6 +97,18 @@ it.each(['canvas', 'panel', 'chat', 'settings form'])('contains a throwing %s an
   expect(f.attempts).toHaveBeenCalledTimes(2);
 });
 
+it('offers the window loaded again, for one whose files could not be loaded', async () => {
+  const reload = vi.fn();
+  (window as unknown as { electronAPI: object }).electronAPI = { rendererLog: { write }, apiStatus: { reload } };
+  const f = render('canvas');
+  await nextTick();
+  const button = Array.from(f.el.querySelectorAll<HTMLButtonElement>('[role="alert"] button')).find(
+    (each) => each.textContent === 'Reload the window',
+  );
+  button!.click();
+  expect(reload).toHaveBeenCalledOnce();
+});
+
 it('rejects retry after retirement even before Vue receives the registry notification', async () => {
   const f = render('canvas');
   await nextTick();

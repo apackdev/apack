@@ -1,7 +1,18 @@
 // What a pack writes to ship scripts and flows: as data it comes out as it was written, and the compiler knows what a
 // script is given and which steps there are.
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { bool, choice, defineAction, defineFlow, definePrompt, number, optional, text } from '../../src/define/index.ts';
+import {
+  bool,
+  choice,
+  defineAction,
+  defineFlow,
+  definePrompt,
+  number,
+  optional,
+  outputSchema,
+  paramsSchema,
+  text,
+} from '../../src/define/index.ts';
 import type { ScriptServices } from '../../src/define/index.ts';
 
 describe('a script a pack ships', () => {
@@ -49,6 +60,29 @@ describe('a script a pack ships', () => {
     expect(summary.kind).toBe('prompt');
     // @ts-expect-error a prompt answers text or messages
     definePrompt({ id: 'count', label: 'Count', run: () => 12 });
+  });
+});
+
+it('what a script takes is described with what it starts as, and asks only for what it can not do without', () => {
+  const params = { to: text({ label: 'To', help: 'An address' }), copies: number({ default: 1, min: 1 }), note: optional(text()) };
+  expect(paramsSchema(params)).toEqual({
+    type: 'object',
+    properties: {
+      to: { type: 'string', title: 'To', description: 'An address' },
+      copies: { type: 'number', minimum: 1, default: 1 },
+      note: { type: 'string' },
+    },
+    required: ['to'],
+  });
+  expect(paramsSchema({})).toEqual({ type: 'object', properties: {} });
+});
+
+it('what a script answers is described with everything in it, and nothing else', () => {
+  expect(outputSchema({ moved: bool(), note: optional(text()) })).toEqual({
+    type: 'object',
+    properties: { moved: { type: 'boolean' }, note: { type: 'string' } },
+    required: ['moved'],
+    additionalProperties: false,
   });
 });
 
