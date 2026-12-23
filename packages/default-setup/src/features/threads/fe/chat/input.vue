@@ -62,6 +62,7 @@
             variant="chat"
             :placeholder="disabled ? 'API keys required to use chat' : 'Message Agent'"
             :disabled="disabled"
+            :commands="commands"
             editor-class="w-full px-1.5 pr-2 py-2 rounded-lg min-h-12 focus:outline-none"
             @submit="handleSubmit"
             @update:model-value="onContentUpdate"
@@ -244,7 +245,7 @@ import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import StatusIndicator from './status-indicator.vue';
 import type { AgentThreadData, AgentMode, MessageReferences, QuickPrompt } from '#generated/types.ts';
 import { commandSuggestionKey } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
-import { matchesHotkey, surfaceStorage, type HotkeyEvent, type HotkeysMap } from '@apackdev/sdk/fe';
+import { matchesHotkey, surfaceStorage, useShell, type HotkeyEvent, type HotkeysMap } from '@apackdev/sdk/fe';
 import type { SettingsWriteResult } from '@apackdev/sdk/types';
 import { ref as featureRef } from '#generated/ref.ts';
 import QuickPromptsPopup from './QuickPromptsPopup.vue';
@@ -309,6 +310,9 @@ interface ActionButton {
   action: string;
   class?: string;
 }
+
+const shell = useShell();
+const commands = computed(() => shell.commands.value.map(({ name, placeholder }) => ({ name, usage: placeholder })));
 
 const tiptapRef = ref<InstanceType<typeof TiptapEditor> | null>(null);
 const inputCardRef = ref<HTMLElement | null>(null);
