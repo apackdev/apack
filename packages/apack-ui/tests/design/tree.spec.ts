@@ -215,6 +215,13 @@ describe('with the mouse', () => {
     expect(events).not.toHaveBeenCalled();
   });
 
+  it('says what is open, whatever is chosen', async () => {
+    await openTree({ nodes: [node('app.ts', undefined, { isCurrent: true }), node('index.ts')], multiple: true });
+    await click(row('index.ts'), { metaKey: true });
+    const current = rows().filter((element) => element.hasAttribute('aria-current'));
+    expect([current.map(nameOf), chosen()]).toEqual([['app.ts'], ['index.ts']]);
+  });
+
   it('leaves a button in a row to itself', async () => {
     const pressed = vi.fn();
     const { events } = await openTree({}, {
