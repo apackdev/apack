@@ -164,7 +164,7 @@ export interface FeatureDefinition<E, S, V, C, M, X, Setting extends string = st
   roles?: readonly string[];
   /** Orders entities by how linked they are, for `query(type).ranked(name)` */
   ranks?: Readonly<Record<string, RankDeclaration>>;
-  /** What the user can set, each with what it starts as. The settings page is drawn from these */
+  /** What the user can set, each with what it starts as. The settings page is drawn from these, and goes by the surface's label */
   settings?: S;
   /** The settings page in parts, in this order. Without one, every setting in the order it is declared */
   settingsLayout?: readonly SettingsPart<Setting>[];
