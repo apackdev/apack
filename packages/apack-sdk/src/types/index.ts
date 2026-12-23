@@ -32,15 +32,7 @@ export {
   _withSdkIndexes,
 } from './sdk-entities.ts';
 export { _reservedEntries } from './reserved-names.ts';
-export type {
-  AppSettings,
-  AppAddress,
-  AppPersonalInfo,
-  AppProject,
-  KeyboardShortcut,
-  CustomHotkey,
-  ApplicationHotkeys,
-} from './app-settings.ts';
+export type { AppSettings, AppAddress, AppPersonalInfo, AppProject, KeyboardShortcut, ApplicationHotkeys } from './app-settings.ts';
 export { settingsTargetPath } from './settings.ts';
 export type {
   SettingUpdate,

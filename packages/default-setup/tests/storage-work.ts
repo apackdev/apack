@@ -1,6 +1,5 @@
 import { boundEars, type EarsEngine } from '@apackdev/sdk/ears';
 import { setTestWriteUnitEnforcement, testCalls } from '@apackdev/sdk/testing';
-import { TestRunner } from 'vitest';
 
 /** Allow direct fixture seeding, then require production write units for the measured writer. */
 export function enforceWriterUnits() {
@@ -10,16 +9,6 @@ export function enforceWriterUnits() {
       setTestWriteUnitEnforcement(previous);
     },
   };
-}
-
-/** One operation on a fresh fixture. Vitest carries the counts to the storage reporter with the test verdict. */
-export function recordStorageWork(name: string, counts: Readonly<Record<string, number>>): void {
-  const test = TestRunner.getCurrentTest();
-  if (!test) throw new Error('Storage measurements belong to a running test');
-  const meta = test.meta as { storageWork?: Record<string, Readonly<Record<string, number>>> };
-  const work = (meta.storageWork ??= {});
-  if (Object.hasOwn(work, name)) throw new Error(`Duplicate storage measurement "${name}"`);
-  work[name] = { ...counts };
 }
 
 /** Observers swallow exceptions. Cross-check coverage against an independent call report. */

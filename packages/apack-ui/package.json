@@ -331,11 +331,6 @@
       "types": "./dist/design/CopyButton.d.ts",
       "default": "./dist/design/CopyButton.js"
     },
-    "./design/CopyFeedback": {
-      "@apackdev/source": "./src/design/CopyFeedback.ts",
-      "types": "./dist/design/CopyFeedback.d.ts",
-      "default": "./dist/design/CopyFeedback.js"
-    },
     "./design/Dialog": {
       "@apackdev/source": "./src/design/Dialog.ts",
       "types": "./dist/design/Dialog.d.ts",
@@ -505,11 +500,6 @@
       "@apackdev/source": "./src/utils/json-detection.ts",
       "types": "./dist/utils/json-detection.d.ts",
       "default": "./dist/utils/json-detection.js"
-    },
-    "./utils/path-truncation": {
-      "@apackdev/source": "./src/utils/path-truncation.ts",
-      "types": "./dist/utils/path-truncation.d.ts",
-      "default": "./dist/utils/path-truncation.js"
     },
     "./tokens.css": {
       "@apackdev/source": "./src/tokens.css",

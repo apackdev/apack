@@ -22,7 +22,7 @@ it.each([
 });
 
 it.each([
-  ['npm', 'run', 'test:performance'],
+  ['npm', 'run', 'test:integration'],
   ['node', 'test:native'],
   ['npm', 'run', 'benchmark', '--', 'test:native'],
 ])('keeps generic commands and benchmark data disk-backed: %j', (...command) => {
@@ -38,8 +38,8 @@ it('lets focused native cases select scratch without forwarding the runner flag'
   expect(linuxTestInvocation(['--native-scratch']).command).toEqual([]);
 });
 
-it('can put compiler copies in RAM while keeping benchmark profiles on disk', () => {
-  const command = ['npm', 'run', 'test:performance'];
+it('can put compiler copies in RAM while everything else stays on disk', () => {
+  const command = ['npm', 'run', 'test:integration'];
   const result = linuxTestInvocation(['--compiler-scratch', ...command]);
   expect(result.command).toEqual(command);
   expect(result.compilerStore).toBe('/compiler-cache');

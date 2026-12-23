@@ -25,15 +25,13 @@ const REFUSAL = "The database at /data/ears-db is in format 9, newer than this e
 /** An API server whose launches run nothing: each one is told how it ended, as the process's handlers would */
 function server() {
   const api = new ApiServer() as unknown as {
-    startApiServer(): Promise<void>;
+    startApiServer(): void;
     handleProcessExit(code: number | null, signal: NodeJS.Signals | null): void;
     handleServerReady(socket?: string): void;
     waitForReady(): Promise<void>;
-    launchApiServer(apiPath: string): Promise<void>;
-    cleanupOrphanedApiChildren(apiPath: string): Promise<void>;
+    launchApiServer(apiPath: string): void;
   };
-  api.launchApiServer = vi.fn(async () => {});
-  api.cleanupOrphanedApiChildren = vi.fn(async () => {});
+  api.launchApiServer = vi.fn();
   return api;
 }
 
@@ -55,7 +53,7 @@ it("rejects the window's wait with the API's own error once its restarts run out
     () => 'ready',
     (error: Error) => error.message,
   );
-  await api.startApiServer();
+  api.startApiServer();
   for (let launch = 0; launch <= API_CONFIG.MAX_RESTART_ATTEMPTS; launch++) {
     api.handleProcessExit(1, null);
     await vi.advanceTimersByTimeAsync(API_CONFIG.RESTART_DELAY);
@@ -73,7 +71,7 @@ it("resolves the window's wait when a launch after a crash becomes ready", async
     () => 'ready',
     (error: Error) => error.message,
   );
-  await api.startApiServer();
+  api.startApiServer();
   api.handleProcessExit(1, null);
   await vi.advanceTimersByTimeAsync(API_CONFIG.RESTART_DELAY);
   api.handleServerReady();
@@ -91,7 +89,7 @@ function supervised() {
     /** The crashes counted against the restarts: read as the class holds it, since its status also reads the log */
     restartAttempts: number;
   };
-  api.launchApiServer = vi.fn(async () => {
+  api.launchApiServer = vi.fn(() => {
     running.mockReturnValue(true);
     api.scheduleRestartResetTimeout();
   });
@@ -105,7 +103,7 @@ function supervised() {
 it('forgives the crashes before a launch that has stayed up', async () => {
   vi.spyOn(ProcessManager.prototype, 'getFatalErrors').mockReturnValue([{ message: 'crashed once' }]);
   const { api, crash } = supervised();
-  await api.startApiServer();
+  api.startApiServer();
   crash();
   await vi.advanceTimersByTimeAsync(API_CONFIG.RESTART_DELAY);
   expect(api.restartAttempts).toBe(1);
@@ -116,7 +114,7 @@ it('forgives the crashes before a launch that has stayed up', async () => {
 it('does not forgive a crash because the launch after it is running when the crashed one would have been forgiven', async () => {
   vi.spyOn(ProcessManager.prototype, 'getFatalErrors').mockReturnValue([{ message: REFUSAL }]);
   const { api, crash } = supervised();
-  await api.startApiServer();
+  api.startApiServer();
   // Up for less than it takes to be forgiven, then relaunched: the first launch's moment arrives with the second running
   const lived = API_CONFIG.SUCCESS_CHECK_DELAY - API_CONFIG.RESTART_DELAY - 500;
   await vi.advanceTimersByTimeAsync(lived);
@@ -133,7 +131,7 @@ it('runs out of restarts for an API that dies soon after each launch', async () 
     () => 'ready',
     (error: Error) => error.message,
   );
-  await api.startApiServer();
+  api.startApiServer();
   const lived = API_CONFIG.SUCCESS_CHECK_DELAY - API_CONFIG.RESTART_DELAY - 500;
   for (let launch = 0; launch <= API_CONFIG.MAX_RESTART_ATTEMPTS; launch++) {
     await vi.advanceTimersByTimeAsync(lived);
@@ -147,7 +145,7 @@ it('cancels a pending crash-restart timer when reloadApiServer() runs', async ()
   vi.spyOn(ProcessManager.prototype, 'getFatalErrors').mockReturnValue([{ message: 'crashed once' }]);
   vi.spyOn(ProcessManager.prototype, 'stop').mockResolvedValue();
   const { api, crash } = supervised();
-  await api.startApiServer();
+  api.startApiServer();
   expect(api.launchApiServer).toHaveBeenCalledTimes(1);
 
   // Crash schedules a delayed restart timer; reload before it fires cancels that timer
@@ -158,29 +156,6 @@ it('cancels a pending crash-restart timer when reloadApiServer() runs', async ()
   // Advancing past RESTART_DELAY must NOT trigger a second launch from the old crash timer
   await vi.advanceTimersByTimeAsync(API_CONFIG.RESTART_DELAY * 2);
   expect(api.launchApiServer).toHaveBeenCalledTimes(2);
-});
-
-it('serializes concurrent startApiServer() calls across async orphan cleanup', async () => {
-  const running = vi.spyOn(ProcessManager.prototype, 'isRunning').mockReturnValue(false);
-  const api = server();
-  let finishCleanup!: () => void;
-  api.cleanupOrphanedApiChildren = vi.fn(
-    () =>
-      new Promise<void>((resolve) => {
-        finishCleanup = resolve;
-      }),
-  );
-  api.launchApiServer = vi.fn(async () => {
-    running.mockReturnValue(true);
-  });
-
-  const first = api.startApiServer();
-  const second = api.startApiServer();
-  finishCleanup();
-  await Promise.all([first, second]);
-
-  expect(api.cleanupOrphanedApiChildren).toHaveBeenCalledTimes(1);
-  expect(api.launchApiServer).toHaveBeenCalledTimes(1);
 });
 
 it('does not broadcast terminal api:error from handleProcessError while automatic restarts can still recover', () => {

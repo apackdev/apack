@@ -26,8 +26,6 @@ import type { LibraryItem } from '#generated/types.ts';
 import type { ContentSection } from '#features/library/be/types.ts';
 import { useState } from '#generated/state-fe.ts';
 import DocumentEditor from './components/DocumentEditor.vue';
-// [SEARCH_INDEX_FF] import CreateIndexView from './components/search-index/CreateIndexView.vue'
-// [SEARCH_INDEX_FF] import TestIndexView from './components/search-index/TestIndexView.vue'
 import FileSystemBrowser from './components/FileSystemBrowser.vue';
 
 const { state: library, send } = useState('library');
@@ -39,10 +37,6 @@ const currentComponent = computed(() => {
     // The editor takes its document once, when it opens, so it waits for the document to arrive
     case 'edit':
       return library.value.data.editingDocument ? DocumentEditor : null;
-    // [SEARCH_INDEX_FF] search index views — commented out
-    // case 'create-index': return CreateIndexView
-    // case 'edit-index': return CreateIndexView
-    // case 'test-index': return TestIndexView
     case 'browser':
     default:
       return FileSystemBrowser;
@@ -83,9 +77,6 @@ const currentProps = computed(() => {
         ...base,
         document: library.value.data.editingDocument,
       };
-    // [SEARCH_INDEX_FF] search index props — commented out
-    // case 'create-index': return {}
-    // case 'edit-index': return { editMode: true, initialData: library.value.data.editingIndex }
     default:
       return base;
   }
@@ -100,15 +91,6 @@ const currentEvents = computed(() => {
     SAVE_DOCUMENT: (payload: { name: string; content: ContentSection[]; tags: string[]; collectionId?: EARS.EntityId }) =>
       send({ type: 'SAVE_DOCUMENT', ...payload }),
     CANCEL_EDIT: () => send({ type: 'CANCEL_EDIT' }),
-
-    // [SEARCH_INDEX_FF] Search index management — commented out
-    // CREATE_SEARCH_INDEX: () => send({ type: 'CREATE_SEARCH_INDEX' }),
-    // SAVE_SEARCH_INDEX: (config: any) => send({ type: 'SAVE_SEARCH_INDEX', config }),
-    // CANCEL_CREATE_INDEX: () => send({ type: 'CANCEL_CREATE_INDEX' }),
-    // EDIT_SEARCH_INDEX: (payload: { indexId: string }) => send({ type: 'EDIT_SEARCH_INDEX', ...payload }),
-    // UPDATE_SEARCH_INDEX: (payload: { indexId: string; config: any }) => send({ type: 'UPDATE_SEARCH_INDEX', ...payload }),
-    // DELETE_SEARCH_INDEX: (payload: { indexId: string }) => send({ type: 'DELETE_SEARCH_INDEX', ...payload }),
-    // CANCEL_EDIT_INDEX: () => send({ type: 'CANCEL_EDIT_INDEX' }),
   };
 
   const fileBrowserEvents = {

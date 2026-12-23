@@ -321,18 +321,6 @@ export async function view(id: string, opts: SessionViewOptions = {}): Promise<S
   return entries;
 }
 
-/** Delete a session's JSONL + any associated subdir. Idempotent. */
-export async function remove(id: string, opts: { cwd?: string } = {}): Promise<void> {
-  assertSafeId(id);
-  const cwd = opts.cwd ?? process.cwd();
-  const bucket = projectBucket(cwd);
-  const file = path.join(bucket, `${id}.jsonl`);
-  const subdir = path.join(bucket, id);
-
-  await fs.promises.rm(file, { force: true });
-  await fs.promises.rm(subdir, { recursive: true, force: true });
-}
-
 // ─── Experimental write operations ───────────────────────────────────────────
 //
 // These three write synthetic metadata lines into session JSONL files. The

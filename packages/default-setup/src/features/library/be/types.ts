@@ -1,7 +1,6 @@
 export type * from './export-types.ts';
 import type { EARS } from '#generated/ears.ts';
 import type { ContentSection, DocumentShortCode } from '@apackdev/sdk';
-import type { SearchIndex } from './search-index/types/search-index.ts';
 
 /**
  * The document model is the SDK's (`@apackdev/sdk`): the app reads documents, so the entities, their
@@ -99,7 +98,6 @@ export interface FolderContents {
   currentPath: string[];
   currentFolderId: EARS.EntityId | null;
   breadcrumbs: BreadcrumbItem[];
-  searchIndices?: SearchIndex[];
   isBroken?: boolean;
   lastKnownPath?: string;
 }
@@ -128,9 +126,6 @@ export interface BreadcrumbItem {
 /** The library keeps nothing of its own: each view reads the repository when it is asked */
 export interface LibrarySystemContext {}
 
-// Library-internal re-exports from search-index subsystem
-export type { Occurrence, SegmentRule, SearchIndexConfig, SearchIndex, IndexSearchResult } from './search-index/types/search-index.ts';
-
 /**
  * What a write or a fetch under a symlinked folder may find on disk, beside the standard two: what it named is gone,
  * or is closed to this user. The disk's own errors are these kinds wherever an ask declares them.
@@ -149,7 +144,6 @@ export type LibraryAsks = {
     refuses: OnDisk;
   };
   UPDATE_DOCUMENT: { args: { id: EARS.EntityId; name: string; content: ContentSection[]; tags: string[] }; refuses: OnDisk };
-  DELETE_DOCUMENT: { args: { id: EARS.EntityId } };
   /** A document, read from disk when it is a file under a symlinked folder */
   GET_DOCUMENT: { args: { id: EARS.EntityId }; answer: { document: DocumentDTO }; refuses: OnDisk };
   /** Answered with the folder it made in the library, for the window that asked to name; one on disk is only made */
@@ -158,9 +152,6 @@ export type LibraryAsks = {
     answer: { collection?: CollectionDTO };
     refuses: OnDisk;
   };
-  UPDATE_COLLECTION: { args: { id: EARS.EntityId; name: string; description?: string } };
-  DELETE_COLLECTION: { args: { id: EARS.EntityId } };
-  MOVE_DOCUMENT: { args: { documentId: EARS.EntityId; collectionId?: EARS.EntityId } };
   /** A folder's contents, read from disk when it is a symlinked folder or one inside one */
   GET_FOLDER_CONTENTS: { args: { folderId: EARS.EntityId | null }; answer: FolderContents; refuses: OnDisk };
   /** Which of these symlinked collections no longer reach their folder on disk */
@@ -188,10 +179,3 @@ export type OutgoingLibraryEvents =
    * for every window showing such a folder to fetch it again. A notification: no window asked for it.
    */
   { type: 'FOLDER_CHANGED'; folderId: string | null };
-// [SEARCH_INDEX_FF] Search index events — commented out
-// | { type: 'SEARCH_INDICES_LOADED'; data: { indices: SearchIndex[] } }
-// | { type: 'SEARCH_INDEX_CREATED'; data: { index: SearchIndex } }
-// | { type: 'SEARCH_INDEX_UPDATED'; data: { index: SearchIndex } }
-// | { type: 'SEARCH_INDEX_DELETED'; data: { indexId: string } }
-// | { type: 'SEARCH_RESULTS'; data: { results: any[] } }
-// | { type: 'INDEXING_PROGRESS'; data: { indexId: string; progress: number; total: number } }
