@@ -44,7 +44,11 @@ export const primaryModifierIsMeta = (): boolean => typeof navigator !== 'undefi
  *
  * `cmdIsMeta` is an argument so that the behaviour on a platform is testable from any platform.
  */
-export function matchesHotkey(event: HotkeyEvent, config: KeyboardShortcut, cmdIsMeta = primaryModifierIsMeta()): boolean {
+export function matchesHotkey(
+  event: Pick<HotkeyEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>,
+  config: KeyboardShortcut,
+  cmdIsMeta = primaryModifierIsMeta(),
+): boolean {
   if (!config?.key) return false;
 
   const wantsAccelerator = config.modifiers.includes('cmd');

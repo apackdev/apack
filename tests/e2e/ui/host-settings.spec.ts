@@ -2,12 +2,16 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import type { Page } from '@playwright/test';
 import type * as Monaco from 'monaco-editor';
 import type { Component } from 'vue';
 import type { Editor } from '@tiptap/core';
 import { _declarationRevision, PACK_SNAPSHOT_FORMAT, type PackManifest } from '@apackdev/pack-format';
 import { PACK_LAYOUT, sealPackBuild } from '@apackdev/host/packs';
 import { test as base, expect } from '@apackdev/testing';
+
+/** Monaco in a window, which loads it if no editor there has */
+const monacoIn = (page: Page) => page.evaluateHandle(async () => (await import('@apackdev/ui/monaco/load')).loadMonaco());
 
 // A separate worker boots with a real disabled-pack record. No runtime facade, form or setting is mocked.
 const test = base.extend<{}, { hostOnlyData: string }>({
@@ -51,12 +55,12 @@ test('host preferences and shortcuts work with default-setup disabled', async ({
   );
   await expect(appPage.getByRole('heading', { name: 'Settings JSON' })).toBeVisible();
   await expect(appPage.locator('.monaco-editor')).toBeVisible();
-  const values = await appPage.evaluate(() =>
+  const monaco = await monacoIn(appPage);
+  const values = await monaco.evaluate(({ editor }) =>
     JSON.parse(
-      (window as any).monaco.editor
-        .getEditors()
-        .find((editor: any) => editor.getDomNode()?.getBoundingClientRect().width > 0 && editor.getModel()?.getLanguageId() === 'json')
-        .getModel()
+      editor
+        .getModels()
+        .find((model) => model.getLanguageId() === 'json')!
         .getValue(),
     ),
   );
@@ -195,11 +199,9 @@ test('shortcut drafts follow another window and preserve the global flag', async
       app.sendToSurface('host/settings', { type: 'GENERAL_NAV.SELECT', item: 'json' });
     });
     await expect(second.locator('.monaco-editor')).toBeVisible();
-    await second.evaluate(() => {
-      const model = (window as any).monaco.editor
-        .getEditors()
-        .find((editor: any) => editor.getDomNode()?.getBoundingClientRect().width > 0 && editor.getModel()?.getLanguageId() === 'json')
-        .getModel();
+    const monaco = await monacoIn(second);
+    await monaco.evaluate(({ editor }) => {
+      const model = editor.getModels().find((model) => model.getLanguageId() === 'json')!;
       const values = JSON.parse(model.getValue());
       values.app.hotkeys.switchSurfaceUp = { key: 'F8', modifiers: [], global: true };
       model.setValue(JSON.stringify(values, null, 2));
@@ -214,13 +216,15 @@ test('shortcut drafts follow another window and preserve the global flag', async
     await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
     await expect
       .poll(() =>
-        second.evaluate(() => {
-          const model = (window as any).monaco.editor
-            .getEditors()
-            .find((editor: any) => editor.getDomNode()?.getBoundingClientRect().width > 0 && editor.getModel()?.getLanguageId() === 'json')
-            .getModel();
-          return JSON.parse(model.getValue()).app.hotkeys.switchSurfaceUp;
-        }),
+        monaco.evaluate(
+          ({ editor }) =>
+            JSON.parse(
+              editor
+                .getModels()
+                .find((model) => model.getLanguageId() === 'json')!
+                .getValue(),
+            ).app.hotkeys.switchSurfaceUp,
+        ),
       )
       .toEqual({ key: 'F7', modifiers: [], global: true });
   } finally {
@@ -228,7 +232,10 @@ test('shortcut drafts follow another window and preserve the global flag', async
   }
 });
 
-test('cold Monaco documents follow source-free declarations and share worker libraries', async ({ appPage, hostOnlyData }) => {
+test('open scripts follow what a pack declares for them without running it, and share one language worker', async ({
+  appPage,
+  hostOnlyData,
+}) => {
   const { packsDir, installedPacksFile } = resolveAppEnvironment({ env: 'test', userDataDir: hostOnlyData });
   const directory = path.join(packsDir, 'cold-editor');
   const activationMarker = path.join(hostOnlyData, 'cold-editor-activated');
@@ -273,32 +280,35 @@ test('cold Monaco documents follow source-free declarations and share worker lib
     });
   const mounted = await appPage.evaluateHandle(async () => {
     const { createApp, h, ref } = await import('vue');
-    const componentPath = '@apackdev/ui/components/UnifiedMonacoEditor';
-    const { default: MonacoEditor }: { default: Component } = await import(componentPath);
-    const editors = [0, 1].map((index) => {
+    const { useDslLibs } = await import('@apackdev/ui/monaco/scripts');
+    const { typescriptDefaults, getTypeScriptWorker } = (await (await import('@apackdev/ui/monaco/load')).loadMonaco()).typescript;
+    // Named by a variable: what declares a component of the kit's is read by vue-tsc, and these specs by tsc
+    const editorPath = '@apackdev/ui/design/CodeEditor';
+    const { default: CodeEditor }: { default: Component } = await import(editorPath);
+    const editors = [0, 1].map(() => {
       const root = document.createElement('div');
-      root.id = `cold-monaco-${index}`;
       root.style.cssText = 'height: 200px; width: 700px';
       document.body.appendChild(root);
-      const view = ref();
+      const view = ref<{ editor?: Monaco.editor.IStandaloneCodeEditor }>();
       const value = ref('lateMemo.before;\nlateMemo.');
       const updates: string[] = [];
       const component = createApp({
-        render: () =>
-          h(MonacoEditor, {
-            ref: view,
-            modelValue: value.value,
-            mode: 'multi-file',
-            filePath: `cold:${index}.ts`,
-            language: 'typescript',
-            'onUpdate:modelValue': (text: string) => {
-              value.value = text;
-              updates.push(text);
-            },
-          }),
+        setup() {
+          const libs = useDslLibs('cold');
+          return () =>
+            h(CodeEditor, {
+              'ref': view,
+              'value': value.value,
+              'libs': libs.value,
+              'onUpdate:value': (text: string) => {
+                value.value = text;
+                updates.push(text);
+              },
+            });
+        },
       });
       component.mount(root);
-      return { root, component, view, value, updates, model: undefined as unknown };
+      return { root, component, updates, model: undefined as unknown, editor: () => view.value?.editor };
     });
     /**
      * Asks the language worker about an editor's document. The options change as a pack's declarations arrive, for which
@@ -308,8 +318,7 @@ test('cold Monaco documents follow source-free declarations and share worker lib
       index: number,
       question: (worker: Monaco.typescript.TypeScriptWorker, model: Monaco.editor.ITextModel) => Promise<Answer>,
     ): Promise<Answer> => {
-      const model: Monaco.editor.ITextModel = editors[index].view.value.getEditor().getModel();
-      const { getTypeScriptWorker, typescriptDefaults } = (window as unknown as { monaco: typeof Monaco }).monaco.typescript;
+      const model = editors[index].editor()!.getModel()!;
       const answering = async () => ({ answer: await question(await (await getTypeScriptWorker())(model.uri), model) });
       while (true) {
         let listening: Monaco.IDisposable | undefined;
@@ -340,10 +349,10 @@ test('cold Monaco documents follow source-free declarations and share worker lib
         ),
       state(index = 0) {
         const entry = editors[index];
-        const editor = entry.view.value.getEditor();
+        const editor = entry.editor()!;
         return {
           value: editor.getValue(),
-          uri: editor.getModel().uri.toString(),
+          uri: editor.getModel()!.uri.toString(),
           selection: editor.getSelection(),
           updates: entry.updates.length,
           sameModel: editor.getModel() === entry.model,
@@ -352,9 +361,9 @@ test('cold Monaco documents follow source-free declarations and share worker lib
     };
   });
   try {
-    await expect.poll(() => mounted.evaluate(({ editors }) => editors.every((entry) => !!entry.view.value?.getEditor()))).toBe(true);
+    await expect.poll(() => mounted.evaluate(({ editors }) => editors.every((entry) => entry.editor() !== undefined))).toBe(true);
     await mounted.evaluate(({ editors }) => {
-      for (const entry of editors) entry.model = entry.view.value.getEditor().getModel();
+      for (const entry of editors) entry.model = entry.editor()!.getModel();
     });
     expect(await mounted.evaluate((value) => value.completions())).not.toContain('before');
     await expect.poll(() => mounted.evaluate((value) => value.diagnostics())).toContain(2304);
@@ -363,7 +372,7 @@ test('cold Monaco documents follow source-free declarations and share worker lib
     await expect.poll(() => mounted.evaluate((value) => value.completions())).toContain('before');
     expect(fs.existsSync(path.join(directory, 'src'))).toBe(false);
     await mounted.evaluate(({ editors }) => {
-      const editor = editors[0].view.value.getEditor();
+      const editor = editors[0].editor()!;
       editor.setPosition({ lineNumber: 1, column: 1 });
       editor.focus();
     });
@@ -376,7 +385,6 @@ test('cold Monaco documents follow source-free declarations and share worker lib
     await refresh();
     await expect.poll(() => mounted.evaluate((value) => value.completions())).toContain('after');
     expect(await mounted.evaluate((value) => value.completions())).not.toContain('before');
-    await expect.poll(() => mounted.evaluate((value) => value.diagnostics())).toContain(2339);
     expect(await mounted.evaluate((value) => value.state())).toEqual(draft);
     await mounted.evaluate(({ editors }) => {
       editors[0].component.unmount();

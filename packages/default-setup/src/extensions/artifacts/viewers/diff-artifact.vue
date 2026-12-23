@@ -83,25 +83,21 @@
       </div>
     </div>
 
-    <!-- Monaco diff viewer (right) -->
+    <!-- The selected file's diff (right) -->
     <div class="flex-1 overflow-hidden rounded-lg border border-neutral-700/50">
       <div v-if="!selectedFile" class="flex items-center justify-center h-full text-xs text-neutral-600 bg-neutral-900">
         Select a file to view its diff
       </div>
-      <div v-else class="diff-container h-full">
-        <UnifiedMonacoEditor
-          :key="selectedFile.path"
-          :model-value="versions.modified"
-          mode="diff"
-          :diff-original="versions.original"
-          :diff-modified="versions.modified"
-          :language="fileLanguage"
-          :read-only="true"
-          :file-path="selectedFile.path"
-          preset="readonly"
-          :diff-options="diffEditorOptions"
-        />
-      </div>
+      <DiffEditor
+        v-else
+        :key="selectedFile.path"
+        inline
+        readonly
+        :original="versions.original"
+        :modified="versions.modified"
+        :language="getLanguageFromPath(selectedFile.path)"
+        :label="`Changes to ${selectedFile.path}`"
+      />
     </div>
   </div>
 </template>
@@ -113,8 +109,8 @@ import { useState } from '#generated/state-fe.ts';
 import { FilePlus2, FileMinus2, FilePenLine, ArrowRightLeft } from 'lucide-vue-next';
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
 import type { DiffArtifactContent } from '#features/threads/be/types.ts';
-import UnifiedMonacoEditor, { type UnifiedMonacoEditorProps } from '@apackdev/ui/components/UnifiedMonacoEditor';
-import { getLanguageFromPath } from '@apackdev/ui/components/monaco-config';
+import DiffEditor from '@apackdev/ui/design/DiffEditor';
+import { getLanguageFromPath } from '@apackdev/ui/monaco/languages';
 
 type DiffFile = DiffArtifactContent['files'][number];
 
@@ -163,8 +159,6 @@ function takeBack(overwrite?: string[]) {
 const selectedIdx = ref(0);
 const selectedFile = computed(() => content.value.files[selectedIdx.value]);
 
-const fileLanguage = computed(() => (selectedFile.value ? getLanguageFromPath(selectedFile.value.path) : 'plaintext'));
-
 /** Extract original and modified content from a unified diff patch. */
 function patchToVersions(patch: string): { original: string; modified: string } {
   const lines = patch.split('\n');
@@ -207,24 +201,6 @@ function patchToVersions(patch: string): { original: string; modified: string } 
 
 const versions = computed(() => (selectedFile.value ? patchToVersions(selectedFile.value.patch) : { original: '', modified: '' }));
 
-const diffEditorOptions: UnifiedMonacoEditorProps['diffOptions'] = {
-  // Diff-specific
-  renderSideBySide: false,
-  renderMarginRevertIcon: false,
-  renderGutterMenu: false,
-  renderIndicators: false,
-  renderOverviewRuler: false,
-  compactMode: true,
-  // Editor chrome
-  originalEditable: false,
-  contextmenu: false,
-  lineNumbers: 'off',
-  glyphMargin: false,
-  folding: false,
-  lineDecorationsWidth: 0,
-  scrollBeyondLastLine: false,
-};
-
 function changeIcon(type: DiffFile['changeType']) {
   switch (type) {
     case 'added':
@@ -257,29 +233,3 @@ function shortenPath(path: string): string {
   return `…/${segments.slice(-3).join('/')}`;
 }
 </script>
-
-<style scoped>
-/* Soften Monaco's default diff colors */
-.diff-container :deep(.monaco-editor .line-delete) {
-  background-color: rgba(248, 81, 73, 0.1) !important;
-}
-.diff-container :deep(.monaco-editor .char-delete) {
-  background-color: rgba(248, 81, 73, 0.22) !important;
-}
-.diff-container :deep(.monaco-editor .line-insert) {
-  background-color: rgba(63, 185, 80, 0.1) !important;
-}
-.diff-container :deep(.monaco-editor .char-insert) {
-  background-color: rgba(63, 185, 80, 0.22) !important;
-}
-
-/* Horizontal padding inside diff highlighted regions */
-.diff-container :deep(.monaco-editor .view-lines > .view-line) {
-  padding-left: 12px !important;
-  padding-right: 12px !important;
-}
-.diff-container :deep(.monaco-editor .line-delete .view-line) {
-  padding-left: 12px !important;
-  padding-right: 12px !important;
-}
-</style>

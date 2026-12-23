@@ -27,6 +27,8 @@ export default mergeConfig(
       include: ['tests/**/*.{spec,test}.?(c|m)[jt]s?(x)'],
       exclude: [...configDefaults.exclude, 'e2e/**'],
       root: fileURLToPath(new URL('./', import.meta.url)),
+      // TypeScript's 9 MB are in it, which Node reads as they are
+      server: { deps: { external: [/\/monaco-editor\//] } },
     },
   }),
 );

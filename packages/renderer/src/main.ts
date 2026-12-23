@@ -3,13 +3,11 @@ import { createApp } from 'vue';
 import App from './views/App.vue';
 import '@apackdev/ui/tokens.css';
 import './style.css';
-import './boot/monaco';
 import { startAppearance } from './boot/appearance';
-import { followAppTheme } from '@apackdev/ui/components/monaco-theme';
+import { loadMonacoWhenIdle } from './boot/monaco.ts';
 import { settingsPort } from '@/runtime/settings';
 import { hostFrontend } from '@/views/packs/surface';
 import { createAppShell } from '@/runtime/shell';
-import 'virtual:host-shared-modules';
 import { bindRendererHost, onRendererDispose } from '@/runtime';
 import { fePacks } from '@/runtime/packs';
 import { handleVueError, installGlobalErrorHandling, reportRendererError } from '@/boot/errors';
@@ -29,7 +27,6 @@ declare global {
 
 installGlobalErrorHandling();
 startAppearance(settingsPort);
-followAppTheme(window.monaco);
 
 const query = new URLSearchParams(window.location.search);
 const isSurfacePopout = query.get('popout') === 'surface';
@@ -96,6 +93,7 @@ app.mount('#app');
 onRendererDispose(() => app.unmount());
 
 window.electronAPI?.rendererReady?.();
+loadMonacoWhenIdle();
 
 // External pack FE extensions load from the application actor, each time this window's bus
 // subscription is established: a failed query is retried on the next connection.

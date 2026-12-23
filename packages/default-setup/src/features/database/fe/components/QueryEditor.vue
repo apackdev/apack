@@ -51,17 +51,7 @@
     </Transition>
 
     <div class="flex-1 overflow-hidden relative">
-      <SimpleMonacoEditor
-        v-if="activeMode === 'query'"
-        v-model="editorQuery"
-        language="typescript"
-        :function-body="true"
-        dsl-type="database"
-        :actions="['executeCode']"
-        :execute-keybinding="database.data.settings?.hotkeys?.executeQuery || undefined"
-        @execute="handleExecute"
-        class="h-full"
-      />
+      <CodeEditor v-if="activeMode === 'query'" v-model:value="editorQuery" :libs="libs" label="Query" @keydown.capture="executeByKey" />
 
       <QueryEditorExamples v-else @select="handleExampleSelect" />
 
@@ -90,10 +80,12 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue';
+import { matchesHotkey } from '@apackdev/sdk/fe';
+import CodeEditor from '@apackdev/ui/design/CodeEditor';
+import { useDslLibs } from '@apackdev/ui/monaco/scripts';
 import { useState } from '#generated/state-fe.ts';
 import { isRunningCode } from '../state.ts';
 import QueryEditorHeader from './query-editor/QueryEditorHeader.vue';
-import SimpleMonacoEditor from '@apackdev/ui/components/SimpleMonacoEditor';
 import QueryEditorExamples from './query-editor/QueryEditorExamples.vue';
 
 const { state: database, send } = useState('database');
@@ -115,6 +107,7 @@ const aiPrompt = ref('');
 const aiPromptInput = ref<HTMLTextAreaElement | null>(null);
 const aiPromptContainer = ref<HTMLElement | null>(null);
 const editorQuery = ref(database.value.data.currentQuery);
+const libs = useDslLibs('database');
 
 // Sync editor query with state
 watch(
@@ -182,6 +175,15 @@ function handleExecute() {
       }
     }, SUCCESS_MESSAGE_DELAY);
   }
+}
+
+/** Runs the query on its hotkey, before the editor makes anything of the key, and on F5 */
+function executeByKey(event: KeyboardEvent) {
+  const hotkey = database.value.data.settings?.hotkeys?.executeQuery ?? { key: 'Enter', modifiers: ['cmd'] };
+  if (![hotkey, { key: 'F5', modifiers: [] }].some((key) => matchesHotkey(event, key))) return;
+  event.preventDefault();
+  event.stopPropagation();
+  handleExecute();
 }
 
 function handleClear() {

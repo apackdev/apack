@@ -51,40 +51,10 @@
       "types": "./dist/components/RunNodeListItem.d.ts",
       "default": "./dist/components/RunNodeListItem.js"
     },
-    "./components/SimpleMonacoEditor": {
-      "@apackdev/source": "./src/components/SimpleMonacoEditor.ts",
-      "types": "./dist/components/SimpleMonacoEditor.d.ts",
-      "default": "./dist/components/SimpleMonacoEditor.js"
-    },
     "./components/TipSection": {
       "@apackdev/source": "./src/components/TipSection.ts",
       "types": "./dist/components/TipSection.d.ts",
       "default": "./dist/components/TipSection.js"
-    },
-    "./components/UnifiedMonacoEditor": {
-      "@apackdev/source": "./src/components/UnifiedMonacoEditor.ts",
-      "types": "./dist/components/UnifiedMonacoEditor.d.ts",
-      "default": "./dist/components/UnifiedMonacoEditor.js"
-    },
-    "./components/monaco-actions": {
-      "@apackdev/source": "./src/components/monaco-actions.ts",
-      "types": "./dist/components/monaco-actions.d.ts",
-      "default": "./dist/components/monaco-actions.js"
-    },
-    "./components/monaco-config": {
-      "@apackdev/source": "./src/components/monaco-config.ts",
-      "types": "./dist/components/monaco-config.d.ts",
-      "default": "./dist/components/monaco-config.js"
-    },
-    "./components/monaco-error-filters": {
-      "@apackdev/source": "./src/components/monaco-error-filters.ts",
-      "types": "./dist/components/monaco-error-filters.d.ts",
-      "default": "./dist/components/monaco-error-filters.js"
-    },
-    "./components/monaco-theme": {
-      "@apackdev/source": "./src/components/monaco-theme.ts",
-      "types": "./dist/components/monaco-theme.d.ts",
-      "default": "./dist/components/monaco-theme.js"
     },
     "./components/node-dimensions": {
       "@apackdev/source": "./src/components/node-dimensions.ts",
@@ -306,6 +276,11 @@
       "types": "./dist/design/Checkbox.d.ts",
       "default": "./dist/design/Checkbox.js"
     },
+    "./design/CodeEditor": {
+      "@apackdev/source": "./src/design/CodeEditor.ts",
+      "types": "./dist/design/CodeEditor.d.ts",
+      "default": "./dist/design/CodeEditor.js"
+    },
     "./design/CollapsibleSection": {
       "@apackdev/source": "./src/design/CollapsibleSection.ts",
       "types": "./dist/design/CollapsibleSection.d.ts",
@@ -335,6 +310,11 @@
       "@apackdev/source": "./src/design/Dialog.ts",
       "types": "./dist/design/Dialog.d.ts",
       "default": "./dist/design/Dialog.js"
+    },
+    "./design/DiffEditor": {
+      "@apackdev/source": "./src/design/DiffEditor.ts",
+      "types": "./dist/design/DiffEditor.d.ts",
+      "default": "./dist/design/DiffEditor.js"
     },
     "./design/DirectorySelect": {
       "@apackdev/source": "./src/design/DirectorySelect.ts",
@@ -486,6 +466,46 @@
       "types": "./dist/layout/panel-resizer.d.ts",
       "default": "./dist/layout/panel-resizer.js"
     },
+    "./monaco/EditorFrame": {
+      "@apackdev/source": "./src/monaco/EditorFrame.ts",
+      "types": "./dist/monaco/EditorFrame.d.ts",
+      "default": "./dist/monaco/EditorFrame.js"
+    },
+    "./monaco/errors": {
+      "@apackdev/source": "./src/monaco/errors.ts",
+      "types": "./dist/monaco/errors.d.ts",
+      "default": "./dist/monaco/errors.js"
+    },
+    "./monaco/languages": {
+      "@apackdev/source": "./src/monaco/languages.ts",
+      "types": "./dist/monaco/languages.d.ts",
+      "default": "./dist/monaco/languages.js"
+    },
+    "./monaco/load": {
+      "@apackdev/source": "./src/monaco/load.ts",
+      "types": "./dist/monaco/load.d.ts",
+      "default": "./dist/monaco/load.js"
+    },
+    "./monaco/options": {
+      "@apackdev/source": "./src/monaco/options.ts",
+      "types": "./dist/monaco/options.d.ts",
+      "default": "./dist/monaco/options.js"
+    },
+    "./monaco/script-paths": {
+      "@apackdev/source": "./src/monaco/script-paths.ts",
+      "types": "./dist/monaco/script-paths.d.ts",
+      "default": "./dist/monaco/script-paths.js"
+    },
+    "./monaco/scripts": {
+      "@apackdev/source": "./src/monaco/scripts.ts",
+      "types": "./dist/monaco/scripts.d.ts",
+      "default": "./dist/monaco/scripts.js"
+    },
+    "./monaco/text": {
+      "@apackdev/source": "./src/monaco/text.ts",
+      "types": "./dist/monaco/text.d.ts",
+      "default": "./dist/monaco/text.js"
+    },
     "./tailwind-preset": {
       "@apackdev/source": "./src/tailwind-preset.ts",
       "types": "./dist/tailwind-preset.d.ts",
@@ -532,7 +552,6 @@
     }
   },
   "dependencies": {
-    "@guolao/vue-monaco-editor": "^1.5.5",
     "@tiptap/extension-blockquote": "^3.32.0",
     "@tiptap/extension-code": "^3.32.0",
     "@tiptap/extension-code-block-lowlight": "^3.32.0",

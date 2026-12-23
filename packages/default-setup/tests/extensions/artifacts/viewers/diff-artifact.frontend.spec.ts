@@ -9,8 +9,7 @@ vi.mock('#generated/events.ts', () => ({ tell }));
 vi.mock('#generated/state-fe.ts', () => ({
   useState: () => ({ state: shallowRef({ data: { currentThread: { id: 'Thread-1' } } }), child: () => undefined }),
 }));
-vi.mock('@apackdev/ui/components/UnifiedMonacoEditor', () => ({ default: { render: () => null } }));
-vi.mock('@apackdev/ui/components/monaco-config', () => ({ getLanguageFromPath: () => 'plaintext' }));
+vi.mock('@apackdev/ui/design/DiffEditor', () => ({ default: { render: () => null } }));
 
 let app: App | undefined;
 afterEach(() => {
