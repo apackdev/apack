@@ -16,14 +16,14 @@ import { computed } from 'vue';
 import type { Editor } from '@tiptap/core';
 import type { PackCommand } from '@apackdev/sdk/commands';
 import { useCommandItems } from './composables/useCommandItems.ts';
-import { usePluginState } from './composables/usePluginState.ts';
+import { useExtensionState } from './composables/useExtensionState.ts';
 import { closeCommands, commandSuggestionKey, COMMAND_TRIGGER_POS } from './extensions/command-suggestion.ts';
 import SuggestionList from './SuggestionList.vue';
 
 /** The commands a message can begin with, once it begins with a `/` */
 const props = defineProps<{ editor: Editor }>();
 
-const suggestion = usePluginState(props.editor, commandSuggestionKey);
+const suggestion = useExtensionState(props.editor, commandSuggestionKey);
 const { commands } = useCommandItems(computed(() => suggestion.value.query));
 const items = computed(() => commands.value.map((command) => ({ id: command.name, label: `/${command.name}`, command })));
 

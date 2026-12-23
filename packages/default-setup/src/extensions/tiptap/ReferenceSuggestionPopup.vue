@@ -29,7 +29,7 @@
 import { computed } from 'vue';
 import type { Editor } from '@tiptap/core';
 import { getReferenceCategoryBinding, getReferenceTypeBinding } from '@apackdev/sdk/fe/references';
-import { usePluginState } from '@apackdev/ui/components/tiptap/composables/usePluginState';
+import { useExtensionState } from '@apackdev/ui/components/tiptap/composables/useExtensionState';
 import SuggestionList from '@apackdev/ui/components/tiptap/SuggestionList';
 import { closeReferences, isCategoryMeant, referenceSuggestionKey, writtenCategory } from './reference-suggestion.ts';
 import { useReferenceItems, type ReferenceItem } from './useReferenceItems.ts';
@@ -37,7 +37,7 @@ import { useReferenceItems, type ReferenceItem } from './useReferenceItems.ts';
 /** What a `#` in a text can refer to: first a category, then something that is in it */
 const props = defineProps<{ editor: Editor }>();
 
-const suggestion = usePluginState(props.editor, referenceSuggestionKey);
+const suggestion = useExtensionState(props.editor, referenceSuggestionKey);
 const { categories, items } = useReferenceItems(
   computed(() => suggestion.value.category),
   computed(() => suggestion.value.query),
