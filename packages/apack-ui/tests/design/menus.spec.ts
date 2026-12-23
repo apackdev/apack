@@ -182,6 +182,7 @@ describe('a context menu', () => {
     await mount(ContextMenu, { items: offer, label: 'File', onOpen: opened, onClose: closed }, { default: () => list() });
     const [a, b] = ['a', 'b'].map((id) => document.getElementById(id)!);
     a.focus();
+    expect(document.querySelector('[data-context-menu]')?.getAttribute('aria-label'), 'how it is found').toBe('Files');
 
     expect(rightClick(a)).toBe(false);
     await settle();
