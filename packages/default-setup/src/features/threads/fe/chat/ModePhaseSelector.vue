@@ -104,7 +104,7 @@
 import { ref, computed } from 'vue';
 import { ChevronDown, Check } from 'lucide-vue-next';
 import { DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal } from 'reka-ui';
-import type { AgentMode } from '#generated/types.ts';
+import type { AgentMode } from '../../be/types.ts';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 

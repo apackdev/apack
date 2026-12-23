@@ -1,11 +1,10 @@
-import type { OutcomeOf, Read, Value } from '@apackdev/state';
+import type { OutcomeOf, Read } from '@apackdev/state';
 import type { OpenEntity } from '@apackdev/sdk/events';
-import { entityIs, type SurfaceChrome, type TrailClickEvent } from '@apackdev/sdk/fe';
+import { entityIs, type TrailClickEvent } from '@apackdev/sdk/fe';
 import type { ActionEntity, ActionParameter } from '@apackdev/sdk';
-import { Trash2 } from 'lucide-vue-next';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { state, type PackNet } from '#generated/state.ts';
-import type { Contract, ActionsContext, ActionsInboxEvent } from './contract.ts';
+import type { ActionsContext, ActionsInboxEvent } from './contract.ts';
 
 export const id = 'actions' as const;
 
@@ -39,10 +38,10 @@ type UIEvent =
 
 /** What the machine holds: what the surface publishes, the followed views, and how the last import and export ended */
 type ActionsData = Omit<ActionsContext, 'selectedActionId' | 'selectedLabel' | 'formFor'> & {
-  selectedActionId: EARS.EntityId | undefined;
+  selectedActionId: IdOf | undefined;
   selectedAction: ActionEntity | undefined;
   selectedLabel: string | undefined;
-  formFor: EARS.EntityId | undefined;
+  formFor: IdOf | undefined;
   listActions: ActionEntity[];
   listTotalCount: number;
   listLoading: boolean;
@@ -52,7 +51,7 @@ type ActionsData = Omit<ActionsContext, 'selectedActionId' | 'selectedLabel' | '
   exported: OutcomeOf<ActionsAsks['EXPORT_ACTIONS']> | undefined;
 };
 
-type ActionsShape = {
+export type ActionsShape = {
   data: ActionsData;
   calls: {
     createAction: { readonly many: ActionsAsks['CREATE_ACTION']['args'] };
@@ -97,7 +96,7 @@ const CREATE_FORM_DATA = {
   output: undefined,
 };
 
-function selectActionData(currentId: EARS.EntityId | undefined, actionId: EARS.EntityId) {
+function selectActionData(currentId: IdOf | undefined, actionId: IdOf) {
   if (currentId === actionId) return undefined;
   return {
     selectedActionId: actionId,
@@ -109,7 +108,7 @@ function selectActionData(currentId: EARS.EntityId | undefined, actionId: EARS.E
 }
 
 /** The update that saves the form: each of its fields as it stands, an output schema cleared there included */
-const saved = (actionId: EARS.EntityId, formData: Read<ActionsData>['formData']) => ({
+const saved = (actionId: IdOf, formData: Read<ActionsData>['formData']) => ({
   actionId,
   ...formData,
   output: formData.output ?? null,
@@ -137,33 +136,6 @@ const formUpdateHandlers = {
   'FORM.UPDATE_CATEGORY': (event: Extract<ActionsEvents, { type: 'FORM.UPDATE_CATEGORY' }>, { data }: { data: Read<ActionsData> }) => ({
     data: { formData: { ...data.formData, category: event.category } },
   }),
-};
-
-export const actionsChrome: SurfaceChrome<Value<ActionsShape>> = {
-  default: { label: 'Actions', target: 'list' },
-  states: {
-    list: {
-      breadcrumb: { label: 'Actions', target: 'list' },
-    },
-    create: {
-      breadcrumb: { label: 'New Action', target: 'create' },
-    },
-    detail: {
-      breadcrumb: ({ data }) => ({
-        label: data.selectedLabel || data.selectedActionId || '',
-        target: 'detail',
-      }),
-      menu: ({ data }) => [
-        {
-          label: 'Delete Action',
-          icon: Trash2,
-          event: { type: 'ACTION.DELETE' as const, actionId: data.selectedActionId! },
-          iconColor: 'text-red-400',
-          confirm: `Are you sure you want to delete "${data.selectedLabel || 'this action'}"?`,
-        },
-      ],
-    },
-  },
 };
 
 const actionsState = state<ActionsShape, ActionsEvents>()({
@@ -222,8 +194,8 @@ const actionsState = state<ActionsShape, ActionsEvents>()({
     'ACTIONS.FORGET_EXPORT': () => ({ data: { exported: undefined } }),
     CLEAR_WRITE_ERROR: () => ({ data: { writeError: null } }),
     OPEN_ENTITY: (event, { data }) => {
-      if (!entityIs<Contract['opens']>({ event }, { entity: 'Action' })) return;
-      const updates = selectActionData(data.selectedActionId, event.id as EARS.EntityId);
+      if (!entityIs<'Action'>({ event }, { entity: 'Action' })) return;
+      const updates = selectActionData(data.selectedActionId, event.id as IdOf);
       return updates ? { at: 'detail', data: updates } : { at: 'detail' };
     },
     'ACTION.SELECT': (event, { data }) => {

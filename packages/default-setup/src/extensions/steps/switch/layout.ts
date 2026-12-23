@@ -20,3 +20,5 @@ export const getPorts: NonNullable<StepLayoutDescriptor['getPorts']> = (node) =>
   }
   return ports;
 };
+
+export default { getHeight, getPorts, hasInput: true } satisfies StepLayoutDescriptor;

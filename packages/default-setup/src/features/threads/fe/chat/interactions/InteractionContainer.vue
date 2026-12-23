@@ -18,7 +18,7 @@ import { getBlockBinding, useBlockDeclarations } from '@apackdev/sdk/fe';
 
 import type { BlockResponse, StoredBlock } from '#features/threads/be/types.ts';
 import { ref, computed } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 interface Props {
   blocks: StoredBlock[];

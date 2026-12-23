@@ -38,7 +38,7 @@
 
 <script setup lang="ts">
 import { computed, useId } from 'vue';
-import type { NodeEntity } from '#generated/types.ts';
+import type { NodeEntity } from '../nodes.ts';
 import BaseForm from '@apackdev/ui/components/BaseForm';
 import Fields from '../create/fields.vue';
 import EntityTypeInput from '../create/entity-type-input.vue';

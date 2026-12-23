@@ -1,4 +1,5 @@
-import type { ActionEntity, ActionParameter, EARS } from '@apackdev/sdk';
+import type { ActionEntity, ActionParameter } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 import { state, type PackNet } from '#generated/state.ts';
 import type { ActionTab } from '../../contract.ts';
 export type { ActionTab } from '../../contract.ts';
@@ -25,7 +26,7 @@ export type CodeActionsEvent =
    */
   | { type: 'codeActions.UPDATE_INPUT'; actionId: string; input: Record<string, ActionParameter> }
   | { type: 'codeActions.UPDATE_LABEL'; actionId: string; label: string }
-  | { type: 'codeActions.DELETE'; actionId: EARS.EntityId }
+  | { type: 'codeActions.DELETE'; actionId: IdOf }
   | { type: 'codeActions.CREATE_INLINE'; label: string; actionFn: string; input: Record<string, ActionParameter> };
 
 type CodeActionsShape = {

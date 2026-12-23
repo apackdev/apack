@@ -257,9 +257,9 @@
 import { computed, reactive, ref, watchEffect } from 'vue';
 import { X, ChevronDown, ChevronRight, ChevronLeft, Archive, Search } from 'lucide-vue-next';
 import { useDebounce } from '@apackdev/ui/composables/useDebounce';
-import type { MessageSearchResult } from '#generated/types.ts';
+import type { MessageSearchResult } from '../../be/types.ts';
 import type { ThreadListItem } from '#features/threads/fe/state.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import { getThreadDotColor, isThreadBusy } from './thread-status.ts';
 import { ContextMenuRoot, ContextMenuTrigger } from 'reka-ui';
 import ThreadContextMenu from '#features/threads/fe/canvas/components/thread-context-menu.vue';

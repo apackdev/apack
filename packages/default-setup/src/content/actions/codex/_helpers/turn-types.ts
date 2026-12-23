@@ -1,4 +1,4 @@
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../../replaced/services.ts';
 import type { TurnClaim } from '#features/agents/be/turn-slots.ts';
 import type { StreamWriter } from '../../claude-code/_helpers/stream-writer.ts';
 import type { ToolActivityWriter } from '../../claude-code/_helpers/tool-activity-writer.ts';

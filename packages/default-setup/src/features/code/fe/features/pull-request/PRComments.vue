@@ -278,7 +278,7 @@ import { MessageSquare, Code, Pencil, Trash2, Send, Loader2, ChevronRight, Reply
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import { useSurfaceDraft } from '@apackdev/sdk/fe';
 import { ref as featureRef } from '#generated/ref.ts';
-import type { GhPRComment, GhReviewThread, GhReviewComment } from '#generated/types.ts';
+import type { GhPRComment, GhReviewThread, GhReviewComment } from '../../../be/types.ts';
 import { getCommentDatabaseId } from './comment-id.ts';
 import type { WriteAnswer } from './state.ts';
 

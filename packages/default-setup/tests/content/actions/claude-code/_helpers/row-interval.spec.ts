@@ -34,12 +34,13 @@
 // Driven on fake timers against a recording `services.chat`, as its sibling is: the subject is what reaches
 // storage, so what is counted is the bytes of every `updateMessageState` a turn makes.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EntityId, Services } from '#generated/services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { Services } from '../../../../../src/replaced/services.ts';
 import { createThinkingWriter } from '../../../../../src/content/actions/claude-code/_helpers/thinking-writer.ts';
 import { createToolActivityWriter } from '../../../../../src/content/actions/claude-code/_helpers/tool-activity-writer.ts';
 import { recordTurnWrites } from './_support/turn-writes.ts';
 
-const MESSAGE = 'message-one' as EntityId;
+const MESSAGE = 'message-one' as IdOf;
 
 /**
  * One turn, as `stream-consumer.ts` composes it: the model thinks, then tools run while the thinking block

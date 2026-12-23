@@ -80,7 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 import { computed, ref, watch } from 'vue';
 import RunNodeListItem from '@apackdev/ui/components/RunNodeListItem';

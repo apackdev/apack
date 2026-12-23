@@ -1,7 +1,7 @@
 // The commits of what is checked out: made, changed, taken back, and read as a history.
 import type { BlameLine, HistoryCommit, HistoryPage, RewriteStep, Trailer } from '@apackdev/git';
 import { tell } from '#generated/events.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import type { AppGitRepository } from '../app-git-repository.ts';
 import { failureOf, SettledFailure } from '../failures.ts';
 import { reading, rewriting, writing, type GitScope, type RewritingScope } from '../repository-work.ts';
@@ -13,7 +13,7 @@ import { lastUndoable, undoableAfter } from '../undoable.ts';
  * its case, as git reads a key
  */
 async function asCommitted(repository: AppGitRepository, message: string): Promise<string> {
-  const { trailersRemovedOnCommit } = featureSettings.forFeature('code').get();
+  const { trailersRemovedOnCommit } = settingsOf('code').get();
   const removed = new Set(trailersRemovedOnCommit.map((key) => key.toLowerCase()));
   return removed.size === 0 ? message : repository.withoutTrailers(message, ({ key }) => removed.has(key.toLowerCase()));
 }
@@ -230,7 +230,7 @@ export async function generateMessage({ directory }: { directory: string }, { re
         diff: diff.length > DIFF_TO_DESCRIBE ? `${diff.slice(0, DIFF_TO_DESCRIBE)}\n... (truncated)` : diff,
         branch: await repository.readCurrentBranch(),
         repoName: repository.getWorkingDir().split('/').pop() || '',
-        provider: featureSettings.forFeature('threads').get().chat.defaultMode || 'Claude Code',
+        provider: settingsOf('threads').get().chat.defaultMode || 'Claude Code',
         ...(client && { client }),
       },
     });

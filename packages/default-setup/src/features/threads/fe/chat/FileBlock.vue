@@ -33,7 +33,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { File as FileIcon, X } from 'lucide-vue-next';
-import type { FileReference } from '#generated/types.ts';
+import type { FileReference } from '../../be/types.ts';
 
 const props = withDefaults(
   defineProps<{

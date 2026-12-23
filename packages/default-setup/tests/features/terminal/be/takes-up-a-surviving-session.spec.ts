@@ -14,16 +14,16 @@ import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/answered.ts';
-import { repository } from '#generated/repository.ts';
-import { services } from '#generated/services.ts';
-import { EARS, newId } from '#generated/ears.ts';
+import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
+import { services } from '@apackdev/sdk/services';
+import { newId } from '#generated/ears.ts';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 /** A row naming a session, as the run before this one would have left it */
 function aRowNaming(session: string | undefined) {
-  const id = newId(EARS.Entity.Terminal);
-  repository.terminalCommands.create({
+  const id = newId('Terminal');
+  terminalCommands.create({
     id,
     title: 'survivor',
     shell: defaultShell(),
@@ -100,7 +100,7 @@ describe('restoring a terminal whose session is still running', () => {
     const info = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', cols: 80, rows: 24 }));
 
     // Unrecorded, this whole mechanism is inert: every row would fall through to a fresh shell for ever
-    const row = repository.terminalQueries.byId(info.id);
+    const row = terminalQueries.byId(info.id);
     expect(row?.session, 'the row names no session, so nothing could ever be taken up').toBeDefined();
     await app.stop();
     resetTestData();

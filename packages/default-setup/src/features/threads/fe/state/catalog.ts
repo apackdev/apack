@@ -8,7 +8,7 @@ import type {
   ThreadExtended,
   ThreadTagOption,
   ThreadsSettings,
-} from '#generated/types.ts';
+} from '../../be/types.ts';
 import type { ChatState, ThreadListItem } from '../contract.ts';
 import { NEW_THREAD_ANIMATION_MS, recentArgs, type RecentViewArgs } from './shared.ts';
 

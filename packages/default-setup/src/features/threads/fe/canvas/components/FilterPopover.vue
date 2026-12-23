@@ -137,7 +137,7 @@
 import { ref } from 'vue';
 import { Archive, Network } from 'lucide-vue-next';
 import { PopoverRoot, PopoverTrigger, PopoverPortal, PopoverContent } from 'reka-ui';
-import type { ThreadStatusOption, ThreadTagOption, ChatStateConfig } from '#generated/types.ts';
+import type { ThreadStatusOption, ThreadTagOption, ChatStateConfig } from '../../../be/types.ts';
 
 defineProps<{
   statuses: ThreadStatusOption[];

@@ -1,10 +1,10 @@
 import { computed } from 'vue';
-import { useView } from '#generated/fe.ts';
+import { useFeature } from '#generated/fe.ts';
 import type { ReferenceItem } from '@apackdev/sdk/fe/references';
 
 /** Every thread a reference can name, from the threads feature's list view, kept current by the backend */
-export const useItems = () => {
-  const list = useView('threads', 'list');
+const useItems = () => {
+  const list = useFeature('threads').view.list();
   return computed((): ReferenceItem[] =>
     (list.data ?? []).map((t) => ({
       id: t.id,
@@ -14,3 +14,5 @@ export const useItems = () => {
     })),
   );
 };
+
+export default useItems;

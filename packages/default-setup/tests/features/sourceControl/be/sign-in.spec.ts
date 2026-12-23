@@ -9,7 +9,7 @@ import * as path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
-import { services } from '#generated/services.ts';
+import { ownSecrets } from '#generated/settings.ts';
 import { answered, refused } from '../../../_support/asks.ts';
 
 const dirs: string[] = [];
@@ -56,8 +56,7 @@ async function sourceControlOverARemoteWantingASignIn() {
 }
 
 /** The app signed in to GitHub, as its sign-in leaves it: the pack's own secret */
-const signedIn = () =>
-  services.secrets.own.set('github', JSON.stringify({ token: 'gho_token', scopes: ['repo'], account: { login: 'octocat' } }));
+const signedIn = () => ownSecrets.set('github', JSON.stringify({ token: 'gho_token', scopes: ['repo'], account: { login: 'octocat' } }));
 
 const ask = (event: { type: string; host?: string; during?: 'push' | 'pull' }) =>
   app!.ask('sourceControl', { directory, ...event }, { client: 'c-main' });

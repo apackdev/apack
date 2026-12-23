@@ -4,17 +4,17 @@
 import { given, type Read } from '@apackdev/state';
 import { changedAnything, type RepositoryChange } from '@apackdev/git';
 import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';
-import type { StateMatchesContract } from '@apackdev/sdk/framework';
 import { setDebugEnabled } from '@apackdev/sdk/logger';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { state } from '#generated/state.ts';
 import { GIT_COMMAND_LOG, openGitWatcher, type AppGitRepository } from './app-git-repository.ts';
 import type { Contract } from './contract.ts';
 import { holdRepository, repositoryOf } from './repositories.ts';
 import { watchRepository, type RepositoryWatch } from './watch.ts';
+import type { SystemOf } from '@apackdev/sdk/define';
 
 /** One check of the repository for what differs from the last */
-interface Check {
+export interface Check {
   /** It follows a write made here. Its status is announced whatever the check finds: the window that wrote waits to show it */
   afterWrite: boolean;
   /** Nothing says what changed, as a file event does, so the whole repository is read again */
@@ -32,7 +32,7 @@ const both = (one: Read<Check>, other: Read<Check> | null): Check => ({
   mayWriteIndex: one.mayWriteIndex || (other?.mayWriteIndex ?? false),
 });
 
-interface ShownFolder {
+export interface ShownFolder {
   directory: string;
   /** What follows the check that is running */
   next: Check | null;
@@ -85,7 +85,7 @@ const checks = (check: Check, { data, snapshot }: Now, also: Partial<ShownFolder
 const checksIfSeen = (check: Check, byWindow: boolean, now: Now): Step =>
   now.data.unasked && !byWindow ? { data: { owed: { ...both(check, now.data.owed), mayWriteIndex: false } } } : checks(check, now);
 
-const settings = () => featureSettings.forFeature('code').get();
+const settings = () => settingsOf('code').get();
 
 /** Off unless the setting asks for it, whatever the build: a status runs for most file events */
 const logCommandsAsSet = () => setDebugEnabled(GIT_COMMAND_LOG, settings().logGitCommands);
@@ -96,7 +96,7 @@ const fetchAsSet = (repository: AppGitRepository) =>
 /** The watches of each folder a running system shows */
 const watches = new Map<string, RepositoryWatch>();
 
-export const sourceControlSystem = state<SourceControlShape, IncomingOnlyEventsOf<Contract>>()({
+export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state<SourceControlShape, IncomingOnlyEventsOf<Contract>>()({
   initial: 'closed',
   setup: logCommandsAsSet,
   on: {
@@ -220,8 +220,5 @@ export const sourceControlSystem = state<SourceControlShape, IncomingOnlyEventsO
     },
   },
 });
-
-const _contractMatches: StateMatchesContract<typeof sourceControlSystem, Contract> = true;
-void _contractMatches;
 
 export default sourceControlSystem;

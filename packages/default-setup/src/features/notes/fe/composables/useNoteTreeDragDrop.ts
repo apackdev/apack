@@ -1,5 +1,5 @@
 import { ref, computed, type Ref } from 'vue';
-import type { NoteSummary } from '#generated/types.ts';
+import type { NoteSummary } from '../../be/types.ts';
 import { indexBeside, mayMove, type DropPosition } from './note-moves.ts';
 
 interface DropTarget {

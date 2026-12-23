@@ -1,7 +1,7 @@
 /** CDX: Handle Revert — roll back Codex app-server history after an app revert. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { Services } from '../../../replaced/services.ts';
 import { giveThreadBack } from './_helpers/queued-message.ts';
 import { rollBackHistory, takeThread } from './_helpers/revert.ts';
 

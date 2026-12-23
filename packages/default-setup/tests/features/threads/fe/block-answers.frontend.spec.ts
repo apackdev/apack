@@ -14,7 +14,7 @@ import ProjectSelectInput from '#extensions/blocks/input/ProjectSelectInput.vue'
 import QuestionInput from '#extensions/blocks/input/QuestionInput.vue';
 import TextInput from '#extensions/blocks/input/TextInput.vue';
 import TogglesBlock from '#extensions/blocks/display/TogglesBlock.vue';
-import { provide } from '#generated/state-fe.ts';
+import { provide } from '#generated/fe.ts';
 import { button, mount, press, unmountAll } from '../../../_support/page.ts';
 
 const components = {

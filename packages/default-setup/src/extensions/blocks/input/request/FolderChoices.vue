@@ -28,7 +28,7 @@ import { computed } from 'vue';
 import { FolderOpen } from 'lucide-vue-next';
 import Button from '@apackdev/ui/design/Button';
 import Switch from '@apackdev/ui/design/Switch';
-import { useAppSettings } from '#generated/settings-fe.ts';
+import { useAppSettings } from '#generated/fe.ts';
 import type { FolderRequest, RequestAnswer } from '#features/agents/be/types.ts';
 import { useBlockDraft } from '../parts/block-draft.ts';
 import FolderList from '../parts/FolderList.vue';

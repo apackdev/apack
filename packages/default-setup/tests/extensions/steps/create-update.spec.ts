@@ -2,9 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { importFlows, startApp } from '@apackdev/testing/harness';
 import { startTestRuntime } from '@apackdev/sdk/testing';
-import { create, on, update } from '#generated/flow-helpers.ts';
-import { query, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { create, on, update } from '#extensions/steps/flow-helpers.ts';
+import { query } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { noteCommands } from '#features/notes/be/repository/index.ts';
 import { noteRow } from '../../_support/rows.ts';
 import * as createCompiler from '#extensions/steps/create/build.ts';
 import * as updateCompiler from '#extensions/steps/update/build.ts';
@@ -38,7 +39,7 @@ describe('create step', () => {
     expect(run.steps.map((s) => [s.label, s.status])).toEqual([['add', 'completed']]);
     const created = result(run.steps[0]);
     expect(created).toMatchObject({ entityType: 'Note', title: 'Groceries', content: 'body', favorite: false, label: 'Groceries' });
-    expect(query.ids(created.id as EARS.EntityId<'Note'>).pickOne()).toMatchObject({
+    expect(query.ids(created.id as IdOf<'Note'>).pickOne()).toMatchObject({
       title: 'Groceries',
       content: 'body',
       label: 'Groceries',
@@ -117,13 +118,13 @@ describe('update step', () => {
       ['add', 'completed'],
       ['change', 'completed'],
     ]);
-    const id = result(run.steps[0]).id as EARS.EntityId<'Note'>;
+    const id = result(run.steps[0]).id as IdOf<'Note'>;
     expect(result(run.steps[1])).toMatchObject({ id, updated: true, content: 'Groceries', favorite: true });
     expect(query.ids(id).pickOne()).toMatchObject({ title: 'Groceries', content: 'Groceries', favorite: true });
   });
 
   it('updates an entity by a literal id', async () => {
-    const note = repository.noteCommands.create({ title: 'Note', content: 'original' }).id;
+    const note = noteCommands.create({ title: 'Note', content: 'original' }).id;
     importFlows({ Notes: { root: true, tracks: [on('edit', [[update(note, { label: 'change', params: { content: 'changed' } })]])] } });
     const app = await startBrain();
 
@@ -168,7 +169,7 @@ describe('update step', () => {
       expect(run.steps.map((s) => s.status)).toEqual(['completed']);
       const row = result(run.steps[0]);
       expect(row).toMatchObject({ entityType: 'Note', title: 'Made', updated: false, created: true });
-      expect(query.ids(row.id as EARS.EntityId<'Note'>).pickOne()).toMatchObject({ title: 'Made' });
+      expect(query.ids(row.id as IdOf<'Note'>).pickOne()).toMatchObject({ title: 'Made' });
     });
   });
 });

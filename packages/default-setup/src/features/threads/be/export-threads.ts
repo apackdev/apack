@@ -6,27 +6,26 @@
  */
 
 import { query } from '#generated/ears.ts';
-import { EARS } from '#generated/ears.ts';
 import { createExportDir } from '@apackdev/sdk/utils';
 import { extractMediaRefs, copyMediaByRef } from '@apackdev/sdk/utils';
 import { writeExportJson } from '@apackdev/sdk/utils';
 import type { MediaRef } from '@apackdev/sdk/utils';
-import { repository } from '#generated/repository.ts';
+import { threadQueries, chatQueries } from './repository/index.ts';
 import type { ExportedThread, ExportedThreadsData, ExportedMessage, ExportedThreadLink, ExportedArtifact } from './export-types.ts';
-import type { MessageEntity } from './types.ts';
+import type { Message } from '../entities.ts';
 
 export function exportThreads(outputDir: string): { filePath: string; threadCount: number; mediaCopied: number } {
   outputDir = createExportDir(outputDir, 'threads');
-  const threads = repository.threadQueries.all();
+  const threads = threadQueries.all();
 
   const exportedThreads: ExportedThread[] = [];
 
   for (const thread of threads) {
     // Through the one reader, which assembles: a message's `text` and `blocks` come from child rows, so a
     // field list of its own would have exported a prefix and no blocks, and said nothing about it
-    const messages = repository.threadQueries.messages(thread.id) as Partial<MessageEntity>[];
+    const messages = threadQueries.messages(thread.id) as Partial<Message>[];
 
-    const linkedThreads = repository.threadQueries.linkedThreads(thread.id);
+    const linkedThreads = threadQueries.linkedThreads(thread.id);
 
     // Sort messages by timestamp ascending
     const sortedMessages = [...messages].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
@@ -40,7 +39,7 @@ export function exportThreads(outputDir: string): { filePath: string; threadCoun
       if (msg.responseTimestamp) exported.responseTimestamp = msg.responseTimestamp;
       // The blocks a copier wants: the reader assembled them without each tool entry's details, which a
       // file meant to be imported somewhere else is exactly what does need
-      if (msg.blocks?.length) exported.blocks = msg.id ? repository.chatQueries.blocksForCopy(msg.id) : msg.blocks;
+      if (msg.blocks?.length) exported.blocks = msg.id ? chatQueries.blocksForCopy(msg.id) : msg.blocks;
       if (msg.blockResponse !== undefined) exported.blockResponse = msg.blockResponse;
       if (msg.forkable !== undefined) exported.forkable = msg.forkable;
       if (msg.isCommand) exported.isCommand = msg.isCommand;
@@ -62,7 +61,7 @@ export function exportThreads(outputDir: string): { filePath: string; threadCoun
     );
 
     // Query fork source
-    const forkedFromIds = query.ids(thread.id).out(EARS.RelKind.FORKED_FROM, EARS.Entity.Thread).ids();
+    const forkedFromIds = query.ids(thread.id).out('forked_from', 'Thread').ids();
     let forkedFrom: string | undefined;
     if (forkedFromIds.length > 0) {
       const sourceThread = query.ids(forkedFromIds[0]).pickAll()[0];
@@ -72,7 +71,7 @@ export function exportThreads(outputDir: string): { filePath: string; threadCoun
     }
 
     // Query artifacts
-    const artifacts = repository.chatQueries.threadArtifacts(thread.id);
+    const artifacts = chatQueries.threadArtifacts(thread.id);
     const exportedArtifacts: ExportedArtifact[] = artifacts.map((a) => ({
       id: a.id,
       artifactType: a.type,
