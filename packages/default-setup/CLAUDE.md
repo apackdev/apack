@@ -411,6 +411,10 @@ text, markdown, claude-session, codex-session, diff, plan, note
 
 `text` is the one an artifact of a type no pack declares is shown in.
 
+`SessionPanel.vue` lies beside them and is no viewer: the threads' canvas shows it beside what was made in a thread. It shows
+the thread's session with its agent, and changes its settings and its goal, from the views and commands of
+`features/agents`. Its parts are in `session/`, and it names no agent.
+
 Both are the window's: the backend is told each type and nothing else.
 
 **An interactive viewer is self-contained, and does it in three moves.** Most viewers only render, but one that
