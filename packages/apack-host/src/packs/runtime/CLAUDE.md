@@ -102,7 +102,8 @@ The server's `transport/packs.ts` answers the `packs.loaded` Control RPC method 
                                      each with its engine (@apackdev/host/database)
    bindHost(createHostRuntime())   — binds the host services, the engine and the registry for the SDK's lookups; every
                                      step below works on it
-   createAppBus(), createViewHost() — the bus, which runs nothing until step 9, and the views windows follow
+   createAppBus(), createViewHost() — the bus, which runs nothing until step 9, and the views windows follow, which
+                                     read its systems too
 1. prepareHostDataDirs()           — record host version; recover staging in packs/
 2. forwardSecretsChanges()         — the systems that take it hear of API key changes (@apackdev/host/secrets)
 3. installShippedPacks()           — install absent shipped ids unless deliberately removed; refresh only
