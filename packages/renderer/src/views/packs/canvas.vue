@@ -1,12 +1,5 @@
 <template>
   <div class="packs-canvas flex flex-col h-full p-6 overflow-y-auto">
-    <InstallReview
-      v-if="packs.data.reviewingInstall"
-      :request="packs.data.reviewingInstall"
-      @confirm="send({ type: 'UI.CONFIRM_INSTALL' })"
-      @decline="send({ type: 'UI.DECLINE_INSTALL' })"
-    />
-
     <!-- Error banner -->
     <div v-if="packs.data.error" class="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-lg flex items-center justify-between">
       <span class="text-red-400 text-sm">{{ packs.data.error }}</span>
@@ -209,7 +202,6 @@ import { Package as PackageIcon, X } from 'lucide-vue-next';
 import { useHostState } from '@apackdev/host/fe';
 import PackDetail from './PackDetail.vue';
 import ContentOfferNotice from './ContentOfferNotice.vue';
-import InstallReview from './InstallReview.vue';
 
 const { state: packs, send } = useHostState('packs');
 const missingDefaults = computed(() => packs.value.data.appPackSources.filter(source => !packs.value.data.packs.some(pack => pack.id === source.id)));
