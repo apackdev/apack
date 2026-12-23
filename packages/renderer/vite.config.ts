@@ -296,6 +296,8 @@ export default defineConfig(({ command }) => ({
       ...(command === 'build' && {
         input: {
           index: resolve(import.meta.dirname, 'index.html'),
+          // The kit's components on one page, for whoever works on them (`src/boot/gallery.ts`). A packaged app hasn't it
+          ...(!process.env.APACK_BUILD_ROOT && { gallery: resolve(import.meta.dirname, 'gallery.html') }),
           ...Object.fromEntries(SHARED_ENTRIES.map((specifier) => [entryName(specifier), specifier])),
         },
         // Each shared module is an entry so that the import map can name it, and what the map promises is

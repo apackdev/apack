@@ -84,6 +84,8 @@ It runs in this order:
   A checkout's build has a second page, `index.development.html`, under a policy that also lets in a pack's dev server:
   the one a built app loads in the development environment (`apack pack dev`). `tests/e2e/smoke/window-sandbox.spec.ts`
   holds the policy in a real window, and fails if opening any surface asks for what it refuses.
+- **`gallery.html`** is the kit's components on one page, over made-up data and with no app behind it
+  (`src/boot/gallery.ts`, `src/views/gallery/`). The dev server has it, and so has a checkout's build. A packaged app hasn't.
 - **Resolution:** conditions include `@apackdev/source`.
 - `base: './'` (loaded from `file://` in builds) and `modulePreload: false`.
 - **The packages the dev server prepares** (`optimizeDeps`) are found by reading the page and each local pack's frontend
