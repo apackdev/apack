@@ -13,7 +13,10 @@ export interface PackListView {
   appPackSourceProblems: { id: string; message: string }[];
 }
 
-/** `follow('host/packs', 'catalog')`: what the packs declare, and which of them run. What a window is built from */
+/**
+ * `follow('host/packs', 'catalog')`: what the packs declare, and which of them run. What a window is built from, so it
+ * leaves out the definitions that only an editor reads: `follow('host/packs', 'dslDefinitions')` has those
+ */
 export interface DeclaredPacksView extends DeclaredPacks {
   running: LoadedPackEntry[];
 }

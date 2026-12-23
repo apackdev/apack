@@ -11,6 +11,7 @@ import { reportError } from '@apackdev/sdk/logger';
 import { hasOwn } from '@apackdev/sdk/utils/pure';
 import { appliedContent } from '../../../app-state/index.ts';
 import { devServerUrl } from '../../../packs/dev-server.ts';
+import { dslDefinitions } from '../../../packs/catalog-dsl.ts';
 import { packRecord, packRecords } from '../../../packs/installed.ts';
 import { getLoadedPackEntries, PACK_LAYOUT } from '../../../packs/layout.ts';
 import type { LoadedPackEntry } from '../../../packs/layout-types.ts';
@@ -155,6 +156,8 @@ function runningPacks(registry: PackRegistry): LoadedPackEntry[] {
   });
 }
 
+const withoutDefinitions = <T extends { dslDefinitions?: unknown }>({ dslDefinitions: _definitions, ...declared }: T) => declared;
+
 /** The packs' views, and what tells whoever follows the list that it changed in a way nothing else says */
 export function createPackViews(registry: PackRegistry) {
   const listeners = new Set<() => void>();
@@ -179,7 +182,13 @@ export function createPackViews(registry: PackRegistry) {
 
   const catalog = (): DeclaredPacksView => {
     const { native, packs, problems, sourcePacks } = registry.catalog.getSnapshot();
-    return { native, packs, problems, sourcePacks, running: runningPacks(registry) };
+    return {
+      native: native.map(withoutDefinitions),
+      packs: packs.map((pack) => ({ ...pack, snapshot: withoutDefinitions(pack.snapshot) })),
+      problems,
+      sourcePacks,
+      running: runningPacks(registry),
+    };
   };
 
   return {
@@ -196,6 +205,7 @@ export function createPackViews(registry: PackRegistry) {
         };
       }),
       catalog: hostView(catalog, onRegistryChanged),
+      dslDefinitions: hostView(() => dslDefinitions(registry.catalog.getSnapshot()), registry.onCatalogChanged),
     },
     /**
      * Reads the packs directory again. A read that fails can't undo the operation it follows, so it is reported and

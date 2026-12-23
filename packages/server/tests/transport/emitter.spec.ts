@@ -1,7 +1,7 @@
 // A log line must never cost the caller, or the event.
 //
 // `appendAppEventLog` runs inside `emitLog`, *before* its own `emit`, so a throw there took three things at
-// once: the line, the event reaching the console printer and the logs system, and the caller that logged it. A
+// once: the line, the event reaching the console printer, and the caller that logged it. A
 // BigInt was enough to do it — `reportError`'s step path hands this `redactSecrets` output, which passes one
 // through untouched, and a bare `JSON.stringify` refuses it.
 //

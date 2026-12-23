@@ -2,7 +2,7 @@
 // show and answer. The shell around it opens surfaces and remembers what else it was asked.
 import { defineComponent, getCurrentInstance, h } from 'vue';
 import { system, type System } from '@apackdev/state';
-import { HOST, provideHostState } from '@apackdev/host/fe';
+import { HOST, hostDeclaration, provideHostState } from '@apackdev/host/fe';
 import { createNativeFrontendTestRegistry } from '@apackdev/host/fe/testing';
 import { appSettingsDefinition } from '@apackdev/host/settings';
 import type { PackFERegistration, SurfaceEvent } from '@apackdev/sdk/fe';
@@ -98,7 +98,7 @@ export async function openSettingsWindow({
   const showSettings = async (snapshot: SettingsSnapshot) => {
     const { packs, features } = snapshot.catalog;
     const declaring = new Set([...Object.keys(packs), ...Object.keys(features).map((ref) => ref.split('/')[0])]);
-    const native = [...declaring].map((id) => ({ id }));
+    const native = [hostDeclaration, ...[...declaring].map((id) => ({ id }))];
     backend.show(`${HOST.packs} catalog`, {
       ok: true,
       value: { native, packs: [], problems: [], sourcePacks: [], running: [] },

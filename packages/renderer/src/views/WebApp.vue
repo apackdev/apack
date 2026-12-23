@@ -110,6 +110,7 @@ import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import { applicationState } from '@/main';
 import { notifySurfaceActor, useHostState } from '@apackdev/host/fe';
 import { openSettings } from '@apackdev/sdk/fe';
+import { useHasSettings } from '@/runtime/settings';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
 import { useSurfaceTrail } from '@/views/layout/useSurfaceTrail';
 import { useContextualHelp } from '@/views/settings/contextual-help';
@@ -120,6 +121,7 @@ const send = applicationState.send;
 
 const { state: shell } = useHostState('application');
 const surfaces = useSurfaceNavigation();
+const hasSettings = useHasSettings();
 const chatMaximized = computed(() => shell.value.data.panelSizes.chatMaximized ?? false);
 const isOnboarding = computed(() => within(shell.value, 'onboarding'));
 
@@ -182,11 +184,9 @@ const allMenuItems = computed<ContextMenuItem[]>(() => {
       event: { type: 'APP_POPOUT_SURFACE', surfaceId: currentSurfaceId.value },
       separator: surfaceItems.length > 0,
     },
-    {
-      label: 'Settings',
-      icon: SettingsIcon,
-      event: { type: 'APP_OPEN_FEATURE_SETTINGS' },
-    },
+    ...(hasSettings(currentSurfaceId.value)
+      ? [{ label: 'Settings', icon: SettingsIcon, event: { type: 'APP_OPEN_FEATURE_SETTINGS' } }]
+      : []),
     {
       label: 'Show Canvas',
       icon: PanelTop,
