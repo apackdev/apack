@@ -13,6 +13,8 @@ import {
   definePrompt,
   defineStep,
   entity,
+  id,
+  object,
   optional,
   relation,
   text,
@@ -49,6 +51,7 @@ const notes = defineFeature({
   search,
   surface: { label: 'Notes', icon: 'Notebook', page: './page.vue', opens: ['Note'], default: true },
   services: { count: () => 1 },
+  flowEvents: { 'note.added': object({ note: id('Note'), title: text() }, { label: 'A note was added' }) },
   steps: { stamp },
   artifacts: defineArtifacts({ page: { icon: 'File', fe: './PageArtifact.vue' }, plain: { icon: 'File' } }),
   blocks: defineBlocks({ ask: { kind: 'input', fe: './Ask.vue' }, aside: { generateAsideText: () => 'aside' } }),
@@ -143,6 +146,15 @@ describe('describePack', () => {
           search: true,
           surface: { label: 'Notes', icon: 'Notebook', default: true, opens: ['Note'], page: true },
           services: ['count'],
+          flowEvents: {
+            'note.added': {
+              title: 'A note was added',
+              type: 'object',
+              properties: { note: { type: 'string' }, title: { type: 'string' } },
+              required: ['note', 'title'],
+              additionalProperties: false,
+            },
+          },
           steps: {
             stamp: {
               node: { label: 'Stamp', defaults: { count: 1 } },
@@ -280,6 +292,7 @@ describe('describePack', () => {
         'The relation "contains" is declared twice: features.notes.relations, features.twin.relations',
         'The role "daily" is declared twice: features.notes.roles, features.twin.roles',
         'The service "count" is declared twice: features.notes.services, features.twin.services',
+        'The flow event "note.added" is declared twice: features.notes.flowEvents, features.twin.flowEvents',
         'The step "stamp" is declared twice: features.notes.steps, features.twin.steps',
         'The artifact "page" is declared twice: features.notes.artifacts, features.twin.artifacts',
         'The artifact "plain" is declared twice: features.notes.artifacts, features.twin.artifacts',
@@ -379,6 +392,7 @@ describe('registrationOf', () => {
     const registration = registrationOf(pack, manifest);
     expect(registration.scripts).toEqual(manifest.scripts);
     expect(registration.flows).toEqual([greet]);
+    expect(registration.features!.notes!.flowEvents).toEqual(manifest.features.notes!.flowEvents);
     expect(registration).toMatchObject({
       id: 'mine',
       ears: {

@@ -8,6 +8,7 @@
 import type { AnyState } from '@apackdev/state';
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
 import type { FlowDefinition } from '../define/flow.ts';
+import type { ParamSchema } from '../define/script.ts';
 import type { FeatureCommands } from './commands.ts';
 import type { ScriptManifest } from './pack-manifest.ts';
 
@@ -104,6 +105,8 @@ export interface PackFeature {
   views?: import('./views.ts').ViewDefinitions;
   /** The feature's projections (apack.json `features.<id>.projections`): rows it derives from others */
   projections?: import('./projections.ts').ProjectionDefinitions;
+  /** What the feature has flows start on, by name, each with what it carries */
+  flowEvents?: Readonly<Record<string, ParamSchema>>;
 }
 
 export interface PackRegistration {

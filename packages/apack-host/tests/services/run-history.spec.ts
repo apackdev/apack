@@ -94,6 +94,64 @@ describe.each(Object.keys(STORES))('the run history %s', (where) => {
     expect(Object.keys(history.get(first)!)).not.toContain('runOf');
   });
 
+  it('finds the runs no other run started, as many as were asked for and from where the last page ended', () => {
+    const history = fresh();
+    const roots = Array.from({ length: 4 }, () => {
+      const root = node(history, { kind: 'flow', flowId: 'my-pack/greet' });
+      const step = node(history, { kind: 'step', parentId: root });
+      for (let nested = 0; nested < 3; nested++) node(history, { kind: 'flow', flowId: 'my-pack/log', parentId: step });
+      return root;
+    }).reverse();
+    expect(history.findRuns({ roots: true }).map((run) => run.id)).toEqual(roots);
+    expect(history.findRuns({ roots: true, limit: 2 }).map((run) => run.id)).toEqual(roots.slice(0, 2));
+    expect(history.findRuns({ roots: true, limit: 2, cursor: roots[1] }).map((run) => run.id)).toEqual(roots.slice(2));
+    expect(history.findRuns({ flowId: 'my-pack/log' })).toHaveLength(12);
+  });
+
+  it('keeps what started a run and what a step said, answered or failed with', () => {
+    const history = fresh();
+    const run = history.start({
+      kind: 'flow',
+      label: 'Greet',
+      flowId: 'my-pack/greet',
+      triggerId: 'start',
+      event: { name: 'thread.created', payload: { title: 'x'.repeat(20_000) } },
+    });
+    expect(run).toMatchObject({ event: { name: 'thread.created', payload: { title: { _truncated: true } } } });
+    const [said, failed, stopped] = ['say', 'fail', 'wait'].map(
+      (stepId) => history.start({ kind: 'step', label: stepId, stepId, type: 'action', parentId: run.id }).id,
+    );
+    history.update(said!, { input: { words: 'hi' }, progress: 'Half way' });
+    history.finish(said!, 'completed', { result: 'Said hi' });
+    history.finish(failed!, 'failed', { error: 'No voice' });
+    history.finish(stopped!, 'stopped');
+    // It ended: what comes after is nobody's
+    history.update(said!, { progress: 'Still talking' });
+    history.finish(stopped!, 'completed', { result: 'late' });
+    expect(history.tree(run.id)!.children).toMatchObject([
+      { stepId: 'say', status: 'completed', input: { words: 'hi' }, progress: 'Half way', result: 'Said hi' },
+      { stepId: 'fail', status: 'failed', error: 'No voice' },
+      { stepId: 'wait', status: 'stopped' },
+    ]);
+    expect(history.get(stopped!)).not.toHaveProperty('result');
+  });
+
+  it('runs a read of it again after a write that changes the answer', async () => {
+    const history = fresh();
+    const heard: string[][] = [];
+    const watching = history.watch(
+      () => history.findRuns().map((run) => run.label),
+      (labels) => heard.push(labels),
+    );
+    await watching.caughtUp({ soon: true });
+    const run = node(history, { kind: 'flow', label: 'Greet' });
+    await watching.caughtUp({ soon: true });
+    history.update(run, { progress: 'Half way' });
+    await watching.caughtUp({ soon: true });
+    expect(heard).toEqual([[], ['Greet']]);
+    watching.stop();
+  });
+
   it('marks every node still active as stopped', () => {
     const history = fresh();
     const session = node(history, { kind: 'flow' });
