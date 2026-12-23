@@ -67,7 +67,7 @@
           </div>
           <h3 class="mb-2 text-lg font-semibold text-neutral-100">No matching threads</h3>
           <p class="mb-6 text-sm text-neutral-400"> Try adjusting your filters or search </p>
-          <Button @click="sendCatalog({ type: 'CLEAR_FILTERS' })" variant="transparent">
+          <Button @click="sendCatalog({ type: 'CLEAR_FILTERS' })" variant="ghost">
             <span>Clear filters</span>
           </Button>
         </div>
@@ -92,7 +92,7 @@
           </div>
           <h3 class="mb-2 text-lg font-semibold text-neutral-100">No threads yet</h3>
           <p class="mb-6 text-sm text-neutral-400"> Create your first thread to start a conversation </p>
-          <Button @click="send({ type: 'SHOW_CREATE_FORM' })" variant="primary">
+          <Button @click="send({ type: 'SHOW_CREATE_FORM' })" variant="solid" tone="accent">
             <Plus class="w-4 h-4" />
             <span>New Thread</span>
           </Button>
@@ -106,7 +106,7 @@
 import { ref, computed, watch } from 'vue';
 import { Archive, MessageCircleMore, Plus, SearchX } from 'lucide-vue-next';
 import { announce } from '@apackdev/ui/composables/announce';
-import Button from '@apackdev/ui/design/button';
+import Button from '@apackdev/ui/design/Button';
 import ThreadRow from './list/thread-row.vue';
 import ThreadsHeader from './components/ThreadsHeader.vue';
 import { threadsFromStore } from '#features/threads/fe/state.ts';

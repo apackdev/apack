@@ -286,10 +286,25 @@
       "types": "./dist/design/Autocomplete.d.ts",
       "default": "./dist/design/Autocomplete.js"
     },
+    "./design/Badge": {
+      "@apackdev/source": "./src/design/Badge.ts",
+      "types": "./dist/design/Badge.d.ts",
+      "default": "./dist/design/Badge.js"
+    },
+    "./design/Button": {
+      "@apackdev/source": "./src/design/Button.ts",
+      "types": "./dist/design/Button.d.ts",
+      "default": "./dist/design/Button.js"
+    },
     "./design/CategoryFilter": {
       "@apackdev/source": "./src/design/CategoryFilter.ts",
       "types": "./dist/design/CategoryFilter.d.ts",
       "default": "./dist/design/CategoryFilter.js"
+    },
+    "./design/Checkbox": {
+      "@apackdev/source": "./src/design/Checkbox.ts",
+      "types": "./dist/design/Checkbox.d.ts",
+      "default": "./dist/design/Checkbox.js"
     },
     "./design/CollapsibleSection": {
       "@apackdev/source": "./src/design/CollapsibleSection.ts",
@@ -301,10 +316,10 @@
       "types": "./dist/design/ColorPicker.d.ts",
       "default": "./dist/design/ColorPicker.js"
     },
-    "./design/ConfirmationDialog": {
-      "@apackdev/source": "./src/design/ConfirmationDialog.ts",
-      "types": "./dist/design/ConfirmationDialog.d.ts",
-      "default": "./dist/design/ConfirmationDialog.js"
+    "./design/ContextMenu": {
+      "@apackdev/source": "./src/design/ContextMenu.ts",
+      "types": "./dist/design/ContextMenu.d.ts",
+      "default": "./dist/design/ContextMenu.js"
     },
     "./design/ContextMenuPopup": {
       "@apackdev/source": "./src/design/ContextMenuPopup.ts",
@@ -321,6 +336,11 @@
       "types": "./dist/design/CopyFeedback.d.ts",
       "default": "./dist/design/CopyFeedback.js"
     },
+    "./design/Dialog": {
+      "@apackdev/source": "./src/design/Dialog.ts",
+      "types": "./dist/design/Dialog.d.ts",
+      "default": "./dist/design/Dialog.js"
+    },
     "./design/DirectorySelect": {
       "@apackdev/source": "./src/design/DirectorySelect.ts",
       "types": "./dist/design/DirectorySelect.d.ts",
@@ -331,20 +351,55 @@
       "types": "./dist/design/EmojiPicker.d.ts",
       "default": "./dist/design/EmojiPicker.js"
     },
+    "./design/EmptyState": {
+      "@apackdev/source": "./src/design/EmptyState.ts",
+      "types": "./dist/design/EmptyState.d.ts",
+      "default": "./dist/design/EmptyState.js"
+    },
+    "./design/Highlight": {
+      "@apackdev/source": "./src/design/Highlight.ts",
+      "types": "./dist/design/Highlight.d.ts",
+      "default": "./dist/design/Highlight.js"
+    },
+    "./design/IconButton": {
+      "@apackdev/source": "./src/design/IconButton.ts",
+      "types": "./dist/design/IconButton.d.ts",
+      "default": "./dist/design/IconButton.js"
+    },
     "./design/ImageLightbox": {
       "@apackdev/source": "./src/design/ImageLightbox.ts",
       "types": "./dist/design/ImageLightbox.d.ts",
       "default": "./dist/design/ImageLightbox.js"
+    },
+    "./design/Kbd": {
+      "@apackdev/source": "./src/design/Kbd.ts",
+      "types": "./dist/design/Kbd.d.ts",
+      "default": "./dist/design/Kbd.js"
+    },
+    "./design/Menu": {
+      "@apackdev/source": "./src/design/Menu.ts",
+      "types": "./dist/design/Menu.d.ts",
+      "default": "./dist/design/Menu.js"
     },
     "./design/NameSaveHeader": {
       "@apackdev/source": "./src/design/NameSaveHeader.ts",
       "types": "./dist/design/NameSaveHeader.d.ts",
       "default": "./dist/design/NameSaveHeader.js"
     },
+    "./design/NumberField": {
+      "@apackdev/source": "./src/design/NumberField.ts",
+      "types": "./dist/design/NumberField.d.ts",
+      "default": "./dist/design/NumberField.js"
+    },
     "./design/ParameterRow": {
       "@apackdev/source": "./src/design/ParameterRow.ts",
       "types": "./dist/design/ParameterRow.d.ts",
       "default": "./dist/design/ParameterRow.js"
+    },
+    "./design/Popover": {
+      "@apackdev/source": "./src/design/Popover.ts",
+      "types": "./dist/design/Popover.d.ts",
+      "default": "./dist/design/Popover.js"
     },
     "./design/ReorderHandle": {
       "@apackdev/source": "./src/design/ReorderHandle.ts",
@@ -356,35 +411,80 @@
       "types": "./dist/design/ScrollToBottomFob.d.ts",
       "default": "./dist/design/ScrollToBottomFob.js"
     },
+    "./design/SearchBox": {
+      "@apackdev/source": "./src/design/SearchBox.ts",
+      "types": "./dist/design/SearchBox.d.ts",
+      "default": "./dist/design/SearchBox.js"
+    },
+    "./design/Segmented": {
+      "@apackdev/source": "./src/design/Segmented.ts",
+      "types": "./dist/design/Segmented.d.ts",
+      "default": "./dist/design/Segmented.js"
+    },
     "./design/Select": {
       "@apackdev/source": "./src/design/Select.ts",
       "types": "./dist/design/Select.d.ts",
       "default": "./dist/design/Select.js"
+    },
+    "./design/Slider": {
+      "@apackdev/source": "./src/design/Slider.ts",
+      "types": "./dist/design/Slider.d.ts",
+      "default": "./dist/design/Slider.js"
+    },
+    "./design/Spinner": {
+      "@apackdev/source": "./src/design/Spinner.ts",
+      "types": "./dist/design/Spinner.d.ts",
+      "default": "./dist/design/Spinner.js"
+    },
+    "./design/Switch": {
+      "@apackdev/source": "./src/design/Switch.ts",
+      "types": "./dist/design/Switch.d.ts",
+      "default": "./dist/design/Switch.js"
+    },
+    "./design/TabStrip": {
+      "@apackdev/source": "./src/design/TabStrip.ts",
+      "types": "./dist/design/TabStrip.d.ts",
+      "default": "./dist/design/TabStrip.js"
+    },
+    "./design/TagField": {
+      "@apackdev/source": "./src/design/TagField.ts",
+      "types": "./dist/design/TagField.d.ts",
+      "default": "./dist/design/TagField.js"
+    },
+    "./design/TextArea": {
+      "@apackdev/source": "./src/design/TextArea.ts",
+      "types": "./dist/design/TextArea.d.ts",
+      "default": "./dist/design/TextArea.js"
+    },
+    "./design/TextField": {
+      "@apackdev/source": "./src/design/TextField.ts",
+      "types": "./dist/design/TextField.d.ts",
+      "default": "./dist/design/TextField.js"
     },
     "./design/ToastNotification": {
       "@apackdev/source": "./src/design/ToastNotification.ts",
       "types": "./dist/design/ToastNotification.d.ts",
       "default": "./dist/design/ToastNotification.js"
     },
+    "./design/Tooltip": {
+      "@apackdev/source": "./src/design/Tooltip.ts",
+      "types": "./dist/design/Tooltip.d.ts",
+      "default": "./dist/design/Tooltip.js"
+    },
     "./design/TrackedContextMenuRoot": {
       "@apackdev/source": "./src/design/TrackedContextMenuRoot.ts",
       "types": "./dist/design/TrackedContextMenuRoot.d.ts",
       "default": "./dist/design/TrackedContextMenuRoot.js"
     },
-    "./design/button": {
-      "@apackdev/source": "./src/design/button.ts",
-      "types": "./dist/design/button.d.ts",
-      "default": "./dist/design/button.js"
+    "./design/Tree": {
+      "@apackdev/source": "./src/design/Tree.ts",
+      "types": "./dist/design/Tree.d.ts",
+      "default": "./dist/design/Tree.js"
     },
-    "./design/dialog": {
-      "@apackdev/source": "./src/design/dialog.ts",
-      "types": "./dist/design/dialog.d.ts",
-      "default": "./dist/design/dialog.js"
-    },
-    "./design/tag-input": {
-      "@apackdev/source": "./src/design/tag-input.ts",
-      "types": "./dist/design/tag-input.d.ts",
-      "default": "./dist/design/tag-input.js"
+    "./format": {
+      "@apackdev/source": "./src/format.ts",
+      "types": "./dist/format.d.ts",
+      "default": "./dist/format.js"
     },
     "./layout/panel-resizer": {
       "@apackdev/source": "./src/layout/panel-resizer.ts",

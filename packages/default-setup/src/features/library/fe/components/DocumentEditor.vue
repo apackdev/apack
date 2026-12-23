@@ -86,7 +86,14 @@
               <span v-if="formData.tags.length > 0 && !tagsExpanded" class="ml-2 text-neutral-500"> ({{ formData.tags.length }}) </span>
             </button>
             <div v-if="tagsExpanded" class="space-y-3">
-              <TagInput :modelValue="formData.tags" @update:modelValue="updateTags" :availableTags="availableTags" />
+              <TagField
+                label="Tags"
+                hide-label
+                placeholder="Add tags…"
+                :model-value="formData.tags"
+                :options="availableTags"
+                @update:model-value="updateTags"
+              />
             </div>
           </div>
         </form>
@@ -100,7 +107,7 @@ import { ref, computed, reactive, watch, onMounted, nextTick, type ComponentPubl
 import { ChevronRight, Plus } from 'lucide-vue-next';
 import NameSaveHeader from '@apackdev/ui/design/NameSaveHeader';
 import ContentSectionEditor from './content-sections/ContentSectionEditor.vue';
-import TagInput from '@apackdev/ui/design/tag-input';
+import TagField from '@apackdev/ui/design/TagField';
 import { useSettings } from '#generated/settings-fe.ts';
 import type { DocumentDTO } from '#generated/types.ts';
 import type { ContentSection } from '#features/library/be/types.ts';

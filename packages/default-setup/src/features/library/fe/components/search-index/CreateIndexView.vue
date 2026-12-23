@@ -7,8 +7,8 @@
         <p class="text-sm text-neutral-500">Configure text embedding and vector search for documents</p>
       </div>
       <div class="flex items-center gap-2">
-        <Button @click="handleCancel" variant="transparent"> Cancel </Button>
-        <Button @click="handleSave" :disabled="!isValid" variant="primary"> {{ editMode ? 'Update' : 'Create' }} Index </Button>
+        <Button @click="handleCancel" variant="ghost"> Cancel </Button>
+        <Button @click="handleSave" :disabled="!isValid" variant="solid" tone="accent"> {{ editMode ? 'Update' : 'Create' }} Index </Button>
       </div>
     </div>
 
@@ -56,7 +56,7 @@
 
 <script setup lang="ts">
 import { ref, computed, reactive, onMounted } from 'vue';
-import Button from '@apackdev/ui/design/button';
+import Button from '@apackdev/ui/design/Button';
 import DetailsSection from './DetailsSection.vue';
 import ScopeSection from './ScopeSection.vue';
 import SectionsConfig from './SectionsConfig.vue';

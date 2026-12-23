@@ -1,13 +1,14 @@
 <template>
   <div ref="containerRef" class="@container flex flex-col h-full bg-neutral-900 focus:outline-none" tabindex="-1">
-    <ConfirmDialog
-      v-model="deleteDialog.show"
+    <Dialog
+      v-model:open="deleteDialog.show"
+      role="alertdialog"
+      size="sm"
       :title="deleteDialog.isUnlink ? 'Unlink Folder' : 'Delete Item'"
       :description="deleteDialog.message"
-      :confirm-text="deleteDialog.isUnlink ? 'Unlink' : 'Delete'"
-      cancel-text="Cancel"
-      @confirm="handleDelete"
-      @cancel="deleteDialog.show = false"
+      :action="deleteDialog.isUnlink ? 'Unlink' : 'Delete'"
+      danger
+      @submit="handleDelete"
     />
 
     <!-- Toolbar -->
@@ -127,51 +128,33 @@
           <template v-if="selectedItems.length > 0">
             <span class="text-sm text-neutral-400 mr-1"> {{ selectedItems.length }} selected </span>
             <div class="flex items-center gap-1">
-              <Button
+              <IconButton
                 v-if="currentFolderId !== null && !isInSymlinkContext"
+                :icon="ArrowUp"
+                label="Move selected items up a level"
                 @click="moveSelectedItemsUp"
-                variant="transparent"
-                size="sm"
-                class="px-0.5 border-blue-500/30 hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-400"
-                title="Move selected items up a level"
-              >
-                <ArrowUp class="w-4 h-4" />
-              </Button>
-              <Button
-                @click="deleteSelectedItems"
-                variant="transparent"
-                size="sm"
-                class="px-0.5 border-red-500/30 hover:border-red-500/50 hover:bg-red-500/10 hover:text-red-400"
-                title="Delete selected items"
-              >
-                <Trash2 class="w-4 h-4" />
-              </Button>
+              />
+              <IconButton :icon="Trash2" label="Delete selected items" tone="danger" @click="deleteSelectedItems" />
             </div>
             <div class="w-px h-5 bg-neutral-700 ml-1" />
           </template>
 
           <!-- [SEARCH_INDEX_FF] Create Index button — commented out
           <Button
+            :icon="Search"
             @click="createSearchIndex"
-            variant="transparent"
-            size="sm"
+            variant="ghost"
             data-onboarding-id="library-search-index-button"
-            class="border-blue-500/30 hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-400"
           >
-            <Search class="w-4 h-4" />
             <span>Create Index</span>
           </Button>
           -->
-          <Button
+          <IconButton
             v-if="isInSymlinkContext"
+            :icon="RefreshCw"
+            label="Refresh symlink folder"
             @click="emit('REFRESH_FOLDER', { folderId: currentFolderId || currentSymlinkRootId! })"
-            variant="transparent"
-            size="sm"
-            class="border-blue-500/30 hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-400"
-            title="Refresh symlink folder"
-          >
-            <RefreshCw class="w-4 h-4" />
-          </Button>
+          />
           <div
             class="inline-flex items-center h-7 rounded-md border border-neutral-600 bg-neutral-700 hover:border-neutral-500 transition-colors"
           >
@@ -191,8 +174,7 @@
               <ChevronDown class="w-3 h-3" />
             </button>
           </div>
-          <Button @click="createDocument" variant="primary" size="sm" data-onboarding-id="library-create-button">
-            <FileText class="w-4 h-4" />
+          <Button :icon="FileText" @click="createDocument" variant="solid" tone="accent" data-onboarding-id="library-create-button">
             <span class="hidden @lg:inline">{{ isInSymlinkContext ? 'New File' : 'New Document' }}</span>
           </Button>
           <div v-if="symlinkInput.show" role="presentation" class="fixed inset-0 z-40" @click="symlinkInput.show = false"></div>
@@ -211,8 +193,8 @@
               aria-label="Directory path"
               @keydown.enter="confirmSymlink"
             />
-            <Button @click="browseSymlinkPath" variant="transparent" size="sm">Browse</Button>
-            <Button @click="confirmSymlink" variant="primary" size="sm">Create</Button>
+            <Button @click="browseSymlinkPath" variant="ghost">Browse</Button>
+            <Button @click="confirmSymlink" variant="solid" tone="accent">Create</Button>
             <button type="button" aria-label="Close" @click="closeSymlinkInput" class="p-1 text-neutral-400 hover:text-neutral-200">
               <X class="w-4 h-4" />
             </button>
@@ -312,9 +294,10 @@ import {
   Copy,
 } from 'lucide-vue-next';
 import { ContextMenuRoot, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuSeparator } from 'reka-ui';
-import Button from '@apackdev/ui/design/button';
+import Button from '@apackdev/ui/design/Button';
+import IconButton from '@apackdev/ui/design/IconButton';
 import { announce } from '@apackdev/ui/composables/announce';
-import ConfirmDialog from './ConfirmDialog.vue';
+import Dialog from '@apackdev/ui/design/Dialog';
 import BrokenSymlinkView from './BrokenSymlinkView.vue';
 import TableHeader from './TableHeader.vue';
 import TreeTableRow from './TreeTableRow.vue';

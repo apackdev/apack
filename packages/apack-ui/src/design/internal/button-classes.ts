@@ -1,0 +1,47 @@
+export type ButtonVariant = 'solid' | 'soft' | 'ghost' | 'outline';
+export type ButtonTone = 'neutral' | 'accent' | 'danger' | 'success' | 'warning';
+export type ButtonSize = 'sm' | 'md';
+
+// Each class is written whole, which is how Tailwind finds it. A tone's text reads on up to 15% of the tone itself
+const LOOKS: Record<ButtonVariant, Record<ButtonTone, string>> = {
+  solid: {
+    neutral: 'bg-line-strong text-fg enabled:hover:brightness-110',
+    accent: 'bg-accent text-fg-on-accent enabled:hover:brightness-90',
+    danger: 'bg-danger text-fg-on-accent enabled:hover:brightness-90',
+    success: 'bg-success text-fg-on-accent enabled:hover:brightness-90',
+    warning: 'bg-warning text-fg-on-accent enabled:hover:brightness-90',
+  },
+  soft: {
+    neutral: 'bg-raised text-fg enabled:hover:bg-hover',
+    accent: 'bg-accent/10 text-accent enabled:hover:bg-accent/15',
+    danger: 'bg-danger/10 text-danger enabled:hover:bg-danger/15',
+    success: 'bg-success/10 text-success enabled:hover:bg-success/15',
+    warning: 'bg-warning/10 text-warning enabled:hover:bg-warning/15',
+  },
+  ghost: {
+    neutral: 'text-fg-muted enabled:hover:bg-hover enabled:hover:text-fg aria-expanded:bg-hover aria-expanded:text-fg',
+    accent: 'text-accent enabled:hover:bg-accent/10',
+    danger: 'text-danger enabled:hover:bg-danger/10',
+    success: 'text-success enabled:hover:bg-success/10',
+    warning: 'text-warning enabled:hover:bg-warning/10',
+  },
+  outline: {
+    neutral: 'border border-line-strong text-fg enabled:hover:bg-hover',
+    accent: 'border border-accent/50 text-accent enabled:hover:bg-accent/10',
+    danger: 'border border-danger/50 text-danger enabled:hover:bg-danger/10',
+    success: 'border border-success/50 text-success enabled:hover:bg-success/10',
+    warning: 'border border-warning/50 text-warning enabled:hover:bg-warning/10',
+  },
+};
+
+/** What every button has in common, and how this one looks */
+export const buttonClasses = (variant: ButtonVariant, tone: ButtonTone): string[] => [
+  'inline-flex shrink-0 select-none items-center justify-center rounded-md transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-default',
+  LOOKS[variant][tone],
+];
+
+/** Keeps a press of a button that is still at work from being heard, without taking the focus away as `disabled` would */
+export function swallowPress(event: Event): void {
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}

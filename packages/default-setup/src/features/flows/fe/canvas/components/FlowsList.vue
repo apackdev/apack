@@ -6,19 +6,8 @@
       <div class="flex-shrink-0 p-3 border-b border-neutral-800/50">
         <!-- Default state: Create and Search buttons -->
         <div v-if="!isSearchMode" class="flex gap-2">
-          <Button
-            variant="transparent"
-            class="!p-2 !h-auto text-neutral-300 hover:text-white hover:bg-white/[0.03]"
-            @click="handleSearchClick"
-            title="Search flows"
-          >
-            <Search class="w-4 h-4" />
-          </Button>
-          <Button
-            class="flex-1 !text-[0.8125rem] !font-medium !py-2 !px-3 text-center flex items-center justify-center"
-            data-onboarding-id="flow-create-button"
-            @click="$emit('create-flow')"
-          >
+          <IconButton :icon="Search" label="Search flows" @click="handleSearchClick" />
+          <Button variant="solid" tone="accent" class="flex-1" data-onboarding-id="flow-create-button" @click="$emit('create-flow')">
             <span>New Flow</span>
           </Button>
         </div>
@@ -91,7 +80,8 @@ import { Workflow, Search, X } from 'lucide-vue-next';
 import type { FlowEntity } from '@apackdev/sdk';
 import FlowItem from './FlowItem.vue';
 import uFuzzy from '@leeoniya/ufuzzy';
-import Button from '@apackdev/ui/design/button';
+import Button from '@apackdev/ui/design/Button';
+import IconButton from '@apackdev/ui/design/IconButton';
 
 interface Props {
   flows: Partial<FlowEntity>[];

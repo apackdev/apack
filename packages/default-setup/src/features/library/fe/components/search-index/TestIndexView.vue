@@ -7,8 +7,8 @@
         <p class="text-sm text-neutral-500">Search index to see how it performs</p>
       </div>
       <div class="flex items-center gap-2">
-        <Button @click="cancel" variant="transparent"> Back </Button>
-        <Button @click="executeSearch" :disabled="!localQuery || library.data.isSearching" variant="primary">
+        <Button @click="cancel" variant="ghost"> Back </Button>
+        <Button @click="executeSearch" :disabled="!localQuery || library.data.isSearching" variant="solid" tone="accent">
           <span v-if="!library.data.isSearching">Search</span>
           <span v-else>Searching...</span>
         </Button>
@@ -200,7 +200,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, type ComponentPublicInstance } from 'vue';
 import { FileText, Search, Hash, Copy, ChevronRight } from 'lucide-vue-next';
-import Button from '@apackdev/ui/design/button';
+import Button from '@apackdev/ui/design/Button';
 import type { IndexSearchResult } from '#generated/types.ts';
 import { useState } from '#generated/state-fe.ts';
 

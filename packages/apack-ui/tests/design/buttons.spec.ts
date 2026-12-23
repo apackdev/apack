@@ -1,0 +1,149 @@
+// @vitest-environment jsdom
+// Buttons that are at work, and the words that explain one
+import '../_support/browser.ts';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { h, nextTick, reactive } from 'vue';
+import { Plus } from 'lucide-vue-next';
+import Button from '../../src/design/Button.vue';
+import IconButton from '../../src/design/IconButton.vue';
+import Tooltip from '../../src/design/Tooltip.vue';
+import { byRole, mount, press, unmountAll } from '../_support/mount.ts';
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+});
+afterEach(() => {
+  unmountAll();
+  vi.useRealTimers();
+});
+
+const tooltip = () => document.querySelector('[role="tooltip"]')?.textContent;
+
+function point(element: Element, type: 'pointerenter' | 'pointerleave' | 'pointerdown') {
+  element.dispatchEvent(new PointerEvent(type, { bubbles: type === 'pointerdown', pointerType: 'mouse' }));
+}
+
+async function wait(ms: number) {
+  vi.advanceTimersByTime(ms);
+  await nextTick();
+}
+
+it('takes no press while its work goes on, and keeps the focus', async () => {
+  const pressed = vi.fn();
+  const props = reactive({ loading: false, onClick: pressed });
+  await mount(Button, props, { default: () => 'Save' });
+  const button = byRole('button', 'Save');
+  button.focus();
+  await press('Enter');
+  expect(pressed).toHaveBeenCalledOnce();
+
+  props.loading = true;
+  await nextTick();
+  await press('Enter');
+  button.click();
+  expect(pressed).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(button);
+  expect(button.getAttribute('aria-busy')).toBe('true');
+});
+
+it('does not send the form it is in while its work goes on', async () => {
+  const sent = vi.fn((event: Event) => event.preventDefault());
+  const form = document.body.appendChild(document.createElement('form'));
+  form.addEventListener('submit', sent);
+  const props = reactive({ type: 'submit', loading: true });
+  form.append(await mount(Button, props, { default: () => 'Send' }));
+
+  byRole('button', 'Send').click();
+  expect(sent).not.toHaveBeenCalled();
+  props.loading = false;
+  await nextTick();
+  byRole('button', 'Send').click();
+  expect(sent).toHaveBeenCalledOnce();
+});
+
+it('is named by its label, which it shows once the pointer has rested on it', async () => {
+  await mount(IconButton, { icon: Plus, label: 'New note' });
+  const button = byRole('button', 'New note');
+
+  point(button, 'pointerenter');
+  await wait(400);
+  expect(tooltip()).toBeUndefined();
+  await wait(200);
+  expect(tooltip()).toBe('New note');
+
+  point(button, 'pointerleave');
+  await nextTick();
+  expect(tooltip()).toBeUndefined();
+});
+
+it('shows the next tooltip at once', async () => {
+  await mount(IconButton, { icon: Plus, label: 'First' });
+  await mount(IconButton, { icon: Plus, label: 'Second' });
+  point(byRole('button', 'First'), 'pointerenter');
+  await wait(600);
+  point(byRole('button', 'First'), 'pointerleave');
+  point(byRole('button', 'Second'), 'pointerenter');
+  await wait(0);
+  expect(tooltip()).toBe('Second');
+});
+
+it('explains what the keyboard has reached, until a key is pressed', async () => {
+  const pressed = vi.fn();
+  await mount(IconButton, { icon: Plus, label: 'New note', onClick: pressed });
+  await press('Tab');
+  byRole('button', 'New note').focus();
+  await wait(600);
+  expect(tooltip()).toBe('New note');
+
+  await press('Enter');
+  expect(tooltip()).toBeUndefined();
+  expect(pressed).toHaveBeenCalledOnce();
+});
+
+it('hides on a press, before it was shown too', async () => {
+  await mount(IconButton, { icon: Plus, label: 'New note' });
+  const button = byRole('button', 'New note');
+  point(button, 'pointerenter');
+  await wait(100);
+  point(button, 'pointerdown');
+  await wait(1000);
+  expect(tooltip()).toBeUndefined();
+});
+
+it('says whether it is on, and what keys do the same', async () => {
+  const props = reactive({ icon: Plus, label: 'Bold', pressed: false, shortcut: 'cmd+b' });
+  await mount(IconButton, props);
+  const button = byRole('button', 'Bold');
+  expect(button.getAttribute('aria-pressed')).toBe('false');
+  expect(button.getAttribute('aria-keyshortcuts')).toBe('Control+B');
+  props.pressed = true;
+  await nextTick();
+  expect(button.getAttribute('aria-pressed')).toBe('true');
+});
+
+it('has no pressed state when it only does something', async () => {
+  await mount(IconButton, { icon: Plus, label: 'New note' });
+  expect(byRole('button', 'New note').hasAttribute('aria-pressed')).toBe(false);
+});
+
+it('describes the element it is given, and shows the same words', async () => {
+  await mount(Tooltip, { text: 'Saved a minute ago' }, { default: () => h('button', { type: 'button' }, 'Status') });
+  const button = byRole('button', 'Status');
+  expect(button.getAttribute('aria-description')).toBe('Saved a minute ago');
+  point(button, 'pointerenter');
+  await wait(600);
+  expect(tooltip()).toBe('Saved a minute ago');
+});
+
+it('describes nothing twice, and nothing when there is nothing to say', async () => {
+  await mount(Tooltip, { text: 'A long name', repeats: true }, { default: () => h('button', { type: 'button' }, 'A long name') });
+  expect(byRole('button', 'A long name').hasAttribute('aria-description')).toBe(false);
+  unmountAll();
+
+  await mount(Tooltip, { text: 'Why', disabled: true }, { default: () => h('button', { type: 'button' }, 'Send') });
+  const button = byRole('button', 'Send');
+  expect(button.hasAttribute('aria-description')).toBe(false);
+  point(button, 'pointerenter');
+  await wait(600);
+  expect(tooltip()).toBeUndefined();
+});
