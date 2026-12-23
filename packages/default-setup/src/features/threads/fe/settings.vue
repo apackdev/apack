@@ -131,7 +131,7 @@
               class="border rounded-md bg-neutral-800/50 border-neutral-700"
             >
               <div class="flex items-center gap-2 p-2">
-                <ColorPicker v-model="phase.color" allow-clear @change="saveModes" />
+                <ColorPicker v-model="phase.color" :label="`Color of ${phase.name}`" allow-clear @update:model-value="saveModes" />
                 <input
                   v-model="phase.name"
                   type="text"
@@ -265,7 +265,7 @@
       <p class="text-sm text-neutral-500 mb-4"> Manage the status options available for threads </p>
       <div class="space-y-3">
         <div v-for="(status, index) in statuses" :key="`status-${index}`" class="group flex items-center gap-3">
-          <ColorPicker v-model="status.color" @change="saveStatuses" />
+          <ColorPicker v-model="status.color" :label="`Color of ${status.label}`" @update:model-value="saveStatuses" />
 
           <!-- Status Label -->
           <input
@@ -304,7 +304,7 @@
       <p class="text-sm text-neutral-500 mb-4"> Manage the tags available for organizing threads </p>
       <div class="space-y-3" data-onboarding-id="settings-thread-tags">
         <div v-for="(tag, index) in tags" :key="`tag-${index}`" class="group flex items-center gap-3">
-          <ColorPicker v-model="tag.color" @change="saveTags" />
+          <ColorPicker v-model="tag.color" :label="`Color of ${tag.name}`" @update:model-value="saveTags" />
 
           <!-- Tag Name -->
           <input
@@ -344,7 +344,7 @@
       <TooltipProvider :delay-duration="400">
         <div class="space-y-3">
           <div v-for="(cs, index) in chatStateConfigs" :key="cs.id" class="group flex items-center gap-3">
-            <ColorPicker v-model="cs.color" @change="saveChatStates" />
+            <ColorPicker v-model="cs.color" :label="`Color of the ${cs.id} state`" @update:model-value="saveChatStates" />
 
             <!-- Label -->
             <input

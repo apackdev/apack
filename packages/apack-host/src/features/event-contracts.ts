@@ -21,6 +21,7 @@ export const hostEventContracts = {
     system: { incoming: APPLICATION_SYSTEM_EVENTS, outgoing: ['SURFACE_VISIBILITY_UPDATED', 'COMMANDS_UPDATED'] },
     surface: { receives: HOST_SURFACE_EVENT_TYPES['host/application'] },
   },
+  developer: { surface: { receives: [] } },
   packs: { surface: { receives: [] } },
   settings: { surface: { receives: HOST_SURFACE_EVENT_TYPES['host/settings'] } },
 } satisfies PackEventContracts;

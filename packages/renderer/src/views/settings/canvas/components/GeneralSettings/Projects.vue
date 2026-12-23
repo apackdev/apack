@@ -22,7 +22,7 @@
               :size="14"
               @move="moveProject"
             />
-            <ColorPicker v-model="project.color" trigger-class="w-5 h-5 flex-shrink-0" title="Change project color" @change="save" />
+            <ColorPicker v-model="project.color" :label="`Color of ${project.name}`" size="sm" @update:model-value="save" />
 
             <!-- Project Name -->
             <input

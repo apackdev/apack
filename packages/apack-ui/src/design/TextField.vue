@@ -5,7 +5,7 @@
       <input
         ref="input"
         v-bind="control"
-        :class="[FIELD_INPUT, !bare && 'h-full px-2']"
+        :class="[FIELD_INPUT, 'h-full', !bare && 'px-2']"
         :type="type"
         :value="modelValue"
         :placeholder="placeholder"

@@ -7,10 +7,10 @@ import { transact, write, type EARS } from '#generated/ears.ts';
 import { tell } from '#generated/events.ts';
 import { repository } from '#generated/repository.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
-import { cutSession, cutThread } from './cut.ts';
+import { cutSession, cutThread, goOnWithLeft } from './cut.ts';
 import { providerOf } from './providers/index.ts';
 import { completeMessages } from './reply.ts';
-import { addSession, addTurn, changeSession, changeTurn, sessionsOf } from './repository.ts';
+import { addSession, addTurn, changeTurn, sessionsOf } from './repository.ts';
 import { inputOf } from './session-settings.ts';
 import { holdThread } from './turn.ts';
 import type { AgentSession, SessionCut } from './types.ts';
@@ -59,8 +59,9 @@ export function fork({ threadId, messageId }: ForkArgs, { refuse }: CommandScope
       upToMessageId: messageId,
       turns,
     });
-    for (const { id, message, reply } of cut.kept) {
-      changeTurn(turns.get(id)!, { message: message && messages.get(message), reply: reply && messages.get(reply) });
+    const copyOf = (message: EARS.EntityId | undefined) => message && messages.get(message);
+    for (const { id, message, reply, compactsFrom } of cut.kept) {
+      changeTurn(turns.get(id)!, { message: copyOf(message), reply: copyOf(reply), compactsFrom: copyOf(compactsFrom) });
     }
     const last = cut.kept.at(-1);
     if (last) write(thread).set('turn', turns.get(last.id)!);
@@ -108,9 +109,9 @@ async function copySession(
   if (of.ref === undefined || cut.kept.length === 0) return;
   const provider = providerOf(of.provider);
   try {
-    const ref = await provider.fork({ ...inputOf(of), ref: of.ref }, cut);
+    const left = await provider.fork({ ...inputOf(of), ref: of.ref }, cut);
     // Taken back meanwhile, the thread holds less than the copy does
-    if (held()) transact(() => changeSession(id, { ref }));
+    if (held()) transact(() => goOnWithLeft(id, cut, left));
   } catch (error) {
     if (!held()) return;
     const text = `⚠️ ${provider.name} could not copy its session, so it starts a new one here and is told what was said. ${errorMessage(error)}`;
