@@ -290,6 +290,18 @@ describe('a name edited in place', () => {
     expect(document.activeElement).toBe(tree());
   });
 
+  it('is only of what can have another name, where some can’t', async () => {
+    const { events } = await openTree({ renamable: ({ id }: TreeNode<string>) => id !== 'src', enterRenames: true });
+    await press('Home');
+    await press('F2');
+    expect(field()).toBeNull();
+    await press('Enter');
+    expect(events, 'Enter opens it, as it does where no name can be edited').toHaveBeenCalledWith('open', 'src');
+    await press('End');
+    await press('F2');
+    expect(field().value).toBe('readme.md');
+  });
+
   it('is given up with Escape, and is not renamed to what it is called', async () => {
     const { events } = await openTree({ renamable: true, enterRenames: true });
     await press('End');
