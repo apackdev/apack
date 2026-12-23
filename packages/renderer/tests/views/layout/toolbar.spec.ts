@@ -41,6 +41,8 @@ async function draw(...surfaces: SurfaceNavigationItem[]) {
         h(Toolbar, {
           surfaces: shown,
           activeSurface: surface('notes'),
+          searchShortcut: 'cmd+k',
+          onSearch: () => asked.push(['search']),
           onSelectSurface: (id: string) => asked.push(['select', id]),
           onOpenSurface: (id: string) => asked.push(['open', id]),
           onSetVisible(id: string, visible: boolean) {
@@ -70,6 +72,14 @@ it('selects a loaded surface, and opens one that is not through the shell, dimme
     ['select', 'fixture/notes'],
     ['open', 'fixture/code'],
   ]);
+});
+
+it('has the search across everything over the surfaces, with the keys that do the same', async () => {
+  const asked = await draw(surface('notes'));
+  const search = byRole('button', 'Search everything');
+  expect(search.getAttribute('aria-keyshortcuts')).toBe('Meta+K');
+  search.click();
+  expect(asked).toEqual([['search']]);
 });
 
 it('pops a surface out, and hides it, from the keyboard', async () => {

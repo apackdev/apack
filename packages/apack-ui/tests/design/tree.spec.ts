@@ -2,7 +2,7 @@
 // A tree from the keyboard and with the mouse: walking it, choosing in it, renaming in place, and moving what is in it
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
-import { byRole, mountHeld, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
+import { byRole, mount, mountHeld, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import Tree, { type TreeMove, type TreeNode } from '../../src/design/Tree.vue';
 
 afterEach(() => {
@@ -486,5 +486,70 @@ describe('moving what is in it', () => {
     await press('End');
     expect(await press('ArrowUp', { altKey: true })).toBe(true);
     expect(events).not.toHaveBeenCalled();
+  });
+});
+
+describe('drawing it again', () => {
+  it('draws only the two rows a key goes between, however many there are', async () => {
+    const drawn = vi.fn();
+    const nodes = Array.from({ length: 200 }, (_, index) => node(`${index}`));
+    await mount(Tree, { label: 'Rows', nodes }, { after: ({ node: { id } }: { node: TreeNode }) => void drawn(id) });
+    expect(drawn).toHaveBeenCalledTimes(200);
+    tree().focus();
+    await nextTick();
+    drawn.mockClear();
+    await press('ArrowDown');
+    expect(drawn.mock.calls.flat()).toEqual(['0', '1']);
+  });
+
+  it('draws what its owner puts in a row now, whatever it was when the row was drawn', async () => {
+    const nodes = [node('a.md')];
+    const Owner = ({ size }: { size: string }) => h(Tree, { label: 'Files', nodes }, { after: () => size });
+    const { props } = await mountHeld(Owner, { size: '1 KB' }, []);
+    expect(names()).toEqual(['a.md1 KB']);
+    props.size = '2 KB';
+    await nextTick();
+    expect(names()).toEqual(['a.md2 KB']);
+  });
+
+  /** A tree that something of everything can be told of */
+  const given: Partial<Props> = {
+    nodes: [node('src', [node('app.ts')]), node('docs', []), node('dist', undefined, { isBranch: true, problem: 'Gone' }), node('a.md')],
+    expanded: ['src', 'docs', 'dist'],
+    selection: ['a.md'],
+    renaming: null,
+    query: 'a',
+    movable: false,
+    rowHeight: 26,
+    indent: 14,
+    emptyText: 'Empty',
+  };
+  /** The tree as it is drawn with these, once what is to change has changed */
+  async function look(props: Partial<Props>, change: Partial<Props> = {}) {
+    const held = await mountHeld(Tree, { label: 'Files', ...props });
+    Object.assign(held.props, change);
+    await settle();
+    const drawn = tree().cloneNode(true) as Element;
+    // They are only there for one part of the page to name another, and count up
+    for (const element of drawn.querySelectorAll('[id]')) element.id = '';
+    unmountAll();
+    return drawn;
+  }
+
+  it.each<Partial<Props>>([
+    { selection: ['app.ts', 'docs'] },
+    { renaming: 'app.ts' },
+    { query: 'app' },
+    { movable: true },
+    { rowHeight: 40 },
+    { indent: 30 },
+    { emptyText: 'Nothing here' },
+    { expanded: ['src'] },
+    { nodes: [node('b.md'), node('a.md')] },
+    { nodes: [node('src', [node('app.ts', undefined, { isCurrent: true })]), node('docs', [], { name: 'guides' }), node('a.md')] },
+  ])('looks as one that was drawn so from the start: %j', async (change) => {
+    const changed = await look(given, change);
+    expect(changed).toEqual(await look({ ...given, ...change }));
+    expect(changed).not.toEqual(await look(given));
   });
 });

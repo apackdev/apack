@@ -389,7 +389,7 @@ async function installFromDirectory(dir: string, packsDir: string, options: Inst
     if (options.packFormat !== undefined || buildProblem.kind !== 'format')
       throw new Error(`Pack "${integrity.id}" can't be installed: ${buildProblem.message}`);
     log.warn(
-      `Pack "${integrity.id}" may not load: ${buildProblem.message}; which one apack reads isn't recorded in its data dir. The app checks the build before loading it and reports refusals in its Packs view`,
+      `Pack "${integrity.id}" may not load: ${buildProblem.message}; which one apack reads isn't recorded in its data dir. The app checks the build before loading it and says under Settings → Installed packs what it refuses`,
     );
   }
 

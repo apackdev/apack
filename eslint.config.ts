@@ -2,7 +2,7 @@
 // says `any`, where `unknown` or the value's own type goes. oxlint has the rest (`npm run lint:check` runs both), and eslint
 // leaves to it what both know.
 import { globalIgnores } from 'eslint/config';
-import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript';
+import { configureVueProject, defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript';
 import pluginVue from 'eslint-plugin-vue';
 import pluginVitest from '@vitest/eslint-plugin';
 import pluginOxlint from 'eslint-plugin-oxlint';
@@ -12,6 +12,9 @@ import { kitLint, NOT_ON_THE_KIT } from './scripts/lint/kit.ts';
 
 const VUE = ['packages/*/src/**/*.vue'];
 const RENDERER = ['packages/renderer/**/*.ts'];
+
+// Where it looks for the components that a rule which asks for types may read, build output included: no rule here does
+configureVueProject({ rootDir: `${import.meta.dirname}/scripts/lint` });
 
 export default defineConfigWithVueTs(
   // Our own plugin over every file, whether a rule of it holds there or not: its version is what a kept result goes by

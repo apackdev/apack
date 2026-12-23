@@ -1,5 +1,5 @@
 import { computed, type Component } from 'vue';
-import { Briefcase, CircleHelp, Database, FileJson, KeyRound, Package, Puzzle, SlidersHorizontal, User } from 'lucide-vue-next';
+import { Blocks, Briefcase, CircleHelp, Database, FileJson, KeyRound, Package, Puzzle, SlidersHorizontal, User } from 'lucide-vue-next';
 import { useShell, type AppSettingsPage } from '@apackdev/sdk/fe';
 import { settingsTargetPath, type SettingsTarget } from '@apackdev/sdk/types';
 import { useWindowSettingsSnapshot } from '@/runtime/settings';
@@ -8,6 +8,7 @@ import Application from './pages/Application.vue';
 import YourData from './pages/data/YourData.vue';
 import Help from './pages/Help.vue';
 import Owner from './pages/Owner.vue';
+import Packs from './pages/Packs.vue';
 import Personal from './pages/Personal.vue';
 import Projects from './pages/Projects.vue';
 import Providers from './pages/Providers.vue';
@@ -45,7 +46,7 @@ export interface SettingsPageGroup {
 const APP = { kind: 'app' } as const;
 
 /** The app's own pages, in their order. One more is an entry here, under its name in `AppSettingsPage` */
-const APP_PAGES: Record<AppSettingsPage, Omit<SettingsPageEntry, 'id'>> = {
+const APP_PAGES: Record<Exclude<AppSettingsPage, 'packs'>, Omit<SettingsPageEntry, 'id'>> = {
   application: {
     title: 'Application',
     description: 'How the app looks, its shortcuts, what the toolbar shows, and what is kept on this device.',
@@ -100,6 +101,17 @@ const APP_PAGES: Record<AppSettingsPage, Omit<SettingsPageEntry, 'id'>> = {
 
 const appPages = Object.entries(APP_PAGES).map(([id, entry]) => ({ id, ...entry }));
 
+/** The packs themselves, above what they declare of settings */
+const installedPacks: SettingsPageEntry = {
+  id: 'packs' satisfies AppSettingsPage,
+  title: 'Installed packs',
+  description: 'What the app is made of, and what you add to it.',
+  icon: Blocks,
+  page: Packs,
+  words: 'install update replace remove restore turn off github permissions features',
+  standsAlone: true,
+};
+
 /** All pages there are now: the app's own, and one for each feature and each group that a pack declares settings of */
 export function useSettingsPages() {
   const snapshot = useWindowSettingsSnapshot();
@@ -111,31 +123,23 @@ export function useSettingsPages() {
       const path = settingsTargetPath(target);
       return { id: path.join('/'), title: title ?? path.at(-1)!, description, icon, page: Owner, props: { target }, settings: { target } };
     };
-    const owners = [
-      {
-        title: 'Features',
-        pages: Object.entries(features).map(([ref, definition]) => {
-          const featureRef = ref as `${string}/${string}`;
-          const surface = surfaces.value.find(({ id }) => id === ref);
-          return { ...ownerPage({ kind: 'feature', featureRef }, definition, surface?.icon ?? Puzzle), surface: surface?.id };
-        }),
-      },
-      {
-        title: 'Packs',
-        pages: Object.entries(packs).flatMap(([packId, groups]) =>
-          Object.entries(groups).map(([groupId, definition]) => ownerPage({ kind: 'pack', packId, groupId }, definition, Package)),
-        ),
-      },
-    ];
-    const titles = owners.flatMap(({ pages }) => pages.map(({ title }) => title));
+    const featurePages = Object.entries(features).map(([ref, definition]) => {
+      const featureRef = ref as `${string}/${string}`;
+      const surface = surfaces.value.find(({ id }) => id === ref);
+      return { ...ownerPage({ kind: 'feature', featureRef }, definition, surface?.icon ?? Puzzle), surface: surface?.id };
+    });
+    const packPages = Object.entries(packs).flatMap(([packId, groups]) =>
+      Object.entries(groups).map(([groupId, definition]) => ownerPage({ kind: 'pack', packId, groupId }, definition, Package)),
+    );
+    const titles = [...featurePages, ...packPages].map(({ title }) => title);
     const isTaken = (title: string) => titles.indexOf(title) !== titles.lastIndexOf(title);
+    // Whose it is, by the pack's id: the first part of a feature's ref, and of a group's
+    const toldApart = (pages: SettingsPageEntry[]) =>
+      pages.map((page) => (isTaken(page.title) ? { ...page, detail: page.id.split('/')[1] } : page));
     return [
       { title: 'App', pages: appPages },
-      ...owners.map(({ title, pages }) => ({
-        title,
-        // Whose it is, by the pack's id: the first part of a feature's ref, and of a group's
-        pages: pages.map((page) => (isTaken(page.title) ? { ...page, detail: page.id.split('/')[1] } : page)),
-      })),
+      { title: 'Features', pages: toldApart(featurePages) },
+      { title: 'Packs', pages: [installedPacks, ...toldApart(packPages)] },
     ].filter(({ pages }) => pages.length > 0);
   });
   return { groups, pages: computed(() => groups.value.flatMap(({ pages }) => pages)) };

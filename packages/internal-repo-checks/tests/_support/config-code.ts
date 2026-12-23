@@ -1,7 +1,7 @@
 /**
  * Reading a config's *code*, for the checks that ask whether it still delegates to a helper.
  *
- * It has to be the code and not the text, and both halves of `pack-test-config.spec.ts` were fooled by
+ * It has to be the code and not the text, and both halves of `pack-test-config.tree.spec.ts` were fooled by
  * prose on its first mutation run: the scaffolded template *mentions* the helper in a comment explaining
  * it, so a config that had gone back to assembling its own still passed, and a `test:` written mid-line —
  * which is what spreading a helper's result looks like — was missed by a pattern anchored to the line
