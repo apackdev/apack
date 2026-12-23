@@ -25,6 +25,7 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 const VIDEO_EXTENSIONS = new Set(['mp4', 'webm', 'mkv', 'avi', 'mov', 'wmv', 'flv', 'm4v']);
 
+/** The images a window draws. One of another kind is read as any file is, and found to be binary */
 const IMAGE_MIME_TYPES: Record<string, string> = {
   png: 'image/png',
   jpg: 'image/jpeg',
@@ -33,8 +34,6 @@ const IMAGE_MIME_TYPES: Record<string, string> = {
   svg: 'image/svg+xml',
   ico: 'image/x-icon',
   webp: 'image/webp',
-  tiff: 'image/tiff',
-  tif: 'image/tiff',
   bmp: 'image/bmp',
 };
 
