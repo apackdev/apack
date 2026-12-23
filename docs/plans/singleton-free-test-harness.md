@@ -1,8 +1,10 @@
 # Singleton-free test harness and Vitest `isolate: false`
 
 Status: **open**, proposed 2026-11-23. It was to come with the [move to `@apackdev/state`](../archive/plans/apack-state.md), which
-landed without it: a test's app is still bound in module state (`bindHost`, `startTestRuntime`). The step before that, letting
-suites that are pure already share their modules, was taken (#648) and taken back (`d03898ef1f`). A process for each file cost
+landed without it: a test's app is still bound in module state (`bindHost`, `startTestRuntime`). The backend itself has become one
+value that is opened and let go as one (`startApp` in [`packages/server/src/runtime/index.ts`](../../packages/server/src/runtime/index.ts)),
+and it binds the packs' code to itself through that same module state. The step before that, letting suites that are pure already
+share their modules, was taken (#648) and taken back (`d03898ef1f`). A process for each file cost
 7% more CPU in the SDK's suite and 16% in the testing package's, and a file put on the wrong list failed by the order it ran in.
 So what there is to save is in the suites that need the harness, and the readings below are from before the move: take them
 again first.

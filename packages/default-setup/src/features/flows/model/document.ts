@@ -73,6 +73,9 @@ export function stepsBefore(document: Triggers, id: string): EarlierStep[] {
   );
 }
 
+/** A flow as one begins, which nothing starts yet */
+export const newFlow = (): FlowDocument => ({ label: 'New flow', triggers: [{ id: 'start', on: { event: '' }, steps: [] }] });
+
 /** Whether what a trigger's steps do depends on what the event carries, so that trying them takes one. A flow they run is handed it */
 export const readsEvent = ({ steps }: Pick<FlowTrigger, 'steps'>): boolean => /\bevent\b|"run-flow"/.test(JSON.stringify(steps));
 
