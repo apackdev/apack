@@ -245,22 +245,56 @@ describe('describePack', () => {
 });
 
 describe('frontendModulesOf', () => {
-  it('lists every module by where it is named, and what a window may load late', () => {
-    const named = frontendModulesOf(pack).map(({ at, path, component }) => [at.join('.'), path, component]);
-    expect(named).toEqual([
-      ['features.notes.settings.parts../Preview.vue', './Preview.vue', true],
-      ['features.notes.surface.page', './page.vue', true],
-      ['features.notes.steps.stamp.components.form', './StampForm.vue', true],
-      ['features.notes.steps.stamp.layout', './layout.ts', false],
-      ['features.notes.artifacts.page', './PageArtifact.vue', true],
-      ['features.notes.blocks.ask', './Ask.vue', true],
-      ['features.board.surface.state', './fe/state.ts', false],
-      ['features.board.surface.canvas.list', './fe/list.vue', true],
-      ['features.board.surface.canvas.card', './fe/card.vue', true],
-      ['features.board.surface.chrome', './fe/chrome.ts', false],
-      ['features.board.surface.fallbackPanel.isShown', './fe/is-shown.ts', false],
-      ['settings.shared.form', './shared.vue', true],
+  it('lists every module by where it is named', () => {
+    expect(frontendModulesOf(pack).map(({ at, path }) => [at.join('.'), path])).toEqual([
+      ['features.notes.settings.parts../Preview.vue', './Preview.vue'],
+      ['features.notes.surface.page', './page.vue'],
+      ['features.notes.steps.stamp.components.form', './StampForm.vue'],
+      ['features.notes.steps.stamp.layout', './layout.ts'],
+      ['features.notes.artifacts.page', './PageArtifact.vue'],
+      ['features.notes.blocks.ask', './Ask.vue'],
+      ['features.board.surface.state', './fe/state.ts'],
+      ['features.board.surface.canvas.list', './fe/list.vue'],
+      ['features.board.surface.canvas.card', './fe/card.vue'],
+      ['features.board.surface.chrome', './fe/chrome.ts'],
+      ['features.board.surface.fallbackPanel.isShown', './fe/is-shown.ts'],
+      ['settings.shared.form', './shared.vue'],
     ]);
+  });
+
+  it('has a window load what it draws when it draws it, but for what it draws as it starts', () => {
+    const chat = defineFeature({
+      description: 'A chat',
+      settings: { name: text({ default: '' }) },
+      settingsForm: './settings.vue',
+      surface: {
+        label: 'Chat',
+        icon: 'X',
+        state: './state.ts',
+        chrome: './chrome.ts',
+        canvas: { list: './list.vue' },
+        panel: './panel.vue',
+        chat: './chat.vue',
+      },
+      steps: { stamp: defineStep({ ...stamp, fe: { ...stamp.fe, components: { node: './Node.vue', form: './Form.vue' } } }) },
+      artifacts: defineArtifacts({ page: { icon: 'File', fe: './Artifact.vue' } }),
+      blocks: defineBlocks({ ask: { fe: './Block.vue' } }),
+    });
+    const drawn = definePack({
+      id: 'x',
+      name: 'X',
+      features: { chat, notes: defineFeature({ description: 'x', surface: { label: 'X', icon: 'X', page: './page.vue' } }) },
+      textEditor: { mentions: { extensions: { mention: './mention.ts' }, popups: { list: './popup.vue' } } },
+      appExtensions: { welcome: './Welcome.vue' },
+    });
+    const byLoad = Map.groupBy(frontendModulesOf(drawn), ({ onDemand }) => onDemand);
+    const paths = (onDemand: boolean) => (byLoad.get(onDemand) ?? []).map(({ path }) => path).sort();
+    expect(paths(true)).toEqual(
+      ['./Artifact.vue', './Form.vue', './Node.vue', './Welcome.vue', './list.vue', './page.vue', './panel.vue', './settings.vue'].sort(),
+    );
+    expect(paths(false)).toEqual(
+      ['./Block.vue', './chat.vue', './chrome.ts', './layout.ts', './mention.ts', './popup.vue', './state.ts'].sort(),
+    );
   });
 
   it('says which file each path is from, while a build reads the definition', () => {

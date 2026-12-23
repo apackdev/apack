@@ -62,6 +62,7 @@ export {
   type ProgressPayload,
 } from './ask.ts';
 export { _currentDelivery, _runDelivery, type _Delivery, type _Asker, type _AskDelivery } from './delivery.ts';
+export { packSends } from './pack-sends.ts';
 
 /**
  * A message on the bus: the ref of the system or surface it goes to, and the event exactly as the sender wrote it.
