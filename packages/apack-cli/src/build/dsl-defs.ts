@@ -6,7 +6,7 @@ import type ts from 'typescript';
 import type { PackManifest } from '@apackdev/pack-format';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { sortLiteralUnions } from './declaration-text.ts';
-import { readPackCompilerOptions } from './pack-tsconfig.ts';
+import { readPackTsconfig } from './pack-tsconfig.ts';
 
 /** A package specifier (`vue`, `node:fs`), rather than a path or one of the pack's own `#` subpaths */
 const isPackageSpecifier = (id: string): boolean => !/^[.#\0]/.test(id) && !path.isAbsolute(id);
@@ -34,9 +34,9 @@ export function withoutRenameSuffixes(code: string): string {
  * alone.
  */
 function resolutionOptions(packDir: string): ts.CompilerOptions {
-  const { paths, pathsBasePath, module, moduleResolution, target, jsx } = readPackCompilerOptions(packDir) ?? {};
+  const { baseUrl, paths, pathsBasePath, module, moduleResolution, target, jsx } = readPackTsconfig(packDir)?.options ?? {};
   // The `@apackdev` packages' own declarations name .ts files
-  return { paths, pathsBasePath, module, moduleResolution, target, jsx, allowImportingTsExtensions: true, skipLibCheck: true };
+  return { baseUrl, paths, pathsBasePath, module, moduleResolution, target, jsx, allowImportingTsExtensions: true, skipLibCheck: true };
 }
 
 /** One entry's declarations with the modules it imports inlined, but for those `isExternal` leaves as imports, and the files it read */
@@ -51,8 +51,11 @@ async function bundleDeclarations(
     input,
     external: isExternal,
     plugins: [dts({ respectExternal: true, compilerOptions })],
-    // Of the declarations themselves, not of the pack: an import only a type used, a cycle between two .d.ts files
-    onwarn: () => {},
+    onwarn: ({ code, exporter, id }) => {
+      // Rollup would leave it an import, and the editor would complete nothing from it and say nothing
+      if (code === 'UNRESOLVED_IMPORT') throw new Error(`${path.basename(id!)} imports ${exporter}, which isn't there`);
+      // The rest is of the declarations, not of the pack: an import only a type used, a cycle between two .d.ts files
+    },
   });
   const { output } = await bundle.generate({ format: 'es' });
   return { code: output[0].code, read: bundle.watchFiles };

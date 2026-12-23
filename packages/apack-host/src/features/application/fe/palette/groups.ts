@@ -35,13 +35,13 @@ export interface PaletteGroup {
 }
 
 /** What was typed, trimmed, and what the palette is narrowed to: `COMMANDS`, or one feature that is searched */
-export interface PaletteQuery {
+export interface PaletteInput {
   readonly text: string;
   readonly within?: SearchSource;
 }
 
 /** What there is to list */
-export interface PaletteContents extends PaletteQuery {
+export interface PaletteContents extends PaletteInput {
   readonly commands: readonly WindowCommand[];
   readonly surfaces: readonly { readonly ref: string; readonly label: string }[];
   /** The surface that is open. Its commands, and what it finds, come before the others' */
@@ -61,7 +61,7 @@ const FEW = 5;
 const MANY = 50;
 
 /** The features to ask, and for how many hits. With nothing typed only the one the palette is narrowed to is, for what was used last */
-export function searched(sources: readonly SearchSource[], { text, within }: PaletteQuery) {
+export function searched(sources: readonly SearchSource[], { text, within }: PaletteInput) {
   if (within) return { sources: sources.filter(({ ref }) => ref === within.ref), limit: MANY };
   // One more than is shown says that there are more
   return { sources: text ? sources : [], limit: FEW + 1 };

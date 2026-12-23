@@ -104,8 +104,19 @@ export interface ExclusiveLock extends Disposable {
  * is deliberate — nothing nests today (the build takes this only through code generation, once), and a lock that
  * quietly succeeds when you already hold it is a lock that cannot tell you that you hold it twice.
  */
-export function holdExclusiveLock(options: { file: string; what: string; refuse: (holder: string) => Error }): ExclusiveLock {
-  const { file, what, refuse } = options;
+export function holdExclusiveLock(options: {
+  file: string;
+  what: string;
+  refuse: (holder: string) => Error;
+  /**
+   * Whether an interrupted holder removes its lock on the way out, as it does by default. That takes a listener, and a
+   * signal with a listener ends nothing until the process is next idle. `false` leaves the signal to end the process
+   * wherever it is, for work that may never be idle, and the lock to whoever comes next.
+   */
+  releaseOnSignal?: boolean;
+}): ExclusiveLock {
+  const { file, what, refuse, releaseOnSignal = true } = options;
+  const interrupts = releaseOnSignal ? INTERRUPTS : [];
   fs.mkdirSync(path.dirname(file), { recursive: true });
   let released = false,
     acquired = false;
@@ -121,7 +132,7 @@ export function holdExclusiveLock(options: { file: string; what: string; refuse:
     released = true;
     // Nothing left to do on the way out; without this a process taking many locks in turn piles up listeners
     process.off('exit', release);
-    for (const signal of INTERRUPTS) process.off(signal, onInterrupt);
+    for (const signal of interrupts) process.off(signal, onInterrupt);
     // A refused acquisition owns no file. A later acquisition in this PID may also have replaced ours.
     if (acquired && readLock(file)?.token === mine.token) fs.rmSync(file, { force: true });
   };
@@ -138,7 +149,7 @@ export function holdExclusiveLock(options: { file: string; what: string; refuse:
   // Before the lock exists, not after: a process descheduled between writing the file and getting here would be
   // killed by the default disposition and leave the lock behind — the very thing these handlers are for.
   process.once('exit', release);
-  for (const signal of INTERRUPTS) process.once(signal, onInterrupt);
+  for (const signal of interrupts) process.once(signal, onInterrupt);
 
   acquired = takeLock(file, mine);
   if (!acquired) {
@@ -230,9 +241,10 @@ export async function holdExclusiveLockWaiting(
     wait: boolean;
     onWait?: (holder: string) => void;
     pause?: (ms: number) => Promise<void>;
+    releaseOnSignal?: boolean;
   } & HolderWatchOptions,
 ): Promise<ExclusiveLock> {
-  const { file, what, refuse, wait, onWait, pause = sleep } = options;
+  const { file, what, refuse, wait, onWait, pause = sleep, releaseOnSignal } = options;
   const stalled = watchHolder(file, options);
   let told = false;
   for (;;) {
@@ -241,7 +253,7 @@ export async function holdExclusiveLockWaiting(
       throw refuse(findLockHolder(file) ?? mine.what, told);
     }
     try {
-      return holdExclusiveLock({ file, what, refuse: (holder) => refuse(holder, told) });
+      return holdExclusiveLock({ file, what, refuse: (holder) => refuse(holder, told), releaseOnSignal });
     } catch (err) {
       if (!wait || (await stalled())) throw err;
       if (!told) {

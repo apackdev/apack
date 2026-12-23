@@ -145,9 +145,9 @@ it('app sessions never require a pack; pack sessions do', async () => {
   await expect(dev(['--typo'])).rejects.toThrow('No apack.json');
 });
 
-it('app drive ignores the shipped pack manifest in its current directory', () => {
-  const pack = path.resolve(import.meta.dirname, '../../../default-setup');
+it('app drive runs at the root of a checkout and picks none of the packs in it', () => {
   const checkout = path.resolve(import.meta.dirname, '../../../..');
+  const pack = path.join(checkout, 'tests/packs/external-pack');
   expect(driveTarget(checkout, 'app').packDir).toBeUndefined();
   expect(() => driveTarget(pack, 'app')).toThrow('checkout root');
   expect(driveTarget(pack, 'pack').packDir).toBe(pack);

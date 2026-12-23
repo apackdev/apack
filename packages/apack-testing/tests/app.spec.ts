@@ -1,7 +1,7 @@
 // What a pack's tests reach through the test app beyond its systems.
 import { afterEach, expect, it } from 'vitest';
-import { state } from '@apackdev/state';
 import { createSettingsStore } from '@apackdev/host/settings';
+import { state } from '@apackdev/state';
 import { createNativePackTestRegistry } from '@apackdev/host/testing';
 import { boundEars } from '@apackdev/sdk/ears';
 import { startTestRuntime } from '@apackdev/sdk/testing';

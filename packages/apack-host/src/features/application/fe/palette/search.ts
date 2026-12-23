@@ -1,5 +1,5 @@
 // The search across everything: every feature that can be searched is asked at once, and each is shown as it answers.
-import type { SearchHit, SearchArgs } from '@apackdev/sdk/define';
+import type { SearchArgs, SearchHit } from '@apackdev/sdk/define';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 export interface SearchSource {
@@ -22,7 +22,7 @@ export interface SourceAnswer {
 
 export type AskSource = (
   source: SearchSource,
-  query: SearchArgs,
+  args: SearchArgs,
   signal: AbortSignal,
 ) => Promise<
   { readonly ok: true; readonly value: readonly SearchHit[] } | { readonly ok: false; readonly failure: { readonly message: string } }
@@ -39,7 +39,7 @@ export function createSearch(ask: AskSource, changed: (answers: readonly SourceA
   const become = (next: readonly SourceAnswer[]) => changed((answers = next));
 
   return {
-    look(sources: readonly SearchSource[], query: SearchArgs): void {
+    look(sources: readonly SearchSource[], args: SearchArgs): void {
       asked.abort();
       const { signal } = (asked = new AbortController());
       become(
@@ -47,16 +47,16 @@ export function createSearch(ask: AskSource, changed: (answers: readonly SourceA
           const before = answers.find((answer) => answer.source.ref === source.ref);
           // As the text grows or shrinks, what was found for the one before stands in for the answer: the list would blink
           // at each letter without
-          const { hits, text } = before && isNear(before.text, query.text) ? before : { hits: [], text: query.text };
+          const { hits, text } = before && isNear(before.text, args.text) ? before : { hits: [], text: args.text };
           return { source, hits, text, isLooking: true, failed: before?.failed };
         }),
       );
       for (const source of sources) {
         const answered = (answer: Pick<SourceAnswer, 'hits' | 'failed'>) => {
           if (signal.aborted) return;
-          become(answers.map((one) => (one.source === source ? { source, text: query.text, isLooking: false, ...answer } : one)));
+          become(answers.map((one) => (one.source === source ? { source, text: args.text, isLooking: false, ...answer } : one)));
         };
-        ask(source, query, signal).then(
+        ask(source, args, signal).then(
           (outcome) => answered(outcome.ok ? { hits: outcome.value } : { hits: [], failed: outcome.failure.message }),
           (error: unknown) => answered({ hits: [], failed: errorMessage(error) }),
         );

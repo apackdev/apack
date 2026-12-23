@@ -23,6 +23,7 @@ import { PACK_LAYOUT, readPackIntegrity } from '@apackdev/host/packs';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { reloadPack, type AppDelivery, type AppPlace } from '../app/app-api.ts';
 import { cliBin } from '../utils';
+import { clearBuildLockOf } from './build-lock.ts';
 import { withBuildSignals } from './build-signals.ts';
 import { checkoutBuildUnits, checkoutFor } from './checkout-packages.ts';
 import { createFileWatches, createInputSubscriptions, type InputSubscription } from './input-subscriptions.ts';
@@ -39,11 +40,12 @@ const DEVELOPMENT_BUILD = ['--dev'];
 export async function runPackBuild(root: string, args: readonly string[], { signal }: { signal?: AbortSignal } = {}): Promise<void> {
   signal?.throwIfAborted();
   const child = spawn(process.execPath, [cliBin(), 'pack', 'build', ...args], { cwd: root, stdio: ['ignore', 'inherit', 'inherit'] });
-  // A build killed on the way leaves `dist` as it was
-  const stop = () => child.kill();
+  // Whatever it is doing: a build killed on the way leaves `dist` as it was
+  const stop = () => child.kill('SIGKILL');
   signal?.addEventListener('abort', stop, { once: true });
   try {
     const [code, killedBy] = (await once(child, 'exit')) as [number | null, NodeJS.Signals | null];
+    clearBuildLockOf(root, child.pid!);
     signal?.throwIfAborted();
     if (code !== 0) throw new Error(`the build ended with ${code === null ? killedBy : `code ${code}`}`);
   } finally {

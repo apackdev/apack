@@ -1,4 +1,4 @@
-export type ButtonVariant = 'solid' | 'soft' | 'ghost' | 'outline';
+export type ButtonVariant = 'solid' | 'soft' | 'ghost' | 'outline' | 'link';
 export type ButtonTone = 'neutral' | 'accent' | 'danger' | 'success' | 'warning';
 export type ButtonSize = 'sm' | 'md';
 
@@ -32,11 +32,23 @@ const LOOKS: Record<ButtonVariant, Record<ButtonTone, string>> = {
     success: 'border border-success/50 text-success enabled:hover:bg-success/10',
     warning: 'border border-warning/50 text-warning enabled:hover:bg-warning/10',
   },
+  link: {
+    neutral: 'enabled:hover:text-fg',
+    accent: 'text-accent',
+    danger: 'text-danger',
+    success: 'text-success',
+    warning: 'text-warning',
+  },
 };
+
+const BOX = 'inline-flex shrink-0 select-none items-center justify-center rounded-md';
+/** Words among others: as large as they are, and cut short where they don't fit */
+const WORDS = 'inline-block max-w-full truncate rounded text-left align-bottom enabled:hover:underline';
 
 /** What every button has in common, and how this one looks */
 export const buttonClasses = (variant: ButtonVariant, tone: ButtonTone): string[] => [
-  'inline-flex shrink-0 select-none items-center justify-center rounded-md transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-default',
+  variant === 'link' ? WORDS : BOX,
+  'transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-default',
   LOOKS[variant][tone],
 ];
 

@@ -35,7 +35,7 @@ import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } f
 import { Copy, Download, ExternalLink, X } from 'lucide-vue-next';
 import { notify, openLink } from '@apackdev/sdk/fe';
 import { webUrlProblem } from '@apackdev/sdk/utils/pure';
-import { downloadPicture } from '../utils/picture.ts';
+import { downloadPicture } from '../utils/internal/picture.ts';
 import { focusFirstField } from './internal/first-field.ts';
 import { useReportedOpen } from './internal/use-reported-open.ts';
 import ContextMenu from './ContextMenu.vue';

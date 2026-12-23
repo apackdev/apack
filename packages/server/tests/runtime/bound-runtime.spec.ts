@@ -97,13 +97,13 @@ describe('the bound app', () => {
         },
       },
     });
-    const systemIds = ['door-pack/bell'];
+    const systemIds = packs.getRegisteredPackSystemIds('door-pack');
+    app.bus.send({ type: 'ACTIVATE_PACK', packId: 'door-pack', systemIds });
     const heard: unknown[] = [];
     const settled = async () => {
       await engine.admin.watchesSettled();
       await new Promise((resolve) => setImmediate(resolve));
     };
-    app.bus.send({ type: 'ACTIVATE_PACK', packId: 'door-pack', systemIds });
     const following = app.views.watch({ ref: 'door-pack/bell', view: 'attention' }, (update) => heard.push(update.ok && update.value));
     try {
       await settled();

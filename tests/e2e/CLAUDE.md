@@ -16,7 +16,7 @@ Run the affected spec with `npm run test:e2e -- ui/<spec>` or
 
 ## How the fixture works
 
-The test infrastructure lives in `@apackdev/testing` (source: `packages/apack-testing/src/index.ts`), and every spec imports it directly — the same line a pack author writes, and what `apack pack init-tests` scaffolds.
+The test infrastructure lives in `@apackdev/testing` (source: `packages/apack-testing/src/index.ts`), and every spec imports it directly — the same line a pack author writes, and what `apack pack init` scaffolds.
 
 ### Startup lifecycle
 
@@ -217,10 +217,9 @@ Pack developers can write and run E2E tests without the apack repo. The fixture 
 
 ```bash
 cd /path/to/my-pack
-apack pack init-tests          # scaffold config + sample test, add @apackdev/testing + @playwright/test
+apack pack init                # in a pack without them: the test config, a smoke test, and the packages they need
 npm install
-apack pack test                # a Beta matching the pack's hostVersion; --host <path> for a checkout
-apack pack test --host beta   # CI: never prompts; --host <path> for a checkout
+apack pack test --host <path>  # an apack checkout or .app; without it, APACK_HOST or the checkout the pack is linked to
 ```
 
 ### 2. From this repo (quick iteration)
@@ -269,9 +268,9 @@ The renderer exposes on `window`:
 | `PACK_DIR=/path/to/pack` | Builds the pack, installs it into the worker's isolated data dir, waits for surfaces before tests run |
 | `E2E_KEEP_DATA=1` | Keep each worker's temp data dir (path is logged) |
 | `APACK_HOST_ROOT=/path/to/apack` | A built apack checkout to launch (auto-detected inside the monorepo) |
-| `APACK_HOST_EXECUTABLE=/path/to/exe` | A packaged apack executable to launch (set by `apack pack test --host beta`); cannot be combined with `APACK_HOST_ROOT` |
+| `APACK_HOST_EXECUTABLE=/path/to/exe` | A packaged apack executable to launch (set by `apack pack test` when its host is a `.app`); cannot be combined with `APACK_HOST_ROOT` |
 | `APACK_CLI=/path/to/apack.mjs` | The apack bin that builds `PACK_DIR` (set by `apack pack test`) |
-| `APACK_HOST=beta` | Read by `apack pack test` (and `apack pack build`), not the fixture: use the newest matching apack Beta without prompting (CI) |
+| `APACK_HOST=/path/to/apack` | Read by `apack pack test`, `dev` and `drive`, not the fixture: the checkout or `.app` to use when `--host` names none |
 
 ## Key events for sendEvent()
 
