@@ -6,19 +6,19 @@ import * as fs from 'fs';
 import * as os from 'os';
 import { execFile, execFileSync, type SpawnSyncReturns } from 'child_process';
 import { createRequire } from 'module';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { _appDirOf, resolveAppEnvironment } from '@apackdev/sdk/env';
+import type { UntypedAskOutcome } from '@apackdev/sdk/events';
 import { resolveName } from '@apackdev/sdk/ids';
 import { answerWhileWorking, fromNow, processWork } from '@apackdev/sdk/progress';
 import type { ShellRuntime } from '@apackdev/host/fe';
 import { installPackFromLocal, PACK_LOAD_MESSAGES } from '@apackdev/host/packs';
+import { readApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
 import type { PackManifest } from '@apackdev/pack-format';
 import { resolveTestHost, type AppLaunch, type TestHostOptions } from './test-host.ts';
 import { appVersion } from './app-version.ts';
 import { appLaunchEnv, pinsViewport } from './launch-env.ts';
 import { assertCheckoutPackagesFresh } from './checkout-freshness.ts';
 import { assertPrebuiltPackCurrent } from './prebuilt-pack.ts';
-import { connectToApp, type AppConnection } from './connection.ts';
-import { readApiRuntimeIn } from './engine/tool-client.ts';
 import {
   WILL_QUIT_MARKER,
   chromiumHelperPidsToKill,
@@ -27,7 +27,6 @@ import {
   terminateHelperPids,
   type QuitProgress,
 } from './quit-stage.ts';
-export type { AppConnection, BusMessage, PackRuntime } from './connection.ts';
 
 export interface AppDriver {
   sendEvent: (event: Record<string, unknown>) => Promise<void>;
@@ -54,19 +53,19 @@ export interface AppDriver {
    * Over the window's own connection, so a handler that answers the window it was asked from answers this one.
    * Resolves once the API accepted the send, and rejects with its refusal: a system nothing provides, or an event
    * the system does not take, fails the spec there rather than as a wait for something that never happens.
-   *
-   * It names no return address, so a system's `reply` to it has nowhere to go. Use `ask` for an answer.
    */
   send: (system: string, event: SystemEvent) => Promise<void>;
   /**
-   * Sends as `send` does, and resolves with the system's answer to it, matched by the call the ask was sent under:
-   * another ask in flight, or a broadcast of the same type, is never taken for it.
+   * Asks a feature one of its commands, or its system one of its asks, as a surface in this window does: the ask is the
+   * event's `type`, its arguments the rest. The feature is named as `send` names a system.
    *
-   * A refusal is an answer, resolved like any other: `ASK_FAILED` with its failure, beside `ASK_ANSWERED` with the
-   * answer, and the spec asserts on which. The wait lasts as long as the app is working, not for a fixed time, so a loaded machine
+   * Resolves with how it ended, a refusal included: `{ ok: true, value }`, or `{ ok: false, failure }` with the
+   * failure's `kind` and `message`. The wait lasts as long as the app is working, not for a fixed time, so a loaded machine
    * makes an answer late and never fails it; an app that has stopped working without answering fails it, saying so.
    */
-  ask: (system: string, event: SystemEvent) => Promise<SystemEvent>;
+  ask: (feature: string, event: SystemEvent) => Promise<UntypedAskOutcome>;
+  /** Has the app load a pack's rebuilt files, as `apack pack dev` does. Rejects with why it couldn't */
+  reloadPack: (packId: string) => Promise<void>;
 }
 
 /** An event to or from a backend system */
@@ -78,7 +77,7 @@ type AppWindow = typeof window & {
   applicationState?: ShellRuntime;
   __disableOnboardingUI?: () => void;
   /** The renderer's door to the backend's systems (`packages/renderer/src/transport/e2e-door.ts`) */
-  __e2eSystems?: { send(to: string, event: SystemEvent): Promise<void>; ask(to: string, event: SystemEvent): Promise<SystemEvent> };
+  __e2eSystems?: { send(to: string, event: SystemEvent): Promise<void>; ask(to: string, event: SystemEvent): Promise<UntypedAskOutcome> };
   /** The sends the bus dropped since the fixture began listening */
   __droppedSends?: string[];
 };
@@ -623,7 +622,7 @@ async function waitForPackBackend(app: ElectronApplication, packId: string, time
   }
 }
 
-/** The pid of the API serving this app, from the `{ port, pid }` file the API writes about itself as it starts */
+/** The pid of the API serving this app, from the file the API writes about itself as it starts */
 function apiPidOf(app: ElectronApplication): number | undefined {
   const userDataDir = userDataDirs.get(app);
   return userDataDir === undefined ? undefined : apiPidIn(userDataDir);
@@ -631,7 +630,7 @@ function apiPidOf(app: ElectronApplication): number | undefined {
 
 /** The pid of the API serving `userDataDir`, read from `apack/api-runtime.json`. */
 function apiPidIn(userDataDir: string): number | undefined {
-  return readApiRuntimeIn(userDataDir)?.pid;
+  return readApiRuntimeFile(_appDirOf(userDataDir))?.pid;
 }
 
 const ERROR_LINE = /error|exception|failed|cannot|not found|no machine export/i;
@@ -852,6 +851,11 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
       if (appPid === undefined) return answer;
       return answerWhileWorking(answer, { work: fromNow(processWork(appPid)), what: `${to}, asked ${event.type},` });
     },
+
+    reloadPack: async (packId) => {
+      const reloaded = await app.ask('host/packs', { type: 'devReload', packId });
+      if (!reloaded.ok) throw new Error(`The app didn't reload ${packId}: ${reloaded.failure.message}`);
+    },
   };
   return app;
 }
@@ -859,7 +863,7 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
 export function createTest(options: CreateTestOptions = {}) {
   const screenshotDir = resolveScreenshotDir(options.screenshotDir);
 
-  const test = base.extend<{ appPage: Page; app: AppDriver; connection: AppConnection }, { electronApp: ElectronApplication }>({
+  const test = base.extend<{ appPage: Page; app: AppDriver }, { electronApp: ElectronApplication }>({
     electronApp: [
       // Playwright's signature for a fixture that depends on no other fixture. It always passes an object, and
       // dropping the parameter would change the fixture's arity.
@@ -1130,20 +1134,6 @@ export function createTest(options: CreateTestOptions = {}) {
 
     app: async ({ appPage: page, electronApp }, use) => {
       await use(createAppDriver(page, screenshotDir, electronApp.process().pid));
-    },
-
-    // Opened only for a test that names it, and closed after it, so its claim on `HOST.e2eConnection` ends with it
-    connection: async ({ appPage: _page, electronApp }, use) => {
-      const userDataDir = userDataDirs.get(electronApp);
-      if (userDataDir === undefined) {
-        throw new Error('The test fixture has no userDataDir recorded for this Electron app.');
-      }
-      const connection = await connectToApp(userDataDir, { resolve: resolveFeature, appPid: electronApp.process().pid });
-      try {
-        await use(connection);
-      } finally {
-        await connection.close();
-      }
     },
   });
 

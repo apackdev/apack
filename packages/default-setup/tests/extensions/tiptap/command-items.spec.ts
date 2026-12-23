@@ -19,7 +19,7 @@ const DIST = path.resolve(import.meta.dirname, '../../../dist', 'runtime', 'cont
 
 it('lists every command in a window whose only surface is Logs', async () => {
   importCompiledContent({ compiledDir: DIST, include: { commands: true } });
-  const app = await startApp({ systems: ['library', 'host/application', 'host/settings'] });
+  const app = await startApp({ systems: ['library', 'host/application'] });
   // The shell before the connection, as a window is: the bus asks every system to publish when a client
   // connects, and the app's publish is what fills the shell's list
   await startShell({ surfaces: { logs: { state: logsState } } });

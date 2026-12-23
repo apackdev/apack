@@ -22,7 +22,7 @@ afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
 /** A pack whose files are as its definition says */
 const files = {
-  'pack.ts': "export default definePack({ id: 'mine' });",
+  'pack.ts': "export default definePack({ id: 'mine', features: { notes } });",
   'src/settings.ts': "export const assistant = { name: text({ default: '' }) };",
   'src/features/notes/feature.ts': 'export const notes = defineFeature({});',
   'src/features/notes/entities.ts': [
@@ -68,12 +68,10 @@ it('has nothing to say of a pack whose files are as its definition says', () => 
 });
 
 describe('a feature', () => {
-  it('has to be listed by the pack, and be in the folder of its id', () => {
-    write({ 'src/features/memos/feature.ts': 'export const memos = defineFeature({});' });
-    expect(problems()).toEqual(["src/features/memos/feature.ts is a feature that pack.ts doesn't list"]);
-    const boards = defineFeature({ description: 'Boards' });
-    fs.rmSync(path.join(root, 'src/features/memos'), { recursive: true });
-    expect(problems(definePack({ ...pack, features: { notes, boards } }))).toEqual([
+  it('has to be in the folder of its id', () => {
+    const boards = { ...notes, file: path.join(root, 'src/features/notes/feature.ts') };
+    write({ 'pack.ts': "export default definePack({ id: 'mine', features: { boards } });" });
+    expect(definitionProblems(root, { definition: { ...pack, features: { boards } }, file: path.join(root, 'pack.ts') }, [])).toEqual([
       'The feature boards has to be in src/features/boards/feature.ts',
     ]);
   });

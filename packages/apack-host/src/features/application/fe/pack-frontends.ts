@@ -1,16 +1,17 @@
-// One cancellable read/load cycle: reconcile absent owners, accept new frontends, and refresh existing
-// resources on reconnect. Refused candidates leave accepted resources to their owner.
+// Loading the frontends of the packs the backend runs, one at a time: those this window hasn't, those that run again
+// since it had them, and, after a reconnect, all of them.
 import { Cancelled, state } from '@apackdev/state';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { ShellClient } from '../../../fe/client.ts';
 import type { ShellPackFrontends } from '../../../fe/pack-frontends.ts';
+import type { ShellSurfaceCatalog } from '../../../fe/surface-selection.ts';
 
 export type PackFrontendLoaderEvent = { type: 'START'; acceptedPackRuntimes: Record<string, string>; refresh: boolean } | { type: 'STOP' };
 
 export type PackFrontendLoaderReport =
   | { type: 'PACK_SURFACES_UNLOADED'; packId: string }
   | { type: 'PACK_FRONTEND_LOADED'; packId: string; registrationId: string; surfaceIds: string[] | null }
-  | { type: 'PACK_FRONTENDS_SETTLED'; loadedPacksError?: string; failedPacks?: { packId: string; error: string }[] };
+  | { type: 'PACK_FRONTENDS_SETTLED'; failedPacks: { packId: string; error: string }[] };
 
 export type PackFrontendLoaderShape = {
   data: {
@@ -24,11 +25,8 @@ export type PackFrontendLoaderShape = {
   };
 };
 
-/**
- * Ordinary reads skip matching accepted lifetimes; changed revisions and reconnect refresh their resources.
- * Only a successful authoritative list can remove an owner; failed reads and candidates preserve incumbents.
- */
-export function createPackFrontendLoaderState(client: ShellClient, packFrontends: ShellPackFrontends) {
+/** A pack that stops, or runs anew, while a run is under way is the next run's: the shell queues one for each change */
+export function createPackFrontendLoaderState(catalog: Pick<ShellSurfaceCatalog, 'running'>, packFrontends: ShellPackFrontends) {
   return state<PackFrontendLoaderShape, PackFrontendLoaderEvent>()({
     initial: 'idle',
     data: {
@@ -50,34 +48,27 @@ export function createPackFrontendLoaderState(client: ShellClient, packFrontends
       loading: {
         run: async ({ data, outside, report }) => {
           const failedPacks: { packId: string; error: string }[] = [];
-          let loadedPacks;
-          try {
-            loadedPacks = await outside(() => client.loadedPacks());
-          } catch (err: unknown) {
-            if (err instanceof Cancelled) throw err;
-            report({ type: 'PACK_FRONTENDS_SETTLED', loadedPacksError: errorMessage(err), failedPacks });
-            return { at: 'idle' };
-          }
-
-          const present = new Set(loadedPacks.map((pack) => pack.id));
-          for (const packId of Object.keys(data.acceptedPackRuntimes)) {
-            if (!present.has(packId)) report({ type: 'PACK_SURFACES_UNLOADED', packId });
-          }
-
-          for (const pack of loadedPacks) {
+          for (const pack of catalog.running()) {
             if (!data.refresh && data.acceptedPackRuntimes[pack.id] === pack.registrationId) continue;
+            const running = () => catalog.running().find(({ id }) => id === pack.id)?.registrationId;
+            if (running() !== pack.registrationId) continue;
             try {
               // null: the pack has no frontend code, so there's nothing to merge or ask startup data for
               const surfaces = await outside((signal) => packFrontends.load(pack, signal));
-              report({
-                type: 'PACK_FRONTEND_LOADED',
-                packId: pack.id,
-                registrationId: pack.registrationId,
-                surfaceIds: surfaces ? surfaces.map((surface) => surface.id) : null,
-              });
+              if (running() === pack.registrationId) {
+                report({
+                  type: 'PACK_FRONTEND_LOADED',
+                  packId: pack.id,
+                  registrationId: pack.registrationId,
+                  surfaceIds: surfaces ? surfaces.map((surface) => surface.id) : null,
+                });
+              } else if (running() === undefined) {
+                // It stopped while its frontend loaded, and nothing else would take out what the load registered
+                report({ type: 'PACK_SURFACES_UNLOADED', packId: pack.id });
+              }
             } catch (err: unknown) {
               if (err instanceof Cancelled) throw err;
-              failedPacks.push({ packId: pack.id, error: errorMessage(err) });
+              if (running() === pack.registrationId) failedPacks.push({ packId: pack.id, error: errorMessage(err) });
             }
           }
 

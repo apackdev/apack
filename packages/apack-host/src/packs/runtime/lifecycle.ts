@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { createLogger } from '@apackdev/sdk/logger';
-import { boundEars, savepoint } from '@apackdev/sdk/ears';
+import { boundEars } from '@apackdev/sdk/ears';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { packSystemIds } from '../contributions.ts';
 import type { PackRegistry } from '../registry.ts';
@@ -15,17 +15,6 @@ const logger = createLogger('pack-lifecycle');
 /** The subset of the backend bus that pack lifecycle operations need: sending pack control events. */
 export interface PackBusTarget {
   send(event: { type: string; [key: string]: unknown }): void;
-}
-
-/**
- * Runs a pack commit/start function inside a nested EARS savepoint while buffering bus events until the
- * savepoint commits. If `fn` throws, its DB mutations roll back and no buffered bus events are emitted.
- */
-export function runPackCommit<T>(bus: PackBusTarget, fn: (bufferedBus: PackBusTarget) => T): T {
-  const queued: { type: string; [key: string]: unknown }[] = [];
-  const result = savepoint(() => fn({ send: (event) => queued.push(event) }));
-  for (const event of queued) bus.send(event);
-  return result;
 }
 
 /**
@@ -97,26 +86,20 @@ export function replacePackRuntime(registry: PackRegistry, pack: LoadedPack, bus
   });
 }
 
-export interface PreparedActivation {
-  start(busActor: PackBusTarget): boolean;
-  /** Cleans up the provisional registration if the caller stops before `start()` runs. */
-  abort(): void;
-}
-
 /**
- * Loads and registers an installed pack (running schema DDL outside any EARS data transaction) and returns
- * a handle whose `start(bus)` runs `onInit`, migrations, content apply, and bus activation inside a step.
- * Returns `undefined` when it can't be read, loaded or registered, with why recorded as the pack's load problem.
+ * Loads, registers and starts an installed pack as a boot starts it: its onInit, its migrations, then its content
+ * (hash-checked, so unchanged data isn't imported again). Returns false when it can't be read, loaded or registered,
+ * with why recorded as the pack's load problem in `registry`.
  */
-export function prepareActivatePack(registry: PackRegistry, packId: string): PreparedActivation | undefined {
+export function activatePack(registry: PackRegistry, packId: string, busActor: PackBusTarget): boolean {
   const { packsDir } = resolveAppEnvironment();
   registry.refreshCatalog(packsDir);
   const packDir = path.join(packsDir, packId);
 
-  const failed = (problem: string, err?: Error): undefined => {
-    logger.error(`Failed to load pack ${packId}: ${problem}`, err);
+  const failed = (problem: string): false => {
+    logger.error(`Failed to load pack ${packId}: ${problem}`);
     registry.recordLoadProblem(packId, problem);
-    return undefined;
+    return false;
   };
 
   if (!fs.existsSync(packDir)) return failed(`pack directory not found: ${packDir}`);
@@ -125,37 +108,11 @@ export function prepareActivatePack(registry: PackRegistry, packId: string): Pre
   if ('problem' in pack) return failed(pack.problem);
 
   // A refused registration is recorded as the load problem by registerExternalPacks
-  const registered = registerExternalPacks(registry, [pack]);
-  if (registered.length === 0) {
+  if (registerExternalPacks(registry, [pack]).length === 0) {
     logger.error(`Failed to register pack ${packId}`);
-    return undefined;
+    return false;
   }
-
-  let started = false;
-  return {
-    start(busActor: PackBusTarget): boolean {
-      started = true;
-      return startAcceptedPack(registry, pack, busActor);
-    },
-    abort(): void {
-      if (started) return;
-      try {
-        registry.unregisterPack(packId);
-      } catch (err) {
-        logger.error(`Cleaning up aborted activation of ${packId}:`, err as Error);
-      }
-    },
-  };
-}
-
-/**
- * Loads, registers and starts an installed pack as a boot starts it: its onInit, its migrations, then its content
- * (hash-checked, so unchanged data isn't imported again). Returns false when it can't be read, loaded or registered,
- * with why recorded as the pack's load problem in `registry`.
- */
-export function activatePack(registry: PackRegistry, packId: string, busActor: PackBusTarget): boolean {
-  const prepared = prepareActivatePack(registry, packId);
-  return prepared ? prepared.start(busActor) : false;
+  return startAcceptedPack(registry, pack, busActor);
 }
 
 /**
@@ -190,10 +147,9 @@ export function acceptInstalledPack(registry: PackRegistry, packId: string, busA
 }
 
 /**
- * A pack's `onInit`, its pack-line migrations and its content apply, as one unit: nested in the caller's step
- * when there is one, its own transaction otherwise. A throw from any of them undoes what all three wrote, so a
- * pack whose start failed leaves none of its rows behind. The caller handles the failure outside this call,
- * which is what lets the unit see the throw.
+ * A pack's `onInit`, its pack-line migrations and its content apply, as one unit. A throw from any of them undoes
+ * what all three wrote, so a pack whose start failed leaves none of its rows behind. The caller handles the failure
+ * outside this call, which is what lets the unit see the throw.
  */
 export function initializePack(registry: PackRegistry, registration: LoadedPack['registration']): void {
   const packId = registration.id;

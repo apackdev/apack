@@ -3,15 +3,22 @@
 // and the host runs it on the engine and runs it again after every commit that could change its result
 // (`Ears.watch`), sending each changed result to that window alone.
 //
-// A view is a **pure read of the engine**. What it reads elsewhere — the clock, settings, a module-level cache, a
-// file — is not tracked, so its result would go stale without a word. It reads through the pack's repositories
-// and `query` like any backend code, and writes nothing.
+// A view is a **pure read of the engine**, and of what the registered packs ship, which every view is read again for.
+// What it reads elsewhere — the clock, settings, a module-level cache, a file — is not tracked, so its result would go
+// stale without a word. It reads through the pack's repositories and `query` like any backend code, and writes nothing.
+// `historyView` (`@apackdev/sdk/services`) makes one of the run history, which is a database of its own.
 //
-// Frontend-safe: nothing here imports, so the frontend's `useView` and the host's view registry share the wire
+// Frontend-safe: nothing here imports but types, so the frontend's `useView` and the host's view registry share the wire
 // types and the argument key without either reaching the other.
+import type { Ears } from '@elmdb/ears';
 
 /** One view: its arguments, as the window passes them, to what it reads. A view with no arguments takes none. */
 export type ViewRead = (args: never) => unknown;
+
+/** What a view of a database other than the app's carries: how that one runs a read again when it changes */
+export interface WatchedElsewhere {
+  readonly watch: Ears['watch'];
+}
 
 /** A feature's views by name */
 export type ViewDefinitions = Readonly<Record<string, ViewRead>>;

@@ -282,17 +282,14 @@ describe('a popout', () => {
     expect(open()).toHaveLength(1);
   });
 
-  it('is closed by the shortcut that closes a window', async () => {
+  it('leaves the key that closes a window to its page, which alone knows whether a surface has a use for it', async () => {
     await started();
     await popOut('pack/notes');
     const popout = open()[1]!;
-    const press = (key: string, held: object) =>
-      popout.webContents.emit('before-input-event', { preventDefault: () => {} }, { key, ...held });
-    press('w', { meta: false, control: false });
-    press('x', { meta: true, control: true });
+    const preventDefault = vi.fn();
+    popout.webContents.emit('before-input-event', { preventDefault }, { type: 'keyDown', key: 'w', meta: true, control: true });
+    expect(preventDefault).not.toHaveBeenCalled();
     expect(popout.destroyed).toBe(false);
-    press('W', { meta: true, control: true });
-    expect(popout.destroyed).toBe(true);
   });
 });
 

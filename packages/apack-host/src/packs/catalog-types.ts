@@ -90,8 +90,5 @@ export interface PackCatalogSnapshot {
   readonly appPackSourceProblems: readonly CatalogData<AppPackSourceProblem>[];
 }
 
-/** One backend run's committed declaration snapshot, independent of executable availability. */
-export interface PackCatalogFrame {
-  readonly runId: string;
-  readonly snapshot: PackCatalogSnapshot;
-}
+/** The declarations everything a window looks up is found in, whichever part of the catalog it came from */
+export type DeclaredPacks = Pick<PackCatalogSnapshot, 'native' | 'packs' | 'problems' | 'sourcePacks'>;

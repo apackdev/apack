@@ -125,11 +125,7 @@ test('an open editor follows installed pack activation without losing its draft'
     const exposed = component.mount(root) as unknown as { editor: Editor | undefined };
     return { component, root, exposed, updates };
   });
-  const toggle = () =>
-    appPage.evaluate(async () => {
-      const { untypedTell } = await import('@apackdev/sdk/events');
-      untypedTell('host/packs', { type: 'TOGGLE_PACK_ENABLED', packId: 'default-setup' });
-    });
+  const toggle = () => app.ask('host/packs', { type: 'toggleEnabled', packId: 'default-setup' });
   try {
     await expect(appPage.locator('#live-contribution-editor .reference-pill')).toHaveText('Saved memo');
     const initial = await mounted.evaluate(({ exposed, updates }) => {
@@ -233,6 +229,7 @@ test('shortcut drafts follow another window and preserve the global flag', async
 });
 
 test('open scripts follow what a pack declares for them without running it, and share one language worker', async ({
+  app,
   appPage,
   hostOnlyData,
 }) => {
@@ -273,11 +270,7 @@ test('open scripts follow what a pack declares for them without running it, and 
     }
     fs.writeFileSync(installedPacksFile, JSON.stringify({ packs }));
   };
-  const refresh = () =>
-    appPage.evaluate(async () => {
-      const { untypedTell } = await import('@apackdev/sdk/events');
-      untypedTell('host/packs', { type: 'GET_INSTALLED_PACKS' });
-    });
+  const refresh = () => app.ask('host/packs', { type: 'refresh' });
   const mounted = await appPage.evaluateHandle(async () => {
     const { createApp, h, ref } = await import('vue');
     const { useDslLibs } = await import('@apackdev/ui/monaco/scripts');

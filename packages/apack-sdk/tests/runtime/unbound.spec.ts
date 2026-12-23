@@ -55,6 +55,7 @@ const runtime: HostRuntime = {
       findRuns: unused,
       stopActive: unused,
       prune: unused,
+      watch: unused,
     },
     inference: {
       generateText: unused,
@@ -90,10 +91,8 @@ const runtime: HostRuntime = {
       getRecovery: unused,
       recover: unused,
       replaceAll: unused,
-      removeOverrides: unused,
       resetAll: unused,
       whileReplacingData: unused,
-      forPack: unused,
       onChange: unused,
     },
   },

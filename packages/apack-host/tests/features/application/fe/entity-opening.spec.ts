@@ -27,7 +27,7 @@ async function fixture(loading = false) {
   let finishLoad!: (surfaces: (typeof note)[]) => void;
   if (loading) {
     shell.bindings.delete(note.id);
-    shell.client.loadedPacks.mockResolvedValue([{ id: 'notes', feEntry: 'runtime/fe.js' }]);
+    shell.run({ id: 'notes' });
     shell.packFrontends.load.mockImplementation(
       () =>
         new Promise((resolve) => {
@@ -165,8 +165,6 @@ it('reports query failures and clears its request', async () => {
 
 it('holds an entity request until its declared frontend is ready, then delivers once', async () => {
   const shell = await fixture(true);
-  shell.catalog.status.mockReturnValue('ready');
-  shell.publishCatalog();
   shell.app.send({ type: 'OPEN_ENTITY', id: 'Note-one' });
   await settle();
   expect(shell.received).not.toHaveBeenCalled();
@@ -180,8 +178,6 @@ it('holds an entity request until its declared frontend is ready, then delivers 
 
 it('does not deliver a queued request after its declared destination changes', async () => {
   const shell = await fixture(true);
-  shell.catalog.status.mockReturnValue('ready');
-  shell.publishCatalog();
   shell.app.send({ type: 'OPEN_ENTITY', id: 'Note-one' });
   await settle();
   expect(shell.app.read()!.data.awaitingSurface).toHaveLength(1);

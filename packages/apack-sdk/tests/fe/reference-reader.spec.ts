@@ -48,11 +48,9 @@ function fixture() {
     stateSystem: {} as never,
     settings: {} as never,
     prompts: {} as never,
-    secrets: {} as never,
     client: {} as never,
     catalog: {
       status: () => state.status,
-      problem: () => undefined,
       frontend: () => [],
       artifacts: () => [],
       blocks: () => [],
@@ -92,7 +90,7 @@ it('returns stable accepted entries without calling navigation, providers or ico
   expect(f.icon.render).not.toHaveBeenCalled();
 });
 
-it.each(['loading', 'disconnected', 'error', 'disposed'] as const)('refuses execution while %s, retaining metadata', (status) => {
+it.each(['loading', 'disconnected'] as const)('refuses execution while %s, retaining metadata', (status) => {
   const f = fixture();
   f.state.status = status;
   expect(getReferenceTypeBinding('note')).toBeUndefined();

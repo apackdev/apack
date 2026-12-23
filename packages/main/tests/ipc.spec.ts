@@ -129,17 +129,17 @@ describe('a port a window sends', () => {
 describe('what the main process tells', () => {
   it('reaches the window it is told to, or every one there is', () => {
     const [first, second] = [openAppWindow(), openAppWindow()];
-    tellWindow(first.window as never, 'browser:tab-removed', 3);
+    tellWindow(first.window as never, 'browser:close', 'a');
     tellWindows('api:status', { type: 'api:error', error: 'no server file' });
     const status = ['api:status', { type: 'api:error', error: 'no server file' }];
-    expect(first.told).toEqual([['browser:tab-removed', 3], status]);
+    expect(first.told).toEqual([['browser:close', 'a'], status]);
     expect(second.told).toEqual([status]);
   });
 
   it('is for nobody once the window has gone', () => {
     const { window, told, close } = openAppWindow();
     close();
-    expect(() => tellWindow(window as never, 'browser:focus-address-bar')).not.toThrow();
+    expect(() => tellWindow(window as never, 'browser:key', 'l')).not.toThrow();
     expect(told).toEqual([]);
   });
 });

@@ -41,7 +41,6 @@ beforeEach(() => {
   startFeTestRuntime({
     stateSystem: { send: (_handle: unknown, event: unknown) => send(event) } as never,
     settings: {} as never,
-    secrets: {} as never,
     client: {} as never,
     catalog: {
       frontend: () => [],
@@ -51,7 +50,6 @@ beforeEach(() => {
       dsl: () => [],
       steps: () => [],
       status: () => (ready ? 'ready' : 'disconnected'),
-      problem: () => undefined,
       references: () => entries,
       subscribe(listener) {
         listeners.add(listener);

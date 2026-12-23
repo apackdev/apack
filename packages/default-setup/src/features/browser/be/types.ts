@@ -1,65 +1,55 @@
-import type { EARS } from '#generated/ears.ts';
+// What the browser keeps: the tabs of each of its windows, the groups they are in, the bookmarks, and the pages visited.
+import type { TabGroupColor } from '@apackdev/sdk/fe';
+import type { BaseEntity, EARS } from '#generated/ears.ts';
 
-export type BrowserTabId = `${EARS.Entity.BrowserTab}-${string}`;
+export type BrowserTabId = EARS.EntityId<EARS.Entity.BrowserTab>;
+export type BrowserGroupId = EARS.EntityId<EARS.Entity.BrowserGroup>;
 
-export interface BrowserTabEntity {
-  id: BrowserTabId;
+/** Whose tabs they are: the app's main window's, or those of the window the browser has to itself */
+export type BrowserWindow = 'main' | 'popout';
+
+export interface BrowserTab extends BaseEntity {
   entityType: EARS.Entity.BrowserTab;
+  window: BrowserWindow;
+  /** Its place among the tabs of its window */
+  place: number;
+  /** Where its page is, and '' before it has one */
   url: string;
+  /** What the page calls itself, and '' until it has said */
   title: string;
-  favicon: string;
-  displayOrder: number;
+  /** The address of the page's icon, and '' for a page without one */
+  icon: string;
   isMuted: boolean;
-  groupId?: string;
-  createdAt: number;
-  updatedAt: number;
+  group?: BrowserGroupId;
 }
 
-export interface SavedTab {
-  id: BrowserTabId;
-  url: string;
-  title: string;
-  favicon: string;
-  displayOrder: number;
-  isMuted: boolean;
-  groupId?: string;
+/** Tabs that stand together under a name. One without a tab left in it is gone. */
+export interface BrowserGroup extends BaseEntity {
+  entityType: EARS.Entity.BrowserGroup;
+  name: string;
+  color: TabGroupColor;
+  isCollapsed: boolean;
 }
 
-export interface BrowserBookmarkEntity {
-  id: EARS.EntityId;
+export interface BrowserBookmark extends BaseEntity {
   entityType: EARS.Entity.BrowserBookmark;
   url: string;
   title: string;
-  favicon: string;
-  displayOrder: number;
-  createdAt: number;
-  updatedAt: number;
+  icon: string;
 }
 
-export interface SavedBookmark {
+/** A page that was visited, however often: the address bar suggests from these */
+export interface BrowserVisit extends BaseEntity {
+  entityType: EARS.Entity.BrowserVisit;
+  /** What its addresses have in common (`pageKey`) */
+  key: string;
   url: string;
   title: string;
-  /** None for a page that has no favicon */
-  favicon?: string;
-  displayOrder: number;
+  icon: string;
+  visits: number;
+  /** How many of the visits began with its address being typed */
+  typed: number;
+  visitedAt: number;
 }
 
-// ── This feature's settings ───────────────────────────────────────────────
-// Its own shape, which the app stores without knowing: the app owns the document, each feature its slice.
 export type BrowserSettings = import('#generated/settings.ts').SettingsOf<'browser'>;
-
-export type IncomingBrowserEvents = { type: 'SYNC_TABS'; tabs: SavedTab[] } | { type: 'SYNC_BOOKMARKS'; bookmarks: SavedBookmark[] };
-
-/**
- * What the browser system answers: the tabs and bookmarks a window restores as it starts. It is a snapshot the window
- * takes once and then owns — each window syncs its own tabs back — so it is asked for rather than followed as a view,
- * where every window's sync would replace the tabs another window is using.
- */
-export type BrowserAsks = {
-  GET_SAVED_SESSION: { answer: { savedTabs: SavedTab[]; savedBookmarks: SavedBookmark[] } };
-};
-
-/** The browser system sends its surface nothing it was not asked for */
-export type OutgoingBrowserEvents = never;
-
-export interface BrowserContext {}

@@ -13,7 +13,7 @@ The Vue components, editors and composables every screen is drawn with, the app'
 | `src/composables/` | What a mouse does, for the keyboard too: moving, dragging, popups, tabs; saving after a pause; what a screen reader is told |
 | `src/format.ts` | Dates, durations, sizes and counts in words. A shortcut's are `@apackdev/sdk/utils/pure`'s |
 
-`ContextMenuPopup`, `TrackedContextMenuRoot`, `useContextMenu` and `ToastNotification` are there for the screens that still use them. Anything new takes `ContextMenu` or `Menu`, and tells or asks the person with `notify`, `confirm` and `ask` of `@apackdev/sdk/fe`, which the window draws.
+`ContextMenuPopup`, `TrackedContextMenuRoot`, `useContextMenu`, `ToastNotification` and `CollapsibleSection` are there for the screens that still use them. Anything new takes `ContextMenu` or `Menu`, `Disclosure` for a row that opens what is under it, and tells or asks the person with `notify`, `confirm` and `ask` of `@apackdev/sdk/fe`, which the window draws.
 
 ## Adding a component
 

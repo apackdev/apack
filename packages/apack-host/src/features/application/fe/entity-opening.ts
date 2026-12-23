@@ -69,7 +69,6 @@ export type EntityOpeningEvent =
   | { type: 'CANCEL' }
   | { type: 'CHANGED' }
   | { type: 'UNLOADED'; packId: string }
-  | { type: 'RUNTIMES_UPDATED'; runtimes: Record<string, string> }
   | { type: 'READY'; token: string }
   | { type: 'DELIVER'; token: string }
   | { type: 'REFUSED'; token: string; detail: string };
@@ -120,11 +119,14 @@ export function destinationProblem(
 ): string | undefined {
   const selection = selectEntityDestination(options.catalog, entityTypeOf(request.id));
   if (selection.status !== 'declared') return destinationDetail(selection);
+  if (!request.target) return undefined;
+  const { declaration, binding } = request.target;
   if (
-    request.target
-    && (!isEqual(selection.destination, request.target.declaration)
-      || (request.target.binding
-        && !matchesBindingIdentity(options.bindings().get(selection.destination.featureRef), request.target.binding)))
+    !isEqual(selection.destination, declaration)
+    || (binding && !matchesBindingIdentity(options.bindings().get(selection.destination.featureRef), binding))
+    // The pack runs anew, and this window hasn't loaded the frontend that goes with it yet
+    || (binding?.registrationId !== undefined
+      && options.catalog.running().find((pack) => pack.id === binding.packId)?.registrationId !== binding.registrationId)
   ) {
     return 'The destination changed while this entity was opening. Open it again.';
   }
@@ -190,13 +192,6 @@ export function createEntityOpeningState(options: EntityOpeningOptions) {
         if (data.request?.target?.declaration.packId !== event.packId) return;
         refuse(report, data.request, 'Its destination was unloaded.');
         report({ type: 'ENTITY_OPEN_FINISHED', token: data.request.token });
-        return { at: 'idle', data: { request: null } };
-      },
-      RUNTIMES_UPDATED: (event, { data, report }) => {
-        const binding = data.request?.target?.binding;
-        if (!binding?.registrationId || event.runtimes[binding.packId] === binding.registrationId) return;
-        refuse(report, data.request, 'Its destination was replaced. Open it again.');
-        report({ type: 'ENTITY_OPEN_FINISHED', token: data.request!.token });
         return { at: 'idle', data: { request: null } };
       },
       CHANGED: (_event, { data, report }) => {

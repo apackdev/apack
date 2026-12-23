@@ -25,12 +25,8 @@ const pack = (id: string, role: string, step: string, service: string, featureId
 });
 
 describe('two registries in one process', () => {
-  const bound = createNativePackTestRegistry({
-    settingsForPack: () => ({ get: <T>() => ({}) as T, set() {}, reset() {}, onChange: () => () => {} }),
-  });
-  const other = createNativePackTestRegistry({
-    settingsForPack: () => ({ get: <T>() => ({}) as T, set() {}, reset() {}, onChange: () => () => {} }),
-  });
+  const bound = createNativePackTestRegistry();
+  const other = createNativePackTestRegistry();
   startTestRuntime({ packs: bound });
   const generated = _createPackServices();
   bound.registerPack({ ...pack('memo-pack', 'memos', 'memo_step', 'memoService', 'memos'), bindServices: generated.bindServices });

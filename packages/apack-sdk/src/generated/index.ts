@@ -147,6 +147,9 @@ export interface NetOf<Features, SystemContracts, SurfaceContracts> {
   views: { [Id in keyof Features]: NetViews<ViewsOf<Features[Id]>> };
 }
 
+/** What a module's flow events carry, each under its name */
+export type FlowEventsIn<Module> = Module extends { readonly flowEvents: infer Declared } ? Held<Declared> : {};
+
 /** The parts of a net a pack's sends are read off */
 interface AnyNet {
   systems: object;
@@ -161,8 +164,8 @@ type AskIn<Asks, Name> = [Name] extends [keyof Asks] ? (Asks[Name] extends AskSh
 type ProgressOf<Ask> = Ask extends { progress: infer Progress } ? Progress : never;
 type Given<Args, Options> = {} extends Args ? [args?: Args, options?: Options] : [args: Args, options?: Options];
 
-/** What a pack sends, to its own features by id and to the host's as `host/<feature>` */
-export interface PackSends<Net extends AnyNet> {
+/** What a pack sends, to its own features by id and to the host's as `host/<feature>`, and to the user's flows */
+export interface PackSends<Net extends AnyNet, FlowEvents extends object = {}> {
   /** To a feature's system, which answers nothing. From the backend or a window */
   tell: TypedTell<EventsIn<Net['systems']>>;
   /**
@@ -185,6 +188,18 @@ export interface PackSends<Net extends AnyNet> {
   sendToWindow: TypedSendToWindow<EventsIn<Net['surfaces']>>;
   /** From a window, to a surface in that same window */
   sendToSurface: TypedSendToSurface<EventsIn<Net['surfaces']>>;
+  /**
+   * Says that something happened, for the user's flows that start on it. Nothing waits for them, and there may be none.
+   * Said in a write, it goes out once that is committed, and not at all when it isn't. From the backend or a window:
+   *
+   * ```ts
+   * emitFlowEvent('thread.created', { thread: id, title });
+   * ```
+   */
+  emitFlowEvent<Name extends keyof FlowEvents & string>(
+    name: Name,
+    ...carries: {} extends FlowEvents[Name] ? [payload?: FlowEvents[Name]] : [payload: FlowEvents[Name]]
+  ): void;
 }
 
 // ── A window: `#generated/fe` ────────────────────────────────────────────────

@@ -1,83 +1,44 @@
 <template>
-  <div class="toggles-block">
-    <!-- Response display (disabled) -->
-    <template v-if="disabled">
-      <div v-if="responseToggles" class="flex items-center gap-3 pt-1">
-        <span v-for="(value, id) in responseToggles" :key="String(id)" class="text-xs text-neutral-500">
-          {{ labelFor(String(id)) }}: <span :class="value ? 'text-green-500' : 'text-neutral-400'">{{ value ? 'On' : 'Off' }}</span>
-        </span>
-      </div>
-    </template>
-
-    <!-- Interactive toggles -->
-    <div v-else class="space-y-1.5 pt-1">
-      <div v-for="toggle in toggles" :key="toggle.id" class="flex items-center gap-2.5">
-        <button
-          type="button"
-          role="switch"
-          :aria-checked="!!values[toggle.id]"
-          :aria-label="toggle.label"
-          @click="values[toggle.id] = !values[toggle.id]"
-          :class="[
-            'relative w-8 h-[18px] rounded-full transition-colors flex-shrink-0',
-            values[toggle.id] ? 'bg-blue-600' : 'bg-neutral-600',
-          ]"
-        >
-          <span
-            :class="[
-              'absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white transition-transform',
-              values[toggle.id] ? 'left-[16px]' : 'left-[2px]',
-            ]"
-          />
-        </button>
-        <span class="text-sm text-neutral-300">{{ toggle.label }}</span>
-        <span v-if="toggle.description" class="text-xs text-neutral-500">{{ toggle.description }}</span>
-      </div>
+  <div class="pt-1">
+    <!-- Answered: how each was left -->
+    <p v-if="disabled" class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-subtle">
+      <span v-for="(value, id) in answered" :key="id"
+        >{{ labelOf(String(id)) }}: <span :class="value ? 'text-success' : 'text-fg-muted'">{{ value ? 'On' : 'Off' }}</span></span
+      >
+    </p>
+    <div v-else class="space-y-2">
+      <Switch v-for="toggle in toggles" :key="toggle.id" v-model="values[toggle.id]" :label="toggle.label" :hint="toggle.description" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, watch, computed } from 'vue';
+import { computed, reactive, watch } from 'vue';
+import Switch from '@apackdev/ui/design/Switch';
 import type { BlockResponse } from '#features/threads/be/types.ts';
 
-interface ToggleConfig {
-  id: string;
-  label: string;
-  description?: string;
-  default?: boolean;
-}
-
-interface Props {
-  toggles: ToggleConfig[];
+const props = defineProps<{
+  toggles: { id: string; label: string; description?: string; default?: boolean }[];
   disabled?: boolean;
   response?: BlockResponse | null;
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  disabled: false,
-});
+}>();
 
 const values = reactive<Record<string, boolean>>({});
-
 watch(
   () => props.toggles,
-  (t) => {
-    if (t)
-      t.forEach((tog) => {
-        values[tog.id] ??= tog.default ?? false;
-      });
+  (toggles) => {
+    for (const toggle of toggles) values[toggle.id] ??= toggle.default ?? false;
   },
   { immediate: true },
 );
 
-const responseToggles = computed(() => {
-  const r = props.response;
-  return r && typeof r === 'object' && 'toggles' in r && typeof r.toggles === 'object' ? r.toggles : null;
+const answered = computed(() => {
+  const { response } = props;
+  return response && typeof response === 'object' && 'toggles' in response ? response.toggles : undefined;
 });
 
-const labelFor = (id: string) => props.toggles.find((t) => t.id === id)?.label ?? id;
+const labelOf = (id: string) => props.toggles.find((toggle) => toggle.id === id)?.label ?? id;
 
-/** Expose current values so the parent container can read them. */
+/** Read by the block that submits, whose answer carries them along */
 defineExpose({ values });
 </script>

@@ -3,19 +3,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, reactive, ref, type App } from 'vue';
 import type { SettingsSnapshot } from '@apackdev/sdk/types';
-import type { Message } from '@apackdev/sdk/events';
 
-const { controlCall, linkSend, view } = vi.hoisted(() => ({
-  controlCall: vi.fn(async (method: string, _args?: unknown) =>
-    method === 'settings.openHost' ? { credential: 'host-access' } : undefined,
-  ),
-  linkSend: vi.fn(async (_message: Message) => {}),
-  view: { state: {} as { data: Record<string, unknown> } },
-}));
-vi.mock('@/transport', () => ({ windowTransport: { linkSend, controlCall, tryControlCall: controlCall } }));
+const view = vi.hoisted(() => ({ state: {} as { data: Record<string, unknown> } }));
 vi.mock('@/runtime/catalog', () => ({
   windowCatalog: {
-    getSnapshot: () => ({ native: [{ id: 'first' }, { id: 'second' }], packs: [] }),
+    declared: () => ({ native: [{ id: 'first' }, { id: 'second' }], packs: [] }),
     status: () => 'ready',
     subscribe: () => () => {},
   },
@@ -39,12 +31,16 @@ vi.mock('vue-arrange', () => ({
 }));
 
 import { createNativeFrontendTestRegistry } from '@apackdev/host/fe/testing';
-import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing/fe';
 import { useSettingsDraft } from '@apackdev/sdk/fe';
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import { fePacks } from '@/runtime/packs';
-import { connectWindowSettings, disconnectWindowSettings, settingsPort, windowSettings } from '@/runtime/settings';
+import { settingsPort, windowSettings } from '@/runtime/settings';
 import SettingsPage from '@/views/settings/canvas/index.vue';
+import { arrived, mainProcess } from '../../transport/main-process.ts';
+
+const main = mainProcess();
+Object.assign(window, { electronAPI: main.bridge });
 
 const definition = { schema: { type: 'object' as const }, defaults: {} };
 const STORED = {
@@ -98,34 +94,28 @@ const PackForm = defineComponent({
 
 let app: App | undefined;
 let page: HTMLElement;
+let backend: ReturnType<typeof main.connect>;
 
 beforeEach(async () => {
   startFeTestRuntime({ settings: settingsPort, stateSystem: { read: () => SHELL, subscribe: () => () => {}, send() {} } as never });
   const fixtures = createNativeFrontendTestRegistry([], fePacks);
   for (const id of ['first', 'second']) fixtures.registerFixture({ id, settingsForms: { preferences: PackForm } });
-  const ready = connectWindowSettings();
-  await vi.waitFor(() => expect(linkSend).toHaveBeenCalled());
-  windowSettings.receive({
-    to: 'host/settings',
-    answering: linkSend.mock.calls.at(-1)![0].call,
-    event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot: SNAPSHOT } },
-  });
+  backend = main.connect();
+  const ready = windowSettings.connect();
+  await arrived();
+  backend.show('host/settings snapshot', { ok: true, value: { snapshot: SNAPSHOT }, commit: 0 });
   await ready;
 });
-afterEach(() => {
+afterEach(async () => {
   app?.unmount();
   app = undefined;
   vi.useRealTimers();
   for (const id of ['first', 'second']) fePacks.unregisterPackFE(id);
-  disconnectWindowSettings();
+  windowSettings.disconnect();
   stopFeTestRuntime();
-  vi.clearAllMocks();
+  backend.end();
+  await arrived();
 });
-
-const saved = () =>
-  controlCall.mock.calls.flatMap(([method, args]) =>
-    method === 'settings.mutate' ? [(args as { event: Record<string, unknown> }).event] : [],
-  );
 
 /** Where each form is, the field typed in, and what its save has to be */
 const FORMS = {
@@ -186,7 +176,8 @@ it.each(cases)('saves what was typed last in the %s form when %s', async (name, 
   field.value = 'Typed last';
   field.dispatchEvent(new Event('input', { bubbles: true }));
   await nextTick();
-  expect(saved()).toEqual([]);
+  await Promise.resolve();
+  expect(backend.asked).toEqual([]);
 
   LEAVING[leaving](form);
   await nextTick();
@@ -194,5 +185,5 @@ it.each(cases)('saves what was typed last in the %s form when %s', async (name, 
   // One save, over what is stored: the backend refuses one that names anything else
   const condition = { runId: 'closing', expected: { exists: true, value: STORED[form.into.path[0]] } };
   await vi.advanceTimersByTimeAsync(1000);
-  expect(saved()).toEqual([{ type: 'UPDATE_SETTINGS', ...form.into, condition }]);
+  expect(backend.asked.map(({ to, name, args }) => [to, name, args])).toEqual([['host/settings', 'update', { ...form.into, condition }]]);
 });

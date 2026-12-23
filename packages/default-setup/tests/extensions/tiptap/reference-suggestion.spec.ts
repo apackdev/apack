@@ -24,7 +24,6 @@ it('adds reference suggestions alongside the host-owned reference node', () => {
   startFeTestRuntime({
     catalog: {
       status: () => 'ready',
-      problem: () => undefined,
       references: () => [],
       frontend: () => [],
       artifacts: () => [],

@@ -23,7 +23,6 @@ const PURE_DIR_ISOLATED = [
   'tests/framework/pack-system.spec.ts',
   'tests/services/embeddings.spec.ts',
   'tests/services/emitter.spec.ts',
-  'tests/services/secrets-client.spec.ts',
   'tests/steps/catalog.spec.ts',
   'tests/utils/applier-registry.spec.ts',
   'tests/utils/paths.spec.ts',
