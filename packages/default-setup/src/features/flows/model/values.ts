@@ -39,13 +39,25 @@ export function asText(value: unknown): string {
   return typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value);
 }
 
-/** A value on one line, to be known by at a glance. Each path in it is the name it ends on, as in `Hello {title}` */
+/**
+ * A value on one line, to be known by at a glance: what a list or an object holds, without its brackets. Each path in it is
+ * the name it ends on, as in `Hello {title}`
+ */
 export function inShort(value: unknown): string {
   const named = (path: string) => `{${parsePath(path)?.at(-1) ?? path}}`;
-  const short = mapTexts(value, (text) =>
-    isMeantAsPath(text.trim()) ? named(text.trim()) : text.replaceAll(SLOT, (_slot, path: string) => named(path)),
-  );
-  return asText(short).replace(/\s+/g, ' ').trim();
+  const words = (part: unknown) => {
+    const short = mapTexts(part, (text) =>
+      isMeantAsPath(text.trim()) ? named(text.trim()) : text.replaceAll(SLOT, (_slot, path: string) => named(path)),
+    );
+    return asText(short).replace(/\s+/g, ' ').trim();
+  };
+  if (Array.isArray(value)) return value.map(words).join(', ');
+  if (isPlainObject(value)) {
+    return Object.entries(value)
+      .map(([name, part]) => `${name}: ${words(part)}`)
+      .join(', ');
+  }
+  return words(value);
 }
 
 /**

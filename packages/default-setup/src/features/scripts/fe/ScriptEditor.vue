@@ -48,7 +48,7 @@
       <Button size="sm" variant="ghost" tone="accent" @click="isComparing = true">Compare</Button>
     </div>
 
-    <div class="@container min-h-0 flex-1 overflow-y-auto @4xl:overflow-hidden">
+    <div class="@container min-h-0 flex-1 overflow-y-auto">
       <div class="flex min-h-full flex-col @4xl:h-full @4xl:flex-row">
         <div class="flex h-[60vh] min-w-0 shrink-0 flex-col @4xl:h-full @4xl:flex-1">
           <ScriptChanges
