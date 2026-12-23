@@ -2,6 +2,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { compileFunction } from 'node:vm';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { SCRIPT_NAMES } from '@apackdev/sdk/define';
@@ -9,7 +10,8 @@ import { definedPackFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { _appDirOf } from '@apackdev/sdk/env';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { createPackRegistry, installPackFromLocal, readPackBuild } from '@apackdev/host/packs';
+import { createFePackRegistry, createPackFrontends } from '@apackdev/host/fe';
+import { createPackRegistry, getLoadedPackEntries, installPackFromLocal, readPackBuild } from '@apackdev/host/packs';
 import { loadAppPacks } from '@apackdev/host/packs/runtime';
 import { callCli, write } from '../_support/pack-builds.ts';
 
@@ -119,12 +121,23 @@ it('is built whole, and the app runs what it defines', async () => {
   startTestRuntime({ appVersion: '1.0.0' });
   await installPackFromLocal(whole, path.join(_appDirOf(userDataDir), 'packs'));
   const registry = createPackRegistry();
-  expect(loadAppPacks(registry).loaded.map(({ origin }) => origin.id)).toEqual(['demo-pack']);
+  const { loaded } = loadAppPacks(registry);
+  expect(loaded.map(({ origin }) => origin.id)).toEqual(['demo-pack']);
   expect(registry.surfaceIds()).toContain('demo-pack/memos');
   expect(registry.getRegisteredEntityTypes()).toContain('Memo');
   expect(Object.keys(registry.getPackRegistration('demo-pack')?.features?.memos?.commands ?? {})).toEqual(['add']);
   expect([...registry.scripts().keys()]).toEqual(['demo-pack/greet']);
   expect(fs.readFileSync(registry.workerFile('demo-pack', 'count')!, 'utf8')).toContain('COUNT');
+
+  // A window is told what runs, and fetches its frontend from the installed build. What packs share is the app's
+  fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(userDataDir, 'node_modules'), 'dir');
+  const [pack] = getLoadedPackEntries(registry);
+  const files = pathToFileURL(loaded[0]!.origin.dir).href;
+  const importModule = (url: string) => import(/* @vite-ignore */ url.replace(`pack://demo-pack/builds/${pack!.buildRevision}`, files));
+  const styles = { prepare: () => ({ ready: Promise.resolve(), commit() {}, dispose() {} }), remove() {} };
+  const window = createFePackRegistry();
+  await createPackFrontends({ importModule, styles }, window).load(pack!);
+  expect(window.getRegisteredSurfaces()).toEqual([expect.objectContaining({ id: 'demo-pack/memos', label: 'Memos' })]);
 });
 
 it('ships a script as text that a person can read and the app can run, in a minified build too', async () => {
