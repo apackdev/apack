@@ -1,6 +1,6 @@
 import type { Read } from '@apackdev/state';
 import { state } from '#generated/state.ts';
-import type { Tab, ThreadTabView } from '#generated/types.ts';
+import type { Tab, ThreadTabView } from '../../be/types.ts';
 import { getNextAvailableColor, type TabGroup, type TabGroupColor } from '@apackdev/sdk/fe';
 import { saveGroups, saveTabsToStorage } from './shared.ts';
 

@@ -99,7 +99,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, nextTick } from 'vue';
-import type { ThreadTagOption, ThreadsSettings } from '#generated/types.ts';
+import type { ThreadTagOption, ThreadsSettings } from '../../../be/types.ts';
 
 export interface BaseThreadData {
   id: string;

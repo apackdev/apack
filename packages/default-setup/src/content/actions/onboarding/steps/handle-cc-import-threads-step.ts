@@ -1,6 +1,6 @@
 import type { AppSettings } from '@apackdev/sdk/types';
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { EntityId, Services } from '#generated/services.ts';
+import type { EntityId, Services } from '../../../../replaced/services.ts';
 import type { SessionInfo } from '#features/code/be/services/claude-code/sessions.ts';
 import type { CodexSessionInfo } from '#features/code/be/services/codex/sessions.ts';
 import {

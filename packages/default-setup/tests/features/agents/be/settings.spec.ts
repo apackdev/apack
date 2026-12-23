@@ -4,7 +4,7 @@ import { send, sessionFor } from '#features/agents/be/agents.ts';
 import { findSession, sessionsOf } from '#features/agents/be/repository.ts';
 import { movedByWorktree, settingsNow } from '#features/agents/be/session-settings.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
-import type { AgentSession } from '#features/agents/be/types.ts';
+import type { AgentSession } from '#features/agents/entities.ts';
 import { transact } from '#generated/ears.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, quietIn, scope, shownIn } from './_support/chats.ts';

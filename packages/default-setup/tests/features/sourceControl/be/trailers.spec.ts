@@ -7,7 +7,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { answered } from '../../../_support/asks.ts';
 
 const asWindow = { client: 'c-main' };
@@ -54,7 +54,7 @@ it('commits without the trailers the settings name, Co-authored-by unless they s
 
 it('commits every trailer when the settings name none', async () => {
   const { app, directory, lastMessage } = await staged();
-  featureSettings.forFeature('code').set({ path: ['trailersRemovedOnCommit'], value: [] });
+  settingsOf('code').set({ path: ['trailersRemovedOnCommit'], value: [] });
 
   const committed = app.ask('sourceControl', { type: 'commit', directory, message: MESSAGE }, asWindow);
 
@@ -64,7 +64,7 @@ it('commits every trailer when the settings name none', async () => {
 
 it('amends with a message without the trailers the settings name, whatever the case of their keys', async () => {
   const { app, directory, lastMessage } = await staged();
-  featureSettings.forFeature('code').set({ path: ['trailersRemovedOnCommit'], value: ['SIGNED-OFF-BY'] });
+  settingsOf('code').set({ path: ['trailersRemovedOnCommit'], value: ['SIGNED-OFF-BY'] });
 
   const amended = app.ask('sourceControl', { type: 'amend', directory, message: MESSAGE }, asWindow);
 

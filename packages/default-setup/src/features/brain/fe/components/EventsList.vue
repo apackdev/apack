@@ -54,7 +54,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { EventListenerEntity } from '#generated/types.ts';
+import type { EventListenerEntity } from '../../be/types.ts';
 import { Radio } from 'lucide-vue-next';
 import { cronToHuman } from '@apackdev/sdk/cron';
 import { useNodeStyles } from '@apackdev/ui/components/node-styles';

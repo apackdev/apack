@@ -23,7 +23,7 @@ import type { ImportMode, ApplyResult, ContentSelection } from '@apackdev/sdk/ut
 import { untypedQuery } from '@apackdev/sdk/ears';
 import { dropAttribute, entityIds } from '@apackdev/sdk/testing';
 import { compileContent, resetDatabase, apply, snapshot, type Snapshot } from './harness.ts';
-import type { EARS } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 
 const GOLDEN_DIR = path.join(import.meta.dirname, '__golden__');
 const UPDATE = process.env.UPDATE_CONTENT_GOLDEN === '1';
@@ -146,11 +146,11 @@ function untrack(aliasPrefix: string) {
   };
 }
 
-function resolveId(alias: string): EARS.EntityId {
+function resolveId(alias: string): IdOf {
   const { rows } = snapshot();
   const [type] = alias.split(':');
   const target = rows[alias];
-  for (const id of entityIds() as EARS.EntityId[]) {
+  for (const id of entityIds() as IdOf[]) {
     if (!id.startsWith(`${type}-`)) continue;
     const row = (untypedQuery.ids(id).pickAll() as Array<Record<string, unknown>>)[0];
     const label = row?.name ?? row?.title ?? row?.label;

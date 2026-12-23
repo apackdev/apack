@@ -298,8 +298,7 @@
 </template>
 
 <script setup lang="ts">
-import { useAppSettings } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useAppSettings, useState } from '#generated/fe.ts';
 import { ref, onMounted, onUnmounted, computed, watch, nextTick, type CSSProperties } from 'vue';
 import {
   Archive,
@@ -314,8 +313,7 @@ import {
   FolderOpen,
   GitBranchPlus,
 } from 'lucide-vue-next';
-import type { ThreadEntity } from '#generated/types.ts';
-import type { AgentThreadData } from '#generated/types.ts';
+import type { ThreadEntity, AgentThreadData } from '../../be/types.ts';
 import {
   ContextMenuRoot,
   ContextMenuTrigger,

@@ -3,8 +3,10 @@
 import * as fs from 'node:fs';
 import { vi } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
-import { services, servicesForAction, type EntityId, type Services } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { services } from '../../../_support/script-services.ts';
+import { servicesForAction, type Services } from '../../../../src/replaced/services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadCommands, chatCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import type {
   CodexAnswers,
@@ -100,7 +102,7 @@ export function standInCodex({
   } as never);
   mockService<Services, 'action'>('action', {
     executeIfFound: async (label: string, params: Record<string, unknown>) =>
-      label === 'Codex Chat' ? codexChat(params, servicesForAction(label)) : undefined,
+      label === 'Codex Chat' ? codexChat(params, servicesForAction(label) as unknown as Services) : undefined,
   } as never);
   mockService<Services, 'emitter'>('emitter', {
     broadcast: vi.fn(),
@@ -170,16 +172,16 @@ export const codexQuestion = (id: string, options: string[] = [], given: Partial
 });
 
 /** A thread whose chat works in `/work` */
-export function codexThread(state: Record<string, unknown> = {}): EntityId {
-  const { id } = repository.threadCommands.create({ topic: 'Codex', instructions: '', tags: [] });
-  repository.threadCommands.update(id, { context: { codex: { cwd: '/work', ...state } } });
+export function codexThread(state: Record<string, unknown> = {}): IdOf {
+  const { id } = threadCommands.create({ topic: 'Codex', instructions: '', tags: [] });
+  threadCommands.update(id, { context: { codex: { cwd: '/work', ...state } } });
   return id;
 }
 
 /** The user's message on a thread, sent to the chat as the flow sends it */
-export function sendToCodex(threadId: EntityId, text: string, params: Record<string, unknown> = {}) {
-  const { id: messageId } = repository.chatCommands.addMessage({ threadId, sender: 'user', text });
+export function sendToCodex(threadId: IdOf, text: string, params: Record<string, unknown> = {}) {
+  const { id: messageId } = chatCommands.addMessage({ threadId, sender: 'user', text });
   return codexChat({ threadId, text, messageId, ...params }, services);
 }
 
-export const codexState = (threadId: EntityId) => (repository.threadQueries.byId(threadId) as any)?.context?.codex as Record<string, any>;
+export const codexState = (threadId: IdOf) => (threadQueries.byId(threadId) as any)?.context?.codex as Record<string, any>;

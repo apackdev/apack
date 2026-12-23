@@ -21,7 +21,7 @@
  * helper adds zero runtime dependencies.
  */
 
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../../replaced/services.ts';
 import type { PlanArtifactContent } from '#features/threads/be/types.ts';
 
 export type { PlanArtifactContent };

@@ -2,7 +2,7 @@
 // and made where no test runs (beforeAll, module scope) it fails instead of silently lapsing after the first test
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
-import { services } from '#generated/services.ts';
+import { services } from './_support/script-services.ts';
 
 const scripted = { findByLabel: vi.fn() };
 

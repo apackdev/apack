@@ -14,7 +14,7 @@
  * so non-rewind flows incur no extra I/O.
  */
 
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../../replaced/services.ts';
 import { getClaudeState } from './thread-context.ts';
 
 /** A line of the transcript, as far as it is read here: the CLI owns its shape */
