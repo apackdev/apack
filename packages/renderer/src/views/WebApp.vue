@@ -11,6 +11,7 @@
         :active-surface="activeSurface"
         @select-surface="(id: string) => send({ type: 'SELECT_SURFACE', surface: id })"
         @open-surface="(id: string) => send({ type: 'OPEN_SURFACE', surface: id, events: [] })"
+        @set-visible="(surface: string, visible: boolean) => send({ type: 'SET_SURFACE_VISIBILITY', surface, visible })"
       />
 
       <!-- Main Area -->
@@ -28,13 +29,11 @@
                 : '100%',
           }"
         >
-          <!-- Canvas Area — always rendered; collapses to just its header when chat is maximized -->
-          <!-- Canvas Area — empty draggable header during onboarding, normal otherwise -->
+          <!-- Only its header is drawn while the chat has the rest of the window, and an empty one while onboarding -->
           <CanvasArea
             data-onboarding-id="canvas-area"
             :header-only="isOnboarding || chatMaximized"
             @crumb-click="(target: string, info?: unknown) => send({ type: 'TRAIL_CLICK', target, info })"
-            @canvas-toggle="send({ type: 'DEFAULT_TOGGLE', area: 'canvas' })"
             @menu-action="handleMenuAction"
             :style="
               isOnboarding || chatMaximized ? { flex: '0 0 auto', height: 'auto' } : { height: `${shell.data.panelSizes.canvasHeight}%` }
@@ -58,10 +57,11 @@
             @right-click="chatMaximized ? handleChatRestore() : handleChatMaximize()"
           />
 
-          <!-- Chat Area — fills remaining space below the canvas header when maximized -->
-          <ChatArea
+          <!-- The chat has what is left below the canvas -->
+          <section
+            aria-label="Chat"
             data-onboarding-id="chat-area"
-            class="relative"
+            class="relative flex flex-col bg-surface"
             :style="
               isOnboarding || chatMaximized
                 ? { flex: '1 1 0%', minHeight: 0 }
@@ -70,7 +70,7 @@
           >
             <!-- The chat is the default pack's, so there is none until a pack has claimed the default -->
             <SurfacePane v-if="defaultSurface" :surface="defaultSurface" area="chat" />
-          </ChatArea>
+          </section>
         </div>
 
         <!-- Horizontal Resizer (hidden during onboarding) -->
@@ -106,7 +106,6 @@ import Toolbar from '@/views/layout/Toolbar.vue';
 import { popOut } from '@/views/layout/popout';
 import { useSurfaceNavigation } from '@/views/layout/surface-navigation';
 import CanvasArea from '@/views/layout/CanvasArea.vue';
-import ChatArea from '@/views/layout/ChatArea.vue';
 import InspectionPanel from '@/views/layout/InspectionPanel.vue';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import { applicationState } from '@/main';

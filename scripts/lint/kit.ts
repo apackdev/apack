@@ -45,7 +45,6 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/renderer/src/views/settings/**',
   ],
   'rework/pages': ['packages/default-setup/src/features/library/**', 'packages/default-setup/src/features/notes/**'],
-  'rework/palette': ['packages/renderer/src/views/layout/**'],
   'rework/sweep': [
     'packages/apack-ui/src/components/tiptap/**',
     'packages/apack-ui/src/design/ContextMenuPopup.vue',
