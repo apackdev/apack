@@ -39,10 +39,9 @@ const test = base.extend<{}, { hostOnlyData: string }>({
 test('host preferences and shortcuts work with default-setup disabled', async ({ app, appPage }) => {
   expect((await app.getContext()).surfaceIds.some((id) => id.startsWith('default-setup/'))).toBe(false);
   await app.navigate('host/settings');
-  await appPage.getByRole('button', { name: 'General', exact: true }).click();
   await appPage.getByRole('button', { name: 'Personal', exact: true }).click();
   await appPage.getByLabel('Full Name', { exact: true }).fill('Host without a starter pack');
-  await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
+  await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
   await appPage.getByRole('button', { name: 'Application', exact: true }).click();
   await expect(appPage.getByRole('heading', { name: 'Keyboard Shortcuts', exact: true })).toBeVisible();
   const shortcut = appPage.getByRole('button', { name: /^Previous Surface: / });
@@ -50,10 +49,7 @@ test('host preferences and shortcuts work with default-setup disabled', async ({
   await appPage.keyboard.press('Control+Alt+9');
   await expect(shortcut).toContainText('9');
   await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
-  await appPage.evaluate(() =>
-    (window as any).applicationState.sendToSurface('host/settings', { type: 'GENERAL_NAV.SELECT', item: 'json' }),
-  );
-  await expect(appPage.getByRole('heading', { name: 'Settings JSON' })).toBeVisible();
+  await app.openSettings('json');
   await expect(appPage.locator('.monaco-editor')).toBeVisible();
   const monaco = await monacoIn(appPage);
   const values = await monaco.evaluate(({ editor }) =>
@@ -180,33 +176,26 @@ test('an open editor follows installed pack activation without losing its draft'
   }
 });
 
-test('shortcut drafts follow another window and preserve the global flag', async ({ app, appPage, electronApp }) => {
-  await app.navigate('host/settings');
-  await appPage.getByRole('button', { name: 'General', exact: true }).click();
-  await appPage.getByRole('button', { name: 'Application', exact: true }).click();
+test('a shortcut follows what another window stores, and is stored as it is pressed', async ({ app, appPage, electronApp }) => {
+  await app.openSettings('application');
   const opened = electronApp.waitForEvent('window');
   await appPage.evaluate(() => (window as any).electronAPI.surfaces.popout('host/settings', 'Settings'));
   const second = await opened;
   try {
     await second.waitForLoadState('domcontentloaded');
-    await second.evaluate(() => {
-      const app = (window as any).applicationState;
-      app.sendToSurface('host/settings', { type: 'TAB.SELECT', tab: 'general' });
-      app.sendToSurface('host/settings', { type: 'GENERAL_NAV.SELECT', item: 'json' });
-    });
+    await second.getByRole('button', { name: 'JSON', exact: true }).click();
     await expect(second.locator('.monaco-editor')).toBeVisible();
     const monaco = await monacoIn(second);
     await monaco.evaluate(({ editor }) => {
       const model = editor.getModels().find((model) => model.getLanguageId() === 'json')!;
       const values = JSON.parse(model.getValue());
-      values.app.hotkeys.switchSurfaceUp = { key: 'F8', modifiers: [], global: true };
+      values.app.hotkeys.switchSurfaceUp = { key: 'F8', modifiers: [] };
       model.setValue(JSON.stringify(values, null, 2));
     });
     await second.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(second.getByText('Saved', { exact: true })).toBeVisible();
     const shortcut = appPage.getByRole('button', { name: /^Previous Surface: / });
     await expect(shortcut).toContainText('F8');
-    await expect(shortcut).toContainText('Everywhere');
     await shortcut.click();
     await appPage.keyboard.press('F7');
     await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
@@ -222,7 +211,7 @@ test('shortcut drafts follow another window and preserve the global flag', async
             ).app.hotkeys.switchSurfaceUp,
         ),
       )
-      .toEqual({ key: 'F7', modifiers: [], global: true });
+      .toEqual({ key: 'F7', modifiers: [] });
   } finally {
     await second.close();
   }

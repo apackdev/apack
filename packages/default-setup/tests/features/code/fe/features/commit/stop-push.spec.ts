@@ -13,12 +13,12 @@ it('stops the push running by no longer waiting on it, and stops nothing when no
   running.push(h);
 
   h.sendRemotes({ type: 'STOP_PUSH' });
-  expect(h.asksOf('commit.PUBLISH_BRANCH')).toEqual([]);
+  expect(h.asksOf('push')).toEqual([]);
   expect(h.remotes().data.pushStopped).toBe(false);
 
   h.sendRemotes({ type: 'PUSH_BRANCH' });
   h.sendRemotes({ type: 'STOP_PUSH' });
-  expect(h.latestAsk('commit.PUBLISH_BRANCH').stopped).toBe(true);
+  expect(h.latestAsk('push').stopped).toBe(true);
 });
 
 it('leaves pushing once the push is stopped, with no error to show', async () => {
@@ -26,7 +26,7 @@ it('leaves pushing once the push is stopped, with no error to show', async () =>
   running.push(h);
   h.sendRemotes({ type: 'PUSH_BRANCH' });
   expect(h.remotes().pending.push).toBe(true);
-  h.latestAsk('commit.PUBLISH_BRANCH').tell({ during: 'push', stage: 'Writing objects', percent: 42 });
+  h.latestAsk('push').tell({ during: 'push', stage: 'Writing objects', percent: 42 });
   await vi.waitFor(() => expect(h.open().data.progress).toEqual({ during: 'push', stage: 'Writing objects', percent: 42 }));
 
   h.sendRemotes({ type: 'STOP_PUSH' });

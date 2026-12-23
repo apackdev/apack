@@ -95,7 +95,7 @@ describe('a class', () => {
   });
 
   it("may be the component's own, or the text editor's", () => {
-    expect(problems(screen('<p class="pulse block-handle" />', '', '<style scoped>.pulse { opacity: 0.5 }</style>'))).toEqual([]);
+    expect(problems(screen('<p class="pulse reference-pill" />', '', '<style scoped>.pulse { opacity: 0.5 }</style>'))).toEqual([]);
   });
 });
 

@@ -62,10 +62,10 @@ export const _secretRules = {
   selectedFor<T extends SecretMetadata>(secrets: readonly T[], provider: ProviderName): T {
     const keys = secrets.filter((secret) => secret.provider === provider);
     const label = _secretProviderLabel(provider);
-    if (keys.length === 0) throw new Error(`No ${label} key: add one in Settings → Secrets`);
+    if (keys.length === 0) throw new Error(`No ${label} key: add one in Settings → Providers`);
     const selected = keys.find((secret) => secret.selected);
     if (!selected)
-      throw new Error(`No ${label} key selected (${keys.map((secret) => secret.label).join(', ')}): choose one in Settings → Secrets`);
+      throw new Error(`No ${label} key selected (${keys.map((secret) => secret.label).join(', ')}): choose one in Settings → Providers`);
     return selected;
   },
 };

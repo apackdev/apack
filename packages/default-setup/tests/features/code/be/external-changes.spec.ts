@@ -1,13 +1,12 @@
 // What no file event reported is found by reading again, when something says a change is likely. A directory
 // that is not a repository has no watch at all, so whatever these cases see was found by the reconcile.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { GitWatcherService } from '@apackdev/git';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { getTestSettings, resetTestData, startApp } from '@apackdev/testing/harness';
-import { watcherOf } from '../../../../src/features/code/be/services/app-git-repository.ts';
-import type { WatcherHandle } from '../../../../src/features/code/be/types.ts';
 import { recordingBroker } from '../../terminal/be/_support/recording-broker.ts';
 
 const dirs: string[] = [];
@@ -15,27 +14,25 @@ let app: Awaited<ReturnType<typeof startApp>> | undefined;
 afterEach(async () => {
   await app?.stop();
   app = undefined;
+  vi.restoreAllMocks();
   resetTestData();
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-/** The code system, with the terminals whose commands it hears of, over a directory that is in no repository */
+/** The code system, with source control and the terminals whose commands it hears of, over a directory in no repository */
 async function codeOverPlainDirectory() {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-external-')));
   dirs.push(directory);
   const broker = recordingBroker();
-  app = await startApp({ systems: ['code', 'terminal'] });
+  const watched = vi.spyOn(GitWatcherService.prototype, 'startWatching');
+  app = await startApp({ systems: ['code', 'sourceControl', 'terminal'] });
   await app.connect();
   getTestSettings().set({ kind: 'feature', featureRef: 'default-setup/code' }, ['defaultBaseDirectory'], directory);
   await app.settle();
-  await expect
-    .poll(() =>
-      (watcherOf(app!.system('code').read().data.gitWatcher as WatcherHandle | null) as { isActive(): boolean } | undefined)?.isActive(),
-    )
-    .toBe(true);
+  await expect.poll(() => (watched.mock.contexts.at(-1) as GitWatcherService | undefined)?.isActive()).toBe(true);
   return { directory, broker };
 }
-const announcements = () => app!.emitted('code').filter((event) => event.type === 'commit.REPOSITORY_CHANGED').length;
+const announcements = () => app!.emitted('code').filter((event) => event.type === 'repository.CHANGED').length;
 
 describe('a change no file event reported', () => {
   it('is announced when the code system is asked to check', async () => {
@@ -46,7 +43,7 @@ describe('a change no file event reported', () => {
     await app!.send('code', { type: 'CHECK_FOR_EXTERNAL_CHANGES' });
     // Waited for as the event it is: the check reads the directory through git, which a busy machine can make
     // take longer than a poll's second
-    await app!.nextEmit('code', 'commit.REPOSITORY_CHANGED');
+    await app!.nextEmit('code', 'repository.CHANGED');
     expect(announcements()).toBe(1);
   });
 
@@ -85,6 +82,6 @@ describe('a change no file event reported', () => {
 
     // The shell says a command ended, which is the moment its files may have moved
     broker.reportsCommandFinished(session);
-    await app!.nextEmit('code', 'commit.REPOSITORY_CHANGED');
+    await app!.nextEmit('code', 'repository.CHANGED');
   });
 });

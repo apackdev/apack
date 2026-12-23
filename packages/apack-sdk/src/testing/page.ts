@@ -1,35 +1,9 @@
 // A page to draw a component in, used as a person uses it: what is on it is found by the role and the name a screen
 // reader has for it, and a key goes to whatever has the focus. For a spec in jsdom (`// @vitest-environment jsdom`).
 import { createApp, h, nextTick, reactive, type App, type Component } from 'vue';
+import { fillInBrowser } from './jsdom.ts';
 
 const apps: App[] = [];
-
-/**
- * What jsdom leaves out of a browser and a component calls. Nothing is laid out there, so none of it has anything to do.
- *
- * And a click is heard however soon it comes. Vue passes over a listener made in the millisecond an event was first heard
- * in, as one the event was not meant for: it keeps that time on the event, as `_vts`. A person never clicks something as
- * new as that, and a spec does all the time, so here every event is later than whatever is drawn.
- */
-function fillInBrowser(): void {
-  Object.defineProperty(Event.prototype, '_vts', { configurable: true, get: () => Infinity, set: () => {} });
-  globalThis.ResizeObserver ??= class {
-    observe(): void {}
-    unobserve(): void {}
-    disconnect(): void {}
-  };
-  globalThis.CSS ??= { escape: (text: string) => text.replace(/[^\w-]/g, (letter) => `\\${letter}`) } as typeof CSS;
-  const missing: Partial<Element> = {
-    scrollIntoView() {},
-    scrollTo() {},
-    hasPointerCapture: () => false,
-    setPointerCapture() {},
-    releasePointerCapture() {},
-  };
-  for (const [name, method] of Object.entries(missing)) {
-    if (!(name in Element.prototype)) Object.assign(Element.prototype, { [name]: method });
-  }
-}
 
 /** Draws a component in the page. `props` is read on every render, so a reactive object changes what it is given. */
 export async function mount(

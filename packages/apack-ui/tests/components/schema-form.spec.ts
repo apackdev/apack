@@ -399,4 +399,16 @@ describe('the parts of a form', () => {
     expect(isFoundInForm('account', schema, layout)).toBe(true);
     expect(isFoundInForm('bookmarks', schema, layout)).toBe(false);
   });
+
+  it('give way to what the owner says when a search finds none, and when there is none', async () => {
+    const said = { ...slots, empty: () => 'Nothing to set' };
+    const { props } = await mountHeld(SchemaForm, { schema, layout, modelValue: {}, query: '' }, ['modelValue'], said);
+    expect(text()).not.toContain('Nothing to set');
+    props.query = 'bookmarks';
+    await answered();
+    expect(text()).toBe('Nothing to set');
+    Object.assign(props, { query: '', schema: { type: 'object' }, layout: undefined });
+    await answered();
+    expect(text()).toBe('Nothing to set');
+  });
 });

@@ -217,8 +217,6 @@ export function useBlockHandle(getEditor: () => Editor) {
     buttonTop,
     hoveredBlockEl,
     dropIndicatorTop,
-    resolveBlock,
-    updateButtonPosition,
     onDragHandleMouseDown,
     onDragHandleMouseUp,
     onDragStart,

@@ -46,6 +46,7 @@ describe('a button a screen reader has no name for', () => {
     ['a slot its user fills', '<button><slot /></button>'],
     ['an icon that names itself', '<button><X aria-label="Close" /></button>'],
     ['an image that does', '<button><img src="a.png" alt="Close"></button>'],
+    ['text a search marks words in', '<Button><Highlight :text="name" :query="query" /></Button>'],
     ['nobody to read it to', '<button aria-hidden="true"><X /></button>'],
     ['a trigger whose button is the one inside', '<DialogClose as-child><button>Close</button></DialogClose>'],
   ])('is not one with %s', (_what, template) => {

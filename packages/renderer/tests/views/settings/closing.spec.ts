@@ -1,77 +1,29 @@
-// What was typed last in a settings form is saved when its form closes at once, into the part it belongs to. The page
+// What was typed last in a settings form is saved when its form closes at once, into the part it belongs to. The surface
 // as the window draws it, over the settings runtime: closed whole, a form's own parent is disposed before the form is.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createApp, defineComponent, h, nextTick, reactive, ref, type App } from 'vue';
-import type { SettingsSnapshot } from '@apackdev/sdk/types';
-
-const view = vi.hoisted(() => ({ state: {} as { data: Record<string, unknown> } }));
-vi.mock('@/runtime/catalog', () => ({
-  windowCatalog: {
-    declared: () => ({ native: [{ id: 'first' }, { id: 'second' }], packs: [] }),
-    status: () => 'ready',
-    subscribe: () => () => {},
-  },
-}));
-vi.mock('@apackdev/host/fe', async (original) => ({
-  ...(await original<object>()),
-  useHostState: () => ({ state: ref(view.state), send: vi.fn() }),
-}));
-vi.mock('vue-arrange', () => ({
-  ArrangeableList: defineComponent({
-    inheritAttrs: false,
-    props: ['list'],
-    setup:
-      (props, { slots }) =>
-      () =>
-        h(
-          'div',
-          (props.list as object[]).map((item) => slots.default?.({ item })),
-        ),
-  }),
-}));
-
-import { createNativeFrontendTestRegistry } from '@apackdev/host/fe/testing';
-import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing/fe';
-import { useSettingsDraft } from '@apackdev/sdk/fe';
+import { defineComponent, h, nextTick } from 'vue';
+import { openSettings, useSettingsDraft } from '@apackdev/sdk/fe';
+import type { SettingsTarget } from '@apackdev/sdk/types';
+import { byRole, unmountAll } from '@apackdev/sdk/testing/fe';
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
-import { fePacks } from '@/runtime/packs';
-import { settingsPort, windowSettings } from '@/runtime/settings';
-import SettingsPage from '@/views/settings/canvas/index.vue';
-import { arrived, mainProcess } from '../../transport/main-process.ts';
+import { openSettingsWindow, settingsOf, textSettings, type SettingsWindow } from './settings-window.ts';
 
-const main = mainProcess();
-Object.assign(window, { electronAPI: main.bridge });
-
-const definition = { schema: { type: 'object' as const }, defaults: {} };
 const STORED = {
-  personal: { name: 'Stored' },
   projects: [{ name: 'Stored', directories: ['/one'], color: 'blue' }],
-  hotkeys: { switchSurfaceUp: { key: 'k', modifiers: ['cmd'] } },
   cliPaths: { git: '/stored' },
   name: 'Stored',
 };
-const SNAPSHOT: SettingsSnapshot = {
-  runId: 'closing',
-  revision: 0,
-  status: 'ready',
-  values: {
-    app: { appearance: 'dark', projects: STORED.projects, personal: STORED.personal, hotkeys: STORED.hotkeys },
-    packs: { first: { preferences: { name: STORED.name } }, second: { preferences: { name: STORED.name } } },
+const SETTINGS = settingsOf(
+  {
+    packs: { first: { preferences: textSettings('First', 'name') } },
+    features: { 'default-setup/code': { schema: { type: 'object' }, defaults: {} } },
+  },
+  {
+    app: { projects: STORED.projects, personal: { name: STORED.name } },
+    packs: { first: { preferences: { name: STORED.name } } },
     features: { 'default-setup/code': { cliPaths: STORED.cliPaths } },
   },
-  catalog: {
-    revision: 0,
-    app: definition,
-    packs: { first: { preferences: definition }, second: { preferences: definition } },
-    features: { 'default-setup/code': definition },
-    dependencies: { first: [], second: [], 'default-setup': [] },
-  },
-};
-
-const SHELL = {
-  at: 'running.connected',
-  data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, commands: [], panelSizes: {} },
-};
+);
 
 /** A pack's own form, written as the guides have it */
 const PackForm = defineComponent({
@@ -92,72 +44,55 @@ const PackForm = defineComponent({
   },
 });
 
-let app: App | undefined;
-let page: HTMLElement;
-let backend: ReturnType<typeof main.connect>;
-
+let settingsWindow: SettingsWindow;
 beforeEach(async () => {
-  startFeTestRuntime({ settings: settingsPort, stateSystem: { read: () => SHELL, subscribe: () => () => {}, send() {} } as never });
-  const fixtures = createNativeFrontendTestRegistry([], fePacks);
-  for (const id of ['first', 'second']) fixtures.registerFixture({ id, settingsForms: { preferences: PackForm } });
-  backend = main.connect();
-  const ready = windowSettings.connect();
-  await arrived();
-  backend.show('host/settings snapshot', { ok: true, value: { snapshot: SNAPSHOT }, commit: 0 });
-  await ready;
+  settingsWindow = await openSettingsWindow({ settings: SETTINGS, packs: [{ id: 'first', settingsForms: { preferences: PackForm } }] });
 });
 afterEach(async () => {
-  app?.unmount();
-  app = undefined;
   vi.useRealTimers();
-  for (const id of ['first', 'second']) fePacks.unregisterPackFE(id);
-  windowSettings.disconnect();
-  stopFeTestRuntime();
-  backend.end();
-  await arrived();
+  await settingsWindow.close();
 });
 
-/** Where each form is, the field typed in, and what its save has to be */
+type OwnersPage = Exclude<SettingsTarget, { kind: 'app' }>;
+const app = { kind: 'app' };
+const first: OwnersPage = { kind: 'pack', packId: 'first', groupId: 'preferences' };
+/** Where each form is, the field typed in, and what its save has to be: over what is stored, or the backend refuses it */
 const FORMS = {
-  personal: {
-    tab: 'general',
-    section: 'personal',
-    field: '#name',
-    into: { target: { kind: 'app' }, path: ['personal'], value: expect.objectContaining({ name: 'Typed last' }) },
+  'personal': {
+    page: 'personal' as const,
+    field: 'Full Name',
+    save: { target: app, path: ['personal', 'name'], value: 'Typed last' },
+    over: STORED.name,
   },
-  projects: {
-    tab: 'general',
-    section: 'projects',
-    field: '[placeholder="Project name"]',
-    into: { target: { kind: 'app' }, path: ['projects'], value: [expect.objectContaining({ name: 'Typed last' })] },
+  'projects': {
+    page: 'projects' as const,
+    field: 'Project name',
+    save: { target: app, path: ['projects'], value: [{ ...STORED.projects[0], name: 'Typed last' }] },
+    over: STORED.projects,
   },
-  'CLI providers': {
-    tab: 'general',
-    section: 'secrets',
-    field: '[aria-label="Git path"]',
-    into: { target: { kind: 'feature', featureRef: 'default-setup/code' }, path: ['cliPaths'], value: { git: 'Typed last' } },
+  'tools': {
+    page: 'providers' as const,
+    field: 'Git',
+    save: { target: { kind: 'feature', featureRef: 'default-setup/code' }, path: ['cliPaths'], value: { git: 'Typed last' } },
+    over: STORED.cliPaths,
   },
   "pack's own": {
-    tab: 'packs',
-    section: 'first/preferences',
-    field: '[aria-label="Pack name"]',
-    into: { target: { kind: 'pack', packId: 'first', groupId: 'preferences' }, path: ['name'], value: 'Typed last' },
+    page: first,
+    field: 'Pack name',
+    save: { target: first, path: ['name'], value: 'Typed last' },
+    over: STORED.name,
   },
-} as const;
+};
 
-/** The ways out of a form, each drawn at once as the page draws it */
+/** The ways out of a form, each drawn at once as the surface draws it */
 const LEAVING = {
-  'another section is opened': ({ tab, section }: (typeof FORMS)[keyof typeof FORMS]) => {
-    if (tab === 'packs') [...page.querySelectorAll('button')].find((button) => button.textContent?.includes('second/preferences'))!.click();
-    else view.state.data.generalNavItem = section === 'personal' ? 'projects' : 'personal';
+  'another page is opened': () => openSettings('json'),
+  'a search is begun': () => {
+    const search = byRole('searchbox', 'Search settings') as HTMLInputElement;
+    search.value = 'zeppelin';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
   },
-  'another tab is opened': ({ tab }: (typeof FORMS)[keyof typeof FORMS]) => {
-    view.state.data.activeTab = tab === 'packs' ? 'general' : 'packs';
-  },
-  'another surface is opened': () => {
-    app!.unmount();
-    app = undefined;
-  },
+  'another surface is opened': unmountAll,
 };
 
 const cases = (Object.keys(FORMS) as (keyof typeof FORMS)[]).flatMap((form) =>
@@ -165,25 +100,21 @@ const cases = (Object.keys(FORMS) as (keyof typeof FORMS)[]).flatMap((form) =>
 );
 
 it.each(cases)('saves what was typed last in the %s form when %s', async (name, leaving) => {
+  const { page, field: label, save, over } = FORMS[name];
+  openSettings(page);
+  await settingsWindow.draw();
   vi.useFakeTimers();
-  const form = FORMS[name];
-  view.state = reactive({ data: { activeTab: form.tab, generalNavItem: form.tab === 'general' ? form.section : 'personal', secrets: [] } });
-  page = document.createElement('div');
-  app = createApp(SettingsPage);
-  app.mount(page);
-  await nextTick();
-  const field = page.querySelector<HTMLInputElement>(form.field)!;
+  const field = byRole('textbox', label) as HTMLInputElement;
   field.value = 'Typed last';
   field.dispatchEvent(new Event('input', { bubbles: true }));
   await nextTick();
-  await Promise.resolve();
-  expect(backend.asked).toEqual([]);
+  const { asked } = settingsWindow.backend;
+  expect(asked).toEqual([]);
 
-  LEAVING[leaving](form);
+  LEAVING[leaving]();
   await nextTick();
-  expect([...page.querySelectorAll(form.field)]).not.toContain(field);
-  // One save, over what is stored: the backend refuses one that names anything else
-  const condition = { runId: 'closing', expected: { exists: true, value: STORED[form.into.path[0]] } };
+  expect(field.isConnected).toBe(false);
   await vi.advanceTimersByTimeAsync(1000);
-  expect(backend.asked.map(({ to, name, args }) => [to, name, args])).toEqual([['host/settings', 'update', { ...form.into, condition }]]);
+  const condition = { runId: SETTINGS.runId, expected: { exists: true, value: over } };
+  expect(asked.map(({ to, name, args }) => [to, name, args])).toEqual([['host/settings', 'update', { ...save, condition }]]);
 });

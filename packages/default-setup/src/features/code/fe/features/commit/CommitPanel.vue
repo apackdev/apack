@@ -58,7 +58,7 @@
 
     <!-- Show friendly empty state if no git repository -->
     <EmptyState
-      v-if="isNoGitRepoError"
+      v-if="isNotARepository"
       :icon="GitBranch"
       title="No Git Repository"
       subtitle="Open a folder with a git repository to use source control features"
@@ -543,7 +543,7 @@
       />
 
       <!-- Git Error (only show non-directory errors) -->
-      <div v-else-if="openCommit?.data.gitError && !isNoDirectoryError" class="p-3 border-b border-red-800 bg-red-900/20">
+      <div v-else-if="openCommit?.data.gitError" class="p-3 border-b border-red-800 bg-red-900/20">
         <div class="flex items-start gap-2">
           <div
             ref="errorContentRef"
@@ -1293,15 +1293,8 @@ import { within } from '@apackdev/state';
 import { useShell } from '@apackdev/sdk/fe';
 import { useState } from '#generated/state-fe.ts';
 import type { Read } from '@apackdev/state';
-import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts';
-import type {
-  CommitTrailer,
-  ConflictKind,
-  OperationMove,
-  ProgressDuring,
-  RepositoryOperation,
-  StashEntry,
-} from '#features/code/be/types.ts';
+import type { ConflictKind, GitStatusFile, OperationMove, RepositoryOperation, StashEntry, Trailer } from '@apackdev/git';
+import type { ProgressDuring } from '#features/sourceControl/be/types.ts';
 import {
   Folder,
   GitBranch,
@@ -1367,7 +1360,7 @@ const { state: worktrees, send: sendWorktrees } = useState(() => commitChild('wo
 // Settings from code state
 const codeSettings = computed(() => code.value.data.settings);
 /** Whether the settings leave this trailer out of what is committed: by key, whatever its case, as git reads one */
-const removedOnCommit = (trailer: CommitTrailer) =>
+const removedOnCommit = (trailer: Trailer) =>
   (codeSettings.value?.trailersRemovedOnCommit ?? []).some((key) => key.toLowerCase() === trailer.key.toLowerCase());
 
 // Section visibility context menu
@@ -1626,15 +1619,7 @@ const canCommit = computed(
   () => !!commit.value?.data.commitMessage.trim() && stagedFiles.value.length > 0 && canBeDone.value.commit.possible && !isCommitting.value,
 );
 
-const isNoDirectoryError = computed(() => {
-  return openCommit.value?.data.gitError?.includes('No directory selected');
-});
-
-const isNoGitRepoError = computed(() => {
-  return (
-    openCommit.value?.data.gitError?.includes('not a git repository') || openCommit.value?.data.gitError?.includes('Not a git repository')
-  );
-});
+const isNotARepository = computed(() => openCommit.value?.data.gitFailure?.code === 'not-a-repository');
 
 const shouldShowActionButton = computed(() => {
   // Commit button takes priority when there are staged files
