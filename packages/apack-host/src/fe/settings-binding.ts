@@ -21,7 +21,7 @@ export function createFrontendSettingsBinding(source?: FrontendSettingsBinding) 
     },
     status: () => (state === 'active' ? source!.port.status() : state === 'pending' ? 'loading' : 'disposed'),
     update: (target, path, value, condition) => (state === 'active' ? source!.port.update(target, path, value, condition) : refusal()),
-    reset: (target) => (state === 'active' ? source!.port.reset(target) : refusal()),
+    reset: (target, path) => (state === 'active' ? source!.port.reset(target, path) : refusal()),
     subscribe(listener) {
       assertActive();
       const stop = source!.port.subscribe(() => {

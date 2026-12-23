@@ -1,3 +1,4 @@
+import type { Component } from 'vue';
 import type { PackFERegistration, SurfaceDefinition } from '../fe/index.ts';
 import type { NativePackDeclaration } from '../framework/pack-catalog.ts';
 import type { SurfaceDeclaration } from '../framework/surface-declaration.ts';
@@ -8,10 +9,18 @@ import type { StepEntry } from '../framework/declaration-types.ts';
 /** Declare an authored frontend fixture before admitting its runtime stand-ins; never calls its code. */
 export function nativeFrontendDeclarationFixture(fixture: PackFERegistration): NativePackDeclaration {
   const component = 'fixtures/frontend.ts#Component';
-  const form = (name: string) => ({ schema: { type: 'object' }, defaults: {}, form: `fixtures/${name}.vue` });
+  const settings = (name: string, form: Component | undefined, parts: Readonly<Record<string, Component>> | undefined) => ({
+    schema: { type: 'object' },
+    defaults: {},
+    ...(form !== undefined && { form: `fixtures/${name}.vue` }),
+    ...(parts && { layout: Object.keys(parts).map((component) => ({ component })) }),
+  });
+  const groups = [...new Set([fixture.settingsForms, fixture.settingsParts].flatMap((byGroup) => Object.keys(byGroup ?? {})))];
   return {
     id: fixture.id,
-    ...(fixture.settingsForms && { settings: Object.fromEntries(Object.keys(fixture.settingsForms).map((id) => [id, form(id)])) }),
+    ...(groups.length && {
+      settings: Object.fromEntries(groups.map((id) => [id, settings(id, fixture.settingsForms?.[id], fixture.settingsParts?.[id])])),
+    }),
     features: Object.fromEntries(
       Object.entries(fixture.features ?? {}).map(([id, feature]) => {
         if (feature.default && !feature.surface) throw new Error(`Native feature fixture "${id}" claims a default without a surface`);
@@ -21,7 +30,9 @@ export function nativeFrontendDeclarationFixture(fixture: PackFERegistration): N
           {
             description: `Frontend fixture for ${id}.`,
             ...(feature.designation !== undefined && { designation: feature.designation }),
-            ...(feature.settingsForm !== undefined && { settings: form(id) }),
+            ...((feature.settingsForm !== undefined || feature.settingsParts) && {
+              settings: settings(id, feature.settingsForm, feature.settingsParts),
+            }),
             ...(feature.surface && { surface: { ...surfaceDeclaration(feature.surface), ...(feature.default && { default: true }) } }),
             ...(references && {
               references: {

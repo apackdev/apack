@@ -114,6 +114,23 @@ describe('definitions and explicit choices', () => {
     expect(moving.get(feature)).toEqual({ limit: 50, sort: 'oldest' });
   });
 
+  it('resets one setting and keeps the choices beside it, for a pack and for the user', () => {
+    store.set(feature, ['limit'], 5);
+    store.set(feature, ['sort'], 'oldest');
+    store.reset(feature, ['limit']);
+    expect(store.get(feature)).toEqual({ limit: 10, sort: 'oldest' });
+    expect(store.getOverrides()).toEqual({ features: { [THREADS]: { sort: 'oldest' } } });
+    const shortcut = { key: 'j', modifiers: ['cmd'] };
+    store.set(app, ['hotkeys', 'switchSurfaceDown'], shortcut);
+    store.set(app, ['hotkeys', 'switchSurfaceUp'], shortcut);
+    store.reset(app, ['hotkeys', 'switchSurfaceUp']);
+    expect(store.get(app)).toMatchObject({ hotkeys: { switchSurfaceDown: shortcut, switchSurfaceUp: { key: 'ArrowUp' } } });
+    store.set(assistant, ['name'], 'Ada', 'default-setup');
+    store.reset(assistant, ['name'], 'default-setup');
+    expect(store.get(assistant)).toEqual({ name: '' });
+    expect(() => store.reset(feature, [1] as unknown as string[])).toThrow('Settings paths contain strings');
+  });
+
   it('keeps identically named groups independent across packs', () => {
     registry.registerPack({ id: 'another', settings: { assistant: assistantDefinition } });
     try {
@@ -223,7 +240,7 @@ describe('caller policy', () => {
       store.set(assistant, ['name'], 'Ada', 'dependent');
       expect(store.get(assistant, 'dependent')).toEqual({ name: 'Ada' });
       expect(() => store.set(assistant, ['name'], 'No', 'unrelated')).toThrow('does not depend');
-      expect(() => store.reset(assistant, 'not-declared')).toThrow('not declared');
+      expect(() => store.reset(assistant, [], 'not-declared')).toThrow('not declared');
       expect(store.get(assistant)).toEqual({ name: 'Ada' });
     } finally {
       registry.unregisterPack('dependent');
@@ -243,7 +260,7 @@ describe('caller policy', () => {
     });
     expect(guarded.get(assistant, 'dependent')).toEqual({ name: '' });
     expect(() => guarded.set(assistant, ['name'], 'No', 'dependent')).toThrow('Only pack');
-    expect(() => guarded.reset(assistant, 'dependent')).toThrow('Only pack');
+    expect(() => guarded.reset(assistant, [], 'dependent')).toThrow('Only pack');
     guarded.set(assistant, ['name'], 'Ada', 'default-setup');
     expect(guarded.get(assistant)).toEqual({ name: 'Ada' });
   });
@@ -341,11 +358,11 @@ it('permits replacement initialization while refusing unrelated pack writers', a
     await wait;
     store.set(assistant, ['name'], 'Initialized', 'default-setup');
     expect(store.get(assistant)).toEqual({ name: 'Initialized' });
-    store.reset(assistant, 'default-setup');
+    store.reset(assistant, [], 'default-setup');
   });
   try {
     expect(() => store.set(assistant, ['name'], 'Racing', 'default-setup')).toThrow('Data is being replaced');
-    expect(() => store.reset(assistant, 'default-setup')).toThrow('Data is being replaced');
+    expect(() => store.reset(assistant, [], 'default-setup')).toThrow('Data is being replaced');
   } finally {
     finish();
     await replacing;
