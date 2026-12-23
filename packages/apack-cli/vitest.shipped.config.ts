@@ -1,27 +1,3 @@
-import { defineConfig } from 'vitest/config';
-import { defaultServerConditions } from 'vite';
+import { hostSuite } from '../../scripts/lib/host-suite.ts';
 
-// Vitest's own defaults: Vite's server conditions without 'module'
-const conditions = ['@apackdev/source', ...defaultServerConditions.filter((c) => c !== 'module')];
-
-export default defineConfig({
-  // Workspace @apackdev/* packages resolve to source (see their package.json exports)
-  resolve: { conditions },
-  ssr: { resolve: { conditions } },
-  test: {
-    // The CPU one test may spend. A test that needs more declares `meta: cpuBudget(ms)` (`@apackdev/testing/vitest`)
-    provide: { 'apack.testCpuMs': 120_000 },
-    // Vitest's clock is off: the progress guard in setupFiles fails a test or hook whose process tree stalls, and a
-    // test that spends the CPU budget above (`vitest-progress-guard.ts`, `@apackdev/testing`)
-    testTimeout: 0,
-    hookTimeout: 0,
-    setupFiles: [
-      '../apack-testing/src/vitest-exit-with-parent.ts',
-      '../apack-testing/src/vitest-progress-guard.ts',
-      '../apack-testing/src/vitest-git-config.ts',
-      './tests/_support/turn-event-loop.ts',
-    ],
-    include: ['tests/**/*.shipped.spec.ts'],
-    exclude: ['**/node_modules/**'],
-  },
-});
+export default hostSuite(import.meta.filename);

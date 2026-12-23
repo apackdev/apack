@@ -9,11 +9,9 @@
  * typechecks green against workspace source while shipping bundles built from `dist`: the typecheck proved
  * nothing, and the author finds out after publishing.
  *
- * **It resolves rather than reading config.** The repo's own `findMissingSourceConditions` reads configs, and has
- * to: it asks a different question — whether a *config* declares the condition, which covers a pack's vitest or
- * Vite config, where no module resolution happens under `tsc` at all. This one asks what the compiler actually
- * does, which catches every route to source (an `extends` chain, a `paths` entry, a project reference), needs no
- * config text parsed, and can name the file it landed on.
+ * **It resolves rather than reading config**: it asks what the compiler actually does, which catches every route to
+ * source (an `extends` chain, a `paths` entry, a project reference), needs no config text parsed, and can name the
+ * file it landed on.
  *
  * `assertSourceResolution` (`@apackdev/host/build/source-resolution`) is the same question with the opposite
  * expectation, asked of a host process. It lives in `@apackdev/host` and this does not, because this needs
@@ -40,9 +38,8 @@ export interface SourceResolution {
  * What this rule found, with "could not tell" as a value rather than as silence.
  *
  * `unreadable` is in the type because the alternative was returning `[]` for a pack whose `tsconfig.json` does
- * not parse — a pass, for a pack the rule never looked at. `findMissingSourceConditions` in the repo's own
- * script settled this the other way and says why: a rule that guesses is a rule that lets the next one
- * through. Having it in the result means a caller cannot drop it without deleting a line.
+ * not parse — a pass, for a pack the rule never looked at. Having it in the result means a caller cannot drop it
+ * without deleting a line.
  */
 export interface PackResolution {
   readonly resolved: SourceResolution[];
@@ -99,9 +96,8 @@ export function packResolvesSource(packDir: string): PackResolution {
  *
  * Read as text rather than resolved, and that is not a relapse: `tsc` can be asked where it lands, but nothing
  * resolves a Vitest config's `resolve.conditions` until the run itself, and by then the pack's suite has
- * already passed against workspace source. The repo's own `findMissingSourceConditions` reads configs for the
- * same reason. What it cannot be is `definePackTestConfig`'s job — that helper *builds* a config and never sees
- * one, so a pack spreading its result and adding `resolve.conditions` is invisible to it.
+ * already passed against workspace source. What it cannot be is `definePackTestConfig`'s job — that helper *builds*
+ * a config and never sees one, so a pack spreading its result and adding `resolve.conditions` is invisible to it.
  *
  * A string literal from the syntax tree, not a text search, so a comment about the condition is not a finding
  * and a pack may still write about it. Any literal, rather than only one inside `resolve.conditions`: there is

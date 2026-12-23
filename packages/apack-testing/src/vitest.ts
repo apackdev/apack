@@ -26,29 +26,27 @@ export interface IsolatedDataDir {
   setupFiles: string[];
 }
 
-/**
- * What the progress guard reads (`vitest-progress-guard.ts`, one of the data dir's setup files) from a config:
- * the CPU it gives each test, and, for the guard's own specs, how long a test may go without CPU.
- */
 declare module 'vitest' {
   interface ProvidedContext {
-    /** How long a test may go without CPU; `IDLE_MS` unless a config says otherwise, which only the guard's own specs do */
+    /**
+     * How long a test may go without CPU (`vitest-progress-guard.ts`): `IDLE_MS` unless a config says otherwise, which
+     * only the guard's own specs do
+     */
     'apack.idleMs': number;
-    /** The CPU a test may spend unless it declares its own with `cpuBudget` */
-    'apack.testCpuMs': number;
   }
 }
 
 /** What a test's `meta` carries to and from the progress guard */
 export interface ProgressMeta {
-  /** The CPU this test may spend, in milliseconds, where it needs more than its config's `apack.testCpuMs` */
+  /** The CPU this test may spend, in milliseconds, where it needs more than the guard gives every test */
   readonly cpuBudgetMs?: number;
   /** What it spent, written as it ends: a reading, which reporters may show and nothing decides with */
   cpuMs?: number;
 }
 
 /**
- * A test's own CPU budget, for the one that needs more than its config gives: `it(name, { meta: cpuBudget(ms) }, fn)`.
+ * A test's own CPU budget, for the one that needs more than the guard gives every test:
+ * `it(name, { meta: cpuBudget(ms) }, fn)`.
  *
  * A function rather than an object literal written at the call, because vitest's `TaskMeta` is declared in
  * `@vitest/runner`, which this package does not depend on, and augmenting it would put that import into the
@@ -203,10 +201,8 @@ export async function definePackTestConfig(options: PackTestConfig = {}): Promis
       // `tests/e2e/` is Playwright's, run by `apack pack test` — a different runner, not a cost half. `_support/`
       // is helpers and fixture packs: a fixture that grew a spec would otherwise join this suite.
       exclude: ['**/node_modules/**', '**/dist/**', 'tests/e2e/**', 'tests/_support/**', ...(options.exclude ?? [])],
-      // The CPU one test may spend. A test that needs more declares `meta: cpuBudget(ms)` (`@apackdev/testing/vitest`)
-      provide: { 'apack.testCpuMs': 30_000 },
       // Vitest's clock is off: the progress guard among the data dir's setup files fails a test or hook whose process
-      // tree stalls, and a test that spends the CPU budget above, so a busy machine fails nothing (`vitest-progress-guard.ts`)
+      // tree stalls, and a test that loops, so a busy machine fails nothing (`vitest-progress-guard.ts`)
       testTimeout: 0,
       hookTimeout: 0,
       // Each worker's tests create their own EARS engines, so files may run in parallel
