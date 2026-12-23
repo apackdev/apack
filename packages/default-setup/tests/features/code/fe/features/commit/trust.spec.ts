@@ -19,7 +19,7 @@ async function refused() {
   running.push(h);
   h.send({ type: 'commit.REFRESH_STATUS' });
   await h
-    .latestAsk('commit.GET_GIT_STATUS')
+    .latestAsk('readStatus')
     .refuse('This repository has settings or hooks that make git run programs.', { kind: 'git', code: 'untrusted', trust });
   return h;
 }
@@ -29,7 +29,7 @@ it('holds what the repository asks to be trusted for, and says the user trusts i
   expect(h.open().data.gitFailure?.trust).toEqual(trust);
 
   h.send({ type: 'commit.TRUST_REPOSITORY' });
-  expect(sent(h)).toContainEqual({ type: 'commit.TRUST_REPOSITORY', repository: '/work/repo/.git' });
+  expect(sent(h)).toContainEqual({ type: 'trustRepository', directory: '/work/one', repository: '/work/repo/.git' });
 });
 
 it('drops the refusal once the repository is trusted, and asks for its status', async () => {
@@ -37,10 +37,10 @@ it('drops the refusal once the repository is trusted, and asks for its status', 
   h.send({ type: 'commit.TRUST_REPOSITORY' });
   const before = h.made.length;
 
-  await h.latestAsk('commit.TRUST_REPOSITORY').answer({ repository: '/work/repo/.git' });
+  await h.latestAsk('trustRepository').answer(undefined);
 
   expect(h.open().data).toMatchObject({ gitError: null, gitFailure: null });
-  expect(sent(h).slice(before)).toContainEqual({ type: 'commit.GET_GIT_STATUS' });
+  expect(sent(h).slice(before)).toContainEqual({ type: 'readStatus', directory: '/work/one' });
 });
 
 it('says nothing to the backend when there is no refusal to trust', () => {
@@ -49,5 +49,5 @@ it('says nothing to the backend when there is no refusal to trust', () => {
 
   h.send({ type: 'commit.TRUST_REPOSITORY' });
 
-  expect(sent(h).filter((event) => event.type === 'commit.TRUST_REPOSITORY')).toEqual([]);
+  expect(sent(h).filter((event) => event.type === 'trustRepository')).toEqual([]);
 });

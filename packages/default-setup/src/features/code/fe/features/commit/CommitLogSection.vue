@@ -264,7 +264,7 @@
 
 <script setup lang="ts">
 import { ref, computed, nextTick, watch } from 'vue';
-import type { CommitLogEntry } from '#features/code/fe/features/commit/state.ts';
+import type { HistoryCommit } from '@apackdev/git';
 import {
   ChevronDown,
   ChevronRight,
@@ -295,7 +295,7 @@ const { child } = useState('code');
 const { child: commitChild } = useState(() => child('commit'));
 const { state: history, send: sendHistory } = useState(() => commitChild('history'));
 const { send: sendRemotes } = useState(() => commitChild('remotes'));
-const commitLog = computed(() => (history.value?.data.commitLog ?? []) as CommitLogEntry[]);
+const commitLog = computed(() => (history.value?.data.commitLog ?? []) as HistoryCommit[]);
 /** The commit a tag is being made at, and the name typed for it */
 const tagging = ref<string | null>(null);
 const tagName = ref('');
@@ -378,7 +378,7 @@ const refreshCommitLog = () => {
   sendHistory({ type: 'LOG_LIST' });
 };
 
-const openRevertCommitDialog = (entry: CommitLogEntry) => {
+const openRevertCommitDialog = (entry: HistoryCommit) => {
   pendingCommitHash.value = entry.hash;
   pendingCommitShortHash.value = entry.hash.slice(0, 7);
   showRevertCommitDialog.value = true;
@@ -400,14 +400,14 @@ const cancelRevertCommit = () => {
 };
 
 /** The commit a reset waits on the user's yes to go back to */
-const pendingReset = ref<CommitLogEntry | null>(null);
+const pendingReset = ref<HistoryCommit | null>(null);
 const confirmReset = () => {
   const entry = pendingReset.value;
   pendingReset.value = null;
   if (entry) sendHistory({ type: 'RESET_TO_COMMIT', hash: entry.hash });
 };
 
-const copyCommitHash = (entry: CommitLogEntry) => {
+const copyCommitHash = (entry: HistoryCommit) => {
   navigator.clipboard.writeText(entry.hash);
   props.toast?.success('Copied', 'Commit hash copied to clipboard');
 };
@@ -416,7 +416,7 @@ const filteredCommits = computed(() => {
   const query = commitSearchQuery.value.trim();
   if (!query) return commitLog.value;
   const lowerQuery = query.toLowerCase();
-  return commitLog.value.filter((entry: CommitLogEntry) => {
+  return commitLog.value.filter((entry: HistoryCommit) => {
     const text = `${entry.subject} ${entry.hash.slice(0, 7)} ${entry.authorName} ${entry.refs.join(' ')}`.toLowerCase();
     return text.includes(lowerQuery);
   });

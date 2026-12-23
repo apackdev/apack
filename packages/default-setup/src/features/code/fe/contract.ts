@@ -6,8 +6,8 @@
 // them reach `#generated/events`. `apack.json` names it at `features[].surface.contract`.
 import type { HotkeysMap, NavHistory, SurfaceInbox, TabGroup } from '@apackdev/sdk/fe';
 import type { ActionEntity, PromptEntity } from '@apackdev/sdk';
-import type { CodeSettings, TerminalInfo } from '#generated/types.ts';
-import type { GitDiff, GitStatusFile } from '../be/types.ts';
+import type { GitStatusFile } from '@apackdev/git';
+import type { CodeSettings, GitDiff, TerminalInfo } from '#generated/types.ts';
 import type { CodeInboxEvent, PanelType } from './inbox.ts';
 
 export interface OpenFile {

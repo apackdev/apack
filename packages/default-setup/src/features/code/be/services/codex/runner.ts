@@ -6,7 +6,7 @@
  * binary and Codex-appropriate env scrubbing.
  */
 
-import { describeRefusal, runProcess } from '@apackdev/sdk/progress';
+import { runProcess } from '@apackdev/sdk/progress';
 import { resolveForService } from '../../utils/resolve-cli.ts';
 import { agentChildEnvironment } from '../shell-environment.ts';
 
@@ -121,6 +121,6 @@ export async function codexExec(args: readonly string[], opts: CodexExecOptions 
         ? new CodexTimeoutError(timeoutMs, args)
         : new Error('Codex operation was aborted', { cause: failure.reason });
     case 'refused':
-      throw new Error(`codex ${args.join(' ')} was ended: it ${describeRefusal(failure.refusal)}`);
+      throw new Error(`codex ${args.join(' ')} was ended: it ${failure.why}`);
   }
 }

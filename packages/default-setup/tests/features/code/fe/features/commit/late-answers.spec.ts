@@ -14,31 +14,31 @@ const commit = (of: string) => ({ hash: of, parents: [], subject: of, authorName
 
 const LISTS = [
   {
-    ask: 'commit.GET_ALL_BRANCHES',
+    ask: 'readBranches',
     trigger: (h: CommitHarness) => h.sendRemotes({ type: 'GET_ALL_BRANCHES' }),
     read: (h: CommitHarness) => h.remotes().data.availableBranches,
-    answer: (of: string) => ({ branches: [of] }),
+    answer: (of: string): unknown => ({ branches: [of], standing: {} }),
     shown: (of: string): unknown[] => [of],
   },
   {
-    ask: 'commit.STASH_LIST',
+    ask: 'readStashes',
     trigger: (h: CommitHarness) => h.sendStashes({ type: 'STASH_LIST' }),
     read: (h: CommitHarness) => h.stashes().data.stashList,
-    answer: (of: string) => ({ stashes: [stash(of)] }),
+    answer: (of: string): unknown => [stash(of)],
     shown: (of: string): unknown[] => [stash(of)],
   },
   {
-    ask: 'commit.WORKTREE_LIST',
+    ask: 'readWorktrees',
     trigger: (h: CommitHarness) => h.sendWorktrees({ type: 'WORKTREE_LIST' }),
     read: (h: CommitHarness) => h.worktrees().data.worktreeList,
-    answer: (of: string) => ({ worktrees: [worktree(of)] }),
+    answer: (of: string): unknown => [worktree(of)],
     shown: (of: string): unknown[] => [worktree(of)],
   },
   {
-    ask: 'commit.LOG_LIST',
+    ask: 'readHistory',
     trigger: (h: CommitHarness) => h.sendHistory({ type: 'LOG_LIST' }),
     read: (h: CommitHarness) => h.history().data.commitLog,
-    answer: (of: string) => ({ commits: [commit(of)] }),
+    answer: (of: string): unknown => ({ commits: [commit(of)] }),
     shown: (of: string): unknown[] => [commit(of)],
   },
 ] as const;
@@ -48,8 +48,8 @@ it.each(LISTS)(
   async ({ ask, read, answer, shown }) => {
     const h = startCommit({ directory: null });
     running.push(h);
-    h.send({ type: 'CODE_STARTED', directory: '/work/one' });
-    h.send({ type: 'CODE_STARTED', directory: '/work/two' });
+    h.send({ type: 'CODE_STARTED', directory: '/work/one', openedDirectory: '/work/one' });
+    h.send({ type: 'CODE_STARTED', directory: '/work/two', openedDirectory: '/work/two' });
     const [overOne, overTwo] = h.asksOf(ask);
 
     expect(overOne!.stopped).toBe(true);
@@ -66,7 +66,7 @@ it.each(LISTS)(
   async ({ ask, trigger, read, answer, shown }) => {
     const h = startCommit({ directory: null });
     running.push(h);
-    h.send({ type: 'CODE_STARTED', directory: '/work/one' });
+    h.send({ type: 'CODE_STARTED', directory: '/work/one', openedDirectory: '/work/one' });
     trigger(h);
     const [earlier, latest] = h.asksOf(ask);
 

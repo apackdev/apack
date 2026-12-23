@@ -1,15 +1,16 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { getEventListeners } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runProcess, type ProcessFailure, type ProcessOutcome } from '../../src/progress.ts';
 import { settles } from '../../src/testing/waiting.ts';
 
 /**
- * How long a child that waits lives when nothing ends it. Every child here that waits ends itself after this, so
- * one the code under test failed to stop is gone soon after its spec, whatever the spec made of it.
+ * What a child here does that waits to be ended. It ends by itself after a minute, so one the code under test failed to
+ * stop is gone soon after its spec, and says so, since it would look like one that was ended otherwise.
  */
-const SELF_EXIT_MS = 60_000;
+const WAITS = "setTimeout(() => process.stdout.write('ended by itself'), 60_000);";
 
 /** Runs `script` in a Node child */
 const node = (script: string, options: Parameters<typeof runProcess>[2] = {}): Promise<ProcessOutcome> =>
@@ -80,6 +81,14 @@ describe('a process that ends by itself', () => {
     const outcome = await node('process.exit(0)', { input: 'x'.repeat(4 * 1024 * 1024) });
     expect(outcome.ok).toBe(true);
   });
+
+  it('lets go of the signal it was given', async () => {
+    const { signal } = new AbortController();
+    const run = node('', { signal });
+    expect(getEventListeners(signal, 'abort')).toHaveLength(1);
+    await run;
+    expect(getEventListeners(signal, 'abort')).toEqual([]);
+  });
 });
 
 describe('a process that cannot start', () => {
@@ -104,9 +113,7 @@ describe('a process stopped by its caller', () => {
     const stopping = new AbortController();
     // Written, synchronously, before the child says it is running, so it has written when it is stopped: a pipe write
     // that is queued dies with the process, and the case is about what reached the pipe
-    const run = node(`require('node:fs').writeSync(1, 'started'); ${announcing(marker, `setTimeout(() => {}, ${SELF_EXIT_MS});`)}`, {
-      signal: stopping.signal,
-    });
+    const run = node(`require('node:fs').writeSync(1, 'started'); ${announcing(marker, WAITS)}`, { signal: stopping.signal });
     const pid = await announced(marker);
     stopping.abort(new Error('changed my mind'));
     const failure = failureOf(await run, 'aborted');
@@ -118,24 +125,35 @@ describe('a process stopped by its caller', () => {
     const marker = path.join(dir, 'pid');
     const stopping = new AbortController();
     // Announced only once the handler is in place, so the request cannot arrive before the child ignores it
-    const run = node(`process.on('SIGTERM', () => {}); ${announcing(marker, `setTimeout(() => {}, ${SELF_EXIT_MS});`)}`, {
-      signal: stopping.signal,
-      stopIdleMs: 400,
-    });
+    const run = node(`process.on('SIGTERM', () => {}); ${announcing(marker, WAITS)}`, { signal: stopping.signal, idleMs: 400 });
     const pid = await announced(marker);
     stopping.abort();
-    failureOf(await run, 'aborted');
+    expect(failureOf(await run, 'aborted').stdout).toBe('');
     expect(isRunning(pid)).toBe(false);
+  });
+
+  // Windows ends what a process started with it
+  it.skipIf(process.platform === 'win32')('is not waited for longer because something it started still holds its output', async () => {
+    const marker = path.join(dir, 'pid');
+    const stopping = new AbortController();
+    const start = `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(announcing(marker, WAITS))}], { stdio: 'inherit' });`;
+    const run = node(start, { signal: stopping.signal });
+    const left = await announced(marker);
+    stopping.abort();
+    failureOf(await run, 'aborted');
+    expect(isRunning(left), 'its outcome came once the other had ended').toBe(true);
+    process.kill(left);
+    await settles(() => expect(isRunning(left)).toBe(false));
   });
 });
 
 describe('a process that stops working', () => {
   it('is ended as stalled, and is gone when that is reported', async () => {
     const marker = path.join(dir, 'pid');
-    const run = node(announcing(marker, `setTimeout(() => {}, ${SELF_EXIT_MS});`), { idleMs: 400 });
+    const run = node(announcing(marker, WAITS), { idleMs: 400 });
     const pid = await announced(marker);
     const failure = failureOf(await run, 'refused');
-    expect(failure.refusal).toMatchObject({ kind: 'stalled', idleMs: 400 });
+    expect(failure.why).toMatch(/^did no work for 0\.4s/);
     expect(isRunning(pid)).toBe(false);
   });
 });

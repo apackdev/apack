@@ -349,7 +349,7 @@ Done when, recorded with screenshots from `.apack/drive/screenshots/`:
 Phases 0 to 4 are implemented, in [spankyed/apack#533](https://github.com/spankyed/apack/pull/533) and, for
 the broker, [spankyed/apack-terminal#57](https://github.com/spankyed/apack-terminal/pull/57), merged as
 `b367539`. What each phase ran and showed is in
-[the evidence record](../../references/evidence/terminal-program-status.md).
+[the evidence record](../references/evidence/terminal-program-status.md).
 
 - **The broker** keeps a session's records by the specification's rules (`src/status.rs`), says of each
   whether the program in front of the pty is the one it names, sends the whole set on every change, answers

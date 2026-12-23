@@ -56,17 +56,19 @@ not a sandbox specification for apack. [Chrome permission declarations](https://
 
 ## Current baseline and scope ownership
 
-Rechecked against `9752e0c3b` on 2026-10-16. This is a starting inventory, not the completed Phase 1
+Rechecked on 2026-12-23. This is a starting inventory, not the completed Phase 1
 authority audit. Re-audit the implementation before choosing a mechanism.
 
 | Existing contract | Evidence / security limit |
 |---|---|
 | Common declaration catalog and checked bindings | [Catalog](../../packages/apack-host/src/packs/catalog.ts) and [event admission](../../packages/apack-host/src/packs/event-binding.ts) expose contributions without activation and check runtime membership. Event names and accepted exports do not authenticate a sender or grant resource access. |
-| Caller-bound settings and runtime retirement | [`_createPackServices`](../../packages/apack-sdk/src/services/index.ts) binds/revokes settings access. Other service members still delegate to the ambient services proxy; do not claim all APIs have the same lifetime or consumption enforcement. |
+| Caller-bound settings and runtime retirement | [`_createPackServices`](../../packages/apack-sdk/src/services/index.ts) binds/revokes settings access. Other service members still delegate to the ambient services proxy; do not claim all APIs have the same lifetime or consumption enforcement. **`access: owner` shapes the generated types and nothing else**: `services.settings` and the command `update` of [`host/settings`](../../packages/apack-host/src/features/settings/be/commands.ts) store a change of any target for whoever asks, so while it runs, one pack can change another's settings. |
 | Frontend fault containment | [Fault-isolation plan](../archive/plans/pack-fault-isolation.md) records implemented pane/form boundaries and retired-instance checks. These contain failures, not hostile JavaScript or renderer access. |
 | Pack replacement and provenance | [Installer](../../packages/apack-host/src/packs/installer.ts) supports a user replacement at an app-default pack ID. Install ownership, verified bytes and build/runtime identity are inputs to policy, not security grants or proof of a trusted publisher. |
-| Shared execution and preload | [Backend bridge](../../packages/apack-host/src/packs/runtime/bridge.ts) shares host modules; frontend pack code shares the renderer realm. [Preload](../../packages/preload/src/index.ts) still exposes the API token at runtime; omitting it from [pack-facing types](../../packages/apack-sdk/src/fe/electron-api.ts) does not hide it. |
-| Bus addressing | [Client transport](../../packages/server/src/transport/link-bus.ts) binds the connection identity and checks sender addressability. It does not prove that the caller owns a named pack/surface. `resolveName` resolves names; event membership checks describe supported messages. Neither is authorization. |
+| Shared execution and preload | [Backend bridge](../../packages/apack-host/src/packs/runtime/bridge.ts) shares host modules, and backend pack code has the whole of Node. Frontend pack code shares the renderer realm, and with it everything [preload](../../packages/preload/src/index.ts) puts on the window: reading a file by its path, opening one, the clipboard, the in-app browser, the window's end of the port to the backend. Omitting a member from [pack-facing types](../../packages/apack-sdk/src/fe/electron-api.ts) does not hide it. |
+| Windows | [Every page](../../packages/main/src/modules/WindowManager.ts) runs in Chromium's sandbox, without Node and under [a content policy](../../packages/renderer/content-security-policy.ts), which refuses script that no pack or app shipped as a file. It lets any `https:` address be fetched from and any picture be loaded, so it does not keep data in. No page holds a token. |
+| Tokens | The one there is signs a local tool in to the private socket of a development or test app. It is in `api-runtime.json` in the data dir, which any pack's backend can read. |
+| Bus addressing | [Client transport](../../packages/server/src/transport/link-bus.ts) binds the connection identity. It does not prove that the caller owns a named pack/surface. `resolveName` resolves names; event membership checks describe supported messages. Neither is authorization. |
 
 Owned compiler/input snapshots and sealed builds address coherence and provenance. They do not confine
 compiler code, install hooks or runtime Node access. Keep that distinction in the build/install audit.
@@ -81,8 +83,8 @@ in this goal's design and acceptance:
   expose a restricted `WindowProxy`; test access to host authority rather than requiring the reference
   itself to be absent.
 - Broker identity comes from the host-created execution context/connection. Resolve addresses, check
-  supported message/payload shapes and authorize operations as separate steps. Pack-supplied `from`,
-  `sender`, IDs, dependency claims or settings credentials must not establish broker identity.
+  supported message/payload shapes and authorize operations as separate steps. Nothing a pack supplies, such as the
+  name of a sender, an ID, a dependency claim or a settings credential, may establish broker identity.
 - Decide how surfaces, custom settings forms, step forms/layout, block/artifact viewers, editor extensions
   and app slots cross the boundary. Record the strategy and tests for every supported contribution kind.
   Removing a supported kind requires an explicit product decision, not an implicit prototype exclusion.

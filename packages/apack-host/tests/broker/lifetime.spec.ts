@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { _whenSatisfied } from '@apackdev/sdk/testing/waiting';
+import { settles } from '@apackdev/sdk/testing/waiting';
 import { holdBrokerSessions, startBroker, type Broker } from '../../src/broker/client.ts';
 import { findBrokerBinary } from '../../src/services/terminal.ts';
 
@@ -90,14 +90,12 @@ describe.skipIf(!BINARY)('who ends a session', () => {
     const hold = await holdBrokerSessions({ binary: BINARY, socket: at });
     const client = held(await startBroker({ binary: BINARY, socket: at })) as Broker;
     let ended: number | null | undefined;
-    let notify = () => {};
     const session = await client.open(
       { cols: 80, rows: 24 },
       {
         onOutput() {},
         onExit(code) {
           ended = code;
-          notify();
         },
       },
     );
@@ -106,19 +104,7 @@ describe.skipIf(!BINARY)('who ends a session', () => {
 
     // The client is still connected, so the session ending is an event it hears — await that rather than
     // the OS forgetting a pid, which is the same fact arriving later and through a worse witness
-    await _whenSatisfied(
-      (tell) => {
-        notify = tell;
-        return () => {
-          notify = () => {};
-        };
-      },
-      () => (ended !== undefined ? { ended } : undefined),
-      'the session to end when its owner let go',
-      10_000,
-    );
-
-    expect(ended, 'the broker reported the session ending').not.toBeUndefined();
+    await settles(() => expect(ended, 'the broker reports the session ending').not.toBeUndefined());
     expect(alive(session.pid!), 'the shell outlived the app that owned it').toBe(false);
   });
 
