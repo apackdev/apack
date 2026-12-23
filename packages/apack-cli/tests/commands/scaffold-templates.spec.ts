@@ -52,9 +52,8 @@ describe('what the scaffold ships', () => {
 
 describe('the scaffold templates', () => {
   /**
-   * Both directions, which is what replaces the rule that used to check a hand-kept list of the files holding
-   * template literals. Not "one caller each": `steps/register.ts` has two by design — `apack pack init` writes it
-   * and `apack pack add step` writes it again when the pack has no step list yet.
+   * Both directions, here and in the next case. Not "one caller each": a trigger step and any other are written from
+   * the same `form.vue` and `types.ts`.
    */
   it('are each rendered by a call site', () => {
     const calls = rendered();
