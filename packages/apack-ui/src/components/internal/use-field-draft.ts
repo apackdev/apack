@@ -9,7 +9,7 @@ import { problemsWith, shownFor, valueFor, type FieldProblem, type SchemaField }
 export type ChangeKind = 'typed' | 'chosen';
 
 /** Those that show what is stored again when it can't be changed. In the others what was written stays, to be put right */
-const CHOSEN: readonly SchemaField['kind'][] = ['switch', 'choice', 'color', 'directory', 'shortcut'];
+const CHOSEN: readonly SchemaField['kind'][] = ['switch', 'choice', 'color', 'directory', 'shortcut', 'names-to-remove'];
 
 /** How long a field says that it was saved */
 const SAID_MS = 2000;

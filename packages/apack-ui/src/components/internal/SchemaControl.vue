@@ -60,8 +60,9 @@
     @update:model-value="choose"
   />
   <NamesToRemove
-    v-else-if="field.kind === 'names' && field.isRemoveOnly"
+    v-else-if="field.kind === 'names-to-remove'"
     :label="field.label"
+    :aria-describedby="describedby"
     :names="shown as string[]"
     @change="choose"
   />
