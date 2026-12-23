@@ -2,7 +2,6 @@
   <!-- data-active-surface is the active surface as rendered. Vue writes it in the same flush that swaps the
      canvas below, so a test can wait for a navigation to be on screen rather than sleep after it. -->
   <div class="flex flex-col h-screen" :data-active-surface="shell.data.activeSurfaceId">
-    <ToastNotification ref="toast" />
     <InstallLink />
     <div class="flex flex-grow overflow-hidden">
       <!-- Left Toolbar (hidden during onboarding) -->
@@ -100,7 +99,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, onUnmounted, ref, shallowRef, watch } from 'vue';
+import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import { within } from '@apackdev/state';
 import { CircleHelp, Settings as SettingsIcon, ExternalLink, PanelRight, PanelTop, Terminal } from 'lucide-vue-next';
 import Toolbar from '@/views/layout/Toolbar.vue';
@@ -118,14 +117,8 @@ import { useSurfaceTrail } from '@/views/layout/useSurfaceTrail';
 import { useContextualHelp } from '@/views/settings/contextual-help';
 const { hasHelp, openFeatureHelp } = useContextualHelp();
 import type { ContextMenuItem } from '@apackdev/sdk/fe';
-import ToastNotification from '@apackdev/ui/design/ToastNotification';
-import { registerGlobalToast } from '@/adapters/toast';
 
 const send = applicationState.send;
-const toast = ref<InstanceType<typeof ToastNotification> | null>(null);
-
-onMounted(() => registerGlobalToast(toast.value));
-onUnmounted(() => registerGlobalToast(null));
 
 const { state: shell } = useHostState('application');
 const surfaces = useSurfaceNavigation();

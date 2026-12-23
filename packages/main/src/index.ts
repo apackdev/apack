@@ -13,7 +13,7 @@ import { createMediaProtocol } from './modules/media-protocol/index.ts';
 import { createPackProtocol } from './modules/pack-protocol/index.ts';
 import { createSpeechRecognition } from './modules/speech-recognition/index.ts';
 import { createAppMenu } from './modules/app-menu.ts';
-import { createBrowserModule } from './modules/browser/index.ts';
+import { installBrowser } from './modules/browser/BrowserManager.ts';
 import { createProtocolHandler } from './modules/ProtocolHandler.ts';
 import { app } from 'electron';
 import { initializeMainLogCapture } from './modules/api-server/logger.ts';
@@ -53,7 +53,7 @@ export async function initApp(initConfig: AppInitConfig) {
     .init(createSpeechRecognition())
     .init(windowManager)
     .init(terminateAppOnLastWindowClose())
-    .init(createBrowserModule())
+    .init({ enable: installBrowser })
     // Disable auto-updater until GitHub releases are configured
     // .init(autoUpdater())
     .init(createAppMenu());

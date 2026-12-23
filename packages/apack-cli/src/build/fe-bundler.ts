@@ -562,6 +562,8 @@ export async function bundlePackFE({ packDir, outputDir, entryPoint, build, rele
   const vue = (await import('@vitejs/plugin-vue')).default;
   const opaque = build?.opaqueDeps ?? [];
   const read: string[] = [];
+  // First: a pack that bundles @apackdev/ui and hasn't installed it is told so, before what follows from that
+  const postcssPlugins = await tailwindPostcssPlugins(packDir, build?.bundleUi === true);
   await vite.build({
     root: packDir,
     configFile: false,
@@ -573,7 +575,7 @@ export async function bundlePackFE({ packDir, outputDir, entryPoint, build, rele
       vue(),
       reportReadsPlugin(packDir, (files) => read.push(...files)),
     ],
-    css: { postcss: { plugins: await tailwindPostcssPlugins(packDir, build?.bundleUi === true) } },
+    css: { postcss: { plugins: postcssPlugins } },
     resolve: {
       // No alias map: a pack names its own modules with `#` subpath imports, which Vite resolves from the
       // pack's own `package.json` — extensionless included, and from inside another package's build graph.

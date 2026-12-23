@@ -13,22 +13,6 @@ export const API_CONFIG = {
   SUCCESS_CHECK_DELAY: 5000,
 } as const;
 
-// API Server Events
-export const API_EVENTS = {
-  STARTED: 'api:started',
-  STOPPED: 'api:stopped',
-  ERROR: 'api:error',
-  RESTARTING: 'api:restarting',
-  FATAL: 'api:fatal',
-} as const;
-
-// Direct MessagePort channels brokered between app windows and the API UtilityProcess
-export const API_PORT_CHANNELS = {
-  REQUEST: 'api:request-port',
-  PORT: 'api:port',
-  CLOSED: 'api:port-closed',
-} as const;
-
 // Path Configuration
 export const getApiPaths = () => {
   const isDev = !app.isPackaged;

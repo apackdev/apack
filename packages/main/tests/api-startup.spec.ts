@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ApiServer } from '../src/modules/api-server/ApiServer.ts';
-import { ProcessManager, broadcastEvent } from '../src/modules/api-server/process-manager.ts';
-import { API_CONFIG, API_EVENTS } from '../src/modules/api-server/config.ts';
+import { ProcessManager } from '../src/modules/api-server/process-manager.ts';
+import { API_CONFIG } from '../src/modules/api-server/config.ts';
 import { IDLE_MS } from '@apackdev/sdk/progress';
+import { openAppWindow } from './app-window.ts';
+import { resetElectronStub } from './electron-stub.ts';
 
 vi.mock('../src/modules/api-server/logger.ts', () => ({
   logInfo: vi.fn(),
@@ -10,10 +12,6 @@ vi.mock('../src/modules/api-server/logger.ts', () => ({
   logWarn: vi.fn(),
   getLogger: vi.fn(),
   logStartupBanner: vi.fn(),
-}));
-vi.mock('../src/modules/api-server/process-manager.ts', async (original) => ({
-  ...(await original<object>()),
-  broadcastEvent: vi.fn(),
 }));
 vi.mock('../src/modules/api-server/config.ts', async (original) => ({
   ...(await original<object>()),
@@ -36,6 +34,7 @@ function server() {
 }
 
 beforeEach(() => {
+  resetElectronStub();
   vi.useFakeTimers();
   vi.spyOn(ProcessManager.prototype, 'isRunning').mockReturnValue(false);
   vi.spyOn(ProcessManager.prototype, 'getLastStderr').mockReturnValue('');
@@ -158,19 +157,17 @@ it('cancels a pending crash-restart timer when reloadApiServer() runs', async ()
   expect(api.launchApiServer).toHaveBeenCalledTimes(2);
 });
 
-it('does not broadcast terminal api:error from handleProcessError while automatic restarts can still recover', () => {
-  vi.mocked(broadcastEvent).mockClear();
+it('tells no window that the API failed while a restart can still recover it', () => {
+  const { told } = openAppWindow();
   const api = server() as ReturnType<typeof server> & {
     handleProcessError(error: Error): void;
     restartAttempts: number;
   };
 
   api.handleProcessError(new Error('transient v8 failure'));
-  expect(vi.mocked(broadcastEvent).mock.calls.filter(([event]) => event.type === API_EVENTS.ERROR)).toEqual([]);
+  expect(told).toEqual([]);
 
   api.restartAttempts = API_CONFIG.MAX_RESTART_ATTEMPTS;
   api.handleProcessError(new Error('final v8 failure'));
-  expect(vi.mocked(broadcastEvent).mock.calls.filter(([event]) => event.type === API_EVENTS.ERROR)).toEqual([
-    [{ type: API_EVENTS.ERROR, error: 'final v8 failure' }],
-  ]);
+  expect(told).toEqual([['api:status', { type: 'api:error', error: 'final v8 failure' }]]);
 });

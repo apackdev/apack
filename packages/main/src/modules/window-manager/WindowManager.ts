@@ -1,23 +1,17 @@
 import type { AppModule } from '../../AppModule.ts';
 import { MainModuleScope } from '../../MainModuleScope.ts';
-import { BrowserWindow, ipcMain, app, dialog, shell, type WebPreferences } from 'electron';
+import { BrowserWindow, dialog, type WebPreferences } from 'electron';
 import contextMenu from 'electron-context-menu';
 import type { AppInitConfig } from '../../AppInitConfig.ts';
 import { loadAppPage } from '../../app-page.ts';
 import type { ApiServer } from '../api-server/ApiServer.ts';
 import type { SplashScreen } from '../splash-screen/SplashScreen.ts';
-import { join } from 'node:path';
+import { onAsk, onTell } from '../../ipc.ts';
 import { WINDOW_CONFIG } from './constants.ts';
 import { getWindowIcon } from './helpers.ts';
-import fs from 'node:fs/promises';
-import crypto from 'node:crypto';
-import { getMediaBasePath } from '../media-protocol/paths.ts';
 import { logRenderer, logRendererFatal } from '../api-server/logger.ts';
 import { splitRef } from '@apackdev/sdk/ids';
-import { openExternalUrl, openFilePath } from '../shell-access.ts';
-import { registerClipboardHandler } from '../clipboard-access.ts';
-import { registerTerminalLinkHandler } from '../terminal-link-access.ts';
-import { registerNotifyHandler } from '../notify-access.ts';
+import { answerWindowRequests } from '../window-requests.ts';
 
 class WindowManager implements AppModule {
   readonly #preload: { path: string };
@@ -32,6 +26,8 @@ class WindowManager implements AppModule {
   #opening?: Promise<BrowserWindow>;
   /** Settles once the app may open its main window, which waits for the backend */
   readonly #mayOpen = Promise.withResolvers<void>();
+  /** What to do as the page of each window being opened says that it has drawn and listens */
+  readonly #listening = new Map<BrowserWindow, () => void>();
 
   constructor({
     initConfig,
@@ -59,9 +55,10 @@ class WindowManager implements AppModule {
       app.dock.setIcon(getWindowIcon('png'));
     }
 
-    // Set up window control handlers
-    this.setupWindowControls();
-    this.setupRendererLogHandlers();
+    answerWindowRequests();
+    onAsk('surface:popout', (_window, surfaceId, title) => this.popOut(surfaceId, title));
+    onTell('renderer:ready', (window) => this.#listening.get(window)?.());
+    this.keepRendererLog();
     this.logLostChildProcesses(app);
 
     // Update splash screen status while waiting for API server
@@ -125,241 +122,42 @@ class WindowManager implements AppModule {
     return this.restoreOrCreateWindow(true);
   }
 
-  private setupWindowControls(): void {
-    ipcMain.on('window:minimize', () => {
-      const window = BrowserWindow.getFocusedWindow();
-      window?.minimize();
-    });
+  /** Shows the surface `surfaceId` in a window of its own, the one it is already in if there is one */
+  private async popOut(surfaceId: string, title?: string): Promise<void> {
+    // It reaches the popout's URL, so only a surface's ref gets a window
+    if (!splitRef(surfaceId)) {
+      throw new Error('Invalid surface id');
+    }
 
-    ipcMain.on('window:maximize', () => {
-      const window = BrowserWindow.getFocusedWindow();
-      if (window) {
-        if (window.isMaximized()) {
-          window.unmaximize();
-        } else {
-          window.maximize();
-        }
+    const existing = this.#popoutWindows.get(surfaceId);
+    if (existing && !existing.isDestroyed()) {
+      if (existing.isMinimized()) {
+        existing.restore();
       }
-    });
-
-    ipcMain.on('window:close', () => {
-      const window = BrowserWindow.getFocusedWindow();
-      window?.close();
-    });
-
-    ipcMain.handle('surface:popout', async (event, surfaceId: string, title?: string) => {
-      // It reaches the popout's URL, so only a surface's ref gets a window
-      if (!splitRef(surfaceId)) {
-        throw new Error('Invalid surface id');
-      }
-
-      const existing = this.#popoutWindows.get(surfaceId);
-      if (existing && !existing.isDestroyed()) {
-        if (existing.isMinimized()) {
-          existing.restore();
-        }
-        if (process.env.PLAYWRIGHT_TEST !== 'true' || process.env.PLAYWRIGHT_VISIBLE === '1') {
-          existing.show();
-          existing.focus();
-        }
-        return;
-      }
-
-      const popout = await this.createPopoutWindow(surfaceId, title);
-      this.#popoutWindows.set(surfaceId, popout);
-      popout.on('closed', () => this.#popoutWindows.delete(surfaceId));
       if (process.env.PLAYWRIGHT_TEST !== 'true' || process.env.PLAYWRIGHT_VISIBLE === '1') {
-        popout.show();
-        popout.focus();
+        existing.show();
+        existing.focus();
       }
-    });
+      return;
+    }
 
-    ipcMain.on('zoom:changed', (event, zoomFactor: number) => {
-      if (process.platform !== 'darwin') return;
-      const win = BrowserWindow.fromWebContents(event.sender);
-      if (win) {
-        const y = Math.round((42 * zoomFactor - 12) / 2);
-        win.setWindowButtonPosition({ x: 10, y });
-      }
-    });
-
-    // Handle directory selection dialog
-    ipcMain.handle('dialog:select-directory', async () => {
-      const window = BrowserWindow.getFocusedWindow();
-      if (!window) return null;
-
-      const result = await dialog.showOpenDialog(window, {
-        properties: ['openDirectory'],
-        title: 'Select Directory',
-        defaultPath: app.getPath('home'),
-      });
-
-      if (result.canceled || result.filePaths.length === 0) {
-        return null;
-      }
-
-      return result.filePaths[0];
-    });
-
-    // Handle file/directory selection dialog
-    ipcMain.handle(
-      'dialog:select-path',
-      async (
-        event,
-        options?: {
-          allowMultiple?: boolean;
-          type: 'file' | 'directory' | 'both';
-        },
-      ) => {
-        const window = BrowserWindow.getFocusedWindow();
-        if (!window) return null;
-
-        const type = options?.type || 'file';
-        const properties: NonNullable<Electron.OpenDialogOptions['properties']> = [];
-
-        if (type === 'directory') {
-          properties.push('openDirectory');
-        } else if (type === 'file') {
-          properties.push('openFile');
-        } else {
-          // 'both' - works on macOS, shows directory picker on Windows/Linux
-          properties.push('openFile', 'openDirectory');
-        }
-
-        if (options?.allowMultiple) {
-          properties.push('multiSelections');
-        }
-
-        const result = await dialog.showOpenDialog(window, {
-          properties,
-          title: type === 'directory' ? 'Select Directory' : 'Select File',
-          defaultPath: app.getPath('home'),
-        });
-
-        if (result.canceled || result.filePaths.length === 0) {
-          return null;
-        }
-
-        return options?.allowMultiple ? result.filePaths : result.filePaths[0];
-      },
-    );
-
-    // Handle file reading
-    ipcMain.handle('file:read', async (event, filePath: string) => {
-      return fs.readFile(filePath, 'utf-8');
-    });
-
-    // Handle file reading as base64 (for binary files like images)
-    ipcMain.handle('file:read-base64', async (event, filePath: string) => {
-      const buffer = await fs.readFile(filePath);
-      return buffer.toString('base64');
-    });
-
-    // Handle opening external URLs in default browser
-    ipcMain.handle('shell:openExternal', (_event, url: string) => openExternalUrl(url));
-
-    // A link a terminal program printed or declared, under the terminal's own policy (see terminal-link-access.ts)
-    registerTerminalLinkHandler(ipcMain);
-
-    // A program's OSC 52 write, put on the clipboard here rather than by the window (see clipboard-access.ts)
-    registerClipboardHandler(ipcMain);
-
-    // A terminal's bell asking for a system notification while the window is not focused (see notify-access.ts)
-    registerNotifyHandler(ipcMain);
-
-    // Handle revealing files in OS file explorer
-    ipcMain.handle('shell:showItemInFolder', async (_event, filePath: string) => {
-      shell.showItemInFolder(filePath);
-    });
-
-    // Handle opening files with the OS default application
-    ipcMain.handle('shell:openPath', (_event, filePath: string) => openFilePath(filePath));
-
-    // Media upload handler
-    ipcMain.handle('media:upload', async (_event, entityId: string, base64Data: string, mimeType: string) => {
-      // Validate entityId and mimeType
-      if (!entityId || entityId.includes('..') || entityId.includes('/') || entityId.includes('\\')) {
-        throw new Error('Invalid entityId');
-      }
-
-      const allowedTypes: Record<string, string> = {
-        'image/png': 'png',
-        'image/jpeg': 'jpg',
-        'image/gif': 'gif',
-        'image/webp': 'webp',
-      };
-
-      const ext = allowedTypes[mimeType];
-      if (!ext) {
-        throw new Error(`Unsupported image type: ${mimeType}`);
-      }
-
-      const buffer = Buffer.from(base64Data, 'base64');
-      if (buffer.length > 10 * 1024 * 1024) {
-        throw new Error('Image exceeds 10MB limit');
-      }
-
-      const filename = `${crypto.randomUUID()}.${ext}`;
-      const dir = join(getMediaBasePath(), entityId);
-      await fs.mkdir(dir, { recursive: true });
-      await fs.writeFile(join(dir, filename), buffer);
-
-      return `media://${entityId}/${filename}`;
-    });
-
-    // Media delete handler
-    ipcMain.handle('media:delete', async (_event, entityId: string, filename: string) => {
-      if (
-        !entityId
-        || !filename
-        || entityId.includes('..')
-        || filename.includes('..')
-        || filename.includes('/')
-        || filename.includes('\\')
-      ) {
-        throw new Error('Invalid path');
-      }
-      const filePath = join(getMediaBasePath(), entityId, filename);
-      await fs.unlink(filePath).catch(() => {});
-    });
-
-    // Media delete-all handler
-    ipcMain.handle('media:delete-all', async (_event, entityId: string) => {
-      if (!entityId || entityId.includes('..') || entityId.includes('/') || entityId.includes('\\')) {
-        throw new Error('Invalid entityId');
-      }
-      const dir = join(getMediaBasePath(), entityId);
-      await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
-    });
+    const popout = await this.createPopoutWindow(surfaceId, title);
+    this.#popoutWindows.set(surfaceId, popout);
+    popout.on('closed', () => this.#popoutWindows.delete(surfaceId));
+    if (process.env.PLAYWRIGHT_TEST !== 'true' || process.env.PLAYWRIGHT_VISIBLE === '1') {
+      popout.show();
+      popout.focus();
+    }
   }
 
-  private setupRendererLogHandlers(): void {
-    ipcMain.handle(
+  /** Writes what a page asks to have written to the renderer's log */
+  private keepRendererLog(): void {
+    onAsk(
       'renderer-log:write',
-      (
-        _event,
-        entry: {
-          level?: 'debug' | 'info' | 'warn' | 'error';
-          source?: string;
-          message?: string;
-          stack?: string;
-          meta?: unknown;
-          fatal?: boolean;
-        },
-      ) => {
-        const level = entry.level ?? 'info';
-        const payload = {
-          source: entry.source ?? 'renderer',
-          message: entry.message ?? '',
-          stack: entry.stack,
-          meta: entry.meta,
-        };
-
-        if (entry.fatal ?? level === 'error') {
-          logRendererFatal(payload.message || 'renderer error', payload);
-        } else {
-          logRenderer(level, payload);
-        }
+      (_window, { level = 'info', source = 'renderer', message = '', stack, meta, fatal = level === 'error' }) => {
+        const entry = { source, message, stack, meta };
+        if (fatal) logRendererFatal(message || 'renderer error', entry);
+        else logRenderer(level, entry);
       },
     );
   }
@@ -483,6 +281,8 @@ class WindowManager implements AppModule {
     contextMenu({ window: browserWindow });
     this.attachRendererDiagnostics(browserWindow);
 
+    // Before the page loads, since it says that it listens before its load has finished
+    const listening = this.pageListens(browserWindow);
     try {
       await loadAppPage(browserWindow, this.#renderer);
     } catch (error) {
@@ -490,27 +290,28 @@ class WindowManager implements AppModule {
       await this.closeSplashWithDelay();
       throw error;
     }
+    await listening;
 
     return browserWindow;
   }
 
-  private waitForRendererReady(): Promise<void> {
+  /** Settles once the page of `window` says that it has drawn and listens, or has taken too long to */
+  private pageListens(window: BrowserWindow): Promise<void> {
     return new Promise<void>((resolve) => {
       const TIMEOUT = 15_000;
 
-      const onReady = () => {
+      const settle = () => {
         clearTimeout(timer);
-        ipcMain.removeListener('renderer:ready', onReady);
+        this.#listening.delete(window);
         resolve();
       };
 
       const timer = setTimeout(() => {
         console.warn('[MAIN] Renderer did not signal ready within timeout, showing window anyway');
-        ipcMain.removeListener('renderer:ready', onReady);
-        resolve();
+        settle();
       }, TIMEOUT);
 
-      ipcMain.on('renderer:ready', onReady);
+      this.#listening.set(window, settle);
     });
   }
 
@@ -573,13 +374,11 @@ class WindowManager implements AppModule {
 
   private openNewMainWindow(): Promise<BrowserWindow> {
     this.#opening = (async () => {
-      const ready = this.waitForRendererReady();
       const window = await this.createWindow();
       this.#mainWindow = window;
       window.once('closed', () => {
         if (this.#mainWindow === window) this.#mainWindow = undefined;
       });
-      await ready;
       return window;
     })().finally(() => {
       this.#opening = undefined;
