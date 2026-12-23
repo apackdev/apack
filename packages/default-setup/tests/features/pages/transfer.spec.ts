@@ -62,14 +62,11 @@ describe('pages with pictures', () => {
     const one = picture('Document-plans', 'one.png', 'ONE');
     const two = picture('Document-other', 'two.png', 'TWO');
     const content = `![first](${one}?w=50) and ![](${two})\n\n![web](https://example.com/3.png)`;
-    const folder = folderOf();
-    expect(
-      await writePages([branch('Document-plans', content, [branch('Document-now', `![](${one})`)]), branch('Document-ideas', '')], folder),
-    ).toEqual({
-      pages: 3,
-      pictures: 3,
-      problems: [],
-    });
+    const { directory: folder, ...written } = await writePages(
+      [branch('Document-plans', content, [branch('Document-now', `![](${one})`)]), branch('Document-ideas', '')],
+      folderOf(),
+    );
+    expect(written).toEqual({ pages: 3, pictures: 3, problems: [] });
     expect(filesIn(folder)).toEqual(['ideas.md', 'plans/index.md', 'plans/media/one.png', 'plans/media/two.png', 'plans/now.md']);
     expect(fs.readFileSync(path.join(folder, 'plans/index.md'), 'utf8')).toContain(
       '![first](media/one.png#w=50) and ![](media/two.png)\n\n![web](https://example.com/3.png)\n',
@@ -89,10 +86,26 @@ describe('pages with pictures', () => {
   });
 
   it('are written without one that is gone, which is said', async () => {
-    const folder = folderOf();
-    const { problems } = await writePages([branch('Document-a', '![](media://Document-a/gone.png) ![](media://../secrets.json)')], folder);
+    const { directory, problems } = await writePages(
+      [branch('Document-a', '![](media://Document-a/gone.png) ![](media://../secrets.json)')],
+      folderOf(),
+    );
     expect(problems).toEqual(['a.md: a picture it shows is gone']);
-    expect(filesIn(folder)).toEqual(['a.md']);
+    expect(filesIn(directory)).toEqual(['a.md']);
+  });
+
+  it('are written into a folder of their own, and what is beside it stays as it was', async () => {
+    const mine = { 'a.md': 'mine', 'media/one.png': 'mine' };
+    const folder = folderOf(mine);
+    const first = await writePages([branch('Document-a', 'first')], folder);
+    const second = await writePages([branch('Document-a', 'second')], folder);
+    for (const [name, text] of Object.entries(mine)) expect(fs.readFileSync(path.join(folder, name), 'utf8')).toBe(text);
+    expect(filesIn(folder)).toHaveLength(4);
+    expect([first, second].map(({ directory }) => fs.readFileSync(path.join(directory, 'a.md'), 'utf8').split('\n').at(-2))).toEqual([
+      'first',
+      'second',
+    ]);
+    expect([first, second].map(({ directory }) => path.dirname(directory))).toEqual([folder, folder]);
   });
 });
 
