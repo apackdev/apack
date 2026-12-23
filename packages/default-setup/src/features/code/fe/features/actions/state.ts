@@ -17,13 +17,7 @@ export type CodeActionsEvent =
   | { type: 'codeActions.SAVE_ACTION'; actionId: string; content: string }
   // Tab restoration
   | { type: 'codeActions.OPEN_TABS'; actionIds: string[] }
-  /**
-   * What the panel asks of the **actions surface**: its edits, which that surface sends its system.
-   *
-   * Sent from this machine rather than from the panel's click handlers: a component is not inside any delivery,
-   * so a send it makes carries no `Message.sender` and the actions surface has no address to answer a refusal or
-   * an error to. A send made from this machine carries the code surface's ref.
-   */
+  /** The panel's edits, which the actions surface has its system make */
   | { type: 'codeActions.UPDATE_INPUT'; actionId: string; input: Record<string, ActionParameter> }
   | { type: 'codeActions.UPDATE_LABEL'; actionId: string; label: string }
   | { type: 'codeActions.DELETE'; actionId: IdOf }
@@ -73,7 +67,6 @@ export const actionsState = state<CodeActionsShape, CodeActionsEvent>()({
         call('open', { actionId });
       }
     },
-    // The panel's asks of the actions surface, forwarded from here so each one carries a sender
     'codeActions.UPDATE_INPUT': ({ actionId, input }, { tell }) => {
       tell({ surface: 'actions' }, { type: 'ACTION.UPDATE_INPUT', actionId, input });
     },

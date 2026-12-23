@@ -155,8 +155,8 @@ export function startedByFromEnv(env: NodeJS.ProcessEnv = process.env): SessionS
  * Publishes the session, and returns what removes it.
  *
  * Mode 0600 through `writePrivateFile`: the port is unauthenticated control of the renderer, which holds
- * the app's API token, so it is discoverable by the user and by nothing else — the same posture the app's
- * own `api-token` file has, and the same answer Chrome gives with `DevToolsActivePort`.
+ * a port to the backend, so it is discoverable by the user and by nothing else — the same posture the app's
+ * own `api-runtime.json` has, and the same answer Chrome gives with `DevToolsActivePort`.
  */
 export function publishSession(session: DevSession): () => void {
   const file = sessionFile(session.dataDir);

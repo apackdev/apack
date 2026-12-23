@@ -46,7 +46,7 @@ async function sourceControlOverARepositoryThatRunsAProgram() {
   await app.settle();
   return { program, ran: () => fs.existsSync(ran), repository: path.join(directory, '.git') };
 }
-const askForStatus = () => app!.ask('sourceControl', { type: 'readStatus', directory }, asWindow);
+const askForStatus = () => app!.ask('sourceControl', 'readStatus', { directory }, asWindow);
 
 it('tells the window what the repository would have git run, having run none of it', async () => {
   const { program, ran, repository } = await sourceControlOverARepositoryThatRunsAProgram();
@@ -64,7 +64,7 @@ it('reads the repository once the window trusts it, and remembers that in the co
   const { ran, repository } = await sourceControlOverARepositoryThatRunsAProgram();
   await refused(askForStatus());
 
-  await answered(app!.ask('sourceControl', { type: 'trustRepository', directory, repository }, asWindow));
+  await answered(app!.ask('sourceControl', 'trustRepository', { directory, repository }, asWindow));
 
   const status = (await answered(askForStatus())) as { files: { path: string }[] };
   expect(status.files.map((file) => file.path)).toEqual(['a.txt']);
@@ -77,7 +77,7 @@ it('is trusted still when the window that asked has gone', async () => {
   const { repository } = await sourceControlOverARepositoryThatRunsAProgram();
   const gone = new AbortController();
 
-  const trusted = app!.ask('sourceControl', { type: 'trustRepository', directory, repository }, { ...asWindow, signal: gone.signal });
+  const trusted = app!.ask('sourceControl', 'trustRepository', { directory, repository }, { ...asWindow, signal: gone.signal });
   gone.abort();
   await expect(trusted, 'nobody is answered').rejects.toThrow('aborted');
 
@@ -88,7 +88,7 @@ it('is trusted still when the window that asked has gone', async () => {
 it('does not trust a repository other than the one it is showing', async () => {
   const { ran } = await sourceControlOverARepositoryThatRunsAProgram();
 
-  const trusted = app!.ask('sourceControl', { type: 'trustRepository', directory, repository: '/somewhere/else/.git' }, asWindow);
+  const trusted = app!.ask('sourceControl', 'trustRepository', { directory, repository: '/somewhere/else/.git' }, asWindow);
 
   expect(await refused(trusted)).toMatchObject({
     message: 'That is not the repository this panel is showing',

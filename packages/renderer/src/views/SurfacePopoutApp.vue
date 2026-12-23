@@ -53,7 +53,7 @@ import SurfacePane from '@/views/layout/SurfacePane.vue';
 import WindowControls from '@/views/layout/WindowControls.vue';
 import { useSurfaceTrail } from '@/views/layout/useSurfaceTrail';
 import type { ContextMenuItem } from '@apackdev/sdk/fe';
-import { notifySurfaceActor, SIDE_PANEL_COMMAND, useHostState } from '@apackdev/host/fe';
+import { SIDE_PANEL_COMMAND, useHostState } from '@apackdev/host/fe';
 
 const send = applicationState.send;
 
@@ -101,11 +101,6 @@ const handleMenuAction = (event: ContextMenuItem['event']) => {
     return;
   }
 
-  // Through the funnel, as the main window's does. The lookup stays guarded here rather than inside it:
-  // whether a missing surface is a bug or a race is the call site's to know.
-  const surfaceId = shell.value.data.activeSurfaceId;
-  if (applicationState.readSurface(surfaceId)) {
-    notifySurfaceActor({ send: (ev) => applicationState.sendToSurface(surfaceId, ev) }, surfaceId, event);
-  }
+  applicationState.sendToSurface(shell.value.data.activeSurfaceId, event);
 };
 </script>

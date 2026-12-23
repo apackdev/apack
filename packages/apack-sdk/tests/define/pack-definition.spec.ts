@@ -541,7 +541,8 @@ describe('systemTakes', () => {
       },
     });
     const taken = systemTakes(nested);
-    expect(taken).toEqual(expect.arrayContaining(['START', 'PAUSE', 'DEEP', 'stop']));
+    expect(taken).toEqual(expect.arrayContaining(['START', 'PAUSE', 'DEEP']));
+    expect(taken, 'an ask is asked, not told').not.toContain('stop');
     // What the app tells every system isn't something each has to say it hears
     expect(taken).toContain('SEND_STATE');
   });

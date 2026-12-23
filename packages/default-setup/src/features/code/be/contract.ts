@@ -122,8 +122,6 @@ export type IncomingCodeEvents =
   | { type: 'SET_BASE_DIRECTORY'; path: string; fromUserNavigation?: boolean; fromPicker?: boolean }
   /** Works in a repository under the folder the user opened: it becomes the base directory, and that folder is still what the repository picker lists */
   | { type: 'SELECT_REPOSITORY'; path: string }
-  /** Settings → Providers: resolve a CLI and store where it was found, in this feature's own settings */
-  | { type: 'TEST_CLI_PROVIDER'; provider: string }
   /**
    * Something may have changed on disk that no file event reported: a terminal command finished, an agent's turn
    * ended, or, `by` one, a window gained focus. The repository and the open files are read again, and what differs is
@@ -139,14 +137,17 @@ export type OutgoingCodeEvents =
    * The code surface's directory moved, for every window, which all show the one directory: each asks again for what
    * it starts from and for what its panels show. News, with no listing on it.
    */
-  | { type: 'BASE_DIRECTORY_CHANGED'; baseDirectory: string }
-  /** What testing a CLI found, for the Settings view that asked (the host declares its surface takes it) */
-  | { type: 'CLI_TEST_RESULT'; provider: string; success: boolean; error?: string; resolvedPath?: string };
+  | { type: 'BASE_DIRECTORY_CHANGED'; baseDirectory: string };
 
 /** What a window asks the code system itself */
 export type CodeSystemAsks = {
   /** What a window's code surface starts from: the directory and the settings. Its panels ask for what they show */
   GET_CODE_START: { answer: CodeConnectedData };
+  /**
+   * Finds a CLI and runs it, answered with where it is, which is kept in this feature's settings. The app's own Settings
+   * view asks it, of whichever feature plays the role `code`
+   */
+  TEST_CLI_PROVIDER: { args: { provider: string }; answer: { resolvedPath: string }; refuses: { 'not-usable': {} } };
 };
 
 /**

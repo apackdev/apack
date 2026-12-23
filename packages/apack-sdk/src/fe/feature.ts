@@ -7,9 +7,10 @@ import { untypedAsk, type AskOptions } from '../events/index.ts';
 import { resolveName, splitRef, type FeatureRef } from '../ids/refs.ts';
 import { boundFeHost } from '../runtime/fe-host.ts';
 import type { Shortcut } from '../utils/shortcut.ts';
+import { HOST_APPLICATION_REF } from './navigation.ts';
 import { PAGE } from './place.ts';
 import { plainData } from './plain-data.ts';
-import { HOST_APPLICATION_REF, type HostShellState } from './shell.ts';
+import type { HostShellState } from './shell.ts';
 import { _useSurfaceData } from './surface-data.ts';
 import { untypedUseView, type UseViewOptions, type ViewState } from './views.ts';
 
@@ -88,7 +89,7 @@ export function useFeature<F = never>(name: [F] extends [never] ? never : string
             ? untypedUseView(ref, view)
             : untypedUseView(ref, view, isCalled(args) ? () => args() || undefined : args, options),
     ),
-    run: byName((ask) => (args?: object, options?: AskOptions) => untypedAsk(ref, { ...plainData(args), type: ask }, options)),
+    run: byName((ask) => (args?: object, options?: AskOptions) => untypedAsk(ref, ask, plainData(args), options)),
     get settings() {
       return (settings ??= settingsOf(ref));
     },

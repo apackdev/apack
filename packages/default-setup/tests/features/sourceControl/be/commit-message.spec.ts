@@ -69,7 +69,7 @@ it('is about what is staged, and about every change where nothing is', async () 
   await git('commit', '--quiet', '-m', 'first');
   const app = await startApp({ systems: ['sourceControl'] });
   await app.connect();
-  const generate = () => app.ask('sourceControl', { type: 'generateMessage', directory: work.folder }, { client: 'c-main' });
+  const generate = () => app.ask('sourceControl', 'generateMessage', { directory: work.folder }, { client: 'c-main' });
 
   expect(await refused(generate())).toMatchObject({ kind: 'git', message: 'No changes found to generate a commit message from.' });
   expect(asked()).toBeUndefined();

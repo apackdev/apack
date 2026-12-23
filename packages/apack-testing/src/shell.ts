@@ -1,6 +1,7 @@
-// The app shell in a pack's unit tests: the host's own `@apackdev/state` shell, run over the in-memory bus the
-// harness's test apps use, with the test pack's surfaces registered, so a pack's frontend (navigation, the shell's
+// The app shell in a pack's unit tests: the host's own `@apackdev/state` shell, joined by a link in memory to the test
+// apps of the harness, with the test pack's surfaces registered, so a pack's frontend (navigation, the shell's
 // state, its settings, sends to its systems) is tested as the app runs it rather than against a stand-in.
+import { dial, join, listen, memoryPair } from '@apackdev/link';
 import type { System } from '@apackdev/state';
 import {
   createFePackRegistry,
@@ -12,11 +13,12 @@ import {
   type ShellClient,
   type ShellConnection,
 } from '@apackdev/host/fe';
+import { clientEnd } from '@apackdev/host/transport/client-end';
 import { boundEars } from '@apackdev/sdk/ears';
-import { isAskAnswer, untypedAsk, type Message } from '@apackdev/sdk/events';
+import { _askOver, type Message } from '@apackdev/sdk/events';
 import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
 import type { HostShellEvent, HostShellState, ShellPrompts, SurfaceDefinition, SurfaceEvent, PackFERegistration } from '@apackdev/sdk/fe';
-import type { PackCatalogView } from '@apackdev/sdk/framework';
+import type { PackCatalogView, ViewUpdate } from '@apackdev/sdk/framework';
 import { fakePrompts, nativeFrontendDeclarationFixture, startFeTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
 import { _isFeHostBound, type FePackRegistryView, type PackExtensionsView } from '@apackdev/sdk/runtime';
 import { testViews } from './app.ts';
@@ -110,8 +112,8 @@ export function stopRunningShells(): void {
 
 /**
  * Starts the app shell with `options.surfaces` registered as `packId`'s and binds the frontend host to it, so
- * `openSurface`, `untypedOpenSurface` and `useShell()` reach it. Its client is the harness's bus: what the shell and
- * `tell` send reaches a test app's systems, and what those systems send surfaces reaches the surfaces' actors.
+ * `openSurface`, `untypedOpenSurface` and `useShell()` reach it. It is joined to the test file's apps by a link: what the
+ * window tells and asks reaches their features, and what those tell surfaces reaches the surfaces' actors.
  * Lookups the backend shares with it (roles, artifacts, blocks) read `backend` first. Resolves once the shell
  * is connected, as a window is once the app is up.
  */
@@ -158,40 +160,51 @@ export async function startShell(
   );
 
   using stops = new DisposableStack();
-  // The test's settings, followed as a window follows the app's
-  const settings = createWindowSettings(
-    (next, over) => {
-      const watching = testViews().watch({ ref: HOST.settings, view: 'snapshot', args: {} }, (update) => {
-        if (update.ok) next(update.value as Parameters<typeof next>[0]);
-        else over(update.error);
-      });
-      return () => watching.stop();
-    },
-    ((type, args) => untypedAsk(HOST.settings, { type, ...args })) as AskSettings,
-  );
-  stops.defer(() => settings.disconnect());
-  // What the systems send while the shell is starting (a surface asking for its data as it's spawned is answered at
-  // once over the in-memory bus) is held until the shell subscribes, as a socket would deliver it later
+  // The window is joined to the test file's backend as the app's are, by a link, here in memory. So what it is told and
+  // answered comes in the order it has there: after every view it follows has shown what was stored before
+  const [here, there] = memoryPair();
+  const link = dial(here);
+  stops.defer(() => link.close());
+  const served = join(listen(there), {
+    tell: (to, event, how) => testRootEvents.emitSystemSend({ to, event: event as Message['event'], ...(how?.cause && { by: how.cause }) }),
+    ask: testRootEvents.ask,
+    // The test file's views, which a test app's watchView shares: a component's view is one more subscriber
+    follow: (ref, view, args, shown) => testViews().watch({ ref, view, args }, shown),
+  });
+  stops.defer(testRootEvents.onOutgoing(({ to, event, by }) => served.tell(to, event, by ? { cause: by } : undefined)));
+  // What the systems send before the shell has subscribed is kept for it
   let connection: ShellConnection | undefined;
   const held: Message[] = [];
-  stops.defer(
-    testRootEvents.onOutgoing((message) => {
+  const port = join(
+    link,
+    clientEnd((to, event, how) => {
+      const message: Message = { to, event: event as Message['event'], ...(how?.cause && { by: how.cause }) };
       if (connection) connection.onMessage(message);
       else held.push(message);
     }),
   );
-  const followed = new Set<ReturnType<ReturnType<typeof testViews>['watch']>>();
-  const onceShown = async (then: () => void) => {
-    await Promise.all([...followed].map((view) => new Promise<void>((shown) => view.caughtUp(shown, true))));
-    then();
+  const watchView: ShellClient['watchView'] = ({ ref, view, args }, observer) => {
+    const following = port.follow(
+      ref,
+      view,
+      args,
+      (update) => observer(update as ViewUpdate),
+      ({ message }) => observer({ ok: false, error: message, commit: 0 }),
+    );
+    return () => following.stop();
   };
+  const settings = createWindowSettings(
+    (next, over) =>
+      watchView({ ref: HOST.settings, view: 'snapshot', args: {} }, (update) => {
+        if (update.ok) next(update.value as Parameters<typeof next>[0]);
+        else over(update.error);
+      }),
+    ((name, args) => _askOver(port, HOST.settings, name, args)) as AskSettings,
+  );
+  stops.defer(() => settings.disconnect());
   const client: ShellClient = {
-    // The systems answer this window through its own client. As over the app's link, an answer is heard once every view
-    // the window follows shows what was stored before it
-    send: (message) => {
-      if (isAskAnswer(message.event)) void onceShown(() => testRootEvents.emitIncoming(message));
-      else testRootEvents.emitIncoming(message);
-    },
+    tell: port.tell,
+    ask: port.ask,
     subscribe: (next) => {
       // Connected once the shell has started, and told the app's state as a window is on connecting
       void settings.connect().then(() => {
@@ -209,16 +222,8 @@ export async function startShell(
       signal.throwIfAborted();
       return boundEars().query.ids(id).exists();
     },
-    // The test file's views, which a test app's watchView shares: a component's useView is one more subscriber
-    watchView: (request, observer) => {
-      const view = testViews().watch(request, observer);
-      followed.add(view);
-      return () => {
-        followed.delete(view);
-        view.stop();
-      };
-    },
-    describeConnection: async () => "A unit test's shell: its client is the harness's in-memory bus",
+    watchView,
+    describeConnection: async () => "A unit test's shell: its connection is in memory",
   };
 
   const notices: TestShell['notices'] = [];

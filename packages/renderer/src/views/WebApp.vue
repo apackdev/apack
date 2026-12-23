@@ -115,7 +115,7 @@ import type { HeaderMenuItem } from '@/views/layout/SurfaceHeader.vue';
 import InspectionPanel from '@/views/layout/InspectionPanel.vue';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import { applicationState } from '@/main';
-import { NEXT_ATTENTION_COMMAND, notifySurfaceActor, PALETTE_COMMAND, SIDE_PANEL_COMMAND, useHostState } from '@apackdev/host/fe';
+import { NEXT_ATTENTION_COMMAND, PALETTE_COMMAND, SIDE_PANEL_COMMAND, useHostState } from '@apackdev/host/fe';
 import { openSettings } from '@apackdev/sdk/fe';
 import { useHasSettings } from '@/runtime/settings';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
@@ -266,12 +266,7 @@ const handleMenuAction = (event: ContextMenuItem['event']) => {
     return;
   }
 
-  const surfaceId = canvasSurface.value.id;
-  // Through the funnel, so the surface is named while it handles this and a send it makes can be answered.
-  // A menu click is nobody's question, so it carries no asker.
-  if (applicationState.readSurface(surfaceId)) {
-    notifySurfaceActor({ send: (ev) => applicationState.sendToSurface(surfaceId, ev) }, surfaceId, event);
-  }
+  applicationState.sendToSurface(canvasSurface.value.id, event);
 };
 
 const MIN_CHAT_HEIGHT = 180; // px — enough for chat input to remain visible

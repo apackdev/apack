@@ -17,10 +17,8 @@ export const supersedeWaitingOpens = (awaitingSurface: readonly WaitingRequest[]
     .map((request) => (request.select && !request.entityToken ? { ...request, select: false } : request));
 
 /** A request that waited, made again now that its surface is here */
-export const askedAgain = ({ surface, events, select, sender, answering, call, entityToken }: WaitingRequest): ShellEvent =>
-  select
-    ? { type: 'OPEN_SURFACE', surface, events, entityToken }
-    : { type: 'SEND_TO_SURFACE', surface, events, ...sender, answering, call };
+export const askedAgain = ({ surface, events, select, by, entityToken }: WaitingRequest): ShellEvent =>
+  select ? { type: 'OPEN_SURFACE', surface, events, entityToken } : { type: 'SEND_TO_SURFACE', surface, events, by };
 
 export const surfaceRequestHandlers = ({ catalog, runtime, entityOpening, currentSurface, unavailable, refuse }: ShellScope) =>
   ({
@@ -41,13 +39,7 @@ export const surfaceRequestHandlers = ({ catalog, runtime, entityOpening, curren
       const { surface, events, entityToken } = event;
       if (!entityToken) tell(child('entityOpening'), { type: 'CANCEL' });
       const awaitingSurface = supersedeWaitingOpens(data.awaitingSurface);
-      const request: WaitingRequest = {
-        surface,
-        events,
-        entityToken,
-        select: true,
-        sender: {},
-      };
+      const request: WaitingRequest = { surface, events, entityToken, select: true };
 
       if (entityToken) {
         const opening = checkEntityOpening(read(child('entityOpening')), entityToken, entityOpening);
@@ -83,15 +75,8 @@ export const surfaceRequestHandlers = ({ catalog, runtime, entityOpening, curren
     },
 
     SEND_TO_SURFACE: (event, { data, raise, tell, child }) => {
-      const { surface, events, from, via, asker, answering, call } = event;
-      const request: WaitingRequest = {
-        surface,
-        events,
-        select: false,
-        sender: { from, via, asker },
-        answering,
-        call,
-      };
+      const { surface, events, by } = event;
+      const request: WaitingRequest = { surface, events, select: false, by };
       const reason = unavailable(surface);
       if (reason) {
         refuse({ tell, child }, request, reason);
@@ -104,16 +89,7 @@ export const surfaceRequestHandlers = ({ catalog, runtime, entityOpening, curren
         refuse({ tell, child }, request);
         return;
       }
-      if (events.length > 0) {
-        raise({
-          type: 'DELIVER_SURFACE_EVENTS',
-          surface,
-          events,
-          asker,
-          answering,
-          call,
-        });
-      }
+      if (events.length > 0) raise({ type: 'DELIVER_SURFACE_EVENTS', surface, events });
     },
 
     OPEN_SURFACE_FROM_APP: (event, { data, raise, tell }) => {
@@ -135,22 +111,15 @@ export const surfaceRequestHandlers = ({ catalog, runtime, entityOpening, curren
     },
 
     DELIVER_SURFACE_EVENTS: (event, { data, tell, child }) => {
-      const { surface, events, asker, entityToken, answering, call } = event;
+      const { surface, events, entityToken } = event;
       if (entityToken) {
         tell(child('entityOpening'), { type: 'DELIVER', token: entityToken });
         return;
       }
       if (!currentSurface(data, surface) || !runtime.hasSurface(surface)) {
-        refuse(
-          { tell, child },
-          { surface, select: false, sender: { asker }, answering, call },
-          `The surface "${surface}" is no longer ready.`,
-        );
+        refuse({ tell, child }, { surface, select: false }, `The surface "${surface}" is no longer ready.`);
         return;
       }
-      const callInfo = { call, answering };
-      for (const e of events) {
-        tell({ peer: 'shellDeliver' }, { type: 'DELIVER', ref: surface, event: e, asker, call: callInfo });
-      }
+      for (const e of events) tell({ peer: 'shellDeliver' }, { type: 'DELIVER', ref: surface, event: e });
     },
   }) satisfies ShellHandlers;

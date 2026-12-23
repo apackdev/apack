@@ -25,7 +25,6 @@ export { createShellState, type ShellState } from '../features/application/fe/ma
 export type { ShellShape } from '../features/application/fe/shell-scope.ts';
 export { withHostLast } from '../features/application/fe/surfaces.ts';
 export { surfaceNavigationItems, type SurfaceNavigationItem } from './surface-navigation.ts';
-export { notifySurfaceActor, sendToSurfaceActor, type SurfaceEventTarget } from './surface-delivery.ts';
 export { computeCrumbs, type BreadcrumbItem, type TrailSurfaceState, type UpdateData } from '../features/application/fe/trail.ts';
 export {
   computeTrail,

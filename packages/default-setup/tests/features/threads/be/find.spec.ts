@@ -28,7 +28,7 @@ function say(threadId: ReturnType<typeof thread>['id'], text: string) {
 }
 
 async function find(text: string, limit = 20) {
-  const outcome = await app.ask('threads', { type: 'search', text, limit });
+  const outcome = await app.ask('threads', 'search', { text, limit });
   if (!outcome.ok) throw new Error(outcome.failure.message);
   return outcome.value as ThreadHit[];
 }

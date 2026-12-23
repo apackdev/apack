@@ -17,13 +17,7 @@ export type CodePromptsEvent =
   | { type: 'codePrompts.SAVE_PROMPT'; promptId: string; content: string }
   // Tab restoration
   | { type: 'codePrompts.OPEN_TABS'; promptIds: string[] }
-  /**
-   * What the panel asks of the **prompts surface**: its edits, which that surface sends its system.
-   *
-   * Sent from this machine rather than from the panel's click handlers: a component is not inside any delivery,
-   * so a send it makes carries no `Message.sender` and the prompts surface has no address to answer a refusal or
-   * an error to. A send made from this machine carries the code surface's ref.
-   */
+  /** The panel's edits, which the prompts surface has its system make */
   | { type: 'codePrompts.UPDATE_INPUTS'; promptId: string; inputs: Record<string, TemplateInput> }
   | { type: 'codePrompts.UPDATE_LABEL'; promptId: string; label: string }
   | { type: 'codePrompts.DELETE'; promptId: IdOf }
@@ -73,7 +67,6 @@ export const promptsState = state<CodePromptsShape, CodePromptsEvent>()({
         call('open', { promptId });
       }
     },
-    // The panel's asks of the prompts surface, forwarded from here so each one carries a sender
     'codePrompts.UPDATE_INPUTS': ({ promptId, inputs }, { tell }) => {
       tell({ surface: 'prompts' }, { type: 'PROMPT.UPDATE_INPUTS', promptId, inputs });
     },

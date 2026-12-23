@@ -38,14 +38,14 @@ it('says which open file a discard wrote, and which putting it back did', async 
   await app.connect();
   await app.send('code', { type: 'SET_BASE_DIRECTORY', path: directory });
   await app.settle();
-  await answered(app.ask('code', { type: 'explorer.READ_FILE', path: file }, asWindow));
+  await answered(app.ask('code', 'explorer.READ_FILE', { path: file }, asWindow));
 
   // Each write is a change of its own, so which of them the file was first looked at between does not matter
   await expect
     .poll(async () => {
-      const { id } = await answered(app.ask('sourceControl', { type: 'discard', directory, paths: ['a.txt'] }, asWindow));
+      const { id } = await answered(app.ask('sourceControl', 'discard', { directory, paths: ['a.txt'] }, asWindow));
       await app.nextEmit('code', 'repository.CHANGED');
-      await answered(app.ask('sourceControl', { type: 'restoreDiscarded', directory, id }, asWindow));
+      await answered(app.ask('sourceControl', 'restoreDiscarded', { directory, id }, asWindow));
       await app.nextEmit('code', 'repository.CHANGED');
       return changed().length;
     })

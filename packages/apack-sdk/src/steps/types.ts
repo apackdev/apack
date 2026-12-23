@@ -265,7 +265,7 @@ export interface TriggerRuntimeNode {
 export interface TriggerRuntimeContext {
   flowRunNodeId: EARS.EntityId;
   /** Fires a flow event at the brain: `tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType, … })` */
-  tell: (target: { role: string }, event: { type: string; [key: string]: unknown }, options?: CallOptions) => string;
+  tell: (target: { role: string }, event: { type: string; [key: string]: unknown }) => void;
   /** Arms a state-owned cron schedule for `nodeId` (automatically disarmed when the flow exits). */
   schedule: (nodeId: string, cronExpression: string) => void;
 }
@@ -276,7 +276,6 @@ export interface TriggerRuntimeContext {
 
 export type { StepDSLMeta } from '../framework/declaration-types.ts';
 import type { StepDSLMeta } from '../framework/declaration-types.ts';
-import type { CallOptions } from '../events/index.ts';
 
 export interface StepDefinition {
   type: string;

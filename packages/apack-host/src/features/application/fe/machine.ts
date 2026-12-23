@@ -113,16 +113,12 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
     // One that isn't counted is only listed later the next time
     calls: ({ many }) => ({ countUse: many('application', 'countUse', { done: () => {} }) }),
     setup: ({ raise }) => {
-      const raiseAndFlush = (event: ShellEvent) => {
-        raise(event);
-        runtime.afterExternalStep();
-      };
-      const stopCatalog = catalog.subscribe(() => raiseAndFlush({ type: 'SURFACE_DECLARATIONS_CHANGED' }));
-      const keys = { data: runtime.data, surfaceData: runtime.surfaceData, send: raiseAndFlush };
+      const stopCatalog = catalog.subscribe(() => raise({ type: 'SURFACE_DECLARATIONS_CHANGED' }));
+      const keys = { data: runtime.data, surfaceData: runtime.surfaceData, send: raise };
       const stopKeys = listenKeys(target, keys);
       const stopPageKeys = listenPageKeys(pageKeys, keys);
-      const stopHotkeys = listenHotkeys(target, raiseAndFlush);
-      const stopMouse = listenMouse(target, raiseAndFlush);
+      const stopHotkeys = listenHotkeys(target, raise);
+      const stopMouse = listenMouse(target, raise);
       return () => {
         stopMouse();
         stopHotkeys();
@@ -179,11 +175,7 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
           },
           connected: {
             // Only here, since nothing is to need someone who is still being shown around
-            setup: ({ raise }) =>
-              followAttention(options, (listed) => {
-                raise(listed);
-                runtime.afterExternalStep();
-              }),
+            setup: ({ raise }) => followAttention(options, raise),
             on: {
               // The backend reconnected (after a crash and restart, say)
               CLIENT_CONNECTED: (event, scope) => ({ at: 'running.connected', data: applicationState(event, scope) }),

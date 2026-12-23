@@ -41,7 +41,7 @@ it('starts on readiness without keys, once across connections and preference res
   const state = structuredClone(progress());
   await app.connect();
   await app.connect();
-  expect(await app.ask('host/settings', { type: 'resetAll' })).toMatchObject({ ok: true });
+  expect(await app.ask('host/settings', 'resetAll')).toMatchObject({ ok: true });
   await app.settle();
   expect(initialized(app)).toHaveLength(1);
   expect(activeFlowIds(app)).toHaveLength(rootActors + 1);

@@ -62,7 +62,7 @@ test("the code system's file watcher and a terminal's news reach the code surfac
   await app.send(builtIn('code'), { type: 'SET_BASE_DIRECTORY', path: workDir, fromUserNavigation: false });
   // The watcher reports changes to open files, and a read opens one. The system sets its base directory after
   // the send is accepted, and refuses a read asked before then, so the read is asked until it is answered with the file
-  await expect.poll(async () => (await app.ask(builtIn('code'), { type: 'explorer.READ_FILE', path: changed })).ok).toBe(true);
+  await expect.poll(async () => (await app.ask(builtIn('code'), 'explorer.READ_FILE', { path: changed })).ok).toBe(true);
   // Written again on each check, since the watcher may be a moment from reporting when the read is answered.
   // The broadcast is what this test is about
   let writes = 0;
@@ -80,7 +80,7 @@ test("the code system's file watcher and a terminal's news reach the code surfac
 
   // What a terminal is goes in the answer, to whoever asked; every window hears that one was made, by its id alone,
   // which is the news this test is about
-  const opened = await app.ask(builtIn('terminal'), { type: 'CREATE', title: 'e2e surface sends', cwd: workDir });
+  const opened = await app.ask(builtIn('terminal'), 'CREATE', { title: 'e2e surface sends', cwd: workDir });
   expect(opened).toMatchObject({ ok: true });
   const terminalId = (opened as { value: { id: string } }).value.id;
   await expect
@@ -104,13 +104,13 @@ test("the code system's file watcher and a terminal's news reach the code surfac
       )
       .toContain('e2e-marker-42');
   } finally {
-    await app.send(builtIn('terminal'), { type: 'CLOSE', terminalId });
+    await app.ask(builtIn('terminal'), 'CLOSE', { terminalId });
   }
 });
 
 test("a reloaded pack's browser surface has its tabs again, following them as it starts", async ({ app, appPage }) => {
   const url = `https://example.com/e2e-surface-sends-${Date.now()}`;
-  const opened = await app.ask(builtIn('browser'), { type: 'open', window: 'main', url });
+  const opened = await app.ask(builtIn('browser'), 'open', { window: 'main', url });
   if (!opened.ok) throw new Error(opened.failure.message);
 
   try {
@@ -130,6 +130,6 @@ test("a reloaded pack's browser surface has its tabs again, following them as it
       )
       .toContain(url);
   } finally {
-    await app.ask(builtIn('browser'), { type: 'close', ids: [opened.value] });
+    await app.ask(builtIn('browser'), 'close', { ids: [opened.value] });
   }
 });

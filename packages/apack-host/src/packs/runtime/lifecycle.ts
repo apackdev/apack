@@ -4,6 +4,7 @@ import { createLogger } from '@apackdev/sdk/logger';
 import { boundEars } from '@apackdev/sdk/ears';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { packSystemIds } from '../contributions.ts';
+import type { BackendBus } from '../../bus/bus.ts';
 import type { PackRegistry } from '../registry.ts';
 import { loadSingleExternalPack, clearPackRequireCache, registerExternalPacks, type LoadedPack } from './loader.ts';
 import { runPackMigrations } from '../../migrations/index.ts';
@@ -12,10 +13,8 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 const logger = createLogger('pack-lifecycle');
 
-/** The subset of the backend bus that pack lifecycle operations need: sending pack control events. */
-export interface PackBusTarget {
-  send(event: { type: string; [key: string]: unknown }): void;
-}
+/** The part of the bus that hears of changes to packs */
+export type PackBusTarget = Pick<BackendBus, 'send'>;
 
 /**
  * Resolve when the bus has requested stop, drained earlier messages and run the retirement callback.

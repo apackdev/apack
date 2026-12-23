@@ -28,7 +28,7 @@ const registerAgent = () =>
   });
 
 const write = (kind: 'query' | 'transaction', words: string, options?: { signal: AbortSignal }) =>
-  untypedAsk(HOST.developer, { type: 'writeCode', kind, words }, options);
+  untypedAsk(HOST.developer, 'writeCode', { kind, words }, options);
 /** What the agent was told before what it was asked */
 const told = async (kind: 'query' | 'transaction') => {
   agent.mockReturnValueOnce('return 1');

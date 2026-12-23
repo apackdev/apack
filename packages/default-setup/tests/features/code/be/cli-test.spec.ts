@@ -1,49 +1,51 @@
-import { settingsOf } from '#generated/settings.ts';
-// Testing a CLI provider belongs to the code feature: `resolve-cli` is its own, and so are the stored paths
-// (`features['default-setup/code'].cliPaths`). The Settings view asks for it and is told the result, which is why
-// the settings surface declares it in its inbox (`accepts`, beside the surface). It lived in the settings system until settings
-// became the app's.
+// Testing a CLI provider is the code feature's: `resolve-cli` is its own, and so are the stored paths
+// (`features['default-setup/code'].cliPaths`). The app's Settings view asks it of whichever feature plays the role `code`.
 //
-// What this covers is the system's part: who is answered, and what is stored. Whether a CLI is installed on this
-// machine is not, so the known provider is pointed at a program every test run has — the Node running it, which
-// answers `--version` — and nothing of the machine's own is looked for or run.
-import { describe, expect, it } from 'vitest';
+// What this covers is what is answered and what is stored. Whether a CLI is installed on this machine is not, so the known
+// provider is pointed at a program every test run has, the Node running it, which answers `--version`.
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
+import { getDesignated } from '@apackdev/sdk/designations';
+import { settingsOf } from '#generated/settings.ts';
 
 const cliPaths = () => settingsOf('code').get().cliPaths ?? {};
 
 describe('TEST_CLI_PROVIDER', () => {
-  // A name no CLI answers to is the user's to fix, so it is answered rather than reported as a system error
-  it('answers an unknown provider on the settings surface, and stores nothing', async () => {
+  it('refuses a provider that no CLI answers to, and stores nothing', async () => {
     const app = await startApp({ systems: ['code'] });
-    await app.connect();
 
-    await app.send('code', { type: 'TEST_CLI_PROVIDER', provider: 'not-a-cli' });
-
-    expect(await app.nextEmit('host/settings', 'CLI_TEST_RESULT')).toMatchObject({
-      type: 'CLI_TEST_RESULT',
-      provider: 'not-a-cli',
-      success: false,
-      error: 'Unknown CLI provider: not-a-cli',
+    expect(await app.ask(getDesignated('code'), 'TEST_CLI_PROVIDER', { provider: 'not-a-cli' })).toEqual({
+      ok: false,
+      failure: { kind: 'not-usable', message: 'Unknown CLI provider: not-a-cli' },
     });
-    expect(cliPaths()['not-a-cli']).toBeUndefined();
+    expect(cliPaths()).not.toHaveProperty('not-a-cli');
   });
 
-  // The code system takes the event, and its answer reaches the settings surface rather than its own
-  it('tests a known provider at its stored path, answers the settings surface and keeps the path', async () => {
+  it('tests a known provider at its stored path, answers with where it is and keeps that', async () => {
     const app = await startApp({ systems: ['code'] });
-    await app.connect();
     settingsOf('code').set({ path: ['cliPaths', 'codex'], value: process.execPath });
 
-    await app.send('code', { type: 'TEST_CLI_PROVIDER', provider: 'codex' });
-
-    expect(await app.nextEmit('host/settings', 'CLI_TEST_RESULT')).toMatchObject({
-      type: 'CLI_TEST_RESULT',
-      provider: 'codex',
-      success: true,
-      resolvedPath: process.execPath,
+    expect(await app.ask('code', 'TEST_CLI_PROVIDER', { provider: 'codex' })).toEqual({
+      ok: true,
+      value: { resolvedPath: process.execPath },
     });
-    expect(app.emitted('code').filter((e) => e.type === 'CLI_TEST_RESULT')).toEqual([]);
     expect(cliPaths().codex).toBe(process.execPath);
+  });
+
+  it('refuses a CLI that is there and cannot be run, saying why', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-cli-test-'));
+    onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const broken = path.join(dir, 'codex');
+    fs.writeFileSync(broken, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    const app = await startApp({ systems: ['code'] });
+    settingsOf('code').set({ path: ['cliPaths', 'codex'], value: broken });
+
+    expect(await app.ask('code', 'TEST_CLI_PROVIDER', { provider: 'codex' })).toEqual({
+      ok: false,
+      failure: { kind: 'not-usable', message: expect.stringContaining(broken) },
+    });
   });
 });

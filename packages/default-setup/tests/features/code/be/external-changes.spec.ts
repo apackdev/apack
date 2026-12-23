@@ -51,7 +51,7 @@ describe('a change no file event reported', () => {
     const { directory } = await codeOverPlainDirectory();
     const file = path.join(directory, 'notes.txt');
     fs.writeFileSync(file, 'one\n');
-    expect(await app!.ask('code', { type: 'explorer.READ_FILE', path: file }, { client: 'c-main' })).toMatchObject({ ok: true });
+    expect(await app!.ask('code', 'explorer.READ_FILE', { path: file }, { client: 'c-main' })).toMatchObject({ ok: true });
 
     // Each round is a change of its own, so the round the watcher first looked at the file in does not matter
     await expect
@@ -69,7 +69,7 @@ describe('a change no file event reported', () => {
 
   it('is looked for when a terminal command finishes, and not at every prompt', async () => {
     const { directory, broker } = await codeOverPlainDirectory();
-    await app!.send('terminal', { type: 'CREATE', title: 'one' });
+    await app!.ask('terminal', 'CREATE', { title: 'one' });
     await app!.nextEmit('code', 'terminal.CREATED');
     const session = broker.opened[0]!.id;
     await execFileWhileWorking('git', ['init', '--quiet', directory]);

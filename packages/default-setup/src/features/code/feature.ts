@@ -51,5 +51,6 @@ export const code = defineFeature({
       { action: 'focusSearch', global: false },
     ],
   },
+  designation: 'code',
   services: { cli: cliService, codex: codexService },
 });

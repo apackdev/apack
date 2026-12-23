@@ -26,7 +26,7 @@ async function openApp() {
   await app.connect();
   return {
     ...app,
-    asked: (type: string, args: object, from: { client?: string } = window) => app.ask('agents', { type, ...args }, from),
+    asked: (type: string, args: object, from: { client?: string } = window) => app.ask('agents', type, args, from),
     /** The threads all windows were told to show */
     shown: () => app.emitted('threads').flatMap((event) => (event.type === 'SHOW_THREAD' ? [event.threadId] : [])),
   };
@@ -190,7 +190,7 @@ it('answers, stops and takes back what is under way, and says so where there is 
 });
 
 describe('a short answer', () => {
-  const nameIt = () => untypedAsk({ role: 'agents' }, { type: 'ask', system: 'Name it in a word', text: 'Apples and pears' });
+  const nameIt = () => untypedAsk({ role: 'agents' }, 'ask', { system: 'Name it in a word', text: 'Apples and pears' });
 
   it('comes from the agent chosen for them, to whatever asks the role', async () => {
     await openApp();

@@ -59,85 +59,6 @@ afterEach(() => {
   takeSystemErrors();
 });
 
-/**
- * What a dropped *answer* says, which is a different sentence from a dropped command.
- *
- * One path serves four senders — `untypedBroadcast`, the generated `broadcast`, `sendToWindow`
- * and `reply` — and a `reply` caller named no id, so address advice sends the next reader to a call site that
- * has none.
- *
- * **`answering` is its own field on the report, not a third `operation` value.** `operation` says which verb,
- * and two readers filter on it to mean *direction*: `undeclared-incoming.spec.ts`'s helper, and
- * `@apackdev/testing`'s fixture, which collects these to fail a test on a dropped send. The first attempt made
- * it `answering ? 'reply' : 'broadcast'` and shipped a regression — the fixture went on filtering for
- * one value while this sent two, so a dropped answer stopped failing any Playwright test, silently, there
- * being no case over the fixture. The case below that asserts `operation` is unchanged is what holds it.
- */
-describe('a dropped answer', () => {
-  const answer = (type: string) => send({ to: 'memo-pack/memos', event: { type }, answering: 'c-asked' });
-
-  /**
-   * **The report says it was an answer without changing what verb it says.** Both halves matter: lose the flag
-   * and the diagnostic cannot tell the two apart; move it into `operation` and every reader filtering on that
-   * for direction breaks, which is what happened the first time.
-   *
-   * Drop `answering` from the message `_replyTo` builds and the first assertion fails.
-   */
-  it('is marked as an answer, on its own field rather than as a verb', async () => {
-    await answer('NOT_DECLARED');
-    const [error] = takeSystemErrors();
-
-    expect(error?.answering).toBe(true);
-    expect(error?.operation, 'the verb this path is, which readers filter on for direction').toBe('broadcast');
-  });
-
-  it('says why a reply can be undeclared at all, rather than giving address advice', async () => {
-    await answer('NOT_DECLARED');
-    const [error] = takeSystemErrors();
-    expect(error?.message).toContain('Dropped the answer "NOT_DECLARED"');
-    expect(error?.message, 'the asker cannot type-check an answer, which is the actionable part').toContain(
-      "cannot be checked against the asking surface's inbox",
-    );
-    expect(error?.message, 'a reply names no id, so there is none to check').not.toContain('Check the id');
-  });
-
-  // A surface nothing declares at all is a race rather than a mistake: nothing holds an asker open
-  it('calls an answer to an unregistered surface a race', async () => {
-    await send({ to: 'ghost-pack/ghost', event: { type: 'ANYTHING' }, answering: 'c-asked' });
-    expect(takeSystemErrors()[0]?.message).toContain('most likely a race');
-  });
-
-  // An ordinary broadcast is untouched, which is what makes this a split rather than a reworded diagnostic
-  it('leaves a dropped broadcast saying what it always said', async () => {
-    await send({ to: 'memo-pack/memos', event: { type: 'NOT_DECLARED' } });
-    const [error] = takeSystemErrors();
-    expect(error?.operation).toBe('broadcast');
-    expect(error?.answering, 'absent rather than false, as on the envelope').toBeUndefined();
-    expect(error?.message).toContain("add it to that system's outgoing events");
-  });
-
-  /**
-   * The dedupe is keyed on what the report *says*, so a key that ignored `answering` would report whichever
-   * arrived first and suppress the other — two different sentences collapsed into one.
-   *
-   * Drop `answering` from the key and this is the case that fails.
-   */
-  it('reports a broadcast and an answer of the same type separately', async () => {
-    await send({ to: 'memo-pack/memos', event: { type: 'NOT_DECLARED' } });
-    await answer('NOT_DECLARED');
-    const reported = takeSystemErrors();
-    expect(reported).toHaveLength(2);
-    expect(reported.map((e) => e.answering)).toEqual([undefined, true]);
-  });
-
-  // And the dedupe still works within each kind, so the key gained a field rather than losing its job
-  it('still reports one answer once, however many times it is sent', async () => {
-    await answer('NOT_DECLARED');
-    await answer('NOT_DECLARED');
-    expect(takeSystemErrors()).toHaveLength(1);
-  });
-});
-
 describe('an event a system sends to a surface', () => {
   // Where it goes travels beside the event, so a field of the event's own is never taken for it
   it('reaches the client exactly as sent, a surfaceId field of its own included', async () => {
@@ -160,26 +81,10 @@ describe('an event a system sends to a surface', () => {
     expect(error?.message).toContain('declares no such event');
   });
 
-  /**
-   * `Message.from` is a label the generated sends stamp with their pack's id — the one place a pack's own sends
-   * have a sender in scope. Nothing routes or refuses on it; it exists so a drop names who sent the event instead
-   * of leaving that to a grep. `reportError` sends for a caller that is neither a pack nor an action and carries
-   * none, so the message then reads the same minus the clue, and a drop that names no sender is not suspicious.
-   */
-  it('names the sending pack in the drop, when the send stamped one', async () => {
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' }, from: 'other-pack' });
-    expect(takeSystemErrors()[0]?.message).toContain('sent by "other-pack"');
-  });
-
-  /**
-   * An action stamps both: its pack in `from`, itself in `via`. The pack alone would be the less useful half —
-   * an action is content a user writes, and the pack running it is whichever pack's runtime ran the code. The
-   * `via` here is the string that also names the action's logger, so this drop and that action's own log lines
-   * are one grep apart.
-   */
-  it("names the action too, when an action's send is the one dropped", async () => {
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' }, from: 'other-pack', via: 'action:Shred Memo' });
-    expect(takeSystemErrors()[0]?.message).toContain('sent by "other-pack" (action:Shred Memo)');
+  // The sender is in the message for this report alone: nothing routes on it or refuses for it
+  it('names who sent it in the report', async () => {
+    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' }, by: 'other-pack (action:Shred Memo)' });
+    expect(takeSystemErrors()[0]?.message).toContain('sent by "other-pack (action:Shred Memo)"');
   });
 
   it('reads the same without a sender, rather than saying one is missing', async () => {
@@ -189,25 +94,17 @@ describe('an event a system sends to a surface', () => {
     expect(error?.message).not.toMatch(/sent by|undefined/);
   });
 
-  // The drop is reported once per surface/event pair, and two packs sending the same wrong event are two reports
-  it('reports each sending pack, not just the first', async () => {
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' }, from: 'one-pack' });
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' }, from: 'two-pack' });
-    expect(takeSystemErrors()).toHaveLength(2);
-  });
-
-  // And each sending action, since the dedupe is keyed on the sentence: one report naming the first action would
-  // tell whoever was debugging the second that it was the first
-  it('reports each sending action of one pack, not just the first', async () => {
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' }, from: 'one-pack', via: 'action:A' });
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' }, from: 'one-pack', via: 'action:B' });
+  // A repeat is reported once, and the same wrong event from another sender is another mistake to find
+  it('is reported for each who sends it, not just the first', async () => {
+    for (const by of ['one-pack (action:A)', 'one-pack (action:B)', 'one-pack (action:A)'])
+      await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' }, by });
     expect(takeSystemErrors().map((e) => e.message.match(/\(action:\w\)/)?.[0])).toEqual(['(action:A)', '(action:B)']);
   });
 
   /**
    * Still a SYSTEM_ERROR, so takeSystemErrors fails the pack test that left it — and `diagnostic`, so
    * the app doesn't raise a toast over it. The reader is whoever wrote the send, the message is already
-   * in the Logs surface where they are looking, and the person using the app can do nothing about it.
+   * in the app's log where they are looking, and the person using the app can do nothing about it.
    */
   it('is reported as a diagnostic, which is recorded and logged but not shown to the user', async () => {
     await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' } });
@@ -244,23 +141,22 @@ describe('an event a system sends to a surface', () => {
 });
 
 /**
- * Reporting a drop logs it, and a log event becomes a send to the logs surface. When that surface is the
- * one being dropped, reporting a drop produces another droppable send — and the send arrives as a fresh
- * OUTGOING event rather than a nested call, so the cycle grows the actor's queue instead of the call
- * stack. It stops responding rather than overflowing, which is why nothing that reasons about
- * re-entrancy within a transition catches it. The test has to drive a running bus for the same reason.
+ * Reporting a drop logs it, and a pack may send each log event to a surface of its own. When that surface is the
+ * one being dropped, reporting a drop makes another send to drop, which waits its turn in the bus's line like any
+ * other: the line never empties, and the app stops responding rather than overflowing its stack. So the test drives
+ * a running bus.
  */
 describe('a drop whose report produces another droppable send', () => {
   it('reports the pair once and settles, rather than feeding itself', async () => {
-    // Stands in for default-setup's logs system: every log event becomes a send to the logs surface,
-    // which no pack here declares, so each send is dropped and reporting it logs again.
+    // Stands in for a system that shows the app's log: every log event becomes a send to its surface, which no pack
+    // here declares, so each send is dropped and reporting it logs again.
     const stopRelay = onLog(() => {
-      bus.send({ type: 'OUTGOING', message: { to: 'default-setup/logs', event: { type: 'LOG_ADDED' } } });
+      bus.send({ type: 'OUTGOING', message: { to: 'log-pack/log', event: { type: 'LINE_LOGGED' } } });
     });
     try {
-      await send({ to: 'default-setup/logs', event: { type: 'LOG_ADDED' } });
+      await send({ to: 'log-pack/log', event: { type: 'LINE_LOGGED' } });
       for (let i = 0; i < 5; i++) await flush();
-      const errors = takeSystemErrors().filter((e) => e.message?.includes('default-setup/logs'));
+      const errors = takeSystemErrors().filter((e) => e.message?.includes('log-pack/log'));
       expect(errors).toHaveLength(1);
     } finally {
       stopRelay();

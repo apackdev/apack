@@ -11,16 +11,16 @@ it("opens an action's code, saves it back into the action, and refuses one that 
   await app.connect();
   const action = actionCommands.create({ label: 'Tick', input: {}, actionFn: 'return 1' });
 
-  expect(await app.ask('code', { type: 'codeActions.OPEN_ACTION', actionId: action.id })).toMatchObject({
+  expect(await app.ask('code', 'codeActions.OPEN_ACTION', { actionId: action.id })).toMatchObject({
     ok: true,
     value: { id: action.id, actionFnContent: 'return 1' },
   });
-  expect(await app.ask('code', { type: 'codeActions.SAVE_ACTION', actionId: action.id, actionFn: 'return 2' })).toMatchObject({
+  expect(await app.ask('code', 'codeActions.SAVE_ACTION', { actionId: action.id, actionFn: 'return 2' })).toMatchObject({
     ok: true,
     value: { id: action.id, actionFn: 'return 2' },
   });
   expect(actionQueries.byId(action.id)?.actionFn).toBe('return 2');
-  expect(await app.ask('code', { type: 'codeActions.OPEN_ACTION', actionId: 'no-such-action' })).toMatchObject({
+  expect(await app.ask('code', 'codeActions.OPEN_ACTION', { actionId: 'no-such-action' })).toMatchObject({
     ok: false,
     failure: { kind: 'not-found' },
   });
@@ -31,16 +31,16 @@ it("opens a prompt's template, saves it back into the prompt, and refuses one th
   await app.connect();
   const prompt = promptCommands.create({ label: 'Greet', inputs: {}, templateFn: 'return "hi"' });
 
-  expect(await app.ask('code', { type: 'codePrompts.OPEN_PROMPT', promptId: prompt.id })).toMatchObject({
+  expect(await app.ask('code', 'codePrompts.OPEN_PROMPT', { promptId: prompt.id })).toMatchObject({
     ok: true,
     value: { id: prompt.id, templateFnContent: 'return "hi"' },
   });
-  expect(await app.ask('code', { type: 'codePrompts.SAVE_PROMPT', promptId: prompt.id, templateFn: 'return "yo"' })).toMatchObject({
+  expect(await app.ask('code', 'codePrompts.SAVE_PROMPT', { promptId: prompt.id, templateFn: 'return "yo"' })).toMatchObject({
     ok: true,
     value: { id: prompt.id, templateFn: 'return "yo"' },
   });
   expect(promptQueries.byId(prompt.id)?.templateFn).toBe('return "yo"');
-  expect(await app.ask('code', { type: 'codePrompts.OPEN_PROMPT', promptId: 'no-such-prompt' })).toMatchObject({
+  expect(await app.ask('code', 'codePrompts.OPEN_PROMPT', { promptId: 'no-such-prompt' })).toMatchObject({
     ok: false,
     failure: { kind: 'not-found' },
   });

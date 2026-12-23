@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, reactive, ref, watchEffect, type EffectScope } from 'vue';
 import { state, system } from '@apackdev/state';
 import { bool, defineFeature, optional, text, type CommandScope } from '../../src/define/index.ts';
-import type { Message } from '../../src/events/index.ts';
 import type { ViewRequest, ViewUpdate } from '../../src/framework/views.ts';
 import { useFeature } from '../../src/fe/feature.ts';
 import { startFeTestRuntime } from '../../src/testing/fe-runtime.ts';
@@ -42,7 +41,7 @@ const shell = state<{ data: { windowCommands: Keys } }, { type: 'KEYS'; commands
 });
 
 let watched: Array<{ request: ViewRequest; deliver: (update: ViewUpdate) => void; open: boolean }>;
-let sent: Message[];
+let asked: Array<{ to: string; name: string; args: unknown }>;
 let settings: ReturnType<typeof fakeSettings>;
 let window: ReturnType<typeof system>;
 let scope: EffectScope;
@@ -50,14 +49,17 @@ let stop: () => void;
 
 beforeEach(() => {
   watched = [];
-  sent = [];
+  asked = [];
   settings = fakeSettings({ features: { 'pack/notes': { greeting: 'Hi', folder: '/tmp', loud: false } } });
   window = system({ side: 'window' });
   stop = startFeTestRuntime({
     settings,
     stateSystem: window,
     client: {
-      send: (message) => sent.push(message),
+      ask: (to, name, args) => {
+        asked.push({ to, name, args });
+        return () => {};
+      },
       watchView: (request, deliver) => {
         const subscription = { request, deliver, open: true };
         watched.push(subscription);
@@ -97,18 +99,17 @@ describe('view', () => {
 });
 
 describe('run', () => {
-  /** Answers the ask the window sent last, as the backend does */
-  const asked = () => sent.at(-1)!;
-
   it('asks the feature by name, with plain data', () => {
     const { run } = feature();
     const form = reactive({ id: 'n-1', title: 'New', tags: ['a'] });
     void run.rename({ ...form, tags: form.tags });
-    expect(asked()).toMatchObject({ to: 'pack/notes', event: { type: 'rename', id: 'n-1', title: 'New', tags: ['a'] } });
-    // A window's port copies what it is given, and refuses a proxy
-    expect(() => structuredClone(asked().event)).not.toThrow();
     void run.count();
-    expect(asked().event).toEqual({ type: 'count' });
+    expect(asked).toEqual([
+      { to: 'pack/notes', name: 'rename', args: { id: 'n-1', title: 'New', tags: ['a'] } },
+      { to: 'pack/notes', name: 'count', args: {} },
+    ]);
+    // A window's port copies what it is given, and refuses a proxy
+    expect(() => structuredClone(asked)).not.toThrow();
   });
 });
 

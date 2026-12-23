@@ -16,8 +16,8 @@ export interface ActionRun {
  * step and `services.action` run an action.
  *
  * This is where an action stops being anonymous. Its code is a string from the database, so nothing downstream
- * can work out who wrote a message it sends; here both halves are in hand, and go on every message as the pack
- * (`Message.from`) and the action (`Message.via`).
+ * can work out who wrote a message it sends; here both halves are in hand, and every message names the pack and the
+ * action as its sender (`Message.by`).
  */
 export function runActionCode(actionFn: string, { label, params, servicesForAction, flowId }: ActionRun): Promise<unknown> {
   const actionServices = servicesForAction(label);

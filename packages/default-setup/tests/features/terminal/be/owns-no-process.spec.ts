@@ -13,7 +13,7 @@ const WINDOW = 'c-main';
 
 /** Opens one terminal and settles, returning its id */
 async function openATerminal(app: Awaited<ReturnType<typeof startApp>>) {
-  const opened = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: WINDOW }));
+  const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
   await app.settle();
   return opened.id;
 }
@@ -43,7 +43,7 @@ describe('what the broker owning the process removes', () => {
 
     // A drag produces one of these per observed frame: 24 per action, measured
     for (let step = 0; step < 24; step++) {
-      await app.ask('terminal', { type: 'RESIZE', terminalId: id, cols: 80 - step, rows: 24 }, { client: WINDOW });
+      await app.ask('terminal', 'RESIZE', { terminalId: id, cols: 80 - step, rows: 24 }, { client: WINDOW });
     }
     await app.settle();
 
@@ -98,7 +98,7 @@ describe('what the broker owning the process removes', () => {
     await openATerminal(app);
 
     expect(broker.opened[0]?.asksForBytes).toBe(false);
-    const listed = answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }, { client: WINDOW }));
+    const listed = answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: WINDOW }));
     expect(listed.at(-1)?.session).toBe(broker.opened[0]!.id);
     await app.stop();
   });
@@ -138,9 +138,9 @@ describe('what the broker owning the process removes', () => {
     await openATerminal(app);
     expect(terminalQueries.all()).toHaveLength(1);
 
-    const listed = answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }, { client: WINDOW }));
+    const listed = answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: WINDOW }));
     for (const terminal of listed) {
-      answered(await app.ask('terminal', { type: 'CLOSE', terminalId: terminal.id }, { client: WINDOW }));
+      answered(await app.ask('terminal', 'CLOSE', { terminalId: terminal.id }, { client: WINDOW }));
     }
     await app.settle();
 

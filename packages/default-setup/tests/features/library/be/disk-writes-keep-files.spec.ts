@@ -49,11 +49,7 @@ const taken = (name: string) => ({ ok: false, failure: { kind: 'taken', message:
 it('makes a new file with its text, and none where the name is taken', async () => {
   const { app, folderId, onDisk } = await linked({ 'plan.md': 'mine' });
   const create = (name: string) =>
-    app.ask(
-      'library',
-      { type: 'CREATE_DOCUMENT', name, content: [{ type: 'markdown', text: 'new' }], tags: [], collectionId: folderId },
-      WINDOW,
-    );
+    app.ask('library', 'CREATE_DOCUMENT', { name, content: [{ type: 'markdown', text: 'new' }], tags: [], collectionId: folderId }, WINDOW);
 
   expect(await create('plan.md')).toMatchObject(taken('plan.md'));
   expect(await create('other.md')).toMatchObject({ ok: true });
@@ -62,8 +58,7 @@ it('makes a new file with its text, and none where the name is taken', async () 
 
 it('renames a file, and leaves both where the name is taken', async () => {
   const { app, at, onDisk } = await linked({ 'a.md': 'a', 'b.md': 'b' });
-  const rename = (from: string, name: string) =>
-    app.ask('library', { type: 'RENAME_ITEM', id: at(from), name, itemType: 'document' }, WINDOW);
+  const rename = (from: string, name: string) => app.ask('library', 'RENAME_ITEM', { id: at(from), name, itemType: 'document' }, WINDOW);
 
   expect(await rename('a.md', 'b.md')).toMatchObject(taken('b.md'));
   expect(onDisk()).toEqual({ 'a.md': 'a', 'b.md': 'b' });
@@ -76,7 +71,7 @@ it('renames a file, and leaves both where the name is taken', async () => {
 it('moves files into another folder, or none of them where one of their names is taken there', async () => {
   const files = { 'a.md': 'a', 'b.md': 'b', 'into/': '', 'into/b.md': 'kept' };
   const { app, at, onDisk } = await linked(files);
-  const move = (...names: string[]) => app.ask('library', { type: 'MOVE_ITEMS', ids: names.map(at), targetFolderId: at('into') }, WINDOW);
+  const move = (...names: string[]) => app.ask('library', 'MOVE_ITEMS', { ids: names.map(at), targetFolderId: at('into') }, WINDOW);
 
   expect(await move('a.md', 'b.md')).toMatchObject(taken('b.md'));
   expect(onDisk()).toEqual({ 'a.md': 'a', 'b.md': 'b', [path.join('into', 'b.md')]: 'kept' });
@@ -89,7 +84,7 @@ it('keeps two files of one name from different folders apart when both are moved
   const { app, at, onDisk } = await linked({ 'one/': '', 'one/a.md': '1', 'two/': '', 'two/a.md': '2', 'into/': '' });
   const ids = [at('one/a.md'), at('two/a.md')];
 
-  expect(await app.ask('library', { type: 'MOVE_ITEMS', ids, targetFolderId: at('into') }, WINDOW)).toMatchObject(taken('a.md'));
+  expect(await app.ask('library', 'MOVE_ITEMS', { ids, targetFolderId: at('into') }, WINDOW)).toMatchObject(taken('a.md'));
   expect(onDisk()).toEqual({ [path.join('one', 'a.md')]: '1', [path.join('two', 'a.md')]: '2' });
 });
 
@@ -110,14 +105,8 @@ it('refuses to save a file whose linked folder is gone from the library, instead
   const { app, at, folderId, onDisk } = await linked({ 'plan.md': 'mine' });
   libraryCommands.deleteItems([folderId]);
 
-  const save = {
-    type: 'UPDATE_DOCUMENT',
-    id: at('plan.md'),
-    name: 'plan.md',
-    content: [{ type: 'markdown', text: 'typed' }],
-    tags: [],
-  } as const;
-  expect(await app.ask('library', save, WINDOW)).toMatchObject({ ok: false, failure: { kind: 'not-found' } });
+  const save = { id: at('plan.md'), name: 'plan.md', content: [{ type: 'markdown', text: 'typed' }], tags: [] };
+  expect(await app.ask('library', 'UPDATE_DOCUMENT', save, WINDOW)).toMatchObject({ ok: false, failure: { kind: 'not-found' } });
   expect(onDisk()).toEqual({ 'plan.md': 'mine' });
 });
 
@@ -127,11 +116,11 @@ it('keeps what the library stores out of a folder on disk, which would show it n
   const refused = { ok: false, failure: { kind: 'invalid', message: expect.stringContaining('on disk') } };
 
   for (const targetFolderId of [folderId, at('into')]) {
-    expect(await app.ask('library', { type: 'MOVE_ITEMS', ids: [stored], targetFolderId }, WINDOW)).toMatchObject(refused);
+    expect(await app.ask('library', 'MOVE_ITEMS', { ids: [stored], targetFolderId }, WINDOW)).toMatchObject(refused);
     await expect(libraryService.move([stored], targetFolderId)).rejects.toThrow('on disk');
   }
   // Nothing of a selection moves where part of it cannot
-  expect(await app.ask('library', { type: 'MOVE_ITEMS', ids: [at('plan.md'), stored], targetFolderId: at('into') }, WINDOW)).toMatchObject(
+  expect(await app.ask('library', 'MOVE_ITEMS', { ids: [at('plan.md'), stored], targetFolderId: at('into') }, WINDOW)).toMatchObject(
     refused,
   );
   expect(onDisk()).toEqual({ 'plan.md': 'mine' });

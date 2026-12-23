@@ -5,18 +5,15 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createShell, surfaceNavigationItems, withHostLast, type ShellRuntime } from '../../../../src/fe/index.ts';
 import { fakeShell, surface } from './fakes.ts';
 
-const notes = surface('default-setup/notes');
+const flows = surface('default-setup/flows');
 const threads = surface('default-setup/threads');
-// What the shell sends the host goes over this window's client: the fake's `send`
-let shell = fakeShell({ surfaces: [notes, threads] });
+let shell = fakeShell({ surfaces: [flows, threads] });
 let fake = shell.client;
-let mutate = fake.send;
 let app: ShellRuntime;
 
 beforeEach(() => {
-  shell = fakeShell({ surfaces: [notes, threads] });
+  shell = fakeShell({ surfaces: [flows, threads] });
   fake = shell.client;
-  mutate = fake.send;
   app = createShell(shell.options, { ownsLastActiveSurface: true }).start();
 });
 
@@ -27,9 +24,11 @@ const connect = (shell: { surfaceVisibility?: Record<string, boolean>; lastActiv
   fake.receive({ to: 'host/application', event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {}, ...shell } });
 };
 const context = () => app.read()!.data;
+/** What the shell told the host over this window's connection */
+const told = () => fake.tell.mock.calls.filter(([to]) => to === 'host/application').map(([, event]) => event);
 
 it('opens on its first surface, then on the one last open once the host says which', () => {
-  expect(context().activeSurfaceId).toBe('default-setup/notes');
+  expect(context().activeSurfaceId).toBe('default-setup/flows');
 
   connect({ lastActiveSurface: 'default-setup/threads' });
 
@@ -52,7 +51,7 @@ it('shows the side panel for a surface that has something in it, as wide as it w
 it('stays where it is when the surface last open is not one it has', () => {
   connect({ lastActiveSurface: 'memo-pack/memos' });
 
-  expect(context().activeSurfaceId).toBe('default-setup/notes');
+  expect(context().activeSurfaceId).toBe('default-setup/flows');
 });
 
 // An external pack's frontend loads after the window connects, so its surface arrives later
@@ -88,10 +87,7 @@ it("opens a popout on an external pack's surface once that pack's frontend adds 
 
   expect(popout.read()!.data.activeSurfaceId).toBe('default-setup/threads');
   // The main window opens on the surface last open there, never on one a popout showed
-  const recorded = mutate.mock.calls.filter(
-    ([message]) => (message as { event: { type: string } }).event.type === 'SET_LAST_ACTIVE_SURFACE',
-  );
-  expect(recorded).toEqual([]);
+  expect(told()).not.toContainEqual(expect.objectContaining({ type: 'SET_LAST_ACTIVE_SURFACE' }));
   popout.stop();
 });
 
@@ -102,7 +98,7 @@ it("shows the tabs the host's state says to", () => {
     surfaceNavigationItems(shell.options.catalog, shell.options.packs.surfaceBindings(), context().surfaceVisibility)
       .filter((surface) => surface.visible)
       .map((p) => p.id),
-  ).toEqual(['default-setup/notes']);
+  ).toEqual(['default-setup/flows']);
 });
 
 it('hides a tab at once, and sends the host the choice to record', () => {
@@ -112,21 +108,14 @@ it('hides a tab at once, and sends the host the choice to record', () => {
     surfaceNavigationItems(shell.options.catalog, shell.options.packs.surfaceBindings(), context().surfaceVisibility)
       .filter((surface) => surface.visible)
       .map((p) => p.id),
-  ).toEqual(['default-setup/notes']);
-  expect(mutate).toHaveBeenCalledWith(
-    expect.objectContaining({
-      to: 'host/application',
-      event: { type: 'SET_SURFACE_VISIBILITY', surface: 'default-setup/threads', visible: false },
-    }),
-  );
+  ).toEqual(['default-setup/flows']);
+  expect(told()).toEqual([{ type: 'SET_SURFACE_VISIBILITY', surface: 'default-setup/threads', visible: false }]);
 });
 
 it('sends the host the surface opened, to open on next time', () => {
   app.send({ type: 'SELECT_SURFACE', surface: 'default-setup/threads' });
 
-  expect(mutate).toHaveBeenCalledWith(
-    expect.objectContaining({ to: 'host/application', event: { type: 'SET_LAST_ACTIVE_SURFACE', surface: 'default-setup/threads' } }),
-  );
+  expect(told()).toEqual([{ type: 'SET_LAST_ACTIVE_SURFACE', surface: 'default-setup/threads' }]);
 });
 
 // Which surface is drawn until a pack brings the one to open with is nobody's choice, so opening that one is one
@@ -143,8 +132,8 @@ it('sends the host the surface opened, also when it was drawn while the one last
 
 // A pack's frontend loads after the window starts, and its surfaces join before the app's own
 it("keeps the host's surfaces after every pack's, each group in its order", () => {
-  expect(withHostLast([notes.id, 'host/settings', threads.id, 'memo-pack/memos'])).toEqual([
-    'default-setup/notes',
+  expect(withHostLast([flows.id, 'host/settings', threads.id, 'memo-pack/memos'])).toEqual([
+    'default-setup/flows',
     'default-setup/threads',
     'memo-pack/memos',
     'host/settings',

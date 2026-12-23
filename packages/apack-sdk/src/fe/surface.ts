@@ -51,15 +51,13 @@ export type SurfaceInbox<T extends SurfaceInboxAudiences> = T;
 export type SurfaceStateOf<C> = C extends { state: infer State } ? State : never;
 
 /**
- * What the app's shell hands every surface's machine about the surface itself, each in a delivery naming that
- * surface — so a send its handler makes carries the surface's ref and can be answered:
+ * What the app's shell tells every surface's machine about the surface itself:
  *
- * - `SURFACE_STARTED`, once, as soon as the surface's actor is spawned (each time it is, a pack's reload included).
- *   It is where a surface asks for what it starts from: a send made from the machine's own entry runs in no delivery,
- *   carries no sender, and so cannot be answered. It carries `ownsAppLayout`, which is what a surface drawn in more
- *   than one window needs to know: every window has its own copy of the window storage, so two of them keeping a
- *   layout under one name is two writers and the last one wins. The window that owns the app's layout is the one
- *   that may write it; a popout observes and writes none. It is the same fact the shell records the last-open
+ * - `SURFACE_STARTED`, once, as the surface starts (each time it does, a pack's reload included) and before anything
+ *   else reaches it. It is where a surface asks for what it starts from. It carries `ownsAppLayout`, which is what a
+ *   surface drawn in more than one window needs to know: every window has its own copy of the window storage, so two of
+ *   them keeping a layout under one name is two writers and the last one wins. The window that owns the app's layout is
+ *   the one that may write it; a popout observes and writes none. It is the same fact the shell records the last-open
  *   surface by, so the two cannot disagree.
  * - `SURFACE_ACTIVATED` and `SURFACE_DEACTIVATED`, as the surface becomes the one shown and stops being it.
  */

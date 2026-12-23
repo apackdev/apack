@@ -668,7 +668,6 @@ const codeState = state<CodeShape, CodeEvent>()({
       cancel('codeStart');
       call('codeStart');
     },
-    CLI_TEST_RESULT: () => {},
     FEATURE_SETTINGS_UPDATED: ({ settings }, { data, tell, child }) => {
       const hotkeys = extractHotkeys(settings, data.hotkeys);
       terminalPool.setCopyOnSelect(settings?.copyOnSelect === true);

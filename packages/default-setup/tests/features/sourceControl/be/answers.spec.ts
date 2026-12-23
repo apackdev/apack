@@ -73,12 +73,12 @@ it('checks out a branch and pulls it only when asked to', async () => {
   const { clone, here, theirs } = await cloneBehind();
   const app = await over(clone);
 
-  const checkout = app.ask('sourceControl', { type: 'checkout', directory: clone, branch: 'main' }, asWindow);
+  const checkout = app.ask('sourceControl', 'checkout', { directory: clone, branch: 'main' }, asWindow);
   await answered(checkout);
   expect(await git(clone, 'rev-parse', 'HEAD'), 'a checkout pulls nothing').toBe(here);
 
   await git(clone, 'checkout', '--quiet', 'side');
-  const pulled = app.ask('sourceControl', { type: 'checkout', directory: clone, branch: 'main', pull: true }, asWindow);
+  const pulled = app.ask('sourceControl', 'checkout', { directory: clone, branch: 'main', pull: true }, asWindow);
   await answered(pulled);
   expect(await git(clone, 'rev-parse', 'HEAD'), '"Checkout & Pull Base" pulls').toBe(theirs);
 });
@@ -87,11 +87,11 @@ it('refuses a branch no one has with its name, makes nothing, and makes it when 
   const directory = await repository();
   const app = await over(directory);
 
-  const checkout = app.ask('sourceControl', { type: 'checkout', directory, branch: 'topic' }, asWindow);
+  const checkout = app.ask('sourceControl', 'checkout', { directory, branch: 'topic' }, asWindow);
   expect(await refused(checkout)).toMatchObject({ code: 'unknown-ref', missingBranch: 'topic' });
   expect(await git(directory, 'branch', '--list', 'topic')).toBe('');
 
-  await answered(app.ask('sourceControl', { type: 'createBranch', directory, branch: 'topic' }, asWindow));
+  await answered(app.ask('sourceControl', 'createBranch', { directory, branch: 'topic' }, asWindow));
   expect(await git(directory, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('topic');
 });
 
@@ -103,7 +103,7 @@ it('refuses a commit in an untrusted repository with what it would run, for the 
   await git(directory, 'config', 'core.fsmonitor', program);
   const app = await over(directory);
 
-  const committed = app.ask('sourceControl', { type: 'commit', directory, message: 'second' }, asWindow);
+  const committed = app.ask('sourceControl', 'commit', { directory, message: 'second' }, asWindow);
 
   expect(await refused(committed)).toMatchObject({
     code: 'untrusted',
@@ -117,14 +117,14 @@ it('keeps a stash it applies, and refuses one popped over a conflict as the conf
   await git(directory, 'stash', 'push', '--quiet');
   const app = await over(directory);
 
-  await answered(app.ask('sourceControl', { type: 'applyStash', directory, index: 0 }, asWindow));
+  await answered(app.ask('sourceControl', 'applyStash', { directory, index: 0 }, asWindow));
   expect(fs.readFileSync(path.join(directory, 'a.txt'), 'utf8')).toBe('stashed\n');
   expect(await git(directory, 'stash', 'list')).not.toBe('');
 
   await git(directory, 'commit', '--quiet', '-am', 'another change to the same line');
   fs.writeFileSync(path.join(directory, 'a.txt'), 'conflicting\n');
   await git(directory, 'commit', '--quiet', '-am', 'conflicting');
-  const popped = app.ask('sourceControl', { type: 'popStash', directory, index: 0 }, asWindow);
+  const popped = app.ask('sourceControl', 'popStash', { directory, index: 0 }, asWindow);
   expect(await refused(popped)).toMatchObject({ code: 'conflict' });
 });
 
@@ -136,7 +136,7 @@ it('takes a file renamed in the index and edited since out of what is staged who
 
   // The status lists the staged row of the rename before the unstaged row of the edit; the lookup is for the staged
   // row whichever comes first, and this fails if it took the edit's row while the edit's row came first
-  const unstaged = app.ask('sourceControl', { type: 'unstage', directory, paths: ['b.txt'] }, asWindow);
+  const unstaged = app.ask('sourceControl', 'unstage', { directory, paths: ['b.txt'] }, asWindow);
   await answered(unstaged);
 
   expect(await git(directory, 'diff', '--cached', '--name-status'), 'neither the new path nor the old one is staged').toBe('');

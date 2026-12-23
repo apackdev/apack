@@ -143,7 +143,7 @@ it('goes to a surface, and counts that and each command chosen, but nothing foun
   // By its shortcut alone it is found as well as it was, so there is nothing to bring up
   app.send({ type: 'RUN_COMMAND', command: 'mine/board/new' });
 
-  const counted = shell.client.send.mock.calls.flatMap(([{ to, event }]) => (event.type === 'countUse' ? [[to, event]] : []));
+  const counted = shell.client.ask.mock.calls.flatMap(([to, name, args]) => (name === 'countUse' ? [[to, args]] : []));
   expect(counted).toMatchObject([
     ['host/application', { key: 'mine/board' }],
     ['host/application', { key: 'mine/board/new' }],

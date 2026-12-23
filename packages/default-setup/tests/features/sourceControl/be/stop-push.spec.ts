@@ -65,7 +65,7 @@ setInterval(() => { if (!require('fs').existsSync(${JSON.stringify(fixture)})) p
   await app.settle();
 
   const stopping = new AbortController();
-  const pushed = app.ask('sourceControl', { type: 'push', directory }, { ...asWindow, signal: stopping.signal });
+  const pushed = app.ask('sourceControl', 'push', { directory }, { ...asWindow, signal: stopping.signal });
   const ssh = await until(() => {
     const pid = fs.existsSync(pidFile) ? Number(fs.readFileSync(pidFile, 'utf8')) : 0;
     return pid > 0 ? pid : undefined;

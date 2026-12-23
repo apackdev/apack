@@ -1,11 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRenderer, defineComponent, h, nextTick, watch } from 'vue';
 import { forNet } from '@apackdev/state';
 import { vueBinding } from '@apackdev/state/vue';
 import type { Surface, SurfaceChrome, SurfaceLifecycleEvent } from '@apackdev/sdk/fe';
 import type { ViewUpdate } from '@apackdev/sdk/framework';
 import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
-import { _currentDelivery } from '@apackdev/sdk/events';
 import { computeCrumbs, createShell, HOST, provideHostState, useHostState, type ShellRuntime } from '../../../../src/fe/index.ts';
 import { fakeShell, settle, surface as emptySurface } from './fakes.ts';
 
@@ -207,20 +206,17 @@ describe('frontend @apackdev/state shell system', () => {
       data: expect.objectContaining({ started: true, ownsAppLayout: true }),
     });
 
-    // 1. `loads` issued LIST_NOTES over client.send
-    const listCall = fake.client.send.mock.calls.find(([m]) => m.event.type === 'LIST_NOTES')?.[0];
-    expect(listCall).toMatchObject({ to: NOTES_REF, sender: HOST.application, event: { type: 'LIST_NOTES' } });
+    /** The last ask of this name that the window made, to answer it with */
+    const asked = (name: string) => {
+      const [to, , args, progress, done] = fake.client.ask.mock.calls.findLast(([, asking]) => asking === name)!;
+      return { to, args, progress, done };
+    };
 
-    fake.client.receive({
-      to: HOST.application,
-      answering: listCall!.call,
-      event: { type: 'ASK_PROGRESS', asked: 'LIST_NOTES', update: 50 },
-    });
-    fake.client.receive({
-      to: HOST.application,
-      answering: listCall!.call,
-      event: { type: 'ASK_ANSWERED', asked: 'LIST_NOTES', answer: { items: ['alpha', 'beta'] } },
-    });
+    // 1. `loads` asked LIST_NOTES over the window's connection
+    const list = asked('LIST_NOTES');
+    expect(list).toMatchObject({ to: NOTES_REF, args: {} });
+    list.progress(50);
+    list.done({ ok: true, value: { items: ['alpha', 'beta'] } });
     await settle();
 
     expect(shell.readSurface(NOTES_REF)!.data).toMatchObject({
@@ -228,37 +224,25 @@ describe('frontend @apackdev/state shell system', () => {
       progressChunks: [50],
     });
 
-    // 2. `tell` routes to client.send
+    // 2. `tell` goes over it too
     shell.sendToSurface(NOTES_REF, { type: 'SEND_PING', noteId: 'n1' });
-    expect(fake.client.send).toHaveBeenCalledWith(
-      expect.objectContaining({
-        to: NOTES_REF,
-        event: { type: 'PING', noteId: 'n1' },
-      }),
-    );
+    expect(fake.client.tell.mock.calls.map(([to, event]) => [to, event])).toEqual([[NOTES_REF, { type: 'PING', noteId: 'n1' }]]);
 
     // 3. `calls` imperative ask + refusal + cancellation
     shell.sendToSurface(NOTES_REF, { type: 'SAVE', id: 'n1', title: '' });
-    const saveCall1 = fake.client.send.mock.calls.find(([m]) => m.event.type === 'SAVE_NOTE')?.[0];
-    expect(saveCall1).toMatchObject({ to: NOTES_REF, event: { type: 'SAVE_NOTE', id: 'n1', title: '' } });
-
-    fake.client.receive({
-      to: HOST.application,
-      answering: saveCall1!.call,
-      event: { type: 'ASK_FAILED', asked: 'SAVE_NOTE', failure: { kind: 'invalid', message: 'Title required' } },
-    });
+    const save = asked('SAVE_NOTE');
+    expect(save).toMatchObject({ to: NOTES_REF, args: { id: 'n1', title: '' } });
+    save.done({ ok: false, failure: { kind: 'invalid', message: 'Title required' } });
     await settle();
     expect(shell.readSurface(NOTES_REF)!.data.saveError).toBe('invalid:Title required');
 
-    // Start second save and cancel it
+    // Start second save and cancel it, which leaves what was asked
+    const left = vi.fn();
+    fake.client.ask.mockImplementation(() => left);
     shell.sendToSurface(NOTES_REF, { type: 'SAVE', id: 'n2', title: 'Draft' });
-    const saveCalls = fake.client.send.mock.calls.filter(([m]) => m.event.type === 'SAVE_NOTE');
-    const saveCall2 = saveCalls[saveCalls.length - 1]![0];
+    expect(left).not.toHaveBeenCalled();
     shell.sendToSurface(NOTES_REF, { type: 'CANCEL_SAVE' });
-    expect(fake.client.send).toHaveBeenCalledWith(
-      expect.objectContaining({ to: NOTES_REF, answering: saveCall2.call, event: { type: 'ASK_CANCELLED' } }),
-      expect.any(Function),
-    );
+    expect(left).toHaveBeenCalledOnce();
 
     // 4. `follows` view updates (ok + error)
     expect(viewObservers).toHaveLength(1);
@@ -529,8 +513,8 @@ describe('frontend @apackdev/state shell system', () => {
     app.unmount();
   });
 
-  it('delivers SURFACE_STARTED before packClientReady fires and preserves _currentDelivery across backend replies', async () => {
-    const events: Array<{ step: string; receiver: string | undefined }> = [];
+  it('delivers SURFACE_STARTED before packClientReady fires, and what the backend sends then after it', async () => {
+    const events: string[] = [];
     const probeState = forNet<{
       systems: {};
       surfaces: { probe: { events: SurfaceLifecycleEvent | { type: 'BACKEND_HELLO' } } };
@@ -538,10 +522,10 @@ describe('frontend @apackdev/state shell system', () => {
     }>((name) => resolveName(name, PACK_ID))<{}, SurfaceLifecycleEvent | { type: 'BACKEND_HELLO' }>()({
       on: {
         SURFACE_STARTED: () => {
-          events.push({ step: 'SURFACE_STARTED', receiver: _currentDelivery()?.receiver });
+          events.push('SURFACE_STARTED');
         },
         BACKEND_HELLO: () => {
-          events.push({ step: 'BACKEND_HELLO', receiver: _currentDelivery()?.receiver });
+          events.push('BACKEND_HELLO');
         },
       },
     });
@@ -554,7 +538,7 @@ describe('frontend @apackdev/state shell system', () => {
 
     // Simulate a backend client whose packClientReady synchronously pushes a startup broadcast back to the surface
     fake.client.packClientReady.mockImplementation(async () => {
-      events.push({ step: 'packClientReady', receiver: _currentDelivery()?.receiver });
+      events.push('packClientReady');
       fake.client.receive({ to: probeRef, event: { type: 'BACKEND_HELLO' } });
     });
     fake.packFrontends.load.mockImplementation(async () => {
@@ -565,15 +549,11 @@ describe('frontend @apackdev/state shell system', () => {
     fake.run({ id: PACK_ID, registrationId: 'reg-1' });
     await settle();
 
-    expect(events).toEqual([
-      { step: 'SURFACE_STARTED', receiver: probeRef },
-      { step: 'packClientReady', receiver: undefined },
-      { step: 'BACKEND_HELLO', receiver: probeRef },
-    ]);
+    expect(events).toEqual(['SURFACE_STARTED', 'packClientReady', 'BACKEND_HELLO']);
   });
 
-  it('preserves _currentDelivery when a surface opens another as it handles an event, observes sys.send via onEvent, and keeps surfaceGenerations monotonic across unload/reload', async () => {
-    const receivedDeliveries: Array<{ type: string; receiver: string | undefined }> = [];
+  it('opens a surface that another asks for as it handles an event, observes sys.send via onEvent, and keeps surfaceGenerations monotonic across unload/reload', async () => {
+    let pinged = 0;
     const targetRef = `${PACK_ID}/target` as FeatureRef;
     const senderRef = `${PACK_ID}/sender` as FeatureRef;
 
@@ -584,7 +564,7 @@ describe('frontend @apackdev/state shell system', () => {
     }>((name) => resolveName(name, PACK_ID))<{}, SurfaceLifecycleEvent | { type: 'PING' }>()({
       on: {
         PING: () => {
-          receivedDeliveries.push({ type: 'PING', receiver: _currentDelivery()?.receiver });
+          pinged++;
         },
       },
     });
@@ -608,11 +588,11 @@ describe('frontend @apackdev/state shell system', () => {
     const observed: Array<{ to: string; type: string }> = [];
     const sub = shell.onEvent((record) => observed.push({ to: record.to, type: record.event.type }));
 
-    // Sending directly through shell.system.send must notify onEvent and preserve _currentDelivery on target
+    // Sending directly through shell.system.send must notify onEvent
     shell.system.send({ ref: senderRef }, { type: 'TRIGGER' });
     await settle();
 
-    expect(receivedDeliveries).toEqual([{ type: 'PING', receiver: targetRef }]);
+    expect(pinged).toBe(1);
     expect(observed).toEqual(
       expect.arrayContaining([
         { to: senderRef, type: 'TRIGGER' },
