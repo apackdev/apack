@@ -48,7 +48,7 @@ async function remove() {
     </nav>
     <form v-if="form.fields" class="flex min-w-0 flex-1 flex-col gap-3 p-3" @submit.prevent="save">
       <TextField v-model="form.fields.title" label="Title" :error="form.failure?.message" />
-      <TiptapEditor v-model="form.fields.body" mode="editor" class="min-h-0 flex-1" />
+      <TiptapEditor v-model="form.fields.body" label="Text" mode="editor" class="min-h-0 flex-1" />
       <div class="flex items-center gap-2">
         <Button type="submit" variant="solid" tone="accent" :disabled="!form.dirty" :loading="form.saving">Save</Button>
         <IconButton :icon="Trash2" label="Delete" tone="danger" @click="remove" />

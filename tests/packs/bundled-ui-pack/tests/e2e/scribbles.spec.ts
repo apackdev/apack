@@ -13,7 +13,7 @@ test('keeps what is written in its bundled editor', async ({ appPage, app }) => 
   await app.navigate('scribbles');
   const add = appPage.getByRole('button', { name: 'New scribble' });
   const save = appPage.getByRole('button', { name: 'Save' });
-  const editor = appPage.locator('form .ProseMirror');
+  const editor = appPage.getByRole('textbox', { name: 'Text', exact: true });
 
   await add.click();
   await appPage.getByLabel('Title').fill('Shopping');

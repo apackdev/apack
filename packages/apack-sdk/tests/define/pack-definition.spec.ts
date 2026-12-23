@@ -148,6 +148,7 @@ describe('describePack', () => {
           relations: { holds: { acyclic: true } },
           roles: ['daily'],
           settings: {
+            title: 'Notes',
             schema: {
               type: 'object',
               required: ['greeting'],
@@ -235,11 +236,11 @@ describe('describePack', () => {
     });
   });
 
-  it('names the settings of a feature that has no surface to name them', () => {
+  it("names a feature's settings after its surface, or else after the feature", () => {
     const sourceControl = defineFeature({ description: 'Git', settings: { autoFetch: bool({ default: true }) } });
     const { features } = describePack(definePack({ id: 'mine', name: 'Mine', features: { notes, sourceControl } }), { version: '1.0.0' });
     expect(features.sourceControl.settings).toMatchObject({ title: 'Source control' });
-    expect(features.notes.settings).not.toHaveProperty('title');
+    expect(features.notes.settings).toMatchObject({ title: 'Notes' });
   });
 
   it('is plain data: what is read back from a file is what was written', () => {

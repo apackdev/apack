@@ -1,7 +1,7 @@
 // A pack's definition, read as data. A build writes what `describePack` answers as the pack's manifest, and imports what
 // `frontendModulesOf` lists into its frontend bundle.
 import type { RowRules } from '@elmdb/ears';
-import { defaultsOf, objectSchema, type Fields } from '../define/fields.ts';
+import { defaultsOf, objectSchema } from '../define/fields.ts';
 import type { Entity } from '../define/entity.ts';
 import type { AnyFeature, Artifact, Block, MachineSurface, References, SettingsPart, Step } from '../define/feature.ts';
 import type { ContentSource, Pack, SettingsGroup } from '../define/pack.ts';
@@ -183,8 +183,7 @@ function describeFeature(
     settings:
       settings
       && describeSettings(
-        // A surface's label is what its settings go by
-        { fields: settings, layout: settingsLayout, form: settingsForm, title: definition.surface ? undefined : inWords(featureId) },
+        { fields: settings, layout: settingsLayout, form: settingsForm, title: definition.surface?.label ?? inWords(featureId) },
         [...at, 'settings'],
         take,
       ),
@@ -217,11 +216,7 @@ function describeEntity({ fields, rules }: Entity): EntityManifest {
   return { ...rules, ...(Object.keys(defaults).length > 0 && { defaults }) };
 }
 
-function describeSettings(
-  { title, fields, layout, form }: Partial<SettingsGroup> & { fields: Fields },
-  at: string[],
-  take: Take,
-): SettingsManifest {
+function describeSettings({ title, fields, layout, form }: SettingsGroup, at: string[], take: Take): SettingsManifest {
   for (const part of layout ?? []) takePart(part, at, take);
   return { schema: objectSchema(fields), defaults: defaultsOf(fields), title, layout, form: form && take(form, [...at, 'form']) };
 }
