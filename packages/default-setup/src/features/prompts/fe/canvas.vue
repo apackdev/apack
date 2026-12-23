@@ -25,9 +25,10 @@
       @load-more="handleLoadMore"
     />
 
-    <!-- Create/Edit View -->
+    <!-- Create/Edit View. Another prompt's form is another form, so that nothing typed in this one can be undone into it -->
     <PromptDetail
       v-else-if="prompts.at === 'create' || prompts.at === 'detail'"
+      :key="prompts.data.formFor"
       :prompt="prompts.at === 'detail' ? prompts.data.selectedPrompt : undefined"
       :form-data="prompts.data.formData"
       :categories="categories"

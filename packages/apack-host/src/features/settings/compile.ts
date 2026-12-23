@@ -3,6 +3,7 @@ import {
   _assertSettingsDefinitionStructure,
   _settingsJsonProblems,
   type SettingsDefinition,
+  type SettingsManifest,
   type SettingsProblem,
   type SettingsValidator,
 } from '@apackdev/sdk/framework';
@@ -38,7 +39,7 @@ export class SettingsDefaultsError extends Error {
  * Compile a settings definition's JSON Schema draft-07 and validate its declared defaults with Ajv.
  * Each definition gets its own Ajv instance so two packs may reuse the same schema `$id`.
  */
-export function compileSettingsDefinition(definition: SettingsDefinition): SettingsValidator {
+export function compileSettingsDefinition(definition: SettingsDefinition | SettingsManifest): SettingsValidator {
   _assertSettingsDefinitionStructure(definition);
   const schema = structuredClone(definition.schema);
   const checker = (metaSchemaChecker ??= new Ajv(ajvOptions));

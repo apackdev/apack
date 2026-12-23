@@ -55,8 +55,7 @@
       @move-to-panel="moveToPanel"
       @restart-terminal="restartTerminal"
       @promote-preview="promotePreview"
-      @editor-mount="tryRevealLine"
-      @editor-file-ready="tryRevealLine"
+      @editor-ready="tryRevealLine"
       class="flex-1 min-h-0"
     />
 
@@ -179,7 +178,7 @@ const resolveConflict = (path: string, strategy: 'ours' | 'theirs') => sendCommi
 
 const fileEditorRef = ref<InstanceType<typeof FileEditor>>();
 
-// Reveal pending line in editor (called from @editor-file-ready, @editor-mount, and watch)
+// Goes to the line asked for once its file is in the editor, which either of the two can come last
 const tryRevealLine = async () => {
   const reveal = code.value.data.pendingRevealLine;
   if (!reveal) return;
