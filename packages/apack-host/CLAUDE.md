@@ -23,7 +23,7 @@ laid out as any pack is; everything beside it is the runtime those features, and
 | `build/` | what tooling needs before anything runs, and **what it needs to know about *this app*** — packs, shared instances, source resolution. That second half is the test for a new member: a helper that would make sense in any TypeScript repo belongs beside its caller, however many callers would find it convenient here. A repo script and a package's `src/` can both reach this folder, and that reach is the one thing it must not be chosen for |
 | `refs.ts`, `logs.ts`, `process-liveness.ts`, `exclusive-lock.ts`, `durable-file.ts`, `private-file.ts` | one module each, too small for a folder. `refs.ts`'s `HOST` holds the app's own refs. Some are not features: `bus`, which routes to every system, and the names a connection claims rather than a pack registering them (`drive`, for an agent driving the app, and the E2E suite's) |
 
-A feature's halves sit together: `features/packs/be/system.ts` answers `features/packs/fe/machine.ts`. Folders are named
+A feature's halves sit together: `features/settings/fe/machine.ts` asks what `features/settings/be/` does. Folders are named
 for what they hold, never for a layer — no `core/`, `shared/`, `lib/` or `utils/`, at any depth, as in the API and
 the renderer.
 
@@ -50,7 +50,7 @@ the renderer.
 | `./logs` | `logs.ts` | `appendCappedLine(dir, name, line)` and `LOG_FILE_MAX_BYTES`: the app's log files, rotated to `<name>.old` at 10 MB. electron-log caps only its own `main.log`; the four files the app appends beside it go through this |
 | `./views` | `views/index.ts` | `createViewHost({ ears, packs, systems })`: the views windows are subscribed to. `watch()` returns a `ViewSubscription` (`{ stop, caughtUp }`, compatible with `@apackdev/link`'s `Following`) so the link bus can hold outgoing events and answers behind dirty engine watches. One engine watch per distinct request (`viewKey`), shared by every subscriber to it and stopped with the last; a subscriber joining a running watch is handed its last result. The registry is what a view's code is, and what it may list: `onRegistrationChanged` restarts every watch, so a reload re-runs them on the new code, one that lists what the packs ship is right again, and a pack gone, or a view it doesn't declare, is delivered as an error that a later registration clears. A result that stays the same is not delivered again. A view of another database brings its `watch` (`WatchedElsewhere`; the run history's through `historyView` of `@apackdev/sdk/services`). A feature's `attention` is given what its system holds, read through `systems` (the bus), and runs again when that changes. Delivery is always after the caller returns (`tests/views/view-host.spec.ts`) |
 | `./app-state` | `app-state/index.ts`, `app-state/applied-content.ts` | `appState` (the one `AppState` row: `get`, `update`, `updatePackEntry`), `appliedContent` (a pack's applied content: `get`, `record`), `HOST_ENTITY_TYPES`, `APP_STATE_ENTITY`, `APPLIED_CONTENT_ENTITY` |
-| `./fe` | `fe/{pack-store,client,pack-frontends}.ts`, `fe/window-storage/`, and — named from `fe/index.ts`, which is this export — the host features' `fe` halves (`features/*/fe/`) | `createFePackRegistry()`: the renderer's registered pack frontends (`registerPackFE`, `preparePackFE`, `replacePackFE`, `prepareUnregisterPackFE`, `unregisterPackFE`, `getRegisteredSurfaces`, `defaultSurface`, `getAppExtension`, and the `FePackRegistryView` the SDK reads); `ShellClient`, the window's client to the API as the shell uses it; `createShell`, the app shell (`features/application/fe/`, see App shell); the `host/packs` frontend (`features/packs/fe/`, see Packs frontend); `runWindowStorageMigrations(storage, appVersion)`, a window's own migrations, the counterpart of `migrations/` for what a window keeps in its storage; and `ShellPackFrontends` (`fe/pack-frontends.ts`), the port the shell takes and the packs feature implements, which lives here because it belongs to neither of them. No Vue component, renderer module or browser global (`tests/boundaries.spec.ts`) |
+| `./fe` | `fe/{pack-store,client,pack-frontends}.ts`, `fe/window-storage/`, and — named from `fe/index.ts`, which is this export — the host features' `fe` halves (`features/*/fe/`) | `createFePackRegistry()`: the renderer's registered pack frontends (`registerPackFE`, `preparePackFE`, `replacePackFE`, `prepareUnregisterPackFE`, `unregisterPackFE`, `getRegisteredSurfaces`, `defaultSurface`, `getAppExtension`, and the `FePackRegistryView` the SDK reads); `ShellClient`, the window's client to the API as the shell uses it; `createShell`, the app shell (`features/application/fe/`, see App shell); the loading of packs' frontends (`features/packs/fe/`, see Pack frontends); `runWindowStorageMigrations(storage, appVersion)`, a window's own migrations, the counterpart of `migrations/` for what a window keeps in its storage; and `ShellPackFrontends` (`fe/pack-frontends.ts`), the port the shell takes and the packs feature implements, which lives here because it belongs to neither of them. No Vue component, renderer module or browser global (`tests/boundaries.spec.ts`) |
 | `./build/pack-inputs` | `build/pack-inputs.ts` | Which of a pack's files a build reads (`isPackInputPath`), their hashes, and the folders to watch for a change to them (`packInputWatchTargets`). Contents decide, never file times |
 | `./build/pack-receipt` | `build/pack-receipt.ts` | What a pack's `dist` was built from: `readPackBuildInputs` (its files, npm's record of the install, and what a checkout links), the receipt a build leaves, and whether a build is still its sources' (`staleBuildReason`, `assertPackBuildCurrent`). `untrackedReads` names a file a build used that none of that covers |
 | `./build/discover` | `build/discover.ts` | `discoverDevPackFrontends` and `devPackFrontendsModule`: which packs a dev server serves frontends from source for, and the module its renderer imports them through (`virtual:dev-pack-frontends`, the renderer's Vite and Tailwind configs). Empty in a built app, where a pack's frontend is fetched over `pack://` (`tests/build/dev-pack-frontends.spec.ts`) |
@@ -84,10 +84,10 @@ All paths come from `resolveAppEnvironment()` (`@apackdev/sdk/env`). The context
   one for an item whose content moved and whose entity the user has edited (`update`), and for an item they
   edited that the content no longer declares (`removed`) — only where the entry's `onUserEdit` is `offer`,
   since under `theirs` the edit is their own writing. The next apply that reaches the key clears it; the user
-  resolves one by taking the pack's version (`RESTORE_CONTENT_ITEM`, the one write in the app that overwrites
-  their work, and the same call as "reset to factory"), keeping theirs (`DISMISS_CONTENT_OFFER`, which stores
+  resolves one by taking the pack's version (`restoreContentItem`, the one write in the app that overwrites
+  their work, and the same call as "reset to factory"), keeping theirs (`dismissContentOffer`, which stores
   the hash they declined so only a later *change* asks again) or deleting the item
-  (`DELETE_CONTENT_ITEM`). The Packs view draws them from `InstalledPackSummary.contentOffers` and `contentKept` — a count on the pack's row in the list, the rows themselves in its detail.
+  (`deleteContentItem`). Settings draws them from `InstalledPackSummary.contentOffers` and `contentKept`: a count on the pack's row, and the items themselves once it is open.
 - **It is what the merge reads, and the revision is also the skip gate.** Deciding what to do with one item
   is a three-way question — what we applied last, what the pack declares now, what the database holds — and
   this is the only record of the first of those, which is why the revision lives with the items rather than
@@ -129,9 +129,9 @@ All paths come from `resolveAppEnvironment()` (`@apackdev/sdk/env`). The context
 - `getPackRuntime(packId)` returns the accepted installed origin and host-issued registration ID, or `null`. The ID belongs to captured registration state: replacement changes it even for identical build bytes, refusal preserves it, and removal deletes it. It is an identity, not a content revision, so compare it for equality only. `packs.loaded` carries it separately from the declaration and build revisions. Frontend settings issuance checks all three; existing grants also check the current registration ID, including when an origin object is reused. The ID is public lifecycle identity, not a credential or an authored manifest field.
 - `getRegisteredEntityTypes()` (the engine's entity-type check) is the SDK's entity types, the host's (`AppState`) and the registered packs'.
 - `getEventValidationMap()` maps each registered system (the host's among them) to the incoming event types it accepts; `receiveClientEvent` (`bus/client-events.ts`, which the server's link bus calls) checks against it. It's cached, and `registerPack` and `unregisterPack` drop the cache, so nothing else invalidates it.
-- `getSurfaceEventValidationMap()` is its outgoing counterpart: surface id → the event types that surface receives. Each pack declares its own surfaces' (each feature's `surface.receives`, generated from its systems' contracts), the host included (`HOST_SURFACE_EVENT_TYPES` in `@apackdev/sdk/events` and `PACKS_SURFACE_EVENT_TYPES`, each pinned to its union by `eventTypes`). The bus checks every `OUTGOING` against it and, on a miss, reports a `SYSTEM_ERROR` naming the surface and the type and drops the event — reported rather than thrown, because the caller is a running system, and `takeSystemErrors` already fails any pack test that leaves one (`tests/bus/outgoing-events.spec.ts`). Only a pack's own surfaces: a dependency's and the host's are declared by whoever owns them, so no pack widens another's contract.
+- `getSurfaceEventValidationMap()` is its outgoing counterpart: surface id → the event types that surface receives. Each pack declares its own surfaces' (each feature's `surface.receives`, generated from its systems' contracts), the host included (`HOST_SURFACE_EVENT_TYPES` in `@apackdev/sdk/events`, pinned to its union by `eventTypes`). The bus checks every `OUTGOING` against it and, on a miss, reports a `SYSTEM_ERROR` naming the surface and the type and drops the event — reported rather than thrown, because the caller is a running system, and `takeSystemErrors` already fails any pack test that leaves one (`tests/bus/outgoing-events.spec.ts`). Only a pack's own surfaces: a dependency's and the host's are declared by whoever owns them, so no pack widens another's contract.
 - `runAppMigrations(registry)` (`migrations/index.ts`) runs every registered pack's `app`-line migrations and `runPackMigrations` their `pack`-line ones, both through `packMigrationTargets(line)`. Which line a migration is on is what its pack declared, so neither runner asks where a pack came from.
-- Load problems: `recordLoadProblem(packId, problem)`, `loadProblem(packId)`, `clearLoadProblem(packId)` — why an installed pack isn't running although it is enabled. The loader records one for each pack it skips (`loadExternalPacks(registry)`, `activatePack`, a reload of a pack not running), and `registerExternalPacks` for one the registry refuses; `registerPack` and `teardownPack` clear it. The host `packs` system lists it as `InstalledPackSummary.loadProblem`, which the Packs view shows as "Failed to load: …" in place of the enabled state.
+- Load problems: `recordLoadProblem(packId, problem)`, `loadProblem(packId)`, `clearLoadProblem(packId)` — why an installed pack isn't running although it is enabled. The loader records one for each pack it skips (`loadExternalPacks(registry)`, `activatePack`, a reload of a pack not running), and `registerExternalPacks` for one the registry refuses; `registerPack` and `teardownPack` clear it. The list of packs has it as `InstalledPackSummary.loadProblem`, which Settings shows under the pack: "It doesn't run: …".
 - Shutdown hooks: `registerShutdownHook(hook, key?)`, `runShutdownHooks()` (the API on exit), `runShutdownHooksForKey(key)` (a pack stopping) and `removeShutdownHooksForKey(key)`. Only the app calls them; packs declare `boot.onShutdown`.
 
 **Discovery and registry** (`packs/discovery.ts`, `packs/installed.ts`)
@@ -162,7 +162,7 @@ All paths come from `resolveAppEnvironment()` (`@apackdev/sdk/env`). The context
 - Live replacement coordinates incumbent binding retirement through `PackReplacementOptions.retireBinding`. Publication still checks the candidate before touching the incumbent; `replacePackRuntime` stops its systems and disposes the captured binding after actual completion. Teardown likewise unregisters only after system/subscription cleanup.
 - `updateShippedPack` consumes a selected source revision and requires a current app-owned installation, checking ownership again at acceptance. It preserves enablement; disabled app updates only refresh builds/declarations. Offers compare verified source identity with `shippedRevision`, including same-version changes; user forks have no app-update offer. GitHub checks and remote update routes exclude app-owned records.
 - `restoreShippedPack(id, source, packsDir, options)` deliberately selects the verified named app build, re-enables it and clears removal suppression while preserving database overrides. Identity/compatibility/refusal failures retain the incumbent or removal marker. Ownership-record preparation shares boot's helper; no pack code runs for it.
-- `readAppPackSources` is the shared data-only reader for boot, for the Packs view's offers and for `apack pack install`, which refuses a pack the app ships. It checks built source/snapshot/receipt consistency and refuses every duplicate id claimant. The registry's `appPackSourcesDir` feeds separate immutable catalog offers/diagnostics; offered defaults never define installed settings or help. Consumers carrying a selected offer into `restoreShippedPack` pass `expectedSourceRevision` so a changed candidate is refused during filesystem acceptance.
+- `readAppPackSources` is the shared data-only reader for boot, for what Settings offers to put back and for `apack pack install`, which refuses a pack the app ships. It checks built source/snapshot/receipt consistency and refuses every duplicate id claimant. The registry's `appPackSourcesDir` feeds separate immutable catalog offers/diagnostics; offered defaults never define installed settings or help. Consumers carrying a selected offer into `restoreShippedPack` pass `expectedSourceRevision` so a changed candidate is refused during filesystem acceptance.
 - `uninstallPack(id, packsDir, { installedPacksFile })` is `removePack`: the build moved aside, the deliberate-removal marker saved, then the build deleted, journaled as a placement is, so a removal cut short comes back installed with its prior row. Boot pruning retains the marker; disable remains a separate choice. Live controls distinguish install, named replacement, selected-revision restoration, disable and uninstall; advertisement grants no disable/uninstall privilege. Settings overrides remain in the database.
 
 
@@ -175,7 +175,7 @@ All paths come from `resolveAppEnvironment()` (`@apackdev/sdk/env`). The context
 - `prepareHostDataDirs({ userDataDir, packsDir, version })` records the host version and recovers staging dirs in `packsDir`. The API calls it before discovery.
 
 **Updater** (`packs/updater.ts`, `packs/github.ts`)
-- `checkForUpdates({ hostVersion })` covers enabled installed-packs entries that have an `installedFrom`. The API sets `installedFrom` only for GitHub installs. It runs when the Packs view asks (`CHECK_FOR_UPDATES`), nothing else, and caches nothing: each run replaces the entry's `availableVersion`/`availableTag`, or sets `updateCheckError` saying why there's nothing to offer (the check failed, the newest release's compatibility couldn't be confirmed, or no release supports this apack).
+- `checkForUpdates({ hostVersion })` covers enabled installed-packs entries that have an `installedFrom`. The API sets `installedFrom` only for GitHub installs. It runs when a window asks for it (`checkForUpdates`), nothing else, and caches nothing: each run replaces the entry's `availableVersion`/`availableTag`, or sets `updateCheckError` saying why there's nothing to offer (the check failed, the newest release's compatibility couldn't be confirmed, or no release supports this apack).
 - `findLatestRelease` ignores drafts, non-semver tags and versions that aren't newer. It includes prereleases only when `resolveAppEnvironment().env === 'beta'`.
 - With a `hostVersion`, `findLatestRelease` reads each candidate's range, newest first, from the `*.integrity.json` release asset, falling back to `apack.json` at the tag, and takes the newest one this app can run. Only releases newer than the installed version are candidates, so a check reads few manifests. A candidate whose range it couldn't read comes back with `hostVersionUnverified`, and the install checks the range again.
 - The update installs `availableTag`, so it gets exactly the release the check found.
@@ -223,7 +223,7 @@ slots before settings binding. Step data is captured before validation; node/def
 layout data is immutable, while executable component/function identities remain intact. Full native
 frontend admission authority is the next required discovery checkpoint, before palette consumer changes.
 
-## Packs frontend (`features/packs/fe/`)
+## Pack frontends (`features/packs/fe/`)
 
 Frontend registry writes require `FrontendAdmission`: either native declarations or the accepted backend
 `LoadedPackEntry`. Delivery through a dev server does not change that authority. Capture metadata,
@@ -233,29 +233,17 @@ declaration and host revisions independently of catalog lifetime. Native test op
 declarations (`createNativeFrontendTestRegistry` from `@apackdev/host/fe/testing`, with
 `nativeFrontendDeclarationFixture` from `@apackdev/sdk/testing`); production never infers them.
 
-The host `packs` feature's frontend, beside the system that answers it (`features/packs/be/system.ts`), for the
-reason that system isn't in the API: installing, updating and loading packs is what the app does, and a window only
-renders it. The renderer pairs these with the Packs view's components (`packages/renderer/src/views/packs/surface.ts`),
-which is all it holds of them.
+`frontends.ts` is all of this feature that runs in a window: `createPackFrontends(io, packs)`, the shell's
+`packFrontends`. It has a pack's file URLs (with the revision, so an updated pack isn't served from the cache), what a
+default export must declare to count as a registration, and what unloading takes back. The window's two acts arrive as
+`PackFrontendIO` (`importModule`, `styles.prepare`/`remove`), so no browser global is reached here. A prepared style
+lease loads inert CSS and owns its readiness, commit and disposal; only accepted frontends apply it, and candidate
+failure disposes its own lease while retaining accepted styles. Its failure log,
+`[pack-loader] Failed to load FE entry pack://<id>/…`, is matched by the E2E fixture to fail a pack under test fast: its
+text is a contract, not a message. The shell loads a pack's frontend and unloads it, so there is one owner.
 
-- `machine.ts` — the Packs surface's machine: the system's events (`PACKS_LIST`, `PACK_INSTALL_*`, `PACK_UPDATE_*`, …)
-  and what the view asks for (`INSTALL_PACK`, `UNINSTALL_PACK`, `TOGGLE_PACK_ENABLED`, `UPDATE_PACK`,
-  `CHECK_FOR_UPDATES`, `GET_INSTALLED_PACKS`). On `PACK_DEACTIVATED` it tells the shell `PACK_SURFACES_UNLOADED` and
-  unloads nothing itself: the shell loads a pack's frontend and the shell unloads it, so there is one owner.
-- `frontends.ts` — `createPackFrontends(io, packs)`, the shell's `packFrontends`: a pack's file URLs (with the
-  revision, so an updated pack isn't served from the cache), what a default export must declare to count as a
-  registration, and what unloading takes back. The window's two acts arrive as `PackFrontendIO`
-  (`importModule`, `styles.prepare`/`remove`), so no browser global is reached here. A prepared style lease
-  loads inert CSS and owns its readiness, commit and disposal; only accepted frontends apply it, and
-  candidate failure disposes its own lease while retaining accepted styles. Its failure log,
-  `[pack-loader] Failed to load FE entry pack://<id>/…`, is matched by the E2E fixture to fail a pack under test
-  fast: its text is a contract, not a message.
-- `install-url.ts` — `installFromProtocol(params)`, what `apack://install?pack=…&sourceKind=…&sha256=…` asks for; a window
-  subscribes to the protocol and passes on the parameters. **A link never installs**: any web page can open one, so it
-  opens the Packs surface with the request in `reviewingInstall`, and `UI.CONFIRM_INSTALL` is what sends
-  `INSTALL_PACK`. `readInstallLink` takes a GitHub `owner/repo[@tag]` or an https archive with its checksum, and
-  refuses a local path, plain http, an unpinned address and a malformed checksum, which the surface shows as an error.
-  The checksum is verified before the running copy is torn down or its files replaced.
+The feature has no surface. The packs that are installed are a page of Settings, which follows `host/packs`' `list` and
+asks for what it changes, and an install link is a question the window puts (both in `packages/renderer`, see its guide).
 
 ## App shell (`features/application/fe/`)
 
@@ -263,7 +251,7 @@ The host `application` feature's surface: the frontend half of the feature whose
 
 Modules, one concern each:
 
-- `surfaces.ts`: `withHostLast` (the host's surfaces, the Packs tab, after every pack's), `neighbourOf`, and the back/forward history.
+- `surfaces.ts`: `withHostLast` (the host's surfaces, Settings, after every pack's), `neighbourOf`, and the back/forward history.
 - `trail.ts`: pure `computeCrumbs` reads the breadcrumbs and context menu off the open surface's `chrome`; the renderer's `useSurfaceTrail` derives it reactively from the `@apackdev/state` `System`.
 - `layout.ts`: the panel sizes as pure changes. What the user resizes or toggles is saved through `storage`; the chat onboarding maximizes for the moment isn't.
 - `palette/`: what can be done and found in the window. `commands.ts` is its one list of commands, each of which a surface declares (`surface.palette`) or the window does itself (`WINDOW`, `handlers.ts`); `groups.ts` is what the palette lists for a text, best first (`rank.ts`), `search.ts` asks every feature that can be searched, and `handlers.ts` is what becomes of a choice.

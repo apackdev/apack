@@ -63,7 +63,9 @@ export async function install(args: string[]): Promise<void> {
         if (id === HOST_PACK_ID) throw new Error('The native host is not an installable pack');
         const record = readInstalledPacks(installedPacksFile, { strict: true }).find((installed) => installed.id === id);
         if (shippedIds.has(id) || record?.updatesWith === 'app') {
-          throw new Error(`"${id}" is an app default. Use Replace in the app's Packs view to install your own version.`);
+          throw new Error(
+            `"${id}" comes with the app. Choose “Replace with your own…” under Settings → Installed packs to install your own version.`,
+          );
         }
       },
     };
