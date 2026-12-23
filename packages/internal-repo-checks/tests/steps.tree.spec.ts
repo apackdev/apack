@@ -54,7 +54,7 @@ it('checks the shipped pack and its types without waiting for its build', () => 
 
 it('reads of a workspace what its importers read, and nothing of what the app starts from disk', () => {
   const main = STEPS.find(({ name }) => name === 'typecheck:main')!;
-  expect(readsFile(main, 'packages/apack-host/src/fs-atomic.ts')).toBe(true);
+  expect(readsFile(main, 'packages/apack-host/src/bus/index.ts')).toBe(true);
   expect(readsFile(main, 'packages/apack-cli/src/index.ts')).toBe(false);
 });
 

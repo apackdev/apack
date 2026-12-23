@@ -8,7 +8,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { isPackInputPath } from '@apackdev/host/build/pack-inputs';
-import { BUILD_UNITS, PACKAGES_PREBUILT_ENV, repoRelative, REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { APP_WORKSPACES } from '../../build/build-metadata.ts';
 import { Refusal } from './run-steps.ts';
 import { isUnder, type Step } from './runner.ts';
@@ -16,7 +16,9 @@ import { isUnder, type Step } from './runner.ts';
 interface Manifest {
   readonly name: string;
   readonly main?: string;
+  readonly bin?: Readonly<Record<string, string>>;
   readonly exports?: unknown;
+  readonly files?: readonly string[];
   readonly scripts?: Readonly<Record<string, string>>;
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly devDependencies?: Readonly<Record<string, string>>;
@@ -44,14 +46,14 @@ const PACK = 'default-setup';
 /** What Electron's main process starts from its place on disk, and imports nothing of */
 export const STARTED_FROM_DISK = ['@app/server', '@app/renderer', '@apackdev/cli'];
 
-/** The workspaces `dir` imports, and what they import in turn */
-function importedBy(dir: string, seen = new Set([dir])): string[] {
+/** The workspaces `dir` imports, and what they import in turn. As it is published, that is less what only its specs import */
+function importedBy(dir: string, published = false, seen = new Set([dir])): string[] {
   const { name, dependencies, devDependencies, peerDependencies } = WORKSPACES.get(dir)!;
-  return Object.keys({ ...dependencies, ...devDependencies, ...peerDependencies }).flatMap((dependency) => {
+  return Object.keys({ ...dependencies, ...peerDependencies, ...(published ? {} : devDependencies) }).flatMap((dependency) => {
     const imported = dirOf.get(dependency);
     if (imported === undefined || seen.has(imported) || (name === '@app/main' && STARTED_FROM_DISK.includes(dependency))) return [];
     seen.add(imported);
-    return [imported, ...importedBy(imported, seen)];
+    return [imported, ...importedBy(imported, published, seen)];
   });
 }
 
@@ -116,14 +118,29 @@ function exportedBy(dir: string, toPack: boolean): string[] {
 }
 
 /** A workspace's own files, and what it imports */
-const compiled = (dir: string) => [
+const compiled = (dir: string, published = false) => [
   `packages/${dir}`,
-  ...importedBy(dir).flatMap((imported) => exportedBy(imported, dir === PACK)),
+  ...importedBy(dir, published).flatMap((imported) => exportedBy(imported, dir === PACK)),
   ...(BY_PATH[dir] ?? []),
 ];
 
-/** The published packages, each built into its own `dist` */
-const PUBLISHED = [...WORKSPACES].filter(([, { scripts }]) => scripts?.['build:package']).map(([dir]) => `packages/${dir}/dist`);
+/** What an install of the published packages has: of each its manifest and the files that names, which its build writes into `dist` */
+const PUBLISHED = [...WORKSPACES].flatMap(([dir, { files = [], scripts }]) =>
+  scripts?.['build:package'] ? ['package.json', ...files].map((name) => `packages/${dir}/${name}`) : [],
+);
+
+const COMMAND = [...WORKSPACES].find(([, { bin }]) => bin?.apack)![0];
+/**
+ * What a step reads that runs `apack`: the packages as a pack installs them. In a checkout the command runs its own
+ * source, and its build, which is all of that source without what changes nothing, says when it is another
+ */
+const ofCommand = {
+  inputs: [...TOOLS, ...PUBLISHED],
+  sourcesOfInputs: [
+    ...['src', 'tsconfig.json'].map((name) => `packages/${COMMAND}/${name}`),
+    ...importedBy(COMMAND, true).flatMap((imported) => exportedBy(imported, false)),
+  ],
+};
 
 /** What the repository's scripts and the end-to-end specs import by name, which have no manifest that says so */
 const LIBRARIES = [...WORKSPACES].filter(([, { name }]) => name.startsWith('@apackdev/')).flatMap(([dir]) => exportedBy(dir, false));
@@ -183,10 +200,12 @@ const ALSO_READS: Record<string, readonly string[]> = {
   'test:unit:apack-host': ['packages/apack-ui/package.json'],
   // What finds the packages to build, and the check of what the packaged app carries, which it starts
   'test:unit:apack-cli': [...MANIFESTS, 'build/prod'],
+  // A build asks which workspaces are packs, and the root of a checkout is told from a pack in it
+  'test:integration:apack-cli': [...MANIFESTS, 'tests/packs/external-pack/pack.ts'],
   // An archive is only made of a build that is current, so what it was built of is read too
   'test:shipped:apack-cli': [PACK_DIR, BUILT_PACK],
   // The window's dev server, with the frontends of the shipped pack and of one that is no workspace
-  'test:integration:renderer': [`${PACK_DIR}/src`, GENERATED, 'tests/packs/external-pack', 'tests/packs/external-pack/src/__generated__'],
+  'test:integration:renderer': [PACK_DIR, GENERATED, 'tests/packs/external-pack', 'tests/packs/external-pack/src/__generated__'],
   // `npm run spec`, asked about files of this repository
   'test:integration:internal-repo-checks': [...EVERY_MANIFEST, ...HOST_CONFIGURATIONS],
   'test:unit:internal-repo-checks': [
@@ -294,22 +313,34 @@ export const PROGRAMS: readonly Step[] = APP_WORKSPACES.map((dir) =>
 const APP = [...PROGRAMS.flatMap((program) => program.outputs!), BUILT_PACK, ...PUBLISHED, 'packages/entry-point.mjs'];
 
 /** What the shipped pack is compiled from */
-const shippedPack = { cwd: PACK_DIR, inputs: [...TOOLS, PACK_DIR, ...PUBLISHED], reads: isOfPack };
+const shippedPack = { ...ofCommand, cwd: PACK_DIR, inputs: [...ofCommand.inputs, PACK_DIR], reads: isOfPack };
+
+/** The scripts that build the packages, and what they take of the host */
+const PACKAGE_BUILDERS = [
+  ...['build-package.ts', 'build-ui-package.ts', 'bundle-package.ts', 'lib/published-imports.ts', 'lib/external-packages.mjs'].map(
+    (file) => `scripts/${file}`,
+  ),
+  ...['package.json', 'src/build', 'src/replace-dir.ts'].map((file) => `packages/apack-host/${file}`),
+];
+
+/** The published packages, each built from its own source and that of those it is made with, so none waits for another */
+const packages = [...WORKSPACES].flatMap(([dir, { scripts }]): Step[] =>
+  scripts?.['build:package']
+    ? [
+        {
+          name: `package:${dir}`,
+          run: scripts['build:package'],
+          cwd: `packages/${dir}`,
+          inputs: [...TOOLS, ...compiled(dir, true), ...PACKAGE_BUILDERS],
+          reads: isShipped,
+          outputs: [`packages/${dir}/dist`],
+        },
+      ]
+    : [],
+);
 
 const builds: Step[] = [
-  {
-    name: 'packages:ensure',
-    run: 'node scripts/ensure-packages-built.ts',
-    env: { [PACKAGES_PREBUILT_ENV]: '' },
-    inputs: [
-      'scripts/ensure-packages-built.ts',
-      // npm finds the workspace to build in by reading each one's manifest
-      ...MANIFESTS,
-      ...Object.values(BUILD_UNITS).flatMap((unit) => unit.inputs.map(repoRelative)),
-    ].filter((input) => !input.startsWith('node_modules/')),
-    outputs: PUBLISHED,
-    cores: 2,
-  },
+  ...packages,
   // Apart from the build, so that a type check waits for no bundler
   { ...shippedPack, name: `generate:${PACK}`, run: 'apack pack build --codegen', outputs: [GENERATED] },
   {
@@ -323,7 +354,8 @@ const builds: Step[] = [
   {
     name: 'test:external-pack:contract',
     run: 'bash tests/acceptance/external-pack/test-external-pack-contract.sh',
-    inputs: [...TOOLS, 'tests/packs', 'tests/acceptance', ...PUBLISHED],
+    ...ofCommand,
+    inputs: [...ofCommand.inputs, 'tests/packs', 'tests/acceptance'],
     outputs: FIXTURE_PACKS.flatMap((pack) => [`${pack}/dist`, `${pack}/src/__generated__`]),
     cores: 2,
     coresOption: '--maxWorkers',
@@ -370,7 +402,8 @@ const checks: Step[] = [
   { name: 'check:specifiers', run: 'node scripts/check-import-specifiers.ts', ...EVERY_SOURCE, inputs: ['.', ...PUBLISHED] },
   ...recordedFiles,
   // What holds of the pack's state machines is known from their types, which its build doesn't look at
-  { ...shippedPack, name: `check:${PACK}`, run: 'apack pack validate', inputs: [...shippedPack.inputs, GENERATED] },
+  // The rules on a pack hold for its specs too
+  { ...shippedPack, name: `check:${PACK}`, run: 'apack pack validate', inputs: [...shippedPack.inputs, GENERATED], reads: undefined },
   {
     name: 'test:e2e',
     run: 'node scripts/with-source.mjs playwright test',

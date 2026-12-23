@@ -93,6 +93,27 @@ export function duplicateCopies(repoRoot: string): string[] {
   return extraCopies(copies).map((refusal) => `node_modules holds a package twice — ${refusal}`);
 }
 
+/**
+ * What is installed here and pinned by nothing: each file of the packages linked from another checkout (`npm run
+ * deps:local`), with when it was last written. That checkout builds them, and no file here changes when it does.
+ */
+export function linkedFiles(repoRoot: string): string[] {
+  const { overrides = {} } = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')) as {
+    overrides?: Record<string, unknown>;
+  };
+  return Object.values(overrides).flatMap((spec) => {
+    if (typeof spec !== 'string' || !spec.startsWith('file:')) return [];
+    const linked = path.resolve(repoRoot, spec.slice('file:'.length));
+    return fs
+      .globSync('**', { cwd: linked, exclude: ['node_modules', '.git'] })
+      .sort()
+      .map((file) => writtenAt(path.join(linked, file)));
+  });
+}
+
+/** A file outside this checkout, with when it was last written */
+export const writtenAt = (file: string): string => `${file} ${fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs}`;
+
 /** Every refusal this checkout's install earns: empty when it holds what it pins */
 export function installRefusals(repoRoot: string): string[] {
   // The broker only once the install matches, since a stale or absent install is its own refusal and may hold no broker

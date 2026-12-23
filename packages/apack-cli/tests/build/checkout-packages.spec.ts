@@ -3,36 +3,36 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { checkoutBuildUnits, checkoutFor, ensureCheckoutPackages } from '../../src/build/checkout-packages';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { checkoutFor, checkoutWorkspaces, ensureCheckoutPackages } from '../../src/build/checkout-packages';
 import { buildCommand } from '../../src/commands/build';
 import { contractTest } from '../../src/commands/test';
-import { BUILD_UNITS, CHECKOUT_MARKER, REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { CHECKOUT_MARKER, PACKAGES_PREBUILT_ENV, REPO_ROOT } from '@apackdev/host/build/packages-built';
 
 const tmpDirs: string[] = [];
+// A step of the chain is told that they are built, which is said of this checkout and not of the ones made here
+beforeEach(() => vi.stubEnv(PACKAGES_PREBUILT_ENV, undefined));
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
   for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-/** A pack linked to a checkout of its own, and the environment that checkout's `packages:ensure` ran with once it has */
-function packOfItsOwnCheckout(): { dir: string; ensuredWith: () => Record<string, string> | undefined } {
+/** What a checkout made here builds its packages with: it leaves the environment it was started with */
+const BUILDS = `import fs from 'node:fs';
+fs.writeFileSync('environment.json', JSON.stringify({ binary: process.env.ESBUILD_BINARY_PATH, marker: process.env.APACK_TEST_BOOTSTRAP_MARKER }));
+`;
+
+/** A pack linked to a checkout of its own, and the environment that checkout's packages were built in once they were */
+function packOfItsOwnCheckout(builds = BUILDS): { dir: string; ensuredWith: () => Record<string, string> | undefined } {
   const dir = pack('none');
   const checkout = path.join(dir, 'checkout');
   const sdk = path.join(checkout, 'packages/sdk');
   fs.mkdirSync(sdk, { recursive: true });
   fs.writeFileSync(path.join(sdk, 'package.json'), JSON.stringify({ name: '@apackdev/sdk' }));
+  fs.writeFileSync(path.join(checkout, 'package.json'), JSON.stringify({ type: 'module' }));
   fs.mkdirSync(path.dirname(path.join(checkout, CHECKOUT_MARKER)), { recursive: true });
-  fs.writeFileSync(path.join(checkout, CHECKOUT_MARKER), '');
-  fs.writeFileSync(
-    path.join(checkout, 'package.json'),
-    JSON.stringify({
-      scripts: {
-        'packages:ensure': `node -e "require('node:fs').writeFileSync('environment.json', JSON.stringify({binary:process.env.ESBUILD_BINARY_PATH, marker:process.env.APACK_TEST_BOOTSTRAP_MARKER}))"`,
-      },
-    }),
-  );
+  fs.writeFileSync(path.join(checkout, CHECKOUT_MARKER), builds);
   const modules = path.join(dir, 'node_modules/@apackdev');
   fs.mkdirSync(modules, { recursive: true });
   fs.symlinkSync(sdk, path.join(modules, 'sdk'), 'dir');
@@ -47,6 +47,18 @@ it('scopes a selected compiler binary to the pack rather than checkout setup', a
   await ensureCheckoutPackages(dir, 'pipe');
   expect(ensuredWith()).toEqual({ marker: 'preserved' });
   expect(process.env.ESBUILD_BINARY_PATH).toBe('selected-pack-binary');
+});
+
+it('refuses to go on with packages that the checkout could not build', async () => {
+  const { dir } = packOfItsOwnCheckout('process.exit(1);');
+  await expect(ensureCheckoutPackages(dir, 'pipe')).rejects.toThrow('could not build its packages');
+});
+
+it('asks for no build where they are said to be built', async () => {
+  const { dir, ensuredWith } = packOfItsOwnCheckout();
+  vi.stubEnv(PACKAGES_PREBUILT_ENV, '1');
+  await ensureCheckoutPackages(dir, 'pipe');
+  expect(ensuredWith()).toBeUndefined();
 });
 
 function pack(link: 'checkout' | 'installed' | 'none'): string {
@@ -85,15 +97,23 @@ describe("the checkout a pack's @apackdev packages come from", () => {
     expect(checkoutFor(pack('none'))).toBeUndefined();
   });
 
-  it("gives a linked pack its checkout's build units", () => {
-    const units = checkoutBuildUnits(pack('checkout'));
-    expect(units).toHaveLength(Object.keys(BUILD_UNITS).length);
-    expect(units.flatMap((unit) => unit.inputs)).toEqual(expect.arrayContaining(Object.values(BUILD_UNITS).flatMap((unit) => unit.inputs)));
+  it('has the packages with source for a watcher to follow, those that others are made with included', () => {
+    const { dir } = packOfItsOwnCheckout();
+    const packages = path.join(fs.realpathSync(dir), 'checkout/packages');
+    const workspace = (folder: string, name: string, inside: string) => {
+      fs.mkdirSync(path.join(packages, folder, inside), { recursive: true });
+      fs.writeFileSync(path.join(packages, folder, 'package.json'), JSON.stringify({ name }));
+    };
+    workspace('sdk', '@apackdev/sdk', 'src');
+    workspace('host', '@apackdev/host', 'src');
+    workspace('styles', '@apackdev/styles', 'css');
+    workspace('server', '@app/server', 'src');
+    expect(checkoutWorkspaces(dir).sort()).toEqual([path.join(packages, 'host'), path.join(packages, 'sdk')]);
   });
 
-  it('gives an installed pack no build units, so its watcher subscribes to nothing extra', () => {
-    expect(checkoutBuildUnits(pack('installed'))).toEqual([]);
-    expect(checkoutBuildUnits(pack('none'))).toEqual([]);
+  it('has nothing for the watcher of an installed pack', () => {
+    expect(checkoutWorkspaces(pack('installed'))).toEqual([]);
+    expect(checkoutWorkspaces(pack('none'))).toEqual([]);
   });
 });
 

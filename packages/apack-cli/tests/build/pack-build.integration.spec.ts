@@ -24,7 +24,7 @@ import { runCommand } from '../_support/run-command.ts';
 // in a temporary folder is never one of them, so a case says so
 vi.mock('@apackdev/host/build/discover', { spy: true });
 
-packagesBuiltOrRefuse('npm run packages:ensure');
+await packagesBuiltOrRefuse();
 
 const MANIFEST = {
   id: 'whole-pack',

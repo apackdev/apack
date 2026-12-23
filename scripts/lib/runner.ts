@@ -31,6 +31,8 @@ export interface Step {
   readonly inputs: readonly string[];
   /** Which of the files in `inputs` it reads, where that is not every one */
   readonly reads?: (file: string) => boolean;
+  /** Files it opens where a build of them is among `inputs`, so that a change there which matters moves that build */
+  readonly sourcesOfInputs?: readonly string[];
   /** The directories it builds, which git ignores */
   readonly outputs?: readonly string[];
   /** Steps it waits for though it reads nothing of theirs, such as one that writes in the same place */
@@ -52,6 +54,8 @@ export interface Checkout {
   readonly here: string;
   /** What decides every result besides the files a step names */
   readonly environment?: string;
+  /** What each step is told besides its own `env`, which decides nothing */
+  readonly env?: Readonly<Record<string, string>>;
 }
 
 /** How a step ended, or that it did not have to run */
@@ -248,11 +252,12 @@ export class Runner {
       const paths = [...files].map((file) => `(${kind} ${JSON.stringify(path.join(root, file))})`);
       return paths.length === 0 ? '' : `(${verdict} file-read-data ${paths.join(' ')})`;
     };
+    const opened = [...step.inputs, ...(step.sourcesOfInputs ?? [])];
     const outputs = this.#steps.flatMap((other) => other.outputs ?? []);
     const built = [...(step.outputs ?? []), ...step.inputs.filter((input) => outputs.some((output) => isUnder(input, output)))];
     // What a bundler or a glob lists on the way to a file it may read
     const above = new Set(
-      [...step.inputs, ...built].flatMap((file) => file.split('/').map((_, depth, parts) => parts.slice(0, depth).join('/'))),
+      [...opened, ...built].flatMap((file) => file.split('/').map((_, depth, parts) => parts.slice(0, depth).join('/'))),
     );
     const leftOut = [...this.#tree.keys()].filter((file) => step.inputs.some((input) => isUnder(file, input)) && !readsFile(step, file));
     // The last rule that matches decides
@@ -262,12 +267,13 @@ export class Runner {
       rule('allow', 'literal', above),
       // What is installed, and what a build and a test make for themselves
       '(allow file-read-data (regex #"/(node_modules|\\.git|\\.apack|\\.temp)(/|$)"))',
-      rule('allow', 'subpath', step.inputs),
+      rule('allow', 'subpath', opened),
       rule('deny', 'subpath', outputs),
       rule('allow', 'subpath', built),
       rule('deny', 'literal', leftOut),
-      // Neither works inside a sandbox: what reads the processes is another user's program, and no sandbox makes another
-      '(allow process-exec* (literal "/bin/ps") (literal "/usr/bin/sandbox-exec") (with no-sandbox))',
+      // None works inside a sandbox: what reads the processes is another user's program, no sandbox makes another, and git
+      // looks into every directory to say what changed
+      '(allow process-exec* (literal "/bin/ps") (literal "/usr/bin/sandbox-exec") (regex #"/bin/git$") (with no-sandbox))',
     ].join('\n');
   }
 
@@ -280,7 +286,9 @@ export class Runner {
     const changed = differing(new Map(Object.entries(last.inputs)), inputs);
     if (changed.length > 0)
       return `${changed.slice(0, 3).join(', ')}${changed.length > 3 ? ` and ${changed.length - 3} more` : ''} changed`;
-    return step.outputs && last.outputs !== this.#outputsOf(step) ? 'what it built is gone or changed' : 'its command or Node changed';
+    return step.outputs && last.outputs !== this.#outputsOf(step)
+      ? 'what it built is gone or changed'
+      : 'its command, Node or the environment changed';
   }
 
   /** Runs one step, unless it has passed on what it reads now */
@@ -307,7 +315,7 @@ export class Runner {
     }
     const { code, ...took } = await runWatched(command, {
       cwd: path.join(this.#at.root, step.cwd ?? '.'),
-      env: { ...withBinariesOf(this.#at.root), ...step.env },
+      env: { ...withBinariesOf(this.#at.root), ...this.#at.env, ...step.env },
       output: (chunk) => fs.appendFileSync(file, chunk),
     });
     fs.closeSync(file);

@@ -210,4 +210,5 @@ it.runIf(process.platform === 'darwin')('refuses a sealed step a file it does no
     printed: expect.stringContaining('secret.txt: Operation not permitted') as string,
   });
   expect((await sealed(reads(['src', 'secret.txt']))).state).toBe('passed');
+  expect((await sealed({ ...reads(['src']), sourcesOfInputs: ['secret.txt'] })).state, 'what one of its inputs is built of').toBe('passed');
 });

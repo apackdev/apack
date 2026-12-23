@@ -12,6 +12,7 @@ import type { SettingsPageTarget } from '@apackdev/sdk/fe';
 import { resolveName } from '@apackdev/sdk/ids';
 import { answerWhileWorking, processWork } from '@apackdev/sdk/progress';
 import { settingsTargetPath } from '@apackdev/sdk/types';
+import { packagesBuiltOrRefuse } from '@apackdev/host/build/packages-built';
 import type { ShellRuntime } from '@apackdev/host/fe';
 import { installPackFromLocal, PACK_LOAD_MESSAGES, packManifestFile } from '@apackdev/host/packs';
 import { readApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
@@ -19,7 +20,6 @@ import type { PackManifest } from '@apackdev/pack-format';
 import { resolveTestHost, type AppLaunch, type TestHostOptions } from './test-host.ts';
 import { appVersion } from './app-version.ts';
 import { appLaunchEnv, pinsViewport } from './launch-env.ts';
-import { assertCheckoutPackagesFresh } from './checkout-freshness.ts';
 import { assertPrebuiltPackCurrent } from './prebuilt-pack.ts';
 import {
   WILL_QUIT_MARKER,
@@ -885,8 +885,8 @@ export function createTest(options: CreateTestOptions = {}) {
       // eslint-disable-next-line no-empty-pattern
       async ({}, use, workerInfo) => {
         const appLaunch = resolveTestHost(options);
-        // From a checkout this fixture is built on demand, and a stale build tests the previous app
-        assertCheckoutPackagesFresh();
+        // From a checkout this fixture is built on demand, and an older one drives the app as it was
+        await packagesBuiltOrRefuse();
         // Every worker gets a fresh data dir: no data, installed packs or onboarding state leak
         // between runs or from other packs, and nothing touches the developer's apack-test dir
         // E2E_DATA_DIR overrides that with one the caller owns and keeps, which is how `npm run dev:drive --`

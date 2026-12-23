@@ -15,7 +15,7 @@ import { createPackRegistry, getLoadedPackEntries, installPackFromLocal, readPac
 import { loadAppPacks } from '@apackdev/host/packs/runtime';
 import { callCli, write } from '../_support/pack-builds.ts';
 
-packagesBuiltOrRefuse('npm run packages:ensure');
+await packagesBuiltOrRefuse();
 
 const FILES = {
   'pack.ts': `import { definePack } from '@apackdev/sdk/define';
