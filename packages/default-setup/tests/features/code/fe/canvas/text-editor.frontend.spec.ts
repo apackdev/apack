@@ -4,17 +4,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick, shallowReactive } from 'vue';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import TextEditor, { type TextTab } from '#features/code/fe/canvas/TextEditor.vue';
-import { fakeMonaco } from '../../../../_support/monaco.ts';
+import { fake } from '../../../../_support/monaco.ts';
 import { mount, unmountAll } from '../../../../_support/page.ts';
 
-const load = vi.hoisted(() => ({ monaco: undefined as unknown }));
-vi.mock('@apackdev/ui/monaco/load', () => ({ loadMonaco: async () => load.monaco }));
+vi.mock('monaco-editor', async () => (await import('../../../../_support/monaco.ts')).monaco);
 
-let fake: ReturnType<typeof fakeMonaco>;
 beforeEach(() => {
   startFeTestRuntime({ catalog: { dsl: () => [], subscribe: () => () => {} } as never });
-  fake = fakeMonaco();
-  load.monaco = fake.monaco;
+  fake.empty();
 });
 afterEach(() => {
   unmountAll();
@@ -130,4 +127,12 @@ it('says a text is there to go to a line of, and names who last changed each lin
   props.blame = undefined;
   await nextTick();
   expect(editor.decorations).toEqual([]);
+});
+
+it('takes its action out of Monaco as it goes, which would keep the editor otherwise', async () => {
+  const { editor } = await open([CODE], CODE.path);
+  expect([...editor.actions]).toEqual(['insert-console-log']);
+  unmountAll();
+  expect(editor.disposed).toBe(true);
+  expect([...editor.actions]).toEqual([]);
 });

@@ -7,14 +7,14 @@ export function createSettingsService(store: SettingsStore): SettingsAdmin {
     return {
       get: (target) => store.get(target, packId),
       set: (target, path, value, condition) => store.set(target, path, value, packId, condition),
-      reset: (target) => store.reset(target, packId),
+      reset: (target, path) => store.reset(target, path, packId),
       onChange: store.onChange,
     };
   };
   const admin: SettingsAdmin = {
     get: (target) => store.get(target),
     set: (target, path, value, condition) => store.set(target, path, value, undefined, condition),
-    reset: (target) => store.reset(target),
+    reset: (target, path) => store.reset(target, path),
     getAll: store.getAll,
     getSnapshot: store.getSnapshot,
     enterRecovery: store.enterRecovery,

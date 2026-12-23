@@ -157,6 +157,8 @@ export function testPacksView(registered?: PackRegistryView): PackRegistryView {
     artifacts: () => withOwn(registered?.artifacts(), testPacks.artifacts),
     block: (type) => testPacks.blocks.get(type) ?? registered?.block(type),
     blocks: () => withOwn(registered?.blocks(), testPacks.blocks),
+    scripts: () => registered?.scripts() ?? new Map(),
+    flows: () => registered?.flows() ?? new Map(),
     projections: () => [...(registered?.projections() ?? []), ...testPacks.projections],
     getRegisteredServices: () => ({ ...registered?.getRegisteredServices(), ...Object.fromEntries(testPacks.services) }),
     repository: (name) => testPacks.repositories.get(name) ?? registered?.repository(name),

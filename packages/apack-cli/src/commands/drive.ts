@@ -45,7 +45,7 @@ function driveHelp(scope: DriveScope): string {
   return `
 ${context}
 
-Usage: ${command.drive} [script | --eval <body> | --query <code> | --state]${scope === 'pack' ? ' [--host <path|beta>]' : ''} [profile flags]
+Usage: ${command.drive} [script | --eval <body> | --query <code> | --state]${scope === 'pack' ? ' [--host <path>]' : ''} [profile flags]
 
 Scripts in drive/ launch a built app with visible windows. With no script, run every script.
 These scripts are for interactive development; they are not collected by pack tests.
@@ -68,7 +68,7 @@ Options:
   --query <code>      Run one EARS read over the bus
   --state             Read the app shell's state
   --spawn             Start a source app if none is running
-${scope === 'pack' ? '  --host <path|beta>  Select a host for scripts or live --spawn\n' : ''}${PROFILE_USAGE}
+${scope === 'pack' ? '  --host <path>       The app for scripts or live --spawn: a checkout or an .app bundle\n' : ''}${PROFILE_USAGE}
   --help, -h          Show this help
 `.trim();
 }
@@ -424,7 +424,7 @@ export async function drive(args: string[], scope: 'app' | 'pack' = 'app') {
     const selected = spawnFlag
       ? scope === 'app'
         ? resolveRepositoryHost(root)
-        : await resolvePackHost({ policy: 'development', flags, hostVersion: readManifest(root).hostVersion ?? '*', from: root })
+        : resolvePackHost({ flags, hostVersion: readManifest(root).hostVersion ?? '*', from: root })
       : undefined;
     if (selected?.kind === 'packaged')
       throw new Error('Live questions require a source development host; packaged apps are not attachable.');
@@ -449,9 +449,8 @@ export async function drive(args: string[], scope: 'app' | 'pack' = 'app') {
   const target = driveTarget(cwd, scope);
   const root = target.root;
 
-  // Before the app is resolved, which can download a Beta: a first run has nothing to drive, and used to
-  // find that out only after paying for a build and a launch and then failing with Playwright's
-  // "No tests found"
+  // Before the app is resolved: a first run has nothing to drive, and Playwright's own answer to that comes only after a
+  // build and a launch
   const layer = scaffold(root, scope);
   if (layer.created.length > 0) console.error(`Created ${DRIVE_DIR}/ — a README and a config are in there.\n`);
   reportStaleConfigs(layer.keptStale);
@@ -465,11 +464,11 @@ export async function drive(args: string[], scope: 'app' | 'pack' = 'app') {
     return;
   }
 
-  // Repository scripts own their checkout; packs use the explicit development-host policy.
+  // Repository scripts own their checkout
   const app =
     scope === 'app'
       ? resolveRepositoryHost(target.root)
-      : await resolvePackHost({ policy: 'development', flags, hostVersion: target.hostVersion, from: target.packDir ?? target.root });
+      : resolvePackHost({ flags, hostVersion: target.hostVersion, from: target.packDir ?? target.root });
   const profile = profileFor(mode, cliDirs());
 
   /**
@@ -525,7 +524,7 @@ export async function drive(args: string[], scope: 'app' | 'pack' = 'app') {
 
     // No build here: the fixture builds the pack itself when PACK_DIR is set, which `fixtureEnv` does
     // below. `apack pack test` leaves it to the fixture for the same reason
-    ensureCheckoutPackages(root);
+    await ensureCheckoutPackages(root);
 
     if (profile) {
       console.error(`Profile ${profile.name}${profile.ephemeral ? ' (removed when this exits)' : ''}`);

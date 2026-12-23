@@ -69,7 +69,8 @@ describe('the help text', () => {
       await drive(['--help'], 'pack');
       const help = output.mock.calls.flat().join('\n');
       expect(help).toContain('Usage: apack pack drive');
-      expect(help).toContain('--host <path|beta>');
+      expect(help).toContain('--host <path>');
+      expect(DRIVE_USAGE).not.toContain('--host');
       expect(help).not.toContain('npm run');
     } finally {
       output.mockRestore();
@@ -222,25 +223,11 @@ describe('takeOneShotFlags', () => {
   });
 });
 
-/**
- * **A flag a command advertises and ignores reads as having been obeyed**, which is the class `dev` refuses
- * unknown options over. The usage offers `--app` for the script half, and the question half parsed it and
- * never looked at it: `drive --eval x --host beta` answered from the *development* app while naming beta.
- *
- * Refusing is the right answer rather than honouring it, and the reason is structural: a question attaches
- * over a debug port, and only a development build is given one (`debugPortArgsFor`). There is no beta app
- * to attach to, so a `--app` that worked would have to launch one — which is the script half's job.
- */
-describe('release selection on a question', () => {
-  it('is refused, and says why a question cannot take one', async () => {
-    await expect(drive(['--state', '--channel', 'beta'])).rejects.toThrow(/not a pack host selector/);
-    await expect(drive(['--eval', 'return 1', '--channel=beta'])).rejects.toThrow(/not a pack host selector/);
-  });
-
-  /** Still a script flag: the usage offers it, so the refusal must not reach that half. */
-  it('is still offered for a script', () => {
-    expect(DRIVE_USAGE).not.toContain('--host');
-  });
+// A flag that is ignored reads as having been obeyed: a question answered from the development app while the caller
+// named another one
+it('refuses a question given a flag it does not take, by name', async () => {
+  await expect(drive(['--state', '--channel', 'beta'])).rejects.toThrow('Unexpected live-question arguments: --channel beta');
+  await expect(drive(['--eval', 'return 1', '--channel=beta'])).rejects.toThrow('Unexpected live-question arguments: --channel=beta');
 });
 
 /**

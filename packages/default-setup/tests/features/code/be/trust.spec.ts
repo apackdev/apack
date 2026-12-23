@@ -8,7 +8,7 @@ import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { featureSettings } from '#generated/settings.ts';
-import { answered, refused } from './_support/asks.ts';
+import { answered, refused } from '../../../_support/asks.ts';
 
 const dirs: string[] = [];
 let app: Awaited<ReturnType<typeof startApp>> | undefined;

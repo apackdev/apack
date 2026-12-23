@@ -3,7 +3,7 @@
 // start outside a scope, where nothing would ever stop them.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { effectScope, reactive, readonly } from 'vue';
-import { _createFeSettings, useFeatureSettings, useSettingsSave, useAppSettings } from '../../src/fe/settings.ts';
+import { _createFeSettings, untypedUseSettings, useAppSettings, useFeatureSettings, useSettingsSave } from '../../src/fe/settings.ts';
 import { fakeSettings, type FakeSettings } from '../../src/testing/fake-settings.ts';
 import { startFeTestRuntime } from '../../src/testing/fe-runtime.ts';
 import { bindFeHost, unbindFeHost } from '../../src/runtime/fe-host.ts';
@@ -19,7 +19,15 @@ beforeEach(() => {
   settings = fakeSettings({ app: { projects: ['one'] }, features: { [CODE]: { mdEditorDefault: true } } });
   frontendSettings = _createFeSettings();
   frontendSettings.bindSettings(settings).activate();
-  bindFeHost({ catalog: {} as never, stateSystem: {} as never, secrets: {} as never, settings, client: {} as never, packs: {} as never });
+  bindFeHost({
+    catalog: {} as never,
+    stateSystem: {} as never,
+    secrets: {} as never,
+    settings,
+    prompts: {} as never,
+    client: {} as never,
+    packs: {} as never,
+  });
 });
 afterEach(() => unbindFeHost());
 
@@ -151,6 +159,17 @@ it('typed handles follow their feature, write through the port and reset its ove
   stop();
   settings.set({ features: { [CODE]: { mdEditorDefault: true } } });
   expect(code.value.value).toBeUndefined();
+});
+
+it.each([
+  ['a declared name', () => frontendSettings.useSettings<{ mdEditorDefault: boolean }>({ kind: 'feature', featureRef: CODE })],
+  ['a name that arrives as data', () => untypedUseSettings<{ mdEditorDefault: boolean }>({ kind: 'feature', featureRef: CODE })],
+])('resets the one setting a path names, of settings held by %s', async (_by, hold) => {
+  settings.set({ features: { [CODE]: { mdEditorDefault: true, enablePreview: false } } });
+  const { value: code, stop } = inScope(hold);
+  await code.reset(['mdEditorDefault']);
+  expect(code.value.value).toEqual({ enablePreview: false });
+  stop();
 });
 
 it('binds reactive pack-group reads and mutations to one namespaced target', async () => {

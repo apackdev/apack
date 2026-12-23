@@ -32,29 +32,23 @@ describe('explicit app and pack command routing', () => {
     await expect(runCommand([name])).rejects.toThrow('Unknown command');
   });
 
-  it('routes app and pack doctor to separate handlers with their own arguments', async () => {
+  it('routes the app and the pack command of one name to separate handlers with their own arguments', async () => {
     const app = vi.fn(async () => {});
     const pack = vi.fn(async () => {});
-    vi.spyOn(COMMANDS.doctor!, 'load').mockResolvedValue(app);
-    vi.spyOn(COMMANDS.pack!.children!.doctor!, 'load').mockResolvedValue(pack);
-    await runCommand(['doctor', '--channel', 'beta']);
-    await runCommand(['pack', 'doctor']);
+    vi.spyOn(COMMANDS.install, 'load').mockResolvedValue(app);
+    vi.spyOn(COMMANDS.pack.children.install, 'load').mockResolvedValue(pack);
+    await runCommand(['install', '--channel', 'beta']);
+    await runCommand(['pack', 'install', './demo']);
     expect(app).toHaveBeenCalledWith(['--channel', 'beta']);
-    expect(pack).toHaveBeenCalledWith([]);
+    expect(pack).toHaveBeenCalledWith(['./demo']);
   });
 
-  it.each(['init-tests', 'build', 'facade-report', 'init', 'replace', 'restore'])(
-    'does not execute %s when --help is requested',
-    async (name) => {
-      vi.spyOn(console, 'log').mockImplementation(() => {});
-      const scaffold = vi.spyOn(
-        (COMMANDS.pack.children as Record<string, { load: () => Promise<(args: string[]) => Promise<void>> }>)[name]!,
-        'load',
-      );
-      await runCommand(['pack', name, '--help']);
-      expect(scaffold).not.toHaveBeenCalled();
-    },
-  );
+  it.each(['build', 'validate', 'list'] as const)('does not execute %s when --help is requested', async (name) => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const load = vi.spyOn(COMMANDS.pack.children[name], 'load');
+    await runCommand(['pack', name, '--help']);
+    expect(load).not.toHaveBeenCalled();
+  });
 
   it('says what each option of pack build does, and leaves none out', async () => {
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -75,6 +69,5 @@ describe('explicit app and pack command routing', () => {
 
   it('rejects unknown namespace operations rather than archiving', async () => {
     await expect(runCommand(['pack', 'typo'])).rejects.toThrow('apack pack typo');
-    await expect(runCommand(['cache', 'typo'])).rejects.toThrow('apack cache typo');
   });
 });

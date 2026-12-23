@@ -1,13 +1,17 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { settles } from '@apackdev/sdk/testing/waiting';
 import { runtimeFilePath, writeApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
-import { doctorChannel, inspectApp } from '../../src/commands/doctor';
-import { doctor as packDoctor } from '../../src/commands/pack-doctor';
+import { doctorOptions, inspectApp } from '../../src/commands/doctor';
 import { dev, holdSession } from '../../src/commands/dev';
 import { driveTarget } from '../../src/commands/drive';
+import { CLI, write } from '../_support/pack-builds.ts';
+import { runCommand } from '../_support/run-command.ts';
 
 let root: string;
 let applications: string;
@@ -36,12 +40,46 @@ afterEach(() => {
 // Installed-app diagnostics support macOS only (`doctor.ts` refuses elsewhere), so these run where that app exists
 const macOnly = it.skipIf(process.platform !== 'darwin');
 
-it('defaults to production and rejects pack or development arguments', () => {
+it('checks the production app unless told of another, and refuses what it does not take', () => {
   vi.stubEnv('APACK_CLI_CHANNEL', 'beta');
-  expect(doctorChannel([])).toBe('production');
-  expect(doctorChannel(['--channel', 'beta'])).toBe('beta');
-  expect(() => doctorChannel(['-d'])).toThrow('Usage');
-  expect(() => doctorChannel(['--fix'])).toThrow('Usage');
+  expect(doctorOptions([])).toEqual({ channel: 'production', json: false });
+  expect(doctorOptions(['--channel', 'beta', '--json'])).toEqual({ channel: 'beta', json: true });
+  for (const args of [['-d'], ['--fix'], ['demo']]) expect(() => doctorOptions(args)).toThrow();
+});
+
+it('reads the log with --logs, which goes with neither --json nor options of its own alone', () => {
+  expect(doctorOptions(['--logs'])).toEqual({ channel: 'production', json: false, logs: { lines: '100', follow: false } });
+  expect(doctorOptions(['--logs', '-f', '-n', '20']).logs).toEqual({ lines: '20', follow: true });
+  for (const args of [['--logs', '--json'], ['--follow'], ['--lines', '5'], ['--logs', '--lines', 'many']]) {
+    expect(() => doctorOptions(args), args.join(' ')).toThrow('Usage');
+  }
+});
+
+macOnly('prints the end of the log of that app, and follows it until it is stopped', async () => {
+  const log = 'Library/Logs/apack-beta/main.log';
+  // The log is in the home folder, wherever the data of an app started from this shell would be
+  const env = { HOME: root, APACK_USER_DATA_DIR: dataDir };
+  const command = [CLI, 'doctor', '--channel', 'beta', '--logs', '--lines', '1'];
+  expect(await runCommand(process.execPath, command, root, { env })).toMatchObject({
+    code: 1,
+    output: expect.stringContaining(`No app log yet: ${path.join(root, log)}`),
+  });
+
+  write(root, { [log]: 'first\nsecond\n' });
+  expect(await runCommand(process.execPath, command, root, { env })).toMatchObject({ code: 0, stdout: 'second\n' });
+
+  const following = spawn(process.execPath, [...command, '--follow'], {
+    cwd: root,
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  let output = '';
+  following.stdout.on('data', (chunk) => (output += String(chunk)));
+  await settles(() => expect(output).toBe('second\n'));
+  fs.appendFileSync(path.join(root, log), 'third\n');
+  await settles(() => expect(output).toBe('second\nthird\n'));
+  following.kill('SIGINT');
+  expect(await once(following, 'exit')).toEqual([0, null]);
 });
 
 macOnly('checks a closed installed app without creating data or probing an API', async () => {
@@ -92,47 +130,6 @@ macOnly('probes the local tool socket when present and fails if unreachable whil
     }),
   ).rejects.toThrow('health check failed');
   expect(fs.existsSync(runtimeFilePath(context.appDir))).toBe(true);
-});
-
-it('pack doctor fails for missing source files and accepts warnings alone', async () => {
-  const manifest = { id: 'demo', name: 'Demo', version: '0.4.0', features: {} };
-  fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify(manifest));
-  process.chdir(root);
-  await packDoctor([]);
-  fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify({ ...manifest, name: undefined }));
-  await expect(packDoctor([])).rejects.toThrow('health check failed');
-  fs.writeFileSync(
-    path.join(root, 'apack.json'),
-    JSON.stringify({ ...manifest, migrations: { pack: { '0.4.0': { description: 'Missing', up: 'src/missing.ts#up' } } } }),
-  );
-  await expect(packDoctor([])).rejects.toThrow('health check failed');
-});
-
-it('checks step function paths independently of migration declarations', async () => {
-  fs.writeFileSync(
-    path.join(root, 'apack.json'),
-    JSON.stringify({
-      id: 'steps',
-      name: 'Steps',
-      version: '1.0.0',
-      extensions: {
-        steps: {
-          example: {
-            node: { label: 'Example' },
-            build: { compile: 'src/step.ts#compile', validate: 'src/step.ts#validate', getLabel: 'src/step.ts#getLabel' },
-          },
-        },
-      },
-    }),
-  );
-  process.chdir(root);
-  await expect(packDoctor([])).rejects.toThrow('health check failed');
-  fs.mkdirSync(path.join(root, 'src'));
-  fs.writeFileSync(
-    path.join(root, 'src/step.ts'),
-    "export const compile = () => ({ entity: {}, relations: [] });\nexport const validate = () => [];\nexport const getLabel = () => '';\n",
-  );
-  await packDoctor([]);
 });
 
 it('pack drive requires a pack while app driving never selects one from cwd', () => {

@@ -3,10 +3,10 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { loadedByThePools, spawnCallsIn, spawnSitesIn } from '../../../scripts/lib/process-spawns.ts';
+import { loadedByThePool, spawnCallsIn, spawnSitesIn } from '../../../scripts/lib/process-spawns.ts';
 
 /**
- * Which files in the pooled integration and native runs start a subprocess, and how many times.
+ * Which files in the pooled integration run start a subprocess, and how many times.
  *
  * The pool caps itself below one worker per core because half the cores is *faster* than all of them —
  * 48.2s against 52.4s, measured — and because subprocess compilers are what make a suite sensitive to a
@@ -22,8 +22,6 @@ import { loadedByThePools, spawnCallsIn, spawnSitesIn } from '../../../scripts/l
  * rather than fanning out to its importers, most of which want the in-process `callCli` and never spawn.
  */
 
-const loadedByThePool = (): string[] => loadedByThePools(REPO_ROOT);
-
 /**
  * Every spawn the pooled run makes, with why it is a subprocess rather than an in-process call.
  *
@@ -32,42 +30,6 @@ const loadedByThePool = (): string[] => loadedByThePools(REPO_ROOT);
  * exists to catch, and a file-level list would wave it through.
  */
 const INVENTORY: Record<string, { calls: number; why: string }> = {
-  'packages/apack-cli/tests/build/fe-bundler-dev-server.native.spec.ts': {
-    calls: 1,
-    why: 'Separate Vite processes scan a live pack while its output is published. The Windows directory-sharing failure does not reproduce in a same-process server; each child owns a private cache and closes with the test',
-  },
-  'packages/apack-cli/tests/build/compiler-pe-libraries.native.spec.ts': {
-    calls: 20,
-    why: 'MSVC and ordinary loader fixtures prove actual DLL selection, copied-runtime SxS, pre-initialization refusal, OS assemblies and publisher-policy invalidation. Real Node/compiler processes retain their separate runtime proofs; these loader boundaries cannot be proved in-process',
-  },
-  'packages/apack-cli/tests/_support/windows-publisher-policy.ts': {
-    calls: 3,
-    why: 'The Windows SDK builds signed fixture assemblies with a process-owned test key. A compiled COM cache utility installs and removes only their unique identities; real OS publication and cleanup cannot be replaced by mocks',
-  },
-  'packages/apack-cli/tests/build/compiler-elf-libraries.native.spec.ts': {
-    calls: 3,
-    why: 'the Linux proofs compile private NAPI/shared-library fixtures; ordinary Node controls establish actual addon and pre-JavaScript runtime library selection before captured ownership and pre-initialization refusal',
-  },
-  'packages/apack-cli/tests/_support/native-libraries.ts': {
-    calls: 3,
-    why: 'clang/cc compile the native fixtures, and an ordinary Node load is the control for which libraries the OS actually selects; in-process checks cannot establish OS loading or pre-initialization refusal',
-  },
-  'packages/apack-cli/tests/build/compiler-native-runtime.native.spec.ts': {
-    calls: 5,
-    why: 'the Electron driver must run under Electron to capture and launch its real framework distribution, which Node cannot emulate, and `codesign` verifies a signed copy; the Mach-O cases compile and launch real images, and an ordinary Node load is the default-fallback control, because only the OS loader shows what it selects',
-  },
-  'packages/apack-cli/tests/build/compiler-installation.native.spec.ts': {
-    calls: 2,
-    why: 'runs each captured installation as the process it is, and a real worker through fork, since what is captured is the subject',
-  },
-  'packages/apack-cli/tests/build/compiler-native-launch.native.spec.ts': {
-    calls: 3,
-    why: 'outside launch overrides (DYLD_* variables, an image suffix) are honoured by the OS loader alone, so their controls are real processes started with them set; in-process checks cannot establish what the loader selects',
-  },
-  'packages/apack-cli/tests/build/build-worker.native.spec.ts': {
-    calls: 7,
-    why: 'private worker IPC lifetime and refusal, public shutdown, native preload identity, loader-startup refusal and natural shutdown under signal refusal require their own processes; two OS process-state queries verify inherited subprocess termination',
-  },
   'packages/internal-repo-checks/tests/bounded-spawn.integration.spec.ts': {
     calls: 1,
     why: 'a separate orchestrator process receives real signals so cancellation proves its whole child tree is reaped without signaling the test worker',
@@ -75,26 +37,6 @@ const INVENTORY: Record<string, { calls: number; why: string }> = {
   'packages/internal-repo-checks/tests/session.integration.spec.ts': {
     calls: 2,
     why: 'real Git worktrees verify separate files and indexes; the session command runs as a process to verify gate failures and exit codes',
-  },
-  'packages/apack-cli/tests/commands/pack-doctor.integration.spec.ts': {
-    calls: 9,
-    why: 'pack doctor and validate as a user runs them: their exit codes and printed diagnostics are the subject, and they must not execute pack source, which only a separate process shows',
-  },
-  'packages/apack-cli/tests/commands/info.integration.spec.ts': {
-    calls: 3,
-    why: '`pack info --json` and `pack doctor --json` through argv dispatch, whose printed JSON and exit codes are what the spec reads',
-  },
-  'packages/apack-cli/tests/build/dependency-graph.integration.spec.ts': {
-    calls: 1,
-    why: "a build refused for a dependency clash, checked through the real process's exit code and output",
-  },
-  'packages/apack-cli/tests/build/pack-builder.native.spec.ts': {
-    calls: 2,
-    why: 'launches a captured runtime once before the shutdown cases start their readiness waits, and asks ps whether a descendant still runs',
-  },
-  'packages/apack-cli/tests/build/tool-identity.integration.spec.ts': {
-    calls: 2,
-    why: 'a copied packaged CLI is the subject: its helper chunk is edited between runs, which only separate processes loading that copy can observe',
   },
   'packages/apack-cli/tests/commands/bundled-cli.integration.spec.ts': {
     calls: 1,
@@ -120,18 +62,25 @@ const INVENTORY: Record<string, { calls: number; why: string }> = {
       + 'and one declaring a schema, and one resetting the data, after a repl opened, which a handle in this process would '
       + "not read as another's",
   },
-  'packages/apack-cli/tests/commands/release.integration.spec.ts': { calls: 1, why: 'git, in a throwaway repository' },
+  'packages/apack-cli/tests/build/pack-build.integration.spec.ts': {
+    calls: 2,
+    why: 'a build held midway while another starts, or killed there, which only a process can be; and one started with another NODE_ENV, which the modules read as they load',
+  },
+  'packages/apack-cli/tests/build/watch.integration.spec.ts': {
+    calls: 1,
+    why: 'the loop as `npm run dev` forks it: it answers over IPC, builds in children of its own and ends on a signal',
+  },
+  'packages/apack-cli/tests/commands/doctor.integration.spec.ts': {
+    calls: 3,
+    why: 'the command reads the home directory its process has, and following a log ends only with its process',
+  },
   'packages/apack-cli/tests/_support/run-command.ts': {
     calls: 1,
     why: "the runner for process trees: the CLI and nested vitest, started off the worker's event loop with their process group stopped however they end",
   },
-  'packages/apack-cli/tests/harness/dependency-runtime.integration.spec.ts': {
-    calls: 1,
-    why: 'a nested `vitest run`: the harness under test is what launches a run, so it cannot be the run that is launching it',
-  },
   'packages/apack-cli/tests/harness/harness-setup.integration.spec.ts': {
     calls: 1,
-    why: 'a nested `vitest run`, for the same reason — and the one whose spawner reaches the binary through a variable',
+    why: 'a nested `vitest run`: the harness under test is what launches a run, so it cannot be the run that is launching it',
   },
   'packages/internal-repo-checks/tests/_support/repo-files.ts': {
     calls: 1,
@@ -147,7 +96,7 @@ const INVENTORY: Record<string, { calls: number; why: string }> = {
 };
 
 describe('a subprocess in the integration pool is one that has to be', () => {
-  const loaded = loadedByThePool();
+  const loaded = loadedByThePool(REPO_ROOT);
 
   it('reads a real population, so the cases below are about something', () => {
     expect(loaded.length, 'nothing was loaded, so every case here is vacuous').toBeGreaterThan(10);

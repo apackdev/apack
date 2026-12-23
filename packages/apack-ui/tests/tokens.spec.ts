@@ -102,13 +102,30 @@ describe('the preset', () => {
     return found;
   };
   beforeAll(async () => {
-    css = await cssOf(['text-base', 'text-danger', 'bg-danger', 'bg-danger/10', 'shadow-popover', 'border-line', 'text-fg-muted']);
+    css = await cssOf([
+      'text-base',
+      'text-danger',
+      'bg-danger',
+      'bg-danger/10',
+      'shadow-popover',
+      'border-line',
+      'text-fg-muted',
+      'bg-neutral-800',
+      'bg-neutral-850',
+      'hover:bg-neutral-750',
+    ]);
   });
 
   it('names no variable the stylesheet does not set', () => {
     const named = [...JSON.stringify(uiTailwindPreset).matchAll(/var\(--([\w-]+)\)/g)].map((match) => match[1]);
     expect(named.length).toBeGreaterThan(20);
     expect(named.filter((name) => !(name in dark))).toEqual([]);
+  });
+
+  it("has the grays some screens name beside Tailwind's own", () => {
+    expect(Object.keys(declarations('.bg-neutral-800'))).toContain('background-color');
+    expect(Object.keys(declarations('.bg-neutral-850'))).toContain('background-color');
+    expect(Object.keys(declarations(String.raw`.hover\:bg-neutral-750:hover`))).toContain('background-color');
   });
 
   it('takes a size by its name, and no colour with it', () => {

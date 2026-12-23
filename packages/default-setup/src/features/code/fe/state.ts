@@ -22,8 +22,10 @@ import { ref as featureRef } from '#generated/ref.ts';
 import { state } from '#generated/state.ts';
 import type { CodeSettings } from '#generated/types.ts';
 import type { OutgoingCodeEvents } from '#features/code/be/contract.ts';
-import type { ActionTab, CodeContext, CodeInboxEvent, OpenFile, PanelType, PromptTab, TerminalTab } from './contract.ts';
-export type { OpenFile, TerminalTab, QuickOpenResult, PanelType, CodeContext } from './contract.ts';
+import type { ActionTab, CodeContext, OpenFile, PromptTab, TerminalTab } from './contract.ts';
+import type { CodeInboxEvent, PanelType } from './inbox.ts';
+export type { OpenFile, TerminalTab, QuickOpenResult, CodeContext } from './contract.ts';
+export type { PanelType } from './inbox.ts';
 export type { TabGroupColor, TabGroup };
 
 import { saveOpenTabs, loadPersistedTabs, sortTabsByPinned } from './utils/persisted-tabs.ts';
@@ -513,7 +515,6 @@ const codeState = state<CodeShape, CodeEvent>()({
     settings: undefined,
     pendingRevealLine: null,
     searchFocusTrigger: 0,
-    searchPrefillText: '',
     panelTerminalId: null,
     panelTerminalExpanded: false,
     pendingTerminalTabIds: undefined,
@@ -1153,7 +1154,7 @@ const codeState = state<CodeShape, CodeEvent>()({
       );
       return { data: { openFiles } };
     },
-    OPEN_FILE_TAB: ({ file }, { data, tell, child }) => {
+    OPEN_FILE_TAB: ({ file }, { data, tell, child, raise }) => {
       if (file.status === 'deleted') {
         const deletedTab = {
           path: `deleted:${file.path}`,
@@ -1166,9 +1167,8 @@ const codeState = state<CodeShape, CodeEvent>()({
         saveTabs({ ...data, ...patch });
         return { data: patch };
       }
-      tell(child('pr'), { type: 'SYNC_PANEL_SHOWN', isPanelShown: false });
       tell(child('explorer'), { type: 'explorer.OPEN_FILE', path: file.path, checkoutOf: data.baseDirectory });
-      return { data: { selectedPanel: 'explorer' } };
+      raise({ type: 'SELECT_PANEL', panel: 'explorer' });
     },
 
     PR_OPEN_DIFF_TAB: ({ tab }, { data }) => {
@@ -1176,14 +1176,12 @@ const codeState = state<CodeShape, CodeEvent>()({
       saveTabs({ ...data, ...patch });
       return { data: patch };
     },
-    PR_OPEN_FILE: ({ path, checkoutOf }, { tell, child }) => {
-      tell(child('pr'), { type: 'SYNC_PANEL_SHOWN', isPanelShown: false });
+    PR_OPEN_FILE: ({ path, checkoutOf }, { tell, child, raise }) => {
       tell(child('explorer'), { type: 'explorer.OPEN_FILE', path, checkoutOf });
-      return { data: { selectedPanel: 'explorer' } };
+      raise({ type: 'SELECT_PANEL', panel: 'explorer' });
     },
-    PR_SELECT_PANEL: ({ panel }, { tell, child }) => {
-      tell(child('pr'), { type: 'SYNC_PANEL_SHOWN', isPanelShown: panel === 'pr' });
-      return { data: { selectedPanel: panel } };
+    PR_SELECT_PANEL: ({ panel }, { raise }) => {
+      raise({ type: 'SELECT_PANEL', panel });
     },
 
     // ── Surface UI events ─────────────────────────────────────────────────────────────
@@ -1463,15 +1461,11 @@ const codeState = state<CodeShape, CodeEvent>()({
       const newIndex = currentIndex === ALL_PANELS.length - 1 ? 0 : currentIndex + 1;
       raise({ type: 'SELECT_PANEL', panel: ALL_PANELS[newIndex] });
     },
-    FOCUS_SEARCH: (_event, { data, raise }) => {
-      const selectedText = _editorSelectionGetter?.() || '';
+    FOCUS_SEARCH: (_event, { data, raise, tell, child }) => {
+      const selectedText = _editorSelectionGetter?.();
+      if (selectedText) tell(child('search'), { type: 'search.START', query: selectedText });
       raise({ type: 'SELECT_PANEL', panel: 'search' });
-      return {
-        data: {
-          searchFocusTrigger: data.searchFocusTrigger + 1,
-          searchPrefillText: selectedText,
-        },
-      };
+      return { data: { searchFocusTrigger: data.searchFocusTrigger + 1 } };
     },
     SEARCH_IN_FOLDER: ({ folder }, { data, tell, child, raise }) => {
       const relativePath = folder.startsWith(data.baseDirectory) ? folder.slice(data.baseDirectory.length + 1) : folder;

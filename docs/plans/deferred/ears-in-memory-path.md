@@ -71,7 +71,7 @@ from an earlier turn has been flushed already).
 **Costs.** Every write records an undo, as a `transact` write does today (1,000 creates: 4.5 ms alone against
 6.9 ms as one unit, an upper bound to measure). A full disk surfaces as an error in the system that wrote rather
 than as silent loss. `PersistenceSink` (in the change-controlled `runtime.ts`, though not part of the typed contract
-packs see) loses `getErrorStats`; `api:update` moves.
+packs see) loses `getErrorStats`.
 
 **Done when:** a child killed with SIGKILL right after a write returns reopens with it; a commit that fails leaves
 memory unchanged and throws; reset and import work while systems keep writing; a backup started in the turn of a

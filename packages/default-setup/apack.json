@@ -501,11 +501,26 @@
         "chrome": "src/features/threads/fe/state.ts#threadsChrome",
         "canvas": {
           "routes": {
-            "list": "src/features/threads/fe/canvas/list.vue",
-            "kanban": "src/features/threads/fe/canvas/kanban.vue",
-            "create": "src/features/threads/fe/canvas/ThreadDetail.vue",
-            "view": "src/features/threads/fe/canvas/ThreadDetail.vue",
-            "dashboard": "src/features/threads/fe/canvas/agent/canvas.vue"
+            "list": {
+              "entry": "src/features/threads/fe/canvas/list.vue",
+              "load": "lazy"
+            },
+            "kanban": {
+              "entry": "src/features/threads/fe/canvas/kanban.vue",
+              "load": "lazy"
+            },
+            "create": {
+              "entry": "src/features/threads/fe/canvas/ThreadDetail.vue",
+              "load": "lazy"
+            },
+            "view": {
+              "entry": "src/features/threads/fe/canvas/ThreadDetail.vue",
+              "load": "lazy"
+            },
+            "dashboard": {
+              "entry": "src/features/threads/fe/canvas/agent/canvas.vue",
+              "load": "lazy"
+            }
           }
         },
         "chat": "src/features/threads/fe/chat/chat.vue",
@@ -620,9 +635,6 @@
     },
     "code": {
       "description": "Work with project files, terminals and coding agents.",
-      "entities": {
-        "Terminal": { "shape": "src/features/code/be/repository/index.ts#TerminalEntity" }
-      },
       "settings": {
         "schema": {
           "type": "object",
@@ -1008,10 +1020,21 @@
         "cli": "src/features/code/be/services/cli.ts#cliService",
         "codex": "src/features/code/be/services/codex/index.ts#codexService",
         "github": "src/features/code/be/services/github.ts#githubService"
+      }
+    },
+    "terminal": {
+      "description": "The terminals of the Code surface: their shells, what they say and what is kept of them.",
+      "entities": {
+        "Terminal": { "shape": "src/features/terminal/be/repository/index.ts#TerminalEntity" }
+      },
+      "types": "src/features/terminal/be/types.ts",
+      "system": {
+        "entry": "src/features/terminal/be/system.ts",
+        "contract": "src/features/terminal/be/contract.ts#Contract"
       },
       "repositories": {
-        "terminalQueries": "src/features/code/be/repository/index.ts#terminalQueries",
-        "terminalCommands": "src/features/code/be/repository/index.ts#terminalCommands"
+        "terminalQueries": "src/features/terminal/be/repository/index.ts#terminalQueries",
+        "terminalCommands": "src/features/terminal/be/repository/index.ts#terminalCommands"
       }
     },
     "notes": {
@@ -1060,8 +1083,14 @@
         "icon": "NotebookText",
         "state": "src/features/notes/fe/state.ts",
         "chrome": "src/features/notes/fe/state.ts#notesChrome",
-        "canvas": "src/features/notes/fe/canvas.vue",
-        "panel": "src/features/notes/fe/panel.vue"
+        "canvas": {
+          "entry": "src/features/notes/fe/canvas.vue",
+          "load": "lazy"
+        },
+        "panel": {
+          "entry": "src/features/notes/fe/panel.vue",
+          "load": "lazy"
+        }
       },
       "services": {},
       "repositories": {
@@ -1239,7 +1268,10 @@
         "label": "Browser",
         "icon": "Globe",
         "state": "src/features/browser/fe/state.ts",
-        "canvas": "src/features/browser/fe/canvas.vue",
+        "canvas": {
+          "entry": "src/features/browser/fe/canvas.vue",
+          "load": "lazy"
+        },
         "isPinned": false
       },
       "repositories": {
@@ -1321,8 +1353,14 @@
         "icon": "Library",
         "state": "src/features/library/fe/state.ts#librarySystem",
         "chrome": "src/features/library/fe/state.ts#libraryChrome",
-        "canvas": "src/features/library/fe/canvas.vue",
-        "panel": "src/features/library/fe/panel.vue",
+        "canvas": {
+          "entry": "src/features/library/fe/canvas.vue",
+          "load": "lazy"
+        },
+        "panel": {
+          "entry": "src/features/library/fe/panel.vue",
+          "load": "lazy"
+        },
         "isPinned": true
       },
       "services": {
@@ -1506,7 +1544,10 @@
         "icon": "Play",
         "state": "src/features/actions/fe/state.ts",
         "chrome": "src/features/actions/fe/state.ts#actionsChrome",
-        "canvas": "src/features/actions/fe/canvas.vue",
+        "canvas": {
+          "entry": "src/features/actions/fe/canvas.vue",
+          "load": "lazy"
+        },
         "isPinned": true,
         "options": {}
       },
@@ -1590,7 +1631,10 @@
         "icon": "Sparkle",
         "state": "src/features/prompts/fe/state.ts",
         "chrome": "src/features/prompts/fe/state.ts#promptsChrome",
-        "canvas": "src/features/prompts/fe/canvas.vue",
+        "canvas": {
+          "entry": "src/features/prompts/fe/canvas.vue",
+          "load": "lazy"
+        },
         "isPinned": true,
         "options": {}
       },
@@ -1730,7 +1774,10 @@
         "icon": "Database",
         "state": "src/features/database/fe/state.ts",
         "chrome": "src/features/database/fe/state.ts#databaseChrome",
-        "canvas": "src/features/database/fe/canvas.vue",
+        "canvas": {
+          "entry": "src/features/database/fe/canvas.vue",
+          "load": "lazy"
+        },
         "isPinned": true
       },
       "services": {
@@ -1786,7 +1833,10 @@
         "label": "Logs",
         "icon": "Bug",
         "state": "src/features/logs/fe/state.ts",
-        "canvas": "src/features/logs/fe/canvas.vue",
+        "canvas": {
+          "entry": "src/features/logs/fe/canvas.vue",
+          "load": "lazy"
+        },
         "isPinned": true
       }
     }

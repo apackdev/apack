@@ -23,7 +23,7 @@ export const app = {
 /** Puts `app` back as a fresh Electron would hand it over, between tests. */
 export function resetElectronStub(): void {
   shell.opened.length = 0;
-  BrowserWindow.current = null;
+  BrowserWindow.open.length = 0;
   clipboard.written.length = 0;
   notifications.shown.length = 0;
   notifications.supported = true;
@@ -35,6 +35,8 @@ export function resetElectronStub(): void {
   app.paths.clear();
   app.setNameCalls.length = 0;
   powerMonitor.listeners.clear();
+  session.defaultSession = new SessionStub();
+  session.partitions.clear();
 }
 
 /** The handlers a window registered, so a test invokes one as the renderer would */
@@ -97,14 +99,49 @@ export const dialog = {
   showMessageBox(_parent: unknown, _options: unknown): Promise<{ response: number; checkboxChecked: boolean }> {
     return Promise.resolve({ response: 0, checkboxChecked: false });
   },
-};
-/** Electron's `BrowserWindow`: which window a request came from, as the test says it came from `window.current` */
-export const BrowserWindow = {
-  current: null as object | null,
-  fromWebContents(_contents: unknown): object | null {
-    return BrowserWindow.current;
+  showOpenDialog(_parent: unknown, _options: unknown): Promise<{ canceled: boolean; filePaths: string[] }> {
+    return Promise.resolve({ canceled: true, filePaths: [] });
   },
-  getAllWindows: () => [] as object[],
+};
+/** Electron's `BrowserWindow`: the windows a case has open (`openAppWindow`, `app-window.ts`) */
+export const BrowserWindow = {
+  open: [] as { webContents: object }[],
+  /** The window whose page this is, or the one a view is `within`, which Electron answers with too */
+  fromWebContents(contents: { within?: object }): object | null {
+    return BrowserWindow.open.find((window) => window.webContents === contents || window === contents.within) ?? null;
+  },
+  getAllWindows: () => [...BrowserWindow.open],
+};
+type PermissionRequest = (contents: unknown, permission: string, answer: (granted: boolean) => void) => void;
+type PermissionCheck = (contents: unknown, permission: string) => boolean;
+/** A session, as far as the permissions its pages have: Electron grants what it was given no handler for */
+class SessionStub {
+  #request: PermissionRequest = (_contents, _permission, answer) => answer(true);
+  #check: PermissionCheck = () => true;
+  setPermissionRequestHandler(handler: PermissionRequest): void {
+    this.#request = handler;
+  }
+  setPermissionCheckHandler(handler: PermissionCheck): void {
+    this.#check = handler;
+  }
+  /** What a page is told when it asks, and what Chromium is told when it looks without asking */
+  permits(permission: string): { asked: boolean; checked: boolean } {
+    let asked: boolean | undefined;
+    this.#request(null, permission, (granted) => {
+      asked = granted;
+    });
+    return { asked: asked!, checked: this.#check(null, permission) };
+  }
+}
+/** Electron's `session`: the one of the app's own pages, and one per partition */
+export const session = {
+  defaultSession: new SessionStub(),
+  partitions: new Map<string, SessionStub>(),
+  fromPartition(name: string): SessionStub {
+    let partition = session.partitions.get(name);
+    if (!partition) session.partitions.set(name, (partition = new SessionStub()));
+    return partition;
+  },
 };
 /** Electron's `powerMonitor`: records suspend/resume listeners so tests can drive OS sleep transitions. */
 export const powerMonitor = {

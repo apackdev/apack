@@ -27,6 +27,9 @@ export function parseMarkdownFile(text: string, file = '<markdown>'): { frontmat
   return { frontmatter: (parsed ?? {}) as Record<string, unknown>, body: text.slice(match[0].length) };
 }
 
+/** Guidance for whoever writes the files beside it, so it is never one of them */
+export const GUIDE_FILE = 'CLAUDE.md';
+
 /**
  * Reads a directory of markdown into a tree: each `.md` file is a leaf, each subdirectory a branch
  * (its `options.branch` file supplying the branch's frontmatter and body). Entries are sorted by
@@ -58,7 +61,7 @@ function walk(root: string, relative: string, options: { branch?: string; recurs
         text,
         children: walk(root, itemPath, options),
       });
-    } else if (entry.name.endsWith('.md') && entry.name !== options.branch) {
+    } else if (entry.name.endsWith('.md') && entry.name !== options.branch && entry.name !== GUIDE_FILE) {
       const file = path.join(dir, entry.name);
       const text = fs.readFileSync(file, 'utf-8');
       const { frontmatter, body } = parseMarkdownFile(text, file);

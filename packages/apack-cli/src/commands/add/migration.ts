@@ -1,7 +1,7 @@
 import { writeManifest } from '../../manifest-writer.ts';
 import * as path from 'node:path';
 import { renderTemplate } from '../../templates.ts';
-import { regenerateAfterScaffold } from '../generate-entries';
+import { regenerateAfterScaffold } from '../../build/codegen.ts';
 import { writeIfNotExists, logCreated, parseFlag, hasFlag } from './write';
 import { MIGRATION_TARGET_PATTERN, type MigrationLine } from '@apackdev/pack-format';
 import { readManifest, addMigration as addMigrationToManifest } from './manifest';

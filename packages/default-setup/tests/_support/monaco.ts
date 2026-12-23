@@ -1,6 +1,17 @@
-// Monaco as far as the pack's editors reach it, with everything that was made in it. A model keeps what can be undone,
-// and an editor the place its text is at.
-import type { Monaco } from '@apackdev/ui/monaco/load';
+// Monaco as far as the kit's editors and the pack's reach it, with everything that was made in it. A model keeps what can
+// be undone, and an editor the place its text is at. A spec puts it in the place of the package itself:
+//
+//   vi.mock('monaco-editor', async () => (await import('…/_support/monaco.ts')).monaco);
+//
+// That is the one import every editor's Monaco comes through. The kit's `loadMonaco` is not: the pack imports it by name,
+// and the kit's own editors by whatever file the kit's build put it in.
+import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
+
+// Monaco is drawn in the window's colours as it arrives, and a page has none of its own
+const colors = document.createElement('style');
+colors.textContent = fs.readFileSync(createRequire(import.meta.url).resolve('@apackdev/ui/tokens.css'), 'utf-8');
+document.head.append(colors);
 
 export class FakeModel {
   readonly undone: string[] = [];
@@ -47,7 +58,12 @@ export class FakeEditor {
   options: Record<string, unknown> = {};
   decorations: string[] = [];
   disposed = false;
-  addAction() {}
+  /** Its actions, which Monaco lists for the window until each is taken out: the end of the editor does not do it */
+  readonly actions = new Set<string>();
+  addAction({ id }: { id: string }) {
+    this.actions.add(id);
+    return { dispose: () => this.actions.delete(id) };
+  }
   onDidBlurEditorWidget() {}
   layout() {}
   updateOptions(options: Record<string, unknown>) {
@@ -94,45 +110,55 @@ export class FakeDiffEditor {
   }
 }
 
-export function fakeMonaco() {
-  const models: FakeModel[] = [];
-  const editors: FakeEditor[] = [];
-  const diffs: FakeDiffEditor[] = [];
+/** What was made in Monaco. A window keeps the Monaco it loads, so a spec has one for all its cases and empties it for each */
+export const fake = {
+  models: [] as FakeModel[],
+  editors: [] as FakeEditor[],
+  diffs: [] as FakeDiffEditor[],
   /** What each script may name, by the file it is declared in */
-  const libs = new Map<string, string>();
-  const monaco = {
-    editor: {
-      createModel(text: string, language: string, path = `inmemory://${models.length}`) {
-        if (models.some((model) => !model.disposed && model.uri.toString() === path)) throw new Error(`There is a model of ${path}`);
-        const model = new FakeModel(text, language, path);
-        models.push(model);
-        return model;
-      },
-      create(element: HTMLElement, { model, ...options }: Record<string, unknown> & { model: FakeModel | null }) {
-        const editor = new FakeEditor(element.appendChild(document.createElement('textarea')));
-        editor.model = model;
-        editor.options = options;
-        editors.push(editor);
-        return editor;
-      },
-      createDiffEditor(_element: HTMLElement, options: Record<string, unknown>) {
-        const diff = new FakeDiffEditor();
-        diff.options = options;
-        diffs.push(diff);
-        return diff;
-      },
+  libs: new Map<string, string>(),
+  empty() {
+    for (const made of [this.models, this.editors, this.diffs]) made.length = 0;
+    this.libs.clear();
+  },
+};
+
+const scriptDefaults = {
+  setDiagnosticsOptions() {},
+  addExtraLib(text: string, path: string) {
+    fake.libs.set(path, text);
+    return { dispose: () => fake.libs.get(path) === text && fake.libs.delete(path) };
+  },
+};
+
+/** What `import('monaco-editor')` answers */
+export const monaco = {
+  editor: {
+    defineTheme() {},
+    setTheme() {},
+    createModel(text: string, language: string, path = `inmemory://${fake.models.length}`) {
+      if (fake.models.some((model) => !model.disposed && model.uri.toString() === path)) throw new Error(`There is a model of ${path}`);
+      const model = new FakeModel(text, language, path);
+      fake.models.push(model);
+      return model;
     },
-    typescript: {
-      typescriptDefaults: {
-        addExtraLib(text: string, path: string) {
-          libs.set(path, text);
-          return { dispose: () => libs.get(path) === text && libs.delete(path) };
-        },
-      },
+    create(element: HTMLElement, { model, ...options }: Record<string, unknown> & { model: FakeModel | null }) {
+      const editor = new FakeEditor(element.appendChild(document.createElement('textarea')));
+      editor.model = model;
+      editor.options = options;
+      fake.editors.push(editor);
+      return editor;
     },
-    Uri: { file: (path: string) => `file://${path}` },
-    KeyMod: {},
-    KeyCode: {},
-  };
-  return { monaco: monaco as unknown as Monaco, models, editors, diffs, libs };
-}
+    createDiffEditor(_element: HTMLElement, options: Record<string, unknown>) {
+      const diff = new FakeDiffEditor();
+      diff.options = options;
+      fake.diffs.push(diff);
+      return diff;
+    },
+  },
+  typescript: { typescriptDefaults: scriptDefaults, javascriptDefaults: scriptDefaults },
+  html: { htmlDefaults: { options: {}, setOptions() {} } },
+  Uri: { file: (path: string) => `file://${path}` },
+  KeyMod: {},
+  KeyCode: {},
+};

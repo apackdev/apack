@@ -2,6 +2,8 @@
 //
 // `pack.ts` lists the features, and each feature is `src/features/<id>/feature.ts`. Everything here only describes: it
 // imports nothing at run time, so any module of a pack may use it, backend or frontend.
+import type { HostServices } from '../services/index.ts';
+
 export { bool, choice, id, json, list, nullable, number, object, optional, record, text } from './fields.ts';
 export type { Field, Fields, Held, IdOf, JsonSchema } from './fields.ts';
 export { entity, relation } from './entity.ts';
@@ -18,8 +20,26 @@ export type {
   ServicesOf,
   SettingsOf,
   SettingsPart,
+  SystemOf,
   ViewsOf,
 } from './feature.ts';
+export { COMPARISONS, defineFlow } from './flow.ts';
+export type {
+  ActionStep,
+  BranchStep,
+  FlowBranch,
+  FlowComparison,
+  FlowCondition,
+  FlowDefinition,
+  FlowDocument,
+  FlowPath,
+  FlowStep,
+  FlowStepBase,
+  FlowTrigger,
+  ModelStep,
+  PackStep,
+  RunFlowStep,
+} from './flow.ts';
 export { definePack } from './pack.ts';
 export type {
   ContentFormat,
@@ -31,5 +51,20 @@ export type {
   SettingsGroup,
   TextEditorParts,
 } from './pack.ts';
+export { defineAction, definePrompt, outputSchema, paramsSchema } from './script.ts';
+export { SCRIPT_NAMES, scriptText } from './script-text.ts';
+export type { ParamSchema, ParamsSchema, PromptAnswer, PromptMessage, ScriptDefinition, ScriptScope } from './script.ts';
 export type { FilePath } from './source.ts';
 export type { CommandScope } from '../framework/commands.ts';
+
+/**
+ * What a script calls as `services`: the app's, and what the packs give scripts of their own. A pack says what it gives by
+ * adding to this, so its scripts, and the editor in the app, know those too:
+ *
+ * ```ts
+ * declare module '@apackdev/sdk/define' {
+ *   interface ScriptServices extends ServicesOf<typeof notes> {}
+ * }
+ * ```
+ */
+export interface ScriptServices extends Omit<HostServices, 'logger'> {}

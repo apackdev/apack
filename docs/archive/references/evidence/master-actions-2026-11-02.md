@@ -8,7 +8,7 @@ the runner built the pinned binding. Work stayed in the isolated measurement che
 
 ## Baseline
 
-The [maintained suite](../../../../tests/performance/README.md) ran recording **disabled**, five
+The maintained suite (`tests/performance/README.md`) ran recording **disabled**, five
 warmups then twenty measured trials per action. All four runs passed normal report admission with
 20/20 successful measured trials and no incomplete outcomes. Each scenario used its own disposable
 profile; startup used a common closed seed and copied profiles for serial fresh-process launches.

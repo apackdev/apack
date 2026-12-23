@@ -8,6 +8,15 @@ function sha256(content: string | Buffer): string {
   return crypto.hash('sha256', content, 'hex');
 }
 
+/**
+ * What a source pack's `dist` was built from (`build/pack-receipt.ts`), written once the output is sealed. It names the
+ * sealed output's revision, so it can't be part of it: no checksum lists it, and staging leaves it behind.
+ */
+export const PACK_RECEIPT_FILE = 'build-receipt.json';
+
+/** The two files that describe the others, which `integrity.json` therefore doesn't list */
+const DESCRIBES_THE_BUILD: ReadonlySet<string> = new Set([PACK_LAYOUT.integrity, PACK_RECEIPT_FILE]);
+
 /** The receipt's content identity, shared by admission and revisioned asset delivery. */
 export function packBuildRevision(integrity: PackIntegrity): string {
   const files = Object.entries(integrity.files).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -83,14 +92,11 @@ export function listPackFiles(dir: string, base = dir, rejectLinks = false): str
   return out.sort();
 }
 
-/**
- * The files a pack layout holds and their hashes, which is what `integrity.json` records — and so is
- * excluded from it.
- */
+/** The files a pack layout holds and their hashes, which is what `integrity.json` records */
 export function packFileHashes(layoutDir: string): Record<string, string> {
   return Object.fromEntries(
     listPackFiles(layoutDir)
-      .filter((rel) => rel !== PACK_LAYOUT.integrity)
+      .filter((rel) => !DESCRIBES_THE_BUILD.has(rel))
       .map((rel) => [rel, sha256File(path.join(layoutDir, rel))]),
   );
 }
@@ -134,13 +140,13 @@ export function readVerifiedPackFiles(
   }
   const problems: string[] = [];
   let manifestBytes: Buffer | undefined;
-  const onDisk = new Set(listPackFiles(dir, dir, true).filter((f) => f !== PACK_LAYOUT.integrity));
+  const onDisk = new Set(listPackFiles(dir, dir, true).filter((f) => !DESCRIBES_THE_BUILD.has(f)));
   for (const [rel, expected] of Object.entries(integrity.files)) {
     if (
       !rel
       || rel.includes('\\')
       || rel.split('/').some((part) => !part || part === '.' || part === '..')
-      || rel === PACK_LAYOUT.integrity
+      || DESCRIBES_THE_BUILD.has(rel)
       || typeof expected !== 'string'
       || !/^[a-f0-9]{64}$/.test(expected)
     ) {

@@ -54,12 +54,6 @@ export type AppDelivery =
   /** Nothing answered on the local tool socket the app published */
   | { status: 'unreachable'; detail: string };
 
-/** What handing a build to the app came to, which may also be that it already runs it */
-export type DevDelivery =
-  | AppDelivery
-  /** The app already runs this build's backend; Vite serves the rest */
-  | { status: 'current' };
-
 async function withToolClient(place: AppPlace, run: (client: ToolClient) => Promise<void>): Promise<AppDelivery> {
   const found = findAppToolSocket(place);
   if ('problem' in found) return { status: 'not-running', detail: found.problem };
@@ -88,7 +82,7 @@ async function withToolClient(place: AppPlace, run: (client: ToolClient) => Prom
 }
 
 /** Asks the running app to reload a pack's runtime over the Control RPC lane. */
-export function reloadPack(packId: string, place: AppPlace = { env: 'development' }): Promise<DevDelivery> {
+export function reloadPack(packId: string, place: AppPlace = { env: 'development' }): Promise<AppDelivery> {
   return withToolClient(place, async (client) => {
     await client.control.call('dev.reload', { packId });
   });
@@ -98,7 +92,7 @@ export function reloadPack(packId: string, place: AppPlace = { env: 'development
  * Asks the running app to install the build in a pack's source directory and start it. The app copies the
  * files and loads them itself, so nothing else it does can load a half-copied build.
  */
-export function installPackInApp(root: string, place: AppPlace = { env: 'development' }): Promise<DevDelivery> {
+export function installPackInApp(root: string, place: AppPlace = { env: 'development' }): Promise<AppDelivery> {
   const absoluteRoot = path.resolve(root);
   return withToolClient(place, async (client) => {
     await client.control.call('dev.install', { root: absoluteRoot });

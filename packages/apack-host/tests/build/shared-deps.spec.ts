@@ -5,10 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   APP_ONLY_EXPORTS,
-  SHARED_DEPS,
   SHARED_INSTANCE_PACKAGES,
-  THROUGH_SDK,
-  getSharedBeDeps,
   getSharedFeDeps,
   getSdkFeModules,
   getUiFeModules,
@@ -18,7 +15,6 @@ import {
   sharedInstanceExports,
 } from '../../src/build/shared-deps.ts';
 import { createRequire } from 'node:module';
-import { readPackageManifest } from '../../src/build/package-identity.ts';
 import { packageName } from '../../src/build/specifiers.ts';
 import { appBridgedSpecifiers } from '../../src/build/render-sdk-modules.ts';
 
@@ -28,9 +24,8 @@ describe('APP_ONLY_EXPORTS', () => {
   it('names exports their packages have', () => {
     for (const specifier of Object.keys(APP_ONLY_EXPORTS)) {
       const pkg = packageName(specifier);
-      const exported = readPackageManifest(path.dirname(createRequire(import.meta.filename).resolve(`${pkg}/package.json`))) as {
-        exports?: Record<string, unknown>;
-      };
+      const manifest = createRequire(import.meta.filename).resolve(`${pkg}/package.json`);
+      const exported = JSON.parse(fs.readFileSync(manifest, 'utf8')) as { exports?: Record<string, unknown> };
       expect(Object.keys(exported.exports ?? {})).toContain(`.${specifier.slice(pkg.length)}`);
     }
   });
@@ -43,15 +38,13 @@ describe('APP_ONLY_EXPORTS', () => {
 
 describe('SHARED_INSTANCE_PACKAGES', () => {
   // A pack reaches EARS only through the SDK, so sharing the SDK shares the EARS it loads: EARS on the list would be a
-  // second route to it, which is what the `ears-imports` pack rule and the facade's rewrite take away.
+  // second route to it, which is what the `ears-imports` pack rule takes away.
   // `@apackdev/state` is bridged alongside the SDK so host and CJS pack runtimes share one ESM instance (including
   // `ANSWERED` and `given` Symbol singletons).
-  it('shares the SDK and @apackdev/state, and every package a pack reaches through the SDK is reached through one of its entries', () => {
+  it('shares the SDK and @apackdev/state, and EARS by the SDK alone', () => {
     expect([...SHARED_INSTANCE_PACKAGES]).toEqual(['@apackdev/sdk', '@apackdev/state']);
-    for (const [pkg, entry] of Object.entries(THROUGH_SDK)) {
-      expect(sharedInstancePackage(pkg), pkg).toBeUndefined();
-      expect(sharedInstancePackage(entry), entry).toBe('@apackdev/sdk');
-    }
+    expect(sharedInstancePackage('@elmdb/ears')).toBeUndefined();
+    expect(sharedInstancePackage('@apackdev/sdk/ears')).toBe('@apackdev/sdk');
   });
 });
 
@@ -70,30 +63,6 @@ describe('sharedInstanceExports', () => {
       expect(sharedInstanceExports('@apackdev/sdk', path.join(pack, 'index.ts'))).toEqual({ './own': './x.js' });
     } finally {
       fs.rmSync(pack, { recursive: true, force: true });
-    }
-  });
-});
-
-describe('getSharedBeDeps', () => {
-  it('names the packages a pack backend gets from the host, and no frontend-only one', () => {
-    const be = getSharedBeDeps();
-    // `both` and `be` entries: @apackdev/state and zod
-    expect(be.sort()).toEqual(['@apackdev/state', 'zod']);
-    for (const name of be) expect(SHARED_DEPS[name].target, name).not.toBe('fe');
-    for (const [name, dep] of Object.entries(SHARED_DEPS)) {
-      if (dep.target === 'fe') expect(be, name).not.toContain(name);
-    }
-  });
-
-  it("doesn't list subpaths: the bridge resolves them from the host as they come", () => {
-    // A pack bundle leaves `zod` external, and a dependency inside it may require `zod/v4`
-    expect(getSharedBeDeps().some((name) => packageName(name) !== name)).toBe(false);
-  });
-
-  it('shares nothing with the frontend list that the frontend gets under another key', () => {
-    const fe = getSharedFeDeps(REPO_ROOT);
-    for (const name of getSharedBeDeps()) {
-      if (fe[name]) expect(SHARED_DEPS[name].target, name).toBe('both');
     }
   });
 });

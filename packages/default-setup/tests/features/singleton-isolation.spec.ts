@@ -1,5 +1,5 @@
 // PR 10 isolation & restart invariants across the 4 retired module singletons:
-// 1. Terminal (`terminalSystem` — terminals, bellCount, openings, rewinds, sessions)
+// 1. Terminal (`terminalSystem` — terminals, signalCount, openings, rewinds, sessions)
 // 2. GitHub (`githubSystem` / `codeSystem` — scoped heldSignIn + bounded LRU `parents`, no token in `data`)
 // 3. Threads (`threadsSystem` — explicit synchronous handle teardown without `thread-teardown.ts`)
 // 4. Brain Scheduler (`flowState` `arms` — per-instance schedule isolation, >24.8-day chunking, no double-fire)
@@ -12,7 +12,7 @@ import { services } from '#generated/services.ts';
 import { featureSettings } from '#generated/settings.ts';
 import { schedule, transform } from '#generated/flow-helpers.ts';
 import { codeSystem } from '#features/code/be/system.ts';
-import { terminalSystem } from '#features/code/be/features/terminal.ts';
+import { terminalSystem } from '#features/terminal/be/system.ts';
 import { createGitHubRuntime, destroyGitHubRuntime, gitHubOf, MAX_PARENT_CACHE_ENTRIES } from '#features/code/be/features/github.ts';
 import { createGitHubSignIn } from '#features/code/be/services/github.ts';
 import type { AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
@@ -31,9 +31,9 @@ import {
   hasTurn as hasCodexTurn,
   storeHandle as storeCodexHandle,
 } from '#features/code/be/services/codex/handle-store.ts';
-import type { TerminalInfo } from '#features/code/be/types.ts';
-import { recordingBroker } from './code/be/_support/recording-broker.ts';
-import { answered } from './code/be/_support/answered.ts';
+import type { TerminalInfo } from '#features/terminal/be/types.ts';
+import { recordingBroker } from './terminal/be/_support/recording-broker.ts';
+import { answered } from '../_support/answered.ts';
 import { startGitHubApiStandIn } from './code/be/_support/github-api-stand-in.ts';
 
 function assertPlainJson(value: unknown, path = 'root'): void {
@@ -91,14 +91,14 @@ afterEach(() => {
 });
 
 describe('PR 10 singleton isolation: terminal', () => {
-  it('isolates state, bellCount, and rewinds across restart without killing live broker sessions', async () => {
+  it('isolates state, signalCount, and rewinds across restart without killing live broker sessions', async () => {
     mockService('filesystem', { writeFile: async () => {}, remove: async () => {} });
     const broker = recordingBroker({ pidBase: 6100 });
 
     // App #1 creates a terminal, rings bell, and opens a rewind
-    const app1 = await startApp({ systems: ['code'] });
+    const app1 = await startApp({ systems: ['terminal'] });
     await app1.connect();
-    const term1 = answered<TerminalInfo>(await app1.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'first' }, { client: 'c-1' }));
+    const term1 = answered<TerminalInfo>(await app1.ask('terminal', { type: 'CREATE', title: 'first' }, { client: 'c-1' }));
     broker.happens(term1.session!, { kind: 'bell' });
     await app1.settle();
     const bells1 = app1
@@ -107,7 +107,7 @@ describe('PR 10 singleton isolation: terminal', () => {
       .map((e) => (e as unknown as { data: { bellId: string } }).data.bellId);
     expect(bells1).toEqual([`${term1.id}#1`]);
 
-    answered(await app1.ask('code', { type: 'terminal.REWIND', terminalId: term1.id, cols: 80, rows: 24 }, { client: 'c-1' }));
+    answered(await app1.ask('terminal', { type: 'REWIND', terminalId: term1.id, cols: 80, rows: 24 }, { client: 'c-1' }));
     expect(broker.rewound[0]!.closed).toBe(false);
 
     // Stopping App #1 closes view-only rewinds, but NEVER terminates live PTY broker sessions
@@ -115,14 +115,14 @@ describe('PR 10 singleton isolation: terminal', () => {
     expect(broker.rewound[0]!.closed).toBe(true);
     expect(broker.terminated).toEqual([]);
 
-    // App #2 with restoreTerminals: false starts completely clean (zero leaked terminals, bellCount reset)
+    // App #2 with restoreTerminals: false starts completely clean (zero leaked terminals, signalCount reset)
     featureSettings.forFeature('code').set({ path: ['restoreTerminals'], value: false });
-    const app2 = await startApp({ systems: ['code'] });
+    const app2 = await startApp({ systems: ['terminal'] });
     await app2.connect();
-    const listed2 = answered<TerminalInfo[]>(await app2.ask('code', { type: 'terminal.REFRESH_LIST' }, { client: 'c-2' }));
+    const listed2 = answered<TerminalInfo[]>(await app2.ask('terminal', { type: 'LIST' }, { client: 'c-2' }));
     expect(listed2).toEqual([]);
 
-    const term2 = answered<TerminalInfo>(await app2.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'second' }, { client: 'c-2' }));
+    const term2 = answered<TerminalInfo>(await app2.ask('terminal', { type: 'CREATE', title: 'second' }, { client: 'c-2' }));
     broker.happens(term2.session!, { kind: 'bell' });
     await app2.settle();
     const bells2 = app2
@@ -140,17 +140,17 @@ describe('PR 10 singleton isolation: terminal', () => {
 
     const a = createStandaloneSystem();
     const b = createStandaloneSystem();
-    const handleA = a.sys.start('default-setup/terminal', terminalSystem, { baseDirectory: '/tmp' });
-    const handleB = b.sys.start('default-setup/terminal', terminalSystem, { baseDirectory: '/tmp' });
+    const handleA = a.sys.start('default-setup/terminal', terminalSystem);
+    const handleB = b.sys.start('default-setup/terminal', terminalSystem);
     try {
-      const createdA = await a.sys.ask(handleA, 'terminal.CREATE_TERMINAL', { title: 'A' });
-      const createdB = await b.sys.ask(handleB, 'terminal.CREATE_TERMINAL', { title: 'B' });
+      const createdA = await a.sys.ask(handleA, 'CREATE', { title: 'A' });
+      const createdB = await b.sys.ask(handleB, 'CREATE', { title: 'B' });
       expect(createdA.ok && createdB.ok).toBe(true);
       if (!createdA.ok || !createdB.ok) throw new Error('expected ok');
 
       // Populate fits, statuses, bells, and a rewind on instance A
-      await a.sys.ask(handleA, 'terminal.RESIZE_TERMINAL', { terminalId: createdA.value.id, cols: 110, rows: 35 });
-      await a.sys.ask(handleA, 'terminal.RENAME_TERMINAL', { terminalId: createdA.value.id, customTitle: 'A-custom' });
+      await a.sys.ask(handleA, 'RESIZE', { terminalId: createdA.value.id, cols: 110, rows: 35 });
+      await a.sys.ask(handleA, 'RENAME', { terminalId: createdA.value.id, customTitle: 'A-custom' });
       broker.happens(createdA.value.session!, { kind: 'bell' });
       broker.happens(createdA.value.session!, {
         kind: 'programStatus',
@@ -170,8 +170,8 @@ describe('PR 10 singleton isolation: terminal', () => {
         ],
       });
 
-      const listA = await a.sys.ask(handleA, 'terminal.REFRESH_LIST', {});
-      const listB = await b.sys.ask(handleB, 'terminal.REFRESH_LIST', {});
+      const listA = await a.sys.ask(handleA, 'LIST', {});
+      const listB = await b.sys.ask(handleB, 'LIST', {});
       expect(listA.ok && listA.value.map((t) => t.id)).toEqual([createdA.value.id]);
       expect(listB.ok && listB.value.map((t) => t.id)).toEqual([createdB.value.id]);
 
@@ -179,12 +179,12 @@ describe('PR 10 singleton isolation: terminal', () => {
       const snapA = a.sys.read(handleA)!;
       assertPlainJson(snapA.data, 'terminalA.data');
       expect(() => JSON.stringify(snapA.data)).not.toThrow();
-      expect(snapA.data.bellCount).toBe(1);
-      expect(b.sys.read(handleB)!.data.bellCount).toBe(0);
+      expect(snapA.data.signalCount).toBe(1);
+      expect(b.sys.read(handleB)!.data.signalCount).toBe(0);
 
       // Stopping instance A leaves instance B's terminal untouched
       a.sys.stop();
-      const listBAfter = await b.sys.ask(handleB, 'terminal.REFRESH_LIST', {});
+      const listBAfter = await b.sys.ask(handleB, 'LIST', {});
       expect(listBAfter.ok && listBAfter.value.map((t) => t.id)).toEqual([createdB.value.id]);
     } finally {
       a.sys.stop();

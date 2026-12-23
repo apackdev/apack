@@ -8,6 +8,7 @@ import vue from '@vitejs/plugin-vue';
 import vueDevTools from 'vite-plugin-vue-devtools';
 import { sharedFeModules } from '@apackdev/host/build/shared-deps';
 import { devPackFrontendsModule, discoverDevPackFrontends } from '@apackdev/host/build/discover';
+import { builtPagePolicy, servedPagePolicy } from './content-security-policy.ts';
 import { loadedOnDemand } from './scripts/start-graph.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf-8'));
@@ -220,6 +221,58 @@ function hostSharedModulesPlugin(): Plugin {
   };
 }
 
+/**
+ * Gives the page its content security policy (`content-security-policy.ts`): a header from the dev server, and in a
+ * built page, which is a file, a `<meta>`.
+ *
+ * **A checkout's build has a second page, `index.development.html`**, under the policy that lets a pack's dev server in.
+ * It is the one a built app loads in the development environment, where `apack pack dev` serves a frontend from
+ * source. A packaged app has no such page, and no such environment.
+ */
+function pagePolicyPlugin(): Plugin {
+  const PAGE = 'index.html';
+  const importMapOf = (html: string): string => {
+    const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(html)?.[1];
+    if (importMap === undefined) throw new Error('The page has no import map for its policy to allow');
+    return importMap;
+  };
+  // Ahead of everything in the head: a policy in the page governs only what comes after it
+  const withPolicy = (html: string, policy: string): string =>
+    html.replace('<head>', () => `<head>\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`);
+
+  return {
+    name: 'page-policy',
+    // After the page's other parts are in place, the import map among them
+    enforce: 'post',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const { pathname } = new URL(request.url ?? '/', 'http://page');
+        if (pathname !== '/' && pathname !== `/${PAGE}`) return next();
+        const source = readFileSync(resolve(import.meta.dirname, PAGE), 'utf-8');
+        server.transformIndexHtml(request.url!, source, request.originalUrl).then((html) => {
+          response.setHeader('Content-Type', 'text/html');
+          response.setHeader('Cache-Control', 'no-cache');
+          response.setHeader('Content-Security-Policy', servedPagePolicy(importMapOf(html)));
+          response.end(html);
+        }, next);
+      });
+    },
+    generateBundle(_options, bundle) {
+      const page = bundle[PAGE];
+      if (page?.type !== 'asset') throw new Error(`The build emitted no ${PAGE} to give a policy`);
+      const html = String(page.source);
+      const importMap = importMapOf(html);
+      page.source = withPolicy(html, builtPagePolicy(importMap));
+      if (process.env.APACK_BUILD_ROOT) return;
+      this.emitFile({
+        type: 'asset',
+        fileName: 'index.development.html',
+        source: withPolicy(html, builtPagePolicy(importMap, { development: true })),
+      });
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
   base: './',
   build: {
@@ -251,7 +304,8 @@ export default defineConfig(({ command }) => ({
   plugins: [
     devPackFrontendsPlugin(command === 'serve'),
     hostSharedModulesPlugin(),
-    loadedOnDemand('monaco-editor'),
+    // The code editor, and the languages that colour code in a text
+    ...['monaco-editor', 'lowlight'].map(loadedOnDemand),
     vue({
       template: {
         compilerOptions: {
@@ -260,6 +314,7 @@ export default defineConfig(({ command }) => ({
       },
     }),
     vueDevTools(),
+    pagePolicyPlugin(),
     // What the bundle inlined, for the app's third-party notices (scripts/lib/third-party-notices.ts). Tailwind is
     // named because its preflight reaches the CSS through PostCSS, which no module id records
     rollupBundledPackages((packages) => recordBundledPackages('renderer', packages), {
@@ -310,7 +365,7 @@ export default defineConfig(({ command }) => ({
       '@tiptap/extension-color',
       '@tiptap/extension-highlight',
       '@tiptap/extension-image',
-      '@tiptap/extension-code-block-lowlight',
+      '@tiptap/extension-code-block',
       '@tiptap/extension-blockquote',
       '@tiptap/extension-paragraph',
       '@tiptap/extension-horizontal-rule',

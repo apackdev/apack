@@ -31,7 +31,8 @@ export type SettingsAsks = {
   GET_SETTINGS: { answer: SettingsRead };
   RECOVER_SETTINGS: { args: { request: SettingsRecoveryRequest }; answer: { recovery: SettingsRecovery } } & Refusable;
   UPDATE_SETTINGS: { args: { target: SettingsTarget; path: string[]; value: unknown; condition?: SettingsWriteCondition } } & Stored;
-  RESET_SETTINGS: { args: { target: SettingsTarget } } & Stored;
+  /** One setting's, by its `path` in the target, or all the target's */
+  RESET_SETTINGS: { args: { target: SettingsTarget; path?: string[] } } & Stored;
   RESET_ALL_SETTINGS: Stored;
   REPLACE_SETTINGS: { args: { data: unknown; condition?: SettingsWriteCondition } } & Stored;
 };

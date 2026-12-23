@@ -7,8 +7,7 @@
  *   <id>/runtime/index.cjs      backend: exports `registration` + `setCompiledDir`
  *   <id>/runtime/fe.js, fe.css  frontend
  *   <id>/runtime/content/         compiled content
- *   <id>/build/                 build-time code dependents load (step build facets)
- *   <id>/types/snapshot.json    types + manifest for dependents' codegen
+ *   <id>/types/snapshot.json    the pack's manifest with what its code declares: events, help, editor definitions
  *
  * `apack pack build` seals its output with the manifest and integrity.json. Staging verifies
  * that output and removes source maps. The installer copies a verified stage into
@@ -19,7 +18,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as tar from 'tar';
 import { isDeepStrictEqual } from 'node:util';
-import { DECLARED_COMMANDS_KEY } from '@apackdev/sdk/framework';
+import { _settingsParts, DECLARED_COMMANDS_KEY } from '@apackdev/sdk/framework';
 import { replaceDir } from '../replace-dir.ts';
 import {
   PACK_LAYOUT,
@@ -54,7 +53,7 @@ export type { LoadedPackEntry } from './layout-types.ts';
 export { readPackIntegrity, packBuildRevision, readPackAsset, verifyPack, sha256File, packFileHashes } from './assets.ts';
 
 /** Sections `apack pack build` writes into dist/ and staging copies into the staged pack. */
-const SECTIONS = [PACK_LAYOUT.runtimeDir, PACK_LAYOUT.buildDir, PACK_LAYOUT.typesDir] as const;
+const SECTIONS = [PACK_LAYOUT.runtimeDir, PACK_LAYOUT.typesDir] as const;
 
 /** The accepted installed build: declarations and the complete file inventory verified together. */
 export interface PackBuild {
@@ -151,7 +150,7 @@ export function sealPackBuild(dir: string, manifest: PackManifest, sdkVersion?: 
 }
 
 /** The installation variant excludes build source maps and carries the same manifest bytes. */
-export function stagedFileHashes(integrity: PackIntegrity): Record<string, string> {
+function stagedFileHashes(integrity: PackIntegrity): Record<string, string> {
   return Object.fromEntries(
     Object.entries(integrity.files).filter(
       ([file]) => file === PACK_LAYOUT.manifest || (!file.endsWith('.map') && SECTIONS.some((section) => file.startsWith(`${section}/`))),
@@ -314,17 +313,16 @@ function assertRequiredEntries(manifest: PackManifest, integrity: PackIntegrity)
   // Match the contributions emitted by generateFrontendEntry; inline data alone needs no frontend.
   const frontend =
     Object.values(manifest.features ?? {}).some(
-      (feature) => feature.surface || feature.designation || feature.settings?.form || feature.references,
+      (feature) =>
+        feature.surface || feature.designation || feature.settings?.form || _settingsParts(feature.settings).length || feature.references,
     )
-    || Object.values(manifest.extensions?.settings ?? {}).some((definition) => definition.form)
+    || Object.values(manifest.extensions?.settings ?? {}).some((definition) => definition.form || _settingsParts(definition).length)
     || (['steps', 'artifacts', 'blocks', 'textEditor', 'appExtensions'] as const).some(
       (kind) => Object.keys(manifest.extensions?.[kind] ?? {}).length > 0,
     );
   for (const file of [PACK_LAYOUT.runtimeEntry, ...(frontend ? [PACK_LAYOUT.feEntry] : [])]) {
     if (!Object.hasOwn(integrity.files, file)) {
-      throw new Error(
-        `Pack "${manifest.id}" is missing required ${file}; rebuild the complete pack${file === PACK_LAYOUT.feEntry ? ' without --skip-fe' : ''}`,
-      );
+      throw new Error(`Pack "${manifest.id}" is missing required ${file}; build it again with "apack pack build"`);
     }
   }
 }

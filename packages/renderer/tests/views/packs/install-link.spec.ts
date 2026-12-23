@@ -1,10 +1,10 @@
 // A link that asks for a pack puts its question to the user wherever they are in the app, over the Packs surface's own
 // machine: during onboarding too, when that surface is not drawn
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp, nextTick, type App } from 'vue';
 import { state, system } from '@apackdev/state';
 import { HOST, packsMachine, provideHostState } from '@apackdev/host/fe';
-import { globalToast } from '@/adapters/toast';
+import { fakePrompts, startFeTestRuntime, stopFeTestRuntime, type FakePrompts } from '@apackdev/sdk/testing/fe';
 import InstallLink from '@/views/packs/InstallLink.vue';
 
 /** The shell as far as this reads it: where it is, moved from place to place as the user gets on */
@@ -31,7 +31,7 @@ const shellState = state<
 const request = { packSlug: 'acme/memos', sourceKind: 'github' as const };
 let app: App;
 let sys: ReturnType<typeof system>;
-let error: ReturnType<typeof vi.spyOn>;
+let prompts: FakePrompts;
 /** What the Packs surface asked the backend for, which answers nothing here */
 let asked: unknown[];
 const send = async (event: Record<string, unknown>) => {
@@ -54,7 +54,8 @@ const press = async (label: string) => {
 };
 
 beforeEach(() => {
-  error = vi.spyOn(globalToast, 'error').mockImplementation(() => {});
+  prompts = fakePrompts();
+  startFeTestRuntime({ prompts });
   sys = system({ side: 'window' });
   asked = [];
   sys.attach({
@@ -75,7 +76,7 @@ afterEach(() => {
   app.unmount();
   sys.stop();
   document.body.replaceChildren();
-  error.mockRestore();
+  stopFeTestRuntime();
 });
 
 describe('what a link asks for', () => {
@@ -106,43 +107,47 @@ describe('what a link asks for', () => {
 describe('what went wrong', () => {
   const refused = { type: 'UI.INSTALL_LINK_REFUSED', problem: 'it names no pack' };
 
-  it('is a toast during onboarding, each time', async () => {
+  it('is said over onboarding, each time', async () => {
     await send(refused);
     await at('onboarding.letter');
-    expect(error).not.toHaveBeenCalled();
+    expect(prompts.notices).toEqual([]);
 
     await at('onboarding.wizard');
-    expect(error).toHaveBeenCalledExactlyOnceWith("Couldn't install the pack", expect.stringContaining('it names no pack'));
+    expect(prompts.notices).toEqual([
+      { kind: 'error', title: "Couldn't install the pack", text: expect.stringContaining('it names no pack') },
+    ]);
 
     await send(refused);
-    expect(error).toHaveBeenCalledTimes(2);
+    expect(prompts.notices).toHaveLength(2);
   });
 
   it('is left to the Packs surface where that is drawn', async () => {
     await at('running.connected');
     await send(refused);
 
-    expect(error).not.toHaveBeenCalled();
+    expect(prompts.notices).toEqual([]);
     expect(packs().error).toContain('it names no pack');
 
     // Read there already, it isn't said again elsewhere
     await show('default-setup/threads');
-    expect(error).not.toHaveBeenCalled();
+    expect(prompts.notices).toEqual([]);
   });
 
-  it('is a toast where the surface the user last had open is drawn instead of the Packs one', async () => {
+  it('is said where the surface the user last had open is drawn instead of the Packs one', async () => {
     await send(refused);
     await show('default-setup/threads');
-    expect(error, 'the page before there is a connection is drawn over it').not.toHaveBeenCalled();
+    expect(prompts.notices, 'the page before there is a connection is drawn over it').toEqual([]);
     await at('running.connected');
-    expect(error).toHaveBeenCalledExactlyOnceWith("Couldn't install the pack", expect.stringContaining('it names no pack'));
+    expect(prompts.notices).toEqual([
+      { kind: 'error', title: "Couldn't install the pack", text: expect.stringContaining('it names no pack') },
+    ]);
     expect(packs().error).toBeNull();
   });
 
-  it('is a toast though the Packs surface shows until the one the user last had open is loaded', async () => {
+  it('is said though the Packs surface shows until the one the user last had open is loaded', async () => {
     await show(HOST.packs, 'default-setup/threads');
     await at('running.connected');
     await send(refused);
-    expect(error).toHaveBeenCalledOnce();
+    expect(prompts.notices).toHaveLength(1);
   });
 });

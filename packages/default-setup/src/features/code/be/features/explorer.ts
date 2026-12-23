@@ -129,6 +129,8 @@ export const explorerSystem = state<ExplorerShape, Event, NormalizeAsks<Explorer
           throw error;
         }
       }),
+    'explorer.RESOLVE_PATH': ({ path, checkoutOf }, { data, refuse }) =>
+      overFiles(data.baseDirectory, path, refuse, async () => ({ path: await locate(path, checkoutOf) })),
     'explorer.WRITE_FILE': ({ path: named, content, checkoutOf }, { data, refuse }) =>
       overFiles(data.baseDirectory, named, refuse, async (repository) => {
         const path = await locate(named, checkoutOf);

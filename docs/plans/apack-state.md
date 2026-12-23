@@ -82,7 +82,7 @@ machine is across, and a feature is known to be across when its specs pass, unch
 7. **Pack rules.** A write to what was read; a promise nobody awaits; a `catch` that swallows the kernel's `Left`;
    a cycle of asks, once a state's graph is a recorded file. `machine-selectors` and the rule against XState's
    wildcard go.
-8. **What teaches XState.** `docs/public-facing/`, the CLI's templates and `apack pack init`, every package's
+8. **What teaches XState.** The docs for pack authors, the CLI's templates and `apack pack init`, every package's
    `CLAUDE.md`, and the architecture sections of the root one.
 9. **Remove XState**, `@xstate/vue` and tRPC, start the app, run the chain, and regenerate the recorded files.
    The third-party notices and the SBOM follow from what the app then carries.

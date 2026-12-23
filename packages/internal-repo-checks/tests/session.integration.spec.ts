@@ -53,11 +53,11 @@ if (process.argv[3] === 'chain') {
   if (process.env.SESSION_MODE === 'evidence') {
     fs.mkdirSync('node_modules/.cache/apack-chain/runs/a-run', { recursive: true });
     fs.writeFileSync('node_modules/.cache/apack-chain/runs/a-run/step.log', 'what the step said');
-    // A tree a captured compiler leaves: read-only, which is where removing a checkout stops
-    fs.mkdirSync('.temp/captured/tree', { recursive: true });
-    fs.writeFileSync('.temp/captured/tree/node', 'runtime');
-    fs.chmodSync('.temp/captured/tree', 0o500);
-    fs.chmodSync('.temp/captured', 0o500);
+    // A folder a step left read-only, which is where removing a checkout stops
+    fs.mkdirSync('.temp/kept/tree', { recursive: true });
+    fs.writeFileSync('.temp/kept/tree/file', 'text');
+    fs.chmodSync('.temp/kept/tree', 0o500);
+    fs.chmodSync('.temp/kept', 0o500);
   }
   if (process.env.SESSION_MODE === 'drift') fs.writeFileSync('unexpected.txt', 'changed');
   if (process.env.SESSION_MODE === 'advance') execFileSync('git', ['update-ref', 'refs/heads/first', 'main'], { cwd: process.env.SESSION_SOURCE });

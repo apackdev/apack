@@ -9,14 +9,14 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 const logger = createLogger('pack-updater');
 
-export interface UpdateCheckResult {
+interface UpdateCheckResult {
   packId: string;
   currentVersion: string;
   availableVersion: string;
   installedFrom: string;
 }
 
-export interface ReleaseCandidate {
+interface ReleaseCandidate {
   version: string;
   tag: string;
   /** Set when the release's hostVersion couldn't be read: why. The installer checks it again. */
@@ -35,7 +35,7 @@ interface GitHubRelease {
  * 1.2.0-beta.1) or by GitHub's own `prerelease` flag — are only considered for the beta channel;
  * drafts and non-semver tags are ignored,
  * and so are releases not newer than `installedVersion`. With a hostVersion, each candidate's
- * range is read, newest first, from its `<archive>.integrity.json` asset (`apack pack release` uploads it),
+ * range is read, newest first, from its `<archive>.integrity.json` asset, when the release carries one,
  * else from apack.json at its tag; a candidate whose range can't be read is returned with
  * `hostVersionUnverified`, and the installer checks it again.
  * A failing release list (rate limit, private or missing repository) throws GitHubRequestError.
@@ -147,23 +147,6 @@ export async function checkForUpdates(options: { hostVersion?: string } = {}): P
 
   logger.info(`Update check complete: ${results.length} update(s) available`);
   return results;
-}
-
-export function getAvailableUpdates(): UpdateCheckResult[] {
-  return installedPacks()
-    .filter(
-      ({ manifest, record }) =>
-        record.updatesWith !== 'app'
-        && record.availableVersion
-        && record.installedFrom
-        && isNewer(record.availableVersion, manifest.version),
-    )
-    .map(({ manifest, record }) => ({
-      packId: record.id,
-      currentVersion: manifest.version,
-      availableVersion: record.availableVersion!,
-      installedFrom: record.installedFrom!,
-    }));
 }
 
 function isNewer(candidate: string, current: string): boolean {

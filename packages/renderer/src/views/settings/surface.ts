@@ -1,10 +1,8 @@
-import type { SurfaceDefinition } from '@apackdev/sdk/fe';
+import { notify, type SurfaceDefinition } from '@apackdev/sdk/fe';
 import { createSettingsMachine, settingsChrome, hostSurfaceDeclarations } from '@apackdev/host/fe';
 import { Settings } from 'lucide-vue-next';
 import canvas from './canvas/index.vue';
 import { resetApp } from '@/runtime/settings';
-
-const report = (message: string) => window.alert(message);
 
 /**
  * The Settings surface: the host's machine over this window's acts. Starting the app over after a reset and telling
@@ -21,11 +19,11 @@ export const settingsSurface: SurfaceDefinition = {
       if (app?.relaunch) void app.relaunch();
       else if (app?.reload) void app.reload();
       // Not `window.location.reload()`, which was here and cannot work: the app blocks renderer-initiated
-      // navigation (`BlockNotAllowedOrigins`, packages/main), so that call returns having done nothing and
+      // navigation (`guardAppPages`, packages/main), so that call returns having done nothing and
       // leaves the user looking at the data from before the reset, believing the app restarted.
-      else report('Restart apack to finish: this window could not restart itself.');
+      else notify({ kind: 'warning', title: 'Restart apack to finish', text: 'This window could not restart itself.' });
     },
-    report,
+    report: (message) => notify({ kind: 'error', title: message }),
   }),
   canvas,
 };

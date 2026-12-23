@@ -14,7 +14,7 @@
 import { computed, watch } from 'vue';
 import { within } from '@apackdev/state';
 import { HOST, useHostState } from '@apackdev/host/fe';
-import { globalToast } from '@/adapters/toast';
+import { notify } from '@apackdev/sdk/fe';
 import InstallReview from './InstallReview.vue';
 
 const { state: shell } = useHostState('application');
@@ -41,7 +41,7 @@ watch(
       shownThere = error;
       return;
     }
-    globalToast.error("Couldn't install the pack", error);
+    notify({ kind: 'error', title: "Couldn't install the pack", text: error });
     send({ type: 'UI.DISMISS_ERROR' });
   },
   { immediate: true },

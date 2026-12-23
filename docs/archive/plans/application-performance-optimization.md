@@ -20,7 +20,7 @@ cleanup. Deliver independently reviewable evidence and implementation PRs, with 
 candidate accepted, rejected with evidence, or explicitly unresolved. Measurements, rather than a
 target number of optimizations, determine which changes ship.
 
-Use the existing [suite](../../../tests/performance/README.md), recorder, profiles, query plans, report
+Use the existing suite (`tests/performance/README.md`), recorder, profiles, query plans, report
 admission and revision comparison. Do not build another benchmark framework. The earlier
 [query investigation](ears-query-efficiency.md) and sibling elmdb allocation/codec investigation are
 prior art: avoid reimplementing their completed fixes.

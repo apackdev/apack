@@ -125,13 +125,34 @@ describe('settings data contract', () => {
     );
   });
 
+  it.each([
+    [[{ fields: ['limit', 'order'] }, { title: 'Again', fields: ['limit'] }], 'The settings layout has "limit" twice'],
+    [[{ fields: ['limits'] }], 'The settings layout names "limits", which is no setting. There are: optional, directory, order, limit,'],
+  ])('refuses a layout that names a setting twice or one there is not: %j', (layout, problem) => {
+    expect(() => compileSettingsDefinition({ ...definition, layout })).toThrow(problem);
+    expect(settingsDeclarationDiagnostics({ id: 'x', extensions: { settings: { general: { ...definition, layout } } } })).toMatchObject([
+      { path: ['extensions', 'settings', 'general', 'schema'], message: expect.stringContaining(problem) },
+    ]);
+  });
+
+  it('takes a layout that leaves settings out and has parts of its own', () => {
+    const layout = [
+      { title: 'Limits', fields: ['limit', 'order'] },
+      { title: 'Cache', component: 'src/Cache.vue' },
+    ];
+    expect(compileSettingsDefinition({ ...definition, layout }).validate(definition.defaults)).toEqual([]);
+  });
+
   it('keeps annotation data and property names separate from schema references', () => {
     expect(() =>
       compileSettingsDefinition({
         defaults: { $id: '', $ref: '' },
         schema: {
           type: 'object',
-          properties: { $id: { type: 'string' }, $ref: { type: 'string' } },
+          properties: {
+            $id: { type: 'string', enum: ['', '$ref'], 'x-labels': { $ref: 'By reference', $id: 'By identifier' } },
+            $ref: { type: 'string' },
+          },
           default: { $id: 'data', $ref: 'https://example.invalid/data' },
         },
       }),

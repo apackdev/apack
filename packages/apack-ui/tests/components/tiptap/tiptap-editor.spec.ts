@@ -133,6 +133,22 @@ describe('what an editor says was changed', () => {
     expect(told.at(-1)).toBe(text);
   });
 
+  it('is only the block that was edited, in a text spelled otherwise', async () => {
+    const text = '* one\n* two\n\nHard\nwrapped\n\n<!-- a note -->\n\nlast\n';
+    const { told, editor } = await held(text);
+    editor.commands.insertContentAt(editor.state.doc.content.size - 1, ' line');
+    expect(told).toEqual([text.replace('last', 'last line')]);
+  });
+
+  it('is nothing of the empty lines at the end, one of which it keeps there itself', async () => {
+    const { told, editor } = await held('one');
+    editor.commands.insertContentAt(editor.state.doc.content.size, '- two');
+    expect(editor.state.doc.lastChild!.childCount).toBe(0);
+    expect(told.at(-1)).toBe('one\n\n- two');
+    editor.commands.clearContent();
+    expect(told.at(-1)).toBe('');
+  });
+
   it('is told of text it was given later as of the first', async () => {
     const { value, told, editor } = await held('one');
     value.value = '* two\n';
@@ -141,5 +157,49 @@ describe('what an editor says was changed', () => {
 
     editor.commands.insertContentAt(editor.state.doc.content.size, 'typed');
     expect(told).toEqual([expect.stringContaining('typed')]);
+  });
+
+  describe('while the text changes elsewhere', () => {
+    /** What is before and after the cursor in its line */
+    const cursor = ({ state: { selection } }: Editor) => {
+      const { parent, parentOffset } = selection.$from;
+      return `${parent.textContent.slice(0, parentOffset)}|${parent.textContent.slice(parentOffset)}`;
+    };
+
+    it('leaves the cursor where it is, and only the own typing to undo', async () => {
+      const { value, told, editor } = await held('one\n\ntwo\n\nthree');
+      editor.commands.setTextSelection(editor.state.doc.content.size - 3);
+      editor.commands.insertContent('X');
+      expect(cursor(editor)).toBe('thrX|ee');
+      await nextTick();
+
+      value.value = 'ONE, and more\n\n* list\n\ntwo\n\nthrXee';
+      await nextTick();
+      expect([cursor(editor), editor.state.doc.childCount]).toEqual(['thrX|ee', 4]);
+      expect(told).toHaveLength(1);
+      editor.commands.undo();
+      expect(told.at(-1)).toBe('ONE, and more\n\n* list\n\ntwo\n\nthree');
+    });
+
+    it('shows a text that was typed on the way to another, when that is what it is again', async () => {
+      const { value, editor } = await held('one');
+      for (const letter of ['a', 'b']) editor.commands.insertContentAt(editor.state.doc.content.size - 1, letter);
+      await nextTick();
+      value.value = 'onea';
+      await nextTick();
+      expect(editor.state.doc.textContent).toBe('onea');
+    });
+
+    it('leaves the cursor in an empty last line', async () => {
+      const { value, editor } = await held('one');
+      editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+      editor.commands.splitBlock();
+      for (const text of ['one more', 'one more\n\ntwo', 'two']) {
+        value.value = text;
+        await nextTick();
+        expect([cursor(editor), editor.state.selection.$from.after()], text).toEqual(['|', editor.state.doc.content.size]);
+        expect(editor.state.doc.childCount).toBe(text.split('\n\n').length + 1);
+      }
+    });
   });
 });

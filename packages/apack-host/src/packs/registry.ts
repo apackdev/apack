@@ -150,7 +150,7 @@ export type SurfaceEventTypes = Set<string>;
  * generated registration can see, and a built-in pack has no install directory of its own to report.
  *
  * It is a second argument to `registerPack` rather than a field on `PackRegistration` because that type is
- * the pack contract: `generate-entries` writes it into every pack.
+ * the pack contract: codegen writes it into every pack.
  */
 export interface PackOrigin {
   id: string;
@@ -238,6 +238,8 @@ export interface PackRegistry extends PackRegistryView {
   getRegisteredRoles(): ReadonlySet<string>;
   /** What an entity type's created row is held to, by its shape: the SDK's and the registered packs' */
   getRowRules(type: string): RowRules | undefined;
+  /** What a new row of this type starts with, in the fields whoever creates it doesn't give */
+  getRowDefaults(type: string): Readonly<Record<string, unknown>> | undefined;
   /** What a relation kind's edges are held to, as the SDK or the registered pack declaring it says; none when it declares no rule */
   getRelationRules(kind: string): RelationRules | undefined;
   /** The rank indexes the registered packs declare, by name */
@@ -634,6 +636,12 @@ export function createPackRegistry({
 
   const eventValidationMap = derived(buildEventValidationMap);
   const surfaceEventValidationMap = derived(buildSurfaceEventValidationMap);
+  /** What every registered pack ships of one kind, each by `<pack>/<id>` */
+  const shipped = <T extends { id: string }>(of: (pack: PackRegistration) => readonly T[] | undefined) =>
+    derived(
+      () =>
+        new Map([...registrations.values()].flatMap((pack) => (of(pack) ?? []).map((item) => [`${pack.id}/${item.id}`, item] as const))),
+    );
   const services = derived((): Record<string, unknown> => Object.fromEntries([...admitted.values()].flatMap((pack) => [...pack.services])));
 
   return {
@@ -700,6 +708,8 @@ export function createPackRegistry({
 
     getLifecycleHooks: () => [...registrations.values()].flatMap((reg) => (reg.lifecycle ? [reg.lifecycle] : [])),
     getPackRegistration: (packId) => registrations.get(packId) ?? null,
+    scripts: shipped((pack) => pack.scripts),
+    flows: shipped((pack) => pack.flows),
     projections: () =>
       [...registrations.entries()].flatMap(([packId, pack]) =>
         Object.entries(pack.features ?? {}).flatMap(([featureId, feature]) =>

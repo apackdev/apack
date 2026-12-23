@@ -1,5 +1,25 @@
 import { compile } from 'json-schema-to-typescript';
 import { _assertSettingsDefinitionStructure, type SettingsDefinition } from '@apackdev/sdk/framework';
+import { isPlainObject } from '@apackdev/sdk/utils/pure';
+
+/** Keywords whose value is data, and those whose value has a schema under each of its keys: neither's keys are keywords */
+const DATA = new Set(['default', 'const', 'enum', 'examples']);
+const BY_NAME = new Set(['properties', 'patternProperties', 'definitions']);
+
+/** The schema without the titles the settings page shows: the generator would make a type of each, named after it */
+function untitled(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(untitled);
+  if (!isPlainObject(schema)) return schema;
+  const { title: _shown, ...keywords } = schema;
+  return Object.fromEntries(
+    Object.entries(keywords).map(([keyword, value]) => {
+      if (DATA.has(keyword)) return [keyword, value];
+      if (BY_NAME.has(keyword) && isPlainObject(value))
+        return [keyword, Object.fromEntries(Object.entries(value).map(([name, of]) => [name, untitled(of)]))];
+      return [keyword, untitled(value)];
+    }),
+  );
+}
 
 /** Generate value types from the schema, never infer narrow literal types from defaults. */
 export async function generateSettingsTypes(
@@ -9,7 +29,7 @@ export async function generateSettingsTypes(
 ): Promise<string> {
   _assertSettingsDefinitionStructure(definition);
   options?.validate?.(definition);
-  return compile({ ...structuredClone(definition.schema), title: name }, name, {
+  return compile({ ...(untitled(structuredClone(definition.schema)) as SettingsDefinition['schema']), title: name }, name, {
     bannerComment: '',
     unknownAny: true,
     $refOptions: { resolve: { http: false, file: false } },

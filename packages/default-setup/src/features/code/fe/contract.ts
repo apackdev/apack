@@ -6,9 +6,9 @@
 // them reach `#generated/events`. `apack.json` names it at `features[].surface.contract`.
 import type { HotkeysMap, NavHistory, SurfaceInbox, TabGroup } from '@apackdev/sdk/fe';
 import type { ActionEntity, PromptEntity } from '@apackdev/sdk';
-import type { EARS } from '#generated/ears.ts';
-import type { CodeSettings } from '#generated/types.ts';
-import type { GitDiff, GitStatusFile, TerminalInfo } from '../be/types.ts';
+import type { CodeSettings, TerminalInfo } from '#generated/types.ts';
+import type { GitDiff, GitStatusFile } from '../be/types.ts';
+import type { CodeInboxEvent, PanelType } from './inbox.ts';
 
 export interface OpenFile {
   path: string;
@@ -50,8 +50,6 @@ export interface QuickOpenResult {
   score?: number;
   matchRanges?: Array<[number, number]>; // For highlighting matches
 }
-
-export type PanelType = 'explorer' | 'search' | 'commit' | 'pr' | 'actions' | 'prompts';
 
 export interface ActionTab {
   path: string;
@@ -118,7 +116,6 @@ export type CodeContext = {
   settings: CodeSettings | undefined;
   pendingRevealLine: { filePath: string; line: number; column: number; lineText?: string } | null;
   searchFocusTrigger: number;
-  searchPrefillText: string;
   panelTerminalId: string | null;
   panelTerminalExpanded: boolean;
   pendingTerminalTabIds: string[] | undefined;
@@ -135,23 +132,6 @@ export type CodeContext = {
   } | null;
   panelNavHistory: NavHistory<PanelType>;
 };
-
-/**
- * What other features ask of the code surface: which panel to show, and a job for one of its children.
- * The `<child>.*` events aren't in this machine's own union — it routes them to its child actors by
- * prefix — so they are spelled out, and each names the child that handles it.
- */
-export type CodeInboxEvent =
-  | { type: 'SELECT_PANEL'; panel: PanelType }
-  /**
-   * Open a terminal. Every field is optional because the surface's own senders pass `cwd` alone, and
-   * `target` is the literal the child acts on rather than any string: it routes `'tab'` to a tab and
-   * anything absent to the panel.
-   */
-  | { type: 'terminal.CREATE'; title?: string; cwd?: string; target?: 'tab'; command?: string }
-  | { type: 'explorer.SET_BASE_DIRECTORY'; path: string }
-  | { type: 'codeActions.OPEN_ACTION'; actionId: EARS.EntityId }
-  | { type: 'codePrompts.OPEN_PROMPT'; promptId: EARS.EntityId };
 
 export type Contract = {
   state: CodeContext;

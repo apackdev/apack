@@ -7,7 +7,7 @@ import { extname, join, relative, resolve } from 'path';
 import { existsSync } from 'fs';
 
 export const HEADER = `// @generated from apack.json — do not edit by hand
-// Regenerate: apack pack generate-entries\n`;
+// Regenerate: apack pack build --codegen\n`;
 
 /** Generated data read by the build, never an executable pack module. */
 export const GENERATED_ENTITY_DESTINATIONS_FILE = 'src/__generated__/entity-destinations.json';

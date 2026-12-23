@@ -23,32 +23,36 @@ test('advanced settings JSON provides offline declared completion, descriptions 
     data.features['e2e-fixture/memos'].listTitle = 123;
     model.setValue(JSON.stringify(data, null, 2));
   });
-  const save = appPage.getByRole('button', { name: 'Save', exact: true });
-  await expect(save).toBeDisabled();
-  await expect(appPage.getByText(/features\/e2e-fixture\/memos.*string/)).toBeVisible();
+  // What a declaration doesn't allow is marked in the text. The host refuses to save it, and the page says why
   await expect
     .poll(async () =>
-      settings.handle.evaluate(async ({ monaco, model }) => {
-        const worker = await (await monaco.json.getWorker())(model.uri);
-        const diagnostics = await worker.doValidation(model.uri.toString());
+      settings.handle.evaluate(async ({ model, worker }) => {
+        const diagnostics = await (await worker()).doValidation(model.uri.toString());
         return diagnostics.map((problem) => problem.message);
       }),
     )
     .toContain('Incorrect type. Expected "string".');
-  const assistance = await settings.handle.evaluate(async ({ monaco, model }, text) => {
+  const save = appPage.getByRole('button', { name: 'Save', exact: true });
+  const refused = async (problem: RegExp) => {
+    await save.click();
+    await expect(appPage.getByText(problem)).toBeVisible();
+    await expect(save).toBeDisabled();
+  };
+  await refused(/features\/e2e-fixture\/memos listTitle: must be string/);
+  const assistance = await settings.handle.evaluate(async ({ model, worker }, text) => {
     model.setValue(text);
-    const worker = await (await monaco.json.getWorker())(model.uri);
-    const validDiagnostics = await worker.doValidation(model.uri.toString());
+    const json = await worker();
+    const validDiagnostics = await json.doValidation(model.uri.toString());
     const offset = text.indexOf('"listTitle"', text.indexOf('"e2e-fixture/memos"')) + 2;
     const position = model.getPositionAt(offset);
-    const hover = await worker.doHover(model.uri.toString(), { line: position.lineNumber - 1, character: position.column - 1 });
+    const hover = await json.doHover(model.uri.toString(), { line: position.lineNumber - 1, character: position.column - 1 });
     const data = JSON.parse(text);
     data.features['e2e-fixture/memos'] = {};
     const incomplete = JSON.stringify(data, null, 2).replace('"e2e-fixture/memos": {}', '"e2e-fixture/memos": {\n      \n    }');
     model.setValue(incomplete);
     const insertion = incomplete.indexOf('\n      \n', incomplete.indexOf('"e2e-fixture/memos"')) + 7;
     const at = model.getPositionAt(insertion);
-    const completion = await worker.doComplete(model.uri.toString(), { line: at.lineNumber - 1, character: at.column - 1 });
+    const completion = await json.doComplete(model.uri.toString(), { line: at.lineNumber - 1, character: at.column - 1 });
     return {
       hover: JSON.stringify(hover),
       completions: completion?.items.map((item) => item.label),
@@ -58,7 +62,7 @@ test('advanced settings JSON provides offline declared completion, descriptions 
   expect(assistance.validDiagnostics).toEqual([]);
   expect(assistance.hover).toContain('Heading shown above the memo list');
   expect(assistance.completions).toContain('listTitle');
-  await expect(save).toBeDisabled();
+  await refused(/features\/e2e-fixture\/memos .*required property 'listTitle'/);
   await settings.handle.evaluate(({ model }, text) => {
     const data = JSON.parse(text);
     data.features['e2e-fixture/memos'].listTitle = 'Saved through JSON';

@@ -2,60 +2,54 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { settles } from '@apackdev/sdk/testing/waiting';
 
 const state = vi.hoisted(() => ({
   root: '',
-  stage: 'build' as 'build' | 'watch' | 'ready',
-  aborted: false,
+  /** What the session is held in: its first build, its dev server starting, or nothing */
+  held: undefined as 'build' | 'server' | undefined,
+  signal: undefined as AbortSignal | undefined,
   finish: () => {},
   fail: (_error: Error) => {},
   install: { status: 'delivered' } as { status: string; detail?: string },
 }));
 
-function pending(signal: AbortSignal): Promise<never> {
-  const resource = path.join(state.root, 'compiler');
-  fs.writeFileSync(resource, 'owned compiler');
-  signal.addEventListener(
-    'abort',
-    () => {
-      state.aborted = true;
-    },
-    { once: true },
-  );
+/** Work the session started, which holds a file until the test lets it end */
+function pending(): Promise<never> {
+  const resource = path.join(state.root, 'work');
+  fs.writeFileSync(resource, 'owned by the session');
   return new Promise((_, reject) => {
     state.finish = () => {
       fs.rmSync(resource);
-      reject(new DOMException('Build stopped', 'AbortError'));
+      reject(new DOMException('Stopped', 'AbortError'));
     };
   });
 }
 
-vi.mock('../../src/build/build-process.ts', () => ({
-  createPackBuilder: () => ({
-    build: vi.fn(({ signal }: { signal: AbortSignal }) => (state.stage === 'build' ? pending(signal) : Promise.resolve())),
-    serveFrontend: async () => undefined,
-    close: async () => {},
-  }),
-}));
 vi.mock('../../src/build/watch.ts', () => ({
-  startPackBuildWatcher: vi.fn((_root: string, { signal }: { signal: AbortSignal }) => {
-    if (state.stage !== 'ready') return pending(signal);
+  readWatchedInputs: () => ({ hashes: {}, savedAt: 0 }),
+  backendRevision: () => 'built',
+  runPackBuild: async (_root: string, _args: string[], { signal }: { signal: AbortSignal }) => {
+    state.signal = signal;
+    if (state.held === 'build') await pending();
+  },
+  startPackBuildWatcher: () => {
     const file = path.join(state.root, 'watcher');
-    fs.writeFileSync(file, 'owned watcher');
+    fs.writeFileSync(file, 'owned by the session');
     const done = new Promise<void>((_resolve, reject) => {
       state.fail = reject;
     });
-    return Promise.resolve({
-      done,
-      close: async () => {
-        fs.rmSync(file, { force: true });
-      },
-    });
-  }),
+    return { done, close: async () => fs.rmSync(file, { force: true }) };
+  },
+}));
+vi.mock('../../src/build/fe-bundler.ts', () => ({
+  findFEEntry: () => (state.held === 'server' ? path.join(state.root, 'fe.ts') : undefined),
+  packDevServerInputs: () => 'inputs',
+  packDevServerConfig: () => pending(),
 }));
 vi.mock('../../src/app/pack-host', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/app/pack-host')>()),
-  cliDirs: () => ({ cache: path.join(state.root, 'cache'), data: path.join(state.root, 'data') }),
+  cliDirs: () => ({ data: path.join(state.root, 'data') }),
   resolvePackHost: () => ({ kind: 'source', root: state.root }),
   setHostHandoff: () => {},
 }));
@@ -84,12 +78,12 @@ import { dev } from '../../src/commands/dev';
 let terminate: () => void;
 beforeEach(() => {
   state.root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-dev-cancellation-'));
-  state.aborted = false;
+  state.held = undefined;
   state.install = { status: 'delivered' };
-  fs.writeFileSync(
-    path.join(state.root, 'apack.json'),
-    JSON.stringify({ id: 'cancel-test', name: 'Cancel test', version: '1.0.0', features: {} }),
-  );
+  const manifest = JSON.stringify({ id: 'cancel-test', name: 'Cancel test', version: '1.0.0', features: {} });
+  fs.writeFileSync(path.join(state.root, 'apack.json'), manifest);
+  fs.mkdirSync(path.join(state.root, 'dist'));
+  fs.writeFileSync(path.join(state.root, 'dist/apack.json'), manifest);
   vi.spyOn(process, 'cwd').mockReturnValue(state.root);
   vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
   const on = process.on.bind(process);
@@ -110,32 +104,29 @@ afterEach(() => {
   fs.rmSync(state.root, { recursive: true, force: true });
 });
 
-it.each(['build', 'watch'] as const)('drains %s startup before removing its profile or exiting', async (stage) => {
-  state.stage = stage;
+it.each(['build', 'server'] as const)('lets its starting %s end before it removes its profile and exits', async (held) => {
+  state.held = held;
   const stopped = expect(dev(['--fresh'])).rejects.toMatchObject({ name: 'AbortError' });
-  const resource = path.join(state.root, 'compiler'),
+  const resource = path.join(state.root, 'work'),
     profile = path.join(state.root, 'profile');
-  await vi.waitFor(() => expect(fs.existsSync(resource)).toBe(true));
+  await settles(() => expect(fs.existsSync(resource)).toBe(true));
   terminate();
-  await vi.waitFor(() => expect(state.aborted).toBe(true));
-  // Give shutdown a complete event-loop turn while the compiler cleanup remains held.
+  await settles(() => expect(state.signal!.aborted).toBe(true));
+  // A whole turn of the event loop, in which a session that didn't wait would have gone
   await new Promise<void>((resolve) => setImmediate(resolve));
   expect(process.exit).not.toHaveBeenCalled();
-  expect(fs.existsSync(resource)).toBe(true);
   expect(fs.existsSync(profile)).toBe(true);
   state.finish();
   await stopped;
-  await vi.waitFor(() => expect(process.exit).toHaveBeenCalledWith(0));
-  expect(fs.existsSync(resource)).toBe(false);
+  await settles(() => expect(process.exit).toHaveBeenCalledWith(0));
   expect(fs.existsSync(profile)).toBe(false);
 });
 
-it('drains a failed running watcher before removing its dev profile', async () => {
-  state.stage = 'ready';
+it('closes a watcher that failed before it removes its profile', async () => {
   const failure = new Error('watch limit');
   const watching = expect(dev(['--fresh'])).rejects.toBe(failure);
   const resource = path.join(state.root, 'watcher');
-  await vi.waitFor(() => expect(fs.existsSync(resource)).toBe(true));
+  await settles(() => expect(fs.existsSync(resource)).toBe(true));
   state.fail(failure);
   await watching;
   expect(fs.existsSync(resource)).toBe(false);
@@ -143,12 +134,11 @@ it('drains a failed running watcher before removing its dev profile', async () =
 });
 
 it('keeps watching after the app refuses the first install, so the author can fix it and save', async () => {
-  state.stage = 'ready';
   state.install = { status: 'failed', detail: '500 Internal Server Error: Failed to load pack cancel-test' };
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const failure = new Error('stop watching');
   const watching = expect(dev(['--fresh'])).rejects.toBe(failure);
-  await vi.waitFor(() => expect(fs.existsSync(path.join(state.root, 'watcher'))).toBe(true));
+  await settles(() => expect(fs.existsSync(path.join(state.root, 'watcher'))).toBe(true));
   expect(warn.mock.calls.flat().join(' ')).toContain('Failed to load pack cancel-test');
   state.fail(failure);
   await watching;
