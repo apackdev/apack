@@ -2531,7 +2531,9 @@
           "@ai-sdk/provider",
           "@ai-sdk/provider-utils",
           "@ai-sdk/gateway",
-          "@standard-schema/spec"
+          "@standard-schema/spec",
+          "json-schema",
+          "zod"
         ],
         "globals": {
           "services": "typeof _dsl.services",
