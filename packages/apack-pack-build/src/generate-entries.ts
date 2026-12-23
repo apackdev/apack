@@ -32,7 +32,6 @@ export {
   GENERATED_EVENT_CONTRACTS_FILE,
   PACK_TYPES_FACADE,
   STEPS_BUILD_MODULE,
-  WORKERS_DIR,
   _depTypesFile,
   _depTypesVersion,
 } from './generate/output.ts';

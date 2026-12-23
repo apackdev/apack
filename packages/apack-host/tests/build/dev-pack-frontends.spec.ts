@@ -46,6 +46,18 @@ describe('the packs a dev server serves from source', () => {
     expect(idsOf(packages).sort()).toEqual(['installed', 'shipped']);
   });
 
+  it('takes a pack defined by a pack.ts by the id its entry gives', () => {
+    const dir = path.join(tmp, 'packages', 'some-folder');
+    fs.mkdirSync(path.join(dir, 'src', '__generated__'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'pack.ts'), 'export default definePack({});');
+    fs.writeFileSync(
+      path.join(dir, 'src', '__generated__', 'pack-entry-fe.ts'),
+      "export default {\n  id: 'defined',\n} satisfies PackFrontend;\n",
+    );
+
+    expect(idsOf(path.join(tmp, 'packages'))).toEqual(['defined']);
+  });
+
   // Codegen writes the entry; without it there is no module to import, and `pack://` is what serves the pack
   it('leaves out a pack whose codegen has written no frontend entry', () => {
     const packages = path.join(tmp, 'packages');
@@ -113,7 +125,7 @@ describe('the packs a dev server serves from source', () => {
 
     expect(idsOf(packages, 'fixtures/unbuilt,fixtures/absent')).toEqual(['fine']);
     expect(warnings.join('\n')).toMatch(/fixtures\/unbuilt, which has no .*pack-entry-fe\.ts/);
-    expect(warnings.join('\n')).toMatch(/fixtures\/absent, which has no apack\.json/);
+    expect(warnings.join('\n')).toMatch(/fixtures\/absent, which has no pack\.ts/);
   });
 });
 

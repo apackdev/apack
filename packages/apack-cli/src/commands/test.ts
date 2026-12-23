@@ -6,7 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { hostLabel, parseHostFlags, resolvePackHost, setHostHandoff, type PackHost } from '../app/pack-host';
 import { resolvePlaywrightCli } from '../app/playwright';
 import { withoutSourceCondition } from '@apackdev/host/build/source-resolution';
-import { cliBin, findPackRoot, readManifest, resolveVitestCli } from '../utils';
+import { packHostVersion } from '../app/host-version';
+import { cliBin, findPackRoot, resolveVitestCli } from '../utils';
 import { VITEST_CONFIG_FILES } from './init.ts';
 
 export const TEST_USAGE = `Usage: apack pack test [--host <path>] [--release] [--prebuilt] [playwright args...]
@@ -131,11 +132,9 @@ export async function test(args: string[], run?: ContractRunner): Promise<void> 
     throw new Error('No playwright.config.ts in this pack, so there are no tests to run in the app.');
   }
 
-  const manifest = readManifest(cwd);
-
   const flags = parseHostFlags(args);
   const playwrightCli = resolvePlaywrightCli(cwd);
-  const app = resolvePackHost({ flags, hostVersion: manifest.hostVersion ?? '*', from: cwd });
+  const app = resolvePackHost({ flags, hostVersion: packHostVersion(cwd), from: cwd });
 
   refusePackRuleViolations(cwd, TEST_DIRS);
   // The harness bundle this run loads is built from the checkout's source, so bring it up to date first
