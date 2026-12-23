@@ -1,4 +1,4 @@
-> **Superseded in part and absorbed, 2026-10-12; scope repaired 2026-10-14.** The [complete reconciliation](../plans/manifest-consolidation.md) restores remaining requirements and maps all 17 decisions and phase checks. Archival did not authorize reducing those outcomes. The [remaining-work ledger](../plans/manifest-maturity.md#remaining-work-ledger-from-the-archived-designs) records adopted/deferred/rejected decisions; [settings](../plans/settings-architecture.md) and [discovery](../plans/discovery-without-activation.md) own implementation. Some original phases landed; archiving does not mark the remainder complete. The text and example below are historical.
+> **Superseded in part and absorbed, 2026-10-12; scope repaired 2026-10-14.** The complete reconciliation (`plans/manifest-consolidation.md`) restores remaining requirements and maps all 17 decisions and phase checks. Archival did not authorize reducing those outcomes. The [remaining-work ledger](../plans/manifest-maturity.md#remaining-work-ledger-from-the-archived-designs) records adopted/deferred/rejected decisions; [settings](../plans/settings-architecture.md) and [discovery](../plans/discovery-without-activation.md) own implementation. Some original phases landed; archiving does not mark the remainder complete. The text and example below are historical.
 
 > **Written in session** `23ab84ee-4c28-4dde-8ea9-641d6aa004cd` (Claude Code, 2026-09-19). Resume it with `claude -r 23ab84ee-4c28-4dde-8ea9-641d6aa004cd`.
 
@@ -121,7 +121,7 @@ name it moved to (`_MOVED_ROOT_KEYS`, `manifest-schema.ts`).
 shape; `extensions.md` and `manifest.md` document each key.
 
 **A second plan proposes a different answer to part of this**, and the two should not be implemented
-blind to each other: [`manifest-convention-first.md`](../plans/manifest-convention-first.md) replaces
+blind to each other: `manifest-convention-first.md` replaces
 Decision 7 — `provides` plus feature-relative paths become no paths at all — and adds a resolved manifest
 the build writes. It keeps Decisions 1, 2, 3, 4, 8, 10, 11, 13, 16 and 17, and its own table says which.
 Read it before Phase 4 or 5.
@@ -633,7 +633,7 @@ file is not at the conventional path.
 > **Updated 2026-09-22.** This decision named two more annotations when it was written, and neither
 > survives. `outgoingEventsType` no longer exists in `manifest-schema.ts` — it was removed after this
 > doc was written, and no pack in the repo carries one. `sendsTo` is deleted by
-> [`goal-surface-inbox.md`](goal-surface-inbox.md) (its Decision 2), which has **landed**:
+> `goal-surface-inbox.md` (its Decision 2), which has **landed**:
 > a surface declares the events it accepts, so the inverse index `sendsTo` supplied is gone from every
 > manifest, from `SystemSchema` and from `apack.schema.json`. Nothing here has to remove it.
 
@@ -652,7 +652,7 @@ names none of them. Measured again on 2026-09-22, the annotations are rarer stil
 24 `system` and `surface` declarations, **three carry anything beyond the entry**: `threads.surface`
 (`default: true`), `actions.system` (`sendsTo: ["flows"]`) and `settings.system`
 (`sendsTo: ["host/application"]`) — and **none** overrode the path. Re-measured on 2026-09-23, after
-[`goal-surface-inbox.md`](goal-surface-inbox.md) deleted `sendsTo`,
+`goal-surface-inbox.md` deleted `sendsTo`,
 **`threads.surface.default` is the only annotation left in the pack**; `events` and the `entry` override
 exist for external packs rather than for anything here. The `entry` override exists for an external pack with a different layout, not because
 anything here needs it.
@@ -687,7 +687,7 @@ entities exactly: a feature-level home, and a pack-level one for what no feature
 > listed above, but nothing in the reasoning below was written with it in mind.
 >
 > **`content.sourcesPolicy` no longer exists** (removed 2026-10-08,
-> [`goal-boot-content-imports-entities.md`](goal-boot-content-imports-entities.md)): every key a pack
+> `goal-boot-content-imports-entities.md`): every key a pack
 > declares is imported, and the applier itself leaves a row the user trashed alone. So there is no `policy`
 > to move, here or in Phase 3.
 
@@ -1057,7 +1057,7 @@ byte-identical (`dist/*.content.json`, `dist/content.json`); `tests/content` pas
 - Keep `system`/`surface` as optional sibling annotations carrying `events`, the surface's `default`
   claim, its `contract` and an `entry` override, and make `validate` reject one whose name is absent
   from `provides` (Decision 8). `sendsTo` is not among them:
-  [`goal-surface-inbox.md`](goal-surface-inbox.md) already deleted it.
+  `goal-surface-inbox.md` already deleted it.
 - ~~Move `defaultSurface` onto the feature's surface as `{ "default": true }` (Decision 12).~~ **Done ahead of this goal**, on its own: the root field is gone, `SurfaceSchema` takes `default`, `validate` rejects two features of one pack claiming it, and codegen reads the claim. Nothing else in the redesign was touched.
 - Widen `validateFeatures` (`validate.ts:47`, moved by Decision 6) to check **every** name in
   `provides`, not the three

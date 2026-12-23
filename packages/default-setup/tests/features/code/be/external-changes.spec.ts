@@ -8,7 +8,7 @@ import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { getTestSettings, resetTestData, startApp } from '@apackdev/testing/harness';
 import { watcherOf } from '../../../../src/features/code/be/services/app-git-repository.ts';
 import type { WatcherHandle } from '../../../../src/features/code/be/types.ts';
-import { recordingBroker } from './_support/recording-broker.ts';
+import { recordingBroker } from '../../terminal/be/_support/recording-broker.ts';
 
 const dirs: string[] = [];
 let app: Awaited<ReturnType<typeof startApp>> | undefined;
@@ -19,12 +19,12 @@ afterEach(async () => {
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-/** The code system over a directory that is in no repository */
+/** The code system, with the terminals whose commands it hears of, over a directory that is in no repository */
 async function codeOverPlainDirectory() {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-external-')));
   dirs.push(directory);
   const broker = recordingBroker();
-  app = await startApp({ systems: ['code', 'host/settings'] });
+  app = await startApp({ systems: ['code', 'terminal', 'host/settings'] });
   await app.connect();
   await app.send(
     'host/settings',
@@ -81,7 +81,7 @@ describe('a change no file event reported', () => {
 
   it('is looked for when a terminal command finishes, and not at every prompt', async () => {
     const { directory, broker } = await codeOverPlainDirectory();
-    await app!.send('code', { type: 'terminal.CREATE_TERMINAL', title: 'one' });
+    await app!.send('terminal', { type: 'CREATE', title: 'one' });
     await app!.nextEmit('code', 'terminal.CREATED');
     const session = broker.opened[0]!.id;
     await execFileWhileWorking('git', ['init', '--quiet', directory]);

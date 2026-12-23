@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 // A strip of tabs from the keyboard and with the mouse, its groups, and what the menus of both offer
-import '../_support/browser.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
+import { byRole, mountHeld, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import TabStrip, { moveTab, type StripGroup, type StripTab, type TabMove } from '../../src/design/TabStrip.vue';
-import { byRole, mountHeld, press, settle, unmountAll } from '../_support/mount.ts';
 
 afterEach(unmountAll);
 

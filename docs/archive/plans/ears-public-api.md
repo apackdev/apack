@@ -1,6 +1,6 @@
 # EARS's API says what it does
 
-**Status:** done through phase 3; phase 4 (change 4) is carried out as [`ears-naming-axes.md`](ears-naming-axes.md)'s phase 1. Source read
+**Status:** done through phase 3; phase 4 (change 4) is carried out as `ears-naming-axes.md`'s phase 1. Source read
 at `ff45e4ff7` (2026-10-22). Call-site figures come from a TypeScript AST pass over every `.ts`/`.vue` file
 outside `dist/`, `__generated__/` and `node_modules`, on that tree; the typecheck is the exact count once a
 signature moves.
@@ -193,7 +193,7 @@ relation (`withRole` at `flow-repository.ts:132,221`, `flow-to-dsl.ts:354`, thre
 relations as 8, and the comment at `apack-host/src/database/schema.ts:35`, which describes `qx(undefined)`
 answering with the whole database.
 
-This makes [Part 1 of `undeclared-entity-names.md`](undeclared-entity-names.md#part-1--ears-refuses-a-name-it-cannot-account-for)
+This makes Part 1 of `undeclared-entity-names.md`
 the engine's default behaviour; that plan's Parts 2–3 (the console's schema) are unaffected.
 
 **That plan lands first, and this does not wait for it**, because the two fix different things: its Parts 3
@@ -419,7 +419,7 @@ Each phase leaves the chain green and is one commit.
 | 1. `transact` | 1, with the adapter's unit flush and buffered destroy | — | **Done** (`110ee8f1a`): a throwing unit leaves memory and the LMDB files as they were (one case per write, each mutation-checked); a returning unit reaches one LMDB transaction per environment; writes outside a unit cost what they did |
 | 2. The reshape | 2, 5, 6 and 7 in one migration of every call site | 1 | **Done** (`467f2be2d`): no `tx`, `put`, `update`, `batchPut`, `updateBatch`, `linkOne`, `safeLink`, `unlinkIf`, `unlinkWhere`, `relPatch`, `patchLink`, `ensure`, `define`, `page` in the tree; the reserved-name and unknown-name refusals each have a firing case; DSL re-import replaces a flow whole |
 | 3. One record of each fact | 3: one id parser, `entityType` read from the id, one record per relation, no endpoint rows, format 2 and its conversion | 0, 2 | **Done**: every doubled fact reads zero on a converted copy of the prod data, which hydrates with no phantom relations |
-| 4. No ambient engine | 4 | 2 | Carried out as [`ears-naming-axes.md`](ears-naming-axes.md)'s phase 1, which supersedes change 4's `engine.query` |
+| 4. No ambient engine | 4 | 2 | Carried out as `ears-naming-axes.md`'s phase 1, which supersedes change 4's `engine.query` |
 
 **The reshape comes before phase 3**, because phase 3's sink takes the type at create, and only after the
 split does every creation (`create`, `upsert`) name one. `transact` comes first because the reshape's DSL
@@ -466,7 +466,7 @@ Every phase that moves a public export runs `npm run api:update` (ears and SDK) 
   barriers, failed-save state and cross-environment behaviour, including what a unit spanning two
   environments promises when one fails, and the trace partition's per-boot root edge. `transact` gives it the
   logical unit it asks for; it doesn't make writes durable.
-- **The console's transactions.** [`goal-console-transactions.md`](../goals/goal-console-transactions.md)
+- **The console's transactions.** `goal-console-transactions.md`
   becomes a caller: console code runs inside `transact`, and its Phase 1 is this plan's Phase 2.
 - **A disk-resident engine** ([`goal-lmdb-only.md`](../goals/goal-lmdb-only.md)). Everything here is
   storage-agnostic; doing this first gives that goal a smaller API to reimplement.

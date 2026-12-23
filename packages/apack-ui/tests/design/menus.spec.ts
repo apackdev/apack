@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
 // What opens over the page: menus from a button and from a right click, popovers and dialogs
-import '../_support/browser.ts';
 import { isAnyMenuOpen } from '@apackdev/sdk/fe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
+import { byRole, mount, mountHeld, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import Button from '../../src/design/Button.vue';
 import ContextMenu from '../../src/design/ContextMenu.vue';
 import Dialog from '../../src/design/Dialog.vue';
 import Menu from '../../src/design/Menu.vue';
 import Popover from '../../src/design/Popover.vue';
-import { byRole, mount, mountHeld, press, settle, unmountAll } from '../_support/mount.ts';
 
 afterEach(unmountAll);
 
@@ -108,14 +107,14 @@ describe('a menu', () => {
   });
 
   it('is open for as long as whoever holds that says so', async () => {
-    const { props, changed } = await mountHeld(Menu, { open: false, items: [{ label: 'Rename' }] }, ['open'], {
+    const { props, changes } = await mountHeld(Menu, { open: false, items: [{ label: 'Rename' }] }, ['open'], {
       default: () => h('button', { type: 'button' }, 'More'),
     });
     props.open = true;
     await settle();
     expect(items()).toEqual(['Rename']);
     await press('Escape');
-    expect(changed).toHaveBeenCalledExactlyOnceWith('open', false);
+    expect(changes).toEqual([['open', false]]);
   });
 
   it('holds a field among its rows, which types what it is given and is left with the arrows', async () => {
@@ -260,13 +259,13 @@ describe('a dialog', () => {
   }
 
   it('is named and described, and gives the focus back to what opened it', async () => {
-    const { opener, changed } = await openDialog({ description: 'Links to it follow.' });
+    const { opener, changes } = await openDialog({ description: 'Links to it follow.' });
     expect(textOf('aria-labelledby')).toBe('Rename note');
     expect(textOf('aria-describedby')).toBe('Links to it follow.');
     expect(dialog().contains(focused())).toBe(true);
     await press('Escape');
     await settle();
-    expect(changed).toHaveBeenCalledExactlyOnceWith('open', false);
+    expect(changes).toEqual([['open', false]]);
     expect(focused()).toBe(opener);
   });
 
@@ -276,14 +275,14 @@ describe('a dialog', () => {
   });
 
   it('starts in its field, and does what it is for when the form is sent', async () => {
-    const { submitted, changed } = await openDialog({ action: 'Rename' }, { default: () => h('input', { 'aria-label': 'Name' }) });
+    const { submitted, changes } = await openDialog({ action: 'Rename' }, { default: () => h('input', { 'aria-label': 'Name' }) });
     expect(focused()).toBe(byRole('textbox', 'Name'));
     byRole('button', 'Rename').click();
     expect(submitted).toHaveBeenCalledOnce();
     // Whether it is done, and it can close, is for whoever does it to say
-    expect(changed).not.toHaveBeenCalled();
+    expect(changes).toEqual([]);
     byRole('button', 'Cancel').click();
-    expect(changed).toHaveBeenCalledExactlyOnceWith('open', false);
+    expect(changes).toEqual([['open', false]]);
   });
 
   it('starts on its action, or on Cancel when that takes something away', async () => {
@@ -311,9 +310,9 @@ describe('a dialog', () => {
   });
 
   it('stays where it must be answered', async () => {
-    const { changed } = await openDialog({ dismissible: false }, { footer: () => h(Button, null, () => 'Restart') });
+    const { changes } = await openDialog({ dismissible: false }, { footer: () => h(Button, null, () => 'Restart') });
     await press('Escape');
-    expect(changed).not.toHaveBeenCalled();
+    expect(changes).toEqual([]);
     expect(byRole('button', 'Restart')).toBeTruthy();
     expect([...dialog().querySelectorAll('button')].map((button) => button.textContent!.trim())).toEqual(['Restart']);
   });

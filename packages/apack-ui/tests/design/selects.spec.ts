@@ -2,9 +2,9 @@
 // The lists chosen from while something else keeps the focus: a screen reader is told where the highlight is
 import { afterEach, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
+import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import Autocomplete from '../../src/design/Autocomplete.vue';
 import DirectorySelect from '../../src/design/DirectorySelect.vue';
-import { byRole, mount, press, unmountAll } from '../_support/mount.ts';
 
 afterEach(unmountAll);
 
@@ -54,6 +54,18 @@ it('leaves the directory as it was on Escape', async () => {
 
   expect(props['onUpdate:modelValue']).not.toHaveBeenCalled();
   expect(select.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('shows where each directory is, a long path without its middle', async () => {
+  const short = '/Users/someone/work/web';
+  const long = '/Users/someone/Develop/Projects/client/monorepo/packages/web';
+  await mount(DirectorySelect, { ...directories(null), projects: [{ name: 'apack', color: '#fff', directories: [short, long] }] });
+  byRole('combobox', 'Directory').focus();
+  await press('Enter');
+
+  const shown = [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent);
+  expect(shown[1]).toContain(short);
+  expect(shown[2]).toContain('/Users/someone/Develop/Projects/…/packages/web');
 });
 
 it('says which suggestion Enter would take', async () => {

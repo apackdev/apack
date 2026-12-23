@@ -88,7 +88,6 @@ describe('state snapshot plain-data purity', () => {
       'search',
       'commit',
       'pr',
-      'terminal',
       'github',
       'codeActions',
       'codePrompts',
@@ -125,7 +124,7 @@ describe('state snapshot plain-data purity', () => {
     expect(() => JSON.stringify(autoFetchSnap!.data)).not.toThrow();
     inspected++;
 
-    expect(inspected).toBe(13);
+    expect(inspected).toBe(12);
   });
 
   it('keeps refactored FE state machine snapshots free of Set, Map, functions, and class instances after populating data', () => {

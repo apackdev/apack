@@ -556,7 +556,7 @@ PACK_DIR=/path/to/my-pack npm run test:e2e -- tests/e2e/scratch
 - **Pinned viewport**: the fixture sets the main window viewport to 1400×900. The window's default size depends on whether main was built in dev or production mode, so without this, layout and `toHaveScreenshot` baselines differ between `npm run dev` builds and `npm run build:runtime`/CI.
 - **Pack manifest caching**: `getPackManifest()` reads and parses `apack.json` once per process, cached at module scope. Surface IDs are the keys of `features` entries with a `surface` (the manifest's `surface` has no `id`).
 - **Dev server marker**: `apack pack dev` writes `pack-dev-servers/<packId>.json` in the dev app's data dir, containing `{ port, pid }` for the dev app's HMR. The E2E fixture ignores it: tests always run a fresh build in an isolated data dir.
-- **`pack://` protocol**: Custom Electron protocol (`packages/main/src/modules/pack-protocol/PackProtocol.ts`) that reads the marker through `devServerUrl` (`@apackdev/host/packs/dev-server`) and proxies to the Vite dev server if present, otherwise serves files from disk.
+- **`pack://` protocol**: Custom Electron protocol (`packages/main/src/modules/pack-protocol.ts`) that serves the installed packs' files, each only as the accepted build has it. A pack with a dev server isn't loaded through it: the API hands the page that server's address.
 
 
 ### Shutdown sampling

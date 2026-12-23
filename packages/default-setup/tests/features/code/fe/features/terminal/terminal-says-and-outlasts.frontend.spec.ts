@@ -24,7 +24,7 @@ async function started() {
   const h = startMachine(terminalState, { reports: TERMINAL_REPORTS });
   running.push(h);
   h.send({ type: 'terminal.REFRESH_LIST' });
-  await h.latestAsk('terminal.REFRESH_LIST').answer([aTerminal('t-1'), aTerminal('t-2')]);
+  await h.latestAsk('LIST').answer([aTerminal('t-1'), aTerminal('t-2')]);
   h.reset();
   return {
     h,
@@ -84,7 +84,7 @@ describe('a terminal that keeps running', () => {
   it('is asked for of the backend, and marked when the backend says it is', async () => {
     const { h, data, asked } = await started();
     h.send({ type: 'terminal.KEEP', terminalId: 't-1', kept: true });
-    expect(asked()).toEqual([{ type: 'terminal.KEEP_TERMINAL', terminalId: 't-1', kept: true }]);
+    expect(asked()).toEqual([{ type: 'KEEP', terminalId: 't-1', kept: true }]);
     expect(data().terminals.find(({ id }) => id === 't-1')?.kept, 'marked before the backend agreed').toBeUndefined();
 
     h.send({ type: 'terminal.KEPT', data: { terminalId: 't-1', kept: true } });
@@ -99,28 +99,28 @@ describe('looking back through a terminal', () => {
   it('opens at the end, follows the moment the backend says is shown, and closes its view', async () => {
     const { h, data, asked, sent } = await started();
     h.send({ type: 'terminal.REWIND', terminalId: 't-1', cols: 90, rows: 30 });
-    expect(asked()).toEqual([{ type: 'terminal.REWIND', terminalId: 't-1', cols: 90, rows: 30 }]);
+    expect(asked()).toEqual([{ type: 'REWIND', terminalId: 't-1', cols: 90, rows: 30 }]);
     expect(data().rewind).toBeNull();
 
-    await h.latestAsk('terminal.REWIND').answer({ terminalId: 't-1', session: 'r-4', first: 100, last: 900 });
+    await h.latestAsk('REWIND').answer({ terminalId: 't-1', session: 'r-4', first: 100, last: 900 });
     expect(data().rewind).toEqual({ terminalId: 't-1', session: 'r-4', first: 100, last: 900, at: 900 });
 
     h.reset();
     h.send({ type: 'terminal.REWIND_SEEK', at: 450 });
     h.send({ type: 'terminal.REWIND_SEEK', at: 450 });
     expect(asked()).toEqual([
-      { type: 'terminal.REWIND_SEEK', session: 'r-4', at: 450 },
-      { type: 'terminal.REWIND_SEEK', session: 'r-4', at: 450 },
+      { type: 'REWIND_SEEK', session: 'r-4', at: 450 },
+      { type: 'REWIND_SEEK', session: 'r-4', at: 450 },
     ]);
     // The answer for a recording this window no longer has open says nothing about the one it has
-    await h.asksOf('terminal.REWIND_SEEK')[0]!.answer({ session: 'r-3', at: 1 });
+    await h.asksOf('REWIND_SEEK')[0]!.answer({ session: 'r-3', at: 1 });
     expect(data().rewind?.at).toBe(900);
-    await h.asksOf('terminal.REWIND_SEEK')[1]!.answer({ session: 'r-4', at: 450 });
+    await h.asksOf('REWIND_SEEK')[1]!.answer({ session: 'r-4', at: 450 });
     expect(data().rewind?.at).toBe(450);
 
     h.reset();
     h.send({ type: 'terminal.REWIND_CLOSE' });
-    expect(sent()).toEqual([{ type: 'terminal.REWIND_CLOSE', session: 'r-4' }]);
+    expect(sent()).toEqual([{ type: 'REWIND_CLOSE', session: 'r-4' }]);
     expect(pool.dispose).toHaveBeenCalledWith('rewind:r-4');
     expect(data().rewind).toBeNull();
     // And closing what is not open asks nothing

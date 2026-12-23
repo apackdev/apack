@@ -681,6 +681,8 @@ export const SUITE_READS: Record<
   // `@apackdev/testing`'s bundle; and `sdk-bridge-drift.spec.ts` reads `dist/runtime/index.cjs` when it is
   // there and skips when it is not, so the tree decides whether that check checks anything
   'apack-host': { packages: true, pack: true },
+  // `pack/doors.spec.ts` holds the generated doors that the SDK's type tests are written over to what the generator writes
+  'apack-pack-build': { inputs: ['packages/apack-sdk/tests/generated/mini'] },
   // Boots the app runtime, which loads the built-in pack: `dist/runtime/index.cjs` and `settings.content.json`.
   // The runtime also imports root package metadata for the app version.
   server: { pack: true, inputs: ['package.json'] },

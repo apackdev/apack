@@ -372,8 +372,10 @@ export const explorerState = state<CodeExplorerShape, CodeExplorerEvent>()({
     'explorer.REFRESH_FILE': ({ path }, { call }) => {
       call('read', { path, reason: 'refresh' });
     },
-    'explorer.SET_BASE_DIRECTORY': ({ path }, { tell, report }) => {
+    'explorer.SET_BASE_DIRECTORY': ({ path }, { data, tell, report }) => {
       tell('code', { type: 'SET_BASE_DIRECTORY', path });
+      // Only another folder is news for the windows, on which they list it: the tree of this one would stay empty
+      if (path === data.baseDirectory) return;
       report({ type: 'EXPLORER_BASE_DIRECTORY_SET', path });
       return { data: emptyTreeState(path) };
     },

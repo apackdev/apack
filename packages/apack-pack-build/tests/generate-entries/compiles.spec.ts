@@ -340,6 +340,49 @@ describe('generated commands compile', () => {
     expect(typecheck(files, ['src/probe.ts', 'src/__generated__/pack-entry.ts'])).toEqual([]);
   });
 
+  it('types what a refusal carries and what is told before the answer by the scope a command takes', async () => {
+    write(
+      'src/features/tags/be/commands.ts',
+      [
+        "import type { CommandScope, FeatureCommands } from '@apackdev/sdk/framework';",
+        'type Taken = { taken: { by: string } };',
+        'async function rename({ from }: { from: string; to: string }, scope: CommandScope<Taken, { read: number }>): Promise<{ was: string }> {',
+        '  scope.progress({ read: 1 });',
+        "  if (from === 'taken') throw scope.refuse('taken', 'That name is taken', { by: 'someone' });",
+        '  return { was: from };',
+        '}',
+        "const remove = ({ id }: { id: string }, { refuse }: CommandScope<'not-found' | 'in-use'>): void => {",
+        "  if (!id) throw refuse('not-found', 'That tag was deleted');",
+        '};',
+        'export const tagCommands = { rename: { run: rename }, remove: { run: remove } } satisfies FeatureCommands;',
+      ].join('\n'),
+    );
+    const files = await generatePackFiles(
+      manifest({ features: [{ id: 'tags', commands: 'src/features/tags/be/commands.ts#tagCommands' }] }),
+      { packRoot: root },
+    );
+    write(
+      'src/probe.ts',
+      [
+        "import { ask } from './__generated__/events.ts';",
+        "import type { PackNet } from './__generated__/state.ts';",
+        'export async function probe() {',
+        "  const renamed = await ask('tags', { type: 'rename', from: 'a', to: 'b' });",
+        "  if (!renamed.ok && renamed.failure.kind === 'taken') { const by: string = renamed.failure.by; void by; }",
+        "  const removed = await ask('tags', { type: 'remove', id: 'a' });",
+        "  if (!removed.ok && removed.failure.kind === 'in-use') return;",
+        '  // @ts-expect-error a kind the command never refuses as',
+        "  if (!removed.ok && removed.failure.kind === 'taken') return;",
+        '}',
+        "type Rename = PackNet['systems']['tags']['asks']['rename'];",
+        "export const told: Rename['progress'] = { read: 1 };",
+        '// @ts-expect-error what the command does not tell',
+        "export const untold: Rename['progress'] = { written: 1 };",
+      ].join('\n'),
+    );
+    expect(typecheck(files, ['src/probe.ts', 'src/__generated__/pack-entry.ts'])).toEqual([]);
+  });
+
   it('refuses a commands export that is no object', async () => {
     write('src/features/tags/be/commands.ts', 'export function tagCommands() { return {}; }\n');
     await expect(

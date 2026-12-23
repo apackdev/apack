@@ -1,20 +1,18 @@
-import { powerMonitor, shell, utilityProcess } from 'electron';
+import { powerMonitor, shell, utilityProcess, type App } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import { randomUUID } from 'crypto';
 import type { WindowAsks } from '@app/preload/ipc';
-import { AppModule } from '../../AppModule.ts';
-import { MainModuleScope } from '../../MainModuleScope.ts';
 import { onAsk, onTell, tellWindows } from '../../ipc.ts';
 import { API_CONFIG, getApiPaths, getEnvironment, getUtilityExecArgv } from './config.ts';
 import { ProcessManager } from './process-manager.ts';
 import { PortBroker } from './port-broker.ts';
 import { logInfo, logError, logWarn, getLogger, logStartupBanner } from './logger.ts';
 import { getAppEnvironment } from '../../app-environment.ts';
-import { relaunchWithoutLink } from '../ProtocolHandler.ts';
+import { relaunchWithoutLink } from '../app-links.ts';
 import { answerWhileWorking, processWork, type WorkReading } from '@apackdev/sdk/progress';
 
-export class ApiServer implements AppModule {
+export class ApiServer {
   private processManager: ProcessManager;
   private readonly portBroker = new PortBroker();
   private isShuttingDown = false;
@@ -38,7 +36,8 @@ export class ApiServer implements AppModule {
   private reloading?: Promise<void>;
   /** Whether the next readiness is a reload's, which `handleServerReady` consumes onto `api:started` */
   private announceReload = false;
-  private readonly startupId = randomUUID();
+  /** Names this launch of the app in every log, the API's and the pages' included */
+  readonly startupId = randomUUID();
 
   constructor() {
     process.env.APACK_STARTUP_ID = this.startupId;
@@ -61,9 +60,8 @@ export class ApiServer implements AppModule {
     return ready;
   }
 
-  enable(context: MainModuleScope): void {
-    const { app } = context;
-
+  /** Starts the API, answers what windows ask about it, and has the app's quit wait for it to be gone. Once the app is ready. */
+  start(app: App): void {
     // Log production startup info
     if (app.isPackaged) {
       logStartupBanner();
@@ -88,11 +86,8 @@ export class ApiServer implements AppModule {
       app.quit();
     });
 
-    app.whenReady().then(() => {
-      powerMonitor.on('suspend', () => this.processManager.setPowerState('suspended'));
-      powerMonitor.on('resume', () => this.processManager.setPowerState('active'));
-      return this.startApiServer();
-    });
+    powerMonitor.on('suspend', () => this.processManager.setPowerState('suspended'));
+    powerMonitor.on('resume', () => this.processManager.setPowerState('active'));
 
     // The quit waits for the API to have gone, and then finishes whatever the wait ended in. Nothing asks for a
     // quit twice — not a harness, not the OS — so one cancelled for good leaves the app up and idle. An API still
@@ -114,6 +109,8 @@ export class ApiServer implements AppModule {
           app.quit();
         });
     });
+
+    this.startApiServer();
   }
 
   private clearRestartTimer(): void {
@@ -332,8 +329,4 @@ export class ApiServer implements AppModule {
     };
     return answerWhileWorking(this.serverReady, { work, what: 'The API server' });
   }
-}
-
-export function createApiServer(): ApiServer {
-  return new ApiServer();
 }
