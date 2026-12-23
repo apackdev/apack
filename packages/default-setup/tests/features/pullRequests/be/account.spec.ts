@@ -102,8 +102,11 @@ it('has git forget the token through the helpers of the environment it is given,
   expect(helper.erased(), "the app's own environment's helpers are not asked").toBe('');
 });
 
-it('tells the asker why a sign-in ended without an account, and keeps nothing', async () => {
-  const standIn = await startGitHubStandIn({ tokenAnswers: [{ error: 'access_denied' }] });
+it.each([
+  { error: 'access_denied', kind: 'denied' },
+  { error: 'device_flow_disabled', kind: 'failed' },
+])('tells the asker why a sign-in ended without an account ($error), and keeps nothing', async ({ error, kind }) => {
+  const standIn = await startGitHubStandIn({ tokenAnswers: [{ error }] });
   stops.push(standIn.close);
   mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1', wait: async () => {} }));
   app = await startApp({ systems: ['pullRequests'] });
@@ -122,7 +125,7 @@ it('tells the asker why a sign-in ended without an account, and keeps nothing', 
   );
 
   expect(heard).toMatchObject([{ userCode: 'ABCD-1234' }]);
-  expect(asked, 'the asker given the code is told how its sign-in ended').toMatchObject({ ok: false, failure: { kind: 'denied' } });
+  expect(asked, 'the asker given the code is told how its sign-in ended').toMatchObject({ ok: false, failure: { kind } });
   expect(storedSignIn()).toBeNull();
 });
 

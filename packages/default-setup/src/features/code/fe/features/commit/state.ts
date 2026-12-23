@@ -29,7 +29,7 @@ import type {
   StartableOperation,
 } from '#features/sourceControl/be/types.ts';
 import { diffTabPath } from '../../utils/diff-tabs.ts';
-import { folderOf, inFolder, type OverFolder } from '../../utils/in-folder.ts';
+import { folderOf, inFolder } from '../../utils/in-folder.ts';
 
 /**
  * What the trailers a message ends with are read from: its last paragraph, when it has more than one. A message of

@@ -40,14 +40,7 @@ const selectedPR = (h: Harness) => {
 const pendingMutations = (h: Harness) => {
   const p = h.read().pending;
   return (
-    p.createComment
-    + p.editComment
-    + p.deleteComment
-    + p.replyToThread
-    + p.resolveThread
-    + p.unresolveThread
-    + p.editReviewComment
-    + p.deleteReviewComment
+    p.createComment + p.editComment + p.deleteComment + p.replyToThread + p.resolveThread + p.editReviewComment + p.deleteReviewComment
   );
 };
 const listData = (h: Harness) => (h.child('list') as { data: PRList }).data;

@@ -3,13 +3,18 @@
 import type { GitStatusFile } from '@apackdev/git';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { withRepository } from '#features/sourceControl/be/repositories.ts';
-import type { GitDiff } from '#features/sourceControl/be/types.ts';
+import type { GitDiff, GitFailure } from '#features/sourceControl/be/types.ts';
 import { comparisonOf, compareAgain, type ComparisonAsk } from '../comparisons.ts';
+import type { GitHubApiFailure } from '../github-api.ts';
+import { onCheckout, refusedBy, type PullRequestScope } from '../on-github.ts';
 import type { PRFileDiffWhere } from '../types.ts';
 
 /** The files that differ. Both sides are fetched for it, and one of the files is then read from what was */
-export async function readBranchDiff({ directory, ...ask }: { directory: string } & ComparisonAsk): Promise<GitStatusFile[]> {
-  return withRepository(directory, async (repository) => {
+export async function readBranchDiff(
+  { directory, ...ask }: { directory: string } & ComparisonAsk,
+  { refuse }: PullRequestScope,
+): Promise<GitStatusFile[]> {
+  return onCheckout(directory, refuse, async (repository) => {
     const { original, head } = await compareAgain(repository, ask);
     return repository.readBranchDiff(original, head);
   });
@@ -22,35 +27,35 @@ export async function readBranchDiff({ directory, ...ask }: { directory: string 
  */
 export async function readFileDiff(
   { directory, fetchMissing, ...where }: { directory: string; fetchMissing?: boolean } & PRFileDiffWhere,
-  { refuse }: CommandScope<{ 'content-missing': PRFileDiffWhere }>,
+  { refuse }: CommandScope<{ 'content-missing': PRFileDiffWhere; github: { reason: GitHubApiFailure }; git: GitFailure }>,
 ): Promise<GitDiff> {
   const { path, baseBranch, headBranch } = where;
-  return withRepository(directory, async (repository) => {
-    const isImage = repository.isImageFile(path);
-    const sideAt = (commit: string) =>
-      isImage ? repository.getFileContentFromBranchAsDataUrl(path, commit) : repository.readFileContentFromBranch(path, commit);
-    const read = async (): Promise<GitDiff> => {
-      const { original, head } = await comparisonOf(repository, where);
-      // A side that is missing reads as empty, which is right for a file one branch does not have and wrong
-      // for a branch that is not there: that is an error, said as one
-      if (!(await repository.commitsExist(original, head))) {
-        throw new Error(`Failed to get file diff between branches: ${baseBranch} or ${headBranch ?? 'HEAD'} is not a commit here`);
-      }
-      const [originalContent, modifiedContent] = await Promise.all([sideAt(original), sideAt(head)]);
-      return { path, staged: false, originalContent, modifiedContent, isImage };
-    };
-    try {
-      return await (fetchMissing ? repository.fetchingMissing(read) : read());
-    } catch (error) {
-      if ((error as { code?: string } | null)?.code !== 'content-missing') throw error;
-      throw refuse('content-missing', `${path} needs content this clone was not given`, where);
-    }
-  });
+  try {
+    return await withRepository(directory, async (repository) => {
+      const isImage = repository.isImageFile(path);
+      const sideAt = (commit: string) =>
+        isImage ? repository.getFileContentFromBranchAsDataUrl(path, commit) : repository.readFileContentFromBranch(path, commit);
+      const read = async (): Promise<GitDiff> => {
+        const { original, head } = await comparisonOf(repository, where);
+        // A side that is missing reads as empty, which is right for a file one branch does not have and wrong
+        // for a branch that is not there: that is an error, said as one
+        if (!(await repository.commitsExist(original, head))) {
+          throw new Error(`Failed to get file diff between branches: ${baseBranch} or ${headBranch ?? 'HEAD'} is not a commit here`);
+        }
+        const [originalContent, modifiedContent] = await Promise.all([sideAt(original), sideAt(head)]);
+        return { path, staged: false, originalContent, modifiedContent, isImage };
+      };
+      return fetchMissing ? repository.fetchingMissing(read) : read();
+    });
+  } catch (error) {
+    if ((error as { code?: string } | null)?.code !== 'content-missing') throw refusedBy(refuse, error);
+    throw refuse('content-missing', `${path} needs content this clone was not given`, where);
+  }
 }
 
 /** The branch a new pull request is most likely against */
-export async function suggestBase({ directory }: { directory: string }): Promise<string> {
-  return withRepository(directory, (repository) => repository.getPRBaseBranch());
+export async function suggestBase({ directory }: { directory: string }, { refuse }: PullRequestScope): Promise<string> {
+  return onCheckout(directory, refuse, (repository) => repository.getPRBaseBranch());
 }
 
 /** A title and a body for a new pull request, from the branch's commits: empty where they cannot be read */

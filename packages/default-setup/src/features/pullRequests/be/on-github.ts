@@ -2,16 +2,19 @@
 // that name it and what it is a fork of.
 import type { CommandScope } from '@apackdev/sdk/framework';
 import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
+import { failureOf } from '#features/sourceControl/be/failures.ts';
 import { withRepository } from '#features/sourceControl/be/repositories.ts';
+import type { GitFailure } from '#features/sourceControl/be/types.ts';
 import { services } from '#generated/services.ts';
 import { createGitHubApi, GitHubApiError, sameRepo, type GitHubApi, type GitHubApiFailure, type GitHubRepo } from './github-api.ts';
 import { storedSignIn } from './sign-in.ts';
 import { gitHubRepoOf } from './ssh-host.ts';
 
-/** What a command that asks GitHub may be refused as: GitHub's reason, which the panel acts on */
-export type GitHubScope<Progress = unknown> = CommandScope<{ github: { reason: GitHubApiFailure } }, Progress>;
+/** What a command over a checkout's pull requests may be refused as: GitHub's reason, which the panel acts on, or git's */
+export type PullRequestScope = CommandScope<{ github: { reason: GitHubApiFailure }; git: GitFailure }>;
 
-type RefuseGitHub = (kind: 'github', message: string, detail: { reason: GitHubApiFailure }) => Error;
+type Refuse = ((kind: 'github', message: string, detail: { reason: GitHubApiFailure }) => Error)
+  & ((kind: 'git', message: string, failure: GitFailure) => Error);
 
 /**
  * A checkout's pull requests on GitHub: the API for the repository they are on, and the remotes every fetch and
@@ -86,25 +89,32 @@ export async function gitHubApiFor(repository: AppGitRepository, named?: GitHubR
   return createGitHubApi({ endpoints: services.github.endpoints, token: signedInToken(), repo: named, head: named });
 }
 
-/** Why GitHub refused, as the asker is told it, with the reason the panel acts on; any other error as it is */
-export const refusedBy = (refuse: RefuseGitHub, error: unknown): unknown =>
-  error instanceof GitHubApiError ? refuse('github', error.message, { reason: error.reason }) : error;
+/** The refusal that says what failed, in GitHub's words or in git's */
+export function refusedBy(refuse: Refuse, error: unknown): Error {
+  if (error instanceof GitHubApiError) return refuse('github', error.message, { reason: error.reason });
+  const { message, failure } = failureOf(error);
+  return refuse('git', message, failure);
+}
 
-type Work<T> = (github: GitHubApi, repository: AppGitRepository, remotes: Omit<GitHubOfCheckout, 'github'>) => Promise<T>;
-
-/** Does `work` with GitHub's API for the pull requests of `repository`. Refused where there is no remote on GitHub or no sign-in */
-export async function onGitHubOf<T>(repository: AppGitRepository, refuse: RefuseGitHub, work: Work<T>): Promise<T> {
+/** Does `work` over the checkout in `directory`, and refuses with why where it could not be done */
+export async function onCheckout<T>(directory: string, refuse: Refuse, work: (repository: AppGitRepository) => Promise<T>): Promise<T> {
   try {
-    const { github, ...remotes } = await gitHubOf(repository);
-    return await work(github, repository, remotes);
+    return await withRepository(directory, work);
   } catch (error) {
     throw refusedBy(refuse, error);
   }
 }
 
-/** The same for the checkout in `directory` */
-export const onGitHub = <T>(directory: string, refuse: RefuseGitHub, work: Work<T>): Promise<T> =>
-  withRepository(directory, (repository) => onGitHubOf(repository, refuse, work));
+/** The same with GitHub's API for its pull requests, which takes a remote on GitHub and a sign-in */
+export const onGitHub = <T>(
+  directory: string,
+  refuse: Refuse,
+  work: (github: GitHubApi, repository: AppGitRepository, remotes: Omit<GitHubOfCheckout, 'github'>) => Promise<T>,
+): Promise<T> =>
+  onCheckout(directory, refuse, async (repository) => {
+    const { github, ...remotes } = await gitHubOf(repository);
+    return work(github, repository, remotes);
+  });
 
 /** A text of GitHub's as shown, with the images in it loadable, beside the text as written, which an edit starts from */
 export async function asShown<T extends { body: string; rawBody?: string }>(github: GitHubApi, item: T): Promise<T> {

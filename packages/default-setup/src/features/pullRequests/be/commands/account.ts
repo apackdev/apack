@@ -1,10 +1,9 @@
 // The app's sign-in to GitHub, as a window asks for it, starts it and ends it.
 import { createLogger } from '@apackdev/sdk/logger';
 import type { CommandScope } from '@apackdev/sdk/framework';
-import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { broadcast } from '#generated/events.ts';
 import { services } from '#generated/services.ts';
-import { GitHubSignInError, type GitHubAccount } from '../github.ts';
+import { GitHubSignInError, type GitHubAccount, type GitHubSignInFailure } from '../github.ts';
 import { forgetSignIn, keepSignIn, storedSignIn } from '../sign-in.ts';
 import type { SignInCode } from '../types.ts';
 
@@ -22,7 +21,7 @@ export function readAccount(): GitHubAccount | null {
  */
 export async function signIn(
   _args: object,
-  { signal, progress, refuse }: CommandScope<{ unconfigured: {}; denied: {}; expired: {}; cancelled: {} }, SignInCode>,
+  { signal, progress, refuse }: CommandScope<GitHubSignInFailure, SignInCode>,
 ): Promise<GitHubAccount> {
   try {
     const code = await services.github.fetchDeviceCode(signal);
@@ -34,9 +33,9 @@ export async function signIn(
     broadcast('code', { type: 'github.ACCOUNT_CHANGED', account });
     return account;
   } catch (error) {
-    const reason = error instanceof GitHubSignInError ? error.reason : 'failed';
-    if (reason !== 'cancelled') logger.warn(`Signing in to GitHub failed: ${errorMessage(error)}`);
-    throw reason === 'failed' ? error : refuse(reason, errorMessage(error));
+    if (!(error instanceof GitHubSignInError)) throw error;
+    if (error.reason !== 'cancelled') logger.warn(`Signing in to GitHub failed: ${error.message}`);
+    throw refuse(error.reason, error.message);
   }
 }
 

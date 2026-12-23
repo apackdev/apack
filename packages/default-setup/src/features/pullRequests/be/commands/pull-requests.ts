@@ -4,10 +4,11 @@ import type { CommandScope } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import { withRepository } from '#features/sourceControl/be/repositories.ts';
+import type { GitFailure } from '#features/sourceControl/be/types.ts';
 import { tell } from '#generated/events.ts';
 import { baseRemoteOf, fetchSide } from '../comparisons.ts';
 import { GitHubApiError, type GitHubApi, type GitHubApiFailure, type PRListPage, type PRListState } from '../github-api.ts';
-import { asShown, gitHubOf, onGitHub, onGitHubOf, refusedBy, type GitHubScope } from '../on-github.ts';
+import { asShown, gitHubOf, onCheckout, onGitHub, refusedBy, type PullRequestScope } from '../on-github.ts';
 import type { GhPullRequest, PRDetails } from '../types.ts';
 
 /** Whether this app's sign-in can work with the pull requests of the repository the remote names: `ok`, or why not, with what to tell the user */
@@ -23,28 +24,27 @@ export async function checkAccess({ directory }: { directory: string }): Promise
 /** A page of the pull requests in `state`, newest first, from `after` (the last page's `next`), by `query` where there is one; `next` is `null` on the last */
 export async function list(
   { directory, state, query, after }: { directory: string; state: PRListState; query?: string; after?: string },
-  { refuse }: GitHubScope,
+  { refuse }: PullRequestScope,
 ): Promise<PRListPage> {
   return onGitHub(directory, refuse, (github) => github.listPRs({ state, ...(query && { query }), ...(after && { after }) }));
 }
 
 /** The current branch's own pull request, `null` where it has none */
-export async function findForBranch({ directory }: { directory: string }, { refuse }: GitHubScope): Promise<GhPullRequest | null> {
-  return withRepository(directory, async (repository) => {
+export async function findForBranch({ directory }: { directory: string }, { refuse }: PullRequestScope): Promise<GhPullRequest | null> {
+  return onCheckout(directory, refuse, async (repository) => {
     const branch = await currentBranch(repository);
     // A detached HEAD is no branch, and so has no pull request of its own: GitHub is not asked
     if (branch === undefined) return null;
-    return onGitHubOf(repository, refuse, async (github, _repository, remotes) => {
-      const found = await github.findPRForBranch(await nameOnRemote(repository, branch, remotes));
-      return found && asShown(github, found);
-    });
+    const { github, remote } = await gitHubOf(repository);
+    const found = await github.findPRForBranch(await nameOnRemote(repository, branch, remote));
+    return found && asShown(github, found);
   });
 }
 
 /** A pull request's details once GitHub has worked out whether it can merge */
 export async function readDetails(
   { directory, number }: { directory: string; number: number },
-  { refuse }: GitHubScope,
+  { refuse }: PullRequestScope,
 ): Promise<PRDetails> {
   return onGitHub(directory, refuse, (github) => settledDetails(github, number));
 }
@@ -52,20 +52,16 @@ export async function readDetails(
 /** Opens a pull request from the branch checked out */
 export async function create(
   { directory, ...proposed }: { directory: string; title: string; body: string; base?: string; draft?: boolean },
-  { refuse }: GitHubScope,
+  { refuse }: PullRequestScope,
 ): Promise<GhPullRequest> {
-  return withRepository(directory, async (repository) => {
+  return onCheckout(directory, refuse, async (repository) => {
     const branch = await currentBranch(repository);
     if (branch === undefined) {
       throw new Error('The checkout is on a detached HEAD, not a branch. Check out a branch to open a pull request from it.');
     }
-    return onGitHubOf(repository, refuse, async (github, _repository, remotes) => {
-      const { comments: _comments, ...pr } = await github.createPR({
-        ...proposed,
-        head: await nameOnRemote(repository, branch, remotes),
-      });
-      return pr;
-    });
+    const { github, remote } = await gitHubOf(repository);
+    const { comments: _comments, ...pr } = await github.createPR({ ...proposed, head: await nameOnRemote(repository, branch, remote) });
+    return pr;
   });
 }
 
@@ -75,7 +71,7 @@ export async function create(
  */
 export async function update(
   { directory, number, ...changes }: { directory: string; number: number; title?: string; body?: string; base?: string },
-  { refuse }: GitHubScope,
+  { refuse }: PullRequestScope,
 ): Promise<PRDetails | undefined> {
   return onGitHub(directory, refuse, async (github) => {
     await github.updatePR(number, changes);
@@ -89,7 +85,7 @@ export async function update(
  */
 export async function setDraft(
   { directory, number, isDraft }: { directory: string; number: number; isDraft: boolean },
-  { refuse }: GitHubScope,
+  { refuse }: PullRequestScope,
 ): Promise<PRDetails | undefined> {
   return onGitHub(directory, refuse, async (github) => {
     if (isDraft) {
@@ -107,25 +103,26 @@ export async function setDraft(
  */
 export async function merge(
   { directory, number, method, sha }: { directory: string; number: number; method?: 'merge' | 'squash' | 'rebase'; sha?: string },
-  { refuse }: CommandScope<{ github: { reason: GitHubApiFailure; details?: PRDetails } }>,
+  { refuse }: CommandScope<{ github: { reason: GitHubApiFailure; details?: PRDetails }; git: GitFailure }>,
 ): Promise<void> {
-  await withRepository(directory, async (repository) => {
-    const { github } = await gitHubOf(repository).catch((error: unknown) => {
-      throw refusedBy(refuse, error);
+  let details: PRDetails | undefined;
+  try {
+    await withRepository(directory, async (repository) => {
+      const { github } = await gitHubOf(repository);
+      await github.mergePR(number, method, sha).catch(async (error: unknown) => {
+        details = await detailsIfRead(github, number);
+        throw error;
+      });
     });
-    try {
-      await github.mergePR(number, method, sha);
-    } catch (error) {
-      if (!(error instanceof GitHubApiError)) throw error;
-      const details = await detailsIfRead(github, number);
-      throw refuse('github', error.message, { reason: error.reason, ...(details && { details }) });
-    }
-  });
+  } catch (error) {
+    if (!details || !(error instanceof GitHubApiError)) throw refusedBy(refuse, error);
+    throw refuse('github', error.message, { reason: error.reason, details });
+  }
   // GitHub moved the base, which the repository here has yet to hear of
   tell('sourceControl', { type: 'FETCH', directory });
 }
 
-export async function close({ directory, number }: { directory: string; number: number }, { refuse }: GitHubScope): Promise<void> {
+export async function close({ directory, number }: { directory: string; number: number }, { refuse }: PullRequestScope): Promise<void> {
   await onGitHub(directory, refuse, (github) => github.closePR(number));
 }
 
@@ -134,7 +131,10 @@ export async function close({ directory, number }: { directory: string; number: 
  * remote names — another repository's is not this checkout's to delete — that no other open pull request is
  * from. One GitHub already deleted, on merge say, is deleted
  */
-export async function deleteBranch({ directory, number }: { directory: string; number: number }, { refuse }: GitHubScope): Promise<void> {
+export async function deleteBranch(
+  { directory, number }: { directory: string; number: number },
+  { refuse }: PullRequestScope,
+): Promise<void> {
   await onGitHub(directory, refuse, async (github, repository, { remote }) => {
     const { branch, headInRemote } = await github.readHead(number);
     if (!headInRemote) {
@@ -163,7 +163,7 @@ export async function deleteBranch({ directory, number }: { directory: string; n
  */
 export async function checkout(
   { directory, number }: { directory: string; number: number },
-  { refuse }: GitHubScope,
+  { refuse }: PullRequestScope,
 ): Promise<{ branch: string; checkout: BranchCheckout }> {
   const checkedOut = await onGitHub(directory, refuse, async (github, repository, remotes) => {
     const { branch, headInRemote } = await github.readHead(number);
@@ -186,7 +186,7 @@ async function currentBranch(repository: AppGitRepository): Promise<string | und
 }
 
 /** What the remote calls `branch`, the one checked out: the branch it follows there, where it follows one, and otherwise the same */
-async function nameOnRemote(repository: AppGitRepository, branch: string, { remote }: { remote: string }): Promise<string> {
+async function nameOnRemote(repository: AppGitRepository, branch: string, remote: string): Promise<string> {
   const upstream = (await repository.refsModel()).branches.find(({ current, remote: isRemote }) => current && !isRemote)?.upstream;
   return upstream?.startsWith(`${remote}/`) ? upstream.slice(remote.length + 1) : branch;
 }

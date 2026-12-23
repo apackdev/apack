@@ -1,5 +1,6 @@
 // What can be asked of a repository's pull requests, and of the app's sign-in to GitHub. Each about a checkout names its
-// folder, and refuses what GitHub refused as `github`, with the reason the panel acts on (`GitHubApiFailure`).
+// folder, and refuses what GitHub refused as `github`, with the reason the panel acts on (`GitHubApiFailure`), and what git
+// could not do as `git`.
 import type { FeatureCommands } from '@apackdev/sdk/framework';
 import { readAccount, signIn, signOut } from './commands/account.ts';
 import { readBranchDiff, readFileDiff, suggestBase, suggestText } from './commands/changes.ts';

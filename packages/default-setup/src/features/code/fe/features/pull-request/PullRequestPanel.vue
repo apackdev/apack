@@ -212,7 +212,7 @@
               :pr="selectedState.data.selectedPR"
               :isMerging="Boolean(openPr.pending.merge)"
               :isClosing="Boolean(openPr.pending.close)"
-              :isTogglingDraft="Boolean(openPr.pending.toggleDraft)"
+              :isTogglingDraft="Boolean(openPr.pending.setDraft)"
               :isDeletingBranch="Boolean(openPr.pending.deleteBranch)"
               :canDeleteBranch="branchDeletable(selectedState.data.selectedPR)"
               :isCheckingOut="Boolean(openPr.pending.checkout)"
@@ -342,15 +342,7 @@ const isSubmittingComment = computed(() => {
   const p = pullRequest.value?.pending;
   if (!p) return false;
   return (
-    p.createComment
-      + p.editComment
-      + p.deleteComment
-      + p.replyToThread
-      + p.resolveThread
-      + p.unresolveThread
-      + p.editReviewComment
-      + p.deleteReviewComment
-    > 0
+    p.createComment + p.editComment + p.deleteComment + p.replyToThread + p.resolveThread + p.editReviewComment + p.deleteReviewComment > 0
   );
 });
 // Signing in or out anywhere changes what this repository's pull requests answer, so ask again

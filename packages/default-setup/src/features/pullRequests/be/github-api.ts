@@ -1,4 +1,4 @@
-// GitHub's API for one repository, called with the app's own sign-in (`features/github.ts`): the pull requests the
+// GitHub's API for one repository, called with the app's own sign-in (`sign-in.ts`): the pull requests the
 // panel lists, opens, creates, merges and comments on, and their review threads. Reads go through GraphQL, whose
 // field names are the shapes the panel takes (`GhPullRequest`, `GhPRComment`, `GhReviewThread`); writes go through
 // REST where GitHub has one and GraphQL where only it does (draft state, resolving a thread).
