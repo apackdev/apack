@@ -3,7 +3,7 @@ import '../../_support/backend-in-page.ts';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { effectScope, nextTick } from 'vue';
 import { query, settingsOf } from '#features/pages/doors.ts';
 import { followPacks } from '#features/pages/pack-pages.ts';
@@ -57,8 +57,10 @@ async function giveFolder(directory: string, action: string): Promise<HTMLInputE
   click(byRole('button', action));
   return field;
 }
-/** An editor takes the focus a frame after it is told to */
-const aFrame = () => new Promise(requestAnimationFrame);
+/** A page that is gone to has the keys two frames after it is drawn: in the first it tells its editor, which takes them in the next */
+async function twoFrames(): Promise<void> {
+  for (let frame = 0; frame < 2; frame += 1) await new Promise(requestAnimationFrame);
+}
 const isAsked = () => document.querySelector('[role="dialog"]') !== null;
 
 describe('a page', () => {
@@ -106,8 +108,18 @@ describe('a page', () => {
     expect(document.querySelector('[aria-label="Text of the page"]'), 'it is still read').toBeNull();
     byRole('searchbox', 'Search pages').focus();
     await expect.poll(() => textField().editor).toBeDefined();
-    await aFrame();
+    await twoFrames();
     expect(focused()).toBe('Search pages');
+  });
+
+  it('has a title of one line, whatever is pasted into it', async () => {
+    const { run, send } = await openWindow();
+    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
+    send({ type: 'OPEN_ENTITY', id: plans });
+    await expect.poll(focused).toBe('Text of the page');
+    type(titleField(), 'Plans\n  for the year');
+    await expect.poll(() => stored(plans)!.title).toBe('Plans for the year');
+    expect(titleField().value).toBe('Plans for the year');
   });
 
   it('is found in the tree wherever it was opened from, with what is above it in the header', async () => {
@@ -121,6 +133,18 @@ describe('a page', () => {
     await expect.poll(crumbs).toEqual(['Pages', '🏡 Home', 'Plans', 'Now']);
     await expect.poll(() => names()).toEqual(['🏡Home', '  Plans', '    Now']);
     await expect.poll(chosen).toEqual(['Now']);
+  });
+
+  it('says when it was changed, which goes on by itself', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { run, send } = await openWindow();
+    send({ type: 'OPEN_ENTITY', id: await answerOf(run.add({ page: { title: 'Plans' } })) });
+    await expect.poll(shown).toContain('Changed just now');
+    vi.advanceTimersByTime(5 * 60_000);
+    await expect.poll(shown).toContain('Changed 5m ago');
   });
 
   it('lists the pages in it, and those that link to it', async () => {
@@ -318,7 +342,7 @@ describe('a list of tasks', () => {
     click(ship);
     await expect.poll(() => titleField().value).toBe('Ship');
     await expect.poll(() => textField().editor).toBeDefined();
-    await aFrame();
+    await twoFrames();
     expect([focused(), names('Tasks of Today')]).toEqual(['Tasks of Today', ['Ship', 'Rest']]);
 
     ship.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
@@ -513,7 +537,7 @@ describe('a folder that is asked for', () => {
     await expect.poll(() => settings.textContent).toContain('1 page written');
     chosen = path.join(into, fs.readdirSync(into)[0]!);
     click(byRole('button', 'Import pages…'));
-    await expect.poll(() => settings.textContent).toContain('1 as they were');
+    await expect.poll(() => settings.textContent).toContain('1 page as before');
     chosen = path.join(into, 'nowhere');
     click(byRole('button', 'Import pages…'));
     await expect.poll(() => settings.textContent).toContain('Import failed');
@@ -607,6 +631,14 @@ describe('the search over the tree', () => {
     await expect.poll(focused).toBe('Text of the page');
     send({ type: 'PAGE.RUN', name: 'find' });
     await expect.poll(focused).toBe('Find in text');
+
+    send({ type: 'PAGE.GO', name: 'trash', params: {} });
+    await expect.poll(shown).toContain('Nothing in the trash');
+    send({ type: 'OPEN_ENTITY', id: plans });
+    send({ type: 'PAGE.RUN', name: 'find' });
+    await expect.poll(focused).toBe('Find in text');
+    await twoFrames();
+    expect(focused(), 'the text of the page that was gone to').toBe('Find in text');
   });
 });
 

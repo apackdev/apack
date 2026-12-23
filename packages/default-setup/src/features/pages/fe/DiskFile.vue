@@ -150,13 +150,14 @@ function focusText() {
 watch(
   () => plain.value?.isReady() || editor.value?.editor !== undefined,
   (isReady) => {
-    const to = isReady && pages.keysGoTo(nodeIdOf(props));
-    if (to === 'name') {
-      nameField.value?.focus();
-      nameField.value?.select(0, name.value.replace(/\.[^.]+$/, '').length);
-    } else if (to === 'text') {
-      focusText();
-    }
+    if (!isReady) return;
+    pages.giveKeys(nodeIdOf(props), {
+      name() {
+        nameField.value?.focus();
+        nameField.value?.select(0, name.value.replace(/\.[^.]+$/, '').length);
+      },
+      text: focusText,
+    });
   },
   { flush: 'post' },
 );

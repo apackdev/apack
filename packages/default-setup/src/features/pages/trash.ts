@@ -12,7 +12,7 @@ export function putInTrash(ids: readonly PageId[]): void {
   const [last] = query.trashed('Document').orderBy('trashedAt', 'desc').limit(1).pick(['trashedAt']);
   const at = Math.max(now(), (last?.trashedAt ?? 0) + 1);
   const pages = query.ids(ids).ids();
-  const under = query.ids(ids).descendants('contains', 'Document').ids();
+  const under = query.ids(ids).descendants('has_page', 'Document').ids();
   for (const id of new Set([...pages, ...under])) write(id).trash(at);
 }
 
@@ -29,7 +29,7 @@ export function withWhatWentAlong(ids: readonly PageId[]): Set<PageId> {
   const all = new Set<PageId>();
   for (const { id, trashedAt } of query.trashed.ids(ids).pick(['trashedAt'])) {
     all.add(id);
-    const under = query.trashed.ids(id).descendants('contains', 'Document').pick(['trashedAt']);
+    const under = query.trashed.ids(id).descendants('has_page', 'Document').pick(['trashedAt']);
     for (const page of under) if (page.trashedAt === trashedAt) all.add(page.id);
   }
   return all;

@@ -61,7 +61,7 @@ const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base'
 export const views = {
   /** Every page as the tree shows it, in the order it is drawn */
   tree: (): PageEntry[] =>
-    inTreeOrder(query('Document').pick(ENTRY_FIELDS), query(['Document', 'PageTree']).outEdges('contains', 'Document')),
+    inTreeOrder(query('Document').pick(ENTRY_FIELDS), query(['Document', 'PageTree']).outEdges('has_page', 'Document')),
 
   /** A page to show. One in the trash still is, and says since when. `null` is one that is gone for good */
   byId: ({ id }: { id: PageId }): OpenPage | null => {
@@ -123,7 +123,7 @@ export const views = {
     const parents = new Map<string, string>(
       query
         .trashed('Document')
-        .outEdges('contains', 'Document')
+        .outEdges('has_page', 'Document')
         .map(({ source, target }) => [target, source]),
     );
     const wentWith = (page: (typeof pages)[number]): (typeof pages)[number] => {

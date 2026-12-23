@@ -91,7 +91,7 @@ export async function readPages(directory: string, from?: string): Promise<ReadF
       try {
         stored.set(address, `${await storeMedia(id, picture.there)}${picture.width ? `?w=${picture.width}` : ''}`);
       } catch {
-        problems.push(`${file}: the picture "${address}" can't be read`);
+        problems.push(`${file}: the picture “${address}” can't be read`);
       }
     }
     page.content = replacePictures(page.content, (address) => stored.get(address));

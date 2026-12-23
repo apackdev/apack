@@ -14,7 +14,7 @@
           <template #icon><PageIcon :page="page" /></template>
           {{ titleOf(page) }}
           <span v-if="page.under > 0" class="text-xs text-fg-subtle">and {{ formatCount(page.under, 'page') }} under it</span>
-          <template #after>{{ formatRelativeTime(page.trashedAt) }}</template>
+          <template #after>{{ formatRelativeTime(page.trashedAt, now) }}</template>
         </RowButton>
         <IconButton :icon="Undo2" :label="`Restore ${titleOf(page)}`" @click="pages.restore([page.id])" />
         <IconButton :icon="X" tone="danger" :label="`Delete ${titleOf(page)} for good`" @click="pages.destroy(page)" />
@@ -26,6 +26,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Trash2, Undo2, X } from 'lucide-vue-next';
+import { useNow } from '@apackdev/ui/composables/useNow';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
@@ -36,6 +37,7 @@ import PageIcon from './PageIcon.vue';
 import { usePages } from './pages.ts';
 
 const pages = usePages();
+const now = useNow();
 const view = pages.inTrash;
 const trashed = computed(() => view.data ?? []);
 </script>

@@ -47,7 +47,7 @@ describe('a new page', () => {
     const disk = create('Document', { title: 'Disk', path: '/tmp/disk' }).id();
     const { Gone } = await make(pages, 'Gone');
     await answerOf(pages.run.trash({ ids: [Gone] }));
-    expect((await refusalOf(pages.run.add({ target: disk }))).message).toBe('"Disk" is a folder on disk, which holds files only');
+    expect((await refusalOf(pages.run.add({ target: disk }))).message).toBe('“Disk” is a folder on disk, which holds files only');
     expect((await refusalOf(pages.run.add({ target: Gone, position: 'after' }))).kind).toBe('invalid');
     expect(query('Document').count()).toBe(1);
   });
@@ -268,7 +268,7 @@ describe('the trash', () => {
 it('the trash keeps pages for a week, and is cleared of older ones when the app starts', async () => {
   const day = 24 * 60 * 60 * 1000;
   const [old, under, young] = ['Old', 'Under', 'Young'].map((title) => create('Document', { title }).id());
-  write(old).link('contains', under, { weight: 1 });
+  write(old).link('has_page', under, { weight: 1 });
   create('Document', { title: 'Home', content: `${linkTo(old, 'old')} ${linkTo(young, 'young')}` });
   write(old).trash(Date.now() - 8 * day);
   for (const id of [under, young]) write(id).trash(Date.now() - 6 * day);

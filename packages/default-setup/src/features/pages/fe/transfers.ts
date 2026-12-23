@@ -27,6 +27,10 @@ export async function importFrom(run: Run, from: string, at: Partial<PagePlace> 
   const read = await run.importPages({ from, ...at });
   if (!read.ok) return { failed: read.failure.message };
   const { added, changed, same, pictures, problems } = read.value;
-  const said = [added > 0 && `${counted(added, pictures)} added`, changed > 0 && `${changed} changed`, same > 0 && `${same} as they were`];
+  const said = [
+    added > 0 && `${counted(added, pictures)} added`,
+    changed > 0 && `${formatCount(changed, 'page')} changed`,
+    same > 0 && `${formatCount(same, 'page')} as before`,
+  ];
   return { done: said.filter(Boolean).join(', ') || 'There are no pages in this folder', problems };
 }

@@ -11,7 +11,7 @@ export interface PageEntry extends Pick<Document, (typeof ENTRY_FIELDS)[number]>
   parent?: PageId;
 }
 
-/** An edge of `contains`: a page's place under another, or under `TOP` */
+/** An edge of `has_page`: a page's place under another, or under `TOP` */
 export interface Place {
   source: string;
   target: string;
@@ -103,7 +103,7 @@ export function moveProblem(tree: PageTree, ids: readonly string[], { target, po
   if (!beside) return 'The page it was put beside is gone';
   if ([beside, ...tree.above(target)].some(({ id }) => ids.includes(id))) return "A page can't be moved into itself";
   const parent = position === 'inside' ? beside : beside.parent && tree.page(beside.parent);
-  if (parent && parent.path !== undefined) return `"${titleOf(parent)}" is a folder on disk, which holds files only`;
+  if (parent && parent.path !== undefined) return `“${titleOf(parent)}” is a folder on disk, which holds files only`;
   return undefined;
 }
 

@@ -128,17 +128,21 @@ function createPages() {
     expand,
 
     /**
-     * Where the keys go in a page or a file that can be typed in now: to its name when it was just made, to its text when it
-     * was just gone to. They stay where they are when the person began to type somewhere else while it was read.
+     * Gives the keys to a page or a file that can be typed in now: to its name when it was just made, to its text when it was
+     * just gone to. They stay where they are when the person began to type somewhere else while it was read.
      */
-    keysGoTo(name: string): 'name' | 'text' | undefined {
-      if (entered?.name !== name) return undefined;
+    giveKeys(name: string, to: { name(): void; text(): void }) {
+      if (entered?.name !== name) return;
       const { from } = entered;
       const isNew = fresh.value === name;
       entered = fresh.value = undefined;
-      const { activeElement } = document;
-      if (activeElement !== from && activeElement?.matches('input, textarea, [contenteditable="true"]')) return undefined;
-      return isNew ? 'name' : 'text';
+      // What was asked of the page before it was drawn is done first, as finding words in it, whose field takes the keys
+      requestAnimationFrame(() => {
+        const { activeElement } = document;
+        if (activeElement !== from && activeElement?.matches('input, textarea, [contenteditable="true"]')) return;
+        if (isNew) to.name();
+        else to.text();
+      });
     },
 
     files: fileActions({ run, place, fresh, renaming, expand: (folder) => expand(nodeIdOf(folder)) }),

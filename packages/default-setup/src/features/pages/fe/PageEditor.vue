@@ -6,7 +6,7 @@
     >
       <p v-if="isTrashed" class="flex min-w-0 flex-1 items-center gap-2 pl-2 text-sm text-fg" :title="formatDateTime(page.trashedAt)">
         <Trash2 :size="14" class="shrink-0 text-danger" aria-hidden="true" />
-        Moved to the trash {{ formatRelativeTime(page.trashedAt) }}
+        Moved to the trash {{ formatRelativeTime(page.trashedAt, now) }}
       </p>
       <SavedMark :texts="[title, body, description]" class="mr-1.5" />
       <template v-if="isTrashed">
@@ -43,15 +43,17 @@
             >
               <PageIcon :page="page" :size="26" />
             </EmojiPicker>
-            <TextField
+            <TextArea
               ref="titleField"
-              v-model="title.text"
               label="Title"
               hide-label
               bare
+              :rows="1"
               class="page-title min-w-0 flex-1 font-bold"
               placeholder="Untitled"
+              :model-value="title.text"
               :disabled="isTrashed"
+              @update:model-value="title.text = asTitle($event)"
               @keydown="onTitleKey"
             />
           </div>
@@ -74,7 +76,7 @@
               <span v-if="page.shortCode" class="flex items-center">
                 {{ page.shortCode }}<CopyButton :text="page.shortCode" label="Copy its code" />
               </span>
-              <span :title="`Made: ${formatDateTime(page.createdAt)}`">Changed {{ formatRelativeTime(page.updatedAt) }}</span>
+              <span :title="`Made: ${formatDateTime(page.createdAt)}`">Changed {{ formatRelativeTime(page.updatedAt, now) }}</span>
             </div>
             <TextField
               v-if="page.type === 'command'"
@@ -126,6 +128,7 @@ import { computed, provide, ref, useTemplateRef, watch } from 'vue';
 import { Ellipsis, FileText, Plus, Star, Trash2 } from 'lucide-vue-next';
 import { EXTRA_BLOCK_ITEMS_KEY } from '@apackdev/sdk/fe';
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
+import { useNow } from '@apackdev/ui/composables/useNow';
 import Button from '@apackdev/ui/design/Button';
 import Checkbox from '@apackdev/ui/design/Checkbox';
 import CopyButton from '@apackdev/ui/design/CopyButton';
@@ -133,6 +136,7 @@ import EmojiPicker from '@apackdev/ui/design/EmojiPicker';
 import IconButton from '@apackdev/ui/design/IconButton';
 import ImageLightbox from '@apackdev/ui/design/ImageLightbox';
 import Menu from '@apackdev/ui/design/Menu';
+import TextArea from '@apackdev/ui/design/TextArea';
 import TextField from '@apackdev/ui/design/TextField';
 import { formatDateTime, formatRelativeTime } from '@apackdev/ui/format';
 import type { PageText } from '../commands.ts';
@@ -161,6 +165,7 @@ const pages = usePages();
 const { tree, change, restore, run } = pages;
 const entry = computed(() => tree.value.page(id));
 const isTrashed = computed(() => props.page.trashedAt !== undefined);
+const now = useNow();
 
 const textOf = (field: PageText) =>
   useSavedText(() => ({
@@ -185,7 +190,7 @@ const commandHint = computed(() => {
   return `Typed as /${name || 'its-title'} in a chat. $ARGUMENTS in the text stands for what is typed after it.`;
 });
 
-const titleField = useTemplateRef<InstanceType<typeof TextField>>('titleField');
+const titleField = useTemplateRef<InstanceType<typeof TextArea>>('titleField');
 const editor = useTemplateRef<InstanceType<typeof TiptapEditor>>('editor');
 useKeptScroll(() => id, useTemplateRef<HTMLElement>('scroller'));
 
@@ -197,22 +202,33 @@ function focusTitle() {
 watch(
   () => editor.value?.editor,
   (made) => {
-    const to = made && pages.keysGoTo(id);
-    if (to === 'name') {
-      titleField.value?.focus();
-      titleField.value?.select();
-    } else if (to === 'text' && !props.isBesideTasks) {
-      focusText();
-    }
+    if (!made) return;
+    pages.giveKeys(id, {
+      name() {
+        titleField.value?.focus();
+        titleField.value?.select();
+      },
+      text() {
+        if (!props.isBesideTasks) focusText();
+      },
+    });
   },
   { flush: 'post' },
 );
 
+/** A title is one line, however many it takes to be seen whole */
+const asTitle = (typed: string) => typed.replace(/\s*\n\s*/g, ' ');
+const isOnOneLine = (field: HTMLElement) => field.clientHeight < 2 * parseFloat(getComputedStyle(field).lineHeight);
+
+/** The keys that lead out of the title lead to the text */
 function onTitleKey(event: KeyboardEvent) {
-  if (event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-  const { selectionStart, value } = event.target as HTMLInputElement;
-  const isAtEnd = selectionStart === value.length;
-  if (['Enter', 'ArrowDown', 'Tab'].includes(event.key) || (event.key === 'ArrowRight' && isAtEnd)) {
+  if (event.isComposing) return;
+  const field = event.target as HTMLTextAreaElement;
+  const isAtEnd = field.selectionStart === field.value.length;
+  const isAlone = !(event.metaKey || event.ctrlKey || event.altKey || event.shiftKey);
+  const leads =
+    event.key === 'Tab' || (event.key === 'ArrowRight' && isAtEnd) || (event.key === 'ArrowDown' && (isAtEnd || isOnOneLine(field)));
+  if (event.key === 'Enter' || (isAlone && leads)) {
     event.preventDefault();
     focusText();
   }

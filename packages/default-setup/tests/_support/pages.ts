@@ -19,8 +19,8 @@ startTestRuntime({
   rowDefaults: ears!.defaults,
   relationRules: ears!.relationRules,
 });
-// The SDK declares a `Document` and a `contains` of its own, which no pack may beside it. This one's are in the test's
-// database already, so all the registry is told is that a projection may read them
+// The SDK declares a `Document` of its own, which no pack may beside it. This one's is in the test's database already, so
+// all the registry is told is that a projection may read it
 registerPack({
   ...registration,
   ears: { entities: {}, relKinds: {}, roles: {}, rowRules: { Document: { required: [], changeOrder: true } } },
