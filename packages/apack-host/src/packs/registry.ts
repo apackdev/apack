@@ -24,7 +24,6 @@ import {
 import { HOST_SYSTEM_EVENT_TYPES } from '@apackdev/sdk/events';
 import { HOST_PACK_ID, type FeatureRef } from '@apackdev/sdk/ids';
 import type { PackRegistryView } from '@apackdev/sdk/runtime';
-import type { SettingsService } from '@apackdev/sdk/services';
 import type { ContentApplier, ContentOffer } from '@apackdev/sdk/utils';
 import { appSettingsDefinition } from '../features/settings/be/app-definition.ts';
 import type { AppMigrationTarget, PackMigrationTarget } from '../migrations/index.ts';

@@ -69,8 +69,8 @@ describe('defineEvents', () => {
     const sent: Array<{ to: string }> = [];
     const stop = testRootEvents.onSurfaceSend((message) => sent.push(message));
     try {
-      untyped('host/application', { type: 'APPLICATION_HOTKEYS' });
-      untyped('application', { type: 'APPLICATION_HOTKEYS' });
+      untyped('host/application', { type: 'COMMANDS_UPDATED' });
+      untyped('application', { type: 'COMMANDS_UPDATED' });
     } finally {
       stop();
     }

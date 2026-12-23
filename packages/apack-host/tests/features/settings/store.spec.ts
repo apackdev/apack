@@ -215,40 +215,6 @@ describe('one validated writer', () => {
   });
 });
 
-describe('caller policy', () => {
-  it('permits declared dependents by default, refuses unrelated and unknown callers', () => {
-    registry.registerPack({ id: 'dependent', dependencies: { 'default-setup': '*' } });
-    registry.registerPack({ id: 'unrelated' });
-    try {
-      store.set(assistant, ['name'], 'Ada', 'dependent');
-      expect(store.get(assistant, 'dependent')).toEqual({ name: 'Ada' });
-      expect(() => store.set(assistant, ['name'], 'No', 'unrelated')).toThrow('does not depend');
-      expect(() => store.reset(assistant, 'not-declared')).toThrow('not declared');
-      expect(store.get(assistant)).toEqual({ name: 'Ada' });
-    } finally {
-      registry.unregisterPack('dependent');
-      registry.unregisterPack('unrelated');
-    }
-  });
-
-  it('restricts mutations by owner without restricting dependent reads', () => {
-    const catalog = registry.settingsCatalog();
-    const guarded = createSettingsStore({
-      ears: boundEars,
-      catalog: () => ({
-        ...catalog,
-        dependencies: { ...catalog.dependencies, dependent: ['default-setup'] },
-        packs: { ...catalog.packs, 'default-setup': { assistant: { ...assistantDefinition, access: 'owner' } } },
-      }),
-    });
-    expect(guarded.get(assistant, 'dependent')).toEqual({ name: '' });
-    expect(() => guarded.set(assistant, ['name'], 'No', 'dependent')).toThrow('Only pack');
-    expect(() => guarded.reset(assistant, 'dependent')).toThrow('Only pack');
-    guarded.set(assistant, ['name'], 'Ada', 'default-setup');
-    expect(guarded.get(assistant)).toEqual({ name: 'Ada' });
-  });
-});
-
 describe('notifications and data replacement', () => {
   it('reports app, pack and feature writes once and unsubscribes', () => {
     const heard: string[] = [];
@@ -264,7 +230,7 @@ describe('notifications and data replacement', () => {
   it('does not notify for removing an absent override', () => {
     const heard: string[] = [];
     store.onChange((change) => heard.push(change));
-    store.removeOverrides(['features', THREADS, 'missing']);
+    store.reset(feature);
     expect(heard).toEqual([]);
   });
 
@@ -306,14 +272,14 @@ describe('draft comparisons', () => {
     const initial = store.getSnapshot();
     const condition = { runId: initial.runId, expected: { exists: true, value: [] } };
     store.set(assistant, ['name'], 'Unrelated');
-    store.set(app, ['projects'], [{ name: 'First', directories: ['/first'], color: '#fff' }], undefined, condition);
+    store.set(app, ['projects'], [{ name: 'First', directories: ['/first'], color: '#fff' }], condition);
     const before = store.getOverrides();
-    expect(() => store.set(app, ['projects'], [], undefined, condition)).toThrow('changed since editing began');
+    expect(() => store.set(app, ['projects'], [], condition)).toThrow('changed since editing began');
     expect(store.getOverrides()).toEqual(before);
   });
 
   it('refuses a draft from another backend run even if its value is unchanged', () => {
-    expect(() => store.set(app, ['projects'], [], undefined, { runId: 'stopped-run', expected: { exists: true, value: [] } })).toThrow(
+    expect(() => store.set(app, ['projects'], [], { runId: 'stopped-run', expected: { exists: true, value: [] } })).toThrow(
       'changed since editing began',
     );
     expect(store.getOverrides()).toEqual({});
@@ -332,20 +298,20 @@ describe('draft comparisons', () => {
   });
 });
 
-it('permits replacement initialization while refusing unrelated pack writers', async () => {
+it('lets only the replacement itself write while the data is replaced', async () => {
   let finish!: () => void;
   const wait = new Promise<void>((resolve) => {
     finish = resolve;
   });
   const replacing = store.whileReplacingData(async () => {
     await wait;
-    store.set(assistant, ['name'], 'Initialized', 'default-setup');
+    store.set(assistant, ['name'], 'Initialized');
     expect(store.get(assistant)).toEqual({ name: 'Initialized' });
-    store.reset(assistant, 'default-setup');
+    store.reset(assistant);
   });
   try {
-    expect(() => store.set(assistant, ['name'], 'Racing', 'default-setup')).toThrow('Data is being replaced');
-    expect(() => store.reset(assistant, 'default-setup')).toThrow('Data is being replaced');
+    expect(() => store.set(assistant, ['name'], 'Racing')).toThrow('App data is being replaced');
+    expect(() => store.reset(assistant)).toThrow('App data is being replaced');
   } finally {
     finish();
     await replacing;
@@ -387,7 +353,7 @@ it('does not let detached initialization work retain write access during a later
   let detached!: Promise<void>;
   await store.whileReplacingData(async () => {
     detached = wait.then(() => {
-      store.set(assistant, ['name'], 'Stale initialization', 'default-setup');
+      store.set(assistant, ['name'], 'Stale initialization');
     });
   });
   let finish!: () => void;
@@ -397,7 +363,7 @@ it('does not let detached initialization work retain write access during a later
   const replacing = store.whileReplacingData(() => pending);
   try {
     release();
-    await expect(detached).rejects.toThrow('Data is being replaced');
+    await expect(detached).rejects.toThrow('App data is being replaced');
   } finally {
     finish();
     await replacing;
@@ -432,7 +398,6 @@ describe('explicit settings recovery', () => {
     expect(() => store.set(feature, ['sort'], 'oldest')).toThrow('recovery');
     expect(() => store.reset(feature)).toThrow('recovery');
     expect(() => store.replaceAll({})).toThrow('recovery');
-    expect(() => store.removeOverrides(['features', THREADS])).toThrow('recovery');
     expect(() => store.resetAll()).toThrow('recovery');
     expect(rowData()).toEqual(data);
   });

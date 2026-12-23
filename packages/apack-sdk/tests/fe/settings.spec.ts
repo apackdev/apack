@@ -3,7 +3,7 @@
 // start outside a scope, where nothing would ever stop them.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { effectScope, reactive, readonly } from 'vue';
-import { _createFeSettings, useFeatureSettings, useSettingsSave, useAppSettings } from '../../src/fe/settings.ts';
+import { untypedUseSettings, useFeatureSettings, useSettingsSave, useAppSettings } from '../../src/fe/settings.ts';
 import { fakeSettings, type FakeSettings } from '../../src/testing/fake-settings.ts';
 import { startFeTestRuntime } from '../../src/testing/fe-runtime.ts';
 import { bindFeHost, unbindFeHost } from '../../src/runtime/fe-host.ts';
@@ -13,13 +13,10 @@ import { _settingsJsonProblems } from '../../src/framework/settings-json.ts';
 const CODE = 'default-setup/code' as FeatureRef;
 
 let settings: FakeSettings;
-let frontendSettings: ReturnType<typeof _createFeSettings>;
 
 beforeEach(() => {
   settings = fakeSettings({ app: { projects: ['one'] }, features: { [CODE]: { mdEditorDefault: true } } });
-  frontendSettings = _createFeSettings();
-  frontendSettings.bindSettings(settings).activate();
-  bindFeHost({ catalog: {} as never, stateSystem: {} as never, secrets: {} as never, settings, client: {} as never, packs: {} as never });
+  bindFeHost({ catalog: {} as never, stateSystem: {} as never, settings, client: {} as never, packs: {} as never });
 });
 afterEach(() => unbindFeHost());
 
@@ -41,9 +38,7 @@ it.each(['form', 'handle'] as const)('%s writes detach nested Vue drafts before 
     compared = structuredClone(condition);
     return Promise.resolve({ status: 'saved' });
   });
-  const scope = inScope(() =>
-    kind === 'form' ? useSettingsSave(settings) : frontendSettings.useSettings<{ modes: typeof value }>(target),
-  );
+  const scope = inScope(() => (kind === 'form' ? useSettingsSave(settings) : untypedUseSettings<{ modes: typeof value }>(target)));
   const result =
     'update' in scope.value
       ? await scope.value.update(target, ['modes'], value, condition)
@@ -141,9 +136,7 @@ it('names fakeSettings when a test reaches for settings it did not pass', () => 
 });
 
 it('typed handles follow their feature, write through the port and reset its overrides', () => {
-  const { value: code, stop } = inScope(() =>
-    frontendSettings.useSettings<{ mdEditorDefault: boolean }>({ kind: 'feature', featureRef: CODE }),
-  );
+  const { value: code, stop } = inScope(() => untypedUseSettings<{ mdEditorDefault: boolean }>({ kind: 'feature', featureRef: CODE }));
   code.set({ path: ['mdEditorDefault'], value: false });
   expect(code.value.value).toEqual({ mdEditorDefault: false });
   code.reset();
@@ -156,7 +149,7 @@ it('typed handles follow their feature, write through the port and reset its ove
 it('binds reactive pack-group reads and mutations to one namespaced target', async () => {
   settings.set({ packs: { examples: { assistant: { name: 'Ada' } } } });
   const target = { kind: 'pack', packId: 'examples', groupId: 'assistant' } as const;
-  const { value: handle, stop } = inScope(() => frontendSettings.useSettings<{ name: string }>(target));
+  const { value: handle, stop } = inScope(() => untypedUseSettings<{ name: string }>(target));
   expect(handle.value.value).toEqual({ name: 'Ada' });
   await handle.set({ path: ['name'], value: 'Grace' });
   expect(settings.updates).toEqual([{ target, path: ['name'], value: 'Grace' }]);
@@ -166,75 +159,6 @@ it('binds reactive pack-group reads and mutations to one namespaced target', asy
   expect(handle.value.value).toEqual({ name: 'Grace' });
 });
 
-it('requires host acceptance and never falls back to the ambient administrative port', async () => {
-  const generated = _createFeSettings();
-  expect(() => inScope(() => generated.useSettings({ kind: 'feature', featureRef: CODE }))).toThrow('before host acceptance');
-  const scoped = fakeSettings({ features: { [CODE]: { limit: 1 } } });
-  const update = vi.spyOn(scoped, 'update');
-  const { activate, dispose: revoke } = generated.bindSettings(scoped);
-  activate();
-  const { value: handle, stop } = inScope(() => generated.useSettings<{ limit: number }>({ kind: 'feature', featureRef: CODE }));
-  await handle.set({ path: ['limit'], value: 2, condition: { runId: 'run', expected: { exists: true, value: 1 } } });
-  expect(update).toHaveBeenCalledWith({ kind: 'feature', featureRef: CODE }, ['limit'], 2, {
-    runId: 'run',
-    expected: { exists: true, value: 1 },
-  });
-  expect(scoped.updates).toHaveLength(1);
-  expect(settings.updates).toEqual([]);
-  const candidate = generated.bindSettings(settings);
-  candidate.dispose();
-  expect(handle.value.value).toEqual({ limit: 2 });
-  revoke();
-  expect((await handle.set({ path: ['limit'], value: 3 })).status).toBe('refused');
-  expect((await handle.reset()).status).toBe('refused');
-  expect(() => inScope(() => generated.useSettings({ kind: 'feature', featureRef: CODE }))).toThrow('after unload');
-  stop();
-});
-
-it('does not reactivate retained handles or subscriptions when a cached frontend module is rebound', async () => {
-  const generated = _createFeSettings();
-  const first = fakeSettings({ features: { [CODE]: { limit: 1 } } });
-  const { activate, dispose: revoke } = generated.bindSettings(first);
-  activate();
-  const old = inScope(() => generated.useSettings<{ limit: number }>({ kind: 'feature', featureRef: CODE }));
-  revoke();
-  const second = fakeSettings({ features: { [CODE]: { limit: 10 } } });
-  const { activate: activateSecond, dispose: revokeSecond } = generated.bindSettings(second);
-  activateSecond();
-  revoke();
-  first.set({ features: { [CODE]: { limit: 100 } } });
-  expect(old.value.value.value).toEqual({ limit: 1 });
-  expect((await old.value.set({ path: ['limit'], value: 2 })).status).toBe('refused');
-  const next = inScope(() => generated.useSettings<{ limit: number }>({ kind: 'feature', featureRef: CODE }));
-  await next.value.set({ path: ['limit'], value: 11 });
-  expect(second.updates).toHaveLength(1);
-  expect(first.updates).toEqual([]);
-  old.stop();
-  next.stop();
-  revokeSecond();
-});
-
-it('releases every subscription once even when one cleanup throws', () => {
-  const generated = _createFeSettings();
-  const failedStop = vi.fn(() => {
-    throw new Error('failed cleanup');
-  });
-  const healthyStop = vi.fn();
-  const source = { ...settings, subscribe: vi.fn().mockReturnValueOnce(failedStop).mockReturnValueOnce(healthyStop) };
-  const { activate, dispose: revoke } = generated.bindSettings(source);
-  activate();
-  const first = inScope(() => generated.useSettings({ kind: 'app' }));
-  const second = inScope(() => generated.useSettings({ kind: 'app' }));
-  expect(revoke).toThrow('could not be disposed');
-  expect(failedStop).toHaveBeenCalledOnce();
-  expect(healthyStop).toHaveBeenCalledOnce();
-  expect(() => revoke()).not.toThrow();
-  first.stop();
-  second.stop();
-  expect(failedStop).toHaveBeenCalledOnce();
-  expect(healthyStop).toHaveBeenCalledOnce();
-});
-
 it('uses the explicitly supplied writer even when another settings port is bound to the window', async () => {
   const scoped = fakeSettings({ features: { [CODE]: { count: 1 } } });
   const { value: save, stop } = inScope(() => useSettingsSave(scoped));
@@ -242,13 +166,4 @@ it('uses the explicitly supplied writer even when another settings port is bound
   expect(scoped.get({ kind: 'feature', featureRef: CODE })).toEqual({ count: 2 });
   expect(settings.updates).toEqual([]);
   stop();
-});
-
-it('requires explicit activation and refuses disposed preparations', () => {
-  const generated = _createFeSettings();
-  const candidate = generated.bindSettings(settings);
-  expect(() => inScope(() => generated.useSettings({ kind: 'app' }))).toThrow('before host acceptance');
-  candidate.dispose();
-  expect(() => candidate.activate()).toThrow('Only pending');
-  expect(() => inScope(() => generated.useSettings({ kind: 'app' }))).toThrow('before host acceptance');
 });

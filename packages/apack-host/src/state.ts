@@ -12,7 +12,7 @@ import type { ActivatePackEvent, PackChangedEvent, ReloadPackEvent, TeardownPack
 import type { ShellFailure } from './fe/client.ts';
 import type { ApplicationAsks } from './features/application/asks.ts';
 import type { ApplicationClientEvent } from './features/event-contracts.ts';
-import type { PackCatalogView, PackListView, PacksAsks } from './features/packs/asks.ts';
+import type { DeclaredPacksView, PackListView, PacksAsks } from './features/packs/asks.ts';
 import type { SecretsAsks } from './features/secrets/asks.ts';
 import type { SettingsAsks, SettingsView } from './features/settings/asks.ts';
 
@@ -57,7 +57,7 @@ export interface HostNet {
     };
     packs: {
       list: { args: {}; result: PackListView };
-      catalog: { args: {}; result: PackCatalogView };
+      catalog: { args: {}; result: DeclaredPacksView };
     };
     secrets: {
       stored: { args: {}; result: SecretsSnapshot };
@@ -75,9 +75,6 @@ export interface HostNet {
     };
     'role:code': {
       events: { type: 'TEST_CLI_PROVIDER'; provider: string };
-    };
-    shell: {
-      events: { type: 'LOAD_PACK_FRONTENDS' } | { type: 'PACK_SURFACES_UNLOADED'; packId: string };
     };
     shellNotify: {
       events:

@@ -18,7 +18,6 @@ import { _secretRules } from '../services/secrets-rules.ts';
 /** The test app's root event bus: what clients (and the test) send the backend, and what it sends them */
 export interface TestRootEvents extends RootEvents {
   emitConnected(): void;
-  emitPackClientConnected(packId: string): void;
 }
 
 class TestEventBus extends EventEmitter implements TestRootEvents {
@@ -35,9 +34,6 @@ class TestEventBus extends EventEmitter implements TestRootEvents {
   }
   emitConnected(): void {
     this.emit('connected');
-  }
-  emitPackClientConnected(packId: string): void {
-    this.emit('pack-connected', packId);
   }
   /** Each listener independently, as the app's bus does: a holder that throws must not keep another's state alive */
   emitConnectionEnded(client: string): void {
@@ -63,9 +59,6 @@ class TestEventBus extends EventEmitter implements TestRootEvents {
   }
   onConnected(callback: () => void): () => void {
     return this.subscribe('connected', callback);
-  }
-  onPackClientConnected(callback: (packId: string) => void): () => void {
-    return this.subscribe('pack-connected', callback);
   }
   onConnectionEnded(callback: (client: string) => void): () => void {
     return this.subscribe('connection-ended', callback);

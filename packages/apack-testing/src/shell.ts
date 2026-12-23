@@ -1,10 +1,19 @@
-import { boundEars } from '@apackdev/sdk/ears';
 // The app shell in a pack's unit tests: the host's own `@apackdev/state` shell, run over the in-memory bus the
 // harness's test apps use, with the test pack's surfaces registered, so a pack's frontend (navigation, the shell's
-// state, sends to its systems) is tested as the app runs it rather than against a stand-in.
+// state, its settings, sends to its systems) is tested as the app runs it rather than against a stand-in.
 import type { System } from '@apackdev/state';
-import { createFePackRegistry, createShell, describeFailure, HOST, type ShellClient, type ShellConnection } from '@apackdev/host/fe';
-import type { Message } from '@apackdev/sdk/events';
+import {
+  createFePackRegistry,
+  createShell,
+  createWindowSettings,
+  describeFailure,
+  HOST,
+  type AskSettings,
+  type ShellClient,
+  type ShellConnection,
+} from '@apackdev/host/fe';
+import { boundEars } from '@apackdev/sdk/ears';
+import { untypedAsk, type Message } from '@apackdev/sdk/events';
 import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
 import type { HostShellEvent, HostShellState, SurfaceDefinition, SurfaceEvent, PackFERegistration } from '@apackdev/sdk/fe';
 import { nativeFrontendDeclarationFixture, startFeTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
@@ -99,7 +108,7 @@ export function stopRunningShells(): void {
  * `openSurface`, `untypedOpenSurface` and `useShell()` reach it. Its client is the harness's bus: what the shell and
  * `tell` send reaches a test app's systems, and what those systems send surfaces reaches the surfaces' actors.
  * Lookups the backend shares with it (roles, artifacts, blocks) read `backend` first. Resolves once the shell
- * is connected and has read the (empty) loaded packs, as a window is once the app is up.
+ * is connected, as a window is once the app is up.
  */
 export async function startShell(
   packId: string,
@@ -144,6 +153,18 @@ export async function startShell(
   );
 
   using stops = new DisposableStack();
+  // The test's settings, followed as a window follows the app's
+  const settings = createWindowSettings(
+    (next, over) => {
+      const watching = testViews().watch({ ref: HOST.settings, view: 'snapshot', args: {} }, (update) => {
+        if (update.ok) next(update.value as Parameters<typeof next>[0]);
+        else over(update.error);
+      });
+      return () => watching.stop();
+    },
+    ((type, args) => untypedAsk(HOST.settings, { type, ...args })) as AskSettings,
+  );
+  stops.defer(() => settings.disconnect());
   // What the systems send while the shell is starting (a surface asking for its data as it's spawned is answered at
   // once over the in-memory bus) is held until the shell subscribes, as a socket would deliver it later
   let connection: ShellConnection | undefined;
@@ -158,7 +179,7 @@ export async function startShell(
     send: (message) => testRootEvents.emitIncoming(message),
     subscribe: (next) => {
       // Connected once the shell has started, and told the app's state as a window is on connecting
-      queueMicrotask(() => {
+      void settings.connect().then(() => {
         connection = next;
         next.onConnected();
         next.onMessage({ to: HOST.application, event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {} } });
@@ -168,9 +189,7 @@ export async function startShell(
         if (connection === next) connection = undefined;
       };
     },
-    packClientReady: async (id) => testRootEvents.emitPackClientConnected(id),
-    // The test's surfaces are registered up front, as a built-in pack's are: no external pack frontends to load
-    loadedPacks: async () => [],
+    packClientReady: async () => {},
     entityExists: async (id, signal) => {
       signal.throwIfAborted();
       return boundEars().query.ids(id).exists();
@@ -190,6 +209,8 @@ export async function startShell(
       catalog: {
         status: () => 'ready',
         subscribe: () => () => {},
+        // The test's surfaces are registered up front: there are no pack frontends to load
+        running: () => [],
         surfaces: () =>
           [...packs.surfaceBindings()].map(([featureRef, accepted]) => ({
             featureRef: featureRef as FeatureRef,
@@ -201,6 +222,7 @@ export async function startShell(
           })),
       },
       client,
+      settings,
       packFrontends: { load: async () => null, unload: () => {} },
       storage: { loadPanelSizes: () => undefined, savePanelSizes: () => {} },
       notify: {
@@ -219,7 +241,7 @@ export async function startShell(
     { ownsLastActiveSurface: false },
   );
   // Bound before the shell starts: starting it starts the surfaces' states, which may reach the frontend host
-  stops.defer(startFeTestRuntime({ stateSystem: runtime.system, client, packs: backendFirst(packs, backend) }));
+  stops.defer(startFeTestRuntime({ stateSystem: runtime.system, client, settings: settings.port, packs: backendFirst(packs, backend) }));
   const started = runtime.start();
   stops.defer(() => started.stop());
 
@@ -248,7 +270,7 @@ export async function startShell(
   };
   running.add(shell);
 
-  // Connected, and the loaded packs read: until they are, the shell holds a surface it's asked for that isn't there
+  // Connected: until it is, the shell holds a surface it's asked for that isn't there
   await new Promise((resolve) => setTimeout(resolve, 0));
   return shell;
 }

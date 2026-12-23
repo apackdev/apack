@@ -3,4 +3,5 @@ export { hostRegistration } from './registration.ts';
 export { APPLICATION_SYSTEM_EVENTS } from './event-contracts.ts';
 export { hostDeclaration } from './declaration.ts';
 export { createApplicationSystem, surfaceVisibility } from './application/be/system.ts';
+export { createOnboarding } from '../services/onboarding.ts';
 export { createPacks } from './packs/be/index.ts';

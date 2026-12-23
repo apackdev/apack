@@ -30,7 +30,6 @@ describe('frontend reference declaration access', () => {
     ];
     const catalog: PackCatalogView = {
       status: () => 'ready',
-      problem: () => undefined,
       frontend: () => [],
       artifacts: () => [],
       blocks: () => [],
@@ -53,7 +52,6 @@ describe('frontend reference declaration access', () => {
       packs: forbidden as never,
       stateSystem: forbidden as never,
       client: forbidden as never,
-      secrets: forbidden as never,
       settings: forbidden as never,
     });
     expect(getReferenceDeclarations()).toBe(declarations);
@@ -66,7 +64,6 @@ describe('frontend reference declaration access', () => {
     const listeners = new Set<() => void>();
     const catalog: PackCatalogView = {
       status: () => 'disconnected',
-      problem: () => undefined,
       frontend: () => [],
       artifacts: () => [],
       blocks: () => [],
@@ -81,7 +78,7 @@ describe('frontend reference declaration access', () => {
         };
       },
     };
-    bindFeHost({ catalog, packs: {} as never, stateSystem: {} as never, client: {} as never, secrets: {} as never, settings: {} as never });
+    bindFeHost({ catalog, packs: {} as never, stateSystem: {} as never, client: {} as never, settings: {} as never });
     const changed = vi.fn();
     const stop = onReferenceDeclarationsChanged(changed);
     for (const listener of listeners) listener();

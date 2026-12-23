@@ -14,7 +14,6 @@ import { isEqual } from '../features/settings/document.ts';
 const REGISTRATION_KEYS = {
   id: true,
   declarationRevision: true,
-  bindSettings: true,
   features: true,
   settingsForms: true,
   steps: true,
@@ -173,7 +172,7 @@ function referenceBindingProblem(declaration: ReferenceDeclarations, actual: unk
   }
 }
 
-/** Check declared identities before registering components, resolving factories or granting settings access. */
+/** Check declared identities before registering components or resolving factories. */
 export function frontendBindingProblem(
   manifest: DeclarationData<Pick<PackManifest, 'id' | 'extensions'>> & {
     features?: Record<
@@ -186,7 +185,6 @@ export function frontendBindingProblem(
   const problem = (path: string) => `Pack "${manifest.id}" frontend ${path} does not match its accepted declarations`;
   if (!isPlainObject(registration)) return problem('registration');
   if (Object.keys(registration).some((key) => !hasOwn(REGISTRATION_KEYS, key))) return problem('registration fields');
-  if (registration.bindSettings !== undefined && typeof registration.bindSettings !== 'function') return problem('bindSettings');
   const declared = Object.fromEntries(
     Object.entries(manifest.features ?? {}).filter(
       ([, feature]) => feature.surface || feature.designation || feature.settings?.form || feature.references,

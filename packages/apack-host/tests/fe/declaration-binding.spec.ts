@@ -11,7 +11,6 @@ import { frontendBindingProblem } from '../../src/fe/declaration-binding.ts';
 function fixture() {
   const component = { render: vi.fn() };
   const getHeight = vi.fn(() => 60);
-  const bindSettings = vi.fn();
   const editorExtension = Extension.create({ name: 'example' });
   const configure = vi.spyOn(editorExtension, 'configure');
   const isSuggestionActive = vi.fn(() => false);
@@ -58,7 +57,6 @@ function fixture() {
   expect(ManifestSchema.safeParse(manifest).success).toBe(true);
   const registration = {
     id: manifest.id,
-    bindSettings,
     features: {
       notes: { surface: { label: 'Notes', state: emptyState() }, designation: 'notes', default: true },
       form: { settingsForm: component },
@@ -82,18 +80,17 @@ function fixture() {
     appExtensions: { toolbar: component },
     textEditor: { tools: { extensions: { example: editorExtension }, popups: { suggestions: component }, isSuggestionActive } },
   } satisfies PackFERegistration;
-  return { manifest, registration, component, getHeight, bindSettings, configure, isSuggestionActive };
+  return { manifest, registration, component, getHeight, configure, isSuggestionActive };
 }
 
 describe('frontend declaration binding', () => {
-  it('accepts the frontend facet without executing component or settings factories', () => {
-    const { manifest, registration, component, getHeight, bindSettings, configure, isSuggestionActive } = fixture();
+  it('accepts the frontend facet without executing a component', () => {
+    const { manifest, registration, component, getHeight, configure, isSuggestionActive } = fixture();
     expect(frontendBindingProblem(manifest, registration)).toBeUndefined();
     expect(configure).not.toHaveBeenCalled();
     expect(isSuggestionActive).not.toHaveBeenCalled();
     expect(component.render).not.toHaveBeenCalled();
     expect(getHeight).not.toHaveBeenCalled();
-    expect(bindSettings).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -308,13 +305,6 @@ describe('frontend declaration binding', () => {
       'textEditor.tools.isSuggestionActive',
     ],
     [
-      'invalid settings factory',
-      (r: Record<string, unknown>) => {
-        r.bindSettings = {};
-      },
-      'bindSettings',
-    ],
-    [
       'unsupported registration field',
       (r: Record<string, unknown>) => {
         r.commands = [];
@@ -407,15 +397,12 @@ it('refuses a native replacement before granting resources and retains the accep
   const registration = { id: 'native', features: { view: { surface: { label: 'Native view', state: emptyState(), canvas: component } } } };
   const [accepted] = registry.registerFixture(registration);
   native.features.view.surface.label = 'Mutated caller';
-  const bindSettings = vi.fn();
   expect(() =>
     registry.replaceFixture({
       ...registration,
-      bindSettings,
       features: { view: { surface: { ...registration.features.view.surface, label: 'Changed binding' } } },
     }),
   ).toThrow('surface.label');
-  expect(bindSettings).not.toHaveBeenCalled();
   expect(registry.getRegisteredSurfaces()).toEqual([accepted]);
   expect(component.render).not.toHaveBeenCalled();
 });
@@ -435,9 +422,9 @@ it('owns editor names transactionally across native packs and retains accepted b
   expect(registry.textEditor()).toHaveLength(1);
   expect(registry.textEditor()[0].binding.extensions!.example).toBe(first);
   const replacement = Extension.create({ name: 'wrong' });
-  expect(() =>
-    registry.prepareFixture({ id: 'first', textEditor: { tools: { extensions: { example: replacement } } } }, undefined, true),
-  ).toThrow('textEditor.tools.extensions.example');
+  expect(() => registry.prepareFixture({ id: 'first', textEditor: { tools: { extensions: { example: replacement } } } }, true)).toThrow(
+    'textEditor.tools.extensions.example',
+  );
   expect(registry.textEditor()[0].binding.extensions!.example).toBe(first);
 });
 
@@ -550,8 +537,7 @@ it('admits declared native artifacts, blocks and feature designations', () => {
       dslDefinitions: { notes: 'declare interface Foo {}' },
     },
   ]);
-  const bindings = { ...registration, bindSettings: undefined };
-  packs.registerFixture(bindings);
+  packs.registerFixture(registration);
   expect(packs.designation('notes')).toBe('notes-pack/notes');
   expect(packs.artifact('text')?.fe?.component).toBe(component);
   expect(packs.block('note')?.fe?.component).toBe(component);

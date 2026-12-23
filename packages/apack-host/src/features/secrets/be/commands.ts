@@ -17,14 +17,15 @@ function assertLength(value: unknown, what: string, most: number): asserts value
 }
 
 /** A change the store makes, or refuses with why. The reason never repeats a value it was given */
-const change = <A extends { value?: string }>(make: (args: A) => void) => ({
+const change = <A extends object>(make: (args: A) => void) => ({
   refuses: ['refused'] as const,
   run(args: A, { refuse }: CommandScope): void {
     try {
       make(args);
     } catch (error) {
       const message = errorMessage(error);
-      throw refuse('refused', args.value ? message.replaceAll(args.value, '[REDACTED]') : message);
+      const value = 'value' in args && typeof args.value === 'string' ? args.value : '';
+      throw refuse('refused', value ? message.replaceAll(value, '[REDACTED]') : message);
     }
   },
 });

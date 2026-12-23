@@ -8,22 +8,18 @@ import { createPackRegistry, installShippedPacks, prepareHostDataDirs, type Pack
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { loadAppPacks, startPacks } from '@apackdev/host/packs/runtime';
-// The app's own features: its registration, and the systems it runs for them
 import {
   APPLICATION_SYSTEM_EVENTS,
   createApplicationSystem,
-  createPacksSystem,
-  createSettingsSystem,
-  hostRegistration,
+  createPacks,
   hostDeclaration,
-  packsEvents,
-  settingsEvents,
+  hostRegistration,
 } from '@apackdev/host/features';
 import { createAppBus, createParticipantClaims, type BackendBus } from '@apackdev/host/bus';
 import { createHostRuntime } from '@apackdev/host/services';
 import { createViewHost, type ViewHost } from '@apackdev/host/views';
 import { _settingsAdmin } from '@apackdev/sdk/services';
-import { compileSettingsCatalog, createSettingsAccess } from '@apackdev/host/settings';
+import { compileSettingsCatalog, tellFeaturesTheirSettings } from '@apackdev/host/settings';
 import { forwardSecretsChanges } from '@apackdev/host/secrets';
 import { assertSourceResolution } from '@apackdev/host/build/source-resolution';
 import { rootEvents } from '../transport/emitter.ts';
@@ -68,7 +64,6 @@ export interface AppStore {
 
 /** The app's registered packs, which openAppStore creates: the transport's procedures and dev reload work on them */
 export let appPacks: PackRegistry;
-export let appSettingsAccess: ReturnType<typeof createSettingsAccess>;
 /** The views windows are subscribed to, run on the app's engine over its registered packs (`views.watch`) */
 export let appViews: ViewHost;
 
@@ -106,13 +101,10 @@ function bootReading(): string {
  * services over the database and the engine's admin face.
  */
 export function openAppStore(): AppStore {
-  // Installed packs that aren't running keep their settings: the settings take writes for their features too
-  let runtime: ReturnType<typeof createHostRuntime>;
   const packs = createPackRegistry({
     nativeDeclarations: [hostDeclaration],
     installedPacksDir: () => resolveAppEnvironment().packsDir,
     appPackSourcesDir: () => process.env.SHIPPED_PACKS_DIR,
-    settingsForPack: (packId) => runtime.services.settings.forPack(packId),
   });
   using unwind = new DisposableStack();
   const clock = new ClockController();
@@ -132,7 +124,7 @@ export function openAppStore(): AppStore {
   unwind.defer(() => database.close());
   const runHistory = openRunHistory(_getRunHistoryPath(), { clock: clock.clock });
   unwind.defer(() => runHistory.database.close());
-  runtime = createHostRuntime({
+  const runtime = createHostRuntime({
     database,
     runHistory,
     engine,
@@ -146,7 +138,6 @@ export function openAppStore(): AppStore {
   unwind.move();
   printLogEvents();
   appPacks = packs;
-  appSettingsAccess = createSettingsAccess(runtime.services.settings, packs.getPackRuntime);
   appViews = createViewHost({ ears: () => engine, packs });
   appDatabase = database;
   appRunHistory = runHistory;
@@ -199,7 +190,7 @@ export async function setupBackend(): Promise<void> {
   // and apack pack install learns which apack uses this data dir
   prepareHostDataDirs({ userDataDir: appContext.userDataDir, packsDir: appContext.packsDir, version: APP_VERSION });
 
-  // API keys: the settings system hears of every change to them
+  // API keys: every system that takes `SECRETS_CHANGED` hears of each change to them
   forwardSecretsChanges(packs);
 
   // ── Install the packs the app ships, so every pack is an installed pack ────────────
@@ -238,14 +229,14 @@ export async function setupBackend(): Promise<void> {
     });
   }
 
+  const { views, commands } = createPacks(packs, { send: (event) => backendActor.send(event) });
   packs.registerPack(
-    hostRegistration({
-      settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
-      ...(!recoveringSettings && {
-        application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
-        packs: { machine: createPacksSystem(packs), receives: [...packsEvents] },
-      }),
-    }),
+    hostRegistration(
+      // A window still shows what is installed while the settings are repaired, and changes none of it
+      recoveringSettings
+        ? { packs: { views } }
+        : { application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS }, packs: { views, commands } },
+    ),
   );
 
   // Recovery starts only host actors; no executable external pack is imported.
@@ -272,4 +263,5 @@ export async function setupBackend(): Promise<void> {
   backendActor = createAppBus(packs, { claims: appClaims, clock: clock.clock });
   backendActor.onError(logFatalError('Backend'));
   backendActor.start();
+  tellFeaturesTheirSettings();
 }

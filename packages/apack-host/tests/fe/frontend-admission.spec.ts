@@ -2,51 +2,37 @@ import { expect, it, vi } from 'vitest';
 import { state as defineState } from '@apackdev/state';
 import { _nativePackDeclarationProblem } from '@apackdev/pack-format';
 import type { NativePackDeclaration } from '@apackdev/sdk/framework';
-import type { PackFERegistration, SettingsPort } from '@apackdev/sdk/fe';
+import type { PackFERegistration } from '@apackdev/sdk/fe';
 import { hostDeclaration } from '../../src/features/declaration.ts';
 import { createFePackRegistry } from '../../src/fe/pack-store.ts';
 import { nativeFrontendDeclarationProblem } from '../../src/fe/frontend-admission.ts';
 
-const settings = () => ({ port: {} as SettingsPort, dispose: vi.fn() });
-
-it('requires explicit declaration authority and releases provisional resources on every refusal', () => {
+it('requires explicit declaration authority', () => {
   const registry = createFePackRegistry();
-  const bindSettings = vi.fn(() => ({ activate() {}, dispose() {} }));
-  const registration = { id: 'unknown', bindSettings };
   for (const authority of [undefined, { kind: 'native', declaration: { id: 'known' } }, { kind: 'loaded', pack: { id: 'unknown' } }]) {
-    const resource = settings();
-    expect(() => registry.registerPackFE(authority as never, registration, resource)).toThrow();
-    expect(resource.dispose).toHaveBeenCalledOnce();
+    expect(() => registry.registerPackFE(authority as never, { id: 'unknown' })).toThrow();
   }
-  expect(bindSettings).not.toHaveBeenCalled();
   expect(registry.hasPackFE('unknown')).toBe(false);
 });
 
-it('releases provisional settings when capture throws before binding', () => {
+it('registers nothing when a registration throws while it is captured', () => {
   const registry = createFePackRegistry();
-  const resource = settings();
-  const bindSettings = vi.fn();
   expect(() =>
     registry.registerPackFE(
       { kind: 'native', declaration: { id: 'owner' } },
       {
         id: 'owner',
-        bindSettings,
         get features(): never {
           throw new Error('capture refused');
         },
       },
-      resource,
     ),
   ).toThrow('capture refused');
-  expect(resource.dispose).toHaveBeenCalledOnce();
-  expect(bindSettings).not.toHaveBeenCalled();
   expect(registry.hasPackFE('owner')).toBe(false);
 });
 
-it('compares loaded declarations before granting settings and refuses installed identities on native bindings', () => {
+it('compares loaded declarations and refuses installed identities on native bindings', () => {
   const registry = createFePackRegistry();
-  const bindSettings = vi.fn();
   const pack = {
     id: 'owner',
     name: 'Owner',
@@ -59,11 +45,9 @@ it('compares loaded declarations before granting settings and refuses installed 
     [{ kind: 'loaded', pack }, 'stale'],
     [{ kind: 'native', declaration: { id: 'owner' } }, 'accepted'],
   ] as const) {
-    const resource = settings();
-    expect(() => registry.registerPackFE(authority, { id: 'owner', declarationRevision, bindSettings }, resource)).toThrow();
-    expect(resource.dispose).toHaveBeenCalledOnce();
+    expect(() => registry.registerPackFE(authority, { id: 'owner', declarationRevision })).toThrow();
   }
-  expect(bindSettings).not.toHaveBeenCalled();
+  expect(registry.hasPackFE('owner')).toBe(false);
 });
 
 it('captures every metadata container while retaining machines, components and callbacks', () => {
@@ -202,7 +186,6 @@ it('retains accepted backend identities for source-delivered frontends and stabl
 it('validates loaded declaration data before reading its declarative identity accessor', () => {
   const registry = createFePackRegistry();
   const id = vi.fn(() => 'owner');
-  const resource = settings();
   const pack = {
     id: 'owner',
     name: 'Owner',
@@ -217,11 +200,10 @@ it('validates loaded declaration data before reading its declarative identity ac
       version: '1.0.0',
     },
   };
-  expect(() => registry.registerPackFE({ kind: 'loaded', pack }, { id: 'owner', declarationRevision: 'accepted' }, resource)).toThrow(
+  expect(() => registry.registerPackFE({ kind: 'loaded', pack }, { id: 'owner', declarationRevision: 'accepted' })).toThrow(
     'JSON data properties',
   );
   expect(id).not.toHaveBeenCalled();
-  expect(resource.dispose).toHaveBeenCalledOnce();
 });
 
 it.each(['settingsForms', 'appExtensions'] as const)('captures %s slot getters once before comparing and publishing them', (field) => {
@@ -264,29 +246,6 @@ it.each(['artifacts', 'blocks'] as const)('captures %s facet getters once', (fie
     },
   );
   expect(read).toHaveBeenCalledOnce();
-});
-
-it('blocks registry reentry from binding getters and retires both provisional resources', () => {
-  const registry = createFePackRegistry();
-  const outer = settings();
-  const inner = settings();
-  expect(() =>
-    registry.registerPackFE(
-      { kind: 'native', declaration: { id: 'outer' } },
-      {
-        id: 'outer',
-        get features() {
-          registry.registerPackFE({ kind: 'native', declaration: { id: 'inner' } }, { id: 'inner' }, inner);
-          return {};
-        },
-      },
-      outer,
-    ),
-  ).toThrow('already in progress');
-  expect(registry.hasPackFE('inner')).toBe(false);
-  expect(registry.hasPackFE('outer')).toBe(false);
-  expect(outer.dispose).toHaveBeenCalledOnce();
-  expect(inner.dispose).toHaveBeenCalledOnce();
 });
 
 it('refuses impure or unidentifiable native declarations on the frontend admission path', () => {

@@ -6,7 +6,6 @@ import type { PackManifest } from '@apackdev/pack-format';
 import { contentEntity, contentKeySelection, describeContentKey, previewPackContent, removeContentEntity } from '@apackdev/sdk/content';
 import { transact } from '@apackdev/sdk/ears';
 import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/env';
-import { untypedTell } from '@apackdev/sdk/events';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { HOST_PACK_ID, PACK_ID_PATTERN } from '@apackdev/sdk/ids';
 import { createLogger } from '@apackdev/sdk/logger';
@@ -35,6 +34,7 @@ import { reloadPackById } from '../../../packs/runtime/reload.ts';
 import { interruptedReplacementProblem } from '../../../packs/staging.ts';
 import { checkForUpdates } from '../../../packs/updater.ts';
 import type { CommandsFor } from '../../commands.ts';
+import { restartBrain } from '../../restart-brain.ts';
 import type { PacksAsks } from '../asks.ts';
 
 const logger = createLogger('packs');
@@ -186,7 +186,11 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
     return source.dir;
   };
 
-  const placeAppSource = (did: string, move: typeof restoreShippedPack, { packId, sourceRevision }: { packId: string; sourceRevision: string }) =>
+  const placeAppSource = (
+    did: string,
+    move: typeof updateShippedPack,
+    { packId, sourceRevision }: { packId: string; sourceRevision: string },
+  ) =>
     holding(packId, () =>
       place(did, (options) =>
         move(packId, appSource(packId, sourceRevision), resolveAppEnvironment().packsDir, {
@@ -334,7 +338,7 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
 
     importContent: {
       refuses: ['refused'],
-      async run({ directory, include, mode, restartBrain }, { refuse }) {
+      async run({ directory, include, mode, ...options }, { refuse }) {
         // Read first: a directory that can't name its pack fails before anything is imported
         const { packId } = orRefuse(refuse, () => previewPackContent(directory));
         /**
@@ -363,7 +367,7 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
         );
         // The running systems read what the import changed (the chat's slash commands, the library's documents)
         bus.send({ type: 'PACK_CHANGED', packId });
-        if (restartBrain) untypedTell({ role: 'brain' }, { type: 'RESTART_BRAIN' });
+        if (options.restartBrain) restartBrain();
         return { result, errors: importErrors(result) };
       },
     },

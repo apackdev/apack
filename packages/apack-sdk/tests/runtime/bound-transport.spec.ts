@@ -132,7 +132,6 @@ describe('with a frontend bound too', () => {
     bindFeHost({
       catalog: {} as never,
       stateSystem: {} as never,
-      secrets: {} as never,
       settings: {} as never,
       client: { send: (message) => sentByFrontend.push(message), watchView: () => () => {} },
       packs: { designation: (role: string) => (role === 'brain' ? 'brain-surface' : undefined) } as never,

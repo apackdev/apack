@@ -7,7 +7,6 @@ import type {
   PackFERegistration,
   TextEditorExtensions,
   TextEditorExtensionsBinding,
-  SettingsPort,
   StepFrontendBinding,
   ArtifactFrontendBinding,
   BlockFrontendBinding,
@@ -15,7 +14,6 @@ import type {
 import type { FePackRegistryView } from '@apackdev/sdk/runtime';
 import { createDesignationStore, createOwnedStepStore } from '../packs/extensions.ts';
 import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
-import { createFrontendSettingsBinding } from './settings-binding.ts';
 import { checkFeatureIds } from '../packs/feature-ids.ts';
 import { settingsTargetPath, type SettingsTarget } from '@apackdev/sdk/types';
 import { createLogger } from '@apackdev/sdk/logger';
@@ -37,25 +35,14 @@ type SettingsForm = NonNullable<PackFERegistration['settingsForms']>[string];
 
 const formKey = (target: SettingsTarget): string => settingsTargetPath(target).join('/');
 
-/** Host-owned settings resource for one accepted frontend, including transport cleanup. */
-export interface FrontendSettingsBinding {
-  port: SettingsPort;
-  dispose(): void;
-}
-
 /** The renderer's registered pack frontends */
 export interface FePackRegistry extends FePackRegistryView {
   /** Registers a pack's frontend, and returns its surfaces as registered: each at its feature's ref */
-  registerPackFE(admission: FrontendAdmission, registration: PackFERegistration, settings?: FrontendSettingsBinding): Surface[];
+  registerPackFE(admission: FrontendAdmission, registration: PackFERegistration): Surface[];
   /** Prepare a fresh or replacement frontend without publishing it; disposal cancels only this candidate. */
-  preparePackFE(
-    admission: FrontendAdmission,
-    registration: PackFERegistration,
-    settings?: FrontendSettingsBinding,
-    replacing?: boolean,
-  ): PreparedFrontend;
-  /** Replace an existing owner; failure preserves its accepted resources. */
-  replacePackFE(admission: FrontendAdmission, registration: PackFERegistration, settings?: FrontendSettingsBinding): Surface[];
+  preparePackFE(admission: FrontendAdmission, registration: PackFERegistration, replacing?: boolean): PreparedFrontend;
+  /** Replaces a registered pack's frontend, which stays registered when the new one is refused */
+  replacePackFE(admission: FrontendAdmission, registration: PackFERegistration): Surface[];
   hasPackFE(packId: string): boolean;
   prepareUnregisterPackFE(packId: string): PreparedFrontend;
   /** Unregisters a pack's frontend; returns the surfaces it had added */
@@ -146,7 +133,6 @@ interface FrontendContributions {
   textEditor: Array<[string, TextEditorExtensions]>;
   appExtensions: Array<readonly [string, SettingsForm]>;
   references: OwnedReferenceBindings[];
-  bindSettings: PackFERegistration['bindSettings'];
 }
 
 function captureReferenceType(type: ReferenceTypeConfig): ReferenceTypeConfig {
@@ -172,7 +158,6 @@ function capture(registration: PackFERegistration, identity: AcceptedFrontendAdm
     identity: Object.freeze(revisions),
     addressed: reg.addressed,
     roles: reg.roles,
-    bindSettings: reg.bindSettings,
     surfaceBindings: reg.addressed.map(({ surface }) =>
       Object.freeze({
         packId: reg.id,
@@ -304,24 +289,14 @@ function buildTables(packs: Iterable<FrontendContributions>) {
   };
 }
 
-/** Published lookup data and executable resource lifetime have separate commit/retirement paths. */
 export function createFePackRegistry(): FePackRegistry {
   const logger = createLogger('pack-frontends');
   let accepted = new Map<string, FrontendContributions>();
   let tables = buildTables(accepted.values());
-  const bindings = new Map<string, ReturnType<typeof createFrontendSettingsBinding>>();
   const listeners = new Set<(packId: string) => void>();
+  /** Counts the changes published, so a candidate prepared before one can't undo it */
   let revision = 0;
-  let changing = false;
-  function mutate<T>(operation: () => T): T {
-    if (changing) throw new Error('A frontend registry change is already in progress');
-    changing = true;
-    try {
-      return operation();
-    } finally {
-      changing = false;
-    }
-  }
+
   function publishChange(packId: string) {
     for (const listener of listeners) {
       try {
@@ -331,120 +306,64 @@ export function createFePackRegistry(): FePackRegistry {
       }
     }
   }
-  function retire(binding: ReturnType<typeof createFrontendSettingsBinding> | undefined) {
-    const errors = binding?.dispose() ?? [];
-    if (errors.length)
-      logger.error('Frontend resource retirement failed', new AggregateError(errors, 'Frontend resource retirement failed'));
-  }
-  function prepareChange(
-    id: string,
-    next: Map<string, FrontendContributions>,
-    projected: ReturnType<typeof buildTables>,
-    binding: ReturnType<typeof createFrontendSettingsBinding> | undefined,
-    surfaces: Surface[],
-  ): PreparedFrontend {
+  function prepareChange(id: string, next: Map<string, FrontendContributions>, surfaces: Surface[]): PreparedFrontend {
+    // Here, where what the registered packs both declare is refused before anything of the candidate is published
+    const projected = buildTables(next.values());
     const before = revision;
     let state: 'pending' | 'committed' | 'disposed' = 'pending';
-    const discard = () => {
-      if (state !== 'pending') return;
-      state = 'disposed';
-      retire(binding);
-    };
     const dispose = () => {
-      if (changing) discard();
-      else mutate(discard);
+      if (state === 'pending') state = 'disposed';
     };
     return {
       surfaces,
       commit(beforePublish) {
+        if (state !== 'pending') throw new Error('Only a pending frontend may commit');
         try {
-          return mutate(() => {
-            if (state !== 'pending') throw new Error('Only a pending frontend may commit');
-            if (revision !== before) throw new Error('The frontend registry changed while this candidate was prepared');
-            // Before beforePublish, which commits the stylesheet irreversibly: activation runs pack code that may
-            // throw, and must do so while the incumbent's styles are still in place. A refusal after it revokes the
-            // binding in this same turn, so nothing the candidate wrote while activating is sent.
-            binding?.activate();
-            beforePublish?.();
-            if (state !== 'pending') throw new Error('Frontend preparation was disposed before publication');
-            const previous = bindings.get(id);
-            accepted = next;
-            tables = projected;
-            if (binding) bindings.set(id, binding);
-            else bindings.delete(id);
-            state = 'committed';
-            revision++;
-            retire(previous);
-            publishChange(id);
-            return surfaces;
-          });
+          if (revision !== before) throw new Error('The frontend registry changed while this candidate was prepared');
+          beforePublish?.();
+          if (state !== 'pending') throw new Error('Frontend preparation was disposed before publication');
         } catch (error) {
           dispose();
           throw error;
         }
+        accepted = next;
+        tables = projected;
+        state = 'committed';
+        revision++;
+        publishChange(id);
+        return surfaces;
       },
       dispose,
       [Symbol.dispose]: dispose,
     };
   }
   function prepareUnregisterPackFE(id: string): PreparedFrontend {
-    return mutate(() => {
-      if (!accepted.has(id)) throw new Error(`Pack "${id}" frontend is not registered`);
-      const next = new Map(accepted);
-      next.delete(id);
-      return prepareChange(id, next, buildTables(next.values()), undefined, []);
-    });
+    if (!accepted.has(id)) throw new Error(`Pack "${id}" frontend is not registered`);
+    const next = new Map(accepted);
+    next.delete(id);
+    return prepareChange(id, next, []);
   }
-  function preparePackFE(
-    authority: FrontendAdmission,
-    registration: PackFERegistration,
-    settings?: FrontendSettingsBinding,
-    replacing = false,
-  ): PreparedFrontend {
-    using unwind = new DisposableStack();
-    const binding = createFrontendSettingsBinding(settings);
-    unwind.defer(() => {
-      if (changing) retire(binding);
-      else mutate(() => retire(binding));
-    });
-    const prepared = mutate(() => {
-      const admission = captureFrontendAdmission(authority);
-      registration = captureFrontendBindings(registration, admission.declarations);
-      const problem = frontendIdentityProblem(admission, registration) ?? frontendBindingProblem(admission.declarations, registration);
-      if (problem) throw new Error(problem);
-      const { id, ...definition } = registration;
-      if (accepted.has(id) !== replacing)
-        throw new Error(replacing ? `Pack "${id}" frontend is not registered` : `Pack "${id}" frontend is already registered`);
-      const candidate = capture({ ...definition, id }, admission);
-      const next = new Map(accepted);
-      next.set(id, candidate);
-      const projected = buildTables(next.values());
-      binding.bind(candidate.bindSettings);
-      return prepareChange(
-        id,
-        next,
-        projected,
-        binding,
-        candidate.addressed.map(({ surface }) => surface),
-      );
-    });
-    unwind.move();
-    return prepared;
+  function preparePackFE(authority: FrontendAdmission, registration: PackFERegistration, replacing = false): PreparedFrontend {
+    const admission = captureFrontendAdmission(authority);
+    const captured = captureFrontendBindings(registration, admission.declarations);
+    const problem = frontendIdentityProblem(admission, captured) ?? frontendBindingProblem(admission.declarations, captured);
+    if (problem) throw new Error(problem);
+    const { id } = captured;
+    if (accepted.has(id) !== replacing)
+      throw new Error(replacing ? `Pack "${id}" frontend is not registered` : `Pack "${id}" frontend is already registered`);
+    const candidate = capture(captured, admission);
+    const next = new Map(accepted);
+    next.set(id, candidate);
+    return prepareChange(
+      id,
+      next,
+      candidate.addressed.map(({ surface }) => surface),
+    );
   }
-  const accept = (
-    admission: FrontendAdmission,
-    registration: PackFERegistration,
-    settings: FrontendSettingsBinding | undefined,
-    replacing: boolean,
-  ) => {
-    using prepared = preparePackFE(admission, registration, settings, replacing);
-    return prepared.commit();
-  };
   function unregisterPackFE(id: string): Surface[] {
     const previous = accepted.get(id);
     if (!previous) return [];
-    using prepared = prepareUnregisterPackFE(id);
-    prepared.commit();
+    prepareUnregisterPackFE(id).commit();
     return previous.addressed.map(({ surface }) => surface);
   }
 
@@ -452,8 +371,8 @@ export function createFePackRegistry(): FePackRegistry {
     preparePackFE,
     prepareUnregisterPackFE,
     hasPackFE: (id) => accepted.has(id),
-    registerPackFE: (admission, registration, settings) => accept(admission, registration, settings, false),
-    replacePackFE: (admission, registration, settings) => accept(admission, registration, settings, true),
+    registerPackFE: (admission, registration) => preparePackFE(admission, registration).commit(),
+    replacePackFE: (admission, registration) => preparePackFE(admission, registration, true).commit(),
     unregisterPackFE,
     getRegisteredSurfaces: () => [...tables.surfaces],
     getAppExtension: (key) => tables.appExtensions.get(key),

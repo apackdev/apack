@@ -52,7 +52,6 @@ function fixture() {
       dsl: () => [],
       steps: () => [],
       status: () => (state.ready ? 'ready' : 'disconnected'),
-      problem: () => undefined,
       references: () => state.entries,
       subscribe(listener) {
         declarations.add(listener);

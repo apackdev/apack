@@ -6,7 +6,7 @@ import { captureFrontendBindings } from '../../../fe/binding-snapshot.ts';
 import { frontendBindingProblem } from '../../../fe/declaration-binding.ts';
 import { _packDeclarationProblem, _settingsJsonProblems } from '@apackdev/sdk/framework';
 import type { LoadedPackEntry } from '../../../packs/layout.ts';
-import type { FePackRegistry, FrontendSettingsBinding, PreparedFrontend } from '../../../fe/pack-store.ts';
+import type { FePackRegistry, PreparedFrontend } from '../../../fe/pack-store.ts';
 import type { ShellPackFrontends } from '../../../fe/pack-frontends.ts';
 
 /** One attempt owns its prepared stylesheet; another attempt cannot dispose it. */
@@ -41,8 +41,6 @@ export interface PackFrontendIO {
   styles: PackFrontendStyles;
   /** The packs this window serves from source, preferred over `pack://`; none in a built app */
   devFrontends?: DevPackFrontends;
-  /** Supplies authority for the accepted backend declarations/build, never a claimed sender label. */
-  settingsForPack?: (pack: LoadedPackEntry) => Promise<FrontendSettingsBinding>;
 }
 
 /**
@@ -188,19 +186,9 @@ export function createPackFrontends(io: PackFrontendIO, packs: FePackRegistry): 
       const registration = captureFrontendBindings(entry, pack.manifest);
       const problem = _packDeclarationProblem(pack, registration) ?? frontendBindingProblem(pack.manifest, registration);
       if (problem) throw new Error(problem);
-      if (registration.bindSettings && !io.settingsForPack)
-        throw new Error(`Pack "${pack.id}" frontend requires host-bound settings access`);
       await loadStyles();
       checkCurrent();
-      using pendingSettings = new DisposableStack();
-      const settings = registration.bindSettings ? await io.settingsForPack!(pack) : undefined;
-      if (settings) pendingSettings.defer(() => settings.dispose());
-      checkCurrent();
-      // The prepared registry owns provisional authority (and `settings` on entry); publication and CSS share one host commit.
-      const replacing = packs.hasPackFE(pack.id);
-      pendingSettings.move();
-      prepared = packs.preparePackFE({ kind: 'loaded', pack }, registration, settings, replacing);
-      checkCurrent();
+      prepared = packs.preparePackFE({ kind: 'loaded', pack }, registration, packs.hasPackFE(pack.id));
       const surfaces = prepared.commit(() => {
         checkCurrent();
         commitStyles();

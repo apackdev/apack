@@ -51,7 +51,6 @@ beforeEach(() => {
       dsl: () => [],
       steps: () => [],
       status: () => (ready ? 'ready' : 'disconnected'),
-      problem: () => undefined,
       references: () => entries,
       subscribe(listener) {
         listeners.add(listener);

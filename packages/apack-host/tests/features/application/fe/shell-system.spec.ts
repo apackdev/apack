@@ -555,13 +555,12 @@ describe('frontend @apackdev/state shell system', () => {
       events.push({ step: 'packClientReady', receiver: _currentDelivery()?.receiver });
       fake.client.receive({ to: probeRef, event: { type: 'BACKEND_HELLO' } });
     });
-    fake.client.loadedPacks.mockResolvedValue([{ id: PACK_ID, version: '1.0.0', registrationId: 'reg-1' }]);
     fake.packFrontends.load.mockImplementation(async () => {
       fake.acceptSurface(probeSurface);
       return [probeSurface];
     });
 
-    shell.send({ type: 'LOAD_PACK_FRONTENDS' });
+    fake.run({ id: PACK_ID, registrationId: 'reg-1' });
     await settle();
 
     expect(events).toEqual([
@@ -571,7 +570,7 @@ describe('frontend @apackdev/state shell system', () => {
     ]);
   });
 
-  it('preserves _currentDelivery when a surface sends to the shell peer during flush, observes sys.send via onEvent, and keeps surfaceGenerations monotonic across unload/reload', async () => {
+  it('preserves _currentDelivery when a surface opens another as it handles an event, observes sys.send via onEvent, and keeps surfaceGenerations monotonic across unload/reload', async () => {
     const receivedDeliveries: Array<{ type: string; receiver: string | undefined }> = [];
     const targetRef = `${PACK_ID}/target` as FeatureRef;
     const senderRef = `${PACK_ID}/sender` as FeatureRef;
@@ -592,12 +591,9 @@ describe('frontend @apackdev/state shell system', () => {
       systems: {};
       surfaces: { sender: { events: SurfaceLifecycleEvent | { type: 'TRIGGER' } } };
       views: {};
-      peers: { shell: { events: { type: 'OPEN_SURFACE'; surface: string; events: Array<{ type: 'PING' }> } } };
     }>((name) => resolveName(name, PACK_ID))<{}, SurfaceLifecycleEvent | { type: 'TRIGGER' }>()({
       on: {
-        TRIGGER: (_event, { tell }) => {
-          tell({ peer: 'shell' }, { type: 'OPEN_SURFACE', surface: targetRef, events: [{ type: 'PING' }] });
-        },
+        TRIGGER: () => shell.send({ type: 'OPEN_SURFACE', surface: targetRef, events: [{ type: 'PING' }] }),
       },
     });
 
@@ -665,7 +661,6 @@ describe('frontend @apackdev/state shell system', () => {
     const { fake, shell } = startFakeShell([emptySurface('host/packs'), notesSurface]);
     fake.declarations.set(NOTES_REF, { ...fake.declarations.get(NOTES_REF)!, opens: ['Note'] });
     fake.bindings.set(NOTES_REF, { ...fake.bindings.get(NOTES_REF)!, opens: ['Note'] });
-    fake.catalog.status.mockReturnValue('ready');
     fake.client.connect();
     fake.client.receive({ to: HOST.application, event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {} } });
 

@@ -126,14 +126,12 @@ export function generateFrontendEntry(context: GenerationContext): string {
 
   return `${HEADER}
 import type { PackFERegistration${surfaceFeatures.length ? ', SurfaceDefinition' : ''} } from '@apackdev/sdk/fe';
-import { bindSettings } from './settings-fe.ts';
 ${[...new Set([...surfaceImports, ...formImports, ...extraImports])].join('\n')}
 ${surfaceDefinitions.join('\n')}
 
 export default {
   id: '${manifest.id}',
   declarationRevision: '${_declarationRevision(manifest)}',
-  bindSettings,
   features: {${featureEntries ? `\n${featureEntries}  ` : ''}},
 ${regProps.join('\n')}
 } satisfies PackFERegistration;

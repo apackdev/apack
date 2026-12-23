@@ -72,7 +72,6 @@ export {
 export type { TrailClickEvent } from './route-trailer.ts';
 export { getDesignated, hasDesignation } from '../designations/index.ts';
 
-export { secretsClient, type SecretsClient, type SecretsSnapshot } from './secrets-client.ts';
 export { hostClock, onHostDispose, type FeClock } from './clock.ts';
 export { terminalViews, type TerminalViewStream } from './terminal-views.ts';
 export { useSavedSetting, useSettingsDraft } from './settings-draft.ts';

@@ -1,14 +1,12 @@
 import { createRendererClockLifecycle, type RendererClockLifecycle } from './clock.ts';
-// The renderer's side of the SDK's frontend port (bindFeHost): the app shell, the secrets client, the app's
-// settings, the window's client to the API, the window's registered pack frontends, its shared clock, and
-// its connection to the terminal broker
+// The renderer's side of the SDK's frontend port (bindFeHost): the app shell, the app's settings, the window's client
+// to the API, the window's registered pack frontends, its shared clock, and its connection to the terminal broker
 import type { System } from '@apackdev/state';
 import { bindFeHost } from '@apackdev/sdk/runtime';
 import type { _HostBridge } from '@apackdev/sdk/fe';
 import type { ClockController } from '@apackdev/clock';
 import { feClient } from '@/transport/client';
 import { fePacks } from '@/runtime/packs';
-import { secretsClient } from '@/transport/secrets';
 import { windowCatalog } from '@/runtime/catalog';
 import { settingsPort } from '@/runtime/settings';
 
@@ -52,7 +50,6 @@ export function bindRendererHost(stateSystem: () => System | undefined): void {
         if (!sys) throw new Error("The frontend state system isn't created yet: SDK code reached it while the renderer was starting");
         return sys;
       },
-      secrets: secretsClient,
       settings: settingsPort,
       client: feClient,
       packs: fePacks,

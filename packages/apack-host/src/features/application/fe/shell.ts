@@ -80,7 +80,7 @@ export interface ShellRuntime {
  * frontend host (`bindFeHost` / `startFeTestRuntime`).
  */
 export function createShell(options: ShellOptions, params: ShellParams = {}): ShellRuntime {
-  const { packs, catalog, client, packFrontends, storage, notify } = options;
+  const { packs, catalog, client, settings, packFrontends, storage, notify } = options;
 
   const cleanups: Array<() => void> = [];
   const eventListeners = new Set<(record: { to: string; event: SurfaceEvent }) => void>();
@@ -336,17 +336,6 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
   }
 
   cleanups.push(
-    sys.peer('shell', {
-      tell: (_name, event) =>
-        inFlush(() => {
-          if (!shellHandle || stopped) return;
-          emitObservedEvent(HOST.application, event as SurfaceEvent);
-          rawSend(shellHandle, event as ShellEvent);
-        }),
-    }),
-  );
-
-  cleanups.push(
     sys.peer('shellNotify', {
       tell: (_name, raw) =>
         inFlush(() => {
@@ -523,6 +512,13 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
       }
       deliverSurfaceNow(initialActiveSurfaceId, { type: 'SURFACE_ACTIVATED' });
       flushPostCommit();
+
+      // Each window tells its own surfaces of their settings: the ones it follows are the ones they read
+      cleanups.push(
+        settings.onFeatureChanged((ref, value) => {
+          if (hasSurface(ref)) sendToSurface(ref, { type: 'FEATURE_SETTINGS_UPDATED', settings: value });
+        }),
+      );
 
       // Subscribe to the backend connection once initial surfaces are running
       cleanups.push(

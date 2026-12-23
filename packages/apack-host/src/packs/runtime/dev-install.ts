@@ -14,11 +14,7 @@ import { beginPlacement } from './placement.ts';
  * The install is the user's own copy, as a CLI install is: an app default installed this way becomes a
  * user-managed fork. A disabled pack's files and declarations are replaced without starting it.
  */
-export async function installDevPack(
-  registry: PackRegistry,
-  packRoot: string,
-  bus: PackBusTarget,
-): Promise<{ id: string; dir: string }> {
+export async function installDevPack(registry: PackRegistry, packRoot: string, bus: PackBusTarget): Promise<{ id: string; dir: string }> {
   using claims = new DisposableStack();
   const placement = beginPlacement(registry, bus);
   const { id, dir } = await installPackFromLocal(packRoot, resolveAppEnvironment().packsDir, {

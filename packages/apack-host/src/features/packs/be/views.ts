@@ -16,7 +16,7 @@ import { getLoadedPackEntries, PACK_LAYOUT } from '../../../packs/layout.ts';
 import type { LoadedPackEntry } from '../../../packs/layout-types.ts';
 import type { InstalledPackSummary, PackRegistry } from '../../../packs/registry.ts';
 import { hostView } from '../../../views/index.ts';
-import type { PackCatalogView, PackListView } from '../asks.ts';
+import type { DeclaredPacksView, PackListView } from '../asks.ts';
 
 /** The last apply's unresolved offers and kept items, in stable key order */
 function contentOffersOf(packId: string): Pick<InstalledPackSummary, 'contentOffers' | 'contentKept'> {
@@ -177,7 +177,7 @@ export function createPackViews(registry: PackRegistry) {
     };
   };
 
-  const catalog = (): PackCatalogView => {
+  const catalog = (): DeclaredPacksView => {
     const { native, packs, problems, sourcePacks } = registry.catalog.getSnapshot();
     return { native, packs, problems, sourcePacks, running: runningPacks(registry) };
   };

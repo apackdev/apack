@@ -1,7 +1,7 @@
 // What the packs feature is asked to do, and what a window follows of it. A leaf both halves of the feature read.
 import type { PackContentPreview } from '@apackdev/sdk/content';
 import type { ImportResult } from '@apackdev/sdk/utils';
-import type { PackCatalogSnapshot } from '../../packs/catalog-types.ts';
+import type { DeclaredPacks } from '../../packs/catalog-types.ts';
 import type { LoadedPackEntry } from '../../packs/layout-types.ts';
 import type { AppPackSourceSummary, InstalledPackSummary } from '../../packs/registry.ts';
 
@@ -14,7 +14,7 @@ export interface PackListView {
 }
 
 /** `follow('host/packs', 'catalog')`: what the packs declare, and which of them run. What a window is built from */
-export interface PackCatalogView extends Pick<PackCatalogSnapshot, 'native' | 'packs' | 'problems' | 'sourcePacks'> {
+export interface DeclaredPacksView extends DeclaredPacks {
   running: LoadedPackEntry[];
 }
 

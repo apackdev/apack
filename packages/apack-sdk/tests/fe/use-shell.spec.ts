@@ -36,7 +36,6 @@ beforeEach(() => {
   bindFeHost({
     catalog: {} as never,
     stateSystem: stateSystem as never,
-    secrets: {} as never,
     settings: {} as never,
     client: { send() {}, watchView: () => () => {} },
     packs: { surfaces: () => [memoSurface] } as never,

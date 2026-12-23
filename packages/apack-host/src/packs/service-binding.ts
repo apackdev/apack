@@ -5,7 +5,7 @@ import {
   type SettingsService,
   type PackServiceAccess,
 } from '@apackdev/sdk/services';
-import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { errorMessage, isPlainObject } from '@apackdev/sdk/utils/pure';
 import type { _packServiceSelection } from '@apackdev/pack-format';
 
 type Selection = ReturnType<typeof _packServiceSelection>;
@@ -14,53 +14,60 @@ interface ProviderService {
   readonly value: unknown;
 }
 
-/** The names of what `service` offers: its own members, and those of the class it is an instance of */
-function memberNames(service: object): Set<string> {
-  const names = new Set<string>();
+/** What `service` offers, by name: its own members, and those of the class it is an instance of */
+function membersOf(service: object): Map<string, PropertyDescriptor> {
+  const members = new Map<string, PropertyDescriptor>();
   for (let from: object | null = service; from && from !== Object.prototype; from = Object.getPrototypeOf(from)) {
-    for (const name of Object.getOwnPropertyNames(from)) if (name !== 'constructor') names.add(name);
+    for (const [name, member] of Object.entries(Object.getOwnPropertyDescriptors(from))) {
+      if (name !== 'constructor' && !members.has(name)) members.set(name, member);
+    }
   }
-  return names;
+  return members;
 }
 
 /**
  * A service as a pack holds it: a record of its functions, each of which throws once `check` does. A call that has
- * started goes on to its end, whatever becomes of the pack. What isn't a function is handed over as it is.
+ * started goes on to its end, whatever becomes of the pack. A value it offers beside them is read when it is asked for.
  */
-function guarded(service: unknown, check: () => void): unknown {
+function guarded(service: object, check: () => void): object {
   if (typeof service === 'function') {
     return (...args: unknown[]) => {
       check();
       return Reflect.apply(service, undefined, args);
     };
   }
-  if (service === null || typeof service !== 'object' || Array.isArray(service)) return service;
-  const record: Record<string, unknown> = {};
-  for (const name of memberNames(service)) {
-    const member: unknown = Reflect.get(service, name);
-    record[name] =
-      typeof member === 'function'
-        ? (...args: unknown[]) => {
-            check();
-            return Reflect.apply(Reflect.get(service, name), service, args);
+  const record = {};
+  for (const [name, member] of membersOf(service)) {
+    Object.defineProperty(record, name, {
+      enumerable: true,
+      ...(typeof member.value === 'function'
+        ? {
+            value: (...args: unknown[]) => {
+              check();
+              return Reflect.apply(Reflect.get(service, name) as (...args: unknown[]) => unknown, service, args);
+            },
           }
-        : guarded(member, check);
+        : {
+            get: () => {
+              check();
+              const value: unknown = Reflect.get(service, name);
+              return typeof value === 'function' || isPlainObject(value) ? guarded(value, check) : value;
+            },
+          }),
+    });
   }
   return Object.freeze(record);
 }
 
 /** The registered packs' repositories, each found when it is asked for: a pack may register after this one was bound */
 function guardedRepositories(repositories: object, check: () => void): object {
-  const held = new WeakMap<object, unknown>();
   return new Proxy(
     {},
     {
       get(_, name) {
         if (typeof name !== 'string') return undefined;
         check();
-        const repository = Reflect.get(repositories, name) as object;
-        if (!held.has(repository)) held.set(repository, guarded(repository, check));
-        return held.get(repository);
+        return guarded(Reflect.get(repositories, name) as object, check);
       },
     },
   );
@@ -150,7 +157,8 @@ export function createPackServiceBinding({
               throw new Error(`Pack "${caller}" service "${ref}" belongs to a retired provider runtime`);
             }
           };
-          const facade = ref === 'host/repository' ? guardedRepositories(source.value as object, check) : guarded(source.value, check);
+          const facade =
+            ref === 'host/repository' ? guardedRepositories(source.value as object, check) : guarded(source.value as object, check);
           handles.set(ref, { ...source, facade });
           return facade;
         },

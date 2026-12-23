@@ -13,7 +13,6 @@ export interface HelpContext extends HelpView {
 }
 
 export type HelpEvent =
-  | { type: 'HELP_CATALOG'; catalog: HelpCatalog }
   | { type: 'HELP.OPEN'; target: HelpTarget }
   | { type: 'HELP.READ'; packId: string; articleId: string }
   | { type: 'HELP.BACK' }
@@ -27,8 +26,6 @@ export function createHelpContext(): HelpContext {
 export function reduceHelp(context: Read<HelpContext>, event: HelpEvent): Read<HelpContext> {
   const { target, query, history } = context;
   switch (event.type) {
-    case 'HELP_CATALOG':
-      return { ...context, catalog: event.catalog, loading: false };
     case 'HELP.OPEN':
       return { ...context, target: event.target, query: '', history: [] };
     case 'HELP.READ':

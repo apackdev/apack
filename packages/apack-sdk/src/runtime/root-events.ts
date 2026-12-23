@@ -24,8 +24,6 @@ export interface RootEvents {
    */
   onConnectionEnded(callback: (client: string) => void): () => void;
   emitConnectionEnded(client: string): void;
-  /** A client loaded a pack's frontend and is ready for its systems' startup data */
-  onPackClientConnected(callback: (packId: string) => void): () => void;
   /** A message for a backend system, which the bus routes */
   emitIncoming(message: Message): void;
   onIncoming(callback: (message: Message) => void): () => void;
@@ -50,7 +48,6 @@ export const _rootEvents: RootEvents = {
   onConnected: (callback) => bus().onConnected(callback),
   onConnectionEnded: (callback) => bus().onConnectionEnded(callback),
   emitConnectionEnded: (client) => bus().emitConnectionEnded(client),
-  onPackClientConnected: (callback) => bus().onPackClientConnected(callback),
   emitIncoming: (event) => bus().emitIncoming(event),
   onIncoming: (callback) => bus().onIncoming(callback),
   emitSurfaceSend: (event) => bus().emitSurfaceSend(event),

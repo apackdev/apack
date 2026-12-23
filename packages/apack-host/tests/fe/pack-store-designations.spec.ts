@@ -11,7 +11,6 @@ const { registerFixture, unregisterPackFE, ...registry } = createNativeFrontendT
 bindFeHost({
   catalog: {} as never,
   stateSystem: {} as never,
-  secrets: {} as never,
   settings: {} as never,
   client: {} as never,
   packs: registry,

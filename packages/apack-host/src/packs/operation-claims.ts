@@ -5,9 +5,7 @@ import type { PackRegistry } from './registry.ts';
 /** An operation refused because another holds the pack, or the app's data is being replaced */
 export class PackBusyError extends Error {
   constructor(key: string) {
-    super(
-      `Another operation on ${key} is in progress (an install, update, removal or app data replacement). Try again once it finishes.`,
-    );
+    super(`Another operation on ${key} is in progress (an install, update, removal or app data replacement). Try again once it finishes.`);
     this.name = 'PackBusyError';
   }
 }

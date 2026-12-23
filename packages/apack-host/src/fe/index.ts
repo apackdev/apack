@@ -10,7 +10,7 @@ import type packsMachineRef from '../features/packs/fe/machine.ts';
 import type { createSettingsMachine as createSettingsMachineRef } from '../features/settings/fe/machine.ts';
 
 export type { Surface } from '@apackdev/sdk/fe';
-export { createFePackRegistry, type FePackRegistry, type FrontendSettingsBinding, type PreparedFrontend } from './pack-store.ts';
+export { createFePackRegistry, type FePackRegistry, type PreparedFrontend } from './pack-store.ts';
 export { HOST } from '../refs.ts';
 export { hostState, type HostNet } from '../state.ts';
 export { hostDeclaration, hostSurfaceDeclarations } from '../features/declaration.ts';
@@ -81,11 +81,13 @@ export const provideHostState = hostBinding.provide;
 /** Vue binding for host surfaces and their started children. */
 export const useHostState = hostBinding.useState;
 
-export { createWindowSettingsRuntime, type WindowSettingsIO } from './settings-runtime.ts';
+export type { FollowView } from './followed.ts';
+export { createWindowSettings, type AskSettings, type WindowSettings } from './window-settings.ts';
 export { settingsProblems, isEqual } from '../features/settings/document.ts';
 export { compileSettingsCatalog } from '../features/settings/validation.ts';
 
-export { createWindowPackCatalog, type WindowPackCatalogIO } from './pack-catalog.ts';
-export type { PackCatalogFrame, PackCatalogSnapshot } from '../packs/catalog-types.ts';
+export type { SecretsAsks } from '../features/secrets/asks.ts';
+export { createWindowPackCatalog } from './pack-catalog.ts';
+export type { PackCatalogSnapshot } from '../packs/catalog-types.ts';
 
 export type { FrontendAdmission } from './frontend-admission.ts';

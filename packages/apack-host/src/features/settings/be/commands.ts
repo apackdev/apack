@@ -1,9 +1,9 @@
 // What the app does with its settings when it is asked to: each change is stored, or refused with what is wrong with it.
 import { boundHost } from '@apackdev/sdk/runtime/internals';
-import { untypedTell } from '@apackdev/sdk/events';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { AppDataBusyError, _settingsAdmin as settings } from '@apackdev/sdk/services';
 import type { CommandsFor } from '../../commands.ts';
+import { restartBrain } from '../../restart-brain.ts';
 import type { SettingsAsks } from '../asks.ts';
 import { SettingsRefusedError } from '../document.ts';
 
@@ -36,7 +36,7 @@ export const settingsCommands: CommandsFor<SettingsAsks> = {
         throw error;
       }
       // Every system hears that the data was replaced. The brain has runs to stop and flows to start besides
-      untypedTell({ role: 'brain' }, { type: 'RESTART_BRAIN' });
+      restartBrain();
     },
   },
 };

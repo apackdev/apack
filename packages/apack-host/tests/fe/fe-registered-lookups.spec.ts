@@ -18,7 +18,6 @@ const registry = createNativeFrontendTestRegistry();
 bindFeHost({
   catalog: {} as never,
   stateSystem: {} as never,
-  secrets: {} as never,
   settings: {} as never,
   client: {} as never,
   packs: registry,
@@ -31,6 +30,7 @@ const defaultSurface = () => {
   const catalog = {
     status: () => 'ready' as const,
     subscribe: () => () => {},
+    running: () => [],
     surfaces: () =>
       [...registry.surfaceBindings()].map(([featureRef, accepted]) => ({
         featureRef: featureRef as FeatureRef,
@@ -213,7 +213,7 @@ describe('text editor extension groups', () => {
       changes++;
     });
     try {
-      const candidate = registry.prepareFixture({ id: 'first-pack', textEditor: { mentions } }, undefined, true);
+      const candidate = registry.prepareFixture({ id: 'first-pack', textEditor: { mentions } }, true);
       expect(changes).toBe(0);
       candidate.dispose();
       expect(changes).toBe(0);

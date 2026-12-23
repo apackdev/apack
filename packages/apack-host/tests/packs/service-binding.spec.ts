@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { _createPackServices, type InferenceService } from '@apackdev/sdk/services';
-import { startTestRuntime, fakeInference, testRootEvents, nativePackDeclarationFixture } from '@apackdev/sdk/testing';
+import { _createPackServices } from '@apackdev/sdk/services';
+import { startTestRuntime, testRootEvents, nativePackDeclarationFixture } from '@apackdev/sdk/testing';
 import { bindHost } from '@apackdev/sdk/runtime';
 import { boundHost, unbindHost } from '@apackdev/sdk/runtime/internals';
 import type { NativePackDeclaration, PackRegistration } from '@apackdev/sdk/framework';
@@ -8,9 +8,8 @@ import { _declarationRevision, PACK_SNAPSHOT_FORMAT, type PackManifest } from '@
 import type { PackCatalogEntry } from '../../src/packs/catalog.ts';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 
-const settings = { get: <T>() => ({}) as T, set() {}, reset() {}, onChange: () => () => {} };
 const mocks = new Map<string, unknown>();
-const packs = createPackRegistry({ settingsForPack: () => settings, serviceOverrides: mocks });
+const packs = createPackRegistry({ serviceOverrides: mocks });
 startTestRuntime({
   packs: { ...packs, getRegisteredServices: () => ({ ...packs.getRegisteredServices(), ...Object.fromEntries(mocks) }) },
 });
@@ -67,27 +66,6 @@ describe('accepted service bindings', () => {
     expect(() => nestedRead()).toThrow('revoked');
   });
 
-  it.each(['caller', 'provider'] as const)('preserves nested arrays while retiring %s access', (retired) => {
-    const metadata = Object.freeze(['notes', 'threads']);
-    const registration = { id: 'provider', services: { search: Object.freeze({ metadata }) } };
-    register(provider, registration);
-    const generated = caller();
-    const retained = (generated.services.search as { metadata: readonly string[] }).metadata;
-    expect(Array.isArray(retained)).toBe(true);
-    expect(JSON.stringify(retained)).toBe('["notes","threads"]');
-    expect(Object.keys(retained)).toEqual(['0', '1']);
-    expect(Object.getOwnPropertyDescriptor(retained, 'length')?.value).toBe(2);
-    expect([...retained]).toEqual(metadata);
-    const map = retained.map;
-    expect(map((value) => value.toUpperCase())).toEqual(['NOTES', 'THREADS']);
-    expect(Reflect.set(retained, 0, 'changed')).toBe(false);
-    if (retired === 'caller') packs.unregisterPack('consumer');
-    else packs.replacePack(registration);
-    expect(() => map((value) => value)).toThrow(retired === 'caller' ? 'revoked' : 'retired provider');
-    expect(() => retained[0]).toThrow(retired === 'caller' ? 'revoked' : 'retired provider');
-    expect(metadata).toEqual(['notes', 'threads']);
-  });
-
   it('retires provider handles even when the same registration and service object are reused', () => {
     const registration = { id: 'provider', services: { search: new Search() } };
     register(provider, registration);
@@ -102,62 +80,37 @@ describe('accepted service bindings', () => {
     expect(() => generated.services.search).toThrow('provider "provider" is not ready');
   });
 
-  it.each(['caller', 'provider'] as const)('retires callable services and bound calls with their %s', (retired) => {
-    const search = Object.freeze(Object.assign((query: string) => `original:${query}`, { label: 'Search' }));
-    const registration = { id: 'provider', services: { search } };
+  it.each(['caller', 'provider'] as const)('retires a service that is one function with its %s', (retired) => {
+    const registration = { id: 'provider', services: { search: (query: string) => `original:${query}` } };
     register(provider, registration);
     const generated = caller();
-    const retained = generated.services.search as typeof search;
-    const bound = retained.bind(undefined, 'bound');
-    const call = retained.call;
-    const apply = retained.apply;
-    expect(retained.bind).toBe(retained.bind);
+    const retained = generated.services.search as (query: string) => string;
     expect(retained('direct')).toBe('original:direct');
-    expect(bound()).toBe('original:bound');
-    expect(Reflect.apply(call, undefined, [undefined, 'call'])).toBe('original:call');
-    expect(Reflect.apply(apply, undefined, [undefined, ['apply']])).toBe('original:apply');
-    expect(retained.label).toBe('Search');
     if (retired === 'caller') packs.unregisterPack('consumer');
     else packs.replacePack(registration);
     expect(() => retained('late')).toThrow(retired === 'caller' ? 'revoked' : 'retired provider');
-    expect(() => bound()).toThrow(retired === 'caller' ? 'revoked' : 'retired provider');
-    expect(() => Reflect.apply(call, undefined, [undefined, 'late'])).toThrow(retired === 'caller' ? 'revoked' : 'retired provider');
-    expect(() => Reflect.apply(apply, undefined, [undefined, ['late']])).toThrow(retired === 'caller' ? 'revoked' : 'retired provider');
-    if (retired === 'provider') expect((generated.services.search as typeof search)('new')).toBe('original:new');
+    if (retired === 'provider') expect((generated.services.search as typeof retained)('new')).toBe('original:new');
   });
 
-  it('does not invoke a callable services own bind method when creating its facade', () => {
-    const bind = vi.fn(() => 'custom binding');
-    const search = Object.assign((query: string) => `original:${query}`, { bind });
-    register(provider, { id: 'provider', services: { search } });
+  it('reads a value a service offers when it is asked for, however long ago the service was taken', () => {
+    let status = 'starting';
+    register(provider, {
+      id: 'provider',
+      services: {
+        search: {
+          get status() {
+            return status;
+          },
+        },
+      },
+    });
     const generated = caller();
-    const service = generated.services.search as typeof search;
-    expect(bind).not.toHaveBeenCalled();
-    expect(service('direct')).toBe('original:direct');
-    expect(Reflect.apply(Reflect.get(service, 'bind'), undefined, [])).toBe('custom binding');
-    expect(bind).toHaveBeenCalledTimes(1);
+    const search = generated.services.search as { status: string };
+    expect(search.status).toBe('starting');
+    status = 'ready';
+    expect(search.status).toBe('ready');
     packs.unregisterPack('consumer');
-    expect(() => service('late')).toThrow('revoked');
-  });
-
-  it('preserves callable construction while refusing new instances after retirement', () => {
-    class SearchClient {
-      readonly text: string;
-      constructor(text: string) {
-        this.text = text;
-      }
-    }
-    register(provider, { id: 'provider', services: { search: SearchClient } });
-    const generated = caller();
-    const Client = generated.services.search as typeof SearchClient;
-    const BoundClient = Client.bind(undefined, 'bound');
-    const started = new Client('original');
-    expect(started).toBeInstanceOf(SearchClient);
-    expect(new BoundClient().text).toBe('bound');
-    packs.unregisterPack('consumer');
-    expect(started.text).toBe('original');
-    expect(() => new Client('late')).toThrow('revoked');
-    expect(() => new BoundClient()).toThrow('revoked');
+    expect(() => search.status).toThrow('revoked');
   });
 
   it('keeps another registrys same-named service and overrides out of this selection', () => {
@@ -166,7 +119,6 @@ describe('accepted service bindings', () => {
     const first = caller();
     const second = _createPackServices();
     const isolated = createPackRegistry({
-      settingsForPack: () => settings,
       nativeDeclarations: [provider, { id: 'other', dependencies: { provider: '*' }, consumes: { services: ['provider/search'] } }],
     });
     isolated.registerPack({ id: 'provider', services: { search: { read: () => 'isolated' } } });
@@ -298,17 +250,6 @@ describe('accepted service bindings', () => {
     expect(() => inference.generateText()).toThrow('revoked');
   });
 
-  it('preserves a real AI SDK agent receiver and refuses its retained methods after retirement', async () => {
-    mocks.set('inference', fakeInference('original response'));
-    const generated = caller('consumer', ['host/inference']);
-    const inference = generated.services.inference as InferenceService;
-    const agent = await inference.createAgent({ model: 'openai:gpt-5' });
-    const generate = agent.generate;
-    expect((await generate({ prompt: 'Hello' })).text).toBe('original response');
-    packs.unregisterPack('consumer');
-    expect(() => generate({ prompt: 'Again' })).toThrow('revoked');
-  });
-
   it('keeps named action logging and sends inside the accepted selection and lifetime', () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
     register(
@@ -341,33 +282,9 @@ describe('accepted service bindings', () => {
       stops.forEach((stop) => stop());
     }
   });
-
-  it('guards inference agents returned after caller retirement', async () => {
-    let finish!: (agent: object) => void;
-    let calls = 0;
-    const agent = Object.freeze({
-      generate() {
-        calls++;
-        return Promise.resolve({ text: 'complete' });
-      },
-    });
-    mocks.set('inference', {
-      createAgent: () =>
-        new Promise<object>((resolve) => {
-          finish = resolve;
-        }),
-    });
-    const generated = caller('consumer', ['host/inference']);
-    const pending = (generated.services.inference as { createAgent(): Promise<typeof agent> }).createAgent();
-    packs.unregisterPack('consumer');
-    finish(agent);
-    const retained = await pending;
-    expect(() => retained.generate()).toThrow('revoked');
-    expect(calls).toBe(0);
-  });
 });
 
-it('refuses structural mutations of mutable shared services and nested objects', () => {
+it('keeps a pack from changing a service that others share', () => {
   const original = { read: () => 'original', nested: { value: 'original' } };
   register(provider, { id: 'provider', services: { search: original } });
   const generated = caller();
@@ -376,7 +293,6 @@ it('refuses structural mutations of mutable shared services and nested objects',
   expect(Reflect.defineProperty(facade, 'read', { value: () => 'patched' })).toBe(false);
   expect(Reflect.deleteProperty(facade, 'read')).toBe(false);
   expect(Reflect.setPrototypeOf(facade, {})).toBe(false);
-  expect(Reflect.preventExtensions(facade)).toBe(false);
   expect(Reflect.set(facade.nested, 'value', 'patched')).toBe(false);
   expect(facade.read()).toBe('original');
   packs.unregisterPack('consumer');

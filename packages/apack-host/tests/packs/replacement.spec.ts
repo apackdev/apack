@@ -1,12 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _createTestEngine } from '@apackdev/sdk/testing';
 import { _bindEars } from '@apackdev/sdk/ears';
-import { _createPackServices, type SettingsService } from '@apackdev/sdk/services';
+import { _createPackServices, type SettingsAdmin } from '@apackdev/sdk/services';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import type { PackRegistration } from '@apackdev/sdk/framework';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 
-startTestRuntime();
+/** Who listens to the app's settings, which a pack does through the services it was bound */
+const listeners = new Set<() => void>();
+const appSettings: Partial<SettingsAdmin> = {
+  get: <T>() => ({ value: 1 }) as T,
+  onChange(listener) {
+    const notify = () => listener('written');
+    listeners.add(notify);
+    return () => void listeners.delete(notify);
+  },
+};
+startTestRuntime({ settings: appSettings as SettingsAdmin });
 
 const target = { kind: 'app' } as const;
 let previousEngine: ReturnType<typeof _bindEars>;
@@ -21,19 +31,7 @@ afterEach(() => {
 });
 
 function fixture() {
-  const listeners = new Set<() => void>();
-  const service: SettingsService = {
-    get: <T>() => ({ value: 1 }) as T,
-    set() {},
-    reset() {},
-    onChange(listener) {
-      const notify = () => listener('written');
-      listeners.add(notify);
-      return () => {
-        listeners.delete(notify);
-      };
-    },
-  };
+  listeners.clear();
   const registry = createPackRegistry({
     nativeDeclarations: [
       {
@@ -44,7 +42,6 @@ function fixture() {
       },
       { id: 'peer', features: {} },
     ],
-    settingsForPack: () => service,
   });
   const generated = _createPackServices();
   const handle = generated.settingsHandle(target);
@@ -67,7 +64,7 @@ function fixture() {
     repositories: { records: { owner: 'new' } },
     services: { value: 'new' },
   };
-  return { registry, handle, heard, listeners, records, registration, fresh, next };
+  return { registry, handle, heard, records, registration, fresh, next };
 }
 
 function declareRepositories(registry: ReturnType<typeof createPackRegistry>, names: string[]) {
@@ -104,7 +101,7 @@ function assertIncumbent(f: ReturnType<typeof fixture>) {
   expect(f.registry.getRegisteredServices().value).toBe('old');
   expect(f.registry.repository('records')).toBe(f.records);
   expect(f.handle.get()).toEqual({ value: 1 });
-  for (const notify of f.listeners) notify();
+  for (const notify of listeners) notify();
   expect(f.heard).toHaveBeenCalled();
 }
 
@@ -124,9 +121,9 @@ describe('accepted pack replacement', () => {
     expect(f.registry.getPackRegistration('incumbent')).toBe(f.next);
     expect(candidate.get()).toEqual({ value: 1 });
     expect(f.handle.get()).toEqual({ value: 1 });
-    expect(f.listeners.size).toBe(1);
+    expect(listeners.size).toBe(1);
     expect(dispose()).toEqual([]);
-    expect(f.listeners.size).toBe(0);
+    expect(listeners.size).toBe(0);
     expect(() => f.handle.get()).toThrow('revoked');
     expect(candidate.get()).toEqual({ value: 1 });
   });
@@ -154,7 +151,7 @@ describe('accepted pack replacement', () => {
     declareCandidateRole(f.registry);
     expect(() => f.registry.replacePack(f.next)).toThrow('binding refused');
     assertIncumbent(f);
-    expect(f.listeners.size).toBe(1);
+    expect(listeners.size).toBe(1);
   });
 
   it('revokes a port captured by a hook that binds and then throws before returning cleanup', () => {
@@ -192,7 +189,7 @@ describe('accepted pack replacement', () => {
     expect(f.registry.getRegisteredServices().value).toBe('new');
     expect(f.registry.repository('records')).toBe(f.next.repositories!.records);
     expect(() => f.handle.get()).toThrow('revoked');
-    expect(f.listeners.size).toBe(0);
+    expect(listeners.size).toBe(0);
     expect(f.fresh.settingsHandle(target).get()).toEqual({ value: 1 });
     f.registry.unregisterPack('incumbent');
     expect(() => f.fresh.settingsHandle(target).get()).toThrow('until the host accepts');
@@ -234,9 +231,9 @@ describe('accepted pack replacement', () => {
     f.registry.replacePack(f.next);
     const current = f.fresh.settingsHandle(target);
     current.onChange(() => {});
-    expect(f.listeners.size).toBe(1);
+    expect(listeners.size).toBe(1);
     f.registry.unregisterPack('incumbent');
-    expect(f.listeners.size).toBe(0);
+    expect(listeners.size).toBe(0);
     expect(() => current.get()).toThrow('revoked');
   });
 
@@ -283,7 +280,7 @@ describe('accepted pack replacement', () => {
     expect(errors).toEqual([expect.stringContaining('retirement could not be scheduled')]);
     expect(() => f.handle.get()).toThrow('revoked');
     expect(f.fresh.settingsHandle(target).get()).toEqual({ value: 1 });
-    expect(f.listeners.size).toBe(0);
+    expect(listeners.size).toBe(0);
   });
 
   it('refuses reentrant mutation while letting the candidate inspect accepted state', () => {
