@@ -1,4 +1,3 @@
-// @slow: each case builds a TypeScript program over generated sends, services and views, which is the subject rather than a detail
 // That the generated sends, services and views actually type-check.
 // Settings compilation cases live alongside in `compiles-settings.spec.ts` so the two halves run in parallel.
 import { buildSync } from 'esbuild';

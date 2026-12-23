@@ -4,7 +4,7 @@ import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
 import { boundEars } from '@apackdev/sdk/ears';
 import { untypedAsk } from '@apackdev/sdk/events';
 import type { CommandScope } from '@apackdev/sdk/framework';
-import type { CodeRequest } from '../data.ts';
+import type { CodeRequest, DataCatalog } from '../data.ts';
 import { examplesOf } from '../starters.ts';
 import { readCatalog } from './data.ts';
 
@@ -74,7 +74,8 @@ These follow each of the three, one after another:
 removeRelation(linkId)`;
 
 function instructionsFor(kind: Kind): string {
-  const examples = examplesOf(kind, readCatalog()).map(({ title, code }) => `// ${title}\n${code}`);
+  const catalog = readCatalog();
+  const examples = examplesOf(kind, catalog).map(({ title, code }) => `// ${title}\n${code}`);
   return [
     `You write JavaScript for the console of a database. Answer with the code and nothing else: no Markdown, no words around it.
 It is the body of a function, and what it returns is shown to a person: always return something. Nothing in it waits, so never use await.
@@ -83,8 +84,8 @@ ${
     ? 'It can only read.'
     : 'It reads and writes, as one transaction: when it throws, nothing it wrote is kept. Look for what is to be changed before changing it.'
 }`,
-    `# What the database holds\n\n${describeTypes()}`,
-    `# How its rows are linked\n\n${describeLinks()}`,
+    `# What the database holds\n\n${describeTypes(catalog)}`,
+    `# How its rows are linked: each kind of link, how many there are, and between which types\n\n${describeLinks(catalog)}`,
     `# What the code may call\n\n${READING}${kind === 'transaction' ? `\n\n${WRITING}` : ''}`,
     `# Examples\n\n${examples.join('\n')}`,
   ].join('\n\n');
@@ -95,9 +96,9 @@ const TEXT_LENGTH = 60;
 const SAMPLE_LENGTH = 200;
 
 /** Each type that has rows: how many, the fields they have, and what one of them looks like */
-function describeTypes(): string {
+function describeTypes({ types }: DataCatalog): string {
   const { query, getRow } = boundEars();
-  const described = readCatalog().types.flatMap(({ name, rows, fields }) => {
+  const described = types.flatMap(({ name, rows, fields }) => {
     const first = query.withTrashed(name).first();
     if (!first) return [];
     const { id: _id, entityType: _type, ...row } = getRow(first)!;
@@ -115,14 +116,22 @@ function sampleOf(value: unknown): unknown {
   return typeof value === 'object' && value !== null ? '{…}' : value;
 }
 
-/** Which types are linked to which, by what, and how often: the most first */
-function describeLinks(): string {
-  const counts = new Map<string, number>();
+/** How many rows of a type are looked at for what they are linked to */
+const LINKED_SAMPLE = 50;
+
+/** The types each kind links, as the first rows of every type show it. A database may have too many links to read them all */
+function describeLinks({ types, relations }: DataCatalog): string {
+  const { query } = boundEars();
   const typeOf = (id: string) => id.slice(0, id.indexOf('-'));
-  for (const { source, kind, target } of boundEars().findRelations()) {
-    const link = `${typeOf(source)} --${kind}--> ${typeOf(target)}`;
-    counts.set(link, (counts.get(link) ?? 0) + 1);
-  }
-  const lines = [...counts].sort(([, a], [, b]) => b - a).map(([link, count]) => `${link}, ${count} times`);
+  const samples = types.filter(({ rows }) => rows > 0).map(({ name }) => ({ name, rows: query.withTrashed(name).limit(LINKED_SAMPLE) }));
+  const lines = relations
+    .filter(({ count }) => count > 0)
+    .map(({ kind, count }) => {
+      const pairs = samples.flatMap(({ name, rows }) => {
+        const [target, source] = [rows.out(kind).first(), rows.in(kind).first()];
+        return [...(target ? [`${name} → ${typeOf(target)}`] : []), ...(source ? [`${typeOf(source)} → ${name}`] : [])];
+      });
+      return `${kind} (${count})${pairs.length > 0 ? `: ${[...new Set(pairs)].join(', ')}` : ''}`;
+    });
   return lines.join('\n') || 'They are not.';
 }

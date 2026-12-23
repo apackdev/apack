@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createLogger } from '@apackdev/sdk/logger';
 import { createEarsEngine, type Ears, type EarsDatabase, type EarsEngine } from '@elmdb/ears';
 import { DATABASE_FORMAT, openDatabase } from '@elmdb/ears/database';
-import { UnknownBackupDatabasesError } from '@apackdev/sdk/services';
+import { BackupExistsError, UnknownBackupDatabasesError, type BackupSummary, type RestoredBackup } from '@apackdev/sdk/services';
 
 const logger = createLogger('database:backup');
 
@@ -72,42 +72,48 @@ export const isKnownDatabase = (name: string): name is DatabaseName => Object.ha
 /** The app's stores, by the backup folder each is copied to: the database always, the run history where there is one */
 export type BackupStores = { lmdb: BackupStore } & Partial<Record<Exclude<DatabaseName, 'lmdb'>, BackupStore>>;
 
-/**
- * Copies the stores in `databases` (and the media folder `mediaPath`, with the database) into a new backup folder.
- * Each is copied by elmdb itself (`copyTo`, its compacted copy), so a backup taken while the app is running holds each store as of one
- * moment rather than whatever the files happened to say as they were read.
- */
 const pathExists = (target: string): Promise<boolean> =>
   fsp.access(target).then(
     () => true,
     () => false,
   );
 
+/**
+ * Copies `stores`, and the media folder at `mediaPath`, into a new folder in `targetPath`. Each store is copied by elmdb itself
+ * (`copyTo`, its compacted copy), so a backup taken while the app is running holds it as of one moment rather than
+ * whatever the files happened to say as they were read.
+ *
+ * What says that a folder is a backup, its `metadata.json`, is written last, and one that fails is taken away again, so that
+ * half a backup is never taken for a whole one.
+ */
 export async function exportDatabase(
   stores: BackupStores,
   targetPath: string,
-  {
-    name,
-    databases = ['lmdb'],
-    mediaPath,
-    appVersion,
-    log = defaultLog,
-  }: { name?: string; databases?: DatabaseName[]; mediaPath: string; appVersion?: string; log?: BackupLog },
+  { name, mediaPath, appVersion, log = defaultLog }: { name?: string; mediaPath: string; appVersion?: string; log?: BackupLog },
 ): Promise<string> {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const fullBackupPath = path.join(targetPath, name || `apack-backup-${timestamp}`);
-
-  await fsp.mkdir(fullBackupPath, { recursive: true });
-
-  let includesMedia = false;
-  if (databases.includes('lmdb')) {
-    if (await pathExists(mediaPath)) {
-      includesMedia = true;
-    }
+  const backupPath = path.join(targetPath, name || `apack-backup-${timestamp}`);
+  await fsp.mkdir(path.dirname(backupPath), { recursive: true });
+  try {
+    await fsp.mkdir(backupPath);
+  } catch (error) {
+    throw (error as NodeJS.ErrnoException).code === 'EEXIST' ? new BackupExistsError(backupPath) : error;
   }
+  await using unfinished = new AsyncDisposableStack();
+  unfinished.defer(() => fsp.rm(backupPath, { recursive: true, force: true }));
 
+  const databases = (Object.keys(DATABASES) as DatabaseName[]).filter((database) => stores[database]);
+  for (const database of databases) {
+    await stores[database]!.copyTo(path.join(backupPath, database));
+    log.info(`Backed up ${database}`);
+  }
+  const includesMedia = await pathExists(mediaPath);
+  if (includesMedia) {
+    await fsp.cp(mediaPath, path.join(backupPath, 'media'), { recursive: true });
+    log.info('Backed up media assets');
+  }
   await fsp.writeFile(
-    path.join(fullBackupPath, 'metadata.json'),
+    path.join(backupPath, 'metadata.json'),
     `${JSON.stringify({
       timestamp: Date.now(),
       databases,
@@ -115,28 +121,14 @@ export async function exportDatabase(
       // What wrote it, for the refusal message and for reading a backup folder by eye. Provenance only: whether a
       // backup restores is settled by opening its databases (readBackup), never by what this says.
       ...(appVersion !== undefined && { appVersion }),
-      storageFormats: Object.fromEntries(databases.map((name) => [name, DATABASES[name].format])),
+      storageFormats: Object.fromEntries(databases.map((database) => [database, DATABASES[database].format])),
     })}\n`,
   );
 
-  for (const dbName of databases) {
-    const store = stores[dbName];
-    if (store && (await pathExists(store.path))) {
-      await store.copyTo(path.join(fullBackupPath, dbName));
-      log.info(`Backed up ${dbName}`);
-    }
-  }
-
-  if (includesMedia) {
-    await fsp.cp(mediaPath, path.join(fullBackupPath, 'media'), { recursive: true });
-    log.info('Backed up media assets');
-  }
-
-  log.info(`Backup completed: ${fullBackupPath}`);
-  return fullBackupPath;
+  unfinished.move();
+  log.info(`Backup completed: ${backupPath}`);
+  return backupPath;
 }
-
-export type DatabaseImportResult = Pick<BackupContents, 'databases' | 'missingDatabases' | 'unknownEntityTypes'>;
 
 /** Keep previous files until both installation and the caller's acceptance succeed. */
 export async function importDatabase(
@@ -157,13 +149,13 @@ export async function importDatabase(
     log?: BackupLog;
     validate?: (ears: Ears) => void;
     /** Hydrate and accept the installed data before the rollback copy can be removed. */
-    accept?: (result: DatabaseImportResult) => Promise<void>;
+    accept?: (result: RestoredBackup) => Promise<void>;
     /** Reload the previous data after a refused installation has been restored. */
     restored?: () => Promise<void>;
     /** Runs only after the candidate validates; the app uses this to suspend and refresh settings. */
-    withReplacement?: (replace: () => Promise<DatabaseImportResult>) => Promise<DatabaseImportResult>;
+    withReplacement?: (replace: () => Promise<RestoredBackup>) => Promise<RestoredBackup>;
   } = {},
-): Promise<DatabaseImportResult> {
+): Promise<RestoredBackup> {
   const temporary = await fsp.mkdtemp(path.join(path.dirname(stores.lmdb.path), '.apack-import-'));
   const candidate = path.join(temporary, 'candidate');
   const rollback = path.join(temporary, 'rollback');
@@ -183,7 +175,7 @@ export async function importDatabase(
     if (unknownDatabases.length && !skipUnknownDatabases) throw new UnknownBackupDatabasesError(unknownDatabases);
     if (unknownDatabases.length) log.warn('Importing without the stores this apack does not have', { unknownDatabases });
     if (missingDatabases.length)
-      log.warn('The backup lists stores it has no folder for; they are omitted from restore', { missingDatabases });
+      log.warn('The backup lists stores it has no folder for: the ones here stay as they are', { missingDatabases });
     if (unknownEntityTypes.length) {
       log.warn('The backup holds entities of types no installed pack declares', {
         types: unknownEntityTypes.map(([type, count]) => `${type} (${count})`),
@@ -235,35 +227,30 @@ export async function importDatabase(
   }
 }
 
-export async function readBackupSummary(backupPath: string) {
+/** What the folder at `backupPath` says of the backup it holds, or null when it holds none that can be restored */
+export async function readBackupSummary(backupPath: string): Promise<BackupSummary | null> {
   try {
-    const metadataPath = path.join(backupPath, 'metadata.json');
-    if (!(await pathExists(metadataPath))) return null;
-
-    const metadata = JSON.parse(await fsp.readFile(metadataPath, 'utf8'));
+    const metadata = JSON.parse(await fsp.readFile(path.join(backupPath, 'metadata.json'), 'utf8'));
     // The databases a restore would bring back (see importDatabase)
     const databases = (metadata.databases as string[]).filter(isKnownDatabase);
-    let totalSize = 0;
-
-    for (const dbName of databases) {
-      const dbPath = path.join(backupPath, dbName);
-      if (await pathExists(dbPath)) {
-        totalSize += (await fsp.stat(dbPath)).size;
-      }
-    }
-
-    const hasMedia = await pathExists(path.join(backupPath, 'media'));
-
+    if (!databases.includes('lmdb')) return null;
     return {
       timestamp: metadata.timestamp,
       databases,
-      size: totalSize,
-      hasMedia,
+      size: await sizeOf(backupPath),
+      hasMedia: await pathExists(path.join(backupPath, 'media')),
       ...(typeof metadata.appVersion === 'string' && { appVersion: metadata.appVersion }),
     };
   } catch {
     return null;
   }
+}
+
+/** Bytes of every file in a folder and in the folders in it */
+async function sizeOf(folder: string): Promise<number> {
+  const entries = await fsp.readdir(folder, { recursive: true, withFileTypes: true });
+  const files = entries.filter((entry) => entry.isFile()).map((entry) => fsp.stat(path.join(entry.parentPath, entry.name)));
+  return (await Promise.all(files)).reduce((sum, { size }) => sum + size, 0);
 }
 
 /** What a backup holds, read without changing it */
@@ -283,7 +270,7 @@ export interface BackupContents {
   counts: Array<[string, number]>;
   /** Stores the backup holds that this apack doesn't have: importing leaves them out */
   unknownDatabases: string[];
-  /** Stores its metadata lists with no folder to restore: empty when the backup was made, or lost since */
+  /** Stores its metadata lists with no folder to restore: lost since it was made. Importing leaves the app's own as they are */
   missingDatabases: DatabaseName[];
   /**
    * Entity types in its primary database that no installed pack declares, with how many rows each has: a pack that
@@ -296,9 +283,9 @@ export interface BackupContents {
 /**
  * Checks the backup at `dir` restores into this app and reads what it holds: its metadata lists the primary database
  * (`lmdb`), which is there and opens (so a backup in another storage format is refused here, not half-way through an
- * import; the refusal names the apack that made it when the backup recorded one). A listed database whose folder is missing was empty and is left out, as the import leaves it out, and one
- * this apack doesn't have is reported as `unknownDatabases` for the caller to decide about. Throws naming what's
- * wrong. `entityTypes` are the types to count, and any type the backup holds that isn't among them comes back as
+ * import; the refusal names the apack that made it when the backup recorded one). A listed database whose folder is missing
+ * is reported as `missingDatabases`, and one this apack doesn't have as `unknownDatabases`, for the caller to decide
+ * about. Throws naming what's wrong. `entityTypes` are the types to count, and any type the backup holds that isn't among them comes back as
  * `unknownEntityTypes`.
  */
 export function readBackup(dir: string, entityTypes: Iterable<string> = [], validate?: (ears: Ears) => void): BackupContents {
@@ -316,7 +303,6 @@ export function readBackup(dir: string, entityTypes: Iterable<string> = [], vali
   const listed = metadata.databases.filter((name) => isKnownDatabase(String(name))) as DatabaseName[];
   const missingDatabases = listed.filter((name) => !fs.existsSync(path.join(dir, name, 'data.mdb')));
   if (!listed.includes('lmdb')) throw new Error("The backup doesn't include the database (lmdb)");
-  // A listed database whose folder isn't there was empty when the backup was made, and the import skips it too
   const databases = listed.filter((name) => !missingDatabases.includes(name));
   if (!databases.includes('lmdb')) throw new Error(`The backup's lmdb folder is missing or has no data.mdb`);
 
