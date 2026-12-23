@@ -1,9 +1,9 @@
 // Commands: what a feature does when it is asked to, by name. Each is a plain function of one object, sync or async,
 // and whoever asks gets how it ended: what it returned, or why it was not done.
 //
-// A command runs outside any step of a system, so nothing holds it to one turn: it may wait, and it opens each write
-// unit it needs (`transact`), before or after waiting. A feature's `@apackdev/state` system answers asks too
-// (`answers`), and is asked in exactly the same way; a command is for what needs no machine.
+// A command runs outside any step of a system, so nothing holds it to one turn and it may wait. A feature's
+// `@apackdev/state` system answers asks too (`answers`), and is asked in exactly the same way; a command is for what
+// needs no machine.
 
 /** What a command is given beside its arguments */
 export interface CommandScope {
@@ -21,7 +21,12 @@ export interface CommandScope {
   readonly client?: string;
 }
 
-/** One command of a feature */
+/**
+ * One command of a feature.
+ *
+ * A plain function is one write unit: what it writes is kept when it returns, and none of it when it throws, a refusal
+ * included. An `async` function opens each unit it writes in (`transact`), before or after waiting.
+ */
 export interface FeatureCommand {
   /** The kinds it may refuse as, beside the ones any ask can end with (`AskEnd`, `@apackdev/state`) */
   readonly refuses?: readonly string[];
