@@ -367,7 +367,6 @@ describe('every spawn an orchestrator makes is bounded', () => {
     };
 
     const all = rootScripts();
-    /** An install, and not `attw --pack`, which is a tarball being analysed rather than a dependency tree */
     const installs = (name: string): boolean => /npm (ci|install)\b/.test(reachableText(name, all).text);
     const factsFor = (step: ChainStep) => ({
       installs: installs(step.name),
