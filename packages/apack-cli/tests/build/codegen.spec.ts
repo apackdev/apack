@@ -87,6 +87,19 @@ it('leaves the files and their record when it fails, and tries again the next ti
   expect(await runCodegen(root)).toBe(2);
 });
 
+it('makes files again that were generated while a source changed, though the change was undone', async () => {
+  const before = read('src/sibling.ts');
+  vi.mocked(generatePackFiles).mockImplementationOnce(() => {
+    write(root, { 'src/sibling.ts': 'export const sibling = 2;\n' });
+    return Promise.resolve({ [EVENTS]: 'events of the edit', [SERVICES]: 'services' });
+  });
+  await runCodegen(root);
+  write(root, { 'src/sibling.ts': before });
+  expect(await runCodegen(root)).toBe(2);
+  expect(read(EVENTS)).toBe('events');
+  expect(await runCodegen(root)).toBe(0);
+});
+
 it('says what generates the files of a pack scaffolded before its packages are installed', async () => {
   vi.mocked(generatePackFiles).mockRejectedValueOnce(new Error('@apackdev/sdk is not installed'));
   expect(await regenerateAfterScaffold(root)).toBe(false);

@@ -26,11 +26,46 @@ export function definitionProblems(root: string, pack: Pack, modules: readonly F
   ];
 }
 
+/** What of a feature is named by its author, each name with a value of its own */
+const NAMED_PARTS = [
+  'entities',
+  'relations',
+  'ranks',
+  'settings',
+  'views',
+  'commands',
+  'services',
+  'projections',
+  'flowEvents',
+  'steps',
+  'artifacts',
+  'blocks',
+] as const satisfies readonly (keyof AnyFeature['definition'])[];
+
+/**
+ * The parts of a pack that are undefined where they are listed. Of modules that import each other one runs first, and
+ * what it takes from the other isn't there yet: the pack would be built without it and say nothing.
+ */
+export function undefinedParts({ definition }: Pack): string[] {
+  const undefinedIn = (at: string, parts: object) =>
+    Object.entries(parts).flatMap(([name, value]) => (value === undefined ? [`${at}${name}`] : []));
+  const inFeatures = Object.entries<AnyFeature | undefined>(definition.features).flatMap(([id, feature]) => {
+    const at = `features.${id}`;
+    if (!feature) return [at];
+    const named = NAMED_PARTS.flatMap((part) => undefinedIn(`${at}.${part}.`, feature.definition[part] ?? {}));
+    return [...undefinedIn(`${at}.`, feature.definition), ...named];
+  });
+  return [...undefinedIn('', definition), ...inFeatures].map(
+    (at) =>
+      `${at} is undefined where it is listed. The module it comes from and the one that lists it import each other: move what both use into a third`,
+  );
+}
+
 const featureFile = (id: string, file = 'feature.ts') => `src/features/${id}/${file}`;
 
 /** What the doors look for in a feature's modules and don't find, or find and the feature doesn't have */
 function nameProblems(root: string, { id, ...has }: FeatureListing, { definition }: AnyFeature): string[] {
-  const { entities = {}, relations, roles, ranks, settings } = definition;
+  const { entities = {}, relations, roles, ranks, settings, flowEvents } = definition;
   const storedIn = featureFile(id, has.entities ? 'entities.ts' : 'feature.ts');
   const beside = { relations, roles, ranks };
   const unlisted = [...exportsOf(path.join(root, storedIn))].filter(([name, value]) => isEntity(value) && !Object.hasOwn(entities, name));
@@ -41,6 +76,10 @@ function nameProblems(root: string, { id, ...has }: FeatureListing, { definition
       ...Object.keys(beside).filter((name) => beside[name as keyof typeof beside] !== undefined),
     ]),
     ...missingExports(root, featureFile(id, 'settings.ts'), has.settings && settings ? ['settings'] : []),
+    ...missingExports(root, featureFile(id, 'flow-events.ts'), flowEvents ? ['flowEvents'] : []),
+    ...(has.flowEvents && !flowEvents
+      ? [`${featureFile(id)} doesn't list the \`flowEvents\` of ${featureFile(id, 'flow-events.ts')}`]
+      : []),
     ...unlisted.map(([name]) => `${storedIn} exports the entity ${name}, and ${featureFile(id)} doesn't list it in \`entities\``),
   ];
 }

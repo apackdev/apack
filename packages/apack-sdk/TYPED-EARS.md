@@ -137,15 +137,15 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
    - the untyped twins (`untypedQuery`, `untypedCreate`, `untypedUpsert`, `untypedWrite`)
 2. **Run the type tests** that pin the contract:
    - default-setup: `tests/typed-query-builder.spec.ts`, `branded-entity-id.spec.ts`, `entity-shape-registry.spec.ts`, `sdk-type-safety.spec.ts`, and `npm run typecheck:pack`
-   - `@apackdev/cli`: `packages/apack-cli/tests/build/facade-typing.integration.spec.ts` (a real dependent pack under bundler and node16, against the built `@apackdev/sdk`)
+   - `@apackdev/sdk`: `tests/generated/doors.spec.ts`, over the doors of a small pack, as a build writes them
 3. **Mutation-check every rule you touch.** Break it on purpose and confirm a test fails.
-4. **Check editor completions and error messages.** `packages/apack-cli/tests/build/facade-typing.integration.spec.ts` in `@apackdev/cli` checks the positions below with the TypeScript language service, under both module resolutions. Extend it when you add a field or name parameter, and still look at anything it doesn't cover.
+4. **Check editor completions and error messages.** `packages/apack-pack-build/tests/pack/completions.spec.ts` asks the TypeScript language service what it offers at the positions below, over that same small pack's doors. Extend it when you add a field or name parameter, and still look at anything it doesn't cover.
    - Field positions should list the entity's fields: `query(EARS.Entity.X).pick(['|'])`, `.where('|')`, `.orderBy('|')` and `getAttr(id, '|')`.
    - Entity-name positions should list entity names: `query('|')`, `newId('|')`, `.out(kind, '|')`, `.ofType('|')`.
-   - Relation-kind positions should list the pack's, its dependencies' and the SDK's kinds: `.out('|')`, `.link('|', id)`, `.linkedTo('|', id)`.
+   - Relation-kind positions should list the pack's and the SDK's kinds: `.out('|')`, `.link('|', id)`, `.linkedTo('|', id)`.
    - A link's options should offer `weight` for a weighted kind and not for another: `.link(kind, id, { | })`.
-   - Rank-index positions should list the pack's and its dependencies' rank indexes: `.ranked('|')`.
-   - Role positions should list the pack's, its dependencies' and the SDK's roles: `.grant('|')`, `.withRole('|')`.
+   - Rank-index positions should list the pack's rank indexes: `.ranked('|')`.
+   - Role positions should list the pack's and the SDK's roles: `.grant('|')`, `.withRole('|')`.
    - A created row should list the shape's fields and the identity it may bring, never the engine's other fields: `create(type, { | })`.
    - A typo (`where('titel')`) should produce an error that lists the valid fields.
    - Compare against the previous version with the TypeScript language service (`getCompletionsAtPosition`), not just by compiling.
@@ -155,7 +155,7 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
 - **Union field typing (2026-09-14).**
   - What happened: to make brain's trigger queries compile against the new `Node` union, the field parameters were rewritten as conditional and mapped types. That added runtime field names and union-member fields to every field-keyed API.
   - Why tests missed it: everything compiled and every type test passed. But field completions disappeared from `pick`, `pickOne`, `getAttr` and every other field-keyed call, and typo errors became "not assignable to type 'never'".
-  - Resolution: reverted, and the two queries use the untyped `untypedQuery` (`@apackdev/sdk/ears`). The completions test in `facade-typing.integration.spec.ts` now guards these positions.
+  - Resolution: reverted, and the two queries use the untyped `untypedQuery` (`@apackdev/sdk/ears`). `packages/apack-pack-build/tests/pack/completions.spec.ts` guards these positions.
 - **`query('user-note')` compiled: the dash heuristic (investigated 2026-09-18; resolved by the split below).**
   - What it was: `EntityId<E>` is `` `${string}-${string}` `` with an *optional* `__entity` brand. The query and
     write entry points each took a name *or* an id, and the dash was the only thing telling those apart. So a misspelled

@@ -33,55 +33,34 @@
       @drop="$emit('drop', $event, note.id)"
       @dragend="$emit('drag-end')"
     >
-      <!-- Note icon / Expand chevron -->
-      <EmojiPicker :model-value="note.icon" @update:model-value="(icon: string | null) => $emit('update-icon', note.id, icon)">
-        <template #default="{ toggle }">
-          <button
-            type="button"
-            class="flex items-center justify-center w-5 h-5 shrink-0"
-            :aria-label="children.length > 0 ? `Notes in ${title}` : `Icon of ${title}`"
-            :aria-expanded="children.length > 0 ? isExpanded : undefined"
-            @click.stop="children.length > 0 ? $emit('toggle-expand', note.id) : toggle()"
-          >
-            <!-- Chevron: always visible when showCollapseIcon + has children, otherwise on hover -->
-            <ChevronRight
-              v-if="children.length > 0"
-              :size="16"
-              class="transition-transform text-neutral-500"
-              :class="[
-                isExpanded ? 'rotate-90' : '',
-                showCollapseIcon ? 'block' : 'hidden group-hover:block group-has-[:focus-visible]:block',
-              ]"
-            />
-            <!-- Note icon: hidden entirely when showCollapseIcon + has children -->
-            <template v-if="!(showCollapseIcon && children.length > 0)">
-              <span
-                v-if="note.icon"
-                class="text-sm leading-none"
-                :class="children.length > 0 ? 'group-hover:hidden group-has-[:focus-visible]:hidden' : ''"
-                >{{ note.icon }}</span
-              >
-              <ListChecks
-                v-else-if="note.noteType === 'tasklist'"
-                :size="16"
-                class="text-neutral-500"
-                :class="children.length > 0 ? 'group-hover:hidden group-has-[:focus-visible]:hidden' : ''"
-              />
-              <CircleCheck
-                v-else-if="note.noteType === 'task'"
-                :size="16"
-                class="text-neutral-500"
-                :class="children.length > 0 ? 'group-hover:hidden group-has-[:focus-visible]:hidden' : ''"
-              />
-              <FileText
-                v-else
-                :size="16"
-                class="text-neutral-500"
-                :class="children.length > 0 ? 'group-hover:hidden group-has-[:focus-visible]:hidden' : ''"
-              />
-            </template>
-          </button>
-        </template>
+      <!-- What opens and closes it, always shown with showCollapseIcon and otherwise in place of its icon while pointed at -->
+      <button
+        v-if="children.length > 0"
+        type="button"
+        class="flex items-center justify-center w-5 h-5 shrink-0"
+        :aria-label="`Notes in ${title}`"
+        :aria-expanded="isExpanded"
+        @click.stop="$emit('toggle-expand', note.id)"
+      >
+        <ChevronRight
+          :size="16"
+          class="transition-transform text-neutral-500"
+          :class="[isExpanded ? 'rotate-90' : '', showCollapseIcon ? 'block' : 'hidden group-hover:block group-has-[:focus-visible]:block']"
+        />
+        <span v-if="!showCollapseIcon" class="group-hover:hidden group-has-[:focus-visible]:hidden">
+          <span v-if="note.icon" class="text-sm leading-none">{{ note.icon }}</span>
+          <component :is="kindIcon" v-else :size="16" class="text-neutral-500" />
+        </span>
+      </button>
+      <EmojiPicker
+        v-else
+        size="sm"
+        :model-value="note.icon"
+        :label="`Icon of ${title}`"
+        @click.stop
+        @update:model-value="(icon: string | null) => $emit('update-icon', note.id, icon)"
+      >
+        <component :is="kindIcon" :size="16" class="text-neutral-500" />
       </EmojiPicker>
 
       <!-- Title -->
@@ -315,6 +294,8 @@ const props = withDefaults(
     moveShortcuts: undefined,
   },
 );
+
+const kindIcon = computed(() => ({ tasklist: ListChecks, task: CircleCheck, document: FileText })[props.note.noteType]);
 
 const emit = defineEmits<{
   (e: 'select', noteId: string): void;

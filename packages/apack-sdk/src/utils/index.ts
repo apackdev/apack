@@ -16,7 +16,7 @@ export {
   createExportDir,
   _resolvePath,
   _appDataPaths,
-  _packDataDir,
+  packDataDir,
   type _AppDataPaths,
 } from './paths.ts';
 

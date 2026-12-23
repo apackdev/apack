@@ -2,10 +2,10 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { defineFeature, definePack, entity, relation, text, type Pack } from '@apackdev/sdk/define';
+import { defineFeature, definePack, entity, object, relation, text, type Pack } from '@apackdev/sdk/define';
 import { frontendModulesOf } from '@apackdev/sdk/framework';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { definitionProblems } from '../../src/pack/checks.ts';
+import { definitionProblems, undefinedParts } from '../../src/pack/checks.ts';
 
 let root: string;
 const write = (files: Record<string, string>) => {
@@ -45,7 +45,7 @@ const notes = defineFeature({
   references: { types: {}, categories: { notes: { label: 'Notes', icon: 'Notebook', useItems: './fe/use-notes.ts' } } },
 });
 
-/** The problems of the pack as a build reads it: with the files its definition is in */
+/** The problems of a pack as a build reads it: with the files its definition is in */
 function problems({ definition }: Pack = definePack({ ...pack, features: { notes } })): string[] {
   const features = Object.fromEntries(
     Object.entries(definition.features).map(([id, feature]) => [
@@ -95,6 +95,16 @@ describe('a feature', () => {
     });
     expect(problems()).toEqual([expect.stringMatching(/exports the entity Tag, and src\/features\/notes\/feature\.ts doesn't list it/)]);
   });
+
+  it('has the events that flows start on in flow-events.ts, and lists them', () => {
+    write({ 'src/features/notes/flow-events.ts': 'export const flowEvents = { noteAdded: object({}) };' });
+    expect(problems()).toEqual(["src/features/notes/feature.ts doesn't list the `flowEvents` of src/features/notes/flow-events.ts"]);
+    const announcing = { ...notes, definition: { ...notes.definition, flowEvents: { noteAdded: object({}) } } };
+    const announced = definePack({ ...pack, features: { notes: announcing } });
+    expect(problems(announced)).toEqual([]);
+    fs.rmSync(path.join(root, 'src/features/notes/flow-events.ts'));
+    expect(problems(announced)).toEqual([expect.stringMatching(/notes\/flow-events\.ts has to export `flowEvents`/)]);
+  });
 });
 
 it('finds the settings of a group in src/settings.ts', () => {
@@ -112,4 +122,17 @@ it('says which file a definition names that is not there, is not a module, or is
     'appExtensions.welcome names ../other/Welcome.vue, which is outside the pack',
     "help names src/help, which doesn't exist",
   ]);
+});
+
+it('says which part is undefined, as one is that comes from a module still being read', () => {
+  const later = undefined as never;
+  const { definition } = notes;
+  const holed = { ...notes, definition: { ...definition, system: later, commands: { add: () => {}, remove: later } } };
+  expect(undefinedParts({ definition: { ...pack, help: undefined, features: { notes: holed, boards: later } } })).toEqual([
+    expect.stringMatching(/^help is undefined/),
+    expect.stringMatching(/^features\.notes\.system is undefined/),
+    expect.stringMatching(/^features\.notes\.commands\.remove is undefined/),
+    expect.stringMatching(/^features\.boards is undefined/),
+  ]);
+  expect(undefinedParts({ definition: { ...pack, features: { notes } } })).toEqual([]);
 });

@@ -1,75 +1,48 @@
-import './boot/env';
-import { installFatalErrorHandling, writeFatalError } from './boot/errors';
-import { installShutdownBridge, isShutdownRequested, notifyServerReady, registerGracefulShutdown } from './boot/lifecycle';
-import { appClock, appDatabase, appPacks, appRunHistory, backendActor, setupBackend } from './runtime';
-import { startHostTransport, type HostTransport } from './transport/tool-server';
+// The API's process: it starts the app, serves it to the app's windows and tools, and stops it however the process ends
+import { loadEnvFile } from './boot/env.ts';
+import { installFatalErrorHandling, writeFatalError } from './boot/errors.ts';
+import { installShutdownBridge, isShutdownRequested, notifyServerReady, registerGracefulShutdown } from './boot/lifecycle.ts';
+import { appClaims, startApp, type App } from './runtime/index.ts';
+import { rootEvents } from './transport/emitter.ts';
+import { startHostTransport, type HostTransport } from './transport/tool-server.ts';
 
 installFatalErrorHandling();
 installShutdownBridge();
+loadEnvFile();
 
-function closeRuntimeSync(): void {
-  appPacks?.runShutdownHooks();
-  try {
-    appDatabase?.close();
-  } catch (error) {
-    console.error('[backend] Closing the database failed', error);
-  }
-  try {
-    appRunHistory?.database.close();
-  } catch (error) {
-    console.error('[backend] Closing the run history failed', error);
-  }
-  try {
-    appClock?.close();
-  } catch {}
-}
-
-// Initialize backend systems, then start host transport (`api-runtime.json`, Electron window ports, and optional local tool socket)
 (async () => {
+  let app: App;
   try {
-    await setupBackend();
+    app = await startApp();
   } catch (error) {
-    writeFatalError(error, 'setupBackend');
+    writeFatalError(error, 'startApp');
     process.exit(1);
   }
 
-  // A quit or dev reload arrived while `setupBackend()` was running: tear down cleanly without publishing transport.
-  if (isShutdownRequested()) {
-    closeRuntimeSync();
-    process.exit(0);
-  }
+  // Whatever ends the process, a quit, a reload or an error nobody caught: what windows reach first, then the app
+  const running = new DisposableStack();
+  running.defer(() => void app.stop());
+  process.on('exit', () => running.dispose());
 
-  let hostTransport: HostTransport;
+  // A quit or a dev reload arrived while the app was starting, so nothing is served
+  if (isShutdownRequested()) process.exit(0);
+
+  let transport: HostTransport;
   try {
-    hostTransport = await startHostTransport();
+    // `api-runtime.json`, the windows' ports, and the local tool socket where there is one
+    transport = await startHostTransport({
+      linkBus: { packs: () => app.packs, bus: () => app.bus, views: () => app.views, claims: appClaims, rootEvents },
+    });
   } catch (error) {
     writeFatalError(error, 'startHostTransport');
-    closeRuntimeSync();
     process.exit(1);
   }
+  running.use(transport);
 
-  if (isShutdownRequested()) {
-    await hostTransport.close();
-    closeRuntimeSync();
-    process.exit(0);
-  }
+  // At once, when it was asked for while the transport started. The process ends itself rather than wait for whatever a
+  // pack still has open: Electron main kills one that is still here after its delay
+  registerGracefulShutdown(() => process.exit(0));
 
-  process.on('exit', () => {
-    try {
-      hostTransport[Symbol.dispose]();
-    } catch {}
-    closeRuntimeSync();
-  });
-
-  registerGracefulShutdown(() => {
-    try {
-      hostTransport[Symbol.dispose]();
-    } catch {}
-    backendActor?.stop();
-    // Exit explicitly so the 'exit' handler fires before Electron force-kills us
-    process.exit(0);
-  });
-
-  console.log(hostTransport.socket ? `✅ API Server ready (tool socket: ${hostTransport.socket})` : '✅ API Server ready');
-  notifyServerReady(hostTransport.socket);
+  console.log(transport.socket ? `✅ API Server ready (tool socket: ${transport.socket})` : '✅ API Server ready');
+  notifyServerReady(transport.socket);
 })();

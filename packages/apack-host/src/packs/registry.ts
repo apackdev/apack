@@ -7,7 +7,8 @@
  * any of it is kept is `admission.ts` and `collisions.ts`.
  */
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
-import { _packServiceSelection, type MigrationLine, type PackManifest } from '@apackdev/pack-format';
+import * as path from 'node:path';
+import { _packServiceSelection, PACK_LAYOUT, type MigrationLine, type PackManifest } from '@apackdev/pack-format';
 import {
   _packDeclarationProblem,
   type ContentRuntime,
@@ -749,6 +750,11 @@ export function createPackRegistry({
     blocks: () => [...tables.blocks.values()],
     contentWriters: (key) => tables.contentWriters.get(key),
     repository: (name) => tables.repositories.get(name),
+    workerFile(packId, name) {
+      const origin = origins.get(packId);
+      if (!origin) throw new Error(`Pack "${packId}" was registered without the folder its workers are in`);
+      return path.join(origin.dir, PACK_LAYOUT.workersDir, `${name}.cjs`);
+    },
     appliers: (key) => tables.appliers.get(key),
     settingsCatalog: catalog.settings,
     onCatalogChanged: catalog.onChanged,

@@ -20,8 +20,13 @@ const settings = (): SettingsView => {
 /** The host's registration. What runs over the app's packs is given by whoever has them: a test of packs may have none */
 export function hostRegistration({
   application,
+  developer,
   packs,
-}: { application?: PackFeatureSystem; packs?: Pick<PackFeature, 'commands' | 'views'> } = {}): PackRegistration {
+}: {
+  application?: PackFeatureSystem;
+  developer?: Pick<PackFeature, 'commands' | 'views'>;
+  packs?: Pick<PackFeature, 'commands' | 'views'>;
+} = {}): PackRegistration {
   return {
     id: HOST_PACK_ID,
     features: {
@@ -30,6 +35,7 @@ export function hostRegistration({
         commands: applicationCommands,
         surface: hostEventContracts.application.surface,
       },
+      developer: { ...developer },
       help: { views: { catalog: hostView(getPackHelp, onPackCatalogChanged) } },
       packs: { ...packs, surface: hostEventContracts.packs.surface },
       secrets: { commands: secretsCommands, views: { stored: hostView(secretsSnapshot, (listener) => secretsStore.onChange(listener)) } },

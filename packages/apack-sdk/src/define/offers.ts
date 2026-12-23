@@ -30,7 +30,7 @@ export interface PaletteEntry {
 export type Mark = readonly [from: number, to: number];
 
 /** What is searched for, and how many hits are shown at most */
-export interface SearchQuery {
+export interface SearchArgs {
   readonly text: string;
   readonly limit: number;
 }

@@ -1,8 +1,9 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { PACK_FILE } from '@apackdev/pack-format';
 import { PACK_ID_PATTERN } from '@apackdev/sdk/ids';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { PACK_LAYOUT, readBuiltPackSource } from './layout.ts';
+import { packManifestFile, readBuiltPackSource } from './layout.ts';
 import type { AppPackSource, AppPackSourceProblem, AppPackSources } from './catalog-types.ts';
 
 export type { AppPackSource, AppPackSourceProblem, AppPackSources } from './catalog-types.ts';
@@ -16,11 +17,11 @@ export function readAppPackSources(root: string): AppPackSources {
   for (const entry of fs.readdirSync(root, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
     const dir = path.join(root, entry.name);
-    const manifest = path.join(dir, PACK_LAYOUT.manifest);
-    if (!fs.existsSync(manifest)) continue;
+    const manifest = packManifestFile(dir);
+    if (!manifest && !fs.existsSync(path.join(dir, PACK_FILE))) continue;
     let id = entry.name;
     try {
-      const hint: unknown = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+      const hint: unknown = manifest && JSON.parse(fs.readFileSync(manifest, 'utf8'));
       if (hint && typeof hint === 'object' && 'id' in hint && typeof hint.id === 'string' && PACK_ID_PATTERN.test(hint.id)) id = hint.id;
       const captured = readBuiltPackSource(dir);
       id = captured.snapshot.manifest.id;

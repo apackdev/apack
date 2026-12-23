@@ -3,6 +3,7 @@ import * as path from 'path';
 import Module from 'module';
 import { createLogger } from '@apackdev/sdk/logger';
 import { resolveAppEnvironment, getAppVersion } from '@apackdev/sdk/env';
+import type { Pack } from '@apackdev/sdk/define';
 import { _packDeclarationProblem, type PackRegistration } from '@apackdev/sdk/framework';
 import { packSystemIds } from '../contributions.ts';
 import type { PackRegistry, PackOrigin } from '../registry.ts';
@@ -14,6 +15,7 @@ import { isHostCompatible } from '../installer.ts';
 import { packLoadFailed, packRegistered } from '../load-messages.ts';
 import { findSdkVersion } from '../../build/shared-deps.ts';
 import { withHostResolution } from './bridge.ts';
+import { bindPack } from '../bind.ts';
 import { backendBindingProblem } from '../declaration-binding.ts';
 import type { PackEventContracts } from '@apackdev/sdk/framework';
 import { assertPackServiceRequirements } from '../service-requirements.ts';
@@ -47,6 +49,8 @@ function getHostSdkVersion(): string | undefined {
 
 /** A pack's runtime module, as its built `runtime/index.cjs` exports it */
 export interface PackRuntimeModule {
+  /** The pack its `pack.ts` defines, when it has one; the other two are of a pack that is declared by an `apack.json` */
+  default?: Pack;
   registration?: PackRegistration;
   setCompiledDir?: (dir: string) => void;
 }
@@ -124,13 +128,14 @@ function loadBundledRuntime(
   let registration: PackRegistration | PackLoadProblem;
   try {
     registration = withHostResolution(() => {
-      const mod = esmRequire(runtimeEntry);
+      const mod = esmRequire(runtimeEntry) as PackRuntimeModule;
+      if (manifest.definition) return bindPack(manifest.definition, mod.default!, declarationRevision);
       const problem =
         _packDeclarationProblem({ id: manifest.id, declarationRevision }, mod.registration)
         ?? backendBindingProblem(manifest, mod.registration, eventContracts);
       if (problem) return { problem };
       mod.setCompiledDir?.(path.join(dir, PACK_LAYOUT.contentDir));
-      return mod.registration;
+      return mod.registration!;
     });
   } catch (err) {
     logger.error(`Failed to load ${manifest.id} runtime (${PACK_LAYOUT.runtimeEntry}): ${(err as Error).message}`, err as Error);

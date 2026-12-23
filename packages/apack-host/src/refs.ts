@@ -14,6 +14,8 @@ export const HOST = {
   /** The user's API keys */
   secrets: resolveName('secrets', HOST_PACK_ID),
   help: resolveName('help', HOST_PACK_ID),
+  /** The Developer page: the app's data and its logs, which the CLI's `apack db` and the test harness ask as well */
+  developer: resolveName('developer', HOST_PACK_ID),
   /**
    * An agent or script driving the app, which claims this name on its connection rather than being registered by
    * a pack: not a feature either, and spelled as one for the same reason `bus` is — so every gate that reads a ref

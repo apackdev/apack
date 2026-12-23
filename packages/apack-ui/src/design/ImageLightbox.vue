@@ -1,211 +1,73 @@
 <template>
-  <DialogRoot v-model:open="isOpen">
+  <DialogRoot :open="modelValue" @update:open="emit('update:modelValue', $event)">
     <DialogPortal>
-      <DialogOverlay class="lightbox-overlay" />
-      <DialogContent class="lightbox-content" aria-describedby="" @interact-outside="onInteractOutside">
-        <DialogTitle class="sr-only">Image preview</DialogTitle>
-
-        <div class="lightbox-image-wrapper">
-          <button
-            type="button"
-            class="block cursor-default rounded-lg"
-            aria-label="Image actions"
-            aria-haspopup="menu"
-            :aria-expanded="showMenu"
-            @click="handlePress"
-            @contextmenu.prevent="handleContextMenu"
-          >
-            <img :src="imageSrc" alt="" class="max-w-[90vw] max-h-[90vh] min-w-[120px] min-h-[120px] object-contain rounded-lg" />
-          </button>
-
-          <button type="button" class="lightbox-close" aria-label="Close image preview" @click="isOpen = false">
-            <X :size="18" />
-          </button>
+      <DialogOverlay class="fixed inset-0 z-dialog bg-[rgb(var(--shadow)/0.8)]" />
+      <DialogContent
+        aria-describedby=""
+        class="fixed inset-0 z-dialog m-auto flex h-fit w-fit flex-col items-end gap-2 outline-none"
+        @open-auto-focus="focusFirstField"
+      >
+        <DialogTitle class="sr-only">Image</DialogTitle>
+        <div class="flex gap-px rounded-lg border border-line-strong bg-overlay p-px shadow-popover">
+          <CopyButton ref="copyButton" :picture="imageSrc" label="Copy image" size="md" side="bottom" />
+          <IconButton
+            v-for="action in actions"
+            :key="action.label"
+            :icon="action.icon"
+            :label="action.label"
+            side="bottom"
+            @click="action.run"
+          />
+          <IconButton :icon="X" label="Close" side="bottom" autofocus @click="close" />
         </div>
-
-        <!-- Inside the dialog, which keeps the focus from leaving it -->
-        <div
-          v-if="showMenu"
-          :ref="(el) => (menuRef = el as HTMLDivElement | null)"
-          role="menu"
-          aria-label="Image actions"
-          class="pointer-events-auto fixed z-[10003] bg-neutral-800 border border-neutral-700 rounded-md shadow-lg py-1 min-w-[140px]"
-          :style="{ left: `${menuPos.x}px`, top: `${menuPos.y}px` }"
-        >
-          <button
-            v-for="item in contextMenuItems"
-            :key="item.label"
-            type="button"
-            role="menuitem"
-            class="w-full flex items-center gap-2 text-left px-3 py-1.5 text-sm hover:bg-neutral-700 transition-colors"
-            :class="item.class"
-            @click="
-              item.action();
-              showMenu = false;
-            "
-          >
-            <component :is="item.icon" :size="14" class="shrink-0" :class="item.iconClass || 'text-neutral-500'" />
-            {{ item.label }}
-          </button>
-        </div>
+        <ContextMenu :items="[{ label: 'Copy image', icon: Copy, run: () => copyButton?.copy() }, ...actions]" label="Image">
+          <!-- On the ground the page has, for one that is drawn on nothing -->
+          <img :src="imageSrc" alt="" class="max-h-[85vh] min-h-[120px] min-w-[120px] max-w-[90vw] rounded-lg bg-surface object-contain" />
+        </ContextMenu>
       </DialogContent>
     </DialogPortal>
   </DialogRoot>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui';
-import { X, Copy, Download, ExternalLink } from 'lucide-vue-next';
-import { useContextMenu, type MenuItem } from '../composables/useContextMenu.ts';
+import { computed, useTemplateRef } from 'vue';
+import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui';
+import { Copy, Download, ExternalLink, X } from 'lucide-vue-next';
+import { notify, openLink } from '@apackdev/sdk/fe';
+import { webUrlProblem } from '@apackdev/sdk/utils/pure';
+import { downloadPicture } from '../utils/internal/picture.ts';
+import { focusFirstField } from './internal/first-field.ts';
+import { useReportedOpen } from './internal/use-reported-open.ts';
+import ContextMenu from './ContextMenu.vue';
+import CopyButton from './CopyButton.vue';
+import IconButton from './IconButton.vue';
 
-const props = defineProps<{
-  modelValue: boolean;
-  imageSrc: string;
-}>();
+/** A picture over the whole window */
+const props = defineProps<{ modelValue: boolean; imageSrc: string }>();
+const emit = defineEmits<{ 'update:modelValue': [open: boolean] }>();
 
-const emit = defineEmits<{
-  (e: 'update:modelValue', value: boolean): void;
-}>();
+const copyButton = useTemplateRef('copyButton');
+const close = () => emit('update:modelValue', false);
 
-const isOpen = computed({
-  get: () => props.modelValue,
-  set: (value) => emit('update:modelValue', value),
-});
-
-const { showMenu, menuRef, menuPos, open } = useContextMenu();
-
-function handleContextMenu(e: MouseEvent) {
-  open(e, contextMenuItems.value.length);
-}
-
-// The keyboard's way to the menu a right click opens. A click with the mouse, which counts its presses, does nothing
-function handlePress(e: MouseEvent) {
-  if (e.detail > 0) return;
-  const { left, top, width, height } = (e.currentTarget as HTMLElement).getBoundingClientRect();
-  handleContextMenu(new MouseEvent('contextmenu', { clientX: left + width / 2, clientY: top + height / 2 }));
-}
-
-function onInteractOutside(event: Event) {
-  if (showMenu.value) {
-    event.preventDefault();
+async function download() {
+  try {
+    await downloadPicture(props.imageSrc);
+  } catch (error) {
+    notify({ kind: 'error', title: "Couldn't download the image", text: error instanceof Error ? error.message : undefined });
   }
 }
 
-const contextMenuItems = computed<MenuItem[]>(() => [
-  {
-    label: 'Copy image',
-    icon: Copy,
-    class: 'text-neutral-200',
-    action: async () => {
-      try {
-        const response = await fetch(props.imageSrc);
-        const blob = await response.blob();
-        await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
-      } catch (error) {
-        console.error('Failed to copy image:', error);
-      }
-    },
-  },
-  {
-    label: 'Download image',
-    icon: Download,
-    class: 'text-neutral-200',
-    action: () => {
-      const a = document.createElement('a');
-      a.href = props.imageSrc;
-      a.download = 'image.png';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    },
-  },
-  {
-    label: 'Open in default app',
-    icon: ExternalLink,
-    class: 'text-neutral-200',
-    action: async () => {
-      try {
-        await window.electronAPI?.shell?.openExternal(props.imageSrc);
-      } catch (error) {
-        console.error('Failed to open image externally:', error);
-      }
-    },
-  },
+/** It goes to where links open, which may be behind this */
+function openInBrowser() {
+  openLink(props.imageSrc);
+  close();
+}
+
+const actions = computed(() => [
+  { label: 'Download image', icon: Download, run: download },
+  // One that is the app's own, or is written out in its address, has nowhere else to be opened
+  ...(webUrlProblem(props.imageSrc) ? [] : [{ label: 'Open in the browser', icon: ExternalLink, run: openInBrowser }]),
 ]);
+
+useReportedOpen(() => props.modelValue);
 </script>
-
-<style scoped>
-.lightbox-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.8);
-  z-index: 10000;
-  animation: overlayShow 150ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* Centred by its margins: a transform would make the menu's fixed position relative to it rather than the window */
-.lightbox-content {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  width: fit-content;
-  height: fit-content;
-  z-index: 10001;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  outline: none;
-  animation: contentShow 150ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.lightbox-image-wrapper {
-  position: relative;
-  display: inline-block;
-}
-
-.lightbox-close {
-  position: absolute;
-  top: -12px;
-  right: -12px;
-  z-index: 10002;
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 50%;
-  color: #e0e0e0;
-  cursor: pointer;
-  pointer-events: auto;
-  transition: all 0.2s;
-}
-
-.lightbox-close:hover {
-  background: rgba(0, 0, 0, 0.9);
-  border-color: rgba(255, 255, 255, 0.3);
-  color: #fff;
-}
-
-@keyframes overlayShow {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes contentShow {
-  from {
-    opacity: 0;
-    transform: translateY(2%) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-</style>

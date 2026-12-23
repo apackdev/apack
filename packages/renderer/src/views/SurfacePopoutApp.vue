@@ -1,8 +1,8 @@
 <template>
-  <div class="flex flex-col h-screen bg-neutral-950 text-neutral-100">
+  <div class="flex h-screen flex-col bg-base text-fg">
     <div class="flex flex-1 min-h-0 overflow-hidden">
       <div
-        class="flex min-w-0 flex-1 flex-col overflow-hidden border-b border-neutral-800 bg-neutral-900"
+        class="flex min-w-0 flex-1 flex-col overflow-hidden border-b border-line bg-surface"
         :style="{
           width:
             canShowPanel && shell.data.panelSizes.inspectionWidth > 0 ? `calc(100% - ${shell.data.panelSizes.inspectionWidth}px)` : '100%',

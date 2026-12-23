@@ -1,10 +1,13 @@
-// `apack pack validate`: what a pack declares, everything about it that can be checked without building it, and whether
-// its `dist` is a build of what is there now. It reads and writes nothing in the pack, and runs none of its code.
+// `apack pack validate`: what a pack is, everything about it that can be checked without building it, and whether its
+// `dist` is a build of what is there now. A pack is what its `pack.ts` defines, so its modules are run, as a build runs
+// them, and the typed doors they import are written. Of one that is declared by an `apack.json` nothing is run or written.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
   generatePackFiles,
   hasDeclaredStateEntries,
+  inspectContentReferences,
+  isDefinedPack,
   validateManifest,
   validatePackGraphs,
   validatePackSources,
@@ -19,17 +22,26 @@ import {
 } from '@apackdev/pack-format';
 import { compileSettingsDefinition, readPackBuild, settingsDeclarationDiagnostics } from '@apackdev/host/packs';
 import { readPackReceipt, staleBuildReason } from '@apackdev/host/build/pack-receipt';
+import type { PackEventContracts } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { holdPackBuildLock } from '../build/build-lock.ts';
+import { readPackDefinition } from '../build/pack-definition.ts';
 import { packRuleProblems, PACK_RULES } from '../build/pack-rules.ts';
 import { findPackRoot, readManifest } from '../utils';
 
 const CHECKS = ['declared-sources', 'codegen', 'state-graph', 'source-rules'] as const;
 
 /** The pack's `dist`: whether it is a build of the sources as they are, and what is in it */
-export type PackBuildStatus =
-  | { status: 'none' }
-  | { status: 'stale'; problem: string }
-  | { status: 'current'; options: readonly string[]; revision: string; content?: ContentIndex };
+export type PackBuildStatus = { status: 'none' } | { status: 'stale'; problem: string } | CurrentBuild;
+
+interface CurrentBuild {
+  readonly status: 'current';
+  readonly options: readonly string[];
+  readonly revision: string;
+  /** What each feature takes and sends */
+  readonly events: PackEventContracts;
+  readonly content?: ContentIndex;
+}
 
 export interface PackReport extends PackValidation {
   readonly root: string;
@@ -38,11 +50,64 @@ export interface PackReport extends PackValidation {
   readonly build: PackBuildStatus;
 }
 
+/** What a pack is found to be, before its sources are held to the rules */
+interface CheckedPack {
+  readonly manifest?: PackManifest;
+  readonly diagnostics: PackDiagnostic[];
+  readonly skippedChecks: SkippedPackCheck[];
+}
+
 export async function validatePack(root: string): Promise<PackReport> {
+  const { manifest, diagnostics, skippedChecks } = isDefinedPack(root) ? await checkDefinition(root) : await checkDeclarations(root);
+  // Rules on the source say nothing about the checks above, so they run whatever those found
+  if (!skippedChecks.some(({ check }) => check === 'source-rules')) {
+    for (const [key, found] of packRuleProblems(root)) {
+      const rule = PACK_RULES.find((candidate) => candidate.key === key)?.rule ?? '';
+      for (const problem of found) {
+        const message = `${problem}  (${key}: ${rule})`;
+        diagnostics.push({ code: `rule.${key}`, severity: 'error', packId: manifest?.id, path: [], message });
+      }
+    }
+  }
+  return { root, ...(manifest && { manifest }), ...packValidation(diagnostics, skippedChecks), build: buildStatus(root) };
+}
+
+/** Of a pack that is defined by a `pack.ts`: that it runs and holds together, and what its machines send each other */
+async function checkDefinition(root: string): Promise<CheckedPack> {
+  using _lock = await holdPackBuildLock(root, {
+    what: 'apack pack validate',
+    onWait: (holder) => console.error(`Waiting for ${holder} to finish...`),
+  });
+  try {
+    const { manifest, warnings } = await readPackDefinition(root);
+    const { diagnostics, skippedChecks } = validatePackGraphs(root, manifest);
+    return {
+      manifest,
+      diagnostics: [...warnings.map((message) => ofDefinition('warning', message)), ...diagnostics],
+      skippedChecks: [...skippedChecks],
+    };
+  } catch (error) {
+    return {
+      // One line for each thing that has to change
+      diagnostics: errorMessage(error)
+        .split('\n')
+        .map((message) => ofDefinition('error', message)),
+      skippedChecks: [{ check: 'state-graph', reason: 'Requires a pack that can be read.' }],
+    };
+  }
+}
+
+const ofDefinition = (severity: PackDiagnostic['severity'], message: string): PackDiagnostic => ({
+  code: 'definition',
+  severity,
+  path: [],
+  message,
+});
+
+async function checkDeclarations(root: string): Promise<CheckedPack> {
   const { manifest, diagnostics } = checkManifest(root);
   if (!manifest) {
-    const skipped = CHECKS.map((check) => ({ check, reason: 'Requires a valid manifest.' }));
-    return { root, ...packValidation(diagnostics, skipped), build: buildStatus(root) };
+    return { diagnostics, skippedChecks: CHECKS.map((check) => ({ check, reason: 'Requires a valid manifest.' })) };
   }
   const packId = manifest.id;
   const skippedChecks: SkippedPackCheck[] = [];
@@ -68,14 +133,7 @@ export async function validatePack(root: string): Promise<PackReport> {
       skipGraph('Requires passing codegen.');
     }
   }
-  // Rules on the source say nothing about the checks above, so they run whatever those found
-  for (const [key, found] of packRuleProblems(root)) {
-    const rule = PACK_RULES.find((candidate) => candidate.key === key)?.rule ?? '';
-    for (const problem of found) {
-      diagnostics.push({ code: `rule.${key}`, severity: 'error', packId, path: [], message: `${problem}  (${key}: ${rule})` });
-    }
-  }
-  return { root, manifest, ...packValidation(diagnostics, skippedChecks), build: buildStatus(root) };
+  return { manifest, diagnostics, skippedChecks };
 }
 
 function checkManifest(root: string): { manifest?: PackManifest; diagnostics: PackDiagnostic[] } {
@@ -92,18 +150,18 @@ function buildStatus(root: string): PackBuildStatus {
   try {
     const problem = staleBuildReason(root);
     if (problem) return { status: 'stale', problem };
-    const { revision, content } = readPackBuild(dist);
-    return { status: 'current', options: readPackReceipt(dist)!.options, revision, ...(content && { content }) };
+    const { revision, content, snapshot } = readPackBuild(dist);
+    const { options } = readPackReceipt(dist)!;
+    return { status: 'current', options, revision, events: snapshot.eventContracts ?? {}, ...(content && { content }) };
   } catch (error) {
     return { status: 'stale', problem: errorMessage(error) };
   }
 }
 
-/** What the pack declares, by kind */
+/** What the pack declares besides its features, by kind */
 function declarations(manifest: PackManifest): [kind: string, names: string[]][] {
   const { help, ...extensions } = manifest.extensions ?? {};
   const declared: Record<string, object | undefined> = {
-    features: manifest.features,
     entities: manifest.data?.entities,
     relations: manifest.data?.relations,
     ...extensions,
@@ -119,11 +177,38 @@ function declarations(manifest: PackManifest): [kind: string, names: string[]][]
   ].filter((entry): entry is [string, string[]] => entry[1]!.length > 0);
 }
 
-function printReport({ root, manifest, status, diagnostics, skippedChecks, build }: PackReport): void {
+/** The events that cross each feature's edge, and every compiled item with what it uses */
+function printContents({ events, content }: CurrentBuild): void {
+  const names = (types: readonly string[]) => types.join(', ') || 'nothing';
+  for (const [feature, { system, surface }] of Object.entries(events)) {
+    console.log(`\nfeature ${feature}`);
+    if (system) console.log(`  its system takes ${names(system.incoming)}\n  and sends ${names(system.outgoing)}`);
+    if (surface) console.log(`  its surface takes ${names(surface.receives)}`);
+  }
+  const uses = new Map<string, Set<string>>();
+  const itemId = (key: string, item: string) => JSON.stringify([key, item]);
+  for (const { source, target, status } of content ? inspectContentReferences(content) : []) {
+    const used = `${target.key}: ${target.item ?? 'one it picks as it runs'}${status === 'not-indexed' ? ', which this pack does not hold' : ''}`;
+    const id = itemId(source.key, source.item);
+    uses.set(id, (uses.get(id) ?? new Set()).add(used));
+  }
+  for (const { key, count, items } of content?.entries ?? []) {
+    console.log(`\ncontent ${key}: ${count}`);
+    for (const item of items) {
+      console.log(`  ${item.key}${item.description ? `: ${item.description}` : ''}`);
+      for (const used of uses.get(itemId(key, item.key)) ?? []) console.log(`    uses ${used}`);
+    }
+  }
+}
+
+function printReport({ root, manifest, status, diagnostics, skippedChecks, build }: PackReport, contents: boolean): void {
   if (manifest) {
-    console.log(`${manifest.name} (${manifest.id}) ${manifest.version}, at ${root}\n`);
+    const host = manifest.hostVersion ? ` for apack ${manifest.hostVersion}` : '';
+    console.log(`${manifest.name} (${manifest.id}) ${manifest.version}${host}, at ${root}\n`);
+    for (const [id, { description }] of Object.entries(manifest.features ?? {})) console.log(`  feature ${id}: ${description}`);
     for (const [kind, names] of declarations(manifest)) console.log(`  ${kind}: ${names.join(', ')}`);
   } else console.log(`The pack at ${root}`);
+  if (contents && build.status === 'current') printContents(build);
 
   for (const [severity, heading, symbol] of [
     ['warning', 'Warnings', '!'],
@@ -150,8 +235,10 @@ function printReport({ root, manifest, status, diagnostics, skippedChecks, build
 }
 
 export async function validate(args: string[]): Promise<void> {
+  const [asJson, contents] = ['--json', '--contents'].map((flag) => args.includes(flag));
+  if (asJson && contents) throw new Error('--json has the contents already, so it goes without --contents');
   const report = await validatePack(findPackRoot(process.cwd()));
-  if (args.includes('--json')) console.log(JSON.stringify(report));
-  else printReport(report);
+  if (asJson) console.log(JSON.stringify(report));
+  else printReport(report, contents);
   if (report.status !== 'valid') process.exitCode = report.status === 'invalid' ? 1 : 2;
 }

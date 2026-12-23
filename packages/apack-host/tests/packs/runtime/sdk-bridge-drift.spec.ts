@@ -21,7 +21,7 @@ const SDK_MODULES_FILE = path.join(REPO_ROOT, 'packages', 'apack-host', 'src', '
  * holding: the server's `packaged-boot.spec.ts` checks the built pack never requires them.
  */
 const UNBRIDGED_BY_POLICY = new Map<string, string>([
-  // Shared-instance exports the bridge leaves out (the Content DSL, test tooling), with their reasons
+  // Shared-instance exports the bridge leaves out (test and analysis tooling), with their reasons
   ...Object.entries(APP_UNBRIDGED),
   // Redaction's host side: only the secrets store registers the values logs must mask, and a pack must not
   // The bound runtimes and unbinding: a pack could otherwise unbind the app or reach its raw services

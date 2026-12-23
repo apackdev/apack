@@ -323,5 +323,3 @@ const handleInspectionClick = () => {
   send({ type: 'TOGGLE_INSPECTION_PANEL' });
 };
 </script>
-
-<style lang="scss" module></style>

@@ -2,7 +2,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { findPackRoot, readManifest } from '../utils';
+import { packHostVersion } from '../app/host-version';
+import { findPackRoot } from '../utils';
 import { cliDirs, parseHostFlags, resolvePackHost, resolveRepositoryHost, type CliDirs } from '../app/pack-host';
 import {
   freshProfileName,
@@ -265,7 +266,7 @@ interface DriveTarget {
 /** Command scope selects the subject; a root app drive never installs a nearby pack. */
 export function driveTarget(cwd: string, scope: 'app' | 'pack'): DriveTarget {
   const pack = scope === 'pack' ? findPackRoot(cwd) : undefined;
-  if (pack !== undefined) return { root: pack, packDir: pack, hostVersion: readManifest(pack).hostVersion ?? '*' };
+  if (pack !== undefined) return { root: pack, packDir: pack, hostVersion: packHostVersion(pack) };
   if (!fs.existsSync(path.join(cwd, 'packages', 'entry-point.mjs'))) {
     throw new Error('App driving scripts require the apack checkout root. Use its repository npm scripts.');
   }
@@ -424,7 +425,7 @@ export async function drive(args: string[], scope: 'app' | 'pack' = 'app') {
     const selected = spawnFlag
       ? scope === 'app'
         ? resolveRepositoryHost(root)
-        : resolvePackHost({ flags, hostVersion: readManifest(root).hostVersion ?? '*', from: root })
+        : resolvePackHost({ flags, hostVersion: packHostVersion(root), from: root })
       : undefined;
     if (selected?.kind === 'packaged')
       throw new Error('Live questions require a source development host; packaged apps are not attachable.');

@@ -231,7 +231,7 @@ export async function endAppHolding(dir: string, pid: number): Promise<void> {
  * notice: `Local Storage` holds the panel sizes and whatever `runWindowStorageMigrations` moved, `Partitions`
  * holds the in-app browser's logged-in sessions (`persist:browser`, 292MB of that same dir), and
  * `Preferences`, `Cookies`, `Session Storage` and `Trust Tokens` are state rather than cache. The app
- * writes none of the names below — `getDataDirPath` refuses them outright so a pack cannot shadow one —
+ * writes none of the names below: it keeps to a folder of its own beside them (`_appDirOf`), a pack's files included,
  * which is what makes them Chromium's alone to rebuild.
  */
 export const REGENERABLE_DIRS = [
