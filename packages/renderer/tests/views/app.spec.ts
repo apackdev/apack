@@ -29,6 +29,13 @@ vi.mock('@/runtime/settings', async () => {
   return { useSettingsRecovery: () => shallowRef(recovery.current) };
 });
 
+// jsdom has none, and the notices are measured by one
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 const Welcome = defineComponent({ render: () => h('div', { class: 'pack-welcome' }, 'Hello') });
 
 const stubShellState = state<
