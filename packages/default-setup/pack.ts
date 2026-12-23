@@ -39,9 +39,7 @@ export default definePack({
     database,
     logs,
   },
-  settings: {
-    assistant: { title: 'Assistant', fields: assistant, form: './src/extensions/settings/assistant.vue' },
-  },
+  settings: { assistant: { title: 'Assistant', fields: assistant } },
   content: {
     actions: { path: './src/content/actions', onUserEdit: 'offer' },
     prompts: { path: './src/content/prompts', onUserEdit: 'offer' },

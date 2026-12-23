@@ -8,7 +8,6 @@ export const browser = defineFeature({
   description: 'Browse web pages and manage tabs and bookmarks.',
   entities: { BrowserTab, BrowserGroup, BrowserBookmark, BrowserVisit },
   settings,
-  settingsForm: './fe/settings.vue',
   views: browserViews,
   commands: browserCommands,
   surface: {

@@ -1,6 +1,6 @@
 # Default Setup
 
-The pack the app ships, with everything it needs out of the box: features (what each stores, its backend and its page), content, flow steps, artifact viewers, message blocks, tiptap extensions and settings forms.
+The pack the app ships, with everything it needs out of the box: features (what each stores, its backend and its page), content, flow steps, artifact viewers, message blocks, tiptap extensions and settings.
 
 `pack.ts` says what the pack is made of: it lists the features, and what belongs to none of them. Each feature says the same of itself in its `feature.ts`. Both are ordinary modules, so a part is an imported value the compiler checks, and only what a window loads is named by its path, from the file that names it. `apack pack build` runs `pack.ts` to read all this, so importing a module may do nothing but define. Being shipped by the app is how the pack was installed, not a privilege.
 
@@ -36,7 +36,7 @@ src/
 Each feature lives in `src/features/<id>/`, and `pack.ts` lists it. The doors read the first four of these files by name, so they are called that:
 
 - `entities.ts` — what it stores, with its relations and roles. An entity is exported under its type's name, as the value and as the type of a row
-- `settings.ts` — the fields of its settings, with their defaults
+- `settings.ts` — what can be set: a field for each setting, with its default, and a `label` and a `help`, from which the app draws the form. `settingsLayout` in `feature.ts` says the form's parts, one of which can be a component of the feature's (`fe/features/github/GitHubAccount.vue`)
 - `be/contract.ts` — what its system answers, takes, sends and holds (`asks`, `incoming`, `outgoing`, `internal`, `context`). It imports no machine: `#generated/state` reads it to type every machine of the pack
 - `fe/contract.ts` — the state its surface publishes and the events others may send it (`inbox`). It imports no machine either, and no other feature
 - `feature.ts` — `defineFeature({ … })`: the parts above, its views, system, services and designation, and its surface: label, icon, state, components
@@ -48,15 +48,16 @@ Each feature lives in `src/features/<id>/`, and `pack.ts` lists it. The doors re
 - `fe/chrome.ts` — its surface's breadcrumbs and context menu, per state
 - `fe/canvas/` — Main view components
 - `fe/references.ts` — which of the feature's things are linkable from an editor, and how (if applicable)
-- `fe/settings.vue` — Custom settings form (`settingsForm`)
+- `fe/settings.vue` — the whole form (`settingsForm`), in a feature whose settings are more than a form can draw
 
-The features: **threads**, **agents**, **code**, **terminal**, **notes**, **browser**, **library**, **flows**, **actions**, **prompts**, **brain**, **database**, **logs**. A folder with a `feature.ts` that `pack.ts` doesn't list isn't part of the pack yet, and the build says so.
+The features: **threads**, **agents**, **code**, **sourceControl**, **terminal**, **notes**, **browser**, **library**, **flows**, **actions**, **prompts**, **brain**, **database**, **logs**. A folder with a `feature.ts` that `pack.ts` doesn't list isn't part of the pack yet, and the build says so.
 
 Settings persistence, validation and app preferences belong to the host (`host/settings` in
 `@apackdev/host`); the renderer supplies the Settings view. This pack declares its shared assistant
 name in `src/settings.ts`, stored at `packs['default-setup'].assistant`. Each feature declares its
-fields and defaults in its `settings.ts`, stored under its fully qualified feature ref. Custom forms edit
-those values; they do not supply defaults or assemble an app settings document.
+fields and defaults in its `settings.ts`, stored under its fully qualified feature ref. The app draws the form
+from them (`SchemaForm`, `@apackdev/ui`), so a new setting gets its row by having a `label` and a `help`
+there. One that a person doesn't set, such as the folder opened last, is `readOnly: true`, and has no row.
 
 Backend code uses `settingsOf('<feature>')` or `packSettingsOf('<group>')` from `#generated/settings.ts`;
 components use `useSettings('<feature>')` or `usePackSettings('<group>')` from `#generated/fe.ts`. App

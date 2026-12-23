@@ -8,7 +8,32 @@ import { settings } from './settings.ts';
 export const code = defineFeature({
   description: 'Work with project files, terminals and coding agents.',
   settings,
-  settingsForm: './fe/settings.vue',
+  settingsLayout: [
+    { title: 'Editor', fields: ['defaultBaseDirectory', 'enablePreview', 'mdEditorDefault'] },
+    { title: 'GitHub', component: './fe/features/github/GitHubAccount.vue' },
+    {
+      title: 'Git',
+      fields: ['autoFetchRemote', 'autoFetchIntervalSeconds', 'logGitCommands', 'trustedRepositories'],
+    },
+    {
+      title: 'Commit panel',
+      fields: ['showCommits', 'showStashes', 'showWorktrees', 'trailersRemovedOnCommit'],
+    },
+    {
+      title: 'Terminals',
+      fields: ['restoreTerminals', 'confirmTerminalClose', 'closeTerminalOnTabClose', 'maxTerminals', 'enableShellIntegration'],
+    },
+    {
+      title: 'Cursor, links and clipboard',
+      fields: ['cursorStyle', 'cursorInactiveStyle', 'cursorBlink', 'linkPreview', 'copyOnSelect', 'terminalClipboardWrite'],
+    },
+    {
+      title: 'Bell and notifications',
+      fields: ['bellFlash', 'bellNotification', 'terminalStatusNotification'],
+    },
+    { title: 'Scripts and targets', fields: ['terminalScripts', 'terminalTargets'] },
+    { fields: ['hotkeys'] },
+  ],
   system: codeSystem,
   surface: {
     label: 'Code',
