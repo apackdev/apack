@@ -78,9 +78,8 @@ describe('a spec waits for the thing it waits for', () => {
     expect(
       unaccounted,
       [
-        'A spec may not sleep and then assert. Await the thing instead — `settles` from @apackdev/sdk/testing',
-        'for a condition to poll (the one a pack can reach too), or `_whenSatisfied`/`_byDeadline` from',
-        '@apackdev/sdk/testing/waiting for an event. If the elapsed time really is the subject, add it to',
+        'A spec may not sleep and then assert. Await the thing instead: its promise, or `settles` from',
+        '@apackdev/sdk/testing for a condition to poll. If the elapsed time really is the subject, add it to',
         'BARE_WAIT_BY_DESIGN with the reason.',
       ].join(' '),
     ).toEqual([]);

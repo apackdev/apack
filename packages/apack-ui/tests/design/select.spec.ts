@@ -2,8 +2,9 @@
 // Choosing from a list, with and without a search over it
 import { isAnyMenuOpen } from '@apackdev/sdk/fe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nextTick } from 'vue';
-import { byRole, mountHeld, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
+import { h, nextTick, type Component } from 'vue';
+import { byRole, mount, mountHeld, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
+import Picker from '../../src/design/Picker.vue';
 import Select from '../../src/design/Select.vue';
 import TagField from '../../src/design/TagField.vue';
 
@@ -73,14 +74,16 @@ describe.each([{ searchable: false }, { searchable: true }])('a select, searchab
   });
 });
 
+/** Types in the search that a list opened with, which has the focus */
+async function search(text: string) {
+  const input = document.activeElement as HTMLInputElement;
+  expect(input.getAttribute('aria-label')).toMatch(/^Search /);
+  input.value = text;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await settle();
+}
+
 describe('the search over a select', () => {
-  async function search(text: string) {
-    const input = document.activeElement as HTMLInputElement;
-    expect(input.getAttribute('aria-label')).toBe('Search Project');
-    input.value = text;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    await settle();
-  }
   const headings = () => document.body.textContent!.includes('Projects');
 
   it('finds by a label and by its description, and chooses the first found', async () => {
@@ -108,6 +111,58 @@ describe('the search over a select', () => {
     await settle();
     expect(changes).toEqual([]);
     expect(select.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('offers its own words last, where they can be an option', async () => {
+    const other = (words: string) => (words.includes('.') ? { value: words, label: `Use ${words}` } : undefined);
+    const { changes } = await openSelect({ searchable: true, other });
+    await search('alp');
+    expect(shown()).toEqual(['Alpha']);
+    await search('  my.own ');
+    expect(shown()).toEqual(['Use my.own']);
+    await press('Enter');
+    expect(changes).toEqual([['modelValue', 'my.own']]);
+  });
+});
+
+describe('a list to pick from', () => {
+  async function openPicker(given: Record<string, unknown> = {}) {
+    /** What was picked, and what had the focus as it was said */
+    const picked: [value: unknown, focused: string | null | undefined][] = [];
+    const onPick = (value: unknown) => picked.push([value, document.activeElement?.textContent]);
+    // Its slot is required, which no component of any type can be said to need
+    await mount(Picker as Component, { label: 'Add to it', options, onPick, ...given }, { default: () => h('button', 'Add') });
+    byRole('button', 'Add').focus();
+    await press('Enter');
+    await settle();
+    return picked;
+  }
+
+  it('is searched and picked from with the keys, and gives the focus back before it says what', async () => {
+    const picked = await openPicker();
+    expect(isAnyMenuOpen.value).toBe(true);
+    await search('gam');
+    await press('Enter');
+    await settle();
+    expect(picked).toEqual([['g', 'Add']]);
+    expect(isAnyMenuOpen.value).toBe(false);
+  });
+
+  it('says the same thing again when it is picked again, and nothing on Escape', async () => {
+    const picked = await openPicker({ other: (words: string) => ({ value: words, label: words }) });
+    for (const words of ['mine', 'mine']) {
+      await search(words);
+      await press('Enter');
+      await settle();
+      await press('Enter');
+      await settle();
+    }
+    await press('Escape');
+    await settle();
+    expect(picked).toEqual([
+      ['mine', 'Add'],
+      ['mine', 'Add'],
+    ]);
   });
 });
 

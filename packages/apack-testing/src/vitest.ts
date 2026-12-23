@@ -36,12 +36,10 @@ declare module 'vitest' {
   }
 }
 
-/** What a test's `meta` carries to and from the progress guard */
+/** What a test's `meta` tells the progress guard */
 export interface ProgressMeta {
   /** The CPU this test may spend, in milliseconds, where it needs more than the guard gives every test */
   readonly cpuBudgetMs?: number;
-  /** What it spent, written as it ends: a reading, which reporters may show and nothing decides with */
-  cpuMs?: number;
 }
 
 /**

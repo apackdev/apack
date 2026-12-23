@@ -13,16 +13,20 @@ export function pathIn(value: unknown): PathKeys | undefined {
   return parsePath(slot?.[0] === text ? slot[1]! : text);
 }
 
-/** What a value is once its paths are read. A path by itself is the value it leads to; one in a longer text is written into it */
-export function resolveValue(value: unknown, data: FlowData): unknown {
-  if (typeof value === 'string') {
-    const path = pathIn(value);
-    return path ? readPath(data, path) : value.replaceAll(SLOT, (slot, path: string) => writtenAt(path, data) ?? slot);
-  }
-  if (Array.isArray(value)) return value.map((item) => resolveValue(item, data));
-  if (isPlainObject(value)) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolveValue(item, data)]));
-  return value;
+/** A value with each text in it, wherever it is, put as `change` says */
+function mapTexts(value: unknown, change: (text: string) => unknown): unknown {
+  if (typeof value === 'string') return change(value);
+  if (Array.isArray(value)) return value.map((item) => mapTexts(item, change));
+  if (!isPlainObject(value)) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapTexts(item, change)]));
 }
+
+/** What a value is once its paths are read. A path by itself is the value it leads to; one in a longer text is written into it */
+export const resolveValue = (value: unknown, data: FlowData): unknown =>
+  mapTexts(value, (text) => {
+    const path = pathIn(text);
+    return path ? readPath(data, path) : text.replaceAll(SLOT, (slot, inside: string) => writtenAt(inside, data) ?? slot);
+  });
 
 function writtenAt(path: string, data: FlowData): string | undefined {
   const keys = parsePath(path);
@@ -33,6 +37,15 @@ function writtenAt(path: string, data: FlowData): string | undefined {
 export function asText(value: unknown): string {
   if (value === undefined || value === null) return '';
   return typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value);
+}
+
+/** A value on one line, to be known by at a glance. Each path in it is the name it ends on, as in `Hello {title}` */
+export function inShort(value: unknown): string {
+  const named = (path: string) => `{${parsePath(path)?.at(-1) ?? path}}`;
+  const short = mapTexts(value, (text) =>
+    isMeantAsPath(text.trim()) ? named(text.trim()) : text.replaceAll(SLOT, (_slot, path: string) => named(path)),
+  );
+  return asText(short).replace(/\s+/g, ' ').trim();
 }
 
 /**
@@ -52,13 +65,11 @@ export function resolveParams(
 }
 
 /** A value with every path in it, wherever it is, put as `change` says */
-export function mapPaths(value: unknown, change: (path: string) => string): unknown {
-  if (Array.isArray(value)) return value.map((item) => mapPaths(item, change));
-  if (isPlainObject(value)) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapPaths(item, change)]));
-  if (typeof value !== 'string') return value;
-  if (isMeantAsPath(value.trim())) return change(value.trim());
-  return value.replaceAll(SLOT, (slot, path: string) => slot.replace(path, () => change(path)));
-}
+export const mapPaths = (value: unknown, change: (path: string) => string): unknown =>
+  mapTexts(value, (text) => {
+    if (isMeantAsPath(text.trim())) return change(text.trim());
+    return text.replaceAll(SLOT, (slot, path: string) => slot.replace(path, () => change(path)));
+  });
 
 /** Every path a value names, one that leads nowhere the app knows (`$.evnt.title`) among them */
 export function pathsIn(value: unknown): string[] {

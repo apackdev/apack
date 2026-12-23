@@ -3,7 +3,7 @@ import type { BranchStep, FlowCondition, FlowDocument, FlowStep, FlowTrigger, Ru
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { compileExpression, withLine } from '#features/scripts/run/compile.ts';
 import { BY_HAND } from '../model/catalog.ts';
-import { branchName, OTHERWISE } from '../model/document.ts';
+import { branchName, elseName } from '../model/document.ts';
 import { ROOTS, type FlowData } from '../model/paths.ts';
 import { resolveValue } from '../model/values.ts';
 import { holds } from './conditions.ts';
@@ -189,7 +189,7 @@ async function takeBranch(step: BranchStep, data: FlowData, run: Run, id: string
   });
   const branch = step.branches[taken];
   await takeSteps(branch?.steps ?? step.else ?? [], data, run, id);
-  return { taken: branch ? branchName(branch, taken) : step.else ? OTHERWISE : null };
+  return { taken: branch ? branchName(branch, taken) : step.else ? elseName(step) : null };
 }
 
 function isMet(when: FlowCondition, data: FlowData): boolean {

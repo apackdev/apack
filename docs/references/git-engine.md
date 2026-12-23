@@ -1,8 +1,8 @@
 # The git engine
 
-The code that runs git for the code feature and keeps the picture of one working tree is a package of its own,
-`apack-git`, in a repository of its own: [spankyed/apack-git](https://github.com/spankyed/apack-git). The
-built-in pack depends on `@apackdev/git`, which the root's `overrides` take from the tarball apack-git's CI attaches
+The code that runs git for source control and keeps the picture of one working tree is a package of its own,
+`@apackdev/git`, in a repository of its own: [spankyed/apack-git](https://github.com/spankyed/apack-git). The
+built-in pack depends on it, and the root's `overrides` take it from the tarball apack-git's CI attaches
 to the release of a commit (`npm run deps:pin -- apack-git <commit>` moves it).
 
 ## Why it is not in this repository
@@ -23,21 +23,23 @@ what to say.**
 | The snapshot, change detection by part, path-scoped reads, an operation in progress | The words shown to the user |
 | A watcher of its own over Node's `fs.watch`, which a host can replace | GitHub, its sign-in and API, pull requests, the offer to sign in |
 | Reads (a diff, a file at a revision, the log, branches, stashes, worktrees) and writes (stage, commit, check out, stash, fetch, pull, push) | Policy: when to fetch unasked, which branch a pull request is based on, settings |
-| Where a staged file will be listed, as an entry with no Node imports (`apack-git/staging`) | What says "look again": window focus, a terminal command ending, an agent's turn ending |
+| Where a staged file will be listed, as an entry with no Node imports (`@apackdev/git/staging`) | What says "look again": window focus, a terminal command ending, an agent's turn ending |
 
-The app's half is `packages/default-setup/src/features/code/be/services/app-git-repository.ts`: a class over the
-engine's `GitRepository` that adds the policy, and what the engine is handed to run with (`APP_TIES`): the
-app's own child environment, the SDK's `execFileWhileWorking`, which ends a git that has stopped working, and
-the app's loggers.
+The app's half is the `sourceControl` feature of the built-in pack (`packages/default-setup/src/features/sourceControl/be`):
 
-Three things keep the two apart:
+- `app-git-repository.ts` is a class over the engine's `GitRepository` that adds the policy, and what the engine is
+  handed to run with (`APP_TIES`): the app's own child environment, the SDK's `execFileWhileWorking`, which ends a git
+  that has stopped working, and the app's loggers.
+- `commands/` is what a window asks for. Each command names its folder and holds the folder's one repository open
+  while it works (`repositories.ts`, `repository-work.ts`).
+- `system.ts` follows the repository of the folder the Code surface shows, and tells every window which parts of it
+  changed (`repository.CHANGED`). A window then asks again for what it shows of those.
 
-- **The pack's published types name no type of the engine's.** A pack's facade may import only `@apackdev/*`
-  packages, the SDK's peers and Node's built-ins, so the contract declares what crosses its bus
-  (`be/types.ts`), `be/git-shapes.ts` holds those shapes to the engine's at compile time, and the system's
-  context holds the repository and its watcher as handles (`repositoryOf`, `watcherOf`).
+Where the two meet:
+
+- **What git said stays in the engine's own types**, as far as the window. `types.ts` holds what the app adds to them.
 - **The pack bundles it.** The engine has no dependencies and nothing native, so `apack pack build` puts it
-  in the pack's backend runtime and its staging entry in the frontend, and leaves nothing for the host to
+  in the pack's backend runtime and its window-safe entries in the frontend, and leaves nothing for the host to
   resolve.
 - **It is pinned by commit and both halves move together.** A change to the engine is a commit there and the
   pin moved in the change here that uses it. There is no version to bump and nothing kept for compatibility.
@@ -58,8 +60,8 @@ Three things keep the two apart:
 
 ## The door
 
-The engine's entries are `apack-git`, `apack-git/staging` and `apack-git/availability`; the last two import nothing
-of Node's, so a window can use them. Its [`REFERENCE.md`](https://github.com/spankyed/apack-git/blob/master/REFERENCE.md) is every export with its comment and signature, generated
+The engine's entries are `@apackdev/git`, `@apackdev/git/staging` and `@apackdev/git/availability`; the last two import
+nothing of Node's, so a window can use them. Its [`REFERENCE.md`](https://github.com/spankyed/apack-git/blob/master/REFERENCE.md) is every export with its comment and signature, generated
 from the source, and its CI fails on a difference or on an export or public member no spec uses. Reads are named
 `read*` (`readStatus`, `readDiff`, `readBranches`, `readStashChanges`) and searches `find*` (`findBaseBranch`), by
 this repository's naming rules. [`examples/news.mjs`](https://github.com/spankyed/apack-git/blob/master/examples/news.mjs) there is a host in thirty lines, printing a folder's news as it
@@ -69,8 +71,8 @@ from 2.35.0 to the newest, which is what its CI runs.
 ## Which git, and when it cannot be used
 
 **The app decides where git is; the engine decides whether it can be used.** The app hands the engine a path
-(`RepositoryTies.git`), found by `resolveGitPath` (`be/utils/resolve-cli.ts`): the path set under Settings, CLI
-providers, then where git is usually installed (Git for Windows' locations; Homebrew's, then `/usr/bin/git` on
+(`RepositoryTies.git`), found by `resolveGitPath` (`features/code/be/utils/resolve-cli.ts`): the path set in Settings →
+Providers, then where git is usually installed (Git for Windows' locations; Homebrew's, then `/usr/bin/git` on
 macOS), then `git` from the PATH. Nothing is run to find it.
 
 Before a repository's first command the engine asks that git once ([`src/git-check.ts`](https://github.com/spankyed/apack-git/blob/master/src/git-check.ts)). A command is refused
@@ -86,8 +88,9 @@ fails the suite, its `status --porcelain=v2 --show-stash` giving no count of the
 
 A failed command carries a code (`GIT_ERROR_CODES`, [`src/errors.ts`](https://github.com/spankyed/apack-git/blob/master/src/errors.ts)) where what git printed says why; anything
 else is git's own words. A code exists where the app does something different for it: a sentence clearer than
-git's, or an action. The app's sentences are in `app-git-repository.ts` (`saidOfRemote`, `saidOfLocal`) and the
-commit feature (`failureOf`).
+git's, or an action. The app's sentences are in `app-git-repository.ts` (`saidOfRemote`, `saidOfLocal`) and
+`failures.ts` (`failureOf`), and a command refuses with them as `git`, carrying the code and what can be done
+(`GitFailure`).
 
 | Code | What the panel does |
 |---|---|
@@ -98,14 +101,15 @@ commit feature (`failureOf`).
 | `host-refused` | A hosting service refused a push for a rule of its own (`GH001`, `GH006`, `GH007`, `GH013`); the host's own words are kept |
 | `aborted` | The user stopped it: nothing failed, and nothing is shown as a failure |
 | `content-missing` | A file diff needs a version a partial clone was not given. Says so and offers to download it |
-| `published` | A commit to be undone is already on a remote branch. Says so, and undoes it only once the user says to |
+| `published` | A commit to be undone, amended or rewritten is already on a remote branch. Says so, and goes on only once the user says to |
 
 ## Stopping a command
 
-**Only a fetch and a push can be stopped** (`fetch(signal)`, `pushBranch(onProgress, signal)`). Stopped midway,
-each leaves the working tree and the index as they were; a commit, a checkout, a stash or a merge would leave
-them half-written with a lock behind, and a pull is one `git pull` whose merge cannot be told apart from its
-fetch. The panel offers it while a push runs (`commit.STOP_PUSH`; the publish's answer says it was `stopped`).
+**A push is the one write a person can stop.** Stopped midway it leaves the working tree and the index as they were. A
+commit, a checkout, a stash or a merge would leave them half-written with a lock behind, and a pull is one `git pull`,
+whose merge cannot be told apart from its fetch: the engine takes a `signal` for it, and the app gives it none. The
+panel stops a push by no longer waiting for its answer, which aborts the command's `signal`. A page of the history and
+a blame end the same way when the window asks for another.
 
 Stopping asks git to end, so it lets go of its locks, along with the helpers it started (`ssh`, the HTTPS
 helper), found from the process table by their parents, since git does not end them when it is signalled. Any
@@ -115,7 +119,7 @@ outright by its id. A command stopped before its turn starts no git.
 ## A read never reaches the network
 
 A partial clone was given less than everything, and git fetches what it lacks when a command needs it. The
-engine's reads wait behind nothing and cannot be stopped, so they fetch nothing: each runs with
+engine's reads wait behind nothing, so they fetch nothing: each runs with
 `GIT_NO_LAZY_FETCH`, and what it lacks is answered with `content-missing`. Git honours the switch from the May 2024
 security releases on each line it then maintained (2.39.4, 2.40.2, 2.41.1, 2.42.2, 2.43.4, 2.44.1, 2.45.1) and in
 every release from 2.46.0; 2.45.0 does not (`refusesLazyFetch`). In a partial clone
@@ -130,7 +134,7 @@ git that cannot be told not to fetch, every read in a partial clone waits in tha
 
 `GitRepository.repositoriesUnder(folder)` finds the folder's repository and those nested in it, submodules and
 linked worktrees, by what each one's `.git` is, without running git. The commit panel shows a picker when there is
-more than one (the `commit.LIST_REPOSITORIES` ask); choosing one makes it the base directory, as a
+more than one (the `findRepositories` command); choosing one makes it the base directory, as a
 worktree switch does, and the picker goes on listing what is under the folder the user opened (`openedDirectory`).
 A submodule's row in its parent's status says how it differs (`submodule`).
 
@@ -146,15 +150,15 @@ and the editor shows them in place of the markers, with the side to take.
 `lineCounts()` is git's own count of the lines each changed file adds and removes (`--numstat`), staged and not, one
 command a side; the commit panel's status answer carries it (`counts`, for up to 500 changed files) and each row
 shows it. `changesIn(commit)` and `readStashChanges(index)` list what a commit or a stash changed with the same counts; a
-stash in the panel's list opens to show its files before it is applied (`commit.GET_STASH_CHANGES`).
+stash in the panel's list opens to show its files before it is applied (`readStashChanges`).
 
 ## History that can be drawn
 
 `history({ refs, cursor, path, limit })` pages the log in topological order, each commit with its parents and the
 refs at it; the cursor walks from where the first page stood, so a ref moving between pages neither repeats nor drops
 a commit, and `path` follows a file across its renames. The commit panel's log reads it a hundred commits a page
-(`commit.LOG_LIST` with `cursor` for Load more), draws lanes beside the commits (`laneRows`), and shows one file's
-history when an editor tab asks for it (`commit.SHOW_FILE_HISTORY`). The panel's whole history is of every local branch
+(`readHistory`, with `cursor` for Load more), draws lanes beside the commits (`laneRows`), and shows one file's
+history when an editor tab asks for it (`SHOW_FILE_HISTORY`). The panel's whole history is of every local branch
 with what is checked out, so another branch's commits are there to pick; a file's is of what is checked out.
 
 ## Merging, rebasing and picking
@@ -162,8 +166,8 @@ with what is checked out, so another branch's commits are there to pick; a file'
 `merge(target)`, `rebaseOnto(target)` and `cherryPick(commits)` each take a checkpoint first and are written in the
 journal, so undo takes one back; one that stops on a conflict throws, and is the operation in progress the snapshot
 describes, carried on or given up with `moveOperation`. The branch picker offers a merge and a rebase on each other
-branch, the merge's button titled with what it would do (`commit.PREVIEW_MERGE`), and the history offers a pick on
-each commit that what is checked out does not hold (`commit.START_OPERATION`, whose answer says whether it stopped). None is begun while another is in progress.
+branch, the merge's button titled with what it would do (`previewMerge`), and the history offers a pick on
+each commit that what is checked out does not hold (`startOperation`, whose answer says whether it stopped). None is begun while another is in progress.
 
 ## Rewriting the last commits
 
@@ -172,7 +176,7 @@ drops the commits after `base` by a rebase whose list the engine writes; each is
 a remote branch holds unless `evenIfPublished`, and each is written in the journal, so undo takes it back.
 `commitMessage(commit)` reads a commit's whole message. The commit panel amends from under its Commit button, and its
 history rewords (over the whole message), folds into the commit before or drops a commit of what is checked out
-(`commit.REWRITE_COMMIT`), refusing a fold of the first commit and a range with a merge in it; a commit a remote branch
+(`rewriteCommit`), refusing a fold of the first commit and a range with a merge in it; a commit a remote branch
 holds is refused as `published`, which the panel asks about, and is rewritten once the user says to go on.
 
 ## Branches, remotes and tags
@@ -180,7 +184,7 @@ holds is refused as `published`, which the panel asks about, and is rewritten on
 `refsModel()` reads every branch with its upstream and how far ahead and behind it is in one command, beside the
 remotes with their addresses and the tags. The snapshot's `refs` part says when any of them moved; `history` is what
 is checked out and the local branches, so a fetch that moves a remote's branch is news of the refs alone. The branch
-picker shows each local branch's standing (the `standing` in the answer to `commit.GET_ALL_BRANCHES`).
+picker shows each local branch's standing (the `standing` in the answer of `readBranches`).
 
 The commit panel lists the tags in its branch picker, each pushed (`pushTag`) or deleted there, and makes one at a
 commit of its history (`createTag`); a local branch is renamed from its row in the picker (`renameBranch`), and a
@@ -190,12 +194,12 @@ changed file's menu stashes that file alone (`stashPush` with its path).
 
 `blame(path, { revision, onLines })` reads `git blame --incremental`, handing each group of lines on as git finds it,
 and leaves out the commits a repository lists in `.git-blame-ignore-revs` (or the file `blame.ignoreRevsFile` names).
-An editor tab's menu asks for it (`commit.GET_BLAME`), and the editor draws each line's author and date before it
+An editor tab's menu asks for it (`readBlame`), and the editor draws each line's author and date before it
 until blame is hidden.
 
 ## What can be done now, and why not
 
-`whatCanBeDone(snapshot)`, from the window-safe entry `apack-git/availability`, says whether a commit, a push, a pull
+`whatCanBeDone(snapshot)`, from the window-safe entry `@apackdev/git/availability`, says whether a commit, a push, a pull
 and a sync can be done now and the first reason when not; the snapshot says whether git has a name and an email to
 commit with (`hasIdentity`). The commit panel decides with it from what it holds, and titles the Commit and sync
 buttons with the reason in its own words.
@@ -218,13 +222,13 @@ that, rather than git's words around it.
 A whole status that took longer than its budget, with git's own file monitor or its untracked cache off, says so in
 the snapshot (`slowStatus`). The commit panel offers to turn them on while one it can turn on is off — the file
 monitor only on macOS and Windows, where git has one — and `speedUpStatus` writes them to the repository's own
-settings on the user's click (`commit.SPEED_UP_STATUS`).
+settings on the user's click (`speedUpStatus`).
 
 ## Copies of the working tree
 
 **A copy is kept outside the repository, and nothing of the repository's is written to keep it.** Each repository
 has a store of its own: a bare git directory that borrows the repository's objects. The app names its place
-(`RepositoryTies.checkpointDirectory`): under the pack's own data (`getDataDirPath('checkpoints')`), one store per
+(`RepositoryTies.checkpointDirectory`): under the pack's own data, in `checkpoints`, one store per
 repository by the real path of its common git directory. A checkpoint (`checkpoint(paths?)`) is a commit there.
 Commands run against the repository's own git directory, so what the tree, `info/exclude` and the user's own
 excludes ignore is left out as it is by the user's git, with an index of the store's and objects written into the
@@ -248,7 +252,7 @@ in a journal in the repository's store, every ref they moved with where it was a
 they removed. `undo` takes back the last entry only while every ref it moved is still where it left it: one moved
 since by anyone is refused rather than moved back over what moved it. A commit a remote branch already holds is
 refused with `published` until whoever asked says to go on (`evenIfPublished`), since undoing it here leaves it
-there. The commit panel offers Undo after each of those writes (`commit.UNDO_LAST`), and asks before taking back a
+there. The commit panel offers Undo after each of those writes (`undoLast`), and asks before taking back a
 commit refused that way.
 
 ## How what the watcher names is held
@@ -272,10 +276,9 @@ as one in which anything may have changed, which is what covers an edit made in 
 
 GitHub is the app's half, and the engine knows nothing of it: the app hands it an environment, as it hands every
 host's. The user signs in to GitHub once, in the app, with OAuth's device flow as the OAuth App **apack**
-(`code/be/services/github.ts`): a code copied and github.com/login/device opened in their browser, then a token
-that lasts until they revoke it, with the `repo` and `workflow` scopes. The token is the code feature's own secret
-(`services.secrets.own`), which no other pack can read, and is in no setting and no log. Settings → Code shows
-whose it is, with Sign out.
+(`github.ts`): a code copied and github.com/login/device opened in their browser, then a token that lasts until they
+revoke it, with the `repo` and `workflow` scopes. The token is the pack's own secret, which no other pack can read, and
+is in no setting and no log. Settings → Code shows whose it is, with Sign out.
 
 **Git is given that sign-in on each command, never in a config** (`withGitHubSignIn`, `app-git-repository.ts`): a
 credential helper for github.com named through `GIT_CONFIG_COUNT`, which answers only `get`, from a variable only
@@ -284,10 +287,10 @@ that sign-in. Git hands a sign-in that worked to every helper to keep, so a keyc
 push; signing out has git's helpers forget it (`git credential reject`). A push or a pull refused for want of a
 sign-in to github.com offers to sign in to GitHub, and runs again once the app has.
 
-**The pull request panel calls GitHub's API with the same sign-in** (`code/be/services/github-api.ts`): GraphQL for
-reads, in the shapes the panel takes, and REST for most writes, for the repository the checkout's remote names on
-github.com. A refusal comes back as what the panel can act on (`GitHubApiFailure`): not signed in, a remote
-elsewhere, access the sign-in lacks, an organisation's single sign-on, or nothing GitHub will show it. Help →
+**The pull request panel calls GitHub's API with the same sign-in** (`github-api.ts`): GraphQL for reads, in the shapes
+the panel takes, and REST for most writes, for the repository the checkout's remote names on github.com. A refusal comes
+back as what the panel can act on (`GitHubApiFailure`): not signed in, a remote elsewhere, access the sign-in lacks, an
+organisation's single sign-on, or nothing GitHub will show it. Help →
 "How do I sign in to GitHub?" says the same to the user.
 
 ## Working on both at once
