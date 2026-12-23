@@ -8,15 +8,18 @@ import { noteUserChange } from '#features/code/be/services/user-changes.ts';
 import { isNameTaken, looseSpelling } from '#features/code/be/utils/taken-name.ts';
 import { splitFrontMatter } from './codec.ts';
 
-export type DiskProblem = 'gone' | 'taken' | 'changed' | 'no-access' | 'not-text' | 'invalid';
+export type DiskProblem = 'not-found' | 'taken' | 'changed' | 'no-access' | 'not-text' | 'invalid';
 
 /** Why something wasn't done to a file, in words for the user */
 export class DiskError extends Error {
   readonly kind: DiskProblem;
-  constructor(kind: DiskProblem, message: string) {
+  /** What a file that changed holds now */
+  readonly text?: string;
+  constructor(kind: DiskProblem, message: string, text?: string) {
     super(message);
     this.name = 'DiskError';
     this.kind = kind;
+    this.text = text;
   }
 }
 
@@ -26,11 +29,13 @@ const isNotAllowed = (name: string) => `The system doesn't allow this for "${nam
 const isElsewhere = (name: string) => `"${name}" can't be moved to another disk`;
 
 const REASONS: Readonly<Record<string, [DiskProblem, (name: string) => string]>> = {
-  ENOENT: ['gone', isGone],
-  ENOTDIR: ['gone', isGone],
+  ENOENT: ['not-found', isGone],
+  ENOTDIR: ['not-found', isGone],
+  EISDIR: ['not-found', isGone],
   EACCES: ['no-access', isNotAllowed],
   EPERM: ['no-access', isNotAllowed],
   EROFS: ['no-access', (name) => `"${name}" is on a disk that can only be read`],
+  ENOSPC: ['no-access', (name) => `There is no room left on the disk for "${name}"`],
   EEXIST: ['taken', isTaken],
   EXDEV: ['invalid', isElsewhere],
 };
@@ -55,6 +60,13 @@ export function isWithin(directory: string, there: string): boolean {
 export function whereIs(folder: string, file: string): string {
   const there = path.resolve(folder, file);
   if (!isWithin(folder, there)) throw new DiskError('invalid', `"${file}" is outside the folder`);
+  return there;
+}
+
+/** Where something in a folder is. The folder itself isn't in it: it is moved and named as the page it is */
+function entryAt(folder: string, file: string): string {
+  const there = whereIs(folder, file);
+  if (there === path.resolve(folder)) throw new DiskError('invalid', `"${path.basename(folder)}" is the folder itself`);
   return there;
 }
 
@@ -121,9 +133,30 @@ export interface FileText {
 /** The most text a page's editor takes. A longer file opens where code does */
 const MOST_BYTES = 1024 * 1024;
 
+/** What is being done with the text of a file, by where it is */
+const turns = new Map<string, Promise<unknown>>();
+
+/** Reads and writes of one file are done one after another, in the order they were asked for, and answered in it */
+async function inTurn<T>(there: string, work: () => Promise<T>): Promise<T> {
+  const turn = Promise.allSettled([turns.get(there)]).then(work);
+  turns.set(there, turn);
+  try {
+    return await turn;
+  } finally {
+    if (turns.get(there) === turn) turns.delete(there);
+  }
+}
+
 export async function readText(folder: string, file: string): Promise<FileText> {
-  const { head, text } = await readParts(whereIs(folder, file));
+  const there = whereIs(folder, file);
+  const { head, text } = await inTurn(there, async () => partsOf(there, await onDisk(there, () => fs.readFile(there))));
   return { head: asShown(head), text: asShown(text) };
+}
+
+/** All that a file holds, as it is on the disk */
+export async function readWhole(folder: string, file: string): Promise<string> {
+  const there = whereIs(folder, file);
+  return textOf(there, await onDisk(there, () => fs.readFile(there)));
 }
 
 /**
@@ -132,11 +165,20 @@ export async function readText(folder: string, file: string): Promise<FileText> 
  */
 export async function writeText(folder: string, file: string, part: keyof FileText, next: string, base: string): Promise<void> {
   const there = whereIs(folder, file);
-  const { lineEnd, tail, ...parts } = await readParts(there);
   const typed = (text: string) => (part === 'text' && isMarkdown(there) ? text.replace(/\n+$/, '') : text);
-  if (asShown(parts[part]) !== typed(base)) throw new DiskError('changed', `"${path.basename(file)}" was changed by something else`);
-  parts[part] = typed(next).replaceAll('\n', lineEnd);
-  await onDisk(there, () => fs.writeFile(there, parts.head + parts.text + (parts.text && tail)));
+  await inTurn(there, () =>
+    onDisk(there, async () => {
+      // Opened for both, it is the same file however it is moved meanwhile, and none is made where it was
+      await using handle = await fs.open(there, 'r+');
+      const { lineEnd, tail, ...parts } = partsOf(there, await handle.readFile());
+      const held = asShown(parts[part]);
+      if (held !== typed(base)) throw new DiskError('changed', `"${path.basename(file)}" was changed by something else`, held);
+      parts[part] = typed(next).replaceAll('\n', lineEnd);
+      const bytes = Buffer.from(parts.head + parts.text + (parts.text && tail));
+      for (let at = 0; at < bytes.length;) at += (await handle.write(bytes, at, bytes.length - at, at)).bytesWritten;
+      await handle.truncate(bytes.length);
+    }),
+  );
   await noteUserChange(there);
 }
 
@@ -150,27 +192,25 @@ interface FileParts extends FileText {
   lineEnd: string;
 }
 
-async function readParts(there: string): Promise<FileParts> {
-  const name = path.basename(there);
-  const bytes = await onDisk(there, () => fs.readFile(there));
-  if (bytes.byteLength > MOST_BYTES) throw new DiskError('not-text', `"${name}" is too long to be edited as a page`);
-  const written = textIn(bytes);
-  if (written === undefined) throw new DiskError('not-text', `"${name}" doesn't hold text`);
+function partsOf(there: string, bytes: Uint8Array): FileParts {
+  const written = textOf(there, bytes);
   const { head, body } = splitFrontMatter(written);
   const lineEnd = /\r?\n/.exec(written)?.[0] ?? '\n';
-  if (!isMarkdown(name)) return { head, text: body, tail: '', lineEnd };
+  if (!isMarkdown(there)) return { head, text: body, tail: '', lineEnd };
   const text = body.replace(/(?:\r?\n)+$/, '');
   return { head, text, tail: body ? body.slice(text.length) : lineEnd, lineEnd };
 }
 
-/** Bytes as text that is written back as the same bytes, if they are any */
-function textIn(bytes: Uint8Array): string | undefined {
-  if (bytes.includes(0)) return undefined;
+/** A file's bytes as text that is written back as the same bytes */
+function textOf(there: string, bytes: Uint8Array): string {
+  const name = path.basename(there);
+  if (bytes.byteLength > MOST_BYTES) throw new DiskError('not-text', `"${name}" is too long to be edited as a page`);
   try {
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    if (!bytes.includes(0)) return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
-    return undefined;
+    // Bytes in no text
   }
+  throw new DiskError('not-text', `"${name}" doesn't hold text`);
 }
 
 /** A name a person gave to a file, which is one name and not a way to somewhere else */
@@ -215,7 +255,7 @@ async function relocate(from: string, to: string): Promise<void> {
 }
 
 export async function renameFile(folder: string, file: string, name: string): Promise<string> {
-  const from = whereIs(folder, file);
+  const from = entryAt(folder, file);
   const to = path.join(path.dirname(from), checkName(name));
   await relocate(from, to);
   return inFolder(folder, to);
@@ -235,7 +275,7 @@ export async function moveFiles(files: readonly DiskPlace[], into: DiskPlace): P
   const directory = whereIs(into.folder, into.file);
   const { dev } = await onDisk(directory, () => fs.stat(directory));
   const moves = files
-    .map(({ folder, file }) => whereIs(folder, file))
+    .map(({ folder, file }) => entryAt(folder, file))
     .filter((from) => path.dirname(from) !== directory)
     .map((from) => ({ from, to: path.join(directory, path.basename(from)) }));
   const landing = new Set<string>();
