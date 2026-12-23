@@ -1,10 +1,8 @@
 import { writeManifest } from '../../manifest-writer.ts';
 import { FEATURE_ID_PATTERN, FeatureEntrySchema } from '@apackdev/pack-format';
-import * as fs from 'node:fs';
 import { renderTemplate } from '../../templates.ts';
 import * as path from 'node:path';
-import { regenerateAfterScaffold } from '../generate-entries';
-import { scaffoldUnitTestSetup, type UnitTestSetup } from '../init';
+import { regenerateAfterScaffold } from '../../build/codegen.ts';
 import { toPascalCase, toCamelCase, toLabel, writeIfNotExists, logCreated, parseFlag, hasFlag } from './write';
 import { readManifest, addFeature as addFeatureToManifest } from './manifest';
 
@@ -88,8 +86,6 @@ export async function addFeature(args: string[], root: string) {
   };
 
   const created: string[] = [];
-  // The system test runs on the harness: a pack scaffolded before it has no tests/setup.ts
-  const unitTestSetup = fs.existsSync(path.join(root, 'tests', 'setup.ts')) ? undefined : scaffoldUnitTestSetup(root);
   const files: [string, string][] = systemOnly
     ? [
         [
@@ -181,25 +177,6 @@ export async function addFeature(args: string[], root: string) {
   const regenerated = await regenerateAfterScaffold(root);
 
   console.log(`\nCreated feature "${name}":`);
-  logCreated(root, [...(unitTestSetup?.created ?? []), ...created]);
+  logCreated(root, created);
   if (regenerated) console.log(`\n  manifest updated + __generated__/ regenerated`);
-  if (unitTestSetup) logUnitTestSetup(unitTestSetup);
-}
-
-function logUnitTestSetup({ keptConfig, addedDependencies, upgrades }: UnitTestSetup): void {
-  console.log(
-    `\nThe pack had no unit test setup, which the feature's system test runs on: added tests/setup.ts (@apackdev/testing/harness).`,
-  );
-  if (keptConfig) {
-    console.log(
-      `  ${keptConfig} already exists: give its test options isolatedDataDir()'s env and globalSetup, and setupFiles: [...dataDir.setupFiles, './tests/setup.ts'] (@apackdev/testing/vitest)`,
-    );
-  }
-  if (addedDependencies.length > 0) {
-    console.log(`  Added ${addedDependencies.join(', ')} to devDependencies. Run: npm install`);
-  }
-  if (upgrades.length > 0) {
-    console.log(`  The harness can't run on the pack's ${upgrades.map(({ name, reason }) => `${name} (${reason})`).join(', ')}.`);
-    console.log(`  Upgrade: npm install -D ${upgrades.map(({ name, range }) => `${name}@"${range}"`).join(' ')}`);
-  }
 }

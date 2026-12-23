@@ -1,6 +1,6 @@
 import { writeManifest } from '../../manifest-writer.ts';
 import * as path from 'node:path';
-import { regenerateAfterScaffold } from '../generate-entries';
+import { regenerateAfterScaffold } from '../../build/codegen.ts';
 import { renderTemplate } from '../../templates.ts';
 import { validateName, toCamelCase, writeIfNotExists, logCreated, parseFlag, hasFlag } from './write';
 import { readManifest, addPackService, addFeatureService } from './manifest';

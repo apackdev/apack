@@ -31,6 +31,7 @@ describe('secretsClient', () => {
       stateSystem: {} as never,
       secrets: host,
       settings: {} as never,
+      prompts: {} as never,
       client: { send: () => {}, watchView: () => () => {} },
       packs: {} as never,
     });

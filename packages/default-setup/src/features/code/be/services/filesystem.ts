@@ -13,7 +13,7 @@ import type {
   QuickOpenResult,
 } from '../types.ts';
 import { createLogger } from '@apackdev/sdk/logger';
-import { decodeNdjson } from './claude-code/ndjson.ts';
+import { decodeNdjson } from '../utils/ndjson.ts';
 import { openGitRepository } from './app-git-repository.ts';
 import { agentChildEnvironment } from './shell-environment.ts';
 import { resolveGitPath } from '../utils/resolve-cli.ts';

@@ -1,7 +1,7 @@
 // `apack pack add step|artifact|block|migration` scaffold what the host uses: flow helpers generate valid names
 // and types for a kebab-case step, and components declare the props and emits the host passes
 //
-// @slow: scaffolded packs run through generate-entries and type-checked with tsc, as an author would
+// @slow: scaffolded packs generated and type-checked with tsc, as an author would
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -9,7 +9,7 @@ import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { init } from '../../src/commands/init';
-import { generateEntries } from '../../src/commands/generate-entries';
+import { runCodegen } from '../../src/build/codegen';
 import { packRuleProblems } from '../../src/build/pack-rules.ts';
 import { callCli, typecheckPack } from '../_support/pack-builds.ts';
 import { runCommand } from '../_support/run-command.ts';
@@ -74,7 +74,7 @@ describe('apack pack add step', () => {
     manifest.extensions.steps['my-step'].dsl = { primaryField: 'label' };
     manifest.extensions.steps['my-other-step'].dsl = {};
     writeManifest(manifest);
-    await generateEntries([], pack);
+    await runCodegen(pack);
 
     const flowHelpers = read('src/__generated__/flow-helpers.ts');
     expect(flowHelpers).toContain('export function myStep(label: string, opts?: { [K in keyof DSLMyStepNode as');
@@ -266,7 +266,7 @@ describe('apack pack add migration', () => {
       });
       expect(fs.existsSync(path.join(pack, 'src/migrations/index.ts'))).toBe(false);
 
-      await generateEntries([], pack);
+      await runCodegen(pack);
       const entry = read('src/__generated__/pack-entry.ts');
       // One array per line, each in version order, each entry with the target its key names
       expect(entry).toContain(
@@ -297,7 +297,7 @@ describe('apack pack add migration', () => {
         up: 'src/migrations/0.2.0.ts#up',
       });
 
-      await generateEntries([], pack);
+      await runCodegen(pack);
       const entry = read('src/__generated__/pack-entry.ts');
       expect(entry).toContain("import { up as __migration_app_0_2_0 } from '../migrations/0.2.0.ts';");
       expect(entry).toContain("import { up as __migration_pack_0_2_0 } from '../migrations/0.2.0.ts';");
@@ -370,7 +370,7 @@ describe('apack pack add action, prompt and flow', () => {
   /**
    * `add flow` refuses a pack whose dependencies provide no steps, and it decides that by reading the pack's
    * generated flow helpers for `keepAlive` — so the fixture is that file, which is what a dependency's
-   * generate-entries would have written.
+   * codegen would have written.
    */
   it('writes a flow whose track uses the helpers the pack generates', async () => {
     write('src/__generated__/flow-helpers.ts', ['export const entry = 1;', 'export const keepAlive = 2;', ''].join('\n'));

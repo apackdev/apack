@@ -1,6 +1,6 @@
 import type { AppChannel } from '@apackdev/sdk/env';
 
-/** Desktop product names; publication omits local preview builds. */
+/** What the app of each channel is called, which is also its bundle's name. Preview builds are local: none is published */
 export const PRODUCT_NAMES = {
   production: 'apack',
   beta: 'apack Beta',

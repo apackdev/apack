@@ -4,6 +4,10 @@ Status: npm publication and Homebrew activation are deferred as of 2026-10-11. T
 repository is scaffolded. Resume publication when the public APIs have settled enough to support external
 consumers; revisit in a few weeks, rather than treating elapsed time as permission to publish.
 
+What this plan starts from left the tree on 2026-12-23: the publisher and its workflow, the staged `publish/` trees, the
+Changesets configuration, the consumer tests and `build/homebrew/apack.rb`. Git holds them. Resuming starts by bringing
+them back or by writing their replacements.
+
 ## Outcome
 
 Publish the five public packages under `@apackdev`, then distribute the `apack` CLI through a public
@@ -38,7 +42,7 @@ The [external-pack release readiness plan](external-pack-release-readiness.md) o
 release commands, scaffolded GitHub workflow, upload/recovery behavior and external release smoke check.
 Coordinate its public package/host prerequisites with this plan; local tarball consumer tests do not
 establish registry availability. Neither public workstream blocks the settings/contracts goal's
-required local packaged-authoring and isolated app/runtime acceptance.
+required isolated app/runtime acceptance.
 
 ## Conditions for resuming
 
@@ -56,7 +60,7 @@ required local packaged-authoring and isolated app/runtime acceptance.
 
 ## 1. Prepare and verify npm publication
 
-Publish these packages through the existing package publisher:
+Publish these packages through the restored package publisher:
 
 | Package | Staging directory | Purpose |
 |---|---|---|
@@ -65,9 +69,8 @@ Publish these packages through the existing package publisher:
 | `@apackdev/testing` | `packages/apack-testing/dist/package` | Pack test harness and fixtures |
 | `@apackdev/cli` | `packages/apack-cli/dist/package` | The `apack` executable |
 
-Review [the package workflow](../../../.github/workflows/publish-packages.yml),
-[the publisher](../../../scripts/publish-packages.ts), and
-[the Changesets configuration](../../../.changeset/config.json) against the current toolchain.
+Review the restored package workflow, publisher and Changesets configuration against the current
+toolchain.
 
 - Confirm supported Node/npm versions and package versions are consistent.
 - Configure publishing credentials. Prefer trusted publishing once configured; verify the first-publish

@@ -22,32 +22,8 @@
           <p class="text-sm font-medium text-neutral-300">App cache</p>
           <p class="text-xs text-neutral-500 mt-1">Clears frontend localStorage for cached UI state.</p>
         </div>
-        <button
-          v-if="!confirmingClearAppCache"
-          @click="confirmingClearAppCache = true"
-          class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium bg-neutral-800 hover:bg-neutral-700 text-neutral-300 transition-colors"
-        >
-          <Trash2 class="w-3.5 h-3.5" />
-          Clear Cache...
-        </button>
-        <div v-else class="flex items-center gap-2">
-          <button
-            @click="onClearAppCache"
-            class="px-3 py-2 rounded-lg text-sm font-medium bg-red-600 hover:bg-red-500 text-white transition-colors"
-          >
-            Clear
-          </button>
-          <button
-            @click="confirmingClearAppCache = false"
-            class="px-3 py-2 rounded-lg text-sm font-medium bg-neutral-700 hover:bg-neutral-600 text-neutral-300 transition-colors"
-          >
-            Cancel
-          </button>
-        </div>
+        <Button :icon="Trash2" @click="clearAppCache">Clear cache…</Button>
       </div>
-      <p v-if="appCacheStatus" :class="['text-xs mt-3', appCacheStatus.kind === 'success' ? 'text-green-500' : 'text-red-400']">
-        {{ appCacheStatus.message }}
-      </p>
     </div>
 
     <!-- Data Management -->
@@ -132,43 +108,21 @@
         <h3 class="text-sm font-medium text-red-400 uppercase tracking-wider">Reset App</h3>
       </div>
       <p class="text-sm text-neutral-500 mb-4"> Erase all data and restore defaults. This cannot be undone. </p>
-      <button
-        v-if="!confirmingReset"
-        @click="confirmingReset = true"
-        class="px-4 py-2 rounded-lg text-sm font-medium bg-red-600 hover:bg-red-500 text-white transition-colors"
-      >
-        Reset App...
-      </button>
-      <div v-else class="flex items-center gap-3">
-        <span class="text-sm text-red-400">Are you sure?</span>
-        <button
-          @click="onResetApp"
-          :disabled="settingsView.data.resetting"
-          class="px-4 py-2 rounded-lg text-sm font-medium bg-red-600 hover:bg-red-500 text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          {{ settingsView.data.resetting ? 'Resetting…' : 'Yes, erase everything' }}
-        </button>
-        <button
-          @click="confirmingReset = false"
-          :disabled="settingsView.data.resetting"
-          class="px-4 py-2 rounded-lg text-sm font-medium bg-neutral-700 hover:bg-neutral-600 text-neutral-300 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          Cancel
-        </button>
-      </div>
+      <Button variant="solid" tone="danger" :loading="settingsView.data.resetting" @click="resetApp">Reset app…</Button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { HardDrive, PackageOpen, RotateCcw, Trash2 } from 'lucide-vue-next';
 import ImportPackContentPicker from './ImportPackContentPicker.vue';
 import Hotkeys from './Hotkeys.vue';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { useHostState, type SettingsEvents } from '@apackdev/host/fe';
 import type { ApplicationHotkeys } from '@apackdev/sdk/types';
-import type { SettingUpdate } from '@apackdev/sdk/fe';
+import { confirm, notify, type SettingUpdate } from '@apackdev/sdk/fe';
+import Button from '@apackdev/ui/design/Button';
 
 /** The modes the Settings machine takes for a content import, so a widened string cannot reach its event */
 type ContentImportMode = Extract<SettingsEvents, { type: 'PACK_CONTENT.SET_MODE' }>['mode'];
@@ -204,20 +158,19 @@ const importResult = computed(() => settingsView.value.data.packContentImport?.r
 const applyErrors = computed<string[]>(() => settingsView.value.data.packContentImport?.errors ?? []);
 const importError = computed(() => settingsView.value.data.packContentImport?.error);
 
-const confirmingClearAppCache = ref(false);
-const appCacheStatus = ref<{ kind: 'success' | 'error'; message: string } | null>(null);
-
-function onClearAppCache() {
+async function clearAppCache() {
+  const sure = await confirm({
+    title: 'Clear the app cache?',
+    text: 'What the windows remember of their layout and of what was open is forgotten. Your data stays.',
+    action: 'Clear',
+    danger: true,
+  });
+  if (!sure) return;
   try {
     localStorage.clear();
-    appCacheStatus.value = { kind: 'success', message: 'App cache cleared. Restart the app to reload cached UI state.' };
+    notify({ kind: 'success', title: 'App cache cleared', text: 'Restart the app to start from fresh.' });
   } catch (error) {
-    appCacheStatus.value = {
-      kind: 'error',
-      message: `Failed to clear app cache: ${errorMessage(error)}`,
-    };
-  } finally {
-    confirmingClearAppCache.value = false;
+    notify({ kind: 'error', title: 'Couldn’t clear the app cache', text: errorMessage(error) });
   }
 }
 
@@ -261,10 +214,13 @@ function onReset() {
   send({ type: 'PACK_CONTENT.RESET_STATUS' });
 }
 
-// Reset App
-const confirmingReset = ref(false);
-
-function onResetApp() {
-  send({ type: 'APP.RESET' });
+async function resetApp() {
+  const sure = await confirm({
+    title: 'Erase all data and restore the defaults?',
+    text: 'Everything you made in the app is deleted, with your API keys and settings. This cannot be undone.',
+    action: 'Erase everything',
+    danger: true,
+  });
+  if (sure) send({ type: 'APP.RESET' });
 }
 </script>

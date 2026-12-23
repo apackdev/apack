@@ -9,9 +9,6 @@
     ]
   },
   "hostVersion": ">=0.3.0",
-  "dependencies": {
-    "default-setup": "*"
-  },
   "permissions": [],
   "build": {
     "workers": {

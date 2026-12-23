@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { PackManifest, HelpDocument } from '@apackdev/sdk/framework';
-import { parseMarkdownFile } from './content/markdown-tree.ts';
+import { GUIDE_FILE, parseMarkdownFile } from './content/markdown-tree.ts';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { toMarkdown } from 'mdast-util-to-markdown';
 import type { Nodes } from 'mdast';
@@ -28,7 +28,7 @@ export function compileHelp(root: string, manifest: PackManifest): HelpDocument[
       const file = path.join(folder, item.name);
       if (item.isSymbolicLink()) throw new Error(`${file}: help does not follow symbolic links.`);
       if (item.isDirectory()) walk(file);
-      else if (item.isFile() && item.name.endsWith('.md')) files.push(file);
+      else if (item.isFile() && item.name.endsWith('.md') && item.name !== GUIDE_FILE) files.push(file);
     }
   }
   walk(dir);

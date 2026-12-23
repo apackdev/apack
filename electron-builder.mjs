@@ -256,10 +256,9 @@ export default /** @type import('electron-builder').Configuration */
     // Include compiled output
     'packages/*/dist/**',
     ...APP_WORKSPACES.map((name) => `!packages/${name}/dist/**`),
-    // ...but not a pack's working directory. `apack pack build` keeps its dependency cache, its staging, its release
-    // output and its record of what each bundling phase read in `.apack/` (PACK_READS_FILE,
-    // @apackdev/host/build/pack-workdir), none of which the app loads — and `packages/**/*` above takes all of
-    // it, dotted directories and all, because electron-builder reads no .gitignore.
+    // ...but not a pack's working directory: `apack pack build` keeps its staging, its lock and its generation record
+    // in `.apack/` (@apackdev/host/build/pack-workdir), none of which the app loads — and `packages/**/*` above takes
+    // all of it, dotted directories and all, because electron-builder reads no .gitignore.
     '!packages/*/.apack/**',
     // The CLI's scaffold templates, which are .ts and .vue files it reads at run time rather than code the
     // app loads — so the exclusions above would strip every one of them and `apack pack init` from the CLI this
