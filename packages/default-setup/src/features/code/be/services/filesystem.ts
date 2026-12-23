@@ -13,6 +13,7 @@ import type {
   QuickOpenResult,
 } from '../types.ts';
 import { createLogger } from '@apackdev/sdk/logger';
+import { fileText, writeText } from '../utils/file-text.ts';
 import { decodeNdjson } from '../utils/ndjson.ts';
 import { withRepository } from '#features/sourceControl/be/repositories.ts';
 import { agentChildEnvironment } from './shell-environment.ts';
@@ -219,16 +220,11 @@ export class FileSystemRepository {
         };
       }
 
-      const content = await fs.readFile(validPath, 'utf-8');
-      const isBinary = content.includes('\0');
-
-      return {
-        path: validPath,
-        content: isBinary ? '' : content,
-        encoding: 'utf-8',
-        size: stats.size,
-        ...(isBinary && { isBinary: true }),
-      };
+      const bytes = await fs.readFile(validPath);
+      const read = { path: validPath, encoding: 'utf-8', size: stats.size };
+      if (bytes.includes(0)) return { ...read, content: '', isBinary: true };
+      const { text, isOtherEncoding } = fileText(bytes);
+      return { ...read, content: text, ...(isOtherEncoding && { isOtherEncoding }) };
     } catch (error) {
       const { code, message } = error as NodeJS.ErrnoException;
       if (code === 'ENOENT') {
@@ -251,7 +247,7 @@ export class FileSystemRepository {
     try {
       const validPath = this.validatePath(filePath);
       await fs.mkdir(path.dirname(validPath), { recursive: true });
-      await fs.writeFile(validPath, content, 'utf-8');
+      await writeText(validPath, content);
     } catch (error) {
       const { code, message } = error as NodeJS.ErrnoException;
       if (code === 'EACCES') {

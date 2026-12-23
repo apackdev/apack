@@ -9,6 +9,7 @@ const shown = (diff: GitDiff) => ({
   content: diff.staged ? '' : diff.modifiedContent,
   originalContent: diff.staged ? undefined : diff.modifiedContent,
   modified: false,
+  isOtherEncoding: diff.isOtherEncoding,
   gitDiff: diff,
 });
 

@@ -28,6 +28,8 @@ export interface OpenFile {
   isImage?: boolean;
   isVideo?: boolean;
   isBinary?: boolean;
+  /** The file is text, but not UTF-8, so what is shown of it is only read: saving it would change the file's bytes */
+  isOtherEncoding?: boolean;
   isRichText?: boolean;
   isPrDiff?: boolean;
   /** The deleted file this tab stands for: there's nothing to show in it */

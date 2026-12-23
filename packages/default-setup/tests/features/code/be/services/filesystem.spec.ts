@@ -1,5 +1,6 @@
-// What the explorer's file operations do on a real disk: a rename or a move that would write over a file is
-// refused, a folder with a broken link in it is still listed, and quick open runs nothing a repository names.
+// What the explorer's file operations do on a real disk: a file's bytes are read as text and written as they were, a
+// rename or a move that would write over a file is refused, a folder with a broken link in it is still listed, and quick
+// open runs nothing a repository names.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -33,6 +34,30 @@ it('reads an image as the URL a window draws it from, and one that no window dra
 
   expect(await files.readFile(at('a.png'))).toMatchObject({ content: 'data:image/png;base64,iVBORw==', encoding: 'base64' });
   expect(await files.readFile(at('a.tiff'))).toMatchObject({ content: '', isBinary: true });
+});
+
+describe('the bytes of a text', () => {
+  it('reads one that is not UTF-8 as far as it can be read, and says so', async () => {
+    fs.writeFileSync(at('old.txt'), Buffer.from('caf\xe9\n', 'latin1'));
+    // This one holds the character that stands for what could not be read of the other
+    write('new.txt', 'caf\uFFFD\n');
+
+    expect(await files.readFile(at('old.txt'))).toMatchObject({ content: 'caf\uFFFD\n', isOtherEncoding: true });
+    const known = await files.readFile(at('new.txt'));
+    expect(known).toMatchObject({ content: 'caf\uFFFD\n' });
+    expect(known).not.toHaveProperty('isOtherEncoding');
+  });
+
+  it('keeps the byte order mark a file begins with, which is no part of its text, and gives no other file one', async () => {
+    write('marked.txt', '\uFEFFone\n');
+    write('plain.txt', 'one\n');
+    write('empty.txt', '');
+    expect(await files.readFile(at('marked.txt'))).toMatchObject({ content: 'one\n' });
+
+    for (const name of ['marked.txt', 'plain.txt', 'empty.txt', 'new.txt']) await files.writeFile(at(name), 'two\n');
+
+    expect(['marked.txt', 'plain.txt', 'empty.txt', 'new.txt'].map(read)).toEqual(['\uFEFFtwo\n', 'two\n', 'two\n', 'two\n']);
+  });
 });
 
 describe('a rename or a move onto a name that is taken', () => {

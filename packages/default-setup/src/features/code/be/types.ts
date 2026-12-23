@@ -21,6 +21,8 @@ export interface FileContent {
   size?: number;
   isBinary?: boolean;
   isVideo?: boolean;
+  /** The file is text, but not UTF-8: `content` is what can be read of it, which is not to be written over it */
+  isOtherEncoding?: boolean;
 }
 
 export interface CodeSystemError {

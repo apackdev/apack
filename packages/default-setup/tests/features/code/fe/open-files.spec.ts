@@ -97,6 +97,10 @@ describe('saving a tab that does not hold the text of a file', () => {
     { of: 'a video', file: { path: '/work/film.mp4', content: '', encoding: 'utf-8', size: 1, isVideo: true } },
     { of: 'another binary file', file: { path: '/work/program', content: '', encoding: 'utf-8', size: 1, isBinary: true } },
     { of: 'a binary file named as Markdown', file: { path: '/work/odd.md', content: '', encoding: 'utf-8', size: 1, isBinary: true } },
+    {
+      of: 'a file that is not UTF-8',
+      file: { path: '/work/old.md', content: 'caf\uFFFD', encoding: 'utf-8', size: 4, isOtherEncoding: true },
+    },
   ])('writes nothing over $of, and takes no typing into it', async ({ file }) => {
     click(file.path, { editorMode: 'richText' });
     await readOf(file.path).answer(file);
@@ -106,6 +110,21 @@ describe('saving a tab that does not hold the text of a file', () => {
 
     expect(h.asksOf('explorer.WRITE_FILE')).toEqual([]);
     expect(tab(file.path)).toMatchObject({ isRichText: false });
+  });
+
+  it('writes nothing over a file that is not UTF-8 any more, nor lets it be typed into as rich text', async () => {
+    await open('/work/a.md', '# One\n');
+    h.send({ type: 'FEATURE_SETTINGS_UPDATED', settings: { mdEditorDefault: true } } as never);
+    click('/work/a.md');
+    await landed('/work/a.md', '# One\n');
+    expect(tab('/work/a.md')).toMatchObject({ isRichText: true });
+
+    changedOnDisk('/work/a.md');
+    await readOf('/work/a.md').answer({ path: '/work/a.md', content: 'caf\uFFFD', encoding: 'utf-8', size: 4, isOtherEncoding: true });
+    save();
+
+    expect(tab('/work/a.md')).toMatchObject({ content: 'caf\uFFFD', isOtherEncoding: true, isRichText: false });
+    expect(h.asksOf('explorer.WRITE_FILE')).toEqual([]);
   });
 
   it('writes nothing over a file that was text and has been given the name of an image', async () => {
@@ -123,6 +142,7 @@ describe('saving a tab that does not hold the text of a file', () => {
   it.each([
     { of: 'an image', diff: { path: 'logo.png', modifiedContent: IMAGE, isImage: true } },
     { of: 'another binary file', diff: { path: 'program', modifiedContent: 'a\0\uFFFD' } },
+    { of: 'a file that is not UTF-8', diff: { path: 'old.txt', modifiedContent: 'caf\uFFFD', isOtherEncoding: true } },
   ])('writes nothing over $of from the change of it that is not staged, which is only read', ({ diff }) => {
     h.send({ type: 'OPEN_DIFF_TAB', diff: { staged: false, originalContent: '', ...diff } });
     const path = `diff:${diff.path}:unstaged`;
@@ -132,6 +152,18 @@ describe('saving a tab that does not hold the text of a file', () => {
 
     expect(h.asksOf('explorer.WRITE_FILE')).toEqual([]);
     expect(isEditableDiff(tab(path))).toBe(false);
+  });
+
+  it('writes what was typed into the change of a file that is not UTF-8 since, which is asked about as any change on disk', () => {
+    const diff = { path: 'a.ts', staged: false, originalContent: '', modifiedContent: 'one\n' };
+    h.send({ type: 'OPEN_DIFF_TAB', diff });
+    type('diff:a.ts:unstaged', 'one\ntwo\n');
+    h.send({ type: 'REFRESH_DIFF_TAB', diff: { ...diff, modifiedContent: 'caf\uFFFD', isOtherEncoding: true } });
+    expect(tab('diff:a.ts:unstaged')).toMatchObject({ content: 'one\ntwo\n', pendingSaveConflict: true });
+
+    save();
+
+    expect(h.asksOf('explorer.WRITE_FILE').map(({ event }) => event)).toMatchObject([{ path: 'a.ts', content: 'one\ntwo\n' }]);
   });
 
   it('makes no file of a terminal, nor of one that was deleted', async () => {
