@@ -10,7 +10,7 @@
     </p>
     <section v-for="part in parts" :key="part.label" class="min-w-0">
       <h4 class="mb-1 text-xs font-medium text-fg-muted">{{ part.label }}</h4>
-      <DataRenderer :data="keptOf(part.value)" />
+      <ResultValue :value="keptOf(part.value)" />
       <p v-if="isTruncated(part.value)" class="mt-1 text-xs text-fg-subtle">It was too long to keep: this is its beginning.</p>
     </section>
   </div>
@@ -20,9 +20,9 @@
 import { computed } from 'vue';
 import type { RunTree } from '@apackdev/sdk/services';
 import { isTruncated } from '@apackdev/sdk/steps';
-import DataRenderer from '@apackdev/ui/components/DataRenderer';
 import { formatDuration } from '@apackdev/ui/format';
-import { keptOf, STATUS_WORDS } from '../model/run-tree.ts';
+import ResultValue from '#features/scripts/shared/ResultValue.vue';
+import { keptOf, splitAnswer, STATUS_WORDS } from '../model/run-tree.ts';
 import RunState from './RunState.vue';
 import { useNow } from './use-now.ts';
 
@@ -36,7 +36,8 @@ const parts = computed(() => {
   const { run } = props;
   const given = run.kind === 'flow' ? { label: 'What happened', value: run.event?.payload } : { label: 'It was given', value: run.input };
   // Why a step failed is said above. Its result only says it again
-  return [given, { label: 'It answered', value: run.error === undefined ? run.result : undefined }].filter(
+  const answered = run.error === undefined ? splitAnswer(run) : {};
+  return [given, { label: 'It answered', value: answered.main }, { label: 'About its answer', value: answered.rest }].filter(
     ({ value }) => value !== undefined,
   );
 });

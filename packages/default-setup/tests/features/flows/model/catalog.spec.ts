@@ -25,7 +25,7 @@ describe('a step is called', () => {
 it('a trigger is said as what starts the flow', () => {
   expect(triggerInWords(catalog, { event: 'page.created' })).toBe('A page was created');
   expect(triggerInWords(catalog, { event: 'my.own' })).toBe('my.own');
-  expect(triggerInWords(catalog, { event: '' })).toBe('Nothing yet');
+  expect(triggerInWords(catalog, { event: '' })).toBe('Nothing starts it yet');
   expect(triggerInWords(catalog, { schedule: '0 9 * * 1-5' })).toBe('Every weekday at 09:00');
 });
 

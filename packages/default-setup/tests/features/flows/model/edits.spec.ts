@@ -13,6 +13,7 @@ import {
   moveStep,
   moveTrigger,
   patchBranch,
+  patchParam,
   patchStep,
   patchTrigger,
   placeBeside,
@@ -103,6 +104,17 @@ describe('a step', () => {
     const named = patchStep(flow, 'a', { label: 'Mine' });
     expect(patchStep(named, 'a', { label: undefined })).toEqual(flow);
     expect(Object.keys(findStep(patchStep(named, 'a', { label: undefined }), 'a')!.step)).not.toContain('label');
+  });
+
+  it('is given one value without touching the others, and keeps nothing for one that is taken back', () => {
+    const given = patchParam(flow, 'b', 'params', 'why', 'Because');
+    expect(findStep(given, 'b')!.step).toEqual(action('b', { of: '$.steps.a.text', why: 'Because' }));
+    const less = patchParam(patchParam(given, 'b', 'params', 'why', undefined), 'b', 'fallbacks', 'of', 'nothing');
+    expect(findStep(less, 'b')!.step).toEqual({ ...action('b', { of: '$.steps.a.text' }), fallbacks: { of: 'nothing' } });
+    expect(findStep(patchParam(patchParam(less, 'b', 'params', 'of', undefined), 'b', 'fallbacks', 'of', undefined), 'b')!.step).toEqual(
+      action('b'),
+    );
+    expect(findStep(patchParam(flow, 'a', 'params', 'why', false), 'a')!.step).toEqual(action('a', { why: false }));
   });
 
   it('goes with everything in its branches', () => {

@@ -5,15 +5,18 @@ import type { Shortcut } from '@apackdev/sdk/utils/pure';
 
 /**
  * Hears these keys wherever the focus is in `page`, and before what has it does: a code editor has uses of its own for some.
- * The page should take the focus itself (`tabindex="-1"`), or a press beside a field leaves nothing that hears them.
+ * One that answers `false` leaves the key to what has the focus. The page should take the focus itself (`tabindex="-1"`),
+ * or a press beside a field leaves nothing that hears them.
  */
-export function usePageKeys(page: Readonly<Ref<HTMLElement | null>>, keys: Readonly<Partial<Record<Shortcut, () => void>>>): void {
+export function usePageKeys(
+  page: Readonly<Ref<HTMLElement | null>>,
+  keys: Readonly<Partial<Record<Shortcut, () => boolean | void>>>,
+): void {
   const hear = (event: KeyboardEvent) => {
     const pressed = (Object.keys(keys) as Shortcut[]).find((shortcut) => matchesHotkey(event, hotkeyOf(shortcut)));
-    if (!pressed) return;
+    if (!pressed || keys[pressed]!() === false) return;
     event.preventDefault();
     event.stopPropagation();
-    keys[pressed]!();
   };
   watch(page, (element) => element?.addEventListener('keydown', hear, { capture: true }));
 }

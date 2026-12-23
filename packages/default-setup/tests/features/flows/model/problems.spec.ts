@@ -66,7 +66,7 @@ describe('a path that leads nowhere is told of', () => {
   const reading = (path: string) =>
     found(
       flow([
-        { type: 'model', text: 'a' },
+        { type: 'action', action: 'my-pack/notify', params: { title: 'a' } },
         { type: 'model', text: `About {{ ${path} }}` },
         { type: 'model', text: 'b' },
       ]),
@@ -78,8 +78,14 @@ describe('a path that leads nowhere is told of', () => {
     ['$.steps.step-1.text', 'No step called step-1 runs before this one'],
     ['$.steps.step-2.text', 'No step called step-2 runs before this one'],
     ['$.event.data.title', '"A page was created" carries no data.title'],
+    ['$.steps.step-0.title', '"Notify me" answers no title'],
   ])('%s', (path, text) => {
     expect(reading(path)).toEqual([`step-1: ${text}`]);
+  });
+
+  it('once what starts the flow is something else, which carries other things', () => {
+    const steps = [{ type: 'model', text: 'About {{ $.event.title }} on {{ $.event.date }}' }];
+    expect(found(flow(steps, { schedule: '0 9 * * *' }))).toEqual(['step-0: "Every day at 09:00" carries no title']);
   });
 
   it('wherever it is: in a condition, in an event for another flow, or for want of a step before', () => {

@@ -1,6 +1,7 @@
 // What there is to build a flow from, as the editor is handed it: what the packs offer and what the user made. The words a
 // flow is shown with come from here too, since a step only holds ids.
 import type { FlowStep, FlowTrigger, PackStep, ParamSchema, ParamsSchema } from '@apackdev/sdk/define';
+import type { ModelId } from '@apackdev/sdk/models';
 import { NO_PARAMS } from '#features/scripts/model/params.ts';
 import { scheduleInWords, type ScheduledEvent } from './schedule.ts';
 
@@ -47,6 +48,9 @@ export interface FlowCatalog {
   flows: CatalogFlow[];
 }
 
+/** What a model step asks when it names none */
+export const DEFAULT_MODEL: ModelId = 'anthropic:claude-opus-5';
+
 /** The event of a flow that nothing starts but a person, or another flow */
 export const BY_HAND = 'flow.run';
 
@@ -66,6 +70,7 @@ const SCHEDULE_PAYLOAD: ParamSchema = {
     at: { type: 'number', title: 'Moment', description: 'In milliseconds since 1970, for code' },
   } satisfies Record<keyof ScheduledEvent, ParamSchema>,
   required: ['date', 'time', 'at'],
+  additionalProperties: false,
 };
 
 /** What a flow that starts this way reads as `$.event`. `{}` is anything, as for an event that no pack declares */
@@ -84,7 +89,7 @@ export const paramsTakenBy = (catalog: FlowCatalog, step: FlowStep): ParamsSchem
 /** What starts a flow, in words: `Every weekday at 09:00`, or an event by its name in the app */
 export function triggerInWords(catalog: FlowCatalog, on: FlowTrigger['on']): string {
   if ('schedule' in on) return scheduleInWords(on.schedule);
-  if (on.event === '') return 'Nothing yet';
+  if (on.event === '') return 'Nothing starts it yet';
   return eventOf(catalog, on)?.label ?? on.event;
 }
 
