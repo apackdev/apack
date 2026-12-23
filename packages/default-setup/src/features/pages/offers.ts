@@ -22,7 +22,7 @@ export function search({ text, limit }: SearchArgs): SearchHit[] {
 const run = (name: string) => ({ type: 'PAGE.RUN', name });
 
 /** What a person can ask of the page by name. Those with a `run` are the components' (`usePageCommands`) */
-export const palette: PaletteEntry[] = [
+export const palette = [
   { id: 'new-page', title: 'New page', event: run('new-page') },
   { id: 'new-task-list', title: 'New task list', event: run('new-task-list') },
   { id: 'search-pages', title: 'Search pages', shortcut: 'cmd+shift+f', event: run('search-pages') },
@@ -31,4 +31,4 @@ export const palette: PaletteEntry[] = [
   { id: 'import', title: 'Import pages', event: run('import') },
   { id: 'export', title: 'Export every page', event: run('export') },
   { id: 'trash', title: 'Open the trash', event: { type: 'PAGE.GO', name: 'trash', params: {} } },
-];
+] satisfies PaletteEntry[];
