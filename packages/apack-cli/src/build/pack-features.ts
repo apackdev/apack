@@ -4,6 +4,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
+import { isDefinedPack } from '@apackdev/pack-build';
 import { packTargetOf } from '@apackdev/host/build/own-module-specifiers';
 import { readSubpathImports } from '@apackdev/host/build/subpath-imports';
 import { readSource, type SourceView } from './pack-sources.ts';
@@ -226,6 +227,8 @@ function byLayout(src: string): string[] {
 }
 
 export function contractLeafFindings(packDir: string): PackWideFinding[] {
+  // Nothing but the type checker reads the contracts of a pack that has a `pack.ts`, and it refuses a circle itself
+  if (isDefinedPack(packDir)) return [];
   const src = path.join(packDir, 'src');
   const manifestPath = path.join(packDir, 'apack.json');
   const manifest = fs.existsSync(manifestPath)
