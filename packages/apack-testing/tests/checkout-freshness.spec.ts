@@ -101,7 +101,7 @@ describe('the packages a pack test run loads', () => {
     ).toThrow(/npm run packages:ensure/);
   });
 
-  // The check used to swallow this into a pass, which left no signal when it stopped working
+  // Swallowed into a pass, it would leave no signal that the check had stopped working
   it('surfaces a failure to read the checkout rather than passing the run', () => {
     expect(() => assertCheckoutPackagesFresh({ root: root('checkout'), stalePackages: threw })).toThrow('the layout could not be read');
   });

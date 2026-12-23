@@ -1,10 +1,8 @@
-// What a terminal is called in the lists that show it.
+// What a terminal is called in the lists that show it: the name the user gave it, else its own `title`.
 //
-// This derived the cwd's basename and fell back to the terminal's own `title` only when that came out empty,
-// so the title was discarded in every case that mattered — including a title a create passed deliberately
-// (T8 in the terminal integration review). The backend already derives a title from the cwd and keeps it
-// current as the cwd moves unless the user has renamed the terminal, so this was a second copy of that rule
-// overriding the first.
+// The backend derives that title from the cwd and keeps it current as the cwd moves, unless the user has renamed
+// the terminal. A name derived here as well would be a second copy of that rule overriding the first, and would
+// discard a title a create passed deliberately.
 import { describe, expect, it } from 'vitest';
 import { ref } from 'vue';
 import { useTerminalActions } from '#features/code/fe/composables/useTerminalActions.ts';
@@ -21,7 +19,7 @@ describe('a terminal’s display name', () => {
   });
 
   it('is the terminal’s own title, not the cwd it happens to be in', () => {
-    // A create passed this title; the old derivation answered 'server' and the title was never seen
+    // A create passed this title; a name derived from the cwd would answer 'server', and nobody would see it
     expect(getTerminalDisplayName(terminal({ title: 'Claude Code', cwd: '/repo/packages/server' }))).toBe('Claude Code');
   });
 

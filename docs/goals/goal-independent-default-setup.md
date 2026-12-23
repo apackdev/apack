@@ -77,7 +77,7 @@ Today the shipped catalog reads an authoring root with nested `dist/`; the ordin
 
 ### Phase 2. Prove a replacement survives an app upgrade
 
-Use the Phase 1 build with a differently named starter and with no starter. Move CLI path settings and their test action to the Code feature. Today the Providers page saves to a literal pack ID while the test action resolves a role. Give generic testing helpers an explicit feature target. Packs and Settings are host-owned and must remain reachable. [Settings writes](../../packages/renderer/src/views/settings/pages/Tools.vue) · [Test action dispatch](../../packages/apack-host/src/features/settings/fe/machine.ts) · [Testing helper](../../packages/apack-testing/src/engine/session.ts) · [Host surfaces](../../packages/apack-host/src/features/declaration.ts)
+Use the Phase 1 build with a differently named starter and with no starter. Move CLI path settings and their test action to the Code feature. Today the Providers page saves to a literal pack ID while the test action resolves a role. Give generic testing helpers an explicit feature target. Settings, which lists the installed packs, is host-owned and must remain reachable. [Settings writes](../../packages/renderer/src/views/settings/pages/Tools.vue) · [Test action dispatch](../../packages/apack-host/src/features/settings/fe/machine.ts) · [Testing helper](../../packages/apack-testing/src/engine/session.ts) · [Host surfaces](../../packages/apack-host/src/features/declaration.ts)
 
 **Done when** two packaged app versions establish the following on disposable profiles:
 
@@ -85,7 +85,7 @@ Use the Phase 1 build with a differently named starter and with no starter. Move
 - A user switches to another ID that provides the same role, restarts and upgrades. A conflicting candidate identifies the owners, a broken named dependency is reported, and the user can recover the incumbent. Check installed ownership, settings and retained data.
   [Named dependency diagnostics](../references/evidence/starter-dependency-diagnostics.md)
 - Change the official selection from A in version 1 to B in version 2. A fresh version 2 profile gets B. Upgrade profiles with A active, disabled, removed or replaced by a same-ID fork. In each case verify the prior choice and data survive a restart, B is offered, and B is installed only after the user accepts.
-- A fresh empty profile and an existing profile whose last surface disappeared can both open Packs and install a pack.
+- A fresh empty profile and an existing profile whose last surface disappeared can both open the Packs page of Settings and install a pack.
 
 ### Phase 3. Make the external repository the production pack's authoring home
 

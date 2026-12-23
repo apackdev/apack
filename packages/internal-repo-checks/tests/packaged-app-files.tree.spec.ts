@@ -15,19 +15,17 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // What the app installs, asked of the matcher electron-builder itself builds from `electron-builder.mjs`.
 //
-// Nothing else looks at that file but `npm run build:production`, and its patterns have gone wrong silently before. The exclusion of `.ts` files once stripped the CLI's scaffold templates out of the installed
-// app, found by packaging the app and listing what arrived.
+// Nothing else looks at that file but `npm run build:production`, and a pattern that is wrong says nothing: excluding
+// `.ts` files alone would strip the CLI's scaffold templates out of the installed app, which only shows once the app is
+// packaged and what arrived is listed.
 //
-// Two things this spec does that a check on a config usually does not, both because both failed here first:
+// Two things this spec does that a check on a config usually does not:
 //
-//   - **It names no file that a tree could be walked for.** The first version of this spec asked
-//     about four string literals, one of which was `templates/pack/src/env.d.ts` — a path no template has been
-//     since `.d.ts` templates were ruled out. The matcher answers about any string, so nothing said the probe was
-//     fiction. A population that comes from the tree cannot be.
+//   - **It names no file that a tree could be walked for.** The matcher answers about any string, so nothing would say
+//     that a path written here is one no file has. A population that comes from the tree cannot be fiction.
 //   - **It mutates the pattern list and asserts the answer flips.** The list is data this spec already holds, so
 //     a pattern can be filtered out of a copy in memory and the matcher rebuilt for microseconds. Without that,
-//     "no staged file ships" passes just as well when nothing excludes them and nothing is there to ship — which
-//     is how the check this replaced went green while the include it pinned was deleted.
+//     "no staged file ships" passes just as well when nothing excludes them and nothing is there to ship.
 //
 // `FileMatcher` is app-builder-lib's, reached by its internal path, which an electron-builder upgrade may move.
 // That fails here, loudly, naming itself — against a text comparison that cannot fail for the right reason at
@@ -185,13 +183,11 @@ describe("the packaged app's file list", () => {
   });
 
   /**
-   * The mutation, and what it taught: **both** patterns carry the templates — `packages/*` + `/dist/**` and the
-   * dedicated include — so the app breaks when no pattern reaches them, not when either is edited. That is why
-   * the older check on one include's string position is gone: it failed on a harmless edit and not on this.
+   * The mutation: **both** patterns carry the templates — `packages/*` + `/dist/**` and the dedicated include — so the
+   * app breaks when no pattern reaches them, not when either is edited.
    *
    * And it is the `.ts` templates that depend on them: the rest are `.yml` and `.vue`, which no exclusion names,
-   * so the recursive include of `packages` carries those either way. Asserting every template would have been
-   * wrong, and this case said so on its first run.
+   * so the recursive include of `packages` carries those either way, and the case asks about the `.ts` ones alone.
    */
   it('would lose its TypeScript templates if both patterns that carry them went', () => {
     const stripped = without('packages/*/dist/**', 'packages/apack-cli/dist/package/templates/**');

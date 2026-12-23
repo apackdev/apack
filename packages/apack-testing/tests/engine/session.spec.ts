@@ -339,11 +339,9 @@ describe('reload', () => {
 });
 
 /**
- * The verbs that were missing, and why each one is a verb rather than something to spell out with `/eval`.
- *
- * Driving used to mean sending bus events and evaluating expressions — there was no way to press a button
- * a user presses, and reading what a view held took a hand-written expression that the session adding
- * these wrote out four times for one question.
+ * The verbs that act as a person does and read what a person sees. Each could be spelled out with `/eval`, and is a
+ * verb because an expression written by hand for the same question is written again for the next one, and can't press
+ * a button as a user presses it.
  */
 describe('reading and using the page', () => {
   it("answers with a surface's published state, and says when it is not running", async () => {

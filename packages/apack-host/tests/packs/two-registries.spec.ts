@@ -1,7 +1,6 @@
 import { createNativePackTestRegistry } from '@apackdev/host/testing';
 // Registries are instances: two in one process hold their own packs, and the SDK's lookups read the bound one.
-// "Their own packs" covers which packs are loaded, not only what those packs contributed: the loaded list used
-// to sit at module scope beside the registry, where a second registry in the process saw the first's.
+// "Their own packs" covers which packs are loaded, not only what those packs contributed.
 import { describe, expect, it } from 'vitest';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { _createPackServices } from '@apackdev/sdk/services';

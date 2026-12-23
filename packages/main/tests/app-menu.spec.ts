@@ -1,8 +1,7 @@
 // The application menu's accelerators fire wherever focus is, so a terminal cannot refuse one. Off macOS
 // Electron's default menu binds a shell's keys — Ctrl+R searches history, Ctrl+W deletes a word, Ctrl+C
-// interrupts — and nothing was replacing it, so typing any of them in a shell reloaded or closed the window
-// (X3 in the terminal integration review). The template is a function of the platform so that this can be
-// checked from any of them.
+// interrupts — so with no menu of the app's in its place, typing any of them in a shell reloads or closes the
+// window. The template is a function of the platform so that this can be checked from any of them.
 import { describe, expect, it } from 'vitest';
 import { appMenuTemplate } from '../src/modules/app-menu.ts';
 

@@ -244,14 +244,12 @@ async function main(): Promise<void> {
     metafiles.push((await build({ ...sharedOptions, ...options })).metafile);
   }
 
-  // What the bundle read, for `dep-files.integration.spec.ts` to hold this unit's declaration to. An
-  // observation and never a key: see `bundleReadsFile`.
+  // What the bundle read: an observation and never a key, see `bundleReadsFile`.
   //
   // **Repo-relative, which the metafile's paths are not**: esbuild reports them relative to its working
-  // directory, so an inlined workspace package arrives as `../apack-sdk/src/x.ts` — which is why the first
-  // version of this recorded zero of the files it exists to record. A dependency under a real `node_modules`
-  // is left out: those are covered by `package-lock.json`, which every unit declares. So is a read outside the
-  // checkout, which is EARS' `dist` where `npm run deps:local` links a checkout of elmdb.
+  // directory, so an inlined workspace package arrives as `../apack-sdk/src/x.ts`. A dependency under a real
+  // `node_modules` is left out: those are covered by `package-lock.json`, which every unit declares. So is a read
+  // outside the checkout, which is EARS' `dist` where `npm run deps:local` links a checkout of elmdb.
   const repoRelative = (input: string): string => path.relative(repoRoot, path.resolve(pkgDir, input));
   recordBundleReads(
     pkg.name,
@@ -294,8 +292,8 @@ async function main(): Promise<void> {
     const from = path.join(pkgDir, file);
     const dest = path.join(stagedDir, file);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
-    // A directory as well as a file, since the CLI ships its scaffold templates as a tree. `copyFileSync`
-    // throws EISDIR on one, which is how this was found rather than shipped empty.
+    // A directory as well as a file, since the CLI ships its scaffold templates as a tree, and `copyFileSync`
+    // throws on one
     if (fs.statSync(from).isDirectory()) fs.cpSync(from, dest, { recursive: true });
     else fs.copyFileSync(from, dest);
   }
