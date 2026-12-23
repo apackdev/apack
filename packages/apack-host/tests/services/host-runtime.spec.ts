@@ -9,6 +9,8 @@ import * as path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EARS, EarsDatabase } from '@elmdb/ears';
 import { _bindEars } from '@apackdev/sdk/ears';
+import { bindHost } from '@apackdev/sdk/runtime';
+import { unbindHost } from '@apackdev/sdk/runtime/internals';
 import { _createTestEngine, _openTestRunHistory, _openTestDatabase, testRootEvents } from '@apackdev/sdk/testing';
 import { createHostRuntime } from '../../src/services/index.ts';
 import { inference } from '../../src/services/inference.ts';
@@ -17,6 +19,13 @@ import { filesystem } from '../../src/services/filesystem.ts';
 import { secretsStore } from '../../src/secrets/index.ts';
 import { startPacks } from '../../src/packs/runtime/start.ts';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
+import { _getMediaPath } from '@apackdev/sdk/utils';
+import { rm as removing } from 'node:fs/promises';
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>();
+  return { ...actual, rm: vi.fn(actual.rm) };
+});
 
 // What a reset does, in order; the host's migrations runners and external packs' applying record themselves here
 const order = vi.hoisted((): string[] => []);
@@ -432,8 +441,17 @@ describe('createHostRuntime', () => {
       packs,
     });
     secretsStore.add('openai', 'Work', 'sk-proj-resetspec1234567890');
+    const media = _getMediaPath();
+    fs.mkdirSync(path.join(media, 'Memo-1'), { recursive: true });
+    fs.writeFileSync(path.join(media, 'Memo-1', 'picture.png'), 'png');
     // An external pack the app loaded, holding something open between its onInit and onShutdown
-    const boot = { onInit: () => order.push(`onInit (${secretsStore.list().length} keys)`), onShutdown: () => order.push('onShutdown') };
+    const boot = {
+      onInit: () => {
+        order.push(`onInit (${secretsStore.list().length} keys)`);
+        fs.mkdirSync(path.join(media, 'Welcome'), { recursive: true });
+      },
+      onShutdown: () => order.push('onShutdown'),
+    };
     const origin = externalOrigin('reset-pack', 'Reset');
     packs.registerPack(
       { id: 'reset-pack', lifecycle: boot },
@@ -465,6 +483,66 @@ describe('createHostRuntime', () => {
       'pack content (reset-pack,written-pack)',
     ]);
     expect(engine.getRow(id)?.title).toBeUndefined();
+    expect(fs.readdirSync(media), 'only what the packs brought as they started').toEqual(['Welcome']);
+  });
+
+  it('empties nothing when the media cannot be removed, and leaves the packs running', async () => {
+    const { database, engine } = _openTestDatabase({ entityTypes: [...entityTypes] });
+    engine.create('Memo', { id: 'Memo-1' as EARS.EntityId });
+    const packs = createNativePackTestRegistry();
+    const stopped = vi.fn();
+    packs.registerPack({ id: 'reset-pack' });
+    packs.registerShutdownHook(stopped, 'reset-pack');
+    const runtime = createHostRuntime({
+      runHistory: _openTestRunHistory(),
+      database,
+      engine,
+      transport: { rootEvents: testRootEvents },
+      appVersion: '1.2.3',
+      packs,
+    });
+    vi.mocked(removing).mockRejectedValueOnce(new Error('EBUSY: resource busy or locked'));
+    await expect(runtime.services.appData.reset()).rejects.toThrow('EBUSY');
+    expect(engine.query('Memo').ids()).toEqual(['Memo-1']);
+    expect(stopped).not.toHaveBeenCalled();
+    packs.unregisterPack('reset-pack');
+  });
+
+  it('backs up and replaces the data one after the other, never at once', async () => {
+    const { database, engine } = _openTestDatabase({ entityTypes: [...entityTypes] });
+    const runtime = createHostRuntime({
+      runHistory: _openTestRunHistory(),
+      database,
+      engine,
+      transport: { rootEvents: testRootEvents },
+      appVersion: '1.2.3',
+      packs: createNativePackTestRegistry(),
+    });
+    const { appData } = runtime.services;
+    const folder = fs.mkdtempSync(path.join(dataDir, 'backups-'));
+    const busy = { status: 'rejected', reason: expect.any(AppDataBusyError) };
+    bindHost(runtime);
+    try {
+      // The others started while the first is under way, which it is until its promise settles
+      const [backup, ...meanwhile] = await Promise.allSettled([
+        appData.exportBackup(folder, { name: 'first' }),
+        appData.exportBackup(folder, { name: 'second' }),
+        appData.importBackup(folder),
+        appData.reset(),
+      ]);
+      expect(backup).toEqual({ status: 'fulfilled', value: path.join(folder, 'first') });
+      expect(meanwhile).toEqual([busy, busy, busy]);
+
+      const restored = await Promise.allSettled([
+        appData.importBackup(path.join(folder, 'first')),
+        appData.exportBackup(folder, { name: 'second' }),
+      ]);
+      expect(restored).toEqual([{ status: 'fulfilled', value: expect.anything() }, busy]);
+      expect(fs.readdirSync(folder)).toEqual(['first']);
+    } finally {
+      unbindHost();
+      order.length = 0;
+    }
   });
 
   it('refuses invalid raw Settings-app writes via beforeCommit while allowing valid writes', () => {
