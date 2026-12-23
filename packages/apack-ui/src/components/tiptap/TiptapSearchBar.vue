@@ -1,151 +1,50 @@
 <template>
-  <div
-    v-if="isOpen"
-    class="absolute top-2 right-4 z-50 flex items-center gap-1.5 bg-neutral-800 border border-neutral-700 focus-within:border-neutral-500 rounded-lg shadow-lg px-3 py-1.5"
-  >
-    <input
-      ref="inputRef"
-      v-model="query"
-      placeholder="Find..."
-      aria-label="Find in text"
-      class="bg-transparent text-sm text-neutral-200 outline-none w-48 placeholder-neutral-500"
-      @input="onQueryChange"
-      @keydown="onKeydown"
-    />
-    <span v-if="query" class="text-xs text-neutral-400 whitespace-nowrap">
-      {{ matchCount > 0 ? `${currentIndex + 1} of ${matchCount}` : 'No results' }}
-    </span>
-    <button
-      class="p-1 rounded hover:bg-neutral-700 text-neutral-400 hover:text-neutral-200 transition-colors"
-      title="Previous match (Shift+Enter)"
-      @click="prevMatch"
-    >
-      <ChevronUp :size="14" />
-    </button>
-    <button
-      class="p-1 rounded hover:bg-neutral-700 text-neutral-400 hover:text-neutral-200 transition-colors"
-      title="Next match (Enter)"
-      @click="nextMatch"
-    >
-      <ChevronDown :size="14" />
-    </button>
-    <button
-      class="p-1 rounded hover:bg-neutral-700 text-neutral-400 hover:text-neutral-200 transition-colors"
-      title="Close (Escape)"
-      @click="close"
-    >
-      <X :size="14" />
-    </button>
-  </div>
+  <FindBar
+    v-if="search.isOpen"
+    ref="bar"
+    label="Find in text"
+    class="absolute right-4 top-2 z-panel w-80 max-w-[calc(100%-32px)] rounded-lg border border-line-strong bg-overlay p-1 shadow-popover"
+    :model-value="search.query"
+    :at="search.currentIndex + 1"
+    :of="search.matches.length"
+    @update:model-value="look({ query: $event })"
+    @step="look({ step: $event === 'next' ? 1 : -1 })"
+    @close="close"
+  />
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, onBeforeUnmount } from 'vue';
-import { ChevronUp, ChevronDown, X } from 'lucide-vue-next';
+import { nextTick, useTemplateRef } from 'vue';
 import type { Editor } from '@tiptap/core';
-import { searchKey } from './extensions/search.ts';
+import FindBar from '../../design/FindBar.vue';
+import { usePluginState } from './composables/usePluginState.ts';
+import { searchKey, type SearchMeta } from './extensions/search.ts';
+import { onEditor } from './internal/on-editor.ts';
 
-const props = defineProps<{
-  editor: Editor;
-}>();
+/** Finds words in the text of an editor, over its corner. The keys that open it are the editor's own (`extensions/search.ts`) */
+const props = defineProps<{ editor: Editor }>();
 
-const isOpen = ref(false);
-const query = ref('');
-const matchCount = ref(0);
-const currentIndex = ref(0);
-const inputRef = ref<HTMLInputElement | null>(null);
+const search = usePluginState(props.editor, searchKey);
+const bar = useTemplateRef('bar');
 
-function readSearchState() {
-  const state = searchKey.getState(props.editor.state);
-  if (state) {
-    matchCount.value = state.matches.length;
-    currentIndex.value = state.currentIndex;
-  }
-}
+onEditor(props.editor, 'transaction', async ({ transaction }) => {
+  const meta: SearchMeta | undefined = transaction.getMeta(searchKey);
+  if (!meta || !('open' in meta)) return;
+  await nextTick();
+  bar.value?.focus();
+});
 
-function dispatchMeta(meta: Record<string, unknown>) {
-  const { view } = props.editor;
-  view.dispatch(view.state.tr.setMeta(searchKey, meta));
-  readSearchState();
-}
+const tell = (meta: SearchMeta) => props.editor.view.dispatch(props.editor.state.tr.setMeta(searchKey, meta));
 
-function open() {
-  isOpen.value = true;
-  // If there's a previous query, re-dispatch to restore highlights
-  if (query.value) {
-    dispatchMeta({ query: query.value });
-  } else {
-    dispatchMeta({ open: true });
-  }
-  nextTick(() => {
-    inputRef.value?.focus();
-    inputRef.value?.select();
-  });
+function look(meta: SearchMeta) {
+  tell(meta);
+  props.editor.view.dom.querySelector('.search-highlight-current')?.scrollIntoView({ block: 'center' });
 }
 
 function close() {
-  dispatchMeta({ close: true });
-  isOpen.value = false;
-  query.value = '';
-  matchCount.value = 0;
-  currentIndex.value = 0;
+  tell({ close: true });
   props.editor.commands.focus();
 }
 
-function onQueryChange() {
-  dispatchMeta({ query: query.value });
-  scrollToCurrentMatch();
-}
-
-function nextMatch() {
-  if (matchCount.value === 0) return;
-  dispatchMeta({ nextMatch: true });
-  scrollToCurrentMatch();
-}
-
-function prevMatch() {
-  if (matchCount.value === 0) return;
-  dispatchMeta({ prevMatch: true });
-  scrollToCurrentMatch();
-}
-
-function scrollToCurrentMatch() {
-  const el = props.editor.view.dom.querySelector('.search-highlight-current');
-  if (el) {
-    el.scrollIntoView({ block: 'center' });
-  }
-  nextTick(() => inputRef.value?.focus());
-}
-
-function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape') {
-    e.preventDefault();
-    close();
-  } else if (e.key === 'Enter' && e.shiftKey) {
-    e.preventDefault();
-    prevMatch();
-  } else if (e.key === 'Enter') {
-    e.preventDefault();
-    nextMatch();
-  }
-}
-
-// Listen for the "open" meta dispatched by the ProseMirror plugin (Ctrl+F inside editor)
-function onTransaction({ transaction }: { transaction: import('@tiptap/pm/state').Transaction }) {
-  const meta = transaction.getMeta(searchKey);
-  if (meta?.open && !isOpen.value) {
-    open();
-  }
-  // Keep match count in sync when document changes while search is open
-  if (isOpen.value) {
-    readSearchState();
-  }
-}
-
-props.editor.on('transaction', onTransaction);
-onBeforeUnmount(() => {
-  props.editor.off('transaction', onTransaction);
-});
-
-defineExpose({ open });
+defineExpose({ open: () => tell({ open: true }) });
 </script>

@@ -350,7 +350,7 @@ test('external reference declarations feed the existing editor and picker with c
     .toBe(memoId);
   await editor.click();
   await editor.pressSequentially('#memos:');
-  const suggestion = appPage.locator('.reference-suggestion-popup');
+  const suggestion = appPage.getByRole('listbox', { name: 'Memos' });
   await expect(suggestion).toBeVisible();
   await suggestion.getByText('Reference fixture memo', { exact: true }).click();
   await expect(editor.locator('.reference-pill')).toHaveText('Reference fixture memo');

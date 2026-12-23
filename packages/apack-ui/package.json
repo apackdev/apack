@@ -76,6 +76,11 @@
       "types": "./dist/components/tiptap/ConversationViewer.d.ts",
       "default": "./dist/components/tiptap/ConversationViewer.js"
     },
+    "./components/tiptap/SuggestionList": {
+      "@apackdev/source": "./src/components/tiptap/SuggestionList.ts",
+      "types": "./dist/components/tiptap/SuggestionList.d.ts",
+      "default": "./dist/components/tiptap/SuggestionList.js"
+    },
     "./components/tiptap/TiptapEditor": {
       "@apackdev/source": "./src/components/tiptap/TiptapEditor.ts",
       "types": "./dist/components/tiptap/TiptapEditor.d.ts",
@@ -110,6 +115,11 @@
       "@apackdev/source": "./src/components/tiptap/composables/useCommandItems.ts",
       "types": "./dist/components/tiptap/composables/useCommandItems.d.ts",
       "default": "./dist/components/tiptap/composables/useCommandItems.js"
+    },
+    "./components/tiptap/composables/usePluginState": {
+      "@apackdev/source": "./src/components/tiptap/composables/usePluginState.ts",
+      "types": "./dist/components/tiptap/composables/usePluginState.d.ts",
+      "default": "./dist/components/tiptap/composables/usePluginState.js"
     },
     "./components/tiptap/composables/useSubDocumentTracking": {
       "@apackdev/source": "./src/components/tiptap/composables/useSubDocumentTracking.ts",
@@ -335,6 +345,11 @@
       "@apackdev/source": "./src/design/EmptyState.ts",
       "types": "./dist/design/EmptyState.d.ts",
       "default": "./dist/design/EmptyState.js"
+    },
+    "./design/FindBar": {
+      "@apackdev/source": "./src/design/FindBar.ts",
+      "types": "./dist/design/FindBar.d.ts",
+      "default": "./dist/design/FindBar.js"
     },
     "./design/Highlight": {
       "@apackdev/source": "./src/design/Highlight.ts",
@@ -565,7 +580,6 @@
     "@tiptap/extension-blockquote": "^3.32.0",
     "@tiptap/extension-code": "^3.32.0",
     "@tiptap/extension-code-block": "^3.32.0",
-    "@tiptap/extension-color": "^3.32.0",
     "@tiptap/extension-details": "^3.32.0",
     "@tiptap/extension-highlight": "^3.32.0",
     "@tiptap/extension-horizontal-rule": "^3.32.0",

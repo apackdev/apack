@@ -164,6 +164,10 @@ it('reads a slider out with its unit', async () => {
   await nextTick();
   expect(changes).toEqual([['modelValue', 16]]);
   expect(document.querySelector('output')!.textContent).toBe('16 px');
+  unmountAll();
+
+  await mount(Slider, { modelValue: 50, min: 0, max: 100, unit: '%', label: 'Width' });
+  expect(control().getAttribute('aria-valuetext')).toBe('50%');
 });
 
 describe('a segmented choice', () => {
