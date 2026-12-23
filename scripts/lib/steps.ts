@@ -92,6 +92,11 @@ const LIBRARIES = [...WORKSPACES].filter(([, { name }]) => name.startsWith('@apa
 /** What is generated into the shipped pack's source, and what is built of the whole */
 const GENERATED = `packages/${PACK}/src/__generated__`;
 const BUILT_PACK = `packages/${PACK}/dist`;
+/** All in its folder but its specs and what tools write there */
+const PACK_SOURCES = fs
+  .readdirSync(path.join(REPO_ROOT, 'packages', PACK))
+  .filter(isPackInputPath)
+  .map((name) => `packages/${PACK}/${name}`);
 const FIXTURE_PACKS = packagesIn('tests/packs').map((name) => `tests/packs/${name}`);
 
 /** Guides for whoever works on the code: nothing runs differently for one, so no step reads them */
@@ -119,8 +124,9 @@ const SUITE_SETUP = [
 const ALSO_READS: Record<string, readonly string[]> = {
   [`test:unit:${PACK}`]: [GENERATED, `${BUILT_PACK}/runtime/content`],
   'test:unit:server': [BUILT_PACK, `packages/${PACK}/apack.json`],
+  // An archive is only made of a build that is current, so what it was built of is read too
+  'test:shipped:apack-cli': [BUILT_PACK, ...PACK_SOURCES],
   // The shipped pack's manifest, as the example of a real one
-  'test:unit:apack-cli': [`packages/${PACK}/apack.json`],
   'test:unit:apack-host': [`packages/${PACK}/apack.json`],
   'test:unit:apack-pack-format': [`packages/${PACK}/apack.json`],
   // The window's dev server, with the frontends of the shipped pack and of one that is no workspace
@@ -155,7 +161,7 @@ export interface Suite {
   readonly workspace: string;
   readonly cwd: string;
   readonly config: string;
-  /** `unit` for the specs that start nothing, and otherwise what their file names say: `integration` */
+  /** `unit` for the specs that start nothing, and otherwise what their file names say: `integration`, `shipped` */
   readonly half: string;
   /** Whether it resolves the published packages, as a pack's does, rather than their source */
   readonly ofPack: boolean;
@@ -291,6 +297,8 @@ const checks: Step[] = [
   { name: 'format:check', run: 'npm run format:check', ...EVERY_SOURCE, cores: 2 },
   { name: 'check:specifiers', run: 'node scripts/check-import-specifiers.ts', ...EVERY_SOURCE },
   ...recordedFiles,
+  // What holds of the pack's state machines is known from their types, which its build doesn't look at
+  { ...shippedPack, name: `check:${PACK}`, run: 'apack pack validate', inputs: [...shippedPack.inputs, GENERATED] },
   {
     name: 'test:e2e',
     run: 'node scripts/with-source.mjs playwright test',

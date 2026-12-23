@@ -7,7 +7,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { replaceDir } from '../src/replace-dir.ts';
+import { recoverReplacedDir, replaceDir, stagingDirName } from '../src/replace-dir.ts';
 
 /** The shape every build caller has: a staging directory off in a place the caller has arranged to be ignored */
 function tree(): { root: string; staged: string; dest: string; stagingParent: string } {
@@ -161,5 +161,41 @@ describe('replaceDir', () => {
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe('recoverReplacedDir', () => {
+  /** Sets the destination aside as `replaceDir` does, named for a step of it */
+  const setAside = (dest: string, parent: string, kind: 'previous' | 'retired') => {
+    const aside = path.join(parent, stagingDirName(path.basename(dest), kind));
+    fs.renameSync(dest, aside);
+    return aside;
+  };
+
+  it('puts the previous tree back when its replacement never came', () => {
+    const { staged, dest, stagingParent } = tree();
+    setAside(dest, stagingParent, 'previous');
+    recoverReplacedDir(stagingParent, dest);
+    expect(entries(dest)).toEqual(['old.js']);
+    // What was being staged is its owner's to make again
+    expect(entries(stagingParent)).toEqual([path.basename(staged)]);
+  });
+
+  it.each(['previous', 'retired'] as const)('removes a %s tree once the replacement is in place', (kind) => {
+    const { staged, dest, stagingParent } = tree();
+    setAside(dest, stagingParent, kind);
+    fs.renameSync(staged, dest);
+    recoverReplacedDir(stagingParent, dest);
+    expect(entries(dest)).toEqual(['new.js']);
+    expect(entries(stagingParent)).toEqual([]);
+  });
+
+  it("leaves another destination's trees alone, and has nothing to do where nothing was staged", () => {
+    const { root, dest, stagingParent } = tree();
+    const other = path.join(stagingParent, stagingDirName('other', 'previous'));
+    fs.mkdirSync(other);
+    recoverReplacedDir(stagingParent, dest);
+    expect(fs.existsSync(other)).toBe(true);
+    expect(() => recoverReplacedDir(path.join(root, 'absent'), dest)).not.toThrow();
   });
 });

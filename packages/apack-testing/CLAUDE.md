@@ -21,7 +21,7 @@ Every spec (`tests/e2e/{smoke,app-integration,ui}/*.spec.ts`) imports `@apackdev
 
 ### How external packs use it
 
-External packs add `@apackdev/testing` and `@playwright/test` as devDependencies (`apack pack init-tests` does this) and import directly:
+External packs add `@apackdev/testing` and `@playwright/test` as devDependencies (`apack pack init` does this) and import directly:
 ```ts
 import { test, expect } from '@apackdev/testing';
 ```
@@ -30,7 +30,7 @@ import { test, expect } from '@apackdev/testing';
 
 A pack's Playwright configs are calls to a helper, not copies of one — the same answer `definePackTestConfig`
 gives for vitest, for the same reason. There were six copies (the repo's own E2E config, the one
-`apack pack init-tests` scaffolds, both fixture packs', and the drive layer's pair), and the repo's own had
+`apack pack init` scaffolds, both fixture packs', and the drive layer's pair), and the repo's own had
 already drifted to a `use` block giving it screenshots and traces the three packs' lacked. Nobody decided
 that; it is what six copies do. `@app/internal-repo-checks`' `playwright-config.spec.ts` is the gate.
 
@@ -58,9 +58,8 @@ A question attaches to an existing app and needs no runner.
 
 ## Vitest: isolated data dirs (`@apackdev/testing/vitest`)
 
-`definePackTestConfig` writes Vite/Vitest cache output under `.apack/tests/vite`. Keep runner output
-there: creating `node_modules` after a build changes recorded negative dependency lookups and makes a
-prebuilt pack correctly refuse freshness validation.
+`definePackTestConfig` writes Vite's cache under `.apack/tests/vite`, with what else the tooling leaves in a pack, rather
+than into a `node_modules` the pack may not have.
 
 Unit tests that open EARS or the media store need `APACK_ENV` and `APACK_USER_DATA_DIR`. `isolatedDataDir(prefix)` creates a throwaway data dir for the run and returns the vitest settings that use it:
 
@@ -122,9 +121,9 @@ carries no comments.
 
 | # | Door | Covers | Where |
 |---|---|---|---|
-| 1 | `npm run packages:ensure &&` in a root script | a repo command: `test`, `test:headed`, `test:explorer`, `test:external-pack`, `typecheck`, `typecheck:pack`, `build:default-setup` | root `package.json` |
+| 1 | `npm run packages:ensure &&` in a root script | a repo command: `dev`, `dev:inspect`, `test`, `test:e2e`, `test:smoke`, `test:headed`, `test:explorer`, `test:external-pack`, `typecheck`, `typecheck:pack`, `build:default-setup` | root `package.json` |
 | 2 | that workspace's `pretest` | `npm test -w @apackdev/cli`, `-w @app/default-setup` and `-w @app/internal-repo-checks` run directly, which no root script wraps | each package's `package.json` |
-| 3 | `ensureCheckoutPackages(packRoot)` | `apack pack build`, `apack pack test`, `apack pack dev`, `dev:drive` — from any directory, for a pack whose packages are a checkout's — and every watched rebuild, which an edit to a unit's input triggers | `apack-cli/src/build/checkout-packages.ts`, called from `build/build-process.ts`, `commands/test.ts` and `commands/drive.ts` |
+| 3 | `ensureCheckoutPackages(packRoot)` | `apack pack build`, `apack pack test`, `apack pack dev`, `dev:drive` — from any directory, for a pack whose packages are a checkout's — and every watched rebuild, which an edit to a unit's input triggers | `apack-cli/src/build/checkout-packages.ts`, called from `commands/build.ts`, `commands/test.ts` and `commands/drive.ts` |
 
 **Checkers** run inside a process that has already started, where the modules are loaded and rebuilding
 mid-run would be wrong. All they can do is fail, and say what to run.
@@ -138,11 +137,9 @@ Three things follow.
 
 - **A new entry point needs a fixer in front of it, not another copy of the rule.** Every door above calls
   the same check; what differs is only when it runs and whether it can repair what it finds.
-- **A pack builder refreshes the packages before it builds, so a watch loop is a fixer too.** The refresh
-  belongs to `createPackBuilder`, not to a command: a one-shot `build()` runs it first, and a watcher calls
-  `ensurePackages()` before it reads its inputs, so what the refresh rewrites is already in the signature and
-  costs no second build. While a failed refresh's inputs and outputs stay as they were, `ensurePackages()`
-  repeats the failure without building again, because that build's own scratch writes are watched.
+- **A pack build refreshes the packages before it reads the pack, so a watch loop is a fixer too.** The watcher
+  (`apack-cli/src/build/watch.ts`) runs `apack pack build --dev` for a change to a package's source as for one to the
+  pack's own, and that command brings the `dist` up to date first.
 - **A checker must not try to repair, but waiting is not repairing.** Its process has already resolved and
   loaded modules; a rebuild underneath it would leave half of two builds in memory. So doors 4 and 5 both
   **wait** for a build in flight and then re-read (`waitForPackageBuild`), and neither starts one: a build
@@ -151,10 +148,9 @@ Three things follow.
   ensure the packages, so one can build while the other's first spec loads. What is named is a holder that stopped
   working while it held the lock, which is a wedge rather than a queue.
 
-One path is deliberately not in the table twice. `npm run dev` reaches door 3, because its
-dev launcher runs the built-in pack's watcher with `apack pack build --watch`, whose builds ensure —
-so the script carries no prefix of its own. For a full app build, run `npm run build:default-setup` before
-`npm run build:runtime`; `build:default-setup` ensures the package bundles before building the built-in pack.
+`npm run dev` needs door 1 although its pack watcher has door 3: its launcher resolves the packages as it loads, to name
+the checkout's profile, before any build of the pack. A full app build needs neither the pack nor its order:
+`npm run build:default-setup` and `npm run build:runtime` write different trees and read none of each other's.
 
 For an installed pack there is no checkout above it, every one of these is a no-op, and what npm
 delivered is what there is.
@@ -169,28 +165,18 @@ source hot-reloads the browser with no build step. The API's tsup build declares
 (`esbuildOptions.conditions`) and watches every workspace package it bundles, so main restarts the API on
 the new host or SDK code. EARS is elmdb's: a local checkout (`npm run deps:local -- elmdb`) is linked as it is, so its `dist` follows `npm run build` there, and the API, which leaves EARS external, loads it at its next restart.
 
-**Follows through the pack watcher, after a build.** The watcher (`startPackBuildWatcher`) subscribes to
-every input of every unit in `BUILD_UNITS`, so a saved package source runs door 3 and refreshes whichever
-`dist` went stale. What happens next depends on what moved:
+**Follows through the pack's watcher, after a build.** The watcher watches the sources of the checkout's
+packages as it does the pack's own files. A save in one asks for a development build of the pack, which refreshes
+whichever `dist` went stale (door 3) and then builds the pack again if what it is built with moved; the app is handed the
+result when the backend is another. A package that fails to build is reported, the build there was stays, and the next
+save tries again. Another process building the packages is waited for.
 
-- A package in the pack's package graph (`@apackdev/sdk`, `/ui`, and `/testing` for a pack that develops
-  against it, as default-setup does): one complete pack build, which replaces the compiled content
-  (`*.content.json`), the facade types (`dist/types/pack-types.d.ts`), the step build, the content runtime
-  (`dist/build/`) and the pack's backend, which loads from its installed build. The running app gets the result
-  when that build publishes.
-- Only `@apackdev/cli`: its `dist` refreshes and no pack build runs. The next build uses the new compiler.
-- A package that fails to build: the error is logged, the session and the accepted build stay, and the next
-  edit retries. A lock another process holds is waited for, and that holder's writes to `dist` start the next pass.
-
-The one that bites in practice is the facade. `packages/default-setup/tsconfig.json` declares no
-condition — it is a pack config — so **your editor type-checks default-setup against the packages'
-`dist`**. While `npm run dev` runs, an SDK type reaches the editor once the watcher has refreshed that `dist`.
-Without a watcher it stays stale until a command with a door runs (`npm run typecheck`, `typecheck:pack`,
-`build:default-setup`), or `npm run packages:ensure` on its own. This is the cost single mode trades for: a
-pack, the built-in one included, compiles against the layout a pack author has, and in a checkout that layout
-is only as current as the last build.
-
-
+What bites in practice is types. `packages/default-setup/tsconfig.json` declares no condition — it is a pack config — so
+**your editor type-checks default-setup against the packages' `dist`**. While `npm run dev` runs, an SDK type reaches the
+editor once that build has refreshed it. Without a watcher it stays stale until a command with a door runs
+(`npm run typecheck`, `typecheck:pack`, `build:default-setup`), or `npm run packages:ensure` on its own. A pack, the
+built-in one included, compiles against the layout a pack author has, and in a checkout that layout is only as current as
+the last build.
 
 ## Unit test harness (`@apackdev/testing/harness`)
 
@@ -199,24 +185,23 @@ host admission API. Supply real machines and component stand-ins; string compone
 incomplete surfaces do not satisfy the frontend contract. The SDK native fixture helper supplies only
 module-target placeholders for declaration data, never executable fallbacks in the production registry.
 
-A pack's unit tests run its code without the app: content, repositories and content writers against an in-memory EARS, and with `registration` its systems, services, steps and flows, all including its dependencies' behaviour. The registered packs are the test file's own: `harness.ts` creates a registry (`createPackRegistry()` from `@apackdev/host/packs`) per test file, registers the pack and its dependencies in it with no guard against an earlier registration, binds it for the SDK's lookups and hands it to `startApp` (`setAppPacks`). `apack pack init` scaffolds the setup (`vitest.config.ts` with `isolatedDataDir`, `tests/setup.ts` passing `contentRuntime` and `registration`, an example content test); `apack pack add feature` scaffolds a system test, adding `tests/setup.ts` (and `vitest.config.ts` when vitest has no config, devDependencies) to a pack without it. Its built declarations import only what a pack may (`Message` from `@apackdev/sdk/events`, never `@apackdev/host`).
+A pack's unit tests run its code without the app: content, repositories and content writers against an in-memory EARS, and with `registration` its systems, services, steps and flows. The registered packs are the test file's own: `harness.ts` creates a registry (`createPackRegistry()` from `@apackdev/host/packs`) per test file, registers the pack in it with no guard against an earlier registration, binds it for the SDK's lookups and hands it to `startApp` (`setAppPacks`). `apack pack init` scaffolds the setup (`vitest.config.ts` with `isolatedDataDir`, `tests/setup.ts` passing `contentRuntime` and `registration`, an example content test); `apack pack add feature` scaffolds a system test, adding `tests/setup.ts` (and `vitest.config.ts` when vitest has no config, devDependencies) to a pack without it. Its built declarations import only what a pack may (`Message` from `@apackdev/sdk/events`, never `@apackdev/host`).
 
 - **`setupPackTests({ contentRuntime, registration?, appliers?, packDir? })`** — from a vitest setup file. `packDir` defaults to the nearest `apack.json` at or above the injected vitest project root (else the working directory).
-  - Starts `@apackdev/sdk/testing`'s runtime (`startTestRuntime`), which creates and binds an EARS engine over a temporary elmdb database (`createEarsEngine`; `resetTestData` before each test binds a fresh one) checking the SDK's, the host's (`AppState`, `@apackdev/host/app-state`), pack's and dependencies' entity types, and the in-memory app it binds (`@apackdev/sdk/src/testing/host.ts`): `testRootEvents` as the bus behind `broadcast`/`tell`/`onConnected`/`onIncoming`, loggers and `onLog` (each log event printed to the console), the `SYSTEM_ERROR` events `reportError` sends (recorded for `takeSystemErrors`), version `0.0.0-test`, `appData` (reset), `onboarding` (`isComplete`/`complete` over the host's `AppState` row, as in the app), a run history in memory, emptied by `resetTestData`, `secrets` (metadata only, emptied by `resetTestData`), and an `inference` that fails until a test mocks it with `mockInference`.
+  - Starts `@apackdev/sdk/testing`'s runtime (`startTestRuntime`), which creates and binds an EARS engine over a temporary elmdb database (`createEarsEngine`; `resetTestData` before each test binds a fresh one) checking the SDK's, the host's (`AppState`, `@apackdev/host/app-state`) and the pack's entity types, and the in-memory app it binds (`@apackdev/sdk/src/testing/host.ts`): `testRootEvents` as the bus behind `broadcast`/`tell`/`onConnected`/`onIncoming`, loggers and `onLog` (each log event printed to the console), the `SYSTEM_ERROR` events `reportError` sends (recorded for `takeSystemErrors`), version `0.0.0-test`, `appData` (reset), `onboarding` (`isComplete`/`complete` over the host's `AppState` row, as in the app), a run history in memory, emptied by `resetTestData`, `secrets` (metadata only, emptied by `resetTestData`), and an `inference` that fails until a test mocks it with `mockInference`.
   - A test that needs a database of its own (tooling, a compiler) creates it with `createEarsEngine` from `@elmdb/ears` and passes it where the API takes one (`exportFlowsToDSL(dir, { engine })`), leaving the bound engine alone.
   - Binds it (`bindHost`) with `packs`: the test file's registry, with the current test's `mockService` mocks over its services (`@apackdev/sdk/testing`'s `testPacks` stand-in sits over it).
-  - Data tier (no `registration`): registers each dependency's `dist/build/content-runtime.mjs`, then the pack's own content runtime with its `appliers`, in the registry, each as a registration (entity types, repositories, content writers, appliers).
-  - Runtime tier (`registration`): reads each dependency's `.apack/deps/<id>/resolution.json`, verifies its immutable complete build through the shared host cache reader, then loads that build's `runtime/index.cjs` with `src/dependency-runtime.ts`, points it at `runtime/content`, and registers it and the pack's registration (which carries the pack's appliers) in the registry.
+  - Data tier (no `registration`): registers the pack's own content runtime with its `appliers` as a registration (entity types, repositories, content writers, appliers).
+  - Runtime tier (`registration`): registers the pack's registration, which carries its appliers.
   - Before each test it empties the database and media store, and fails a concurrent test that can run alongside another (vitest runs a suite's consecutive concurrent children together; a lone `it.concurrent` passes): the database, mocks and apps are per file.
   - After each test it stops apps, clears mocks, and fails the test on system errors the test didn't take; every step runs even when an earlier one throws.
-- **Dependency runtimes load on the pack's SDK.** `withModuleBridge` (`@apackdev/host/packs`, shared with the API's pack loader) maps every export of the shared-instance packages (`@apackdev/sdk`, EARS among them as `@apackdev/sdk/ears`, and `@apackdev/state`: `sharedInstanceSpecifiers` from `@apackdev/host/build/shared-deps`) and `zod` to the namespaces the test process imported. A subpath whose optional peer isn't installed maps to a module that throws on use. npm packages the runtime keeps external that the pack doesn't install (default-setup's `playwright`, `@vscode/ripgrep`, …) load as modules that throw on use.
 - **`importContent({ keys?, mode? })`** — compiles the chosen content sources (by default every entry naming a format and no pack applier) with `compilePack` (with the registry's steps as its definitions), registering tsx's loader while the SDK's compilers import pack TypeScript (`#generated/*`), and writes them with `importCompiledContent`. Returns the counts of the compiled keys.
 - **`startApp({ systems })`** (`src/app.ts`) — the named registered systems under `@apackdev/host/bus`'s `createBus` (the bus the API runs), on `testRootEvents`.
   - Members: `connect`, `endConnection`, `send`, `ask`, `emitted`, `nextEmit`, `settle`, `runFlow` (each waits while the test's processes work — `watchWork` over the test process's tree — and only an explicit `timeoutMs`, for asserting absence, waits on the clock), `flowSteps`, `system` (its `ref`, `read()` and `send(event)`), `stateSystem`, `watchView`, `viewStats`, `stop`. A bare system id names the pack under test's; any other pack's is `<packId>/<featureId>`.
   - `watchView(feature, view, args?)` subscribes to a feature's view as a window's `useView` does, over the test file's view host (`createViewHost` from `@apackdev/host/views`, created by `setAppPacks` on the bound engine, which a test's reset replaces); each call is one subscriber, so two stand in for two windows, and the app's stop ends them. The harness's shell client subscribes to the same host, so a component's `useView` and a spec's `watchView` share watches as two windows would.
-  - `connect` sends `CLIENT_CONNECTED` and then `SEND_STATE` to every running system, as the app's bus does: the test bus sets no `clientLoadedPacks`, so no pack waits for `PACK_CLIENT_CONNECTED`. `send` routes whether or not a client connected. `broadcast` goes through the bus (`OUTGOING`; the bus hears it through `testRootEvents.onSurfaceSend`), delivered only once connected, so `emitted` holds nothing sent before a client connected (`apack-cli/tests/harness/dependency-runtime.integration.spec.ts`).
+  - `connect` sends `CLIENT_CONNECTED` and then `SEND_STATE` to every running system, as the app's bus does: the test bus sets no `clientLoadedPacks`, so no pack waits for `PACK_CLIENT_CONNECTED`. `send` routes whether or not a client connected. `broadcast` goes through the bus (`OUTGOING`; the bus hears it through `testRootEvents.onSurfaceSend`), delivered only once connected, so `emitted` holds nothing sent before a client connected.
   - Events for systems (client events, `tell`, `fire` steps, schedule ticks) reach them from `startApp`, as in the app; only sends to surfaces wait for a client (`connect`, or `CLIENT_CONNECTED` from any app's `connect`, which reaches every running bus). Whether one has connected is each bus's own (`BusStatus`: `awaitingClient`, then `clientSeen`), and a wait that fails for want of one says so.
-  - The first app to start (none running) calls every registered pack's `lifecycle.onInit` (the registry's `getLifecycleHooks`, registration order: dependencies first) before its bus starts, as the API does at boot after loading the packs and before starting the systems. A failing `onInit` shuts the packs down again and fails `startApp`.
+  - The first app to start (none running) calls every registered pack's `lifecycle.onInit` (the registry's `getLifecycleHooks`, registration order) before its bus starts, as the API does at boot after loading the packs and before starting the systems. A failing `onInit` shuts the packs down again and fails `startApp`.
   - `stop` stops the bus, rejects pending waits with "The test app stopped" (marking in-flight calls handled, so a wait nobody awaits isn't an unhandled rejection), and, once no app runs, calls every registered pack's `lifecycle.onShutdown`, as the API does when it tears a pack down. So each test's apps run between one `onInit` and one `onShutdown`. What a pack holds outside its systems' states is ended there: default-setup's `features/hooks.ts` stops the agents' child processes and marks unfinished runs stopped, while a flow's schedules belong to its state and end with it.
   - After `stop`, `connect`, `send`, `nextEmit`, `settle` and `runFlow` reject with "The test app stopped" (already handled, so `void app.nextEmit(…)` isn't an unhandled rejection) and `system` throws it; `emitted` and `flowSteps` still read what the app recorded.
   - `settle` waits zero-delay timer turns until the bus reports no activity.
@@ -234,14 +219,13 @@ A pack's unit tests run its code without the app: content, repositories and cont
 - **`mockService(name, impl)`** — overlays a service in `services` for the current test; it throws outside a test (`beforeAll`, module scope), where the mock would lapse after the first test.
 - **`addTestSecret(provider, label)`** — stores a key's metadata (no value) in the test host's in-memory `services.secrets`, by the host's selection rules; emptied with the rest of the test data.
 - **`mockInference(reply, replies?)`** — mocks `services.inference` for the current test with `fakeInference(reply, replies)` (text, agents, and `embedding`, `image`, `speech`, `transcript` and `relevance` replies; `calls` kinds `text`, `embedding`, `image`, `speech`, `transcription`, `reranking`) (`@apackdev/sdk/testing`) and returns the fake, whose `calls` a test asserts.
-- **One SDK and engine instance.** The harness imports `@apackdev/sdk` externally (the published bundle keeps the shared-instance packages external for this entry and declares them peer dependencies; `scripts/bundle-package.ts` `sharedExternalEntries`) and inlines `@apackdev/host`, so its registrations are the ones the pack's code and dependency runtimes see. `setupPackTests` calls `assertCheckoutPackagesFresh` (`src/checkout-freshness.ts`), which fails naming `npm run packages:ensure` when this bundle is older than the checkout's sources — a stale bundle would load and silently test the previous `@apackdev/host`, which it inlines. For an installed package there is no checkout above it and the check is a no-op (`apack-testing/tests/checkout-freshness.spec.ts`, and `checkout-packages.spec.ts` for the checkout a pack's packages come from).
-- **The content runtime facet** (`src/__generated__/content-runtime.ts`, bundled by `apack pack build` into `dist/build/content-runtime.mjs` with only the shared-instance package, `@apackdev/sdk` and the EARS behind it, external) holds the pack's entity types, relation kinds, repositories and content writers. Everything it imports must load in a plain Node process: no `@apackdev/host` (rejected at build), no native modules, no optional SDK peers. `apack pack build` checks this for every pack (`apack-cli/src/build/content-runtime-check.ts`).
+- **One SDK and engine instance.** The harness imports `@apackdev/sdk` externally (the published bundle keeps the shared-instance packages external for this entry and declares them peer dependencies; `scripts/bundle-package.ts` `sharedExternalEntries`) and inlines `@apackdev/host`, so its registrations are the ones the pack's code sees. `setupPackTests` calls `assertCheckoutPackagesFresh` (`src/checkout-freshness.ts`), which fails naming `npm run packages:ensure` when this bundle is older than the checkout's sources — a stale bundle would load and silently test the previous `@apackdev/host`, which it inlines. For an installed package there is no checkout above it and the check is a no-op (`apack-testing/tests/checkout-freshness.spec.ts`, and `checkout-packages.spec.ts` for the checkout a pack's packages come from).
+- **The content runtime facet** (`src/__generated__/content-runtime.ts`) holds the pack's entity types, relation kinds, repositories and content writers, for a test that needs the pack's data and none of its systems. Everything it imports must load in a plain Node process: no `@apackdev/host`, no native modules, no optional SDK peers.
 - **Proofs:**
-  - `tests/packs/external-pack` unit-tests its memo content, its memos system, a memo flow on default-setup's brain, its `lifecycle.onInit`/`onShutdown` pair around a test's apps (`boot-hooks.spec.ts`), and the harness's isolation (mocks, waits and calls ended by stop, events for systems before a client connects), run by `test:external-pack`.
+  - `tests/packs/external-pack` unit-tests its memo content, its memos system, its `lifecycle.onInit`/`onShutdown` pair around a test's apps (`boot-hooks.spec.ts`), and the harness's isolation (mocks, waits and calls ended by stop, events for systems before a client connects), run by `test:external-pack`.
   - `default-setup/tests/harness-app-stop.spec.ts`: a real schedule (an action step) ticks while its app runs and stops with it.
   - `apack-cli/tests/harness/harness-setup.integration.spec.ts`: `vitest run --root <pack>` from elsewhere, tests that run concurrently rejected (a lone concurrent test isn't), a second `setupPackTests` in one process (vitest `isolate: false`) rejected naming why, `apack pack add feature` adding the setup to a pack without one.
-  - `apack-cli/tests/commands/scaffold-unit-test-setup.spec.ts`: that setup keeps any config vitest loads (`vitest.config.*`, `vite.config.*`), adds `@apackdev/testing` at the pack's `@apackdev/sdk` range (the two release at one version, and `@apackdev/testing` peers on `^<version>`), and names the upgrade for an `@apackdev/testing` without `./harness` or off the SDK range, or a vitest before 3.
-  - `apack-cli/tests/harness/dependency-runtime.integration.spec.ts` runs default-setup's systems, and the app's settings beside them, from a dependent pack.
+  - `apack-cli/tests/commands/init.integration.spec.ts`: `apack pack init` in a pack's folder writes the part of this setup the pack lacks, keeps a vitest config it has, and says what the setup needs of that one.
   - default-setup's own unit suite runs on the harness.
 
 **What a pack's suite pays for the harness, and where that cost is.** Measured 2026-10-02 on
@@ -286,9 +270,8 @@ appears on that path — not when the ratio worsens, which it will as default-se
 
 The one thing left to measure, if that loop ever matters more: this file imports `@apackdev/pack-build`
 statically for content compilation most spec files never reach (`compilePack`, `resolveContentSources`,
-at the content helpers), while `readDependencies` uses `@apackdev/pack-format` for snapshot format checks
-(`_snapshotFormatMismatch`, `_cliFormatMismatchMessage`). Deferring `@apackdev/pack-build` until a test
-compiles content would keep compiler dependencies unloaded for pure runtime specs. Measure before moving anything.
+at the content helpers). Deferring it until a test compiles content would keep the compiler's dependencies unloaded
+for the specs that only run the pack. Measure before moving anything.
 
 ## A session over the app something else is holding (`src/engine/`)
 
@@ -368,25 +351,25 @@ Things worth knowing before changing it:
 
 ```bash
 cd /path/to/my-pack
-apack pack init-tests    # playwright.config.ts + tests/e2e/smoke.spec.ts; adds @apackdev/testing + @playwright/test
+apack pack init          # playwright.config.ts + tests/e2e/smoke.spec.ts; adds @apackdev/testing + @playwright/test
 npm install
-apack pack test          # a Beta matching your hostVersion, or --host <path>
+apack pack test          # --host <path> names the app, unless the pack is linked to a checkout
 ```
 
-No monorepo checkout, `APACK_HOST_ROOT`, symlinks or PATH changes are needed.
+The app is one you have: a packaged apack is enough, and no checkout, symlink or PATH change is needed.
 
 ## Which app the tests run in
 
-`apack pack test` (source: `packages/apack-cli/src/commands/test.ts`, `src/app/`) resolves the app, in order:
+`apack pack test` (source: `packages/apack-cli/src/commands/test.ts`, `src/app/pack-host.ts`) resolves the app, in order:
 
-1. `--host <path>` — a local apack checkout (installed and built)
-2. `--host beta` — a compatible cached/downloaded apack Beta release (from `spankyed/apack` releases) whose version satisfies the pack's `hostVersion`. The zip is verified against its published `.sha256` and cached per version in the CLI cache dir (`~/Library/Caches/apack-cli/apps/beta/<version>` on macOS). macOS arm64 only.
-3. `APACK_HOST=beta` (the env form of `--host beta`, for CI), then `APACK_HOST` — a local checkout
-4. A compatible cached/downloaded Beta, as `--host beta` would
+1. `--host <path>` — an apack checkout (installed and built), or a packaged app (`/Applications/apack.app`)
+2. `APACK_HOST` — the same, from the environment
+3. The checkout the pack's `@apackdev` packages are linked to. A pack with none has to be told
 
-**It reads no machine state and never asks**, which is what makes a test run mean the same thing on a
-fresh machine as on one you have been developing on. It also derives nothing from where the pack sits,
-where `apack pack dev` and `npm run dev:drive --` do (the checkout behind the pack) — holding that is their job.
+It refuses an app that cannot be started, saying what is missing, and one whose version the pack's `hostVersion` excludes.
+
+**It reads no other machine state and never asks**, which is what makes a test run mean the same thing on a
+fresh machine as on one you have been developing on.
 
 It then runs the Playwright CLI that the pack's `@apackdev/testing` resolves (never `npx playwright`), so the runner and the fixture share one `@playwright/test`. It passes the fixture:
 
@@ -415,9 +398,9 @@ The fixture honors the CLI's resolved `APACK_HOST_EXECUTABLE` or `APACK_HOST_ROO
    - Parse `apack.json` from `PACK_DIR` → extract pack `id` and `surfaceIds`
    - Always rebuild the pack with `apack pack build` (a stale `dist/` would otherwise be tested silently), including while `apack pack dev` runs for that pack: its marker means a dev server is up, not that `dist/` is current (N4 in `docs/archive/issues/postmortem-external-pack-calendar-extraction.md`).
    - Install it into the worker's data dir with `installPackFromLocal()` — the same stage → verify → place bundle path users get — passing `hostVersion`: the launched app's version (`src/app-version.ts`: the checkout's `package.json`, or the packaged app's, `<resources>/app/package.json`), so a pack whose manifest `hostVersion` excludes it fails to install
-   - `--prebuilt` (`APACK_PACK_PREBUILT`) skips compilation, verifies the sealed output and replays its completed source/dependency observations through `src/prebuilt-pack.ts`. The recorded compiler/execution context belongs to that build, not the Playwright process. `APACK_PACK_RELEASE` additionally requires the recorded `--release` option. Missing output, modified bytes and changed inputs refuse before app startup; timestamps do not establish freshness. `tests/prebuilt-pack.spec.ts` covers these boundaries.
+   - `--prebuilt` (`APACK_PACK_PREBUILT`) builds nothing and holds the `dist` there is to its receipt instead (`src/prebuilt-pack.ts`): it has to be a whole build of the pack's sources and packages as they are now, unaltered, and with `APACK_PACK_RELEASE` one made with `--release`. Anything else is refused before the app starts. `tests/prebuilt-pack.spec.ts` covers these.
    - It passes no `packFormat`. Whether the app can read a pack's build is the app's to decide, and it decides at boot, naming which side is older; the fixture reports that verdict (step 6) instead of forming its own. It has no way to form one: the app's `host.json` is written at its first boot, after this install, the CLI running the fixture needn't be the app's, and inferring the app's format from a build it ships (a built-in pack's snapshot) refuses good packs whenever that build is the stale one. `packs/runtime/load-messages.spec.ts` pins that a refusal reaches the fixture as a line it matches
-   - Build uses `APACK_CLI` (set by `apack pack test`), else the `@apackdev/cli` the pack resolves, else the checkout's; it runs as `node <bin> build`
+   - Build uses `APACK_CLI` (set by `apack pack test`), else the `@apackdev/cli` the pack resolves, else the checkout's; it runs as `node <bin> pack build`
    - After the app connects, the fixture fails the test if the pack's installed-packs entry has a `lastError` (its data failed to write)
 
 2. **Launch Electron** — for a checkout, resolves `electron` from the checkout's `node_modules` and calls `_electron.launch({ executablePath, args: [appRoot], cwd: appRoot })`; for a packaged app, launches its executable with no args. Packs never need `electron` installed. The env (`src/launch-env.ts`) is the runner's without `ELECTRON_RUN_AS_NODE` (set when the app-bundled `apack` runs on the app's runtime; inherited, it would start Electron as plain Node) and without the `@apackdev/source` condition in `NODE_OPTIONS`, plus `PLAYWRIGHT_TEST=true`, which makes the app use the `test` environment (a packaged beta included), and `APACK_USER_DATA_DIR`.
@@ -535,9 +518,9 @@ Screenshot output location depends on context:
 | Variable | Description |
 |----------|-------------|
 | `APACK_HOST_ROOT` | A built apack checkout to launch. Set by `apack pack test` for checkouts; auto-detected inside the monorepo. |
-| `APACK_HOST_EXECUTABLE` | A packaged apack executable to launch. Set by `apack pack test --host beta`. |
+| `APACK_HOST_EXECUTABLE` | A packaged apack executable to launch. Set by `apack pack test` for a packaged app. |
 | `APACK_CLI` | The apack bin that builds the pack. Set by `apack pack test`. |
-| `APACK_HOST` | `beta`: `apack pack test` and `apack pack build` use the newest matching apack Beta (CI; the scaffolded release workflow sets it). |
+| `APACK_HOST` | The app `apack pack test` runs in when no `--host` names one: a checkout or a packaged app. |
 | `PACK_DIR` | Path to an external pack directory. Triggers build/install and surface waiting. |
 | `E2E_KEEP_DATA` | Set to `1` to keep each worker's temp data dir for debugging. |
 | `E2E_DATA_DIR` | A data dir the caller owns and keeps, used instead of the per-worker temp one and never cleaned up. Set by `npm run dev:drive --` for a profile. **`apack pack test` strips it** (`fixtureEnv`), so a pinned run cannot be aimed at a directory by the shell it was started from. |
@@ -550,9 +533,9 @@ Screenshot output location depends on context:
 ## Running tests
 
 ```bash
-apack pack test                          # a Beta matching the pack's hostVersion
-apack pack test --host ~/apack  # a local checkout
-apack pack test --host beta               # the newest matching apack Beta
+apack pack test                          # in the checkout the pack is linked to
+apack pack test --host ~/apack           # a local checkout
+apack pack test --host /Applications/apack.app   # a packaged app
 apack pack test -g "renders"             # Playwright args are forwarded
 ```
 

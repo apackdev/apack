@@ -10,8 +10,7 @@
 // - `MANIFEST_TEMPLATE` and `PACKAGE_JSON_TEMPLATE` are objects with computed keys and runtime-resolved version
 //   ranges, `JSON.stringify`d. As files they would be JSON with placeholders in key position — not valid JSON,
 //   and no rule here reads JSON anyway.
-// - `PACK_TSCONFIG` is imported *as an object* by `tests/_support/pack-builds.ts`, which spreads its
-//   `compilerOptions` to add a condition.
+// - `PACK_TSCONFIG` is imported *as an object* by `tests/_support/pack-builds.ts`, which gives it to the packs it writes.
 // - `ENV_DTS_TEMPLATE` is a `.d.ts`, and electron-builder strips every `.d.ts` from the packaged app whatever
 //   its `files` array says — measured on a `--dir` build: zero remain in app.asar.
 // - `EXAMPLE_CONTENT_TEMPLATE` is markdown, and the same file list excludes `'!**/*.md'`.
