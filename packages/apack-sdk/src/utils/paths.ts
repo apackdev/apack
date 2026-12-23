@@ -56,23 +56,20 @@ export const ensureDirectoryExists = (dirPath: string): void => {
 
 /**
  * @internal Host-only: one of the app's own stores. Every key is the app's — the database, the run
- * history, the user's secrets, the media store — so a pack keeps its data under `getDataDirPath`
- * (`#generated/paths`), which lands under `pack-data/<packId>/`.
+ * history, the user's secrets, the media store — so a pack keeps its files in a folder of its own (`packDataDir`).
  */
 export function _resolvePath(key: keyof typeof DATA_DIRS): string {
   return _appDataPaths(getUserDataPath())[key];
 }
 
 /**
- * @internal Host-only: a directory a pack keeps data in, namespaced by the pack that asked
- * (`<appDir>/pack-data/<packId>/<name>`). Packs reach it through `getDataDirPath(name)` from
- * `#generated/paths`, which binds their own id the way `#generated/events` binds it for sends.
+ * A folder the pack keeps files of its own in, whatever it doesn't store as rows: `packDataDir(packId, 'checkpoints')`,
+ * with `packId` from `#generated/ref.ts`. It may not be there yet (`ensureDirectoryExists`).
  *
- * The namespace is what makes the name safe to take from a pack: before it, `getDataDirPath` joined the
- * name straight onto a directory shared with Chromium, so `'Cache'`, `'packs'` or `'../..'` all resolved
- * to something that was not the pack's.
+ * It is the pack's alone. The folder above it is shared with the app and with Chromium, which would otherwise make a
+ * folder named `Cache` one of theirs.
  */
-export function _packDataDir(packId: string, name: string): string {
+export function packDataDir(packId: string, name: string): string {
   const problem = _pathSegmentProblem(name, 'data directory name');
   if (problem) throw new Error(`${problem} It names one directory inside the pack's own.`);
   return path.join(_appDirOf(getUserDataPath()), 'pack-data', packId, name);

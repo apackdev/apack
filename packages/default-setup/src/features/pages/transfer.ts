@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { resolveMedia, storeMedia } from '@apackdev/sdk/utils';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { replacePictures, writePageFile } from './codec.ts';
-import { createFolder, isWithin, listFiles, readText, underFreeName } from './disk.ts';
+import { createFolder, isWithin, listFiles, readWhole, underFreeName } from './disk.ts';
 import { filesFor, pagesIn, type PageBranch, type ReadFolder } from './folder.ts';
 
 export interface WrittenFolder {
@@ -67,9 +67,7 @@ export async function readPages(directory: string): Promise<ReadFolder & { pictu
     for (const { file, name, kind } of await listFiles(root, within)) {
       try {
         if (kind === 'folder' && name !== 'node_modules') await readDirectory(file);
-        if (kind !== 'markdown' && kind !== 'text') continue;
-        const { head, text } = await readText(root, file);
-        texts.push({ path: file, text: head + text });
+        if (kind === 'markdown' || kind === 'text') texts.push({ path: file, text: await readWhole(root, file) });
       } catch (error) {
         problems.push(`${file}: ${errorMessage(error)}`);
       }

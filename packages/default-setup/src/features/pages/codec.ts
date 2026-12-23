@@ -65,30 +65,38 @@ export function writePageFile(page: FiledPage): string {
   return `---\n${stringify(front, { lineWidth: 0 })}---\n${text}`;
 }
 
+/** A page as its file has it */
+export interface ReadPage {
+  page: FiledPage;
+  /** What of it the file says. The rest is how a page usually is, or taken from the file's name */
+  says: (keyof FiledPage)[];
+  /** Why the front matter can't be read */
+  problem?: string;
+}
+
 /**
  * Reads a page out of its file, or out of any markdown file: `name` is its title when it gives none. What it says that
  * a page doesn't have is left out, and a front matter that can't be read stays in the text, where it can be put right.
  */
-export function readPageFile(text: string, name: string): { page: FiledPage; problem?: string } {
+export function readPageFile(text: string, name: string): ReadPage {
   const { body, values, problem } = splitFrontMatter(text);
   const { id, type, completed, order } = values;
-  return {
-    page: {
-      ...(typeof id === 'string' && id.startsWith('Document-') && { id: id as PageId }),
-      title: words(values.title) ?? name,
-      content: (problem ? text.replace(/^\uFEFF/, '') : body).replace(/\r\n?/g, '\n').replace(/\n$/, ''),
-      ...(PAGE_TYPES.includes(type as PageType) && { type: type as PageType }),
-      ...optionalWords('icon', values.icon),
-      ...optionalWords('description', values.description),
-      tags: tagsOf(values.tags),
-      favorite: values.favorite === true,
-      ...(typeof completed === 'boolean' && { completed }),
-      hideCompleted: values.hideCompleted === true,
-      ...optionalWords('path', values.path),
-      ...(typeof order === 'number' && Number.isFinite(order) && { order }),
-    },
-    ...(problem && { problem }),
+  const page: FiledPage = {
+    ...(typeof id === 'string' && id.startsWith('Document-') && { id: id as PageId }),
+    title: words(values.title) ?? name,
+    content: (problem ? text.replace(/^\uFEFF/, '') : body).replace(/\r\n?/g, '\n').replace(/\n$/, ''),
+    ...(PAGE_TYPES.includes(type as PageType) && { type: type as PageType }),
+    ...optionalWords('icon', values.icon),
+    ...optionalWords('description', values.description),
+    tags: tagsOf(values.tags),
+    favorite: values.favorite === true,
+    ...(typeof completed === 'boolean' && { completed }),
+    hideCompleted: values.hideCompleted === true,
+    ...optionalWords('path', values.path),
+    ...(typeof order === 'number' && Number.isFinite(order) && { order }),
   };
+  const says = (Object.keys(page) as (keyof FiledPage)[]).filter((field) => field === 'content' || (values[field] ?? null) !== null);
+  return { page, says, ...(problem && { problem }) };
 }
 
 const words = (value: unknown): string | undefined =>

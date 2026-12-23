@@ -26,7 +26,7 @@ const ROOT_FILES = ['server.ts', 'types.ts'];
  * belongs. That shape passes for nothing when the read found no files, so a renamed or moved `src/` would
  * read as the layout holding rather than as a check with no subject.
  */
-const read = <T>(what: string, xs: T[]): T[] => [...population(`${what} in api/src`, xs)];
+const read = <T>(what: string, xs: T[]): T[] => [...population(`${what} in packages/server/src`, xs)];
 
 const entries = () =>
   read(

@@ -4,7 +4,16 @@
 //
 // A new agent is a folder beside the others and a line in `providers/index.ts`.
 import type { SettingsSchema } from './settings-schema.ts';
-import type { ContextWindow, InputRequest, PermissionRequest, PlanRequest, QuestionRequest, RequestAnswer, TurnUsage } from './types.ts';
+import type {
+  ContextWindow,
+  InputRequest,
+  PermissionRequest,
+  PlanRequest,
+  QuestionRequest,
+  RequestAnswer,
+  SessionCut,
+  TurnUsage,
+} from './types.ts';
 
 export interface AgentProvider {
   /** What rows and settings name it by */
@@ -64,12 +73,6 @@ export interface AgentProgram {
   readonly places: Readonly<Record<'win32' | 'unix', readonly string[]>>;
   /** How to install it, for whoever has not */
   readonly install: string;
-}
-
-/** Where a session is cut, by what the agent calls its turns: those it keeps and those it drops, each oldest first */
-export interface SessionCut {
-  kept: string[];
-  dropped: string[];
 }
 
 /** A session as the agent finds it, or the makings of one */
