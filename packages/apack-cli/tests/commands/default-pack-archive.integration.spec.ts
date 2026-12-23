@@ -9,8 +9,6 @@ import { extractPackArchive, verifyPack } from '@apackdev/host/packs';
 let output: string;
 let archive: PackResult;
 
-// Use the same archive-operation allowance as the fork producer. Extraction/verification keep
-// their separate ordinary test deadline; neither phase borrows time from cleanup.
 beforeAll(async () => {
   const root = fileURLToPath(new URL('../../../default-setup/', import.meta.url));
   output = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-default-archive-'));
@@ -21,7 +19,8 @@ afterAll(() => {
   if (output) fs.rmSync(output, { recursive: true, force: true });
 });
 
-// Exercises the real built pack's complete input replay, staging and compressed archive.
+// The largest pack there is, through what `apack pack export` does: the check that its build is current, the staged
+// archive and its checksum
 it('archives the real default-setup build as a verified pack without a manifest privilege', async () => {
   const extracted = await extractPackArchive(archive.file, path.join(output, 'extracted'));
   const integrity = verifyPack(extracted);

@@ -9,7 +9,7 @@ on:
         options: [all, app, external, cli, build, integration]
         default: all
       test:
-        description: Playwright name pattern; integration requires space-separated integration or native spec file paths
+        description: Playwright name pattern; integration requires space-separated integration spec file paths
         type: string
         default: ''
   workflow_call:
@@ -78,24 +78,13 @@ jobs:
           APACK_INTEGRATION_FILES: ${{ inputs.test }}
         run: |
           read -r -a files <<< "$APACK_INTEGRATION_FILES"
-          if (( ${#files[@]} == 0 )); then echo 'Name explicit integration or native spec files'; exit 1; fi
-          integration=(); native=()
+          if (( ${#files[@]} == 0 )); then echo 'Name explicit integration spec files'; exit 1; fi
           for file in "${files[@]}"; do
-            if [[ ! -f "$file" ]]; then echo "No such spec: $file"; exit 1
-            elif [[ "$file" == packages/*/*.integration.spec.ts ]]; then integration+=("$file")
-            elif [[ "$file" == packages/*/*.native.spec.ts ]]; then native+=("$file")
-            else echo "Not an integration or native spec: $file"; exit 1
-            fi
+            if [[ ! -f "$file" ]]; then echo "No such spec: $file"; exit 1; fi
+            if [[ "$file" != packages/*/*.integration.spec.ts ]]; then echo "Not an integration spec: $file"; exit 1; fi
           done
           mkdir -p .apack/tests/results
-          # Each half runs under its own root config, which is what includes its files. The native half's live
-          # watchers run one at a time, as the strict gate's native job runs them: two at once on this runner
-          # starve each other's rebuild deadlines
-          run() {
-            node scripts/with-source.mjs node node_modules/vitest/vitest.mjs run --config "vitest.$1.config.ts" "${@:3}" --maxWorkers=$2 --bail=1 --reporter=default --reporter=json --outputFile=".apack/tests/results/$1.json"
-          }
-          if (( ${#integration[@]} )); then run integration 2 "${integration[@]}"; fi
-          if (( ${#native[@]} )); then run native 1 "${native[@]}"; fi
+          node scripts/with-source.mjs node node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts "${files[@]}" --maxWorkers=2 --bail=1 --reporter=default --reporter=json --outputFile=.apack/tests/results/integration.json
       - name: External pack app suite including step services and settings ownership
         if: ${{ inputs.suite == 'all' || inputs.suite == 'external' }}
         working-directory: tests/packs/external-pack
@@ -124,10 +113,6 @@ jobs:
           path: |
             .apack/tests/results/
             tests/packs/*/.apack/tests/results/
-            tests/packs/*/dist/build-inputs.json
-      - name: Compiler queue lifecycle
-        if: ${{ inputs.suite == 'cli' }}
-        run: node scripts/with-source.mjs node node_modules/vitest/vitest.mjs run --config vitest.native.config.ts --project @apackdev/cli packages/apack-cli/tests/build/pack-builder.native.spec.ts --maxWorkers 2
       - name: Source pack dev install and rebuild
         if: ${{ !cancelled() && (inputs.suite == 'all' || inputs.suite == 'cli') && steps.preparation.outcome == 'success' }}
         run: node scripts/with-source.mjs tsx tests/acceptance/pack-dev/test-pack-dev.ts
@@ -144,4 +129,3 @@ jobs:
           path: |
             .apack/tests/results/
             tests/packs/*/.apack/tests/results/
-            tests/packs/*/dist/build-inputs.json

@@ -49,8 +49,7 @@ export function getHostProvidedPackages(): readonly string[] {
  * `node_modules`: the host resolves external imports from its own dependencies. The CLI's
  * `tests/build/pack-externals.spec.ts` checks these against the pack bundler's external dependencies.
  *
- * This is not `getSharedBeDeps()` widened: that list is the modules a backend shares an *instance* of, which
- * `@apackdev/testing`'s dependency runtime imports eagerly, and a frontend package belongs in neither.
+ * Frontend packages are here too: a step's `fe.ts` facet is part of the backend registration, which so requires `vue`.
  */
 const HOST_PROVIDED_PACKAGES = [...Object.keys(SHARED_DEPS), ...HOST_RESOLVED_BINARIES];
 
