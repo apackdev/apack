@@ -77,7 +77,7 @@ const declaration = {
   artifacts: { document: { icon: 'File', fe: 'native/document.vue' } },
   blocks: { answer: { kind: 'input', fe: 'native/answer.vue', be: 'native/block.ts#Answer' } },
   dslDefinitions: { items: 'export interface Item {}' },
-  dsl: { items: { entry: 'native/items.ts', targets: ['monaco'], prefix: 'items', globals: { item: 'Item' } } },
+  dsl: { items: { entry: 'native/items.ts', targets: ['monaco'], globals: { item: 'Item' } } },
 } satisfies NativePackDeclaration;
 
 describe('native declaration admission', () => {

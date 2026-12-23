@@ -99,7 +99,7 @@ describe('contribution catalog data', () => {
           },
         },
         extensions: {
-          dsl: { cold: { entry: 'src/unavailable.ts', targets: ['monaco'], prefix: 'cold:' } },
+          dsl: { cold: { entry: 'src/unavailable.ts', targets: ['monaco'] } },
           artifacts: { cold: { icon: 'FileText', fe: 'src/unavailable.vue' } },
           blocks: { cold: { kind: 'input', fe: 'src/unavailable.vue', be: 'src/unavailable.ts#backend' } },
           help: { path: 'help' },
@@ -165,7 +165,7 @@ describe('contribution catalog data', () => {
           enabled: false,
           buildRevision: accepted.revision,
           definitions: snapshot.dslDefinitions.cold,
-          declaration: { prefix: 'cold:' },
+          declaration: { entry: 'src/unavailable.ts' },
         },
       ]);
       expect(catalog.artifacts()).toMatchObject([

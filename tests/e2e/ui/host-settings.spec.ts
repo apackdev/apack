@@ -231,7 +231,7 @@ test('open scripts follow what a pack declares for them without running it, and 
     id: 'cold-editor',
     name: 'Cold editor',
     version: '1.0.0',
-    extensions: { dsl: { cold: { entry: 'src/defs/cold.ts', prefix: 'cold:', targets: ['monaco'], globals: { lateMemo: '_dsl.Item' } } } },
+    extensions: { dsl: { cold: { entry: 'src/defs/cold.ts', targets: ['monaco'], globals: { lateMemo: '_dsl.Item' } } } },
   };
   const publish = (field?: string) => {
     fs.rmSync(directory, { recursive: true, force: true });

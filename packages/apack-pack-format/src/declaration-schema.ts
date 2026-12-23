@@ -740,10 +740,6 @@ export const DslEntrySchema = z
   .object({
     entry: ModulePathSchema.describe('Path to the DSL type definition module.'),
     targets: z.array(z.enum(['monaco'])).describe('Editor targets for intellisense integration.'),
-    prefix: z
-      .string()
-      .describe('Editor model path prefix selecting this DSL. Omit or use an empty value to require explicit selection.')
-      .optional(),
     globals: declarationRecord(z.string(), z.string()).describe('Global type mappings injected into the DSL scope.').optional(),
     inline: z
       .array(z.string())

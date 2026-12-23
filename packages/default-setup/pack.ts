@@ -66,20 +66,17 @@ export default definePack({
     action: {
       entry: './src/defs/action.ts',
       targets: ['monaco'],
-      prefix: 'action:',
       inline: ['ai', '@ai-sdk/provider', '@ai-sdk/provider-utils', '@ai-sdk/gateway', '@standard-schema/spec', 'json-schema', 'zod'],
       globals: { services: 'typeof _dsl.services', z: 'typeof _dsl.z', flowId: 'string' },
     },
     prompt: {
       entry: './src/defs/prompt.ts',
       targets: ['monaco'],
-      prefix: 'prompt:',
       globals: { usePrompt: 'typeof _dsl.usePrompt' },
     },
     database: {
       entry: './src/defs/database.ts',
       targets: ['monaco'],
-      prefix: 'database:',
       globals: {
         EARS: 'typeof _dsl.EARS',
         catalog: 'typeof _dsl.catalog',

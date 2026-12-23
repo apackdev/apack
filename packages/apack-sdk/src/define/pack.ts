@@ -63,8 +63,6 @@ type Version = `${number}.${number}.${number}`;
 export interface EditorLanguage {
   readonly entry: FilePath;
   readonly targets: readonly 'monaco'[];
-  /** What the ids of the documents it is for start with */
-  readonly prefix?: string;
   /** Names a script has without importing them, each with its type */
   readonly globals?: Readonly<Record<string, string>>;
   /** Packages whose types are written into it */

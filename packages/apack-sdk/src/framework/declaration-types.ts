@@ -194,7 +194,6 @@ export interface StepEntry {
 export interface DslDeclaration {
   entry: string;
   targets: 'monaco'[];
-  prefix?: string;
   globals?: Record<string, string>;
   inline?: string[];
 }

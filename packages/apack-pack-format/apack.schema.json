@@ -1850,10 +1850,6 @@
                 },
                 "description": "Editor targets for intellisense integration."
               },
-              "prefix": {
-                "type": "string",
-                "description": "Editor model path prefix selecting this DSL. Omit or use an empty value to require explicit selection."
-              },
               "globals": {
                 "type": "object",
                 "propertyNames": {

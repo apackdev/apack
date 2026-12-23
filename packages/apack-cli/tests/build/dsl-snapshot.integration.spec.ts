@@ -24,7 +24,7 @@ it('publishes editor definitions without running the pack, readable from an inst
       name: 'Editor data',
       features: {},
       lifecycle: { onInit: 'src/lifecycle.ts#apply' },
-      extensions: { dsl: { rows: { entry: 'src/rows.ts', targets: ['monaco'], prefix: 'row:' } } },
+      extensions: { dsl: { rows: { entry: 'src/rows.ts', targets: ['monaco'] } } },
     },
     files: {
       'src/rows.ts': 'export interface Row { id: string }',
@@ -46,7 +46,7 @@ it('publishes editor definitions without running the pack, readable from an inst
       packId: 'editor-data',
       enabled: false,
       definitions: snapshot.dslDefinitions!.rows,
-      declaration: { prefix: 'row:' },
+      declaration: { entry: 'src/rows.ts' },
     },
   ]);
   expect(fs.existsSync(path.join(installedRoot, 'editor-data/src'))).toBe(false);

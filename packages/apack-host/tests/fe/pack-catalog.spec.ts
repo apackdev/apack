@@ -74,7 +74,7 @@ describe('window declaration catalog', () => {
       textEditor: { suggestions: { extensions: { mention: 'never.ts#Mention' } } },
       artifacts: { memo: { icon: 'FileText', fe: 'never.vue' } },
       blocks: { reply: { kind: 'input' as const, fe: 'never.vue', be: 'never.ts#backend' } },
-      dsl: { rows: { entry: 'missing/types.ts', targets: ['monaco' as const], prefix: 'row:' } },
+      dsl: { rows: { entry: 'missing/types.ts', targets: ['monaco' as const] } },
       steps: {
         memo: {
           node: { label: 'Memo', defaults: { tags: ['draft'] } },

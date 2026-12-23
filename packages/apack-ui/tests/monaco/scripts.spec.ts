@@ -11,7 +11,7 @@ const memo: DslCatalogEntry = {
   packId: 'author',
   origin: 'installed',
   enabled: true,
-  declaration: { entry: 'types.ts', targets: ['monaco'], prefix: 'memo:', globals: { item: '_dsl.Item' } },
+  declaration: { entry: 'types.ts', targets: ['monaco'], globals: { item: '_dsl.Item' } },
   definitions: 'declare module "@app/defs/memo" { export interface Item { before: string } }',
 };
 
