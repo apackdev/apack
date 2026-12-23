@@ -6,7 +6,7 @@ import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
 import type { BlockParts, MachineSurface, References, SettingsPart, StepParts } from '../define/feature.ts';
 import type { FlowDefinition } from '../define/flow.ts';
 import type { EditorLanguage } from '../define/pack.ts';
-import type { ParamSchema, ParamsSchema, ScriptDefinition, ScriptScope } from '../define/script.ts';
+import type { ParamSchema, ParamsSchema, ScriptDefinition } from '../define/script.ts';
 import type { ContentEditPolicy } from './declaration-types.ts';
 import type { SettingsSchema } from './settings-definition.ts';
 
@@ -91,18 +91,16 @@ export interface ContentManifest {
   readonly media?: true;
 }
 
-/** An action or a prompt it ships, as data: the app's lists and forms are drawn from this */
+/**
+ * An action or a prompt it ships, whole: the app's lists and forms are drawn from this, and `code` is what the app runs, so
+ * a user who edits one starts from what it did
+ */
 export interface ScriptManifest extends Pick<ScriptDefinition, 'id' | 'kind' | 'label' | 'description'> {
   readonly category: string;
   readonly params: ParamsSchema;
   readonly output?: ParamSchema;
-  /** What a user who edits it is given (`scriptText`), taken before a release build shortens the pack's code */
+  /** The body of its `run` (`scriptText`), taken before a release build shortens the pack's code */
   readonly code: string;
-}
-
-/** A script of a registered pack: what its manifest says of it, and the function its code holds */
-export interface ShippedScript extends ScriptManifest {
-  run(scope: ScriptScope): unknown;
 }
 
 export interface PackManifest {
