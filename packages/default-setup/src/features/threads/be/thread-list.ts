@@ -42,7 +42,7 @@ export interface ThreadRow extends Pick<ThreadEntity, 'id' | 'shortCode' | 'topi
   tags: string[];
   /** What goes on in it, by the id the settings have for that (`chatStates`) */
   state: string;
-  /** When it was last visited or written to, in milliseconds since the Unix epoch */
+  /** When it was last visited or written to, or made where it was neither, in milliseconds since the Unix epoch */
   usedAt: number;
 }
 
@@ -88,8 +88,9 @@ const TIMES: Record<ThreadOrder, (thread: Stored) => number> = {
   created: ({ timestamp }) => timestamp,
   visited: ({ timestamp, lastVisitedTimestamp }) => lastVisitedTimestamp ?? timestamp,
   message: ({ timestamp, lastMessageTimestamp }) => lastMessageTimestamp ?? timestamp,
+  // Not the later of all three: an imported thread is made as it comes in, and what was said in it can be years old
   used: ({ timestamp, lastVisitedTimestamp = 0, lastMessageTimestamp = 0 }) =>
-    Math.max(timestamp, lastVisitedTimestamp, lastMessageTimestamp),
+    Math.max(lastVisitedTimestamp, lastMessageTimestamp) || timestamp,
 };
 
 function holdsFor({ archived, pinned, statuses, exceptStatuses, tags, states, text }: ThreadFilter): (thread: Stored) => boolean {
