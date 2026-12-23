@@ -95,7 +95,7 @@ Establish locked, retrievable build inputs on a clean runner. Choose a monorepo 
 
 ### Phase 4. Pin a released pack in the official distribution
 
-The input to this PR is an **owner-authorized, published** pack release. Download and install it through the ordinary consumer path, then pin the verified archive in the app. Route dev, preview, test and release through the lock. Include the selection and digests in build and performance cache identities. Collect notices and SBOM entries from the same release. [Production build](../../build/build.sh) · [Electron packaging](../../electron-builder.mjs) · [Notice collector](../../scripts/lib/third-party-notices.ts) · [Chain graph](../../scripts/lib/chain-steps.ts)
+The input to this PR is an **owner-authorized, published** pack release. Download and install it through the ordinary consumer path, then pin the verified archive in the app. Route dev, preview, test and release through the lock. Include the selection and digests in build and performance cache identities. Collect notices and SBOM entries from the same release. [Production build](../../build/build.sh) · [Electron packaging](../../electron-builder.mjs) · [Notice collector](../../scripts/lib/third-party-notices.ts) · [Chain steps](../../scripts/lib/steps.ts)
 
 **Done when** clean macOS, Windows and Linux builds ship the pinned inventory, complete notices and working host-provided executables. Verify offline boot and upgrade from the preceding official build. Run the strict chain with the in-tree starter source unavailable. Record the platform runs, host and producer commits, and release digest in the PR. Keep workspace deletion in its own review.
 
