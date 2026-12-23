@@ -54,7 +54,7 @@ describe('pinsViewport', () => {
   });
 
   it('pins for any other value, since only the flag the app reads turns it off', () => {
-    // `WindowManager` and `ProtocolHandler` both compare against '1'; anything else is not the flag
+    // `windowsAppear` (`packages/main/src/app-window.ts`) compares with '1'; anything else is not the flag
     expect(pinsViewport({ PLAYWRIGHT_VISIBLE: 'true' })).toBe(true);
     expect(pinsViewport({ PLAYWRIGHT_VISIBLE: '' })).toBe(true);
   });

@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { checkForUpdates, findLatestRelease, getAvailableUpdates } from '../../src/packs/updater.ts';
+import { checkForUpdates, findLatestRelease } from '../../src/packs/updater.ts';
 import { readInstalledPacks, writeInstalledPacks } from '../../src/packs/installed.ts';
 import { _appDirOf } from '@apackdev/sdk/env';
 
@@ -192,7 +192,6 @@ describe('checkForUpdates', () => {
     ]);
     const fetch = mockReleases([{ tag_name: 'v2.0.0' }]);
     expect(await checkForUpdates()).toEqual([]);
-    expect(getAvailableUpdates()).toEqual([]);
     expect(fetch).not.toHaveBeenCalled();
   });
 

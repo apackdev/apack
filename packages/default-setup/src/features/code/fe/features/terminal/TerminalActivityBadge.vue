@@ -51,7 +51,7 @@
 import { computed } from 'vue';
 import { CircleAlert, CircleCheck, CircleHelp, KeyRound, LoaderCircle, Pin, ShieldQuestion } from 'lucide-vue-next';
 import type { TerminalActivity } from '#features/code/fe/features/terminal/state.ts';
-import type { TerminalStatus } from '#features/code/be/types.ts';
+import type { TerminalStatus } from '#features/terminal/be/types.ts';
 import { statusTitle } from '#features/code/fe/features/terminal/status.ts';
 
 const props = defineProps<{

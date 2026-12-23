@@ -6,7 +6,7 @@
 // that pack is installed into a data dir, where nothing does — which is what `@vscode/ripgrep` did to the
 // first boot that installed the pack the app ships.
 import { describe, expect, it } from 'vitest';
-import { HOST_RESOLVED_BINARIES, getSharedBeDeps, sharedInstanceExternals } from '@apackdev/host/build/shared-deps';
+import { HOST_RESOLVED_BINARIES, sharedInstanceExternals } from '@apackdev/host/build/shared-deps';
 import { getBridgedSdkSpecifiers, getHostProvidedPackages } from '@apackdev/host/packs/runtime';
 import { HOST_EXTERNALS } from '../../src/build/be-bundler';
 
@@ -28,10 +28,8 @@ describe("the packages a pack's backend bundle leaves external", () => {
     expect(externals.filter((specifier) => providedBy(specifier) === undefined)).toEqual([]);
   });
 
-  // Derived rather than listed, so a package added to either half is covered without touching this file
   it('are the shared instances, the shared backend packages and the ones no bundle can carry', () => {
-    expect(externals).toEqual(expect.arrayContaining([...sharedInstanceExternals(), ...getSharedBeDeps(), ...HOST_RESOLVED_BINARIES]));
-    // The subject is not empty by construction: the three lists are what the case above partitions
+    expect(externals).toEqual(expect.arrayContaining([...sharedInstanceExternals(), 'zod', ...HOST_RESOLVED_BINARIES]));
     expect(HOST_RESOLVED_BINARIES.every((name) => providedBy(name) !== undefined)).toBe(true);
   });
 });

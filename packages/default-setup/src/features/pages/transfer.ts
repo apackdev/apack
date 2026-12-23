@@ -4,18 +4,23 @@ import * as path from 'node:path';
 import { resolveMedia, storeMedia } from '@apackdev/sdk/utils';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { replacePictures, writePageFile } from './codec.ts';
-import { isWithin, listFiles, readText } from './disk.ts';
+import { createFolder, isWithin, listFiles, readText, underFreeName } from './disk.ts';
 import { filesFor, pagesIn, type PageBranch, type ReadFolder } from './folder.ts';
 
 export interface WrittenFolder {
+  /** The folder that was made for them */
+  directory: string;
   pages: number;
   pictures: number;
   /** What isn't in the folder, and should be */
   problems: string[];
 }
 
-/** Writes pages into a directory that is there for them */
-export async function writePages(branches: readonly PageBranch[], directory: string): Promise<WrittenFolder> {
+/** Writes pages into a new folder in `into`, where nothing that is there already is written over or added to */
+export async function writePages(branches: readonly PageBranch[], into: string): Promise<WrittenFolder> {
+  // `Pages 2026-12-23`, as Swedish writes a date
+  const name = `Pages ${new Date().toLocaleDateString('sv')}`;
+  const directory = path.join(into, await underFreeName(name, (free) => createFolder(into, '', free)));
   const files = filesFor(branches);
   const problems: string[] = [];
   let pictures = 0;
@@ -36,10 +41,10 @@ export async function writePages(branches: readonly PageBranch[], directory: str
     });
     await fs.mkdir(shown.size > 0 ? media : path.dirname(there), { recursive: true });
     for (const [name, picture] of shown) await fs.copyFile(picture, path.join(media, name));
-    await fs.writeFile(there, writePageFile({ ...page, content }));
+    await fs.writeFile(there, writePageFile({ ...page, content }), { flag: 'wx' });
     pictures += shown.size;
   }
-  return { pages: files.length, pictures, problems };
+  return { directory, pages: files.length, pictures, problems };
 }
 
 /** A picture the app keeps, by its address in a text. The query says how wide it is shown, in percent */

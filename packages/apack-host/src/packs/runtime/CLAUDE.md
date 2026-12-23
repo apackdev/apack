@@ -83,7 +83,7 @@ In `packages/apack-host/src/packs/` (`@apackdev/host/packs`):
 | `extensions.ts`, `backend-extensions.ts` | The stores a registry keeps: definitions by type (one active owner per step wire), designations, content writers, appliers, commands, shutdown hooks |
 | `installed.ts` | `installed-packs.json` CRUD |
 | `module-bridge.ts` | `withModuleBridge()` |
-| `layout.ts` | Pack layout, stage/verify, archives, `packFileHashes`/`stagedFileHashes` |
+| `layout.ts` | Pack layout, stage/verify, archives, `packFileHashes` |
 | `installer.ts` | Install from a directory, archive, URL or GitHub release (stage, verify, place); `installShippedPacks`; uninstall; `checkDependencies` |
 | `staging.ts` | `placePack` / `removePack` (journaled, synced placement), `recoverStagingDirs`, `prepareHostDataDirs` |
 | `updater.ts`, `github.ts` | Update checks against GitHub releases |
@@ -183,11 +183,11 @@ checks are `registration.spec.ts`, `replacement.spec.ts`, `registered-lookups.sp
 
 `withHostResolution(fn)` in `bridge.ts` calls `withModuleBridge()` (`../module-bridge.ts`) with:
 - `SDK_BRIDGE` — the loader's own instances (in the app, the API bundle's, which inlines `@apackdev/sdk`, `@elmdb/ears` and `@apackdev/host`) of the shared-instance packages' subpaths (`sdk-modules.ts`, built from each package's exports map minus `APP_UNBRIDGED`). They go into the require cache (under a bridge key and the real resolved path) and `Module._resolveFilename` resolves those specifiers to them, so pack code shares the bundle's bound app (its registered packs and EARS engine) instead of loading a separate SDK copy. Pack code never requires `@apackdev/host`, so no host module is bridged.
-- `getSharedBeDeps()` (`@apackdev/state`, `zod`, and every subpath they export: a bundled dependency may require `zod/v4`) — resolved from `import.meta.url` (the API's `dist/server.js` in the app), since an installed pack has no `node_modules`.
+- `hostPackages` — every package a pack's bundle leaves external (`SHARED_DEPS`, `HOST_RESOLVED_BINARIES`), with every subpath they export, since a bundled dependency may require `zod/v4` — resolved from `import.meta.url` (the API's `dist/server.js` in the app), since an installed pack has no `node_modules`.
 - `bridgedPackages: SHARED_INSTANCE_PACKAGES` — a pack requiring a shared-instance module the map lacks fails with "isn't provided by this apack: rebuild the pack".
 - `appOnly: APP_ONLY_EXPORTS` — a pack requiring `@elmdb/ears/database` fails saying only the app loads it (`apack pack build` already rejects the import).
 
-The resolver patch is restored in a `finally`; the bridged cache entries stay, so lazy requires get them too. `tests/packs/runtime/sdk-bridge-drift.spec.ts` guards the list via `getBridgedSdkSpecifiers()` and fails when  `sdk-modules.ts` is stale. The pack test harness calls `withModuleBridge()` with the pack's own SDK.
+The resolver patch is restored in a `finally`; the bridged cache entries stay, so lazy requires get them too. `tests/packs/runtime/sdk-bridge-drift.spec.ts` guards the list via `getBridgedSdkSpecifiers()` and fails when  `sdk-modules.ts` is stale.
 
 ## Blocked features for external packs
 

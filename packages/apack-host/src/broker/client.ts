@@ -42,19 +42,6 @@ export class BrokerError extends Error {
   }
 }
 
-/** The screen the broker has for a session, as its own parse of the bytes it sent */
-export interface BrokerScreen {
-  /** The history that was asked for, then the viewport, oldest first */
-  readonly lines: readonly string[];
-  /** For each line, whether it runs on into the next: a line wider than the grid is several rows */
-  readonly wrapped: readonly boolean[];
-  /** Within the viewport, so `0` is its first line however much history came with it */
-  readonly cursorRow: number;
-  readonly cursorColumn: number;
-  /** An alternate-screen app is showing — `vim`, `less`, a TUI agent — which has no scrollback of its own */
-  readonly altScreen: boolean;
-}
-
 /**
  * What a session's shell has reported about itself, from the broker's own parse of the markers it emitted.
  *
@@ -128,43 +115,6 @@ export interface BrokerForeground {
   readonly name: string | null;
 }
 
-/** Where a search found what it was asked for */
-export interface BrokerMatch {
-  /** Into the lines the same request's `screen` would answer, oldest first */
-  readonly line: number;
-  /** Where in that line the match starts, in characters */
-  readonly column: number;
-  /** The whole line, so a caller sees the context without a second read */
-  readonly text: string;
-}
-
-/** What a `wait` is waiting for */
-export type BrokerWaitUntil =
-  /**
-   * No command is running. **Needs shell integration**: without the markers nothing ever reports a command
-   * starting, so a session that emits none is idle from the start and this answers at once — the honest
-   * answer for a shell that says nothing, rather than a guess read off the screen.
-   */
-  | { readonly kind: 'idle' }
-  /** `text` appears in the screen or its history — the fallback for a program that reports nothing */
-  | { readonly kind: 'text'; readonly text: string }
-  /** The process ended */
-  | { readonly kind: 'exit' }
-  /**
-   * The session's program says it is in one of `states` (OSC 7501): what it reports of itself, not of
-   * anything it reports on. Never met by a program that reports nothing
-   */
-  | { readonly kind: 'status'; readonly states: readonly BrokerStatusRecord['state'][] };
-
-/** How a wait ended */
-export type BrokerWaitOutcome =
-  /** The condition held */
-  | 'MET'
-  /** The deadline passed first */
-  | 'TIMEOUT'
-  /** The session ended before the condition held, so nothing is coming */
-  | 'EXITED';
-
 /** A signal a session's processes may be sent — a closed set, so a caller cannot name an arbitrary one */
 export type BrokerSignal = 'SIGHUP' | 'SIGINT' | 'SIGQUIT' | 'SIGTERM' | 'SIGKILL';
 
@@ -218,9 +168,9 @@ export interface BrokerSession {
    * **The bytes are held by the kernel, not by the broker**: the pty's buffer fills and the process blocks
    * on its own write, so a pause is backpressure reaching the program and nothing accumulates. Two things
    * follow, and both are the contract rather than a limitation — the chunk a read already outstanding
-   * returns still arrives, as it does for `node-pty`'s `pause()`, and a paused session's `screen`, `facts`
-   * and `text` wait describe it as it was when it was paused. An exit is unaffected: the broker waits for
-   * that on the child rather than reading it off the pty.
+   * returns still arrives, as it does for `node-pty`'s `pause()`, and a paused session's `facts` describe it
+   * as it was when it was paused. An exit is unaffected: the broker waits for that on the child rather than
+   * reading it off the pty.
    */
   pause(): Promise<void>;
   /** Reads it again, and sends what arrived while it was not being read */
@@ -243,35 +193,18 @@ export interface BrokerSession {
    *
    * **POSIX only.** Windows has no signals and the broker refuses with `UNSUPPORTED` rather than
    * approximating them; a pid outside this session's tree is refused with `OUTSIDE_SESSION`, which is what
-   * makes naming one safe to offer at all.
+   * makes naming one safe to offer at all. The broker answers a signal only to refuse it, so this resolves
+   * as soon as the broker has been asked, and a refusal is logged rather than thrown.
    */
   signal(signal: BrokerSignal, scope: BrokerSignalScope): Promise<void>;
   /**
-   * The screen as the broker has it, with up to `history` lines above the viewport.
-   *
-   * **It answers whether or not a window is drawing this session**, which is the gain the ownership refactor
-   * is for: the broker parses the same bytes it sends and is the authority on them, so nothing here depends
-   * on a renderer holding state. `history` is a ceiling and not a promise.
-   */
-  screen(history?: number): Promise<BrokerScreen>;
-  /**
    * What this session's shell has reported about itself.
    *
-   * **The read shell integration exists for**, and like `screen` it answers whether or not a window is
-   * drawing the session: the markers are parsed where the bytes arrive, so a hidden session's working
-   * directory and command status are known without anything being mounted.
+   * **The read shell integration exists for**, and it answers whether or not a window is drawing the
+   * session: the markers are parsed where the bytes arrive, so a hidden session's working directory and
+   * command status are known without anything being mounted.
    */
   facts(): Promise<BrokerFacts>;
-  /** Where `text` appears in the screen and the `history` lines above it */
-  search(text: string, history?: number): Promise<readonly BrokerMatch[]>;
-  /**
-   * Waits for the session to reach a state, for at most `timeoutMs`.
-   *
-   * **Nothing polls**: the broker checks the condition as bytes arrive, so this costs a condition check per
-   * read rather than a request per tick. The answer comes exactly once however the race between the
-   * condition, the deadline and the session ending goes.
-   */
-  wait(until: BrokerWaitUntil, timeoutMs: number): Promise<BrokerWaitOutcome>;
   /** The commands the session's shell has reported, oldest first */
   commands(): Promise<readonly BrokerCommand[]>;
   /** What one of them printed, or `null` for one whose output is no longer held */
@@ -716,8 +649,7 @@ function startLockFile(socket: string): string {
  * wait, not merely around the spawn. A broker that finds another already holding its socket exits saying
  * so (`BROKER_HELD_EXIT`), so two starts that did overlap still end with one broker; what the lock saves
  * is the second process and the wait for it. Processes reach here together routinely: Electron main takes its lifetime hold while the
- * API server starts in the same tick (`ModuleRunner` calls every module's `enable` eagerly and chains only
- * the awaiting), and every dev API reload is another.
+ * API server starts beside it, and every dev API reload is another.
  *
  * Keyed on the socket, so suites with a socket each never wait on one another.
  */
@@ -971,22 +903,10 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
     async signal(signal, scope) {
       connection.send({ kind: 'signal', session: id, signal, scope });
     },
-    async screen(history = 0) {
-      connection.send({ kind: 'screen', session: id, history });
-      // Keyed by the session, because two of these can be outstanding and an answer must not be taken
-      // for the other one's — the broker answers per request and the frames carry no call of their own
-      const answer = await connection.next((event) => event.kind === 'screen' && event.session === id, { session: id });
-      if (answer.kind !== 'screen') throw new BrokerError('PTY', 'the broker answered no screen');
-      return {
-        lines: answer.lines,
-        wrapped: answer.wrapped,
-        cursorRow: answer.cursor_row,
-        cursorColumn: answer.cursor_column,
-        altScreen: answer.alt_screen,
-      };
-    },
     async facts() {
       connection.send({ kind: 'facts', session: id });
+      // Keyed by the session, because two of these can be outstanding and an answer must not be taken for
+      // the other one's: the broker answers per request, and the frames carry no call of their own
       const answer = await connection.next((event) => event.kind === 'facts' && event.session === id, { session: id });
       if (answer.kind !== 'facts') throw new BrokerError('PTY', 'the broker answered no facts');
       return {
@@ -1000,25 +920,6 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
         foreground: answer.foreground ?? null,
         statuses: answer.statuses.map(statusRecord),
       };
-    },
-    async search(text, history = 0) {
-      connection.send({ kind: 'search', session: id, text, history });
-      const answer = await connection.next((event) => event.kind === 'search' && event.session === id, { session: id });
-      if (answer.kind !== 'search') throw new BrokerError('PTY', 'the broker answered no search');
-      return answer.matches;
-    },
-    async wait(until, timeoutMs) {
-      connection.send({
-        kind: 'wait',
-        session: id,
-        until: until.kind === 'status' ? { kind: 'status', states: [...until.states] } : until,
-        timeout_ms: timeoutMs,
-      });
-      // **The deadline is the broker's**, so this waits for its answer rather than racing a timer of its
-      // own: two deadlines would disagree, and the one that matters is the one holding the waiter
-      const answer = await connection.next((event) => event.kind === 'waited' && event.session === id, { session: id });
-      if (answer.kind !== 'waited') throw new BrokerError('PTY', 'the broker answered no wait');
-      return answer.outcome;
     },
     async commands() {
       connection.send({ kind: 'commands', session: id });
@@ -1327,9 +1228,9 @@ function frames(socket: net.Socket, listeners: Map<string, BrokerSessionListener
       // reporting it is all there is to do. Shifting the queue instead rejected whoever happened to be at
       // its head, which is a call about another session being told it failed.
       // A refusal naming no session is the connection's — a handshake, a spawn — so it belongs to a call
-      // that named none either. Taking the head instead rejected whoever was there: with a `screen` in
-      // flight and a `spawn` refused, the screen's caller was told the spawn's failure and the `open` it
-      // was really about waited for an answer that had already been consumed.
+      // that named none either. Taking the head instead would reject whoever is there: with a `facts` in
+      // flight and a `spawn` refused, the facts' caller would be told the spawn's failure and the `open` it
+      // is really about would wait for an answer already consumed.
       const index =
         event.session == null
           ? waiting.findIndex((one) => one.session === undefined)

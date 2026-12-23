@@ -3,7 +3,7 @@
 Archived evidence. Status and measurements below describe their recorded checkpoints.
 
 2026-10-16, source baseline `74890676d`. This evaluates a candidate for the remaining input-coherence
-work in the [discovery evidence](discovery-without-activation.md#execution-ownership-audit-after-phase-cache-publication).
+work in the discovery evidence (`references/evidence/discovery-without-activation.md`).
 It is experimental evidence, not a completed source-input contract or a production implementation.
 
 ## Recommendation

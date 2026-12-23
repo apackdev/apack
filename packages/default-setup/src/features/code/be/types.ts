@@ -1,6 +1,4 @@
-import type { ProgramStatusRecord } from '@apackdev/sdk/services';
 import type { SignInHelp } from './services/sign-in.ts';
-import { EARS } from '#generated/ears.ts';
 
 export interface FileInfo {
   name: string;
@@ -317,102 +315,6 @@ export interface GhReviewComment {
   originalLine?: number | null;
   originalStartLine?: number | null;
   diffHunk?: string | null;
-}
-
-// Terminal types
-/**
- * One thing a terminal's program says it is doing, as a window is told it: the host's record with its text made
- * plain, and `seen` — whether the person has looked at the terminal since the record last changed
- */
-export interface TerminalStatus extends ProgramStatusRecord {
-  seen: boolean;
-}
-
-export interface TerminalInfo {
-  id: EARS.EntityId;
-  /**
-   * The session a window draws this terminal from, by the name the terminal broker knows it by. Absent
-   * while the terminal has no shell — one that ended and was kept.
-   *
-   * **Not the terminal's own id, because a terminal is not its shell.** A restart puts a new session under
-   * the same terminal, and a window that went on drawing the old one would be drawing a shell that is gone.
-   */
-  session?: string;
-  title: string;
-  customTitle?: string; // User-defined custom name, takes precedence over default
-  /**
-   * The shell's process id, for a diagnostic — **`null` when it is not known**.
-   *
-   * A window tells one generation from the next by it, which is what draws the seam between a dead shell's
-   * output and its replacement's. It is unknown for a session the service took up again rather than started
-   * (the broker answers a pid only for a spawn), and that case is precisely the one where there is no
-   * boundary to draw: the shell is the one the window was already watching.
-   */
-  pid: number | null;
-  shell?: string;
-  cwd: string;
-  active: boolean;
-  /**
-   * How many shells this terminal has had, counting from one.
-   *
-   * **A terminal is not its shell.** Its id, its tab and its place in that tab outlive the process behind
-   * it, so a shell that crashed and one the user restarted both leave the terminal where it was and start
-   * a new generation under it. The window tells one generation from the next by the pid and writes the
-   * seam; this is what says how many there have been, for a window that was not watching.
-   */
-  generation: number;
-  /**
-   * Whether what it prints is kept in a recording, which is what it can be looked back through from and
-   * what lets its shell be kept running and found again. A terminal on a target is not, and nor is one
-   * started while restoring terminals is off.
-   */
-  recorded?: boolean;
-  /** Whether its shell goes on running when the app is not, which a window asks for with `terminal.KEEP_TERMINAL` */
-  kept?: boolean;
-  /**
-   * Where it runs when that is not this machine: the setting's id and label, and the `key` a window
-   * draws its session from (`terminalViews`), which is there once a session on the target has been
-   * reached. Absent for a terminal on this machine.
-   */
-  target?: { id: string; label: string; key?: string };
-  /**
-   * The terminal has no shell and was kept. Absent while one is running.
-   *
-   * `unreached` is a terminal this run has no shell for yet: one on a target it has not connected to, where there
-   * may be a shell still, or one whose shell could not be started when the terminals were restored. Starting the
-   * terminal again is what finds out.
-   */
-  exited?: { code: number | null; unreached?: true };
-  /**
-   * What its programs say they are doing (OSC 7501), every record as it stands. Absent when there is none.
-   *
-   * **Claims, drawn and never acted on**: any program in the terminal can write one, and `confirmed` says
-   * whether the program in front was the one a record names. A terminal whose shell has gone keeps what
-   * its programs finished or failed at until it is closed or started again.
-   */
-  statuses?: TerminalStatus[];
-  /**
-   * The session's size **when this was published**, which is a starting point and not a live reading.
-   *
-   * **A pty has one size and it is whatever a window last fitted**, so the live value lives where the
-   * session does: the service keeps it current and `restart` re-opens the shell at it. What a window holds
-   * is the snapshot it was last listed or opened with.
-   *
-   * It is spelled out because it reads as live and is not: a drive scenario waited on it for the size a
-   * window had just fitted and timed out at the creation size, with every resize having landed correctly
-   * (F18). A window that wants the size it fitted computed it, and the pty's own is the broker's to answer.
-   */
-  cols: number;
-  /** The session's rows when this was published; see `cols` */
-  rows: number;
-  /**
-   * What ends a typed line for *this* shell — X6.
-   *
-   * A window running a command has to end it the way the shell it is running in expects, and only the
-   * backend knows which shell that is. Typed into a Windows console, `\n` is echoed and never runs: the
-   * command sits on screen looking typed, and nothing happens. Measured on Windows rather than assumed.
-   */
-  submit: string;
 }
 
 export interface QuickOpenResult {

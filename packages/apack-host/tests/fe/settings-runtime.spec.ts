@@ -110,6 +110,18 @@ it('refuses in-flight requests on disconnect and accepts a new run only under it
   runtime.dispose();
 });
 
+it('asks for one setting back at its default by its path, and for all an owner has without one', async () => {
+  const { runtime, messages } = await windowRuntime();
+  void runtime.port.reset(target, ['personal', 'name']);
+  void runtime.port.reset(target);
+  await flush();
+  expect(messages.slice(1).map((message) => message.event)).toEqual([
+    { type: 'RESET_SETTINGS', target, path: ['personal', 'name'] },
+    { type: 'RESET_SETTINGS', target },
+  ]);
+  runtime.dispose();
+});
+
 it('ignores stale value or declaration revisions and owns its read snapshots', async () => {
   const initial = snapshot('run-one', 3);
   initial.catalog = { ...initial.catalog, revision: 5 };

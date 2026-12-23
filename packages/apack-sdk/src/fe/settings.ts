@@ -2,7 +2,7 @@
 import { getCurrentScope, onScopeDispose, readonly, ref, type Ref } from 'vue';
 import { boundFeHost } from '../runtime/fe-host.ts';
 import { plainData } from './plain-data.ts';
-import type { AppSettings, SettingsTarget, SettingsWriteCondition, SettingsWriteResult } from '../types/index.ts';
+import type { AppSettings, SettingUpdate, SettingsTarget, SettingsWriteCondition, SettingsWriteResult } from '../types/index.ts';
 export type { SettingsTarget, SettingUpdate } from '../types/index.ts';
 import type { FeatureRef } from '../ids/index.ts';
 
@@ -20,7 +20,8 @@ export interface SettingsPort {
   subscribe(listener: () => void): () => void;
   /** Sets a relative path within an explicit owner. */
   update(target: SettingsTarget, path: readonly string[], value: unknown, condition?: SettingsWriteCondition): Promise<SettingsWriteResult>;
-  reset(target: SettingsTarget): Promise<SettingsWriteResult>;
+  /** Forgets what was chosen, so the defaults apply again: in the whole owner, or in the one setting at `path` */
+  reset(target: SettingsTarget, path?: readonly string[]): Promise<SettingsWriteResult>;
 }
 
 const port = (): SettingsPort => boundFeHost().settings;
@@ -95,7 +96,7 @@ export function useSettingsSave(writer: Pick<SettingsPort, 'update' | 'reset'>):
   return {
     save: readonly(save),
     update: (target, path, value, condition) => perform(() => updateSettings(writer, target, path, value, condition)),
-    reset: (target) => perform(() => writer.reset(target)),
+    reset: (target, path) => perform(() => writer.reset(target, path)),
   };
 }
 
@@ -110,8 +111,9 @@ export interface ReadonlyFeSettingsHandle<T> {
 }
 
 export interface FeSettingsHandle<T> extends ReadonlyFeSettingsHandle<T> {
-  set(update: import('../types/settings.ts').SettingUpdate<T>): Promise<SettingsWriteResult>;
-  reset(): Promise<SettingsWriteResult>;
+  set(update: SettingUpdate<T>): Promise<SettingsWriteResult>;
+  /** All of them, or the one at `path` */
+  reset(path?: SettingUpdate<T>['path']): Promise<SettingsWriteResult>;
 }
 
 /** One owner's settings: the value, followed until the calling scope is disposed, and what changes it. A pack's `useSettings` is this over the names it declares. */
@@ -119,7 +121,7 @@ export function untypedUseSettings<T>(target: SettingsTarget): FeSettingsHandle<
   return {
     value: following(() => port().get<T>(target)),
     set: ({ path, value, condition }) => updateSettings(port(), target, path, value, condition),
-    reset: () => port().reset(target),
+    reset: (path) => port().reset(target, path),
   };
 }
 
@@ -180,7 +182,7 @@ export function _createFeSettings() {
       return {
         value: following(() => (active() ? binding.port.get<T>(target) : undefined), source),
         set: ({ path, value, condition }) => (active() ? updateSettings(binding.port, target, path, value, condition) : unavailable()),
-        reset: () => (active() ? binding.port.reset(target) : unavailable()),
+        reset: (path) => (active() ? binding.port.reset(target, path) : unavailable()),
       };
     },
   };

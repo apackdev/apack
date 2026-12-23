@@ -9,7 +9,7 @@ import type { FilesystemService } from './filesystem.ts';
 import type { InferenceService } from './inference.ts';
 import type { OnboardingService } from './onboarding.ts';
 import type { RunHistory } from './run-history.ts';
-import type { OwnSecrets, UserSecrets } from './secrets.ts';
+import type { UserSecrets } from './secrets.ts';
 import { _settingsHandle } from './settings-handle.ts';
 import type { SettingsService } from './settings.ts';
 import type { TerminalService } from './terminal.ts';
@@ -22,11 +22,8 @@ export interface AppServices {
   readonly terminal: TerminalService;
   /** Any settings by who owns them. A pack's own are nearer in `#generated/settings`, which knows what they hold */
   readonly settings: SettingsService;
-  /** The user's API keys, without their values, and what a pack keeps secret for itself */
-  readonly secrets: UserSecrets & {
-    /** A pack's own secrets, a sign-in's token for one: `services.secrets.own(packId).get('token')` */
-    own(packId: string): OwnSecrets;
-  };
+  /** The user's API keys, without their values. What a pack keeps secret itself is `ownSecrets` in its `#generated/settings` */
+  readonly secrets: UserSecrets;
   /** Flow runs: each run's tree of nodes, recorded while it runs and kept after it ends */
   readonly runHistory: RunHistory;
   /** Reset, back up and restore the app's stored data */
@@ -41,7 +38,7 @@ const settings: SettingsService = {
   get: (target) => bound().settings.get(target),
   // A write is a unit of its own, or part of the one it is made in
   set: (target, path, value, condition) => transact(() => bound().settings.set(target, path, value, condition)),
-  reset: (target) => transact(() => bound().settings.reset(target)),
+  reset: (target, path) => transact(() => bound().settings.reset(target, path)),
   onChange: (listener) => bound().settings.onChange(listener),
 };
 
@@ -63,8 +60,8 @@ export const services: AppServices = {
     return bound().terminal;
   },
   get secrets() {
-    const { forPack, ...ofUser } = bound().secrets;
-    return { ...ofUser, own: (packId: string) => forPack(packId).own };
+    const { forPack: _ofAnyPack, ...ofUser } = bound().secrets;
+    return ofUser;
   },
   get runHistory() {
     return bound().runHistory;
@@ -77,11 +74,22 @@ export const services: AppServices = {
   },
 };
 
-/** The settings of pack `packId`, by the names of its features and groups: its `#generated/settings` */
-export function packSettings<Features, Groups>(packId: string): PackSettings<Features, Groups> {
+/**
+ * What pack `packId` has set, by the names of its features and groups, and what it keeps secret.
+ *
+ * @internal Its `#generated/settings` alone calls this, with the pack's own id: with another's it would answer that
+ * pack's secrets, so the pack rules refuse it in what an author writes.
+ */
+export function _packSettings<Features, Groups>(packId: string): PackSettings<Features, Groups> {
   const handle = <T>(target: SettingsTarget): SettingsHandle<T> => _settingsHandle(target, settings);
+  const secrets = () => bound().secrets.forPack(packId).own;
   return {
     settingsOf: (feature) => handle({ kind: 'feature', featureRef: resolveName(feature, packId) }),
     packSettingsOf: (groupId) => handle({ kind: 'pack', packId, groupId }),
+    ownSecrets: {
+      get: (name) => secrets().get(name),
+      set: (name, value) => secrets().set(name, value),
+      delete: (name) => secrets().delete(name),
+    },
   };
 }

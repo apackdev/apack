@@ -8,7 +8,7 @@ import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { featureSettings } from '#generated/settings.ts';
-import { answered } from './_support/asks.ts';
+import { answered } from '../../../_support/asks.ts';
 
 const asWindow = { client: 'c-main' };
 const dirs: string[] = [];

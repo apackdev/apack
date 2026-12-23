@@ -11,9 +11,10 @@ export interface FakeSettingsUpdate {
   value: unknown;
 }
 
-/** A reset of one explicit target. */
+/** A reset of one explicit target, or of the one setting at `path` in it */
 export interface FakeSettingsReset {
   target: SettingsTarget;
+  path?: readonly string[];
 }
 
 export interface FakeSettings extends SettingsPort {
@@ -84,8 +85,8 @@ export function fakeSettings(document: Record<string, unknown> = {}): FakeSettin
       return Promise.resolve(answer);
     },
     // No defaults are held here: reset removes the addressed test value.
-    reset(target) {
-      resets.push({ target });
+    reset(target, path) {
+      resets.push({ target, ...(path && { path: [...path] }) });
       if (answer.status === 'refused') return Promise.resolve(answer);
       const remove = (value: Record<string, unknown>, path: readonly string[]): Record<string, unknown> => {
         const [key, ...rest] = path;
@@ -94,7 +95,7 @@ export function fakeSettings(document: Record<string, unknown> = {}): FakeSettin
         const child = value[key];
         return isPlainObject(child) ? { ...value, [key]: remove(child, rest) } : value;
       };
-      doc = remove(doc, settingsTargetPath(target));
+      doc = remove(doc, [...settingsTargetPath(target), ...(path ?? [])]);
       tell();
       return Promise.resolve(answer);
     },

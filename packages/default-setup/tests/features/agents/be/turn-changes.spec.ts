@@ -1,0 +1,155 @@
+// What a turn leaves to be looked at and taken back, however it ended: the changes in the folder it ran in, which here is
+// a real repository, written by a fake agent's tools and its shell.
+import { join } from 'node:path';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { settles } from '@apackdev/sdk/testing';
+import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
+import { changeSession } from '#features/agents/be/repository.ts';
+import { cliService } from '#features/code/be/services/cli.ts';
+import type { MessageEntity } from '#features/threads/be/types.ts';
+import { transact, type EARS } from '#generated/ears.ts';
+import { repository } from '#generated/repository.ts';
+import { services } from '#generated/services.ts';
+import { action as takeBackTurn } from '../../../../src/content/actions/git/take-back-turn.ts';
+import { diffsOf, folderAt, linesOf, repositoryFolder } from '../../../content/actions/_support/repository-folder.ts';
+import { agentsAtWork } from './_support/agents-at-work.ts';
+import { AGENTS, chatWith, permit } from './_support/chats.ts';
+
+const work = agentsAtWork();
+
+/** What each of a thread's turns changed, line by line, the first turn's first */
+const changesIn = (thread: EARS.EntityId) => diffsOf(thread).map(({ content }) => linesOf(content));
+
+describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free }) => {
+  /** A thread that works in a repository holding `a.txt` and `b.txt`, committed */
+  const inRepository = async (settings: Record<string, unknown> = {}) => {
+    const folder = await repositoryFolder();
+    const one = chatWith(work, provider, settings);
+    transact(() => changeSession(one.session().id, { cwd: folder.directory }));
+    return { one, folder };
+  };
+
+  it('is what the turn changed, and not what the user had not committed', async () => {
+    const { one, folder } = await inRepository(free);
+    folder.write('b.txt', 'mine\n');
+    folder.write('notes.txt', 'mine too\n');
+    one.say('write a.txt changed then make made.txt made then say done');
+    await one.quiet();
+
+    const [{ id, content }, ...more] = diffsOf(one.thread);
+    expect(more).toEqual([]);
+    expect(linesOf(content)).toEqual({ 'a.txt': ['-committed', '+changed'], 'made.txt': ['+made'] });
+    expect(content.summary).toBe('2 files, +2 -1');
+    expect(content.turn).toMatchObject({
+      directory: folder.directory,
+      changes: [
+        { path: 'a.txt', change: 'modified' },
+        { path: 'made.txt', change: 'added' },
+      ],
+      // No tool of the agent's says it wrote this one, so it may be the user's
+      maybeYours: ['made.txt'],
+    });
+    const message = repository.chatQueries.threadData(one.thread)!.messages!.at(-1) as MessageEntity;
+    expect(message.blocks!.find(({ type }) => type === 'tool-activity')!.props.artifactRef).toEqual({
+      artifactId: id,
+      label: '2 files, +2 -1',
+    });
+  });
+
+  it('is nothing for a turn that changed nothing', async () => {
+    const { one, folder } = await inRepository(free);
+    folder.write('b.txt', 'mine\n');
+    one.say('read a.txt then say done');
+    await one.quiet();
+    expect(diffsOf(one.thread)).toEqual([]);
+  });
+
+  it('leaves out the text of a file too large to be copied, and lists it all the same', async () => {
+    const { one, folder } = await inRepository(free);
+    one.say('write b.txt changed then wait go');
+    await settles(() => expect(folder.read('b.txt')).toBe('changed\n'));
+    folder.write('a.txt', 'x'.repeat(10 * 1024 * 1024 + 1));
+    work.fakes.release('go');
+    await one.quiet();
+    const [{ content }] = diffsOf(one.thread);
+    expect(linesOf(content)).toEqual({ 'b.txt': ['-committed', '+changed'] });
+    expect(content.turn!.changes.map(({ path }) => path)).toEqual(['a.txt', 'b.txt']);
+  });
+
+  it('can be taken back where its text can not be read', async () => {
+    const { one } = await inRepository(free);
+    const reads = vi.spyOn(cliService.git, 'diffBetween').mockRejectedValueOnce(new Error('the copy is gone'));
+    onTestFinished(() => reads.mockRestore());
+    one.say('write a.txt changed');
+    await one.quiet();
+    expect(diffsOf(one.thread)[0].content).toMatchObject({ files: [], turn: { changes: [{ path: 'a.txt' }] } });
+  });
+
+  it.each([
+    ['stopped', async (one: ReturnType<typeof chatWith>) => one.stop()],
+    ['not allowed a tool', async (one: ReturnType<typeof chatWith>) => permit(await one.asked(), false)],
+  ])('is what it had changed by then where it is %s, which can be taken back', async (_, stop) => {
+    const { one, folder } = await inRepository();
+    one.say('write a.txt changed then run make it then write b.txt changed');
+    await one.asked();
+    await stop(one);
+    expect(await one.quiet()).toMatchObject({ state: 'stopped' });
+    const [{ id, content }] = diffsOf(one.thread);
+    expect(linesOf(content)).toEqual({ 'a.txt': ['-committed', '+changed'] });
+    expect(await takeBackTurn({ artifactId: id }, services)).toEqual({ success: true });
+    expect(folder.read('a.txt')).toBe('committed\n');
+  });
+
+  it('is what it had changed by then where its process dies', async () => {
+    const { one } = await inRepository(free);
+    one.say('write a.txt changed then die');
+    expect(await one.quiet()).toMatchObject({ state: 'failed' });
+    expect(changesIn(one.thread)).toEqual([{ 'a.txt': ['-committed', '+changed'] }]);
+  });
+
+  it('is only its own where the next one waited for it', async () => {
+    const { one } = await inRepository();
+    one.say('write a.txt changed then run make it');
+    await one.asked();
+    one.say('write b.txt changed');
+    await one.quiet();
+    expect(changesIn(one.thread)).toEqual([{ 'a.txt': ['-committed', '+changed'] }, { 'b.txt': ['-committed', '+changed'] }]);
+  });
+});
+
+it('is read in the worktree an agent made for itself, from its first turn on', async () => {
+  const main = await repositoryFolder();
+  main.write('b.txt', 'mine, in the checkout\n');
+  const one = chatWith(work, claudeCode, { permissionMode: 'bypassPermissions', worktree: true });
+  transact(() => changeSession(one.session().id, { cwd: main.directory }));
+  const worktree = folderAt(join(main.directory, '.claude', 'worktrees', 'its-own'));
+  const copies = vi.spyOn(cliService.git, 'checkpoint');
+  onTestFinished(() => copies.mockRestore());
+  one.say('wait go then write a.txt changed');
+  // It is copied once the agent has said that it is there, which is before a model comes to write
+  await settles(() => {
+    const at = copies.mock.calls.findIndex(([options]) => options?.cwd === worktree.directory);
+    expect(copies.mock.settledResults[at]?.type).toBe('fulfilled');
+  });
+  work.fakes.release('go');
+  await one.quiet();
+
+  expect(one.session()).toMatchObject({ cwd: worktree.directory, worktreeOf: main.directory });
+  const [{ id, content }] = diffsOf(one.thread);
+  expect(content.turn).toMatchObject({ directory: worktree.directory, changes: [{ path: 'a.txt', change: 'modified' }] });
+  expect(await takeBackTurn({ artifactId: id }, services)).toEqual({ success: true });
+  expect([worktree.read('a.txt'), main.read('b.txt')]).toEqual(['committed\n', 'mine, in the checkout\n']);
+
+  one.say('make made.txt made then recall');
+  await one.quiet();
+  expect(one.shown().at(-1)).toBe('assistant: [ok] I was told: wait go then write a.txt changed | make made.txt made then recall');
+  expect(changesIn(one.thread)[1]).toEqual({ 'made.txt': ['+made'] });
+
+  // It can't take a session along, so it starts one in the folder it came from, and is told what was said
+  one.set({ worktree: false });
+  one.say('write a.txt again');
+  await one.quiet();
+  expect(one.session()).toMatchObject({ cwd: main.directory });
+  expect(one.session().worktreeOf).toBeUndefined();
+  expect(main.read('a.txt')).toBe('again\n');
+});
