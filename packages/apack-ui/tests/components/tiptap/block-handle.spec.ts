@@ -85,6 +85,24 @@ describe('a block that is added', () => {
     expect(editor.isActive('blockquote')).toBe(true);
   });
 
+  it('goes to the block that was pointed at, wherever the cursor is', async () => {
+    await handleAt('one', '<p>one</p><p>two</p><p>three</p>');
+    editor.view.dom.children[1]!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    await add('Text');
+    expect(editor.getHTML()).toBe('<p>one</p><p>two</p><p></p><p>three</p>');
+  });
+
+  it('changes nothing until it is chosen', async () => {
+    await handleAt('one', '<p>one</p><p>two</p>');
+    byRole('button', 'Add block').focus();
+    await press('Enter');
+    await settle();
+    await press('Escape');
+    await settle();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(editor.getHTML()).toBe('<p>one</p><p>two</p>');
+  });
+
   it('is one of those the page has first, before the text has its own', async () => {
     const command = vi.fn();
     await handleAt('', '<p></p>', [{ label: 'Page', icon: () => null, command }]);
