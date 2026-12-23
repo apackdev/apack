@@ -1,5 +1,5 @@
-import { defineFeature, type IdOf } from '../../../../../src/define/index.ts';
-import { query } from '../../doors/ears.ts';
+import { defineFeature, type IdOf } from '../../../../../../src/define/index.ts';
+import { query } from '../../__generated__/ears.ts';
 import { notesSystem } from './be/system.ts';
 import { Note, ranks, relations, roles } from './entities.ts';
 import { settings } from './settings.ts';

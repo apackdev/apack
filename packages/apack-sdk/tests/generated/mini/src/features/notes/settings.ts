@@ -1,4 +1,4 @@
-import { bool, choice, list, number, object, text } from '../../../../../src/define/index.ts';
+import { bool, choice, list, number, object, text } from '../../../../../../src/define/index.ts';
 
 export const settings = {
   recentLimit: number({ default: 20, min: 1, step: 1, label: 'Recent notes' }),
