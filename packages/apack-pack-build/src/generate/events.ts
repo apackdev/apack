@@ -2,6 +2,7 @@
  * `events.ts`: the typed sends.
  */
 import { packFeatures } from '@apackdev/pack-format';
+import { commandEntries, commandsBinding } from './contributions.ts';
 import { contractsOf, depTypeImports } from './targets.ts';
 import { HEADER, depAlias, toImportPath } from './output.ts';
 import type { GenerationContext } from './context.ts';
@@ -52,7 +53,21 @@ export function generateEvents(context: GenerationContext): string {
     })
     .join('\n');
   const systemEntries = systemFeatures.map((f) => `  '${f.id}': IncomingEventsOf<__SystemContracts['${f.id}']>;`).join('\n');
-  const askEntries = systemFeatures.map((f) => `  '${f.id}': ContractAsks<__SystemContracts['${f.id}']>;`).join('\n');
+  const commands = commandEntries(context);
+  const commandsImports = commands
+    .map(
+      ({ featureId, source, exportName }) =>
+        `import type { ${exportName} as ${commandsBinding(featureId)} } from '${toImportPath(root, source)}';`,
+    )
+    .join('\n');
+  const askEntries = features
+    .filter((f) => f.system || f.commands)
+    .map((f) => {
+      const system = f.system ? [`ContractAsks<__SystemContracts['${f.id}']>`] : [];
+      const own = f.commands ? [`CommandAsks<typeof ${commandsBinding(f.id)}>`] : [];
+      return `  '${f.id}': ${[...system, ...own].join(' & ')};`;
+    })
+    .join('\n');
   const pack = `'${manifest.id}'`;
   const depSurfaces = depTypeImports(context, 'PackSurfaceEvents');
   const depSystems = depTypeImports(context, 'PackSystemEvents');
@@ -74,8 +89,8 @@ export function generateEvents(context: GenerationContext): string {
     'HostSystemAsks',
   ].join(' & ');
   return `${HEADER}
-import { defineEvents, type ContractAsks, type HostSurfaceEvents, type HostSystemAsks, type HostSystemEvents, type IncomingEventsOf${outgoingAliases ? ', type OutgoingEventsOf' : ''}${contracts.size > 0 ? ', type SurfaceInboxOf, type PublicSurfaceInboxOf' : ''}, type Qualified, type WithOwnNames } from '@apackdev/sdk/events';
-${hasSystems ? `import type { SystemContracts as __SystemContracts } from './system-specs.ts';\n` : ''}${acceptsImports ? `${acceptsImports}\n` : ''}${[...depSurfaces.imports, ...depSystems.imports, ...depAsks.imports].join('\n')}
+import { defineEvents${commands.length > 0 ? ', type CommandAsks' : ''}, type ContractAsks, type HostSurfaceEvents, type HostSystemAsks, type HostSystemEvents, type IncomingEventsOf${outgoingAliases ? ', type OutgoingEventsOf' : ''}${contracts.size > 0 ? ', type SurfaceInboxOf, type PublicSurfaceInboxOf' : ''}, type Qualified, type WithOwnNames } from '@apackdev/sdk/events';
+${hasSystems ? `import type { SystemContracts as __SystemContracts } from './system-specs.ts';\n` : ''}${acceptsImports ? `${acceptsImports}\n` : ''}${commandsImports ? `${commandsImports}\n` : ''}${[...depSurfaces.imports, ...depSystems.imports, ...depAsks.imports].join('\n')}
 ${[outgoingAliases, acceptsAliases].filter(Boolean).join('\n')}
 
 /**
@@ -101,7 +116,7 @@ export type PackSystemEvents = {
 ${systemEntries}
 };
 
-/** Feature id → the asks this pack's system for that feature answers, by name (dependents name it \`${manifest.id}/<feature>\`). */
+/** Feature id → the asks this pack answers for that feature, by its system or as a command, by name (dependents name it \`${manifest.id}/<feature>\`). */
 export type PackSystemAsks = {
 ${askEntries}
 };

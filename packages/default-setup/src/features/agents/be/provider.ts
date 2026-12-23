@@ -1,0 +1,169 @@
+// What an agent is to the app. A provider holds only what is its CLI's own: how it is started, spoken to and read.
+// What is the same for every agent is the turn runner's (`turn.ts`): one turn at a time, what waits its turn, the
+// folder, the reply's rows, what is asked of the user, how a turn ends and what comes after.
+//
+// A new agent is a folder beside the others and a line in `providers/index.ts`.
+import type { SettingsSchema } from './settings-schema.ts';
+import type { ContextWindow, InputRequest, PermissionRequest, QuestionRequest, RequestAnswer, TurnUsage } from './types.ts';
+
+export interface AgentProvider {
+  /** What rows and settings name it by */
+  readonly id: string;
+  readonly name: string;
+  readonly program: AgentProgram;
+  /**
+   * What a thread may set for it, and the default of each: the session panel is drawn from this. One called `worktree`
+   * has a session made in a git worktree of its own, whose folder it says once it has it
+   */
+  readonly settings: SettingsSchema;
+
+  /**
+   * Has it take up what it is told. Resolves once it has, and rejects when it could not be started at all; how the
+   * turn goes from there, `sink` hears. A `ref` it no longer has is started afresh, and told `turn.history` as well.
+   */
+  start(turn: TurnInput, sink: TurnSink): Promise<RunningTurn>;
+  /** Has it shorten the session to a summary, which is the turn's text where it says it. `words` say what to keep */
+  compact(session: SessionAt & { words?: string }, sink: TurnSink): Promise<RunningTurn>;
+
+  /**
+   * A session of its own that holds what `cut` keeps: what the next turn goes on with it by. Nothing where the agent has
+   * none of what is kept, and is to be told it instead
+   */
+  fork(session: SessionAt, cut: SessionCut): Promise<string | undefined>;
+  /** The session itself without the turns `cut` drops, answered as `fork` is */
+  rollBack(session: SessionAt, cut: SessionCut): Promise<string | undefined>;
+  /** Puts the files back as they were before the turn it calls `turnRef`, for one that can. Rejects with why it could not */
+  rewindFiles?(session: SessionAt, turnRef: string): Promise<void>;
+
+  readonly sessions: {
+    /** Its sessions, the last used first; those of one folder where it is given */
+    list(options: { cwd?: string; limit: number }): Promise<SessionSummary[]>;
+    /** What was said in one, or nothing when it has none of that name */
+    read(ref: string): Promise<SessionTranscript | undefined>;
+    rename(ref: string, title: string): Promise<void>;
+  };
+  /** How full the session is, for an agent that says so only when asked */
+  readWindow?(session: SessionAt): Promise<ContextWindow | undefined>;
+
+  /** One answer, with no session and no tools */
+  ask(question: OneOff): Promise<string>;
+  /** Whether it is there and signed in; rejects with what is wrong when it can't be asked */
+  signedIn(): Promise<boolean>;
+  /** Ends whatever it keeps running between turns */
+  close?(): void;
+}
+
+/** The program an agent is, and where it is looked for when the settings name no path */
+export interface AgentProgram {
+  readonly command: string;
+  /** The places its installers put it, which may hold one `*` for a version. PATH is looked in after them */
+  readonly places: Readonly<Record<'win32' | 'unix', readonly string[]>>;
+  /** How to install it, for whoever has not */
+  readonly install: string;
+}
+
+/** Where a session is cut, by what the agent calls its turns: those it keeps and those it drops, each oldest first */
+export interface SessionCut {
+  kept: string[];
+  dropped: string[];
+}
+
+/** A session as the agent finds it, or the makings of one */
+export interface SessionInput {
+  /** What the agent calls it; absent to start one */
+  ref?: string;
+  cwd: string;
+  /** Folders beside `cwd` it may use */
+  addDirs: string[];
+  /** Added to the agent's own instructions */
+  instructions?: string;
+  /** What it is set to as of now: the user may change it while a turn runs */
+  settings(): Record<string, unknown>;
+}
+
+export type SessionAt = SessionInput & { ref: string };
+
+export interface TurnInput extends SessionInput {
+  /** What the user said, with the text of what they attached */
+  text: string;
+  images: TurnImage[];
+  /** What was said in the thread that the session has not heard, which goes above `text` */
+  unheard?: string;
+  /** All that was said in the thread before, for a session that turns out to be gone */
+  history?: string;
+  /** Whether it plans, changing nothing */
+  plan: boolean;
+}
+
+export interface TurnImage {
+  mimeType: string;
+  /** Base64 */
+  data: string;
+}
+
+/** A turn under way, for whoever has something to tell it */
+export interface RunningTurn {
+  /** What the user answered to something it asked */
+  answer(requestId: string, answer: RequestAnswer): void;
+  /** Has it stop where it is. The sink hears that it ended, once nothing of it runs any more */
+  stop(): void;
+}
+
+/** What a request is as the agent asks it. A plan is its text here, and an artifact once the runner has kept it */
+export type AskedRequest = PermissionRequest | { kind: 'plan'; plan: string } | QuestionRequest | InputRequest;
+
+/** Where a provider says what a turn does, as it does it. Nothing is heard after `ended` */
+export interface TurnSink {
+  /** The session the turn is in, once it is known, and again whenever the agent moves it */
+  session(session: { ref: string; cwd?: string; model?: string }): void;
+  /** What the agent calls the turn, the last said counting: what `fork`, `rollBack` and `rewindFiles` are given */
+  turn(ref: string): void;
+  /** More of the reply. Each `part` is a paragraph of its own */
+  text(delta: string, part: string): void;
+  thinking(delta: string, part: string): void;
+  /** A tool it uses: all of it when it starts, then what is new */
+  tool(id: string, use: Partial<ToolUse>): void;
+  /** Files it changed, by path */
+  changed(paths: string[]): void;
+  /** Something the user has to answer before it goes on, by an id `answer` and `withdrawn` name it by */
+  request(id: string, request: AskedRequest): void;
+  /** It no longer waits for the answer */
+  withdrawn(id: string): void;
+  usage(usage: { tokens?: TurnUsage; cost?: number; window?: ContextWindow }): void;
+  ended(end: TurnEnd): void;
+}
+
+export type TurnEnd = { outcome: 'done' | 'stopped' } | { outcome: 'failed'; error: string };
+
+export interface ToolUse {
+  tool: string;
+  /** What it was called with, in a line */
+  summary: string;
+  status: 'running' | 'ok' | 'denied' | 'error';
+  durationMs: number;
+  /** What came of it in a line, where the agent has one better than the start of what the tool gave */
+  outputSummary: string;
+  details: { input?: unknown; output?: string; error?: string };
+}
+
+export interface SessionSummary {
+  ref: string;
+  title: string;
+  cwd?: string;
+  /** Epoch ms */
+  updatedAt?: number;
+}
+
+/** What was said in a session, turn by turn, as a thread shows it. A reply is empty where the agent only did things */
+export interface SessionTranscript extends SessionSummary {
+  turns: Array<{ ref: string; user: string; reply: string; at?: number }>;
+}
+
+/** A question to an agent outside any thread */
+export interface OneOff {
+  system: string;
+  text: string;
+  /** The folder it is asked in */
+  cwd: string;
+  signal?: AbortSignal;
+}

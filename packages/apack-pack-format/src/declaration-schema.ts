@@ -1323,6 +1323,9 @@ export const FeatureEntrySchema = z
     views: ExportTargetSchema.describe(
       'The feature\'s views: "path#exportName" of the object `defineViews` returns, from @apackdev/sdk/framework. A window subscribes to one with `useView` from #generated/fe; each is a pure read of the engine, run again after every commit that could change its result.',
     ).optional(),
+    commands: ExportTargetSchema.describe(
+      'The feature\'s commands: "path#exportName" of an object of them by name, each `{ run, refuses? }` (`FeatureCommands`, from @apackdev/sdk/framework). `ask` from #generated/events asks for one as `{ type: <name>, …args }`.',
+    ).optional(),
     projections: ExportTargetSchema.describe(
       'The feature\'s projections: "path#exportName" of the object `defineProjections` returns, from @apackdev/sdk/framework.',
     ).optional(),
