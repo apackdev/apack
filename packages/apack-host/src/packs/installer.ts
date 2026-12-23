@@ -501,13 +501,13 @@ export async function installPackFromGitHub(slug: string, targetPacksDir?: strin
     throw new Error(`No .tgz asset found in release${tag ? ` ${tag}` : ' (latest)'}`);
   }
 
-  // Releases published by `apack pack release` carry <archive>.sha256; without one, nothing says what was downloaded is the release
+  // A release carries <archive>.sha256 beside its archive; without one, nothing says what was downloaded is the release
   let sha256 = options.sha256;
   if (!sha256) {
     const checksumAsset = release.assets.find((a) => a.name === `${tgzAsset.name}.sha256`);
     if (!checksumAsset) {
       throw new Error(
-        `Release${tag ? ` ${tag}` : ' (latest)'} of ${owner}/${repo} has no ${tgzAsset.name}.sha256; publish one with "apack pack release", or install with a checksum you know`,
+        `Release${tag ? ` ${tag}` : ' (latest)'} of ${owner}/${repo} has no ${tgzAsset.name}.sha256; attach one to the release, or install with a checksum you know`,
       );
     }
     sha256 = (await (await fetchReleaseAsset(checksumAsset)).text()).trim().split(/\s+/)[0];

@@ -13,8 +13,6 @@ const ALLOWED: ReadonlySet<Permission> = new Set<Permission>([
   'clipboard-read',
   // The full-screen button of a video
   'fullscreen',
-  // What a program in a terminal asks to be told of
-  'notifications',
 ]);
 
 /**

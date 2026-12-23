@@ -228,7 +228,7 @@ evidence rather than appending competing handoffs here.
 
 All four checkpoints are complete in foundation PR #293 and dependent qualification PR #294.
 The [completed goal](../goals/goal-application-performance.md) records the requirement audit.
-The [maintained reference](../../references/application-performance.md) owns current contracts;
+The [maintained reference](../references/application-performance.md) owns current contracts;
 the dated evidence above preserves measurements, failures and limitations. Full local acceptance
 passed on frozen source `93b7208b44`, and all six strict CI jobs passed on reviewed code `44d246444a`.
 

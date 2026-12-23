@@ -5,6 +5,8 @@ import type { Entity } from '../define/entity.ts';
 import type { AnyFeature, Artifact, Block, MachineSurface, References, SettingsPart, Step } from '../define/feature.ts';
 import type { ContentSource, Pack, SettingsGroup } from '../define/pack.ts';
 import type { FilePath } from '../define/source.ts';
+import { manifestProblems } from './manifest-problems.ts';
+import { systemAnswers } from './system-takes.ts';
 import type {
   AsData,
   ContentManifest,
@@ -34,8 +36,27 @@ export interface PackPackage {
   readonly license?: string;
 }
 
-/** The manifest of a pack: what it has, as plain data. It checks nothing; reading a manifest does (`parseManifest`) */
-export const describePack = (pack: Pack, from: PackPackage): PackManifest => describe(pack, from, () => {});
+/** The manifest of a pack: what it has, as plain data. Throws for a pack that contradicts itself, saying where */
+export function describePack(pack: Pack, from: PackPackage): PackManifest {
+  const manifest = describe(pack, from, () => {});
+  const problems = [...manifestProblems(manifest), ...asksOfTwo(pack)];
+  if (problems.length > 0) throw new Error(`Pack "${manifest.id}" is not right yet:\n${problems.map((line) => `  ${line}`).join('\n')}`);
+  return manifest;
+}
+
+/** What a feature's command and its system would both answer. The command would, and the system never hear of it */
+const asksOfTwo = ({ definition }: Pack): string[] =>
+  Object.entries(definition.features).flatMap(
+    ([
+      id,
+      {
+        definition: { commands = {}, system },
+      },
+    ]) =>
+      (system ? systemAnswers(system) : [])
+        .filter((name) => Object.hasOwn(commands, name))
+        .map((name) => `The ask "${name}" of ${id} is answered twice: features.${id}.commands, features.${id}.system`),
+  );
 
 /** Every frontend module a pack names, each with where it names it */
 export function frontendModulesOf(pack: Pack): FrontendModule[] {
@@ -50,7 +71,8 @@ type Found = (module: FrontendModule) => void;
 type Take = (path: FilePath, at: string[], code?: 'code') => true;
 
 function describe({ definition, file }: Pack, { version, license }: PackPackage, found: Found): PackManifest {
-  const { id, name, description, hostVersion, features, settings, content, contentWriters, migrations, help, dsl, textEditor } = definition;
+  const { id, name, description, hostVersion, features, settings, scripts, flows, content, contentWriters, migrations } = definition;
+  const { help, dsl, textEditor } = definition;
   const takeFrom =
     (from: string | undefined): Take =>
     (path, at, code) => {
@@ -67,6 +89,8 @@ function describe({ definition, file }: Pack, { version, license }: PackPackage,
     hostVersion,
     features: each(features, (feature, featureId) => describeFeature(feature, ['features', featureId], takeFrom)),
     settings: each(settings, (group, groupId) => describeSettings(group, ['settings', groupId], take)),
+    scripts: scripts?.map(({ id, kind, label, description }) => ({ id, kind, label, description })),
+    flows: flows?.map(({ id, label, description }) => ({ id, label, description })),
     content: each(content, describeContent),
     contentWriters: namesOf(contentWriters),
     migrations: migrations && {

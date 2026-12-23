@@ -1,13 +1,14 @@
 import { createRendererClockLifecycle, type RendererClockLifecycle } from './clock.ts';
 // The renderer's side of the SDK's frontend port (bindFeHost): the app shell, the secrets client, the app's
-// settings, the window's client to the API, the window's registered pack frontends, its shared clock, and
-// its connection to the terminal broker
+// settings, what the window tells and asks, its client to the API, its registered pack frontends, its shared clock,
+// and its connection to the terminal broker
 import type { System } from '@apackdev/state';
 import { bindFeHost } from '@apackdev/sdk/runtime';
 import type { _HostBridge } from '@apackdev/sdk/fe';
 import type { ClockController } from '@apackdev/clock';
 import { feClient } from '@/transport/client';
 import { fePacks } from '@/runtime/packs';
+import { windowPrompts } from '@/runtime/prompts';
 import { secretsClient } from '@/transport/secrets';
 import { windowCatalog } from '@/runtime/catalog';
 import { settingsPort } from '@/runtime/settings';
@@ -44,6 +45,7 @@ export function disposeRendererRuntime(): void {
  */
 export function bindRendererHost(stateSystem: () => System | undefined): void {
   const lifecycle = createRendererClockLifecycle();
+  lifecycle.onDispose(windowPrompts.close);
   try {
     bindFeHost({
       catalog: windowCatalog.catalog,
@@ -54,6 +56,7 @@ export function bindRendererHost(stateSystem: () => System | undefined): void {
       },
       secrets: secretsClient,
       settings: settingsPort,
+      prompts: windowPrompts,
       client: feClient,
       packs: fePacks,
       clock: lifecycle.controller.clock,

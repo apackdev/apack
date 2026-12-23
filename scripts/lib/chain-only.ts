@@ -71,18 +71,15 @@ export function packagesNotCurrent(stale: readonly { workspace: string; reason: 
  * The jobs of the strict gate, which runs the chain as parallel CI jobs (`.github/workflows/strict-chain.yml`).
  *
  * Derived from the graph rather than listed, so a step added to the table lands in a job without an edit to
- * the workflow: `producers` is everything the two expensive pools transitively read, `integration` and
- * `native` are those pools, `app` is every step that reads the built app together with what it needs that
+ * the workflow: `producers` is everything the integration pool transitively reads, `integration` is
+ * that pool, `app` is every step that reads the built app together with what it needs that
  * the producers do not make (the app build itself, and the halves that prepare for an app run), and `rest` is
  * the remainder, which reads the producers' outputs as well.
  */
-export const STRICT_JOBS = ['producers', 'integration', 'native', 'app', 'rest'] as const;
+export const STRICT_JOBS = ['producers', 'integration', 'app', 'rest'] as const;
 export type StrictJob = (typeof STRICT_JOBS)[number];
 
-export const POOL_JOBS: Readonly<Record<'integration' | 'native', string>> = {
-  integration: 'test:integration',
-  native: 'test:native',
-};
+const INTEGRATION_POOL = 'test:integration';
 
 /**
  * `typecheckLegs` joins the producers because `dep-files.integration.spec.ts` reads the build infos those legs
@@ -107,16 +104,14 @@ export function strictJobSteps(
     return found;
   };
   const legs = typecheckLegs.filter((name) => byName.has(name));
-  const pools = new Set(Object.values(POOL_JOBS));
-  // A pool's own name is a root rather than a member: the producers are what the pools read
-  const producers = closure([...legs, ...[...pools].flatMap((pool) => byName.get(pool)?.dependsOn ?? [])]);
+  // The pool's own name is a root rather than a member: the producers are what it reads
+  const producers = closure([...legs, ...(byName.get(INTEGRATION_POOL)?.dependsOn ?? [])]);
   const app = closure(steps.map((step) => step.name).filter(readsApp), producers);
   const members: Record<StrictJob, (name: string) => boolean> = {
     producers: (name) => producers.has(name),
-    integration: (name) => name === POOL_JOBS.integration,
-    native: (name) => name === POOL_JOBS.native,
+    integration: (name) => name === INTEGRATION_POOL,
     app: (name) => app.has(name),
-    rest: (name) => !producers.has(name) && !pools.has(name) && !app.has(name),
+    rest: (name) => !producers.has(name) && name !== INTEGRATION_POOL && !app.has(name),
   };
   return steps.map((step) => step.name).filter(members[job]);
 }

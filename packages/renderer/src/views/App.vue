@@ -3,6 +3,7 @@ import WebApp from './WebApp.vue';
 import SettingsRecovery from './settings/SettingsRecovery.vue';
 import { useSettingsRecovery } from '@/runtime/settings';
 import SurfacePopoutApp from './SurfacePopoutApp.vue';
+import ShellPrompts from './prompts/ShellPrompts.vue';
 import { useHostState } from '@apackdev/host/fe';
 import { useGestureKeys } from '@apackdev/ui/composables/useGestureKeys';
 import { computed, onScopeDispose, shallowRef } from 'vue';
@@ -43,6 +44,7 @@ const isSurfacePopout = new URLSearchParams(window.location.search).get('popout'
       <div v-if="isConnecting" class="loading-overlay" />
     </Transition>
   </template>
+  <ShellPrompts />
 </template>
 
 <style>

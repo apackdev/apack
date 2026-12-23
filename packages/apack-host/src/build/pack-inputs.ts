@@ -1,9 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { createHash } from 'node:crypto';
-
-export type BuildInputKind = 'file' | 'directory' | 'entries';
-export type BuildInputObserver = (file: string, kind: BuildInputKind) => void;
+import { hash } from 'node:crypto';
 
 /**
  * Whether `name` is a file macOS or Windows writes into a folder shown in a file browser. Looking at a folder is
@@ -15,11 +12,11 @@ export function isSystemFile(name: string): boolean {
 }
 
 /**
- * Names that are never an authored input, wherever in the pack they sit. Each is something a tool writes into a
- * folder without the pack having been touched, so counting it would make a build stale for having been looked at
- * and a watcher rebuild for a file nobody wrote.
+ * Names that are never an input, wherever in the pack they sit. All but the last are what a tool writes into a folder
+ * without the pack having been touched, so counting one would make a build stale for having been looked at and a watcher
+ * rebuild for a file nobody wrote.
  */
-const NEVER_AUTHORED = new Set([
+const NEVER_READ = new Set([
   // Version control's own folders
   '.git',
   '.hg',
@@ -35,13 +32,15 @@ const NEVER_AUTHORED = new Set([
   '.eslintcache',
   '.turbo',
   '.vite',
+  // Guidance for whoever works on the pack. Content and help leave it out as well (`@apackdev/pack-build`)
+  'CLAUDE.md',
 ]);
 
 /**
  * The same, for names that vary: what an editor or the system leaves beside a file while it is open or being
  * saved, and caches named after what they cache. Each is matched against one name, never a path.
  */
-const NEVER_AUTHORED_PATTERNS: readonly RegExp[] = [
+const NEVER_READ_PATTERNS: readonly RegExp[] = [
   /\.sw[op]$/, // Vim's swap files
   /~$/, // an editor's backup of the file before a save
   /^\.#/, // Emacs, while a file has unsaved changes
@@ -52,31 +51,26 @@ const NEVER_AUTHORED_PATTERNS: readonly RegExp[] = [
 ];
 
 /**
- * Folders at the pack's root that hold what a build, the tooling or a test run wrote. Only at the root: a source
- * folder of the same name further in is the author's.
+ * Folders at the pack's root that no build reads: what a build, the tooling or a test run wrote there, and the specs and
+ * driving scripts, which run against a build. Only at the root: a source folder of the same name further in is the pack's.
  */
-const BUILT_AT_ROOT = new Set(['dist', '.apack', 'coverage', 'test-results', 'playwright-report']);
+const NEVER_READ_AT_ROOT = new Set(['dist', '.apack', 'coverage', 'test-results', 'playwright-report', 'tests', 'drive']);
 
-const neverAuthored = (name: string) =>
-  isSystemFile(name) || NEVER_AUTHORED.has(name) || NEVER_AUTHORED_PATTERNS.some((pattern) => pattern.test(name));
+const neverRead = (name: string) => isSystemFile(name) || NEVER_READ.has(name) || NEVER_READ_PATTERNS.some((pattern) => pattern.test(name));
 
-/** Whether a pack-relative path belongs to authored inputs, shared by builds and watchers. */
-export function isPackInputPath(relative: string, generated = false): boolean {
+/**
+ * Whether a pack-relative path is an input of the pack's build. Builds, watchers and the check runner share the answer,
+ * and a build refuses to use a file it says no to (`untrackedReads`, `./pack-receipt.ts`).
+ */
+export function isPackInputPath(relative: string): boolean {
   const parts = relative.split(/[\\/]/);
-  if (parts.some(neverAuthored)) return false;
-  if (BUILT_AT_ROOT.has(parts[0]!)) return false;
-  return generated || parts[0] !== 'src' || parts[1] !== '__generated__';
+  if (parts.some(neverRead)) return false;
+  if (NEVER_READ_AT_ROOT.has(parts[0]!)) return false;
+  return parts[0] !== 'src' || parts[1] !== '__generated__';
 }
 
-/** Authored files, regardless of extension or source folder; build/dependency trees are separate inputs. */
-export function packInputFiles(
-  root: string,
-  {
-    generated = false,
-    modulesOnly = false,
-    onLink,
-  }: { generated?: boolean; modulesOnly?: boolean; onLink?: (file: string, directory: boolean) => void } = {},
-): string[] {
+/** The pack's input files, whatever their extension or source folder, sorted within each folder */
+export function packInputFiles(root: string, onLink?: (file: string, directory: boolean) => void): string[] {
   const files: string[] = [];
   const ancestors = new Set<string>();
   function walk(dir: string): void {
@@ -86,12 +80,15 @@ export function packInputFiles(
     for (const name of fs.readdirSync(dir).sort()) {
       const file = path.join(dir, name);
       const relative = path.relative(root, file).split(path.sep).join('/');
-      if (!isPackInputPath(relative, generated)) continue;
+      if (!isPackInputPath(relative)) continue;
+      const entry = fs.lstatSync(file, { throwIfNoEntry: false });
       const stat = fs.statSync(file, { throwIfNoEntry: false });
+      // Gone since the folder was listed, as a file an editor is replacing is for a moment
+      if (!entry || (!stat && !entry.isSymbolicLink())) continue;
       if (!stat) throw new Error(`Broken symbolic link in pack source: ${relative} -> ${fs.readlinkSync(file)}`);
-      if (onLink && fs.lstatSync(file).isSymbolicLink()) onLink(file, stat.isDirectory());
+      if (onLink && entry.isSymbolicLink()) onLink(file, stat.isDirectory());
       if (stat.isDirectory()) walk(file);
-      else if (stat.isFile() && (!modulesOnly || /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|vue|json)$/.test(name))) files.push(relative);
+      else if (stat.isFile()) files.push(relative);
     }
     ancestors.delete(real);
   }
@@ -99,53 +96,58 @@ export function packInputFiles(
   return files;
 }
 
+/** A folder to watch for changes to a pack's inputs, and where in the pack what happens in it is */
 export interface PackInputWatchTarget {
-  directory: string;
-  /** A linked file or directory whose replacement must be observed in its parent. */
-  child?: string;
-  relative: string;
+  readonly directory: string;
+  readonly recursive: boolean;
+  /** Pack-relative: what `directory` is in the pack, or with `child` what that one entry is */
+  readonly relative: string;
+  /** The one entry of `directory` that is the pack's: a linked file or folder, seen where it really is */
+  readonly child?: string;
 }
 
-/** Linked sources use the same traversal and exclusions as input hashing. */
+/**
+ * The folders whose changes are changes to the pack's inputs, by the same exclusions as reading them.
+ *
+ * The pack's own folder is watched for its entries only, and each folder of inputs in it whole. So nothing watches
+ * `node_modules`, `dist` or `.apack`, which a recursive watch costs a handle per file of on Linux, and holds against
+ * being renamed on Windows.
+ */
 export function packInputWatchTargets(root: string): PackInputWatchTarget[] {
-  const targets: PackInputWatchTarget[] = [{ directory: root, relative: '' }];
-  packInputFiles(root, {
-    onLink(file, directory) {
-      const target = fs.realpathSync.native(file);
-      const relative = path.relative(root, file);
-      targets.push({ directory: path.dirname(target), child: path.basename(target), relative });
-      if (directory) targets.push({ directory: target, relative });
-    },
+  const targets: PackInputWatchTarget[] = [{ directory: root, recursive: false, relative: '' }];
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    if (entry.isDirectory() && isPackInputPath(entry.name))
+      targets.push({ directory: path.join(root, entry.name), recursive: true, relative: entry.name });
+  }
+  packInputFiles(root, (file, directory) => {
+    const target = fs.realpathSync.native(file);
+    const relative = path.relative(root, file);
+    targets.push({ directory: path.dirname(target), recursive: false, relative, child: path.basename(target) });
+    if (directory) targets.push({ directory: target, recursive: true, relative });
   });
   return targets;
 }
 
-/** Content identity includes filenames and additions/removals, with no timestamp or checkout-path dependence. */
-export function packInputsHash(root: string, options?: { generated?: boolean; modulesOnly?: boolean }): string {
-  const hash = createHash('sha256');
-  for (const file of packInputFiles(root, options)) {
-    const content = fs.readFileSync(path.join(root, file));
-    hash.update(`${file.length}:${file}:${content.length}:`);
-    hash.update(content);
+/** Each input file with its content's hash */
+export type PackInputHashes = Readonly<Record<string, string>>;
+
+export function packInputHashes(root: string): PackInputHashes {
+  const hashes: Record<string, string> = {};
+  for (const file of packInputFiles(root)) {
+    try {
+      hashes[file] = hash('sha256', fs.readFileSync(path.join(root, file)), 'hex');
+    } catch (error) {
+      // Gone since it was listed, which a later reading shows as a change
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
   }
-  return hash.digest('hex');
+  return hashes;
 }
 
-/** Each authored file with its content's hash, for `changedPackInputs` to compare a later reading with */
-export function packInputHashes(root: string): Record<string, string> {
-  return Object.fromEntries(
-    packInputFiles(root).map((file) => [
-      file,
-      createHash('sha256')
-        .update(fs.readFileSync(path.join(root, file)))
-        .digest('hex'),
-    ]),
-  );
-}
-
-/** The authored files added, removed or rewritten since `before` was read */
-export function changedPackInputs(root: string, before: Readonly<Record<string, string>>): string[] {
-  const now = packInputHashes(root);
-  const hashIn = (hashes: Readonly<Record<string, string>>, file: string) => (Object.hasOwn(hashes, file) ? hashes[file] : undefined);
-  return [...new Set([...Object.keys(before), ...Object.keys(now)])].filter((file) => hashIn(before, file) !== hashIn(now, file)).sort();
+/** The files added, removed or rewritten between two readings, sorted */
+export function changedPackInputs(before: PackInputHashes, after: PackInputHashes): string[] {
+  const hashIn = (hashes: PackInputHashes, file: string) => (Object.hasOwn(hashes, file) ? hashes[file] : undefined);
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((file) => hashIn(before, file) !== hashIn(after, file))
+    .sort();
 }

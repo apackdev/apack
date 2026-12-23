@@ -31,7 +31,7 @@ const printed = (): string =>
 
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-profiles-cmd-'));
-  dirs = { cache: path.join(tmp, 'cache'), data: path.join(tmp, 'data') };
+  dirs = { data: path.join(tmp, 'data') };
   bytes.mockClear();
   vi.spyOn(console, 'log').mockImplementation(() => {});
 });

@@ -159,7 +159,7 @@ test('a window stays on its page, opens no other, and has only the permissions t
       expect(permissions).toEqual({
         'clipboard-read': 'granted',
         'clipboard-write': 'granted',
-        notifications: 'granted',
+        notifications: 'denied',
         geolocation: 'denied',
         camera: 'denied',
         microphone: 'denied',

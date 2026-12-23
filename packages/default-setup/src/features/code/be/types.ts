@@ -39,21 +39,22 @@ export interface SearchOptions {
   caseSensitive?: boolean;
   wholeWord?: boolean;
   useRegex?: boolean;
-  maxResults?: number;
 }
 
+/** A line the text was found in */
 export interface SearchMatch {
   line: number;
+  /** Where in the line the first of them starts, counted from 1 as an editor counts columns */
   column: number;
+  /** The line, or of a long one the part around the first of them */
   lineText: string;
-  matchStart: number;
-  matchEnd: number;
+  /** Each place in `lineText` the text was found, in the order they stand there */
+  ranges: Array<{ start: number; end: number }>;
 }
 
 export interface SearchResult {
   path: string;
   matches: SearchMatch[];
-  fileSize?: number;
 }
 
 export interface SearchProgress {

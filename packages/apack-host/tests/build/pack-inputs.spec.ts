@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { changedPackInputs, packInputFiles, packInputHashes, packInputsHash, packInputWatchTargets } from '../../src/build/pack-inputs.ts';
+import { changedPackInputs, packInputFiles, packInputHashes, packInputWatchTargets } from '../../src/build/pack-inputs.ts';
 
 const roots: string[] = [];
 function pack(file: string, content: string): string {
@@ -14,6 +14,8 @@ function pack(file: string, content: string): string {
 afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
+/** What a build keys on: every input file with its hash, as one string */
+const packInputsHash = (root: string) => JSON.stringify(packInputHashes(root));
 
 describe('pack input identity', () => {
   it('is independent of checkout location and distinguishes ambiguous filename/content concatenation', () => {
@@ -155,7 +157,7 @@ it('names each authored file added, removed or rewritten since it was read', () 
   const root = pack('kept.ts', 'source');
   for (const name of ['removed.ts', 'rewritten.ts']) fs.writeFileSync(path.join(root, name), 'before');
   const before = packInputHashes(root);
-  expect(changedPackInputs(root, before)).toEqual([]);
+  expect(changedPackInputs(before, packInputHashes(root))).toEqual([]);
 
   fs.rmSync(path.join(root, 'removed.ts'));
   fs.writeFileSync(path.join(root, 'rewritten.ts'), 'after!');
@@ -163,7 +165,7 @@ it('names each authored file added, removed or rewritten since it was read', () 
   for (const name of ['dev.log', 'constructor', '__proto__']) fs.writeFileSync(path.join(root, name), 'added');
   fs.writeFileSync(path.join(root, '.DS_Store'), 'left');
 
-  expect(changedPackInputs(root, before)).toEqual(['__proto__', 'constructor', 'dev.log', 'removed.ts', 'rewritten.ts']);
+  expect(changedPackInputs(before, packInputHashes(root))).toEqual(['__proto__', 'constructor', 'dev.log', 'removed.ts', 'rewritten.ts']);
 });
 
 it('derives linked-directory and atomic-file replacement watches from authored inputs', () => {
@@ -173,7 +175,8 @@ it('derives linked-directory and atomic-file replacement watches from authored i
   fs.symlinkSync(path.join(linked, 'schema.json'), path.join(root, 'schema.json'));
   fs.symlinkSync(linked, path.join(root, 'node_modules'), 'dir');
   const targets = packInputWatchTargets(root);
-  expect(targets).toContainEqual({ directory: fs.realpathSync.native(linked), relative: 'schemas' });
-  expect(targets).toContainEqual({ directory: fs.realpathSync.native(linked), child: 'schema.json', relative: 'schema.json' });
+  const directory = fs.realpathSync.native(linked);
+  expect(targets).toContainEqual({ directory, recursive: true, relative: 'schemas' });
+  expect(targets).toContainEqual({ directory, recursive: false, child: 'schema.json', relative: 'schema.json' });
   expect(targets.some((target) => target.relative.startsWith('node_modules'))).toBe(false);
 });

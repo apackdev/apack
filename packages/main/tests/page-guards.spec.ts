@@ -68,18 +68,27 @@ describe("a page of the app's own", () => {
     expect(shell.opened).toEqual(['https://example.com/']);
   });
 
-  it.each(['clipboard-sanitized-write', 'clipboard-read', 'fullscreen', 'notifications'])('may have %s', async (permission) => {
+  it.each(['clipboard-sanitized-write', 'clipboard-read', 'fullscreen'])('may have %s', async (permission) => {
     await guarded();
     expect(session.defaultSession.permits(permission)).toEqual({ asked: true, checked: true });
   });
 
-  it.each(['media', 'display-capture', 'geolocation', 'openExternal', 'fileSystem', 'usb', 'hid', 'serial', 'some-permission-added-later'])(
-    'is refused %s',
-    async (permission) => {
-      await guarded();
-      expect(session.defaultSession.permits(permission)).toEqual({ asked: false, checked: false });
-    },
-  );
+  // Notifications included, which the main process shows for a page that asks it (`notify-access.ts`)
+  it.each([
+    'notifications',
+    'media',
+    'display-capture',
+    'geolocation',
+    'openExternal',
+    'fileSystem',
+    'usb',
+    'hid',
+    'serial',
+    'some-permission-added-later',
+  ])('is refused %s', async (permission) => {
+    await guarded();
+    expect(session.defaultSession.permits(permission)).toEqual({ asked: false, checked: false });
+  });
 });
 
 it('a tab of the in-app browser goes where its site goes, under its own rules', async () => {

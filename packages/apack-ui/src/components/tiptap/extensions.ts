@@ -30,9 +30,9 @@ import { SearchAndFind } from './extensions/search.ts';
 import { CommandSuggestion } from './extensions/command-suggestion.ts';
 
 declare module '@tiptap/core' {
-  // `Markdown` keeps this on every editor made here, and its package doesn't declare it
+  // `Markdown` keeps this on every editor made here. Its package doesn't declare it, nor the parser that is part of it
   interface Storage {
-    markdown: MarkdownStorage;
+    markdown: MarkdownStorage & { parser: { parse(markdown: string): string } };
   }
 }
 

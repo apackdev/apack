@@ -86,8 +86,6 @@ Parallel sibling-repo PRs (independent of #677):
   - Adopt `arms`, retiring the 6 single-purpose timer child actors (`threads`, `terminal`, `brain`, `commit`'s
     `writeDebounceState`, and `code/fe`'s raw `setTimeout`).
   - Adopt `outside()` + `defer()` where `run` wraps external abortable work.
-  - Regenerate recorded API/facade reports (`npm run api:update`, `npm run facade:update -w @app/default-setup`) if
-    affected.
 - **Done when:** `npm run chain -- --no-native` green; zero `listen:` keys or manual `pending` cancel loops remain.
 
 ---
@@ -127,7 +125,7 @@ Parallel sibling-repo PRs (independent of #677):
   - Consolidate the 4 competing Vue bindings (`useState`/`useHostState`, `useShell`, `useUntypedSurfaceState`,
     `useSurface`) onto `@apackdev/state/vue`'s teardown-safe `useState` (`#158`).
   - Remove `<SurfaceScope>`'s shell-wide subscription and delete the duplicated `__v_isRef` proxy hack.
-- **Done when:** All renderer & pack frontend tests pass, `npm run api:check` and `facade:check` pass, and zero legacy
+- **Done when:** All renderer & pack frontend tests pass, and zero legacy
   shell/Vue shim symbols remain.
 
 ---

@@ -70,6 +70,8 @@ export type ExplorerAsks = {
    * With `checkoutOf`, `path` is as git names it: from the top of the checkout that folder is in
    */
   'explorer.READ_FILE': { args: { path: string; checkoutOf?: string }; answer: FileContent; refuses: FileFailure };
+  /** Where on disk a file is that git names: `path` from the top of the checkout the folder `checkoutOf` is in */
+  'explorer.RESOLVE_PATH': { args: { path: string; checkoutOf: string }; answer: { path: string }; refuses: FileFailure };
   /** Answers with where the file is. With `checkoutOf`, as `explorer.READ_FILE` takes it, the file has to be there */
   'explorer.WRITE_FILE': { args: { path: string; content: string; checkoutOf?: string }; answer: { path: string }; refuses: FileFailure };
   'explorer.DELETE_FILE': { args: { path: string }; answer: { path: string }; refuses: FileFailure };
@@ -98,8 +100,9 @@ export type ExplorerAsks = {
 /** What a window asks the search, answered by the code system's search child (`searchSystem`) */
 export type SearchAsks = {
   /**
-   * Every match, once the search ends. As it goes it tells whoever asked how far it is and each file's matches as
-   * they are found. Whoever asked stops it by no longer waiting: a search panel that starts another, or cancels
+   * Tells whoever asked how far it is and each file's matches as they are found, and answers once the search ends:
+   * `complete` unless it stopped at the most one search finds. Whoever asked stops it by no longer waiting: a search
+   * panel that starts another, or cancels
    */
   'search.SEARCH_FILES': {
     args: {
@@ -110,10 +113,9 @@ export type SearchAsks = {
       caseSensitive?: boolean;
       wholeWord?: boolean;
       useRegex?: boolean;
-      maxResults?: number;
     };
     progress: { progress: SearchProgress } | { result: SearchResult };
-    answer: { results: SearchResult[]; totalMatches: number };
+    answer: { complete: boolean };
     refuses: { 'not-ready': {} };
   };
 };
@@ -474,9 +476,9 @@ export type OutgoingTerminalEvents =
    * text reaches their clipboard, whether a notification is worth their attention.
    */
   | { type: 'terminal.CLIPBOARD'; data: { terminalId: string; text: string } }
-  // `bellId` names this one bell: every window receives it, and a notification for it is shown once across them
+  // `bellId` and `notificationId` name this one bell or notification: every window receives it, and it is shown once across them
   | { type: 'terminal.BELL'; data: { terminalId: string; bellId: string } }
-  | { type: 'terminal.NOTIFIED'; data: { terminalId: string; title: string; body: string } }
+  | { type: 'terminal.NOTIFIED'; data: { terminalId: string; notificationId: string; title: string; body: string } }
   /** How far along the program says it is; `percent` is `null` where it gave none, and `none` clears it */
   | {
       type: 'terminal.PROGRESS';

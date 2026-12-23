@@ -8,11 +8,10 @@ const [operation, ...args] = process.argv.slice(2);
 const repositoryRoot = realpathSync(fileURLToPath(new URL('..', import.meta.url)));
 process.chdir(repositoryRoot);
 try {
-  if (!args.includes('--help') && !args.includes('-h') && args.some((arg) => /^--(?:app|host|build|channel)(?:=|$)/.test(arg))) {
+  if (!args.includes('--help') && !args.includes('-h') && args.some((arg) => /^--host(?:=|$)/.test(arg))) {
     throw new Error('Repository scripts always use this checkout. Run the other checkout’s npm scripts to develop it.');
   }
-  for (const key of ['APACK_HOST', 'APACK_APP', 'APACK_BUILD', 'APACK_CHANNEL', 'APACK_HOST_ROOT', 'APACK_HOST_EXECUTABLE'])
-    delete process.env[key];
+  for (const key of ['APACK_HOST', 'APACK_HOST_ROOT', 'APACK_HOST_EXECUTABLE']) delete process.env[key];
   if (operation === 'open') {
     if (args.includes('--help') || args.includes('-h')) {
       console.log(`App contributor tool: run from the root of the apack source monorepo.

@@ -1,4 +1,4 @@
-> **Done** (branch `AS/plugin-contract`, commits `85a673913`…`682b1be90`). The text below is the plan as written; it names `be/types.ts` as the contract's home, which became `be/contract.ts` — see Outcome. For the current layout, see [`docs/public-facing/features.md`](../../public-facing/features.md).
+> **Done** (branch `AS/plugin-contract`, commits `85a673913`…`682b1be90`). The text below is the plan as written; it names `be/types.ts` as the contract's home, which became `be/contract.ts` — see Outcome. For the current layout, see `docs/public-facing/features.md`.
 
 > **Written in session** `a1dd708e-4765-423c-a618-93ab4b9131fb` (Claude Code, 2026-09-23). Resume it with `claude -r a1dd708e-4765-423c-a618-93ab4b9131fb`.
 

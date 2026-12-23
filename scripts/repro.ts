@@ -31,10 +31,9 @@ import { compare, KNOWN_IRREPRODUCIBLE, partition, reproPaths, snapshot } from '
 /**
  * One full build of everything the comparison covers.
  *
- * Both halves of the pack's build are forced, and that is the point of the function. `generate-entries` skips on a
- * matching `.apack/generate-entries.json`, and `apack pack build` keeps a `dist` whose inputs have not moved. Without the
- * flags the second round would re-hash output it never made again and report it identical, which is the failure this
- * whole check exists to catch. `repro.spec.ts` asserts both are still here.
+ * The pack's build is forced, and that is the point of the function: `apack pack build` keeps generated modules and a
+ * `dist` whose inputs have not moved. Without the flag the second round would re-hash output it never made again and
+ * report it identical, which is the failure this whole check exists to catch. `repro.spec.ts` asserts it is still here.
  */
 function buildEverything(round: number): void {
   const run = (command: string, args: string[]): void => {
@@ -42,7 +41,6 @@ function buildEverything(round: number): void {
     execFileSync(command, args, { cwd: REPO_ROOT, stdio: 'inherit' });
   };
   run('npm', ['run', 'packages:build']);
-  run('npm', ['run', 'generate:entries', '-w', '@app/default-setup', '--', '--force']);
   run('npm', ['run', 'build', '-w', '@app/default-setup', '--', '--force']);
   // Last, because all four of its legs read `packages/default-setup/src/__generated__`. Run before the pack
   // build and the api throws `No built-in packs found` while the renderer fails quietly, filtering its

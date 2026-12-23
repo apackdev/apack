@@ -3,6 +3,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { PackManifest } from '@apackdev/pack-format';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { bundlePackFE } from '../../src/build/fe-bundler';
 
@@ -17,7 +18,7 @@ const VENDOR = {
 
 const tmpDirs: string[] = [];
 
-function makePack(build: Record<string, unknown> | undefined): { packDir: string; entry: string } {
+function makePack(build: PackManifest['build']): { packDir: string; entry: string } {
   const packDir = packFixture({
     manifest: { id: 'fixture-pack', name: 'Fixture', ...(build ? { build } : {}) },
     files: { ...VENDOR, 'src/entry.ts': "import { used } from 'vendor-blob';\nexport default { used };\n" },
@@ -26,10 +27,9 @@ function makePack(build: Record<string, unknown> | undefined): { packDir: string
   return { packDir, entry: path.join(packDir, 'src', 'entry.ts') };
 }
 
-async function bundle(build?: Record<string, unknown>): Promise<string> {
+async function bundle(build?: PackManifest['build']): Promise<string> {
   const { packDir, entry } = makePack(build);
-  const result = await bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry });
-  expect(result.error, result.error).toBeUndefined();
+  await bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry, build });
   return fs
     .readdirSync(path.join(packDir, 'dist'), { recursive: true })
     .filter((f): f is string => typeof f === 'string' && f.endsWith('.js'))

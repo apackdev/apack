@@ -4,7 +4,9 @@
 // It is the pack's definition (`@apackdev/sdk/define`) as data, part for part: `describePack` makes it.
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
 import type { BlockParts, MachineSurface, References, SettingsPart, StepParts } from '../define/feature.ts';
+import type { FlowDefinition } from '../define/flow.ts';
 import type { EditorLanguage } from '../define/pack.ts';
+import type { ScriptDefinition } from '../define/script.ts';
 import type { ContentEditPolicy } from './declaration-types.ts';
 import type { SettingsSchema } from './settings-definition.ts';
 
@@ -101,6 +103,9 @@ export interface PackManifest {
   readonly features: Readonly<Record<string, FeatureManifest>>;
   /** Settings no feature owns, by group */
   readonly settings?: Readonly<Record<string, SettingsManifest>>;
+  /** The actions and prompts it ships, as a list of them shows each */
+  readonly scripts?: ReadonlyArray<Pick<ScriptDefinition, 'id' | 'kind' | 'label' | 'description'>>;
+  readonly flows?: ReadonlyArray<Pick<FlowDefinition, 'id' | 'label' | 'description'>>;
   readonly content?: Readonly<Record<string, ContentManifest>>;
   /** The entity types it writes from content in a way of its own */
   readonly contentWriters?: readonly string[];
