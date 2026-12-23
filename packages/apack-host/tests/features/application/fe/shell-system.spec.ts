@@ -189,7 +189,9 @@ describe('frontend @apackdev/state shell system', () => {
       canvas: {},
     };
     const fake = fakeShell({ surfaces: [notesSurface] });
-    fake.client.watchView.mockImplementation((_req, observer) => {
+    fake.client.watchView.mockImplementation(({ ref }, observer) => {
+      // The shell follows one of its own
+      if (ref !== NOTES_REF) return () => {};
       viewObservers.push(observer);
       return () => {
         viewStops++;

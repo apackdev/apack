@@ -5,7 +5,7 @@
 // has the `welcome` tag, which is that same window. So reading the slot once at setup was always `undefined`,
 // and a pack contributing a welcome screen had nothing drawn for it.
 //
-// Mocked here: `@/main`, which is the window's boot, and the three sibling views, none of which this case is
+// Mocked here: `@/main`, which is the window's boot, and the four sibling views, none of which this case is
 // about. The registry is the real one (`@/runtime/packs`), and the pack registers through it as the loader does.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, type App as VueApp } from 'vue';
@@ -18,6 +18,7 @@ import App from '@/views/App.vue';
 vi.mock('@/views/WebApp.vue', () => ({
   default: defineComponent({ render: () => h('div', { class: 'web-app' }, h('button', 'A surface')) }),
 }));
+vi.mock('@/views/palette/WindowPalette.vue', () => ({ default: defineComponent({ render: () => null }) }));
 vi.mock('@/views/SurfacePopoutApp.vue', () => ({ default: defineComponent({ render: () => h('div', { class: 'popout' }) }) }));
 vi.mock('@/views/settings/SettingsRecovery.vue', () => ({ default: defineComponent({ render: () => h('div', { class: 'recovery' }) }) }));
 // A real ref, not a plain object: `App.vue` branches on `v-if="recovery"`, and a plain `{ value: undefined }`

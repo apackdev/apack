@@ -1,5 +1,6 @@
 // What a feature offers outside its own pages: commands in the palette, what the search across everything finds, and what
-// waits for a person. All of it is plain data. What choosing one does is an event, sent to a surface that is opened first.
+// waits for a person. All of it is plain data. What choosing one does is an event for a surface, which as a rule is opened
+// first.
 
 import type { Shortcut } from '../utils/shortcut.ts';
 
@@ -19,11 +20,22 @@ export interface PaletteEntry {
    * entry are kept by its `id`
    */
   readonly shortcut?: Shortcut;
-  /** The shortcut works in every surface, unless the one that is open has another command on the same keys */
+  /**
+   * It is done wherever the person is, whichever surface is open: its shortcut works there, unless that surface has another
+   * command on the same keys, and choosing it opens nothing
+   */
   readonly everywhere?: true;
+  /**
+   * The field of its surface's data that has to hold something for this to apply: `when: 'activeFilePath'`, while a file is
+   * open. Until then its keys are left to whatever else takes them, and the palette leaves it out. `null`, `false`, `0`, an
+   * empty text and an empty list are nothing
+   */
+  readonly when?: string;
   readonly event: OpenEvent;
   /** What letting go of the shortcut sends, for what lasts as long as its keys are held */
   readonly released?: OpenEvent;
+  /** Holding the keys does it again and again, for what goes one step on. Without this one press does it once */
+  readonly repeats?: true;
 }
 
 /** Where in a text something was found: from this character up to that one */
@@ -45,7 +57,7 @@ interface Opens {
 
 /** One thing a search found */
 export interface SearchHit extends Opens {
-  /** Its own among what the feature finds, and the same each time: what was opened before is listed first */
+  /** Its own among what the feature finds */
   readonly id: string;
   readonly title: string;
   /** One line more: where it is, or the words around what was found */

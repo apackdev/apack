@@ -9,6 +9,9 @@
       <div class="window-drag flex shrink-0 items-center justify-center border-b border-line" :style="{ height: `${42 * zoomFactor}px` }">
         <WindowControls />
       </div>
+      <div class="flex shrink-0 justify-center pt-2">
+        <IconButton :icon="Search" label="Search everything" size="lg" side="right" :shortcut="searchShortcut" @click="emit('search')" />
+      </div>
       <nav aria-label="Surfaces" class="flex min-h-0 flex-1 flex-col">
         <div class="my-2 flex min-h-0 flex-1 flex-col items-center gap-6 overflow-y-auto scrollbar-none">
           <ToolbarSurface
@@ -38,17 +41,29 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { Puzzle } from 'lucide-vue-next';
+import { Puzzle, Search } from 'lucide-vue-next';
 import { HOST, type SurfaceNavigationItem } from '@apackdev/host/fe';
+import type { Shortcut } from '@apackdev/sdk/utils/pure';
 import Badge from '@apackdev/ui/design/Badge';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
+import IconButton from '@apackdev/ui/design/IconButton';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import type { Surface } from '@/types';
 import ToolbarSurface from './ToolbarSurface.vue';
 import WindowControls from './WindowControls.vue';
 
-const props = defineProps<{ activeSurface: Pick<Surface, 'id'>; surfaces: SurfaceNavigationItem[] }>();
-const emit = defineEmits<{ selectSurface: [id: string]; openSurface: [id: string]; setVisible: [id: string, visible: boolean] }>();
+const props = defineProps<{
+  activeSurface: Pick<Surface, 'id'>;
+  surfaces: SurfaceNavigationItem[];
+  /** The keys that search everything */
+  searchShortcut?: Shortcut;
+}>();
+const emit = defineEmits<{
+  search: [];
+  selectSurface: [id: string];
+  openSurface: [id: string];
+  setVisible: [id: string, visible: boolean];
+}>();
 
 const isDev = import.meta.env.DEV;
 
