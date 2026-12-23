@@ -93,7 +93,7 @@ function daysOf(part: string): number[] | undefined {
   return days.includes(Number.NaN) ? undefined : [...new Set(days)];
 }
 
-/** An expression as a person says it: `Every weekday at 09:00 AM` */
+/** An expression as a person says it: `Every weekday at 9:00 AM` */
 export function scheduleInWords(cron: string): string {
   const schedule = scheduleOf(cron);
   switch (schedule.every) {
@@ -115,7 +115,7 @@ export function scheduleInWords(cron: string): string {
 const twoDigits = (number: number): string => String(number).padStart(2, '0');
 
 /** Writes the time of day as the kit's `formatTime` does, which the backend can't import */
-const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
+const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 const clockTime = ({ hour, minute }: { hour: number; minute: number }): string => clock.format(new Date(2000, 0, 1, hour, minute));
 
 function daysInWords(days: readonly number[]): string {

@@ -2,7 +2,7 @@ import { formatTime } from '@apackdev/ui/format';
 import { describe, expect, it } from 'vitest';
 import { cronOf, nextRun, problemWithCron, scheduleInWords, scheduleOf, type Schedule } from '#features/flows/model/schedule.ts';
 
-/** A time as the rest of the app writes it, which is another in another country */
+/** A time as the kit writes it, which a schedule has to do too: `9:00 AM` in one country, `09:00` in another */
 const at = (hour: number, minute: number): string => formatTime(new Date(2026, 11, 23, hour, minute));
 
 describe('a schedule', () => {

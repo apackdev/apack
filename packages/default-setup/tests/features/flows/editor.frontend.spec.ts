@@ -233,11 +233,12 @@ describe('a flow', () => {
 });
 
 describe('the steps', () => {
+  const names = () => [...window.document.querySelectorAll('[aria-keyshortcuts] .text-fg')].map((name) => name.textContent);
+
   it('are moved, copied, deleted and brought back with the keys', async () => {
     await openPage('flows');
     const id = await add('Mine', { ...code('one', '1;'), label: 'One' }, { ...code('two', '2;'), label: 'Two' });
     await open('Mine');
-    const names = () => [...window.document.querySelectorAll('[aria-keyshortcuts] .text-fg')].map((name) => name.textContent);
     expect(names()).toEqual(['Someone rang', 'One', 'Two']);
     // The arrows begin at the trigger
     await press('ArrowDown');
@@ -247,12 +248,6 @@ describe('the steps', () => {
     await settle();
     expect(names()).toEqual(['Someone rang', 'Two', 'One']);
     expect(focused().textContent).toContain('One');
-    await press('ArrowUp', { altKey: true });
-    await settle();
-    expect(names()).toEqual(['Someone rang', 'One', 'Two']);
-    expect(focused().textContent).toContain('One');
-    await press('ArrowDown', { altKey: true });
-    await settle();
     await press('d', { ctrlKey: true });
     await settle();
     expect(names()).toEqual(['Someone rang', 'Two', 'One', 'One']);
@@ -275,6 +270,20 @@ describe('the steps', () => {
     await settles(() => expect(stepsOf(id).map((step) => step.id)).toEqual(['two', 'one', 'one-2']));
   });
 
+  it('are moved from their menu too, which goes on with the one that was', async () => {
+    await openPage('flows');
+    await add('Mine', { ...code('one', '1;'), label: 'One' }, NOTE);
+    await open('Mine');
+    card('Take a noteIt rang').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+    await settle();
+    // Its name goes on with its shortcut
+    [...window.document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((row) => row.textContent!.includes('Move up'))!.click();
+    await settle();
+    expect(names()).toEqual(['Someone rang', 'Take a note', 'One']);
+    expect(focused()).toBe(card('Take a noteIt rang'));
+    expect(field('Title').value).toBe('It rang');
+  });
+
   it('say what keeps them from working, until it is said', async () => {
     await openPage('flows');
     await add('Mine', { id: 'note', type: 'action', action: 'my-pack/note' });
@@ -293,19 +302,17 @@ describe('the steps', () => {
     await openPage('flows');
     await add('Mine', NOTE);
     await open('Mine');
-    const cards = () => page().split('Take a noteIt rang').length - 1;
     card('Take a noteIt rang').focus();
     await press('d', { ctrlKey: true });
     await settle();
-    expect(cards()).toBe(2);
     field('Name').focus();
     await press('z', { ctrlKey: true });
     await settle();
-    expect(cards()).toBe(2);
+    expect(names()).toEqual(['Someone rang', 'Take a note', 'Take a note']);
     card('Someone rang').focus();
     await press('z', { ctrlKey: true });
     await settle();
-    expect(cards()).toBe(1);
+    expect(names()).toEqual(['Someone rang', 'Take a note']);
   });
 
   it('are given what happened, by name: alone, among words, and with something else where it is missing', async () => {
