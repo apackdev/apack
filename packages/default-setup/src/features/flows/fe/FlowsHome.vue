@@ -1,0 +1,78 @@
+<template>
+  <div class="flex h-full min-h-0 flex-col">
+    <header class="flex h-header shrink-0 items-center gap-2 border-b border-line px-3">
+      <Segmented
+        :model-value="section"
+        label="What to list"
+        hide-label
+        size="sm"
+        :options="SECTIONS"
+        @update:model-value="emit('section', $event)"
+      />
+      <template v-if="section === 'flows'">
+        <SearchBox v-model="query" label="Search flows" size="sm" class="min-w-0 max-w-56 flex-1" />
+        <div class="ml-auto flex shrink-0 items-center gap-1">
+          <Button size="sm" variant="solid" tone="accent" :icon="Plus" @click="make">New flow</Button>
+          <Menu :items="moreItems" align="end"><IconButton :icon="Ellipsis" label="More" size="sm" /></Menu>
+        </div>
+      </template>
+    </header>
+    <PausedBar />
+    <FlowList
+      v-show="section === 'flows'"
+      :flows="all.data"
+      :query="query"
+      @open="emit('open', $event)"
+      @added="emit('added', $event)"
+      @clear="query = ''"
+    />
+    <slot v-if="section === 'runs'" />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue';
+import Button from '@apackdev/ui/design/Button';
+import IconButton from '@apackdev/ui/design/IconButton';
+import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
+import SearchBox from '@apackdev/ui/design/SearchBox';
+import Segmented from '@apackdev/ui/design/Segmented';
+import { Download, Ellipsis, Pause, Play, Plus, Upload } from 'lucide-vue-next';
+import { useFeature, useSettings } from '#features/scripts/window.ts';
+import FlowList from './FlowList.vue';
+import PausedBar from './PausedBar.vue';
+import { useFlowActions } from './use-flow-actions.ts';
+
+type Section = 'flows' | 'runs';
+
+/** The flows there are, or what they did */
+defineProps<{ section: Section }>();
+const emit = defineEmits<{ section: [section: Section]; open: [id: string]; added: [id: string] }>();
+defineSlots<{ /** What the flows did */ default?(): unknown }>();
+
+const SECTIONS = [
+  { value: 'flows', label: 'Flows' },
+  { value: 'runs', label: 'Runs' },
+] as const;
+
+const { view, settings } = useFeature('flows');
+const all = view.all();
+const { set } = useSettings('flows');
+const { add, importFiles, exportThese } = useFlowActions();
+
+const query = ref('');
+
+async function make() {
+  const id = await add();
+  if (id !== undefined) emit('added', id);
+}
+
+const moreItems = (): MenuItem[] => [
+  settings.isPaused
+    ? { label: 'Resume all flows', icon: Play, run: () => void set({ path: ['isPaused'], value: false }) }
+    : { label: 'Pause all flows', icon: Pause, run: () => void set({ path: ['isPaused'], value: true }) },
+  { separator: true },
+  { label: 'Import…', icon: Upload, run: () => void importFiles() },
+  { label: 'Export all…', icon: Download, run: () => void exportThese((all.data ?? []).map(({ id }) => id)) },
+];
+</script>

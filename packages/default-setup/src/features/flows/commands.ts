@@ -38,18 +38,19 @@ export function duplicate({ id }: { id: string }, scope: CommandScope<'not-found
   return add({ document: { ...document, label: `${document.label} (copy)` } });
 }
 
-/** Deletes flows of the user's own. One that a pack ships is turned off or reset instead */
-export function remove({ ids }: { ids: string[] }): void {
-  for (const { id, origin, rowId } of findFlows()) if (rowId && origin === 'own' && ids.includes(id)) write(rowId).destroy();
+export function rename({ id, label }: { id: string; label: string }, scope: CommandScope<'not-found'>): void {
+  const flow = flowBy(id, scope);
+  store(flow, { ...documentOf(flow), label });
 }
 
-/** Makes a flow what its pack ships again. It stays on if it was */
-export function reset({ id }: { id: string }, scope: CommandScope<'not-found'>): void {
-  const flow = flowBy(id, scope);
-  const { enabled, rowId, shipped } = flow;
-  if (!rowId || !shipped) return;
-  if (enabled) store(flow, shipped, shipped);
-  else write(rowId).destroy();
+/** Deletes flows of the user's own, and makes those they changed what their packs ship again, on if they were */
+export function remove({ ids }: { ids: string[] }): void {
+  for (const flow of findFlows()) {
+    const { id, origin, enabled, rowId, shipped } = flow;
+    if (!rowId || origin === 'shipped' || !ids.includes(id)) continue;
+    if (enabled && shipped) store(flow, shipped, shipped);
+    else write(rowId).destroy();
+  }
 }
 
 /**
