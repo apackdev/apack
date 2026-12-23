@@ -1,0 +1,426 @@
+// What the app does with packs when it is asked to: installs, updates, toggles and removes them, and writes their
+// content. Whoever asks is told how it went; everyone who follows the packs sees what it changed.
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import type { PackManifest } from '@apackdev/pack-format';
+import { contentEntity, contentKeySelection, describeContentKey, previewPackContent, removeContentEntity } from '@apackdev/sdk/content';
+import { transact } from '@apackdev/sdk/ears';
+import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/env';
+import { untypedTell } from '@apackdev/sdk/events';
+import type { CommandScope } from '@apackdev/sdk/framework';
+import { HOST_PACK_ID, PACK_ID_PATTERN } from '@apackdev/sdk/ids';
+import { createLogger } from '@apackdev/sdk/logger';
+import { applyRecord, importCompiledContent, registeredContentKeys, type ContentSelection } from '@apackdev/sdk/utils';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { appliedContent } from '../../../app-state/index.ts';
+import { discoverPackDirectories, installedPacks } from '../../../packs/discovery.ts';
+import { readPackRecord, savePackEnabled, updatedPackRow, userInstallRow } from '../../../packs/installed.ts';
+import {
+  installPack,
+  installPackFromGitHub,
+  resolveInstallSourceKind,
+  restoreShippedPack,
+  uninstallPack,
+  updateShippedPack,
+  type InstallResult,
+} from '../../../packs/installer.ts';
+import { PACK_LAYOUT } from '../../../packs/layout.ts';
+import { PackBusyError } from '../../../packs/operation-claims.ts';
+import type { PackRegistry } from '../../../packs/registry.ts';
+import { installDevPack } from '../../../packs/runtime/dev-install.ts';
+import { activatePack, teardownPack, type PackBusTarget } from '../../../packs/runtime/lifecycle.ts';
+import { clearPackRequireCache } from '../../../packs/runtime/loader.ts';
+import { beginPlacement } from '../../../packs/runtime/placement.ts';
+import { reloadPackById } from '../../../packs/runtime/reload.ts';
+import { interruptedReplacementProblem } from '../../../packs/staging.ts';
+import { checkForUpdates } from '../../../packs/updater.ts';
+import type { CommandsFor } from '../../commands.ts';
+import type { PacksAsks } from '../asks.ts';
+
+const logger = createLogger('packs');
+
+const isInstalled = (id: string) =>
+  PACK_ID_PATTERN.test(id) && discoverPackDirectories(resolveAppEnvironment().packsDir).some((dir) => path.basename(dir) === id);
+
+/** `include` as a window sends it (`null` for all of an entry's items, a list for some), as an import takes it */
+const toContentSelection = (include: Record<string, string[] | null>): Record<string, ContentSelection | undefined> =>
+  Object.fromEntries(Object.entries(include).map(([key, items]) => [key, items === null ? true : new Set(items)]));
+
+/** Appliers report the records they couldn't write in their counts rather than throwing */
+const importErrors = (result: Record<string, { errors?: string[] }>): string[] =>
+  Object.entries(result).flatMap(([key, counts]) => (counts.errors ?? []).map((error) => `${key}: ${error}`));
+
+/** Answers what stopped `work` as a refusal: it is the user's to read, a folder that holds no pack content, say */
+function orRefuse<T>(refuse: CommandScope['refuse'], work: () => T): T {
+  try {
+    return work();
+  } catch (error) {
+    throw refuse('refused', errorMessage(error));
+  }
+}
+
+/**
+ * Writes the pack's version of one item over whatever is there. The one act in the app that overwrites the user's own
+ * work, reached only from something they clicked: taking a newer version they were offered, or asking for the shipped
+ * item back.
+ *
+ * It is an import of exactly one item — `force`, a selection of that item alone, and a write-only record — which is
+ * what makes it structurally incapable of being an apply (`importCompiledContent` refuses `force` beside anything the
+ * last apply wrote).
+ */
+function restoreItem(packId: string, key: string): void {
+  const selection = contentKeySelection(key);
+  if (!selection) throw new Error(`Can't restore "${key}": it doesn't name an item of a pack's content`);
+  const pack = installedPacks().find((installed) => installed.record.id === packId);
+  if (!pack?.dir) throw new Error(`Pack "${packId}" isn't installed`);
+  // Every other entry is named and given nothing: one the map omits is imported whole, and `force` would write each of
+  // its items over whatever the user had made of them
+  const include = Object.fromEntries(
+    registeredContentKeys(packId).map((entry) => [entry, entry === selection.entryKey ? new Set([selection.label]) : new Set<string>()]),
+  );
+  if (!(selection.entryKey in include)) {
+    throw new Error(`Can't restore ${describeContentKey(key)}: "${packId}" has no content entry "${selection.entryKey}"`);
+  }
+  const applied = applyRecord();
+  const errors = importErrors(
+    importCompiledContent({
+      compiledDir: path.join(pack.dir, PACK_LAYOUT.contentDir),
+      include,
+      mode: 'replace-on-collision',
+      force: true,
+      applied,
+      verbose: true,
+    }),
+  );
+  if (errors.length > 0) throw new Error(`Couldn't restore ${describeContentKey(key)}:\n  ${errors.join('\n  ')}`);
+  appliedContent.record(packId, { wrote: applied.written });
+  // Only an item that was written has been decided: clearing the offer of one that wasn't would stop the user ever
+  // being asked again about a version they never received
+  if (applied.written.has(key)) appliedContent.resolveOffer(packId, key, { choice: 'taken' });
+}
+
+/** The commands over the packs in `registry`, running on `bus`. `refresh` shows whoever follows the packs what one changed */
+export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, refresh: () => void): CommandsFor<PacksAsks> {
+  /** Holds `key` until `claims` is disposed, so nothing else changes that pack meanwhile */
+  const hold = (key: string, claims: DisposableStack) => {
+    const claim = registry.claimPackOperation(key);
+    if (!claim) throw new PackBusyError(key);
+    claims.use(claim);
+  };
+
+  const holding = async <T>(key: string, work: (claims: DisposableStack) => Promise<T>): Promise<T> => {
+    using claims = new DisposableStack();
+    hold(key, claims);
+    return await work(claims);
+  };
+
+  /** One change to a pack: what stopped it is answered as a refusal, and the packs are read again however it ended */
+  const operation = <A, T>(run: (args: A, scope: CommandScope) => Promise<T>) => ({
+    refuses: ['busy', 'refused'] as const,
+    async run(args: A, scope: CommandScope): Promise<T> {
+      try {
+        return await run(args, scope);
+      } catch (error) {
+        const message = errorMessage(error);
+        logger.warn(message);
+        throw scope.refuse(error instanceof PackBusyError ? 'busy' : 'refused', message);
+      } finally {
+        refresh();
+      }
+    },
+  });
+
+  /** What only `apack pack dev` asks for, over the tool socket */
+  const development = <A, T>({ run }: { run(args: A, scope: CommandScope): Promise<T> }) => ({
+    refuses: ['busy', 'forbidden', 'refused'] as const,
+    async run(args: A, scope: CommandScope): Promise<T> {
+      const { env } = resolveAppEnvironment();
+      if (env !== 'development' && env !== 'test') {
+        throw scope.refuse('forbidden', 'Pack development requests are available only in development and test.');
+      }
+      return await run(args, scope);
+    },
+  });
+
+  /** Puts a build in place (`put`) and starts it. A problem with one that is in place is answered as a refusal too */
+  const place = async (did: string, put: (options: ReturnType<typeof beginPlacement>['options']) => Promise<InstallResult>) => {
+    const placement = beginPlacement(registry, bus);
+    const { id, name, version } = await put(placement.options);
+    placement.start(`${name} ${did}`);
+    return { packId: id, version };
+  };
+
+  const installFrom = (
+    { packSlug, sourceKind, sha256 }: { packSlug: string; sourceKind?: string; sha256?: string },
+    admit: (manifest: Readonly<PackManifest>) => void,
+  ) =>
+    holding(packSlug, (claims) => {
+      logger.info(`Install requested: ${packSlug} (source kind: ${sourceKind ?? 'default'})`);
+      const updatesFrom = resolveInstallSourceKind(packSlug, sourceKind) === 'github' ? packSlug : undefined;
+      return place('was installed', (options) =>
+        installPack(packSlug, sourceKind, undefined, {
+          ...options,
+          sha256,
+          recordRow: userInstallRow(updatesFrom, 'enable'),
+          beforePlace(manifest) {
+            if (manifest.id === HOST_PACK_ID) throw new Error('The host is not an installable pack');
+            registry.catalog.assertPackSettings(manifest);
+            admit(manifest);
+            if (manifest.id !== packSlug) hold(manifest.id, claims);
+          },
+        }),
+      );
+    });
+
+  /** Where the version of `packId` the app ships is, as long as it is still the one the user was shown */
+  const appSource = (packId: string, sourceRevision: string): string => {
+    registry.refreshCatalog();
+    const { appPackSources, appPackSourceProblems } = registry.catalog.getSnapshot();
+    const source = appPackSources.find((candidate) => candidate.id === packId);
+    if (!source || appPackSourceProblems.some((problem) => problem.id === packId)) {
+      throw new Error(`The version of "${packId}" the app ships is unavailable; refresh to see what is wrong with it`);
+    }
+    if (source.sourceRevision !== sourceRevision) {
+      throw new Error(`The version of "${packId}" the app ships changed; refresh and try again`);
+    }
+    return source.dir;
+  };
+
+  const placeAppSource = (did: string, move: typeof restoreShippedPack, { packId, sourceRevision }: { packId: string; sourceRevision: string }) =>
+    holding(packId, () =>
+      place(did, (options) =>
+        move(packId, appSource(packId, sourceRevision), resolveAppEnvironment().packsDir, {
+          ...options,
+          expectedSourceRevision: sourceRevision,
+          beforePlace: (manifest) => registry.catalog.assertPackSettings(manifest),
+        }),
+      ),
+    );
+
+  const toggle = async (packId: string): Promise<{ enabled: boolean }> => {
+    if (!isInstalled(packId)) throw new Error(`${packId} is not an installed pack`);
+    const { packsDir } = resolveAppEnvironment();
+    const interrupted = interruptedReplacementProblem(path.join(packsDir, packId));
+    if (interrupted) throw new Error(interrupted);
+    const enabled = !readPackRecord(packId).enabled;
+    const state = enabled ? 'enabled' : 'disabled';
+    if (enabled) {
+      registry.refreshCatalog(packsDir);
+      registry.catalog.assertPackEnabled(packId, true);
+    }
+    const saved = savePackEnabled(packId, enabled);
+    if (saved === 'failed') throw new Error(`Couldn't save that ${packId} is ${state}. The current state is unchanged.`);
+    if (enabled) {
+      activatePack(registry, packId, bus);
+    } else {
+      // The choice is made: it shows while the pack's systems stop
+      refresh();
+      await teardownPack(registry, packId, bus);
+    }
+    if (saved === 'NOT_DURABLE') throw new Error(`${packId} is now ${state}, but this choice may not survive a power loss.`);
+    return { enabled };
+  };
+
+  /** Each pack's toggle that has not finished, which the next one of the same pack waits for */
+  const toggles = new Map<string, Promise<unknown>>();
+  let checking: Promise<unknown> | undefined;
+
+  return {
+    install: operation((args) =>
+      installFrom(args, ({ id }) => {
+        registry.refreshCatalog();
+        const { appPackSources, appPackSourceProblems } = registry.catalog.getSnapshot();
+        if (readPackRecord(id).updatesWith === 'app' || [...appPackSources, ...appPackSourceProblems].some((source) => source.id === id)) {
+          throw new Error(`"${id}" is an app default. Use Replace to install your own version.`);
+        }
+      }),
+    ),
+
+    replace: operation((args) =>
+      installFrom(args, ({ id }) => {
+        if (id !== args.packId) throw new Error(`Replacement expected pack "${args.packId}", received "${id}"`);
+      }),
+    ),
+
+    restore: operation(async (args) => {
+      if (args.packId === HOST_PACK_ID || !PACK_ID_PATTERN.test(args.packId)) throw new Error('Select an installable app default');
+      return await placeAppSource('was restored', restoreShippedPack, args);
+    }),
+
+    updateFromApp: operation((args) => placeAppSource('was updated', updateShippedPack, args)),
+
+    update: operation(async ({ packId }) => {
+      const entry = readPackRecord(packId);
+      if (entry.updatesWith === 'app') throw new Error('Use the selected app-source update for an app-managed pack');
+      if (!entry.installedFrom) throw new Error('Pack has no update source');
+      const repository = entry.installedFrom.split('@')[0];
+      // The release the update check found (it may be a beta prerelease), or the latest
+      const target = entry.availableTag ? `${repository}@${entry.availableTag}` : repository;
+      logger.info(`Update requested: ${packId} from ${target}`);
+      return await holding(packId, () =>
+        place('was updated', (options) =>
+          installPackFromGitHub(target, undefined, {
+            ...options,
+            recordRow(previous) {
+              if (previous.updatesWith === 'app' || previous.installedFrom !== entry.installedFrom || previous.enabled !== entry.enabled) {
+                throw new Error(`The installation of ${packId} changed during the download. Check for updates again.`);
+              }
+              return updatedPackRow(previous);
+            },
+            beforePlace(manifest) {
+              if (manifest.id !== packId) throw new Error(`${target} holds the pack "${manifest.id}", not "${packId}"`);
+              registry.catalog.assertPackSettings(manifest);
+            },
+          }),
+        ),
+      );
+    }),
+
+    uninstall: operation(async ({ packId }) => {
+      if (packId === HOST_PACK_ID) throw new Error(`"${packId}" is part of apack, so it can't be uninstalled`);
+      // The id names the directory the uninstall deletes, so only an installed pack's own is taken
+      if (!isInstalled(packId)) throw new Error(`"${packId}" is not an installed pack`);
+      logger.info(`Uninstall requested: ${packId}`);
+      await holding(packId, async () => {
+        const { packsDir, installedPacksFile } = resolveAppEnvironment();
+        const cacheDir = fs.realpathSync(path.join(packsDir, packId));
+        let unconfirmed: Error | undefined;
+        await uninstallPack(packId, undefined, {
+          installedPacksFile,
+          onUnconfirmed: (error) => {
+            unconfirmed = error;
+          },
+        });
+        await teardownPack(registry, packId, bus);
+        clearPackRequireCache(cacheDir);
+        if (unconfirmed) throw unconfirmed;
+      });
+    }),
+
+    toggleEnabled: operation(async ({ packId }, { signal }) => {
+      if (packId === HOST_PACK_ID) throw new Error(`"${packId}" is part of apack`);
+      while (toggles.has(packId)) {
+        await toggles.get(packId);
+        signal.throwIfAborted();
+      }
+      const toggled = holding(packId, () => toggle(packId)).finally(() => toggles.delete(packId));
+      toggles.set(
+        packId,
+        toggled.catch(() => {}),
+      );
+      return await toggled;
+    }),
+
+    refresh: {
+      async run() {
+        refresh();
+      },
+    },
+
+    checkForUpdates: {
+      async run() {
+        checking ??= checkForUpdates({ hostVersion: getAppVersion() }).finally(() => {
+          checking = undefined;
+        });
+        await checking;
+        refresh();
+      },
+    },
+
+    previewContent: {
+      refuses: ['refused'],
+      run: ({ directory }, { refuse }) => orRefuse(refuse, () => previewPackContent(directory)),
+    },
+
+    importContent: {
+      refuses: ['refused'],
+      async run({ directory, include, mode, restartBrain }, { refuse }) {
+        // Read first: a directory that can't name its pack fails before anything is imported
+        const { packId } = orRefuse(refuse, () => previewPackContent(directory));
+        /**
+         * **Write-only, which is what makes this an import and not an apply.** The record starts empty, so no verdict
+         * here can be reached from what a previous apply wrote: nothing is read as the user's deletion or their edit,
+         * and no item is removed for having left the content. Putting a pack's data back is the request, and the modes
+         * are the whole of the policy.
+         *
+         * **What it wrote is recorded**: an import that rewrote fifty entities and recorded nothing would leave the
+         * applied content describing the version before it, which the next boot's apply would read as fifty edits by the
+         * user. The revision stays where it is, so asking for the data again does not change what counts as changed.
+         */
+        const applied = applyRecord();
+        const result = orRefuse(refuse, () =>
+          transact(() => {
+            const imported = importCompiledContent({
+              compiledDir: directory,
+              include: include && toContentSelection(include),
+              mode,
+              applied,
+              verbose: true,
+            });
+            appliedContent.record(packId, { wrote: applied.written });
+            return imported;
+          }),
+        );
+        // The running systems read what the import changed (the chat's slash commands, the library's documents)
+        bus.send({ type: 'PACK_CHANGED', packId });
+        if (restartBrain) untypedTell({ role: 'brain' }, { type: 'RESTART_BRAIN' });
+        return { result, errors: importErrors(result) };
+      },
+    },
+
+    restoreContentItem: {
+      refuses: ['refused'],
+      async run({ packId, key }, { refuse }) {
+        orRefuse(refuse, () => transact(() => restoreItem(packId, key)));
+        bus.send({ type: 'PACK_CHANGED', packId });
+      },
+    },
+
+    dismissContentOffer: {
+      run({ packId, key }) {
+        const contentHash = appliedContent.get(packId).items[key]?.offer?.contentHash;
+        appliedContent.resolveOffer(packId, key, { choice: 'dismissed', ...(contentHash !== undefined && { contentHash }) });
+      },
+    },
+
+    // The entity goes and so does its entry, which is what makes the decision final: there is nothing left for a later
+    // apply to describe
+    deleteContentItem: {
+      async run({ packId, key }) {
+        transact(() => {
+          const { entityType } = appliedContent.get(packId).items[key] ?? {};
+          const entity = contentEntity(entityType, key);
+          // Through the owner's own delete: a flow's nodes and wiring go with it, and an entity type whose
+          // pack registered a `remove` writer is removed the way that pack removes one
+          if (entity) removeContentEntity(entityType!, entity.id);
+          appliedContent.resolveOffer(packId, key, { choice: 'deleted' });
+        });
+        bus.send({ type: 'PACK_CHANGED', packId });
+      },
+    },
+
+    clientReady: {
+      refuses: ['refused'],
+      async run({ packId, registrationId }, { refuse }) {
+        if (registry.getPackRuntime(packId)?.registrationId !== registrationId) {
+          throw refuse('refused', 'The frontend belongs to an unavailable pack runtime.');
+        }
+        bus.send({ type: 'PACK_CLIENT_CONNECTED', packId });
+      },
+    },
+
+    devReload: development(
+      operation(async ({ packId }) => {
+        if (!PACK_ID_PATTERN.test(packId)) throw new Error(`"${packId}" is not a pack id`);
+        await holding(packId, () => reloadPackById(registry, packId, bus));
+      }),
+    ),
+
+    devInstall: development(
+      operation(async ({ root }) => {
+        if (root.includes('\0') || !path.isAbsolute(root)) throw new Error('root must be an absolute path');
+        return { packId: (await installDevPack(registry, root, bus)).id };
+      }),
+    ),
+  };
+}

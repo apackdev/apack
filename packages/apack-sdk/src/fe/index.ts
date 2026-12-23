@@ -77,7 +77,7 @@ export { hostClock, onHostDispose, type FeClock } from './clock.ts';
 export { terminalViews, type TerminalViewStream } from './terminal-views.ts';
 export { useSavedSetting, useSettingsDraft } from './settings-draft.ts';
 export {
-  _createFeSettings,
+  untypedUseSettings,
   useFeatureSettings,
   useSettingsSave,
   useSettingsStatus,

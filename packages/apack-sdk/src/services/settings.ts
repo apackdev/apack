@@ -8,7 +8,7 @@ import type {
   SettingsWriteCondition,
 } from '../types/settings.ts';
 
-/** Caller-bound preference access. A target never supplies the caller's identity. */
+/** The settings as packs reach them: the app's, a pack group's or a feature's, by who owns them */
 export interface SettingsService {
   get<T = unknown>(target: SettingsTarget): T;
   set(target: SettingsTarget, path: readonly string[], value: unknown, condition?: SettingsWriteCondition): void;
@@ -16,7 +16,7 @@ export interface SettingsService {
   onChange(listener: (change: SettingsChange) => void): () => void;
 }
 
-/** Trusted host operations; unavailable on pack-facing services. */
+/** What the host does with the settings as a whole; packs are given `SettingsService` */
 export interface SettingsAdmin extends SettingsService {
   getAll(): SettingsDocument;
   getSnapshot(): SettingsSnapshot;
@@ -26,10 +26,8 @@ export interface SettingsAdmin extends SettingsService {
   recover(request: SettingsRecoveryRequest): void;
   getOverrides(): SettingsOverrides;
   replaceAll(document: unknown, condition?: SettingsWriteCondition): void;
-  removeOverrides(path: readonly string[]): void;
   resetAll(): void;
   whileReplacingData<T>(replace: () => Promise<T>): Promise<T>;
-  forPack(packId: string): SettingsService;
 }
 
 export type SettingsChange = 'written' | 'replacing' | 'replaced';

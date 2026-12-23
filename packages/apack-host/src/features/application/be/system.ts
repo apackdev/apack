@@ -1,9 +1,7 @@
 // The host's `application` feature on the backend: the app shell's own state, which surfaces' sidebar tabs show and
 // the surface the user last had open. It lives in AppState because no pack owns the shell; the renderer's
 // application actor is its surface.
-import type { EARS } from '@elmdb/ears';
-import { boundEars } from '@apackdev/sdk/ears';
-import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
+import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents, StateMatchesContract } from '@apackdev/sdk/framework';
 import { commandsFromDocuments } from '@apackdev/sdk/commands';
 import { documentRepository } from '@apackdev/sdk/repositories';
@@ -22,11 +20,11 @@ type ApplicationEvent = IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEv
 
 /**
  * The host `application` system over the packs in `registry`. It records the user's choices, sends the
- * application surface the visibility again when a choice or a pack's defaults change, watches stored command
- * documents for changes, and answers entity existence queries.
+ * application surface the visibility again when a choice or a pack's defaults change, and watches stored command
+ * documents for changes.
  */
-export function createApplicationSystem(registry: Pick<PackRegistry, 'surfaceDefaults' | 'loadedPacks' | 'getPackRuntime'>) {
-  return hostState<{}, ApplicationEvent, NormalizeAsks<ContractAsks<Contract>>>()({
+export function createApplicationSystem(registry: Pick<PackRegistry, 'surfaceDefaults'>) {
+  return hostState<{}, ApplicationEvent, {}>()({
     /**
      * Follows the stored commands, and sends them on when they actually differ.
      *
@@ -87,26 +85,8 @@ export function createApplicationSystem(registry: Pick<PackRegistry, 'surfaceDef
       // A pack coming or going brings or takes its features' defaults, and the documents it applied with them
       SEND_STATE: (_event, { broadcast }) => {
         broadcast('application', { type: 'SURFACE_VISIBILITY_UPDATED', surfaceVisibility: surfaceVisibility(registry) });
-        const runtimes = Object.fromEntries(
-          registry.loadedPacks().map(({ id }) => {
-            const runtime = registry.getPackRuntime(id);
-            if (!runtime) throw new Error(`Pack "${id}" has no accepted runtime identity`);
-            return [id, runtime.registrationId];
-          }),
-        );
-        broadcast('application', { type: 'PACK_RUNTIMES_UPDATED', runtimes });
         broadcast('application', { type: 'COMMANDS_UPDATED', commands: commandsFromDocuments() });
       },
-    },
-    answers: {
-      ENTITY_EXISTS: ({ id }) => ({
-        exists:
-          typeof id === 'string'
-          && id.includes('-')
-          && boundEars()
-            .query.ids(id as EARS.EntityId)
-            .exists(),
-      }),
     },
   });
 }

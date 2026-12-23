@@ -214,10 +214,8 @@ const memorylessSettings: SettingsAdmin = {
   getSnapshot: unmockedSettings,
   getOverrides: unmockedSettings,
   replaceAll: unmockedSettings,
-  removeOverrides: unmockedSettings,
   resetAll: unmockedSettings,
   whileReplacingData: unmockedSettings,
-  forPack: unmockedSettings,
   onChange: unmockedSettings,
 };
 
