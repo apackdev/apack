@@ -36,4 +36,4 @@ be/
 
 ## Adding a node type
 
-Node types are steps, not brain code. Declare a step under `extensions.steps` in `apack.json`: inline node and frontend data, explicit build/runtime bindings and a types module. See the "Flow steps" section of `packages/default-setup/CLAUDE.md`.
+Node types are steps, not brain code. Declare a step in `src/extensions/steps/`: a `step.ts` and a line in `steps.ts`. See the "Flow steps" section of `packages/default-setup/CLAUDE.md`.

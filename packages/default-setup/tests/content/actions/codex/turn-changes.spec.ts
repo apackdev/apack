@@ -2,8 +2,9 @@
 // written in a real repository, as the agent's tools and its shell would write them.
 import * as path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { services, type EntityId } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { services } from '../../../_support/script-services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { chatQueries } from '#features/threads/be/repository/index.ts';
 import * as slots from '#features/code/be/services/codex/handle-store.ts';
 import { action as denyTool } from '../../../../src/content/actions/codex/deny-tool.ts';
 import { action as pauseTurn } from '../../../../src/content/actions/codex/pause-turn.ts';
@@ -52,8 +53,8 @@ async function parkedTurn(codex: Codex, state: Record<string, unknown> = {}) {
 }
 
 /** What became of each request put to the user on the thread */
-const answers = (threadId: EntityId) =>
-  repository.chatQueries
+const answers = (threadId: IdOf) =>
+  chatQueries
     .threadData(threadId)!
     .messages!.filter((message) => message.blocks?.some((block) => block.type === 'approval'))
     .map((message) => message.blockResponse);

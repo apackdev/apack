@@ -5,13 +5,13 @@
  * stripping internal fields (id, entityType, timestamps, etc.).
  */
 
-import { repository } from '#generated/repository.ts';
+import { actionQueries } from './index.ts';
 import { createExportDir } from '@apackdev/sdk/utils';
 import { stripInternalFields, writeExportJson } from '@apackdev/sdk/utils';
 
 export function exportActions(outputDir: string): { filePath: string; actionCount: number } {
   outputDir = createExportDir(outputDir, 'actions');
-  const actions = repository.actionQueries.all();
+  const actions = actionQueries.all();
 
   const portable = stripInternalFields(actions);
 

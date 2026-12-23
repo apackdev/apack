@@ -2,7 +2,7 @@ import { query } from '#generated/ears.ts';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
-import { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import type { LibraryItem, FolderContents, BreadcrumbItem } from '../types.ts';
 import { formatFileSize } from './helpers.ts';
 import { noteUserChange } from '#features/code/be/services/user-changes.ts';
@@ -32,7 +32,7 @@ export function parseSymlinkId(id: string): { collectionId: string; relativePath
 }
 
 export function getSymlinkCollectionPath(collectionId: string): string | null {
-  const collections = query.ids(collectionId as EARS.EntityId).pickAll();
+  const collections = query.ids(collectionId as IdOf).pickAll();
   const collection = collections[0];
   if (!collection) return null;
   return (collection.symlinkPath as string) || null;
@@ -77,7 +77,7 @@ export async function listDirectory(dirPath: string, collectionId: string, relat
 
     const entryRelPath = relativePath ? `${relativePath}/${entry.name}` : entry.name;
     const fullPath = path.join(dirPath, entry.name);
-    const itemId = buildSymlinkId(collectionId, entryRelPath) as EARS.EntityId;
+    const itemId = buildSymlinkId(collectionId, entryRelPath) as IdOf;
 
     let stat;
     try {
@@ -147,7 +147,7 @@ export async function getSymlinkFolderContents(folderId: string): Promise<Folder
   const brokenResult: FolderContents = {
     items: [],
     currentPath: [],
-    currentFolderId: folderId as EARS.EntityId,
+    currentFolderId: folderId as IdOf,
     breadcrumbs: buildSymlinkBreadcrumbs(collectionId, ''),
     isBroken: true,
     lastKnownPath: absolutePath,
@@ -173,7 +173,7 @@ export async function getSymlinkFolderContents(folderId: string): Promise<Folder
   return {
     items,
     currentPath: [],
-    currentFolderId: folderId as EARS.EntityId,
+    currentFolderId: folderId as IdOf,
     breadcrumbs,
   };
 }
@@ -182,14 +182,14 @@ function buildSymlinkBreadcrumbs(collectionId: string, relativePath: string): Br
   const breadcrumbs: BreadcrumbItem[] = [];
 
   // Get the collection name for the root breadcrumb
-  const collections = query.ids(collectionId as EARS.EntityId).pickAll();
+  const collections = query.ids(collectionId as IdOf).pickAll();
   const collection = collections[0];
   if (!collection) return breadcrumbs;
 
   // The folders above the symlink collection, the root first
   for (const parentId of query
-    .ids(collectionId as EARS.EntityId)
-    .ancestors(EARS.RelKind.PARENT_OF)
+    .ids(collectionId as IdOf)
+    .ancestors('parent_of')
     .ids()
     .reverse()) {
     const [parent] = query.ids(parentId).pickAll();
@@ -198,7 +198,7 @@ function buildSymlinkBreadcrumbs(collectionId: string, relativePath: string): Br
 
   // Add the symlink root
   breadcrumbs.push({
-    id: collectionId as EARS.EntityId,
+    id: collectionId as IdOf,
     name: collection.name as string,
     path: [],
   });
@@ -210,7 +210,7 @@ function buildSymlinkBreadcrumbs(collectionId: string, relativePath: string): Br
     for (const part of parts) {
       currentRelPath = currentRelPath ? `${currentRelPath}/${part}` : part;
       breadcrumbs.push({
-        id: buildSymlinkId(collectionId, currentRelPath) as EARS.EntityId,
+        id: buildSymlinkId(collectionId, currentRelPath) as IdOf,
         name: part,
         path: [],
       });

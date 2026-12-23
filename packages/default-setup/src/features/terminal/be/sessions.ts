@@ -1,13 +1,14 @@
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import * as path from 'path';
 import { randomBytes } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import type { Read } from '@apackdev/state';
 import type { TerminalInfo, TerminalSettings, TerminalStatus } from './types.ts';
-import { EARS, transact } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { terminalCommands } from './repository/index.ts';
 import { createLogger } from '@apackdev/sdk/logger';
-import { services } from '#generated/services.ts';
+import { services } from '@apackdev/sdk/services';
 import type {
   ProgramStatusRecord,
   TerminalCellSize,
@@ -105,22 +106,22 @@ export interface AcceptedGrid {
 export type TerminalClose = 'ending' | 'closed' | 'refused' | 'unknown';
 
 export type TerminalDbWrite =
-  | { readonly kind: 'create'; readonly args: Parameters<typeof repository.terminalCommands.create>[0] }
-  | { readonly kind: 'recordSession'; readonly id: EARS.EntityId; readonly session: string }
-  | { readonly kind: 'markClosed'; readonly id: EARS.EntityId };
+  | { readonly kind: 'create'; readonly args: Parameters<typeof terminalCommands.create>[0] }
+  | { readonly kind: 'recordSession'; readonly id: IdOf; readonly session: string }
+  | { readonly kind: 'markClosed'; readonly id: IdOf };
 
 /** Applies a deferred terminal persistence write inside a `@apackdev/state` step transaction. */
 export function applyTerminalDbWrite(write: TerminalDbWrite): void {
   switch (write.kind) {
     case 'create':
-      transact(() => repository.terminalCommands.create(write.args));
+      transact(() => terminalCommands.create(write.args));
       break;
     case 'recordSession':
-      transact(() => repository.terminalCommands.recordSession(write.id, write.session));
+      transact(() => terminalCommands.recordSession(write.id, write.session));
       break;
     case 'markClosed':
       try {
-        repository.terminalCommands.markClosed(write.id);
+        terminalCommands.markClosed(write.id);
       } catch (error) {
         logger.error(`Could not close ${write.id}`, { error });
       }
@@ -200,12 +201,12 @@ export function commandArguments(line: string): string[] {
 }
 
 /** Whether a terminal started on this machine under `settings` is recorded */
-export function recordsTerminals(settings = featureSettings.forFeature('code').get()): boolean {
+export function recordsTerminals(settings = settingsOf('code').get()): boolean {
   return settings?.restoreTerminals !== false;
 }
 
 /** Recording and image options passed when spawning a local terminal session. */
-export function drawnOptions(id: string, settings = featureSettings.forFeature('code').get(), restore: boolean) {
+export function drawnOptions(id: string, settings = settingsOf('code').get(), restore: boolean) {
   if (!recordsTerminals(settings)) return { images: true };
   return { images: true, record: recordingFor(id), restore };
 }
@@ -218,7 +219,7 @@ export class TerminalTargetError extends Error {
 }
 
 /** The target a terminal was asked to run on, from the settings, or `undefined` for this machine. */
-export function targetNamed(id: string | undefined, settings = featureSettings.forFeature('code').get()) {
+export function targetNamed(id: string | undefined, settings = settingsOf('code').get()) {
   if (id === undefined) return undefined;
   const found = settings?.terminalTargets?.find((target) => target.id === id);
   if (!found) throw new TerminalTargetError(`No terminal target ${JSON.stringify(id)} in the code settings`);
@@ -266,7 +267,7 @@ export async function arrangeCursor(session: TerminalSession, settings: Terminal
 }
 
 /** Writes shell integration startup hooks when enabled and supported for `shell`. */
-export async function arrangeIntegration(shell: string, settings = featureSettings.forFeature('code').get()) {
+export async function arrangeIntegration(shell: string, settings = settingsOf('code').get()) {
   if (settings?.enableShellIntegration === false) return undefined;
 
   const directory = integrationDirectory();

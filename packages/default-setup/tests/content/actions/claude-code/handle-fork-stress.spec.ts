@@ -12,8 +12,10 @@
 
 import { vi, describe, expect, it } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
-import { services, type Services, type EntityId } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { services } from '../../../_support/script-services.ts';
+import type { Services } from '../../../../src/replaced/services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadCommands, chatCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { action as handleFork } from '../../../../src/content/actions/claude-code/handle-fork.ts';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -41,16 +43,16 @@ function createServices(opts: {
   /** viewSession return value or error. Default: empty array. */
   viewSessionResult?: unknown[] | Error;
 }) {
-  const threadIds = new Map<string, EntityId>();
-  const messageIds = new Map<string, EntityId>();
+  const threadIds = new Map<string, IdOf>();
+  const messageIds = new Map<string, IdOf>();
   for (const [key, thread] of opts.threads) {
-    const { id } = repository.threadCommands.create({ id: `Thread-${key}`, topic: key, instructions: '', tags: thread.tags ?? [] });
-    if (thread.context) repository.threadCommands.update(id, { context: thread.context });
+    const { id } = threadCommands.create({ id: `Thread-${key}`, topic: key, instructions: '', tags: thread.tags ?? [] });
+    if (thread.context) threadCommands.update(id, { context: thread.context });
     threadIds.set(key, id);
   }
   for (const [threadKey, list] of opts.messages) {
     for (const message of list) {
-      const added = repository.chatCommands.addMessage({
+      const added = chatCommands.addMessage({
         threadId: threadIds.get(threadKey)!,
         sender: message.sender,
         text: message.text ?? '',
@@ -69,16 +71,16 @@ function createServices(opts: {
   mockService<Services, 'logger'>('logger', { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() });
 
   return {
-    t: (key: string) => threadIds.get(key) ?? (`Thread-${key}` as EntityId),
-    m: (key: string) => messageIds.get(key) ?? (key as EntityId),
+    t: (key: string) => threadIds.get(key) ?? (`Thread-${key}` as IdOf),
+    m: (key: string) => messageIds.get(key) ?? (key as IdOf),
     viewSessionMock,
     warn,
   };
 }
 
 /** Shorthand: get the claudeCode state persisted on a thread. */
-function getState(threadId: EntityId) {
-  return (repository.threadQueries.byId(threadId)?.context as { claudeCode?: Record<string, unknown> } | undefined)?.claudeCode;
+function getState(threadId: IdOf) {
+  return (threadQueries.byId(threadId)?.context as { claudeCode?: Record<string, unknown> } | undefined)?.claudeCode;
 }
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────

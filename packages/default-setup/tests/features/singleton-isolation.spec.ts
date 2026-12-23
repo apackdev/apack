@@ -4,20 +4,19 @@
 // 3. Threads (`threadsSystem` — explicit synchronous handle teardown without `thread-teardown.ts`)
 // 4. Brain Scheduler (`flowState` `arms` — per-instance schedule isolation, >24.8-day chunking, no double-fire)
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { system, within } from '@apackdev/state';
+import { system, within, type AsksOf, type EventsOf, type State } from '@apackdev/state';
 import { stepRegistry } from '@apackdev/sdk/steps';
-import { importFlows, manualClock, mockService, resetTestData, startApp } from '@apackdev/testing/harness';
-import { repository } from '#generated/repository.ts';
-import { services } from '#generated/services.ts';
-import { featureSettings } from '#generated/settings.ts';
-import { schedule, transform } from '#generated/flow-helpers.ts';
-import { codeSystem } from '#features/code/be/system.ts';
+import { importFlows, manualClock, resetTestData, startApp } from '@apackdev/testing/harness';
+import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
+import { ownSecrets, settingsOf } from '#generated/settings.ts';
+import { schedule, transform } from '#extensions/steps/flow-helpers.ts';
+import { codeSystem as code, type CodeShape } from '#features/code/be/system.ts';
 import { terminalSystem } from '#features/terminal/be/system.ts';
 import { createGitHubRuntime, destroyGitHubRuntime, gitHubOf, MAX_PARENT_CACHE_ENTRIES } from '#features/code/be/features/github.ts';
-import { createGitHubSignIn } from '#features/code/be/services/github.ts';
+import { signInWith } from './code/be/_support/github-sign-in.ts';
 import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import { threadsSystem } from '#features/threads/be/system.ts';
-import { brainSystem } from '#features/brain/be/system.ts';
+import { brainSystem as brain, type BrainShape } from '#features/brain/be/system.ts';
 import { MAX_ARM_DELAY_MS } from '#features/brain/be/services/scheduler.ts';
 import {
   claimTurn as claimClaudeTurn,
@@ -35,6 +34,10 @@ import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { recordingBroker } from './terminal/be/_support/recording-broker.ts';
 import { answered } from '../_support/answered.ts';
 import { startGitHubApiStandIn } from './code/be/_support/github-api-stand-in.ts';
+
+// A machine that starts others leaves what it holds out of its type
+const codeSystem = code as unknown as State<CodeShape, EventsOf<typeof code>, AsksOf<typeof code>>;
+const brainSystem = brain as unknown as State<BrainShape, EventsOf<typeof brain>, AsksOf<typeof brain>>;
 
 function assertPlainJson(value: unknown, path = 'root'): void {
   if (value === null || value === undefined || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
@@ -115,7 +118,7 @@ describe('PR 10 singleton isolation: terminal', () => {
     expect(broker.terminated).toEqual([]);
 
     // App #2 with restoreTerminals: false starts completely clean (zero leaked terminals, signalCount reset)
-    featureSettings.forFeature('code').set({ path: ['restoreTerminals'], value: false });
+    settingsOf('code').set({ path: ['restoreTerminals'], value: false });
     const app2 = await startApp({ systems: ['terminal'] });
     await app2.connect();
     const listed2 = answered<TerminalInfo[]>(await app2.ask('terminal', { type: 'LIST' }, { client: 'c-2' }));
@@ -134,7 +137,7 @@ describe('PR 10 singleton isolation: terminal', () => {
 
   it('isolates two concurrent terminalSystem instances and preserves plain-JSON snapshots', async () => {
     const broker = recordingBroker({ pidBase: 6200 });
-    featureSettings.forFeature('code').set({ path: ['restoreTerminals'], value: false });
+    settingsOf('code').set({ path: ['restoreTerminals'], value: false });
 
     const a = createStandaloneSystem();
     const b = createStandaloneSystem();
@@ -217,8 +220,8 @@ describe('PR 10 singleton isolation: GitHub runtime & bounded parent LRU', () =>
     });
     try {
       const secretToken = 'gho_super_secret_token_never_in_snapshot';
-      mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1' }));
-      services.secrets.own.set('github', JSON.stringify({ token: secretToken, scopes: ['repo'], account: { login: 'octocat' } }));
+      signInWith({ endpoints: standIn.endpoints, clientId: 'client-1' });
+      ownSecrets.set('github', JSON.stringify({ token: secretToken, scopes: ['repo'], account: { login: 'octocat' } }));
 
       const fakeForkRepo = {
         readRemote: async () => ({ name: 'origin', url: `${standIn.endpoints.web}/someone/repo.git` }),
@@ -273,7 +276,7 @@ describe('PR 10 singleton isolation: GitHub runtime & bounded parent LRU', () =>
 
         // Stopping B and starting a fresh runtime re-queries and sees the updated parent ('upstream-two')
         sysB.sys.stop();
-        services.secrets.own.set('github', JSON.stringify({ token: secretToken, scopes: ['repo'], account: { login: 'octocat' } }));
+        ownSecrets.set('github', JSON.stringify({ token: secretToken, scopes: ['repo'], account: { login: 'octocat' } }));
         const sysC = createStandaloneSystem();
         const handleC = sysC.sys.start('default-setup/code', codeSystem);
         try {
@@ -309,8 +312,8 @@ describe('PR 10 singleton isolation: GitHub runtime & bounded parent LRU', () =>
     });
     const runtimeId = createGitHubRuntime();
     try {
-      mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1' }));
-      services.secrets.own.set('github', JSON.stringify({ token: 'gho_lru', scopes: ['repo'], account: { login: 'octocat' } }));
+      signInWith({ endpoints: standIn.endpoints, clientId: 'client-1' });
+      ownSecrets.set('github', JSON.stringify({ token: 'gho_lru', scopes: ['repo'], account: { login: 'octocat' } }));
 
       const repoNamed = (name: string) =>
         ({
@@ -349,14 +352,14 @@ describe('PR 10 singleton isolation: GitHub runtime & bounded parent LRU', () =>
 describe('PR 10 singleton isolation: threads explicit handle teardown', () => {
   it('synchronously kills active Claude and aborts active Codex handles before DB mutations on DELETE/REVERT/SUMMARIZE without duplicate invocations across restarts', async () => {
     const order: string[] = [];
-    const origDelete = repository.threadCommands.delete.bind(repository.threadCommands);
-    const origSoftDelete = repository.chatCommands.softDeleteMessagesAfter.bind(repository.chatCommands);
+    const origDelete = threadCommands.delete.bind(threadCommands);
+    const origSoftDelete = chatCommands.softDeleteMessagesAfter.bind(chatCommands);
 
-    vi.spyOn(repository.threadCommands, 'delete').mockImplementation((id) => {
+    vi.spyOn(threadCommands, 'delete').mockImplementation((id) => {
       order.push(`db:delete:${id}`);
       return origDelete(id);
     });
-    vi.spyOn(repository.chatCommands, 'softDeleteMessagesAfter').mockImplementation((args) => {
+    vi.spyOn(chatCommands, 'softDeleteMessagesAfter').mockImplementation((args) => {
       order.push(`db:softDelete:${args.threadId}`);
       return origSoftDelete(args);
     });
@@ -374,7 +377,7 @@ describe('PR 10 singleton isolation: threads explicit handle teardown', () => {
     const handle = live.sys.start('default-setup/threads', threadsSystem);
     try {
       // 1. DELETE_THREAD
-      const { id: tDelete } = repository.threadCommands.create({ topic: 'delete-me', instructions: '', tags: [], linkedThreads: [] });
+      const { id: tDelete } = threadCommands.create({ topic: 'delete-me', instructions: '', tags: [], linkedThreads: [] });
       const killDelete = vi.fn(() => {
         order.push(`claude:kill:${tDelete}`);
       });
@@ -394,8 +397,8 @@ describe('PR 10 singleton isolation: threads explicit handle teardown', () => {
 
       // 2. REVERT_THREAD
       order.length = 0;
-      const { id: tRevert } = repository.threadCommands.create({ topic: 'revert-me', instructions: '', tags: [], linkedThreads: [] });
-      const { id: msgRevert } = repository.chatCommands.addMessage({
+      const { id: tRevert } = threadCommands.create({ topic: 'revert-me', instructions: '', tags: [], linkedThreads: [] });
+      const { id: msgRevert } = chatCommands.addMessage({
         threadId: tRevert,
         sender: 'user',
         text: 'hello',
@@ -416,8 +419,8 @@ describe('PR 10 singleton isolation: threads explicit handle teardown', () => {
 
       // 3. SUMMARIZE_THREAD
       order.length = 0;
-      const { id: tSummarize } = repository.threadCommands.create({ topic: 'summarize-me', instructions: '', tags: [], linkedThreads: [] });
-      const { id: msgSummarize } = repository.chatCommands.addMessage({
+      const { id: tSummarize } = threadCommands.create({ topic: 'summarize-me', instructions: '', tags: [], linkedThreads: [] });
+      const { id: msgSummarize } = chatCommands.addMessage({
         threadId: tSummarize,
         sender: 'user',
         text: 'world',

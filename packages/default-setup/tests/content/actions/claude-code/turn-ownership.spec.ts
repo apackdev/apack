@@ -2,7 +2,8 @@
 // meanwhile waits for it, whether its process is running or only being started
 import { expect, it, vi } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
-import { services, type Services } from '#generated/services.ts';
+import { services } from '../../../_support/script-services.ts';
+import type { Services } from '../../../../src/replaced/services.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { action as compact } from '../../../../src/content/actions/claude-code/cc-compact.ts';
 import { action as pauseTurn } from '../../../../src/content/actions/claude-code/pause-turn.ts';

@@ -4,7 +4,7 @@
  * from the action's own input.
  */
 
-import type { Services } from '#generated/services.ts';
+import type { Services } from '../replaced/services.ts';
 
 // What actions receive as `services`: the pack's generated type, host services included (as content actions import it)
 export const services = undefined as unknown as Services;

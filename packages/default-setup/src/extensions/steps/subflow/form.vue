@@ -136,7 +136,7 @@ import {
 } from 'reka-ui';
 import BaseForm from '@apackdev/ui/components/BaseForm';
 import TipSection from '@apackdev/ui/components/TipSection';
-import type { NodeEntity } from '#generated/types.ts';
+import type { NodeEntity } from '../nodes.ts';
 import type { FormResources } from '../form-props.ts';
 import type { FlowNode } from './types.ts';
 import { sendToSurface } from '#generated/events.ts';

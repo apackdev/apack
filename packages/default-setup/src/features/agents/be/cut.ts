@@ -1,12 +1,14 @@
 // Where a thread is cut, when it is taken back or another one goes on from the middle of it: which of its turns stay, and
 // what that leaves each agent of its session.
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { EARS, query, transact } from '#generated/ears.ts';
+import { query, transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
 import type { AgentProvider, SessionLeft } from './provider.ts';
 import { changeSession, changeTurn, sessionById, sessionsOf, turnsOf } from './repository.ts';
 import { inputOf } from './session-settings.ts';
-import type { AgentSession, SessionCut, Turn } from './types.ts';
+import type { SessionCut } from './types.ts';
+import type { AgentSession, Turn } from '../entities.ts';
 
 /** A thread's turns, each oldest first: those that stay, and from the first that does not stay whole on those that go */
 export interface ThreadCut {
@@ -15,10 +17,10 @@ export interface ThreadCut {
 }
 
 /** Cuts a thread at one of its messages, which goes too where it is cut `before` it. Nothing where it has no such message */
-export function cutThread(thread: EARS.EntityId, messageId: EARS.EntityId, side: 'before' | 'after'): ThreadCut | undefined {
+export function cutThread(thread: IdOf, messageId: IdOf, side: 'before' | 'after'): ThreadCut | undefined {
   const messages = query
     .ids(thread)
-    .out(EARS.RelKind.CONTAINS, EARS.Entity.Message)
+    .out('contains', 'Message')
     .pick(['turn'] as const);
   const at = messages.findIndex(({ id }) => id === messageId);
   if (at < 0) return undefined;
@@ -36,7 +38,7 @@ export function cutSession({ id, cut }: AgentSession, { kept, dropped }: ThreadC
 }
 
 /** Has the agents forget the turns a cut drops (`forgetDropped`). Answers what it leaves each session that has any of them */
-export function dropTurns(thread: EARS.EntityId, cut: ThreadCut): Array<{ session: AgentSession; left: SessionCut }> {
+export function dropTurns(thread: IdOf, cut: ThreadCut): Array<{ session: AgentSession; left: SessionCut }> {
   return sessionsOf(thread).flatMap((session) => {
     // One that was started may be in the session, though the agent never said what it calls it
     const isIn = (turn: Turn) => turn.session === session.id && (turn.ref !== undefined || turn.startedAt !== undefined);
@@ -48,7 +50,7 @@ export function dropTurns(thread: EARS.EntityId, cut: ThreadCut): Array<{ sessio
 }
 
 /** Has an agent forget a turn that is no part of its thread, by what it calls it, which may change while it takes the turn */
-export function dropTurn(id: EARS.EntityId, ref: string): void {
+export function dropTurn(id: IdOf, ref: string): void {
   const session = sessionById(id);
   if (!session) return;
   const { kept, dropped } = cutSession(session, { kept: turnsOf(session.thread), dropped: [] });
@@ -59,7 +61,7 @@ export function dropTurn(id: EARS.EntityId, ref: string): void {
  * Has an agent forget what was dropped from its session, which is done as it takes its next turn: by then the thread may
  * have been taken back further. Where it can't, it starts again, and is told what is left.
  */
-export async function forgetDropped(id: EARS.EntityId, provider: AgentProvider): Promise<void> {
+export async function forgetDropped(id: IdOf, provider: AgentProvider): Promise<void> {
   const session = sessionById(id);
   if (!session?.cut) return;
   const { thread, ref, cut } = session;
@@ -82,7 +84,7 @@ export async function forgetDropped(id: EARS.EntityId, provider: AgentProvider):
 }
 
 /** Has a session go on with what its agent left of it. The turns it was to keep and does not have, it is told again */
-export function goOnWithLeft(id: EARS.EntityId, { kept }: SessionCut, left: SessionLeft | undefined): void {
+export function goOnWithLeft(id: IdOf, { kept }: SessionCut, left: SessionLeft | undefined): void {
   const session = sessionById(id);
   if (!session) return;
   changeSession(id, { ref: left?.ref });

@@ -28,7 +28,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import { useAnchorTracking } from './composables/useAnchorTracking.ts';
 
 const props = defineProps<{

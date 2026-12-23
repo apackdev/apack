@@ -1,4 +1,4 @@
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 
 import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import { withRepository } from '#features/sourceControl/be/repositories.ts';
@@ -144,7 +144,7 @@ export interface CliServiceType {
 
 function createCliService(): CliServiceType {
   function workingFolder(): string | undefined {
-    const { baseDirectory, defaultBaseDirectory } = featureSettings.forFeature('code').get() ?? {};
+    const { baseDirectory, defaultBaseDirectory } = settingsOf('code').get() ?? {};
     const folder = baseDirectory || defaultBaseDirectory;
     return folder ? fromHome(folder) : undefined;
   }
@@ -198,7 +198,7 @@ function createCliService(): CliServiceType {
       if (!isCliName(provider)) {
         return Promise.resolve({ success: false as const, error: `Unknown CLI provider: ${provider}` });
       }
-      const storedPath = featureSettings.forFeature('code').get().cliPaths[provider];
+      const storedPath = settingsOf('code').get().cliPaths[provider];
       return testCli(provider, storedPath);
     },
     git: {

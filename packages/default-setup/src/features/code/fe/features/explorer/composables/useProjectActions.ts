@@ -1,7 +1,7 @@
 import { computed } from 'vue';
 import { openSettings } from '@apackdev/sdk/fe';
 
-import { useAppSettings } from '#generated/settings-fe.ts';
+import { useAppSettings } from '#generated/fe.ts';
 export interface Project {
   name: string;
   directories: string[];

@@ -1,14 +1,15 @@
 import * as path from 'path';
 import { answered, type Read } from '@apackdev/state';
 import { afterCommit } from '@apackdev/sdk/ears';
-import { EARS, newId } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
-import { services } from '#generated/services.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { newId } from '#generated/ears.ts';
+import type { IdOf, SystemOf } from '@apackdev/sdk/define';
+import { terminalQueries, terminalCommands } from './repository/index.ts';
+import { services } from '@apackdev/sdk/services';
+import { settingsOf } from '#generated/settings.ts';
 import { state } from '#generated/state.ts';
 import type { Contract } from './contract.ts';
 import type { TerminalInfo, TerminalStatus } from './types.ts';
-import type { TerminalEntity } from './repository/index.ts';
+import type { Terminal } from '../entities.ts';
 import {
   applyTerminalDbWrite,
   arrangeCursor,
@@ -36,7 +37,6 @@ import { submitFor } from './known-shells.ts';
 import { cwdAsReported } from './osc-cwd.ts';
 import { statusMoves } from './statuses.ts';
 import type { TerminalCellSize, TerminalEvent, TerminalRewind, TerminalSession, TerminalSessionSummary } from '@apackdev/sdk/services';
-import type { StateMatchesContract } from '@apackdev/sdk/framework';
 import { createLogger, reportError } from '@apackdev/sdk/logger';
 import { currentClient, onConnectionEnded, type ContractAsks, type IncomingOnlyEventsOf, type NormalizeAsks } from '@apackdev/sdk/events';
 
@@ -117,7 +117,7 @@ async function awaitRestore(restoreReady: Promise<void> | null, signal: AbortSig
   if (signal.aborted) throw new Error('Cancelled');
 }
 
-interface TerminalSystemContext {
+export interface TerminalSystemContext {
   runtimeId: string;
   /** Bells and notifications sent by this instance, which numbers each: unique within an instance, and from 1 after a restart. */
   signalCount: number;
@@ -221,7 +221,7 @@ type TerminalInternalEvent =
   | { type: 'BEGIN_CLOSE'; terminalId: string; done: (result: BeginCloseResult) => void }
   | { type: 'REMOVE_TERMINAL'; terminalId: string }
   | { type: 'COMMIT_RESTORED_TERMINAL'; record: TerminalRecord; write?: TerminalDbWrite }
-  | { type: 'MARK_RESTORE_FAILED'; terminalId: EARS.EntityId }
+  | { type: 'MARK_RESTORE_FAILED'; terminalId: IdOf }
   | { type: 'COMMIT_KEPT'; terminalId: string; kept: boolean }
   | {
       type: 'PLAN_RESIZE';
@@ -369,7 +369,7 @@ async function closeRewindHandle(runtime: TerminalRuntime, session: string): Pro
 /** Adopts a surviving broker session for a persisted terminal row, returning true when adopted. */
 async function adoptPersistedTerminal(
   runtime: TerminalRuntime,
-  row: TerminalEntity,
+  row: Terminal,
   session: string,
   listed: TerminalSessionSummary | undefined,
 ): Promise<boolean> {
@@ -379,7 +379,7 @@ async function adoptPersistedTerminal(
   try {
     const taken = await services.terminal.adopt(session, runtime.listenersFor(row.id, opening));
     if (!runtime.isActive()) return true;
-    await arrangeCursor(taken, featureSettings.forFeature('code').get());
+    await arrangeCursor(taken, settingsOf('code').get());
     if (!runtime.isActive()) return true;
     const info: TerminalRecord['info'] = {
       id: row.id,
@@ -419,8 +419,8 @@ async function adoptPersistedTerminal(
 
 /** Restores all persisted terminal rows into this `terminalSystem` instance. */
 async function restoreAllTerminals(runtime: TerminalRuntime, readTerminals: () => Read<Record<string, TerminalRecord>>): Promise<void> {
-  const persisted = repository.terminalQueries.all();
-  const codeSettings = featureSettings.forFeature('code').get();
+  const persisted = terminalQueries.all();
+  const codeSettings = settingsOf('code').get();
   let running: Promise<Map<string, TerminalSessionSummary>> | undefined;
   const listed = (): Promise<Map<string, TerminalSessionSummary>> => (running ??= runningBrokerSessions());
 
@@ -585,7 +585,7 @@ async function restartTerminalOnce(runtime: TerminalRuntime, terminalId: string)
   let attachedSessionId: string | undefined;
   let attachedWasResumed = false;
   try {
-    const settings = featureSettings.forFeature('code').get();
+    const settings = settingsOf('code').get();
     const target = begin.info.target ? targetNamed(begin.info.target.id, settings) : undefined;
     const listeners = runtime.listenersFor(terminalId, opening);
     const there =
@@ -681,7 +681,11 @@ async function restartTerminalOnce(runtime: TerminalRuntime, terminalId: string)
   }
 }
 
-export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract>, NormalizeAsks<ContractAsks<Contract>>>()({
+export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
+  TerminalShape,
+  IncomingOnlyEventsOf<Contract>,
+  NormalizeAsks<ContractAsks<Contract>>
+>()({
   data: {
     runtimeId: '',
     signalCount: 0,
@@ -931,7 +935,7 @@ export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract
         return;
       }
       try {
-        applyTerminalDbWrite({ kind: 'recordSession', id: terminalId as EARS.EntityId, session: sessionId });
+        applyTerminalDbWrite({ kind: 'recordSession', id: terminalId as IdOf, session: sessionId });
       } catch (error) {
         done({ ok: false, error });
         return;
@@ -994,7 +998,7 @@ export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract
         const nextTerminals = { ...data.terminals };
         delete nextTerminals[terminalId];
         void removeRecording(terminalId);
-        applyTerminalDbWrite({ kind: 'markClosed', id: terminalId as EARS.EntityId });
+        applyTerminalDbWrite({ kind: 'markClosed', id: terminalId as IdOf });
         try {
           broadcast(surfaceId, { type: 'terminal.CLOSED', data: { terminalId } });
         } catch (error) {
@@ -1029,7 +1033,7 @@ export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract
       const nextTerminals = { ...data.terminals };
       delete nextTerminals[terminalId];
       void removeRecording(terminalId);
-      applyTerminalDbWrite({ kind: 'markClosed', id: terminalId as EARS.EntityId });
+      applyTerminalDbWrite({ kind: 'markClosed', id: terminalId as IdOf });
       try {
         broadcast(surfaceId, { type: 'terminal.CLOSED', data: { terminalId } });
       } catch (error) {
@@ -1139,7 +1143,7 @@ export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract
         const nextTerminals = { ...data.terminals };
         delete nextTerminals[terminalId];
         void removeRecording(terminalId);
-        applyTerminalDbWrite({ kind: 'markClosed', id: terminalId as EARS.EntityId });
+        applyTerminalDbWrite({ kind: 'markClosed', id: terminalId as IdOf });
         try {
           broadcast(surfaceId, { type: 'terminal.CLOSED', data: { terminalId } });
         } catch (error) {
@@ -1177,7 +1181,7 @@ export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract
             newTitle = path.basename(reported) || 'root';
             nextTitle = sanitizeTitle(newTitle);
           }
-          repository.terminalCommands.updateCwd(terminalId as EARS.EntityId, reported, newTitle);
+          terminalCommands.updateCwd(terminalId as IdOf, reported, newTitle);
           const updated: TerminalRecord = {
             ...(terminal as TerminalRecord),
             info: { ...terminal.info, cwd: reported, title: nextTitle },
@@ -1193,7 +1197,7 @@ export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract
           };
         }
         case 'clipboard':
-          if (featureSettings.forFeature('code').get()?.terminalClipboardWrite === false) break;
+          if (settingsOf('code').get()?.terminalClipboardWrite === false) break;
           broadcast(surfaceId, { type: 'terminal.CLIPBOARD', data: { terminalId, text: event.text } });
           break;
         case 'bell': {
@@ -1299,7 +1303,7 @@ export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract
     SETTINGS_CHANGED: (_event, { data }) => {
       const runtime = terminalRuntimes.get(data.runtimeId);
       if (!runtime) return;
-      const settings = featureSettings.forFeature('code').get();
+      const settings = settingsOf('code').get();
       for (const terminal of Object.values(data.terminals)) {
         if (terminal.state.kind !== 'live') continue;
         const session = runtime.sessions.get(terminal.state.sessionId);
@@ -1313,13 +1317,13 @@ export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract
       await awaitRestore(runtime?.restoreReady ?? null, scope.signal);
       if (!runtime?.isActive()) throw scope.refuse('not-ready', 'Terminal system is not initialized');
 
-      const codeSettings = featureSettings.forFeature('code').get();
+      const codeSettings = settingsOf('code').get();
       const maxTerminals = codeSettings?.maxTerminals ?? 0;
       if (maxTerminals > 0 && Object.keys(scope.data.terminals).length >= maxTerminals) {
         throw scope.refuse('limit-reached', `Maximum number of terminals (${maxTerminals}) reached`);
       }
 
-      const id = newId(EARS.Entity.Terminal);
+      const id = newId('Terminal');
       let target: ReturnType<typeof targetNamed>;
       try {
         target = targetNamed(args.target, codeSettings);
@@ -1471,7 +1475,7 @@ export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract
       const terminal = data.terminals[terminalId];
       if (!terminal) throw refuse('not-found', 'Terminal not found');
       const sanitizedTitle = sanitizeTitle(customTitle);
-      repository.terminalCommands.rename(terminalId as EARS.EntityId, sanitizedTitle);
+      terminalCommands.rename(terminalId as IdOf, sanitizedTitle);
       broadcast(surfaceId, { type: 'terminal.RENAMED', data: { terminalId, customTitle } });
       const updated: TerminalRecord = {
         ...(terminal as TerminalRecord),
@@ -1572,7 +1576,7 @@ export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract
         scope.defer(() => {
           if (scope.signal.aborted) terminalRuntimes.get(scope.data.runtimeId)?.openRestore();
         });
-        const codeSettings = featureSettings.forFeature('code').get();
+        const codeSettings = settingsOf('code').get();
         const runtime = terminalRuntimes.get(scope.data.runtimeId);
         if (codeSettings?.restoreTerminals === false) {
           logger.info('Terminal restoration disabled by settings');
@@ -1614,7 +1618,7 @@ export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract
             ...(terminal as TerminalRecord),
             status: { ...status, seen: latest },
           };
-          repository.terminalCommands.recordStatusSeen(terminalId as EARS.EntityId, status.session, latest);
+          terminalCommands.recordStatusSeen(terminalId as IdOf, status.session, latest);
           const statuses: TerminalStatus[] = publishedTerminal(updated).statuses ?? [];
           broadcast(surfaceId, { type: 'terminal.STATUS', data: { terminalId, statuses } });
           return {
@@ -1633,8 +1637,3 @@ export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract
     },
   },
 });
-
-const _contractMatches: StateMatchesContract<typeof terminalSystem, Contract> = true;
-void _contractMatches;
-
-export default terminalSystem;

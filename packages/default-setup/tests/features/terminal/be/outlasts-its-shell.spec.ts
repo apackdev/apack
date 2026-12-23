@@ -9,10 +9,10 @@ import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { featureSettings } from '#generated/settings.ts';
-import { repository } from '#generated/repository.ts';
-import { services } from '#generated/services.ts';
-import { EARS, newId } from '#generated/ears.ts';
+import { settingsOf } from '#generated/settings.ts';
+import { terminalCommands } from '#features/terminal/be/repository/index.ts';
+import { services } from '@apackdev/sdk/services';
+import { newId } from '#generated/ears.ts';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { answered } from '../../../_support/answered.ts';
@@ -41,8 +41,8 @@ afterEach(() => {
 
 /** A row as the run before this one left it, naming the session it had if it had one */
 function aRowNaming(session?: string) {
-  const id = newId(EARS.Entity.Terminal);
-  repository.terminalCommands.create({
+  const id = newId('Terminal');
+  terminalCommands.create({
     id,
     title: 'from before',
     shell: defaultShell(),
@@ -85,7 +85,7 @@ describe("a terminal's recording", () => {
 
   it('is not kept where terminals are not restored', async () => {
     const { app, broker } = await started();
-    featureSettings.forFeature('code').set({ path: ['restoreTerminals'], value: false });
+    settingsOf('code').set({ path: ['restoreTerminals'], value: false });
     await created(app);
     expect(broker.opened[0]!.options.record, 'recorded though nothing would read it back').toBeUndefined();
     expect(broker.opened[0]!.options.images).toBe(true);
@@ -163,7 +163,7 @@ describe('a terminal asked to keep running', () => {
 
   it('is refused where terminals are not restored, there being nothing that would find the shell again', async () => {
     const { app, broker } = await started();
-    featureSettings.forFeature('code').set({ path: ['restoreTerminals'], value: false });
+    settingsOf('code').set({ path: ['restoreTerminals'], value: false });
     const terminal = await created(app);
     expect(terminal.recorded).toBeUndefined();
 

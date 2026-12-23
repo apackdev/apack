@@ -1,7 +1,8 @@
 import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
 import { createLogger } from '@apackdev/sdk/logger';
 import { extractValueByPath } from '@apackdev/sdk/utils';
-import { query, transact, write, type EARS } from '#generated/ears.ts';
+import { query, transact, write } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { assertEntityType, createEntityRow, reportStepError, stepFields } from '../create/runtime.ts';
 import type { UpdateNode } from './types.ts';
 
@@ -22,7 +23,7 @@ export async function handler(input: StepInput, node: unknown, ctx: ExecutionCon
     if (resolved !== undefined && resolved !== null && resolved !== '' && typeof resolved !== 'string') {
       throw new Error(`Update step "${n.label}": target "${n.target}" resolved to ${JSON.stringify(resolved)}, not an entity id`);
     }
-    const id = (resolved || undefined) as EARS.EntityId | undefined;
+    const id = (resolved || undefined) as IdOf | undefined;
     const fields = stepFields(input);
 
     if (id && query.ids(id).pickOne()) {

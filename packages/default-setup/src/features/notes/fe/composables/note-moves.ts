@@ -1,4 +1,4 @@
-import type { NoteSummary } from '#generated/types.ts';
+import type { NoteSummary } from '../../be/types.ts';
 
 export type DropPosition = 'before' | 'after' | 'on';
 

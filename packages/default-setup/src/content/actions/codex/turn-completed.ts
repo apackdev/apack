@@ -1,7 +1,7 @@
 /** CDX: Turn Completed — finalizes session stats and creates diff artifact. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import { getCodexState, persistCodexState, updateCodexState, updateChatState } from './_helpers/thread-context.ts';
 import { createTurnDiff } from '../claude-code/_helpers/turn-diff.ts';
 import type { AgentTurnChanges } from '#features/threads/be/types.ts';

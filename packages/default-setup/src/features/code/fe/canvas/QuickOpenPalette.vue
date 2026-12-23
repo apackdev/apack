@@ -129,7 +129,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, useId, type ComponentPublicInstance } from 'vue';
 import { useShell } from '@apackdev/sdk/fe';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import type { QuickOpenResult } from '#features/code/fe/state.ts';
 import { fuzzySearch, highlightMatches } from '#features/code/fe/utils/fuzzy-search.ts';
 import { getRecencyScore } from '#features/code/fe/utils/recent-files.ts';

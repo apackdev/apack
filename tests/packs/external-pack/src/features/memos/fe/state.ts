@@ -1,7 +1,7 @@
 import type { OpenEntity } from '@apackdev/sdk/events';
 import { entityIs } from '@apackdev/sdk/fe';
 import { state } from '#generated/state.ts';
-import type { Contract, MemosContext, MemosInbox } from './contract.ts';
+import type { MemosContext, MemosInbox } from './contract.ts';
 import type { OutgoingMemosEvents } from '../be/types.ts';
 
 export const id = 'memos' as const;
@@ -11,7 +11,7 @@ type UIEvents = { type: 'MEMOS.ADD'; text: string };
 export type { MemosInbox } from './contract.ts';
 export type MemosEvents = OpenEntity | UIEvents | MemosInbox | OutgoingMemosEvents;
 
-const isMemoEntity = entityIs<Contract['opens']>;
+const isMemoEntity = entityIs<'Memo'>;
 
 const memosState = state<{ data: MemosContext }, MemosEvents>()({
   data: { memos: [], highlighted: null },

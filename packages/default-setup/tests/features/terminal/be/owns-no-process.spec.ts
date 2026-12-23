@@ -4,8 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { featureSettings } from '#generated/settings.ts';
-import { repository } from '#generated/repository.ts';
+import { settingsOf } from '#generated/settings.ts';
+import { terminalQueries } from '#features/terminal/be/repository/index.ts';
 import { answered } from '../../../_support/answered.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
@@ -25,7 +25,7 @@ describe('what the broker owning the process removes', () => {
     await app.connect();
     const id = await openATerminal(app);
 
-    const row = repository.terminalQueries.byId(id as never);
+    const row = terminalQueries.byId(id as never);
     expect(row, 'the terminal was written').toBeDefined();
     // Not "the field is undefined": the attribute must not be *on the row at all*, which is what a later
     // `restoreAll` reaching for one would need. `restoreAll` used to kill it and its process group
@@ -39,7 +39,7 @@ describe('what the broker owning the process removes', () => {
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     const id = await openATerminal(app);
-    const before = repository.terminalQueries.byId(id as never)!;
+    const before = terminalQueries.byId(id as never)!;
 
     // A drag produces one of these per observed frame: 24 per action, measured
     for (let step = 0; step < 24; step++) {
@@ -47,7 +47,7 @@ describe('what the broker owning the process removes', () => {
     }
     await app.settle();
 
-    const after = repository.terminalQueries.byId(id as never)!;
+    const after = terminalQueries.byId(id as never)!;
     expect(after.updatedAt, 'twenty-four resizes wrote nothing').toBe(before.updatedAt);
     expect(after.cols, 'the row keeps the size it was created at, which is a starting point').toBe(80);
     await app.stop();
@@ -75,13 +75,13 @@ describe('what the broker owning the process removes', () => {
     await app.connect();
     await openATerminal(app);
 
-    featureSettings.forFeature('code').set({ path: ['terminalClipboardWrite'], value: false });
+    settingsOf('code').set({ path: ['terminalClipboardWrite'], value: false });
     try {
       broker.happens('broker-1', { kind: 'clipboard', text: 'not allowed' });
       await app.settle();
       expect(app.emitted('code').filter((event) => event.type === 'terminal.CLIPBOARD')).toEqual([]);
     } finally {
-      featureSettings.forFeature('code').set({ path: ['terminalClipboardWrite'], value: true });
+      settingsOf('code').set({ path: ['terminalClipboardWrite'], value: true });
       await app.stop();
     }
   });
@@ -125,7 +125,7 @@ describe('what the broker owning the process removes', () => {
 
     expect(broker.terminated, 'stopping the systems ended a user s shell').toEqual([]);
     expect(
-      repository.terminalQueries.all().map((row) => row.id),
+      terminalQueries.all().map((row) => row.id),
       'the row stays, so the next boot restores it',
     ).toEqual([id]);
     resetTestData();
@@ -136,7 +136,7 @@ describe('what the broker owning the process removes', () => {
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     await openATerminal(app);
-    expect(repository.terminalQueries.all()).toHaveLength(1);
+    expect(terminalQueries.all()).toHaveLength(1);
 
     const listed = answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }, { client: WINDOW }));
     for (const terminal of listed) {
@@ -148,7 +148,7 @@ describe('what the broker owning the process removes', () => {
     // open. L3: and the rows themselves never went anywhere — a closed one was annotated, not removed, so a
     // row accumulated for every terminal the user had ever opened. `restoreAll` opens what the query
     // answers, which is the whole of what a row is for
-    expect(repository.terminalQueries.all(), 'a closed terminal leaves no row').toEqual([]);
+    expect(terminalQueries.all(), 'a closed terminal leaves no row').toEqual([]);
     await app.stop();
     resetTestData();
   });

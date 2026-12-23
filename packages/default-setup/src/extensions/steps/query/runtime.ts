@@ -1,7 +1,8 @@
 import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
 import { reportError, createLogger } from '@apackdev/sdk/logger';
 import { isModelId } from '@apackdev/sdk/models';
-import { services } from '#generated/services.ts';
+import { promptService } from '#features/prompts/be/services/prompt.ts';
+import { services } from '@apackdev/sdk/services';
 import { installedEars, runQueryCode, WRITE_HELPER_NAMES } from '@apackdev/sdk/database-console';
 import { DEFAULT_MODEL } from '../llm/model.ts';
 import { describeLiveData } from './live-data.ts';
@@ -40,7 +41,7 @@ export async function handler(input: StepInput, node: unknown, ctx: ExecutionCon
     }
 
     const { schema, topology } = describeLiveData();
-    const instructions = services.prompt.usePrompt(QUERY_SYSTEM_PROMPT, { schema, topology });
+    const instructions = promptService.usePrompt(QUERY_SYSTEM_PROMPT, { schema, topology });
     if (!instructions) {
       throw new Error(`Query step "${n.label}" needs the "${QUERY_SYSTEM_PROMPT}" prompt, which isn't in the database`);
     }
