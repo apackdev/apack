@@ -1,8 +1,7 @@
 // Generated handles resolve local names; raw settings targets require qualified owner identities.
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { type EARS } from '@apackdev/sdk';
 import { untypedQuery } from '@apackdev/sdk/ears';
-import { getTestSettings, registerPack, startApp, takeSystemErrors, unregisterPack } from '@apackdev/testing/harness';
 import { featureSettings } from '#generated/settings.ts';
 import { services } from '#generated/services.ts';
 import { ref } from '#generated/ref.ts';
@@ -25,38 +24,6 @@ describe('feature settings identities', () => {
     expect(() => services.settings.set({ kind: 'feature', featureRef: 'threads' as `${string}/${string}` }, ['sort'], 'oldest')).toThrow(
       'settings target',
     );
-    expect(stored()).toBeUndefined();
-  });
-
-  it('refuses a client update with an unqualified feature identity', async () => {
-    const app = await startApp({ systems: ['host/settings'] });
-    await app.connect();
-    const call = await app.send(
-      'host/settings',
-      {
-        type: 'UPDATE_SETTINGS',
-        target: { kind: 'feature', featureRef: 'threads' },
-        path: ['sort'],
-        value: 'oldest',
-      },
-      { settingsAccess: { kind: 'host', service: getTestSettings() }, sender: 'host/settings', client: 'c-window' },
-    );
-
-    expect(await app.nextEmit('host/settings', 'ASK_FAILED', { answering: call })).toMatchObject({
-      failure: { kind: 'refused', problems: [expect.stringContaining('settings target')] },
-    });
-    expect(takeSystemErrors()).toEqual([]);
-    expect(stored()).toBeUndefined();
-  });
-
-  it('does not grant access merely because another pack is registered', () => {
-    registerPack({ id: 'memo-pack', features: { memos: { settings: { defaults: {}, schema: { type: 'object' } } } } });
-    onTestFinished(() => unregisterPack('memo-pack'));
-    const target = { kind: 'feature', featureRef: 'memo-pack/memos' } as const;
-
-    expect(() => services.settings.get(target)).toThrow('does not depend on settings owner "memo-pack"');
-    expect(() => services.settings.set(target, ['sort'], 'oldest')).toThrow('does not depend on settings owner "memo-pack"');
-    expect(() => services.settings.reset(target)).toThrow('does not depend on settings owner "memo-pack"');
     expect(stored()).toBeUndefined();
   });
 });

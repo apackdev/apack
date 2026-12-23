@@ -64,7 +64,6 @@ function fixture() {
   startFeTestRuntime({
     catalog: {
       status: () => state.status,
-      problem: () => undefined,
       references: () => [],
       frontend: () => [],
       artifacts: () => [],

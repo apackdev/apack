@@ -157,7 +157,7 @@ describe('isolated editing sessions', () => {
     expect(await git(repo, 'status', '--porcelain')).toBe('');
   });
 
-  it('runs dependency installation and the full strict gate in the candidate', async () => {
+  it('installs the dependencies in the candidate and runs every step of the chain', async () => {
     await branch('first');
     const result = await check();
     expect(result.status, result.stderr).toBe(0);
@@ -168,10 +168,8 @@ describe('isolated editing sessions', () => {
       .split('\n')
       .map((line) => JSON.parse(line));
     expect(commands.map((command) => command.args)).toEqual([
-      ['ci', '--no-audit', '--no-fund'],
-      ['run', 'build:default-setup'],
-      ['run', 'build:runtime'],
-      ['run', 'chain', '--', '--strict', '--all', '--cores', '2'],
+      ['ci', '--include=dev', '--no-audit', '--no-fund'],
+      ['run', 'chain', '--', '--all', '--cores', '2'],
     ]);
     expect(commands.every((command) => command.cwd !== repo)).toBe(true);
     expect(await git(repo, 'status', '--porcelain')).toBe('');

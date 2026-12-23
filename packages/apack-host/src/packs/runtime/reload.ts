@@ -1,88 +1,38 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { createLogger } from '@apackdev/sdk/logger';
-import { resolveAppEnvironment, getAppVersion } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { packSystemIds } from '../contributions.ts';
 import type { PackRegistry } from '../registry.ts';
 import { installShippedPacks } from '../installer.ts';
 import { readPackRecord } from '../installed.ts';
-import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
+import { activationProblem } from './activation-outcome.ts';
 import { loadSingleExternalPack, clearPackRequireCache, registerExternalPacks } from './loader.ts';
-import { acceptInstalledPack, initializePack, replacePackRuntime, type PackBusTarget } from './lifecycle.ts';
+import { initializePack, replacePackRuntime, type PackBusTarget } from './lifecycle.ts';
+import { beginPlacement } from './placement.ts';
 
 const logger = createLogger('pack-reload');
 
-export type DevPackCommitOutcome = { readonly ok: true } | { readonly ok: false; readonly problem: string };
-
-/** Report both problems after the runtime has caught up with the visible installation. */
-export function devPackCommitOutcome(unconfirmed?: Error, startup?: string): DevPackCommitOutcome {
-  const problem = [unconfirmed?.message, startup].filter(Boolean).join(' ');
-  return problem ? { ok: false, problem } : { ok: true };
-}
-
-export interface PreparedPackReload {
-  commit(backendActor: PackBusTarget): DevPackCommitOutcome;
-  /** Runs any buffered incumbent teardown disposers/shutdown hooks if `commit()` never runs (e.g., bus stopped). */
-  abort(): void;
-}
-
 /**
- * Async phase of pack reload: yields outside any open `@apackdev/state` step transaction, refreshes any
- * shipped copy on disk, loads and registers the rebuilt runtime (so EARS schema `declare()` DDL runs
- * outside any data `transact()`), and returns a synchronous `commit(bus)` callback that runs shutdown/init
- * hooks, migrations, content apply, and bus notifications inside a single transactional step.
+ * Reloads a pack after a rebuild: its built runtime is re-required from its own directory, its systems are
+ * stopped and respawned, and its data is brought up to date. Throws saying what went wrong, which may be after the
+ * new build has taken over: its `onInit` threw, say, or its content couldn't be applied.
+ *
+ * **The caller says which pack, never what kind of pack it is.** The registry already knows which directory
+ * the pack was loaded from, and a caller that could claim otherwise could ask for a reload of a pack the app
+ * does not have in the place it says.
  */
-export async function preparePackReload(registry: PackRegistry, packId: string): Promise<PreparedPackReload> {
-  // Yield out of any caller's synchronous `@apackdev/state` step before performing DDL (`admin.declare`).
-  await Promise.resolve();
-
+export async function reloadPackById(registry: PackRegistry, packId: string, bus: PackBusTarget): Promise<void> {
   const { packsDir } = resolveAppEnvironment();
-  const packDir = path.join(packsDir, packId);
-  let activeBus: PackBusTarget | undefined;
-  let committed = false;
-  const pendingEvents: Array<{ type: string; afterStop?: () => void; [key: string]: unknown }> = [];
-  const deferredBus: PackBusTarget = {
-    send: (event) => {
-      if (activeBus) activeBus.send(event);
-      else pendingEvents.push(event as { type: string; afterStop?: () => void; [key: string]: unknown });
-    },
-  };
-  const drainPendingDisposers = () => {
-    for (const event of pendingEvents.splice(0)) {
-      if (typeof event.afterStop === 'function') {
-        try {
-          event.afterStop();
-        } catch (err) {
-          logger.error(`Pack ${packId} abort cleanup failed:`, err as Error);
-        }
-      }
-    }
-  };
-
   // Refresh app-managed copies when the shipped source changes; user-owned forks stay in place.
-  // Acceptance couples filesystem/record rollback with registration before post-publication startup.
   const shippedDir = process.env.SHIPPED_PACKS_DIR;
-  let startInstalled: (() => boolean) | undefined;
-  let shippedHadPrevious = false;
-  let enabled: boolean | undefined;
-  let unconfirmed: Error | undefined;
   if (shippedDir) {
+    const placement = beginPlacement(registry, bus);
     for (const result of await installShippedPacks(shippedDir, packsDir, {
-      installedPacksFile: resolveAppEnvironment().installedPacksFile,
+      ...placement.options,
       only: packId,
-      onUnconfirmed: (error) => {
-        unconfirmed = error;
-      },
       beforePlace: (manifest) => registry.catalog.assertPackSettings(manifest),
-      hostVersion: getAppVersion(),
-      packFormat: PACK_SNAPSHOT_FORMAT,
-      accept: (candidate) => {
-        enabled = readPackRecord(candidate.id).enabled;
-        if (enabled) {
-          shippedHadPrevious = registry.getPackRegistration(candidate.id) !== null;
-          startInstalled = acceptInstalledPack(registry, candidate.id, deferredBus);
-        }
-      },
     })) {
       // The author's edit is the point of the reload, so a refresh that failed is the answer rather than a
       // note beside a reload of the previous build
@@ -91,61 +41,30 @@ export async function preparePackReload(registry: PackRegistry, packId: string):
       if (result.outcome === 'installed' || result.outcome === 'updated')
         logger.info(`Refreshed the installed copy of ${packId} from ${shippedDir}`);
     }
+    if (placement.placed()) {
+      placement.start(`${packId} was reloaded`);
+      return;
+    }
   }
 
-  // A shipped refresh has already decided whether to start the candidate during acceptance.
-  enabled ??= readPackRecord(packId).enabled;
-  if (!enabled) {
-    return {
-      commit(backendActor: PackBusTarget): DevPackCommitOutcome {
-        committed = true;
-        activeBus = backendActor;
-        for (const event of pendingEvents.splice(0)) backendActor.send(event);
-        registry.refreshCatalog(packsDir);
-        backendActor.send({ type: 'PACK_CHANGED', packId });
-        return devPackCommitOutcome(unconfirmed);
-      },
-      abort() {
-        if (committed) return;
-        committed = true;
-        drainPendingDisposers();
-      },
-    };
+  if (!readPackRecord(packId).enabled) {
+    registry.refreshCatalog(packsDir);
+    bus.send({ type: 'PACK_CHANGED', packId });
+    return;
   }
+  const problem = reloadInPlace(registry, packId, path.join(packsDir, packId), bus);
+  if (problem) throw new Error(`${packId} was reloaded but ${problem}`);
+}
 
-  if (startInstalled) {
-    return {
-      commit(backendActor: PackBusTarget): DevPackCommitOutcome {
-        committed = true;
-        activeBus = backendActor;
-        for (const event of pendingEvents.splice(0)) backendActor.send(event);
-        if (!startInstalled!()) {
-          return devPackCommitOutcome(unconfirmed, `Accepted ${packId}, but ${registry.loadProblem(packId) ?? 'it failed to start'}`);
-        }
-        return devPackCommitOutcome(unconfirmed);
-      },
-      abort() {
-        if (committed) return;
-        committed = true;
-        drainPendingDisposers();
-        if (shippedHadPrevious) {
-          registry.runShutdownHooksForKey(packId);
-        } else if (registry.getPackRegistration(packId)) {
-          registry.unregisterPack(packId);
-        }
-      },
-    };
-  }
-
+/** Loads what is in the pack's directory now over what runs; answers what went wrong once it had, and throws before */
+function reloadInPlace(registry: PackRegistry, packId: string, packDir: string, bus: PackBusTarget): string | undefined {
   if (!fs.existsSync(packDir)) {
     throw new Error(`Pack directory not found: ${packDir}`);
   }
-  const manifestPath = path.join(packDir, 'apack.json');
-  if (!fs.existsSync(manifestPath)) {
+  if (!fs.existsSync(path.join(packDir, 'apack.json'))) {
     throw new Error(`No apack.json found in ${packDir}`);
   }
 
-  // Load and register outside any data transaction so EARS schema DDL (`admin.declare`) is allowed.
   // Candidate refusal leaves the incumbent's accepted resources untouched.
   const previous = registry.getPackRegistration(packId);
   const oldSystemIds = previous ? packSystemIds(previous) : [];
@@ -154,80 +73,39 @@ export async function preparePackReload(registry: PackRegistry, packId: string):
   const loaded = loadSingleExternalPack(registry, packDir);
   if ('problem' in loaded) {
     if (!previous) registry.recordLoadProblem(packId, loaded.problem);
-    const problem = `Failed to load pack ${packId} after rebuild: ${loaded.problem}`;
-    return { commit: () => ({ ok: false, problem }), abort: () => {} };
+    throw new Error(`Failed to load pack ${packId} after rebuild: ${loaded.problem}`);
   }
-
-  let registrationRefusal: string | undefined;
   if (previous) {
     try {
-      for (const problem of replacePackRuntime(registry, loaded, deferredBus)) {
+      for (const problem of replacePackRuntime(registry, loaded, bus)) {
         logger.error(`Pack ${packId} replaced, but old binding cleanup failed: ${problem}`);
       }
     } catch (error) {
-      registrationRefusal = `Failed to register pack ${packId}`;
       logger.error(`Pack ${packId} replacement registration refused`, error as Error);
+      throw new Error(`Failed to register pack ${packId}: ${errorMessage(error)}`);
     }
   } else if (registerExternalPacks(registry, [loaded]).length === 0) {
-    registrationRefusal = `Failed to register pack ${packId}`;
+    throw new Error(`Failed to register pack ${packId}: ${registry.loadProblem(packId) ?? 'see the app logs'}`);
   }
-  if (registrationRefusal) {
-    const problem = registrationRefusal;
-    return { commit: () => ({ ok: false, problem }), abort: () => {} };
+
+  registry.runShutdownHooksForKey(packId);
+  const onShutdown = loaded.registration.lifecycle?.onShutdown;
+  if (onShutdown) registry.registerShutdownHook(onShutdown, packId);
+  // By here the old registration is gone and its shutdown hooks have run, so the systems are restarted whatever
+  // happens to the pack's data: a throw that escaped would leave the fresh registration live with nothing running.
+  let problem: string | undefined;
+  try {
+    registry.refreshCatalog(resolveAppEnvironment().packsDir);
+    initializePack(registry, loaded.registration);
+    problem = activationProblem(registry, packId, true);
+  } catch (error) {
+    problem = `its data wasn't brought up to date: ${errorMessage(error)}`;
+    logger.error(`Pack ${packId} reloaded, but ${problem}`);
   }
 
   const newSystemIds = packSystemIds(loaded.registration);
-  const onShutdown = loaded.registration.lifecycle?.onShutdown;
-
-  return {
-    commit(backendActor: PackBusTarget): DevPackCommitOutcome {
-      committed = true;
-      activeBus = backendActor;
-      for (const event of pendingEvents.splice(0)) backendActor.send(event);
-
-      registry.runShutdownHooksForKey(packId);
-      if (onShutdown) {
-        registry.registerShutdownHook(onShutdown, packId);
-      }
-      // Side work once the swap is done (applying content, publishing build output, the loaded-pack list). By here the old
-      // registration is gone and its shutdown hooks have run, so the systems must be restarted whatever this
-      // does: a throw that escaped would leave the fresh registration live, the old actors running but already
-      // torn down, and nothing ever stopped or respawned.
-      try {
-        registry.refreshCatalog(packsDir);
-        initializePack(registry, loaded.registration);
-      } catch (err) {
-        logger.error(`Pack ${packId} reloaded, but the work after registering it failed:`, err as Error);
-      }
-
-      const systemIds = [...new Set([...oldSystemIds, ...newSystemIds])];
-      backendActor.send({ type: 'RELOAD_PACK', packId, systemIds });
-      backendActor.send({ type: 'PACK_CHANGED', packId });
-      logger.info(`Pack reloaded: ${packId} (${newSystemIds.length} systems)`);
-      return { ok: true };
-    },
-    abort() {
-      if (committed) return;
-      committed = true;
-      registry.runShutdownHooksForKey(packId);
-      drainPendingDisposers();
-      if (!previous && registry.getPackRegistration(packId)) {
-        registry.unregisterPack(packId);
-      }
-    },
-  };
-}
-
-/**
- * Reloads a pack after a rebuild: its built runtime is re-required from its own directory, its systems are
- * stopped and respawned, and its data is brought up to date.
- *
- * **The caller says which pack, never what kind of pack it is.** The registry already knows which directory
- * the pack was loaded from, and a caller that could claim otherwise could ask for a reload of a pack the app
- * does not have in the place it says.
- */
-export async function reloadPackById(registry: PackRegistry, packId: string, backendActor: PackBusTarget): Promise<void> {
-  const prepared = await preparePackReload(registry, packId);
-  const outcome = prepared.commit(backendActor);
-  if (!outcome.ok) throw new Error(outcome.problem);
+  bus.send({ type: 'RELOAD_PACK', packId, systemIds: [...new Set([...oldSystemIds, ...newSystemIds])] });
+  bus.send({ type: 'PACK_CHANGED', packId });
+  logger.info(`Pack reloaded: ${packId} (${newSystemIds.length} systems)`);
+  return problem;
 }

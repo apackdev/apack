@@ -1,29 +1,53 @@
-import { session, type BrowserWindow } from 'electron';
-import { onAsk, onTell } from '../../ipc.ts';
-import { BrowserTabManager } from './BrowserTabManager.ts';
+import type { BrowserWindow } from 'electron';
+import { onAsk, onTell, tellWindows } from '../../ipc.ts';
+import { listDownloads } from './downloads.ts';
+import { browserSession } from './session.ts';
+import { limitSitePermissions } from './site-permissions.ts';
+import { createWindowPages, type WindowPages } from './window-pages.ts';
 
-/** Answers what windows ask of the browser surface's tabs, which are in the window that asked for them first */
+/** Has the in-app browser's pages in the windows that ask for them, each window its own */
 export function installBrowser(): void {
-  let tabs: BrowserTabManager | undefined;
-  const tabsOf = (window: BrowserWindow) => (tabs ??= new BrowserTabManager(window));
+  const windows = new Map<BrowserWindow, WindowPages>();
 
-  onAsk('browser:create-tab', (window, url, options) => tabsOf(window).createTab(url, options));
-  onAsk('browser:load-tab', (window, tabId) => tabsOf(window).loadTab(tabId));
-  onAsk('browser:duplicate-tab', (window, tabId) => tabsOf(window).duplicateTab(tabId));
-  onAsk('browser:set-tab-muted', (window, tabId, muted) => tabsOf(window).setTabMuted(tabId, muted));
-  onAsk('browser:get-tabs', (window) => tabsOf(window).getAllTabs());
-  onAsk('browser:get-active-tab', (window) => tabsOf(window).getActiveTabId());
-  onAsk('browser:clear-cache', () => session.fromPartition('persist:browser').clearStorageData());
+  /** The one session of all the pages, readied for the first of them: Electron has none to give before the app is ready */
+  let started: { session: ReturnType<typeof browserSession>; downloads: ReturnType<typeof listDownloads> } | undefined;
+  const start = () => {
+    if (started) return started;
+    const session = browserSession();
+    // As a plain browser: some sites turn away one that names itself
+    session.setUserAgent(session.getUserAgent().replace(/ (Electron|apack)\/\S+/g, ''));
+    limitSitePermissions(session);
+    started = { session, downloads: listDownloads(session, (downloads) => tellWindows('browser:downloads', downloads)) };
+    return started;
+  };
 
-  onTell('browser:close-tab', (window, tabId) => tabsOf(window).closeTab(tabId));
-  onTell('browser:select-tab', (window, tabId) => tabsOf(window).selectTab(tabId));
-  onTell('browser:navigate', (window, tabId, url) => tabsOf(window).navigate(tabId, url));
-  onTell('browser:go-back', (window, tabId) => tabsOf(window).goBack(tabId));
-  onTell('browser:go-forward', (window, tabId) => tabsOf(window).goForward(tabId));
-  onTell('browser:reload', (window, tabId) => tabsOf(window).reload(tabId));
-  onTell('browser:stop', (window, tabId) => tabsOf(window).stop(tabId));
-  onTell('browser:set-bounds', (window, bounds) => tabsOf(window).setBounds(bounds));
-  onTell('browser:show', (window) => tabsOf(window).show());
-  onTell('browser:hide', (window) => tabsOf(window).hide());
-  onTell('browser:toggle-devtools', (window, tabId) => tabsOf(window).toggleDevTools(tabId));
+  const pagesOf = (window: BrowserWindow): WindowPages => {
+    const known = windows.get(window);
+    if (known) return known;
+    const pages = createWindowPages(window, start().session);
+    windows.set(window, pages);
+    // The window's page loads anew, and says where its pages go once it has drawn itself
+    window.webContents.on('did-navigate', () => pages.setPlace(null));
+    // Electron leaves the pages of a view open when its window closes
+    window.webContents.once('destroyed', () => {
+      windows.delete(window);
+      pages.closeAll();
+    });
+    return pages;
+  };
+
+  onTell('browser:set-tabs', (window, tabs, shown) => pagesOf(window).setTabs(tabs, shown));
+  onTell('browser:set-place', (window, place) => pagesOf(window).setPlace(place));
+  onTell('browser:navigate', (window, tab, url) => pagesOf(window).navigate(tab, url));
+  onTell('browser:control', (window, tab, action) => pagesOf(window).control(tab, action));
+  onTell('browser:set-zoom', (window, tab, zoom) => pagesOf(window).setZoom(tab, zoom));
+  onTell('browser:find', (window, tab, text, step) => pagesOf(window).find(tab, text, step));
+  onTell('browser:focus', (window, tab) => pagesOf(window).focus(tab));
+  onTell('browser:remove-download', (_window, id) => start().downloads.remove(id));
+
+  onAsk('browser:get-state', (window) => ({ pages: pagesOf(window).state(), downloads: start().downloads.list() }));
+  onAsk('browser:clear-data', async () => {
+    const { session } = start();
+    await Promise.all([session.clearStorageData(), session.clearCache()]);
+  });
 }

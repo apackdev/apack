@@ -35,19 +35,21 @@ describe('the listing a door is written from', () => {
   };
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-listing-'));
-    write('pack.ts', "export default definePack({ name: 'Mine', id: 'my-pack', features: {} });");
   });
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
-  it('is of the folders that hold a feature, with the modules of its that a door reads', () => {
+  it('is of the features the pack names, with the modules of each that a door reads', () => {
+    write('pack.ts', "export default definePack({ name: 'Mine', id: 'my-pack', features: { notes, boards } });");
     write('src/features/notes/feature.ts');
     write('src/features/notes/entities.ts');
     write('src/features/notes/be/contract.ts');
     write('src/features/boards/feature.ts');
+    write('src/features/later/feature.ts');
     write('src/features/shared/format.ts');
     expect(listPack(root)).toEqual({
       id: 'my-pack',
       settingsGroups: false,
+      unlisted: ['later'],
       features: [
         { id: 'boards', entities: false, settings: false, systemContract: false, surfaceContract: false },
         { id: 'notes', entities: true, settings: false, systemContract: true, surfaceContract: false },
@@ -56,15 +58,18 @@ describe('the listing a door is written from', () => {
   });
 
   it('is of a pack with no feature yet', () => {
+    write('pack.ts', "export default definePack({ id: 'my-pack', features: {} });");
     expect(listPack(root).features).toEqual([]);
     expect(Object.values(typedDoors(listPack(root))).join('')).not.toContain('undefined');
   });
 
-  it('says which folder cannot be a feature, and that the id has to be written out', () => {
-    write('src/features/my-notes/feature.ts');
-    expect(() => listPack(root)).toThrow('src/features/my-notes');
-    write('pack.ts', "const id = 'mine';\nexport default definePack({ id, features: {} });");
-    fs.rmSync(path.join(root, 'src'), { recursive: true });
-    expect(() => listPack(root)).toThrow('pack.ts');
+  it.each([
+    ["{ id: 'mine', features: { 'my-notes': notes } }", '"my-notes"'],
+    ['{ id, features: {} }', 'the id written out'],
+    ["{ id: 'mine', features }", 'one by one'],
+    ["{ id: 'mine', features: { ...more } }", 'one by one'],
+  ])('says what no pack can be: %s', (definition, problem) => {
+    write('pack.ts', `export default definePack(${definition});`);
+    expect(() => listPack(root)).toThrow(problem);
   });
 });

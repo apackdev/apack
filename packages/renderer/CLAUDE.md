@@ -85,7 +85,11 @@ It runs in this order:
   the one a built app loads in the development environment (`apack pack dev`). `tests/e2e/smoke/window-sandbox.spec.ts`
   holds the policy in a real window, and fails if opening any surface asks for what it refuses.
 - **Resolution:** conditions include `@apackdev/source`.
-- `base: './'` (loaded from `file://` in builds), `modulePreload: false`, and a long `optimizeDeps.include` list (Monaco, tiptap, vidstack, …) for the dev server: a package it first hears of while the window is open reloads the window.
+- `base: './'` (loaded from `file://` in builds) and `modulePreload: false`.
+- **The packages the dev server prepares** (`optimizeDeps`) are found by reading the page and each local pack's frontend
+  entry as it starts. One it first hears of from an open window reloads that window, so what neither names is listed in
+  `include`: ProseMirror's modules, which only the import map names, and TypeScript's, which only a worker does.
+  `tests/dev-pack-hmr.integration.spec.ts` holds that nothing is found late.
 - `tsconfig.app.json` includes `../apack-sdk/src/fe/**/*` (the `Window.electronAPI` declaration, see `packages/preload/CLAUDE.md`) and maps `@/*` → `src/*`.
 
 ## Window transport (`src/transport/index.ts`)

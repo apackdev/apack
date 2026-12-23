@@ -1,9 +1,7 @@
 // The E2E suite's door to the backend's systems, `window.__e2eSystems`: what `@apackdev/testing`'s `app.send` and
 // `app.ask` call, and nothing else does.
-//
-// Rides directly over this window's `@apackdev/link` connection so asks correlate natively by per-link id without
-// claiming a participant name, and `send` rejects on server validation refusal.
-import { _answered, _failedAnswer, newCall, type AskFailure, type Message } from '@apackdev/sdk/events';
+import { BUS_LINK_TARGET, BUS_SEND_ASK, encodeBusSendPayload } from '@apackdev/host/transport/link-protocol';
+import { _askOver, type Message, type UntypedAskOutcome } from '@apackdev/sdk/events';
 import { windowTransport } from '@/transport';
 
 type SystemEvent = Message['event'];
@@ -11,18 +9,14 @@ type SystemEvent = Message['event'];
 export interface E2eSystems {
   /** Sends a backend system an event, resolving once the API accepted it and rejecting with its refusal */
   send(to: string, event: SystemEvent): Promise<void>;
-  /** Executes a backend ask natively over `@apackdev/link`, returning the `ASK_ANSWERED` or `ASK_FAILED` event */
-  ask(to: string, event: SystemEvent): Promise<SystemEvent>;
+  /** Asks a backend feature, resolving with how it ended */
+  ask(to: string, event: SystemEvent): Promise<UntypedAskOutcome>;
 }
 
 export const e2eSystems: E2eSystems = {
   send: async (to, event) => {
-    await windowTransport.linkSend({ to, event, call: newCall() });
+    const outcome = await _askOver(windowTransport, BUS_LINK_TARGET, BUS_SEND_ASK, encodeBusSendPayload({ to, event }));
+    if (!outcome.ok) throw new Error(outcome.failure.message);
   },
-
-  ask: async (to, event) => {
-    const { type, ...args } = event;
-    const outcome = await windowTransport.linkAsk(to, type, args);
-    return outcome.ok ? _answered(type, outcome.value) : _failedAnswer(type, outcome.failure as AskFailure);
-  },
+  ask: (to, { type, ...args }) => _askOver(windowTransport, to, type, args),
 };

@@ -7,6 +7,7 @@ import { packFrontendIO } from '@/adapters/pack-frontends';
 import { windowStorage } from '@/adapters/storage';
 import { windowCatalog } from '@/runtime/catalog';
 import { fePacks } from '@/runtime/packs';
+import { windowSettings } from '@/runtime/settings';
 import { feClient } from '@/transport/client';
 
 const packFrontends = createPackFrontends(packFrontendIO, fePacks);
@@ -17,6 +18,7 @@ export function createAppShell(params?: ShellParams, onDefect?: (defect: Defect)
     {
       packs: fePacks,
       catalog: windowCatalog,
+      settings: windowSettings,
       client: feClient,
       packFrontends,
       storage: windowStorage,

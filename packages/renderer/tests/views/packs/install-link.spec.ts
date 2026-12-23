@@ -88,7 +88,7 @@ describe('what a link asks for', () => {
     await press('Install');
 
     expect(dialog()).toBeNull();
-    expect(asked).toEqual([['INSTALL_PACK', request]]);
+    expect(asked).toEqual([['install', request]]);
     expect(packs().installing).toBe('acme/memos');
   });
 

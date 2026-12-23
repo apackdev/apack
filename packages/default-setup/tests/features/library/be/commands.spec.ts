@@ -79,7 +79,7 @@ const document = (name: string, command: string) => ({
 const dependentPackCommands = (documentName: string, command: string) => dependentPack([document(documentName, command)], 'commands');
 
 /** The systems a command case needs: the owner, the app that publishes, and what the owner's boot reaches */
-const SYSTEMS = ['library', 'threads', 'brain', 'host/application', 'host/settings', 'host/packs'];
+const SYSTEMS = ['library', 'threads', 'brain', 'host/application'];
 
 async function appliedApp(): Promise<TestApp> {
   importCompiledContent({ compiledDir: DIST, include: { commands: true } });
@@ -185,17 +185,15 @@ describe('slash commands from the library commands folder', () => {
     const app = await startApp({ systems: SYSTEMS });
     await app.connect();
 
-    await app.send('host/packs', {
-      type: 'IMPORT_PACK_CONTENT',
+    const imported = await app.ask('host/packs', {
+      type: 'importContent',
       directory: dir,
       include: nothing,
       mode: 'replace-on-collision',
       restartBrain: false,
     });
-    const failed = (await app.nextEmit('host/settings', 'PACK_CONTENT_IMPORT_FAILED')) as unknown as { error: string };
 
-    expect(failed.error).toContain('packId');
-    expect(app.emitted('host/settings').map((event) => event.type)).not.toContain('PACK_CONTENT_IMPORTED');
+    expect(imported).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringContaining('packId') } });
   });
 
   it("reports the records a content import couldn't write, with the counts of the rest", async () => {
@@ -207,29 +205,26 @@ describe('slash commands from the library commands folder', () => {
     const app = await startApp({ systems: SYSTEMS });
     await app.connect();
 
-    await app.send('host/packs', {
-      type: 'IMPORT_PACK_CONTENT',
+    const imported = await app.ask('host/packs', {
+      type: 'importContent',
       directory: dir,
       include: { notes: null },
       mode: 'replace-on-collision',
       restartBrain: false,
     });
-    const imported = (await app.nextEmit('host/settings', 'PACK_CONTENT_IMPORTED')) as unknown as {
-      result: Record<string, { created: number }>;
-      errors: string[];
-    };
 
-    expect(imported.result.notes.created).toBe(1);
-    expect(imported.errors).toHaveLength(1);
-    expect(imported.errors[0]).toMatch(/^notes: .*Title is required/);
+    expect(imported).toMatchObject({
+      ok: true,
+      value: { result: { notes: { created: 1 } }, errors: [expect.stringMatching(/^notes: .*Title is required/)] },
+    });
   });
 
   it('sends the chat the commands a pack content import brings', async () => {
     const app = await startApp({ systems: SYSTEMS });
     await app.connect();
     await connectionPublish(app);
-    await app.send('host/packs', {
-      type: 'IMPORT_PACK_CONTENT',
+    await app.ask('host/packs', {
+      type: 'importContent',
       directory: DIST,
       include: { commands: null },
       mode: 'replace-on-collision',

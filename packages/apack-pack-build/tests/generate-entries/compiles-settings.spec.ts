@@ -194,7 +194,7 @@ it('allows feature services to create settings handles during module initializat
   await execFileWhileWorking(process.execPath, [outfile]);
 });
 
-it('runs generated frontend settings through its entry binding without ambient host administration', async () => {
+it('changes the settings each generated frontend accessor names, through the window it runs in', async () => {
   const definition = {
     schema: { type: 'object', properties: { limit: { type: 'number' } }, required: ['limit'] },
     defaults: { limit: 10 },
@@ -208,7 +208,7 @@ it('runs generated frontend settings through its entry binding without ambient h
     `
     import { effectScope } from 'vue';
     import type { SettingsPort } from '@apackdev/sdk/fe';
-    import entry from './__generated__/pack-entry-fe.ts';
+    import { startFeTestRuntime } from '@apackdev/sdk/testing';
     import { useSettings, usePackSettings, useAppSettings } from './__generated__/settings-fe.ts';
     const updates: unknown[] = [];
     const port: SettingsPort = {
@@ -216,8 +216,7 @@ it('runs generated frontend settings through its entry binding without ambient h
       update: async (target, path, value, condition) => { updates.push({ target, path, value, condition }); return { status: 'saved' }; },
       reset: async target => { updates.push({ target }); return { status: 'saved' }; },
     };
-    const binding = entry.bindSettings(port);
-    binding.activate();
+    startFeTestRuntime({ settings: port });
     const scope = effectScope();
     const handles = scope.run(() => ({ notes: useSettings('notes'), shared: usePackSettings('shared'), app: useAppSettings() }))!;
     await handles.notes.set({ path: ['limit'], value: 20 });
@@ -227,14 +226,7 @@ it('runs generated frontend settings through its entry binding without ambient h
       { target: { kind: 'feature', featureRef: 'demo-pack/notes' }, path: ['limit'], value: 20 },
       { target: { kind: 'pack', packId: 'demo-pack', groupId: 'shared' }, path: ['limit'], value: 30 },
       { target: { kind: 'app' }, path: ['personal', 'name'], value: 'Ada' },
-    ])) throw new Error('Generated settings did not reach their bound targets');
-    binding.dispose();
-    if ((await handles.app.reset()).status !== 'refused') throw new Error('Retained app handle remained writable');
-    if ((await handles.notes.reset()).status !== 'refused') throw new Error('Retained handle remained writable');
-    const next = entry.bindSettings(port);
-    next.activate();
-    if ((await handles.shared.reset()).status !== 'refused') throw new Error('Rebinding revived an old handle');
-    next.dispose();
+    ])) throw new Error('Generated settings did not reach their targets');
     scope.stop();
   `,
   );

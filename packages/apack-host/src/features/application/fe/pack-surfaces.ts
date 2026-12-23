@@ -1,13 +1,12 @@
 // The surfaces packs bring: running the frontend loader as the connection comes and goes, taking a pack's surfaces in,
 // replacing and removing them, and settling the requests that waited for one.
 import { splitRef } from '@apackdev/sdk/ids';
-import { getEligibleSurface, selectSurfaceDeclaration } from '../../../fe/surface-selection.ts';
 import { packFrontendsPending, type ShellHandlers, type ShellScope } from './shell-scope.ts';
 import { askedAgain } from './surface-requests.ts';
 import { withHostLast } from './surfaces.ts';
 import type { ShellContext, WaitingRequest } from './types.ts';
 
-export const packSurfaceHandlers = ({ packs, catalog, currentSurface, defaultSurfaceId, unavailable, refuse }: ShellScope) =>
+export const packSurfaceHandlers = ({ catalog, currentSurface, defaultSurfaceId, unavailable, refuse }: ShellScope) =>
   ({
     SURFACE_DECLARATIONS_CHANGED: (_event, { data, raise, tell, child }) => {
       const claimed = defaultSurfaceId(data);
@@ -15,39 +14,23 @@ export const packSurfaceHandlers = ({ packs, catalog, currentSurface, defaultSur
       if (data.wantsDefaultSurface && !data.pendingSurfaceId && claimed) {
         raise({ type: 'SELECT_SURFACE_BY_SHELL', surface: claimed });
       }
-      // A frontend may be admitted before its declaration frame reaches this window. Reconcile
-      // from accepted bindings when that frame arrives, without keeping a second pending inventory.
-      const bindings = packs.surfaceBindings();
-      const changedOwners = new Set(
-        [...bindings]
-          .filter(
-            ([ref, accepted]) =>
-              accepted.registrationId
-              && getEligibleSurface(catalog, bindings, ref)
-              && (!data.surfaceIds.includes(ref) || data.acceptedPackRuntimes[accepted.packId] !== accepted.registrationId),
-          )
-          .map(([, accepted]) => accepted.packId),
-      );
-      const pending = new Set<string>();
-      for (const packId of changedOwners) {
-        const accepted = [...bindings.values()].filter((binding) => binding.packId === packId);
-        if (!accepted.every((binding) => getEligibleSurface(catalog, bindings, binding.binding.id))) continue;
-        pending.add(packId);
-        raise({
-          type: 'PACK_FRONTEND_LOADED',
-          packId,
-          registrationId: accepted[0]!.registrationId!,
-          surfaceIds: accepted.map((binding) => binding.binding.id),
-        });
+      const ready = catalog.status() === 'ready';
+      let loading = packFrontendsPending(data);
+      if (ready) {
+        const running = new Map(catalog.running().map((pack) => [pack.id, pack.registrationId]));
+        for (const packId of Object.keys(data.acceptedPackRuntimes)) {
+          if (!running.has(packId)) raise({ type: 'PACK_SURFACES_UNLOADED', packId });
+        }
+        if (data.packFrontendsNeedRefresh || [...running].some(([id, registration]) => data.acceptedPackRuntimes[id] !== registration)) {
+          raise({ type: 'LOAD_PACK_FRONTENDS' });
+          loading = true;
+        }
       }
       const waiting: WaitingRequest[] = [];
       for (const request of data.awaitingSurface) {
         if (currentSurface(data, request.surface)) {
           raise(askedAgain(request));
-        } else if (
-          unavailable(request.surface)
-          || (catalog.status() === 'ready' && !packFrontendsPending(data) && !pending.has(splitRef(request.surface)?.packId ?? ''))
-        ) {
+        } else if (unavailable(request.surface) || (ready && !loading)) {
           refuse({ tell, child }, request);
         } else {
           waiting.push(request);
@@ -64,27 +47,14 @@ export const packSurfaceHandlers = ({ packs, catalog, currentSurface, defaultSur
       return { data: patch };
     },
 
-    BUS_SUBSCRIBED: (_event, { data, tell, child }) => {
-      if (!data.packFrontendsNeedRefresh) {
-        for (const packId of data.packsWithFrontend) {
-          const registrationId = data.acceptedPackRuntimes[packId]!;
-          tell({ peer: 'shellHost' }, { type: 'ANNOUNCE_PACK_READY', packId, registrationId });
-        }
-      }
-      if (data.packLoadRunning) {
-        return { data: { busSubscribed: true, packLoadQueued: true } };
-      }
-      tell(child('packLoader'), {
-        type: 'START',
-        acceptedPackRuntimes: data.acceptedPackRuntimes,
-        refresh: data.packFrontendsNeedRefresh,
-      });
-      return { data: { busSubscribed: true, packLoadRunning: true, packLoadQueued: false } };
+    BUS_SUBSCRIBED: (_event, { raise }) => {
+      raise({ type: 'LOAD_PACK_FRONTENDS' });
+      return { data: { busSubscribed: true } };
     },
 
     BUS_CONNECTION_LOST: (_event, { tell, child }) => {
       tell(child('entityOpening'), { type: 'CANCEL' });
-      // Stop the attempt, not the accepted frontend. The next authoritative read determines removals.
+      // The frontends this window has stay up: what the backend runs once it is back says which of them go
       tell(child('packLoader'), { type: 'STOP' });
       return {
         data: {
@@ -92,7 +62,6 @@ export const packSurfaceHandlers = ({ packs, catalog, currentSurface, defaultSur
           packLoadRunning: false,
           packLoadQueued: false,
           packFrontendsNeedRefresh: true,
-          packsUnloadedWhileLoading: [],
         },
       };
     },
@@ -110,37 +79,20 @@ export const packSurfaceHandlers = ({ packs, catalog, currentSurface, defaultSur
       return { data: { packLoadRunning: true, packLoadQueued: false } };
     },
 
-    PACK_RUNTIMES_UPDATED: (event, { data, raise, tell, child }) => {
-      const { runtimes } = event;
-      const accepted = data.acceptedPackRuntimes;
-      tell(child('entityOpening'), { type: 'RUNTIMES_UPDATED', runtimes });
-      if (
-        data.packFrontendsNeedRefresh
-        || Object.keys(accepted).length !== Object.keys(runtimes).length
-        || Object.entries(runtimes).some(([id, revision]) => accepted[id] !== revision)
-      ) {
-        raise({ type: 'LOAD_PACK_FRONTENDS' });
-      }
-    },
-
     PACK_FRONTENDS_SETTLED: (event, { data, raise, tell, child }) => {
-      const { loadedPacksError, failedPacks } = event;
-      const refresh = data.packFrontendsNeedRefresh && (!!loadedPacksError || !!failedPacks?.length);
-      const patch: Partial<ShellContext> = { packFrontendsNeedRefresh: refresh };
+      const { failedPacks } = event;
+      const refresh = data.packFrontendsNeedRefresh && failedPacks.length > 0;
+      const patch: Partial<ShellContext> = { packFrontendsNeedRefresh: refresh, packFrontendsLoaded: true };
 
-      // A refused replacement unloads the frontend it would have replaced: that one no longer matches what this
-      // connection runs, its systems were never told it is ready, and its settings binding ended with the
-      // previous connection. The next run loads the pack afresh.
-      const refusedIncumbents = (failedPacks ?? []).map((failed) => failed.packId).filter((id) => id in data.acceptedPackRuntimes);
+      // A refused replacement unloads the frontend it would have replaced: that one isn't of the pack the backend runs,
+      // whose systems were never told it is ready. The next run loads the pack afresh.
+      const refusedIncumbents = failedPacks.map((failed) => failed.packId).filter((id) => id in data.acceptedPackRuntimes);
       const acceptedPackRuntimes = Object.fromEntries(
         Object.entries(data.acceptedPackRuntimes).filter(([id]) => !refusedIncumbents.includes(id)),
       );
       for (const packId of refusedIncumbents) {
-        raise({ type: 'PACK_SURFACES_UNLOADED', packId, refused: true });
+        raise({ type: 'PACK_SURFACES_UNLOADED', packId });
       }
-
-      // Every result of the run that finished has arrived, so nothing is left to drop
-      if (data.packsUnloadedWhileLoading.length > 0) patch.packsUnloadedWhileLoading = [];
 
       if (data.packLoadQueued) {
         patch.packLoadQueued = false;
@@ -156,32 +108,7 @@ export const packSurfaceHandlers = ({ packs, catalog, currentSurface, defaultSur
         }
       }
 
-      if (loadedPacksError) {
-        const firstRead = !data.loadedPacksRead;
-        if (firstRead) {
-          tell(
-            { peer: 'shellNotify' },
-            {
-              type: 'ERROR',
-              title: "Add-on packs couldn't be loaded",
-              detail: loadedPacksError,
-              warn: ['[shell] Failed to read the loaded packs:', loadedPacksError],
-            },
-          );
-        } else {
-          tell(
-            { peer: 'shellNotify' },
-            {
-              type: 'WARN',
-              args: ['[shell] Failed to read the loaded packs:', loadedPacksError],
-            },
-          );
-        }
-      } else if (!data.loadedPacksRead) {
-        patch.loadedPacksRead = true;
-      }
-
-      if (failedPacks?.length) {
+      if (failedPacks.length > 0) {
         const names = failedPacks.map((p) => p.packId).join(', ');
         const reason = (p: { packId: string; error: string }) =>
           refusedIncumbents.includes(p.packId) ? `${p.error} Its previous frontend was unloaded.` : p.error;
@@ -202,40 +129,6 @@ export const packSurfaceHandlers = ({ packs, catalog, currentSurface, defaultSur
 
     PACK_FRONTEND_LOADED: (event, { data, raise, tell }) => {
       const { packId, registrationId, surfaceIds: packSurfaceIds } = event;
-
-      // The pack was unloaded while its frontend was loading: keep its surfaces out, since nothing would ever take
-      // them out again, and undo what the load registered
-      if (data.packsUnloadedWhileLoading.includes(packId)) {
-        tell({ peer: 'shellHost' }, { type: 'UNLOAD_PACK', packId });
-        return {
-          data: {
-            packsUnloadedWhileLoading: data.packsUnloadedWhileLoading.filter((id) => id !== packId),
-          },
-        };
-      }
-
-      // A newer acceptance already replaced this one: the event is stale, and its successor merges instead
-      if (
-        packSurfaceIds?.some((id) => {
-          const accepted = packs.surfaceBindings().get(id);
-          return accepted?.registrationId !== undefined && accepted.registrationId !== registrationId;
-        })
-      )
-        return;
-
-      if (packSurfaceIds?.some((id) => !getEligibleSurface(catalog, packs.surfaceBindings(), id))) {
-        // The catalog explicitly disabled the pack while its frontend loaded: take the committed frontend back
-        // out, since nothing else would. When the declaration hasn't arrived in the catalog yet (newly installed)
-        // or the catalog is still settling, leave the binding in place until the catalog catches up.
-        const withdrawn =
-          catalog.status() === 'ready'
-          && packSurfaceIds.some((id) => {
-            const decl = selectSurfaceDeclaration(catalog, id);
-            return decl !== undefined && decl.enabled !== true;
-          });
-        if (withdrawn) raise({ type: 'PACK_SURFACES_UNLOADED', packId, refused: true });
-        return;
-      }
 
       const previous = data.surfaceIds.filter((id) => id.startsWith(`${packId}/`));
       const newSurfaceIds = packSurfaceIds ?? [];
@@ -389,7 +282,7 @@ export const packSurfaceHandlers = ({ packs, catalog, currentSurface, defaultSur
     },
 
     PACK_SURFACES_UNLOADED: (event, { data, tell, child }) => {
-      const { packId, refused } = event;
+      const { packId } = event;
       tell(child('entityOpening'), { type: 'UNLOADED', packId });
       const removedSurfaceIds = data.surfaceIds.filter((id) => id.startsWith(`${packId}/`));
 
@@ -398,9 +291,6 @@ export const packSurfaceHandlers = ({ packs, catalog, currentSurface, defaultSur
       };
       if (data.packsWithFrontend.includes(packId)) {
         patch.packsWithFrontend = data.packsWithFrontend.filter((id) => id !== packId);
-      }
-      if (!refused && data.packLoadRunning && !data.packsUnloadedWhileLoading.includes(packId)) {
-        patch.packsUnloadedWhileLoading = [...data.packsUnloadedWhileLoading, packId];
       }
       if (data.awaitingSurface.some((work) => splitRef(work.surface)?.packId === packId)) {
         patch.awaitingSurface = data.awaitingSurface.filter((work) => splitRef(work.surface)?.packId !== packId);

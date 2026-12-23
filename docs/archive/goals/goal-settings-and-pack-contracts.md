@@ -923,7 +923,7 @@ the same startup read owner. Explicit loader flags get an observer before their 
 programmatic registration waits for the user's first call. Plain launches do not gain a loader thread.
 The real Windows retained-Vite case passes in 102.37s, and the exact-order two-build backend case passes
 in 170.88s. Final focused controls prove lazy registration, retirement of cached registration references,
-and refusal without a startup owner. See the [async-loader checkpoint](../references/evidence/build-input-snapshot-proof.md#async-loader-namespace-observation-checkpoint--2026-10-18).
+and refusal without a startup owner. See the [async-loader checkpoint](../references/evidence/build-input-snapshot-proof.md#async-loader-namespace-observation-checkpoint-2026-10-18).
 Source `21389b608` closes the reproduced loader-local CommonJS omission using Node's actual CJS
 lookup paths, including `createRequire`, transitive loads, custom `require.resolve({ paths })` and
 `module.paths`. The observer is startup-owned and delegates selection to Node. All 16 focused models

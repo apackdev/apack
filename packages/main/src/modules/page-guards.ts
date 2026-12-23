@@ -1,5 +1,6 @@
 import { session, type App } from 'electron';
 import { limitPermissions, type Permission } from '../permissions.ts';
+import { browserSession } from './browser/session.ts';
 import { openExternalUrl } from './shell-access.ts';
 
 /**
@@ -28,7 +29,7 @@ const ALLOWED: ReadonlySet<Permission> = new Set<Permission>([
  */
 export function guardAppPages(app: App, origin?: string): void {
   app.on('web-contents-created', (_event, contents) => {
-    if (contents.session === session.fromPartition('persist:browser')) return;
+    if (contents.session === browserSession()) return;
 
     contents.on('will-navigate', (event) => {
       if (origin !== undefined && URL.parse(event.url)?.origin === origin) return;
