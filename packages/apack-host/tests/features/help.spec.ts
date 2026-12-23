@@ -1,8 +1,8 @@
 import { afterAll, expect, it } from 'vitest';
 import type { HelpCatalog } from '@apackdev/sdk/framework';
 import { testPacks } from '@apackdev/sdk/testing';
-import { registry } from '../../packs/runtime/test-host.ts';
-import { runHostFeatures } from '../host-features.ts';
+import { registry } from '../packs/runtime/test-host.ts';
+import { runHostFeatures } from './host-features.ts';
 
 const host = runHostFeatures(registry);
 afterAll(() => host[Symbol.dispose]());

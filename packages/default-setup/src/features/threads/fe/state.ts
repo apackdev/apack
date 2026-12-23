@@ -49,6 +49,8 @@ let mouseY = 0;
 interface ThreadsRootData extends ThreadsContext {
   navHistory: NavHistory<string>;
   hotkeys: HotkeysMap;
+  /** Whether the chat and its tabs are drawn in this window, which they aren't in a popout */
+  hasChat: boolean;
 }
 
 interface ThreadsCreateStateData {
@@ -249,6 +251,7 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
   data: {
     navHistory: createNavHistory('list'),
     hotkeys: {},
+    hasChat: true,
   },
   run: () => {
     const initial = getInitialView();
@@ -322,9 +325,10 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
     }),
   }),
   on: {
-    SURFACE_STARTED: (_event, { call, tell, child }) => {
+    SURFACE_STARTED: ({ ownsAppLayout }, { call, tell, child }) => {
       call('chatStart');
       tell(child('catalog'), { type: 'START' });
+      return { data: { hasChat: ownsAppLayout } };
     },
     FEATURE_SETTINGS_UPDATED: (event, { tell, child }) => {
       tell(child('catalog'), { type: 'SETTINGS_UPDATED', settings: event.settings });
@@ -420,7 +424,8 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
       if (event.target === 'dashboard') return { at: 'dashboard', data: { navHistory: pushNavHistory(data.navHistory, 'dashboard') } };
     },
     HOTKEY_PRESSED: (event, { data, tell, child }) => {
-      const actionType = processHotkeys(event, data.hotkeys, {
+      // Without the chat no tab is there to close, and the key that closes one is left to the popout, which closes by it
+      const actionType = processHotkeys(event, data.hasChat ? data.hotkeys : { ...data.hotkeys, closeTab: null }, {
         quickPrompts: 'TOGGLE_QUICK_PROMPTS',
         closeTab: 'CLOSE_ACTIVE_TAB',
       });

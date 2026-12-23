@@ -120,11 +120,6 @@ export class WindowManager {
   #openPopout(ref: string, title?: string): Promise<BrowserWindow> {
     const window = this.#create({ ...POPOUT, title: `apack-Popout-${ref}` });
     window.once('closed', () => this.#popouts.delete(ref));
-    window.webContents.on('before-input-event', (event, { key, meta, control }) => {
-      if (key.toLowerCase() !== 'w' || !(process.platform === 'darwin' ? meta : control)) return;
-      event.preventDefault();
-      window.close();
-    });
     return this.#load(window, { popout: 'surface', surfaceId: ref, ...(title ? { title } : {}) });
   }
 

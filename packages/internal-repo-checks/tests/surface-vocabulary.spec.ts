@@ -175,7 +175,7 @@ const GENERATED_PREFIX = /__plugin_/;
  *
  * What the concept must not do is *declare* one again, which is a different and checkable thing.
  */
-const DECLARES_PLUGIN = /^\s*(?:export\s+)?(?:declare\s+)?(?:interface|type|class)\s+Plugin\b/;
+const DECLARES_PLUGIN = /^\s*(?:export\s+)?(?:declare\s+)?(?:interface|type|class)\s+Plugin\b(?!\s*,)/;
 
 /**
  * One spelling from each vocabulary that keeps the word, which no pattern above may match.
@@ -300,6 +300,8 @@ describe('the patterns themselves', () => {
     expect(DECLARES_PLUGIN.test('export interface Plugin {')).toBe(true);
     // The same keyword, mid-line: `import { …, type Plugin, … } from 'vite'` is Vite's, not a declaration
     expect(DECLARES_PLUGIN.test("import { type Plugin } from 'vite';"), 'an imported one is theirs').toBe(false);
+    // And so is the name on a line of its own, where the import is long
+    expect(DECLARES_PLUGIN.test('  type Plugin,'), 'an imported one is theirs').toBe(false);
   });
 
   it('leaves every spelling that keeps the word alone', () => {

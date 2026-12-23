@@ -88,6 +88,7 @@ import { HOST, type SurfaceNavigationItem } from '@apackdev/host/fe';
 import { Puzzle } from 'lucide-vue-next';
 import { useContextMenu, type MenuItem } from '@apackdev/ui/composables/useContextMenu';
 import { applicationState } from '@/main';
+import { popOut } from '@/views/layout/popout';
 
 const emit = defineEmits<{ 'select-surface': [id: string]; 'open-surface': [id: string] }>();
 
@@ -141,7 +142,7 @@ const onSurfaceContextMenu = (e: MouseEvent, surface: SurfaceNavigationItem) => 
 
 const onSurfaceClick = (e: MouseEvent, surface: SurfaceNavigationItem) => {
   if (e.metaKey) {
-    window.electronAPI?.surfaces?.popout(surface.id, surface.label);
+    void popOut(surface);
     return;
   }
 
