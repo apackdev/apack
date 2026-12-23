@@ -28,7 +28,7 @@ export function teardownPack(registry: PackRegistry, packId: string, busActor: P
   logger.info(`Tearing down pack: ${packId}`);
 
   const finish = () => {
-    registry.runShutdownHooksForKey(packId);
+    void registry.runShutdownHooksForKey(packId);
     // Whatever stopped it loading is no longer the pack's state: it is disabled, gone, or about to be activated again
     registry.clearLoadProblem(packId);
 
@@ -123,7 +123,6 @@ export function acceptInstalledPack(registry: PackRegistry, packId: string, busA
   const packDir = path.join(resolveAppEnvironment().packsDir, packId);
   const previous = registry.getPackRegistration(packId);
   const previousSystemIds = previous ? packSystemIds(previous) : undefined;
-  clearPackRequireCache(packDir);
   let pack: LoadedPack;
   let cleanupProblems: string[] = [];
   try {
@@ -166,13 +165,13 @@ function startAcceptedPack(registry: PackRegistry, pack: LoadedPack, busActor: P
   const systemIds = packSystemIds(pack.registration);
   const affectedSystemIds = [...new Set([...(previousSystemIds ?? []), ...systemIds])];
   const { lifecycle } = pack.registration;
-  if (previousSystemIds) registry.runShutdownHooksForKey(packId);
+  if (previousSystemIds) void registry.runShutdownHooksForKey(packId);
   if (lifecycle?.onShutdown) registry.registerShutdownHook(lifecycle.onShutdown, packId);
   try {
     registry.refreshCatalog(resolveAppEnvironment().packsDir);
     initializePack(registry, pack.registration);
   } catch (error) {
-    registry.runShutdownHooksForKey(packId);
+    void registry.runShutdownHooksForKey(packId);
     try {
       registry.unregisterPack(packId);
     } catch (cleanupError) {

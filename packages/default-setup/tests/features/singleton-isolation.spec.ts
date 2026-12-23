@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { system, within, type AsksOf, type EventsOf, type State } from '@apackdev/state';
 import { stepRegistry } from '@apackdev/sdk/steps';
-import { importFlows, manualClock, mockService, resetTestData, startApp } from '@apackdev/testing/harness';
+import { importFlows, manualClock, resetTestData, startApp } from '@apackdev/testing/harness';
 import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import { ownSecrets, settingsOf } from '#generated/settings.ts';
 import { schedule, transform } from '#extensions/steps/flow-helpers.ts';
@@ -95,7 +95,6 @@ afterEach(() => {
 
 describe('PR 10 singleton isolation: terminal', () => {
   it('isolates state, signalCount, and rewinds across restart without killing live broker sessions', async () => {
-    mockService('filesystem', { writeFile: async () => {}, remove: async () => {} });
     const broker = recordingBroker({ pidBase: 6100 });
 
     // App #1 creates a terminal, rings bell, and opens a rewind
@@ -137,7 +136,6 @@ describe('PR 10 singleton isolation: terminal', () => {
   });
 
   it('isolates two concurrent terminalSystem instances and preserves plain-JSON snapshots', async () => {
-    mockService('filesystem', { writeFile: async () => {}, remove: async () => {} });
     const broker = recordingBroker({ pidBase: 6200 });
     settingsOf('code').set({ path: ['restoreTerminals'], value: false });
 
