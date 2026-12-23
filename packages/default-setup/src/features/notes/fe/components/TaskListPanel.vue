@@ -1,67 +1,65 @@
 <template>
   <div :class="['flex flex-col h-full w-[250px] min-w-[250px] border-neutral-800', panelPosition === 'right' ? 'border-l' : 'border-r']">
     <!-- Header. A click anywhere on it leaves the selected task, as pressing the list's title does -->
-    <div
-      role="presentation"
-      class="flex items-center justify-between px-3 py-2 border-b border-neutral-800 cursor-pointer transition-colors"
-      :class="!selectedTaskId ? 'bg-neutral-700' : 'hover:bg-neutral-800'"
-      @click="$emit('deselect-task')"
-      @contextmenu.prevent="handleHeaderContextMenu"
-      @dragover.prevent="handleRootDragOver"
-      @drop="handleRootDrop"
-    >
-      <button
-        type="button"
-        class="flex items-center gap-1.5 flex-1 min-w-0 text-left text-sm font-medium transition-colors rounded px-1 -ml-1"
-        :class="!selectedTaskId ? 'text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'"
-        :aria-current="!selectedTaskId || undefined"
-        @click.stop="$emit('deselect-task')"
+    <ContextMenu :items="headerMenuItems" label="Actions of the list">
+      <div
+        role="presentation"
+        class="flex items-center justify-between px-3 py-2 border-b border-neutral-800 cursor-pointer transition-colors"
+        :class="!selectedTaskId ? 'bg-neutral-700' : 'hover:bg-neutral-800'"
+        @click="$emit('deselect-task')"
+        @dragover.prevent="handleRootDragOver"
+        @drop="handleRootDrop"
       >
-        <span v-if="currentNoteIcon" class="text-sm leading-none shrink-0">{{ currentNoteIcon }}</span>
-        <ListChecks v-else :size="16" class="text-neutral-500 shrink-0" />
-        <span class="truncate">{{ currentNoteTitle || 'Untitled' }}</span>
-      </button>
-      <div class="flex items-center gap-0.5 shrink-0">
-        <DropdownMenuRoot v-model:open="dropdownOpen">
-          <DropdownMenuTrigger as-child>
-            <button
-              class="flex items-center justify-center w-6 h-6 text-neutral-400 hover:text-neutral-200 transition-colors rounded"
-              title="More actions"
-              @click.stop
-            >
-              <MoreHorizontal :size="16" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuPortal>
-            <DropdownMenuContent
-              class="bg-neutral-800 border border-neutral-700 rounded-md shadow-lg py-1 min-w-[140px] z-50"
-              :side-offset="4"
-            >
-              <DropdownMenuItem
-                v-for="item in headerMenuItems"
-                :key="item.label"
-                class="w-full flex items-center gap-2 text-left px-3 py-1.5 text-sm hover:bg-neutral-700 transition-colors cursor-pointer"
-                :class="item.class"
-                @select="item.action"
-              >
-                <component :is="item.icon" :size="14" class="shrink-0" :class="item.iconClass || 'text-neutral-500'" />
-                {{ item.label }}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenuPortal>
-        </DropdownMenuRoot>
         <button
-          class="flex items-center justify-center w-6 h-6 text-neutral-400 hover:text-neutral-200 transition-colors rounded"
-          title="Add task"
-          @click.stop="$emit('create-task')"
+          type="button"
+          class="flex items-center gap-1.5 flex-1 min-w-0 text-left text-sm font-medium transition-colors rounded px-1 -ml-1"
+          :class="!selectedTaskId ? 'text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'"
+          :aria-current="!selectedTaskId || undefined"
+          @click.stop="$emit('deselect-task')"
         >
-          <Plus :size="16" />
+          <span v-if="currentNoteIcon" class="text-sm leading-none shrink-0">{{ currentNoteIcon }}</span>
+          <ListChecks v-else :size="16" class="text-neutral-500 shrink-0" />
+          <span class="truncate">{{ currentNoteTitle || 'Untitled' }}</span>
         </button>
+        <div class="flex items-center gap-0.5 shrink-0">
+          <DropdownMenuRoot v-model:open="dropdownOpen">
+            <DropdownMenuTrigger as-child>
+              <button
+                class="flex items-center justify-center w-6 h-6 text-neutral-400 hover:text-neutral-200 transition-colors rounded"
+                title="More actions"
+                @click.stop
+              >
+                <MoreHorizontal :size="16" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuPortal>
+              <DropdownMenuContent
+                class="bg-neutral-800 border border-neutral-700 rounded-md shadow-lg py-1 min-w-[140px] z-50"
+                :side-offset="4"
+              >
+                <DropdownMenuItem
+                  v-for="item in headerMenuItems"
+                  :key="item.label"
+                  class="w-full flex items-center gap-2 text-left px-3 py-1.5 text-sm hover:bg-neutral-700 transition-colors cursor-pointer"
+                  :class="item.danger ? 'text-red-400' : 'text-neutral-300'"
+                  @select="item.run?.()"
+                >
+                  <component :is="item.icon" :size="14" class="shrink-0" :class="item.danger ? 'text-red-400' : 'text-neutral-500'" />
+                  {{ item.label }}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenuPortal>
+          </DropdownMenuRoot>
+          <button
+            class="flex items-center justify-center w-6 h-6 text-neutral-400 hover:text-neutral-200 transition-colors rounded"
+            title="Add task"
+            @click.stop="$emit('create-task')"
+          >
+            <Plus :size="16" />
+          </button>
+        </div>
       </div>
-    </div>
-
-    <!-- Header context menu -->
-    <ContextMenuPopup :show="showHeaderMenu" :pos="headerMenuPos" :items="headerMenuItems" @close="showHeaderMenu = false" />
+    </ContextMenu>
 
     <!-- Task list -->
     <div
@@ -158,10 +156,10 @@ import type { NoteSummary } from '../../be/types.ts';
 import { Copy, Plus, ListChecks, Eye, EyeOff, FilePlus, MoreHorizontal, Trash2 } from 'lucide-vue-next';
 import { DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem } from 'reka-ui';
 import NoteTreeItem from './NoteTreeItem.vue';
-import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup';
+import ContextMenu from '@apackdev/ui/design/ContextMenu';
+import type { MenuAction } from '@apackdev/ui/design/Menu';
 import { useNoteMoveKeys } from '../composables/useNoteMoveKeys.ts';
 import { useNoteTreeDragDrop } from '../composables/useNoteTreeDragDrop.ts';
-import { useContextMenu, type MenuItem } from '@apackdev/ui/composables/useContextMenu';
 import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
 
 const props = defineProps<{
@@ -219,35 +217,16 @@ const { onMoveKey, shortcuts: moveShortcuts } = useNoteMoveKeys({
 
 const dropdownOpen = ref(false);
 useTrackedMenuOpen(dropdownOpen);
-const { showMenu: showHeaderMenu, menuPos: headerMenuPos, open: openHeaderMenu } = useContextMenu();
-
-function handleHeaderContextMenu(e: MouseEvent) {
-  openHeaderMenu(e, headerMenuItems.value.length);
-}
-
-const headerMenuItems = computed<MenuItem[]>(() => {
-  const items: MenuItem[] = [];
-  items.push({
-    label: 'Add Document',
-    icon: FilePlus,
-    class: 'text-neutral-300',
-    action: () => emit('create-subnote', props.currentNoteId!),
-  });
-  items.push({
+const headerMenuItems = computed<MenuAction[]>(() => [
+  { label: 'Add Document', icon: FilePlus, run: () => emit('create-subnote', props.currentNoteId!) },
+  {
     label: props.showCompleted ? 'Hide Completed' : 'Show Completed',
     icon: props.showCompleted ? EyeOff : Eye,
-    class: 'text-neutral-300',
-    action: () => emit('toggle-show-completed'),
-  });
-  items.push({
-    label: 'Copy Id',
-    icon: Copy,
-    class: 'text-neutral-300',
-    action: () => navigator.clipboard.writeText(props.currentNoteId!),
-  });
-  items.push({ label: 'Delete', icon: Trash2, class: 'text-red-400', iconClass: 'text-red-400', action: () => emit('delete-tasklist') });
-  return items;
-});
+    run: () => emit('toggle-show-completed'),
+  },
+  { label: 'Copy Id', icon: Copy, run: () => navigator.clipboard.writeText(props.currentNoteId!) },
+  { label: 'Delete', icon: Trash2, danger: true, run: () => emit('delete-tasklist') },
+]);
 
 function handleRootDragOver(e: DragEvent) {
   cancelDragLeave();

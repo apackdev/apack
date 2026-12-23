@@ -2,10 +2,9 @@
 // A menu drawn by hand, from the keyboard: the arrows walk it, Enter runs what is focused, Escape closes it alone
 import { afterEach, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
-import { Copy } from 'lucide-vue-next';
 import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
-import ContextMenuPopup from '../../src/design/ContextMenuPopup.vue';
 import CategoryFilter from '../../src/design/CategoryFilter.vue';
+import { DrawnMenu } from '../_support/drawn-menu.ts';
 
 afterEach(unmountAll);
 
@@ -15,16 +14,12 @@ async function openMenu() {
   const rename = vi.fn();
   const props = reactive({
     show: false,
-    pos: { x: 0, y: 0 },
-    items: [
-      { label: 'Copy', icon: Copy, class: '', action: vi.fn() },
-      { label: 'Rename', icon: Copy, class: '', action: rename },
-    ],
+    rows: { Copy: vi.fn(), Rename: rename },
     onClose: () => {
       props.show = false;
     },
   });
-  await mount(ContextMenuPopup, props);
+  await mount(DrawnMenu, props);
   props.show = true;
   await nextTick();
   return { opener, rename, props };

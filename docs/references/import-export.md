@@ -151,7 +151,7 @@ Flows import via a compiled DSL JSON file. The DSL is validated against availabl
 
 ## Import Pack Content
 
-Settings → General → "Import Pack Content" imports a pack's compiled content from a directory (any pack's `runtime/content/` — `dist/runtime/content/` in a workspace pack after `npm run build:default-setup`). The settings system previews it with `previewPackContent(dir)` (`@apackdev/sdk/content`), then calls `importCompiledContent({ compiledDir, include, mode })` (`@apackdev/sdk/utils`), which runs the pack's registered applier for each `<key>.content.json` listed in `content.json` (actions, prompts, flows, documents, commands, notes, …), with media from `media/`.
+Settings → Application → "Import pack content" imports a pack's compiled content from a directory: any pack's `runtime/content/`, which in a pack that is built from source is `dist/runtime/content/` (`npm run build:default-setup` makes the shipped one's). The page asks `host/packs` for `previewContent`, shows what is there, and asks for `importContent` with what was chosen. That runs the pack's registered applier for each `<key>.content.json` listed in `content.json` (`importCompiledContent`, `@apackdev/sdk/utils`), with media from `media/`.
 
 ## Content pipeline
 
@@ -167,7 +167,7 @@ which parts of a row the user has since changed, and which rows the pack has sto
 Every key a pack declares is imported: there is no policy saying otherwise, because `content.sources` holds only
 entries that import rows, and what a run leaves alone it decides from that merge.
 
-**The hash is over content alone** — the bytes and the file names holding them. File times are not in them: a pack's files are replaced wholesale by every install (`placePack` renames a fresh directory into place), so hashing their mtimes made a reinstall of the identical pack read as changed data, and a `touch` re-apply. Putting a pack's data back on purpose is `IMPORT_PACK_CONTENT`, which the Settings view drives with a preview, a per-key selection and a collision mode.
+**The hash is over content alone** — the bytes and the file names holding them. File times are not in them: a pack's files are replaced wholesale by every install (`placePack` renames a fresh directory into place), so hashing their mtimes made a reinstall of the identical pack read as changed data, and a `touch` re-apply. Putting a pack's data back on purpose is `importContent`, which Settings asks for after a preview, with a selection for each key and what to do about what is there already.
 
 ## Media handling
 

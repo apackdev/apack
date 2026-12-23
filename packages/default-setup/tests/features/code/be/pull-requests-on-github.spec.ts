@@ -235,14 +235,15 @@ it("deletes a pull request's branch through GitHub only where it is this reposit
   expect(deletes().map((request) => request.path)).toEqual(['/repos/octo/repo/git/refs/heads/feature/thing']);
 });
 
-it('reads the sign-in once for every git run and GitHub ask, again once the secrets change, and says it cannot once', async () => {
+// The system's credential store may put its question to the person each time it is asked, and git runs every few seconds
+it('asks once for a sign-in that cannot be read, for every git run and GitHub ask, and again once the secrets change', async () => {
   const kept = new Map<string, string>();
   let reads = 0;
-  let unreadable = false;
+  let isReadable = false;
   const own = {
     get: (name: string) => {
       reads++;
-      if (unreadable) throw new Error('cannot be read on this machine');
+      if (!isReadable) throw new Error('cannot be read on this machine');
       return kept.get(name);
     },
     set: (name: string, value: string) => {
@@ -255,15 +256,15 @@ it('reads the sign-in once for every git run and GitHub ask, again once the secr
   // The host's secrets, as the pack is bound to them and as a test reads them
   mockService('secrets', { own, forPack: () => ({ own }) });
   const repositoryAnswer = { body: { data: { repository: { pullRequests: { totalCount: 1 } } } } };
-  const { app: running } = await codeOver(onStandIn(), { graphql: [['pullRequests(first: 0)', repositoryAnswer]] });
-  for (let i = 0; i < 3; i++) expect(await access(running)).toEqual({ access: 'ok' });
-  await answered(running, { type: 'commit.GET_GIT_STATUS' });
-  expect(reads, 'read once, for every git run and ask since').toBe(1);
+  const { app: running, directory } = await codeOver(onStandIn(), { graphql: [['pullRequests(first: 0)', repositoryAnswer]] });
 
-  unreadable = true;
-  await running.send('code', { type: 'SECRETS_CHANGED' });
   for (let i = 0; i < 3; i++) expect(await access(running)).toMatchObject({ access: 'signed-out' });
-  expect(reads, 'read again once the secrets changed, and an unreadable one not read again each time').toBe(2);
+  expect(await running.ask('sourceControl', { type: 'readStatus', directory }, asWindow)).toMatchObject({ ok: true });
+  expect(reads).toBe(1);
+
+  isReadable = true;
+  await running.send('code', { type: 'SECRETS_CHANGED' });
+  expect(await access(running)).toEqual({ access: 'ok' });
 });
 
 it("works from a fork on its parent's pull requests: listed and opened there, the branch's own found by the fork's head", async () => {

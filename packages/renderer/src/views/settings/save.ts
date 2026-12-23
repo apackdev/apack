@@ -1,38 +1,20 @@
-import { onUnmounted, ref, watch } from 'vue';
-import { useSettingsSave } from '@apackdev/sdk/fe';
-import type { SettingsTarget, SettingsWriteCondition } from '@apackdev/sdk/types';
+import { onScopeDispose, shallowRef, watch } from 'vue';
+import { useSettingsSave, type SettingsSaveStatus } from '@apackdev/sdk/fe';
 import { settingsPort } from '@/runtime/settings';
 
-/** Save feedback belongs to this form's requests, not the Settings view actor. */
-export function useSettingsSaveStatus() {
-  const { save, update, reset } = useSettingsSave(settingsPort);
-  const saveStatus = ref(save.value.status);
-  const problems = ref<readonly string[]>([]);
-  let clearSaved: ReturnType<typeof setTimeout> | undefined;
-  watch(save, (answer) => {
-    saveStatus.value = answer.status;
-    problems.value = answer.problems;
-    clearTimeout(clearSaved);
-    if (answer.status === 'saved')
-      clearSaved = setTimeout(() => {
-        saveStatus.value = 'idle';
-      }, 2000);
+/** How long a page says that a change was saved */
+const SAID_MS = 2000;
+
+/** Saves settings, and says for a moment that the last change was stored, or why it wasn't */
+export function useSettingsSaves() {
+  const { save: last, update, reset } = useSettingsSave(settingsPort);
+  const save = shallowRef<SettingsSaveStatus>(last.value);
+  let saying: ReturnType<typeof setTimeout> | undefined;
+  watch(last, (now) => {
+    save.value = now;
+    clearTimeout(saying);
+    if (now.status === 'saved') saying = setTimeout(() => (save.value = { status: 'idle', problems: [] }), SAID_MS);
   });
-  onUnmounted(() => clearTimeout(clearSaved));
-  return {
-    saveStatus,
-    problems,
-    resetSettings: reset,
-    updateSettings: ({
-      target,
-      path,
-      value,
-      condition,
-    }: {
-      target: SettingsTarget;
-      path: readonly string[];
-      value: unknown;
-      condition?: SettingsWriteCondition;
-    }) => update(target, path, value, condition),
-  };
+  onScopeDispose(() => clearTimeout(saying));
+  return { save, update, reset };
 }

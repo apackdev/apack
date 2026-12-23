@@ -35,7 +35,8 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/default-setup/src/extensions/steps/**',
     'packages/default-setup/src/features/actions/**',
     'packages/default-setup/src/features/brain/**',
-    'packages/default-setup/src/features/flows/**',
+    'packages/default-setup/src/features/flows/fe/canvas/**',
+    'packages/default-setup/src/features/flows/fe/settings.vue',
     'packages/default-setup/src/features/prompts/**',
   ],
   'rework/kit': [
@@ -43,15 +44,8 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/apack-ui/src/design/DirectorySelect.vue',
     'packages/default-setup/src/extensions/settings/**',
     'packages/renderer/src/views/packs/**',
-    'packages/renderer/src/views/settings/**',
   ],
   'rework/pages': ['packages/default-setup/src/features/library/**', 'packages/default-setup/src/features/notes/**'],
-  'rework/palette': ['packages/renderer/src/views/layout/**'],
-  'rework/sweep': [
-    'packages/apack-ui/src/design/ContextMenuPopup.vue',
-    'packages/apack-ui/src/design/ToastNotification.vue',
-    'packages/default-setup/src/extensions/app/**',
-  ],
 };
 
 /** What there is for each element a browser has a control for */

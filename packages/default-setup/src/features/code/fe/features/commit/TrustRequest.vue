@@ -36,7 +36,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ShieldAlert } from 'lucide-vue-next';
-import type { TrustRequest } from '#features/code/be/types.ts';
+import type { TrustRequest } from '#features/sourceControl/be/types.ts';
 
 const props = defineProps<{ request: TrustRequest }>();
 const emit = defineEmits<{ trust: [] }>();

@@ -18,7 +18,7 @@
         <p class="text-xs text-neutral-600">
           {{
             getAllProjects().length === 0
-              ? 'Add projects in Settings → General → Projects to set a default directory'
+              ? 'Add projects in Settings → Projects to set a default directory'
               : 'If set, the code editor will always open to this project on startup'
           }}
         </p>
@@ -709,10 +709,8 @@ import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 import DirectorySelect from '@apackdev/ui/design/DirectorySelect';
 import GitHubAccount from './features/github/GitHubAccount.vue';
 
-import { useSettingsDraft, untypedOpenSurface } from '@apackdev/sdk/fe';
-import { resolveName } from '@apackdev/sdk/ids';
+import { useSettingsDraft, openSettings } from '@apackdev/sdk/fe';
 
-const HOST_SETTINGS = resolveName('settings', 'host');
 import { useAppSettings } from '#generated/fe.ts';
 
 interface Project {
@@ -967,10 +965,5 @@ const deleteTarget = (index: number) => {
   saveTargets();
 };
 
-const goToProjects = () => {
-  untypedOpenSurface(HOST_SETTINGS, [
-    { type: 'TAB.SELECT', tab: 'general' },
-    { type: 'GENERAL_NAV.SELECT', item: 'projects' },
-  ]);
-};
+const goToProjects = () => openSettings('projects');
 </script>

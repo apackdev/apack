@@ -189,10 +189,8 @@ import { AlertTriangle, Brain, Upload, Download, FolderOpen, CheckCircle, XCircl
 import { useSettingsDraft } from '@apackdev/sdk/fe';
 import type { FlowsSettings } from '../be/types.ts';
 import type { SettingUpdate } from '@apackdev/sdk/types';
-import { untypedOpenSurface } from '@apackdev/sdk/fe';
-import { resolveName } from '@apackdev/sdk/ids';
+import { openSettings } from '@apackdev/sdk/fe';
 
-const HOST_SETTINGS = resolveName('settings', 'host');
 import { ref, computed, watch, useId } from 'vue';
 import { useFeature, useState } from '#generated/fe.ts';
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
@@ -268,7 +266,7 @@ const handleRootFlowChange = () => {
 
 const goToBrainSettings = () => {
   // Show the brain's settings beside these, in the settings surface
-  untypedOpenSurface(HOST_SETTINGS, { type: 'FEATURE.SELECT', featureId: featureRef('brain') });
+  openSettings({ kind: 'feature', featureRef: featureRef('brain') });
 };
 
 // DSL Import - file picker and emit to state machine

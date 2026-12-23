@@ -153,7 +153,7 @@ is the worked example of a read, notes of writes, threads of commands.
 
 **News is a broadcast, and carries what happened rather than the rows it touched.** The brain's state
 (`BRAIN_STARTED`, `BRAIN_PAUSED`), a file changed on disk (`explorer.FILE_CHANGED_EXTERNALLY`), the repository changed
-(`commit.REPOSITORY_CHANGED`, on the watcher and on a write alike), the code surface's directory moved
+(`repository.CHANGED`, on the watcher and on a write alike), the code surface's directory moved
 (`BASE_DIRECTORY_CHANGED`), the data replaced (`DATABASE_REPLACED`), a flow's notifications to the chat (`SET_MODE`, `FLASH_CHAT_STATE`). Nobody asked for it, so
 there is no request it could fail to match. A **feed** is news too: a terminal's output and a brain run's
 `RUN_NODE_SPAWNED`/`RUN_NODE_UPDATED` patch what a window already holds, as streaming tokens would. What a system
@@ -165,15 +165,20 @@ the picture of one working tree, in a repository of its own whose release the pa
 `src/` and `tests/`. `apack pack build` bundles it into the pack's runtime, and its `@apackdev/git/staging` entry,
 which imports nothing of Node's, into the frontend. It has no dependencies and is handed how to run a process,
 the environment git starts from and where to log (`RepositoryTies`). What the app decides stays with the app,
-over the engine's reads (`code/be/services/app-git-repository.ts`): when to fetch unasked, which branch a pull
-request is based on, a file as a data URL, and the words a failed push or pull is said in. The engine answers in
-shapes of its own; the contract declares what crosses the bus (`be/types.ts`) and `be/git-shapes.ts` holds the
-two to each other, and the system's context holds the repository as a handle (`repositoryOf`), so the published
-contract names no type of the engine's.
+over the engine's reads (`sourceControl/be/app-git-repository.ts`): when to fetch unasked, which branch a pull
+request is based on, a file as a data URL, and the words a failed push or pull is said in. What crosses the bus are
+the engine's own types, and those of `sourceControl/be/types.ts` for what is put together of several reads.
 
-**A file event is a hint, and whoever owns the truth says whether anything changed.** The code feature's
-watchers are the worked example. The repository watcher (the engine's [`watcher.ts`](https://github.com/spankyed/apack-git/blob/master/src/watcher.ts)) reports only that a
-checkout *may* have changed, and where; git is then asked, and `commit.REPOSITORY_CHANGED` goes out only when a part of the
+**What is done to a repository is a command, and names the folder it is for** (`sourceControl/be/commands.ts`). The
+folder is the Code surface's to choose, so nothing here holds "the repository": `repositories.ts` holds one engine per
+folder for as long as somebody works on it, and an answer is matched by its folder. A command reads through `reading`
+or writes through `writing` (`repository-work.ts`), which refuses with git's reason and has a write announced. The
+system (`system.ts`) follows the folder that is shown, and does nothing but turn what may be a change into one
+announcement.
+
+**A file event is a hint, and whoever owns the truth says whether anything changed.** The watchers of source
+control and of the open files are the worked example. The repository watcher (the engine's [`watcher.ts`](https://github.com/spankyed/apack-git/blob/master/src/watcher.ts)) reports only that a
+checkout *may* have changed, and where; git is then asked, and `repository.CHANGED` goes out only when a part of the
 repository differs from what the last check saw, naming the parts that do — its status, its files' diffs, its
 history, stashes or worktrees (`GitRepository.refreshSnapshot`) — so a window asks again for those alone, and reads
 again only the diffs it has open of the files the news names. The open-file watcher
@@ -196,7 +201,7 @@ neither watcher needs to be exact.
   what a whole status says, and says which of the two was asked of git.
 - **Git is not asked while nobody is looking.** Every window showing the repository asks for its status when
   told it changed, so when none asks after an announcement, none is showing it: a hint that arrives then is
-  put off, and checked when a window next asks or gains focus (`statusRefresh`, `commit.ts`). An agent editing
+  put off, and checked when a window next asks or gains focus (`unasked` and `owed`, `sourceControl/be/system.ts`). An agent editing
   files with the code surface closed runs no status per file event. A window shows the repository while the
   code surface is its active one (`commit.SHOWN`, `commit.HIDDEN`): every surface's machine runs from the
   window's start, so a window showing another surface keeps what it was told changed and asks when it is
@@ -226,7 +231,7 @@ neither watcher needs to be exact.
 - **A folder git tracks nothing in is one row**, as git lists it unless the user told it to list every file
   (`status.showUntrackedFiles`): a folder of thousands of files nobody ignored is one line, and is not walked
   (30,000 files: 0.01 s and 65 bytes against 0.13 s and 916 KB, 2026-11-11). Its path ends with `/`, and the
-  window lists what is in it when the row is opened (`commit.LIST_UNTRACKED`). Asked about a file inside such a
+  window lists what is in it when the row is opened (`readUntracked`). Asked about a file inside such a
   folder git answers with the file, where a whole status has the folder, so the path-scoped read asks about the
   folder: the one held as a row, or for an untracked path it did not hold, that path's own folder, falling back
   to the whole status only when that folder too is one git tracks nothing in. Staging the row stages the
@@ -239,19 +244,19 @@ neither watcher needs to be exact.
   and hooks can name programs, and a plain status runs one: opening a folder was enough. The engine reads what
   a repository would run without running it (its [`trust.ts`](https://github.com/spankyed/apack-git/blob/master/src/trust.ts)) and, while that names anything, refuses every
   command there with `untrusted` and the list. The panel shows the list in place of the status and offers to
-  trust the repository (`commit.TRUST_REPOSITORY`), which is remembered in the code settings'
+  trust the repository (`trustRepository`), which is remembered in the code settings'
   `trustedRepositories` by where the repository's git state really lives, so its linked worktrees share it.
-  The backend trusts only the repository the panel is over, whatever path a window names. A repository that
-  names nothing is read as before, trusted or not. This is about the git the engine runs: a terminal and an
+  What is trusted is the repository git names for the folder, and only where a window says it showed the user that
+  one. A repository that names nothing is read as before, trusted or not. This is about the git the engine runs: a terminal and an
   agent run in the folder too, and are not gated by it.
 - **A discard keeps what it removes, and the panel offers it back.** Before a changed file is checked out
   again, or an untracked file or folder deleted, the engine writes what is about to go into git's object store
   as a tree built with an index of its own (its [`discards.ts`](https://github.com/spankyed/apack-git/blob/master/src/discards.ts)), and the answer to the discard carries its id:
-  the panel offers Undo (`commit.RESTORE_DISCARDED`), which leaves alone and names what has changed or been
+  the panel offers Undo (`restoreDiscarded`), which leaves alone and names what has changed or been
   made again since. The user's index, refs and stash are not touched. A file over 10 MB is removed without a
-  copy, which the confirmation says before the discard (`commit.PREVIEW_DISCARD`). Nothing refers to the tree,
+  copy, which the confirmation says before the discard (`previewDiscard`). Nothing refers to the tree,
   so git keeps it for about two weeks, which the panel says; when the copy cannot be taken, nothing is removed.
-- **A push, a pull and a checkout say how far along they are** to the window that asked (`commit.PROGRESS`):
+- **A push, a pull and a checkout say how far along they are** to the window that asked, as the progress of its ask:
   git is run with `--progress` and its error stream read as it arrives (the engine's [`progress.ts`](https://github.com/spankyed/apack-git/blob/master/src/progress.ts)), and what it says of
   a failure is taken with the progress left out.
 - **What a branch was made from is read where it was written down, and guessed otherwise** (`getPRBaseBranch`):
@@ -282,7 +287,7 @@ panel reads. A new reason is a new entry in that module's list, most telling fir
 the engine's [`failures.spec.ts`](https://github.com/spankyed/apack-git/blob/master/tests/failures.spec.ts) that fails a real git that way.
 
 - **A remote that asks for a sign-in is refused at once**, since git runs with its prompts off, so the refusal
-  comes with what can be done about it (`SignInHelp`, `sign-in.ts`), read from the remote's address: for GitHub
+  comes with what can be done about it (`SignInHelp`, `sourceControl/be/sign-in-help.ts`), read from the remote's address: for GitHub
   over HTTPS the panel offers to sign in to GitHub, and for a key or another host it says which sign-in is
   missing. A push or a pull refused that way is run again once the sign-in is set up.
 - **Git signs in to GitHub with the app's own sign-in, given on each command and never written to a config**
@@ -332,7 +337,7 @@ Reset removes an override; an explicit value equal to a default remains a choice
 The pack uses owner-bound handles from `#generated/settings.ts`; app-wide replacement and backup
 coordination belong to host services. Forms receive correlated save/refusal results; the host settings system
 publishes feature change notifications after accepted writes. Onboarding completion is lifecycle
-state accessed through `services.onboarding.isComplete()`/`complete()`, not an assistant preference. Which tabs show and the surface last open are the host's, in `AppState`. A flow run is not an entity: the brain records it in `services.runHistory`. API keys aren't entities: Settings → Secrets manages them through the host's `secrets` procedures and `services.secrets`, and the code feature keeps its GitHub sign-in as this pack's own secret (`services.secrets.own`, `features/code/be/features/github.ts`), and CLI path overrides live in the code surface's settings (`features['default-setup/code'].cliPaths`), which the code feature's CLI resolution reads (`features/code/be/utils/resolve-cli.ts`: `resolveForService`, `testCli`).
+state accessed through `services.onboarding.isComplete()`/`complete()`, not an assistant preference. Which tabs show and the surface last open are the host's, in `AppState`. A flow run is not an entity: the brain records it in `services.runHistory`. API keys aren't entities: Settings → Providers manages them through the host's `secrets` procedures and `services.secrets`, and the code feature keeps its GitHub sign-in as this pack's own secret (`services.secrets.own`, `features/code/be/features/github.ts`), and CLI path overrides live in the code surface's settings (`features['default-setup/code'].cliPaths`), which the code feature's CLI resolution reads (`features/code/be/utils/resolve-cli.ts`: `resolveForService`, `testCli`).
 
 An entity type, a relation kind and a role are written as the text they are (`'Thread'`, `'has_block'`), which the typed operations check. An id is `IdOf<'Thread'>`, or `IdOf` for one of any type (`@apackdev/sdk/define`), and a row's type is what `entities.ts` exports under the entity's name.
 

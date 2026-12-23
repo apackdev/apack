@@ -43,6 +43,13 @@ export const queuedTurnsOf = (thread: IdOf): Turn[] =>
 
 export const turnsIn = (state: Turn['state']): Turn[] => query('Turn').where('state', state).pickAll();
 
+/** The turns of every thread that began at a moment or after it, in the order their rows were made */
+export const turnsSince = (since: number): Turn[] =>
+  query('Turn')
+    .where('startedAt', (at) => typeof at === 'number' && at >= since)
+    .orderBy('createdAt')
+    .pickAll();
+
 export function addTurn(turn: Omit<Turn, keyof BaseEntity | 'index'>): IdOf {
   const last = query('Turn').where('thread', turn.thread).orderBy('index', 'desc').pickOne(['index']);
   return create('Turn', { ...turn, index: (last?.index ?? -1) + 1 }).id();

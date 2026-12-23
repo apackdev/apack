@@ -287,9 +287,9 @@ export const threadCommands = {
     return query.ids(sourceThreadId).in('forked_from', 'Thread').count();
   },
 
-  setParent: (parentId: IdOf, childIds: IdOf[]): { reparented: string[]; skipped: string[] } => {
-    const reparented: string[] = [];
-    const skipped: string[] = [];
+  setParent: (parentId: IdOf, childIds: IdOf[]): { reparented: IdOf[]; skipped: IdOf[] } => {
+    const reparented: IdOf[] = [];
+    const skipped: IdOf[] = [];
 
     for (const childId of childIds) {
       // Skip if trying to parent to self

@@ -235,7 +235,7 @@ describe('the address', () => {
 
 describe('the keys', () => {
   it.each([
-    ['the window', (key: string) => press(key, { metaKey: true, ctrlKey: true })],
+    ['the window', (key: string) => press(key, { ctrlKey: true })],
     ['the page', async (key: string) => pages.press(key as never)],
   ])('do the same whether %s has the keyboard', async (_who, pressKey) => {
     await show();
@@ -263,9 +263,21 @@ describe('the keys', () => {
       ['=', {}],
       ['c', {}],
     ] as const) {
-      expect(await press(key, { metaKey: true, ctrlKey: true, ...held }), key).toBe(false);
+      expect(await press(key, { ctrlKey: true, ...held }), key).toBe(false);
     }
     expect([asked, pages.last('setZoom')]).toEqual([[], undefined]);
+  });
+
+  it('are the same with Caps Lock on', async () => {
+    await show();
+    expect(await press('W', { ctrlKey: true })).toBe(true);
+    expect(asks('close')).toEqual([{ type: 'close', ids: ['a'] }]);
+  });
+
+  it('leave the one that closes a tab to the window when there is no tab, since a popout closes by it', async () => {
+    await show({ tabs: [] });
+    expect([await press('w', { ctrlKey: true }), await press('t', { ctrlKey: true })]).toEqual([false, true]);
+    expect(asked).toEqual([{ type: 'open', window: 'main' }]);
   });
 
   it('size the page they are pressed over', async () => {

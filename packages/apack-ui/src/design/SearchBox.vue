@@ -1,10 +1,10 @@
 <template>
-  <div :class="[FIELD_BOX, FIELD_SIZES[size], 'border-line-strong']">
+  <div :class="[FIELD_BOX, FIELD_SIZES[size], 'border-line-strong', $attrs.class]" :style="$attrs.style as StyleValue">
     <Spinner v-if="loading" size="sm" class="ml-2 text-fg-subtle" />
     <Search v-else :size="14" class="pointer-events-none ml-2 shrink-0 text-fg-subtle" aria-hidden="true" />
     <input
       ref="input"
-      v-bind="$attrs"
+      v-bind="{ ...$attrs, class: undefined, style: undefined }"
       type="text"
       role="searchbox"
       :class="[FIELD_INPUT, 'h-full px-2']"
@@ -21,7 +21,7 @@
 </template>
 
 <script setup lang="ts">
-import { useTemplateRef } from 'vue';
+import { useTemplateRef, type StyleValue } from 'vue';
 import { Search, X } from 'lucide-vue-next';
 import IconButton from './IconButton.vue';
 import { FIELD_BOX, FIELD_INPUT, FIELD_SIZES, type FieldSize } from './internal/use-field.ts';

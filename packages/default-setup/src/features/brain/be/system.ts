@@ -1,10 +1,10 @@
-import { within, type Each, type Read, type State, type Shape } from '@apackdev/state';
+import { within, type Each, type Read } from '@apackdev/state';
 import { settingsOf } from '#generated/settings.ts';
 import { flowsQueries } from '../../flows/be/repository/index.ts';
 import { brainQueries, brainCommands } from './repository/index.ts';
 import { services } from '@apackdev/sdk/services';
 import { state } from '#generated/state.ts';
-import type { IdOf } from '@apackdev/sdk/define';
+import type { IdOf, SystemOf } from '@apackdev/sdk/define';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 import type { RunNodeId } from '@apackdev/sdk/steps';
@@ -160,11 +160,7 @@ function dispatchBrainEvent(
   }
 }
 
-export const brainSystem: State<Shape, BrainEvent, NormalizeAsks<ContractAsks<Contract>>> = state<
-  BrainShape,
-  BrainEvent,
-  NormalizeAsks<ContractAsks<Contract>>
->()({
+export const brainSystem: SystemOf<Contract> = state<BrainShape, BrainEvent, NormalizeAsks<ContractAsks<Contract>>>()({
   data: {
     startError: undefined,
     startErrorReported: false,

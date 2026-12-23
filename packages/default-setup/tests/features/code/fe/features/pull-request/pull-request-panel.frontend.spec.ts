@@ -61,10 +61,10 @@ async function connect() {
     }),
   );
   const pr = sys.child(code, 'pr');
-  sys.send(sys.child(code, 'commit'), { type: 'CODE_STARTED', directory: '/work/repo' });
+  sys.send(sys.child(code, 'commit'), { type: 'CODE_STARTED', directory: '/work/repo', openedDirectory: '/work/repo' });
   sys.send(pr, { type: 'SYNC_PANEL_SHOWN', isPanelShown: true });
   sys.send(pr, { type: 'CODE_STARTED', baseDirectory: '/work/repo' });
-  await askPort.latestAsk('commit.GET_GIT_STATUS').answer({
+  await askPort.latestAsk('readStatus').answer({
     files: [],
     truncated: false,
     branch: 'feature',

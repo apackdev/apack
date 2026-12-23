@@ -2,11 +2,12 @@
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { PROVIDERS, providerOf } from './providers/index.ts';
-import { sessionById, sessionsOf, turnsIn, turnsOf } from './repository.ts';
+import { sessionById, sessionsOf, turnsIn, turnsOf, turnsSince } from './repository.ts';
 import { settingsNow } from './session-settings.ts';
 import type { SettingsSchema } from './settings-schema.ts';
 import type { OpenRequest, TurnUsage } from './types.ts';
 import type { AgentSession } from '../entities.ts';
+import { usageOf, usageSince, type Usage, type UsageSum } from './usage.ts';
 
 /** An agent there is. What the user calls it, and whether it is turned off, the settings say */
 export interface AgentInfo {
@@ -44,6 +45,11 @@ export interface WaitingRequest extends Omit<OpenRequest, 'id'> {
   title: string;
   /** Epoch ms */
   since: number;
+}
+
+/** What the agents took over the last days, with what its threads are called */
+export interface UsageReport extends Omit<Usage, 'threads'> {
+  threads: Array<UsageSum & { thread: IdOf; topic: string; shortCode: string }>;
 }
 
 export const agentViews = {
@@ -89,6 +95,19 @@ export const agentViews = {
         });
       })
       .toSorted((a, b) => a.since - b.since),
+
+  /** What the agents took in the days up to `today`, which is any moment of it: the window says, a view reads no clock */
+  usage: ({ today }: { today: number }): UsageReport => {
+    const turns = turnsSince(usageSince(today)).map((turn) => ({ ...turn, agent: sessionById(turn.session)!.provider }));
+    const { threads, ...usage } = usageOf(turns, today);
+    return {
+      ...usage,
+      threads: threads.map((sum) => {
+        const { topic = '', shortCode = '' } = query.ids(sum.thread).ofType('Thread').pickOne(['topic', 'shortCode']) ?? {};
+        return { ...sum, topic, shortCode };
+      }),
+    };
+  },
 };
 
 function totalOf(usages: Array<TurnUsage | undefined>): Required<TurnUsage> {

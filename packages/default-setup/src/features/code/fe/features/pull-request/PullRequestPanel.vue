@@ -281,7 +281,6 @@
 import { within } from '@apackdev/state';
 
 import { computed, ref, watch } from 'vue';
-import type { PRBranchCheckout } from '../../../be/types.ts';
 import ToastNotification from '@apackdev/ui/design/ToastNotification';
 import { useShell, useSurfaceDraft } from '@apackdev/sdk/fe';
 import { ref as featureRef } from '#generated/ref.ts';
@@ -298,7 +297,7 @@ import PRInfo from '#features/code/fe/features/pull-request/PRInfo.vue';
 import PRComments from '#features/code/fe/features/pull-request/PRComments.vue';
 import PRActionBar from '#features/code/fe/features/pull-request/PRActionBar.vue';
 import GitHubAccount from '#features/code/fe/features/github/GitHubAccount.vue';
-import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts';
+import type { BranchCheckout, GitStatusFile } from '@apackdev/git';
 import type { TreeNode } from './types.ts';
 
 // State selectors
@@ -404,7 +403,7 @@ const isOnPRBranch = computed(() => {
 const isViewingOtherPR = computed(() => !!selectedPR.value && !isOnPRBranch.value);
 
 /** What checking out a pull request did, said once it is done */
-const CHECKOUT_SAID: Record<PRBranchCheckout, (branch: string) => string> = {
+const CHECKOUT_SAID: Record<BranchCheckout, (branch: string) => string> = {
   'created': (branch) => `${branch} is checked out`,
   'current': (branch) => `${branch} is checked out, and was already at the pull request's head`,
   'fast-forwarded': (branch) => `${branch} is checked out, moved forward to the pull request's head`,

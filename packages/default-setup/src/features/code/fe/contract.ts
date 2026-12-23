@@ -5,8 +5,10 @@
 // The tab shapes live here too, because the published state holds them.
 import type { HotkeysMap, NavHistory, SurfaceInbox, TabGroup } from '@apackdev/sdk/fe';
 import type { ActionEntity, PromptEntity } from '@apackdev/sdk';
+import type { GitStatusFile } from '@apackdev/git';
+import type { CodeSettings } from '../be/types.ts';
+import type { GitDiff } from '../../sourceControl/be/types.ts';
 import type { TerminalInfo } from '../../terminal/be/types.ts';
-import type { GitDiff, GitStatusFile, CodeSettings } from '../be/types.ts';
 import type { CodeInboxEvent, PanelType } from './inbox.ts';
 
 export interface OpenFile {

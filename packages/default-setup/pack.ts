@@ -12,6 +12,7 @@ import { library } from './src/features/library/feature.ts';
 import { logs } from './src/features/logs/feature.ts';
 import { notes } from './src/features/notes/feature.ts';
 import { prompts } from './src/features/prompts/feature.ts';
+import { sourceControl } from './src/features/sourceControl/feature.ts';
 import { terminal } from './src/features/terminal/feature.ts';
 import { threads } from './src/features/threads/feature.ts';
 import { assistant } from './src/settings.ts';
@@ -26,6 +27,7 @@ export default definePack({
     threads,
     agents,
     code,
+    sourceControl,
     terminal,
     notes,
     browser,
@@ -71,7 +73,7 @@ export default definePack({
       entry: './src/defs/action.ts',
       targets: ['monaco'],
       prefix: 'action:',
-      inline: ['ai', '@ai-sdk/provider', '@ai-sdk/provider-utils', '@ai-sdk/gateway', '@standard-schema/spec'],
+      inline: ['ai', '@ai-sdk/provider', '@ai-sdk/provider-utils', '@ai-sdk/gateway', '@standard-schema/spec', 'json-schema', 'zod'],
       globals: { services: 'typeof _dsl.services', z: 'typeof _dsl.z', flowId: 'string' },
     },
     prompt: {

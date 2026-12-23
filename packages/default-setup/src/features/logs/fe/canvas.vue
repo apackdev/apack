@@ -394,11 +394,9 @@ import {
 import type { LogEntry } from './state.ts';
 import DataRenderer from '@apackdev/ui/components/DataRenderer';
 import { usePopupKeys } from '@apackdev/ui/composables/usePopupKeys';
-import { untypedOpenSurface } from '@apackdev/sdk/fe';
-import { resolveName } from '@apackdev/sdk/ids';
+import { openSettings } from '@apackdev/sdk/fe';
 import { useState, useSettings } from '#generated/fe.ts';
 
-const HOST_SETTINGS = resolveName('settings', 'host');
 const preferences = useSettings('logs');
 import { ref as featureRef } from '#generated/ref.ts';
 import { parseSearchTerm, searchLog, highlightSearchTerm } from './search.ts';
@@ -528,10 +526,7 @@ const copyLogs = async () => {
 };
 
 const goToExcludedSourcesSettings = () => {
-  untypedOpenSurface(HOST_SETTINGS, [
-    { type: 'TAB.SELECT', tab: 'features' },
-    { type: 'FEATURE.SELECT', featureId: featureRef('logs') },
-  ]);
+  openSettings({ kind: 'feature', featureRef: featureRef('logs') });
 };
 
 // Wrapper for the imported highlight function

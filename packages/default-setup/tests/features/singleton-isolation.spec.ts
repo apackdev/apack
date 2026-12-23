@@ -13,7 +13,7 @@ import { schedule, transform } from '../../src/extensions/steps/flow-helpers.ts'
 import { codeSystem as code, type CodeShape } from '#features/code/be/system.ts';
 import { terminalSystem } from '#features/terminal/be/system.ts';
 import { createGitHubRuntime, destroyGitHubRuntime, gitHubOf, MAX_PARENT_CACHE_ENTRIES } from '#features/code/be/features/github.ts';
-import type { AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
+import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import { threadsSystem } from '#features/threads/be/system.ts';
 import { brainSystem as brain, type BrainShape } from '#features/brain/be/system.ts';
 import { MAX_ARM_DELAY_MS } from '#features/brain/be/services/scheduler.ts';

@@ -5,9 +5,9 @@ import type { Turn } from '../entities.ts';
 /** How many days are looked back on, today among them */
 export const USAGE_DAYS = 30;
 
-/** A turn, and the agent that had it */
-export interface AgentTurn extends Pick<Turn, 'thread' | 'usage' | 'cost' | 'startedAt'> {
-  provider: string;
+/** A turn, and the agent that had it, by its id */
+export interface AgentTurn extends Pick<Turn, 'thread' | 'ref' | 'usage' | 'cost' | 'startedAt'> {
+  agent: string;
 }
 
 /** What some turns took together */
@@ -28,7 +28,7 @@ export interface Usage {
   /** Each day looked back on, the oldest first, those without a turn too. `day` is when it began */
   days: Array<UsageSum & { day: number }>;
   /** The most tokens first */
-  agents: Array<UsageSum & { provider: string }>;
+  agents: Array<UsageSum & { agent: string }>;
   threads: Array<UsageSum & { thread: IdOf }>;
 }
 
@@ -56,10 +56,18 @@ function sumOf(turns: readonly AgentTurn[]): UsageSum {
 
 const mostFirst = (a: UsageSum, b: UsageSum): number => b.read + b.written - (a.read + a.written) || b.turns - a.turns;
 
-/** What the turns since `usageSince(now)` took. One counts on the day it began, and one that waits for its turn not yet */
+/** Each turn once, the first of those that say the same of when their agent had it and of what it calls it */
+const onceEach = (turns: readonly AgentTurn[]): AgentTurn[] =>
+  [...Map.groupBy(turns, ({ agent, ref, startedAt }) => JSON.stringify([agent, ref, startedAt])).values()].map(([first]) => first!);
+
+/**
+ * What the turns since `usageSince(now)` took. One counts on the day it began, and one that waits for its turn not yet.
+ * They are given in the order their rows were made: a thread that goes on from another holds copies of its turns, which
+ * nobody had, and which count only once the thread they are from is gone.
+ */
 export function usageOf(turns: readonly AgentTurn[], now: number): Usage {
   const since = usageSince(now);
-  const counted = turns.filter(({ startedAt }) => startedAt !== undefined && startedAt >= since);
+  const counted = onceEach(turns.filter(({ startedAt }) => startedAt !== undefined && startedAt >= since));
   const byDay = Map.groupBy(counted, ({ startedAt }) => dayBegan(startedAt!));
   return {
     total: sumOf(counted),
@@ -67,7 +75,7 @@ export function usageOf(turns: readonly AgentTurn[], now: number): Usage {
       const day = dayBegan(now, USAGE_DAYS - 1 - index);
       return { day, ...sumOf(byDay.get(day) ?? []) };
     }),
-    agents: [...Map.groupBy(counted, ({ provider }) => provider)].map(([provider, had]) => ({ provider, ...sumOf(had) })).sort(mostFirst),
+    agents: [...Map.groupBy(counted, ({ agent }) => agent)].map(([agent, had]) => ({ agent, ...sumOf(had) })).sort(mostFirst),
     threads: [...Map.groupBy(counted, ({ thread }) => thread)].map(([thread, had]) => ({ thread, ...sumOf(had) })).sort(mostFirst),
   };
 }
