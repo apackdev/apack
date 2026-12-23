@@ -8,7 +8,7 @@
 // writers and stops.
 import { describe, expect, it } from 'vitest';
 import type { Services } from '#generated/services.ts';
-import { createTurnSlots } from '#features/code/be/services/claude-code/turn-slots.ts';
+import { createTurnSlots } from '#features/agents/be/turn-slots.ts';
 import { getCodexState, killTurn } from '../../../../../src/content/actions/codex/_helpers/thread-context.ts';
 
 const THREAD = 'thread-one';

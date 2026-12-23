@@ -30,3 +30,6 @@ export interface PackIntegrity {
   /** sha256 of every file in the pack except integrity.json, keyed by pack-relative path. */
   files: Record<string, string>;
 }
+
+/** The file at a pack's root whose default export defines it (`definePack`). A folder that has one is a pack's source */
+export const PACK_FILE = 'pack.ts';

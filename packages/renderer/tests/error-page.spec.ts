@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const read = (file: string) => fs.readFileSync(path.join(import.meta.dirname, '..', file), 'utf-8');
 
-const APP_API = { apiStatus: { reload: vi.fn(), relaunch: vi.fn(), openLogFile: vi.fn() } };
+const APP_API = { rendererReady: vi.fn(), apiStatus: { reload: vi.fn(), relaunch: vi.fn(), openLogFile: vi.fn() } };
 
 interface FailingWindow extends EventTarget {
   __showErrorPage(title: string, detail?: string | { message: string; stack?: string }): void;
@@ -67,6 +67,17 @@ describe('the page of a window that failed', () => {
     expect(at('error-subtitle').textContent).toBe('The application encountered an unexpected error.');
     expect(at('error-detail').textContent).toBe('Error: at main.ts');
     expect(at('error-detail').closest('details')!.style.display).toBe('');
+  });
+
+  it('has its window shown, which a page that is starting has hidden until it is ready', () => {
+    const inApp = openPage();
+    expect(APP_API.rendererReady).not.toHaveBeenCalled();
+    inApp.window.__showErrorPage('Something went wrong');
+    expect(APP_API.rendererReady).toHaveBeenCalledOnce();
+
+    const inBrowser = openPage({});
+    inBrowser.window.__showErrorPage('Something went wrong');
+    expect(inBrowser.shown()).toBe(true);
   });
 
   it('keeps the first failure, and is taken down only by the one it shows', () => {

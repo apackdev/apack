@@ -225,6 +225,7 @@
     "jsdom": "^28.1.0"
   },
   "dependencies": {
-    "@elmdb/ears": "0.1.0"
+    "@elmdb/ears": "0.1.0",
+    "lucide-vue-next": "^0.503.0"
   }
 }

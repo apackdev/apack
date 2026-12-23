@@ -37,7 +37,7 @@ import { startOfTurn } from '../_helpers/turn-changes.ts';
 import { threadFolder } from '../_helpers/working-folder.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 import type { UserInputMessage } from '#features/code/be/services/claude-code/types.ts';
-import type { TurnClaim } from '#features/code/be/services/claude-code/turn-slots.ts';
+import type { TurnClaim } from '#features/agents/be/turn-slots.ts';
 
 export const meta: ActionMeta = {
   label: 'Claude Code Chat',

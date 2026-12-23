@@ -15,7 +15,7 @@ fixture's intermittent "lost typing" failure exactly
 ([evidence](../references/evidence/build-input-snapshot-proof.md#electron-exit-hang-in-linked-worktrees-2026-10-25)).
 
 The remount is deliberate, from the 2026-10-13 lifecycle work
-([its record](../references/evidence/discovery-without-activation.md)): a restarted API registers every pack
+(its record (`references/evidence/discovery-without-activation.md`)): a restarted API registers every pack
 afresh under a new registration ID (`randomUUID()`, `@apackdev/host` `packs/registry.ts`), a reconnect sets
 `packFrontendsNeedRefresh` (`features/application/fe/machine.ts`), the shell re-accepts every pack and replaces each
 surface's actor, and `SurfaceScope` keys its subtree by actor.

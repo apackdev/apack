@@ -8,9 +8,13 @@ import { hasReply, listSessions, readSession, renameSession } from './sessions.t
 import { claudeSettings } from './settings.ts';
 import { converse, startTurn } from './turn.ts';
 
+const bypass = { permissionMode: 'bypassPermissions' };
+
 export const claudeCode: AgentProvider = {
   ...claude,
   settings: claudeSettings,
+  bypass,
+  towardsGoal: bypass,
   start: startTurn,
   compact: ({ words, ...session }, sink) =>
     converse({ ...session, plan: true }, sink, {
@@ -35,9 +39,9 @@ export const claudeCode: AgentProvider = {
     rename: (ref, title) => renameSession(idOf(ref), title),
   },
 
-  async readWindow({ ref, cwd }) {
+  async readWindow({ ref, cwd }, signal) {
     const args = ['-p', '/context', ...resuming(ref), '--no-session-persistence', '--max-turns', '1', '--permission-mode', 'plan'];
-    return windowIn(await runAgent(claude, args, { cwd, env: claudeEnv, timeoutMs: 60_000 }));
+    return windowIn(await runAgent(claude, args, { cwd, signal, env: claudeEnv, timeoutMs: 60_000 }));
   },
 
   ask: ({ system, text, cwd, signal }) =>

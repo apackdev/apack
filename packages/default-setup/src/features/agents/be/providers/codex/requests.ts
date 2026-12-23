@@ -26,6 +26,7 @@ export function requestFor({ method, params }: CodexRequest, filesOf: (itemId: s
     return {
       kind: 'permission',
       title: 'Codex wants to change files',
+      about: files.join(', ') || 'File changes',
       tool: 'file_change',
       input: { files, ...more },
       choices: CHOICES,
@@ -36,6 +37,7 @@ export function requestFor({ method, params }: CodexRequest, filesOf: (itemId: s
   return {
     kind: 'permission',
     title: network ? `Codex wants to connect to ${network.host}` : 'Codex wants to run a command',
+    about: network?.host || command || 'A command',
     tool: 'command',
     input: { ...(command && { command }), ...(cwd && { cwd }) },
     choices: CHOICES,

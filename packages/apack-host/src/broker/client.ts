@@ -638,8 +638,7 @@ function startLockFile(socket: string): string {
  * wait, not merely around the spawn. A broker that finds another already holding its socket exits saying
  * so (`BROKER_HELD_EXIT`), so two starts that did overlap still end with one broker; what the lock saves
  * is the second process and the wait for it. Processes reach here together routinely: Electron main takes its lifetime hold while the
- * API server starts in the same tick (`ModuleRunner` calls every module's `enable` eagerly and chains only
- * the awaiting), and every dev API reload is another.
+ * API server starts beside it, and every dev API reload is another.
  *
  * Keyed on the socket, so suites with a socket each never wait on one another.
  */
