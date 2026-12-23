@@ -3,6 +3,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { FlowTrigger } from '@apackdev/sdk/define';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { SCHEDULED } from '../model/catalog.ts';
 import { scheduledEvent } from '../model/schedule.ts';
 import { startRun, untilStopped, type FlowEvent, type RunnableFlow, type RunTools } from './runner.ts';
 import { createScheduler, realClock, type FlowClock } from './scheduler.ts';
@@ -43,9 +44,6 @@ const MOST = 100;
 
 /** How many runs may lead to each other by the events they send: two flows that start each other would never end */
 const LONGEST_CHAIN = 100;
-
-/** The event of a run that a schedule started */
-const SCHEDULED = 'schedule';
 
 /** The flows whose runs led to the one that is going on, and it last, for as long as the code of its steps runs */
 const chainOf = new AsyncLocalStorage<readonly string[]>();

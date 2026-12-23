@@ -9,6 +9,7 @@ import { resolveName } from '@apackdev/sdk/ids';
 import type { ReferenceCatalogEntry } from '@apackdev/sdk/framework';
 import type { ReferenceItem } from '@apackdev/sdk/fe/references';
 import { byRole, mount, press, settle, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
+import { isSuggestionActive } from '../../../src/extensions/tiptap/active-suggestions.ts';
 import { ReferenceSuggestion } from '../../../src/extensions/tiptap/reference-suggestion.ts';
 import ReferenceSuggestionPopup from '../../../src/extensions/tiptap/ReferenceSuggestionPopup.vue';
 
@@ -95,8 +96,7 @@ it('takes a category that is typed in full, also one of two words', async () => 
   await type('#open');
   expect(listed()).toEqual(['Open threads']);
   await type('threads:');
-  byRole('status', '');
-  expect(document.querySelector('[role="status"]')?.textContent).toBe('No matching items');
+  expect(byRole('status', 'No matching items')).toBeDefined();
 });
 
 it('leads back to the categories, by its heading and by Backspace', async () => {
@@ -142,6 +142,15 @@ it('opens again for another sign, and for one that is written anew', async () =>
   editor.commands.setTextSelection({ from: 1, to: 2 });
   await type('#');
   expect(listed()).toEqual(['Notes', 'Open threads']);
+});
+
+// The editor asks, so that Escape closes the list and nothing else
+it('tells the editor whether a list is open', async () => {
+  expect(isSuggestionActive(editor.state)).toBe(false);
+  await type('#');
+  expect(isSuggestionActive(editor.state)).toBe(true);
+  await type(' ');
+  expect(isSuggestionActive(editor.state)).toBe(false);
 });
 
 it('says nothing where the letters after the sign are meant for something else, or are code', async () => {

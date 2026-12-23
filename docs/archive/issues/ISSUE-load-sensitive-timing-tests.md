@@ -10,7 +10,7 @@ None of the five is left as it was, and one of them had found a defect of the br
 
 | Test | What became of it |
 |---|---|
-| `broker::killing_a_session_takes_the_whole_tree_with_it` | **The broker was wrong and the test was right.** A shell on a busy machine was gone before it had passed its hang-up on, and its job ran on under nobody. The broker hangs up everything in a session itself since 2026-11-11 (`40a8c19` in its repository). [The terminal's follow-ups](../../plans/terminal-follow-ups.md) say what to capture if the case ever fails again |
+| `broker::killing_a_session_takes_the_whole_tree_with_it` | **The broker was wrong and the test was right.** A shell on a busy machine was gone before it had passed its hang-up on, and its job ran on under nobody. The broker hangs up everything in a session itself since 2026-11-11 (`40a8c19` in its repository). The case failed once more that day, for [a cause nobody proved](../references/evidence/terminal-view.md#what-a-busy-machine-found-in-the-broker--2026-11-11), and not in 416 runs since: [the terminal's follow-ups](../../plans/terminal-follow-ups.md#if-an-old-failure-comes-back) say what to capture if it does again |
 | `channel::a_saturating_producer_…` | It reads slower than any shell writes, so a busy machine can't decide it, and stops at the first report: 2026-11-17 (`b6047b6`, `48551e3` there) |
 | *reads a worker thread's own CPU from the first reading* | The thread counts the CPU it burns itself, where it used to burn for a time by the clock: 2026-11-11 (`8306096023`) |
 | The two of `internal-repo-checks` | Gone on 2026-12-23 with the runner they tested. What its successor does about a command that leaves something running is in `watched-spawn.integration.spec.ts` |

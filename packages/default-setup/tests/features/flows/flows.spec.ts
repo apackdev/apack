@@ -48,6 +48,8 @@ describe('a flow of the user’s', () => {
     expect(at(id)).toMatchObject({ origin: 'own', enabled: false, ...document('Mine', { description: 'One' }) });
 
     await answerOf(ask('flows', 'setEnabled', { id, enabled: true }));
+    await answerOf(ask('flows', 'rename', { id, label: 'Mine still' }));
+    expect(at(id)).toMatchObject({ enabled: true, ...document('Mine still', { description: 'One' }) });
     await answerOf(save(id, document('Mine too')));
     expect(at(id)).toMatchObject({ enabled: true, label: 'Mine too' });
     // What the document no longer has, the flow no longer has
@@ -91,21 +93,22 @@ describe('a shipped flow', () => {
     // Made of what was on the screen, not of what was there when it was turned on
     expect(at(ANSWER)).toMatchObject({ origin: 'edited', enabled: true, label: 'My answer', startedFrom: now, shipped: now });
 
-    await answerOf(ask('flows', 'reset', { id: ANSWER }));
+    await answerOf(ask('flows', 'remove', { ids: [ANSWER] }));
     expect(at(ANSWER)).toMatchObject({ origin: 'shipped', enabled: true, label: 'Answer it' });
     expect(at(ANSWER)).not.toHaveProperty('description');
     expect(await save(ANSWER, document('Another'), revision)).toMatchObject({ failure: { kind: 'changed' } });
 
     await answerOf(save(ANSWER, document('My answer')));
     await answerOf(ask('flows', 'setEnabled', { id: ANSWER, enabled: false }));
-    await answerOf(ask('flows', 'reset', { id: ANSWER }));
+    await answerOf(ask('flows', 'remove', { ids: [ANSWER] }));
     expect(at(ANSWER)).toEqual({ id: ANSWER, ...now, origin: 'shipped', enabled: false, revision: 0 });
   });
 
   it('can’t be deleted, only what the user made of it once its pack is off', async () => {
-    await answerOf(save(ANSWER, document('My answer')));
+    await answerOf(ask('flows', 'setEnabled', { id: ANSWER, enabled: true }));
     await answerOf(ask('flows', 'remove', { ids: [ANSWER] }));
-    expect(at(ANSWER)).toMatchObject({ origin: 'edited' });
+    expect(at(ANSWER)).toMatchObject({ origin: 'shipped', enabled: true });
+    await answerOf(save(ANSWER, document('My answer')));
     update();
     expect(at(ANSWER)).toMatchObject({ origin: 'own', label: 'My answer' });
     await answerOf(ask('flows', 'remove', { ids: [ANSWER] }));
@@ -124,7 +127,7 @@ describe('the list', () => {
       { label: 'Answer the door', starts: ['Someone rang'], problems: [] },
       {
         label: 'Mine',
-        starts: ['Every weekday at 09:00', 'Only when it is run, by you or by another flow'],
+        starts: ['Every weekday at 09:00', 'By hand, or by another flow'],
         problems: ['Its action is gone: choose another'],
       },
     ]);
