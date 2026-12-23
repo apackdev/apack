@@ -39,12 +39,12 @@ function resolutionOptions(packDir: string): ts.CompilerOptions {
   return { paths, pathsBasePath, module, moduleResolution, target, jsx, allowImportingTsExtensions: true, skipLibCheck: true };
 }
 
-/** One entry's declarations with the modules it imports inlined, but for those `isExternal` leaves as imports */
+/** One entry's declarations with the modules it imports inlined, but for those `isExternal` leaves as imports, and the files it read */
 async function bundleDeclarations(
   input: string,
   isExternal: (id: string) => boolean,
   compilerOptions: ts.CompilerOptions,
-): Promise<string> {
+): Promise<{ code: string; read: string[] }> {
   const { rollup } = await import('rollup');
   const { dts } = await import('rollup-plugin-dts');
   await using bundle = await rollup({
@@ -55,31 +55,36 @@ async function bundleDeclarations(
     onwarn: () => {},
   });
   const { output } = await bundle.generate({ format: 'es' });
-  return output[0].code;
+  return { code: output[0].code, read: bundle.watchFiles };
 }
 
 /**
  * The definitions of each DSL type an editor edits, by name, each wrapped as the `@app/defs/<name>` module that editor
- * compiles its code against.
+ * compiles its code against. With them, the files they were read from.
  *
  * Monaco has no node_modules, so a declaration it can't resolve is a silently missing completion: the
  * pack's own modules and every `@apackdev/*` package are inlined, and `inline` adds further packages
  * (the AI SDK's, for `services.inference`). Everything else stays an import.
  */
-export async function bundleDslDefs(packDir: string, manifest: PackManifest): Promise<Record<string, string>> {
+export async function bundleDslDefs(
+  packDir: string,
+  manifest: PackManifest,
+): Promise<{ definitions: Record<string, string>; read: string[] }> {
   const entries = Object.entries(manifest.extensions?.dsl ?? {}).filter(([, { targets }]) => targets.includes('monaco'));
   const definitions: Record<string, string> = {};
-  if (entries.length === 0) return definitions;
+  const files: string[] = [];
+  if (entries.length === 0) return { definitions, read: files };
   const compilerOptions = resolutionOptions(packDir);
   for (const [name, { entry, inline = [] }] of entries) {
     const isExternal = (id: string) =>
       isBuiltin(id) || (isPackageSpecifier(id) && !['@apackdev', ...inline].some((pkg) => id === pkg || id.startsWith(`${pkg}/`)));
     try {
-      const declarations = await bundleDeclarations(path.join(packDir, entry), isExternal, compilerOptions);
-      definitions[name] = sortLiteralUnions(`declare module "@app/defs/${name}" {\n${withoutRenameSuffixes(declarations)}\n}\n`);
+      const { code, read } = await bundleDeclarations(path.join(packDir, entry), isExternal, compilerOptions);
+      definitions[name] = sortLiteralUnions(`declare module "@app/defs/${name}" {\n${withoutRenameSuffixes(code)}\n}\n`);
+      files.push(...read);
     } catch (error) {
       throw new Error(`${name}: ${errorMessage(error)}`);
     }
   }
-  return definitions;
+  return { definitions, read: files };
 }

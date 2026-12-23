@@ -12,9 +12,8 @@ entities and optional shape references; `data.entities` holds entities without a
 `data.relations` declares stable relation wires. Keyed extensions describe commands, services, steps,
 artifacts, blocks, references, help, settings, DSL and editor/app contributions. Features also declare
 purpose, systems/surfaces, settings and destinations. Packs declare supported API consumption.
-Lifecycle hooks and migrations have explicit declarations. The public [manifest](../public-facing/manifest.md),
-[features](../public-facing/features.md) and [extensions](../public-facing/extensions.md) guides define
-the supported grammar.
+Lifecycle hooks and migrations have explicit declarations. The manifest's schema, in
+`packages/apack-pack-format/src/manifest.ts`, defines the supported grammar.
 
 The build validates those declarations, checks module/export contracts and publishes snapshot data,
 generated bindings, facade/type declarations, provenance and indexed assets as one verified build.

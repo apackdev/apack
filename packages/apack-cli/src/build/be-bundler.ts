@@ -24,11 +24,20 @@ export const HOST_EXTERNALS = [...Object.keys(SHARED_DEPS), ...sharedInstanceExt
 /**
  * The esbuild setup both bundles share: CommonJS for Node, the pack's tsconfig, the import guards and the
  * frontend-asset stub. esbuild resolves the pack's own `#` imports itself, since each names the file that is there.
+ *
+ * Answers the files it read.
  */
-async function bundlePackSource(packDir: string, { release = false }: BundleOptions, { plugins = [], ...options }: BuildOptions) {
+async function bundlePackSource(
+  packDir: string,
+  { release = false }: BundleOptions,
+  { plugins = [], ...options }: BuildOptions,
+): Promise<string[]> {
   const { build } = await import('esbuild');
   const tsconfig = path.join(packDir, 'tsconfig.json');
-  await build({
+  const { metafile } = await build({
+    // What the output's comments and source maps name files from, whichever folder the build was started in
+    absWorkingDir: packDir,
+    metafile: true,
     bundle: true,
     format: 'cjs',
     platform: 'node',
@@ -42,16 +51,17 @@ async function bundlePackSource(packDir: string, { release = false }: BundleOpti
     ...options,
     plugins: [rejectHostImportsPlugin(), rejectFrontendPackagesPlugin(), stubFrontendAssetsPlugin(), ...plugins],
   });
+  return Object.keys(metafile!.inputs).map((file) => path.resolve(packDir, file));
 }
 
 /**
  * Bundle the pack's generated backend entry (src/__generated__/pack-entry.ts) into dist/runtime/index.cjs. It exports
  * `registration` (systems, services, steps, artifacts, blocks, EARS, boot hooks, migrations) and `setCompiledDir`.
  * Host-provided and shared-instance packages stay external: the host loader resolves them to its own singletons,
- * whichever pack the bundle is for.
+ * whichever pack the bundle is for. Answers the files it read.
  */
-export async function bundlePackRuntime(packDir: string, outputDir: string, options: BundleOptions = {}): Promise<void> {
-  await bundlePackSource(packDir, options, {
+export function bundlePackRuntime(packDir: string, outputDir: string, options: BundleOptions = {}): Promise<string[]> {
+  return bundlePackSource(packDir, options, {
     entryPoints: [path.join(packDir, 'src', '__generated__', 'pack-entry.ts')],
     outfile: path.join(outputDir, PACK_LAYOUT.runtimeEntry),
   });
@@ -63,19 +73,19 @@ export async function bundlePackRuntime(packDir: string, outputDir: string, opti
  * A worker thread or child process has its own module system, where the host's module bridge and the SDK's and
  * EARS' singletons don't exist, and an installed pack has no node_modules. So nothing is left external but Node's
  * builtins, and an import that only resolves through the bridge is refused here rather than failing when the
- * worker starts.
+ * worker starts. Answers the files it read.
  */
 export async function bundlePackWorkers(
   packDir: string,
   outputDir: string,
   workers: Readonly<Record<string, string>>,
   options: BundleOptions = {},
-): Promise<void> {
+): Promise<string[]> {
   const entries = Object.entries(workers).map(([name, entry]) => [name, path.resolve(packDir, entry)] as const);
   for (const [name, entry] of entries) {
     if (!fs.existsSync(entry)) throw new Error(`Worker "${name}" names ${path.relative(packDir, entry)}, which doesn't exist`);
   }
-  await bundlePackSource(packDir, options, {
+  return bundlePackSource(packDir, options, {
     entryPoints: Object.fromEntries(entries),
     outdir: path.join(outputDir, PACK_LAYOUT.runtimeDir, WORKERS_DIR),
     outExtension: { '.js': '.cjs' },

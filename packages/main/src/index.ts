@@ -4,8 +4,7 @@ import { disallowMultipleAppInstance } from './modules/SingleInstanceApp.ts';
 import { createWindowManagerModule } from './modules/window-manager/index.ts';
 import { terminateAppOnLastWindowClose } from './modules/ApplicationTerminatorOnLastWindowClose.ts';
 // import {autoUpdater} from './modules/AutoUpdater.js';
-import { allowInternalOrigins } from './modules/BlockNotAllowedOrigins.ts';
-import { allowExternalUrls } from './modules/ExternalUrls.ts';
+import { guardAppPages } from './modules/page-guards.ts';
 import { createApiServer } from './modules/api-server/ApiServer.ts';
 import { createDevApiReloader } from './modules/api-server/dev-reloader.ts';
 import { createSplashScreen } from './modules/splash-screen/index.ts';
@@ -31,6 +30,9 @@ export async function initApp(initConfig: AppInitConfig) {
   // Disable Chromium media features that trigger macOS Apple Music permission prompt
   app.commandLine.appendSwitch('disable-features', 'MediaSessionService,HardwareMediaKeyHandling');
 
+  // Before anything makes a window, the splash screen first
+  guardAppPages(app, initConfig.renderer instanceof URL ? initConfig.renderer.origin : undefined);
+
   // Create instances that need to be shared between modules
   const apiServer = createApiServer();
   const splashScreen = createSplashScreen();
@@ -52,13 +54,9 @@ export async function initApp(initConfig: AppInitConfig) {
     .init(windowManager)
     .init(terminateAppOnLastWindowClose())
     .init(createBrowserModule())
-    .init(createAppMenu())
     // Disable auto-updater until GitHub releases are configured
     // .init(autoUpdater())
-
-    // Security
-    .init(allowInternalOrigins(new Set(initConfig.renderer instanceof URL ? [initConfig.renderer.origin] : [])))
-    .init(allowExternalUrls());
+    .init(createAppMenu());
 
   await moduleRunner;
 }

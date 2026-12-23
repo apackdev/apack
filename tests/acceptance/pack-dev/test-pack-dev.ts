@@ -1,4 +1,5 @@
-// A real CLI supervisor, watcher, API installer and frontend; disposable runners only.
+// `apack pack dev` on the fixture pack, whole: its build, the app, the frontend server and the watcher, then an edit to
+// the manifest reaching the app's window. It opens an app window and edits the fixture's manifest, which it puts back.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,9 +8,7 @@ import { once } from 'node:events';
 import { chromium, expect, type Browser } from '@playwright/test';
 import { sessionFile } from '@apackdev/host/dev-session';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
-import { assertCompilerTestRunner } from '../../../packages/apack-cli/tests/_support/compiler-test-runner.ts';
 
-assertCompilerTestRunner();
 const root = path.resolve(import.meta.dirname, '../../..');
 const pack = path.join(root, 'tests/packs/external-pack');
 const manifestFile = path.join(pack, 'apack.json');
@@ -32,7 +31,7 @@ for (const stream of [child.stdout, child.stderr])
   });
 // Register before signalling; even a fast successful exit must be observed.
 const closed = once(child, 'close');
-// Bound each complete fixture build separately; startup performs two builds.
+// Bounds each build of the fixture on its own
 const BUILD_TIMEOUT_MS = 300_000;
 async function waitForPhase(marker: string, timeout: number, message: string): Promise<void> {
   await expect
@@ -47,16 +46,16 @@ async function waitForPhase(marker: string, timeout: number, message: string): P
 }
 let browser: Browser | undefined;
 try {
-  await waitForPhase('Output: dist/', BUILD_TIMEOUT_MS, 'initial complete pack build');
+  await waitForPhase('dist/ is ', BUILD_TIMEOUT_MS, 'first pack build');
   await waitForPhase('Dev server running at ', 60_000, 'app launch, initial install and frontend server');
-  // The watcher subscribes before its own initial publication to close the build/subscription race.
-  await waitForPhase('[watch] Watching build inputs', BUILD_TIMEOUT_MS, 'watcher initial publication');
+  // Printed once the watcher holds its watches
+  await waitForPhase('Press Ctrl+C to stop.', 60_000, 'watching for changes');
   const session = JSON.parse(fs.readFileSync(sessionFile(userDataDir), 'utf8'));
   browser = await chromium.connectOverCDP(`http://127.0.0.1:${session.debugPort}`);
   const page = browser
     .contexts()[0]!
     .pages()
-    .find((page) => page.url().includes('/renderer/dist/index.html'))!;
+    .find((page) => page.url().includes('/renderer/dist/index.development.html'))!;
   expect(page, 'the app renderer is available over its development session').toBeTruthy();
   const runtime = () => page.evaluate(() => (window as any).applicationState?.read()?.data.acceptedPackRuntimes['e2e-fixture']);
   await expect.poll(runtime).toBeTruthy();

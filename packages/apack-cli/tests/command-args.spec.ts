@@ -1,8 +1,8 @@
-// An argument a command ignores reads as one it obeyed: `apack pack release --dryrun` would push a real release.
+// An argument a command ignores reads as one it obeyed: `apack profiles rm demo --dryrun` would delete one.
 //
-// Nothing here runs a command: each one's module is replaced before it is asked, and `release` and `profiles`, which
-// check what the tree can't, are asked through the functions that only read their arguments. A check that stopped
-// refusing would otherwise act on this machine's apps and data directories.
+// Nothing here runs a command: each one's module is replaced before it is asked, and `profiles`, which checks what the
+// tree can't, is asked through the function that only reads its arguments. A check that stopped refusing would otherwise
+// act on this machine's apps and data directories.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COMMANDS, runCommand, type Command } from '../src/command-tree.ts';
 import { refuseUndeclaredArgs } from '../src/command-args.ts';
 import { add } from '../src/commands/add.ts';
-import { releaseRequest } from '../src/commands/release.ts';
 import { profilesRequest } from '../src/commands/profiles.ts';
 import { validateName } from '../src/commands/add/write.ts';
 
@@ -35,18 +34,12 @@ describe('what a command takes', () => {
       'upgrade',
       'uninstall',
       'open',
-      'logs',
-      'status',
       'doctor',
       'db',
       'profiles',
       'pack add',
       'pack install',
-      'pack replace',
-      'pack restore',
       'pack uninstall',
-      'pack upgrade',
-      'pack outdated',
       'pack list',
       'pack dev',
       'pack drive',
@@ -140,32 +133,6 @@ describe('apack pack add', () => {
       expect(vi.mocked(console.log).mock.calls.flat().join('\n')).toContain(`Usage: apack pack add ${entity}`);
     },
   );
-});
-
-describe('apack pack release', () => {
-  it('reads what it is asked for', () => {
-    expect(releaseRequest([])).toMatchObject({ publish: false, bump: 'patch', beta: false, dryRun: false });
-    expect(releaseRequest(['--beta', 'minor', '--skip-e2e'])).toEqual({
-      publish: false,
-      bump: 'minor',
-      beta: true,
-      dryRun: false,
-      local: false,
-      skipTests: false,
-      skipE2e: true,
-    });
-    expect(releaseRequest(['--dry-run', 'publish', '--dir', 'out'])).toEqual({ publish: true, dir: 'out', dryRun: true });
-    expect(releaseRequest(['publish', '--dir=publish'])).toEqual({ publish: true, dir: 'publish', dryRun: false });
-    expect(releaseRequest(['--dir', 'publish', 'publish'])).toEqual({ publish: true, dir: 'publish', dryRun: false });
-  });
-
-  it.each([
-    [['minro'], 'Unknown release "minro": use patch, minor, major or publish.'],
-    [['publish', '--local'], 'apack pack release publish takes only --dir and --dry-run, not --local.'],
-    [['minor', '--dir', 'out'], '--dir belongs to apack pack release publish.'],
-  ])('refuses %j', (args, message) => {
-    expect(() => releaseRequest(args)).toThrow(message);
-  });
 });
 
 describe('apack profiles', () => {

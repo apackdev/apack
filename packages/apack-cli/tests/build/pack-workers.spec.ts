@@ -46,7 +46,7 @@ describe('build.workers', () => {
     const dir = pack({ 'src/worker.ts': WORKER, 'src/twice.ts': 'export const twice = (n: number) => n * 2;\n' });
     const dist = path.join(dir, 'dist');
 
-    expect(await bundlePackWorkers(dir, dist, { indexer: 'src/worker.ts' })).toEqual({ success: true });
+    await bundlePackWorkers(dir, dist, { indexer: 'src/worker.ts' });
 
     const built = path.join(dist, 'runtime', 'workers', 'indexer.cjs');
     const moved = path.join(dir, 'installed', 'indexer.cjs');
@@ -61,15 +61,16 @@ describe('build.workers', () => {
     ['@vscode/ripgrep', "import { rgPath } from '@vscode/ripgrep';\nconsole.log(rgPath);\n"],
   ])('refuses a worker importing %s, which only the module bridge resolves', async (specifier, source) => {
     const dir = pack({ 'src/worker.ts': source });
-    const result = await bundlePackWorkers(dir, path.join(dir, 'dist'), { indexer: 'src/worker.ts' });
-    expect(result.success).toBe(false);
-    expect(result.error).toContain(`${specifier} reaches a pack only through the host's module bridge`);
+    await expect(bundlePackWorkers(dir, path.join(dir, 'dist'), { indexer: 'src/worker.ts' })).rejects.toThrow(
+      `${specifier} reaches a pack only through the host's module bridge`,
+    );
   });
 
   it('names a worker whose entry is missing', async () => {
     const dir = pack({});
-    const result = await bundlePackWorkers(dir, path.join(dir, 'dist'), { indexer: 'src/nowhere.ts' });
-    expect(result).toEqual({ success: false, error: 'Worker "indexer" names src/nowhere.ts, which doesn\'t exist' });
+    await expect(bundlePackWorkers(dir, path.join(dir, 'dist'), { indexer: 'src/nowhere.ts' })).rejects.toThrow(
+      'Worker "indexer" names src/nowhere.ts, which doesn\'t exist',
+    );
   });
 
   it('finds each worker beside the runtime the loader hands the pack', async () => {

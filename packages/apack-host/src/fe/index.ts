@@ -83,7 +83,6 @@ export const useHostState = hostBinding.useState;
 
 export { createWindowSettingsRuntime, type WindowSettingsIO } from './settings-runtime.ts';
 export { settingsProblems, isEqual } from '../features/settings/document.ts';
-export { compileSettingsCatalog } from '../features/settings/validation.ts';
 
 export { createWindowPackCatalog, type WindowPackCatalogIO } from './pack-catalog.ts';
 export type { PackCatalogFrame, PackCatalogSnapshot } from '../packs/catalog-types.ts';

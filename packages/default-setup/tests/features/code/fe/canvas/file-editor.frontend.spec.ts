@@ -6,12 +6,11 @@ import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import type { OpenFile } from '#features/code/fe/contract.ts';
 import { diffTab } from '#features/code/fe/utils/diff-tabs.ts';
 import { provide as providePackState } from '#generated/state-fe.ts';
-import { fakeMonaco } from '../../../../_support/monaco.ts';
+import { fake } from '../../../../_support/monaco.ts';
 import { mount, unmountAll } from '../../../../_support/page.ts';
 import { startMachine } from '../_support/asks.ts';
 
-const load = vi.hoisted(() => ({ monaco: undefined as unknown }));
-vi.mock('@apackdev/ui/monaco/load', () => ({ loadMonaco: async () => load.monaco }));
+vi.mock('monaco-editor', async () => (await import('../../../../_support/monaco.ts')).monaco);
 vi.mock('#features/code/fe/canvas/Tabs.vue', () => ({ default: { render: () => null } }));
 vi.mock('#features/code/fe/canvas/TerminalView.vue', () => ({ default: { render: () => null } }));
 
@@ -23,13 +22,11 @@ const NOTES = file('/work/notes.md', 'notes');
 const CODE = file('/work/src/index.ts', 'code');
 const change = (staged: boolean) => diffTab({ path: 'src/index.ts', staged, originalContent: 'old', modifiedContent: 'code' }, '/work');
 
-let fake: ReturnType<typeof fakeMonaco>;
 let machine: ReturnType<typeof start>;
 const start = () => startMachine(codeState, { id: 'default-setup/code' });
 beforeEach(() => {
   startFeTestRuntime();
-  fake = fakeMonaco();
-  load.monaco = fake.monaco;
+  fake.empty();
   machine = start();
 });
 afterEach(() => {

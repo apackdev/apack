@@ -23,6 +23,7 @@ import {
   readPackBuildInputs,
   readPackReceipt,
   staleBuildReason,
+  untrackedReads,
   writePackReceipt,
   type PackBuildInputs,
 } from '@apackdev/host/build/pack-receipt';
@@ -91,21 +92,28 @@ export async function buildPack(root: string, { dev = false, release = false, fo
       return undefined;
     });
 
+  /** Every file the stages below used, to hold against the inputs once they are done */
+  const read = new Set<string>();
+  const used = (files: Iterable<string>) => {
+    for (const file of files) read.add(file);
+  };
+
   if (!dev) await attempt('rules', () => refusePackRuleViolations(root));
 
   await attempt('backend', async () => {
-    await bundlePackRuntime(root, staged, { release });
+    used(await bundlePackRuntime(root, staged, { release }));
     const workers = manifest.build?.workers ?? {};
-    if (Object.keys(workers).length > 0) await bundlePackWorkers(root, staged, workers, { release });
+    if (Object.keys(workers).length > 0) used(await bundlePackWorkers(root, staged, workers, { release }));
   });
 
   const warnings: string[] = [];
   await attempt(
     'content',
     async () => {
-      const { counts, warnings: found } = await compileContent(root, manifest, path.join(staged, PACK_LAYOUT.contentDir));
-      warnings.push(...found);
-      return counts;
+      const content = await compileContent(root, manifest, path.join(staged, PACK_LAYOUT.contentDir));
+      warnings.push(...content.warnings);
+      used(content.read);
+      return content.counts;
     },
     (counts) =>
       Object.entries(counts)
@@ -115,7 +123,11 @@ export async function buildPack(root: string, { dev = false, release = false, fo
 
   const definitions = await attempt(
     'definitions',
-    () => bundleDslDefs(root, manifest),
+    async () => {
+      const bundled = await bundleDslDefs(root, manifest);
+      used(bundled.read);
+      return bundled.definitions;
+    },
     (bundled) => Object.keys(bundled).join(', '),
   );
 
@@ -127,7 +139,7 @@ export async function buildPack(root: string, { dev = false, release = false, fo
       async () => {
         const fromSource = dev && servedFromSource(root, entryPoint);
         if (fromSource) writeFrontendStandIn(outputDir, manifest.id);
-        else await bundlePackFE({ packDir: root, outputDir, entryPoint, build: manifest.build, release });
+        else used(await bundlePackFE({ packDir: root, outputDir, entryPoint, build: manifest.build, release }));
         return fromSource;
       },
       (fromSource) => (fromSource ? "left out: the app's dev server compiles it from source" : undefined),
@@ -137,6 +149,8 @@ export async function buildPack(root: string, { dev = false, release = false, fo
   // Read again after the last stage that reads them: output of files that moved is neither build's
   const changed = changedPackBuildInputs(inputs, readPackBuildInputs(root));
   if (changed.length > 0) failures.unshift(changedInputsProblem(changed));
+  const untracked = untrackedReads(root, inputs, read);
+  if (untracked.length > 0) failures.push(untrackedReadsProblem(untracked));
   if (failures.length > 0) {
     throw new Error(`Build failed, and dist/ is as it was:\n${failures.map((failure) => `  - ${failure}`).join('\n')}`);
   }
@@ -170,25 +184,29 @@ function isBuilt(root: string, inputs: PackBuildInputs, asked: readonly string[]
   return enough && readPackIntegrity(dist).sdkVersion === sdkVersion();
 }
 
-/** The pack's content sources, compiled into `outputDir`: how many items of each, and what the author should look at */
+/**
+ * The pack's content sources, compiled into `outputDir`: how many items of each, what the author should look at, and the
+ * modules it ran
+ */
 async function compileContent(
   root: string,
   manifest: PackManifest,
   outputDir: string,
-): Promise<{ counts: Record<string, number>; warnings: string[] }> {
+): Promise<{ counts: Record<string, number>; warnings: string[]; read: Iterable<string> }> {
   const { sources = {}, datasets = {} } = manifest.content ?? {};
   if (Object.keys(sources).length + Object.keys(datasets).length === 0) {
     fs.mkdirSync(outputDir, { recursive: true });
-    return { counts: {}, warnings: [] };
+    return { counts: {}, warnings: [], read: [] };
   }
   await using modules = await loadPackModules(root);
-  return await compilePack({
+  const compiled = await compilePack({
     packDir: root,
     outputDir,
     packConfig: await buildPackConfigFromManifest(manifest, root),
     importModule: modules.importModule,
     log: () => {},
   });
+  return { ...compiled, read: modules.read };
 }
 
 /** What is known of the pack without running it: its declarations, and what codegen worked out from them */
@@ -229,9 +247,12 @@ function writeFrontendStandIn(outputDir: string, packId: string): void {
   fs.writeFileSync(path.join(outputDir, path.basename(PACK_LAYOUT.feEntry)), `throw new Error(${JSON.stringify(problem)});\n`);
 }
 
-/** Which inputs moved under the build, five by name */
-function changedInputsProblem(changed: readonly string[]): string {
-  const named = changed.slice(0, 5).join(', ');
-  const more = changed.length > 5 ? ` and ${changed.length - 5} more` : '';
-  return `${named}${more} changed during the build. Build again; a file something else keeps writing belongs in .apack/ or outside the pack`;
-}
+/** Up to five files by name, and how many more there are */
+const named = (files: readonly string[]): string =>
+  `${files.slice(0, 5).join(', ')}${files.length > 5 ? ` and ${files.length - 5} more` : ''}`;
+
+const changedInputsProblem = (changed: readonly string[]): string =>
+  `${named(changed)} changed during the build. Build again; a file something else keeps writing belongs in .apack/ or outside the pack`;
+
+const untrackedReadsProblem = (files: readonly string[]): string =>
+  `the pack uses ${named(files)}, which no build would notice a change to. Move it into src/, or link to it from there`;
