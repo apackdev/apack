@@ -61,13 +61,16 @@ async function bundleDeclarations(
   return { code: output[0].code, read: bundle.watchFiles };
 }
 
+/** The packages every pack's definitions are written with: ours, and the engine, whose types `@apackdev/sdk/ears` passes on */
+const INLINED = ['@apackdev', '@elmdb/ears'];
+
 /**
  * The definitions of each DSL type an editor edits, by name, each wrapped as the `@app/defs/<name>` module that editor
  * compiles its code against. With them, the files they were read from.
  *
  * Monaco has no node_modules, so a declaration it can't resolve is a silently missing completion: the
- * pack's own modules and every `@apackdev/*` package are inlined, and `inline` adds further packages
- * (the AI SDK's, for `services.inference`). Everything else stays an import.
+ * pack's own modules and `INLINED` are inlined, and `inline` adds further packages (the AI SDK's, for
+ * `services.inference`). Everything else stays an import.
  */
 export async function bundleDslDefs(
   packDir: string,
@@ -79,8 +82,9 @@ export async function bundleDslDefs(
   if (entries.length === 0) return { definitions, read: files };
   const compilerOptions = resolutionOptions(packDir);
   for (const [name, { entry, inline = [] }] of entries) {
+    const inlined = [...INLINED, ...inline];
     const isExternal = (id: string) =>
-      isBuiltin(id) || (isPackageSpecifier(id) && !['@apackdev', ...inline].some((pkg) => id === pkg || id.startsWith(`${pkg}/`)));
+      isBuiltin(id) || (isPackageSpecifier(id) && !inlined.some((pkg) => id === pkg || id.startsWith(`${pkg}/`)));
     try {
       const { code, read } = await bundleDeclarations(path.join(packDir, entry), isExternal, compilerOptions);
       definitions[name] = sortLiteralUnions(`declare module "@app/defs/${name}" {\n${withoutRenameSuffixes(code)}\n}\n`);

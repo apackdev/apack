@@ -1,9 +1,28 @@
 # apack-state: moving the app off XState
 
-Status: accepted as the direction, 2026-11-22. Nothing in `packages/` runs on it. The primitive is built in a
-repository of its own, [spankyed/apack-state](https://github.com/spankyed/apack-state) (`@apackdev/state`), with its
-design, its proof and its own plan. This file is the part that is this repository's: why the app moves, what is
-already done here, and what the move changes in this tree.
+Status: **done**, 2026-12-21, in spankyed/apack#677, which took #719 in: see the outcome. What follows it is the plan as it
+stood before anything ran on it. The primitive is built in a repository of its own,
+[spankyed/apack-state](https://github.com/spankyed/apack-state) (`@apackdev/state`), with its design, its proof and its
+own plan. This file is the part that is this repository's: why the app moves, what is already done here, and what the
+move changes in this tree.
+
+## Outcome (2026-12-23)
+
+Every system and every surface is a machine of `@apackdev/state`, a window and the backend talk over `@apackdev/link`, and
+XState, `@xstate/vue` and tRPC are gone from the code and from the lockfile. A row written outside a step or a unit is
+refused at run time (`WROTE_OUTSIDE_A_STEP`), and `apack pack validate` reads every machine's code and the graph of what
+they ask of each other.
+
+| Step | What became of it |
+|---|---|
+| 1 to 4, 6, 7, 9 | done |
+| 5, the test harness | it runs on the new kernel, and still on state a module holds: [the plan for a harness without it](../../plans/singleton-free-test-harness.md) stays open |
+| 8, what teaches XState | the pages that taught it are gone or rewritten |
+| What a window reaches its backend over | [its own plan](what-a-window-reaches-its-backend-over.md), done too |
+| How long the compiler takes over all these types | asked for before the move, never recorded |
+
+An ask was still answered by a message of its own when this landed.
+[One message path](../../references/adr/one-message-path.md) is the decision that ended that.
 
 The design on one page is apack-state's `docs/design.md`, and the full record its `docs/plan.md`. Neither is
 repeated here.
@@ -62,7 +81,7 @@ machine is across, and a feature is known to be across when its specs pass, unch
    `views.watch` become frames on one link, so a view's update and an answer keep the order they were sent in. The
    view host (`@apackdev/host/views`) holds each view's `Watching` and waits on `caughtUp({ soon: true })` before a
    step's sends to that window are released. What a window reaches its backend over is its own plan
-   ([deferred](deferred/what-a-window-reaches-its-backend-over.md)).
+   ([deferred](what-a-window-reaches-its-backend-over.md)).
    **The backend has to be told when a window is gone.** A link outlives its connection, so a socket closing no
    longer says so, and today the backend knows a window only as a socket: main starts it with `spawn` and tells
    it nothing of windows after. Main makes a credential for each window, the backend takes that window's
@@ -74,7 +93,7 @@ machine is across, and a feature is known to be across when its specs pass, unch
    over states. The recorded API reports and the facade report move with them.
 5. **The test harness** (`@apackdev/testing`, `@apackdev/sdk/testing`), so that a feature's specs run against the
    kernel, and a pack's spec can run a scenario under every ordering. See
-   [singleton-free-test-harness.md](singleton-free-test-harness.md) for the singleton-free `using` design that
+   [singleton-free-test-harness.md](../../plans/singleton-free-test-harness.md) for the singleton-free `using` design that
    also unlocks Vitest `isolate: false`.
 6. **The features, hardest first.** The commit surface and the code system it asks, then the brain, the surfaces
    with states, then the single-state surfaces and backend systems. The commit and pull-request surfaces are taken
@@ -98,9 +117,9 @@ changes are kept few and the branch is brought up to `master` often.
 - **Three repositories move together.** elmdb, apack-link and apack-state are each pinned by commit, and a change
   that crosses two of them is two releases and a pin.
 - **A transaction ends at the database.** A step is whole over data, rows and what is sent. Git, files, models and
-  the run history keep their own time. The [storage fixtures](../references/storage-measurements.md) exercise
+  the run history keep their own time. The [storage fixtures](../../references/storage-measurements.md) exercise
   a Brain flow on today's runtime and verify that the log survives app rollback. Repeat both with the
-  [v3 history owner](elmdb-v3-cutover-and-read-efficiency.md#keep-the-execution-log-independent) and the new State runtime.
+  [v3 history owner](../../plans/elmdb-v3-cutover-and-read-efficiency.md#keep-the-execution-log-independent) and the new State runtime.
 - **Compile errors are deep**, and how long the compiler takes over 49 machines' worth of these types is not
   measured.
 
