@@ -235,18 +235,29 @@ describe('with the mouse', () => {
   });
 
   it('asks for a menu about what is chosen, which what was clicked becomes', async () => {
-    const menu = vi.fn((clicked: TreeNode<string> | undefined) => [{ label: clicked ? `Copy ${clicked.id}` : 'New file' }]);
-    await openTree({ menu, multiple: true });
-    row('docs').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    const menu = vi.fn((clicked: TreeNode<string> | undefined, all: TreeNode<string>[]) => [
+      { label: clicked ? `Copy ${all.map(({ id }) => id).join(', ')}` : 'New file' },
+    ]);
+    await openTree({ menu, multiple: true, selection: ['readme.md', 'src', 'app.ts'] });
+    const openMenu = async (element: Element) => {
+      element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      await settle();
+    };
+    await openMenu(row('app.ts'));
+    expect(byRole('menuitem', 'Copy src, app.ts, readme.md')).toBeTruthy();
+    await press('Escape');
     await settle();
+    await openMenu(row('docs'));
     expect(chosen()).toEqual(['docs']);
     expect(byRole('menuitem', 'Copy docs')).toBeTruthy();
     await press('Escape');
     await settle();
-    tree().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    await settle();
+    await openMenu(tree());
     expect(byRole('menuitem', 'New file')).toBeTruthy();
     expect(chosen()).toEqual(['docs']);
+    for (const [clicked, all] of menu.mock.calls) {
+      expect(clicked ? all.includes(clicked) : all.length === 0, 'the one that was clicked is among them').toBe(true);
+    }
   });
 });
 
@@ -282,6 +293,8 @@ describe('a name edited in place', () => {
   it.each([
     { of: 'a file but for its extension', fileNames: true, chosenPart: 'readme' },
     { of: 'anything else', fileNames: false, chosenPart: 'readme.md' },
+    { of: 'one of the files among other things', fileNames: ({ id }: TreeNode<string>) => id === 'readme.md', chosenPart: 'readme' },
+    { of: 'one of the other things among files', fileNames: ({ id }: TreeNode<string>) => id !== 'readme.md', chosenPart: 'readme.md' },
   ])('starts with the name of $of chosen, and is kept with Enter', async ({ fileNames, chosenPart }) => {
     const { events } = await openTree({ renamable: true, fileNames });
     await press('End');

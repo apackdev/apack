@@ -13,21 +13,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue';
+import { computed, watch } from 'vue';
 import Switch from '@apackdev/ui/design/Switch';
 import type { BlockResponse } from '#features/threads/be/types.ts';
+import { useBlockDraft } from '../input/parts/block-draft.ts';
 
 const props = defineProps<{
+  blockId: string;
   toggles: { id: string; label: string; description?: string; default?: boolean }[];
   disabled?: boolean;
   response?: BlockResponse | null;
 }>();
 
-const values = reactive<Record<string, boolean>>({});
+const values = useBlockDraft<Record<string, boolean>>(props.blockId, 'values', {});
 watch(
   () => props.toggles,
   (toggles) => {
-    for (const toggle of toggles) values[toggle.id] ??= toggle.default ?? false;
+    for (const toggle of toggles) values.value[toggle.id] ??= toggle.default ?? false;
   },
   { immediate: true },
 );

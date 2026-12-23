@@ -37,6 +37,20 @@ export function latestTurnOf(thread: IdOf): Turn | undefined {
   return latest && turnById(latest);
 }
 
+/** How each of some threads stands: its turn under way, or the last there was. One that had none is not in it */
+export function stateOfThreads(threads: readonly IdOf[]): Map<IdOf, Pick<Turn, 'state' | 'endedAt'>> {
+  const latest = query
+    .ids([...threads])
+    .ofType('Thread')
+    .has('turn')
+    .pick(['turn'] as const);
+  const turns = query
+    .ids(latest.map(({ turn }) => turn!))
+    .ofType('Turn')
+    .pick(['thread', 'state', 'endedAt'] as const);
+  return new Map(turns.map(({ thread, state, endedAt }) => [thread, { state, endedAt }]));
+}
+
 /** The turns that wait for a thread to be free, in the order they are taken */
 export const queuedTurnsOf = (thread: IdOf): Turn[] =>
   query('Turn').where('state', 'queued').where('thread', thread).orderBy('index').pickAll();

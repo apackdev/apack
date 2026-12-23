@@ -1,8 +1,8 @@
-// The threads surface clears a new thread's flag and a flashed chat state on armed timers.
-// An armed timer clears once it fires, and a later flash for the same thread restarts the earlier one.
+// The threads surface clears a flashed chat state on an armed timer, which clears once it fires. A later flash for the
+// same thread restarts it.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { system, type Clock, type EventsOf, type Outcome, type ViewHost, type ViewUpdate } from '@apackdev/state';
-import { defectGuard, waitFor } from '@apackdev/state/testing';
+import { system, type Clock, type EventsOf } from '@apackdev/state';
+import { defectGuard } from '@apackdev/state/testing';
 import threadsState from '#features/threads/fe/state.ts';
 
 beforeEach(() => vi.useFakeTimers());
@@ -17,36 +17,12 @@ const fakeClock: Clock = {
 };
 
 function startThreads() {
-  const asks: Array<{ to: string; name: string; args: unknown; done: (outcome: Outcome<unknown>) => void }> = [];
-  const viewCallbacks = new Map<string, (update: ViewUpdate<unknown>) => void>();
-  const views: ViewHost = (_feature, view, _args, updated) => {
-    viewCallbacks.set(view, updated);
-    return () => {
-      if (viewCallbacks.get(view) === updated) viewCallbacks.delete(view);
-    };
-  };
   const guard = defectGuard();
-  const sys = system({ side: 'window', views, clock: fakeClock, onDefect: guard.onDefect });
-  sys.attach({
-    tell: () => {},
-    ask: (to, name, args, _progress, done) => {
-      asks.push({ to, name, args, done });
-      return () => {};
-    },
-    follow: (_feature, _view, _args, _updated, failed) => {
-      failed({ kind: 'unavailable', message: 'not used' });
-      return { stop: () => {} };
-    },
-  });
+  const sys = system({ side: 'window', clock: fakeClock, onDefect: guard.onDefect });
+  sys.attach({ tell: () => {}, ask: () => () => {}, follow: () => ({ stop: () => {} }) });
   const handle = sys.start('default-setup/threads', threadsState);
   const catalog = sys.child(handle, 'catalog');
   return {
-    sys,
-    handle,
-    catalog,
-    asks,
-    pushView: (view: string, value: unknown) => viewCallbacks.get(view)?.({ ok: true, value }),
-    read: () => sys.read(handle),
     readCatalog: () => sys.read(catalog)!,
     send: (event: EventsOf<typeof threadsState>) => sys.send(handle, event),
     armedOverrides: () => Object.keys(sys.read(catalog)!.armed.chatStateOverride),
@@ -57,28 +33,6 @@ function startThreads() {
     },
   };
 }
-
-it('drops the new-thread timer once it clears the flag', async () => {
-  const ctx = startThreads();
-  try {
-    ctx.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
-    ctx.pushView('list', [{ id: 'Thread-t1', topic: 'New' }]);
-    ctx.send({ type: 'SHOW_CREATE_FORM' });
-    ctx.send({ type: 'CREATE_THREAD' });
-    ctx.asks.find((ask) => ask.name === 'CREATE_THREAD')!.done({ ok: true, value: { id: 'Thread-t1' } });
-    await waitFor(ctx.sys, ctx.catalog, (v) => v.data.freshThreadIds.includes('Thread-t1'));
-
-    expect(ctx.readCatalog().armed.newThreadFlag['Thread-t1']).toBe(true);
-    expect(ctx.readCatalog().data.threadMap['Thread-t1']?.isNew).toBe(true);
-
-    await vi.advanceTimersByTimeAsync(1000);
-
-    expect(ctx.readCatalog().armed.newThreadFlag['Thread-t1']).toBeUndefined();
-    expect(ctx.readCatalog().data.threadMap['Thread-t1']?.isNew).toBe(false);
-  } finally {
-    ctx.cleanup();
-  }
-});
 
 it('drops the chat state timer once the override expires', async () => {
   const ctx = startThreads();

@@ -2,7 +2,7 @@
 // asks for the same diff again, allowed to fetch. The answer it gets is the one that opens the tab.
 import { afterEach, expect, it } from 'vitest';
 import { within } from '@apackdev/state';
-import type { GhPullRequest } from '#features/code/be/types.ts';
+import type { GhPullRequest } from '#features/pullRequests/be/types.ts';
 import type { GitStatusFile } from '@apackdev/git';
 import { pullRequestState } from '#features/code/fe/features/pull-request/state.ts';
 import { startMachine } from '../../_support/asks.ts';
@@ -22,10 +22,10 @@ afterEach(() => {
 const asking = async () => {
   const h = startMachine(pullRequestState, { reports: PR_REPORTS });
   running.push(h);
-  h.send({ type: 'SYNC_BASE_DIRECTORY', baseDirectory: '/repo' });
+  h.send({ type: 'CODE_STARTED', directory: '/repo' });
   h.send({ type: 'SYNC_PANEL_SHOWN', isPanelShown: true });
   h.send({ type: 'pr.SELECT_PR_BY_NUMBER', number: 1 });
-  await h.latestAsk('pr.SELECT_PR').answer({ pr, comments: [], fetchedAt: Date.now() });
+  await h.latestAsk('readDetails').answer({ pr, comments: [], fetchedAt: Date.now() });
   h.send({ type: 'pr.SELECT_FILE', file: file('a.ts') });
   h.send({ type: 'pr.VIEW_DIFF', path: 'a.ts' });
   return h;
@@ -33,7 +33,7 @@ const asking = async () => {
 
 /** The refusal of a file diff that needs content the clone was not given */
 const refuseAsMissing = (h: Awaited<ReturnType<typeof asking>>, nth = 0) =>
-  h.asksOf('pr.GET_BRANCH_FILE_DIFF')[nth]!.refuse('a.ts needs content this clone was not given', { kind: 'content-missing', ...missing });
+  h.asksOf('readFileDiff')[nth]!.refuse('a.ts needs content this clone was not given', { kind: 'content-missing', ...missing });
 
 const missingOf = (h: Awaited<ReturnType<typeof asking>>) => {
   const snap = h.read();
@@ -49,10 +49,10 @@ it('offers to download what the diff lacks, and asks for it again, allowed to fe
   expect(missingOf(h)).toEqual(missing);
 
   h.send({ type: 'pr.FETCH_MISSING_DIFF' });
-  expect(h.latestAsk('pr.GET_BRANCH_FILE_DIFF').event).toEqual({ type: 'pr.GET_BRANCH_FILE_DIFF', ...missing, fetchMissing: true });
+  expect(h.latestAsk('readFileDiff').event).toEqual({ type: 'readFileDiff', directory: '/repo', ...missing, fetchMissing: true });
   expect(missingOf(h), 'and the offer is gone').toBeNull();
 
-  await h.asksOf('pr.GET_BRANCH_FILE_DIFF')[1]!.answer({ ...missing, staged: false });
+  await h.asksOf('readFileDiff')[1]!.answer({ ...missing, staged: false });
   expect(h.reportsOf('PR_OPEN_DIFF_TAB'), 'the answer to the second ask opens the tab').toHaveLength(1);
 });
 

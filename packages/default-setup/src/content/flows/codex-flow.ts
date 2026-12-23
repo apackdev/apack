@@ -318,35 +318,6 @@ export default {
       ],
       'Thread forked',
     ),
-    // ─── Commit message generation ────────────────────────────────────
-    on(
-      'commit.generate',
-      [
-        [
-          branch(
-            [
-              {
-                if: "$.event.data.payload.provider == 'Codex'",
-                steps: [
-                  action('CDX: Commit Message', {
-                    label: 'commit-message',
-                    map: {
-                      diff: '$.event.data.payload.diff',
-                      branch: '$.event.data.payload.branch',
-                      repoName: '$.event.data.payload.repoName',
-                      client: '$.event.data.payload.client',
-                    },
-                  }),
-                ],
-              },
-            ],
-            undefined,
-            'CDX Commit Gate',
-          ),
-        ],
-      ],
-      'Commit message generation',
-    ),
     // ─── CDX commands ─────────────────────────────────────────────────
     on(
       'user.command',

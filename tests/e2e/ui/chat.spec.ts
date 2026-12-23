@@ -25,7 +25,9 @@ function chatIn(app: AppDriver, page: Page) {
     /** Starts a conversation of its own with `agent` */
     async start(agent: AgentName) {
       await app.navigate('default-setup/threads');
-      await page.getByRole('button', { name: /^New( thread)?$/ }).click();
+      // The list of threads over the chat has a button of this name too, for the form of a new one
+      const chat = page.getByRole('region', { name: 'Chat', exact: true });
+      await chat.getByRole('button', { name: /^New( thread)?$/ }).click();
       await expect(messages).toHaveCount(0);
       await composer.getByRole('button', { name: /^(Claude Code|Codex)$/ }).click();
       await page.getByRole('menuitem', { name: agent }).click();

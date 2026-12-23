@@ -1,16 +1,5 @@
 <template>
-  <div v-if="account" class="flex min-w-0 items-start gap-3">
-    <img v-if="account.avatarUrl" :src="account.avatarUrl" alt="" class="h-8 w-8 shrink-0 rounded-full" />
-    <ActionRow
-      class="flex-1"
-      :label="`Signed in as ${account.login}`"
-      help="Signing out forgets the sign-in here. It stays valid at GitHub until you revoke it under Settings → Applications there."
-    >
-      <Button @click="send({ type: 'github.SIGN_OUT' })">Sign out</Button>
-    </ActionRow>
-  </div>
-
-  <div v-else-if="github?.at === 'signingIn'" class="flex flex-col items-start gap-3">
+  <div v-if="github?.at === 'signingIn'" class="flex flex-col items-start gap-3">
     <template v-if="code">
       <p class="text-sm">
         The code is copied, and
@@ -30,7 +19,18 @@
   </div>
 
   <div v-else>
+    <div v-if="account" class="flex min-w-0 items-start gap-3">
+      <img v-if="account.avatarUrl" :src="account.avatarUrl" alt="" class="h-8 w-8 shrink-0 rounded-full" />
+      <ActionRow
+        class="flex-1"
+        :label="`Signed in as ${account.login}`"
+        help="Signing out forgets the sign-in here. It stays valid at GitHub until you revoke it under Settings → Applications there."
+      >
+        <Button @click="send({ type: 'github.SIGN_OUT' })">Sign out</Button>
+      </ActionRow>
+    </div>
     <ActionRow
+      v-else
       :label="account === undefined ? 'Reading the sign-in…' : 'Not signed in'"
       help="Sign in to open and review pull requests, and to push to GitHub over HTTPS."
     >

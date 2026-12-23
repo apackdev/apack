@@ -9,7 +9,7 @@ it('a script makes pages, finds them again, changes, moves and deletes them', as
   await startPages();
   const { pages } = scriptServices({ from: 'pages', via: 'script:log' }) as unknown as { pages: typeof pagesService };
   const work = pages.add({ title: 'Work', tags: ['work'] });
-  const log = pages.add({ title: 'Log', content: 'One', target: work, position: 'inside' });
+  const log = pages.add({ title: 'Log', content: 'One' }, { target: work, position: 'inside' });
   const other = pages.add({ title: 'Log' });
   expect(pages.find(log)).toMatchObject({ title: 'Log', content: 'One' });
   expect(pages.find(pages.find(log)!.shortCode!.toLowerCase())?.id).toBe(log);
@@ -35,5 +35,5 @@ it('a script makes pages, finds them again, changes, moves and deletes them', as
   pages.trash([log]);
   expect(drawn()).toBe('Work');
   expect(() => pages.change(log, { title: 'Gone' })).toThrow('This page was deleted');
-  expect(() => pages.add({ title: 'Lost', target: 'Document-gone' as PageId, position: 'inside' })).toThrow('is gone');
+  expect(() => pages.add({ title: 'Lost' }, { target: 'Document-gone' as PageId, position: 'inside' })).toThrow('is gone');
 });

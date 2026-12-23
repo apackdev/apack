@@ -73,6 +73,7 @@ A feature's `system` is the machine its `be/system.ts` exports.
 
 Code names a system by feature id, and reaches another system with the typed `tell(name, event)` from `#generated/events`, never its actor. A system is typed with its `be/contract.ts` (`SystemOf<Contract>`, `@apackdev/sdk/define`) and goes by its feature's id. Its feature's `designation` is a role, not a name: it need not equal the feature id, and every one default-setup declares happens to.
 
+- **A system that can't end at once returns a promise from its cleanup** (`setup: () => () => engine.close()`), and the pack from its `onShutdown`: the app waits for both before it closes the database, and for `onShutdown` before a reset empties it ([what is waited for](../apack-host/src/packs/runtime/CLAUDE.md#boot-sequence-in-the-apis-runtimeindexts)).
 - **Register independent backend domains as headless system-only features** (a `feature.ts` with a `system` and no `surface`) so multi-panel surfaces `load`/`call`/`ask` sibling systems directly over `PackNet` instead of routing dozens of asks through one parent delegation wrapper.
 - **Address started frontend child states directly in Vue** with `useState(() => child('...'))` (`#generated/fe.ts`) and call `send(...)` on the child directly — never forward child UI events through a parent trampoline. Scope `calls` and `{}`-arg `follows`/`loads` to the substate that owns their lifetime, and gate field-dependent `follows`/`loads` with `if (!id) return` in `args`.
 
@@ -92,7 +93,8 @@ navigated every window, six features announced an import to windows that had not
 subscribes with its arguments and is sent each changed result, and nothing that writes says who is looking. No
 system broadcasts rows, and no surface keeps a copy it patches from events. The worked examples here: prompts and
 actions (`list`, `byId`), flows (`list`, `graph`), notes (`tree`, `note`, `recent`, `search`, `trash`), library
-(`index`, `folder`, `document`) and threads (`list`, `archived`, `recent`, `detail`, `chat`, `message`, `tab`).
+(`index`, `folder`, `document`) and threads (`threads`, `detail`, `chat`, `message`, `artifacts`). Every place that lists
+threads asks the one view `threads`, each with its own filter, order and limit.
 
 - **Read what the window shows, and no more.** A view re-runs when anything it read changes. The threads chat page
   lists its messages by id and reads no message's content, so a streamed reply re-runs that message's view alone;
@@ -101,8 +103,8 @@ actions (`list`, `byId`), flows (`list`, `graph`), notes (`tree`, `note`, `recen
   brain run's tree) is not a view: it is asked for, and its answer is a result. The library says so in its view
   (`{ onDisk: true }`), and announces a write it makes on disk as news (`FOLDER_CHANGED`) for the windows showing it to
   ask again.
-- **Arguments come from the window.** A view that read the settings would not re-run when they change, so the
-  threads' recent list takes its limit and order as arguments from the settings the surface holds.
+- **Arguments come from the window.** A view that read the settings would not re-run when they change, so the bar of
+  recent threads gives the view its limit and order out of the settings the window follows.
 - **An editor buffers `follows` updates behind its own writes**: it applies an edit optimistically, holds incoming
   `follows` snapshots while any write ask is unanswered, and applies the buffered server state (or rolls back on
   refusal) when the last write settles. Every write such a surface records must be answered, a refusal included. The
@@ -293,9 +295,10 @@ the engine's [`failures.spec.ts`](https://github.com/spankyed/apack-git/blob/mas
   (`withGitHubSignIn`, `app-git-repository.ts`): a credential helper named through `GIT_CONFIG_COUNT`, answering
   from a variable only that git run sees, and asked after the user's own helpers, so a user whose git already signs
   in keeps that. Git hands a sign-in that worked to every helper to keep, so signing out has git forget the token
-  too (`git credential reject`, `features/github.ts`).
-- **The pull request panel calls GitHub's API with that sign-in** (`github-api.ts`, through `gitHubApiFor`): GraphQL
-  for reads, in the shapes the panel takes, and REST for most writes. A refusal comes back as the reason the
+  too (`git credential reject`, `pullRequests/be/sign-in.ts`).
+- **What is asked of GitHub is a command too, and names the checkout it is for** (`pullRequests/be/commands.ts`). It
+  calls GitHub's API with that sign-in (`github-api.ts`, through `gitHubOf` in `on-github.ts`): GraphQL for reads, in
+  the shapes the panel takes, and REST for most writes. A refusal comes back as the reason the
   panel acts on (`GitHubApiFailure`), never as GitHub's prose to match.
 
 **A surface asks through its machine, which matches the answer to the ask.** A `loads` entry asks from the data it
@@ -336,7 +339,7 @@ Reset removes an override; an explicit value equal to a default remains a choice
 The pack uses owner-bound handles from `#generated/settings.ts`; app-wide replacement and backup
 coordination belong to host services. Forms receive correlated save/refusal results; the host settings system
 publishes feature change notifications after accepted writes. Onboarding completion is lifecycle
-state accessed through `services.onboarding.isComplete()`/`complete()`, not an assistant preference. Which tabs show and the surface last open are the host's, in `AppState`. A flow run is not an entity: the brain records it in `services.runHistory`. API keys aren't entities: Settings → Providers manages them through the host's `secrets` procedures and `services.secrets`, and the code feature keeps its GitHub sign-in as this pack's own secret (`services.secrets.own`, `features/code/be/features/github.ts`), and CLI path overrides live in the code surface's settings (`features['default-setup/code'].cliPaths`), which the code feature's CLI resolution reads (`features/code/be/utils/resolve-cli.ts`: `resolveForService`, `testCli`).
+state accessed through `services.onboarding.isComplete()`/`complete()`, not an assistant preference. Which tabs show and the surface last open are the host's, in `AppState`. A flow run is not an entity: the brain records it in `services.runHistory`. API keys aren't entities: Settings → Providers manages them through the host's `secrets` procedures and `services.secrets`, and the sign-in to GitHub is this pack's own secret (`services.secrets.own`, `features/pullRequests/be/sign-in.ts`), and CLI path overrides live in the code surface's settings (`features['default-setup/code'].cliPaths`), which the code feature's CLI resolution reads (`features/code/be/utils/resolve-cli.ts`: `resolveForService`, `testCli`).
 
 An entity type, a relation kind and a role are written as the text they are (`'Thread'`, `'has_block'`), which the typed operations check. An id is `IdOf<'Thread'>`, or `IdOf` for one of any type (`@apackdev/sdk/define`), and a row's type is what `entities.ts` exports under the entity's name.
 
@@ -439,11 +442,16 @@ where there is one, its backend part, so adding a block is a component and a lin
 
 **Display blocks** (default): prompt, note, markdown, tool-activity, thinking, tool-input, context-usage, session-list
 
-**Input blocks** (`kind: 'input'`): toggles, file-picker, choice, text, approval, question, project-select
+**Input blocks** (`kind: 'input'`): toggles, file-picker, choice, text, approval, question, project-select, request
 
 The components live under `src/extensions/blocks/{display,input}/`, but `kind` is the entry's and not the folder's:
 `toggles` is an input block sitting in `display/`.
-`display/ActionButtons.vue` is no block: the choice and text inputs draw their submit and cancel buttons with it.
+`input/parts/` and `input/request/` hold no blocks: they are what several of the input blocks, and the one with an agent's
+request, are made of.
+
+The chat gives an input block its `props` as they were sent. Beside them it gives `disabled` (it has been answered),
+`response` (the answer) and `blockId`, by which a block keeps what a person has chosen or written and not sent yet
+(`input/parts/block-draft.ts`): it is still there when they come back from another page.
 
 ## Extensions
 

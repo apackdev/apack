@@ -1,14 +1,19 @@
 // Answering several questions in turn: each keeps what was chosen and written for it as the user goes back and forth
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
+import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import QuestionInput from '#extensions/blocks/input/QuestionInput.vue';
 import { button, mount, press, unmountAll } from '../../_support/page.ts';
 
-afterEach(unmountAll);
+beforeEach(() => void startFeTestRuntime());
+afterEach(() => {
+  unmountAll();
+  stopFeTestRuntime();
+});
 
 const options = (...labels: string[]) => labels.map((label) => ({ id: label, label }));
 const words = () => document.querySelector('textarea')!;
-const chosen = () => [...document.querySelectorAll('[aria-pressed="true"]')].map((option) => option.textContent!.trim());
+const chosen = () => [...document.querySelectorAll('[aria-checked="true"]')].map((option) => option.textContent!.trim());
 
 async function click(name: string) {
   button(name).focus();
@@ -27,7 +32,7 @@ it('keeps the answer to a question the user goes back to, whether chosen or writ
     { id: 'name', question: 'Which name?', options: [] },
     { id: 'store', question: 'Which store?', options: options('SQLite', 'Postgres') },
   ];
-  await mount(QuestionInput, { questions, onSubmit: submitted });
+  await mount(QuestionInput, { blockId: 'Block-1', questions, onSubmit: submitted });
 
   await click('Red');
   await click('Blue');
@@ -53,9 +58,23 @@ it('keeps the answer to a question the user goes back to, whether chosen or writ
   ]);
 });
 
+it('takes the keyboard along, to the first option of the next question and to what was chosen for the one before', async () => {
+  const questions = [
+    { id: 'store', question: 'Which store?', options: options('SQLite', 'Postgres') },
+    { id: 'color', question: 'Which color?', options: options('Red', 'Green') },
+  ];
+  await mount(QuestionInput, { blockId: 'Block-1', questions });
+  await click('Postgres');
+  await click('Next');
+  await vi.waitFor(() => expect(document.activeElement).toBe(button('Red')));
+  await click('Back');
+  await vi.waitFor(() => expect(document.activeElement).toBe(button('Postgres')));
+});
+
 it('is answered by its one option at once when it is the only question, and takes no words where it is told not to', async () => {
   const submitted = vi.fn();
   await mount(QuestionInput, {
+    blockId: 'Block-1',
     questions: [{ id: 'allow', question: 'Allow it?', options: options('Allow', 'Cancel this'), allowCustom: false }],
     onSubmit: submitted,
   });
@@ -69,6 +88,7 @@ it('is answered by its one option at once when it is the only question, and take
 it("takes an option with words of the user's own beside it, whichever comes first, once they say it is all", async () => {
   const submitted = vi.fn();
   await mount(QuestionInput, {
+    blockId: 'Block-1',
     questions: [{ id: 'store', question: 'Which store?', options: options('SQLite', 'Postgres') }],
     onSubmit: submitted,
   });
@@ -86,13 +106,14 @@ it('tells two questions in the same words apart by what each is about, and answe
   const submitted = vi.fn();
   const library = { question: 'Which library?', options: options('React', 'Express') };
   await mount(QuestionInput, {
+    blockId: 'Block-1',
     questions: [
       { id: 'fe', header: 'Frontend', ...library },
       { id: 'be', header: 'Backend', ...library },
     ],
     onSubmit: submitted,
   });
-  const about = () => document.querySelector('[role="group"]')!.getAttribute('aria-label');
+  const about = () => document.querySelector('[role="radiogroup"]')!.getAttribute('aria-label');
 
   expect([about(), document.body.textContent]).toEqual(['Frontend: Which library?', expect.stringContaining('Frontend')]);
   await click('React');

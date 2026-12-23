@@ -22,8 +22,13 @@
         />
         <Spinner v-if="busy" size="sm" class="mx-px text-fg-muted" />
         <component :is="icon" v-else-if="icon" :size="14" class="shrink-0 text-fg-muted" aria-hidden="true" />
-        <span class="truncate">{{ label }}</span>
-        <span v-if="$slots.about" :id="aboutId" class="order-2 ml-auto flex min-w-0 items-center gap-2 pl-4 text-xs text-fg-muted">
+        <!-- Both grow from nothing, each up to what it needs: the short one is whole, and only two long ones share the row -->
+        <span class="max-w-max flex-1 truncate">{{ label }}</span>
+        <span
+          v-if="$slots.about"
+          :id="aboutId"
+          class="order-2 ml-auto flex min-w-0 max-w-max flex-1 items-center gap-2 pl-4 text-xs text-fg-muted"
+        >
           <slot name="about" />
         </span>
       </button>

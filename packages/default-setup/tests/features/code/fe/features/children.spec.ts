@@ -61,7 +61,7 @@ it('starts all eight panel children natively and routes child asks through the s
 it("shows the commit panel with the branch as it is once a pull request's base is checked out", async () => {
   const h = await startedOnPullRequests();
   sendTo('pr', { type: 'pr.SELECT_PR_BY_NUMBER', number: 7 });
-  await h.latestAsk('pr.SELECT_PR').answer({
+  await h.latestAsk('readDetails').answer({
     pr: { number: 7, baseRefName: 'develop', headRefName: 'feature-7', state: 'OPEN', isDraft: false, updatedAt: 'now' },
     comments: [],
     fetchedAt: Date.now(),
@@ -83,7 +83,7 @@ it("shows the commit panel with the branch as it is once a pull request's base i
 // A pull request is read from the commits and the branches: a file edited or a stash made asks GitHub nothing
 it('has the pull requests read again when the commits or the branches moved, and for nothing else', async () => {
   const h = await startedOnPullRequests();
-  const checks = () => h.asksOf('pr.CHECK_BRANCH_PR').length;
+  const checks = () => h.asksOf('findForBranch').length;
   const before = checks();
 
   h.send(changedIn('/work', { status: true, diffs: true, stashes: true, worktrees: true }));
@@ -103,6 +103,13 @@ it('takes no news of the repository of a folder it does not show', async () => {
   h.send(changedIn('/left/before', { status: true, history: true, refs: true }));
 
   expect(h.made).toHaveLength(asked);
+});
+
+it('opens a file another surface asks for in the explorer, wherever on the disk it is', async () => {
+  const h = await startedOnPullRequests();
+  h.send({ type: 'explorer.OPEN_FILE', path: '/elsewhere/run.py' });
+  expect(h.latestAsk('explorer.READ_FILE').event).toMatchObject({ path: '/elsewhere/run.py' });
+  expect(panels().selectedPanel).toBe('explorer');
 });
 
 it('takes a file opened from a pull request to the explorer, with the pull request a step back', async () => {

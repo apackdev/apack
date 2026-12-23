@@ -32,7 +32,6 @@ import { terminalNameFor } from './utils/terminal-name.ts';
 import { loadRecentFiles, addRecentFile } from './utils/recent-files.ts';
 import { pushTabViewHistory, nextActiveFromHistory, removeTabs, reorderTabs } from './utils/tab-management.ts';
 import { diffTab, diffTabPath, refreshedDiffTab } from './utils/diff-tabs.ts';
-import { imageExtensions, videoExtensions } from './utils/file-icons.ts';
 import { isAtOrUnder, movedPath } from './utils/file-paths.ts';
 import { terminalPool, viewSettingsOf } from './utils/terminal-pool.ts';
 
@@ -67,10 +66,21 @@ function getTabbedTerminalIds(openFiles: readonly Read<CodeTab>[]): Set<string> 
   return new Set(openFiles.flatMap((f) => ('isTerminal' in f ? [f.terminalInfo.id] : [])));
 }
 
-/** Unstaged diff tabs are editable (right side = working tree). PR diffs are read-only. */
-export function isEditableDiff(file: OpenFile | { isDiff?: boolean; isPrDiff?: boolean; gitFile?: { staged: boolean } }): boolean {
-  if ('isPrDiff' in file && file.isPrDiff) return false;
-  return file.isDiff === true && file.gitFile?.staged === false;
+/**
+ * Whether a diff is edited in place: its right side is the file in the working tree, as text. A pull request's is a
+ * commit's, a staged one's is the index's, and an image or another binary file has no text to edit
+ */
+export function isEditableDiff({ isDiff, isPrDiff, gitFile, gitDiff, originalContent }: Read<OpenFile>): boolean {
+  return isDiff === true && !isPrDiff && gitFile?.staged === false && !gitDiff?.isImage && !originalContent?.includes('\0');
+}
+
+/**
+ * Whether a tab holds its file's text, which is what a save writes over the file. Of an image, a video, another binary
+ * file, a deleted one or a terminal it holds what stands for that
+ */
+function holdsFileText(tab: Read<CodeTab>): boolean {
+  const { isImage, isVideo, isBinary, deletedFilePath } = tab as Read<OpenFile>;
+  return !('isTerminal' in tab) && !isImage && !isVideo && !isBinary && deletedFilePath === undefined;
 }
 
 /** What a tab is called where it is spoken of: its file's name, its action's or prompt's label, or the terminal's title */
@@ -633,7 +643,7 @@ const codeState = state<CodeShape, CodeEvent>()({
           directory: baseDirectory,
           openedDirectory: started.openedDirectory ?? baseDirectory,
         });
-        tell(child('pr'), { type: 'CODE_STARTED', baseDirectory });
+        tell(child('pr'), { type: 'CODE_STARTED', directory: baseDirectory });
 
         return {
           data: {
@@ -697,6 +707,10 @@ const codeState = state<CodeShape, CodeEvent>()({
     'explorer.SET_BASE_DIRECTORY': (event, { tell, child }) => {
       tell(child('explorer'), event);
     },
+    'explorer.OPEN_FILE': (event, { tell, child, raise }) => {
+      tell(child('explorer'), event);
+      raise({ type: 'SELECT_PANEL', panel: 'explorer' });
+    },
     'codeActions.OPEN_ACTION': (event, { tell, child }) => {
       tell(child('codeActions'), event);
     },
@@ -732,9 +746,6 @@ const codeState = state<CodeShape, CodeEvent>()({
       tell(child('commit'), event);
       // The commits and the branches are all of a repository a pull request is read from
       if (event.changed.history || event.changed.refs) tell(child('pr'), { type: 'repository.CHANGED' });
-    },
-    'commit.MESSAGE_GENERATION': (event, { tell, child }) => {
-      tell(child('commit'), event);
     },
     'terminal.CREATED': (event, { tell, child }) => {
       tell(child('terminal'), event);
@@ -850,17 +861,22 @@ const codeState = state<CodeShape, CodeEvent>()({
       const MAX_RICH_TEXT_SIZE = 300 * 1024;
       const ext = file.path.split('.').pop()?.toLowerCase() || '';
       const mdEditorDefault = data.settings?.mdEditorDefault ?? false;
+      // What a tab shows follows from what the file was read as, which its name says nothing certain of
+      const isImage = file.encoding === 'base64';
+      const isVideo = file.isVideo === true;
+      const isBinary = file.isBinary === true;
       const isRichText =
-        editorMode === 'plainText'
-          ? false
-          : (editorMode === 'richText' || (mdEditorDefault && ext === 'md')) && (file.size ?? 0) < MAX_RICH_TEXT_SIZE;
+        !isImage
+        && !isVideo
+        && !isBinary
+        && editorMode !== 'plainText'
+        && (editorMode === 'richText' || (mdEditorDefault && ext === 'md'))
+        && (file.size ?? 0) < MAX_RICH_TEXT_SIZE;
       // Text nobody saved is given up only for a reload, which is the user asking for the disk's version over it
       const keepsText = existingFile?.modified === true && reason !== 'reload';
       const changedUnderEdit = keepsText && reason === 'refresh' && file.content !== existingFile.originalContent;
 
       const updatedRecentFiles = addRecentFile(data.recentlyOpenedFiles as string[], file.path, data.baseDirectory);
-      const isImageFile = !existingFile && imageExtensions.includes(ext);
-      const isVideoFile = !existingFile && videoExtensions.includes(ext);
       const tab: OpenFile = keepsText
         ? {
             ...existingFile,
@@ -884,9 +900,9 @@ const codeState = state<CodeShape, CodeEvent>()({
                   pendingSaveConflict: false,
                 }
               : {}),
-            ...(isImageFile ? { isImage: true } : {}),
-            ...(isVideoFile ? { isVideo: true } : {}),
-            ...(file.isBinary ? { isBinary: true } : {}),
+            isImage,
+            isVideo,
+            isBinary,
           };
 
       const comesToFront = reason === 'open' && !superseded;
@@ -980,7 +996,6 @@ const codeState = state<CodeShape, CodeEvent>()({
       if (changed) {
         tell(child('search'), { type: 'search.DIRECTORY_CHANGED', baseDirectory: path });
         tell(child('terminal'), { type: 'SYNC_BASE_DIRECTORY', baseDirectory: path });
-        tell(child('pr'), { type: 'SYNC_BASE_DIRECTORY', baseDirectory: path });
       }
       return {
         data: {
@@ -1644,7 +1659,7 @@ const codeState = state<CodeShape, CodeEvent>()({
       } else if ('isPrompt' in tab && tab.isPrompt) {
         const promptId = path.replace('prompt:', '');
         tell(child('codePrompts'), { type: 'codePrompts.SAVE_PROMPT', promptId, content: tab.content });
-      } else {
+      } else if (holdsFileText(tab)) {
         tell(child('explorer'), { type: 'explorer.WRITE_FILE', tab: path, path, content: tab.content });
       }
     },

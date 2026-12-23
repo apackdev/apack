@@ -8,7 +8,7 @@ import type { PackRegistry } from '../registry.ts';
 import { installShippedPacks } from '../installer.ts';
 import { readPackRecord } from '../installed.ts';
 import { activationProblem } from './activation-outcome.ts';
-import { loadSingleExternalPack, clearPackRequireCache, registerExternalPacks } from './loader.ts';
+import { loadSingleExternalPack, registerExternalPacks } from './loader.ts';
 import { initializePack, replacePackRuntime, type PackBusTarget } from './lifecycle.ts';
 import { beginPlacement } from './placement.ts';
 
@@ -69,7 +69,6 @@ function reloadInPlace(registry: PackRegistry, packId: string, packDir: string, 
   const previous = registry.getPackRegistration(packId);
   const oldSystemIds = previous ? packSystemIds(previous) : [];
   logger.info(`Reloading pack: ${packId}`);
-  clearPackRequireCache(packDir);
   const loaded = loadSingleExternalPack(registry, packDir);
   if ('problem' in loaded) {
     if (!previous) registry.recordLoadProblem(packId, loaded.problem);
@@ -88,7 +87,7 @@ function reloadInPlace(registry: PackRegistry, packId: string, packDir: string, 
     throw new Error(`Failed to register pack ${packId}: ${registry.loadProblem(packId) ?? 'see the app logs'}`);
   }
 
-  registry.runShutdownHooksForKey(packId);
+  void registry.runShutdownHooksForKey(packId);
   const onShutdown = loaded.registration.lifecycle?.onShutdown;
   if (onShutdown) registry.registerShutdownHook(onShutdown, packId);
   // By here the old registration is gone and its shutdown hooks have run, so the systems are restarted whatever

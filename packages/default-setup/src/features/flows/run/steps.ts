@@ -1,16 +1,13 @@
 // What the steps that do something do: run an action, ask a model, or run what a pack added.
 import type { ActionStep, ModelStep, ParamSchema, PromptMessage, ScriptServices } from '@apackdev/sdk/define';
-import { isModelId, type ModelId } from '@apackdev/sdk/models';
+import { isModelId } from '@apackdev/sdk/models';
 import { isPlainObject } from '@apackdev/sdk/utils/pure';
 import { NO_PARAMS } from '#features/scripts/model/params.ts';
 import { runScript, type RunnableScript } from '#features/scripts/run/run.ts';
-import { isPackStep } from '../model/catalog.ts';
+import { DEFAULT_MODEL, isPackStep } from '../model/catalog.ts';
 import type { FlowData } from '../model/paths.ts';
 import { asText, resolveParams, resolveValue } from '../model/values.ts';
 import type { LeafStep, StepScope } from './runner.ts';
-
-/** What a model step asks when it names none */
-export const DEFAULT_MODEL: ModelId = 'anthropic:claude-opus-5';
 
 /** What a step may run, as it is now, and what that may use */
 export interface StepTools {

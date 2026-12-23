@@ -14,20 +14,22 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Editor } from '@tiptap/core';
-import type { PackCommand } from '@apackdev/sdk/commands';
-import { useCommandItems } from './composables/useCommandItems.ts';
 import { useExtensionState } from './composables/useExtensionState.ts';
-import { closeCommands, commandSuggestionKey, COMMAND_TRIGGER_POS } from './extensions/command-suggestion.ts';
+import { closeCommands, commandSuggestionKey, COMMAND_TRIGGER_POS, type SlashCommand } from './extensions/command-suggestion.ts';
 import SuggestionList from './SuggestionList.vue';
 
 /** The commands a message can begin with, once it begins with a `/` */
-const props = defineProps<{ editor: Editor }>();
+const props = defineProps<{ editor: Editor; commands: readonly SlashCommand[] }>();
 
 const suggestion = useExtensionState(props.editor, commandSuggestionKey);
-const { commands } = useCommandItems(computed(() => suggestion.value.query));
-const items = computed(() => commands.value.map((command) => ({ id: command.name, label: `/${command.name}`, command })));
+const items = computed(() => {
+  const typed = suggestion.value.query.toLowerCase();
+  return props.commands
+    .filter(({ name }) => name.toLowerCase().includes(typed))
+    .map((command) => ({ id: command.name, label: `/${command.name}`, description: command.description, command }));
+});
 
-function choose({ command }: { command: PackCommand }) {
+function choose({ command }: { command: SlashCommand }) {
   const end = COMMAND_TRIGGER_POS + '/'.length + suggestion.value.query.length;
   const tr = props.editor.state.tr.insertText(`/${command.name} `, COMMAND_TRIGGER_POS, end);
   props.editor.view.dispatch(tr.setMeta(commandSuggestionKey, { query: '', selectedCommand: command }));

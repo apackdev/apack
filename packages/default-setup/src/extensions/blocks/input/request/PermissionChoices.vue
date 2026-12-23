@@ -1,6 +1,7 @@
 <template>
   <ChoicesOrWords
-    :draft="`${blockId}:instead`"
+    :block-id="blockId"
+    draft="instead"
     :opener="no && 'Say what to do instead…'"
     label="What should it do instead?"
     :action="`${no?.label} and say this`"

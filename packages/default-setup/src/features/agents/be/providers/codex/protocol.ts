@@ -19,7 +19,35 @@ export interface CodexMethods {
   'turn/start': { takes: TurnOptions & { threadId: string; input: UserInput[] }; answers: unknown };
   /** Answers once the turn is stopped, which `turn/completed` says as well */
   'turn/interrupt': { takes: { threadId: string; turnId: string }; answers: unknown };
-  'account/read': { takes: { refreshToken: boolean }; answers: { account?: object | null; requiresOpenaiAuth?: boolean } };
+  'account/read': {
+    takes: { refreshToken: boolean };
+    answers: { account?: { type?: string; email?: string } | null; requiresOpenaiAuth?: boolean };
+  };
+  /** The configuration as it holds in a folder, every layer of it put together */
+  'config/read': { takes: { includeLayers: boolean; cwd?: string }; answers: { config?: Record<string, unknown> } };
+  'config/value/write': { takes: { keyPath: string; value: unknown; mergeStrategy: 'replace' }; answers: unknown };
+  'model/list': { takes: { limit: number; includeHidden: boolean }; answers: { data: CodexModel[] } };
+  /** For each of the folders, the skills it finds there */
+  'skills/list': { takes: { cwds?: string[]; forceReload: boolean }; answers: { data: Array<{ skills?: CodexSkill[] }> } };
+  'mcpServerStatus/list': { takes: { limit: number; detail: 'toolsAndAuthOnly' }; answers: { data: McpServer[] } };
+}
+
+interface CodexModel {
+  id: string;
+  displayName?: string;
+  isDefault?: boolean;
+  hidden?: boolean;
+}
+
+interface CodexSkill {
+  name: string;
+  path?: string;
+}
+
+interface McpServer {
+  name: string;
+  tools?: Record<string, unknown>;
+  authStatus?: string;
 }
 
 /** What a thread is opened on. A thread the server has open already keeps what it was opened with */
@@ -121,8 +149,9 @@ export interface TokenCounts {
   /** `cachedInputTokens` of them from the cache */
   inputTokens: number;
   cachedInputTokens?: number;
-  /** The reasoning counted in */
+  /** `reasoningOutputTokens` of them thought, and not said */
   outputTokens: number;
+  reasoningOutputTokens?: number;
 }
 
 /** What a turn says or does. Others there are, which nothing here reads: the user's message, a train of thought */

@@ -27,7 +27,7 @@ export const app = {
 
 /** Puts `app` back as a fresh Electron would hand it over, between tests. */
 export function resetElectronStub(): void {
-  shell.opened.length = 0;
+  shell.opened.length = shell.trashed.length = 0;
   BrowserWindow.open.length = 0;
   clipboard.written.length = 0;
   notifications.shown.length = 0;
@@ -97,6 +97,12 @@ export const shell = {
   openPath(filePath: string): Promise<string> {
     shell.opened.push(filePath);
     return Promise.resolve('');
+  },
+  /** What this process put in the system's trash */
+  trashed: [] as string[],
+  trashItem(filePath: string): Promise<void> {
+    shell.trashed.push(filePath);
+    return Promise.resolve();
   },
 };
 /** What this process showed as a system notification, so a test reads the shown notification rather than the call */

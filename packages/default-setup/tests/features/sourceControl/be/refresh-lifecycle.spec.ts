@@ -98,6 +98,47 @@ it('announces nothing once it is stopped, and leaves nothing waiting to be', asy
   expect(announced()).toEqual([]);
 });
 
+// GitHub moved the remote under the repository: a pull request was merged there, or its branch deleted
+it('fetches the repository shown when told its remote changed, and shows the windows the repository whether or not git could', async () => {
+  const fetch = vi.spyOn(AppGitRepository.prototype, 'fetch').mockResolvedValue({ success: true });
+  const { app, clock, announced } = await sourceControl();
+
+  await app.send('sourceControl', { type: 'FETCH', directory: '/another' });
+  expect(fetch, 'a folder that is not shown is not fetched').not.toHaveBeenCalled();
+
+  for (const [times, answer] of [{ success: true }, { success: false, error: 'offline' }].entries()) {
+    fetch.mockResolvedValueOnce(answer);
+    await app.send('sourceControl', { type: 'FETCH', directory });
+    await app.settle();
+    await clock.run(150);
+    await app.settle();
+    expect(fetch).toHaveBeenCalledTimes(times + 1);
+    expect(announced()).toHaveLength(times + 1);
+  }
+});
+
+it('ends that fetch once another folder is shown, or it stops, and announces nothing of it', async () => {
+  const fetches: Array<{ signal: AbortSignal; ends(): void }> = [];
+  vi.spyOn(AppGitRepository.prototype, 'fetch').mockImplementation(
+    (signal) => new Promise((resolve) => fetches.push({ signal: signal!, ends: () => resolve({ success: true }) })),
+  );
+  const { app, clock, announced } = await sourceControl();
+
+  await app.send('sourceControl', { type: 'FETCH', directory });
+  await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory: '/another' });
+  expect(fetches.map(({ signal }) => signal.aborted)).toEqual([true]);
+  fetches[0]!.ends();
+  await app.settle();
+  await clock.run(150);
+
+  await app.send('sourceControl', { type: 'FETCH', directory: '/another' });
+  app.stop();
+  expect(fetches.map(({ signal }) => signal.aborted)).toEqual([true, true]);
+  fetches[1]!.ends();
+  await clock.run(150);
+  expect(announced()).toEqual([]);
+});
+
 // A write here changes the repository every window shows, so it is the same news as the watcher's, and no window is
 // sent a listing it did not ask for
 it('announces a write as the repository changing, and lists nothing itself', async () => {

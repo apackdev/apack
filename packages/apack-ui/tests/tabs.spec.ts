@@ -126,6 +126,15 @@ describe('opening again', () => {
     expect(back.groups).toEqual(state.groups);
   });
 
+  it('puts a tab back into the row its group is in by now, where it stays without the group', () => {
+    const unpinned = inGroup(opened('a', 'b', 'c'), 'X', ['a', 'b']);
+    const pinned = changeGroup(unpinned, 'X', { isPinned: true });
+    const backAfter = (state: Tabs<FileTab>, isPinned: boolean) =>
+      drawn(ungroupTabs(reopenTab(changeGroup(closeTabs(state, ['a']), 'X', { isPinned })), 'X'));
+    expect(backAfter(unpinned, true)).toBe('[p] a b | c ^a');
+    expect(backAfter(pinned, false)).toBe('a b c ^a');
+  });
+
   it('leaves out one that was opened otherwise since', () => {
     expect(drawn(reopenTab(openTab(closeTabs(opened('a', 'b'), ['a']), tab('a'))))).toBe('b a ^a');
   });
@@ -147,6 +156,14 @@ describe('moving and grouping', () => {
     const moved = moveTabs(state, { id: 'a', isGroup: false, before: undefined, group: 'Y', isPinned: false });
     expect(drawn(moved)).toBe('Y(b a) c ^c');
     expect(moved.groups.map(({ id }) => id)).toEqual(['Y']);
+  });
+
+  it('leaves everything where it is drawn when a group goes, or the first of its tabs does', () => {
+    const state = inGroup(opened('a', 'b', 'c'), 'X', ['a', 'c']);
+    expect(drawn(state)).toBe('X(a c) b ^c');
+    expect(drawn(ungroupTabs(state, 'X'))).toBe('a c b ^c');
+    expect(drawn(closeTabs(state, ['a']))).toBe('X(c) b ^c');
+    expect(drawn(groupTab(state, 'c', { id: 'Y', name: 'Y' }))).toBe('X(a) Y(c) b ^c');
   });
 
   it('makes a group in the row its tab is in, of another colour than the one before', () => {
