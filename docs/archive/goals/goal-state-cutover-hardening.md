@@ -1,8 +1,20 @@
 # Goal: `@apackdev/state` Cutover Hardening & Monorepo Cleanup
 
-Status: active goal plan, 2026-12-04. Covers everything between the current `feat/phase2-state-cutover` tree
-([spankyed/apack#677](https://github.com/spankyed/apack/pull/677)) and a clean, production-grade merge to `main`,
-broken into small, independently reviewable PRs with clear dependencies and exit gates.
+Status: **done**, 2026-12-21: see the outcome. Written 2026-12-04, it covers everything between the
+`feat/phase2-state-cutover` tree of that day ([spankyed/apack#677](https://github.com/spankyed/apack/pull/677)) and a
+clean, production-grade merge to `main`, broken into small, independently reviewable PRs with clear dependencies and exit
+gates.
+
+## Outcome (2026-12-23)
+
+PR 1 to PR 14 are spankyed/apack#720 to #733, merged into the integration branch PR 0 was made on. That branch is #719, and
+it reached `master` with #677 on 2026-12-21. The five bugs of PR 2 were looked for again on 2026-12-23, and none is left.
+
+| In another repository | Where it went |
+|---|---|
+| S1, apack-link | done: apack-link#43 to #46 |
+| S2, apack-state | done: that repository holds no `docs/planned/` any more |
+| S3a, S3b, elmdb 3 | [the elmdb 3 plan](../../plans/elmdb-v3-cutover-and-read-efficiency.md), open |
 
 **Integration branch:** `feat/state-cutover-hardening` (branched off `feat/phase2-state-cutover`). All Wave PRs
 (PR 1–PR 13) target `feat/state-cutover-hardening`, which merges into `feat/phase2-state-cutover` once accepted.
@@ -269,5 +281,5 @@ Parallel sibling-repo PRs (independent of #677):
 |---|---|---|---|
 | **PR S1** | `spankyed/apack-link` | P2 ergonomics: `[Symbol.dispose]()`, `Link.drain()`, `stream(duplex, { initialBytes })`, `Sending` symmetry | No |
 | **PR S2** | `spankyed/apack-state` | Archive/mark shipped the 4 completed P1/P2 docs in `docs/planned/` (`state-invariants`, `local-work-streaming-and-policies`, `wire-correlation-ids`, `whole-app-graph-verification`); P3 (`drain(handle)`, flight recorder, `run` combinators) stays on-demand | No |
-| **PR S3a** | `spankyed/elmdb` + `hardwood` | Verify the [v3 candidate](https://github.com/spankyed/elmdb/pull/299) against the [consumer proofs](elmdb-v3-cutover-and-read-efficiency.md#execution-order), including transaction isolation, batch reads, watches, cursor advancement and recovery. Resolve gaps and publish matching packages. | No |
-| **PR S3b** | `spankyed/apack-state` + `spankyed/apack` | Exercise the pinned State conflict harness on memory and v3. Separately prove [Store conformance](elmdb-v3-cutover-and-read-efficiency.md#state-store-conformance) with all seven `checkStore` results on the redesigned watermark adapter. Run two-process, replacement and loss cases on both kernels. In apack follow the [cutover plan](elmdb-v3-cutover-and-read-efficiency.md) for the history owner, projections, generated pack, recovery and one coordinated release pin. | No |
+| **PR S3a** | `spankyed/elmdb` + `hardwood` | Verify the [v3 candidate](https://github.com/spankyed/elmdb/pull/299) against the [consumer proofs](../../plans/elmdb-v3-cutover-and-read-efficiency.md#execution-order), including transaction isolation, batch reads, watches, cursor advancement and recovery. Resolve gaps and publish matching packages. | No |
+| **PR S3b** | `spankyed/apack-state` + `spankyed/apack` | Exercise the pinned State conflict harness on memory and v3. Separately prove [Store conformance](../../plans/elmdb-v3-cutover-and-read-efficiency.md#state-store-conformance) with all seven `checkStore` results on the redesigned watermark adapter. Run two-process, replacement and loss cases on both kernels. In apack follow the [cutover plan](../../plans/elmdb-v3-cutover-and-read-efficiency.md) for the history owner, projections, generated pack, recovery and one coordinated release pin. | No |
