@@ -143,5 +143,12 @@ export function createShellScope(options: ShellOptions, runtime: ShellRuntimeBri
     hasSurface: (ref) => runtime.hasSurface(ref),
   };
 
-  return { ...options, runtime, entityOpening, currentSurface, defaultSurfaceId, unavailable, refuse };
+  /**
+   * Whether a new person can be welcomed. The letter onboarding starts with is a pack's, and nobody gets past one that isn't
+   * there. While frontends load it may still come
+   */
+  const mayWelcome = (context: Parameters<typeof packFrontendsPending>[0]): boolean =>
+    packFrontendsPending(context) || packs.getAppExtension('welcome') !== undefined;
+
+  return { ...options, runtime, entityOpening, currentSurface, defaultSurfaceId, unavailable, refuse, mayWelcome };
 }

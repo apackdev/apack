@@ -117,7 +117,7 @@ The shell's state machine is the host's: `createShell` in `@apackdev/host/fe` (`
 | `target` | `window`, which the key and mouse listeners attach to |
 | `pageKeys` | `electronAPI.pageKeys`: which keys a page of the in-app browser leaves to the window, and what is pressed over one |
 
-It re-exports nothing: `WebApp.vue` takes `neighbourOf` from `@apackdev/host/fe`. Saved panel sizes that aren't JSON fall back to the defaults rather than failing the window's shell (`tests/runtime/shell.spec.ts`).
+It re-exports nothing: `WebApp.vue` takes `neighbourOf` from `@apackdev/host/fe`. Saved panel sizes that aren't JSON fall back to the defaults rather than failing the window's shell (`tests/runtime/shell.spec.ts`). With no pack running, the window has the app's own surfaces alone and is in Settings, at the packs (`tests/runtime/no-pack-runs.spec.ts`).
 
 ## External pack frontends
 

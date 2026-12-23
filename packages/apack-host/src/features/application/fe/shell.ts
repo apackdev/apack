@@ -32,7 +32,7 @@ import { createShellState } from './machine.ts';
 import { announcePackClientReady, type PackFrontendLoaderState } from './pack-frontends.ts';
 import { offered } from './palette/handlers.ts';
 import type { ShellRuntimeBridge, ShellShape } from './shell-scope.ts';
-import { withHostLast } from './surfaces.ts';
+import { firstShown, withHostLast } from './surfaces.ts';
 import type { ShellEvent, ShellOptions, ShellParams, SurfaceRequest } from './types.ts';
 
 const ROLE_PEERS = ['role:brain', 'role:code'] as const;
@@ -487,7 +487,7 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
       const initialSurfaceId =
         params.initialSurfaceId && surfaceIds.includes(params.initialSurfaceId) ? params.initialSurfaceId : undefined;
       const claimedDefaultId = selectedDefaultSurfaceId(surfaceIds) ?? null;
-      const initialActiveSurfaceId = initialSurfaceId ?? claimedDefaultId ?? surfaceIds[0]!;
+      const initialActiveSurfaceId = initialSurfaceId ?? claimedDefaultId ?? firstShown(options, surfaceIds, {})!;
       const ownsLastActiveSurface = params.ownsLastActiveSurface ?? true;
       const surfaceGenerations = Object.fromEntries(surfaceIds.map((id) => [id, 1]));
 

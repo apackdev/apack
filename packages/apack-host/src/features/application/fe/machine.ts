@@ -15,7 +15,7 @@ import { createPackFrontendLoaderState } from './pack-frontends.ts';
 import { packSurfaceHandlers } from './pack-surfaces.ts';
 import { CLOSED, openPalette, paletteHandlers } from './palette/handlers.ts';
 import { panelHandlers, saved } from './panels.ts';
-import { createShellScope, type ShellHandlerScope, type ShellRuntimeBridge, type ShellShape } from './shell-scope.ts';
+import { createShellScope, type ShellHandlerScope, type ShellRuntimeBridge, type ShellScope, type ShellShape } from './shell-scope.ts';
 import { surfaceRequestHandlers } from './surface-requests.ts';
 import type { ShellContext, ShellEvent, ShellOptions } from './types.ts';
 
@@ -47,12 +47,14 @@ function applicationState(
 }
 
 /** The first connection, however long it took: into onboarding for someone who hasn't been through it, else the app */
-function onFirstConnection(event: Connected, scope: Pick<ShellHandlerScope, 'data' | 'raise'>) {
-  const applied = applicationState(event, scope);
-  if (event.hasOnboarded !== false) return { at: 'running.connected' as const, data: applied };
-  // Maximized for the moment, so not saved
-  return { at: 'onboarding.letter' as const, data: { ...applied, panelSizes: { ...scope.data.panelSizes, chatMaximized: true } } };
-}
+const onFirstConnection =
+  ({ mayWelcome }: ShellScope) =>
+  (event: Connected, scope: Pick<ShellHandlerScope, 'data' | 'raise'>) => {
+    const applied = applicationState(event, scope);
+    if (event.hasOnboarded !== false || !mayWelcome(scope.data)) return { at: 'running.connected' as const, data: applied };
+    // Maximized for the moment, so not saved
+    return { at: 'onboarding.letter' as const, data: { ...applied, panelSizes: { ...scope.data.panelSizes, chatMaximized: true } } };
+  };
 
 /**
  * The host `application` frontend `@apackdev/state` definition.
@@ -157,7 +159,7 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
               return { at: 'running.unreachable' };
             },
             failed: () => {},
-            on: { CLIENT_CONNECTED: onFirstConnection },
+            on: { CLIENT_CONNECTED: onFirstConnection(scope) },
           },
           // Still waiting, with the user told. A connection that arrives now takes the page down and carries on:
           // a backend slow to start on a busy machine, or on a first boot, is not one that failed.
@@ -168,7 +170,7 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
               notify.errorPage(UNREACHABLE, details);
             },
             failed: () => {},
-            on: { CLIENT_CONNECTED: onFirstConnection },
+            on: { CLIENT_CONNECTED: onFirstConnection(scope) },
           },
           connected: {
             on: {
