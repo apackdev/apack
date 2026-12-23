@@ -370,6 +370,25 @@ it('keeps values under the names they are given, each name once', async () => {
   expect(document.querySelector('[aria-label^="Move"]')).toBeNull();
 });
 
+it('only takes away the names that something else puts there, and goes on with the next', async () => {
+  const schema = {
+    type: 'object',
+    properties: { trusted: { type: 'array', title: 'Trusted', items: { type: 'string', readOnly: true } } },
+    required: ['trusted'],
+  };
+  const { props } = await mountHeld(SchemaForm, { schema, modelValue: { trusted: ['/work/a', '/work/b', '/work/c'] } as unknown });
+  expect(document.querySelector('input')).toBeNull();
+  await click('button', 'Remove /work/b');
+  expect(props.modelValue).toEqual({ trusted: ['/work/a', '/work/c'] });
+  expect(document.activeElement).toBe(byRole('button', 'Remove /work/c'));
+
+  await click('button', 'Remove /work/c');
+  expect(document.activeElement).toBe(byRole('button', 'Remove /work/a'));
+  await click('button', 'Remove /work/a');
+  expect(props.modelValue).toEqual({ trusted: [] });
+  expect(document.activeElement!.textContent).toBe('None');
+});
+
 describe('the parts of a form', () => {
   const schema = {
     type: 'object',

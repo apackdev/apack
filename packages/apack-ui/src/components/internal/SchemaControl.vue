@@ -59,12 +59,18 @@
     :clearable="field.none !== undefined"
     @update:model-value="choose"
   />
+  <NamesToRemove
+    v-else-if="field.kind === 'names' && field.isRemoveOnly"
+    :label="field.label"
+    :names="shown as string[]"
+    @change="choose"
+  />
   <TagField
     v-else-if="field.kind === 'names'"
     v-bind="given"
     :model-value="shown as string[]"
     :options="field.offered.map((name) => ({ name }))"
-    :allow-new="field.takesOthers && !field.isRemoveOnly"
+    :allow-new="field.takesOthers"
     :placeholder="field.placeholder"
     @update:model-value="choose"
   />
@@ -93,6 +99,7 @@ import Switch from '../../design/Switch.vue';
 import TagField from '../../design/TagField.vue';
 import TextArea from '../../design/TextArea.vue';
 import TextField from '../../design/TextField.vue';
+import NamesToRemove from './NamesToRemove.vue';
 import type { Choice, ControlField } from './schema-fields.ts';
 import type { ChangeKind } from './use-field-draft.ts';
 

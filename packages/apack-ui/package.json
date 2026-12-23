@@ -41,11 +41,6 @@
       "types": "./dist/components/JsonSchemaEditor.d.ts",
       "default": "./dist/components/JsonSchemaEditor.js"
     },
-    "./components/KeyboardShortcutInput": {
-      "@apackdev/source": "./src/components/KeyboardShortcutInput.ts",
-      "types": "./dist/components/KeyboardShortcutInput.d.ts",
-      "default": "./dist/components/KeyboardShortcutInput.js"
-    },
     "./components/RunNodeListItem": {
       "@apackdev/source": "./src/components/RunNodeListItem.ts",
       "types": "./dist/components/RunNodeListItem.d.ts",
@@ -345,11 +340,6 @@
       "@apackdev/source": "./src/design/DirectoryField.ts",
       "types": "./dist/design/DirectoryField.d.ts",
       "default": "./dist/design/DirectoryField.js"
-    },
-    "./design/DirectorySelect": {
-      "@apackdev/source": "./src/design/DirectorySelect.ts",
-      "types": "./dist/design/DirectorySelect.d.ts",
-      "default": "./dist/design/DirectorySelect.js"
     },
     "./design/Disclosure": {
       "@apackdev/source": "./src/design/Disclosure.ts",

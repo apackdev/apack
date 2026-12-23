@@ -1,6 +1,6 @@
 # Default Setup
 
-The built-in pack for apack. Ships everything the app needs out of the box: 11 features (each with a backend system and frontend surface), services, content, flow steps, artifact viewers, message blocks, tiptap extensions, and custom settings forms.
+The built-in pack for apack. Ships everything the app needs out of the box: 11 features (each with a backend system and frontend surface), services, content, flow steps, artifact viewers, message blocks, tiptap extensions, and settings.
 
 Declared as a pack via `apack.json`. Being shipped by the app is installation provenance, not a manifest privilege. Registered through `__generated__/pack-entry.ts` (backend) and `__generated__/pack-entry-fe.ts` (frontend). Every build generates them from `apack.json`, and `apack pack build --codegen` generates them alone.
 
@@ -53,7 +53,8 @@ Each feature lives in `src/features/<name>/` with this layout:
 - `fe/contract.ts` — the feature's frontend leaf: its surface's published state, the events its `Contract` opens an inbox to, and the `Contract` itself. It imports no machine, no other feature and nothing from `#generated/*` but `types` and `ears`, which is what lets codegen read the contract without resolving the machine (`check:specifiers`); `apack.json` names it at `features.<id>.surface.contract`
 - `fe/canvas/` — Main view components
 - `fe/references.ts` — which of the feature's things are linkable from an editor, and how (if applicable)
-- `fe/settings.vue` — Custom settings form; the definition is inline in `apack.json` `features.<id>.settings`
+- `apack.json` `features.<id>.settings` — what can be set: the schema with a title and a description for each setting, from which the app draws the form, the defaults, and in `layout` the form's parts, one of which can be a component of the feature's (`fe/features/github/GitHubAccount.vue`)
+- `fe/settings.vue` — the whole form, named by `form`, in a feature whose settings are more than a form can draw
 
 The 11 features: **threads**, **code**, **notes**, **browser**, **library**, **flows**, **actions**, **prompts**, **brain**, **database**, **logs**.
 
@@ -61,8 +62,10 @@ Settings persistence, validation and app preferences belong to the host (`host/s
 `@apackdev/host`); the renderer supplies the Settings view. This pack declares its shared assistant
 name inline in `apack.json` `extensions.settings.assistant`, stored at
 `packs['default-setup'].assistant`. Each feature declares its schema/defaults at
-`features.<id>.settings`, stored under its fully qualified feature ref. Custom forms edit those values;
-they do not supply defaults or assemble an app settings document.
+`features.<id>.settings`, stored under its fully qualified feature ref. The app draws the form from the
+schema (`SchemaForm`, `@apackdev/ui`), so a new setting gets its row by having a `title` and a
+`description` there. One that a person doesn't set, such as the folder opened last, is `readOnly: true`,
+and has no row.
 
 Backend code uses `featureSettings.forFeature('<feature>')` or `packSettings.forGroup('<group>')`
 from `#generated/settings`; frontend feature forms use `useSettings('<feature>')` from
