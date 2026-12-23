@@ -6,7 +6,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 const mutate = vi.hoisted(() => vi.fn<(event: unknown) => Promise<void>>());
 const secretsList = vi.hoisted(() => vi.fn(() => Promise.resolve({ secrets: [], status: { protection: 'os-keystore', backend: 'test' } })));
-const toastError = vi.hoisted(() => vi.fn());
 
 vi.mock('@/transport', () => ({
   windowTransport: {
@@ -14,13 +13,13 @@ vi.mock('@/transport', () => ({
     controlCall: (method: string) => (method === 'secrets.list' ? secretsList() : Promise.resolve()),
   },
 }));
-vi.mock('@/adapters/toast', () => ({ globalToast: { error: toastError } }));
 
 const logWrite = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 (window as unknown as { electronAPI: unknown }).electronAPI = { rendererLog: { write: logWrite } };
 
 const { bindRendererHost, disposeRendererRuntime, onRendererDispose, rendererClock } = await import('@/runtime');
 const { fePacks } = await import('@/runtime/packs');
+const { windowPrompts } = await import('@/runtime/prompts');
 const { resolveName } = await import('@apackdev/sdk/ids');
 const {
   hostClock,
@@ -120,7 +119,7 @@ it('refuses a string that is not a ref, rather than asking the shell to open it'
   expect(stateSystem.send).not.toHaveBeenCalled();
 });
 
-it("sends to systems over the API client, reporting a rejected send to the console, the app's log and a toast, without an unhandled rejection or the payload", async () => {
+it("sends to systems over the API client, reporting a rejected send to the console, the app's log and the person, without an unhandled rejection or the payload", async () => {
   bindRendererHost(() => stateSystem as never);
   process.on('unhandledRejection', unhandled);
   const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -133,8 +132,8 @@ it("sends to systems over the API client, reporting a rejected send to the conso
   expect(unhandled).not.toHaveBeenCalled();
   expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('SAVE_NOTE'));
   expect(logWrite).toHaveBeenCalledWith(expect.objectContaining({ level: 'error', source: 'fe-client' }));
-  expect(toastError).toHaveBeenCalledWith(expect.stringContaining('SAVE_NOTE'));
-  expect(JSON.stringify([consoleError.mock.calls, logWrite.mock.calls, toastError.mock.calls])).not.toContain('secret text');
+  expect(windowPrompts.notices).toMatchObject([{ kind: 'error', title: expect.stringContaining('SAVE_NOTE') }]);
+  expect(JSON.stringify([consoleError.mock.calls, logWrite.mock.calls, windowPrompts.notices])).not.toContain('secret text');
 });
 
 it('exposes one shared ClockController and runs dispose hooks before closing it with zero waiting timers', () => {

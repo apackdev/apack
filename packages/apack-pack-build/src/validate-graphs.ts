@@ -580,7 +580,7 @@ export function validatePackGraphs(packRoot: string, manifest: Partial<PackManif
         [
           {
             check: 'state-graph',
-            reason: 'Generated state bindings (src/__generated__/state.ts) are absent; run "apack pack generate-entries" first.',
+            reason: 'Generated state bindings (src/__generated__/state.ts) are absent; run "apack pack build --codegen" first.',
           },
         ],
       );

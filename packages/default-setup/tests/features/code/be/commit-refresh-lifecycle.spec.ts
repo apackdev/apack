@@ -70,6 +70,7 @@ function startCommit(options: { baseDirectory: string | null; gitRepository?: Ap
       CHECK_FOR_EXTERNAL_CHANGES: () => {
         reported({ type: 'CHECK_FOR_EXTERNAL_CHANGES' });
       },
+      OPEN_FILES_MAY_HAVE_CHANGED: () => {},
     },
   });
 

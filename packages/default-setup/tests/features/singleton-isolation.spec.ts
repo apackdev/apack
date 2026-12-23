@@ -1,5 +1,5 @@
 // PR 10 isolation & restart invariants across the 4 retired module singletons:
-// 1. Terminal (`terminalSystem` — terminals, bellCount, openings, rewinds, sessions)
+// 1. Terminal (`terminalSystem` — terminals, signalCount, openings, rewinds, sessions)
 // 2. GitHub (`githubSystem` / `codeSystem` — scoped heldSignIn + bounded LRU `parents`, no token in `data`)
 // 3. Threads (`threadsSystem` — explicit synchronous handle teardown without `thread-teardown.ts`)
 // 4. Brain Scheduler (`flowState` `arms` — per-instance schedule isolation, >24.8-day chunking, no double-fire)
@@ -91,7 +91,7 @@ afterEach(() => {
 });
 
 describe('PR 10 singleton isolation: terminal', () => {
-  it('isolates state, bellCount, and rewinds across restart without killing live broker sessions', async () => {
+  it('isolates state, signalCount, and rewinds across restart without killing live broker sessions', async () => {
     mockService('filesystem', { writeFile: async () => {}, remove: async () => {} });
     const broker = recordingBroker({ pidBase: 6100 });
 
@@ -115,7 +115,7 @@ describe('PR 10 singleton isolation: terminal', () => {
     expect(broker.rewound[0]!.closed).toBe(true);
     expect(broker.terminated).toEqual([]);
 
-    // App #2 with restoreTerminals: false starts completely clean (zero leaked terminals, bellCount reset)
+    // App #2 with restoreTerminals: false starts completely clean (zero leaked terminals, signalCount reset)
     featureSettings.forFeature('code').set({ path: ['restoreTerminals'], value: false });
     const app2 = await startApp({ systems: ['code'] });
     await app2.connect();
@@ -179,8 +179,8 @@ describe('PR 10 singleton isolation: terminal', () => {
       const snapA = a.sys.read(handleA)!;
       assertPlainJson(snapA.data, 'terminalA.data');
       expect(() => JSON.stringify(snapA.data)).not.toThrow();
-      expect(snapA.data.bellCount).toBe(1);
-      expect(b.sys.read(handleB)!.data.bellCount).toBe(0);
+      expect(snapA.data.signalCount).toBe(1);
+      expect(b.sys.read(handleB)!.data.signalCount).toBe(0);
 
       // Stopping instance A leaves instance B's terminal untouched
       a.sys.stop();

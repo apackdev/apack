@@ -46,7 +46,7 @@
 
             <!-- Remove Project Button -->
             <button
-              @click="confirmRemoveProject(projects.indexOf(project))"
+              @click="confirmRemoveProject(project)"
               class="p-1 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 rounded transition-all flex-shrink-0"
               title="Remove project"
             >
@@ -106,8 +106,7 @@ import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import ReorderHandle from '@apackdev/ui/design/ReorderHandle';
 import ColorPicker, { DEFAULT_COLORS } from '@apackdev/ui/design/ColorPicker';
 import { useWindowSettingsSnapshot } from '@/runtime/settings';
-import type { SettingUpdate } from '@apackdev/sdk/fe';
-
+import { confirm, notify, type SettingUpdate } from '@apackdev/sdk/fe';
 import type { AppProject } from '@apackdev/sdk/types';
 
 interface Props {
@@ -188,7 +187,7 @@ const addProject = async () => {
     // Check for duplicates
     const allDirectories = projects.value.flatMap((p) => p.directories || []);
     if (allDirectories.includes(directoryPath)) {
-      alert('This directory is already added to a project');
+      notify({ kind: 'warning', title: 'This directory is already added to a project' });
       return;
     }
 
@@ -206,14 +205,12 @@ const addProject = async () => {
   }
 };
 
-const confirmRemoveProject = (pIndex: number) => {
-  const project = projects.value[pIndex];
-
-  if (!confirm(`Remove "${project.name}" and all its directories?`)) {
-    return;
-  }
-
-  projects.value.splice(pIndex, 1);
+const confirmRemoveProject = async (project: AppProject) => {
+  if (!(await confirm({ title: `Remove “${project.name}” and all its directories?`, action: 'Remove', danger: true }))) return;
+  // By what it is and not where: a list another window saved meanwhile holds other objects
+  const index = projects.value.findIndex((each) => JSON.stringify(each) === JSON.stringify(project));
+  if (index === -1) return;
+  projects.value.splice(index, 1);
   save();
 };
 
@@ -231,7 +228,7 @@ const addDirectoryToProject = async (pIndex: number) => {
     // Check for duplicates
     const allDirectories = projects.value.flatMap((p) => p.directories || []);
     if (allDirectories.includes(directoryPath)) {
-      alert('This directory is already added to a project');
+      notify({ kind: 'warning', title: 'This directory is already added to a project' });
       return;
     }
 

@@ -6,8 +6,8 @@ import type { System } from '@apackdev/state';
 import { createFePackRegistry, createShell, describeFailure, HOST, type ShellClient, type ShellConnection } from '@apackdev/host/fe';
 import type { Message } from '@apackdev/sdk/events';
 import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
-import type { HostShellEvent, HostShellState, SurfaceDefinition, SurfaceEvent, PackFERegistration } from '@apackdev/sdk/fe';
-import { nativeFrontendDeclarationFixture, startFeTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
+import type { HostShellEvent, HostShellState, ShellPrompts, SurfaceDefinition, SurfaceEvent, PackFERegistration } from '@apackdev/sdk/fe';
+import { fakePrompts, nativeFrontendDeclarationFixture, startFeTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
 import { _isFeHostBound, type FePackRegistryView, type PackExtensionsView } from '@apackdev/sdk/runtime';
 import { testViews } from './app.ts';
 
@@ -24,6 +24,8 @@ export interface StartShellOptions {
   defaultSurface?: string;
   /** Roles the features play (`apack.json` `features[].designation`), by feature id */
   designations?: Record<string, string>;
+  /** Who answers `confirm` and `ask`: `fakePrompts({ confirm: true })`. Without it the person backs out of each */
+  prompts?: ShellPrompts;
 }
 
 export interface TestShell {
@@ -39,7 +41,7 @@ export interface TestShell {
   readSurface<D = Record<string, unknown>>(name: string): { readonly at?: string; readonly data: D };
   /** Sends an event to a running surface, named as the pack names it */
   sendToSurface(name: string, event: SurfaceEvent): void;
-  /** What the shell told the user went wrong: `title` and `detail`, a toast or the error page, in order */
+  /** What the person was told, in order: what the shell said went wrong, on the error page too, and what the surfaces said with `notify` */
   notices: Array<{ title: string; detail?: string }>;
   /** Stops the shell and forgets the frontend host it bound; the harness does it after each test */
   stop(): void;
@@ -184,6 +186,7 @@ export async function startShell(
   };
 
   const notices: TestShell['notices'] = [];
+  const prompts = options.prompts ?? fakePrompts();
   const runtime = createShell(
     {
       packs,
@@ -219,7 +222,20 @@ export async function startShell(
     { ownsLastActiveSurface: false },
   );
   // Bound before the shell starts: starting it starts the surfaces' states, which may reach the frontend host
-  stops.defer(startFeTestRuntime({ stateSystem: runtime.system, client, packs: backendFirst(packs, backend) }));
+  stops.defer(
+    startFeTestRuntime({
+      stateSystem: runtime.system,
+      client,
+      packs: backendFirst(packs, backend),
+      prompts: {
+        ...prompts,
+        notify: (notice) => {
+          notices.push({ title: notice.title, detail: notice.text });
+          prompts.notify(notice);
+        },
+      },
+    }),
+  );
   const started = runtime.start();
   stops.defer(() => started.stop());
 

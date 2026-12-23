@@ -2,8 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createBuildOutputs } from '../../src/build/build-outputs.ts';
-import { bundleDslDefs, monacoDefsFile, withoutRenameSuffixes } from '../../src/build/dsl-defs';
+import { bundleDslDefs, withoutRenameSuffixes } from '../../src/build/dsl-defs';
 import type { PackManifest } from '@apackdev/pack-format';
 
 /**
@@ -53,30 +52,29 @@ function manifest(entry: Record<string, unknown>): PackManifest {
   } as PackManifest;
 }
 
-const defs = () => fs.readFileSync(path.join(dir, '.apack', 'build', monacoDefsFile('console')), 'utf-8');
+const consoleDefs = async (entry: Record<string, unknown> = {}): Promise<string> =>
+  (await bundleDslDefs(dir, manifest(entry))).definitions.console!;
 
 describe('bundleDslDefs', () => {
-  it("inlines the pack's own modules and the SDK, and wraps them as the editor's module", async () => {
+  it("inlines the pack's own modules and the SDK, wraps them as the editor's module, and says what it read", async () => {
     write('src/local.ts', 'export interface Row { id: string }\n');
     write(
       'src/defs/console.ts',
       ["export type { Row } from '../local.ts';", "export type { ArtifactItem } from '@apackdev/sdk/artifacts';"].join('\n'),
     );
 
-    write('dist/defs/monaco/console-defs.d.ts', 'accepted published definitions');
-    const outputs = createBuildOutputs(path.join(dir, '.apack', 'build'));
-    const result = await bundleDslDefs(dir, path.join(dir, '.apack', 'build'), manifest({}), { recordOutput: outputs.record });
-    expect(() => outputs.assertCurrent()).not.toThrow();
-    expect(fs.readFileSync(path.join(dir, 'dist/defs/monaco/console-defs.d.ts'), 'utf8')).toBe('accepted published definitions');
-
-    expect(result).toEqual({ success: true, files: [monacoDefsFile('console')] });
-    expect(defs()).toMatch(/^declare module "@app\/defs\/console" \{/);
-    expect(defs().trimEnd()).toMatch(/\}$/);
-    expect(defs()).toMatch(/interface Row \{/);
-    expect(defs()).toMatch(/interface ArtifactItem</);
-    expect(defs()).not.toMatch(/from '@apackdev\//);
-    fs.appendFileSync(path.join(dir, '.apack', 'build', monacoDefsFile('console')), '// changed');
-    expect(() => outputs.assertCurrent()).toThrow(/missing or changed/);
+    const { definitions, read } = await bundleDslDefs(dir, manifest({}));
+    expect(Object.keys(definitions)).toEqual(['console']);
+    const defs = definitions.console!;
+    expect(defs).toMatch(/^declare module "@app\/defs\/console" \{/);
+    expect(defs.trimEnd()).toMatch(/\}$/);
+    expect(defs).toMatch(/interface Row \{/);
+    expect(defs).toMatch(/interface ArtifactItem</);
+    expect(defs).not.toMatch(/from '@apackdev\//);
+    const real = fs.realpathSync(dir);
+    expect(read.map((file) => fs.realpathSync(file))).toEqual(
+      expect.arrayContaining([path.join(real, 'src/defs/console.ts'), path.join(real, 'src/local.ts')]),
+    );
   });
 
   it('leaves other packages imports until the entry inlines them', async () => {
@@ -84,28 +82,21 @@ describe('bundleDslDefs', () => {
     write('node_modules/nested-dep/package.json', JSON.stringify({ name: 'nested-dep', version: '1.0.0', types: 'index.d.ts' }));
     write('node_modules/nested-dep/index.d.ts', 'export interface Nested { deep: true }\n');
 
-    await bundleDslDefs(dir, path.join(dir, '.apack', 'build'), manifest({}));
-    expect(defs()).toMatch(/from 'nested-dep'/);
+    expect(await consoleDefs()).toMatch(/from 'nested-dep'/);
 
-    await bundleDslDefs(dir, path.join(dir, '.apack', 'build'), manifest({ inline: ['nested-dep'] }));
-    expect(defs()).toMatch(/interface Nested \{/);
-    expect(defs()).not.toMatch(/from 'nested-dep'/);
+    const inlined = await consoleDefs({ inline: ['nested-dep'] });
+    expect(inlined).toMatch(/interface Nested \{/);
+    expect(inlined).not.toMatch(/from 'nested-dep'/);
   });
 
   it('reports which DSL entry failed to bundle', async () => {
     write('src/defs/console.ts', "export type { Missing } from './gone.ts';\n");
-    const result = await bundleDslDefs(dir, path.join(dir, '.apack', 'build'), manifest({}));
-    expect(result).toEqual({ success: false, error: expect.stringMatching(/^console: /) });
+    await expect(bundleDslDefs(dir, manifest({}))).rejects.toThrow(/^console: /);
   });
 
-  it('writes nothing for an entry no editor targets', async () => {
+  it('has no definitions for an entry no editor targets', async () => {
     write('src/defs/console.ts', 'export interface Row { id: string }\n');
-    const result = await bundleDslDefs(dir, path.join(dir, '.apack', 'build'), {
-      ...manifest({}),
-      extensions: { dsl: { console: { entry: 'src/defs/console.ts', targets: [] } } },
-    } as PackManifest);
-    expect(result).toEqual({ success: true, files: [] });
-    expect(fs.existsSync(path.join(dir, '.apack', 'build', monacoDefsFile('console')))).toBe(false);
+    expect((await bundleDslDefs(dir, manifest({ targets: [] }))).definitions).toEqual({});
   });
 });
 

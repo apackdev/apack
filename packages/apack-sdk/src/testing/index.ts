@@ -42,6 +42,7 @@ export {
 // bound once at boot, and its unbind is host-only
 export { startFeTestRuntime, stopFeTestRuntime, type FeTestRuntimeOptions } from './fe-runtime.ts';
 export { fakeSettings, type FakeSettings, type FakeSettingsUpdate } from './fake-settings.ts';
+export { fakePrompts, type FakePrompts } from './prompts.ts';
 // What a delivery door puts on an answer, for a spec that drives a machine with no door in front of it
 export { answerTo, askAnswered, askFailed } from './answers.ts';
 

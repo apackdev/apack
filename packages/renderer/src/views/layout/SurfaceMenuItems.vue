@@ -16,7 +16,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue';
 import { Check } from 'lucide-vue-next';
-import type { ContextMenuItem } from '@apackdev/sdk/fe';
+import { confirm, type ContextMenuItem } from '@apackdev/sdk/fe';
 
 defineProps<{
   items: ContextMenuItem[];
@@ -28,8 +28,8 @@ const emit = defineEmits<{
   action: [event: ContextMenuItem['event']];
 }>();
 
-const handleAction = (item: ContextMenuItem) => {
-  if (item.confirm && !confirm(item.confirm)) return;
+const handleAction = async (item: ContextMenuItem) => {
+  if (item.confirm && !(await confirm({ title: item.confirm, action: item.label, danger: true }))) return;
   emit('action', item.event);
 };
 </script>

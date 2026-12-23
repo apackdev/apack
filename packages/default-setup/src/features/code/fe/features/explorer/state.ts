@@ -113,6 +113,8 @@ export type CodeExplorerEvent =
   | { type: 'explorer.REFRESH_FILE'; path: string }
   | { type: 'explorer.WRITE_FILE'; tab: string; path: string; checkoutOf?: string; content: string }
   | { type: 'explorer.CLOSE_FILE'; path: string }
+  /** Puts where a file is on disk on the clipboard, `path` and `checkoutOf` being as `explorer.OPEN_FILE` takes them */
+  | { type: 'explorer.COPY_PATH'; path: string; checkoutOf: string }
   | { type: 'explorer.SET_BASE_DIRECTORY'; path: string }
   // Tree view events
   | { type: 'explorer.EXPAND_DIRECTORY'; path: string }
@@ -137,6 +139,7 @@ type CodeExplorerShape = {
     list: { readonly each: CodeAsks['explorer.LIST_FILES']['args'] };
     read: { readonly many: ReadInput };
     write: { readonly many: WriteInput };
+    copyPath: { readonly many: CodeAsks['explorer.RESOLVE_PATH']['args'] };
     delete: { readonly many: CodeAsks['explorer.DELETE_FILE']['args'] };
     rename: { readonly many: CodeAsks['explorer.RENAME_FILE']['args'] };
     mkdir: { readonly many: CodeAsks['explorer.CREATE_DIRECTORY']['args'] };
@@ -221,6 +224,12 @@ export const explorerState = state<CodeExplorerShape, CodeExplorerEvent>()({
       done: (outcome, { input: { tab, content }, report }) => {
         if (outcome.ok) report({ type: 'EXPLORER_FILE_SAVED', tab, content });
         else report({ type: 'EXPLORER_FILE_SAVE_FAILED', tab, message: outcome.failure.message });
+      },
+    }),
+    copyPath: many('code', 'explorer.RESOLVE_PATH', {
+      done: (outcome, { report }) => {
+        if (outcome.ok) void window.electronAPI?.clipboard.writeText(outcome.value.path);
+        else reportFailure(outcome.failure, report);
       },
     }),
     delete: many('code', 'explorer.DELETE_FILE', {
@@ -394,6 +403,9 @@ export const explorerState = state<CodeExplorerShape, CodeExplorerEvent>()({
     },
     'explorer.WRITE_FILE': ({ tab, path, checkoutOf, content }, { call }) => {
       call('write', { tab, path, checkoutOf, content });
+    },
+    'explorer.COPY_PATH': ({ path, checkoutOf }, { call }) => {
+      call('copyPath', { path, checkoutOf });
     },
     'explorer.CLOSE_FILE': ({ path }, { tell }) => {
       tell('code', { type: 'explorer.CLOSE_FILE', path });

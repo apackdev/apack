@@ -47,6 +47,7 @@ function fixture() {
   bindFeHost({
     stateSystem: {} as never,
     settings: {} as never,
+    prompts: {} as never,
     secrets: {} as never,
     client: {} as never,
     catalog: {

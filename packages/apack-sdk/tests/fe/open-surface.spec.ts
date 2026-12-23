@@ -19,6 +19,7 @@ beforeEach(() => {
     stateSystem: stateSystem as never,
     secrets: {} as never,
     settings: {} as never,
+    prompts: {} as never,
     client: { send() {}, watchView: () => () => {} },
     packs: {} as never,
   });

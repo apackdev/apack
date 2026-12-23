@@ -77,7 +77,7 @@ export interface TemplateInput {
 
 /**
  * The fields every Node row has. A pack's step node types extend it (`interface FireNode extends
- * NodeBase`), and `apack pack generate-entries` unions them into the pack's shape for Node.
+ * NodeBase`), and codegen unions them into the pack's shape for Node.
  */
 export interface NodeBase extends BaseEntity {
   entityType: typeof SDK_ENTITIES.Node;

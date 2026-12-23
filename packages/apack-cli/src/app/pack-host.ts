@@ -1,27 +1,24 @@
+// The app a pack command runs: a built apack checkout or a packaged `.app`. `--host` or `APACK_HOST` names it; without
+// one it is the checkout the pack is linked to. A pack whose packages are installed from a release has no checkout, so
+// there the app has to be named.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import envPaths from 'env-paths';
 import semver from 'semver';
 import { parseAppEnv, type AppChannel } from '@apackdev/sdk/env';
-import { cachedBetaBuilds, ensureBetaApp, type PackagedApp } from './beta-app';
 import { checkoutFor } from '../build/checkout-packages';
 
 /** An app to launch a pack in: a built monorepo checkout, or a packaged app build. */
 export type PackHost = { kind: 'source'; root: string } | { kind: 'packaged'; executable: string; version: string };
 
-/** A human host request, distinct from a resolved executable identity. */
-type HostSelection = { path: string } | { beta: true };
-
 export interface CliDirs {
-  cache: string;
-  /** Machine state the CLI owns and the app does not: today, the profiles `npm run dev:open --` creates */
+  /** Machine state the CLI owns and the app does not: the profiles `npm run dev:open --` creates */
   data: string;
 }
 
 export function cliDirs(): CliDirs {
-  const paths = envPaths('apack-cli', { suffix: '' });
-  return { cache: paths.cache, data: paths.data };
+  return { data: envPaths('apack-cli', { suffix: '' }).data };
 }
 
 /** `~/apack` → the home directory's apack. */
@@ -55,21 +52,6 @@ function packagedAppDir(executable: string): string {
   return path.join(path.dirname(path.dirname(executable)), 'Resources', 'app');
 }
 
-/** Packaged apps ship each package's dist dir (electron-builder.mjs) next to the app code. */
-export function packagedAppPackagesDir(executable: string): string {
-  return path.join(packagedAppDir(executable), 'packages');
-}
-
-/** What a packaged build says its own version is, beside the packages dir above. */
-function packagedAppVersion(executable: string): string | undefined {
-  try {
-    const { version } = JSON.parse(fs.readFileSync(path.join(packagedAppDir(executable), 'package.json'), 'utf-8'));
-    return typeof version === 'string' ? version : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Reads the packaged app's authoritative channel; release tags and executable names can differ. */
 export function packagedHostChannel(executable: string): AppChannel {
   const manifest = path.join(packagedAppDir(executable), 'build-manifest.json');
@@ -78,7 +60,7 @@ export function packagedHostChannel(executable: string): AppChannel {
   return channel;
 }
 
-/** Select an explicit .app bundle, or a built source checkout. */
+/** An explicit .app bundle, or a built source checkout. */
 function pathTarget(input: string, from: string): PackHost {
   const root = path.resolve(expandHome(input));
   if (!root.endsWith('.app')) return sourceTarget(root, from);
@@ -97,103 +79,6 @@ export function resolveRepositoryHost(root: string): PackHost & { kind: 'source'
   return host;
 }
 
-/** What every lookup here needs: where to look, and how to reach a beta when the answer is one. */
-export interface HostLookupOptions {
-  dirs?: CliDirs;
-  env?: NodeJS.ProcessEnv;
-  /** The pack's hostVersion, for choosing or downloading a beta */
-  hostVersion?: string;
-  /** Injected for tests; defaults to ensureBetaApp. */
-  betaApp?: (hostVersion: string, cacheDir: string) => Promise<PackagedApp>;
-}
-
-export interface HostPackagesOptions extends HostLookupOptions {
-  /** Inspect cached host packages without downloading a beta. */
-  readOnly?: boolean;
-  /** The pack whose checkout to look for, when nothing names an app. Absent means "do not derive" */
-  from?: string;
-  /** Injected for tests; defaults to `checkoutFor` */
-  checkout?: (from: string) => string | undefined;
-}
-
-const betaAppFrom = (options: HostLookupOptions) =>
-  options.betaApp ?? ((range: string, cacheDir: string) => ensureBetaApp({ hostVersion: range, cacheDir }));
-
-/** A place an app can be named; `from` is what an error message and `announceHost` call it. */
-interface NamedHost {
-  choice: HostSelection;
-  from: string;
-}
-
-function namedHost(flags: HostFlags | undefined, env: NodeJS.ProcessEnv): NamedHost | undefined {
-  const selected = flags?.host ?? env.APACK_HOST;
-  if (!flags?.host && (env.APACK_APP || env.APACK_CHANNEL || env.APACK_BUILD)) {
-    throw new Error('Use APACK_HOST for pack host selection; legacy host selectors are unsupported.');
-  }
-  if (!selected) return undefined;
-  return {
-    choice: selected === 'beta' ? { beta: true } : { path: path.resolve(expandHome(selected)) },
-    from: flags?.host ? `--host ${selected}` : `APACK_HOST=${selected}`,
-  };
-}
-
-export async function configuredHostPackagesDir(options: HostPackagesOptions = {}): Promise<{ dir: string; label: string } | null> {
-  const { dirs = cliDirs(), env = process.env, hostVersion = '*', from, checkout = checkoutFor } = options;
-  const betaApp = betaAppFrom(options);
-  const asPackages = (app: PackagedApp) => ({ dir: packagedAppPackagesDir(app.executable), label: `apack Beta ${app.version}` });
-
-  if (env.APACK_HOST_ROOT && env.APACK_HOST_EXECUTABLE) throw new Error('Choose one resolved host identity.');
-  if (env.APACK_HOST_ROOT) return { dir: path.join(env.APACK_HOST_ROOT, 'packages'), label: `apack checkout ${env.APACK_HOST_ROOT}` };
-  if (env.APACK_HOST_EXECUTABLE)
-    return { dir: packagedAppPackagesDir(env.APACK_HOST_EXECUTABLE), label: `apack bundle ${env.APACK_HOST_EXECUTABLE}` };
-  const named = namedHost(undefined, env);
-  if (!named) {
-    const found = from === undefined ? undefined : checkout(from);
-    if (found === undefined) return null;
-    return { dir: path.join(found, 'packages'), label: `apack checkout ${found}` };
-  }
-
-  if ('path' in named.choice) {
-    // Dependency builds only need packages/, not the Electron and runtime outputs a launch requires.
-    const root = path.resolve(expandHome(named.choice.path));
-    return root.endsWith('.app')
-      ? { dir: path.join(root, 'Contents', 'Resources', 'app', 'packages'), label: `apack bundle ${root}` }
-      : { dir: path.join(root, 'packages'), label: `apack checkout ${root}` };
-  }
-
-  // Build/test are not upgrade commands: reuse a compatible cached beta before consulting the network.
-  const cached = cachedBetaApp(dirs, hostVersion);
-  if (!cached && options.readOnly) throw new Error('Selected beta host has no compatible cached build. Fetch the host before validating.');
-  return asPackages(cached ?? (await betaApp(hostVersion, dirs.cache)));
-}
-
-/** Source selection for offline mutations; storage/cwd never chooses an app or fetches a beta. */
-export async function selectedHostPackages(host?: string, dirs: CliDirs = cliDirs()): Promise<{ dir: string; label: string }> {
-  const env = { ...process.env };
-  if (host) {
-    delete env.APACK_HOST_ROOT;
-    delete env.APACK_HOST_EXECUTABLE;
-    env.APACK_HOST = host;
-  }
-  const selected = await configuredHostPackagesDir({ dirs, env, readOnly: true });
-  if (!selected) throw new Error('Select the source app with --host <path|beta>. Storage and the current directory do not select a host.');
-  if (!fs.existsSync(selected.dir) || !fs.statSync(selected.dir).isDirectory()) {
-    throw new Error(`${selected.label} has no packages directory: ${selected.dir}`);
-  }
-  return selected;
-}
-
-function cachedBetaApp(dirs: CliDirs, hostVersion: string): PackagedApp | null {
-  for (const { tag, executable } of cachedBetaBuilds(dirs.cache)) {
-    const version = packagedAppVersion(executable) ?? tag;
-    // `includePrerelease` as pickBetaRelease passes it, and load-bearing rather than tidy: without it a
-    // beta satisfies no range at all, `*` included — which is what a pack declaring no hostVersion gets,
-    // so omitting it would empty the cache for most packs
-    if (semver.satisfies(version, hostVersion, { includePrerelease: true })) return { version: tag, executable };
-  }
-  return null;
-}
-
 export interface HostFlags {
   /** Explicit checkout or .app bundle path. */
   host?: string;
@@ -209,7 +94,7 @@ export interface HostFlags {
   prebuilt?: boolean;
 }
 
-/** Parse executable selection separately from release channels and pack build options. */
+/** Parse executable selection separately from pack build options. */
 export function parseHostFlags(argv: string[]): HostFlags {
   const flags: HostFlags = { args: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -218,10 +103,8 @@ export function parseHostFlags(argv: string[]): HostFlags {
     if (name === '--host') {
       if (flags.host !== undefined) throw new Error('Specify --host once.');
       const value = inline ?? argv[++i];
-      if (!value || value.startsWith('-')) throw new Error('--host needs a path or beta');
-      flags.host = value === 'beta' ? value : path.resolve(expandHome(value));
-    } else if (name === '--app' || name === '--channel' || name === '--build') {
-      throw new Error(`${name} is not a pack host selector. Use --host <path|beta>.`);
+      if (!value || value.startsWith('-')) throw new Error('--host needs a path');
+      flags.host = path.resolve(expandHome(value));
     } else if (name === '--release' || name === '--prebuilt') {
       if (inline !== undefined) throw new Error(`${name} does not take a value.`);
       if (name === '--release') flags.release = true;
@@ -231,21 +114,15 @@ export function parseHostFlags(argv: string[]): HostFlags {
   return flags;
 }
 
-export interface HostResolutionOptions extends HostLookupOptions {
+export interface HostResolutionOptions {
   flags: HostFlags;
+  /** The range the pack's manifest declares, `*` for none */
   hostVersion: string;
   /** The pack being worked on, or the directory a command was run from when there is no pack */
   from?: string;
-  policy: 'development' | 'test';
+  env?: NodeJS.ProcessEnv;
   /** Injected for tests; defaults to `checkoutFor` */
   checkout?: (from: string) => string | undefined;
-}
-
-/** The Beta build the pack's `hostVersion` asks for, downloaded if it isn't cached. */
-async function packagedTarget(options: HostResolutionOptions): Promise<PackHost> {
-  const { hostVersion, dirs = cliDirs() } = options;
-  const app = cachedBetaApp(dirs, hostVersion) ?? (await betaAppFrom(options)(hostVersion, dirs.cache));
-  return { kind: 'packaged', executable: app.executable, version: packagedAppVersion(app.executable) ?? app.version };
 }
 
 /** One description of the resolved host for command output. */
@@ -257,23 +134,22 @@ function announceHost(app: PackHost, from: string): void {
   console.error(`Using ${hostLabel(app)} (${from})`);
 }
 
-export async function deriveHost(options: HostResolutionOptions): Promise<{ target: PackHost; from: string }> {
-  const { flags, env = process.env, from, checkout = checkoutFor } = options;
-  const named = namedHost(flags, env);
-  if (named) {
-    const target = 'path' in named.choice ? pathTarget(named.choice.path, named.from) : await packagedTarget(options);
-    return { from: named.from, target };
-  }
-  const found = options.policy === 'test' ? undefined : checkout(from ?? process.cwd());
-  if (found !== undefined) {
-    return { from: 'the checkout this pack is built against', target: sourceTarget(found, 'The apack checkout behind this pack') };
-  }
-  return { from: `hostVersion ${options.hostVersion}`, target: await packagedTarget(options) };
+const NAME_A_HOST = 'Name one with --host <path> or APACK_HOST: an apack checkout, or an app such as /Applications/apack.app.';
+
+export function deriveHost({ flags, env = process.env, from, checkout = checkoutFor }: HostResolutionOptions): {
+  target: PackHost;
+  from: string;
+} {
+  if (flags.host) return { from: '--host', target: pathTarget(flags.host, `--host ${flags.host}`) };
+  if (env.APACK_HOST) return { from: 'APACK_HOST', target: pathTarget(env.APACK_HOST, `APACK_HOST=${env.APACK_HOST}`) };
+  const linked = checkout(from ?? process.cwd());
+  if (linked === undefined) throw new Error(`No app to run this pack in. ${NAME_A_HOST}`);
+  return { from: 'the checkout this pack is linked to', target: sourceTarget(linked, 'The apack checkout this pack is linked to') };
 }
 
 /** The app a command **launches**, derived and validated, and stated so the derivation is never silent. */
-export async function resolvePackHost(options: HostResolutionOptions): Promise<PackHost> {
-  const { target, from } = await deriveHost(options);
+export function resolvePackHost(options: HostResolutionOptions): PackHost {
+  const { target, from } = deriveHost(options);
   if (options.hostVersion !== '*') {
     const version =
       target.kind === 'packaged' ? target.version : JSON.parse(fs.readFileSync(path.join(target.root, 'package.json'), 'utf-8')).version;
@@ -285,10 +161,27 @@ export async function resolvePackHost(options: HostResolutionOptions): Promise<P
   return target;
 }
 
-/** Pin dependency resolution and execution to one build; discard inherited selection requests. */
+/**
+ * The packages directory of the app a pack is installed into, which says what packs that app ships. Only that much of a
+ * checkout is asked for, not the builds launching it takes.
+ */
+export function hostPackagesDir(host: string | undefined, env: NodeJS.ProcessEnv = process.env): string {
+  const named = host ?? env.APACK_HOST;
+  const inPackage = (executable: string) => path.join(packagedAppDir(executable), 'packages');
+  const inPath = (root: string) => path.join(root, ...(root.endsWith('.app') ? ['Contents', 'Resources', 'app'] : []), 'packages');
+  const dir = named
+    ? inPath(path.resolve(expandHome(named)))
+    : env.APACK_HOST_EXECUTABLE
+      ? inPackage(env.APACK_HOST_EXECUTABLE)
+      : env.APACK_HOST_ROOT && inPath(env.APACK_HOST_ROOT);
+  if (!dir) throw new Error(`Which app is the pack for? ${NAME_A_HOST}`);
+  if (!fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`Not an app: it has no ${dir}`);
+  return dir;
+}
+
+/** Pin what a child process runs to one build; discard the selection it would otherwise repeat. */
 export function setHostHandoff(host: PackHost, env: NodeJS.ProcessEnv): void {
-  for (const key of ['APACK_HOST', 'APACK_APP', 'APACK_BUILD', 'APACK_CHANNEL', 'APACK_HOST_ROOT', 'APACK_HOST_EXECUTABLE'])
-    delete env[key];
+  for (const key of ['APACK_HOST', 'APACK_HOST_ROOT', 'APACK_HOST_EXECUTABLE']) delete env[key];
   if (host.kind === 'source') env.APACK_HOST_ROOT = host.root;
   else env.APACK_HOST_EXECUTABLE = host.executable;
 }

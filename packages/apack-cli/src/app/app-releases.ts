@@ -1,8 +1,5 @@
-// The desktop app's own releases on GitHub: listing them, and fetching an asset against its published sha256.
-//
-// Shared by the two things that install a build — `ensureBetaApp`, which caches one for `apack pack test`, and
-// `apack upgrade`, which replaces the app in /Applications. Both want the same three steps (list, pick,
-// fetch verified) and differ only in which release they pick and where the app lands.
+// The desktop app's own releases on GitHub: listing them, and fetching an asset against its published sha256. What
+// `apack install` and `apack upgrade` put in /Applications.
 //
 // **Anonymous by default.** The repo is public, so listing releases and downloading an asset need no
 // credential; a `GITHUB_TOKEN`/`GH_TOKEN` is used when one happens to be set, for the higher rate limit
