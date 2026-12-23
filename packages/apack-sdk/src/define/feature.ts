@@ -255,13 +255,13 @@ export type AnyFeature = Feature<
  *   settings: { sort: choice({ options: { name: 'Name', changed: 'Last changed' }, default: 'name', label: 'Order' }) },
  *   views: {
  *     all: () => query('Prompt').pickAll(),
- *     byId: ({ id }: { id: IdOf<'Prompt'> }) => query('Prompt').ids(id).pickOne() ?? null,
+ *     byId: ({ id }: { id: IdOf<'Prompt'> }) => query.ids(id).pickOne() ?? null,
  *   },
  *   commands: {
  *     add: ({ label }: { label: string }) => create('Prompt', { label }).id(),
  *     rename: ({ id, label }: { id: IdOf<'Prompt'>; label: string }, { refuse }: CommandScope<'not-found'>) => {
- *       if (!query('Prompt').ids(id).pickOne()) throw refuse('not-found', 'That prompt was deleted');
- *       write(id).set('label', label);
+ *       if (!query.ids(id).exists()) throw refuse('not-found', 'That prompt was deleted');
+ *       update(id, { label });
  *     },
  *   },
  *   surface: { label: 'Prompts', icon: 'Sparkle', page: './page.vue' },

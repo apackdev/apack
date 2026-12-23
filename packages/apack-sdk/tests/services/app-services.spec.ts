@@ -1,7 +1,7 @@
 // What a pack's own code calls of the app, and what one run of a script is handed as `services`.
 import * as os from 'node:os';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { _packSettings, scriptServices, services } from '../../src/services/index.ts';
+import { _packSettings, scriptServices, services, type SecretsService } from '../../src/services/index.ts';
 import { addTestSecret, resetTestData, startTestRuntime, testPacks, testRootEvents } from '../../src/testing/index.ts';
 import type { LogEvent } from '../../src/logger/index.ts';
 
@@ -38,12 +38,32 @@ describe('with an app', () => {
     expect(Object.keys(services.secrets).sort()).toEqual(['delete', 'list', 'rename', 'select', 'status']);
   });
 
-  it('gives a script what the features offer beside what the app does, which no feature can stand in for', () => {
+  it('gives a script what the features offer beside what the app does', () => {
     const threads = { visit: () => 'visited' };
-    testPacks.services.set('threads', threads).set('terminal', { open: () => 'not the app' });
+    testPacks.services.set('threads', threads);
     const script = scriptServices({ from: 'mini', via: 'script:greet' });
     expect(script.threads).toBe(threads);
     expect(script.terminal).toBe(services.terminal);
+  });
+
+  it('gives a script the secrets of the pack that runs it, and of no other', () => {
+    const secretsOf = (from: string) => (scriptServices({ from, via: 'script:greet' }) as { secrets: SecretsService }).secrets;
+    addTestSecret('anthropic', 'Mine');
+    secretsOf('mini').own.set('token', 'gho_mini');
+    expect(secretsOf('mini').own.get('token')).toBe('gho_mini');
+    expect(_packSettings('mini').ownSecrets.get('token')).toBe('gho_mini');
+    expect(secretsOf('other').own.get('token')).toBeUndefined();
+    expect(
+      secretsOf('mini')
+        .list()
+        .map(({ label }) => label),
+    ).toEqual(['Mine']);
+  });
+
+  it('gives a script what a test puts in the place of one of them, its logger and its sends too', () => {
+    const [terminal, logger, emitter] = [{ open: () => 'not the app' }, { info() {} }, { broadcast() {} }];
+    testPacks.services.set('terminal', terminal).set('logger', logger).set('emitter', emitter);
+    expect(scriptServices({ from: 'mini', via: 'script:greet' })).toMatchObject({ terminal, logger, emitter });
   });
 
   it('gives a script what a pack gathers as its `repository`, which is where scripts read its rows', () => {
