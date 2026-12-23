@@ -45,7 +45,7 @@ function runPending(migrations: readonly PackMigration[], stored: string, cap: s
  * is the app's, except in development.
  *
  * **Which packs' is a question this no longer asks.** A pack says which line each of its migrations is on
- * (`apack.json`'s `migrations.app`), so a pack the app ships is here for the same reason an external one
+ * (`migrations.app` of its `pack.ts`), so a pack the app ships is here for the same reason an external one
  * is — it declared one — rather than for having been shipped. The pack line is `runPackMigrations`.
  *
  * Data without a recorded version is new and at the app version; no pack app-line migration runs.
