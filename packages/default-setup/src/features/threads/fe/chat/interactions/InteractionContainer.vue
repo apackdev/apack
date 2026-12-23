@@ -66,10 +66,11 @@ const captureRef = (type: string, el: unknown) => {
 // ─── Per-block response routing ─────────────────────────────────────
 /** The blocks an answer of this shape may be from, the likeliest first, unless it names its own */
 const mayHaveAnswered = (response: BlockResponse): string[] => {
-  if (typeof response === 'string') return ['project-select', 'text', 'choice', 'question', 'file-picker'];
+  if (typeof response === 'string') return ['project-select', 'text', 'choice', 'file-picker'];
   if (Array.isArray(response)) return ['choice', 'file-picker'];
   if ('_source' in response && response._source) return [response._source];
   if ('path' in response) return ['file-picker'];
+  if ('answers' in response) return ['question'];
   if ('approved' in response) return ['approval'];
   if ('cancelled' in response) return ['text', 'choice', 'question', 'approval'];
   return [];

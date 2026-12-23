@@ -3,10 +3,16 @@
 import * as fs from 'node:fs';
 import { vi } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
-import { services, type EntityId, type Services } from '#generated/services.ts';
+import { services, servicesForAction, type EntityId, type Services } from '#generated/services.ts';
 import { repository } from '#generated/repository.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
-import type { CodexApprovalRequest, CodexNotification, ConsumerHandlers } from '#features/code/be/services/codex/types.ts';
+import type {
+  CodexAnswers,
+  CodexApprovalRequest,
+  CodexNotification,
+  CodexQuestion,
+  ConsumerHandlers,
+} from '#features/code/be/services/codex/types.ts';
 import { action as codexChat } from '../../../../src/content/actions/codex/chat.ts';
 
 /** What a notification or a request of the app server's carries, by its method */
@@ -19,24 +25,27 @@ type ParamsOf<Message extends { method: string; params: unknown }, Method extend
 export type TurnStatus = ParamsOf<CodexNotification, 'turn/completed'>['turn']['status'];
 
 /**
- * Stands the Codex app server in for the current test: `started` is each turn asked of it, and `say`, `ask` and `crash`
- * are what it then says of the thread, and `write` is Codex writing a file. `hold` makes it slow to open a thread and
- * `holdTurn` to start a turn, until `launch()`; `refuseTurn` has it refuse the next one; `compact` is what asking it to
- * compact a thread does, `rollback` what asking it to take turns off one does, and `respondToApproval` what answering
- * one of its requests does
+ * Stands the Codex app server in for the current test: `started` is each turn asked of it, and `say`, `ask`,
+ * `askQuestions` and `crash` are what it then says of the thread, and `write` is Codex writing a file. `hold` makes it
+ * slow to open a thread and `holdTurn` to start a turn, until `launch()`; `refuseTurn` has it refuse the next one;
+ * `compact` is what asking it to compact a thread does, `rollback` what asking it to take turns off one does, and
+ * `respondToApproval` and `answerQuestions` what answering one of its requests does
  */
 export function standInCodex({
   compact = async () => {},
   rollback = async () => {},
   respondToApproval,
+  answerQuestions,
 }: {
   compact?: () => Promise<void>;
   rollback?: () => Promise<void>;
   respondToApproval?: (requestId: number, decision: string) => void;
+  answerQuestions?: (requestId: number, answers: CodexAnswers) => void;
 } = {}) {
   const started: { text: string }[] = [];
   const interrupted: string[] = [];
   const approvals: { requestId: number; decision: string }[] = [];
+  const answered: { requestId: number; answers: CodexAnswers }[] = [];
   const brainEvents: { eventType: string; payload: Record<string, any> }[] = [];
   let consumer: Required<ConsumerHandlers> | undefined;
   let gate: Promise<void> | undefined;
@@ -80,13 +89,18 @@ export function standInCodex({
       ?? ((requestId: number, decision: string) => {
         approvals.push({ requestId, decision });
       }),
+    answerQuestions:
+      answerQuestions
+      ?? ((requestId: number, answers: CodexAnswers) => {
+        answered.push({ requestId, answers });
+      }),
     interruptTurn: async (_: string, turnId: string) => {
       interrupted.push(turnId);
     },
   } as never);
   mockService<Services, 'action'>('action', {
     executeIfFound: async (label: string, params: Record<string, unknown>) =>
-      label === 'Codex Chat' ? codexChat(params, services) : undefined,
+      label === 'Codex Chat' ? codexChat(params, servicesForAction(label)) : undefined,
   } as never);
   mockService<Services, 'emitter'>('emitter', {
     broadcast: vi.fn(),
@@ -100,6 +114,7 @@ export function standInCodex({
     started,
     interrupted,
     approvals,
+    answered,
     brainEvents,
     completed: () => brainEvents.filter((event) => event.eventType === 'cdx.stream.completed').map((event) => event.payload),
     hold() {
@@ -130,6 +145,8 @@ export function standInCodex({
     },
     ask: <Method extends CodexApprovalRequest['method']>(method: Method, id: number, params: ParamsOf<CodexApprovalRequest, Method>) =>
       consumer!.onApproval({ method, id, params } as CodexApprovalRequest),
+    askQuestions: (id: number, questions: CodexQuestion[]) =>
+      consumer!.onQuestions({ method: 'item/tool/requestUserInput', id, params: { itemId: 'tool-1', questions } }),
     crash: (error: string) => {
       const crashed = consumer;
       consumer = undefined;
@@ -140,6 +157,17 @@ export function standInCodex({
       consumer!.onNotification({ method: 'turn/completed', params: { turn: { id, status, error } } }),
   };
 }
+
+/** A question of Codex's with the options it names, or answered in the user's own words */
+export const codexQuestion = (id: string, options: string[] = [], given: Partial<CodexQuestion> = {}): CodexQuestion => ({
+  id,
+  header: `The ${id}`,
+  question: `Which ${id}?`,
+  isOther: true,
+  isSecret: false,
+  options: options.length > 0 ? options.map((label) => ({ label, description: `Take ${label}` })) : null,
+  ...given,
+});
 
 /** A thread whose chat works in `/work` */
 export function codexThread(state: Record<string, unknown> = {}): EntityId {

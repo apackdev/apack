@@ -25,11 +25,7 @@ const codexState = (threadId: EARS.EntityId) =>
 describe('CDX: Update Session Settings', () => {
   it('approves a pending Codex tool approval when switching to auto', async () => {
     const { threadId, respondToApproval, updateMessageState, updateChatState } = createThread({
-      pendingApproval: {
-        requestId: 0,
-        method: 'item/commandExecution/requestApproval',
-        approvalMessageId: 'approval-1',
-      },
+      pendingRequests: [{ kind: 'approval', requestId: 0, messageId: 'approval-1', summary: 'ls' }],
     });
 
     const result = await updateSessionSettings({ threadId, approvalMode: 'auto_review' }, services);
@@ -45,17 +41,14 @@ describe('CDX: Update Session Settings', () => {
     expect(updateChatState).toHaveBeenCalledWith(threadId, 'working');
     const state = codexState(threadId);
     expect(state).toMatchObject({ approvalMode: 'auto_review' });
-    expect(state?.pendingApproval).toBeUndefined();
+    expect(state?.pendingRequests).toBeUndefined();
   });
 
-  it('does not approve a pending plan approval when switching to auto', async () => {
-    const { threadId, respondToApproval, updateMessageState, updateChatState } = createThread({
-      pendingApproval: {
-        requestId: -1,
-        method: 'plan/approval',
-        approvalMessageId: 'approval-plan',
-      },
-    });
+  it.each([
+    ['a plan', { kind: 'plan', messageId: 'plan-1', summary: 'Plan approval' }],
+    ['questions', { kind: 'questions', requestId: 0, messageId: 'questions-1', summary: 'Store', questions: [] }],
+  ])('leaves %s to the user when switching to auto', async (_, pending) => {
+    const { threadId, respondToApproval, updateMessageState, updateChatState } = createThread({ pendingRequests: [pending] });
 
     const result = await updateSessionSettings({ threadId, approvalMode: 'auto_review' }, services);
 
@@ -65,7 +58,7 @@ describe('CDX: Update Session Settings', () => {
     expect(updateChatState).not.toHaveBeenCalled();
     expect(codexState(threadId)).toMatchObject({
       approvalMode: 'auto_review',
-      pendingApproval: expect.objectContaining({ method: 'plan/approval' }),
+      pendingRequests: [pending],
     });
   });
 });

@@ -330,6 +330,23 @@ interface BlockMessageBase {
 
 type BlockMessageOptions = BlockMessageBase & AutoHideOptions;
 
+/** A question of a question block, and what it can be answered with */
+interface BlockQuestion {
+    /** What its answer is given by, which no other question of the block has */
+    id: string;
+    /** What it is about in a word or two, which tells it from the others */
+    header?: string;
+    question: string;
+    options: Array<{
+        id: string;
+        label: string;
+        description?: string;
+    }>;
+    multiSelect?: boolean;
+    /** Whether the user may answer in their own words, which they may unless told otherwise */
+    allowCustom?: boolean;
+}
+
 /**
  * Shapes a block can emit back to the backend when the user interacts
  * with it. Non-discriminated on purpose — text and choice blocks emit
@@ -379,9 +396,9 @@ type BlockResponse =
 }
 /** A button of a button group, and the state it was in when pressed: ButtonGroupInput `handleButtonPress`. */
  | ButtonGroupResponse
-/** Several questions answered in turn: QuestionInput, each answer by its question. */
+/** What a question block asked: QuestionInput, each answer by its question's id. */
  | {
-    [question: string]: string;
+    answers: Record<string, QuestionAnswer>;
 };
 
 /**
@@ -1060,6 +1077,11 @@ interface CodexAccountStatus {
     requiresOpenaiAuth?: boolean;
 }
 
+/** The answers to a request's questions, by the question's id. One with none says the user gave none */
+type CodexAnswers = Record<string, {
+    answers: string[];
+}>;
+
 type CodexApprovalRequest = {
     [Method in keyof CodexApprovals]: {
         method: Method;
@@ -1244,6 +1266,10 @@ interface CodexNotifications {
             last: CodexTokenUsage;
         };
     };
+    /** One of its requests waits for no answer any more: it had one, or the turn that asked it was stopped or is over */
+    'serverRequest/resolved': {
+        requestId: number;
+    };
     /** With `willRetry` the app server tries again by itself and the turn goes on; otherwise the turn is over */
     'error': {
         error: {
@@ -1257,6 +1283,35 @@ interface CodexNotifications {
 interface CodexPage<T> {
     data: T[];
     nextCursor?: string | null;
+}
+
+/**
+ * Something Codex asks the user before it goes on: its model's own questions, in Plan mode, and whether an MCP server's
+ * tool may run, which it asks the same way
+ */
+interface CodexQuestion {
+    id: string;
+    /** What it is about, in a word or two */
+    header: string;
+    question: string;
+    /** The user may answer in their own words instead of with an option */
+    isOther: boolean;
+    /** The answer is not to be shown or kept */
+    isSecret: boolean;
+    /** None where the answer is the user's own words */
+    options: {
+        label: string;
+        description: string;
+    }[] | null;
+}
+
+interface CodexQuestionsRequest {
+    method: 'item/tool/requestUserInput';
+    id: number;
+    params: {
+        itemId: string;
+        questions: CodexQuestion[];
+    };
 }
 
 /** A line of a session file; one that is not JSON reads as `__parse_error`, holding the line as `raw` */
@@ -1986,6 +2041,8 @@ interface ConsumerHandlers {
     onNotification(notification: CodexNotification): void;
     /** Called when it asks the user to approve something. The answer is sent separately, by `respondToApproval`. */
     onApproval(request: CodexApprovalRequest): void;
+    /** Called when it asks the user questions. The answers are sent separately, by `answerQuestions`. */
+    onQuestions(request: CodexQuestionsRequest): void;
     /** Called when the app-server process exits unexpectedly. Consumer should clean up thread state. */
     onCrash?(error: string): void;
     /**
@@ -5480,6 +5537,12 @@ interface QueryResult {
     raw: ResultLine;
 }
 
+/** An answer to a question: the options taken, by their ids, and what the user wrote, beside them or alone */
+interface QuestionAnswer {
+    selected: string[];
+    words?: string;
+}
+
 interface QuickOpenResult {
     path: string;
     relativePath: string;
@@ -5712,7 +5775,7 @@ interface SegmentRule {
  * The app-server uses JSON-RPC 2.0 (jsonrpc field omitted on wire)
  * over JSONL on stdin/stdout. Three message types on the wire:
  * 1. Responses to our requests (id, result/error, no method)
- * 2. Server-initiated requests (id AND method) — approval requests
+ * 2. Server-initiated requests (id AND method) — approvals and questions
  * 3. Notifications (method, no id) — streaming events
  */
 type ServerStatus = 'error' | 'ready' | 'starting' | 'stopped';
@@ -7504,6 +7567,7 @@ declare const featureServices: {
         }>;
         interruptTurn: (threadId: string, turnId: string) => Promise<void>;
         respondToApproval: (requestId: number, decision: ApprovalDecision) => void;
+        answerQuestions: (requestId: number, answers: CodexAnswers) => void;
         registerConsumer: (codexThreadId: string, handlers: ConsumerHandlers) => void;
         unregisterConsumer: (codexThreadId: string) => void;
         claimTurn: (threadId: string) => TurnClaim | undefined;
@@ -7866,23 +7930,13 @@ declare function sendChoiceBlock(options: {
 /**
  * Create a question interaction — single question or multi-question wizard.
  * Single question = array with one item. Multi = step wizard in the frontend.
- * Response shape: string (single) or Record<string, string> (multi).
+ * Answered with `{ answers }`, each by its question's id.
  */
 declare function sendQuestionBlock(options: {
     threadId: EARS.EntityId;
     text: string;
     prompt: string;
-    questions: Array<{
-        question: string;
-        header?: string;
-        options: Array<{
-            id: string;
-            label: string;
-            description?: string;
-        }>;
-        multiSelect?: boolean;
-        allowCustom?: boolean;
-    }>;
+    questions: BlockQuestion[];
     forkable?: boolean;
 } & AutoHideOptions): {
     messageId: EARS.EntityId;

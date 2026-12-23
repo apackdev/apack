@@ -52,7 +52,7 @@ export async function rollBackHistory(services: Services, threadId: string, dele
     persistCodexState(services, threadId, {
       threadId: result.thread?.id ?? codexThreadId,
       turnId: undefined,
-      pendingApproval: undefined,
+      pendingRequests: undefined,
     });
     updateChatState(services, threadId as EntityId, 'idle');
     return { success: true, rolledBack: true, numTurns };
@@ -68,7 +68,7 @@ export async function rollBackHistory(services: Services, threadId: string, dele
       persistCodexState(services, threadId, {
         threadId: undefined,
         turnId: undefined,
-        pendingApproval: undefined,
+        pendingRequests: undefined,
         sessionError: undefined,
       });
       updateChatState(services, threadId as EntityId, 'idle');

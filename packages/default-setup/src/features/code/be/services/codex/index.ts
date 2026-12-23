@@ -2,7 +2,7 @@
  * Codex service — public entry point.
  *
  * Wraps the CodexAppServer (persistent `codex app-server` subprocess) and
- * exposes thread/turn lifecycle, approval responses, consumer registration,
+ * exposes thread/turn lifecycle, answers to what it asks the user, consumer registration,
  * and handle management to compiled actions via `services.codex`.
  */
 
@@ -21,6 +21,7 @@ import type {
   ConfigValueWriteParams,
   TurnStartParams,
   ApprovalDecision,
+  CodexAnswers,
   ConsumerHandlers,
   CodexTurnHandle,
   ListMcpServersParams,
@@ -88,8 +89,9 @@ export const codexService = {
   startTurn: (params: TurnStartParams) => server.startTurn(params),
   interruptTurn: (threadId: string, turnId: string) => server.interruptTurn(threadId, turnId),
 
-  // Approval response
+  // Answers to what it asked the user
   respondToApproval: (requestId: number, decision: ApprovalDecision) => server.respondToApproval(requestId, decision),
+  answerQuestions: (requestId: number, answers: CodexAnswers) => server.answerQuestions(requestId, answers),
 
   // Consumer registration
   registerConsumer: (codexThreadId: string, handlers: ConsumerHandlers) => server.registerConsumer(codexThreadId, handlers),

@@ -151,10 +151,11 @@ it.each(['local', 'global'])('runs nothing the %s configuration names for a diff
 
   const patch = await patchOf(() => {
     write('a.txt', 'one\nthree\n');
-    write('b.txt', 'two\n');
+    // Of another size, which says it changed however soon after it was staged it is written
+    write('b.txt', 'three\n');
   });
 
-  expect(said(patch)).toEqual(['diff --git a/a.txt b/a.txt', ' one', '-two', '+three', 'diff --git a/b.txt b/b.txt', '-one', '+two']);
+  expect(said(patch)).toEqual(['diff --git a/a.txt b/a.txt', ' one', '-two', '+three', 'diff --git a/b.txt b/b.txt', '-one', '+three']);
   expect(fs.existsSync(ran), 'a program the configuration names was run').toBe(false);
 });
 

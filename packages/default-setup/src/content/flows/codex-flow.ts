@@ -5,7 +5,7 @@ import { entry, on, keepAlive, action, branch } from '#generated/flow-helpers.ts
  * Codex mode flow.
  *
  * Spawns the app-server on flow entry, then listens for user messages
- * in codex mode, interactive responses (directory select + approvals),
+ * in codex mode, interactive responses (directory select, approvals, questions),
  * stream lifecycle events, and user controls (pause/unqueue).
  */
 export default {
@@ -40,7 +40,7 @@ export default {
       ],
       'Codex mode → Codex Chat',
     ),
-    // ─── Interactive responses (directory select + approvals) ──────────
+    // ─── Interactive responses (directory select, approvals, questions) ─
     on(
       'interactive.message.response',
       [
@@ -75,6 +75,7 @@ export default {
                     label: 'refine-plan',
                     map: {
                       threadId: '$.steps[label=route-response].result.threadId',
+                      messageId: '$.steps[label=route-response].result.messageId',
                       feedbackText: '$.steps[label=route-response].result.feedbackText',
                     },
                   }),
@@ -87,6 +88,7 @@ export default {
                     label: 'deny-tool',
                     map: {
                       threadId: '$.steps[label=route-response].result.threadId',
+                      messageId: '$.steps[label=route-response].result.messageId',
                     },
                   }),
                 ],
@@ -98,8 +100,20 @@ export default {
                     label: 'approve-tool',
                     map: {
                       threadId: '$.steps[label=route-response].result.threadId',
-                      requestId: '$.steps[label=route-response].result.requestId',
+                      messageId: '$.steps[label=route-response].result.messageId',
                       decision: '$.steps[label=route-response].result.decision',
+                    },
+                  }),
+                ],
+              },
+              {
+                if: '$.lastStep.result.questions == true',
+                steps: [
+                  action('CDX: Answer Questions', {
+                    label: 'answer-questions',
+                    map: {
+                      threadId: '$.steps[label=route-response].result.threadId',
+                      messageId: '$.steps[label=route-response].result.messageId',
                       response: '$.steps[label=route-response].result.response',
                     },
                   }),
@@ -126,7 +140,7 @@ export default {
           }),
         ],
       ],
-      'Approval requested',
+      'Waiting for the user',
     ),
     on(
       'cdx.stream.completed',

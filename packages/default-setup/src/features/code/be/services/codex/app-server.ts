@@ -4,7 +4,7 @@
  * Spawns `codex app-server --listen stdio://` and communicates via JSONL.
  * Handles three message types on the wire:
  * 1. Responses to our requests (request correlation via id)
- * 2. Server-initiated requests (approval flow — bidirectional)
+ * 2. Server-initiated requests (approvals and questions, which the user answers)
  * 3. Notifications (streaming events — routed to per-thread consumers)
  */
 
@@ -15,7 +15,7 @@ import { createLogger } from '@apackdev/sdk/logger';
 import { answerWhileWorking, processWork } from '@apackdev/sdk/progress';
 import { resolveForService } from '../../utils/resolve-cli.ts';
 import { buildCodexEnv } from './runner.ts';
-import { asksForApproval } from './types.ts';
+import { asksForApproval, asksQuestions } from './types.ts';
 import type {
   ServerStatus,
   ThreadRunning,
@@ -38,7 +38,9 @@ import type {
   CodexAccountStatus,
   CodexSkills,
   CodexMcpServer,
+  CodexAnswers,
   CodexApprovalRequest,
+  CodexQuestionsRequest,
   CodexNotification,
 } from './types.ts';
 
@@ -368,10 +370,14 @@ export class CodexAppServer {
     await this._request('turn/interrupt', { threadId, turnId });
   }
 
-  // ── Approval response ─────────────────────────────────────────────────
+  // ── Answers to what it asked the user ─────────────────────────────────
 
   respondToApproval(requestId: number, decision: ApprovalDecision): void {
     this._write({ id: requestId, result: { decision } });
+  }
+
+  answerQuestions(requestId: number, answers: CodexAnswers): void {
+    this._write({ id: requestId, result: { answers } });
   }
 
   // ── Consumer registration ─────────────────────────────────────────────
@@ -463,6 +469,15 @@ export class CodexAppServer {
     this.process.stdin.write(line);
   }
 
+  /** Answers a request of the app server's that nobody was asked about, which an app server being stopped takes no more */
+  private _answerUnasked(id: number, answer: { result: object } | { error: object }): void {
+    try {
+      this._write({ id, ...answer });
+    } catch (error) {
+      logger.debug('A request of the app server was not answered', { id, error: (error as Error).message });
+    }
+  }
+
   private _handleLine(line: string): void {
     let msg: IncomingLine;
     try {
@@ -492,19 +507,26 @@ export class CodexAppServer {
     // Case 2: Server-initiated request (has id AND method)
     if (msg.id != null && msg.method) {
       const threadId = msg.params?.threadId;
-      // One for something this app does not offer, which the app server goes on without once it is told so
-      if (!asksForApproval(msg.method)) {
-        logger.warn('The app server asked for something the app does not answer', { threadId, method: msg.method });
-        this._write({ id: msg.id, error: { code: METHOD_NOT_FOUND, message: `apack does not answer ${msg.method}` } });
-        return;
-      }
       const consumer = threadId ? this.consumers.get(threadId) : undefined;
-      if (consumer) {
-        consumer.onApproval({ method: msg.method, id: msg.id, params: msg.params } as CodexApprovalRequest);
-      } else {
+      if (asksForApproval(msg.method)) {
+        if (consumer) {
+          consumer.onApproval({ method: msg.method, id: msg.id, params: msg.params } as CodexApprovalRequest);
+          return;
+        }
         // No consumer registered — auto-decline to unblock the server
         logger.warn('No consumer for approval request, declining', { threadId, method: msg.method });
-        this._write({ id: msg.id, result: { decision: 'decline' } });
+        this._answerUnasked(msg.id, { result: { decision: 'decline' } });
+      } else if (asksQuestions(msg.method)) {
+        if (consumer) {
+          consumer.onQuestions({ method: msg.method, id: msg.id, params: msg.params } as CodexQuestionsRequest);
+          return;
+        }
+        logger.warn('No consumer for questions, answering none', { threadId });
+        this._answerUnasked(msg.id, { result: { answers: {} } });
+      } else {
+        // For something this app does not offer, which the app server goes on without once it is told so
+        logger.warn('The app server asked for something the app does not answer', { threadId, method: msg.method });
+        this._answerUnasked(msg.id, { error: { code: METHOD_NOT_FOUND, message: `apack does not answer ${msg.method}` } });
       }
       return;
     }

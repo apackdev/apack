@@ -73,7 +73,7 @@ export async function action(params: HandleForkParams, services: Services) {
       totalTokens: sourceState.totalTokens,
       chatState: 'idle',
       forkPending: undefined,
-      pendingApproval: undefined,
+      pendingRequests: undefined,
       queuedMessage: undefined,
       turnId: undefined,
     });

@@ -16,7 +16,7 @@ export async function action(params: Record<string, unknown>, services: Services
   if (!threadId) return { success: false, reason: 'missing threadId' };
 
   const prior = getCodexState(services, threadId);
-  if (!services.codex.hasTurn(threadId) && !prior?.pendingApproval) return { success: true, noop: true };
+  if (!services.codex.hasTurn(threadId) && !prior?.pendingRequests?.length) return { success: true, noop: true };
 
   // With no turn, what there is to stop is a plan waiting for its approval
   if (!requestTurnInterrupt(services, threadId)) killTurn(services, threadId);

@@ -76,12 +76,12 @@ const blocks = {
   choice: { type: 'choice', props: { choices } },
   file: { type: 'file-picker', props: { fileType: 'directory' } },
   project: { type: 'project-select', props: { projects: [{ id: 'p', name: 'Site', color: 'red', directories: ['/site'] }] } },
-  question: { type: 'question', props: { questions: [{ question: 'Which?', options: choices }] } },
+  question: { type: 'question', props: { questions: [{ id: 'which', question: 'Which?', options: choices }] } },
   text: { type: 'text', props: {} },
 };
 
 const answered: Array<[string, Array<keyof typeof blocks>, BlockResponse, string]> = [
-  ['a question', ['question'], 'Green', 'Green'],
+  ['a question', ['question'], { answers: { which: { selected: ['blue'], words: 'a dark one' } } }, 'AnsweredBlue, a dark one'],
   ['a question that was skipped', ['question'], { cancelled: true }, 'Skipped'],
   ['a choice', ['choice'], 'blue', 'Selected:blue'],
   ['a choice of several', ['choice'], ['red', 'blue'], 'Selected:red, blue'],

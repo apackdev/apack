@@ -5,7 +5,7 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { EntityId, Services } from '#generated/services.ts';
 import type { CodexAccountStatus } from '#features/code/be/services/codex/types.ts';
-import { getCodexState, persistCodexState, updateChatState, type CodexThreadState } from './_helpers/thread-context.ts';
+import { allowPendingTools, getCodexState, persistCodexState, type CodexThreadState } from './_helpers/thread-context.ts';
 import { threadFolder } from '../_helpers/working-folder.ts';
 import { commandArgs, type CommandParams, type CommandReply } from '../_helpers/slash-command.ts';
 import { messageOf } from '../_helpers/error-message.ts';
@@ -79,7 +79,7 @@ function effectiveCwd(services: Services, threadId?: string): string | undefined
 
 /** What a thread is doing, in a word */
 function stateOf(services: Services, threadId: string | undefined, state: CodexThreadState | undefined): string {
-  if (state?.pendingApproval) return 'paused';
+  if (state?.pendingRequests?.length) return 'paused';
   return threadId && services.codex.hasTurn(threadId) ? 'running' : state?.chatState || 'idle';
 }
 
@@ -278,36 +278,9 @@ async function handleBypass(_args: string[], services: Services, threadId?: Enti
   const current = prior.approvalMode ?? 'user';
   const enabling = current !== 'auto_review';
   const mode = enabling ? 'auto_review' : 'user';
-  const patch: CodexThreadState = { approvalMode: mode };
-  let resumed = false;
 
-  // Auto-approve pending tool requests when enabling auto_review
-  if (enabling) {
-    const pending = prior.pendingApproval;
-    if (pending && pending.method !== 'plan/approval') {
-      try {
-        services.codex.respondToApproval(pending.requestId, 'acceptForSession');
-      } catch {
-        /* app-server may be gone */
-      }
-
-      const asideText = `✓ Approved — ${pending.summary || 'tool request'}`;
-      services.chat.updateMessageState(pending.approvalMessageId as EntityId, {
-        responseTimestamp: Date.now(),
-        blockResponse: { approved: true, decision: 'acceptForSession' },
-        asideText,
-      });
-
-      patch.pendingApproval = undefined;
-      resumed = true;
-    }
-  }
-
-  persistCodexState(services, threadId, patch);
-
-  if (resumed) {
-    updateChatState(services, threadId, 'working');
-  }
+  persistCodexState(services, threadId, { approvalMode: mode });
+  if (enabling) allowPendingTools(services, threadId);
 
   return { text: enabling ? 'Auto-review enabled' : 'Auto-review disabled' };
 }

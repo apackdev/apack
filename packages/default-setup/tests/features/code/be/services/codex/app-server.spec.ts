@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { text } from 'node:stream/consumers';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { CodexApprovalRequest } from '#features/code/be/services/codex/types.ts';
+import type { CodexApprovalRequest, CodexQuestionsRequest } from '#features/code/be/services/codex/types.ts';
 import { CodexAppServer, launchAppServer } from '#features/code/be/services/codex/app-server.ts';
 
 let folder: string | undefined;
@@ -67,7 +67,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   );
   await chmod(standIn, 0o700);
   const server = new CodexAppServer();
-  const asked: CodexApprovalRequest[] = [];
+  const asked: (CodexApprovalRequest | CodexQuestionsRequest)[] = [];
   const answers: { id: number }[] = [];
   server.registerConsumer('codex-1', {
     onNotification: ({ method, params }) => {
@@ -76,28 +76,51 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
     onApproval: (request) => {
       asked.push(request);
     },
+    onQuestions: (request) => {
+      asked.push(request);
+    },
   });
   await server.launch(standIn);
   return { server, asked, answers };
 }
 
 it.skipIf(process.platform === 'win32')(
-  'hands an approval to the thread it is for, and answers every other request itself, so the turn never waits on nobody',
+  'hands what is asked of the user to the thread it is for, and answers the rest itself, so no turn waits on nobody',
   async () => {
+    const command = {
+      id: 1,
+      method: 'item/commandExecution/requestApproval',
+      params: { threadId: 'codex-1', itemId: 'tool-1', command: 'ls' },
+    };
+    const question = { id: 'store', header: 'Store', question: 'Which store?', isOther: true, isSecret: false, options: null };
+    const questions = {
+      id: 2,
+      method: 'item/tool/requestUserInput',
+      params: { threadId: 'codex-1', turnId: 'turn-1', itemId: 'tool-2', questions: [question], isBlocking: true },
+    };
     const { server, asked, answers } = await askingFor([
-      { id: 1, method: 'item/commandExecution/requestApproval', params: { threadId: 'codex-1', itemId: 'tool-1', command: 'ls' } },
-      { id: 2, method: 'item/fileChange/requestApproval', params: { threadId: 'nobody', itemId: 'tool-1' } },
-      { id: 3, method: 'item/tool/requestUserInput', params: { threadId: 'codex-1', itemId: 'tool-2', questions: [] } },
+      command,
+      questions,
+      { id: 3, method: 'item/fileChange/requestApproval', params: { threadId: 'nobody', itemId: 'tool-1' } },
+      { id: 4, method: 'item/tool/requestUserInput', params: { threadId: 'nobody', itemId: 'tool-1', questions: [question] } },
+      { id: 5, method: 'item/tool/call', params: { threadId: 'codex-1' } },
     ]);
     try {
-      await vi.waitFor(() => expect(answers).toHaveLength(2));
+      await vi.waitFor(() => expect(answers).toHaveLength(3));
 
-      expect(asked).toEqual([
-        { id: 1, method: 'item/commandExecution/requestApproval', params: { threadId: 'codex-1', itemId: 'tool-1', command: 'ls' } },
-      ]);
+      expect(asked).toEqual([command, questions]);
       expect(answers).toEqual([
-        { id: 2, result: { decision: 'decline' } },
-        { id: 3, error: { code: -32601, message: 'apack does not answer item/tool/requestUserInput' } },
+        { id: 3, result: { decision: 'decline' } },
+        { id: 4, result: { answers: {} } },
+        { id: 5, error: { code: -32601, message: 'apack does not answer item/tool/call' } },
+      ]);
+
+      server.respondToApproval(1, 'accept');
+      server.answerQuestions(2, { store: { answers: ['SQLite'] } });
+      await vi.waitFor(() => expect(answers).toHaveLength(5));
+      expect(answers.slice(3)).toEqual([
+        { id: 1, result: { decision: 'accept' } },
+        { id: 2, result: { answers: { store: { answers: ['SQLite'] } } } },
       ]);
     } finally {
       await server.stop();
