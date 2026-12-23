@@ -66,9 +66,9 @@ export const DIR_BY_PACKAGE = new Map<string, string>(
  * Workspace dependencies that are **not compile edges**: what a spawned process needs present, not what this
  * package's code imports. Keyed `<dir> <package>`, because the subject is the pair.
  *
- * Electron's main process reaches every other part of the app by literal path —
- * `path.join(process.resourcesPath, 'app', 'packages', 'server')`, a `{path: string}` handed to `WindowManager`
- * for the preload bundle and the renderer — and runs the CLI through a launcher that names
+ * Electron's main process reaches the other running parts of the app by literal path —
+ * `path.join(process.resourcesPath, 'app', 'packages', 'server')`, a `{path: string}` for the renderer's page —
+ * and runs the CLI through a launcher that names
  * `Resources/app/packages/apack-cli/dist/package/bin/apack.mjs`. There is no `require.resolve` in
  * `packages/main/src` at all. So these declarations resolve nothing and compile nothing; what they do is put
  * each spawned process's **own dependency tree** into the packaged app, since electron-builder walks the app
@@ -86,18 +86,13 @@ export const DIR_BY_PACKAGE = new Map<string, string>(
  * The dep file is a second witness and a narrower one, which is worth knowing before leaning on it: an
  * import from `main`'s *source* puts the imported files into `main.tsbuildinfo` and
  * `dep-files.integration.spec.ts` fails, but `packages/main/tsconfig.json` excludes every spec file, so its
- * build info speaks for `src` alone and three of these four entries name a package a dep file lists only as
- * files rather than by name.
+ * build info speaks for `src` alone and names a package only by the files read from it.
  */
 export const RUNTIME_ONLY_DEPS = new Map<string, string>([
   [
     'packages/main @app/server',
     'main spawns it as a child process from a path it builds itself; the declaration '
       + "is what puts the API's own dependencies in the packaged app",
-  ],
-  [
-    'packages/main @app/preload',
-    'main hands the preload bundle to each window as a path; its tsconfig maps ' + 'the name for that path and nothing imports it',
   ],
   ['packages/main @app/renderer', "main loads the renderer's built output by path, or a dev-server URL"],
   [

@@ -490,8 +490,8 @@ describe('a step whose runner reads stamps declares forceArgs', () => {
  * CI off the chain is the only gate — a check named only by `.github/workflows/ci.yml`, whose triggers are
  * commented out, runs nowhere. This is a check rather than a sweep somebody repeats.
  *
- * It asks what a step *invokes*, not what its text mentions: `check-import-specifiers.ts` prints `api:check` in
- * a message, and a search over the reachable text would read that as the chain running it. The walk is
+ * It asks what a step *invokes*, not what its text mentions: a script prints the name of a check in a message, and
+ * a search over the reachable text would read that as the chain running it. The walk is
  * `reachableText` from `scripts/lib/npm-scripts.ts`, which `check:tiers` uses for its own question — one
  * follower, so the two cannot disagree about what a step reaches.
  *
@@ -507,8 +507,8 @@ describe('a step whose runner reads stamps declares forceArgs', () => {
  * standing between it and a silent staleness was a spec in another package that happens to compare the file.
  *
  * One direction only. Requiring an `:update` for every `:check` would buy an exceptions list and nothing
- * else: `lint:check` pairs with `lint:fix` and `packages:check` with `packages:build`, both under the
- * `<action>:<variant>` shape, and neither records a file that can go stale.
+ * else: `lint:check` pairs with `lint:fix`, under the `<action>:<variant>` shape, and records no file that can go
+ * stale.
  */
 describe('a recorded file has both halves', () => {
   const scriptsByManifest = (): { where: string; scripts: Record<string, string> }[] =>
@@ -626,10 +626,8 @@ describe("the chain runs every recorded file's check", () => {
  * A build unit declares the modules its build script imports.
  *
  * `BuildUnit.inputs` is a hand-written list of what a build reads, and a list of someone else's inputs is a
- * guess — the same shape that let `api:stamp` pass over an input nobody had listed. Measured 2026-09-27: the
- * three `compiled()` units declared `scripts/build-package.ts` and not
- * `@apackdev/host/build/published-manifest`, which it imports and which derives the manifest they stage. Editing
- * that module left all three staged trees stale while every stamp read fresh.
+ * guess: editing a module a build script imports and no unit declares leaves the output stale while every stamp
+ * reads fresh.
  *
  * Derived, so it holds for the next module too: follow the script's imports and require the closure to be
  * inside what the unit declares. A subset check, like `gives every step the files its own script names` above —

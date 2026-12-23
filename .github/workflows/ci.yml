@@ -119,11 +119,6 @@ jobs:
         working-directory: packages/default-setup
         run: npx apack pack build
 
-      # The facade types dependents compile against match the reviewed report. It bundles the facade itself
-      # rather than reading what the build above wrote, so the order here is convenience and not a dependency
-      - name: Facade types report (default-setup)
-        run: npm run facade:check --workspace @app/default-setup
-
       - name: Unit tests (server)
         run: npm test --workspace @app/server -- --reporter=verbose
 
@@ -143,17 +138,6 @@ jobs:
       # The typecheck step already built these through typecheck:pack; this confirms they are current
       - name: Build publishable packages
         run: npm run packages:ensure
-
-      # After the build: a package's reports read its dependencies' published declarations
-      - name: API reports
-        run: npm run api:check --workspace @apackdev/sdk --workspace @apackdev/ui
-
-      # publint and arethetypeswrong on every packed package (@apackdev/cli ships no types, so attw skips it)
-      - name: Validate packed packages
-        run: npm run packages:check
-
-      - name: Publish dry run
-        run: npm run packages:publish -- --dry-run
 
       - name: Unit tests (cli)
         run: npm test --workspace @apackdev/cli -- --reporter=verbose

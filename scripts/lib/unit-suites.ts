@@ -50,7 +50,6 @@ export const UNIT_SUITES: readonly UnitSuite[] = [
   { workspace: '@app/preload', dir: 'preload', kind: 'host' },
   { workspace: '@apackdev/testing', dir: 'apack-testing', kind: 'host' },
   { workspace: '@apackdev/ui', dir: 'apack-ui', kind: 'host' },
-  { workspace: '@app/internal-publish-checks', dir: 'internal-publish-checks', kind: 'host' },
 ];
 
 /**

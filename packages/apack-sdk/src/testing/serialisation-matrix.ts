@@ -10,8 +10,8 @@
 // their own, which between them cover all five rows.
 //
 // **Source-only export**, the shape `./testing/pack-fixture` uses: the `exports` entry names a path under
-// `@apackdev/source` and nothing else, so `publishedManifest` drops it and no pack can resolve it. This is
-// repo-internal test data, not something a pack author materialises.
+// `@apackdev/source` and nothing else, so no pack can resolve it. This is repo-internal test data, not
+// something a pack author materialises.
 //
 // Depth is deliberately not a column. The caps are 10 (`truncateResult`), 50 (`redactSecrets`) and none (the
 // encoder, which catches the stack overflow instead), so one input cannot ask all five the same question —

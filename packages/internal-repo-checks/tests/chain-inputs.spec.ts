@@ -19,7 +19,6 @@ import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import {
   BUILD_UNITS,
   covers,
-  excludedBySuffix,
   fingerprintUnit,
   inputFiles,
   NOT_A_BUILD_INPUT,
@@ -27,7 +26,6 @@ import {
   repoRelative,
   type TreeReader,
 } from '@apackdev/host/build/packages-built';
-import { PUBLISH_TREE } from '@apackdev/host/build/published-manifest';
 import { CHAIN_STEPS, dependsOn, suiteInputs, SUITE_READS, WORKSPACE_PARTS, type ChainStep } from '../../../scripts/lib/chain-steps.ts';
 import { UNIT_SUITES } from '../../../scripts/lib/unit-suites.ts';
 import { reachableFrom } from '../../../scripts/lib/module-graph.ts';
@@ -70,24 +68,9 @@ const filesUnder = (input: string): readonly string[] => {
   return found;
 };
 
-/**
- * Every tracked file the steps' inputs reach, resolved the way a fingerprint resolves them.
- *
- * `excludeSuffixes` included, through the predicate the key itself uses: a step that declares a tree and
- * says it reads one kind of file out of it does not cover the rest, and a guard that thought otherwise would
- * report a module as declared while the step cached straight past it.
- */
-const coveredBy = (steps: readonly Pick<ChainStep, 'inputs' | 'excludeSuffixes'>[]): Set<string> => {
-  const covered = new Set<string>();
-  for (const step of steps) {
-    for (const input of step.inputs) {
-      for (const file of filesUnder(input)) {
-        if (!excludedBySuffix(step.excludeSuffixes, file)) covered.add(file);
-      }
-    }
-  }
-  return covered;
-};
+/** Every tracked file the steps' inputs reach, resolved the way a fingerprint resolves them */
+const coveredBy = (steps: readonly Pick<ChainStep, 'inputs'>[]): Set<string> =>
+  new Set(steps.flatMap((step) => step.inputs.flatMap((input) => filesUnder(input))));
 
 describe('the chain reads every source file', () => {
   it('has no tracked code that no step names', () => {
@@ -111,12 +94,9 @@ describe('the chain reads every source file', () => {
   // the E2E step leaves it covered and the check above green. This is the per-step half, and it is what can
   // be derived: a path the step *reaches* is a path that step reads, so it must be an input.
   //
-  // Reaches, not names. This used to scan the step's own script text for a `tests/` or `scripts/` path, which
-  // sees nothing through a delegation: `facade:check` is `npm run facade:check -w @app/default-setup`, and
-  // while that script named a repo file rather than a CLI command, the file went undeclared for a commit.
-  // `reachableText` follows
-  // `npm run`, `-w` and the files a script names, and is the same walk `check:tiers` uses for its own
-  // question.
+  // Reaches, not names. A scan of the step's own script text for a `tests/` or `scripts/` path sees nothing
+  // through a delegation (`npm run <name> -w <workspace>`), so `reachableText` follows `npm run`, `-w` and
+  // the files a script names. It is the same walk `check:tiers` uses for its own question.
   /**
    * A linter walks a directory, so the files it reads are not the files its command names — `oxlint .` names one
    * path and reads a hundred. `reachableText` answers what a script *names*, which is the right answer to its own
@@ -260,12 +240,10 @@ describe('the chain reads every source file', () => {
    * there the existence question is the whole point: it names no file, so it contributes nothing to the
    * fingerprint and the step caches over a gap.
    *
-   * It used to ask whether *every* input was missing, which is a different and much weaker claim — a step
-   * with five real inputs and one typo passed. Measured on the day this landed: adding
-   * `packages/apack-sdk/tsconfig.NOPE.json` to `api:check` passed 89 cases in this file.
+   * Asked of each input rather than of the step: a step with five real inputs and one typo has a gap too.
    *
    * The exemption comes from `WORKSPACE_PARTS` itself and never from the *shape* `packages/<pkg>/<part>`,
-   * which the bogus path above also has — a shape test exempts exactly what this is for.
+   * which a typo of one (`packages/apack-sdk/tsconfig.NOPE.json`) also has.
    */
   it('gives every step inputs that exist', () => {
     const parts = new Set<string>(WORKSPACE_PARTS);
@@ -290,85 +268,13 @@ describe('the chain reads every source file', () => {
  * A step declares the modules its script imports, not only the ones its script names.
  *
  * `gives every step the files its script reaches` above reads a step's npm script as *text*, so it finds
- * every path spelled out in a command and nothing a module reaches from there. That is where `api:check`
- * went wrong on the day this landed: it declared `scripts/api-reports.ts`, which imports
- * `scripts/component-contracts.ts` — the module that writes every `.component.md` — and
- * `scripts/lib/api-entries.ts`, which decides which entries get a report at all. Editing either moved what
- * the step would write while the step reported cached.
+ * every path spelled out in a command and nothing a module reaches from there. A module left out that way can
+ * change what the step does while the step reports cached.
  *
  * The same defect, in the same shape, as `chain-table.spec.ts`'s build-unit case: a hand-written list of
  * someone else's inputs is a guess, and the fix is to derive the list and require the hand-written one to
  * cover it. A subset check, so over-declaring stays the harmless direction.
  */
-/**
- * A step keys on a staged publish tree only if it reads one.
- *
- * `publish/` is a copy of what a package's `files` names plus a derived manifest (`stagePublishTree`), and
- * nothing resolves *through* it — a published source branch is a resolution failure rather than a fallback,
- * which is the whole reason the tree is staged. So for every step but one it is 610 files that cannot change
- * the answer, and `PACKAGE_BUILD_OUTPUTS` put them in all of them: measured 2026-10-05, 16470 declared
- * file-slots of the chain's 59073, in 26 keys that never opened them. `PACKAGE_BUILD_READS` is what consumers
- * spread now, and this is what notices the next step spreading the other one.
- *
- * **The cost it removed is not only the walk.** An edit to a package's `files` or `exports` map rewrites the
- * derived `publish/package.json`, so the shape of a tarball invalidated 26 steps — including steps that
- * declare nothing else of that workspace and could not care.
- */
-describe('a step keys on a staged publish tree only if it reads one', () => {
-  /** A step that reads a staged tree, and what reads it. An entry that stops applying is reported. */
-  const READS_A_PUBLISHED_TREE: Record<string, string> = {
-    'packages:check':
-      'publint reads each staged tree and attw a tarball packed from one, neither over the '
-      + 'dist they are staged from — which is the point of it, since a tarball is what npm ships',
-  };
-
-  /** Derived from the files an input covers, so a step naming one file inside a tree is caught like a step naming the tree */
-  const declaresAStagedTree = (step: Pick<ChainStep, 'inputs'>): boolean =>
-    step.inputs.some((input) => filesUnder(input).some((file) => file.split('/').includes(PUBLISH_TREE)));
-
-  /** One path for the real case and the mutation, so the mutation exercises the rule rather than a copy of it */
-  const unexplained = (steps: readonly ChainStep[]): string[] =>
-    steps
-      .filter((step) => declaresAStagedTree(step))
-      .filter((step) => READS_A_PUBLISHED_TREE[step.name] === undefined)
-      .map((step) => `${step.name} keys on a staged publish tree and does not read one — spread PACKAGE_BUILD_READS`);
-
-  it('leaves none of them keying on one it never opens', () => {
-    expect(unexplained(CHAIN_STEPS)).toEqual([]);
-  });
-
-  it('finds the step that does read one, so this is not a check over nothing', () => {
-    const found = CHAIN_STEPS.filter((step) => declaresAStagedTree(step)).map((step) => step.name);
-    expect(found, 'no step declares a staged tree, so the rule above passes over an empty list').toEqual(
-      Object.keys(READS_A_PUBLISHED_TREE),
-    );
-  });
-
-  /** The data is a list, so the case mutates it rather than trusting that it could fail */
-  it('names a step that starts keying on one', () => {
-    const compile = CHAIN_STEPS.find((step) => step.name === 'build:default-setup')!;
-    const widened = { ...compile, inputs: [...compile.inputs, `packages/apack-ui/${PUBLISH_TREE}`] };
-    expect(unexplained([widened]), 'a step given a staged tree was not reported').toEqual([
-      'build:default-setup keys on a staged publish tree and does not read one — spread PACKAGE_BUILD_READS',
-    ]);
-  });
-
-  /**
-   * The rule is about `inputs` and deliberately not about every declaration. `packages:ensure` *writes* the
-   * staged trees and names them as `outputs`, which is what makes every other step's edge to it derivable —
-   * so widening this check to all declarations would re-flag the one step whose declaration is the reason
-   * the rest can be narrowed.
-   */
-  it('says nothing about the step that writes them', () => {
-    const ensure = CHAIN_STEPS.find((step) => step.name === 'packages:ensure')!;
-    expect(
-      ensure.outputs?.some((out) => out.endsWith(`/${PUBLISH_TREE}`)),
-      'packages:ensure stopped declaring the staged trees it writes, which is what this rule rests on',
-    ).toBe(true);
-    expect(unexplained([ensure]), 'it was reported for writing what it declares as an output').toEqual([]);
-  });
-});
-
 describe('a step declares the modules its script imports', () => {
   /**
    * The two boundaries, both derived, both the same ones the pool case below already argues for.
@@ -799,7 +705,6 @@ describe('a step keys on the command it runs', () => {
         + 'with the dep-file evidence that it reads the manifest',
     ).toEqual([
       'build:default-setup',
-      'facade:check',
       'test:external-pack:contract',
       'test:external-pack:fork',
       'typecheck:renderer',

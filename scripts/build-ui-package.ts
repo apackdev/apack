@@ -1,7 +1,6 @@
 // Builds @apackdev/ui's dist/: tsdown compiles the components and modules to ESM (with the CSS each
-// component imports), and vue-tsc typechecks them and emits per-module declarations. package.json is what the
-// published manifest is derived from; its exports resolve source under the @apackdev/source condition (the repo's
-// own configs) and dist otherwise, and `stagePublishTree` writes what npm publishes into publish/.
+// component imports), and vue-tsc typechecks them and emits per-module declarations. package.json's exports resolve
+// source under the @apackdev/source condition (the repo's own configs) and dist otherwise.
 //
 //   tsx ../../scripts/build-ui-package.ts .     (from packages/apack-ui)
 //
@@ -18,7 +17,6 @@ import { BareImports, assertExportTargetsBuilt, isDeclaration, rewriteDeclaratio
 import { computeExports, findComponentsWithoutEntry, missingEntriesMessage, pkgDir } from '../packages/apack-ui/scripts/exports.ts';
 import { runPackageBuild } from '@apackdev/host/build/packages-built';
 import { replaceDir } from '@apackdev/host/replace-dir';
-import { stagePublishTree } from '@apackdev/host/build/published-manifest';
 
 const outDir = path.join(pkgDir, 'dist');
 /** Built here and renamed over `dist` at the end; `scripts/build-package.ts` says why, and `.temp/` is ignored */
@@ -57,8 +55,8 @@ async function main(): Promise<void> {
   // rewriteRelativeImportExtensions rewrites the emitted JS but not the declarations beside it
   rewriteDeclarationExtensions(stagedDir);
 
-  // Every package the compiled modules import must be installable by a pack that uses them —
-  // declarations included, since a type-only import is erased from the JS and would ship unseen
+  // Every package the compiled modules import must be declared — declarations included, since a type-only import is
+  // erased from the JS and would go unseen
   const bareImports = new BareImports(stagedDir);
   for (const file of walk(stagedDir).filter((f) => f.endsWith('.js') || isDeclaration(f))) {
     const contents = fs.readFileSync(file, 'utf-8');
@@ -68,12 +66,7 @@ async function main(): Promise<void> {
   bareImports.assertDeclared(pkg, 'packages/apack-ui/package.json');
   assertExportTargetsBuilt(pkgDir, pkg.exports, stagedDir);
   replaceDir(stagedDir, outDir);
-  // What npm publishes: the derived manifest and a copy of what `files` names, checked against itself
-  const treeDir = stagePublishTree(pkgDir, pkg);
-  console.log(
-    `Built ${pkg.name}@${pkg.version} into ${path.relative(process.cwd(), outDir)}`
-      + `, staged for publishing in ${path.relative(process.cwd(), treeDir)}`,
-  );
+  console.log(`Built ${pkg.name}@${pkg.version} into ${path.relative(process.cwd(), outDir)}`);
 }
 
 // The build's own success stamp: written only if main() returns, and cleared before it touches dist

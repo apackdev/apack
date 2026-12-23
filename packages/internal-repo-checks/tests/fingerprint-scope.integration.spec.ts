@@ -182,18 +182,12 @@ describe('prose costs nothing', () => {
   /**
    * The other half, and the silent one: markdown something *reads* must stay in the key.
    *
-   * **Its subject cannot come from `READS_MARKDOWN`, which is the rule under test.** Written that way first
-   * and it could not fail: drop `etc` from the list and the case asking "is content skipped" no longer counts
-   * an API report as content, so three cases passed over a rule that had stopped protecting the reports
-   * `api:check` compares. The subject has to be a fact that holds whatever the rule says — so it is one real
-   * file per tree, named with the step that must key on it, and an entry whose file has moved is reported.
+   * **Its subject cannot come from `READS_MARKDOWN`, which is the rule under test.** Derived from it, the case
+   * could not fail: a tree dropped from the list is no longer content, so nothing asks whether its files are
+   * skipped. The subject has to be a fact that holds whatever the rule says — so it is one real file per
+   * tree, named with the step that must key on it, and an entry whose file has moved is reported.
    */
   const CONTENT_IN_A_KEY: Record<string, string> = {
-    // A hand-edited report is the one hole the deleted API stamp could not see, so `api:check` keys on them
-    'packages/apack-sdk/etc/index.api.md': 'api:check',
-    // The same hole in the pack's facade report, which the `facade:check` step compares against. `build:default-setup`
-    // declares it too — the build reads it to warn — but the step that fails on it is the one named here
-    'packages/default-setup/etc/pack-types.api.md': 'facade:check',
     // Content sources compile into the rows a user gets
     'packages/default-setup/src/content/notes/welcome.md': 'build:default-setup',
     'packages/default-setup/src/extensions/help/github-sign-in.md': 'build:default-setup',

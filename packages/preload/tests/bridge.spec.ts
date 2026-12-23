@@ -7,7 +7,7 @@
 // undone. Everything else about this module is a list of channels, which `CLAUDE.md` tables and a spec
 // could only restate.
 import { describe, expect, it, vi } from 'vitest';
-import type { _ApiStatusEvent } from '@apackdev/sdk/fe';
+import type { _ApiStatusEvent, TerminalViewStream } from '@apackdev/sdk/fe';
 import type { contextBridge as Bridge, ipcRenderer as Renderer } from '../tests/electron-stub';
 
 /**
@@ -111,204 +111,92 @@ describe('what reaches the window', () => {
 });
 
 describe("a window's connection to the terminal broker", () => {
-  /**
-   * A socket a case holds the other end of, standing in for the broker: what the window sent, and a way to
-   * answer. A real socket, since the bridge's whole job here is what it does with one.
-   */
-  async function broker() {
-    const net = await import('node:net');
-    const fs = await import('node:fs');
-    const os = await import('node:os');
-    const path = await import('node:path');
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'preload-term-'));
-    const socket = process.platform === 'win32' ? `\\\\.\\pipe\\preload-term-${process.pid}-${Date.now()}` : path.join(directory, 't.sock');
-    const received: Buffer[] = [];
-    let peer: import('node:net').Socket | undefined;
-    const arrived = new Set<() => void>();
-    const server = net.createServer((connection) => {
-      peer = connection;
-      connection.on('data', (chunk) => {
-        received.push(chunk);
-        for (const wake of arrived) wake();
-      });
-    });
-    await new Promise<void>((resolve) => server.listen(socket, resolve));
-    /** Resolves once everything received, joined, satisfies `enough` */
-    const until = (enough: (all: string) => boolean) =>
-      new Promise<string>((resolve) => {
-        const check = () => {
-          const all = Buffer.concat(received).toString('latin1');
-          if (!enough(all)) return;
-          arrived.delete(check);
-          resolve(all);
-        };
-        arrived.add(check);
-        check();
-      });
-    return {
-      socket,
-      until,
-      say: (bytes: string | Uint8Array) => {
-        peer!.write(bytes);
-      },
-      hangUp: () => {
-        peer!.destroy();
-      },
-      close: () => {
-        peer?.destroy();
-        server.close();
-        fs.rmSync(directory, { recursive: true, force: true });
-      },
-    };
-  }
-
-  const GREETING = '{"kind":"hello","protocol":1,"role":"view"}\n';
-
-  async function connected(endpoint: { socket: string; greeting: string; proof: string | null } | null) {
-    process.argv = ['electron', 'app'];
-    vi.resetModules();
-    const { contextBridge, ipcRenderer } = await import('../tests/electron-stub');
-    ipcRenderer.syncAnswers.set('terminal:view-endpoint', endpoint);
-    await import('../src/index.ts');
-    const api = contextBridge.exposed.get('electronAPI') as Record<string, any>;
-    const stream = api.terminal.views();
-    const chunks: Uint8Array[] = [];
-    let closed = 0;
+  /** A connection as the page holds it, and the other end of its port, which the main process joins to the broker */
+  async function connected(target?: string) {
+    const { api, renderer } = await load();
+    const stream = api.terminal.views(target) as TerminalViewStream;
+    const [asked] = renderer.posted.splice(0);
+    const [port] = asked!.ports as [MessagePort];
+    const heard: string[] = [];
     const woken = new Set<() => void>();
-    stream.onData((chunk: Uint8Array) => {
-      chunks.push(chunk);
+    const hear = (what: string) => {
+      heard.push(what);
       for (const wake of woken) wake();
-    });
-    stream.onClose(() => {
-      closed += 1;
-      for (const wake of woken) wake();
-    });
+    };
+    /** Resolves once `enough` holds of what the page heard, in order: bytes as text, and `closed` */
     const until = (enough: () => boolean) =>
       new Promise<void>((resolve) => {
         const check = () => {
-          if (enough()) {
-            woken.delete(check);
-            resolve();
-          }
+          if (!enough()) return;
+          woken.delete(check);
+          resolve();
         };
         woken.add(check);
         check();
       });
-    return { stream, until, text: () => Buffer.concat(chunks).toString('latin1'), closed: () => closed };
+    return { asked: asked!, stream, port, heard, hear, until };
   }
+  const bytes = (text: string) => new TextEncoder().encode(text);
+  const text = (chunk: Uint8Array) => new TextDecoder().decode(chunk);
 
-  /**
-   * **The greeting is the only thing the bridge reads.** Main supplies the line to send, the broker answers
-   * with one of its own, and from the byte after that the connection is the page's — including whatever
-   * arrived in the same read as the answer.
-   */
-  it('greets the broker with the line main gave it, and hands over what follows the answer', async () => {
-    const far = await broker();
-    try {
-      const near = await connected({ socket: far.socket, greeting: GREETING, proof: null });
-      expect(await far.until((all) => all.includes('\n'))).toBe(GREETING);
-
-      far.say('{"kind":"hello","protocol":1,"history":1000}\nABC');
-      await near.until(() => near.text().length >= 3);
-      far.say('DEF');
-      await near.until(() => near.text().length >= 6);
-      expect(near.text()).toBe('ABCDEF');
-    } finally {
-      far.close();
-    }
+  it('is asked for with the target the page named, and a port to carry it', async () => {
+    const { asked, port } = await connected('0123456789ab');
+    expect(asked).toMatchObject({ channel: 'terminal:views', message: '0123456789ab' });
+    expect(asked.ports).toHaveLength(1);
+    port.close();
   });
 
-  /**
-   * What the page sends before the broker has answered is held. A broker still reading the greeting reads
-   * lines, and the page's first message is not one.
-   */
-  it('holds what the page sends until the broker has answered the greeting', async () => {
-    const far = await broker();
-    try {
-      const near = await connected({ socket: far.socket, greeting: GREETING, proof: null });
-      near.stream.send(Uint8Array.of(1, 2, 3));
-      await far.until((all) => all.includes('\n'));
-      expect(await far.until(() => true), 'bytes reached the broker ahead of its answer').toBe(GREETING);
+  it('hands the page what arrives, as long as it listens, and carries what the page sends from the first moment', async () => {
+    const { stream, port, heard, hear, until } = await connected();
+    // Sent before anything has read the other end, which is where a page's first message is while main finds the broker
+    stream.send(bytes('attach'));
+    const stop = stream.onData((chunk) => hear(`first ${text(chunk)}`));
+    stream.onData((chunk) => hear(`second ${text(chunk)}`));
+    const received = new Promise<Uint8Array>((resolve) => {
+      port.addEventListener('message', (event) => resolve(event.data as Uint8Array));
+    });
+    port.start();
+    expect(text(await received)).toBe('attach');
 
-      far.say('{"kind":"hello","protocol":1,"history":1000}\n');
-      near.stream.send(Uint8Array.of(4));
-      expect(await far.until((all) => all.length >= GREETING.length + 4)).toBe(`${GREETING}\x01\x02\x03\x04`);
-    } finally {
-      far.close();
-    }
+    port.postMessage(bytes('A'));
+    await until(() => heard.length === 2);
+    stop();
+    port.postMessage(bytes('B'));
+    await until(() => heard.length === 3);
+    expect(heard).toEqual(['first A', 'second A', 'second B']);
+    port.close();
   });
 
-  /**
-   * **A broker that cannot answer main's question is not the app's**, whatever it says otherwise: another account
-   * can hold the address on Windows. Nothing the page sent reaches it and nothing it sends reaches the page.
-   */
-  it('is over when the answer does not carry the proof main expects, and sends it nothing the page sent', async () => {
-    const far = await broker();
-    try {
-      const near = await connected({ socket: far.socket, greeting: GREETING, proof: 'expected' });
-      near.stream.send(Uint8Array.of(1, 2, 3));
-      await far.until((all) => all.includes('\n'));
-      far.say('{"kind":"hello","protocol":1,"history":1000,"proof":"something-else"}\nXYZ');
-      await near.until(() => near.closed() > 0);
-      expect(near.text()).toBe('');
-      expect(await far.until(() => true), 'what the page sent reached a broker that proved nothing').toBe(GREETING);
-    } finally {
-      far.close();
-    }
+  it('is over for the page once, after the last bytes, when main closes it', async () => {
+    const { stream, port, heard, hear, until } = await connected();
+    stream.onData((chunk) => hear(text(chunk)));
+    stream.onClose(() => hear('closed'));
+    port.postMessage(bytes('last'));
+    port.close();
+    await until(() => heard.includes('closed'));
+    stream.close();
+    expect(heard).toEqual(['last', 'closed']);
+
+    // A page that starts listening late is told all the same
+    stream.onClose(() => hear('closed, late'));
+    await until(() => heard.length === 3);
   });
 
-  it('hands over what follows an answer that carries the proof main expects', async () => {
-    const far = await broker();
-    try {
-      const near = await connected({ socket: far.socket, greeting: GREETING, proof: 'expected' });
-      await far.until((all) => all.includes('\n'));
-      far.say('{"kind":"hello","protocol":1,"history":1000,"proof":"expected"}\nABC');
-      await near.until(() => near.text().length >= 3);
-      expect(near.text()).toBe('ABC');
-    } finally {
-      far.close();
-    }
-  });
-
-  it('is over when the broker refuses the greeting, and nothing of the refusal reaches the page', async () => {
-    const far = await broker();
-    try {
-      const near = await connected({ socket: far.socket, greeting: GREETING, proof: null });
-      await far.until((all) => all.includes('\n'));
-      far.say('{"kind":"failed","session":null,"code":"HANDSHAKE","message":"no"}\nXYZ');
-      await near.until(() => near.closed() > 0);
-      expect(near.closed()).toBe(1);
-      expect(near.text()).toBe('');
-    } finally {
-      far.close();
-    }
-  });
-
-  it('is over, once, when the broker goes or the page closes it', async () => {
-    const far = await broker();
-    try {
-      const near = await connected({ socket: far.socket, greeting: GREETING, proof: null });
-      await far.until((all) => all.includes('\n'));
-      far.say('{"kind":"hello","protocol":1,"history":1000}\n');
-      far.hangUp();
-      await near.until(() => near.closed() > 0);
-      near.stream.close();
-      near.stream.send(Uint8Array.of(9));
-      expect(near.closed()).toBe(1);
-    } finally {
-      far.close();
-    }
-  });
-
-  /** Main answers nothing when there is no broker: the window is told its terminals have none, not hung */
-  it('is over at once where main has no broker to point at, or nothing is listening there', async () => {
-    const none = await connected(null);
-    await none.until(() => none.closed() > 0);
-
-    const far = await broker();
-    far.close();
-    const refused = await connected({ socket: far.socket, greeting: GREETING, proof: null });
-    await refused.until(() => refused.closed() > 0);
-    expect([none.closed(), refused.closed()]).toEqual([1, 1]);
+  it('is over for main when the page closes it, and nothing the page sends after that arrives', async () => {
+    const { stream, port, heard, hear, until } = await connected();
+    const arrived: string[] = [];
+    stream.onClose(() => hear('closed'));
+    port.addEventListener('message', (event) => arrived.push(text(event.data as Uint8Array)));
+    const over = new Promise<void>((resolve) => {
+      port.addEventListener('close', () => resolve());
+    });
+    port.start();
+    stream.send(bytes('typed'));
+    stream.close();
+    stream.send(bytes('too late'));
+    await over;
+    await until(() => heard.length > 0);
+    expect(heard).toEqual(['closed']);
+    expect(arrived).toEqual(['typed']);
   });
 });

@@ -80,6 +80,7 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
           ['memo-pack/memos', new Set(['MEMO_ADDED'])],
           [HOST.settings, new Set(['SETTINGS_LOADED'])],
         ]),
+      getPackRegistration: () => null,
     };
     const views: ViewHost = options.views ?? {
       watch: () => ({ stop: () => {}, caughtUp: (then) => then() }),

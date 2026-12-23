@@ -27,11 +27,7 @@ export default defineConfig({
      * `check:specifiers` reads this file as text and cannot read a computed list. `chain-inputs.spec.ts`
      * asserts it is exactly the suites with a second config, so it cannot drift.
      */
-    projects: [
-      'packages/apack-cli/vitest.integration.config.ts',
-      'packages/internal-repo-checks/vitest.integration.config.ts',
-      'packages/internal-publish-checks/vitest.integration.config.ts',
-    ],
+    projects: ['packages/apack-cli/vitest.integration.config.ts', 'packages/internal-repo-checks/vitest.integration.config.ts'],
     /**
      * Half the cores, because half is **faster** than all of them.
      *

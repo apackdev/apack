@@ -414,8 +414,8 @@ async function main(): Promise<void> {
   // The native half is the longest step and rarely what an edit touches; leaving it out is said on the result
   const noNative = args.flags.has('no-native');
   // A step whose inputs moved while it ran verified nothing, which is always reported; this decides whether
-  // the chain fails on it. Opt-in because the honest answer can be a long list — `api:check` rebuilding
-  // `@apackdev/testing` mid-chain once left twenty passed steps stale, every one of them correctly named
+  // the chain fails on it. Opt-in because the honest answer can be a long list: a package's `dist` rewritten
+  // mid-chain leaves every step that read it stale
   const strict = args.flags.has('strict');
   // Part of the chain in one job (`chain-only.ts`): the steps named, with their producers' outputs required
   // to be current here already, and for pool steps one shard of their specs

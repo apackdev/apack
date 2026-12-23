@@ -51,7 +51,6 @@ const PURE_SPECS = [
   'tests/build/pack-externals.spec.ts',
   'tests/build/pack-workers.spec.ts',
   'tests/build/phase-cache.spec.ts',
-  'tests/build/release-plan.spec.ts',
   'tests/build/snapshot-entity-names.spec.ts',
   'tests/build/soak-rounds.spec.ts',
   'tests/build/source-map-origins.spec.ts',

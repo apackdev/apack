@@ -1,6 +1,6 @@
 // A test app: the pack's registered systems under the app's bus core, with a client the test drives.
 import type { Clock, StepLog, System } from '@apackdev/state';
-import { createBus, type BackendBus } from '@apackdev/host/bus';
+import { createBus, findCommand, type BackendBus } from '@apackdev/host/bus';
 import { resolveName, resolveRegistered } from '@apackdev/sdk/ids';
 import type { PackLifecycleHooks, PackRegistration, PackSystemLogic, ViewRequest, ViewUpdate } from '@apackdev/sdk/framework';
 import { createViewHost } from '@apackdev/host/views';
@@ -137,10 +137,11 @@ export interface TestApp {
     options?: { sender?: string; client?: string; call?: string; settingsAccess?: TestSettingsAccess },
   ): Promise<string>;
   /**
-   * Asks a system one of its declared asks and answers with how it ended — its answer, or why it was not done — as
-   * the app answers a window's or a system's ask: through the bus, so an ask the system's state does not take is
-   * answered `unavailable`. With `client`, the ask arrives on that connection, as a window's does, and its handler is
-   * handed it; without, it arrives as another system's would.
+   * Asks a feature one of its commands, or its system one of its declared asks, and answers with how it ended — its
+   * answer, or why it was not done — as the app answers a window's or a system's ask: through the bus, so an ask the
+   * system's state does not take is answered `unavailable`. A command runs whichever `systems` the app was started
+   * with. With `client`, the ask arrives on that connection, as a window's does, and what answers it is handed it;
+   * without, it arrives as another system's would.
    */
   ask(
     systemId: string,
@@ -216,7 +217,7 @@ interface AppPacks {
   getEventValidationMap(): Map<string, Set<string>>;
   /** The failure kinds a system declares for one of its asks, so an ask nothing took is answered as the app answers it */
   askKinds(ref: string, type: string): readonly string[] | undefined;
-  /** What a view's code is, which the view host reads and follows */
+  /** What a view's and a command's code is, which the view host and the bus read and follow */
   getPackRegistration(packId: string): PackRegistration | null;
   onRegistrationChanged(listener: (packId: string) => void): () => void;
 }
@@ -575,7 +576,8 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
           throw new Error(
             "app.ask was given client: '', which names no connection. Pass any non-empty name, or leave it out to ask as a system would.",
           );
-        const to = resolveSystemId(systemId, systems);
+        const ref = resolveName(systemId, packId);
+        const to = findCommand(packs(), ref, event.type) ? ref : resolveSystemId(systemId, systems);
         const { client, ...asking } = options ?? {};
         return client === undefined ? untypedAsk(to, event, asking) : _askOnConnection(client, to, event, asking);
       }),

@@ -46,8 +46,6 @@ const TIMEOUT_EXCEPTIONS: Record<string, string> = {
     'One bounded cold watcher build (120s), one watched rebuild and the wait for a second build that must not start are sequential.',
   'packages/apack-cli/tests/build/own-declarations.integration.spec.ts > preserves owned names through authoring, compiled snapshots, source-free discovery and runtime loading':
     'One explicitly bounded cold backend/frontend build (120s) precedes snapshot checks, source-free inspection and runtime admission (20s). Its registered builder receives test cancellation and drains before inputs are deleted; all declaration/shape/provenance/activation assertions remain.',
-  'packages/apack-cli/tests/build/types-bundler-determinism.integration.spec.ts > is identical from the workspace and from the packed tarballs a consumer installs':
-    'Two bounded cold public builds (180s each), package materialization (60s) and verification/disposal (20s) are sequential. Asynchronous commands preserve runner responsiveness; test cancellation kills the active command and teardown waits for it before removing inputs.',
   'packages/apack-cli/tests/build/compiler-native-runtime.native.spec.ts > builds and archives a real pack under the %s Electron runtime':
     'Four sequential commands: init/add/archive retain 60s each; the real Electron build includes captured backend (180s allowance) and cold frontend (120s). Control 39257458780 reaches frontend compilation before the former 180s full-build limit aborts it. The 540s case composes these commands plus 60s verification/disposal, retaining forced-close grace and every runtime/output/retirement/passive-archive assertion.',
 
@@ -595,10 +593,9 @@ describe('a suite bounds a test by its size, and never by the clock', () => {
 /**
  * Which size a spec's budget comes from.
  *
- * Derived from `INTEGRATION_SUITES`, not from a named package and not from the filename alone. Naming one
- * put the 8 integration specs in `internal-repo-checks` and `internal-publish-checks` under a small budget while they run
- * large — and nothing failed, because neither has a per-test override today and the *configs* were already
- * derived. These cases are the firing case that absence left it without.
+ * Derived from `INTEGRATION_SUITES`, not from a named package and not from the filename alone. Naming one would
+ * put the integration specs of every other package under a small budget while they run large — and nothing else
+ * would fail, because none has a per-test override and the *configs* are derived.
  */
 describe('a file takes the budget of the target it runs in', () => {
   it('calls every integration half large, whichever package it is in', () => {
