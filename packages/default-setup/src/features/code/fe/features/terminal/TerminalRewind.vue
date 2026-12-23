@@ -35,7 +35,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { History } from 'lucide-vue-next';
 import { rewindViewId, type TerminalInfo } from '#features/code/fe/features/terminal/state.ts';
 import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 /** How often a drag of the moment asks for another: each is a screen rebuilt and sent */
 const SEEK_EVERY_MS = 50;

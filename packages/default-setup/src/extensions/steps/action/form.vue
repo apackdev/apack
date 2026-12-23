@@ -208,7 +208,7 @@ import TipSection from '@apackdev/ui/components/TipSection';
 import { withDefault, writtenDefault } from '../create/field-default.ts';
 import ScriptField from '../script-field.vue';
 import { RUN_SO_FAR } from '../script-params.ts';
-import type { NodeEntity } from '#generated/types.ts';
+import type { NodeEntity } from '../nodes.ts';
 import type { FormResources } from '../form-props.ts';
 import type { ActionNode } from './types.ts';
 import type { ActionEntity } from '@apackdev/sdk';

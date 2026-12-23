@@ -1,11 +1,11 @@
 // What turns took is summed in all, by day, by agent and by thread, and a cost is only ever what an agent said.
 import { expect, it } from 'vitest';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { usageOf, USAGE_DAYS, type AgentTurn } from '#features/agents/be/usage.ts';
 
 const NOW = new Date(2026, 2, 30, 15, 20).getTime();
 const at = (day: number, hour = 12, month = 2) => new Date(2026, month, day, hour).getTime();
-const thread = (id: string) => id as EARS.EntityId;
+const thread = (id: string) => id as IdOf;
 
 const turns: AgentTurn[] = [
   // Read afresh, put in the cache and read from it are all read

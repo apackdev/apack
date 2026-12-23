@@ -85,7 +85,7 @@ import { defineComponent, h, ref, useTemplateRef, watch } from 'vue';
 import { GitPullRequest, Loader2 } from 'lucide-vue-next';
 import { useClickOutside } from '@apackdev/ui/composables/useClickOutside';
 import { useDebounce } from '@apackdev/ui/composables/useDebounce';
-import type { GhPullRequest } from '#generated/types.ts';
+import type { GhPullRequest } from '../../../be/types.ts';
 import type { PRListState } from '#features/code/be/services/github-api.ts';
 import type { PRList } from './state.ts';
 

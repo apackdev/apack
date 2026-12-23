@@ -15,7 +15,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { Services } from '../../../replaced/services.ts';
 import { truncateSession, withThreadHeld } from './_helpers/revert.ts';
 
 export const meta: ActionMeta = {

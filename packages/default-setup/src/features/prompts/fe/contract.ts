@@ -1,23 +1,22 @@
 // The prompts surface's contract: the state it publishes and what other surfaces may send it.
 //
-// A leaf: no machine, no other feature, and nothing from `#generated/*` but `types` and `ears` — which is what lets
-// codegen read the contract without resolving the machine, whose imports cycle back through `#generated/events`.
-// `apack.json` names it at `features[].surface.contract`.
+// A leaf: it imports no machine and no other feature. `#generated/state` takes it from here, and the type of every machine
+// is worked out from that.
 //
 // What the surface publishes is what the user is doing: which prompt is open, how far down the list they've read, the
 // form they're filling. The machine follows the feature's views (`be/views.ts`) directly via `follows`, keeping the
 // fetched rows in internal machine data rather than exposing copies on the public contract.
 import type { SurfaceInbox } from '@apackdev/sdk/fe';
 import type { TemplateInput } from '@apackdev/sdk';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
 export interface PromptsContext {
   /** The prompt open in the detail view */
-  selectedPromptId?: EARS.EntityId;
+  selectedPromptId?: IdOf;
   /** The open prompt's label, for the breadcrumb, as its view last read it */
   selectedLabel?: string;
   /** The prompt the form was filled from, so its view changing doesn't overwrite what the user has typed */
-  formFor?: EARS.EntityId;
+  formFor?: IdOf;
   /** How many prompts the list shows: a page more each time the user scrolls to its end */
   listLimit: number;
   selectedCategories: string[]; // Filter state
@@ -42,12 +41,11 @@ export interface PromptsContext {
 export type PromptsInboxEvent =
   | { type: 'PROMPT.UPDATE_INPUTS'; promptId: string; inputs: Record<string, TemplateInput> }
   | { type: 'PROMPT.UPDATE_LABEL'; promptId: string; label: string }
-  | { type: 'PROMPT.DELETE'; promptId: EARS.EntityId }
+  | { type: 'PROMPT.DELETE'; promptId: IdOf }
   | { type: 'PROMPT.CREATE_INLINE'; label: string; templateFn: string; inputs: Record<string, TemplateInput> }
-  | { type: 'PROMPT.SELECT'; promptId: EARS.EntityId };
+  | { type: 'PROMPT.SELECT'; promptId: IdOf };
 
 export type Contract = {
-  opens: 'Prompt';
   state: PromptsContext;
   inbox: SurfaceInbox<{ pack: PromptsInboxEvent }>;
 };

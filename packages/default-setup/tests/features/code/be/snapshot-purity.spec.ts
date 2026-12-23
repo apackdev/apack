@@ -5,22 +5,25 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { system, type System } from '@apackdev/state';
+import { system, type System, type AsksOf, type EventsOf, type State } from '@apackdev/state';
 import { manualClock } from '@apackdev/state/testing';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { mockService, resetTestData } from '@apackdev/testing/harness';
-import { services } from '#generated/services.ts';
+import { resetTestData } from '@apackdev/testing/harness';
+import { ownSecrets } from '#generated/settings.ts';
 import browserState from '#features/browser/fe/state.ts';
 import flowsState from '#features/flows/fe/state.ts';
 import { explorerState } from '#features/code/fe/features/explorer/state.ts';
 import codeState from '#features/code/fe/state.ts';
-import codeSystem from '#features/code/be/system.ts';
+import { codeSystem as code, type CodeShape } from '#features/code/be/system.ts';
 import { pullRequestSystem } from '#features/code/be/features/pull-request.ts';
-import { createGitHubSignIn } from '#features/code/be/services/github.ts';
+import { signInWith } from './_support/github-sign-in.ts';
 import { holdRepository } from '#features/sourceControl/be/repositories.ts';
 import sourceControlSystem from '#features/sourceControl/be/system.ts';
 import { startInstrumentedSystem } from '../../../_support/instrumented-system.ts';
 import { startGitHubApiStandIn } from './_support/github-api-stand-in.ts';
+
+// A machine that starts others leaves what it holds out of its type
+const codeSystem = code as unknown as State<CodeShape, EventsOf<typeof code>, AsksOf<typeof code>>;
 
 function assertPlainData(value: unknown, trail = 'root'): void {
   if (value === null || value === undefined) return;
@@ -196,8 +199,8 @@ describe('state snapshot plain-data purity', () => {
         'PUT /repos/octo/repo/pulls/42/merge': async () => ({ body: { merged: true } }),
       },
     });
-    mockService('github', createGitHubSignIn({ endpoints: { web: 'https://github.com', api: api.endpoints.api }, clientId: 'client-1' }));
-    services.secrets.own.set('github', JSON.stringify({ token: 'gho_test', scopes: ['repo'], account: { login: 'octocat' } }));
+    signInWith({ endpoints: { web: 'https://github.com', api: api.endpoints.api }, clientId: 'client-1' });
+    ownSecrets.set('github', JSON.stringify({ token: 'gho_test', scopes: ['repo'], account: { login: 'octocat' } }));
     const release = checkoutHeld('/repo', fetch);
     const pr = startInstrumentedSystem('default-setup/code/pr', pullRequestSystem, { directory: '/repo', githubRuntime: null });
 
@@ -246,8 +249,8 @@ describe('state snapshot plain-data purity', () => {
         },
       },
     });
-    mockService('github', createGitHubSignIn({ endpoints: { web: 'https://github.com', api: api.endpoints.api }, clientId: 'client-1' }));
-    services.secrets.own.set('github', JSON.stringify({ token: 'gho_test', scopes: ['repo'], account: { login: 'octocat' } }));
+    signInWith({ endpoints: { web: 'https://github.com', api: api.endpoints.api }, clientId: 'client-1' });
+    ownSecrets.set('github', JSON.stringify({ token: 'gho_test', scopes: ['repo'], account: { login: 'octocat' } }));
     const releases = [checkoutHeld('/repo-a', fetchA), checkoutHeld('/repo-b', fetchB), checkoutHeld('/repo-c', fetchC)];
     const pr = startInstrumentedSystem('default-setup/code/pr', pullRequestSystem, { directory: '/repo-a', githubRuntime: null });
 

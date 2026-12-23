@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { describeEnd, runAgent, startAgent, type AgentProcess } from '#features/agents/be/agent-process.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 
 const node = {
   id: 'node',
@@ -13,7 +13,7 @@ const node = {
 };
 
 beforeEach(() => {
-  featureSettings.forFeature('agents').set({ path: ['agents', 'node'], value: { program: process.execPath } });
+  settingsOf('agents').set({ path: ['agents', 'node'], value: { program: process.execPath } });
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -52,9 +52,9 @@ describe('an agent run once', () => {
   });
 
   it('is only ever the one its settings name in a test run, where another would act as whoever runs it', async () => {
-    featureSettings.forFeature('agents').set({ path: ['agents', 'node'], value: {} });
+    settingsOf('agents').set({ path: ['agents', 'node'], value: {} });
     await expect(runAgent(node, [])).rejects.toThrow('A test run starts only the Node set as its path, and none is set');
-    featureSettings.forFeature('agents').set({ path: ['agents', 'node'], value: { program: '/no/such/node' } });
+    settingsOf('agents').set({ path: ['agents', 'node'], value: { program: '/no/such/node' } });
     await expect(runAgent(node, [])).rejects.toThrow('A test run starts only the Node set as its path, and nothing is at /no/such/node');
   });
 
@@ -63,7 +63,7 @@ describe('an agent run once', () => {
     try {
       const file = join(folder, 'node');
       await writeFile(file, '', { mode: 0o600 });
-      featureSettings.forFeature('agents').set({ path: ['agents', 'node'], value: { program: file } });
+      settingsOf('agents').set({ path: ['agents', 'node'], value: { program: file } });
       await expect(runAgent(node, [])).rejects.toThrow(
         `Node was not found at "${file}". Install it with \`brew install node\`, or set its path in Settings`,
       );

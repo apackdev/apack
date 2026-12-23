@@ -5,7 +5,6 @@ import type {
   StepValidationContext,
   StepDecompileContext,
 } from '@apackdev/sdk/steps';
-import { EARS } from '@apackdev/sdk';
 import { expandRecord, collapseRecord } from '@apackdev/sdk/steps';
 import type { FieldMapping, MapEntry } from '@apackdev/sdk/steps';
 import { validateFields } from '../create/build.ts';
@@ -14,7 +13,7 @@ export function compile(node: Record<string, unknown>, nodeId: string, ts: numbe
   return {
     entity: {
       id: nodeId,
-      entityType: EARS.Entity.Node,
+      entityType: 'Node',
       createdAt: ts,
       nodeType: 'fire',
       label: (node.label as string) || (node.event as string),

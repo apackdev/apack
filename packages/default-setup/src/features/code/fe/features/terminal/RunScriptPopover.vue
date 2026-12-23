@@ -185,7 +185,7 @@ import { moved } from '@apackdev/ui/composables/useMoveKeys';
 import ReorderHandle from '@apackdev/ui/design/ReorderHandle';
 import { useSavedSetting } from '@apackdev/sdk/fe';
 import type { SettingsWriteResult } from '@apackdev/sdk/types';
-import type { TerminalScript } from '#generated/types.ts';
+import type { TerminalScript } from '../../../be/types.ts';
 
 const props = defineProps<{
   scripts: TerminalScript[];

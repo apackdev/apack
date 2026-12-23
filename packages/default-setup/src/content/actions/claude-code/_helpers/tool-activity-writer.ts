@@ -30,7 +30,7 @@
  * Phase A.
  */
 
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../../replaced/services.ts';
 import type { ToolActivityEntry, ToolActivityBlockProps } from './tool-activity-types.ts';
 
 export interface ToolActivityWriterOptions {

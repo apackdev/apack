@@ -11,7 +11,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import { getClaudeState, updateClaudeState, updateChatState, endGoal } from './_helpers/thread-context.ts';
 import { createTurnDiff } from './_helpers/turn-diff.ts';
 import type { AgentTurnChanges } from '#features/threads/be/types.ts';

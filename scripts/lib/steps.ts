@@ -166,21 +166,13 @@ const HOST_CONFIGURATIONS = [
 /** What a suite's specs read from disk besides what they import */
 const ALSO_READS: Record<string, readonly string[]> = {
   [`test:unit:${PACK}`]: [GENERATED, `${BUILT_PACK}/runtime/content`],
-  'test:unit:server': [BUILT_PACK, `packages/${PACK}/apack.json`],
+  'test:unit:server': [BUILT_PACK, `${PACK_DIR}/pack.ts`],
   // What finds the packages to build, and the check of what the packaged app carries, which it starts
   'test:unit:apack-cli': [...MANIFESTS, 'build/prod'],
   // An archive is only made of a build that is current, so what it was built of is read too
   'test:shipped:apack-cli': [PACK_DIR, BUILT_PACK],
-  // The shipped pack's manifest, as the example of a real one
-  'test:unit:apack-host': [`packages/${PACK}/apack.json`],
-  'test:unit:apack-pack-format': [`packages/${PACK}/apack.json`],
   // The window's dev server, with the frontends of the shipped pack and of one that is no workspace
-  'test:integration:renderer': [
-    `packages/${PACK}/src`,
-    GENERATED,
-    'tests/packs/external-pack',
-    'tests/packs/external-pack/src/__generated__',
-  ],
+  'test:integration:renderer': [`${PACK_DIR}/src`, GENERATED, 'tests/packs/external-pack', 'tests/packs/external-pack/src/__generated__'],
   // `npm run spec`, asked about files of this repository
   'test:integration:internal-repo-checks': [...EVERY_MANIFEST, ...HOST_CONFIGURATIONS],
   'test:unit:internal-repo-checks': [
@@ -348,7 +340,7 @@ const checks: Step[] = [
   {
     name: 'typecheck:tests',
     run: 'tsc -p tests',
-    inputs: [...TOOLS, 'tests', 'playwright.config.ts', ...LIBRARIES, 'packages/apack-host/tests', `packages/${PACK}/tests/_support`],
+    inputs: [...TOOLS, 'tests', 'playwright.config.ts', ...LIBRARIES, 'packages/apack-host/tests', `${PACK_DIR}/tests/_support`],
     reads: isCompiled,
   },
   { name: 'lint:check', run: 'npm run lint:check', ...EVERY_SOURCE, cores: 2 },

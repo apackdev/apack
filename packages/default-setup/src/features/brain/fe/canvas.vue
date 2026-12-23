@@ -137,7 +137,7 @@
 </template>
 
 <script setup lang="ts">
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 import { computed, onMounted, onUnmounted } from 'vue';
 import RunNodeGraph from './components/RunNodeGraph.vue';

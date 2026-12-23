@@ -2,7 +2,7 @@
 // The Codex app server and the chat and threads services the actions drive are mocked.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockService, startApp, type FlowRun, type TestApp } from '@apackdev/testing/harness';
-import type { Services } from '#generated/services.ts';
+import type { Services } from '../../../../src/replaced/services.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import { actionLabel, writeDefaultFlows } from '../../../_support/flows.ts';
 

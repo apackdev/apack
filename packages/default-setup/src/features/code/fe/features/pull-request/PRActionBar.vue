@@ -135,7 +135,7 @@ import { computed, ref, useTemplateRef } from 'vue';
 import { GitMerge, GitBranch, ChevronDown, Check, XCircle, FileEdit, Loader2, Trash2, AlertTriangle, Ban } from 'lucide-vue-next';
 import { HoverCardRoot, HoverCardTrigger, HoverCardContent, HoverCardPortal, HoverCardArrow } from 'reka-ui';
 import { useClickOutside } from '@apackdev/ui/composables/useClickOutside';
-import type { GhPullRequest } from '#generated/types.ts';
+import type { GhPullRequest } from '../../../be/types.ts';
 import { isFailing, isPending } from './merge-checks.ts';
 import MergeButtonTooltip, { type MergeVariant } from './MergeButtonTooltip.vue';
 

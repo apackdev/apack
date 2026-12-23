@@ -1,6 +1,6 @@
 /** The diff artifact an agent's turn leaves: what it changed, file by file, and what taking it back needs */
 
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../../replaced/services.ts';
 import type { AgentTurnChanges, DiffArtifactContent } from '#features/threads/be/types.ts';
 import { parseUnifiedDiff } from '../../../../features/agents/be/parse-diff.ts';
 

@@ -1,4 +1,5 @@
-import type { EARS, PromptEntity, TemplateInput } from '@apackdev/sdk';
+import type { PromptEntity, TemplateInput } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 import { state, type PackNet } from '#generated/state.ts';
 import type { PromptTab } from '../../contract.ts';
 export type { PromptTab } from '../../contract.ts';
@@ -25,7 +26,7 @@ export type CodePromptsEvent =
    */
   | { type: 'codePrompts.UPDATE_INPUTS'; promptId: string; inputs: Record<string, TemplateInput> }
   | { type: 'codePrompts.UPDATE_LABEL'; promptId: string; label: string }
-  | { type: 'codePrompts.DELETE'; promptId: EARS.EntityId }
+  | { type: 'codePrompts.DELETE'; promptId: IdOf }
   | { type: 'codePrompts.CREATE_INLINE'; label: string; templateFn: string; inputs: Record<string, TemplateInput> };
 
 type CodePromptsShape = {

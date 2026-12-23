@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h as render, nextTick, type App } from 'vue';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { provide as providePackState } from '#generated/state-fe.ts';
+import { provide as providePackState } from '#generated/fe.ts';
 import { useGestureKeys } from '@apackdev/ui/composables/useGestureKeys';
 import { startMachine } from '../_support/asks.ts';
 import { announced, focused, press, pressMenuKey } from '../../../../_support/page.ts';

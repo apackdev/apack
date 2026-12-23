@@ -1,24 +1,22 @@
-import { writeManifest } from '../../manifest-writer.ts';
-import * as path from 'node:path';
+// `apack pack add block`: a kind of block a chat message can hold, and the component that draws one. A block's `props` are
+// the component's. One that asks (`--input`) is also given `disabled`, once its message is answered, and the `response`,
+// and answers with `submit` or `cancel`.
 import { regenerateAfterScaffold } from '../../build/codegen.ts';
-import { validateName, toPascalCase, writeIfNotExists, logCreated, hasFlag } from './write';
 import { renderTemplate } from '../../templates.ts';
-import { readManifest, addBlock as addBlockToManifest } from './manifest';
+import { openFeature } from './definition.ts';
+import { hasFlag, logCreated, parseFlag, toLabel, validateName, writeNew } from './write';
 
 const HELP = `
 Usage: apack pack add block <type> [options]
 
 Options:
-  --input    Create an input block instead of a display block
+  --input              A block that asks the user something, rather than one that shows something
+  --feature <feature>  The feature it belongs to (default: the pack's first)
 
 Example:
   apack pack add block rating
   apack pack add block color-picker --input
 `.trim();
-
-// The threads chat renders a message's blocks with each block's `props` spread as component props;
-// input blocks also get `disabled` (the message has been answered) and `response`, and answer
-// by emitting `submit` (the response) or `cancel`
 
 export async function addBlock(args: string[], root: string) {
   if (hasFlag(args, '--help') || hasFlag(args, '-h')) {
@@ -28,35 +26,20 @@ export async function addBlock(args: string[], root: string) {
 
   const type = args[0];
   validateName(type, 'Block');
+  const asks = hasFlag(args, '--input');
+  const LABEL = toLabel(type);
 
-  const isInput = hasFlag(args, '--input');
-  const pascal = toPascalCase(type);
-
-  // Each branch renders its template by name, which is how `scaffold-templates.spec.ts` sees that a
-  // template under `templates/` has a caller at all
-  const [componentPath, component] = isInput
-    ? [`src/extensions/blocks/input/${pascal}Input.vue`, renderTemplate('pack/src/extensions/blocks/input/block.vue', { PASCAL: pascal })]
-    : [
-        `src/extensions/blocks/display/${pascal}Block.vue`,
-        renderTemplate('pack/src/extensions/blocks/display/block.vue', { PASCAL: pascal }),
-      ];
-
-  // The manifest entry first: it is the declaration, and a block declared with no component is a
-  // clearer failure than a component no manifest names
-  const manifest = readManifest(root);
-  addBlockToManifest(manifest, type, { ...(isInput ? { kind: 'input' as const } : {}), component: componentPath });
-  writeManifest(root, manifest);
-
-  const created: string[] = [];
-  const filePath = path.join(root, componentPath);
-  if (writeIfNotExists(filePath, component)) created.push(filePath);
-
-  // As for an artifact: the manifest entry is the declaration and codegen is what carries it into the
-  // pack's entries, so a scaffold that skipped this left the block reaching nothing
-  const regenerated = await regenerateAfterScaffold(root);
+  const feature = openFeature(root, parseFlag(args, '--feature'));
+  feature.add(['blocks'], type, `{ ${asks ? "kind: 'input', " : ''}fe: './blocks/${type}.vue' }`);
+  const created = writeNew(root, {
+    [`src/features/${feature.id}/blocks/${type}.vue`]: asks
+      ? renderTemplate('pack/src/features/feature/blocks/input.vue', { LABEL })
+      : renderTemplate('pack/src/features/feature/blocks/display.vue', { LABEL }),
+  });
+  feature.save();
 
   console.log(`\nCreated block "${type}":`);
-  logCreated(root, created);
-  console.log(`  ~ apack.json (blocks.${type})`);
-  if (regenerated) console.log(`\n  __generated__/ regenerated`);
+  logCreated(created);
+  console.log(`  ~ ${feature.file} (blocks.${type})`);
+  await regenerateAfterScaffold(root);
 }

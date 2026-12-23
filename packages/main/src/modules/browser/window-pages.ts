@@ -93,13 +93,20 @@ export function createWindowPages(window: BrowserWindow, session: () => Session)
       canGoForward: contents.navigationHistory.canGoForward(),
     });
 
+    // Electron says a title or an icon only when it is another than the last: a page loaded again keeps its title, and one that
+    // has loaded has the icon said last, be it of another site
+    let lastIcon = '';
     contents.on('did-start-loading', () => say(id, { isLoading: true }));
     contents.on('did-stop-loading', () => say(id, { isLoading: false }));
     contents.on('did-navigate', (_event, url) => {
-      // The pages of one site share an icon as a rule, and each says its own once it has loaded
+      const title = url === page.said.url ? page.said.title : '';
+      // The pages of one site share an icon as a rule
       const icon = URL.parse(url)?.origin === URL.parse(page.said.url)?.origin ? page.said.icon : '';
-      say(id, { url, title: '', icon, problem: null, found: null, zoom: contents.getZoomFactor(), ...history() });
+      say(id, { url, title, icon, problem: null, found: null, zoom: contents.getZoomFactor(), ...history() });
       draw();
+    });
+    contents.on('did-finish-load', () => {
+      if (page.said.problem === null) say(id, { icon: lastIcon });
     });
     contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
       if (isMainFrame) say(id, { url, ...history() });
@@ -115,7 +122,11 @@ export function createWindowPages(window: BrowserWindow, session: () => Session)
       draw();
     });
     contents.on('page-title-updated', (_event, title) => say(id, { title }));
-    contents.on('page-favicon-updated', (_event, [icon]) => icon && say(id, { icon }));
+    contents.on('page-favicon-updated', (_event, [icon]) => {
+      if (!icon) return;
+      lastIcon = icon;
+      say(id, { icon });
+    });
     contents.on('audio-state-changed', ({ audible }) => say(id, { isAudible: audible }));
     contents.on('found-in-page', (_event, { activeMatchOrdinal, matches }) => say(id, { found: { at: activeMatchOrdinal, of: matches } }));
 

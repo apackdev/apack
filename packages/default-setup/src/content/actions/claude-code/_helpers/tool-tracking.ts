@@ -1,6 +1,6 @@
 /** The tools a turn uses: each one's row in its message, the files they change, and the thread's recent tools */
 
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../../replaced/services.ts';
 import type { ToolProgressLine, ToolUseSummaryLine } from '#features/code/be/services/claude-code/types.ts';
 import type { TurnMessage } from './turn-message.ts';
 import { updateClaudeState } from './thread-context.ts';

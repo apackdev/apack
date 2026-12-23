@@ -1,4 +1,4 @@
-import type { EntityId, Services } from '#generated/services.ts';
+import type { EntityId, Services } from '../../../replaced/services.ts';
 import { buildTranscript, type TranscriptMessage } from '@apackdev/sdk/actions';
 
 type ThreadMessage = {

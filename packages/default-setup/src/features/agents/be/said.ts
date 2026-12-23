@@ -1,10 +1,11 @@
 // What was said in a thread, as an agent is told of it that was not there: what was said with another agent since it
 // last spoke, or all of it where its session is new.
 import { buildTranscript } from '@apackdev/sdk/actions';
-import { EARS, query } from '#generated/ears.ts';
+import { query } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { namesOfAttached } from './references.ts';
 import { turnsOf } from './repository.ts';
-import type { AgentSession, Turn } from './types.ts';
+import type { AgentSession, Turn } from '../entities.ts';
 
 interface Line {
   role: string;
@@ -36,7 +37,7 @@ function linesBefore({ id, thread }: Turn): Line[] {
   const turns = new Map(turnsOf(thread).map((turn) => [turn.id, turn]));
   const messages = query
     .ids(thread)
-    .out(EARS.RelKind.CONTAINS, EARS.Entity.Message)
+    .out('contains', 'Message')
     .pick(['text', 'sender', 'status', 'isCommand', 'autoHide', 'references', 'turn'] as const);
   let lines: Line[] = [];
   for (const [at, { text, sender, status, isCommand, autoHide, references, turn: turnId }] of messages.entries()) {
@@ -58,7 +59,7 @@ function linesBefore({ id, thread }: Turn): Line[] {
 }
 
 /** The lines a session was not there for, and was not told since */
-function unheardBy(session: EARS.EntityId, lines: Line[]): Line[] {
+function unheardBy(session: IdOf, lines: Line[]): Line[] {
   // A turn that has no name of the agent's never got to it, or was dropped from what it remembers
   const isHeard = ({ turn }: Line) =>
     turn?.session === session && (turn.ref !== undefined || (turn.compacts === true && turn.compactsFrom === undefined));

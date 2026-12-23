@@ -1,5 +1,5 @@
 // The run history: what a run writes there as it goes, and how the screens read it back. Each view is read again as runs go on.
-import type { EARS } from '@apackdev/sdk/ears';
+import type { IdOf } from '@apackdev/sdk/define';
 import {
   historyView,
   services,
@@ -51,7 +51,7 @@ function summaryOf(run: RunNode): RunSummary {
   };
 }
 
-const runsOf = (flow: string, limit: number): RunNode[] => services.runHistory.findRuns({ flowId: flow as EARS.EntityId, limit });
+const runsOf = (flow: string, limit: number): RunNode[] => services.runHistory.findRuns({ flowId: flow as IdOf, limit });
 
 /** The newest runs: of one flow, those within a run of another included, or of all, each with what it ran in it */
 export const runs = historyView(({ flow, limit }: { flow?: string; limit: number }): RunSummary[] =>

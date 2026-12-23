@@ -9,7 +9,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import { getClaudeState, persistClaudeState, dequeueMessage } from './_helpers/thread-context.ts';
 import { replayQueuedMessage } from './_helpers/queued-message.ts';
 import { messageOf } from '../_helpers/error-message.ts';

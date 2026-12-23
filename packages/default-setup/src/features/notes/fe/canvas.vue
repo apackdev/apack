@@ -302,10 +302,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, provide, nextTick, onMounted } from 'vue';
 import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag';
-import type { NoteSummary } from '#generated/types.ts';
-import { useView } from '#generated/fe.ts';
-import { useSettings } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import type { NoteSummary } from '../be/types.ts';
+import { useFeature, useSettings, useState } from '#generated/fe.ts';
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import { EXTRA_BLOCK_ITEMS_KEY, type BlockItem } from '@apackdev/sdk/fe';
 import { NotebookText, FileText, ListChecks, CircleCheck, Search, Clock, ChevronLeft, ChevronRight, Star, Plus } from 'lucide-vue-next';
@@ -355,7 +353,7 @@ const taskDescendants = computed(() => {
 
 const searchQuery = ref('');
 const searchText = ref('');
-const search = useView('notes', 'search', () => (searchText.value ? { text: searchText.value } : null), { keepPrevious: true });
+const search = useFeature('notes').view.search(() => (searchText.value ? { text: searchText.value } : null), { keepPrevious: true });
 const searchResults = computed(() => search.data ?? []);
 
 const greeting = computed(() => {
