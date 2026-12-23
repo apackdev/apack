@@ -13,7 +13,7 @@
 // place when the link is what started the app.
 import { computed, watch } from 'vue';
 import { within } from '@apackdev/state';
-import { useHostState } from '@apackdev/host/fe';
+import { HOST, useHostState } from '@apackdev/host/fe';
 import { globalToast } from '@/adapters/toast';
 import InstallReview from './InstallReview.vue';
 
@@ -24,9 +24,21 @@ const isOnboarding = computed(() => within(shell.value, 'onboarding.wizard'));
 /** The welcome letter, the page before there is a connection and the error page are drawn over every dialog */
 const isUncovered = computed(() => isOnboarding.value || within(shell.value, 'running.connected'));
 
-// The Packs surface says what went wrong where it is drawn. Here it is said once, and then done with
-watch(() => (isOnboarding.value ? packs.value.data.error : null), (error) => {
-  if (!error) return;
+/** Where the Packs surface is drawn, and stays: the surface the user last had open may still be loading, to take its place */
+const isOnPacks = computed(() => {
+  const { activeSurfaceId, pendingSurfaceId } = shell.value.data;
+  return !isOnboarding.value && activeSurfaceId === HOST.packs && !pendingSurfaceId;
+});
+
+// The Packs surface says what went wrong where it is drawn. Anywhere else it is said here, once, and then done with
+let shownThere: string | null = null;
+watch([() => packs.value.data.error, isUncovered, isOnPacks], ([error]) => {
+  if (!error) shownThere = null;
+  if (!error || !isUncovered.value || error === shownThere) return;
+  if (isOnPacks.value) {
+    shownThere = error;
+    return;
+  }
   globalToast.error("Couldn't install the pack", error);
   send({ type: 'UI.DISMISS_ERROR' });
 }, { immediate: true });

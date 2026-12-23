@@ -318,15 +318,17 @@ async function startTurn(
   const phaseTip = tipLabel ? services.prompt.usePrompt(tipLabel, {}) : undefined;
   const composedSystemPrompt = [phaseTip, systemPrompt].filter(Boolean).join('\n\n') || undefined;
 
-  // Clear one-shot flags before the query — their purpose is consumed the
-  // moment we read them. If the query throws, we don't want the next turn
-  // to re-fork or re-revert.
-  if (forkFrom || revertTo) {
+  /**
+   * Takes the fork or revert point off the thread, once a process has it or the turn has failed with it. A turn stopped
+   * before then leaves it for the next one, which would otherwise resume the whole session, or a fork's source
+   */
+  const spendResumePoint = () => {
+    if (!forkFrom && !revertTo) return;
     persistClaudeState(services, threadId, {
       ...(forkFrom && { forkFrom: undefined }),
       ...(revertTo && { revertTo: undefined }),
     });
-  }
+  };
 
   /** The turn's message, closed with nothing said: whoever ended the turn has seen to the thread */
   const endedWhileStarting = () => {
@@ -399,6 +401,7 @@ async function startTurn(
           threadId, resumeSessionId, revertTo: revertTo?.cliUuid ?? null,
         });
         const isRevert = !!revertTo;
+        spendResumePoint();
         toolActivity.finalise('error');
         updateChatState(services, threadId, 'idle');
         writer.finalize(isRevert
@@ -425,6 +428,7 @@ async function startTurn(
           threadId, resumeSessionId, sessionCwd, isRevert: !!revertTo,
         });
         const isRevert = !!revertTo;
+        spendResumePoint();
         toolActivity.finalise('error');
         writer.finalize(isRevert
           ? '⚠️ Could not revert — the CLI session file no longer exists on disk. It may have been cleaned up by the Claude CLI.'
@@ -465,6 +469,7 @@ async function startTurn(
     // can write control_responses back to the CLI's stdin. A turn stopped
     // since has no thread to keep it for, and its process is ended with it.
     if (!services.cli.claudeCode.storeHandle(claim, handle)) return endedWhileStarting();
+    spendResumePoint();
 
     log.debug('query handle received, kicking off stream consumer');
 
@@ -495,6 +500,7 @@ async function startTurn(
     return { success: true, streaming: true };
   } catch (err: any) {
     if (!services.cli.claudeCode.holdsTurn(claim)) return endedWhileStarting();
+    spendResumePoint();
     const message = err?.message || 'Claude Code query failed to start';
     log.error('chat action failed to start query', { message, stack: err?.stack });
     toolActivity.finalise('error');

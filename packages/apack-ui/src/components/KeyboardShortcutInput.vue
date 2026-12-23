@@ -58,15 +58,20 @@
   </div>
 </template>
 
+<script lang="ts">
+/** The input of this window that is recording, which there is one of: pressing another starts that one */
+let recordingInput: symbol | undefined
+</script>
+
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { Keyboard, Eraser } from 'lucide-vue-next'
 import { useShell } from '@apackdev/sdk/fe'
-
-const shell = useShell()
 import type { KeyboardShortcut } from '@apackdev/sdk/types'
 
-interface Props {
+const shell = useShell()
+
+const props = withDefaults(defineProps<{
   modelValue?: KeyboardShortcut | null
   id?: string
   label?: string
@@ -80,9 +85,7 @@ interface Props {
   inputClass?: string
   multiArrowSupport?: boolean
   multiArrowTimeout?: number
-}
-
-const props = withDefaults(defineProps<Props>(), {
+}>(), {
   placeholder: 'Click to set shortcut',
   recordingPlaceholder: 'Press keys...',
   emptyText: 'Not set',
@@ -103,6 +106,7 @@ const emit = defineEmits<{
 }>()
 
 const isRecording = ref(false)
+const self = Symbol('shortcut input')
 const pressedKeys = ref<Set<string>>(new Set())
 let recordingTimeout: NodeJS.Timeout | null = null
 
@@ -216,8 +220,18 @@ const startRecording = () => {
   isRecording.value = true
   pressedKeys.value.clear()
   // Notify application state to disable global hotkeys
+  recordingInput = self
   shell.startHotkeyRecording()
   emit('recording-start')
+}
+
+/** Turns the global hotkeys on again, unless another input has begun to record since, which they would answer the keys of */
+const endRecording = () => {
+  if (recordingInput === self) {
+    recordingInput = undefined
+    shell.endHotkeyRecording()
+  }
+  emit('recording-end')
 }
 
 // Stop recording when the button loses focus
@@ -229,9 +243,7 @@ const stopRecording = () => {
       clearTimeout(recordingTimeout)
       recordingTimeout = null
     }
-    // Re-enable global hotkeys
-    shell.endHotkeyRecording()
-    emit('recording-end')
+    endRecording()
   }, 100)
 }
 
@@ -282,9 +294,7 @@ const recordKeyPress = (event: KeyboardEvent) => {
       pressedKeys.value.clear()
       isRecording.value = false
       
-      // Re-enable global hotkeys since we're done
-      shell.endHotkeyRecording()
-      emit('recording-end')
+      endRecording()
       
       ;(event.target as HTMLElement).blur()
     }, props.multiArrowTimeout)

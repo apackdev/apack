@@ -156,7 +156,9 @@ export function useTabDragDrop(options: UseTabDragDropOptions) {
     if (target === 'pinned') return beside ? options.onPinTabAt(tab.id, beside.id, beside.side) : options.onPinTab(tab.id)
     if (target === 'ungrouped' && beside) return options.onUnpinTabAt(tab.id, beside.id, beside.side)
 
-    if (tab.pinned) options.onUnpinTab(tab.id)
+    const isPinned = isPinnedContext(target)
+    if (isPinned && !tab.pinned) options.onPinTab(tab.id)
+    if (tab.pinned && !isPinned) options.onUnpinTab(tab.id)
     if (tab.groupId) options.onRemoveFromGroup(tab.id)
     if (target === 'ungrouped') return
     if (beside) options.onAddToGroupAt(tab.id, target, beside.id, beside.side)

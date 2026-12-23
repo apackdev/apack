@@ -1,4 +1,4 @@
-import type {BrowserWindow} from 'electron';
+import type {App, BrowserWindow} from 'electron';
 import type {AppModule} from '../AppModule.ts';
 import type {MainModuleScope} from '../MainModuleScope.ts';
 
@@ -7,6 +7,14 @@ import {getAppEnvironment} from '../app-environment.ts';
 interface ProtocolHandlerOptions {
   /** The main window, once its page is listening, opened if there is none */
   openMainWindow(): Promise<BrowserWindow>;
+}
+
+/** The link among a launch's arguments, which is how Windows and Linux hand one over */
+const isLink = (argument: string) => argument.startsWith(`${getAppEnvironment().urlScheme}://`);
+
+/** Starts the app again as it was started, without the link that did: it has been opened, and would be a second time */
+export function relaunchWithoutLink(app: Pick<App, 'relaunch'>): void {
+  app.relaunch({args: process.argv.slice(1).filter(argument => !isLink(argument))});
 }
 
 /** Hands the main window what a link of the app's own scheme asks for (`apack://<action>?…`) */
@@ -29,7 +37,7 @@ class ProtocolHandler implements AppModule {
 
     // Windows and Linux: an argument, of this process when the link launched the app, else of a second one
     const openFrom = (argv: readonly string[]) => {
-      const url = argv.find(a => a.startsWith(`${urlScheme}://`));
+      const url = argv.find(isLink);
       if (url) void this.#open(url);
     };
     openFrom(process.argv);

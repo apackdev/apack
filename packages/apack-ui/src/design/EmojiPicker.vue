@@ -5,6 +5,7 @@
     <Transition name="picker">
       <div
         v-if="showPicker"
+        ref="pickerElement"
         class="absolute z-50 mt-1 bg-neutral-800 border border-neutral-700 rounded-lg shadow-xl w-80"
       >
         <!-- Search input -->
@@ -105,7 +106,8 @@ const emit = defineEmits<{
 }>()
 
 const showPicker = ref(false)
-usePopupKeys({ isOpen: () => showPicker.value, close: () => { showPicker.value = false } })
+const pickerElement = ref<HTMLElement>()
+usePopupKeys({ isOpen: () => showPicker.value, close: () => { showPicker.value = false }, popup: () => pickerElement.value })
 const searchQuery = ref('')
 const searchInput = ref<HTMLInputElement>()
 const gridContainer = ref<HTMLElement>()

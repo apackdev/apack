@@ -40,10 +40,10 @@ function sendRollbackFailureMessage(services: Services, threadId: string, messag
   }
 }
 
-/** Takes as many turns off the end of the app server's thread as user messages were taken off ours */
-export async function rollBackHistory(services: Services, threadId: string, deletedUserMessageCount: number | undefined) {
+/** Takes off the end of the app server's thread the turns whose messages were taken off ours */
+export async function rollBackHistory(services: Services, threadId: string, deletedTurnCount: number | undefined) {
   const codexThreadId = getCodexState(services, threadId)?.threadId;
-  const numTurns = Math.max(0, Number(deletedUserMessageCount ?? 0));
+  const numTurns = Math.max(0, Number(deletedTurnCount ?? 0));
   if (!codexThreadId || numTurns < 1) {
     updateChatState(services, threadId as EntityId, 'idle');
     return { success: true, rolledBack: false, reason: !codexThreadId ? 'no codex thread' : 'no turns to roll back' };

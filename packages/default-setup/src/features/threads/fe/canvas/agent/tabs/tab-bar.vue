@@ -256,8 +256,15 @@ const {
   mainContainer,
   onPinTab: (threadId) => sendCatalog({ type: 'PIN_THREAD', threadId }),
   onUnpinTab: (threadId) => sendCatalog({ type: 'UNPIN_THREAD', threadId }),
-  onPinTabAt: (tabId, targetTabId, side) => sendTabBar({ type: 'PIN_TAB_AT', tabId, targetTabId, side }),
-  onUnpinTabAt: (tabId, targetTabId, side) => sendTabBar({ type: 'UNPIN_TAB_AT', tabId, targetTabId, side }),
+  // The tab bar keeps where a tab is, and the thread whether it is pinned
+  onPinTabAt: (tabId, targetTabId, side) => {
+    sendTabBar({ type: 'PIN_TAB_AT', tabId, targetTabId, side });
+    sendCatalog({ type: 'PIN_THREAD', threadId: tabId });
+  },
+  onUnpinTabAt: (tabId, targetTabId, side) => {
+    sendTabBar({ type: 'UNPIN_TAB_AT', tabId, targetTabId, side });
+    sendCatalog({ type: 'UNPIN_THREAD', threadId: tabId });
+  },
   onAddToGroup: (tabId, groupId) => sendTabBar({ type: 'ADD_TAB_TO_GROUP', tabId, groupId }),
   onAddToGroupAt: (tabId, groupId, targetTabId, side) => sendTabBar({ type: 'ADD_TAB_TO_GROUP_AT', tabId, groupId, targetTabId, side }),
   onRemoveFromGroup: (tabId) => sendTabBar({ type: 'REMOVE_TAB_FROM_GROUP', tabId }),

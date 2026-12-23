@@ -17,7 +17,7 @@ interface Consumer {
 /**
  * Stands the Codex app server in for the current test: `started` is each turn asked of it, and `say`, `ask` and `crash`
  * are what it then says of the thread. `hold` makes it slow to open a thread and
- * `holdTurn` to start a turn, until `launch()`; `compact` is what asking it to compact a thread does, and `rollback`
+ * `holdTurn` to start a turn, until `launch()`; `refuseTurn` has it refuse the next one; `compact` is what asking it to compact a thread does, and `rollback`
  * what asking it to take turns off one does
  */
 export function standInCodex({ compact = async () => {}, rollback = async () => {} }: { compact?: () => Promise<void>; rollback?: () => Promise<void> } = {}) {
@@ -29,6 +29,7 @@ export function standInCodex({ compact = async () => {}, rollback = async () => 
   let gate: Promise<void> | undefined;
   let turnGate: Promise<void> | undefined;
   let open = () => {};
+  let refusal: Error | undefined;
   mockService<Services, 'codex'>('codex', {
     ...turns,
     status: 'ready',
@@ -37,6 +38,9 @@ export function standInCodex({ compact = async () => {}, rollback = async () => 
     startThread: async () => { await gate; return { threadId: 'codex-1', cwd: '/work', model: 'a-model' }; },
     resumeThread: async () => { await gate; return { threadId: 'codex-1', model: 'a-model' }; },
     startTurn: async ({ input }: { input: { text: string }[] }) => {
+      const refused = refusal;
+      refusal = undefined;
+      if (refused) throw refused;
       const turnId = `turn-${started.push({ text: input[0]!.text })}`;
       await turnGate;
       return { turnId };
@@ -63,6 +67,7 @@ export function standInCodex({ compact = async () => {}, rollback = async () => 
     completed: () => brainEvents.filter(event => event.eventType === 'cdx.stream.completed').map(event => event.payload),
     hold() { gate = new Promise<void>((resolve) => { open = resolve; }); },
     holdTurn() { turnGate = new Promise<void>((resolve) => { open = resolve; }); },
+    refuseTurn(error: Error) { refusal = error; },
     launch() { open(); gate = undefined; turnGate = undefined; },
     say: (method: string, params: Record<string, unknown>) => consumer!.onNotification(method, params),
     ask: (method: string, requestId: number, params: Record<string, unknown>) => consumer!.onApproval(method, requestId, params),

@@ -53,9 +53,9 @@ describe('codex flow routing', () => {
   })
 
   it('routes Codex forks', async () => {
-    const run = await app.runFlow('Codex', { event: 'thread.fork', data: { newThreadId: 'Thread-2', sourceUserMessagesAfterFork: 2 } })
+    const run = await app.runFlow('Codex', { event: 'thread.fork', data: { newThreadId: 'Thread-2', codexTurnsAfterFork: 2 } })
 
     expect(actions(run)).toEqual(['CDX: Handle Fork'])
-    expect(step(run, 'CDX: Handle Fork')?.input.params).toMatchObject({ newThreadId: 'Thread-2', sourceUserMessagesAfterFork: 2 })
+    expect(step(run, 'CDX: Handle Fork')?.input.params).toMatchObject({ newThreadId: 'Thread-2', sourceTurnsAfterFork: 2 })
   })
 })

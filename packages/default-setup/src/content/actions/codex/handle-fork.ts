@@ -13,16 +13,16 @@ export const meta: ActionMeta = {
     sourceThreadId: { type: 'string', required: true },
     sourceMessageId: { type: 'string', required: false },
     newThreadId: { type: 'string', required: true },
-    sourceUserMessagesAfterFork: { type: 'number', required: false },
+    sourceTurnsAfterFork: { type: 'number', required: false },
   },
 };
 
 export async function action(params: Record<string, any>, services: Services) {
-  const { sourceThreadId, newThreadId, sourceUserMessagesAfterFork } = params as {
+  const { sourceThreadId, newThreadId, sourceTurnsAfterFork } = params as {
     sourceThreadId: string;
     sourceMessageId?: string;
     newThreadId: string;
-    sourceUserMessagesAfterFork?: number;
+    sourceTurnsAfterFork?: number;
   };
   if (!sourceThreadId || !newThreadId) {
     if (newThreadId) {
@@ -51,7 +51,7 @@ export async function action(params: Record<string, any>, services: Services) {
       approvalsReviewer: sourceState.approvalMode ?? 'user',
     });
     const forkedCodexThreadId = fork.threadId;
-    const rollbackTurns = Math.max(0, Number(sourceUserMessagesAfterFork ?? 0));
+    const rollbackTurns = Math.max(0, Number(sourceTurnsAfterFork ?? 0));
 
     if (forkedCodexThreadId && rollbackTurns > 0) {
       await (services.codex as any).rollbackThread({ threadId: forkedCodexThreadId, numTurns: rollbackTurns });

@@ -18,15 +18,15 @@ export const meta: ActionMeta = {
   input: {
     threadId: { type: 'string', required: true },
     messageId: { type: 'string', required: true },
-    deletedUserMessageCount: { type: 'number', required: false },
+    deletedTurnCount: { type: 'number', required: false },
   },
 };
 
 export async function action(params: Record<string, any>, services: Services) {
-  const { threadId, deletedUserMessageCount } = params as {
+  const { threadId, deletedTurnCount } = params as {
     threadId: string;
     messageId?: string;
-    deletedUserMessageCount?: number;
+    deletedTurnCount?: number;
   };
   if (!threadId) return { success: false, reason: 'missing threadId' };
 
@@ -35,7 +35,7 @@ export async function action(params: Record<string, any>, services: Services) {
   const claim = takeThread(services, threadId);
   let compacting = false;
   try {
-    const revert = await rollBackHistory(services, threadId, deletedUserMessageCount);
+    const revert = await rollBackHistory(services, threadId, deletedTurnCount);
     if (!services.codex.holdsTurn(claim) || getCodexState(services, threadId)?.stopRequested) {
       return { success: false, reason: 'the turn was ended', revert };
     }

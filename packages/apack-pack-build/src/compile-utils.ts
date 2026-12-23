@@ -245,8 +245,8 @@ function isReferenced(sourceFile: ts.SourceFile, name: string): boolean {
 }
 
 /**
- * The bundle's other top-level statements. The function is among them when something calls it, itself included: its
- * body runs as the compiled entry's own, so the name exists only as a helper.
+ * The bundle's other top-level statements. The function is among them when something calls it, itself included, and so
+ * is `meta` when something reads it: the body runs as the compiled entry's own, where a name exists only as a helper.
  */
 function extractInlinedHelpers(jsSource: string, functionName: string, metaName: string): string {
   const sourceFile = ts.createSourceFile('temp.js', jsSource, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
@@ -257,7 +257,7 @@ function extractInlinedHelpers(jsSource: string, functionName: string, metaName:
       const hasMeta = statement.declarationList.declarations.some(
         d => ts.isIdentifier(d.name) && d.name.text === metaName
       );
-      if (hasMeta) continue;
+      if (hasMeta && !isReferenced(sourceFile, metaName)) continue;
     }
     if (ts.isFunctionDeclaration(statement) && statement.name?.text === functionName && !isReferenced(sourceFile, functionName)) continue;
     if (ts.isExportDeclaration(statement)) continue;
