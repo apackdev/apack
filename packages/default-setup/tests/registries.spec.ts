@@ -3,16 +3,6 @@
  * into the api core without direct cross-package imports.
  */
 
-describe('boot exports — source modules', () => {
-  it('default-exports the logs state (early boot system)', async () => {
-    const { isState } = await import('@apackdev/sdk/framework');
-    const { default: logsSystem } = await import('#features/logs/be/system.ts');
-
-    expect(logsSystem).toBeDefined();
-    expect(isState(logsSystem)).toBe(true);
-  });
-});
-
 describe('core/content — appliers', () => {
   it("default-setup's registration carries all built-in appliers, which importCompiledContent runs for its compiled content", async () => {
     const { importCompiledContent } = await import('@apackdev/sdk/utils');

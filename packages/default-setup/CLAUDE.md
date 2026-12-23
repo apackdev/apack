@@ -50,7 +50,7 @@ Each feature lives in `src/features/<id>/`, and `pack.ts` lists it. The doors re
 - `fe/references.ts` — which of the feature's things are linkable from an editor, and how (if applicable)
 - `fe/settings.vue` — the whole form (`settingsForm`), in a feature whose settings are more than a form can draw
 
-The features: **threads**, **agents**, **code**, **sourceControl**, **terminal**, **notes**, **browser**, **library**, **flows**, **actions**, **prompts**, **brain**, **database**, **logs**. A folder with a `feature.ts` that `pack.ts` doesn't list isn't part of the pack yet, and the build says so.
+`pack.ts` `features` lists them. A folder with a `feature.ts` that `pack.ts` doesn't list isn't part of the pack yet, and the build says so. What looks into the app itself is the host's: the Developer page (its data and its log) and the pages of Settings.
 
 Settings persistence, validation and app preferences belong to the host (`host/settings` in
 `@apackdev/host`); the renderer supplies the Settings view. This pack declares its shared assistant
@@ -69,7 +69,7 @@ Frontend components don't render untrusted text as markup: script injected into 
 
 ## Systems
 
-A feature's `system` is the machine its `be/system.ts` exports. The logs system is the bus's like any other: what the in-app viewer shows is what `onLog` delivers from the moment the bus starts it, so the boot lines before that — the boot reading, each `onInit`, the migrations, the content — reach stdout and the log file only.
+A feature's `system` is the machine its `be/system.ts` exports.
 
 Code names a system by feature id, and reaches another system with the typed `tell(name, event)` from `#generated/events`, never its actor. A system is typed with its `be/contract.ts` (`SystemOf<Contract>`, `@apackdev/sdk/define`) and goes by its feature's id. Its feature's `designation` is a role, not a name: it need not equal the feature id, and every one default-setup declares happens to.
 
@@ -97,10 +97,10 @@ actions (`list`, `byId`), flows (`list`, `graph`), notes (`tree`, `note`, `recen
 - **Read what the window shows, and no more.** A view re-runs when anything it read changes. The threads chat page
   lists its messages by id and reads no message's content, so a streamed reply re-runs that message's view alone;
   the notes tree reads no note's text, so typing in a note re-runs nothing but that note's view.
-- **A view reads the engine and nothing else.** What is on disk (a symlinked library folder), in the run history (a
-  brain run's tree) or the result of a walk over the whole store (the database schema) is not a view: it is asked
-  for, and its answer is a result. The library says so in its view (`{ onDisk: true }`), and announces a write it makes on
-  disk as news (`FOLDER_CHANGED`) for the windows showing it to ask again.
+- **A view reads the engine and nothing else.** What is on disk (a symlinked library folder) or in the run history (a
+  brain run's tree) is not a view: it is asked for, and its answer is a result. The library says so in its view
+  (`{ onDisk: true }`), and announces a write it makes on disk as news (`FOLDER_CHANGED`) for the windows showing it to
+  ask again.
 - **Arguments come from the window.** A view that read the settings would not re-run when they change, so the
   threads' recent list takes its limit and order as arguments from the settings the surface holds.
 - **An editor buffers `follows` updates behind its own writes**: it applies an edit optimistically, holds incoming
@@ -149,16 +149,14 @@ is the worked example of a read, notes of writes, threads of commands.
 - **A flow answers by the window's connection.** A flow run is no delivery, so an action has no ask to answer.
   The system that starts the flow is handling a delivery, so it puts the asker's `client` in the brain event's
   payload, the flow maps it into the action's params, and the action answers that window alone with
-  `services.emitter.sendToWindow(client, surface, event)` — the database's generated query, the commit panel's
-  generated message. An action with no `client` fails saying nobody asked; it never broadcasts.
+  `services.emitter.sendToWindow(client, surface, event)` — the commit panel's generated message. An action with no `client` fails saying nobody asked; it never broadcasts.
 
 **News is a broadcast, and carries what happened rather than the rows it touched.** The brain's state
 (`BRAIN_STARTED`, `BRAIN_PAUSED`), a file changed on disk (`explorer.FILE_CHANGED_EXTERNALLY`), the repository changed
 (`repository.CHANGED`, on the watcher and on a write alike), the code surface's directory moved
-(`BASE_DIRECTORY_CHANGED`), the data replaced (`DATABASE_REPLACED`), a flow's notifications to the chat (`SET_MODE`, `FLASH_CHAT_STATE`). Nobody asked for it, so
+(`BASE_DIRECTORY_CHANGED`), a flow's notifications to the chat (`SET_MODE`, `FLASH_CHAT_STATE`). Nobody asked for it, so
 there is no request it could fail to match. A **feed** is news too: a terminal's output and a brain run's
-`RUN_NODE_SPAWNED`/`RUN_NODE_UPDATED` patch what a window already holds, as streaming tokens would. What a system
-holds in memory and a window shows — the logs buffer — is asked for like what is on disk.
+`RUN_NODE_SPAWNED`/`RUN_NODE_UPDATED` patch what a window already holds, as streaming tokens would.
 
 **Git is run by one engine, which is a package of its own: `@apackdev/git`.** It runs every git process and keeps
 the picture of one working tree, in a repository of its own whose release the pack depends on (`@apackdev/git`)
@@ -318,7 +316,7 @@ outlives the backend: a counter starts again when the backend does, and every la
 
 A service is an object of functions that the user's scripts call as `services.<key>`, next to the host's (`@apackdev/sdk/services`). A feature lists its own under `services` in its `feature.ts`, from modules in its `be/services/`:
 
-`chat`, `artifact`, `threads`, `cli`, `codex`, `github`, `library`, `action`, `prompt`, `database`, and `repository`, which hands scripts the features' repositories by name (`src/replaced/repositories.ts`)
+`chat`, `artifact`, `threads`, `cli`, `codex`, `github`, `library`, `action`, `prompt`, and `repository`, which hands scripts the features' repositories by name (`src/replaced/repositories.ts`)
 
 Code of the pack imports the module instead, as it does any other. The shipped actions and flow steps are written as the user's scripts are, and are checked against `Services` of `src/replaced/services.ts`:
 
@@ -343,8 +341,8 @@ state accessed through `services.onboarding.isComplete()`/`complete()`, not an a
 An entity type, a relation kind and a role are written as the text they are (`'Thread'`, `'has_block'`), which the typed operations check. An id is `IdOf<'Thread'>`, or `IdOf` for one of any type (`@apackdev/sdk/define`), and a row's type is what `entities.ts` exports under the entity's name.
 
 The doors in `src/__generated__/`:
-- `ears.ts` — the typed `query`/`create`/`upsert`/`write`/`transact`/`newId`/`getAttr` and the rest of the engine's operations, `PackShapes` (entity type → row; a numbered entity's row has the `shortCode` the engine writes, `` `THR-${number}` `` for a thread) and `EntityName`. Feature code imports its writes from here; migrations write with the unchecked `untypedCreate`/`untypedUpsert`/`untypedWrite` from `@apackdev/sdk/ears`, as does the Database console's transaction code (which exposes them to console code as `create`, `upsert` and `write`), which runs through `@apackdev/sdk/database-console` (`features/database/be/execute/`)
-- `events.ts` — the typed sends: a system takes what its contract's `incoming` says, and a surface what its own system sends (`outgoing`) and the `inbox` its `Contract` declares — the flows surface takes the three action events it handles, the logs surface `LOG_ADDED` from any pack. Frontend state machines and systems send to systems with `tell` (to the brain's role with `{ role: 'brain' }`); backend code sends to surfaces with `broadcast`, which reaches every window, and frontend code with `sendToSurface`, which reaches this window's actor. Don't import these from `@apackdev/sdk/events`; a surface that takes events from anywhere but its own system declares them in its `Contract`'s `inbox` (`fe/contract.ts`). Subscriptions (`onConnected`, `onIncoming`) come from `@apackdev/sdk/events`, `onLog` from `@apackdev/sdk/logger`. A system answers whoever asked through its `@apackdev/state` `answers` handlers, which is the only way an ask is answered; `ask(feature, name, args)`, from the same module, asks a feature of this pack and resolves to its `Outcome`, and `@apackdev/state` machines declare asks under `calls` or `loads`
+- `ears.ts` — the typed `query`/`create`/`upsert`/`write`/`transact`/`newId`/`getAttr` and the rest of the engine's operations, `PackShapes` (entity type → row; a numbered entity's row has the `shortCode` the engine writes, `` `THR-${number}` `` for a thread) and `EntityName`. Feature code imports its writes from here; migrations write with the unchecked `untypedCreate`/`untypedUpsert`/`untypedWrite` from `@apackdev/sdk/ears`
+- `events.ts` — the typed sends: a system takes what its contract's `incoming` says, and a surface what its own system sends (`outgoing`) and the `inbox` its `Contract` declares — the flows surface takes the three action events it handles. Frontend state machines and systems send to systems with `tell` (to the brain's role with `{ role: 'brain' }`); backend code sends to surfaces with `broadcast`, which reaches every window, and frontend code with `sendToSurface`, which reaches this window's actor. Don't import these from `@apackdev/sdk/events`; a surface that takes events from anywhere but its own system declares them in its `Contract`'s `inbox` (`fe/contract.ts`). Subscriptions (`onConnected`, `onIncoming`) come from `@apackdev/sdk/events`, `onLog` from `@apackdev/sdk/logger`. A system answers whoever asked through its `@apackdev/state` `answers` handlers, which is the only way an ask is answered; `ask(feature, name, args)`, from the same module, asks a feature of this pack and resolves to its `Outcome`, and `@apackdev/state` machines declare asks under `calls` or `loads`
 - `settings.ts`, `state.ts` and `fe.ts` — see the package structure above
 
 Logging and actions:

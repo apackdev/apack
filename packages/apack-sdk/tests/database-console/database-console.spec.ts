@@ -1,4 +1,4 @@
-// The Database console's code runners, which the Database surface and `apack db query`/`exec` share
+// The console's code runners, which the Developer page and `apack db query`/`exec` share
 import * as os from 'node:os';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getSchemaStats, untypedCreate, untypedQuery } from '@apackdev/sdk/ears';
@@ -26,7 +26,7 @@ const scope = { EARS: { Entity: { Flow: 'Flow' }, RelKind: {} } };
 const typeOf = (helper: string) => (helper === 'engineCalls' ? 'object' : 'function');
 
 describe('the helpers console code sees', () => {
-  // Spelled out, so adding or moving one is a deliberate change: the Database console, the `query` flow step and
+  // Spelled out, so adding or moving one is a deliberate change: the Developer page, the `query` flow step and
   // `apack db query`/`exec` all rest on what a query can and cannot reach
   it('gives a query these, and nothing that writes', async () => {
     expect([...READ_HELPER_NAMES].sort()).toEqual([
@@ -224,7 +224,7 @@ describe('getSchemaStats', () => {
 });
 
 // Console code queries the whole database, so it names every installed pack's entity types, whichever pack runs the
-// console: the Database surface and `apack db` read the same names
+// console: the Developer page and `apack db` read the same names
 describe('the EARS console code sees', () => {
   it("adds the packs' entity types and relation kinds to the SDK's, keeping the SDK's own", () => {
     const ears = consoleEars({ entities: { Memo: 'Memo' }, relKinds: { mentions: 'mentions' }, roles: {} }) as {

@@ -1,8 +1,8 @@
 // A restored terminal's shell and directory are data, not instructions — which is S3.
 //
 // `restoreTerminals` defaults to true, so the restore path runs at every boot, and it spawned the `shell`
-// the row held with the `cwd` the row held. A Terminal row is writable: the database console's
-// `EXECUTE_TRANSACTION` writes one, `apack db exec` writes one, and a backup import replaces the whole store
+// the row held with the `cwd` the row held. A Terminal row is writable: a transaction on the Developer page
+// writes one, `apack db exec` writes one, and restoring a backup replaces the whole store
 // with no row-level validation. "Import a backup someone sent you" is enough to make a stored string the
 // executable your terminal starts at the next launch.
 //

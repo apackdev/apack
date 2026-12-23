@@ -2,4 +2,7 @@
 import { createWindowPackCatalog, HOST, hostDeclaration } from '@apackdev/host/fe';
 import { followHost } from '@/runtime/followed';
 
-export const windowCatalog = createWindowPackCatalog(followHost(HOST.packs, 'catalog'), [hostDeclaration]);
+export const windowCatalog = createWindowPackCatalog(
+  { catalog: followHost(HOST.packs, 'catalog'), dslDefinitions: followHost(HOST.packs, 'dslDefinitions') },
+  [hostDeclaration],
+);

@@ -11,28 +11,16 @@ test('real onboarding writes app and feature preferences without a settings asse
   // and their session directories. The authored flow and services remain real.
   const openJson = () => openSettingsJson(appPage, app);
   const lifecycle = async () => {
-    await app.navigate('default-setup/database');
-    await appPage.evaluate(() => {
-      const app = (window as any).applicationState;
-      app.sendToSurface('default-setup/database', { type: 'BACK_TO_EXPLORER' });
-      app.sendToSurface('default-setup/database', {
-        type: 'QUERY.UPDATE',
-        code: `return {
+    const asked = await app.ask('host/developer', {
+      type: 'runCode',
+      kind: 'query',
+      code: `return {
         app: query('AppState').pickOne(['hasOnboarded']),
         threads: query.all().withRole('assistant_birth').pick(['context', 'topic'])
       };`,
-      });
     });
-    await appPage.getByRole('button', { name: 'Execute', exact: true }).click();
-    await expect
-      .poll(() => appPage.evaluate(() => (window as any).applicationState.system.snapshot()['default-setup/database']?.pending?.query))
-      .toBe(false);
-    const result = await appPage.evaluate(() => {
-      const context = (window as any).applicationState.readSurface('default-setup/database').data;
-      return { value: context.queryResult, error: context.error };
-    });
-    expect(result.error).toBeNull();
-    return result.value;
+    if (!asked.ok) throw new Error(asked.failure.message);
+    return (asked.value as { result: any }).result;
   };
   let original: string | undefined;
   let failed = false;

@@ -140,8 +140,6 @@ export interface BrainFlowSpec {
 
 // What the brain's own children send it: the flow states it starts, reporting subflow spawns, completions and kills.
 // Nothing outside the feature sends these, so they reach the state's event union and no dependent pack's facade.
-// `HANDLE_BRAIN_EVENT` is not one of them despite being sent internally too — the database system sends it
-// (`features/database/be/system.ts`), which makes it incoming.
 export type BrainInternalEvents =
   | { type: 'SPAWN_SUBFLOW'; spec: BrainFlowSpec }
   | {

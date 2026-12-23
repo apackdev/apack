@@ -50,8 +50,8 @@ describe('broadcast', () => {
 
   it('rejects an event the surface does not receive', () => {
     expectTypeOf(() => {
-      // @ts-expect-error the threads surface doesn't receive the database's news
-      broadcast('threads', { type: 'DATABASE_REPLACED' });
+      // @ts-expect-error the threads surface doesn't receive the flows surface's events
+      broadcast('threads', { type: 'FLOW.SELECT', flowId: 'Flow-1' as IdOf });
       // @ts-expect-error not an application event
       broadcast('host/application', { type: 'SETTINGS_LOADED' });
       // @ts-expect-error unknown surface
@@ -116,7 +116,7 @@ describe('services.emitter in actions', () => {
   // Wrapped in functions that never run: only their types are checked
   it('accepts an event the surface or system receives', () => {
     expectTypeOf(() => {
-      services.emitter.broadcast('default-setup/database', { type: 'AI_QUERY_LOADING' });
+      services.emitter.broadcast('default-setup/threads', { type: 'SHOW_THREAD', threadId: 't1' as IdOf });
       services.emitter.tell('default-setup/notes', { type: 'VIEW_NOTE', id: 'Note-1' });
       services.emitter.tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType: 'user.message' });
     }).toBeFunction();
@@ -124,12 +124,12 @@ describe('services.emitter in actions', () => {
 
   it('rejects an event the surface or system does not receive', () => {
     expectTypeOf(() => {
-      // @ts-expect-error the database surface doesn't receive this event
-      services.emitter.broadcast('default-setup/database', { type: 'SET_PHASE', phase: 'Edit' });
+      // @ts-expect-error the flows surface doesn't receive this event
+      services.emitter.broadcast('default-setup/flows', { type: 'SET_PHASE', phase: 'Edit' });
       // @ts-expect-error unknown surface
       services.emitter.broadcast('unknown-surface', { type: 'ANYTHING' });
       // @ts-expect-error actions name every pack surface <pack>/<feature>, this pack's own too
-      services.emitter.broadcast('database', { type: 'AI_QUERY_LOADING' });
+      services.emitter.broadcast('threads', { type: 'SHOW_THREAD', threadId: 't1' as IdOf });
       // @ts-expect-error VIEW_NOTE needs an id
       services.emitter.tell('default-setup/notes', { type: 'VIEW_NOTE' });
       // @ts-expect-error actions name every system <pack>/<feature>

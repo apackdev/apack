@@ -18,12 +18,9 @@ import type { Contract as CodeSystem } from '#features/code/be/contract.ts';
 import type { cliService } from '#features/code/be/services/cli.ts';
 import type { codexService } from '#features/code/be/services/codex/index.ts';
 import type { githubService } from '#features/code/be/services/github.ts';
-import type { Contract as DatabaseSystem } from '#features/database/be/contract.ts';
-import type { databaseService } from '#features/database/be/services/database.ts';
 import type { Contract as FlowsSystem } from '#features/flows/be/contract.ts';
 import type { Contract as LibrarySystem } from '#features/library/be/contract.ts';
 import type { libraryService } from '#features/library/be/services/library.ts';
-import type { Contract as LogsSystem } from '#features/logs/be/contract.ts';
 import type { Contract as NotesSystem } from '#features/notes/be/contract.ts';
 import type { Contract as PromptsSystem } from '#features/prompts/be/contract.ts';
 import type { promptService } from '#features/prompts/be/services/prompt.ts';
@@ -52,8 +49,6 @@ interface Systems {
   actions: ActionsSystem;
   prompts: PromptsSystem;
   brain: BrainSystem;
-  database: DatabaseSystem;
-  logs: LogsSystem;
 }
 /**
  * What a surface takes from others than its own system, by name. What each of these holds is in the surface's contract, which is
@@ -88,8 +83,6 @@ interface Asked {
   flows: 'FLOW.SELECT' | 'NODE.DOUBLE_CLICK' | 'NODE.REVEAL';
   actions: 'ACTION.CREATE' | 'ACTION.UPDATE_INPUT' | 'ACTION.UPDATE_LABEL' | 'ACTION.DELETE' | 'ACTION.CREATE_INLINE' | 'ACTION.SELECT';
   prompts: 'PROMPT.UPDATE_INPUTS' | 'PROMPT.UPDATE_LABEL' | 'PROMPT.DELETE' | 'PROMPT.CREATE_INLINE' | 'PROMPT.SELECT';
-  database: 'VIEW_BACKUP';
-  logs: 'LOG_ADDED';
 }
 /** By the name a script calls a feature: `default-setup/<feature>`, and the host's as `host/<feature>` */
 type Taken = HostSystemEvents & { [Id in keyof Systems as `default-setup/${Id}`]: IncomingOnlyEventsOf<Systems[Id]> };
@@ -119,7 +112,6 @@ export type Services = Omit<AppServices, 'secrets'> & {
   library: typeof libraryService;
   action: typeof actionService;
   prompt: typeof promptService;
-  database: typeof databaseService;
 };
 
 /** The services of the script called `label` */

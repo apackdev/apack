@@ -43,7 +43,7 @@ export function sealBuild(root: string): void {
 }
 
 /** A complete installed build for data-only consumers; executing it is a fixture failure. */
-export function writeInstalledPackFixture(dir: string, manifest: PackManifest): void {
+export function writeInstalledPackFixture(dir: string, manifest: PackManifest, dslDefinitions?: Record<string, string>): void {
   fs.mkdirSync(path.join(dir, PACK_LAYOUT.runtimeDir), { recursive: true });
   fs.mkdirSync(path.join(dir, PACK_LAYOUT.typesDir), { recursive: true });
   fs.writeFileSync(path.join(dir, PACK_LAYOUT.manifest), JSON.stringify(manifest));
@@ -57,6 +57,7 @@ export function writeInstalledPackFixture(dir: string, manifest: PackManifest): 
       entityDestinations: {},
       facades: {},
       eventContracts: eventContractsFixture(manifest),
+      dslDefinitions,
     }),
   );
   fs.writeFileSync(path.join(dir, PACK_LAYOUT.runtimeEntry), 'throw new Error("Data discovery must not activate this fixture");');

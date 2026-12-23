@@ -13,7 +13,6 @@ import { ownSecrets } from '#generated/settings.ts';
 import browserState from '#features/browser/fe/state.ts';
 import flowsState from '#features/flows/fe/state.ts';
 import { explorerState } from '#features/code/fe/features/explorer/state.ts';
-import databaseState from '#features/database/fe/state.ts';
 import codeState from '#features/code/fe/state.ts';
 import { codeSystem as code, type CodeShape } from '#features/code/be/system.ts';
 import { pullRequestSystem } from '#features/code/be/features/pull-request.ts';
@@ -139,23 +138,16 @@ describe('state snapshot plain-data purity', () => {
       const flowsHandle = sys.start('default-setup/flows', flowsState);
       const browserHandle = sys.start('default-setup/browser', browserState);
       const explorerHandle = sys.start('default-setup/code/explorer', explorerState);
-      const databaseHandle = sys.start('default-setup/database', databaseState);
       const codeHandle = sys.start('default-setup/code', codeState);
 
       // Populate previously-mutable Set/Map/class fields via real transitions
       sys.send(explorerHandle, { type: 'explorer.EXPAND_DIRECTORY', path: '/tmp/dir' });
-      sys.send(databaseHandle, { type: 'VIEW_MODE.TOGGLE' });
-      sys.send(databaseHandle, { type: 'RUNS.EXPAND_NODE', nodeId: 'node-1' });
       sys.send(browserHandle, { type: 'SELECT', id: 'BrowserTab-1' });
       sys.send(browserHandle, { type: 'GO', url: 'https://example.com/docs', isTyped: true });
 
       const explorerSnap = sys.read(explorerHandle)!;
       expect(explorerSnap.data.expandedDirs['/tmp/dir']).toBe(true);
       expect(explorerSnap.data.loadingDirs['/tmp/dir']).toBe(true);
-
-      const databaseSnap = sys.read(databaseHandle)!;
-      expect(databaseSnap.data.viewMode).toBe('runs');
-      expect(databaseSnap.data.expandedNodes['node-1']).toBe(true);
 
       const browserSnap = sys.read(browserHandle)!;
       expect(browserSnap.data.going?.url).toBe('https://example.com/docs');
@@ -167,7 +159,6 @@ describe('state snapshot plain-data purity', () => {
         ['flows', sys.read(flowsHandle)],
         ['browser', browserSnap],
         ['explorer', explorerSnap],
-        ['database', databaseSnap],
         ['code', codeSnap],
       ] as const;
 

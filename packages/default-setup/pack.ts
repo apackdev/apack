@@ -5,11 +5,9 @@ import { agents } from './src/features/agents/feature.ts';
 import { brain } from './src/features/brain/feature.ts';
 import { browser } from './src/features/browser/feature.ts';
 import { code } from './src/features/code/feature.ts';
-import { database } from './src/features/database/feature.ts';
 import { flows } from './src/features/flows/feature.ts';
 import { onInit, onShutdown } from './src/features/hooks.ts';
 import { library } from './src/features/library/feature.ts';
-import { logs } from './src/features/logs/feature.ts';
 import { notes } from './src/features/notes/feature.ts';
 import { prompts } from './src/features/prompts/feature.ts';
 import { sourceControl } from './src/features/sourceControl/feature.ts';
@@ -36,8 +34,6 @@ export default definePack({
     actions,
     prompts,
     brain,
-    database,
-    logs,
   },
   settings: { assistant: { title: 'Assistant', fields: assistant } },
   content: {
