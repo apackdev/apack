@@ -1,7 +1,7 @@
 // Scripts: the actions a flow runs, and the prompts a model is asked. A pack ships them as code; a user writes their own
 // in the app, or edits a shipped one. Each is a function of one object, which holds everything it may use.
 import type { Logger } from '../logger/logger.ts';
-import type { Fields, Held } from './fields.ts';
+import { defaultsOf, missingDefaults, objectSchema, type Fields, type Held } from './fields.ts';
 import type { ScriptServices } from './index.ts';
 
 /** What a script is run with */
@@ -38,7 +38,7 @@ interface ScriptParts<F extends Fields, R> {
   params?: F;
   /**
    * Does it, using nothing but what is in its brackets: `run({ params, services }) { … }`. A user who edits the script is
-   * given the text of this function, which has to mean the same away from its file.
+   * given the text of this function (`scriptText`), which has to mean the same away from its file.
    */
   run(scope: ScriptScope<Held<F>>): R | Promise<R>;
 }
@@ -75,7 +75,7 @@ export const defineAction = <F extends Fields = {}>({
   output?: Fields;
 }): ScriptDefinition => ({ ...(action as Omit<ScriptDefinition, 'kind' | 'params'>), kind: 'action', params: params ?? {} });
 
-/** Text to ask a model, made from what it is given: `run: ({ params }) => \`Summarise this:\n${params.text}\`` */
+/** Text to ask a model, made from what it is given: `` run: ({ params }) => `Summarise this:\n${params.text}` `` */
 export const definePrompt = <F extends Fields = {}>({
   params,
   ...prompt
@@ -83,3 +83,49 @@ export const definePrompt = <F extends Fields = {}>({
   /** Has the model answer with these fields rather than with text */
   output?: Fields;
 }): ScriptDefinition => ({ ...(prompt as Omit<ScriptDefinition, 'kind' | 'params'>), kind: 'prompt', params: params ?? {} });
+
+/** One of the values a script takes, described: a JSON Schema with the `x-` annotations its form reads */
+export interface ParamSchema {
+  type?: string | readonly string[];
+  /** Its name. The one it is given by, in words, when absent */
+  title?: string;
+  description?: string;
+  /** What it is when nothing was given */
+  default?: unknown;
+  enum?: readonly unknown[];
+  properties?: Record<string, ParamSchema>;
+  required?: readonly string[];
+  items?: ParamSchema;
+  additionalProperties?: boolean | ParamSchema;
+  anyOf?: readonly ParamSchema[];
+  minimum?: number;
+  maximum?: number;
+  multipleOf?: number;
+  'x-control'?: string;
+  'x-labels'?: Record<string, string>;
+  'x-unit'?: string;
+  'x-placeholder'?: string;
+}
+
+/** Everything a script takes, by name, as data: what its forms are drawn from, and what a user's own script is stored with */
+export interface ParamsSchema extends ParamSchema {
+  type: 'object';
+  properties: Record<string, ParamSchema>;
+}
+
+/** Fields as data, where only what has neither a default nor may be absent is `required` */
+export function paramsSchema(fields: Fields): ParamsSchema {
+  const { properties } = objectSchema(fields) as unknown as ParamsSchema;
+  const defaults = defaultsOf(fields);
+  const required = missingDefaults(fields);
+  return {
+    type: 'object',
+    properties: Object.fromEntries(
+      Object.entries(properties).map(([name, schema]) => [name, name in defaults ? { ...schema, default: defaults[name] } : schema]),
+    ),
+    ...(required.length > 0 && { required }),
+  };
+}
+
+/** What a script answers, as data: every field that isn't `optional` is there, and nothing beside them */
+export const outputSchema = (fields: Fields): ParamSchema => objectSchema(fields) as ParamSchema;

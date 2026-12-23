@@ -24,7 +24,6 @@
           :level="level + 1"
           :all-collapsed="allCollapsed"
           :all-expanded="allExpanded"
-          :base-directory="baseDirectory"
           @select-file="$emit('select-file', $event)"
           @open-file="$emit('open-file', $event)"
         />
@@ -73,6 +72,7 @@ import { ref, computed, watch } from 'vue';
 import { ChevronRight, Folder, FileCode, File, Copy } from 'lucide-vue-next';
 import { ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuPortal } from 'reka-ui';
 import { MENU_ITEM_CLASS, MENU_CONTENT_CLASS } from '#features/code/fe/features/explorer/constants.ts';
+import { useCopyGitPath } from '#features/code/fe/composables/useCopyGitPath.ts';
 import TrackedContextMenuRoot from '@apackdev/ui/design/TrackedContextMenuRoot';
 import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts';
 import type { TreeNode } from './types.ts';
@@ -83,13 +83,11 @@ const props = withDefaults(
     level?: number;
     allCollapsed?: boolean;
     allExpanded?: boolean;
-    baseDirectory?: string;
   }>(),
   {
     level: 0,
     allCollapsed: false,
     allExpanded: false,
-    baseDirectory: '',
   },
 );
 
@@ -97,6 +95,8 @@ defineEmits<{
   'select-file': [file: TreeNode];
   'open-file': [file: TreeNode];
 }>();
+
+const { copyPath, copyRelativePath } = useCopyGitPath();
 
 const expanded = ref(true);
 
@@ -124,28 +124,6 @@ const sortedChildren = computed(() => {
 });
 
 const toggleExpanded = () => (expanded.value = !expanded.value);
-
-const copyPath = async (path: string) => {
-  try {
-    await navigator.clipboard.writeText(path);
-  } catch (err) {
-    console.error('Failed to copy path:', err);
-  }
-};
-
-const copyRelativePath = async (path: string) => {
-  try {
-    const base = props.baseDirectory;
-    let rel = path;
-    if (base && rel.startsWith(base)) {
-      rel = rel.slice(base.length);
-      if (rel.startsWith('/')) rel = rel.slice(1);
-    }
-    await navigator.clipboard.writeText(rel);
-  } catch (err) {
-    console.error('Failed to copy path:', err);
-  }
-};
 
 const statusConfig: Record<GitStatusFile['status'], { icon: string; color: string }> = {
   modified: { icon: 'M', color: 'text-yellow-500' },

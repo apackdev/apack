@@ -1,12 +1,17 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { settles } from '@apackdev/sdk/testing/waiting';
 import { runtimeFilePath, writeApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
 import { doctorOptions, inspectApp } from '../../src/commands/doctor';
 import { dev, holdSession } from '../../src/commands/dev';
 import { driveTarget } from '../../src/commands/drive';
+import { CLI, write } from '../_support/pack-builds.ts';
+import { runCommand } from '../_support/run-command.ts';
 
 let root: string;
 let applications: string;
@@ -48,6 +53,33 @@ it('reads the log with --logs, which goes with neither --json nor options of its
   for (const args of [['--logs', '--json'], ['--follow'], ['--lines', '5'], ['--logs', '--lines', 'many']]) {
     expect(() => doctorOptions(args), args.join(' ')).toThrow('Usage');
   }
+});
+
+macOnly('prints the end of the log of that app, and follows it until it is stopped', async () => {
+  const log = 'Library/Logs/apack-beta/main.log';
+  // The log is in the home folder, wherever the data of an app started from this shell would be
+  const env = { HOME: root, APACK_USER_DATA_DIR: dataDir };
+  const command = [CLI, 'doctor', '--channel', 'beta', '--logs', '--lines', '1'];
+  expect(await runCommand(process.execPath, command, root, { env })).toMatchObject({
+    code: 1,
+    output: expect.stringContaining(`No app log yet: ${path.join(root, log)}`),
+  });
+
+  write(root, { [log]: 'first\nsecond\n' });
+  expect(await runCommand(process.execPath, command, root, { env })).toMatchObject({ code: 0, stdout: 'second\n' });
+
+  const following = spawn(process.execPath, [...command, '--follow'], {
+    cwd: root,
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  let output = '';
+  following.stdout.on('data', (chunk) => (output += String(chunk)));
+  await settles(() => expect(output).toBe('second\n'));
+  fs.appendFileSync(path.join(root, log), 'third\n');
+  await settles(() => expect(output).toBe('second\nthird\n'));
+  following.kill('SIGINT');
+  expect(await once(following, 'exit')).toEqual([0, null]);
 });
 
 macOnly('checks a closed installed app without creating data or probing an API', async () => {

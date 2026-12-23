@@ -19,6 +19,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
+import { settles } from '@apackdev/sdk/testing/waiting';
 import { packDevServerConfig } from '../../src/build/fe-bundler';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { DEV_SERVER_HOST } from '@apackdev/host/packs/dev-server';
@@ -36,9 +37,19 @@ let origin: string;
 beforeAll(async () => {
   // Realpath'd: on macOS the temp dir is reached through a symlink, and a root that is not the real path puts
   // every file in it outside `server.fs.allow`, which reads as "does the file exist?"
-  packDir = fs.realpathSync(packFixture({ manifest: { id: 'dev-pack', name: 'Dev' }, nodeModules: path.join(REPO_ROOT, 'node_modules') }));
+  packDir = fs.realpathSync(
+    packFixture({
+      manifest: { id: 'dev-pack', name: 'Dev' },
+      nodeModules: path.join(REPO_ROOT, 'node_modules'),
+      files: {
+        'entry.ts': `export { ${EXPORTED} } from '${SHARED}';\n`,
+        // What a build writes, there from an earlier one
+        'dist/runtime/fe.js': '',
+        '.apack/build/runtime/fe.js': '',
+      },
+    }),
+  );
   entry = path.join(packDir, 'entry.ts');
-  fs.writeFileSync(entry, `export { ${EXPORTED} } from '${SHARED}';\n`);
 
   const vite = await import('vite');
   // The config `apack pack dev` serves with, not a copy of it: the first draft of this spec wrote its own and left
@@ -55,6 +66,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await server?.close();
+  fs.rmSync(packDir, { recursive: true, force: true });
 });
 
 // Through the dev environment's own plugin container, which is the context `apack pack dev` puts a pack's frontend through —
@@ -84,4 +96,21 @@ it('serves the pack entry with the specifier still bare', async () => {
   expect(code, 'the dev server pre-bundled the shared module, so the pack would get its own copy').not.toContain(
     '/node_modules/.vite/deps/',
   );
+});
+
+// A build replaces `dist` while this server runs, which a watch held on it prevents on Windows. And on macOS a watch on
+// each file reaches a save when the system's file event service is hours behind; polling is what Vite's watcher falls
+// back to without that service, unless it is told otherwise
+it('watches each file it serves, and nothing a build writes', async () => {
+  const { watcher } = server;
+  const saved: string[] = [];
+  watcher.on('change', (file) => saved.push(path.relative(packDir, file)));
+  const folders = () => Object.keys(watcher.getWatched()).map((folder) => path.relative(packDir, folder));
+  // The deepest folder there is, so the ones beside it have been looked at too
+  await settles(() => expect(folders()).toContain(path.join('src', 'features', 'memos', 'be')));
+  expect(folders().filter((folder) => /^(dist|\.apack)\b/.test(folder))).toEqual([]);
+  expect(watcher.options).toMatchObject({ useFsEvents: false, usePolling: false });
+
+  fs.appendFileSync(entry, '// saved\n');
+  await settles(() => expect(saved).toContain('entry.ts'));
 });

@@ -41,7 +41,8 @@ export interface ReadonlySettingsHandle<T> {
 
 export interface SettingsHandle<T> extends ReadonlySettingsHandle<T> {
   set(update: SettingUpdate<T>): void;
-  reset(): void;
+  /** All of them, or the one at `path` */
+  reset(path?: SettingUpdate<T>['path']): void;
 }
 
 /** Value ownership is independent of navigation labels and the requesting pack. */

@@ -149,6 +149,21 @@ describe('host settings system (@apackdev/state)', () => {
     expect(run.featureTells).toEqual([]);
   });
 
+  it('resets the one setting a request names and keeps the choices beside it', async () => {
+    const run = runSettingsSystem();
+    try {
+      const app = { kind: 'app' } as const;
+      admin.set(app, ['personal', 'name'], 'Ada');
+      admin.set(app, ['personal', 'phoneNumber'], '123');
+      const request = { target: app, path: ['personal', 'name'] };
+      bindSettingsRequest(request, () => ({ kind: 'host', service: admin }));
+      expect(await run.sys.ask(run.handle, 'RESET_SETTINGS', request)).toMatchObject({ ok: true });
+      expect(admin.get<{ personal: unknown }>(app)?.personal).toEqual({ phoneNumber: '123' });
+    } finally {
+      run.stop();
+    }
+  });
+
   it('refuses mutations and resets while replacing data, then broadcasts every feature with changes: null once replaced', async () => {
     const run = runSettingsSystem();
     try {

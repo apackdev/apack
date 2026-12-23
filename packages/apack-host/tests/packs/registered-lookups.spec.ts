@@ -7,12 +7,20 @@ import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { _createPackServices } from '@apackdev/sdk/services';
+import { defineFlow } from '@apackdev/sdk/define';
 import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
 import { stepRegistry, type StepDefinition } from '@apackdev/sdk/steps';
 import { artifactRegistry } from '@apackdev/sdk/artifacts';
 import { blockRegistry } from '@apackdev/sdk/blocks';
 import { _contentWriterRegistry } from '@apackdev/sdk/content';
-import { getSettingsCatalog, onPackCatalogChanged, type PackRegistration } from '@apackdev/sdk/framework';
+import {
+  getSettingsCatalog,
+  getShippedFlows,
+  getShippedScripts,
+  onPackCatalogChanged,
+  type PackRegistration,
+  type ShippedScript,
+} from '@apackdev/sdk/framework';
 import { importCompiledContent, type ContentApplier } from '@apackdev/sdk/utils';
 import { SURFACE_EVENT_TYPES } from '@apackdev/sdk/events';
 
@@ -97,6 +105,40 @@ describe('steps', () => {
     );
     expect(stepRegistry.get('note')).toBeUndefined();
     expect(stepRegistry.all()).toEqual([]);
+  });
+});
+
+describe('scripts and flows', () => {
+  const shipped = (id: string, label: string): ShippedScript => ({
+    id,
+    kind: 'action',
+    label,
+    category: 'General',
+    params: { type: 'object', properties: {} },
+    code: '',
+    run: () => {},
+  });
+
+  it('are known by the pack that ships them, for as long as it is registered', () => {
+    const notify = shipped('notify', 'Notify');
+    const theirs = shipped('notify', 'Notify me');
+    const greet = defineFlow({ id: 'greet', label: 'Greet', triggers: [] });
+    add({ id: 'first-pack', scripts: [notify], flows: [greet] });
+    add({ id: 'second-pack', scripts: [theirs] });
+    expect([...registry.scripts()]).toEqual([
+      ['first-pack/notify', notify],
+      ['second-pack/notify', theirs],
+    ]);
+    expect([...registry.flows()]).toEqual([['first-pack/greet', greet]]);
+    expect(getShippedScripts()).toEqual([
+      { ...notify, id: 'first-pack/notify' },
+      { ...theirs, id: 'second-pack/notify' },
+    ]);
+    expect(getShippedFlows()).toEqual([{ ...greet, id: 'first-pack/greet' }]);
+
+    remove('first-pack');
+    expect([...registry.scripts().keys()]).toEqual(['second-pack/notify']);
+    expect(registry.flows().size).toBe(0);
   });
 });
 

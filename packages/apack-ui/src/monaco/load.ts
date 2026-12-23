@@ -8,17 +8,15 @@ export type Monaco = typeof import('monaco-editor');
 
 let loading: Promise<Monaco> | undefined;
 
-/** Monaco, loaded and set up the first time it is asked for. After a failure the next call tries again. */
+/**
+ * Monaco, loaded and set up the first time it is asked for. A failure is the answer for as long as the page lives: a
+ * browser keeps what became of a module, one that failed included, so only the window loaded again can have it.
+ */
 export function loadMonaco(): Promise<Monaco> {
-  loading ??= import('monaco-editor')
-    .then((monaco) => {
-      setUpLanguages(monaco);
-      followAppTheme(monaco);
-      return monaco;
-    })
-    .catch((error: unknown) => {
-      loading = undefined;
-      throw error;
-    });
+  loading ??= import('monaco-editor').then((monaco) => {
+    setUpLanguages(monaco);
+    followAppTheme(monaco);
+    return monaco;
+  });
   return loading;
 }

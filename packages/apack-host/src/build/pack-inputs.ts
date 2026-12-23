@@ -132,16 +132,17 @@ export function packInputWatchTargets(root: string): PackInputWatchTarget[] {
 export type PackInputHashes = Readonly<Record<string, string>>;
 
 export function packInputHashes(root: string): PackInputHashes {
-  const hashes: Record<string, string> = {};
+  const hashes: [file: string, contents: string][] = [];
   for (const file of packInputFiles(root)) {
     try {
-      hashes[file] = hash('sha256', fs.readFileSync(path.join(root, file)), 'hex');
+      hashes.push([file, hash('sha256', fs.readFileSync(path.join(root, file)), 'hex')]);
     } catch (error) {
       // Gone since it was listed, which a later reading shows as a change
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
   }
-  return hashes;
+  // Defines each name, where assigning to one called `__proto__` would leave no entry
+  return Object.fromEntries(hashes);
 }
 
 /** The files added, removed or rewritten between two readings, sorted */

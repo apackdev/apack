@@ -55,6 +55,7 @@ describe('frontend reference declaration access', () => {
       client: forbidden as never,
       secrets: forbidden as never,
       settings: forbidden as never,
+      prompts: forbidden as never,
     });
     expect(getReferenceDeclarations()).toBe(declarations);
     expect(getReferenceCatalogStatus()).toBe('ready');
@@ -81,7 +82,15 @@ describe('frontend reference declaration access', () => {
         };
       },
     };
-    bindFeHost({ catalog, packs: {} as never, stateSystem: {} as never, client: {} as never, secrets: {} as never, settings: {} as never });
+    bindFeHost({
+      catalog,
+      packs: {} as never,
+      stateSystem: {} as never,
+      client: {} as never,
+      secrets: {} as never,
+      settings: {} as never,
+      prompts: {} as never,
+    });
     const changed = vi.fn();
     const stop = onReferenceDeclarationsChanged(changed);
     for (const listener of listeners) listener();

@@ -215,7 +215,7 @@ export function createWindowSettingsRuntime(io: WindowSettingsIO) {
         };
         return write({ type: 'UPDATE_SETTINGS', target, path: [...path], value, condition: comparison });
       },
-      reset: (target) => write({ type: 'RESET_SETTINGS', target }),
+      reset: (target, path) => write({ type: 'RESET_SETTINGS', target, ...(path && { path: [...path] }) }),
     };
   }
   const port = createPort(change);

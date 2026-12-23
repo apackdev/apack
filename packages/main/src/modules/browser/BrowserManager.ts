@@ -1,105 +1,29 @@
-import type { AppModule } from '../../AppModule.ts';
-import { BrowserWindow, ipcMain, session } from 'electron';
+import { session, type BrowserWindow } from 'electron';
+import { onAsk, onTell } from '../../ipc.ts';
 import { BrowserTabManager } from './BrowserTabManager.ts';
-import type { TabBounds } from './types.ts';
 
-class BrowserManager implements AppModule {
-  #tabManager: BrowserTabManager | null = null;
+/** Answers what windows ask of the browser surface's tabs, which are in the window that asked for them first */
+export function installBrowser(): void {
+  let tabs: BrowserTabManager | undefined;
+  const tabsOf = (window: BrowserWindow) => (tabs ??= new BrowserTabManager(window));
 
-  enable(): void {
-    this.#registerIpcHandlers();
-  }
+  onAsk('browser:create-tab', (window, url, options) => tabsOf(window).createTab(url, options));
+  onAsk('browser:load-tab', (window, tabId) => tabsOf(window).loadTab(tabId));
+  onAsk('browser:duplicate-tab', (window, tabId) => tabsOf(window).duplicateTab(tabId));
+  onAsk('browser:set-tab-muted', (window, tabId, muted) => tabsOf(window).setTabMuted(tabId, muted));
+  onAsk('browser:get-tabs', (window) => tabsOf(window).getAllTabs());
+  onAsk('browser:get-active-tab', (window) => tabsOf(window).getActiveTabId());
+  onAsk('browser:clear-cache', () => session.fromPartition('persist:browser').clearStorageData());
 
-  #getTabManager(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): BrowserTabManager | null {
-    if (!this.#tabManager) {
-      const win = BrowserWindow.fromWebContents(event.sender);
-      if (!win) return null;
-      this.#tabManager = new BrowserTabManager(win);
-    }
-    return this.#tabManager;
-  }
-
-  #registerIpcHandlers(): void {
-    // Queries (handle — return data)
-    ipcMain.handle(
-      'browser:create-tab',
-      (event, url?: string, options?: { lazy?: boolean; title?: string; favicon?: string; activate?: boolean; persistedId?: string }) => {
-        return this.#getTabManager(event)?.createTab(url, options) ?? null;
-      },
-    );
-
-    ipcMain.handle('browser:load-tab', (event, tabId: number) => {
-      this.#getTabManager(event)?.loadTab(tabId);
-    });
-
-    ipcMain.handle('browser:get-tabs', (event) => {
-      return this.#getTabManager(event)?.getAllTabs() ?? [];
-    });
-
-    ipcMain.handle('browser:get-active-tab', (event) => {
-      return this.#getTabManager(event)?.getActiveTabId() ?? null;
-    });
-
-    // Fire-and-forget mutations
-    ipcMain.on('browser:close-tab', (event, tabId: number) => {
-      this.#getTabManager(event)?.closeTab(tabId);
-    });
-
-    ipcMain.on('browser:select-tab', (event, tabId: number) => {
-      this.#getTabManager(event)?.selectTab(tabId);
-    });
-
-    ipcMain.on('browser:navigate', (event, tabId: number, url: string) => {
-      this.#getTabManager(event)?.navigate(tabId, url);
-    });
-
-    ipcMain.on('browser:go-back', (event, tabId: number) => {
-      this.#getTabManager(event)?.goBack(tabId);
-    });
-
-    ipcMain.on('browser:go-forward', (event, tabId: number) => {
-      this.#getTabManager(event)?.goForward(tabId);
-    });
-
-    ipcMain.on('browser:reload', (event, tabId: number) => {
-      this.#getTabManager(event)?.reload(tabId);
-    });
-
-    ipcMain.on('browser:stop', (event, tabId: number) => {
-      this.#getTabManager(event)?.stop(tabId);
-    });
-
-    ipcMain.on('browser:set-bounds', (event, bounds: TabBounds) => {
-      this.#getTabManager(event)?.setBounds(bounds);
-    });
-
-    ipcMain.on('browser:show', (event) => {
-      this.#getTabManager(event)?.show();
-    });
-
-    ipcMain.on('browser:hide', (event) => {
-      this.#getTabManager(event)?.hide();
-    });
-
-    ipcMain.on('browser:toggle-devtools', (event, tabId: number) => {
-      this.#getTabManager(event)?.toggleDevTools(tabId);
-    });
-
-    // Tab actions
-    ipcMain.handle('browser:duplicate-tab', (event, tabId: number) => {
-      return this.#getTabManager(event)?.duplicateTab(tabId) ?? null;
-    });
-
-    ipcMain.handle('browser:set-tab-muted', (event, tabId: number, muted: boolean) => {
-      this.#getTabManager(event)?.setTabMuted(tabId, muted);
-    });
-
-    ipcMain.handle('browser:clear-cache', () => {
-      return session.fromPartition('persist:browser').clearStorageData();
-    });
-  }
-}
-
-export function createBrowserModule(): BrowserManager {
-  return new BrowserManager();
+  onTell('browser:close-tab', (window, tabId) => tabsOf(window).closeTab(tabId));
+  onTell('browser:select-tab', (window, tabId) => tabsOf(window).selectTab(tabId));
+  onTell('browser:navigate', (window, tabId, url) => tabsOf(window).navigate(tabId, url));
+  onTell('browser:go-back', (window, tabId) => tabsOf(window).goBack(tabId));
+  onTell('browser:go-forward', (window, tabId) => tabsOf(window).goForward(tabId));
+  onTell('browser:reload', (window, tabId) => tabsOf(window).reload(tabId));
+  onTell('browser:stop', (window, tabId) => tabsOf(window).stop(tabId));
+  onTell('browser:set-bounds', (window, bounds) => tabsOf(window).setBounds(bounds));
+  onTell('browser:show', (window) => tabsOf(window).show());
+  onTell('browser:hide', (window) => tabsOf(window).hide());
+  onTell('browser:toggle-devtools', (window, tabId) => tabsOf(window).toggleDevTools(tabId));
 }

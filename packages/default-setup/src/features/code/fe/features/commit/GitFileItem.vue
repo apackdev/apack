@@ -75,12 +75,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useState } from '#generated/state-fe.ts';
 import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts';
 import { File, Copy } from 'lucide-vue-next';
 import { ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuSeparator } from 'reka-ui';
 import TrackedContextMenuRoot from '@apackdev/ui/design/TrackedContextMenuRoot';
 import { MENU_ITEM_CLASS, MENU_CONTENT_CLASS, MENU_SEPARATOR_CLASS } from '#features/code/fe/features/explorer/constants.ts';
+import { useCopyGitPath } from '#features/code/fe/composables/useCopyGitPath.ts';
 
 const props = withDefaults(
   defineProps<{
@@ -99,7 +99,7 @@ defineEmits<{
   openFile: [file: GitStatusFile];
 }>();
 
-const { state: code } = useState('code');
+const { copyPath, copyRelativePath } = useCopyGitPath();
 
 const fileDisplay = computed(() => {
   // A folder's row is named by the folder, with the `/` git ends it with
@@ -160,28 +160,6 @@ const getStatusColor = (status: GitStatusFile['status']) => {
       return 'text-red-600';
     default:
       return 'text-neutral-400';
-  }
-};
-
-const copyPath = async (path: string) => {
-  try {
-    await navigator.clipboard.writeText(path);
-  } catch (err) {
-    console.error('Failed to copy path:', err);
-  }
-};
-
-const copyRelativePath = async (path: string) => {
-  try {
-    const base = code.value.data.baseDirectory;
-    let rel = path;
-    if (base && rel.startsWith(base)) {
-      rel = rel.slice(base.length);
-      if (rel.startsWith('/')) rel = rel.slice(1);
-    }
-    await navigator.clipboard.writeText(rel);
-  } catch (err) {
-    console.error('Failed to copy path:', err);
   }
 };
 </script>

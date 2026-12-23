@@ -10,9 +10,16 @@ import { PACK_TSCONFIG } from '../../src/commands/init';
 export const CLI = path.join(REPO_ROOT, 'packages', 'apack-cli', 'bin', 'apack.mjs');
 
 const buildPackIn = async (args: string[]): Promise<void> => {
-  const { buildPack: build } = await import('../../src/build/build-pack');
   const asked = (flag: string) => args.includes(flag);
-  await build(process.cwd(), { dev: asked('--dev'), release: asked('--release'), force: asked('--force') });
+  // Set while the build's modules load, as the command does (`commands/build.ts`), so this makes the bytes it makes
+  const { NODE_ENV } = process.env;
+  process.env.NODE_ENV = 'production';
+  try {
+    const { buildPack: build } = await import('../../src/build/build-pack');
+    await build(process.cwd(), { dev: asked('--dev'), release: asked('--release'), force: asked('--force') });
+  } finally {
+    process.env.NODE_ENV = NODE_ENV;
+  }
 };
 
 const codegenIn = async (): Promise<void> => {

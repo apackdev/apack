@@ -46,17 +46,16 @@ vi.mock('@/transport', () => ({
     linkFollow,
   },
 }));
-vi.mock('@/adapters/toast', () => ({ globalToast: { error: vi.fn() } }));
 
 const { feClient } = await import('@/transport/client');
-const { globalToast } = await import('@/adapters/toast');
+const { windowPrompts } = await import('@/runtime/prompts');
 const { disconnectWindowSettings } = await import('@/runtime/settings');
 
 afterEach(async () => {
   disconnectWindowSettings();
   await Promise.resolve();
   delete (window as unknown as { electronAPI?: unknown }).electronAPI;
-  vi.mocked(globalToast.error).mockClear();
+  for (const notice of windowPrompts.notices.slice()) windowPrompts.dismiss(notice);
   linkSend.mockReset();
   linkAsk.mockReset();
   linkFollow.mockClear();
@@ -108,16 +107,19 @@ it('announces a connected shell only after a fresh validated settings snapshot o
   }
 });
 
-it('toasts a send that fails, because someone asked for it', async () => {
+it('tells the person of a send that fails, because someone asked for it', async () => {
   linkSend.mockRejectedValue(new Error('Unknown event "NOPE" for system "pack/feature"'));
 
   feClient.send({ to: 'pack/feature', event: { type: 'NOPE' } });
-  await vi.waitFor(() => expect(globalToast.error).toHaveBeenCalled());
+  await vi.waitFor(() => expect(windowPrompts.notices).toHaveLength(1));
 
-  expect(vi.mocked(globalToast.error).mock.calls[0]?.[0]).toContain("Couldn't send NOPE to pack/feature");
+  expect(windowPrompts.notices[0]).toMatchObject({
+    kind: 'error',
+    title: expect.stringContaining("Couldn't send NOPE to pack/feature"),
+  });
 });
 
-it('does not toast an answer that fails, but still logs it', async () => {
+it('tells nobody of an answer that fails, but still logs it', async () => {
   const write = vi.fn((_entry: { level: string; source: string; message: string }) => Promise.resolve());
   (window as unknown as { electronAPI: unknown }).electronAPI = { rendererLog: { write } };
   linkSend.mockRejectedValue(new Error('Unknown event "ANSWER" for system "pack/asker"'));
@@ -125,7 +127,7 @@ it('does not toast an answer that fails, but still logs it', async () => {
   feClient.send({ to: 'pack/asker', event: { type: 'ANSWER' }, answering: 'c-asked' });
   await vi.waitFor(() => expect(write).toHaveBeenCalled());
 
-  expect(globalToast.error, 'nobody is waiting on an answer to be told').not.toHaveBeenCalled();
+  expect(windowPrompts.notices, 'nobody is waiting on an answer to be told').toEqual([]);
   expect(write.mock.calls[0]?.[0], 'and the diagnostic still reaches the log').toMatchObject({
     source: 'fe-client',
     level: 'error',

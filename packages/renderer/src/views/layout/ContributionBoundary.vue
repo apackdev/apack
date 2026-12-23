@@ -4,6 +4,8 @@
       <p class="font-medium">{{ owner }}: {{ area }} couldn't be displayed.</p>
       <p class="mt-2 text-neutral-400">{{ failure.message }}</p>
       <button class="mt-3 underline disabled:opacity-50" :disabled="!eligible" @click="retry">Retry</button>
+      <!-- For one that could not be loaded, which a page has no second try at -->
+      <button class="ml-4 underline" @click="reloadWindow">Reload the window</button>
     </div>
     <div v-else-if="eligible" :key="`view-${attempt}`" class="h-full min-h-0"><slot /></div>
     <p v-else class="p-4 text-sm text-neutral-400">This contribution is no longer available.</p>
@@ -59,6 +61,7 @@ onErrorCaptured((error, _instance, info) => {
   reportRendererError('pack.component', error, { packId: props.packId, owner: props.owner, area: props.area, info }, false);
   return false;
 });
+const reloadWindow = () => window.electronAPI?.apiStatus.reload();
 function retry() {
   if (!failure.value || !props.current() || !identity.value || currentFrontendIdentity(props.packId) !== failure.value.identity) return;
   failure.value = undefined;

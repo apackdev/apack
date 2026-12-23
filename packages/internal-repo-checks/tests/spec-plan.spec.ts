@@ -1007,7 +1007,7 @@ describe('a source file whose specs sit behind a second config', () => {
    * claiming coverage it did not have, and a change-set route reporting *"No spec covers 1 changed file a
    * spec could cover"* for an integration spec — which covers itself.
    */
-  it.each([COVERED, 'packages/apack-cli/tests/commands/release.integration.spec.ts'])(
+  it.each([COVERED, 'packages/apack-cli/tests/build/pack-build.integration.spec.ts'])(
     'never omits the half in silence for %s, as a target or as a change',
     (file) => {
       // Either is honest, and the two routes differ honestly: naming an integration spec runs it through

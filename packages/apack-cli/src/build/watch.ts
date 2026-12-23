@@ -84,16 +84,16 @@ function linkedElsewhere(root: string, linked: Iterable<string>): string[] {
 }
 
 export function readWatchedInputs(root: string): WatchedInputs {
-  const hashes: Record<string, string> = {};
+  const hashes: [file: string, contents: string][] = [];
   let savedAt = 0;
   for (const file of watchedFiles(root)) {
     const stat = fs.statSync(file, { throwIfNoEntry: false });
     // Gone since it was listed, which the next reading shows
     if (!stat) continue;
-    hashes[path.relative(root, file).split(path.sep).join('/')] = hash('sha256', fs.readFileSync(file), 'hex');
+    hashes.push([path.relative(root, file).split(path.sep).join('/'), hash('sha256', fs.readFileSync(file), 'hex')]);
     savedAt = Math.max(savedAt, stat.mtimeMs);
   }
-  return { hashes, savedAt };
+  return { hashes: Object.fromEntries(hashes), savedAt };
 }
 
 /** The folders to watch for those files, and for new ones beside them */
@@ -340,17 +340,13 @@ export function startPackBuildWatcher(root: string, options: WatchOptions): Pack
 }
 
 /** `apack pack build --watch`: one build, then one after every change, until the process is told to stop */
-export async function watchPackBuild(
-  root: string,
-  { onFirstBuild, ...options }: Omit<WatchOptions, 'built' | 'delivered'> & { onFirstBuild?: () => void } = {},
-): Promise<void> {
-  await withBuildSignals(async (interrupted) => {
-    const signal = options.signal ? AbortSignal.any([options.signal, interrupted]) : interrupted;
+export async function watchPackBuild(root: string, { onFirstBuild }: { onFirstBuild?: () => void } = {}): Promise<void> {
+  await withBuildSignals(async (signal) => {
     const built = readWatchedInputs(root);
     await runPackBuild(root, DEVELOPMENT_BUILD, { signal });
     onFirstBuild?.();
     // The app boots on that build, so it is the one it has
-    const watcher = startPackBuildWatcher(root, { ...options, signal, built, delivered: backendRevision(root) });
+    const watcher = startPackBuildWatcher(root, { signal, built, delivered: backendRevision(root) });
     console.log('[watch] Watching for changes; each one is built and handed to the app');
     try {
       await watcher.done;

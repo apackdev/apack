@@ -12,6 +12,7 @@ import { createApp, defineComponent, h, type App as VueApp } from 'vue';
 import { state, system } from '@apackdev/state';
 import { HOST, provideHostState } from '@apackdev/host/fe';
 import { fePacks } from '@/runtime/packs';
+import { windowPrompts } from '@/runtime/prompts';
 import App from '@/views/App.vue';
 
 vi.mock('@/views/WebApp.vue', () => ({
@@ -20,10 +21,11 @@ vi.mock('@/views/WebApp.vue', () => ({
 vi.mock('@/views/SurfacePopoutApp.vue', () => ({ default: defineComponent({ render: () => h('div', { class: 'popout' }) }) }));
 vi.mock('@/views/settings/SettingsRecovery.vue', () => ({ default: defineComponent({ render: () => h('div', { class: 'recovery' }) }) }));
 // A real ref, not a plain object: `App.vue` branches on `v-if="recovery"`, and a plain `{ value: undefined }`
-// is truthy there, so the window would render the recovery view and none of what this case is about
+// is truthy there, so the window would render the recovery view and none of what most cases are about
+const recovery = vi.hoisted(() => ({ current: undefined as object | undefined }));
 vi.mock('@/runtime/settings', async () => {
   const { shallowRef } = await import('vue');
-  return { useSettingsRecovery: () => shallowRef(undefined) };
+  return { useSettingsRecovery: () => shallowRef(recovery.current) };
 });
 
 const Welcome = defineComponent({ render: () => h('div', { class: 'pack-welcome' }, 'Hello') });
@@ -75,6 +77,7 @@ afterEach(() => {
   stateSys?.stop();
   stateSys = undefined;
   if (fePacks.getAppExtension('welcome')) fePacks.unregisterPackFE('welcome-pack');
+  recovery.current = undefined;
 });
 
 describe('the welcome overlay a pack contributes', () => {
@@ -116,4 +119,17 @@ describe('the keys every surface of the window has', () => {
       vi.unstubAllGlobals();
     }
   });
+});
+
+it.each([
+  ['the app', undefined, '.web-app'],
+  ['the page that recovers the settings', {}, '.recovery'],
+])('says what the window is told over %s', async (_what, recovering, drawn) => {
+  recovery.current = recovering;
+  const mounted = render();
+  expect(mounted.querySelector(drawn)).not.toBeNull();
+  windowPrompts.notify({ kind: 'error', title: 'Couldn’t save the note' });
+  await settle();
+  expect(mounted.textContent).toContain('Couldn’t save the note');
+  windowPrompts.dismiss(windowPrompts.notices[0]);
 });

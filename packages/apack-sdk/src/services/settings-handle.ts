@@ -7,6 +7,6 @@ export function _settingsHandle<T>(target: SettingsTarget, service: SettingsServ
     get: () => service.get<T>(target),
     onChange: (listener) => service.onChange(() => listener(service.get<T>(target))),
     set: ({ path, value, condition }) => service.set(target, path, value, condition),
-    reset: () => service.reset(target),
+    reset: (path) => service.reset(target, path),
   };
 }

@@ -4,6 +4,7 @@ import { getCurrentScope, onScopeDispose, shallowReadonly, shallowRef, type Ref 
 import type { Surface } from './surface.ts';
 import type { PackCommand } from '../commands/index.ts';
 import { boundFeHost } from '../runtime/fe-host.ts';
+import { ask, confirm, notify, type ShellPrompts } from './prompts.ts';
 import type { _Asker } from '../events/delivery.ts';
 
 const HOST_APPLICATION_REF = 'host/application';
@@ -71,8 +72,11 @@ export type HostShellEvent =
   | { type: 'HOTKEYS_RECORDING_START' }
   | { type: 'HOTKEYS_RECORDING_END' };
 
-/** The shell, for a component or composable: its state as read-only refs, kept current, and what it may ask of it */
-export interface Shell {
+/**
+ * The shell, for a component or composable: its state as read-only refs, kept current, and what it may ask of it. What it says
+ * to a person and asks them is there without a scope too: `notify`, `confirm` and `ask` of this package
+ */
+export interface Shell extends ShellPrompts {
   surfaces: Readonly<Ref<readonly Surface[]>>;
   activeSurface: Readonly<Ref<Surface>>;
   surfaceVisibility: Readonly<Ref<Readonly<Record<string, boolean>>>>;
@@ -184,5 +188,8 @@ export function useShell(): Shell {
     startHotkeyRecording: () => send({ type: 'HOTKEYS_RECORDING_START' }),
     endHotkeyRecording: () => send({ type: 'HOTKEYS_RECORDING_END' }),
     closeDevLetter: () => send({ type: 'CLOSE_DEV_LETTER' }),
+    notify,
+    confirm,
+    ask,
   };
 }

@@ -1,11 +1,13 @@
-import { ipcMain, powerMonitor, shell, utilityProcess } from 'electron';
+import { powerMonitor, shell, utilityProcess } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import { randomUUID } from 'crypto';
+import type { WindowAsks } from '@app/preload/ipc';
 import { AppModule } from '../../AppModule.ts';
 import { MainModuleScope } from '../../MainModuleScope.ts';
-import { API_CONFIG, API_EVENTS, API_PORT_CHANNELS, getApiPaths, getEnvironment, getUtilityExecArgv } from './config.ts';
-import { ProcessManager, broadcastEvent } from './process-manager.ts';
+import { onAsk, onTell, tellWindows } from '../../ipc.ts';
+import { API_CONFIG, getApiPaths, getEnvironment, getUtilityExecArgv } from './config.ts';
+import { ProcessManager } from './process-manager.ts';
 import { PortBroker } from './port-broker.ts';
 import { logInfo, logError, logWarn, getLogger, logStartupBanner } from './logger.ts';
 import { getAppEnvironment } from '../../app-environment.ts';
@@ -31,7 +33,6 @@ export class ApiServer implements AppModule {
   private serverReady: Promise<void>;
   private serverReadyResolve?: () => void;
   private serverReadyReject?: (error: Error) => void;
-  private actualSocket?: string;
   private lastError?: { message: string; stack?: string };
   /** The reload in flight, so a rebuild arriving mid-reload joins it rather than starting a second API */
   private reloading?: Promise<void>;
@@ -74,33 +75,15 @@ export class ApiServer implements AppModule {
     }
 
     // Direct MessagePort handoff between app windows and the API UtilityProcess
-    ipcMain.on(API_PORT_CHANNELS.REQUEST, (event) => {
-      this.portBroker.handleRequest(event);
-    });
+    onTell('api:request-port', (window) => this.portBroker.requestPort(window.webContents));
 
-    // Let renderer query current API status on startup (avoids IPC race condition)
-    ipcMain.handle('api:get-status', () => ({
-      running: this.processManager.isRunning(),
-      error: this.lastError,
-      restartAttempts: this.restartAttempts,
-      startupId: this.startupId,
-      logPath: getLogger().getLogPath(),
-      rendererLogPath: getLogger().getRendererLogPath(),
-      appEventsLogPath: getLogger().getAppEventsLogPath(),
-    }));
+    // A window that opens after the API failed has no event to hear of it
+    onAsk('api:get-status', () => this.getStatus());
+    onAsk('api:open-log-file', () => shell.showItemInFolder(getLogger().getLogPath()));
 
-    // Reveal the log file in the system file manager
-    ipcMain.handle('api:open-log-file', () => {
-      shell.showItemInFolder(getLogger().getLogPath());
-    });
-
-    // Reload the renderer page (bypasses will-navigate security handler)
-    ipcMain.handle('app:reload', (event) => {
-      event.sender.reload();
-    });
-
-    // Relaunch the entire Electron app
-    ipcMain.handle('app:relaunch', () => {
+    // The app refuses every navigation a page starts, its own reload included (`page-guards.ts`)
+    onAsk('app:reload', (window) => window.reload());
+    onAsk('app:relaunch', () => {
       relaunchWithoutLink(app);
       app.quit();
     });
@@ -156,7 +139,7 @@ export class ApiServer implements AppModule {
     if (!fs.existsSync(apiPath)) {
       const error = `API path does not exist: ${apiPath}`;
       logError(`[MAIN] ${error}`);
-      broadcastEvent({ type: API_EVENTS.ERROR, error });
+      tellWindows('api:status', { type: 'api:error', error });
       this.serverReadyReject?.(new Error(error));
       return;
     }
@@ -166,7 +149,7 @@ export class ApiServer implements AppModule {
     if (!fs.existsSync(serverPath)) {
       const error = `Server file does not exist: ${serverPath}`;
       logError(`[MAIN] ${error}`);
-      broadcastEvent({ type: API_EVENTS.ERROR, error });
+      tellWindows('api:status', { type: 'api:error', error });
       this.serverReadyReject?.(new Error(error));
       return;
     }
@@ -197,14 +180,13 @@ export class ApiServer implements AppModule {
   }
 
   private handleServerReady(socket?: string): void {
-    this.actualSocket = socket;
     this.lastError = undefined;
     logInfo(socket ? `[MAIN] API server is ready (tool socket: ${socket})` : '[MAIN] API server is ready');
     const activeProcess = this.processManager.getProcess();
     if (activeProcess) this.portBroker.onBackendReady(activeProcess);
     const reloaded = this.announceReload;
     this.announceReload = false;
-    broadcastEvent({ type: API_EVENTS.STARTED, startupId: this.startupId, ...(reloaded && { reloaded: true }) });
+    tellWindows('api:status', { type: 'api:started', startupId: this.startupId, ...(reloaded && { reloaded: true }) });
 
     if (this.serverReadyResolve) {
       this.serverReadyResolve();
@@ -231,17 +213,14 @@ export class ApiServer implements AppModule {
       this.lastError = { message: `Backend process exited unexpectedly (code ${code})` };
     }
     const willRestart = !this.isShuttingDown && this.restartAttempts < API_CONFIG.MAX_RESTART_ATTEMPTS;
-    broadcastEvent({ type: API_EVENTS.STOPPED, error: this.lastError, restarting: willRestart });
-
-    // Reset state
-    this.actualSocket = undefined;
+    tellWindows('api:status', { type: 'api:stopped', error: this.lastError, restarting: willRestart });
 
     // Handle restart
     if (willRestart) {
       this.restartAttempts++;
       logWarn(`[MAIN] Restarting API server (attempt ${this.restartAttempts}/${API_CONFIG.MAX_RESTART_ATTEMPTS})...`);
-      broadcastEvent({
-        type: API_EVENTS.RESTARTING,
+      tellWindows('api:status', {
+        type: 'api:restarting',
         attempt: this.restartAttempts,
         maxAttempts: API_CONFIG.MAX_RESTART_ATTEMPTS,
         startupId: this.startupId,
@@ -256,7 +235,7 @@ export class ApiServer implements AppModule {
       // What the API said as it exited is what the user is shown: an unreadable database names its fix there
       const failure = this.lastError.message;
       logError(`[MAIN] Max restart attempts reached: ${failure}`);
-      broadcastEvent({ type: API_EVENTS.ERROR, error: failure });
+      tellWindows('api:status', { type: 'api:error', error: failure });
       this.serverReadyReject?.(new Error(failure));
       this.serverReadyResolve = undefined;
       this.serverReadyReject = undefined;
@@ -269,7 +248,7 @@ export class ApiServer implements AppModule {
     // Avoid broadcasting terminal `api:error` while automatic restarts can still recover; `handleProcessExit`
     // drives recovery or broadcasts terminal `api:error` once restart attempts are exhausted.
     if (!this.isShuttingDown && this.restartAttempts >= API_CONFIG.MAX_RESTART_ATTEMPTS) {
-      broadcastEvent({ type: API_EVENTS.ERROR, error: error.message });
+      tellWindows('api:status', { type: 'api:error', error: error.message });
     }
   }
 
@@ -323,20 +302,11 @@ export class ApiServer implements AppModule {
     return this.reloading;
   }
 
-  public getStatus(): {
-    running: boolean;
-    pid?: number;
-    socket?: string;
-    restartAttempts: number;
-    startupId: string;
-    logPath: string;
-    rendererLogPath: string;
-    appEventsLogPath: string;
-  } {
+  /** What a window is told of the API when it asks: whether it runs, what became of it, and where the logs are */
+  public getStatus(): Awaited<ReturnType<WindowAsks['api:get-status']>> {
     return {
       running: this.processManager.isRunning(),
-      pid: this.processManager.getPid(),
-      ...(this.actualSocket !== undefined ? { socket: this.actualSocket } : {}),
+      error: this.lastError,
       restartAttempts: this.restartAttempts,
       startupId: this.startupId,
       logPath: getLogger().getLogPath(),

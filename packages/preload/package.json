@@ -8,6 +8,7 @@
   },
   "exports": {
     "./index.cjs": "./dist/index.cjs",
+    "./ipc": "./src/ipc.ts",
     "./port-bytes": "./src/port-bytes.ts"
   },
   "devDependencies": {

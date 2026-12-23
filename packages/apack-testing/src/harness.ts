@@ -348,6 +348,7 @@ export async function setupPackTests(options: PackTestOptions): Promise<void> {
     relationKinds: Object.values(ears?.relKinds ?? {}),
     roles: Object.values(ears?.roles ?? {}),
     rowRules: ears?.rowRules,
+    rowDefaults: options.registration?.ears?.defaults,
     relationRules: ears?.relationRules,
     ranks: ears?.ranks,
   });

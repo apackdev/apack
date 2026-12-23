@@ -47,7 +47,7 @@ describe("what a terminal's program says off its screen", () => {
   it('marks its tab until the person looks at it, and only its own', async () => {
     const { h, activity } = await started();
     h.send({ type: 'terminal.BELL', data: { terminalId: 't-1', bellId: 't-1#1' } });
-    h.send({ type: 'terminal.NOTIFIED', data: { terminalId: 't-1', title: 'Build', body: 'finished' } });
+    h.send({ type: 'terminal.NOTIFIED', data: { terminalId: 't-1', notificationId: 't-1#2', title: 'Build', body: 'finished' } });
     h.send({ type: 'terminal.BELL', data: { terminalId: 't-2', bellId: 't-2#1' } });
     expect(activity()).toEqual({ 't-1': { bell: true, notification: { title: 'Build', body: 'finished' } }, 't-2': { bell: true } });
 
@@ -70,28 +70,6 @@ describe("what a terminal's program says off its screen", () => {
     expect(activity()['t-1']).toEqual({ title: 'vim notes.md' });
     h.send({ type: 'terminal.TITLED', data: { terminalId: 't-1', title: '' } });
     expect(activity()['t-1']).toEqual({});
-  });
-
-  it('tells the person through the system only when this window is not the one they are looking at', async () => {
-    const raised: Array<[string, string | undefined]> = [];
-    class Notification {
-      static permission = 'granted';
-      constructor(title: string, options?: { body?: string }) {
-        raised.push([title, options?.body]);
-      }
-    }
-    vi.stubGlobal('Notification', Notification);
-    const focused = vi.spyOn(document, 'hasFocus');
-    const { h } = await started();
-
-    focused.mockReturnValue(true);
-    h.send({ type: 'terminal.NOTIFIED', data: { terminalId: 't-1', title: 'Seen', body: 'already' } });
-    expect(raised, 'raised over the terminal that said it').toEqual([]);
-
-    focused.mockReturnValue(false);
-    h.send({ type: 'terminal.NOTIFIED', data: { terminalId: 't-1', title: 'Build', body: 'finished' } });
-    expect(raised).toEqual([['Build', 'finished']]);
-    focused.mockRestore();
   });
 
   it('is forgotten with the terminal', async () => {

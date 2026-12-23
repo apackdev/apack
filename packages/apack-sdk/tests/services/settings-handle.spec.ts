@@ -20,7 +20,11 @@ it.each<SettingsTarget>([
   handle.set({ path: ['name'], value: 'Grace' });
   expect(service.set).toHaveBeenCalledWith(target, ['name'], 'Grace', undefined);
   handle.reset();
-  expect(service.reset).toHaveBeenCalledWith(target);
+  handle.reset(['name']);
+  expect(vi.mocked(service.reset).mock.calls).toEqual([
+    [target, undefined],
+    [target, ['name']],
+  ]);
 });
 
 it('reads its target on invalidation and releases its subscription', () => {

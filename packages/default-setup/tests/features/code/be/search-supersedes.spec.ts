@@ -23,8 +23,8 @@ async function searching() {
   const running: Running[] = [];
   vi.spyOn(FileSystemRepository.prototype, 'searchFiles').mockImplementation(
     (_options, _onProgress, onResult, signal?: AbortSignal) =>
-      new Promise<SearchResult[]>((resolve) => {
-        running.push({ signal, found: (result) => onResult?.(result), finish: () => resolve([]) });
+      new Promise((resolve) => {
+        running.push({ signal, found: (result) => onResult?.(result), finish: () => resolve({ results: [], complete: true }) });
       }),
   );
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'code-search-'));
@@ -70,7 +70,7 @@ describe('the search', () => {
     await vi.waitFor(() => expect(running[0].signal?.aborted).toBe(true));
     expect(running[1].signal?.aborted).toBe(false);
     running[1].finish();
-    expect(await second).toEqual({ ok: true, value: { results: [], totalMatches: 0 } });
+    expect(await second).toEqual({ ok: true, value: { complete: true } });
   });
 
   it("tells whoever asked each file's matches as they are found, before the answer", async () => {
@@ -83,10 +83,10 @@ describe('the search', () => {
     });
     await vi.waitFor(() => expect(running).toHaveLength(1));
 
-    const result: SearchResult = { path: 'a.ts', matches: [{ line: 1, column: 1, lineText: 'needle', matchStart: 0, matchEnd: 6 }] };
+    const result: SearchResult = { path: 'a.ts', matches: [{ line: 1, column: 1, lineText: 'needle', ranges: [{ start: 0, end: 6 }] }] };
     running[0].found(result);
     await vi.waitFor(() => expect(heard).toEqual([{ result }]));
     running[0].finish();
-    expect(await asked).toEqual({ ok: true, value: { results: [], totalMatches: 1 } });
+    expect(await asked).toEqual({ ok: true, value: { complete: true } });
   });
 });

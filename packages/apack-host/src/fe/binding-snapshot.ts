@@ -13,6 +13,11 @@ export function captureFrontendBindings(
   for (const field of ['settingsForms', 'appExtensions'] as const) {
     if (isPlainObject(captured[field])) captured[field] = Object.freeze({ ...captured[field] });
   }
+  if (isPlainObject(captured.settingsParts)) {
+    captured.settingsParts = Object.freeze(
+      Object.fromEntries(Object.entries(captured.settingsParts).map(([group, parts]) => [group, captureParts(parts)])),
+    );
+  }
   if (Array.isArray(captured.artifacts)) captured.artifacts = captured.artifacts.map(captureFacet);
   if (Array.isArray(captured.blocks)) captured.blocks = captured.blocks.map(captureFacet);
   if (Array.isArray(captured.steps)) captured.steps = captured.steps.map(captureStepBinding);
@@ -31,6 +36,7 @@ export function captureFrontendBindings(
     Object.entries(captured.features).map(([id, feature]) => {
       if (!isPlainObject(feature)) return [id, feature];
       const copy = { ...feature };
+      if (copy.settingsParts) copy.settingsParts = captureParts(copy.settingsParts);
       if (isPlainObject(copy.surface)) {
         const surface = { ...copy.surface };
         const canvas = declarations.features?.[id]?.surface?.canvas;
@@ -73,6 +79,9 @@ export function captureFrontendBindings(
   );
   return captured;
 }
+
+/** What isn't a record of components is left as it is, for the check to refuse */
+const captureParts = <T>(parts: T): T => (isPlainObject(parts) ? Object.freeze({ ...parts }) : parts);
 
 function captureFacet<T extends { fe?: unknown }>(value: T): T {
   if (!isPlainObject(value)) return value;
