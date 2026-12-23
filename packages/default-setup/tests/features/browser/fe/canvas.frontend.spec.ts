@@ -9,6 +9,7 @@ import BrowserCanvas from '#features/browser/fe/canvas.vue';
 import browserState from '#features/browser/fe/state.ts';
 import { tabId, type Bookmark, type Group, type Tab } from '#features/browser/fe/tabs.ts';
 import { fakePages } from '../../../_support/browser-pages.ts';
+import type { ScreenTask } from '#features/browser/tasks.ts';
 import { button, focused, input, mount, press, unmountAll } from '../../../_support/page.ts';
 
 /** What the rows were asked for, by the screen and by its state */
@@ -39,6 +40,8 @@ let pages: ReturnType<typeof fakePages>;
 let external: string[];
 let sys: ReturnType<typeof system>;
 let setRows: (tabs: Tab[], groups?: Group[]) => void;
+/** The palette, or its keys, ask the screen to do something */
+let askScreen: (task: ScreenTask) => Promise<void>;
 /** What is asked once it is up */
 const asks = (type: string) => asked.filter((one) => one.type === type);
 
@@ -51,8 +54,10 @@ interface Shown {
 }
 
 async function show({ tabs = [tab('a'), tab('b')], groups = [], bookmarks = [], settings, prompts = fakePrompts() }: Shown = {}) {
+  sys = system({ side: 'window' });
   startFeTestRuntime({
     prompts,
+    stateSystem: sys,
     client: {
       watchView: ({ view, args }, observer) => {
         const suggestions = [{ url: 'https://a.example/', title: `for ${(args as { typed?: string })?.typed}`, icon: '' }];
@@ -61,7 +66,6 @@ async function show({ tabs = [tab('a'), tab('b')], groups = [], bookmarks = [], 
       },
     },
   });
-  sys = system({ side: 'window' });
   sys.attach({
     tell: () => {},
     ask: (_to, type, args, _progress, answer) => {
@@ -79,6 +83,10 @@ async function show({ tabs = [tab('a'), tab('b')], groups = [], bookmarks = [], 
   sys.send(browser, { type: 'SURFACE_STARTED', ownsAppLayout: true });
   sys.send(browser, { type: 'SURFACE_ACTIVATED' });
   if (settings) sys.send(browser, { type: 'FEATURE_SETTINGS_UPDATED', settings });
+  askScreen = async (task) => {
+    sys.send(browser, { type: 'TASK.DO', task });
+    await nextTick();
+  };
   await mount(BrowserCanvas, {}, (app) => provide(app, sys));
   await vi.waitFor(() => expect(sys.read(browser)!.data.downloads).toBeDefined());
   await nextTick();
@@ -253,54 +261,47 @@ describe('the address', () => {
   });
 });
 
-describe('the keys', () => {
-  it.each([
-    ['the window', (key: string) => press(key, { ctrlKey: true })],
-    ['the page', async (key: string) => pages.press(key as never)],
-  ])('do the same whether %s has the keyboard', async (_who, pressKey) => {
+describe('what the palette asks of it', () => {
+  it('is done to the page that is up', async () => {
     await show();
-    await pressKey('r');
+    await askScreen('reload');
     expect(pages.last('control')).toEqual(['a', 'reload']);
-    await pressKey('d');
+    await askScreen('developer-tools');
+    expect(pages.last('control')).toEqual(['a', 'devtools']);
+    await askScreen('bookmark');
     expect(asks('bookmark')).toEqual([{ type: 'bookmark', url: 'https://a.example/', title: 'A', icon: '' }]);
-    await pressKey('w');
-    expect(asks('close')).toEqual([{ type: 'close', ids: ['a'] }]);
-    await pressKey('l');
+    await askScreen('open-outside');
+    expect(external).toEqual(['https://a.example/']);
+    await askScreen('address');
     // The page would keep the keyboard from a field of the window
     expect([focused(), pages.last('focus')]).toEqual(['Address', [null]]);
-    await pressKey('f');
+    await askScreen('find');
     await nextTick();
     expect(focused()).toBe('Find in page');
-    await pressKey('t');
-    expect(asks('open')).toEqual([{ type: 'open', window: 'main' }]);
   });
 
-  it('are left alone with Shift or Alt, and in what the window itself does with them', async () => {
+  it('is done each time it is asked', async () => {
     await show();
-    for (const [key, held] of [
-      ['T', { shiftKey: true }],
-      ['w', { altKey: true }],
-      ['=', {}],
-      ['c', {}],
-    ] as const) {
-      expect(await press(key, { ctrlKey: true, ...held }), key).toBe(false);
-    }
-    expect([asked, pages.last('setZoom')]).toEqual([[], undefined]);
+    await askScreen('close');
+    await askScreen('close');
+    expect(asks('close')).toEqual([
+      { type: 'close', ids: ['a'] },
+      { type: 'close', ids: ['a'] },
+    ]);
   });
 
-  it('are the same with Caps Lock on', async () => {
+  it('is done once the screen is drawn, when that is opened for it', async () => {
     await show();
-    expect(await press('W', { ctrlKey: true })).toBe(true);
-    expect(asks('close')).toEqual([{ type: 'close', ids: ['a'] }]);
+    unmountAll();
+    await askScreen('find');
+    await mount(BrowserCanvas, {}, (app) => provide(app, sys));
+    await nextTick();
+    expect(focused()).toBe('Find in page');
   });
+});
 
-  it('leave the one that closes a tab to the window when there is no tab, since a popout closes by it', async () => {
-    await show({ tabs: [] });
-    expect([await press('w', { ctrlKey: true }), await press('t', { ctrlKey: true })]).toEqual([false, true]);
-    expect(asked).toEqual([{ type: 'open', window: 'main' }]);
-  });
-
-  it('size the page they are pressed over', async () => {
+describe('a key pressed over the page', () => {
+  it('sizes it', async () => {
     await show();
     pages.press('+');
     expect(pages.last('setZoom')).toEqual(['a', 1.1]);
@@ -330,7 +331,7 @@ describe('a bookmark', () => {
     third.click();
     await nextTick();
     expect(button('Bookmark this page').disabled).toBe(true);
-    pages.press('d');
+    await askScreen('bookmark');
     expect(asked).toHaveLength(2);
   });
 
@@ -382,7 +383,7 @@ describe('a bookmark', () => {
 describe('words in the page', () => {
   const bar = () => document.querySelector('[aria-label="Find in page"]')?.closest('[role=presentation]');
   async function find(text: string) {
-    pages.press('f');
+    await askScreen('find');
     await nextTick();
     const field = input('Find in page');
     field.value = text;
@@ -563,10 +564,10 @@ describe('the tabs', () => {
 
   it('are moved with the group each is in', async () => {
     const group: Group = { id: 'BrowserGroup-1', name: 'Group 1', color: 'blue', isCollapsed: false };
-    await show({ tabs: [tab('a', { group: group.id }), tab('b'), tab('c')], groups: [group] });
-    await chooseOf(1, 'Add to group', 'Group 1');
-    // The strip draws a group's tabs together, wherever the others of it stand
-    const tabs = [{ id: 'a', group: group.id }, { id: 'c' }, { id: 'b', group: group.id }];
+    await show({ tabs: [tab('a', { group: group.id }), tab('c'), tab('b')], groups: [group] });
+    await chooseOf(2, 'Add to group', 'Group 1');
+    // The tabs of a group stand together
+    const tabs = [{ id: 'a', group: group.id }, { id: 'b', group: group.id }, { id: 'c' }];
     expect(asked).toEqual([{ type: 'arrange', window: 'main', tabs }]);
   });
 

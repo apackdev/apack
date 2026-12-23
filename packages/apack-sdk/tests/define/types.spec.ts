@@ -32,6 +32,7 @@ import type { AskEnd } from '@apackdev/state';
 import { state } from '@apackdev/state';
 import type { Draft } from '../../src/fe/draft.ts';
 import type { FeatureClient } from '../../src/fe/feature.ts';
+import type { Shortcut } from '../../src/utils/shortcut.ts';
 import type { Place } from '../../src/fe/place.ts';
 
 /** Checked by the compiler, never called */
@@ -80,6 +81,15 @@ const templates = defineFeature({
     count: () => 1,
   },
   services: { render: (label: string) => label.length },
+  surface: {
+    label: 'Templates',
+    icon: 'Sparkle',
+    page: './page.vue',
+    palette: [
+      { id: 'new', title: 'New template', shortcut: 'cmd+n', event: { type: 'NEW' } },
+      { id: 'find', title: 'Find in this template', event: { type: 'FIND' } },
+    ],
+  },
 });
 
 declare const client: FeatureClient<typeof templates>;
@@ -290,6 +300,7 @@ describe('a feature in a component', () => {
       const counted = await client.run.count();
       if (counted.ok) expectTypeOf(counted.value).toEqualTypeOf<number>();
       expectTypeOf(client.settings.sort).toEqualTypeOf<'name' | 'changed'>();
+      expectTypeOf(client.shortcuts).toEqualTypeOf<{ readonly new: Shortcut | undefined; readonly find: Shortcut | undefined }>();
     });
   });
 
@@ -328,6 +339,8 @@ describe('a feature in a component', () => {
       client.run.update({ id: template, changes: { outputSchema: null } }),
       // @ts-expect-error no such setting
       client.settings.sorted,
+      // @ts-expect-error nothing it lists in the palette
+      client.shortcuts.old,
     ]);
   });
 });

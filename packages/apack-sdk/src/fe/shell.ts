@@ -4,10 +4,11 @@ import { getCurrentScope, onScopeDispose, shallowReadonly, shallowRef, type Ref 
 import type { Surface } from './surface.ts';
 import type { PackCommand } from '../commands/index.ts';
 import { boundFeHost } from '../runtime/fe-host.ts';
+import type { Shortcut } from '../utils/shortcut.ts';
 import { ask, confirm, notify, type ShellPrompts } from './prompts.ts';
 import type { _Asker } from '../events/delivery.ts';
 
-const HOST_APPLICATION_REF = 'host/application';
+export const HOST_APPLICATION_REF = 'host/application';
 
 /** An event for a surface's actor */
 export type SurfaceEvent = { type: string; [key: string]: unknown };
@@ -39,6 +40,8 @@ export interface HostShellState {
    * plays the role.
    */
   commands: readonly PackCommand[];
+  /** What the palette lists of every surface, each by its feature's ref and its own `id`, with the keys it has now */
+  windowCommands: readonly { readonly key: string; readonly shortcut?: Shortcut }[];
   panelSizes: ShellPanelSizes;
 }
 

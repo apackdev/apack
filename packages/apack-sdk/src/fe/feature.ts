@@ -1,12 +1,16 @@
-// A feature, as a component has it: what it shows, live, what it can be asked to do, and how the user set it.
+// A feature, as a component has it: what it shows, live, what it can be asked to do, how the user set it, and the keys its
+// commands have.
 import { hasInjectionContext, inject, onScopeDispose, readonly, shallowReactive } from 'vue';
 import type { AskFailure, Outcome } from '@apackdev/state';
-import type { FeatureAsks, SettingsOf, ViewsOf } from '../define/feature.ts';
+import type { FeatureAsks, PaletteIdsOf, SettingsOf, ViewsOf } from '../define/feature.ts';
 import { untypedAsk, type AskOptions } from '../events/index.ts';
 import { resolveName, splitRef, type FeatureRef } from '../ids/refs.ts';
 import { boundFeHost } from '../runtime/fe-host.ts';
+import type { Shortcut } from '../utils/shortcut.ts';
 import { PAGE } from './place.ts';
 import { plainData } from './plain-data.ts';
+import { HOST_APPLICATION_REF, type HostShellState } from './shell.ts';
+import { _useSurfaceData } from './surface-data.ts';
 import { untypedUseView, type UseViewOptions, type ViewState } from './views.ts';
 
 /** What a function of arguments answers while there are none to give */
@@ -54,6 +58,15 @@ export interface FeatureClient<F> {
   readonly run: { readonly [Name in keyof FeatureAsks<F>]: RunOf<FeatureAsks<F>[Name]> };
   /** Its settings, by name, as they are now */
   readonly settings: Readonly<SettingsOf<F>>;
+  /**
+   * The keys its commands have now, by the `id` each has in the `palette` of its surface, and nothing for one without. What
+   * does the same as a command shows them, since the user may have changed them:
+   *
+   * ```vue
+   * <IconButton :icon="Plus" label="New prompt" :shortcut="shortcuts.new" @click="add" />
+   * ```
+   */
+  readonly shortcuts: { readonly [Id in PaletteIdsOf<F>]: Shortcut | undefined };
 }
 
 /**
@@ -66,6 +79,7 @@ export interface FeatureClient<F> {
 export function useFeature<F = never>(name: [F] extends [never] ? never : string): FeatureClient<F> {
   const ref = featureNamed(name);
   let settings: object | undefined;
+  let shortcuts: object | undefined;
   return {
     view: byName(
       (view) =>
@@ -77,6 +91,9 @@ export function useFeature<F = never>(name: [F] extends [never] ? never : string
     run: byName((ask) => (args?: object, options?: AskOptions) => untypedAsk(ref, { ...plainData(args), type: ask }, options)),
     get settings() {
       return (settings ??= settingsOf(ref));
+    },
+    get shortcuts() {
+      return (shortcuts ??= shortcutsOf(ref));
     },
   } as unknown as FeatureClient<F>;
 }
@@ -92,6 +109,11 @@ const isCalled = (args: unknown): args is () => unknown => typeof args === 'func
 function byName<T>(member: (name: string) => T): Readonly<Record<string, T>> {
   // Vue asks every object what it is by names of its own
   return new Proxy({}, { get: (_target, name) => (typeof name === 'string' && !name.startsWith('__v_') ? member(name) : undefined) });
+}
+
+function shortcutsOf(featureRef: FeatureRef): object {
+  const commands = _useSurfaceData(HOST_APPLICATION_REF, (shell: HostShellState) => shell.windowCommands);
+  return byName((id) => commands.value?.find(({ key }) => key === `${featureRef}/${id}`)?.shortcut);
 }
 
 function settingsOf(featureRef: FeatureRef): object {

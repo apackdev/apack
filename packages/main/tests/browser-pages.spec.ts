@@ -292,32 +292,32 @@ describe('a page that has the keyboard', () => {
     return event.preventDefault.mock.calls.length > 0;
   };
 
-  it('leaves to the window what is the browser’s to do, and keeps the rest', () => {
+  it('leaves to the window what sizes it, and keeps the rest', () => {
     const { tell, at, heard } = openWindow();
     tell('browser:set-tabs', [tab('a')], 'a');
     tell('browser:set-place', PLACE);
     const site = at('https://a.example/');
     const send = (key: string, pressed?: object) => press(site, key, pressed);
 
-    expect(['t', 'W', '=', '0'].map((key) => send(key))).toEqual([true, true, true, true]);
+    expect(['=', '-', '0'].map((key) => send(key))).toEqual([true, true, true]);
     expect(send('c'), 'copying is the page’s').toBe(false);
-    expect(send('t', {}), 'and so is typing').toBe(false);
-    expect(send('w', { control: true }), 'and what only a Mac’s other key goes with').toBe(false);
-    expect(send('R', { meta: true, shift: true }), 'and what a letter does with Shift').toBe(false);
-    expect(send('+', { meta: true, shift: true }), 'a plus is typed with it').toBe(true);
-    expect(send('t', { meta: true, type: 'keyUp' })).toBe(false);
+    expect(send('0', {}), 'and so is typing').toBe(false);
+    expect(send('0', { control: true }), 'and what only a Mac’s other key goes with').toBe(false);
+    expect(send('0', { meta: true, alt: true }), 'and what a third key makes another').toBe(false);
+    expect(send('+', { meta: true, shift: true }), 'a plus is typed with Shift').toBe(true);
+    expect(send('0', { meta: true, type: 'keyUp' })).toBe(false);
     Object.defineProperty(process, 'platform', { value: 'linux' });
-    expect(send('w', { control: true })).toBe(true);
+    expect(send('0', { control: true })).toBe(true);
     // Pinching and the wheel ask for what the keys do
     site.emit('zoom-changed', {}, 'in');
     site.emit('zoom-changed', {}, 'out');
 
-    expect(heard('browser:key')).toEqual([['t'], ['w'], ['='], ['0'], ['+'], ['w'], ['+'], ['-']]);
+    expect(heard('browser:key')).toEqual([['='], ['-'], ['0'], ['+'], ['0'], ['+'], ['-']]);
   });
 
   it('leaves the window its shortcuts too, each by its name, and says whether its keys are held', () => {
     const { tell, at, heard } = openWindow();
-    tell('browser:set-shortcuts', ['cmd+k', 'cmd+shift+t', 'cmd+w']);
+    tell('browser:set-shortcuts', ['cmd+k', 'cmd+shift+t', 'cmd+0']);
     tell('browser:set-tabs', [tab('a')], 'a');
     tell('browser:set-place', PLACE);
     const site = at('https://a.example/');
@@ -325,7 +325,7 @@ describe('a page that has the keyboard', () => {
       press(site, 'k'),
       press(site, 'k', { meta: true, isAutoRepeat: true }),
       press(site, 'T', { meta: true, shift: true }),
-      press(site, 'w'),
+      press(site, '0'),
       press(site, 'j'),
       press(site, 'k', { control: true }),
       press(site, 'k', { meta: true, type: 'keyUp' }),
@@ -335,8 +335,8 @@ describe('a page that has the keyboard', () => {
       ['cmd+k', true],
       ['cmd+shift+t', false],
     ]);
-    // One that is on the browser's own list as well stays the browser's
-    expect(heard('browser:key')).toEqual([['w']]);
+    // One that sizes the page goes on doing so
+    expect(heard('browser:key')).toEqual([['0']]);
 
     tell('browser:set-shortcuts', []);
     expect(press(site, 'k')).toBe(false);
