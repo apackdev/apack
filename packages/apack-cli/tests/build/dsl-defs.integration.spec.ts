@@ -85,6 +85,13 @@ describe('bundleDslDefs', () => {
     expect(defs).not.toMatch(/from '/);
   });
 
+  it("takes any name for an icon's, rather than leave an import of the package that has them", async () => {
+    write('src/defs/console.ts', "export type { IconName } from '@apackdev/sdk/define';\n");
+    const defs = await consoleDefs();
+    expect(defs).toMatch(/type IconName =/);
+    expect(defs).not.toMatch(/from '/);
+  });
+
   it('keeps the value of a name that is a type too, in a module that is read whole', async () => {
     write(
       'src/entities.ts',

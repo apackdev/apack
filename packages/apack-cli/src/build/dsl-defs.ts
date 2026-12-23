@@ -47,6 +47,13 @@ export function withValuesOfTypes(code: string): string {
 }
 
 /**
+ * An icon goes by a name that `lucide-vue-next` exports, one of some thousand. No script names one and no editor has the
+ * package, so in a definitions text any name is an icon's.
+ */
+const withAnyIcon = (code: string): string =>
+  code.replace(/^import \* as ([\w$]+) from 'lucide-vue-next';$/m, 'declare const $1: Record<string, unknown>;');
+
+/**
  * What the pack's tsconfig says about resolving a module. Its `include` covers the whole pack, components and tests
  * included, which a definitions bundle neither needs nor can afford: these options let it follow the entry's imports
  * alone.
@@ -76,7 +83,7 @@ async function bundleDeclarations(
     },
   });
   const { output } = await bundle.generate({ format: 'es' });
-  return { code: withValuesOfTypes(output[0].code), read: bundle.watchFiles };
+  return { code: withAnyIcon(withValuesOfTypes(output[0].code)), read: bundle.watchFiles };
 }
 
 /** The packages every pack's definitions are written with: ours, and the engine, whose types `@apackdev/sdk/ears` passes on */
