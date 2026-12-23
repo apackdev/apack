@@ -7,42 +7,23 @@ storage and recovery-record directories restricted to their owner, as the former
 location was. `~/OrbStack`
 is a view of running Linux files, not the backing storage location.
 
-The repository's Linux runner still uses Docker named volumes and its existing CPU, memory and
-free-space admission limits. Coordinate one expensive execution owner across worktrees. Preserve
-other sessions' containers and volumes; an unused volume is not evidence that its data is disposable.
-See [worktree development](../worktree-development.md) and the root
+Several sessions share this Docker. Preserve other sessions' containers and volumes; an unused volume is not evidence that
+its data is disposable. See [worktree development](../worktree-development.md) and the root
 [validation rules](../../../CLAUDE.md#keep-validation-bounded).
 
-## Compiler captures
+## The Linux test container
 
-The Linux runner keeps immutable compiler captures in its checkout-owned work volume at
-`node_modules/.cache/apack-compilers`. They survive container exit and source synchronization;
-explicit `APACK_COMPILER_STORE` overrides remain supported. While holding the work-volume lease,
-the runner clears that default store's old lock/user records because container hostnames and PIDs
-change between runs. Capture contents, byte verification and normal pruning remain unchanged.
+`npm run test:linux -- <command>` runs one command of the checkout on Linux ([`linux-runner.ts`](../../../scripts/linux-runner.ts)),
+for what differs there: file events, signals, case-sensitive paths, and the Linux builds of packages. The checkout is
+mounted read-only and copied into a named volume, one for each checkout, which keeps its own `node_modules`, builds and
+the caches of the [chain](../cache-layers.md) from run to run. The volume of a checkout that is gone is removed by the
+next run.
 
-On slow storage, `npm run test:linux -- --compiler-scratch <command> [args...]` puts compiler
-captures in a separate, executable 2 GiB tmpfs for that container. This avoids small-file reads from
-the external disk when verifying the captured compiler. Every byte is still verified; captures are
-discarded when the container exits. The flag explicitly overrides `APACK_COMPILER_STORE` for that run.
-Its memory counts against the existing 6 GiB limit. App profiles and `/tmp` remain disk-backed unless
-`--native-scratch` is also selected. Do not use native scratch for storage performance measurements.
-The [external-drive diagnosis](../../archive/references/evidence/linux-compiler-cache-2026-11-04.json)
-records the timed-out disk-cache run and successful build with compiler scratch; those diagnostic
-timings are not application-performance measurements.
-
-## Native test scratch
-
-The maintained `npm run test:linux -- npm run test:native` invocation mounts executable `/tmp` as
-3 GiB tmpfs. Its memory is charged inside the existing 6 GiB container limit; CPU and swap limits and
-all test deadlines remain unchanged. Fixtures and temporary databases use RAM, while the immutable
-compiler copies remain in this checkout's disk-backed `.temp/apack-test-run-*` directories. Normal
-teardown removes those copies; the next exclusive Linux source sync removes interrupted runs.
-
-For a focused native Vitest invocation, put `--native-scratch` before the command passed to
-`test:linux`. Generic Linux commands and performance experiments retain disk-backed `/tmp` unless
-that flag is explicitly selected. This separates disposable correctness fixtures from persistent image
-and compiler writes; it does not certify physical-disk durability or speed.
+- A container has 6 GiB of memory, no swap, two CPUs and 256 MiB of `/dev/shm`, for everything the command starts, the
+  install and the builds included. Do not retry an out-of-memory run automatically.
+- Each container has that allowance for itself, so run one at a time across worktrees. A second one for the same checkout
+  refuses. The limits hold neither for building the image nor for what runs on the Mac itself.
+- It refuses to start with less than 8 GB free in Docker, and says what to look at.
 
 ## Before relocating storage
 
@@ -99,7 +80,6 @@ in subsequent measurements; do not pool old and new timing samples as matched co
 
 ## Linux renderer shared memory
 
-The maintained Linux runner explicitly gives `/dev/shm` 256 MiB, within its existing 6 GiB memory
-limit. Docker's 64 MiB default can prevent Electron renderer modules loading; OrbStack's larger
-default masked this locally. Direct Docker invocations that launch the app must also pass
-`--shm-size=256m`. The [controlled startup evidence](../../archive/references/evidence/2026-10-30-application-performance.md#linux-startup-resolution) records the failed and successful configurations.
+The container's 256 MiB of `/dev/shm` are for Electron: Docker's default of 64 MiB can keep a renderer from loading its
+modules, which OrbStack's larger default hides. A `docker run` of your own that launches the app needs
+`--shm-size=256m` too. The [controlled startup evidence](../../archive/references/evidence/2026-10-30-application-performance.md#linux-startup-resolution) records the failed and successful configurations.

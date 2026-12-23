@@ -64,17 +64,32 @@ const BY_PATH: Record<string, readonly string[]> = {
   'internal-repo-checks': ['scripts', 'build', 'types', 'playwright.config.ts', 'packages/apack-cli/src', 'packages/apack-testing/dist'],
 };
 
+/** The directory that holds all of `files`, which is what an import of any of them can read */
+const around = (files: readonly string[]) =>
+  files
+    .map((file) => path.posix.dirname(file))
+    .reduce((dir, other) => {
+      while (!isUnder(other, dir)) dir = path.posix.dirname(dir);
+      return dir;
+    });
+
 /**
- * What an import of a workspace reads: what its `exports` name, and how that is compiled. Of source beside a build a
- * pack takes the build, others the source
+ * What an import of a workspace reads: what its `exports` name, and how that is compiled. Of source beside its build a
+ * pack takes the build, others the source. A bundle (`dist/package`) is no build of the source that is exported beside it
  */
 function exportedBy(dir: string, toPack: boolean): string[] {
   const { exports, main } = WORKSPACES.get(dir)!;
   // A path that a colon follows is the name of an export, and not where it is
-  const named = new Set([...JSON.stringify(exports ?? main ?? '').matchAll(/"\.\/([^/"]+)[^"]*"(?!:)/g)].map(([, name]) => name!));
-  if (named.has('src') && named.has('dist')) named.delete(toPack ? 'src' : 'dist');
+  const named = [...JSON.stringify(exports ?? main ?? '').matchAll(/"\.\/([^"]+)"(?!:)/g)].map(([, file]) => file!);
   const compiledAs = ['package.json', 'tsconfig.json'].filter((name) => fs.existsSync(path.join(REPO_ROOT, 'packages', dir, name)));
-  return [...compiledAs, ...named].map((name) => `packages/${dir}/${name}`);
+  const files = [...compiledAs, ...named.filter((file) => !file.includes('/'))];
+  const folders = Map.groupBy(
+    named.filter((file) => file.includes('/')),
+    (file) => file.split('/')[0]!,
+  );
+  const isBuildOfSource = folders.has('src') && folders.get('dist')?.some((file) => !file.startsWith('dist/package/'));
+  if (isBuildOfSource) folders.delete(toPack ? 'src' : 'dist');
+  return [...files, ...[...folders.values()].map(around)].map((name) => `packages/${dir}/${name}`);
 }
 
 /** A workspace's own files, and what it imports */

@@ -109,11 +109,39 @@ it('leads back to the categories, by its heading and by Backspace', async () => 
   expect([editor.getText(), listed()]).toEqual(['#', ['Notes', 'Open threads']]);
 });
 
-it('takes back what was typed with Escape', async () => {
-  await type('See #notes:br');
-  await press('Escape');
+const pressElsewhere = async () => {
+  document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await settle();
+};
+
+it.each([
+  ['Escape', () => press('Escape')],
+  ['a press elsewhere', pressElsewhere],
+])('leaves what was typed as text with %s, and what is typed on', async (_how, close) => {
+  await type('See #no');
+  await close();
+  expect([editor.getText(), listed()]).toEqual(['See #no', []]);
+  await type('tes:');
+  expect([editor.getText(), listed()]).toEqual(['See #notes:', []]);
+  // Also where text before it moves it
+  editor.view.dispatch(editor.state.tr.insertText('Do ', 1));
+  await type('b');
   expect(listed()).toEqual([]);
-  expect(editor.getText()).toBe('See ');
+});
+
+it('opens again for another sign, and for one that is written anew', async () => {
+  await type('#no');
+  await press('Escape');
+  await type(' #');
+  expect(listed()).toEqual(['Notes', 'Open threads']);
+  editor.commands.setContent('<p>#</p>');
+  editor.commands.setTextSelection(2);
+  await settle();
+  expect(listed()).toEqual(['Notes', 'Open threads']);
+  await press('Escape');
+  editor.commands.setTextSelection({ from: 1, to: 2 });
+  await type('#');
+  expect(listed()).toEqual(['Notes', 'Open threads']);
 });
 
 it('says nothing where the letters after the sign are meant for something else, or are code', async () => {

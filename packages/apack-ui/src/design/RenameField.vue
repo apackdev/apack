@@ -28,6 +28,8 @@ const props = defineProps<{
   label: string;
   /** Why a name can't be used, in which case Enter doesn't take it */
   validate?: (name: string) => string | undefined;
+  /** It is a file's, which is most often given another name and the same extension */
+  isFileName?: boolean;
 }>();
 const emit = defineEmits<{
   rename: [name: string];
@@ -45,8 +47,7 @@ onMounted(() => {
   const input = field.value;
   if (!input) return;
   input.focus();
-  // A file is most often given another name and the same extension
-  const extension = /.\.[a-z][a-z0-9]{0,7}$/i.exec(props.name);
+  const extension = props.isFileName ? /.\.[a-z][a-z0-9]{0,7}$/i.exec(props.name) : null;
   input.setSelectionRange(0, extension ? extension.index + 1 : props.name.length);
 });
 

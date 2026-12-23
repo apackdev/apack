@@ -550,6 +550,7 @@
         "chatCommands": "src/features/threads/be/repository/index.ts#chatCommands"
       },
       "views": "src/features/threads/be/views.ts#threadViews",
+      "commands": "src/features/threads/be/commands.ts#threadsCommands",
       "references": {
         "types": {
           "thread": {
@@ -2483,6 +2484,10 @@
       "toggles": {
         "kind": "input",
         "fe": "src/extensions/blocks/display/TogglesBlock.vue"
+      },
+      "request": {
+        "kind": "input",
+        "fe": "src/extensions/blocks/input/RequestInput.vue"
       },
       "file-picker": {
         "kind": "input",

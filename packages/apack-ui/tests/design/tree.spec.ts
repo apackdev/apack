@@ -140,6 +140,22 @@ describe('from the keyboard', () => {
     expect(props.selection).toEqual([]);
   });
 
+  it('asks for the menu of the row the keys are on, and takes the keys back when it closes', async () => {
+    const menu = vi.fn((clicked: TreeNode<string> | undefined) => (clicked?.id === 'src' ? [] : [{ label: `Copy ${clicked?.id}` }]));
+    await openTree({ menu });
+    expect(await press('F10', { shiftKey: true }), 'nothing is offered for it, so the key is left alone').toBe(true);
+    await press('End');
+    await press('F10', { shiftKey: true });
+    await settle();
+    expect(byRole('menuitem', 'Copy readme.md')).toBeTruthy();
+    await press('Escape');
+    await settle();
+    expect(document.activeElement).toBe(tree());
+    await press('ContextMenu');
+    await settle();
+    expect(byRole('menuitem', 'Copy readme.md')).toBeTruthy();
+  });
+
   it('removes all that is chosen, a branch with what is under it', async () => {
     const { events } = await openTree({ multiple: true });
     await press('ArrowDown', { shiftKey: true });
@@ -256,12 +272,15 @@ describe('a name edited in place', () => {
     return nextTick();
   };
 
-  it('starts with the name chosen and not its extension, and is kept with Enter', async () => {
-    const { events } = await openTree({ renamable: true });
+  it.each([
+    { of: 'a file but for its extension', fileNames: true, chosenPart: 'readme' },
+    { of: 'anything else', fileNames: false, chosenPart: 'readme.md' },
+  ])('starts with the name of $of chosen, and is kept with Enter', async ({ fileNames, chosenPart }) => {
+    const { events } = await openTree({ renamable: true, fileNames });
     await press('End');
     await press('F2');
     expect(document.activeElement).toBe(field());
-    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 'readme'.length]);
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, chosenPart.length]);
     await write('notes.md');
     await press('Enter');
     expect(events.mock.calls).toEqual([
@@ -347,6 +366,21 @@ describe('moving what is in it', () => {
     expect(await dragTo('readme.md', 'app.ts')).toBe('move');
     expect(await dragTo('app.ts', undefined)).toBe('move');
     expect(moves(events)).toEqual(['readme.md inside docs', 'readme.md inside src', 'app.ts inside undefined']);
+  });
+
+  it('puts something under what shows no children, where anything can have some', async () => {
+    const { events } = await openTree({ movable: true, nests: true });
+    expect(await dragTo('readme.md', 'app.ts', 0.1)).toBe('move');
+    vi.useFakeTimers();
+    await drag('dragstart', row('readme.md'), transfer());
+    await drag('dragover', row('app.ts'), transfer());
+    vi.advanceTimersByTime(1000);
+    await nextTick();
+    expect(moves(events)).toEqual(['readme.md inside app.ts']);
+    expect(events, 'what it holds is not known here, and holding something over it asks for nothing').not.toHaveBeenCalledWith(
+      'load',
+      expect.anything(),
+    );
   });
 
   it('refuses to put something where it is, in itself, or where it may not go', async () => {
