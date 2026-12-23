@@ -8,7 +8,7 @@
 // and that a shell with no hook to carry one is given none — where the host would otherwise wait for
 // marks that never come.
 import { afterEach, describe, expect, it } from 'vitest';
-import { mockService, resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/answered.ts';
 import { featureSettings } from '#generated/settings.ts';
@@ -18,7 +18,6 @@ import type { TerminalInfo } from '#features/terminal/be/types.ts';
 const WINDOW = 'c-main';
 
 async function started() {
-  mockService('filesystem', { writeFile: async () => {}, remove: async () => {} });
   const broker = recordingBroker({ pidBase: 9000 });
   const app = await startApp({ systems: ['terminal'] });
   await app.connect();

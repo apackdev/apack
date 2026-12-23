@@ -40,10 +40,10 @@ describe('with an app', () => {
 
   it('gives a script what the features offer beside what the app does, which no feature can stand in for', () => {
     const threads = { visit: () => 'visited' };
-    testPacks.services.set('threads', threads).set('filesystem', { readFile: () => 'not the app' });
+    testPacks.services.set('threads', threads).set('terminal', { open: () => 'not the app' });
     const script = scriptServices({ from: 'mini', via: 'script:greet' });
     expect(script.threads).toBe(threads);
-    expect(script.filesystem).toBe(services.filesystem);
+    expect(script.terminal).toBe(services.terminal);
   });
 
   it('gives a script what a pack gathers as its `repository`, which is where scripts read its rows', () => {

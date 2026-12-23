@@ -13,7 +13,6 @@
       "host/runHistory",
       "host/inference",
       "host/secrets",
-      "host/filesystem",
     "host/terminal"
     ]
   },

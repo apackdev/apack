@@ -69,16 +69,6 @@ const runtime: HostRuntime = {
       rerank: unused,
     },
     secrets: { status: unused, list: unused, select: unused, rename: unused, delete: unused, forPack: unused },
-    filesystem: {
-      writeFile: unused,
-      readFile: unused,
-      exists: unused,
-      mkdir: unused,
-      readDir: unused,
-      remove: unused,
-      rename: unused,
-      stat: unused,
-    },
     terminal: { open: unused, adopt: unused, sessions: unused, rewind: unused, at: unused },
     settings: {
       get: unused,
@@ -119,7 +109,6 @@ describe('with no app bound', () => {
       ['services.onboarding', () => boundHost().services.onboarding.isComplete()],
       ['services.runHistory', () => boundHost().services.runHistory.findRuns()],
       ['services.secrets', () => boundHost().services.secrets.list()],
-      ['services.filesystem', () => boundHost().services.filesystem.readFile('/tmp/x')],
       ['repository', () => repository.memoQueries],
     ];
     for (const [name, use] of [

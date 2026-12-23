@@ -73,7 +73,6 @@ const HOST_SERVICE_KEYS = [
   'runHistory',
   'inference',
   'secrets',
-  'filesystem',
   'terminal',
 ] as const satisfies readonly (keyof HostRuntime['services'])[];
 type MissingServiceKey = Exclude<keyof HostRuntime['services'], (typeof HOST_SERVICE_KEYS)[number] | 'settings'>;

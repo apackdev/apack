@@ -13,7 +13,6 @@ import { _createTestEngine, _openTestRunHistory, _openTestDatabase, testRootEven
 import { createHostRuntime } from '../../src/services/index.ts';
 import { inference } from '../../src/services/inference.ts';
 import { secrets } from '../../src/services/secrets.ts';
-import { filesystem } from '../../src/services/filesystem.ts';
 import { secretsStore } from '../../src/secrets/index.ts';
 import { startPacks } from '../../src/packs/runtime/start.ts';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
@@ -360,7 +359,6 @@ describe('createHostRuntime', () => {
     expect(runtime.packs).toBe(packs);
     expect(Object.keys(runtime.services).sort()).toEqual([
       'appData',
-      'filesystem',
       'inference',
       'onboarding',
       'runHistory',
@@ -370,7 +368,6 @@ describe('createHostRuntime', () => {
     ]);
     expect(runtime.services.inference).toBe(inference);
     expect(runtime.services.secrets).toBe(secrets);
-    expect(runtime.services.filesystem).toBe(filesystem);
     expect(Object.keys(runtime.services.onboarding).sort()).toEqual(['complete', 'isComplete']);
     expect(Object.keys(runtime.services.appData).sort()).toEqual(['exportBackup', 'importBackup', 'readBackupSummary', 'reset']);
 

@@ -17,6 +17,7 @@ import {
   openTerminalSession,
   publishedTerminal,
   recordingFor,
+  removeRecording,
   recordsTerminals,
   runningBrokerSessions,
   sameCell,
@@ -992,9 +993,7 @@ export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract
         }
         const nextTerminals = { ...data.terminals };
         delete nextTerminals[terminalId];
-        void Promise.resolve()
-          .then(() => services.filesystem.remove(recordingFor(terminalId)))
-          .catch(() => {});
+        void removeRecording(terminalId);
         applyTerminalDbWrite({ kind: 'markClosed', id: terminalId as EARS.EntityId });
         try {
           broadcast(surfaceId, { type: 'terminal.CLOSED', data: { terminalId } });
@@ -1029,9 +1028,7 @@ export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract
       }
       const nextTerminals = { ...data.terminals };
       delete nextTerminals[terminalId];
-      void Promise.resolve()
-        .then(() => services.filesystem.remove(recordingFor(terminalId)))
-        .catch(() => {});
+      void removeRecording(terminalId);
       applyTerminalDbWrite({ kind: 'markClosed', id: terminalId as EARS.EntityId });
       try {
         broadcast(surfaceId, { type: 'terminal.CLOSED', data: { terminalId } });
@@ -1141,9 +1138,7 @@ export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract
       if (code === 0 || closing) {
         const nextTerminals = { ...data.terminals };
         delete nextTerminals[terminalId];
-        void Promise.resolve()
-          .then(() => services.filesystem.remove(recordingFor(terminalId)))
-          .catch(() => {});
+        void removeRecording(terminalId);
         applyTerminalDbWrite({ kind: 'markClosed', id: terminalId as EARS.EntityId });
         try {
           broadcast(surfaceId, { type: 'terminal.CLOSED', data: { terminalId } });

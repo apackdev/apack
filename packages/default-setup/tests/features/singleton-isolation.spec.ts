@@ -92,7 +92,6 @@ afterEach(() => {
 
 describe('PR 10 singleton isolation: terminal', () => {
   it('isolates state, signalCount, and rewinds across restart without killing live broker sessions', async () => {
-    mockService('filesystem', { writeFile: async () => {}, remove: async () => {} });
     const broker = recordingBroker({ pidBase: 6100 });
 
     // App #1 creates a terminal, rings bell, and opens a rewind
@@ -134,7 +133,6 @@ describe('PR 10 singleton isolation: terminal', () => {
   });
 
   it('isolates two concurrent terminalSystem instances and preserves plain-JSON snapshots', async () => {
-    mockService('filesystem', { writeFile: async () => {}, remove: async () => {} });
     const broker = recordingBroker({ pidBase: 6200 });
     featureSettings.forFeature('code').set({ path: ['restoreTerminals'], value: false });
 
