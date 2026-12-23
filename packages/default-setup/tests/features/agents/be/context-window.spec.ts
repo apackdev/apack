@@ -4,7 +4,7 @@ import { settles } from '@apackdev/sdk/testing';
 import { noteWindow } from '#features/agents/be/context-window.ts';
 import { removeThreadRows } from '#features/agents/be/repository.ts';
 import { transact } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { chatQueries, threadCommands } from '../../../../src/features/threads/be/repository/index.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith } from './_support/chats.ts';
 
@@ -28,7 +28,7 @@ it('is told once for each share it reaches, and from the start again once it is 
   expect(told(95)).toEqual([]);
   expect(told(5)).toEqual([]);
   expect(told(30)).toHaveLength(1);
-  const notes = repository.chatQueries.threadData(one.thread)!.messages!.map(({ blocks }) => blocks![0].props.variant);
+  const notes = chatQueries.threadData(one.thread)!.messages!.map(({ blocks }) => blocks![0].props.variant);
   expect(notes).toEqual(['info', 'warning', 'error', 'info']);
 });
 
@@ -37,7 +37,7 @@ it('is said of a session that is gone by then to no one', () => {
   const { id } = one.session();
   transact(() => {
     removeThreadRows(one.thread);
-    repository.threadCommands.delete(one.thread);
+    threadCommands.delete(one.thread);
   });
   expect(() => noteWindow(id, window(30))).not.toThrow();
 });

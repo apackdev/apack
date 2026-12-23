@@ -611,7 +611,8 @@
 import { TooltipProvider, TooltipRoot, TooltipTrigger, TooltipPortal, TooltipContent } from 'reka-ui';
 import { Plus, X, Upload, Download, FolderOpen, CheckCircle, XCircle, Eye, EyeOff } from 'lucide-vue-next';
 import { useSettingsDraft } from '@apackdev/sdk/fe';
-import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
+import type { ThreadsSettings, ThreadStatusOption, ThreadTagOption, AgentPhase } from '../be/types.ts';
+import type { SettingUpdate } from '@apackdev/sdk/types';
 
 import { ref, computed, nextTick, type Directive } from 'vue';
 
@@ -620,11 +621,10 @@ import KeyboardShortcutInput from '@apackdev/ui/components/KeyboardShortcutInput
 import ColorPicker, { DEFAULT_COLORS } from '@apackdev/ui/design/ColorPicker';
 
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
-import { useState } from '#generated/state-fe.ts';
-import type { ThreadStatusOption, ThreadTagOption, AgentPhase } from '#generated/types.ts';
+import { useState } from '#generated/fe.ts';
 
 interface Props {
-  settings?: SettingsOf<'threads'>;
+  settings?: ThreadsSettings;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -632,7 +632,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits<{
-  'update-setting': [SettingUpdate<'threads'>];
+  'update-setting': [SettingUpdate<ThreadsSettings>];
 }>();
 
 const statuses = useSettingsDraft(() => props.settings?.statuses ?? []);

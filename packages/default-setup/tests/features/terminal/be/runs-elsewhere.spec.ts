@@ -8,9 +8,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mockService, resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { featureSettings } from '#generated/settings.ts';
-import { repository } from '#generated/repository.ts';
-import { EARS, newId } from '#generated/ears.ts';
+import { settingsOf } from '#generated/settings.ts';
+import { terminalCommands, terminalQueries } from '../../../../src/features/terminal/be/repository/index.ts';
+import { newId } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { commandArguments } from '#features/terminal/be/sessions.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { answered } from '../../../_support/answered.ts';
@@ -28,7 +29,7 @@ async function started(beforeStart?: (broker: ReturnType<typeof recordingBroker>
     remove: async () => {},
   });
   const broker = recordingBroker({ pidBase: 8000 });
-  featureSettings.forFeature('code').set({ path: ['terminalTargets'], value: [DEVBOX] });
+  settingsOf('code').set({ path: ['terminalTargets'], value: [DEVBOX] });
   await beforeStart?.(broker);
   const app = await startApp({ systems: ['terminal'] });
   await app.connect();
@@ -40,8 +41,8 @@ afterEach(() => {
 });
 
 const rowOn = (target: string, session?: string) => {
-  const id = newId(EARS.Entity.Terminal);
-  repository.terminalCommands.create({
+  const id = newId('Terminal');
+  terminalCommands.create({
     id,
     title: 'from before',
     shell: '',
@@ -67,7 +68,7 @@ describe('a terminal on a target', () => {
     expect(asked, 'a path on this machine was handed to another').toEqual({ cols: 80, rows: 24, colors: expect.anything(), images: true });
     expect(written, 'a startup file was written for a shell that cannot read it').toEqual([]);
     expect(opened).toMatchObject({ title: 'devbox', target: { id: DEVBOX.id, label: 'devbox', key: `key:${DEVBOX_ARGV.join(' ')}` } });
-    expect(repository.terminalQueries.byId(opened.id)?.target).toBe(DEVBOX.id);
+    expect(terminalQueries.byId(opened.id)?.target).toBe(DEVBOX.id);
     await app.stop();
   });
 
@@ -132,7 +133,7 @@ describe('a terminal on a target', () => {
 
     expect(broker.opened.map(({ target }) => target)).toEqual([DEVBOX_ARGV]);
     expect(restarted).toMatchObject({ active: true, session: broker.opened[0]!.id });
-    expect(repository.terminalQueries.byId(there as EARS.EntityId)?.session).toBe(broker.opened[0]!.id);
+    expect(terminalQueries.byId(there as IdOf)?.session).toBe(broker.opened[0]!.id);
     await app.stop();
   });
 

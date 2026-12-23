@@ -1,7 +1,7 @@
 // The run history viewer's events: a flow run's events, a page at a time, newest first, each with what it ran
 import { expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { services } from '#generated/services.ts';
+import { services } from '@apackdev/sdk/services';
 import type { RunNodeId } from '@apackdev/sdk/steps';
 
 /** A flow run that heard three events, each running one step */

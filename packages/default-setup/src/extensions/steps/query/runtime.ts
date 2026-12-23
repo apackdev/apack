@@ -1,7 +1,9 @@
 import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
 import { reportError, createLogger } from '@apackdev/sdk/logger';
 import { isModelId } from '@apackdev/sdk/models';
-import { services } from '#generated/services.ts';
+import { databaseService } from '../../../features/database/be/services/database.ts';
+import { promptService } from '../../../features/prompts/be/services/prompt.ts';
+import { services } from '@apackdev/sdk/services';
 import { executeQuery } from '#features/database/be/execute/query.ts';
 import { WRITE_HELPER_NAMES } from '@apackdev/sdk/database-console';
 import { DEFAULT_MODEL } from '../llm/model.ts';
@@ -42,8 +44,8 @@ export async function handler(input: StepInput, node: unknown, ctx: ExecutionCon
       throw new Error(`Query step "${n.label}" names model "${model}": expected provider:model, e.g. ${DEFAULT_MODEL}`);
     }
 
-    const { schema, topology } = services.database.buildQueryContext();
-    const instructions = services.prompt.usePrompt(QUERY_SYSTEM_PROMPT, { schema, topology });
+    const { schema, topology } = databaseService.buildQueryContext();
+    const instructions = promptService.usePrompt(QUERY_SYSTEM_PROMPT, { schema, topology });
     if (!instructions) {
       throw new Error(`Query step "${n.label}" needs the "${QUERY_SYSTEM_PROMPT}" prompt, which isn't in the database`);
     }

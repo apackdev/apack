@@ -197,7 +197,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, onUnmounted, nextTick, useId } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import { ChevronRight, ChevronsDownUp, Search } from 'lucide-vue-next';
 import CodePanelHeader from '#features/code/fe/features/CodePanelHeader.vue';
 import NoDirectoryState from '#features/code/fe/features/NoDirectoryState.vue';

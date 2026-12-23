@@ -8,10 +8,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { importFlows, startApp, type FlowRun } from '@apackdev/testing/harness';
-import { on, transform } from '#generated/flow-helpers.ts';
+import { on, transform } from '../../../../src/extensions/steps/flow-helpers.ts';
 import { branch } from '#extensions/steps/switch/helpers.ts';
-import { repository } from '#generated/repository.ts';
-import { EARS, query } from '#generated/ears.ts';
+import { flowsQueries, flowsCommands } from '../../../../src/features/flows/be/repository/index.ts';
+import { query } from '#generated/ears.ts';
 import type { DSLStepNode } from '@apackdev/sdk/build';
 import type { Condition } from '#extensions/steps/switch/types.ts';
 
@@ -35,9 +35,9 @@ const ranAfterSwitch = (run: FlowRun) => run.steps.filter((s) => s.label !== 'Sw
 
 /** Replaces the flow's switch conditions, as the flow editor can (code-mode predicates, none at all) */
 function setConditions(flowLabel: string, conditions: Condition[]): void {
-  const flowId = query(EARS.Entity.Flow).where('label', flowLabel).pickAll()[0].id;
-  const node = repository.flowsQueries.flowNodes(flowId).find((n: { nodeType: string }) => n.nodeType === 'switch')!;
-  repository.flowsCommands.updateNode(node.id, { conditions });
+  const flowId = query('Flow').where('label', flowLabel).pickAll()[0].id;
+  const node = flowsQueries.flowNodes(flowId).find((n: { nodeType: string }) => n.nodeType === 'switch')!;
+  flowsCommands.updateNode(node.id, { conditions });
 }
 
 describe('switch step', () => {

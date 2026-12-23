@@ -57,15 +57,15 @@
 <script setup lang="ts">
 import { HardDriveDownload } from 'lucide-vue-next';
 import { useSettingsDraft } from '@apackdev/sdk/fe';
-import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
+import type { DatabaseSettings } from '../be/types.ts';
+import type { SettingUpdate } from '@apackdev/sdk/types';
 import KeyboardShortcutInput from '@apackdev/ui/components/KeyboardShortcutInput';
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 
-import { openSurface } from '#generated/fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { openSurface, useState } from '#generated/fe.ts';
 
 interface Props {
-  settings?: SettingsOf<'database'>;
+  settings?: DatabaseSettings;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -73,7 +73,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits<{
-  'update-setting': [SettingUpdate<'database'>];
+  'update-setting': [SettingUpdate<DatabaseSettings>];
 }>();
 
 const hotkeys = useSettingsDraft(() => props.settings?.hotkeys ?? {});

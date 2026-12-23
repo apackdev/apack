@@ -5,8 +5,8 @@ import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import TabBar from '#features/threads/fe/canvas/agent/tabs/tab-bar.vue';
 import TabItem from '#features/threads/fe/canvas/agent/tabs/tab-item.vue';
 import threadsState from '#features/threads/fe/state.ts';
-import { provide } from '#generated/state-fe.ts';
-import type { Tab } from '#generated/types.ts';
+import { provide } from '#generated/fe.ts';
+import type { Tab } from '../../../../src/features/threads/be/types.ts';
 import { button, input, mount, press, unmountAll } from '../../../_support/page.ts';
 
 let sys: ReturnType<typeof system>;

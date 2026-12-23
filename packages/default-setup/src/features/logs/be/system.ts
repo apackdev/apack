@@ -1,14 +1,14 @@
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { state } from '#generated/state.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 
 import type { Contract } from './contract.ts';
-import type { LogEntry } from './types.ts';
+import type { LogEntry, LogsSettings } from './types.ts';
 import { randomId } from '@apackdev/sdk/utils';
 import { onLog, type LogEvent } from '@apackdev/sdk/logger';
-import type { LogsSettings } from '#generated/types.ts';
 import { isSourceExcluded, filterLogsByExcludedSources } from './utils.ts';
+import type { SystemOf } from '@apackdev/sdk/define';
 
 // Resolve the effective exclusion list: when showAppEvents is falsy, treat 'app-events' as excluded.
 function effectiveExcludedSources(settings: LogsSettings | undefined): string[] {
@@ -23,7 +23,7 @@ type LogsShape = {
   internal: { type: 'ADD_LOG'; log: LogEvent };
 };
 
-export const logsSystem = state<
+export const logsSystem: SystemOf<Contract, LogsShape> = state<
   LogsShape,
   IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'FEATURE_SETTINGS_UPDATED' }>,
   NormalizeAsks<ContractAsks<Contract>>
@@ -37,7 +37,7 @@ export const logsSystem = state<
     },
     // Each window showing the logs asks for them again, filtered by what the settings now say
     FEATURE_SETTINGS_UPDATED: (_event, { data }) => {
-      const settings = featureSettings.forFeature('logs').get();
+      const settings = settingsOf('logs').get();
       const maxLogs = settings?.maxLogs || 1000;
       if (data.logs.length > maxLogs) {
         return { data: { logs: data.logs.slice(0, maxLogs) } };
@@ -52,7 +52,7 @@ export const logsSystem = state<
         timestamp: now,
       };
 
-      const settings = featureSettings.forFeature('logs').get();
+      const settings = settingsOf('logs').get();
       const maxLogs = settings?.maxLogs || 1000;
       const combined = [newLog, ...data.logs];
       const updatedLogs = combined.length > maxLogs ? combined.slice(0, maxLogs) : combined;
@@ -68,7 +68,7 @@ export const logsSystem = state<
   answers: {
     /** The buffer as the settings filter it, newest first and no more than they keep */
     GET_LOGS: (_args, { data }) => {
-      const settings = featureSettings.forFeature('logs').get() ?? DEFAULT_SETTINGS;
+      const settings = settingsOf('logs').get() ?? DEFAULT_SETTINGS;
       const kept = data.logs.slice(0, settings.maxLogs || DEFAULT_SETTINGS.maxLogs);
       return { logs: filterLogsByExcludedSources(kept, effectiveExcludedSources(settings)), settings };
     },

@@ -1,4 +1,4 @@
-import type { NodeEntity } from '#generated/types.ts';
+import type { NodeEntity } from '../../../extensions/steps/nodes.ts';
 import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
 import { getStepBinding, stepRegistry } from '@apackdev/sdk/steps';
 import { createLogger, reportError } from '@apackdev/sdk/logger';

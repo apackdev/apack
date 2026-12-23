@@ -67,10 +67,10 @@
                   v-for="item in createMenuItems"
                   :key="item.label"
                   class="w-full flex items-center gap-2 text-left px-3 py-1.5 text-sm hover:bg-neutral-700 transition-colors cursor-pointer"
-                  :class="item.class"
-                  @select="item.action"
+                  :class="item.danger ? 'text-red-400' : 'text-neutral-300'"
+                  @select="item.run?.()"
                 >
-                  <component :is="item.icon" :size="14" class="shrink-0" :class="item.iconClass || 'text-neutral-500'" />
+                  <component :is="item.icon" :size="14" class="shrink-0" :class="item.danger ? 'text-red-400' : 'text-neutral-500'" />
                   {{ item.label }}
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -284,9 +284,7 @@
 </template>
 
 <script setup lang="ts">
-import { useView } from '#generated/fe.ts';
-import { useSettings } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useFeature, useSettings, useState } from '#generated/fe.ts';
 import { computed, ref, nextTick, useId, watch } from 'vue';
 import NoteTreeItem from './components/NoteTreeItem.vue';
 import {
@@ -306,7 +304,7 @@ import {
 import { DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem } from 'reka-ui';
 import { useNoteMoveKeys } from './composables/useNoteMoveKeys.ts';
 import { useNoteTreeDragDrop } from './composables/useNoteTreeDragDrop.ts';
-import type { MenuItem } from '@apackdev/ui/composables/useContextMenu';
+import type { MenuAction } from '@apackdev/ui/design/Menu';
 import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
 
 const { state: notesMachine, send } = useState('notes');
@@ -321,18 +319,16 @@ const searchResultsRef = ref<HTMLElement | null>(null);
 const resultsId = useId();
 useTrackedMenuOpen(dropdownOpen);
 
-const createMenuItems = computed<MenuItem[]>(() => [
-  { label: 'New TaskList', icon: ListChecks, class: 'text-neutral-300', action: () => handleCreateTaskList() },
+const createMenuItems = computed<MenuAction[]>(() => [
+  { label: 'New TaskList', icon: ListChecks, run: () => handleCreateTaskList() },
   {
     label: showFavorites.value ? 'Hide Favorites' : 'Show Favorites',
     icon: Star,
-    class: 'text-neutral-300',
-    iconClass: 'text-yellow-500/60',
-    action: () => {
+    run: () => {
       showFavorites.value = !showFavorites.value;
     },
   },
-  { label: 'Trash', icon: Trash2, class: 'text-neutral-300', action: () => handleShowTrash() },
+  { label: 'Trash', icon: Trash2, run: () => handleShowTrash() },
 ]);
 const notes = computed(() => notesMachine.value.data.notes);
 const currentNoteId = computed(() => notesMachine.value.data.currentNoteId);
@@ -341,7 +337,7 @@ const selectedNoteIds = computed(() => notesMachine.value.data.selectedNoteIds);
 const settings = useSettings('notes');
 const showCollapseIcon = computed(() => settings.value.value?.showCollapseIcon ?? false);
 // The trash, which the panel's trash button counts whether or not it is open
-const trash = useView('notes', 'trash');
+const trash = useFeature('notes').view.trash();
 const trashedNotes = computed(() => trash.data ?? []);
 
 const rootNotes = computed(() => notes.value.filter((n) => !n.parentId).sort((a, b) => a.displayOrder - b.displayOrder));

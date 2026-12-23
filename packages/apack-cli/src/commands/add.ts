@@ -8,9 +8,9 @@ const ENTITIES: Record<string, CommandArgs & { load: () => Promise<(args: string
     values: ['--description', '--label', '--icon', '--designation'],
     load: async () => (await import('./add/feature')).addFeature,
   },
-  'step': { flags: ['--trigger'], load: async () => (await import('./add/step')).addStep },
-  'artifact': { values: ['--icon'], load: async () => (await import('./add/artifact')).addArtifact },
-  'block': { flags: ['--input'], load: async () => (await import('./add/block')).addBlock },
+  'step': { flags: ['--trigger'], values: ['--feature'], load: async () => (await import('./add/step')).addStep },
+  'artifact': { values: ['--icon', '--feature'], load: async () => (await import('./add/artifact')).addArtifact },
+  'block': { flags: ['--input'], values: ['--feature'], load: async () => (await import('./add/block')).addBlock },
   'action': { values: ['--category'], load: async () => (await import('./add/action')).addAction },
   'prompt': { load: async () => (await import('./add/prompt')).addPrompt },
   'flow': { load: async () => (await import('./add/flow')).addFlow },
@@ -24,17 +24,17 @@ const USAGE = `
 Usage: apack pack add <entity> <name> [options]
 
 Entities:
-  feature <name>     Feature (system + surface, or --system-only)
-  step <type>        Flow step definition
-  artifact <type>    Artifact viewer
-  block <type>       Message block component
+  feature <name>     A feature: a page and what is behind it, or with --system-only a machine alone
+  step <type>        A kind of step flows can have, or with --trigger a kind of thing that starts one
+  artifact <type>    A kind of artifact, and what shows it
+  block <type>       A kind of block in chat messages
   action <name>      An action
   prompt <name>      A prompt
   flow <name>        A flow
   command <name>     A chat slash command
   document <name>    A library document
-  service <name>     Service module
-  migration          Version-targeted migration
+  service <name>     Functions the user's scripts can call
+  migration          A change to stored data that comes with a version
 
 Options vary by entity. Run "apack pack add <entity> --help" for details.
 `.trim();

@@ -1,12 +1,12 @@
 // A summary, which takes the place of what it sums up: of an agent's whole session, which the agent shortens to it, or
 // of what was said from a message on, of which the agents then know no more than it says.
 import { transact } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { chatCommands } from '../../threads/be/repository/index.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
 import { cutThread, dropTurns } from './cut.ts';
 import type { Reply } from './reply.ts';
 import { changeTurn } from './repository.ts';
-import type { Turn } from './types.ts';
+import type { Turn } from '../entities.ts';
 
 /** What an agent is told that is to sum up what was said from one of the user's messages on */
 export function summaryPrompt(message: string): string {
@@ -48,7 +48,7 @@ export function createSummary(turn: Turn, agent: string): Reply {
 }
 
 function putInPlace({ id, thread, compactsFrom: from }: Turn, text: string): void {
-  repository.chatCommands.createMarkerMessage({ threadId: thread, text, turn: id, from });
+  chatCommands.createMarkerMessage({ threadId: thread, text, turn: id, from });
   const cut = from && cutThread(thread, from, 'before');
   if (!cut) return;
   dropTurns(thread, cut);

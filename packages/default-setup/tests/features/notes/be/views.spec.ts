@@ -3,13 +3,12 @@
 // that made it, since the surface holds its views behind its own unanswered writes.
 import { describe, expect, it } from 'vitest';
 import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
-import { repository } from '#generated/repository.ts';
-import type { EARS } from '#generated/ears.ts';
-import type { NoteDTO, NoteSummary } from '#generated/types.ts';
+import { noteCommands, noteQueries } from '../../../../src/features/notes/be/repository/index.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { NoteDTO, NoteSummary } from '../../../../src/features/notes/be/types.ts';
 
 const NOTES = 'default-setup/notes';
-const note = (title: string, content = '', parentId?: string) =>
-  repository.noteCommands.create({ title, content, parentId }).id as EARS.EntityId;
+const note = (title: string, content = '', parentId?: string) => noteCommands.create({ title, content, parentId }).id as IdOf;
 const titles = (update: { ok: boolean; value?: unknown }) =>
   update.ok ? (update.value as NoteSummary[]).map((each) => each.title) : 'an error';
 
@@ -97,7 +96,7 @@ describe('a write to a note', () => {
     });
 
     await app.send('notes', { type: 'UPDATE_NOTE', id, title: 'Renamed by nobody' });
-    expect(repository.noteQueries.byId(id)?.title).toBe('Renamed by nobody');
+    expect(noteQueries.byId(id)?.title).toBe('Renamed by nobody');
     expect(takeSystemErrors(), "the asked refusal is its window's to show").toEqual([]);
 
     // A refusal nobody asked for has no window to show it, so it is reported

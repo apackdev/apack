@@ -12,7 +12,7 @@ plus the app plumbing it depends on (`packages/main`, `packages/server`, `@apack
 the findings, the root causes and decisions D1–D8; the goal owns the outcome, the execution order and
 completion, and cites those decisions rather than restating them. Its D9–D11 settle what this document left
 open. A finding's disposition and the evidence that closed it live in
-[the evidence record](../../references/evidence/terminal-ownership.md), not here; a row is struck here as it
+[the evidence record](../references/evidence/terminal-ownership.md), not here; a row is struck here as it
 closes there.
 
 ## Symptom
@@ -86,7 +86,7 @@ Severity-ordered. `F` = round 1, `S` = security, `M` = multi-window, `X` = platf
 orchestration, `L` = lifecycle and persisted data, `G` = agent sessions.
 
 **A ✔ means the row is closed**, with its disposition and evidence in
-[`docs/references/evidence/terminal-ownership.md`](../../references/evidence/terminal-ownership.md) — that table
+[`docs/references/evidence/terminal-ownership.md`](../references/evidence/terminal-ownership.md) — that table
 is where a finding's *state* lives, and this one stays what the findings *are*. A row without one is open,
 and the evidence table says what each is waiting for.
 
@@ -588,7 +588,7 @@ on its merits rather than rediscover the question.
    and passes after; or `dissolved`, which names the construction that removes the finding **and** a guard
    that fails if that construction is undone; or an explicit `driven: <what was done>` with the reason no
    test fits. A `dissolved` row with no guard is not closed, it is unverified. The record is
-   [`docs/references/evidence/terminal-ownership.md`](../../references/evidence/terminal-ownership.md), whose
+   [`docs/references/evidence/terminal-ownership.md`](../references/evidence/terminal-ownership.md), whose
    rows are added as findings are touched rather than pre-seeded, since this document is the list and a copy
    of it there would drift. A fix that exists only on an unmerged branch stays `open` with its branch named.
 7. **The presentation rewrite lands as a series, where the core rewrite lands as one change.** D1's argument

@@ -13,16 +13,6 @@ describe('boot exports — source modules', () => {
   });
 });
 
-describe('registries/services — feature services assembly', () => {
-  it('does not include core services (logger, emitter, repository)', async () => {
-    const { featureServices } = await import('#generated/services.ts');
-
-    expect(featureServices).not.toHaveProperty('logger');
-    expect(featureServices).not.toHaveProperty('emitter');
-    expect(featureServices).not.toHaveProperty('repository');
-  });
-});
-
 describe('core/content — appliers', () => {
   it("default-setup's registration carries all built-in appliers, which importCompiledContent runs for its compiled content", async () => {
     const { importCompiledContent } = await import('@apackdev/sdk/utils');

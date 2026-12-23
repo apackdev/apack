@@ -8,19 +8,14 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { compileBuiltinFormat } from '@apackdev/pack-build';
-import type { ContentFormatConfig } from '@apackdev/pack-format';
 import type { ContentItem } from '@apackdev/sdk/build';
 import { createFormatApplier } from '@apackdev/sdk/content';
 import type { ApplyRecord, ImportMode, ApplyResult, ContentSelection } from '@apackdev/sdk/utils';
 import { untypedQuery as query, untypedWrite } from '@apackdev/sdk/ears';
 import { dropAttribute, entityIds } from '@apackdev/sdk/testing';
-import type { EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
-import { FIXTURES, PACK_DIR, applyAfter, resetDatabase, snapshot, type Snapshot } from './harness.ts';
-
-const manifest = JSON.parse(fs.readFileSync(path.join(PACK_DIR, 'apack.json'), 'utf-8'));
-/** default-setup's notes format; the test setup registers its Note content writers with the pack */
-const NOTES_FORMAT = manifest.content!.formats.notes as ContentFormatConfig;
+import type { IdOf } from '@apackdev/sdk/define';
+import { noteCommands } from '../../src/features/notes/be/repository/index.ts';
+import { FIXTURES, NOTES_FORMAT, PACK_DIR, applyAfter, resetDatabase, snapshot, type Snapshot } from './harness.ts';
 
 const dirs: string[] = [];
 const compiled = new Map<string, { dir: string; records: ContentItem[] }>();
@@ -84,8 +79,8 @@ function contentNotes(
 
 /** The notes part of a snapshot, as the goldens record it */
 /** Every Note row with this title, deleted ones included: a recreated note is a second id, not a changed row */
-function notesTitled(title: string): EARS.EntityId[] {
-  return (entityIds() as EARS.EntityId[]).filter(
+function notesTitled(title: string): IdOf[] {
+  return (entityIds() as IdOf[]).filter(
     (id) => id.startsWith('Note-') && (query.withTrashed.ids(id).pickAll() as Array<Record<string, unknown>>)[0]?.title === title,
   );
 }
@@ -141,7 +136,7 @@ function expectWrittenValues(row: Record<string, unknown>, record: ContentItem) 
 /** The notes the fixtures' Welcome links to, as a user's notes (titled by their ids): links to missing notes are never unlinked */
 const LINK_TARGETS = ['Note-external-plan', 'Note-external-roadmap'];
 function addLinkTargets() {
-  for (const id of LINK_TARGETS) repository.noteCommands.create({ title: id, id });
+  for (const id of LINK_TARGETS) noteCommands.create({ title: id, id });
 }
 
 /** A row's REFERENCES targets in a snapshot */
@@ -242,7 +237,7 @@ describe('notes applying (generic pipeline)', () => {
     reset();
     addLinkTargets();
     contentNotes('v1');
-    const welcome = (entityIds() as EARS.EntityId[]).find(
+    const welcome = (entityIds() as IdOf[]).find(
       (id) => id.startsWith('Note-') && (query.ids(id).pickAll() as Array<Record<string, unknown>>)[0]?.title === 'Welcome',
     );
     // `find` can miss, and `dropAttribute(undefined)` drops nothing: the case would then content, re-apply and

@@ -3,7 +3,7 @@
 // the next.
 import { afterEach, describe, expect, it } from 'vitest';
 import { within } from '@apackdev/state';
-import type { GhPullRequest, GhPRComment, GhReviewThread } from '#generated/types.ts';
+import type { GhPullRequest, GhPRComment, GhReviewThread } from '../../../../../../src/features/code/be/types.ts';
 import { pullRequestState, type PRAuthEvent, type PRList } from '#features/code/fe/features/pull-request/state.ts';
 import { startMachine } from '../../_support/asks.ts';
 
@@ -219,7 +219,7 @@ describe('changing pull request', () => {
     await answer(h, 'pr.GET_REVIEW_THREADS', { threads: [thread('t3')] });
 
     // The branch moved to another pull request
-    h.send({ type: 'pr.GIT_STATUS_REFRESHED', data: { timestamp: new Date() } });
+    h.send({ type: 'repository.CHANGED' });
     await answer(h, 'pr.CHECK_BRANCH_PR', { pr: pr(9) });
 
     expect(selectedData(h).prComments).toEqual([]);
@@ -291,7 +291,7 @@ describe('creating a pull request', () => {
 
     // Case A: git refreshes while in create -> diffStale is true, Back to files re-checks branch
     h.send({ type: 'pr.NEW_PR' });
-    h.send({ type: 'pr.GIT_STATUS_REFRESHED', data: { timestamp: new Date() } });
+    h.send({ type: 'repository.CHANGED' });
     await answer(h, 'pr.CHECK_BRANCH_PR', { pr: null });
     expect(h.read().at).toBe('open.create');
     h.reset();
@@ -323,7 +323,7 @@ describe('failed manual selection and substate recovery', () => {
     await refuse(h, 'pr.SELECT_PR', 'not found');
     expect(openData(h).prError).toBe('not found');
 
-    h.send({ type: 'pr.GIT_STATUS_REFRESHED', data: { timestamp: new Date() } });
+    h.send({ type: 'repository.CHANGED' });
     expect(h.read().at).toBe('open.branchCheck.checking');
     await answer(h, 'pr.CHECK_BRANCH_PR', { pr: null });
     expect(h.read().at).toBe('open.branchCheck.resolvingBase');
@@ -339,7 +339,7 @@ describe('failed manual selection and substate recovery', () => {
     expect(selectedPR(h)?.number).toBe(5);
     expect(selectedData(h).selectionMode).toBe('branch');
 
-    h.send({ type: 'pr.GIT_STATUS_REFRESHED', data: { timestamp: new Date() } });
+    h.send({ type: 'repository.CHANGED' });
     expect(h.read().pending.branchPR).toBe(true);
     await answer(h, 'pr.CHECK_BRANCH_PR', { pr: pr(10) });
     expect(selectedPR(h)?.number).toBe(10);
@@ -385,7 +385,7 @@ describe('failed manual selection and substate recovery', () => {
   it('preserves an in-flight manual PR pick when a branchPR check settles first in selected state', async () => {
     const h = started();
     await onBranchPR(h, pr(5));
-    h.send({ type: 'pr.GIT_STATUS_REFRESHED', data: { timestamp: new Date() } });
+    h.send({ type: 'repository.CHANGED' });
     h.send({ type: 'pr.SELECT_PR_BY_NUMBER', number: 7 });
     const pickAsk = h.latestAsk('pr.SELECT_PR');
 
@@ -484,7 +484,7 @@ describe('the repository moving', () => {
   it('asks GitHub nothing while the panel is hidden, and asks when it is shown', async () => {
     const h = started(false);
 
-    h.send({ type: 'pr.GIT_STATUS_REFRESHED', data: { timestamp: new Date() } });
+    h.send({ type: 'repository.CHANGED' });
 
     expect(asked(h, 'pr.CHECK_BRANCH_PR')).toEqual([]);
     expect(within(h.read(), 'open.branchCheck.checking')).toBe(false);
@@ -498,7 +498,7 @@ describe('the repository moving', () => {
 
   it('asks GitHub again while the panel is shown', async () => {
     const h = started(true);
-    h.send({ type: 'pr.GIT_STATUS_REFRESHED', data: { timestamp: new Date() } });
+    h.send({ type: 'repository.CHANGED' });
     expect(asked(h, 'pr.CHECK_BRANCH_PR')).toHaveLength(1);
   });
 
@@ -516,7 +516,7 @@ describe('"Checkout & Pull Base"', () => {
 
     h.send({ type: 'pr.CHECKOUT_BASE' });
 
-    expect(asked(h, 'commit.CHECKOUT_BRANCH')).toEqual([{ type: 'commit.CHECKOUT_BRANCH', branchName: 'develop', pull: true }]);
+    expect(asked(h, 'checkout')).toEqual([{ type: 'checkout', directory: '/repo', branch: 'develop', pull: true }]);
   });
 
   it('shows why the base was not checked out, on the panel that asked', async () => {
@@ -524,7 +524,7 @@ describe('"Checkout & Pull Base"', () => {
     await pick(h, pr(7, { baseRefName: 'develop' }));
     h.send({ type: 'pr.CHECKOUT_BASE' });
 
-    await refuse(h, 'commit.CHECKOUT_BRANCH', 'Your local changes would be overwritten by checkout');
+    await refuse(h, 'checkout', 'Your local changes would be overwritten by checkout');
 
     expect(openData(h).prError).toBe('Your local changes would be overwritten by checkout');
     expect(h.reportsOf('PR_SELECT_PANEL'), 'the commit panel is not shown for a checkout that did not happen').toEqual([]);

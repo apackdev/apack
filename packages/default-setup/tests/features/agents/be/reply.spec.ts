@@ -6,11 +6,11 @@ import { testRootEvents } from '@apackdev/sdk/testing';
 import { completeLeftReply, createReply, formatDuration, type Reply } from '#features/agents/be/reply.ts';
 import { addSession, addTurn, turnById } from '#features/agents/be/repository.ts';
 import { createSummary } from '#features/agents/be/summary.ts';
-import type { Turn } from '#features/agents/be/types.ts';
+import type { Turn } from '../../../../src/features/agents/entities.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
-import type { MessageEntity } from '#features/threads/be/types.ts';
+import type { Message } from '../../../../src/features/threads/entities.ts';
 import { transact } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { chatQueries, threadCommands, chatCommands } from '../../../../src/features/threads/be/repository/index.ts';
 
 /** What a window is sent of a message's text, or of its thinking: more of it, from where it was */
 interface Fed {
@@ -37,7 +37,7 @@ let fed: Fed[];
 let written: Array<{ how: string; bytes: number }>;
 let stopListening: () => void;
 
-const messages = () => repository.chatQueries.threadData(turn.thread)!.messages as MessageEntity[];
+const messages = () => chatQueries.threadData(turn.thread)!.messages as Message[];
 const blockOf = (type: string, message = messages().at(-1)!) => message.blocks!.find((block) => block.type === type)!;
 const textFed = (type: string) => fed.filter((each) => each.type === type).reduce((text, each) => text.slice(0, each.at) + each.text, '');
 const of = (how: string) => written.filter((each) => each.how === how);
@@ -45,7 +45,7 @@ const of = (how: string) => written.filter((each) => each.how === how);
 beforeEach(() => {
   vi.useFakeTimers();
   turn = transact(() => {
-    const { id: thread } = repository.threadCommands.create({ topic: 'A chat', instructions: '' });
+    const { id: thread } = threadCommands.create({ topic: 'A chat', instructions: '' });
     const session = addSession({ thread, provider: 'claude-code' });
     return turnById(addTurn({ thread, session, state: 'running', requests: [] }))!;
   });
@@ -177,7 +177,7 @@ describe('the tools it uses', () => {
     reply.use('1', { status: 'error', details: { error: 'x'.repeat(200) } });
     reply.end({ outcome: 'done' });
     const { id } = messages().at(-1)!;
-    const [entry] = repository.chatQueries.blocksForCopy(id)[0].props.entries as Array<Record<string, unknown>>;
+    const [entry] = chatQueries.blocksForCopy(id)[0].props.entries as Array<Record<string, unknown>>;
     expect(entry).toMatchObject({ summary: 'make', details: { input: { command: 'make' }, error: 'x'.repeat(200) } });
     expect(entry.outputSummary).toBe(`${'x'.repeat(117)}…`);
   });
@@ -236,7 +236,7 @@ it('goes on in a message below what the user was asked, each of them complete', 
  * comes to fifty times as much for the text below, and to more the longer it is
  */
 describe('what it costs to keep', () => {
-  const kept = () => JSON.stringify(messages().map(({ id, text }) => [text, repository.chatQueries.blocksForCopy(id)])).length;
+  const kept = () => JSON.stringify(messages().map(({ id, text }) => [text, chatQueries.blocksForCopy(id)])).length;
   const cost = () => written.reduce((all, { bytes }) => all + bytes, 0);
 
   it.each(['say', 'think'] as const)('is a few times what is left of a long one, to %s', (how) => {
@@ -302,7 +302,7 @@ describe('a reply that was left by an app that went', () => {
 });
 
 describe('what a session is shortened to', () => {
-  const said = (text: string) => transact(() => repository.chatCommands.addMessage({ threadId: turn.thread, text, sender: 'user' }).id);
+  const said = (text: string) => transact(() => chatCommands.addMessage({ threadId: turn.thread, text, sender: 'user' }).id);
 
   it('takes the place of what it sums up once it is whole', () => {
     const before = said('hello');

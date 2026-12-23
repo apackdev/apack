@@ -17,8 +17,9 @@
 
 <script setup lang="ts">
 import Switch from '@apackdev/ui/design/Switch';
-import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
+import type { BrowserSettings } from '../be/types.ts';
+import type { SettingUpdate } from '@apackdev/sdk/types';
 
-defineProps<{ settings?: SettingsOf<'browser'> }>();
-const emit = defineEmits<{ 'update-setting': [SettingUpdate<'browser'>] }>();
+defineProps<{ settings?: BrowserSettings }>();
+const emit = defineEmits<{ 'update-setting': [SettingUpdate<BrowserSettings>] }>();
 </script>

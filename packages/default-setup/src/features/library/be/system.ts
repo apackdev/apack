@@ -4,7 +4,7 @@ import { state } from '#generated/state.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 import type { Contract } from './contract.ts';
-import { repository } from '#generated/repository.ts';
+import { libraryCommands, libraryQueries } from './repository/index.ts';
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs/promises';
@@ -19,7 +19,7 @@ import {
 } from './services/library.ts';
 import * as symlink from './repository/symlink.ts';
 import { toMap, toIdentifierSet, mapArray } from '@apackdev/sdk/utils';
-import type { EARS } from '@apackdev/sdk/types';
+import type { IdOf, SystemOf } from '@apackdev/sdk/define';
 import { exportLibrary } from './export-library.ts';
 import { importLibrary } from './import-library.ts';
 
@@ -102,14 +102,14 @@ type CommitSettlement = (result: { ok: true } | { ok: false; error: unknown }) =
 
 type LibraryInternalEvent =
   | { type: 'DISK_CHANGED'; folderId: string | null }
-  | { type: 'COMMIT_DELETE_ITEMS'; regularIds: EARS.EntityId[]; settle: CommitSettlement }
+  | { type: 'COMMIT_DELETE_ITEMS'; regularIds: IdOf[]; settle: CommitSettlement }
   | {
       type: 'COMMIT_MOVE_ITEMS';
-      regularIds: EARS.EntityId[];
-      targetFolderId: EARS.EntityId | null;
+      regularIds: IdOf[];
+      targetFolderId: IdOf | null;
       settle: CommitSettlement;
     }
-  | { type: 'COMMIT_UPDATE_SYMLINK_PATH'; collectionId: EARS.EntityId; resolvedPath: string; settle: CommitSettlement };
+  | { type: 'COMMIT_UPDATE_SYMLINK_PATH'; collectionId: IdOf; resolvedPath: string; settle: CommitSettlement };
 
 /**
  * Runs a post-I/O DB write + broadcast inside a synchronous `internal:` step of `librarySystem`.
@@ -155,7 +155,7 @@ function commitInStep(raiseCommit: (settle: CommitSettlement) => void, onExit: (
  * nothing for a fetch until it is answered, which the table holds whichever way a handler ends. An error from the disk
  * under a symlinked folder is answered as the kind it is (`not-found`, `no-access`, `taken`) where the ask declares it.
  */
-export const librarySystem = state<
+export const librarySystem: SystemOf<Contract> = state<
   { internal: LibraryInternalEvent },
   IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'FEATURE_SETTINGS_UPDATED' }>,
   NormalizeAsks<ContractAsks<Contract>>
@@ -166,7 +166,7 @@ export const librarySystem = state<
     },
     COMMIT_DELETE_ITEMS: ({ regularIds, settle }, { broadcast }) => {
       try {
-        if (regularIds.length > 0) repository.libraryCommands.deleteItems(regularIds);
+        if (regularIds.length > 0) libraryCommands.deleteItems(regularIds);
       } catch (error) {
         settle({ ok: false, error });
         return;
@@ -176,7 +176,7 @@ export const librarySystem = state<
     },
     COMMIT_MOVE_ITEMS: ({ regularIds, targetFolderId, settle }, { broadcast }) => {
       try {
-        if (regularIds.length > 0) repository.libraryCommands.moveItems(regularIds, targetFolderId);
+        if (regularIds.length > 0) libraryCommands.moveItems(regularIds, targetFolderId);
       } catch (error) {
         settle({ ok: false, error });
         return;
@@ -186,7 +186,7 @@ export const librarySystem = state<
     },
     COMMIT_UPDATE_SYMLINK_PATH: ({ collectionId, resolvedPath, settle }, { broadcast }) => {
       try {
-        repository.libraryCommands.updateSymlinkPath(collectionId, resolvedPath);
+        libraryCommands.updateSymlinkPath(collectionId, resolvedPath);
       } catch (error) {
         settle({ ok: false, error });
         return;
@@ -208,16 +208,16 @@ export const librarySystem = state<
       if (!renames.size && !removed.size) return;
 
       // Update all documents that have renamed or removed tags
-      for (const doc of repository.libraryQueries.getAllDocuments()) {
+      for (const doc of libraryQueries.getAllDocuments()) {
         const { next: nextTags, changed } = mapArray(doc.tags, renames, removed);
 
-        if (changed) repository.libraryCommands.updateDocumentTags(doc.id, nextTags);
+        if (changed) libraryCommands.updateDocumentTags(doc.id, nextTags);
       }
     },
   },
   answers: {
     CREATE_DOCUMENT: (args, { raise, refuse }) => {
-      if (args.collectionId && repository.libraryQueries.isDiskFolder(args.collectionId)) {
+      if (args.collectionId && libraryQueries.isDiskFolder(args.collectionId)) {
         const folderId = args.collectionId;
         if (!symlink.resolveSymlinkPath(folderId)) {
           throw refuse('not-found', `Folder not found: ${folderId}`);
@@ -250,7 +250,7 @@ export const librarySystem = state<
           raise({ type: 'DISK_CHANGED', folderId: parent });
         });
       }
-      if (!repository.libraryQueries.findDocument(args.id as EARS.EntityId)) {
+      if (!libraryQueries.findDocument(args.id as IdOf)) {
         throw refuse('not-found', `Document not found: ${args.id}`);
       }
       updateDbDocument({ id: args.id, name: args.name, content: args.content, tags: args.tags });
@@ -262,7 +262,7 @@ export const librarySystem = state<
         return { document };
       }),
     CREATE_COLLECTION: (args, { raise, refuse }) => {
-      if (args.parentId && repository.libraryQueries.isDiskFolder(args.parentId)) {
+      if (args.parentId && libraryQueries.isDiskFolder(args.parentId)) {
         const parentId = args.parentId;
         if (!symlink.resolveSymlinkPath(parentId)) {
           throw refuse('not-found', `Folder not found: ${parentId}`);
@@ -273,11 +273,11 @@ export const librarySystem = state<
         });
       }
       // Only the window that asked names it; every window's folder shows it through the folder view
-      return { collection: repository.libraryCommands.createCollection(args.name, args.description, args.parentId) };
+      return { collection: libraryCommands.createCollection(args.name, args.description, args.parentId) };
     },
     // File browser
-    GET_FOLDER_CONTENTS: (args, { refuse }) => withDiskRefusal(refuse, () => repository.libraryQueries.getFolderContents(args.folderId)),
-    CHECK_SYMLINKS: async (args) => ({ ids: args.ids, broken: await repository.libraryQueries.brokenSymlinks(args.ids) }),
+    GET_FOLDER_CONTENTS: (args, { refuse }) => withDiskRefusal(refuse, () => libraryQueries.getFolderContents(args.folderId)),
+    CHECK_SYMLINKS: async (args) => ({ ids: args.ids, broken: await libraryQueries.brokenSymlinks(args.ids) }),
     RENAME_ITEM: (args, { raise, refuse }) => {
       if (symlink.isSymlinkId(args.id)) {
         // Worked out before the rename, while the path still resolves
@@ -287,13 +287,13 @@ export const librarySystem = state<
           raise({ type: 'DISK_CHANGED', folderId: parent });
         });
       }
-      repository.libraryCommands.renameItem(args.id, args.name, args.itemType);
+      libraryCommands.renameItem(args.id, args.name, args.itemType);
     },
     DELETE_ITEMS: (args, { raise, onExit, refuse }) => {
       const symlinkIds = args.ids.filter(symlink.isSymlinkId);
-      const regularIds = args.ids.filter((id) => !symlink.isSymlinkId(id)) as EARS.EntityId[];
+      const regularIds = args.ids.filter((id) => !symlink.isSymlinkId(id)) as IdOf[];
       if (symlinkIds.length === 0) {
-        if (regularIds.length > 0) repository.libraryCommands.deleteItems(regularIds);
+        if (regularIds.length > 0) libraryCommands.deleteItems(regularIds);
         return;
       }
       return runDiskRefusal(refuse, async () => {
@@ -303,11 +303,11 @@ export const librarySystem = state<
     },
     MOVE_ITEMS: (args, { raise, onExit, refuse }) => {
       const symlinkIds = args.ids.filter(symlink.isSymlinkId);
-      const regularIds = args.ids.filter((id) => !symlink.isSymlinkId(id)) as EARS.EntityId[];
-      const targetFolderId = args.targetFolderId ? (args.targetFolderId as EARS.EntityId) : null;
+      const regularIds = args.ids.filter((id) => !symlink.isSymlinkId(id)) as IdOf[];
+      const targetFolderId = args.targetFolderId ? (args.targetFolderId as IdOf) : null;
       if (movesStoredOntoDisk(args.ids, args.targetFolderId)) throw refuse('invalid', STORED_NOT_ON_DISK);
       if (symlinkIds.length === 0) {
-        if (regularIds.length > 0) repository.libraryCommands.moveItems(regularIds, targetFolderId);
+        if (regularIds.length > 0) libraryCommands.moveItems(regularIds, targetFolderId);
         return;
       }
       return runDiskRefusal(refuse, async () => {
@@ -317,7 +317,7 @@ export const librarySystem = state<
     },
     // Symlinked folders
     CREATE_SYMLINK_COLLECTION: (args) => ({
-      collection: repository.libraryCommands.createSymlinkCollection(args.name, resolveHomePath(args.symlinkPath), args.parentId),
+      collection: libraryCommands.createSymlinkCollection(args.name, resolveHomePath(args.symlinkPath), args.parentId),
     }),
     UPDATE_SYMLINK_PATH: async (args, { raise, onExit, refuse }) => {
       const resolvedPath = resolveHomePath(args.newPath);

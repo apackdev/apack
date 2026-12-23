@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { useSettingsDraft } from '@apackdev/sdk/fe';
 import type { SettingUpdate } from '@apackdev/sdk/types';
-import type { PackSettingsOf } from '#generated/settings-fe.ts';
+import type { Held } from '@apackdev/sdk/define';
+import type { assistant } from '../../settings.ts';
 
-const props = defineProps<{ settings: PackSettingsOf<'assistant'> }>();
-const emit = defineEmits<{ 'update-setting': [SettingUpdate<PackSettingsOf<'assistant'>>] }>();
+const props = defineProps<{ settings: Held<typeof assistant> }>();
+const emit = defineEmits<{ 'update-setting': [SettingUpdate<Held<typeof assistant>>] }>();
 const name = useSettingsDraft(() => props.settings.name);
 </script>
 

@@ -1,4 +1,4 @@
-import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts';
+import type { GitStatusFile } from '@apackdev/git';
 
 export interface TreeNode {
   name: string;

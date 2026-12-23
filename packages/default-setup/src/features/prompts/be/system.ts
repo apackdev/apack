@@ -1,9 +1,9 @@
 import { state } from '#generated/state.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
-import { EARS } from '#generated/ears.ts';
+import type { IdOf, SystemOf } from '@apackdev/sdk/define';
 import type { Contract } from './contract.ts';
-import { repository } from '#generated/repository.ts';
+import { promptQueries, promptCommands } from './repository/index.ts';
 import { createLogger } from '@apackdev/sdk/logger';
 import { toMap, toIdentifierSet, mapScalar } from '@apackdev/sdk/utils';
 import { exportPrompts } from './repository/export-prompts.ts';
@@ -19,7 +19,7 @@ const logger = createLogger('prompts');
  * A window's writes to its prompts and its imports and exports, each answered to whoever asked: what it did, or why
  * it could not be done
  */
-export const promptsSystem = state<
+export const promptsSystem: SystemOf<Contract> = state<
   {},
   IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'FEATURE_SETTINGS_UPDATED' }>,
   NormalizeAsks<ContractAsks<Contract>>
@@ -39,15 +39,15 @@ export const promptsSystem = state<
       // A removed category leaves its prompts in none
       const emptyCategoryName = (): string | undefined => '';
 
-      for (const p of repository.promptQueries.all()) {
+      for (const p of promptQueries.all()) {
         const nextCategory = mapScalar(p.category, renames, removed, emptyCategoryName);
-        if (nextCategory !== p.category) repository.promptCommands.update(p.id, { category: nextCategory });
+        if (nextCategory !== p.category) promptCommands.update(p.id, { category: nextCategory });
       }
     },
   },
   answers: {
     CREATE_PROMPT: (args) => {
-      repository.promptCommands.create({
+      promptCommands.create({
         label: args.label,
         inputs: args.inputs,
         templateFn: args.templateFn,
@@ -66,10 +66,10 @@ export const promptsSystem = state<
       if (args.description !== undefined) updates.description = args.description;
       if (args.category !== undefined) updates.category = args.category;
 
-      repository.promptCommands.update(args.promptId as EARS.EntityId, updates);
+      promptCommands.update(args.promptId as IdOf, updates);
     },
     DELETE_PROMPT: (args) => {
-      repository.promptCommands.delete(args.promptId as EARS.EntityId);
+      promptCommands.delete(args.promptId as IdOf);
     },
     IMPORT_PROMPTS: ({ prompts: importData }, { refuse }) => {
       logger.info('Importing prompts', { count: Array.isArray(importData) ? importData.length : 0 });
@@ -87,7 +87,7 @@ export const promptsSystem = state<
         }
 
         try {
-          repository.promptCommands.create({
+          promptCommands.create({
             label: item.label,
             inputs: item.inputs || {},
             templateFn: item.templateFn,

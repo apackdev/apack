@@ -1,8 +1,9 @@
 // What the Claude Code slash commands say of the CLI's sign-in and its saved sessions, with the CLI's answers stood in
 import { describe, expect, it, vi } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
-import { services, type Services } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { services } from '../../../_support/script-services.ts';
+import type { Services } from '../../../../src/replaced/services.ts';
+import { threadQueries } from '../../../../src/features/threads/be/repository/index.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
 import { action as authStatus } from '../../../../src/content/actions/claude-code/auth-status.ts';
 import { action as runCommand } from '../../../../src/content/actions/claude-code/cc-command.ts';
@@ -71,7 +72,7 @@ describe('a saved session', () => {
 
     await sessionOps({ command: 'cc-resume', text: 'look around', threadId }, services);
 
-    const said = repository.threadQueries
+    const said = threadQueries
       .messages(threadId)
       .filter((message) => message.sender === 'user' || message.context?.cliUuid || message.text === '(tool use only)');
     expect(said.map(({ sender, text, forkable, context }) => ({ sender, text, forkable, line: context?.cliUuid }))).toEqual([
@@ -79,7 +80,7 @@ describe('a saved session', () => {
       { sender: 'assistant', text: 'A repository.', forkable: true, line: 'a-1' },
       { sender: 'assistant', text: '(tool use only)', forkable: false, line: undefined },
     ]);
-    expect(repository.threadQueries.byId(threadId)).toMatchObject({
+    expect(threadQueries.byId(threadId)).toMatchObject({
       topic: 'Look around',
       context: { claudeCode: { sessionId: 'session-1' } },
     });

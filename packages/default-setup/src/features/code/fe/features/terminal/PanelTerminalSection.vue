@@ -1,68 +1,69 @@
 <template>
   <div class="flex-shrink-0 border-t border-neutral-800">
     <!-- Collapsible header: a click anywhere on it folds the section, as pressing its title does -->
-    <div
-      role="presentation"
-      class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors"
-      @click="sendCode({ type: 'TOGGLE_PANEL_TERMINAL' })"
-      @contextmenu.prevent="onSectionContextMenu"
-    >
-      <button
-        type="button"
-        class="flex items-center gap-1 text-xs font-medium text-neutral-400"
-        :aria-expanded="isExpanded"
-        @click.stop="sendCode({ type: 'TOGGLE_PANEL_TERMINAL' })"
+    <ContextMenu :items="sectionMenuItems" label="Sections">
+      <div
+        role="presentation"
+        class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors"
+        @click="sendCode({ type: 'TOGGLE_PANEL_TERMINAL' })"
       >
-        <ChevronRight v-if="!isExpanded" class="w-3 h-3" />
-        <ChevronDown v-else class="w-3 h-3" />
-        TERMINAL
-      </button>
-      <div role="presentation" class="flex items-center gap-1" @click.stop>
-        <RunScriptPopover :scripts="terminalScripts" @run="runScript" @run-new="runScriptInNewTerminal" :save="saveScripts" />
         <button
-          @click="stopTerminal"
-          class="p-1 hover:bg-neutral-700 rounded transition-colors"
-          title="Stop (Ctrl+C)"
-          :disabled="!panelTerminalId"
+          type="button"
+          class="flex items-center gap-1 text-xs font-medium text-neutral-400"
+          :aria-expanded="isExpanded"
+          @click.stop="sendCode({ type: 'TOGGLE_PANEL_TERMINAL' })"
         >
-          <Square class="w-3 h-3 text-neutral-400 fill-neutral-400" :class="{ 'opacity-30': !panelTerminalId }" />
+          <ChevronRight v-if="!isExpanded" class="w-3 h-3" />
+          <ChevronDown v-else class="w-3 h-3" />
+          TERMINAL
         </button>
-        <button @click="createTerminal" class="p-1 hover:bg-neutral-700 rounded transition-colors" title="New Terminal">
-          <Plus class="w-3.5 h-3.5 text-neutral-400" />
-        </button>
-        <DropdownMenuRoot>
-          <DropdownMenuTrigger as-child>
-            <button class="p-1 hover:bg-neutral-700 rounded transition-colors" title="Terminal actions">
-              <Ellipsis class="w-3.5 h-3.5 text-neutral-400" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuPortal>
-            <DropdownMenuContent
-              class="min-w-[160px] bg-neutral-900 border border-neutral-700 rounded-md shadow-lg py-1 z-50"
-              :side-offset="5"
-            >
-              <DropdownMenuItem
-                v-for="target in terminalTargets"
-                :key="target.id"
-                :data-terminal-target="target.id"
-                @select="createTerminalOn(target.id)"
-                class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
+        <div role="presentation" class="flex items-center gap-1" @click.stop>
+          <RunScriptPopover :scripts="terminalScripts" @run="runScript" @run-new="runScriptInNewTerminal" :save="saveScripts" />
+          <button
+            @click="stopTerminal"
+            class="p-1 hover:bg-neutral-700 rounded transition-colors"
+            title="Stop (Ctrl+C)"
+            :disabled="!panelTerminalId"
+          >
+            <Square class="w-3 h-3 text-neutral-400 fill-neutral-400" :class="{ 'opacity-30': !panelTerminalId }" />
+          </button>
+          <button @click="createTerminal" class="p-1 hover:bg-neutral-700 rounded transition-colors" title="New Terminal">
+            <Plus class="w-3.5 h-3.5 text-neutral-400" />
+          </button>
+          <DropdownMenuRoot>
+            <DropdownMenuTrigger as-child>
+              <button class="p-1 hover:bg-neutral-700 rounded transition-colors" title="Terminal actions">
+                <Ellipsis class="w-3.5 h-3.5 text-neutral-400" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuPortal>
+              <DropdownMenuContent
+                class="min-w-[160px] bg-neutral-900 border border-neutral-700 rounded-md shadow-lg py-1 z-50"
+                :side-offset="5"
               >
-                <Server :size="16" />
-                New Terminal on {{ target.label }}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                @select="killAllTerminals"
-                class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-red-400 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
-              >
-                <Trash2 :size="16" />
-                Kill All Terminals
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenuPortal>
-        </DropdownMenuRoot>
+                <DropdownMenuItem
+                  v-for="target in terminalTargets"
+                  :key="target.id"
+                  :data-terminal-target="target.id"
+                  @select="createTerminalOn(target.id)"
+                  class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
+                >
+                  <Server :size="16" />
+                  New Terminal on {{ target.label }}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  @select="killAllTerminals"
+                  class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-red-400 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
+                >
+                  <Trash2 :size="16" />
+                  Kill All Terminals
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenuPortal>
+          </DropdownMenuRoot>
+        </div>
       </div>
-    </div>
+    </ContextMenu>
 
     <!-- Expanded content: terminal + list side-by-side -->
     <div v-if="isExpanded" class="flex overflow-hidden" :style="{ height: `${height}px` }">
@@ -257,14 +258,11 @@
         </ContextMenuRoot>
       </div>
     </div>
-
-    <ContextMenuPopup :show="showMenu" :pos="menuPos" :items="sectionMenuItems" @close="showMenu = false" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { useSettings } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useSettings, useState } from '#generated/fe.ts';
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import {
   ChevronRight,
@@ -315,9 +313,9 @@ import { statusToShow } from './status.ts';
 import { useStatusSeen } from './useStatusSeen.ts';
 import TerminalMenuExtras from './TerminalMenuExtras.vue';
 import TerminalRewind from './TerminalRewind.vue';
-import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup';
+import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import { useSectionVisibilityMenu } from '#features/code/fe/composables/useSectionVisibilityMenu.ts';
-import type { TerminalScript } from '#generated/types.ts';
+import type { TerminalScript } from '../../../be/types.ts';
 import type { TerminalAttachment } from '#features/code/fe/utils/terminal-pool.ts';
 
 withDefaults(defineProps<{ height?: number }>(), { height: 256 });
@@ -341,7 +339,7 @@ const { getTerminalDisplayName } = useTerminalActions(send, confirmTerminalClose
 
 // Section visibility context menu
 const codeSettings = computed(() => code.value.data.settings);
-const { showMenu, menuPos, sectionMenuItems, onSectionContextMenu } = useSectionVisibilityMenu(codeSettings);
+const sectionMenuItems = useSectionVisibilityMenu(codeSettings);
 
 // Derived
 const activeTerminalInfo = computed(() => terminals.value.find((t: TerminalInfo) => t.id === panelTerminalId.value));

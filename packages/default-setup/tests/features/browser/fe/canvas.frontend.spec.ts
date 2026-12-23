@@ -4,7 +4,7 @@ import { nextTick } from 'vue';
 import { system } from '@apackdev/state';
 import type { BrowserPage } from '@apackdev/sdk/fe';
 import { fakePrompts, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { provide } from '#generated/state-fe.ts';
+import { provide } from '#generated/fe.ts';
 import BrowserCanvas from '#features/browser/fe/canvas.vue';
 import browserState from '#features/browser/fe/state.ts';
 import { tabId, type Bookmark, type Group, type Tab } from '#features/browser/fe/tabs.ts';
@@ -15,8 +15,8 @@ import { button, focused, input, mount, press, unmountAll } from '../../../_supp
 const asked = vi.hoisted(() => [] as { type: string }[]);
 vi.mock(import('#generated/events.ts'), async (load) => ({
   ...(await load()),
-  ask: (async (_feature: string, one: { type: string }) => {
-    asked.push(one);
+  ask: (async (_feature: string, type: string, args?: object) => {
+    asked.push({ ...args, type });
     return { ok: true, value: undefined };
   }) as never,
 }));
@@ -235,7 +235,7 @@ describe('the address', () => {
 
 describe('the keys', () => {
   it.each([
-    ['the window', (key: string) => press(key, { metaKey: true, ctrlKey: true })],
+    ['the window', (key: string) => press(key, { ctrlKey: true })],
     ['the page', async (key: string) => pages.press(key as never)],
   ])('do the same whether %s has the keyboard', async (_who, pressKey) => {
     await show();
@@ -263,9 +263,21 @@ describe('the keys', () => {
       ['=', {}],
       ['c', {}],
     ] as const) {
-      expect(await press(key, { metaKey: true, ctrlKey: true, ...held }), key).toBe(false);
+      expect(await press(key, { ctrlKey: true, ...held }), key).toBe(false);
     }
     expect([asked, pages.last('setZoom')]).toEqual([[], undefined]);
+  });
+
+  it('are the same with Caps Lock on', async () => {
+    await show();
+    expect(await press('W', { ctrlKey: true })).toBe(true);
+    expect(asks('close')).toEqual([{ type: 'close', ids: ['a'] }]);
+  });
+
+  it('leave the one that closes a tab to the window when there is no tab, since a popout closes by it', async () => {
+    await show({ tabs: [] });
+    expect([await press('w', { ctrlKey: true }), await press('t', { ctrlKey: true })]).toEqual([false, true]);
+    expect(asked).toEqual([{ type: 'open', window: 'main' }]);
   });
 
   it('size the page they are pressed over', async () => {

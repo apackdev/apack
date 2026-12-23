@@ -1,14 +1,15 @@
 // "Yes, clear context" implements the plan on a new thread, with its edits accepted unasked: they have to land where the
 // plan was made, not wherever the code panel happens to be
 import { expect, it, vi } from 'vitest';
-import { services } from '#generated/services.ts';
-import { featureSettings } from '#generated/settings.ts';
-import { repository } from '#generated/repository.ts';
+import { services } from '../../../_support/script-services.ts';
+import { cliService } from '../../../../src/features/code/be/services/cli.ts';
+import { settingsOf } from '#generated/settings.ts';
+import { chatCommands, chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
 import { action as approve } from '../../../../src/content/actions/claude-code/approve-plan-clear-context.ts';
 import { claudeState, claudeThread, messageOf, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
 
 const planOn = (threadId: any) =>
-  repository.chatCommands.createArtifact({
+  chatCommands.createArtifact({
     artifactType: 'plan',
     title: 'The plan',
     content: { status: 'draft', notes: 'Rename the file' },
@@ -16,7 +17,7 @@ const planOn = (threadId: any) =>
   });
 
 it("implements the plan in the planning thread's folder, with its worktree setting and extra folders", async () => {
-  featureSettings.forFeature('code').set({ path: ['baseDirectory'], value: '/the-code-panel' });
+  settingsOf('code').set({ path: ['baseDirectory'], value: '/the-code-panel' });
   const claude = standInClaude();
   const threadId = claudeThread('/where-the-plan-was-made', { sessionId: 'session-1', useWorktree: true, additionalDirs: ['/shared'] });
   planOn(threadId);
@@ -41,7 +42,7 @@ it('ends the turn that was planning', async () => {
   await approve({ threadId }, services);
 
   expect(claude.turns[0]!.killed).toBe(true);
-  expect(services.cli.claudeCode.hasTurn(threadId)).toBe(false);
+  expect(cliService.claudeCode.hasTurn(threadId)).toBe(false);
   claude.turns[1]!.finish();
   await vi.waitFor(() => expect(claude.completed()).toHaveLength(1));
 });
@@ -59,7 +60,7 @@ it('leaves nothing waiting on the thread the plan was made on, and says so of th
   expect(messageOf(threadId, messageId).status).toBe('cancelled');
   expect(claudeState(threadId)).toMatchObject({ chatState: 'idle' });
   expect(claudeState(threadId).queuedMessage).toBeUndefined();
-  const plan = repository.chatQueries.threadData(threadId)!.artifacts!.find((artifact) => artifact.type === 'plan')!;
+  const plan = chatQueries.threadData(threadId)!.artifacts!.find((artifact) => artifact.type === 'plan')!;
   expect(plan.content).toMatchObject({ status: 'approved' });
   claude.turns[1]!.finish();
   await vi.waitFor(() => expect(claude.completed()).toHaveLength(1));

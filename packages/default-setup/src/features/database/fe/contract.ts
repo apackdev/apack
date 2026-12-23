@@ -1,12 +1,10 @@
 // The database surface's contract: the state it publishes and what other surfaces may send it.
 //
-// A leaf: no machine, no other feature, and nothing from `#generated/*` but `types` and `ears` — which is what lets
-// codegen read the contract without resolving the machine, whose imports cycle back through `#generated/events`.
-// `apack.json` names it at `features[].surface.contract`.
+// A leaf: it imports no machine and no other feature. `#generated/state` takes it from here, and the type of every machine
+// is worked out from that.
 import type { SurfaceInbox } from '@apackdev/sdk/fe';
 import type { RunTree, RunNode } from '@apackdev/sdk/steps';
-import type { DatabaseSettings } from '#generated/types.ts';
-import type { DatabaseSchemaInfo } from '../be/types.ts';
+import type { DatabaseSchemaInfo, DatabaseSettings } from '../be/types.ts';
 
 export interface DatabaseContext {
   schema: DatabaseSchemaInfo;

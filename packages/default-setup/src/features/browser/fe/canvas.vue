@@ -91,15 +91,14 @@ import {
   ZoomOut,
 } from 'lucide-vue-next';
 import { confirm, isAnyMenuOpen, notify, type BrowserKey, type BrowserPage, type BrowserPageAction } from '@apackdev/sdk/fe';
-import { errorMessage, primaryModifierIsMeta } from '@apackdev/sdk/utils/pure';
+import { errorMessage, shortcutOf } from '@apackdev/sdk/utils/pure';
 import { useDebounce } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import { ask } from '#generated/events.ts';
-import { useView } from '#generated/fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useFeature, useState } from '#generated/fe.ts';
 import { isLasting } from '../address.ts';
 import AddressField from './components/AddressField.vue';
 import BookmarksBar from './components/BookmarksBar.vue';
@@ -132,7 +131,7 @@ function control(action: BrowserPageAction) {
 
 const typed = ref('');
 const { debounced: suggestSoon } = useDebounce((text: string) => (typed.value = text), 100);
-const suggestions = useView('browser', 'suggestions', () => (typed.value ? { typed: typed.value, now: Date.now() } : undefined), {
+const suggestions = useFeature('browser').view.suggestions(() => (typed.value ? { typed: typed.value, now: Date.now() } : undefined), {
   keepPrevious: true,
 });
 
@@ -153,15 +152,15 @@ watch(
 
 // --- Bookmarks -------------------------------------------------------------------------------------------------------
 
-const bookmarks = useView('browser', 'bookmarks');
+const bookmarks = useFeature('browser').view.bookmarks();
 const isBookmarked = computed(() => bookmarks.data?.some(({ url }) => url === address.value) ?? false);
 function removeBookmark(url: string) {
-  void ask('browser', { type: 'removeBookmark', url });
+  void ask('browser', 'removeBookmark', { url });
 }
 function toggleBookmark() {
   if (isBookmarked.value) removeBookmark(address.value);
   else if (tab.value && isLasting(address.value)) {
-    void ask('browser', { type: 'bookmark', url: address.value, title: tabName(tab.value), icon: tab.value.icon });
+    void ask('browser', 'bookmark', { url: address.value, title: tabName(tab.value), icon: tab.value.icon });
   }
 }
 
@@ -231,7 +230,7 @@ async function clearData() {
   if (!isSure) return;
   try {
     await browser?.clearData();
-    const forgotten = await ask('browser', { type: 'forgetVisits' });
+    const forgotten = await ask('browser', 'forgetVisits');
     if (!forgotten.ok) throw new Error(forgotten.failure.message);
     notify({ kind: 'success', title: 'Browsing data cleared' });
   } catch (error) {
@@ -243,7 +242,7 @@ async function clearData() {
 
 const keys: Record<BrowserKey, () => void> = {
   't': () => send({ type: 'OPEN' }),
-  'w': () => void (tab.value && ask('browser', { type: 'close', ids: [tab.value.id] })),
+  'w': () => void (tab.value && ask('browser', 'close', { ids: [tab.value.id] })),
   'r': () => control('reload'),
   'l': typeAddress,
   'd': toggleBookmark,
@@ -254,13 +253,15 @@ const keys: Record<BrowserKey, () => void> = {
   '0': () => setZoom(1),
 };
 /** The others are the app's own zoom while the keyboard is the window's */
-const isOfWindow = (key: string): key is BrowserKey => 'twrldf'.includes(key);
+const OF_WINDOW = ['t', 'w', 'r', 'l', 'd', 'f'] as const;
 
 function onKey(event: KeyboardEvent) {
-  const isCommand = primaryModifierIsMeta() ? event.metaKey : event.ctrlKey;
-  if (!isCommand || event.altKey || event.shiftKey || !isOfWindow(event.key)) return;
+  const pressed = shortcutOf(event);
+  const key = OF_WINDOW.find((one) => pressed === `cmd+${one}`);
+  // Without a tab to close, that key is left to the window: a popout closes by it
+  if (!key || (key === 'w' && !tab.value)) return;
   event.preventDefault();
-  keys[event.key]();
+  keys[key]();
 }
 
 // --- Where the page is drawn -----------------------------------------------------------------------------------------

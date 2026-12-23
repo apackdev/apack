@@ -1,7 +1,7 @@
 import { defineFeature, type ServicesOf } from '@apackdev/sdk/define';
 import { add, duplicate, exportTo, importFiles, remove, reset, save, setEnabled } from '#features/flows/commands.ts';
-import { Flow } from '#features/flows/entities.ts';
-import { flowEvents } from '#features/flows/flow-events.ts';
+import { Flow } from './entities.ts';
+import { flowEvents } from './flow-events.ts';
 import { lastEvent, lastRuns, run, runs } from '#features/flows/run/history.ts';
 import { flows as flowsService } from '#features/flows/services.ts';
 import { all, byId, catalog } from '#features/flows/views.ts';

@@ -2,16 +2,17 @@
 // loop is refused naming the threads already leading back, leaving every link as it was. A save is the whole list the
 // form shows, the blocks on the thread among them, so each case saves what the form would
 import { describe, expect, it } from 'vitest';
-import { repository } from '#generated/repository.ts';
-import { EARS, query } from '#generated/ears.ts';
+import { threadCommands, threadQueries } from '../../../../../src/features/threads/be/repository/index.ts';
+import { query } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
 const thread = (topic: string) => {
-  const { id, shortCode } = repository.threadCommands.create({ topic, instructions: '' });
+  const { id, shortCode } = threadCommands.create({ topic, instructions: '' });
   return { id, code: shortCode };
 };
-const save = (id: EARS.EntityId, links: Array<{ relation: 'parent_of' | 'blocks' | 'blocked by' | 'duplicates'; id: EARS.EntityId }>) =>
-  repository.threadCommands.update(id, { linkedThreads: links });
-const blocks = (id: EARS.EntityId) => query.ids(id).out(EARS.RelKind.BLOCKS, EARS.Entity.Thread).ids();
+const save = (id: IdOf, links: Array<{ relation: 'parent_of' | 'blocks' | 'blocked by' | 'duplicates'; id: IdOf }>) =>
+  threadCommands.update(id, { linkedThreads: links });
+const blocks = (id: IdOf) => query.ids(id).out('blocks', 'Thread').ids();
 
 describe('a blocking loop', () => {
   it('is refused when the other thread already blocks this one', () => {
@@ -67,7 +68,7 @@ describe('a blocking loop', () => {
         { relation: 'blocks', id: a.id },
       ]),
     ).toThrow();
-    expect(repository.threadQueries.linkedThreads(b.id).map(({ relation, id }) => [relation, id])).toEqual([
+    expect(threadQueries.linkedThreads(b.id).map(({ relation, id }) => [relation, id])).toEqual([
       ['duplicates', x.id],
       ['blocked by', a.id],
     ]);
@@ -99,8 +100,8 @@ describe('a link that closes no loop', () => {
     ]);
     expect(blocks(a.id)).toEqual([b.id]);
     expect(blocks(b.id)).toEqual([c.id]);
-    expect(repository.threadQueries.linkedThreads(a.id).map(({ relation, id }) => [relation, id])).toEqual([['blocks', b.id]]);
-    expect(repository.threadQueries.linkedThreads(b.id).map(({ relation, id }) => [relation, id])).toEqual([
+    expect(threadQueries.linkedThreads(a.id).map(({ relation, id }) => [relation, id])).toEqual([['blocks', b.id]]);
+    expect(threadQueries.linkedThreads(b.id).map(({ relation, id }) => [relation, id])).toEqual([
       ['blocks', c.id],
       ['blocked by', a.id],
     ]);

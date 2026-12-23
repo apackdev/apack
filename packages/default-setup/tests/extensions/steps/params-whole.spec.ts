@@ -3,8 +3,8 @@
 // or a `{ value, _truncated }` wrapper in place of a long array, and an llm step send a cut-off prompt.
 import { describe, expect, it } from 'vitest';
 import { importFlows, mockInference, startApp } from '@apackdev/testing/harness';
-import { action, entry, keepAlive, on } from '#generated/flow-helpers.ts';
-import { repository } from '#generated/repository.ts';
+import { action, entry, keepAlive, on } from '../../../src/extensions/steps/flow-helpers.ts';
+import { actionCommands } from '../../../src/features/actions/be/repository/index.ts';
 import { untypedQuery } from '@apackdev/sdk/ears';
 
 /** Past MAX_STRING_LENGTH (10 KB) and MAX_ARRAY_ITEMS (100) in the result truncator */
@@ -16,7 +16,7 @@ const lastContent = () => untypedQuery('Artifact').pickAll().at(-1)!.content as 
 
 /** A flow whose first step returns oversized data, mapped into a create step's field */
 async function runCreateWithBigData() {
-  repository.actionCommands.create({
+  actionCommands.create({
     label: 'Big',
     actionFn: `return { text: 'x'.repeat(${LONG_TEXT_LENGTH}), items: Array.from({ length: ${LONG_LIST_LENGTH} }, (_, i) => i) }`,
   });
@@ -76,7 +76,7 @@ describe('the params a step runs on', () => {
 
   it('send a long mapped prompt to the model whole', async () => {
     const inference = mockInference('ok');
-    repository.actionCommands.create({ label: 'Long', actionFn: `return { text: 'x'.repeat(${LONG_TEXT_LENGTH}) }` });
+    actionCommands.create({ label: 'Long', actionFn: `return { text: 'x'.repeat(${LONG_TEXT_LENGTH}) }` });
     importFlows({
       Outer: {
         root: true,

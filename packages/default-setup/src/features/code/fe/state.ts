@@ -1,4 +1,4 @@
-import type { Read, Value } from '@apackdev/state';
+import type { Read } from '@apackdev/state';
 import {
   canGoBack,
   canGoForward,
@@ -13,14 +13,13 @@ import {
   surfaceStorage,
   type HotkeyEvent,
   type HotkeysMap,
-  type SurfaceChrome,
   type TabGroup,
   type TabGroupColor,
 } from '@apackdev/sdk/fe';
 import type { KeyboardShortcut } from '@apackdev/sdk/types';
 import { ref as featureRef } from '#generated/ref.ts';
 import { state } from '#generated/state.ts';
-import type { CodeSettings } from '#generated/types.ts';
+import type { CodeSettings } from '../be/types.ts';
 import type { OutgoingCodeEvents } from '#features/code/be/contract.ts';
 import type { ActionTab, CodeContext, OpenFile, PromptTab, TerminalTab } from './contract.ts';
 import type { CodeInboxEvent, PanelType } from './inbox.ts';
@@ -458,7 +457,7 @@ export type CodeEvent =
   | { type: 'NAVIGATE_BACK' }
   | { type: 'NAVIGATE_FORWARD' };
 
-type CodeShape = {
+export type CodeShape = {
   data: CodeContext;
   arms: {
     restorePersistedTabsSettle: 'single';
@@ -479,15 +478,6 @@ type CodeShape = {
   states: {
     canvas: {};
   };
-};
-
-export const codeChrome: SurfaceChrome<Value<CodeShape>> = {
-  default: { label: 'Code', target: 'canvas' },
-  states: {
-    canvas: {
-      breadcrumb: { label: 'Code', target: 'canvas' },
-    },
-  },
 };
 
 const codeState = state<CodeShape, CodeEvent>()({
@@ -638,7 +628,11 @@ const codeState = state<CodeShape, CodeEvent>()({
         tell(child('explorer'), { type: 'CODE_STARTED', data: { baseDirectory: started.baseDirectory ?? null } });
         tell(child('terminal'), { type: 'CODE_STARTED', baseDirectory, settings: started.settings });
         tell(child('search'), { type: 'CODE_STARTED', baseDirectory });
-        tell(child('commit'), { type: 'CODE_STARTED', directory: baseDirectory });
+        tell(child('commit'), {
+          type: 'CODE_STARTED',
+          directory: baseDirectory,
+          openedDirectory: started.openedDirectory ?? baseDirectory,
+        });
         tell(child('pr'), { type: 'CODE_STARTED', baseDirectory });
 
         return {
@@ -732,14 +726,15 @@ const codeState = state<CodeShape, CodeEvent>()({
       saveTabs(nextData);
       return { data: { openFiles: updatedFiles } };
     },
-    'commit.REPOSITORY_CHANGED': (event, { tell, child }) => {
+    // Of the folder this window shows: another folder's is news of one it has left, or has yet to ask about
+    'repository.CHANGED': (event, { data, tell, child }) => {
+      if (event.directory !== data.baseDirectory) return;
       tell(child('commit'), event);
+      // The commits and the branches are all of a repository a pull request is read from
+      if (event.changed.history || event.changed.refs) tell(child('pr'), { type: 'repository.CHANGED' });
     },
     'commit.MESSAGE_GENERATION': (event, { tell, child }) => {
       tell(child('commit'), event);
-    },
-    'pr.GIT_STATUS_REFRESHED': (event, { tell, child }) => {
-      tell(child('pr'), event);
     },
     'terminal.CREATED': (event, { tell, child }) => {
       tell(child('terminal'), event);

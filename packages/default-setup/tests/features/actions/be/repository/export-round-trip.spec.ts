@@ -1,7 +1,8 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { repository } from '#generated/repository.ts';
+import { actionCommands, actionQueries } from '../../../../../src/features/actions/be/repository/index.ts';
+import { promptCommands, promptQueries } from '../../../../../src/features/prompts/be/repository/index.ts';
 import { resetTestData } from '@apackdev/sdk/testing';
 import { exportActions } from '#features/actions/be/repository/export-actions.ts';
 import { exportPrompts } from '#features/prompts/be/repository/export-prompts.ts';
@@ -38,12 +39,12 @@ const CASES: ExportCase[] = [
     },
     fixtures: actionFixtures as unknown as readonly Row[],
     apply: () => {
-      for (const fixture of actionFixtures) repository.actionCommands.create(fixture);
+      for (const fixture of actionFixtures) actionCommands.create(fixture);
     },
     create: (item) => {
-      repository.actionCommands.create(item as unknown as Parameters<typeof repository.actionCommands.create>[0]);
+      actionCommands.create(item as unknown as Parameters<typeof actionCommands.create>[0]);
     },
-    all: () => repository.actionQueries.all() as unknown as readonly Row[],
+    all: () => actionQueries.all() as unknown as readonly Row[],
     file: /exported-actions\.json$/,
     portable: ['label', 'actionFn', 'input'],
     optional: ['description', 'category', 'output'],
@@ -56,12 +57,12 @@ const CASES: ExportCase[] = [
     },
     fixtures: promptFixtures as unknown as readonly Row[],
     apply: () => {
-      for (const fixture of promptFixtures) repository.promptCommands.create(fixture);
+      for (const fixture of promptFixtures) promptCommands.create(fixture);
     },
     create: (item) => {
-      repository.promptCommands.create(item as unknown as Parameters<typeof repository.promptCommands.create>[0]);
+      promptCommands.create(item as unknown as Parameters<typeof promptCommands.create>[0]);
     },
-    all: () => repository.promptQueries.all() as unknown as readonly Row[],
+    all: () => promptQueries.all() as unknown as readonly Row[],
     file: /exported-prompts\.json$/,
     portable: ['label', 'templateFn', 'inputs'],
     optional: ['description', 'category', 'outputSchema'],

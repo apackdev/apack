@@ -1,9 +1,8 @@
 import type { Value } from '@apackdev/state';
-import type { SurfaceChrome, SurfaceLifecycleEvent, TrailClickEvent } from '@apackdev/sdk/fe';
+import type { SurfaceLifecycleEvent, TrailClickEvent } from '@apackdev/sdk/fe';
 import type { RunNode } from '@apackdev/sdk/steps';
-import { HardDriveDownload, History } from 'lucide-vue-next';
 import { state, type PackNet } from '#generated/state.ts';
-import type { DatabaseSettings } from '#generated/types.ts';
+import type { DatabaseSettings } from '../be/types.ts';
 import type { OutgoingDatabaseEvents } from '#features/database/be/types.ts';
 import type { DatabaseContext, DatabaseInboxEvent } from './contract.ts';
 import { attributeQueryTemplate, entityQueryTemplate, exampleQuery, relationQueryTemplate } from './constants.ts';
@@ -67,7 +66,7 @@ type DatabaseData = DatabaseContext & {
   schemaFollowSeq: number;
 };
 
-type DatabaseShape = {
+export type DatabaseShape = {
   data: DatabaseData;
   calls: {
     query: { readonly single: DatabaseAsks['EXECUTE_QUERY']['args'] };
@@ -104,22 +103,6 @@ const generateQueryForSchemaItem = (type: 'entity' | 'attribute' | 'relation', v
     case 'relation':
       return relationQueryTemplate(value);
   }
-};
-
-export const databaseChrome: SurfaceChrome<Value<DatabaseShape>> = {
-  default: { label: 'Database Explorer', target: 'explorer' },
-  menu: [
-    { label: 'View Run History', icon: History, event: { type: 'VIEW_MODE.TOGGLE' }, iconColor: 'text-purple-400' },
-    { separator: true, label: 'Backup & Restore', icon: HardDriveDownload, event: { type: 'VIEW_BACKUP' }, iconColor: 'text-green-400' },
-  ],
-  states: {
-    explorer: {
-      breadcrumb: { label: 'Database Explorer', target: 'explorer' },
-    },
-    backup: {
-      breadcrumb: { label: 'Backup & Restore', target: 'backup' },
-    },
-  },
 };
 
 const databaseState = state<DatabaseShape, DatabaseEvents>()({

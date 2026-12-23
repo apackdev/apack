@@ -1,14 +1,15 @@
 import type { StepRuntimeError } from '@apackdev/sdk/steps';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf, Held } from '@apackdev/sdk/define';
 
 import type { RunStatus, RunTree, RunNode, RunNodeId, ExecutionContext } from '@apackdev/sdk/steps';
+import type { settings } from '../settings.ts';
 
 export type JsonPath = string;
 
 /** ── Brain-local types ──────────────────────────────────────────────────── */
 export interface EventListenerEntity {
-  id: EARS.EntityId;
-  nodeId: EARS.EntityId;
+  id: IdOf;
+  nodeId: IdOf;
   eventType: string;
   label: string;
   triggerType: string;
@@ -17,14 +18,14 @@ export interface EventListenerEntity {
 }
 
 export interface FlowRunNodeData {
-  flowRunNodeId: EARS.EntityId;
+  flowRunNodeId: IdOf;
   runNodeTree: RunTree[];
   possibleEvents: EventListenerEntity[];
-  flowHierarchy: Array<{ flowRunNodeId: EARS.EntityId; label: string }>;
+  flowHierarchy: Array<{ flowRunNodeId: IdOf; label: string }>;
 }
 
 /** A run node as the Brain surface shows it: with where its blueprint is, to reveal it in the Flows surface */
-export type RunNodeDetails = RunNode & { revealIn?: { flowId: EARS.EntityId; nodeId: EARS.EntityId } };
+export type RunNodeDetails = RunNode & { revealIn?: { flowId: IdOf; nodeId: IdOf } };
 
 export interface RunNodeUpdate {
   runNodeId: RunNodeId;
@@ -96,7 +97,7 @@ export interface EventReceived {
 
 // ── This feature's settings ───────────────────────────────────────────────
 // Its own shape, which the app stores without knowing: the app owns the document, each feature its slice.
-export type BrainSettings = import('#generated/settings.ts').SettingsOf<'brain'>;
+export type BrainSettings = Held<typeof settings>;
 
 export type IncomingBrainEvents =
   | { type: 'TOGGLE_INSPECT' }
@@ -110,7 +111,7 @@ export type IncomingBrainEvents =
 
 /** A trigger node as its flow registers it: what every trigger has, and the fields its own type is read with */
 export type FlowTriggerNode = {
-  id: EARS.EntityId;
+  id: IdOf;
   label?: string;
   eventType: string;
   triggerType: string;
@@ -122,12 +123,12 @@ export type FlowTriggerNode = {
 
 export interface BrainFlowSpec {
   readonly flowRunNodeId: RunNodeId;
-  readonly flowId: EARS.EntityId;
+  readonly flowId: IdOf;
   readonly flowLabel: string;
   readonly isRootFlow: boolean;
   readonly parentFlowRunNodeId?: RunNodeId;
   readonly parentEventRunNodeId?: RunNodeId;
-  readonly flowStepNodeId?: EARS.EntityId;
+  readonly flowStepNodeId?: IdOf;
   readonly flowStepLabel?: string;
   readonly isFinalStep: boolean;
   readonly entryData?: Record<string, unknown>;
@@ -149,7 +150,7 @@ export type BrainInternalEvents =
       isRootFlow: boolean;
       parentFlowRunNodeId?: RunNodeId;
       parentEventRunNodeId?: RunNodeId;
-      flowStepNodeId?: EARS.EntityId;
+      flowStepNodeId?: IdOf;
       flowStepLabel?: string;
       result?: unknown;
       final: boolean;
@@ -157,7 +158,7 @@ export type BrainInternalEvents =
   | { type: 'KILL_FLOW'; flowRunNodeId: RunNodeId };
 
 /** A flow run a window opens: its tree, and where it sits among the flows that ran it */
-export type OpenedRun = { runNodeId: EARS.EntityId; data: FlowRunNodeData };
+export type OpenedRun = { runNodeId: IdOf; data: FlowRunNodeData };
 
 /**
  * What the brain system answers. A run's tree and a run node's details are in the run history, which no view can
@@ -181,7 +182,7 @@ export type BrainStateEvent = Extract<OutgoingBrainEvents, { type: 'BRAIN_STATE'
  * the tree a window holds as streaming tokens patch a message.
  */
 export type OutgoingBrainEvents =
-  | { type: 'RUN_NODE_SPAWNED'; runNode: RunNode; parentId?: EARS.EntityId; eventRunNodeId?: RunNodeId; flowRunNodeId: EARS.EntityId }
+  | { type: 'RUN_NODE_SPAWNED'; runNode: RunNode; parentId?: IdOf; eventRunNodeId?: RunNodeId; flowRunNodeId: IdOf }
   | { type: 'RUN_NODE_UPDATED'; data: RunNodeUpdate }
   | { type: 'EVENT_PULSE'; eventType: string }
   | { type: 'BRAIN_RUNTIME_ERROR'; error: StepRuntimeError }
@@ -189,13 +190,13 @@ export type OutgoingBrainEvents =
   /** The brain stopped; `startError` says why it couldn't start, while it stays stopped for that reason */
   | { type: 'BRAIN_KILLED'; startError?: string }
   /** News of a start: the brain began a run of `rootFlowId`, so a window asks for the new run's tree */
-  | { type: 'BRAIN_STARTED'; rootFlowId: EARS.EntityId }
+  | { type: 'BRAIN_STARTED'; rootFlowId: IdOf }
   /**
    * What the brain holds, as a window shows it: the root flow it runs (none while stopped, with why when a start
    * failed), whether it is paused and whether its steps are inspected. The answer to a window's ask and what the brain
    * publishes; the other events here are news of a change
    */
-  | { type: 'BRAIN_STATE'; rootFlowId?: EARS.EntityId; startError?: string; paused: boolean; inspectEnabled: boolean }
+  | { type: 'BRAIN_STATE'; rootFlowId?: IdOf; startError?: string; paused: boolean; inspectEnabled: boolean }
   | { type: 'BRAIN_PAUSED' }
   | { type: 'BRAIN_RESUMED' };
 
@@ -208,7 +209,7 @@ export interface BrainContext {
   /** Whether a client has been seen since this backend started; not current connection presence */
   clientConnected: boolean;
   /** The root flow the running brain started with; undefined while it's stopped */
-  runningRootFlowId?: EARS.EntityId;
+  runningRootFlowId?: IdOf;
   /** This session's root run in the run history: a new one each time the brain starts */
   rootRunId?: RunNodeId;
 }

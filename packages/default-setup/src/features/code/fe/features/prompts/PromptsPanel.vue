@@ -256,8 +256,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';
 import { openEntity } from '@apackdev/sdk/fe';
-import { useState } from '#generated/state-fe.ts';
-import { useView } from '#generated/fe.ts';
+import { useState, useFeature } from '#generated/fe.ts';
 import { ExternalLink, Plus, X, Pencil, Trash2, Sparkle, Search, ChevronDown, ChevronRight } from 'lucide-vue-next';
 import CodePanelHeader from '#features/code/fe/features/CodePanelHeader.vue';
 import EmptyState from '#features/code/fe/features/EmptyState.vue';
@@ -277,7 +276,7 @@ const { send: sendCodePrompts } = useState(() => child('codePrompts'));
 // read to the end and all of it while searching
 const PAGE_SIZE = 20;
 const limit = ref<number | null>(PAGE_SIZE);
-const list = useView('prompts', 'list', () => ({ limit: limit.value, categories: [] }), { keepPrevious: true });
+const list = useFeature('prompts').view.list(() => ({ limit: limit.value, categories: [] }), { keepPrevious: true });
 const prompts = computed(() => list.data?.prompts ?? []);
 const hasMore = computed(() => prompts.value.length < (list.data?.totalCount ?? 0));
 const loadingMore = computed(() => list.status === 'loading');

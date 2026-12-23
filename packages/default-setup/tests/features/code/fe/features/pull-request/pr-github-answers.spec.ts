@@ -1,7 +1,7 @@
 // What the pull request panel does with what GitHub said.
 import { afterEach, expect, it } from 'vitest';
 import { within } from '@apackdev/state';
-import type { GhPullRequest } from '#generated/types.ts';
+import type { GhPullRequest } from '../../../../../../src/features/code/be/types.ts';
 import { pullRequestState, branchDeletable, type PRList, type PRListEvent } from '#features/code/fe/features/pull-request/state.ts';
 import { startMachine } from '../../_support/asks.ts';
 
@@ -109,7 +109,7 @@ const listed = (prs: GhPullRequest[], next: string | null) => ({ prs, next });
 
 it('reads the list when it is opened, a page at a time, each pull request once', async () => {
   const h = started();
-  h.send({ type: 'pr.GIT_STATUS_REFRESHED', data: { timestamp: new Date() } });
+  h.send({ type: 'repository.CHANGED' });
   expect(asked(h, 'pr.LIST_PRS'), 'nobody sees the list while it is shut').toEqual([]);
 
   sendList(h, { type: 'pr.LIST_SHOWN' });

@@ -4,15 +4,15 @@
 // the editor holds its graph behind its own unanswered writes.
 import { describe, expect, it } from 'vitest';
 import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
-import { repository } from '#generated/repository.ts';
-import type { EARS } from '#generated/ears.ts';
+import { flowsCommands } from '../../../../src/features/flows/be/repository/index.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
 const FLOWS = 'default-setup/flows';
 type Graph = { nodes: Array<{ id: string; label?: string }>; edges: Array<{ id: string }> };
 const labels = (update: { ok: boolean; value?: unknown }) =>
   update.ok ? (update.value as Graph | null)?.nodes.map((node) => node.label) : 'an error';
 
-const flowWithEntry = (label: string) => repository.flowsCommands.createFlowWithEntryNode({ label });
+const flowWithEntry = (label: string) => flowsCommands.createFlowWithEntryNode({ label });
 
 describe('the flows views', () => {
   it("reach each window with its own open flow's edits, and leave the other window's alone", async () => {
@@ -56,9 +56,7 @@ describe('a write to a flow', () => {
 
     const opened = await app.ask('flows', { type: 'CREATE_FLOW' }, asked);
     const listed = await list.next();
-    expect(listed.ok && listed.value.flows.map((each) => each.id)).toContain(
-      opened.ok && (opened.value as { flowId: EARS.EntityId }).flowId,
-    );
+    expect(listed.ok && listed.value.flows.map((each) => each.id)).toContain(opened.ok && (opened.value as { flowId: IdOf }).flowId);
   });
 
   it('opens nothing when nobody asked, and still lists the flow', async () => {
@@ -86,7 +84,7 @@ describe('a write to a flow', () => {
       { type: 'CREATE_NODE', flowId: flow.id, tempId: 'temp-1', nodeData: { nodeType: 'transform', label: 'Step' } },
       asked,
     );
-    const node = (created.ok ? created.value : {}) as { tempId: string; nodeId: EARS.EntityId };
+    const node = (created.ok ? created.value : {}) as { tempId: string; nodeId: IdOf };
     expect(node.tempId).toBe('temp-1');
 
     expect(

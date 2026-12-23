@@ -1,4 +1,4 @@
-import type { DiffHunk } from '../../be/types.ts';
+import type { DiffHunk } from '@apackdev/git';
 
 /**
  * The line on the right side of the diff where a piece's change begins. A piece starts with the lines around

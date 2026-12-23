@@ -2,9 +2,10 @@ import { expect, it, vi } from 'vitest';
 import { afterCommit } from '@apackdev/sdk/ears';
 import { testRunHistory } from '@apackdev/sdk/testing';
 import { importFlows, startApp } from '@apackdev/testing/harness';
-import { entry, keepAlive } from '#generated/flow-helpers.ts';
-import { query, transact, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { entry, keepAlive } from '../../../../src/extensions/steps/flow-helpers.ts';
+import { query, transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadCommands } from '../../../../src/features/threads/be/repository/index.ts';
 
 it('starts the history nodes of a real Brain run inside its app transactions', async () => {
   importFlows({ Root: { root: true, tracks: [entry([keepAlive('waiting')])] } });
@@ -42,15 +43,15 @@ it('starts the history nodes of a real Brain run inside its app transactions', a
 it('keeps the execution log when nested and outer application writes roll back', () => {
   const history = testRunHistory();
   const failure = new Error('app rollback');
-  let threadId: EARS.EntityId | undefined;
+  let threadId: IdOf | undefined;
   expect(() =>
     transact(() => {
-      threadId = repository.threadCommands.create({ topic: 'rolled back', instructions: '' }).id;
+      threadId = threadCommands.create({ topic: 'rolled back', instructions: '' }).id;
       const root = history.start({ kind: 'flow', label: 'attempt' });
-      let innerId: EARS.EntityId | undefined;
+      let innerId: IdOf | undefined;
       expect(() =>
         transact(() => {
-          innerId = repository.threadCommands.create({ topic: 'savepoint', instructions: '' }).id;
+          innerId = threadCommands.create({ topic: 'savepoint', instructions: '' }).id;
           const child = history.start({ kind: 'step', parentId: root.id, stepNodeType: 'action', label: 'failed step' });
           history.finish(child.id, 'failed');
           throw failure;

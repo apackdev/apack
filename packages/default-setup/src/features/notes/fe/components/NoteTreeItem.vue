@@ -7,81 +7,141 @@
       :style="{ marginLeft: `${depth * INDENT_PX + BASE_PADDING_PX}px` }"
     />
     <!-- Node row. A click anywhere on it selects the note, as pressing its title does -->
-    <div
-      role="presentation"
-      :data-note-tree-item="note.id"
-      class="mx-1 relative flex items-center gap-1 px-2 py-2 rounded-md cursor-pointer text-sm transition-colors group"
-      :class="[
-        note.id === currentNoteId
-          ? taskMode && (note.completed || muted)
-            ? 'bg-neutral-700 text-neutral-400'
-            : 'bg-neutral-700 text-neutral-100'
-          : taskMode && (note.completed || muted)
-            ? 'text-neutral-600 hover:bg-neutral-800'
-            : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200',
-        ownItemClass,
-      ]"
-      :style="{ paddingLeft: `${depth * INDENT_PX + BASE_PADDING_PX}px` }"
-      :draggable="isMovable"
-      @click="handleClick"
-      @dblclick="$emit('open', note.id)"
-      @contextmenu="handleContextMenu"
-      @keydown="isMovable && $emit('move-key', $event, note.id)"
-      @dragstart="$emit('drag-start', $event, note.id)"
-      @dragover="$emit('drag-over', $event, note.id)"
-      @dragleave="$emit('drag-leave', $event)"
-      @drop="$emit('drop', $event, note.id)"
-      @dragend="$emit('drag-end')"
-    >
-      <!-- What opens and closes it, always shown with showCollapseIcon and otherwise in place of its icon while pointed at -->
-      <button
-        v-if="children.length > 0"
-        type="button"
-        class="flex items-center justify-center w-5 h-5 shrink-0"
-        :aria-label="`Notes in ${title}`"
-        :aria-expanded="isExpanded"
-        @click.stop="$emit('toggle-expand', note.id)"
+    <ContextMenu :items="menuItems" :label="`Actions of ${title}`">
+      <div
+        role="presentation"
+        :data-note-tree-item="note.id"
+        class="mx-1 relative flex items-center gap-1 px-2 py-2 rounded-md cursor-pointer text-sm transition-colors group"
+        :class="[
+          note.id === currentNoteId
+            ? taskMode && (note.completed || muted)
+              ? 'bg-neutral-700 text-neutral-400'
+              : 'bg-neutral-700 text-neutral-100'
+            : taskMode && (note.completed || muted)
+              ? 'text-neutral-600 hover:bg-neutral-800'
+              : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200',
+          ownItemClass,
+        ]"
+        :style="{ paddingLeft: `${depth * INDENT_PX + BASE_PADDING_PX}px` }"
+        :draggable="isMovable"
+        @click="handleClick"
+        @dblclick="$emit('open', note.id)"
+        @keydown="isMovable && $emit('move-key', $event, note.id)"
+        @dragstart="$emit('drag-start', $event, note.id)"
+        @dragover="$emit('drag-over', $event, note.id)"
+        @dragleave="$emit('drag-leave', $event)"
+        @drop="$emit('drop', $event, note.id)"
+        @dragend="$emit('drag-end')"
       >
-        <ChevronRight
-          :size="16"
-          class="transition-transform text-neutral-500"
-          :class="[isExpanded ? 'rotate-90' : '', showCollapseIcon ? 'block' : 'hidden group-hover:block group-has-[:focus-visible]:block']"
-        />
-        <span v-if="!showCollapseIcon" class="group-hover:hidden group-has-[:focus-visible]:hidden">
-          <span v-if="note.icon" class="text-sm leading-none">{{ note.icon }}</span>
-          <component :is="kindIcon" v-else :size="16" class="text-neutral-500" />
-        </span>
-      </button>
-      <EmojiPicker
-        v-else
-        size="sm"
-        :model-value="note.icon"
-        :label="`Icon of ${title}`"
-        @click.stop
-        @update:model-value="(icon: string | null) => $emit('update-icon', note.id, icon)"
-      >
-        <component :is="kindIcon" :size="16" class="text-neutral-500" />
-      </EmojiPicker>
+        <!-- What opens and closes it, always shown with showCollapseIcon and otherwise in place of its icon while pointed at -->
+        <button
+          v-if="children.length > 0"
+          type="button"
+          class="flex items-center justify-center w-5 h-5 shrink-0"
+          :aria-label="`Notes in ${title}`"
+          :aria-expanded="isExpanded"
+          @click.stop="$emit('toggle-expand', note.id)"
+        >
+          <ChevronRight
+            :size="16"
+            class="transition-transform text-neutral-500"
+            :class="[
+              isExpanded ? 'rotate-90' : '',
+              showCollapseIcon ? 'block' : 'hidden group-hover:block group-has-[:focus-visible]:block',
+            ]"
+          />
+          <span v-if="!showCollapseIcon" class="group-hover:hidden group-has-[:focus-visible]:hidden">
+            <span v-if="note.icon" class="text-sm leading-none">{{ note.icon }}</span>
+            <component :is="kindIcon" v-else :size="16" class="text-neutral-500" />
+          </span>
+        </button>
+        <EmojiPicker
+          v-else
+          size="sm"
+          :model-value="note.icon"
+          :label="`Icon of ${title}`"
+          @click.stop
+          @update:model-value="(icon: string | null) => $emit('update-icon', note.id, icon)"
+        >
+          <component :is="kindIcon" :size="16" class="text-neutral-500" />
+        </EmojiPicker>
 
-      <!-- Title -->
-      <button
-        ref="titleButton"
-        type="button"
-        data-note-title
-        :aria-keyshortcuts="isMovable ? moveShortcuts : undefined"
-        class="truncate flex-1 ml-0.5 text-left"
-        :class="note.completed ? 'line-through' : ''"
-        :aria-current="note.id === currentNoteId || undefined"
-        @click.stop="handleClick"
-        @keydown.down="handleTitleArrowDown"
-        >{{ title }}</button
-      >
+        <!-- Title -->
+        <button
+          ref="titleButton"
+          type="button"
+          data-note-title
+          :aria-keyshortcuts="isMovable ? moveShortcuts : undefined"
+          class="truncate flex-1 ml-0.5 text-left"
+          :class="note.completed ? 'line-through' : ''"
+          :aria-current="note.id === currentNoteId || undefined"
+          @click.stop="handleClick"
+          @keydown.down="handleTitleArrowDown"
+          >{{ title }}</button
+        >
 
-      <!-- Task checkbox (taskMode only, before action pill) -->
-      <template v-if="taskMode && note.noteType === 'task'">
-        <!-- Grouped action pill (visible on hover) -->
+        <!-- Task checkbox (taskMode only, before action pill) -->
+        <template v-if="taskMode && note.noteType === 'task'">
+          <!-- Grouped action pill (visible on hover) -->
+          <div
+            class="items-center gap-0.5 bg-neutral-700/50 rounded-md px-1 shrink-0 mr-1"
+            :class="dropdownOpen ? 'flex' : 'hidden group-hover:flex group-has-[:focus-visible]:flex'"
+            @dblclick.stop
+          >
+            <DropdownMenuRoot v-model:open="dropdownOpen">
+              <DropdownMenuTrigger as-child>
+                <button
+                  class="flex items-center justify-center w-5 h-5 text-neutral-500 hover:text-neutral-200 hover:bg-neutral-600/50 rounded transition-colors"
+                  title="More actions"
+                  @click.stop
+                >
+                  <MoreHorizontal :size="13" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuPortal>
+                <DropdownMenuContent
+                  class="bg-neutral-800 border border-neutral-700 rounded-md shadow-lg py-1 min-w-[140px] z-50"
+                  :side-offset="4"
+                  @close-auto-focus="returnFocus"
+                >
+                  <DropdownMenuItem
+                    v-for="item in menuItems"
+                    :key="item.label"
+                    class="w-full flex items-center gap-2 text-left px-3 py-1.5 text-sm hover:bg-neutral-700 transition-colors cursor-pointer"
+                    :class="item.danger ? 'text-red-400' : 'text-neutral-300'"
+                    @select="item.run?.()"
+                  >
+                    <component :is="item.icon" :size="14" class="shrink-0" :class="item.danger ? 'text-red-400' : 'text-neutral-500'" />
+                    {{ item.label }}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenuPortal>
+            </DropdownMenuRoot>
+            <button
+              class="flex items-center justify-center w-5 h-5 text-neutral-500 hover:text-neutral-200 hover:bg-neutral-600/50 rounded transition-colors"
+              title="Add sub-task"
+              @click.stop="$emit('create-task', note.id)"
+            >
+              <Plus :size="13" />
+            </button>
+          </div>
+          <!-- Checkbox (always visible) -->
+          <button
+            type="button"
+            :aria-label="`Completed: ${title}`"
+            :aria-pressed="note.completed"
+            class="flex items-center justify-center w-4 h-4 shrink-0 rounded border transition-colors"
+            :class="note.completed ? 'border-neutral-600 bg-neutral-700' : 'border-neutral-500 hover:border-neutral-300'"
+            @click.stop="$emit('toggle-complete', note.id)"
+          >
+            <Check v-if="note.completed" :size="10" class="text-neutral-400" />
+          </button>
+        </template>
+
+        <!-- Actions (on hover, normal mode) -->
         <div
-          class="items-center gap-0.5 bg-neutral-700/50 rounded-md px-1 shrink-0 mr-1"
+          v-else
+          class="items-center gap-0.5 bg-neutral-700/50 rounded-md px-1"
           :class="dropdownOpen ? 'flex' : 'hidden group-hover:flex group-has-[:focus-visible]:flex'"
           @dblclick.stop
         >
@@ -105,10 +165,10 @@
                   v-for="item in menuItems"
                   :key="item.label"
                   class="w-full flex items-center gap-2 text-left px-3 py-1.5 text-sm hover:bg-neutral-700 transition-colors cursor-pointer"
-                  :class="item.class"
-                  @select="item.action"
+                  :class="item.danger ? 'text-red-400' : 'text-neutral-300'"
+                  @select="item.run?.()"
                 >
-                  <component :is="item.icon" :size="14" class="shrink-0" :class="item.iconClass || 'text-neutral-500'" />
+                  <component :is="item.icon" :size="14" class="shrink-0" :class="item.danger ? 'text-red-400' : 'text-neutral-500'" />
                   {{ item.label }}
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -116,73 +176,14 @@
           </DropdownMenuRoot>
           <button
             class="flex items-center justify-center w-5 h-5 text-neutral-500 hover:text-neutral-200 hover:bg-neutral-600/50 rounded transition-colors"
-            title="Add sub-task"
-            @click.stop="$emit('create-task', note.id)"
+            :title="isTaskRelated ? 'Add task' : 'Add document'"
+            @click.stop="isTaskRelated ? $emit('create-task', note.id) : $emit('create', note.id)"
           >
             <Plus :size="13" />
           </button>
         </div>
-        <!-- Checkbox (always visible) -->
-        <button
-          type="button"
-          :aria-label="`Completed: ${title}`"
-          :aria-pressed="note.completed"
-          class="flex items-center justify-center w-4 h-4 shrink-0 rounded border transition-colors"
-          :class="note.completed ? 'border-neutral-600 bg-neutral-700' : 'border-neutral-500 hover:border-neutral-300'"
-          @click.stop="$emit('toggle-complete', note.id)"
-        >
-          <Check v-if="note.completed" :size="10" class="text-neutral-400" />
-        </button>
-      </template>
-
-      <!-- Actions (on hover, normal mode) -->
-      <div
-        v-else
-        class="items-center gap-0.5 bg-neutral-700/50 rounded-md px-1"
-        :class="dropdownOpen ? 'flex' : 'hidden group-hover:flex group-has-[:focus-visible]:flex'"
-        @dblclick.stop
-      >
-        <DropdownMenuRoot v-model:open="dropdownOpen">
-          <DropdownMenuTrigger as-child>
-            <button
-              class="flex items-center justify-center w-5 h-5 text-neutral-500 hover:text-neutral-200 hover:bg-neutral-600/50 rounded transition-colors"
-              title="More actions"
-              @click.stop
-            >
-              <MoreHorizontal :size="13" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuPortal>
-            <DropdownMenuContent
-              class="bg-neutral-800 border border-neutral-700 rounded-md shadow-lg py-1 min-w-[140px] z-50"
-              :side-offset="4"
-              @close-auto-focus="returnFocus"
-            >
-              <DropdownMenuItem
-                v-for="item in menuItems"
-                :key="item.label"
-                class="w-full flex items-center gap-2 text-left px-3 py-1.5 text-sm hover:bg-neutral-700 transition-colors cursor-pointer"
-                :class="item.class"
-                @select="item.action"
-              >
-                <component :is="item.icon" :size="14" class="shrink-0" :class="item.iconClass || 'text-neutral-500'" />
-                {{ item.label }}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenuPortal>
-        </DropdownMenuRoot>
-        <button
-          class="flex items-center justify-center w-5 h-5 text-neutral-500 hover:text-neutral-200 hover:bg-neutral-600/50 rounded transition-colors"
-          :title="isTaskRelated ? 'Add task' : 'Add document'"
-          @click.stop="isTaskRelated ? $emit('create-task', note.id) : $emit('create', note.id)"
-        >
-          <Plus :size="13" />
-        </button>
       </div>
-    </div>
-
-    <!-- Context menu (positioned at cursor) -->
-    <ContextMenuPopup :show="showContextMenu" :pos="contextMenuPos" :items="menuItems" @close="showContextMenu = false" />
+    </ContextMenu>
 
     <!-- Drop indicator: after (only when not expanded, to avoid ambiguity) -->
     <div
@@ -243,7 +244,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import type { NoteSummary } from '#generated/types.ts';
+import type { NoteSummary } from '../../be/types.ts';
 import {
   Check,
   ChevronRight,
@@ -261,8 +262,8 @@ import {
 } from 'lucide-vue-next';
 import { DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem } from 'reka-ui';
 import EmojiPicker from '@apackdev/ui/design/EmojiPicker';
-import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup';
-import { useContextMenu, type MenuItem } from '@apackdev/ui/composables/useContextMenu';
+import ContextMenu from '@apackdev/ui/design/ContextMenu';
+import type { MenuAction } from '@apackdev/ui/design/Menu';
 import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
 
 const INDENT_PX = 8;
@@ -343,43 +344,25 @@ const isMovable = computed(() => !(props.taskMode && (props.note.completed || pr
 
 const isTaskRelated = computed(() => props.note.noteType === 'tasklist' || props.note.noteType === 'task');
 
-const menuItems = computed<MenuItem[]>(() => {
-  const items: MenuItem[] = [];
-  if (isTaskRelated.value) {
-    items.push({ label: 'Add Document', icon: FilePlus, class: 'text-neutral-300', action: () => emit('create', props.note.id) });
-  }
-  if (!isTaskRelated.value) {
-    items.push({
-      label: 'Add Tasklist',
-      icon: ListChecks,
-      class: 'text-neutral-300',
-      action: () => emit('create-tasklist', props.note.id),
-    });
-  }
-  if (hasCompletedChildren.value) {
-    items.push({
-      label: isHidingCompleted.value ? 'Show Completed' : 'Hide Completed',
-      icon: isHidingCompleted.value ? Eye : EyeOff,
-      class: 'text-neutral-300',
-      action: () => emit('toggle-hide-completed', props.note.id),
-    });
-  }
-  items.push({
-    label: props.note.favorite ? 'Remove from Favorites' : 'Add to Favorites',
-    icon: Star,
-    class: 'text-neutral-300',
-    iconClass: props.note.favorite ? 'text-yellow-400' : undefined,
-    action: () => emit('toggle-favorite', props.note.id),
-  });
-  items.push({ label: 'Copy Id', icon: Copy, class: 'text-neutral-300', action: () => navigator.clipboard.writeText(props.note.id) });
-  items.push({
-    label: 'Delete',
-    icon: Trash2,
-    class: 'text-red-400',
-    iconClass: 'text-red-400',
-    action: () => emit('delete', props.note.id),
-  });
-  return items;
+const menuItems = computed<MenuAction[]>(() => {
+  const { id, favorite } = props.note;
+  return [
+    isTaskRelated.value
+      ? { label: 'Add Document', icon: FilePlus, run: () => emit('create', id) }
+      : { label: 'Add Tasklist', icon: ListChecks, run: () => emit('create-tasklist', id) },
+    ...(hasCompletedChildren.value
+      ? [
+          {
+            label: isHidingCompleted.value ? 'Show Completed' : 'Hide Completed',
+            icon: isHidingCompleted.value ? Eye : EyeOff,
+            run: () => emit('toggle-hide-completed', id),
+          },
+        ]
+      : []),
+    { label: favorite ? 'Remove from Favorites' : 'Add to Favorites', icon: Star, run: () => emit('toggle-favorite', id) },
+    { label: 'Copy Id', icon: Copy, run: () => navigator.clipboard.writeText(id) },
+    { label: 'Delete', icon: Trash2, danger: true, run: () => emit('delete', id) },
+  ];
 });
 
 const titleButton = ref<HTMLButtonElement | null>(null);
@@ -391,13 +374,6 @@ function returnFocus(e: Event) {
   if (document.activeElement !== document.body) return;
   e.preventDefault();
   titleButton.value?.focus();
-}
-
-const { showMenu: showContextMenu, menuPos: contextMenuPos, open: openContextMenu } = useContextMenu();
-
-function handleContextMenu(e: MouseEvent) {
-  e.preventDefault();
-  openContextMenu(e, menuItems.value.length);
 }
 
 const showDropBefore = computed(() => props.dropIndicatorNoteId === props.note.id && props.dropIndicatorPosition === 'before');

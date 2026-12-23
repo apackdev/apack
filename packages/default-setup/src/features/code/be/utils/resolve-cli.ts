@@ -4,7 +4,7 @@
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -191,7 +191,7 @@ export async function testCli(
  * `git` from the PATH. Nothing is run to find it, since whether it can be used is the engine's to ask, once,
  * before its first command; a path set and not there is handed in as it is, so the engine says it is not there.
  */
-export function resolveGitPath(storedPath = featureSettings.forFeature('code').get()?.cliPaths?.git): string {
+export function resolveGitPath(storedPath = settingsOf('code').get()?.cliPaths?.git): string {
   const preferred = storedPath?.trim();
   if (preferred) return preferred;
   for (const candidate of FALLBACK_PATHS.git) if (fs.existsSync(candidate)) return candidate;
@@ -200,6 +200,6 @@ export function resolveGitPath(storedPath = featureSettings.forFeature('code').g
 
 /** Convenience: read stored path from settings and resolve. Used by CLI service modules. */
 export async function resolveForService(cli: CliName): Promise<string> {
-  const storedPath = featureSettings.forFeature('code').get()?.cliPaths?.[cli];
+  const storedPath = settingsOf('code').get()?.cliPaths?.[cli];
   return resolveCliPath(cli, storedPath);
 }

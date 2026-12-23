@@ -3,20 +3,19 @@
 import { beforeEach, expect, it } from 'vitest';
 import { findRelations, untypedCreate, untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
 import { resetTestData } from '@apackdev/sdk/testing';
-import { repository } from '#generated/repository.ts';
-import { EARS } from '#generated/ears.ts';
+import { noteCommands } from '../../../../../src/features/notes/be/repository/index.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { syncReferences } from '../../../../../src/features/notes/be/repository/link-utils.ts';
 import { noteRow } from '../../../../_support/rows.ts';
 
 beforeEach(() => resetTestData());
 
 const link = (id: string) => `[see](apack-ref://note/${id})`;
-const references = (id: EARS.EntityId) =>
-  findRelations({ source: id, kind: EARS.RelKind.REFERENCES })
+const references = (id: IdOf) =>
+  findRelations({ source: id, kind: 'references' })
     .map((r) => r.target)
     .sort();
-const note = (title: string, content = '', id?: string) =>
-  repository.noteCommands.create({ title, content, ...(id && { id }) }).id as EARS.EntityId;
+const note = (title: string, content = '', id?: string) => noteCommands.create({ title, content, ...(id && { id }) }).id as IdOf;
 
 it('indexes the notes a note links to that exist, and not one that does not', () => {
   const target = note('Target');
@@ -38,18 +37,18 @@ it('removes a reference the text no longer makes', () => {
   const source = note('Source', `${link(kept)} ${link(dropped)}`);
   expect(references(source)).toEqual([dropped, kept].sort());
 
-  repository.noteCommands.update(source, { content: link(kept) });
+  noteCommands.update(source, { content: link(kept) });
   expect(references(source)).toEqual([kept]);
 });
 
-const linkTargets = (id: EARS.EntityId) => untypedQuery.withTrashed.ids(id).pickOne(['linkTargets'])?.linkTargets ?? null;
+const linkTargets = (id: IdOf) => untypedQuery.withTrashed.ids(id).pickOne(['linkTargets'])?.linkTargets ?? null;
 
 it('records every note its links name, existing or not, and drops the record when the text links to none', () => {
   const target = note('Target');
   const source = note('Source', `${link(target)} ${link('Note-nowhere')} ${link(target)}`);
   expect(linkTargets(source)).toEqual([target, 'Note-nowhere']);
 
-  repository.noteCommands.update(source, { content: 'no links now' });
+  noteCommands.update(source, { content: 'no links now' });
   expect(linkTargets(source)).toBeNull();
 });
 

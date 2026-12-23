@@ -1,4 +1,4 @@
-import { EARS } from '#generated/ears.ts';
+import type { EntityName, PackSchema } from '#generated/ears.ts';
 import type { DatabaseSchemaInfo } from '../types.ts';
 import { catalog } from '@apackdev/sdk/ears';
 
@@ -7,8 +7,8 @@ export function generateSchemaInfo(): DatabaseSchemaInfo {
   const { types, relations } = catalog();
   const held = types.filter((type) => type.count > 0);
   return {
-    entities: held.map((type) => ({ type: type.name as EARS.Entity })),
+    entities: held.map((type) => ({ type: type.name as EntityName })),
     attributes: [...new Set(held.flatMap((type) => type.fields))].sort().map((kind) => ({ kind })),
-    relations: relations.filter((relation) => relation.count > 0).map(({ kind }) => ({ kind: kind as EARS.RelKind })),
+    relations: relations.filter((relation) => relation.count > 0).map(({ kind }) => ({ kind: kind as PackSchema['relKinds'] })),
   };
 }

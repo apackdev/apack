@@ -1,4 +1,4 @@
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 // The root flow is the flow with the root role, and only that: the flows list view names it, the flows system changes
 // it (SET_ROOT_FLOW), imports and content imports bring it with their flows, and no setting records it
 import * as path from 'node:path';
@@ -6,13 +6,12 @@ import { describe, expect, it } from 'vitest';
 import { compileFlowDSL } from '@apackdev/sdk/build';
 import { flowRepository } from '@apackdev/sdk/repositories';
 import { startApp } from '@apackdev/testing/harness';
-import { repository } from '#generated/repository.ts';
+import { flowsCommands } from '../../../../src/features/flows/be/repository/index.ts';
 
 /** Where `apack pack build` writes this pack's compiled content */
 const DIST = path.resolve(import.meta.dirname, '../../../../dist', 'runtime', 'content');
 const importRoot = (label: string) =>
-  repository.flowsCommands.importFromDSL(compileFlowDSL({ [label]: { root: true, tracks: [{ event: 'flow.entry', exits: [[]] }] } }))
-    .flowIds[0];
+  flowsCommands.importFromDSL(compileFlowDSL({ [label]: { root: true, tracks: [{ event: 'flow.entry', exits: [[]] }] } })).flowIds[0];
 type FlowsList = { flows: Array<{ id?: string }>; rootFlowId?: string };
 /** The root flow the latest result of a window's flows list names */
 const rootOf = (update: { ok: boolean; value?: unknown }) => (update.ok ? (update.value as FlowsList).rootFlowId : 'an error');
@@ -24,12 +23,12 @@ describe('the root flow', () => {
     const list = app.watchView('flows', 'list');
 
     expect(rootOf(await list.next())).toBe(rootId);
-    expect(featureSettings.forFeature('flows').get()).not.toHaveProperty('rootFlowId');
+    expect(settingsOf('flows').get()).not.toHaveProperty('rootFlowId');
   });
 
   it('changes with SET_ROOT_FLOW, taking the role from the previous root, and null leaves none', async () => {
     const first = importRoot('First');
-    const second = repository.flowsCommands.createFlow({ label: 'Second' }).id;
+    const second = flowsCommands.createFlow({ label: 'Second' }).id;
     const app = await startApp({ systems: ['flows'] });
     const list = app.watchView('flows', 'list');
     expect(rootOf(await list.next())).toBeDefined();

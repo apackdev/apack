@@ -1,7 +1,8 @@
-import * as path from 'node:path';
-import { validateName, toLabel, writeIfNotExists, logCreated, parseFlag, hasFlag } from './write';
+import { PACK_FILE } from '@apackdev/pack-format';
+import { listPack } from '@apackdev/pack-build';
 import { renderTemplate } from '../../templates.ts';
-import { contentSourceDir, readManifest } from './manifest';
+import { contentFolder } from './definition.ts';
+import { hasFlag, logCreated, parseFlag, toLabel, validateName, writeNew } from './write';
 
 const HELP = `
 Usage: apack pack add action <name> [options]
@@ -21,19 +22,17 @@ export async function addAction(args: string[], root: string) {
 
   const name = args[0];
   validateName(name, 'Action');
+  const category = parseFlag(args, '--category') || listPack(root).id;
 
-  const manifest = readManifest(root);
-  const category = parseFlag(args, '--category') || manifest.id;
-  const label = toLabel(name);
-  const { dir, declared } = contentSourceDir(root, manifest, 'actions');
-  const filePath = path.join(root, dir, category, `${name}.ts`);
-
-  const created: string[] = [];
-  if (writeIfNotExists(filePath, renderTemplate('pack/src/content/actions/action.ts', { LABEL: label, CATEGORY: category }))) {
-    created.push(filePath);
-  }
+  const { folder, added } = contentFolder(root, 'actions');
+  const created = writeNew(root, {
+    [`${folder}/${category}/${name}.ts`]: renderTemplate('pack/src/content/actions/action.ts', {
+      LABEL: toLabel(name),
+      CATEGORY: category,
+    }),
+  });
 
   console.log(`\nCreated action "${name}":`);
-  logCreated(root, created);
-  if (declared) console.log('  ~ apack.json (content.sources.actions)');
+  logCreated(created);
+  if (added) console.log(`  ~ ${PACK_FILE} (content.actions)`);
 }

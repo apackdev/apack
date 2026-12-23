@@ -3,14 +3,14 @@
 // no state snapshot, and no log. Which account it signs in as is kept beside it, so showing it asks GitHub nothing.
 import { given } from '@apackdev/state';
 import type { GitHubAsks } from '../contract.ts';
-import { services } from '#generated/services.ts';
+import { ownSecrets } from '#generated/settings.ts';
 import { state } from '#generated/state.ts';
 import type { NormalizeAsks } from '@apackdev/sdk/events';
 import { createLogger } from '@apackdev/sdk/logger';
-import { GitHubSignInError, type GitHubAccount } from '../services/github.ts';
+import { GitHubSignInError, type GitHubAccount, githubService } from '../services/github.ts';
 import { createGitHubApi, GitHubApiError, sameRepo, type GitHubApi, type GitHubRepo } from '../services/github-api.ts';
 import { gitHubRepoOf } from '../services/ssh-host.ts';
-import type { AppGitRepository } from '../services/app-git-repository.ts';
+import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import { agentChildEnvironment } from '../services/shell-environment.ts';
 import { resolveGitPath } from '../utils/resolve-cli.ts';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
@@ -92,12 +92,20 @@ function clearGitHubRuntime(runtimeId: string | null | undefined): void {
   }
 }
 
+/**
+ * Whether the sign-in could not be read since the secrets last changed. It is not tried again until they do: every git
+ * run wants it, and each try asks the system's credential store, which may put its question to the person each time
+ */
+let isUnreadable = false;
+
 /** Reads the GitHub sign-in directly from `services.secrets.own` without caching. */
 function readStoredSignInDirect(): StoredSignIn | null {
+  if (isUnreadable) return null;
   try {
-    const stored = services.secrets.own.get(SECRET);
+    const stored = ownSecrets.get(SECRET);
     return stored === undefined ? null : (JSON.parse(stored) as StoredSignIn);
   } catch (error) {
+    isUnreadable = true;
     logger.warn('The GitHub sign-in could not be read; sign in again', { error: error instanceof Error ? error.message : String(error) });
     return null;
   }
@@ -172,7 +180,7 @@ function parentOf(api: GitHubApi, runtimeId?: string | null): Promise<GitHubRepo
  * GitHub and an app that is not signed in
  */
 export async function gitHubOf(repository: AppGitRepository, runtimeId?: string | null): Promise<GitHubOfCheckout> {
-  const web = services.github.endpoints.web;
+  const web = githubService.endpoints.web;
   const remote = await repository.readRemote();
   const head = remote ? await gitHubRepoOf(remote.url, web) : undefined;
   if (!remote || !head) throw new GitHubApiError('not-github', 'This repository has no remote on github.com.');
@@ -194,7 +202,7 @@ export async function gitHubApiFor(repository: AppGitRepository, named?: GitHubR
 function signedIn(repo: GitHubRepo, head: GitHubRepo = repo, runtimeId?: string | null): GitHubApi {
   const signIn = storedSignIn(runtimeId);
   if (!signIn) throw new GitHubApiError('signed-out', 'Sign in to GitHub in Settings → Code to work with pull requests.');
-  return createGitHubApi({ endpoints: services.github.endpoints, token: signIn.token, repo, head });
+  return createGitHubApi({ endpoints: githubService.endpoints, token: signIn.token, repo, head });
 }
 
 /** Why a sign-in ended without an account, as GitHub's sign-in service says it */
@@ -207,17 +215,18 @@ export const githubSystem = state<{ data: { githubRuntime: string | null } }, Ev
   },
   on: {
     SECRETS_CHANGED: (_event, { data }) => {
+      isUnreadable = false;
       clearGitHubRuntime(data.githubRuntime);
     },
     'github.SIGN_OUT': (_event, { data, broadcast }) => {
       const current = storedSignIn(data.githubRuntime);
-      services.secrets.own.delete(SECRET);
+      ownSecrets.delete(SECRET);
       const rt = data.githubRuntime ? githubRuntimes.get(data.githubRuntime) : undefined;
       if (rt) {
         rt.heldSignIn = { signIn: null };
         rt.parents.clear();
       }
-      if (current) void forgetInGit(current.token, services.github.endpoints.web, agentChildEnvironment(process.env));
+      if (current) void forgetInGit(current.token, githubService.endpoints.web, agentChildEnvironment(process.env));
       broadcast('code', { type: 'github.ACCOUNT_CHANGED', account: null });
     },
   },
@@ -231,12 +240,13 @@ export const githubSystem = state<{ data: { githubRuntime: string | null } }, Ev
      */
     'github.SIGN_IN': async (_args, { data, signal, progress, refuse, broadcast }) => {
       try {
-        const code = await services.github.fetchDeviceCode(signal);
+        const code = await githubService.fetchDeviceCode(signal);
         progress({ userCode: code.userCode, verificationUri: code.verificationUri, expiresAt: code.expiresAt });
-        const { token, scopes } = await services.github.pollForToken(code, signal);
-        const account = await services.github.fetchAccount(token, signal);
+        const { token, scopes } = await githubService.pollForToken(code, signal);
+        const account = await githubService.fetchAccount(token, signal);
         const signIn: StoredSignIn = { token, scopes, account };
-        services.secrets.own.set(SECRET, JSON.stringify(signIn));
+        ownSecrets.set(SECRET, JSON.stringify(signIn));
+        isUnreadable = false;
         const rt = data.githubRuntime ? githubRuntimes.get(data.githubRuntime) : undefined;
         if (rt) {
           rt.heldSignIn = { signIn };

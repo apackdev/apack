@@ -39,7 +39,7 @@ return { threadId, before, after };`,
   // Roles
   {
     title: 'Move a Role',
-    description: 'Grant a role to one entity, taking it from the others (roles are declared in apack.json)',
+    description: 'Grant a role to one entity, taking it from the others (a feature declares its roles)',
     query: `// The root flow is the flow holding the root_flow role; a role a pack didn't declare is refused
 const current = query.all().withRole(EARS.RoleKind.ROOT_FLOW).first();
 const next = query(EARS.Entity.Flow).ids().find((id) => id !== current);

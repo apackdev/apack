@@ -69,6 +69,11 @@ describe('consumed service declarations', () => {
     expect(find).toHaveBeenCalledWith('provider', 'provider/SearchAPI');
   });
 
+  it("takes a pack's own `repository` for the host's", () => {
+    const selected = _packServiceSelection({ ...consumer, services: { repository: 'missing.ts#repository' } }, () => undefined);
+    expect(selected.map((entry) => entry.ref).toSorted()).toEqual(['consumer/repository', 'host/emitter', 'host/logger', 'host/settings']);
+  });
+
   it('refuses missing declarations and facade members that the named provider does not own', () => {
     const declarations = { ...consumer, dependencies: { provider: '*' }, consumes: { services: ['provider/toString'] } };
     expect(() => _packServiceSelection(declarations, () => provider)).toThrow(

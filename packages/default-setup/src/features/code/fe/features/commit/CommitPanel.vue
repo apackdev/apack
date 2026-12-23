@@ -58,7 +58,7 @@
 
     <!-- Show friendly empty state if no git repository -->
     <EmptyState
-      v-if="isNoGitRepoError"
+      v-if="isNotARepository"
       :icon="GitBranch"
       title="No Git Repository"
       subtitle="Open a folder with a git repository to use source control features"
@@ -543,7 +543,7 @@
       />
 
       <!-- Git Error (only show non-directory errors) -->
-      <div v-else-if="openCommit?.data.gitError && !isNoDirectoryError" class="p-3 border-b border-red-800 bg-red-900/20">
+      <div v-else-if="openCommit?.data.gitError" class="p-3 border-b border-red-800 bg-red-900/20">
         <div class="flex items-start gap-2">
           <div
             ref="errorContentRef"
@@ -934,9 +934,11 @@
       </div>
 
       <!-- Commits Section -->
-      <div role="presentation" @contextmenu.prevent="onSectionContextMenu">
-        <CommitLogSection v-if="codeSettings?.showCommits !== false" :toast="toast" />
-      </div>
+      <ContextMenu :items="sectionMenuItems" label="Sections">
+        <div role="presentation">
+          <CommitLogSection v-if="codeSettings?.showCommits !== false" :toast="toast" />
+        </div>
+      </ContextMenu>
 
       <!-- Stash resize handle -->
       <PanelResizer
@@ -948,149 +950,148 @@
       />
 
       <!-- Stashes Section -->
-      <div
-        v-if="codeSettings?.showStashes && (stashes?.data.stashList.length ?? 0) > 0"
-        role="presentation"
-        class="flex-shrink-0 border-t border-neutral-800"
-        @contextmenu.prevent="onSectionContextMenu"
-      >
-        <!-- A click anywhere on the header folds the section, as pressing its title does -->
-        <div
-          role="presentation"
-          class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors"
-          @click="isStashesExpanded = !isStashesExpanded"
-        >
-          <button
-            type="button"
-            class="flex items-center gap-1 text-xs font-medium text-neutral-400"
-            :aria-expanded="isStashesExpanded"
-            @click.stop="isStashesExpanded = !isStashesExpanded"
+      <ContextMenu v-if="codeSettings?.showStashes && (stashes?.data.stashList.length ?? 0) > 0" :items="sectionMenuItems" label="Sections">
+        <div role="presentation" class="flex-shrink-0 border-t border-neutral-800">
+          <!-- A click anywhere on the header folds the section, as pressing its title does -->
+          <div
+            role="presentation"
+            class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors"
+            @click="isStashesExpanded = !isStashesExpanded"
           >
-            <ChevronRight v-if="!isStashesExpanded" class="w-3 h-3" />
-            <ChevronDown v-else class="w-3 h-3" />
-            STASHES ({{ stashSearchQuery.trim() ? `${filteredStashes.length}/` : '' }}{{ stashes!.data.stashList.length }})
-          </button>
-          <div role="presentation" class="flex items-center gap-1" @click.stop>
             <button
               type="button"
-              :aria-pressed="showStashSearch"
-              @click="toggleStashSearch"
-              class="p-1 hover:bg-neutral-700 rounded transition-colors"
-              :class="showStashSearch ? 'bg-neutral-700' : ''"
-              title="Search Stashes"
+              class="flex items-center gap-1 text-xs font-medium text-neutral-400"
+              :aria-expanded="isStashesExpanded"
+              @click.stop="isStashesExpanded = !isStashesExpanded"
             >
-              <Search class="w-3.5 h-3.5 text-neutral-400" />
+              <ChevronRight v-if="!isStashesExpanded" class="w-3 h-3" />
+              <ChevronDown v-else class="w-3 h-3" />
+              STASHES ({{ stashSearchQuery.trim() ? `${filteredStashes.length}/` : '' }}{{ stashes!.data.stashList.length }})
             </button>
-            <button
-              type="button"
-              @click="openClearStashesDialog"
-              class="p-1 hover:bg-neutral-700 rounded transition-colors"
-              title="Clear All Stashes"
-            >
-              <Trash2 class="w-3.5 h-3.5 text-neutral-400" />
-            </button>
-          </div>
-        </div>
-        <div v-if="isStashesExpanded" class="overflow-y-auto pb-3" :style="{ maxHeight: stashHeight + 'px' }">
-          <div v-if="showStashSearch" class="pl-5 pr-3 mb-1.5">
-            <div class="relative">
-              <Search :size="12" class="absolute left-2 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none" />
-              <input
-                ref="stashSearchInput"
-                v-model="stashSearchQuery"
-                type="text"
-                aria-label="Search stashes"
-                placeholder="Search stashes..."
-                class="w-full pl-7 pr-7 py-1 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
-                @click.stop
-              />
+            <div role="presentation" class="flex items-center gap-1" @click.stop>
               <button
-                v-if="stashSearchQuery"
                 type="button"
-                aria-label="Clear search"
-                @click.stop="stashSearchQuery = ''"
-                class="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 hover:bg-neutral-700 rounded"
+                :aria-pressed="showStashSearch"
+                @click="toggleStashSearch"
+                class="p-1 hover:bg-neutral-700 rounded transition-colors"
+                :class="showStashSearch ? 'bg-neutral-700' : ''"
+                title="Search Stashes"
               >
-                <X :size="12" class="text-neutral-400" />
+                <Search class="w-3.5 h-3.5 text-neutral-400" />
+              </button>
+              <button
+                type="button"
+                @click="openClearStashesDialog"
+                class="p-1 hover:bg-neutral-700 rounded transition-colors"
+                title="Clear All Stashes"
+              >
+                <Trash2 class="w-3.5 h-3.5 text-neutral-400" />
               </button>
             </div>
           </div>
-          <div class="space-y-0.5 pl-3">
-            <!-- A click anywhere on the row shows the stash's files, as pressing its message does -->
-            <div
-              v-for="stash in filteredStashes"
-              :key="stash.ref"
-              role="presentation"
-              data-testid="stash-row"
-              class="group px-2 py-1.5 rounded hover:bg-neutral-800/50 transition-colors cursor-pointer"
-              @click="sendStashes({ type: 'TOGGLE_STASH_FILES', index: stash.index })"
-            >
-              <div class="flex items-center gap-2 min-w-0">
-                <div class="flex-1 min-w-0">
-                  <button
-                    type="button"
-                    class="block w-full text-left text-xs text-neutral-200 truncate"
-                    :aria-expanded="Boolean(stashes?.data.stashFiles[stash.index])"
-                    @click.stop="sendStashes({ type: 'TOGGLE_STASH_FILES', index: stash.index })"
-                    >{{ formatStashMessage(stash) }}</button
-                  >
-                  <div class="text-[11px] text-neutral-500 truncate"
-                    >{{ stash.ref }} · {{ formatStashBranch(stash.message) }} · {{ formatStashDate(stash.date) }}</div
-                  >
-                </div>
-                <div
-                  class="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 transition-opacity flex-shrink-0"
+          <div v-if="isStashesExpanded" class="overflow-y-auto pb-3" :style="{ maxHeight: stashHeight + 'px' }">
+            <div v-if="showStashSearch" class="pl-5 pr-3 mb-1.5">
+              <div class="relative">
+                <Search :size="12" class="absolute left-2 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none" />
+                <input
+                  ref="stashSearchInput"
+                  v-model="stashSearchQuery"
+                  type="text"
+                  aria-label="Search stashes"
+                  placeholder="Search stashes..."
+                  class="w-full pl-7 pr-7 py-1 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
+                  @click.stop
+                />
+                <button
+                  v-if="stashSearchQuery"
+                  type="button"
+                  aria-label="Clear search"
+                  @click.stop="stashSearchQuery = ''"
+                  class="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 hover:bg-neutral-700 rounded"
                 >
-                  <button
-                    @click.stop="sendStashes({ type: 'TOGGLE_STASH_FILES', index: stash.index })"
-                    class="p-0.5 hover:bg-neutral-700 rounded"
-                    title="Show its files"
-                    data-testid="stash-files-toggle"
-                  >
-                    <FileText class="w-3 h-3 text-neutral-400" />
-                  </button>
-                  <button @click.stop="copyStashMessage(stash)" class="p-0.5 hover:bg-neutral-700 rounded" title="Copy message">
-                    <Copy class="w-3 h-3 text-neutral-400" />
-                  </button>
-                  <button
-                    @click.stop="applyStash(stash.index)"
-                    class="p-0.5 hover:bg-neutral-700 rounded"
-                    title="Apply (keep the stash)"
-                    data-testid="stash-apply"
-                  >
-                    <Check class="w-3 h-3 text-neutral-400" />
-                  </button>
-                  <button @click.stop="popStash(stash.index)" class="p-0.5 hover:bg-neutral-700 rounded" title="Pop (apply & remove)">
-                    <ArrowDownToLine class="w-3 h-3 text-neutral-400" />
-                  </button>
-                  <button @click.stop="openDropStashDialog(stash.index)" class="p-0.5 hover:bg-neutral-700 rounded" title="Drop">
-                    <Trash2 class="w-3 h-3 text-red-400" />
-                  </button>
-                </div>
+                  <X :size="12" class="text-neutral-400" />
+                </button>
               </div>
-              <!-- What the stash holds, read without applying it -->
+            </div>
+            <div class="space-y-0.5 pl-3">
+              <!-- A click anywhere on the row shows the stash's files, as pressing its message does -->
               <div
-                v-if="stashes?.data.stashFiles[stash.index]"
-                class="mt-1 pl-2 space-y-0.5"
-                data-testid="stash-files"
+                v-for="stash in filteredStashes"
+                :key="stash.ref"
                 role="presentation"
-                @click.stop
+                data-testid="stash-row"
+                class="group px-2 py-1.5 rounded hover:bg-neutral-800/50 transition-colors cursor-pointer"
+                @click="sendStashes({ type: 'TOGGLE_STASH_FILES', index: stash.index })"
               >
-                <div
-                  v-for="file in stashes.data.stashFiles[stash.index]"
-                  :key="file.path"
-                  class="flex items-center gap-2 text-[11px] font-mono text-neutral-400"
-                >
-                  <span class="truncate flex-1" :title="file.path">{{ file.path }}</span>
-                  <span v-if="!file.binary" class="tabular-nums flex-shrink-0"
-                    ><span class="text-green-500/80">+{{ file.added }}</span> <span class="text-red-500/80">-{{ file.removed }}</span></span
+                <div class="flex items-center gap-2 min-w-0">
+                  <div class="flex-1 min-w-0">
+                    <button
+                      type="button"
+                      class="block w-full text-left text-xs text-neutral-200 truncate"
+                      :aria-expanded="Boolean(stashes?.data.stashFiles[stash.index])"
+                      @click.stop="sendStashes({ type: 'TOGGLE_STASH_FILES', index: stash.index })"
+                      >{{ formatStashMessage(stash) }}</button
+                    >
+                    <div class="text-[11px] text-neutral-500 truncate"
+                      >{{ stash.ref }} · {{ formatStashBranch(stash.message) }} · {{ formatStashDate(stash.date) }}</div
+                    >
+                  </div>
+                  <div
+                    class="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 transition-opacity flex-shrink-0"
                   >
+                    <button
+                      @click.stop="sendStashes({ type: 'TOGGLE_STASH_FILES', index: stash.index })"
+                      class="p-0.5 hover:bg-neutral-700 rounded"
+                      title="Show its files"
+                      data-testid="stash-files-toggle"
+                    >
+                      <FileText class="w-3 h-3 text-neutral-400" />
+                    </button>
+                    <button @click.stop="copyStashMessage(stash)" class="p-0.5 hover:bg-neutral-700 rounded" title="Copy message">
+                      <Copy class="w-3 h-3 text-neutral-400" />
+                    </button>
+                    <button
+                      @click.stop="applyStash(stash.index)"
+                      class="p-0.5 hover:bg-neutral-700 rounded"
+                      title="Apply (keep the stash)"
+                      data-testid="stash-apply"
+                    >
+                      <Check class="w-3 h-3 text-neutral-400" />
+                    </button>
+                    <button @click.stop="popStash(stash.index)" class="p-0.5 hover:bg-neutral-700 rounded" title="Pop (apply & remove)">
+                      <ArrowDownToLine class="w-3 h-3 text-neutral-400" />
+                    </button>
+                    <button @click.stop="openDropStashDialog(stash.index)" class="p-0.5 hover:bg-neutral-700 rounded" title="Drop">
+                      <Trash2 class="w-3 h-3 text-red-400" />
+                    </button>
+                  </div>
+                </div>
+                <!-- What the stash holds, read without applying it -->
+                <div
+                  v-if="stashes?.data.stashFiles[stash.index]"
+                  class="mt-1 pl-2 space-y-0.5"
+                  data-testid="stash-files"
+                  role="presentation"
+                  @click.stop
+                >
+                  <div
+                    v-for="file in stashes.data.stashFiles[stash.index]"
+                    :key="file.path"
+                    class="flex items-center gap-2 text-[11px] font-mono text-neutral-400"
+                  >
+                    <span class="truncate flex-1" :title="file.path">{{ file.path }}</span>
+                    <span v-if="!file.binary" class="tabular-nums flex-shrink-0"
+                      ><span class="text-green-500/80">+{{ file.added }}</span> <span class="text-red-500/80"
+                        >-{{ file.removed }}</span
+                      ></span
+                    >
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </ContextMenu>
 
       <!-- Drop Stash Dialog -->
       <RevertDialog
@@ -1128,145 +1129,149 @@
       />
 
       <!-- Worktrees Section -->
-      <div
+      <ContextMenu
         v-if="codeSettings?.showWorktrees && (worktrees?.data.worktreeList.length ?? 0) > 0"
-        role="presentation"
-        class="flex-shrink-0 border-t border-neutral-800"
-        @contextmenu.prevent="onSectionContextMenu"
+        :items="sectionMenuItems"
+        label="Sections"
       >
-        <!-- A click anywhere on the header folds the section, as pressing its title does -->
-        <div
-          role="presentation"
-          class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors"
-          @click="isWorktreesExpanded = !isWorktreesExpanded"
-        >
-          <button
-            type="button"
-            class="flex items-center gap-1 text-xs font-medium text-neutral-400"
-            :aria-expanded="isWorktreesExpanded"
-            @click.stop="isWorktreesExpanded = !isWorktreesExpanded"
+        <div role="presentation" class="flex-shrink-0 border-t border-neutral-800">
+          <!-- A click anywhere on the header folds the section, as pressing its title does -->
+          <div
+            role="presentation"
+            class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors"
+            @click="isWorktreesExpanded = !isWorktreesExpanded"
           >
-            <ChevronRight v-if="!isWorktreesExpanded" class="w-3 h-3" />
-            <ChevronDown v-else class="w-3 h-3" />
-            WORKTREES ({{ worktrees!.data.worktreeList.length }})
-            <Loader2 v-if="isWorktreeLoading" class="w-3 h-3 animate-spin ml-1" />
-          </button>
-          <div role="presentation" class="flex items-center gap-1" @click.stop>
             <button
-              ref="addWorktreeButton"
               type="button"
-              @click="startAddWorktree"
-              :disabled="isWorktreeLoading"
-              class="p-1 hover:bg-neutral-700 rounded transition-colors disabled:opacity-50"
-              title="Add Worktree"
+              class="flex items-center gap-1 text-xs font-medium text-neutral-400"
+              :aria-expanded="isWorktreesExpanded"
+              @click.stop="isWorktreesExpanded = !isWorktreesExpanded"
             >
-              <Plus class="w-3.5 h-3.5 text-neutral-400" />
+              <ChevronRight v-if="!isWorktreesExpanded" class="w-3 h-3" />
+              <ChevronDown v-else class="w-3 h-3" />
+              WORKTREES ({{ worktrees!.data.worktreeList.length }})
+              <Loader2 v-if="isWorktreeLoading" class="w-3 h-3 animate-spin ml-1" />
             </button>
-          </div>
-        </div>
-        <div
-          v-if="isWorktreesExpanded"
-          class="overflow-y-auto pb-3"
-          style="max-height: 300px"
-          :class="{ 'opacity-50 pointer-events-none': isWorktreeLoading }"
-        >
-          <!-- Add worktree form -->
-          <div v-if="showWorktreeAddForm" class="px-5 pb-2 space-y-2">
-            <input
-              v-model="newWorktreeBranch"
-              type="text"
-              aria-label="Branch name"
-              placeholder="Branch name"
-              class="w-full px-2 py-1 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
-              @keydown.enter="addWorktree"
-              @keydown.escape="cancelAddWorktree"
-            />
-            <input
-              v-model="newWorktreePath"
-              type="text"
-              aria-label="Path"
-              placeholder="Path"
-              class="w-full px-2 py-1 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
-              @keydown.enter="addWorktree"
-              @keydown.escape="cancelAddWorktree"
-            />
-            <label class="flex items-center gap-1.5 text-xs text-neutral-400 cursor-pointer">
-              <input type="checkbox" v-model="createNewWorktreeBranch" class="rounded border-neutral-600" />
-              Create new branch
-            </label>
-            <div class="flex items-center gap-2">
+            <div role="presentation" class="flex items-center gap-1" @click.stop>
               <button
-                @click="addWorktree"
-                :disabled="!newWorktreeBranch.trim() || !newWorktreePath.trim() || isWorktreeLoading"
-                class="px-2 py-1 text-xs bg-neutral-700 hover:bg-neutral-600 disabled:opacity-50 disabled:cursor-not-allowed rounded text-neutral-200 transition-colors"
+                ref="addWorktreeButton"
+                type="button"
+                @click="startAddWorktree"
+                :disabled="isWorktreeLoading"
+                class="p-1 hover:bg-neutral-700 rounded transition-colors disabled:opacity-50"
+                title="Add Worktree"
               >
-                Create
-              </button>
-              <button @click="cancelAddWorktree" class="px-2 py-1 text-xs hover:bg-neutral-800 rounded text-neutral-400 transition-colors">
-                Cancel
+                <Plus class="w-3.5 h-3.5 text-neutral-400" />
               </button>
             </div>
           </div>
+          <div
+            v-if="isWorktreesExpanded"
+            class="overflow-y-auto pb-3"
+            style="max-height: 300px"
+            :class="{ 'opacity-50 pointer-events-none': isWorktreeLoading }"
+          >
+            <!-- Add worktree form -->
+            <div v-if="showWorktreeAddForm" class="px-5 pb-2 space-y-2">
+              <input
+                v-model="newWorktreeBranch"
+                type="text"
+                aria-label="Branch name"
+                placeholder="Branch name"
+                class="w-full px-2 py-1 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
+                @keydown.enter="addWorktree"
+                @keydown.escape="cancelAddWorktree"
+              />
+              <input
+                v-model="newWorktreePath"
+                type="text"
+                aria-label="Path"
+                placeholder="Path"
+                class="w-full px-2 py-1 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
+                @keydown.enter="addWorktree"
+                @keydown.escape="cancelAddWorktree"
+              />
+              <label class="flex items-center gap-1.5 text-xs text-neutral-400 cursor-pointer">
+                <input type="checkbox" v-model="createNewWorktreeBranch" class="rounded border-neutral-600" />
+                Create new branch
+              </label>
+              <div class="flex items-center gap-2">
+                <button
+                  @click="addWorktree"
+                  :disabled="!newWorktreeBranch.trim() || !newWorktreePath.trim() || isWorktreeLoading"
+                  class="px-2 py-1 text-xs bg-neutral-700 hover:bg-neutral-600 disabled:opacity-50 disabled:cursor-not-allowed rounded text-neutral-200 transition-colors"
+                >
+                  Create
+                </button>
+                <button
+                  @click="cancelAddWorktree"
+                  class="px-2 py-1 text-xs hover:bg-neutral-800 rounded text-neutral-400 transition-colors"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
 
-          <!-- Worktree list -->
-          <div class="space-y-0.5 pl-3">
-            <!-- A click anywhere on another worktree's row switches to it, as pressing its branch does -->
-            <div
-              v-for="wt in worktrees!.data.worktreeList"
-              :key="wt.path"
-              role="presentation"
-              class="group px-2 py-1.5 rounded hover:bg-neutral-800/50 transition-colors"
-              :class="{ 'bg-neutral-800/30': wt.isCurrent, 'cursor-pointer': !wt.isCurrent }"
-              @click="!wt.isCurrent && !isWorktreeLoading && switchWorktree(wt.path)"
-            >
-              <div class="flex items-center gap-2 min-w-0">
-                <Lock
-                  v-if="wt.isLocked"
-                  class="w-3 h-3 flex-shrink-0 text-yellow-500"
-                  :title="wt.lockedReason ? `Locked: ${wt.lockedReason}` : 'Locked'"
-                />
-                <GitFork v-else class="w-3 h-3 flex-shrink-0" :class="wt.isCurrent ? 'text-blue-400' : 'text-neutral-500'" />
-                <div class="flex-1 min-w-0">
-                  <div class="flex items-center gap-1.5">
+            <!-- Worktree list -->
+            <div class="space-y-0.5 pl-3">
+              <!-- A click anywhere on another worktree's row switches to it, as pressing its branch does -->
+              <div
+                v-for="wt in worktrees!.data.worktreeList"
+                :key="wt.path"
+                role="presentation"
+                class="group px-2 py-1.5 rounded hover:bg-neutral-800/50 transition-colors"
+                :class="{ 'bg-neutral-800/30': wt.isCurrent, 'cursor-pointer': !wt.isCurrent }"
+                @click="!wt.isCurrent && !isWorktreeLoading && switchWorktree(wt.path)"
+              >
+                <div class="flex items-center gap-2 min-w-0">
+                  <Lock
+                    v-if="wt.isLocked"
+                    class="w-3 h-3 flex-shrink-0 text-yellow-500"
+                    :title="wt.lockedReason ? `Locked: ${wt.lockedReason}` : 'Locked'"
+                  />
+                  <GitFork v-else class="w-3 h-3 flex-shrink-0" :class="wt.isCurrent ? 'text-blue-400' : 'text-neutral-500'" />
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <button
+                        v-if="!wt.isCurrent"
+                        type="button"
+                        class="text-xs truncate text-neutral-200"
+                        @click.stop="!isWorktreeLoading && switchWorktree(wt.path)"
+                        >{{ wt.branch || '(detached)' }}</button
+                      >
+                      <span v-else class="text-xs truncate text-blue-300 font-medium">{{ wt.branch || '(detached)' }}</span>
+                      <span v-if="wt.isCurrent" class="text-[10px] px-1 py-0.5 rounded bg-blue-500/20 text-blue-400 flex-shrink-0"
+                        >current</span
+                      >
+                    </div>
+                    <div class="text-[11px] text-neutral-500 truncate" :title="wt.path">{{ formatWorktreePath(wt.path) }}</div>
+                  </div>
+                  <div
+                    class="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 transition-opacity flex-shrink-0"
+                  >
                     <button
                       v-if="!wt.isCurrent"
-                      type="button"
-                      class="text-xs truncate text-neutral-200"
-                      @click.stop="!isWorktreeLoading && switchWorktree(wt.path)"
-                      >{{ wt.branch || '(detached)' }}</button
+                      @click.stop="switchWorktree(wt.path)"
+                      class="p-0.5 hover:bg-neutral-700 rounded"
+                      title="Switch to this worktree"
                     >
-                    <span v-else class="text-xs truncate text-blue-300 font-medium">{{ wt.branch || '(detached)' }}</span>
-                    <span v-if="wt.isCurrent" class="text-[10px] px-1 py-0.5 rounded bg-blue-500/20 text-blue-400 flex-shrink-0"
-                      >current</span
+                      <FolderSync class="w-3 h-3 text-neutral-400" />
+                    </button>
+                    <button
+                      v-if="!wt.isCurrent && !wt.isBare && !wt.isMain && !wt.isLocked"
+                      @click.stop="openRemoveWorktreeDialog(wt.path)"
+                      class="p-0.5 hover:bg-neutral-700 rounded"
+                      title="Remove worktree"
                     >
+                      <Trash2 class="w-3 h-3 text-red-400" />
+                    </button>
                   </div>
-                  <div class="text-[11px] text-neutral-500 truncate" :title="wt.path">{{ formatWorktreePath(wt.path) }}</div>
-                </div>
-                <div
-                  class="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 transition-opacity flex-shrink-0"
-                >
-                  <button
-                    v-if="!wt.isCurrent"
-                    @click.stop="switchWorktree(wt.path)"
-                    class="p-0.5 hover:bg-neutral-700 rounded"
-                    title="Switch to this worktree"
-                  >
-                    <FolderSync class="w-3 h-3 text-neutral-400" />
-                  </button>
-                  <button
-                    v-if="!wt.isCurrent && !wt.isBare && !wt.isMain && !wt.isLocked"
-                    @click.stop="openRemoveWorktreeDialog(wt.path)"
-                    class="p-0.5 hover:bg-neutral-700 rounded"
-                    title="Remove worktree"
-                  >
-                    <Trash2 class="w-3 h-3 text-red-400" />
-                  </button>
                 </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </ContextMenu>
 
       <!-- Remove Worktree Dialog -->
       <RevertDialog
@@ -1279,8 +1284,6 @@
       />
 
       <ToastNotification ref="toast" />
-
-      <ContextMenuPopup :show="showMenu" :pos="menuPos" :items="sectionMenuItems" @close="showMenu = false" />
     </template>
   </div>
 </template>
@@ -1291,17 +1294,10 @@ import { whatCanBeDone, type Availability, type UnavailableReason } from '@apack
 import { computed, onBeforeUnmount, ref, nextTick, useId, useTemplateRef, watch } from 'vue';
 import { within } from '@apackdev/state';
 import { useShell } from '@apackdev/sdk/fe';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import type { Read } from '@apackdev/state';
-import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts';
-import type {
-  CommitTrailer,
-  ConflictKind,
-  OperationMove,
-  ProgressDuring,
-  RepositoryOperation,
-  StashEntry,
-} from '#features/code/be/types.ts';
+import type { ConflictKind, GitStatusFile, OperationMove, RepositoryOperation, StashEntry, Trailer } from '@apackdev/git';
+import type { ProgressDuring } from '#features/sourceControl/be/types.ts';
 import {
   Folder,
   GitBranch,
@@ -1347,7 +1343,7 @@ import OwnershipRequest from '#features/code/fe/features/commit/OwnershipRequest
 import SignInHelp from '#features/code/fe/features/commit/SignInHelp.vue';
 import CommitLogSection from '#features/code/fe/features/commit/CommitLogSection.vue';
 import ToastNotification from '@apackdev/ui/design/ToastNotification';
-import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup';
+import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import { useSectionVisibilityMenu } from '#features/code/fe/composables/useSectionVisibilityMenu.ts';
 
@@ -1367,11 +1363,11 @@ const { state: worktrees, send: sendWorktrees } = useState(() => commitChild('wo
 // Settings from code state
 const codeSettings = computed(() => code.value.data.settings);
 /** Whether the settings leave this trailer out of what is committed: by key, whatever its case, as git reads one */
-const removedOnCommit = (trailer: CommitTrailer) =>
+const removedOnCommit = (trailer: Trailer) =>
   (codeSettings.value?.trailersRemovedOnCommit ?? []).some((key) => key.toLowerCase() === trailer.key.toLowerCase());
 
 // Section visibility context menu
-const { showMenu, menuPos, sectionMenuItems, onSectionContextMenu } = useSectionVisibilityMenu(codeSettings);
+const sectionMenuItems = useSectionVisibilityMenu(codeSettings);
 
 // State selectors from commit state and its children
 /** The hook of the repository's that refused the last command, whose output is shown as its own */
@@ -1626,15 +1622,7 @@ const canCommit = computed(
   () => !!commit.value?.data.commitMessage.trim() && stagedFiles.value.length > 0 && canBeDone.value.commit.possible && !isCommitting.value,
 );
 
-const isNoDirectoryError = computed(() => {
-  return openCommit.value?.data.gitError?.includes('No directory selected');
-});
-
-const isNoGitRepoError = computed(() => {
-  return (
-    openCommit.value?.data.gitError?.includes('not a git repository') || openCommit.value?.data.gitError?.includes('Not a git repository')
-  );
-});
+const isNotARepository = computed(() => openCommit.value?.data.gitFailure?.code === 'not-a-repository');
 
 const shouldShowActionButton = computed(() => {
   // Commit button takes priority when there are staged files

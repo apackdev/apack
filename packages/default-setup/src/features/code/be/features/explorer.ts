@@ -4,7 +4,7 @@ import { given } from '@apackdev/state';
 import type { NormalizeAsks } from '@apackdev/sdk/events';
 import { state } from '#generated/state.ts';
 import type { ExplorerAsks } from '../contract.ts';
-import { openGitRepository } from '../services/app-git-repository.ts';
+import { withRepository } from '#features/sourceControl/be/repositories.ts';
 import { FileSystemRepository } from '../services/filesystem.ts';
 import { noteUserChange } from '../services/user-changes.ts';
 import { openFileWatcherState, type OpenFileWatcherReport } from '../services/open-file-watcher.ts';
@@ -76,8 +76,7 @@ async function overFiles<T>(
  */
 async function locate(path: string, folder: string | undefined): Promise<string> {
   if (folder === undefined) return path;
-  const repository = openGitRepository(folder);
-  const directories = await repository.resolveGitDirectories().finally(() => repository.close());
+  const directories = await withRepository(folder, (repository) => repository.resolveGitDirectories());
   if (!directories) throw Object.assign(new Error(`${folder} is in no git checkout`), { code: 'INVALID_PATH', path });
   const inside = directories.prefix.split('/').filter(Boolean);
   // Gone up from as the folder was opened, so its files keep the paths the explorer shows them by; a folder opened

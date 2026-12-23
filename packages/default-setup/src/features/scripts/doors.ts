@@ -23,14 +23,14 @@ export interface PackFeatures {
   flows: (typeof import('../flows/next/feature.ts'))['flows'];
   scripts: (typeof import('./feature.ts'))['scripts'];
 }
-interface FeatureSettings {
+export interface FeatureSettings {
   flows: SettingsIn<typeof import('../flows/next/settings.ts')>;
   scripts: SettingsIn<typeof import('./settings.ts')>;
 }
 interface SystemContracts {
   flows: import('../flows/next/be/contract.ts').Contract;
 }
-interface Entities extends EntitiesIn<typeof import('../flows/entities.ts')>, EntitiesIn<typeof import('./entities.ts')> {}
+interface Entities extends EntitiesIn<typeof import('../flows/next/entities.ts')>, EntitiesIn<typeof import('./entities.ts')> {}
 // Without the SDK's own entities, one of which is another `Flow` until the old engine goes
 interface PackSchema extends PackEarsSchema {
   shapes: { [Name in keyof Entities]: RowOf<Entities[Name]> };
@@ -42,7 +42,7 @@ interface PackSchema extends PackEarsSchema {
   rankIndexes: never;
 }
 export interface PackNet extends NetOf<PackFeatures, SystemContracts, {}> {}
-interface FlowEvents extends FlowEventsIn<typeof import('../flows/flow-events.ts')> {}
+interface FlowEvents extends FlowEventsIn<typeof import('../flows/next/flow-events.ts')> {}
 
 export const packId = 'flows';
 export const { query, create, update, write, now }: PackEars<PackSchema> = packEars<PackSchema>();

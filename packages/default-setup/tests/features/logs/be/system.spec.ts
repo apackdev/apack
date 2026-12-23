@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { system } from '@apackdev/state';
 import { defectGuard, manualClock } from '@apackdev/state/testing';
 import { createLogger } from '@apackdev/sdk/logger';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import logsSystem from '#features/logs/be/system.ts';
-import { registration } from '#generated/pack-entry.ts';
+import pack from '../../../../pack.ts';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -62,24 +62,12 @@ describe('logs system', () => {
   // It is the logs feature's system like any other pack's: the bus runs it and checks the sends to it, so
   // it starts when the bus does. The viewer therefore holds nothing from before hydration — the data layer
   // coming up reaches stdout and the log file, which is where to read it
-  it("is registered as the logs feature's system, taking the sends its view makes", () => {
-    expect(registration.features?.logs?.system?.receives).toContain('CLEAR_LOGS');
+  it("is the logs feature's system", () => {
+    expect(pack.definition.features.logs?.definition.system).toBe(logsSystem);
   });
 
   it('keeps the newest logs and trims the oldest when maxLogs is reduced', () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
-    let maxLogs = 10;
-    const realForFeature = featureSettings.forFeature.bind(featureSettings);
-    vi.spyOn(featureSettings, 'forFeature').mockImplementation(((feature: string) => {
-      if (feature === 'logs') {
-        return {
-          ...realForFeature('logs'),
-          get: () => ({ maxLogs, excludedSources: [], showAppEvents: false }),
-        };
-      }
-      return realForFeature(feature as never);
-    }) as typeof featureSettings.forFeature);
-
     using guard = defectGuard();
     using sys = system({ side: 'backend', clock: manualClock(), onDefect: guard.onDefect });
     sys.attach({
@@ -95,16 +83,15 @@ describe('logs system', () => {
     });
     const handle = sys.start('default-setup/logs', logsSystem);
     const log = createLogger('notes');
+    const kept = () => sys.read(handle).data.logs.map((entry) => entry.message);
 
-    for (let i = 1; i <= 5; i++) {
-      log.info(`entry-${i}`);
-    }
-    expect(sys.read(handle).data.logs.map((entry) => entry.message)).toEqual(['entry-5', 'entry-4', 'entry-3', 'entry-2', 'entry-1']);
+    for (let i = 1; i <= 105; i++) log.info(`entry-${i}`);
+    expect(kept()).toHaveLength(105);
 
-    maxLogs = 2;
+    settingsOf('logs').set({ path: ['maxLogs'], value: 100 });
     sys.send(handle, { type: 'FEATURE_SETTINGS_UPDATED' } as never);
 
-    expect(sys.read(handle).data.logs.map((entry) => entry.message)).toEqual(['entry-5', 'entry-4']);
+    expect(kept()).toEqual(Array.from({ length: 100 }, (_, at) => `entry-${105 - at}`));
     guard.assertNone();
   });
 });

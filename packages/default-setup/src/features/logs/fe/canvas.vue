@@ -395,9 +395,8 @@ import type { LogEntry } from './state.ts';
 import DataRenderer from '@apackdev/ui/components/DataRenderer';
 import { usePopupKeys } from '@apackdev/ui/composables/usePopupKeys';
 import { openSettings } from '@apackdev/sdk/fe';
-import { useState } from '#generated/state-fe.ts';
+import { useState, useSettings } from '#generated/fe.ts';
 
-import { useSettings } from '#generated/settings-fe.ts';
 const preferences = useSettings('logs');
 import { ref as featureRef } from '#generated/ref.ts';
 import { parseSearchTerm, searchLog, highlightSearchTerm } from './search.ts';

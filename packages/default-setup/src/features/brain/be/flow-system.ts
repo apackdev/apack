@@ -1,9 +1,10 @@
 import { given, type Each, type Read } from '@apackdev/state';
-import { services as appServices, servicesForAction as ownServicesForAction } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { services as appServices } from '@apackdev/sdk/services';
+import { servicesForAction as ownServicesForAction } from '../../../replaced/services.ts';
+import { brainCommands, brainQueries } from './repository/index.ts';
 import { state } from '#generated/state.ts';
-import { EARS } from '#generated/ears.ts';
-import type { NodeEntity } from '#generated/types.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { NodeEntity } from '../../../extensions/steps/nodes.ts';
 import { stepRegistry, type ExecutionContext, type RunNodeId, type RunTree, type StepInput } from '@apackdev/sdk/steps';
 import { createLogger, reportError } from '@apackdev/sdk/logger';
 import { isPersistentTriggerFlow, shouldCompleteFlow } from './flow-completion.ts';
@@ -45,7 +46,7 @@ export type FlowEvent =
   | {
       type: 'SUBFLOW_COMPLETED';
       subflowRunNodeId: RunNodeId;
-      stepId: EARS.EntityId;
+      stepId: IdOf;
       stepLabel: string;
       eventRunNodeId: RunNodeId;
       result?: unknown;
@@ -61,10 +62,7 @@ function logTriggerDedupeWarnings(warnings: TriggerDedupeWarning[]): void {
 }
 
 /** Queries, deduplicates, and classifies all registered trigger nodes for a flow blueprint. */
-export function loadFlowTriggers(
-  flowId: EARS.EntityId,
-  flowRunNodeId: RunNodeId,
-): { nodes: FlowTriggerNode[]; hasPersistentTriggers: boolean } {
+export function loadFlowTriggers(flowId: IdOf, flowRunNodeId: RunNodeId): { nodes: FlowTriggerNode[]; hasPersistentTriggers: boolean } {
   const rawTriggerNodes: FlowTriggerNode[] = triggerNodesOf(flowId).map(({ def, node }) => ({
     eventType: `${def.type}.${node.id}`,
     triggerType: def.type,
@@ -197,11 +195,7 @@ function spawnChildNode(
   const execCtx = toExecutionContext(trackCtx);
 
   if (spawnsSubflow) {
-    const {
-      flowRunNode,
-      flowId: referencedFlowId,
-      input,
-    } = repository.brainCommands.createFlowRunNode(stepOrFlowNode.id, spawnParent, execCtx);
+    const { flowRunNode, flowId: referencedFlowId, input } = brainCommands.createFlowRunNode(stepOrFlowNode.id, spawnParent, execCtx);
     const entry = subflowEntry(input, trackCtx);
     const { nodes: eventNodes, hasPersistentTriggers } = loadFlowTriggers(referencedFlowId, flowRunNode.id);
 
@@ -235,7 +229,7 @@ function spawnChildNode(
     return;
   }
 
-  const { runNode, step, input } = repository.brainCommands.createStepRunNode(stepOrFlowNode.id, spawnParent, execCtx);
+  const { runNode, step, input } = brainCommands.createStepRunNode(stepOrFlowNode.id, spawnParent, execCtx);
 
   broadcast('brain', {
     type: 'RUN_NODE_SPAWNED',
@@ -332,7 +326,7 @@ type FlowShape = {
 function handleChildCompletion(
   ev: {
     readonly runNodeId: RunNodeId;
-    readonly stepId: EARS.EntityId;
+    readonly stepId: IdOf;
     readonly stepLabel: string;
     readonly eventRunNodeId: RunNodeId;
     readonly result?: unknown;
@@ -402,8 +396,8 @@ function handleChildCompletion(
   const nextNode =
     ev.stepId && !noMatch && !childFailed
       ? sourceHandle
-        ? repository.brainQueries.nextNodeForBranch(ev.stepId, sourceHandle)
-        : repository.brainQueries.nextNodeInFlowTrack(ev.stepId)
+        ? brainQueries.nextNodeForBranch(ev.stepId, sourceHandle)
+        : brainQueries.nextNodeInFlowTrack(ev.stepId)
       : null;
 
   const trackExecutionContext = data.eventTrackContexts[ev.eventRunNodeId];
@@ -593,7 +587,7 @@ export const flowState = state<FlowShape, FlowEvent>()({
         for (const sn of data.spec.eventNodes) {
           const triggerFacet = stepRegistry.getTrigger(sn.triggerType);
           if (!triggerFacet?.register) continue;
-          const hasSteps = repository.brainQueries.eventAllSteps(sn.id).length > 0;
+          const hasSteps = brainQueries.eventAllSteps(sn.id).length > 0;
           if (!hasSteps) continue;
           const runDisposer = (fn: () => void) => {
             try {
@@ -770,13 +764,13 @@ export const flowState = state<FlowShape, FlowEvent>()({
               : eventData;
 
           for (const eventNode of matchingEventNodes) {
-            const allSteps = repository.brainQueries.eventAllSteps(eventNode.id as EARS.EntityId);
+            const allSteps = brainQueries.eventAllSteps(eventNode.id as IdOf);
             if (allSteps.length === 0) {
               createLogger('brain').debug(`No steps found for event ${eventType} on node ${eventNode.id}, skipping`);
               continue;
             }
 
-            const eventRunNode = repository.brainCommands.createEventRunNode(eventNode, flowRunNodeId, payloadToStore);
+            const eventRunNode = brainCommands.createEventRunNode(eventNode, flowRunNodeId, payloadToStore);
 
             broadcast('brain', {
               type: 'RUN_NODE_SPAWNED',

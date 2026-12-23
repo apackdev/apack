@@ -2,8 +2,9 @@
 // threads system fires it, over the app server's stand-in and the app's own thread rows and messages
 import { beforeEach, describe, expect, it } from 'vitest';
 import { startApp, type TestApp } from '@apackdev/testing/harness';
-import { services, type EntityId } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { services } from '../../../_support/script-services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { chatQueries, chatCommands } from '../../../../src/features/threads/be/repository/index.ts';
 import type { BlockResponse } from '#features/threads/be/types.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import { action as reconcileState } from '../../../../src/content/actions/codex/reconcile-state.ts';
@@ -26,12 +27,12 @@ async function turnOn(codex: Codex, params: Record<string, unknown> = {}) {
 }
 
 /** The message each thing the thread waits for the user on is asked on */
-const askedOn = (threadId: EntityId): EntityId[] => (codexState(threadId).pendingRequests ?? []).map((request: any) => request.messageId);
-const messageOf = (messageId: EntityId) => repository.chatQueries.messageById(messageId);
+const askedOn = (threadId: IdOf): IdOf[] => (codexState(threadId).pendingRequests ?? []).map((request: any) => request.messageId);
+const messageOf = (messageId: IdOf) => chatQueries.messageById(messageId);
 
 /** Answers a message of the thread, and gives the actions the flow ran for it */
-async function answer(threadId: EntityId, messageId: EntityId, response: BlockResponse) {
-  repository.chatCommands.updateMessageBlockResponse({ messageId, response });
+async function answer(threadId: IdOf, messageId: IdOf, response: BlockResponse) {
+  chatCommands.updateMessageBlockResponse({ messageId, response });
   const run = await app.runFlow('Codex', { event: 'interactive.message.response', data: { threadId, messageId, response } });
   return run.steps.map(actionLabel).filter((label) => label && label !== 'CDX: Route Response');
 }
@@ -222,7 +223,7 @@ describe('an answer', () => {
     const codex = standInCodex();
     const threadId = await turnOn(codex);
     command(codex, 0, 'rm -r build');
-    const { id: another } = repository.chatCommands.addMessage({ threadId, sender: 'assistant', text: 'Which color?' });
+    const { id: another } = chatCommands.addMessage({ threadId, sender: 'assistant', text: 'Which color?' });
 
     expect(await answer(threadId, another, 'blue')).toEqual([]);
 

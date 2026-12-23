@@ -84,8 +84,11 @@ export const definePrompt = <F extends Fields = {}>({
   output?: Fields;
 }): ScriptDefinition => ({ ...(prompt as Omit<ScriptDefinition, 'kind' | 'params'>), kind: 'prompt', params: params ?? {} });
 
-/** One of the values a script takes, described: a JSON Schema with the `x-` annotations its form reads */
-export interface ParamSchema {
+/**
+ * One of the values a script takes, described: a JSON Schema with the `x-` annotations its form reads. A type rather than
+ * an interface, which what takes any JSON Schema wouldn't take
+ */
+export type ParamSchema = {
   type?: string | readonly string[];
   /** Its name. The one it is given by, in words, when absent */
   title?: string;
@@ -105,13 +108,13 @@ export interface ParamSchema {
   'x-labels'?: Record<string, string>;
   'x-unit'?: string;
   'x-placeholder'?: string;
-}
+};
 
 /** Everything a script takes, by name, as data: what its forms are drawn from, and what a user's own script is stored with */
-export interface ParamsSchema extends ParamSchema {
+export type ParamsSchema = Omit<ParamSchema, 'type' | 'properties'> & {
   type: 'object';
   properties: Record<string, ParamSchema>;
-}
+};
 
 /** Fields as data, where only what has neither a default nor may be absent is `required` */
 export function paramsSchema(fields: Fields): ParamsSchema {

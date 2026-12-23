@@ -3,7 +3,7 @@
 // neither. The git engine keeps them outside the repository, so taking a turn back touches nothing of git's.
 import { createLogger } from '@apackdev/sdk/logger';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { services } from '#generated/services.ts';
+import { cliService } from '../../code/be/services/cli.ts';
 import type { AgentTurnChanges, DiffArtifactContent } from '#features/threads/be/types.ts';
 import { parseUnifiedDiff } from './parse-diff.ts';
 
@@ -19,7 +19,7 @@ export async function startOfTurn(directory: string): Promise<TurnStart | undefi
   // Taken first, so what the user writes while the copy is made counts as written during the turn
   const at = Date.now();
   try {
-    return { directory, checkpoint: (await services.cli.git.checkpoint({ cwd: directory })).id, at };
+    return { directory, checkpoint: (await cliService.git.checkpoint({ cwd: directory })).id, at };
   } catch (error) {
     logger.debug('no copy of the folder of this turn', { directory, error: errorMessage(error) });
     return undefined;
@@ -47,7 +47,7 @@ export async function diffOfTurn(
 }
 
 async function changesSince({ at, directory, checkpoint }: TurnStart, edited: string[]): Promise<AgentTurnChanges | undefined> {
-  const { git } = services.cli;
+  const { git } = cliService;
   const cwd = directory;
   try {
     const changes = await git.changedSince(checkpoint, { cwd });
@@ -78,7 +78,7 @@ async function changesSince({ at, directory, checkpoint }: TurnStart, edited: st
  */
 async function notTheAgentsAlone(cwd: string, changed: string[], edited: string[], since: number): Promise<string[]> {
   const [agents, users] = await Promise.all(
-    [edited, services.cli.userChangesSince(since)].map((paths) => services.cli.git.pathsInRepository(paths, { cwd })),
+    [edited, cliService.userChangesSince(since)].map((paths) => cliService.git.pathsInRepository(paths, { cwd })),
   );
   const written = new Set(agents);
   return changed.filter((path) => !written.has(path) || users.some((each) => path === each || path.startsWith(`${each}/`)));
@@ -90,7 +90,7 @@ const NO_TEXT: TurnText = { files: [], summary: 'No text to show' };
 
 /** What a turn changed, from the one copy to the other. A file that was too large to copy has no text */
 async function textOf(turn: AgentTurnChanges | undefined, folder: string, edited: string[]): Promise<TurnText> {
-  const { git } = services.cli;
+  const { git } = cliService;
   if (!turn) return edited.length > 0 ? parseUnifiedDiff(await git.readDiff(edited, { cwd: folder })) : NO_TEXT;
   const { checkpoint, directory, ended, changes } = turn;
   if (!ended) return NO_TEXT;

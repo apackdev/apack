@@ -1,47 +1,28 @@
 <template>
-  <div class="absolute bottom-4 right-4 z-50 pointer-events-none" aria-live="polite">
+  <div class="pointer-events-none absolute bottom-4 right-4 z-toast" aria-live="polite">
     <TransitionGroup name="toast">
       <div
         v-for="notification in notifications"
         :key="notification.id"
-        class="max-w-sm rounded-lg shadow-lg pointer-events-auto mb-2"
-        :class="[
-          notification.type === 'success'
-            ? 'bg-green-900/90 border border-green-800'
-            : notification.type === 'error'
-              ? 'bg-red-900/90 border border-red-800'
-              : 'bg-blue-900/90 border border-blue-800',
-        ]"
+        class="pointer-events-auto mb-2 flex max-w-sm items-start gap-2.5 rounded-lg border border-line-strong bg-overlay py-2.5 pl-3 pr-2 text-fg shadow-popover"
       >
-        <div class="flex items-start gap-3 px-4 py-3">
-          <component
-            :is="getIcon(notification.type)"
-            class="w-5 h-5 flex-shrink-0 mt-0.5"
-            :class="[notification.type === 'success' ? 'text-green-400' : notification.type === 'error' ? 'text-red-400' : 'text-blue-400']"
-          />
-          <div class="flex-1">
-            <p class="text-sm font-medium text-white">{{ notification.message }}</p>
-            <p v-if="notification.description" class="mt-1 text-xs text-neutral-300">
-              {{ notification.description }}
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label="Dismiss notification"
-            @click="removeNotification(notification.id)"
-            class="p-1 rounded hover:bg-white/10 transition-colors"
-          >
-            <X class="w-4 h-4 text-neutral-400" />
-          </button>
+        <component :is="ICONS[notification.type]" :size="16" class="mt-px shrink-0" :class="COLORS[notification.type]" aria-hidden="true" />
+        <div class="min-w-0 flex-1">
+          <p class="break-words text-sm font-medium">{{ notification.message }}</p>
+          <p v-if="notification.description" class="mt-0.5 whitespace-pre-line break-words text-xs text-fg-muted">{{
+            notification.description
+          }}</p>
         </div>
+        <IconButton :icon="X" label="Dismiss notification" size="sm" class="-mt-0.5" @click="removeNotification(notification.id)" />
       </div>
     </TransitionGroup>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, markRaw } from 'vue';
-import { CheckCircle, AlertCircle, Info, X } from 'lucide-vue-next';
+import { ref } from 'vue';
+import { CircleAlert, CircleCheck, Info, X } from 'lucide-vue-next';
+import IconButton from './IconButton.vue';
 
 export interface Toast {
   id: string;
@@ -53,16 +34,8 @@ export interface Toast {
 
 const notifications = ref<Toast[]>([]);
 
-const getIcon = (type: Toast['type']) => {
-  switch (type) {
-    case 'success':
-      return markRaw(CheckCircle);
-    case 'error':
-      return markRaw(AlertCircle);
-    default:
-      return markRaw(Info);
-  }
-};
+const ICONS = { success: CircleCheck, error: CircleAlert, info: Info };
+const COLORS = { success: 'text-success', error: 'text-danger', info: 'text-info' };
 
 // Counts the toasts shown, for a key each: several shown in one turn are still told apart
 let shown = 0;
@@ -105,7 +78,9 @@ defineExpose({
 <style scoped>
 .toast-enter-active,
 .toast-leave-active {
-  transition: all 0.3s ease;
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
 }
 
 .toast-enter-from {
@@ -116,5 +91,12 @@ defineExpose({
 .toast-leave-to {
   opacity: 0;
   transform: translateY(0.5rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-enter-active,
+  .toast-leave-active {
+    transition: none;
+  }
 }
 </style>

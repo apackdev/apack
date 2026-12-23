@@ -4,19 +4,20 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { services, type EntityId } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { services } from '../../../../_support/script-services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadCommands, threadQueries } from '../../../../../src/features/threads/be/repository/index.ts';
 import { action as importThreads } from '../../../../../src/content/actions/onboarding/steps/handle-cc-import-threads-step.ts';
 
 let folder: string;
-let threadId: EntityId;
+let threadId: IdOf;
 
 beforeEach(() => {
   folder = fs.mkdtempSync(path.join(os.tmpdir(), 'onboarding-import-'));
   vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(folder, 'claude'));
   vi.stubEnv('CODEX_HOME', path.join(folder, 'codex'));
-  threadId = repository.threadCommands.create({ topic: 'Welcome', instructions: '' }).id;
-  repository.threadCommands.update(threadId, { context: { onboarding: { step: 'import-threads', threadId, data: {} } } });
+  threadId = threadCommands.create({ topic: 'Welcome', instructions: '' }).id;
+  threadCommands.update(threadId, { context: { onboarding: { step: 'import-threads', threadId, data: {} } } });
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -57,9 +58,8 @@ const codexSession = () =>
     { type: 'response_item', payload: { role: 'assistant', content: [{ type: 'output_text', text: 'Added at /health' }] } },
   ]);
 
-const imported = () => repository.threadQueries.all().filter((thread) => thread.id !== threadId);
-const said = (id: EntityId) =>
-  repository.threadQueries.messages(id).map(({ sender, text, context }) => ({ sender, text, ...(context && { context }) }));
+const imported = () => threadQueries.all().filter((thread) => thread.id !== threadId);
+const said = (id: IdOf) => threadQueries.messages(id).map(({ sender, text, context }) => ({ sender, text, ...(context && { context }) }));
 
 it("imports each CLI's sessions with what was said, and offers them to continue", async () => {
   claudeSession();

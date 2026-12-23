@@ -1,7 +1,8 @@
 // What the user answers a question of Claude's with, as the CLI is given it: by the question's own text, whichever of
 // the options they took and whatever they wrote beside them
 import { expect, it, vi } from 'vitest';
-import { services } from '#generated/services.ts';
+import { services } from '../../../_support/script-services.ts';
+import { cliService } from '../../../../src/features/code/be/services/cli.ts';
 import { action as answerQuestion } from '../../../../src/content/actions/claude-code/answer-question.ts';
 import type { BlockResponse, QuestionAnswer } from '#features/threads/be/types.ts';
 import { claudeState, claudeThread, messageOf, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
@@ -50,7 +51,7 @@ it('goes on with the conversation when the process that asked is gone', async ()
   const { claude, turn, threadId, answer } = await asked();
   turn.finish();
   await vi.waitFor(() => expect(claude.completed()).toHaveLength(1));
-  await vi.waitFor(() => expect(services.cli.claudeCode.getHandle(threadId)).toBeUndefined());
+  await vi.waitFor(() => expect(cliService.claudeCode.getHandle(threadId)).toBeUndefined());
 
   await answer({ 'Which store?': { selected: [], words: 'a file' } });
 

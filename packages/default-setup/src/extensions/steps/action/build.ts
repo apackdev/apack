@@ -5,7 +5,6 @@ import type {
   StepValidationContext,
   StepDecompileContext,
 } from '@apackdev/sdk/steps';
-import { EARS } from '@apackdev/sdk';
 import { expandRecord, collapseRecord, mapProblems } from '@apackdev/sdk/steps';
 import type { FieldMapping, MapEntry } from '@apackdev/sdk/steps';
 
@@ -15,7 +14,7 @@ export function compile(node: Record<string, unknown>, nodeId: string, ts: numbe
   return {
     entity: {
       id: nodeId,
-      entityType: EARS.Entity.Node,
+      entityType: 'Node',
       createdAt: ts,
       nodeType: 'action',
       label: (node.label as string) || (node.action as string) || 'Action',
@@ -28,7 +27,7 @@ export function compile(node: Record<string, unknown>, nodeId: string, ts: numbe
       final: node.final,
     },
     // Code mode has no Action to be an instance of
-    relations: actionId ? [{ source: nodeId, kind: EARS.RelKind.INSTANCE_OF as string, target: actionId }] : [],
+    relations: actionId ? [{ source: nodeId, kind: 'instance_of' as string, target: actionId }] : [],
   };
 }
 

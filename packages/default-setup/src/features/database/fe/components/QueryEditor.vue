@@ -83,7 +83,7 @@ import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import { matchesHotkey } from '@apackdev/sdk/fe';
 import CodeEditor from '@apackdev/ui/design/CodeEditor';
 import { useDslLibs } from '@apackdev/ui/monaco/scripts';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import { isRunningCode } from '../state.ts';
 import QueryEditorHeader from './query-editor/QueryEditorHeader.vue';
 import QueryEditorExamples from './query-editor/QueryEditorExamples.vue';

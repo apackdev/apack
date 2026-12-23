@@ -1,4 +1,4 @@
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 /**
  * Directory State Management:
  *
@@ -16,35 +16,24 @@ import { featureSettings } from '#generated/settings.ts';
  */
 import type { Contract } from './contract.ts';
 import type { AppSettings } from '@apackdev/sdk/types';
-import { services } from '#generated/services.ts';
+import { services } from '@apackdev/sdk/services';
 import { state, type PackNet } from '#generated/state.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
-import type { HostLifecycleEvents, StateMatchesContract } from '@apackdev/sdk/framework';
+import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 import { answered, given, state as standaloneState, type Answered, type AskScope, type Outcome, type Read } from '@apackdev/state';
 import { clearCliPathCache, isCliName, testCli, type CliName } from './utils/resolve-cli.ts';
-import { createLogger, setDebugEnabled } from '@apackdev/sdk/logger';
-import {
-  AppGitRepository,
-  GIT_COMMAND_LOG,
-  openGitRepository,
-  openGitWatcher,
-  registerRepository,
-  registerWatcher,
-  releaseRepository,
-  repositoryOf,
-  watcherOf,
-} from './services/app-git-repository.ts';
-import { gitWatcherState, type GitWatcherReport } from './git-watcher-actor.ts';
+import { createLogger } from '@apackdev/sdk/logger';
+import { holdRepository } from '#features/sourceControl/be/repositories.ts';
 
 // The child systems, whose events and asks the contract declares
 import { explorerSystem } from './features/explorer.ts';
 import { searchSystem } from './features/search.ts';
-import { commitSystem, type CommitReport } from './features/commit.ts';
-import { pullRequestSystem, type PullRequestReport } from './features/pull-request.ts';
-import { createGitHubRuntime, destroyGitHubRuntime, githubSystem, storedSignIn } from './features/github.ts';
+import { pullRequestSystem } from './features/pull-request.ts';
+import { createGitHubRuntime, destroyGitHubRuntime, githubSystem } from './features/github.ts';
 import { actionsSystem } from './features/actions.ts';
 import { promptsSystem } from './features/prompts.ts';
-import type { CodeSettings, CodeSystemContext, RepositoryHandle } from './types.ts';
+import type { CodeSettings, CodeSystemContext } from './types.ts';
+import type { SystemOf } from '@apackdev/sdk/define';
 
 const cliLogger = createLogger('code');
 
@@ -73,51 +62,36 @@ function resolveInitialDirectory(codeSettings: CodeSettings | undefined, project
   return null;
 }
 
-/** Owns the active `RepositoryHandle` so repo switches and `codeSystem` exit always close and unregister it. */
+/** Holds the repository of the folder that is shown, which the pull requests find by that folder (`repositoryOf`) */
 const repositoryOwnerState = standaloneState<
   {
-    data: { initial: RepositoryHandle | null };
+    data: { shown: string | null };
     states: {
       empty: {};
-      holding: { data: { active: RepositoryHandle } };
+      holding: { data: { directory: string } };
     };
   },
-  { type: 'HOLD'; repository: RepositoryHandle | null }
+  { type: 'HOLD'; directory: string }
 >()({
-  data: { initial: given },
+  data: { shown: given },
   initial: 'empty',
-  run: ({ data }) => (data.initial ? { at: 'holding', data: { active: data.initial } } : undefined),
+  run: ({ data }) => (data.shown === null ? undefined : { at: 'holding', data: { directory: data.shown } }),
   on: {
-    HOLD: ({ repository }, { snapshot }) => {
-      if (snapshot.at === 'holding' && repository === snapshot.data.active) return;
-      if (snapshot.at === 'empty' && !repository) return;
-      return repository ? { at: 'holding', data: { active: repository } } : { at: 'empty' };
-    },
+    HOLD: ({ directory }) => ({ at: 'holding', data: { directory } }),
   },
   states: {
     empty: {},
     holding: {
-      data: { active: given },
-      setup: ({ data }) => {
-        const handle = data.active;
-        return () => {
-          void releaseRepository(handle).catch((error: unknown) =>
-            cliLogger.warn('The repository left behind could not be closed', {
-              error: error instanceof Error ? error.message : String(error),
-            }),
-          );
-        };
-      },
+      data: { directory: given },
+      setup: ({ data }) => holdRepository(data.directory).release,
     },
   },
 });
 
 type CodeStarts = {
   repositoryOwner: typeof repositoryOwnerState;
-  gitWatcher: typeof gitWatcherState;
   explorer: typeof explorerSystem;
   search: typeof searchSystem;
-  commit: typeof commitSystem;
   pr: typeof pullRequestSystem;
   github: typeof githubSystem;
   codeActions: typeof actionsSystem;
@@ -129,7 +103,7 @@ type TestCliCallInput = {
   readonly configuredPath?: string;
 };
 
-type CodeShape = {
+export type CodeShape = {
   data: CodeSystemContext;
   states: {
     booting: {};
@@ -140,16 +114,10 @@ type CodeShape = {
   };
 };
 
-type CodeEvent =
-  | IncomingOnlyEventsOf<Contract>
-  | Extract<HostLifecycleEvents, { type: 'FEATURE_SETTINGS_UPDATED' }>
-  | GitWatcherReport
-  | CommitReport
-  | PullRequestReport;
+type CodeEvent = IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'FEATURE_SETTINGS_UPDATED' }>;
 
 type CodeNormalizedAsks = NormalizeAsks<ContractAsks<Contract>>;
-type DirectCodeAskName = 'GET_CODE_START' | 'commit.LIST_REPOSITORIES' | 'commit.WORKTREE_SWITCH';
-type DelegatedCodeAsks = Omit<CodeNormalizedAsks, DirectCodeAskName>;
+type DelegatedCodeAsks = Omit<CodeNormalizedAsks, 'GET_CODE_START'>;
 type DelegatedAskName = keyof DelegatedCodeAsks & string;
 
 const ASK_ENDS = new Set<string>(['failed', 'abandoned', 'unavailable', 'disconnected']);
@@ -211,142 +179,6 @@ const DELEGATED_CHILD_ASKS: DelegatedAskHandlers = {
       ),
       { data: () => {} },
     ),
-  'commit.GET_GIT_STATUS': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_GIT_STATUS', args), refuse), { data: () => {} }),
-  'commit.GET_GIT_DIFF': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_GIT_DIFF', args), refuse), { data: () => {} }),
-  'commit.STAGE_FILES': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STAGE_FILES', args), refuse), { data: () => {} }),
-  'commit.UNSTAGE_FILES': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.UNSTAGE_FILES', args), refuse), { data: () => {} }),
-  'commit.COMMIT': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.COMMIT', args), refuse), { data: () => {} }),
-  'commit.REVERT_FILE': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.REVERT_FILE', args), refuse), { data: () => {} }),
-  'commit.REVERT_FILES': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.REVERT_FILES', args), refuse), { data: () => {} }),
-  'commit.PREVIEW_DISCARD': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.PREVIEW_DISCARD', args), refuse), { data: () => {} }),
-  'commit.RESTORE_DISCARDED': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.RESTORE_DISCARDED', args), refuse), { data: () => {} }),
-  'commit.TRUST_REPOSITORY': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.TRUST_REPOSITORY', args), refuse), { data: () => {} }),
-  'commit.TRUST_OWNERSHIP': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.TRUST_OWNERSHIP', args), refuse), { data: () => {} }),
-  'commit.GET_ALL_BRANCHES': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_ALL_BRANCHES', args), refuse), { data: () => {} }),
-  'commit.CHECKOUT_BRANCH': async (args, { ask, child, progress, refuse }) =>
-    answered(
-      unwrapChildOutcome(
-        await ask(child('commit'), 'commit.CHECKOUT_BRANCH', args, (updates) => {
-          for (const u of updates) progress(u);
-        }),
-        refuse,
-      ),
-      { data: () => {} },
-    ),
-  'commit.CREATE_BRANCH': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.CREATE_BRANCH', args), refuse), { data: () => {} }),
-  'commit.PUBLISH_BRANCH': async (args, { ask, child, progress, refuse }) =>
-    answered(
-      unwrapChildOutcome(
-        await ask(child('commit'), 'commit.PUBLISH_BRANCH', args, (updates) => {
-          for (const u of updates) progress(u);
-        }),
-        refuse,
-      ),
-      { data: () => {} },
-    ),
-  'commit.PULL_BRANCH': async (args, { ask, child, progress, refuse }) =>
-    answered(
-      unwrapChildOutcome(
-        await ask(child('commit'), 'commit.PULL_BRANCH', args, (updates) => {
-          for (const u of updates) progress(u);
-        }),
-        refuse,
-      ),
-      { data: () => {} },
-    ),
-  'commit.GENERATE_MESSAGE': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GENERATE_MESSAGE', args), refuse), { data: () => {} }),
-  'commit.STASH_PUSH': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_PUSH', args), refuse), { data: () => {} }),
-  'commit.CREATE_TAG': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.CREATE_TAG', args), refuse), { data: () => {} }),
-  'commit.DELETE_TAG': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.DELETE_TAG', args), refuse), { data: () => {} }),
-  'commit.PUSH_TAG': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.PUSH_TAG', args), refuse), { data: () => {} }),
-  'commit.RENAME_BRANCH': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.RENAME_BRANCH', args), refuse), { data: () => {} }),
-  'commit.SPEED_UP_STATUS': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.SPEED_UP_STATUS', args), refuse), { data: () => {} }),
-  'commit.STASH_LIST': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_LIST', args), refuse), { data: () => {} }),
-  'commit.STASH_APPLY': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_APPLY', args), refuse), { data: () => {} }),
-  'commit.STASH_POP': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_POP', args), refuse), { data: () => {} }),
-  'commit.STASH_DROP': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_DROP', args), refuse), { data: () => {} }),
-  'commit.STASH_CLEAR': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_CLEAR', args), refuse), { data: () => {} }),
-  'commit.GET_STASH_CHANGES': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_STASH_CHANGES', args), refuse), { data: () => {} }),
-  'commit.GET_BLAME': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_BLAME', args), refuse), { data: () => {} }),
-  'commit.UPDATE_SUBMODULE': async (args, { ask, child, progress, refuse }) =>
-    answered(
-      unwrapChildOutcome(
-        await ask(child('commit'), 'commit.UPDATE_SUBMODULE', args, (updates) => {
-          for (const u of updates) progress(u);
-        }),
-        refuse,
-      ),
-      { data: () => {} },
-    ),
-  'commit.UNDO_LAST': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.UNDO_LAST', args), refuse), { data: () => {} }),
-  'commit.WORKTREE_LIST': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.WORKTREE_LIST', args), refuse), { data: () => {} }),
-  'commit.WORKTREE_ADD': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.WORKTREE_ADD', args), refuse), { data: () => {} }),
-  'commit.WORKTREE_REMOVE': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.WORKTREE_REMOVE', args), refuse), { data: () => {} }),
-  'commit.RESOLVE_CONFLICT': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.RESOLVE_CONFLICT', args), refuse), { data: () => {} }),
-  'commit.MARK_RESOLVED': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.MARK_RESOLVED', args), refuse), { data: () => {} }),
-  'commit.RESOLVE_ALL_CONFLICTS': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.RESOLVE_ALL_CONFLICTS', args), refuse), { data: () => {} }),
-  'commit.MOVE_OPERATION': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.MOVE_OPERATION', args), refuse), { data: () => {} }),
-  'commit.START_OPERATION': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.START_OPERATION', args), refuse), { data: () => {} }),
-  'commit.AMEND': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.AMEND', args), refuse), { data: () => {} }),
-  'commit.GET_COMMIT_MESSAGE': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_COMMIT_MESSAGE', args), refuse), { data: () => {} }),
-  'commit.READ_TRAILERS': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.READ_TRAILERS', args), refuse), { data: () => {} }),
-  'commit.REMOVE_TRAILER': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.REMOVE_TRAILER', args), refuse), { data: () => {} }),
-  'commit.REWRITE_COMMIT': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.REWRITE_COMMIT', args), refuse), { data: () => {} }),
-  'commit.PREVIEW_MERGE': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.PREVIEW_MERGE', args), refuse), { data: () => {} }),
-  'commit.LIST_UNTRACKED': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.LIST_UNTRACKED', args), refuse), { data: () => {} }),
-  'commit.APPLY_HUNK': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.APPLY_HUNK', args), refuse), { data: () => {} }),
-  'commit.SET_UP_SIGN_IN': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.SET_UP_SIGN_IN', args), refuse), { data: () => {} }),
-  'commit.LOG_LIST': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.LOG_LIST', args), refuse), { data: () => {} }),
-  'commit.REVERT_COMMIT': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.REVERT_COMMIT', args), refuse), { data: () => {} }),
-  'commit.RESET_TO_COMMIT': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.RESET_TO_COMMIT', args), refuse), { data: () => {} }),
   'pr.GET_BRANCH_DIFF': async (args, { ask, child, refuse }) =>
     answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_BRANCH_DIFF', args), refuse), { data: () => {} }),
   'pr.GET_BRANCH_FILE_DIFF': async (args, { ask, child, refuse }) =>
@@ -419,13 +251,11 @@ const DELEGATED_CHILD_ASKS: DelegatedAskHandlers = {
     ),
 };
 
-export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
+export const codeSystem: SystemOf<Contract> = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
   data: {
     baseDirectory: null,
     defaultBaseDirectory: null,
     openedDirectory: null,
-    gitRepository: null,
-    gitWatcher: null,
     githubRuntime: null,
   },
   initial: 'booting',
@@ -434,39 +264,18 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
       run: () => {
         const githubRuntime = createGitHubRuntime();
         try {
-          const codeSettings = featureSettings.forFeature('code').get();
+          const codeSettings = settingsOf('code').get();
           const projects = services.settings.get<AppSettings>({ kind: 'app' }).projects;
-
-          // Resolve initial directory using priority chain
-          const baseDir = resolveInitialDirectory(codeSettings, projects);
-
-          // Off unless the setting asks for it, whatever the build: a status runs for most file events
-          setDebugEnabled(GIT_COMMAND_LOG, codeSettings?.logGitCommands === true);
-
-          const gitRepo = baseDir ? openGitRepository(baseDir, { readGitHubToken: () => storedSignIn(githubRuntime)?.token }) : null;
-          let gitRepository: RepositoryHandle | null = null;
-          try {
-            if (gitRepo) {
-              gitRepo.setFetchConfig(codeSettings?.autoFetchRemote ?? false, codeSettings?.autoFetchIntervalSeconds ?? 180);
-              gitRepository = registerRepository(gitRepo);
-            }
-
-            return {
-              at: 'ready',
-              data: {
-                baseDirectory: baseDir,
-                defaultBaseDirectory: codeSettings?.defaultBaseDirectory ?? null,
-                openedDirectory: baseDir,
-                gitRepository,
-                gitWatcher: baseDir ? registerWatcher(openGitWatcher(baseDir)) : null,
-                githubRuntime,
-              },
-            };
-          } catch (error) {
-            if (gitRepository) void releaseRepository(gitRepository);
-            else if (gitRepo) void gitRepo.close();
-            throw error;
-          }
+          const baseDirectory = resolveInitialDirectory(codeSettings, projects);
+          return {
+            at: 'ready',
+            data: {
+              baseDirectory,
+              defaultBaseDirectory: codeSettings.defaultBaseDirectory ?? null,
+              openedDirectory: baseDirectory,
+              githubRuntime,
+            },
+          };
         } catch (error) {
           destroyGitHubRuntime(githubRuntime);
           throw error;
@@ -474,37 +283,18 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
       },
     },
     ready: {
-      setup:
-        ({ data }) =>
-        () => {
+      setup: ({ data, tell }) => {
+        tell('sourceControl', { type: 'FOLDER_SHOWN', directory: data.baseDirectory });
+        return () => {
           destroyGitHubRuntime(data.githubRuntime);
-        },
+        };
+      },
       starts: (start) => ({
-        repositoryOwner: start(repositoryOwnerState, {
-          given: (data) => ({ initial: data.gitRepository }),
-        }),
-        gitWatcher: start(gitWatcherState, {
-          given: (data) => ({
-            selection: {
-              watcher: data.gitWatcher,
-              repository: data.gitRepository,
-            },
-          }),
-        }),
+        repositoryOwner: start(repositoryOwnerState, { given: (data) => ({ shown: data.baseDirectory }) }),
         explorer: start(explorerSystem, { given: (data) => ({ baseDirectory: data.baseDirectory }) }),
         search: start(searchSystem, { given: (data) => ({ baseDirectory: data.baseDirectory }) }),
-        commit: start(commitSystem, {
-          given: (data) => ({
-            baseDirectory: data.baseDirectory,
-            gitRepository: data.gitRepository,
-            githubRuntime: data.githubRuntime,
-          }),
-        }),
         pr: start(pullRequestSystem, {
-          given: (data) => ({
-            gitRepository: data.gitRepository,
-            githubRuntime: data.githubRuntime,
-          }),
+          given: (data) => ({ directory: data.baseDirectory, githubRuntime: data.githubRuntime }),
         }),
         github: start(githubSystem, { given: (data) => ({ githubRuntime: data.githubRuntime }) }),
         codeActions: actionsSystem,
@@ -518,7 +308,7 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
           done: (outcome, { input, broadcast }) => {
             if (outcome.ok) {
               if (outcome.value.success) {
-                featureSettings.forFeature('code').set({ path: ['cliPaths', input.provider], value: outcome.value.resolvedPath });
+                settingsOf('code').set({ path: ['cliPaths', input.provider], value: outcome.value.resolvedPath });
               } else {
                 cliLogger.error(`CLI test failed for "${input.provider}"`, { error: outcome.value.error });
               }
@@ -546,34 +336,28 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
             });
             return;
           }
-          const configuredPath = featureSettings.forFeature('code').get().cliPaths[provider];
+          const configuredPath = settingsOf('code').get().cliPaths[provider];
           call('testCli', provider, { provider, configuredPath });
         },
 
-        /**
-         * Something may have changed on disk that no file event reported. The watches are brought in line with the
-         * checkout first — it may have become a repository, or a watch may have failed — and then git and the open
-         * files say what, if anything, differs.
-         */
-        CHECK_FOR_EXTERNAL_CHANGES: (event, { data, tell, child }) => {
-          const byWindow = 'by' in event && event.by === 'window';
+        // The open files and git each say what, if anything, differs
+        CHECK_FOR_EXTERNAL_CHANGES: (event, { tell, child }) => {
           tell(child('explorer'), { type: 'explorer.CHECK_OPEN_FILES' });
-          const checkRepository = () => {
-            tell(child('commit'), { type: 'commit.REPOSITORY_MAY_HAVE_CHANGED', reconcile: true, byWindow });
-          };
-          const watcher = watcherOf(data.gitWatcher);
-          if (watcher) void watcher.check().then(checkRepository, checkRepository);
-          else checkRepository();
+          tell('sourceControl', { type: 'CHECK', byWindow: event.by === 'window' });
+        },
+        OPEN_FILES_MAY_HAVE_CHANGED: (_event, { tell, child }) => {
+          tell(child('explorer'), { type: 'explorer.CHECK_OPEN_FILES' });
         },
 
-        FEATURE_SETTINGS_UPDATED: (event, { data, raise, tell, child }) => {
+        FEATURE_SETTINGS_UPDATED: (event, { data, raise, tell }) => {
           const settings = event.settings as CodeSettings;
 
           // The resolved paths are cached, so a change to this feature's settings is where the cache is dropped
           clearCliPathCache();
 
-          // The terminals' settings are this feature's
+          // The terminals' settings and source control's are this feature's
           tell('terminal', { type: 'SETTINGS_CHANGED' });
+          tell('sourceControl', { type: 'SETTINGS_CHANGED' });
 
           // A new default moves the explorer there at once; the same default arriving again leaves the user's browsing alone
           if (
@@ -589,47 +373,20 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
             });
           }
 
-          setDebugEnabled(GIT_COMMAND_LOG, settings.logGitCommands === true);
-
-          // Update git fetch config if repository exists
-          const repository = repositoryOf(data.gitRepository);
-          if (repository) {
-            const suspended = repository.isAutoFetchSuspended;
-            repository.setFetchConfig(settings.autoFetchRemote ?? false, settings.autoFetchIntervalSeconds ?? 180);
-            // Fetching had stopped and its settings changed, which starts it over: the repository is checked, which
-            // says so to the windows showing it, and fetched if a fetch is due
-            if (suspended && !repository.isAutoFetchSuspended) {
-              tell(child('commit'), { type: 'commit.REPOSITORY_MAY_HAVE_CHANGED', reconcile: true });
-            }
-          }
-
           return { data: { defaultBaseDirectory: settings.defaultBaseDirectory ?? null } };
         },
 
         SET_BASE_DIRECTORY: (event, { data, tell, child, broadcast }) => {
           if (event.fromUserNavigation !== false) {
-            featureSettings.forFeature('code').set({ path: ['baseDirectory'], value: event.path });
+            settingsOf('code').set({ path: ['baseDirectory'], value: event.path });
           }
           if (event.path === data.baseDirectory) return;
 
-          const repo = openGitRepository(event.path, {
-            readGitHubToken: () => storedSignIn(data.githubRuntime)?.token,
-          });
-          const codeSettings = featureSettings.forFeature('code').get();
-          repo.setFetchConfig(codeSettings?.autoFetchRemote ?? false, codeSettings?.autoFetchIntervalSeconds ?? 180);
-
-          const repoHandle = registerRepository(repo);
-          const watcherHandle = registerWatcher(openGitWatcher(event.path));
-
-          // Update child systems first so they unbind the previous handle before repositoryOwner closes and unregisters it
           tell(child('explorer'), { type: 'explorer.UPDATE_BASE_DIRECTORY', path: event.path });
           tell(child('search'), { type: 'search.UPDATE_BASE_DIRECTORY', path: event.path });
-          tell(child('commit'), { type: 'commit.UPDATE_BASE_DIRECTORY', path: event.path, gitRepository: repoHandle });
-          tell(child('pr'), { type: 'pr.UPDATE_BASE_DIRECTORY', path: event.path, gitRepository: repoHandle });
-          tell(child('gitWatcher'), { type: 'WATCH', selection: { watcher: watcherHandle, repository: repoHandle } });
-          // The repository it replaces lets go of what it holds open — its readers, a fetch under way — which on
-          // Windows would hold its directory
-          tell(child('repositoryOwner'), { type: 'HOLD', repository: repoHandle });
+          tell(child('repositoryOwner'), { type: 'HOLD', directory: event.path });
+          tell(child('pr'), { type: 'pr.UPDATE_BASE_DIRECTORY', directory: event.path });
+          tell('sourceControl', { type: 'FOLDER_SHOWN', directory: event.path });
 
           // News for every window; each asks again for what it shows of the new directory
           broadcast('code', { type: 'BASE_DIRECTORY_CHANGED', baseDirectory: event.path });
@@ -639,8 +396,6 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
               baseDirectory: event.path,
               // A folder the user opened is what the picker lists; one the picker chose is a repository inside it
               openedDirectory: event.fromPicker ? data.openedDirectory : event.path,
-              gitRepository: repoHandle,
-              gitWatcher: watcherHandle,
             },
           };
         },
@@ -660,52 +415,17 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
         'github.SIGN_OUT': (event, { tell, child }) => {
           tell(child('github'), event);
         },
-
-        // Child reports routed between sibling children
-        GIT_WATCHER_CHANGED: (_event, { tell, child }) => {
-          tell(child('commit'), { type: 'commit.REPOSITORY_MAY_HAVE_CHANGED' });
-        },
-        GIT_STATUS_CHANGED: (_event, { tell, child }) => {
-          tell(child('pr'), { type: 'pr.GIT_STATUS_CHANGED' });
-        },
-        OPEN_FILES_MAY_HAVE_CHANGED: (_event, { tell, child }) => {
-          tell(child('explorer'), { type: 'explorer.CHECK_OPEN_FILES' });
-        },
-        COMMIT_GIT_STATUS_CHANGED: (_event, { tell, child }) => {
-          tell(child('commit'), { type: 'commit.GIT_STATUS_CHANGED' });
-        },
       },
       answers: {
         GET_CODE_START: (_args, { data }) => ({
           baseDirectory: data.baseDirectory,
-          settings: featureSettings.forFeature('code').get(),
+          openedDirectory: data.openedDirectory,
+          settings: settingsOf('code').get(),
         }),
-        /** Everything under the folder the user opened, for the picker */
-        'commit.LIST_REPOSITORIES': async (_args, { data }) => {
-          const folder = data.openedDirectory ?? data.baseDirectory;
-          const none = { repositories: [], truncated: false, current: data.baseDirectory };
-          if (!folder) return none;
-          const { repositories, truncated } = await AppGitRepository.repositoriesUnder(folder).catch(() => none);
-          return { repositories, truncated, current: data.baseDirectory };
-        },
-        'commit.WORKTREE_SWITCH': async ({ path }, { data, raise, refuse }) => {
-          const repository = repositoryOf(data.gitRepository);
-          if (!repository) throw refuse('git', 'No repository is open to switch worktrees in.');
-          const worktrees = await repository.worktreeList();
-          if (!worktrees.some((worktree) => worktree.path === path)) {
-            throw refuse('git', `Not a worktree of this repository: ${path}`);
-          }
-          // A worktree is one of the repositories the picker offers, so the picker keeps the folder it lists
-          raise({ type: 'SET_BASE_DIRECTORY', path, fromUserNavigation: true, fromPicker: true });
-          return { path };
-        },
         ...DELEGATED_CHILD_ASKS,
       },
     },
   },
 });
-
-const _contractMatches: StateMatchesContract<typeof codeSystem, Contract> = true;
-void _contractMatches;
 
 export default codeSystem;

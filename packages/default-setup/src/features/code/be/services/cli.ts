@@ -1,6 +1,7 @@
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 
-import { openGitRepository, type AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
+import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
+import { withRepository } from '#features/sourceControl/be/repositories.ts';
 import { gitHubApiFor } from '#features/code/be/features/github.ts';
 import type { GhPullRequest, GhPRComment, GhReviewThread } from '#features/code/be/types.ts';
 import { claudeCode } from './claude-code/index.ts';
@@ -143,7 +144,7 @@ export interface CliServiceType {
 
 function createCliService(): CliServiceType {
   function workingFolder(): string | undefined {
-    const { baseDirectory, defaultBaseDirectory } = featureSettings.forFeature('code').get() ?? {};
+    const { baseDirectory, defaultBaseDirectory } = settingsOf('code').get() ?? {};
     const folder = baseDirectory || defaultBaseDirectory;
     return folder ? fromHome(folder) : undefined;
   }
@@ -168,16 +169,11 @@ function createCliService(): CliServiceType {
   }
 
   /**
-   * Opens a repository for one operation and closes it on exit so no lingering git reader leaks across calls or directory changes.
-   * Opened where its folder really is: git answers for a folder inside a repository from there, whatever link led to it
+   * Does one operation with the repository of a folder, opened where the folder really is: git answers for a folder
+   * inside a repository from there, whatever link led to it
    */
   async function withGitRepo<T>(run: (repo: AppGitRepository) => Promise<T>, folder?: string): Promise<T> {
-    const repo = openGitRepository(await realPathOf(folderFor({ cwd: folder })));
-    try {
-      return await run(repo);
-    } finally {
-      await repo.close();
-    }
+    return withRepository(await realPathOf(folderFor({ cwd: folder })), run);
   }
 
   /** The top of the checkout a folder is in, where it really is; nothing for a folder in none */
@@ -202,7 +198,7 @@ function createCliService(): CliServiceType {
       if (!isCliName(provider)) {
         return Promise.resolve({ success: false as const, error: `Unknown CLI provider: ${provider}` });
       }
-      const storedPath = featureSettings.forFeature('code').get().cliPaths[provider];
+      const storedPath = settingsOf('code').get().cliPaths[provider];
       return testCli(provider, storedPath);
     },
     git: {

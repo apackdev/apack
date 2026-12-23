@@ -11,7 +11,7 @@ import { marksTo } from '#features/agents/fe/usage/scale.ts';
 import { formatCost, formatTokens } from '#features/agents/fe/usage/words.ts';
 import { usageOf, type AgentTurn } from '#features/agents/be/usage.ts';
 import type { UsageReport } from '#features/agents/be/views.ts';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
 afterEach(() => {
   unmountAll();
@@ -20,7 +20,7 @@ afterEach(() => {
 
 const NOON = new Date(2026, 2, 30, 12).getTime();
 const turn = (thread: string, agent: string, more: Partial<AgentTurn> = {}): AgentTurn => ({
-  thread: thread as EARS.EntityId,
+  thread: thread as IdOf,
   agent,
   ref: `${Math.random()}`,
   startedAt: NOON,

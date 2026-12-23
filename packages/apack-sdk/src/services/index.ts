@@ -264,11 +264,12 @@ function createActionRepository(
 export function scriptServices(sender: ActionSender): Readonly<Record<string, unknown>> {
   const { packs, ears } = boundHost();
   return {
-    repository: createActionRepository(packs, () => ears),
-    ...packs.getRegisteredServices(),
     ...services,
+    repository: createActionRepository(packs, () => ears),
     logger: createLogger(sender.via),
     emitter: createActionEmitter(sender),
+    // Last, so that a test can stand in for any of these. No feature can: the registry refuses a service named as the app's
+    ...packs.getRegisteredServices(),
   };
 }
 

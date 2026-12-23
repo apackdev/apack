@@ -55,15 +55,15 @@
             </span>
 
             <!-- Revert — shared across all user message states (hidden on stale cancelled) -->
-            <button
-              v-if="isUser && (isTail || !message.status)"
-              @click="$emit('revert', message.id)"
-              @contextmenu.prevent="!message.status && openRevertMenu($event)"
-              class="p-1.5 hover:bg-neutral-700 transition-colors text-neutral-300"
-              :title="message.status ? 'Revert to input' : 'Revert (right-click for options)'"
-            >
-              <Undo2 :size="16" />
-            </button>
+            <ContextMenu v-if="isUser && (isTail || !message.status)" :items="revertMenuItems" label="Revert" :disabled="!!message.status">
+              <button
+                @click="$emit('revert', message.id)"
+                class="p-1.5 hover:bg-neutral-700 transition-colors text-neutral-300"
+                :title="message.status ? 'Revert to input' : 'Revert (right-click for options)'"
+              >
+                <Undo2 :size="16" />
+              </button>
+            </ContextMenu>
 
             <!-- Status-specific actions -->
             <template v-if="isUser && message.status === 'queued'">
@@ -216,30 +216,22 @@
         <span>{{ statusIndicator.label }}</span>
       </div>
     </div>
-
-    <!-- Revert context menu (right-click on revert button) -->
-    <ContextMenuPopup
-      :show="revertMenu.showMenu.value"
-      :pos="revertMenu.menuPos.value"
-      :items="revertMenuItems"
-      @close="revertMenu.showMenu.value = false"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { formatMessageTime } from './message-time.ts';
-import type { MessageEntity, MessageReferences } from '#generated/types.ts';
+import type { Message } from '../../entities.ts';
+import type { MessageReferences } from '../../be/types.ts';
 import { Undo2, GitFork, Copy, FileCode2, ChevronsUpDown, ChevronDown, ChevronUp, X, RotateCcw } from 'lucide-vue-next';
 import InteractionContainer from './interactions/InteractionContainer.vue';
 import FileBlock from './FileBlock.vue';
 import ImageThumbnail from './ImageThumbnail.vue';
-import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup';
-import { useContextMenu } from '@apackdev/ui/composables/useContextMenu';
+import ContextMenu from '@apackdev/ui/design/ContextMenu';
 
 interface ChatMessageProps {
-  message: MessageEntity;
+  message: Message;
   isTyping?: boolean;
   isTail?: boolean;
   isClaudeCodeThread?: boolean;
@@ -265,7 +257,6 @@ const emit = defineEmits<ChatMessageEmits>();
 
 const expanded = ref(false);
 const forking = ref(false);
-const revertMenu = useContextMenu();
 
 const isUser = computed(() => props.message.sender === 'user');
 const statusIndicator = computed(() => {
@@ -306,18 +297,7 @@ watch(
   { flush: 'post' },
 );
 
-const revertMenuItems = [
-  {
-    label: 'Revert & restore files',
-    icon: FileCode2,
-    class: 'text-neutral-200',
-    action: () => emit('revert-with-files', props.message.id),
-  },
-];
-
-function openRevertMenu(e: MouseEvent) {
-  revertMenu.open(e, revertMenuItems.length);
-}
+const revertMenuItems = [{ label: 'Revert & restore files', icon: FileCode2, run: () => emit('revert-with-files', props.message.id) }];
 
 // Split aside text into primary outcome and secondary context at the " — " separator
 const asideOutcome = computed(() => {

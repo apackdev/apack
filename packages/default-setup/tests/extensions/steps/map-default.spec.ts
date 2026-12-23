@@ -8,7 +8,7 @@
 // one fails.
 import { describe, expect, it } from 'vitest';
 import { importFlows, startApp } from '@apackdev/testing/harness';
-import { entry, keepAlive, on } from '#generated/flow-helpers.ts';
+import { entry, keepAlive, on } from '../../../src/extensions/steps/flow-helpers.ts';
 import { untypedQuery } from '@apackdev/sdk/ears';
 
 const artifacts = () => untypedQuery('Artifact').pickAll() as Array<Record<string, unknown>>;

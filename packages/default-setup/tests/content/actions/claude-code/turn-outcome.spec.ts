@@ -4,10 +4,10 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { services } from '#generated/services.ts';
+import { services } from '../../../_support/script-services.ts';
 import { claudeCode } from '#features/code/be/services/claude-code/index.ts';
 import { action as pauseTurn } from '../../../../src/content/actions/claude-code/pause-turn.ts';
-import { repository } from '#generated/repository.ts';
+import { chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
 import { claudeState, claudeThread, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
 
 const dirs: string[] = [];
@@ -31,7 +31,7 @@ function threadRunning(body: string) {
 }
 
 const lastReply = (threadId: any) =>
-  repository.chatQueries
+  chatQueries
     .threadData(threadId)!
     .messages!.filter((m: any) => m.sender !== 'user')
     .at(-1) as any;
@@ -87,9 +87,7 @@ it('ends a turn whose process died waiting for permission as one that failed, an
   await vi.waitFor(() => expect(claude.completed()).toHaveLength(1));
   expect(claude.completed()[0]).toMatchObject({ hadErrors: true });
   expect(claudeState(threadId).pendingControlRequest).toBeUndefined();
-  const asked = repository.chatQueries
-    .threadData(threadId)!
-    .messages!.find((m: any) => m.blocks?.some((b: any) => b.type === 'approval')) as any;
+  const asked = chatQueries.threadData(threadId)!.messages!.find((m: any) => m.blocks?.some((b: any) => b.type === 'approval')) as any;
   expect(asked.blockResponse).toEqual({ cancelled: true });
 });
 

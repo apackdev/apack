@@ -1,14 +1,15 @@
 import { expect, it, vi } from 'vitest';
-import { EARS, query } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
-import { services } from '#generated/services.ts';
+import { query } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadCommands, chatCommands, chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { services } from '../../../_support/script-services.ts';
 import { createStreamWriter } from '../../../../src/content/actions/claude-code/_helpers/stream-writer.ts';
 import { createToolActivityWriter } from '../../../../src/content/actions/claude-code/_helpers/tool-activity-writer.ts';
 import { enforceWriterUnits, measureStorage } from '../../../storage-work.ts';
 
 function reply() {
-  const threadId = repository.threadCommands.create({ topic: 'Writer', instructions: '' }).id;
-  return repository.chatCommands.addMessage({ threadId, text: '', sender: 'assistant' }).id;
+  const threadId = threadCommands.create({ topic: 'Writer', instructions: '' }).id;
+  return chatCommands.addMessage({ threadId, text: '', sender: 'assistant' }).id;
 }
 
 type Work = ReturnType<typeof measureStorage>['work'];
@@ -36,7 +37,7 @@ it.each([10, 50, 100])('keeps %i tools in order through a permission pause and a
   // The writer mutates running entries at finalisation. Derive expectations from the original
   // summaries and fresh input objects, and check the hover separately from the visible rows.
   const check = (state: 'streaming' | 'done', output: string) => {
-    const blocks = repository.chatQueries.blocksOf(id);
+    const blocks = chatQueries.blocksOf(id);
     expect(blocks).toMatchObject([{ type: 'tool-activity', props: { state } }]);
     expect(blocks[0]!.props).not.toHaveProperty('entryDetails');
     const { entries, blockId } = blocks[0]!.props;
@@ -46,7 +47,7 @@ it.each([10, 50, 100])('keeps %i tools in order through a permission pause and a
         status: state === 'streaming' && i > 0 ? 'running' : 'ok',
       })),
     );
-    expect(repository.chatQueries.entryDetails(blockId as EARS.EntityId)).toEqual(
+    expect(chatQueries.entryDetails(blockId as IdOf)).toEqual(
       Object.fromEntries(tools.map((tool, i) => [tool.id, { input: input(tool.summary), ...(i === 0 && { output }) }])),
     );
   };
@@ -79,7 +80,7 @@ it.each([10, 50, 100])('keeps %i tools in order through a permission pause and a
     writeOps: 2 * size + 2,
   });
   check('done', 'resumed');
-  expect(query(EARS.Entity.ToolEntry).ids()).toEqual([]);
+  expect(query('ToolEntry').ids()).toEqual([]);
   expect(measureStorage(() => writer.finalise('done')).work).toMatchObject(noWork);
 });
 
@@ -102,7 +103,7 @@ it('folds the 32nd append and makes the last segment searchable at finalisation'
   const append = { readCalls: 4, readOps: 5, units: 1, writeOps: 2 };
   const fold = { readCalls: 72, readOps: 138, units: 1, writeOps: 67 };
   let expected = '';
-  const segments = () => query(EARS.Entity.MessageText).ids();
+  const segments = () => query('MessageText').ids();
   for (let i = 1; i <= 33; i++) {
     const part = i === 33 ? 'finalword' : `chunk${i} `;
     expected += part;
@@ -112,17 +113,17 @@ it('folds the 32nd append and makes the last segment searchable at finalisation'
     });
     checkWork(`text.append-${i}`, work, i === 32 ? fold : append);
     if (i < 31) continue;
-    expect(repository.chatQueries.messageById(id)?.text).toBe(expected);
+    expect(chatQueries.messageById(id)?.text).toBe(expected);
     expect(segments()).toHaveLength(i % 32);
   }
-  expect(repository.chatQueries.searchMessages('finalword')).toEqual([]);
+  expect(chatQueries.searchMessages('finalword')).toEqual([]);
   const completedAt = Date.now();
   const final = measure(() => writer.finalize());
   checkWork('text.finalise', final, { readCalls: 6, readOps: 9, units: 1, writeOps: 3 });
   // The same turn, excluding all verification reads. A cheaper fold must not hide cost on other appends.
   checkWork('text.turn', turn, { readCalls: 206, readOps: 307, units: 34, writeOps: 134 });
   expect(segments()).toEqual([]);
-  expect(query.ids(id).outEdges(EARS.RelKind.HAS_MESSAGE_TEXT, EARS.Entity.MessageText)).toEqual([]);
+  expect(query.ids(id).outEdges('has_message_text', 'MessageText')).toEqual([]);
   expect(query.ids(id).pickOne(['text', 'responseTimestamp'] as const)).toMatchObject({ text: expected, responseTimestamp: completedAt });
-  expect(repository.chatQueries.searchMessages('finalword')).toMatchObject([{ messageId: id, sender: 'assistant' }]);
+  expect(chatQueries.searchMessages('finalword')).toMatchObject([{ messageId: id, sender: 'assistant' }]);
 });

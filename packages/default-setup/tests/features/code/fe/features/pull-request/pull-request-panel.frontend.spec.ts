@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, type App } from 'vue';
 import { state, system, type AnyEvent } from '@apackdev/state';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { provide as providePackState } from '#generated/state-fe.ts';
+import { provide as providePackState } from '#generated/fe.ts';
 import { commitState } from '#features/code/fe/features/commit/state.ts';
 import { githubState } from '#features/code/fe/features/github/state.ts';
 import { pullRequestState } from '#features/code/fe/features/pull-request/state.ts';
@@ -61,10 +61,10 @@ async function connect() {
     }),
   );
   const pr = sys.child(code, 'pr');
-  sys.send(sys.child(code, 'commit'), { type: 'CODE_STARTED', directory: '/work/repo' });
+  sys.send(sys.child(code, 'commit'), { type: 'CODE_STARTED', directory: '/work/repo', openedDirectory: '/work/repo' });
   sys.send(pr, { type: 'SYNC_PANEL_SHOWN', isPanelShown: true });
   sys.send(pr, { type: 'CODE_STARTED', baseDirectory: '/work/repo' });
-  await askPort.latestAsk('commit.GET_GIT_STATUS').answer({
+  await askPort.latestAsk('readStatus').answer({
     files: [],
     truncated: false,
     branch: 'feature',

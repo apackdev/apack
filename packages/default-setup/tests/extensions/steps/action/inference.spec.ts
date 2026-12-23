@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { mockInference } from '@apackdev/testing/harness';
 import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
-import { servicesForAction } from '#generated/services.ts';
+import { servicesForAction } from '../../../../src/replaced/services.ts';
 import { handler } from '#extensions/steps/action/runtime.ts';
 
 /** Runs inline action code on the action step, as a flow node in code mode does */

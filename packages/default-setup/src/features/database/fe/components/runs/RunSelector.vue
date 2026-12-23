@@ -77,7 +77,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import { isLoadingRuns as readingRuns } from '../../state.ts';
 import { GitBranch, Loader2, ArrowLeft } from 'lucide-vue-next';
 import type { RunStatus } from '@apackdev/sdk/steps';

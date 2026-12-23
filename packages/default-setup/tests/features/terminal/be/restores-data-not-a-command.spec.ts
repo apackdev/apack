@@ -12,14 +12,14 @@ import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/answered.ts';
-import { repository } from '#generated/repository.ts';
-import { EARS, newId } from '#generated/ears.ts';
+import { terminalCommands } from '../../../../src/features/terminal/be/repository/index.ts';
+import { newId } from '#generated/ears.ts';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';
 
 /** A row as something that is not this app might have left it */
 function writeATerminalRow(shell: string, cwd: string) {
-  const id = newId(EARS.Entity.Terminal);
-  repository.terminalCommands.create({ id, title: 'restored', shell, cwd, cols: 80, rows: 24 });
+  const id = newId('Terminal');
+  terminalCommands.create({ id, title: 'restored', shell, cwd, cols: 80, rows: 24 });
   return id;
 }
 

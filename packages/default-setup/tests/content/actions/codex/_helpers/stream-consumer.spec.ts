@@ -1,15 +1,16 @@
 // What a Codex turn leaves on its thread, from what the app server said of it: the reply and its tools, what the user is
 // asked, and what the brain is told when it is over
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { services, type EntityId } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { services } from '../../../../_support/script-services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { chatQueries } from '../../../../../src/features/threads/be/repository/index.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import type { CodexApprovalRequest, CodexFileChange, CodexItem } from '#features/code/be/services/codex/types.ts';
 import { action as pauseTurn } from '../../../../../src/content/actions/codex/pause-turn.ts';
 import { codexQuestion, codexState, codexThread, sendToCodex, standInCodex, type TurnStatus } from '../../_support/stand-in-codex.ts';
 
-const messages = (threadId: EntityId) => repository.chatQueries.threadData(threadId)!.messages! as any[];
-const reply = (threadId: EntityId) => messages(threadId).find((message) => message.context?.agent === 'Codex');
+const messages = (threadId: IdOf) => chatQueries.threadData(threadId)!.messages! as any[];
+const reply = (threadId: IdOf) => messages(threadId).find((message) => message.context?.agent === 'Codex');
 const block = (message: any, type: string) => message.blocks?.find((candidate: any) => candidate.type === type);
 
 /** A turn under way on a thread of its own */

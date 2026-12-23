@@ -12,13 +12,13 @@ import { registerPack, unregisterPack } from '@apackdev/testing/harness';
 import { query } from '#generated/ears.ts';
 import { dropAttribute } from '@apackdev/sdk/testing';
 import { findRelations, untypedWrite } from '@apackdev/sdk/ears';
-import { repository } from '#generated/repository.ts';
+import { flowsQueries, flowsCommands } from '../../src/features/flows/be/repository/index.ts';
 import { PACK_DIR, applyAfter, resetDatabase } from './harness.ts';
-import type { EARS } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 
-type FlowRow = { id: EARS.EntityId; label: string; contentHash?: string };
+type FlowRow = { id: IdOf; label: string; contentHash?: string };
 const flow = (label: string) => query('Flow').where('label', label).pickAll() as FlowRow[];
-const nodesOf = (label: string) => repository.flowsQueries.flowNodes(flow(label)[0].id);
+const nodesOf = (label: string) => flowsQueries.flowNodes(flow(label)[0].id);
 
 const dirs: string[] = [];
 // Another installed pack applying flows: its own appliers read the content it compiled
@@ -86,17 +86,17 @@ describe('re-applying edited flows', () => {
     expect(counts.errors).toBeUndefined();
     expect(flow('Codex')[0].contentHash).toMatch(/^changed-/);
     // Tracked again: an edit after this replacement is detected
-    repository.flowsCommands.updateNode(nodesOf('Codex')[0].id, { description: 'My note' });
+    flowsCommands.updateNode(nodesOf('Codex')[0].id, { description: 'My note' });
     expect(contentFlows(compiled(['Codex', 'Claude Code'], 'changed-again'))).toMatchObject({ updated: 1 });
     expect(flow('Codex')[0].contentHash).not.toMatch(/^changed-again-/);
   });
 
   it('leaves a flow alone when one of its nodes was edited, and still replaces the others', () => {
     const node = nodesOf('Codex')[0];
-    repository.flowsCommands.updateNode(node.id, { description: 'My note' });
+    flowsCommands.updateNode(node.id, { description: 'My note' });
     const counts = contentFlows(compiled(['Codex', 'Claude Code']));
     expect(counts).toMatchObject({ updated: 1 });
-    expect(repository.flowsQueries.node(node.id)).toMatchObject({ description: 'My note' });
+    expect(flowsQueries.node(node.id)).toMatchObject({ description: 'My note' });
     expect(flow('Codex')[0].contentHash).not.toMatch(/^changed-/);
   });
 
@@ -111,12 +111,12 @@ describe('re-applying edited flows', () => {
   });
 
   it('leaves a flow alone when a node was removed from it', () => {
-    repository.flowsCommands.deleteNode(nodesOf('Codex').at(-1)!.id);
+    flowsCommands.deleteNode(nodesOf('Codex').at(-1)!.id);
     expect(contentFlows(compiled(['Codex']))).toMatchObject({ updated: 0 });
   });
 
   it('finds a renamed flow instead of applying a copy, and leaves it as renamed', () => {
-    repository.flowsCommands.updateFlowLabel(flow('Codex')[0].id, 'My Codex');
+    flowsCommands.updateFlowLabel(flow('Codex')[0].id, 'My Codex');
     const counts = contentFlows(compiled(['Codex']));
     expect(counts.created).toBe(0);
     expect(flow('Codex')).toEqual([]);
@@ -141,13 +141,13 @@ describe('re-applying edited flows', () => {
     expect(applyUnrecorded(compiled(['Codex']))).toMatchObject({ updated: 1 });
     expect(flow('Codex')[0].contentHash).toMatch(/^changed-/);
 
-    repository.flowsCommands.updateNode(nodesOf('Codex')[0].id, { description: 'My note' });
+    flowsCommands.updateNode(nodesOf('Codex')[0].id, { description: 'My note' });
     expect(contentFlows(compiled(['Codex'], 'changed-again'))).toMatchObject({ updated: 0 });
   });
 
   it("points a replaced flow's subflow steps at a written flow the user renamed", () => {
     const codex = flow('Codex')[0].id;
-    repository.flowsCommands.updateFlowLabel(codex, 'My Codex');
+    flowsCommands.updateFlowLabel(codex, 'My Codex');
     expect(contentFlows(compiled(['Root Flow']))).toMatchObject({ updated: 1, created: 0 });
     const refs = nodesOf('Root Flow')
       .filter((node) => node.nodeType === 'subflow')
@@ -158,7 +158,7 @@ describe('re-applying edited flows', () => {
 
   it("points a replaced flow's subflow steps at the written flow, not a user's flow with its label", () => {
     const codex = flow('Codex')[0].id;
-    const mine = repository.flowsCommands.createFlow({ label: 'Codex' }).id;
+    const mine = flowsCommands.createFlow({ label: 'Codex' }).id;
     expect(contentFlows(compiled(['Root Flow']))).toMatchObject({ updated: 1 });
     const refs = nodesOf('Root Flow')
       .filter((node) => node.nodeType === 'subflow')
@@ -168,8 +168,8 @@ describe('re-applying edited flows', () => {
   });
 
   it("runs a user's flow with a written flow's name when the apply left that flow alone for it", () => {
-    repository.flowsCommands.deleteFlow(flow('Codex')[0].id);
-    const mine = repository.flowsCommands.createFlow({ label: 'Codex' }).id;
+    flowsCommands.deleteFlow(flow('Codex')[0].id);
+    const mine = flowsCommands.createFlow({ label: 'Codex' }).id;
     const counts = contentFlows(compiled(['Root Flow', 'Codex']));
     expect(counts).toMatchObject({ updated: 1, created: 0 });
     expect(counts.errors).toBeUndefined();
@@ -191,7 +191,7 @@ describe('a flow the user deleted', () => {
    * of unchanged content skips every flow and would pass without the rule.
    */
   it('is not written again, given what the last apply wrote', () => {
-    repository.flowsCommands.deleteFlow(flow('Codex')[0].id);
+    flowsCommands.deleteFlow(flow('Codex')[0].id);
     expect(flow('Codex'), 'a destroyed flow leaves nothing behind, which is the premise').toEqual([]);
 
     // Root Flow changes in the same run, so an apply that wrote nothing at all would fail here rather than
@@ -204,7 +204,7 @@ describe('a flow the user deleted', () => {
 
   /** And an import carries no record, so asking for the pack's flows back puts it back */
   it('is written again by an import, which reads no record', () => {
-    repository.flowsCommands.deleteFlow(flow('Codex')[0].id);
+    flowsCommands.deleteFlow(flow('Codex')[0].id);
 
     expect(importFlows(compiled(['Codex']))).toMatchObject({ created: 1 });
     expect(flow('Codex')).toHaveLength(1);
@@ -229,7 +229,7 @@ describe('a flow whose name another flow already has', () => {
     // A user's flow that has the compiled flow's ids, under another name
     const codex = flow('Codex')[0].id;
     for (const attr of ['contentHash', 'contentKey']) dropAttribute(codex, attr);
-    repository.flowsCommands.updateFlowLabel(codex, 'My Codex');
+    flowsCommands.updateFlowLabel(codex, 'My Codex');
     const before = graph('My Codex');
     // An import: with the record carried forward, a flow of ours that is no longer there reads as one the
     // user deleted and the apply stops before the collision check — the same outcome, a different sentence
@@ -245,7 +245,7 @@ describe('a flow whose name another flow already has', () => {
     // No default-setup flows: only the actions and prompts flows use
     resetDatabase();
     contentFlows(compiled([], 'changed', { only: [] }));
-    const mine = repository.flowsCommands.createFlow({ label: 'Codex' }).id;
+    const mine = flowsCommands.createFlow({ label: 'Codex' }).id;
     const before = graph('Codex');
     expect(contentFlows(pack)).toMatchObject({ created: 0, skipped: 1 });
     expect(flow('Codex')).toEqual([before.row]);

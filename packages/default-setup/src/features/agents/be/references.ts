@@ -1,8 +1,10 @@
 // What the user attached to a message, as an agent is told of it: in words, as images, and as folders it may read.
 import { dirname, parse } from 'node:path';
 import { readMediaBuffer } from '@apackdev/sdk/utils';
-import type { EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { noteQueries } from '../../notes/be/repository/index.ts';
+import { threadQueries } from '../../threads/be/repository/index.ts';
+import { libraryQueries } from '../../library/be/repository/index.ts';
 import type { ContextReference, MessageReferences } from '#features/threads/be/types.ts';
 import type { TurnImage } from './provider.ts';
 import { sessionsOf } from './repository.ts';
@@ -39,26 +41,26 @@ export function namesOfAttached({ files = [], context = [], images = [] }: Messa
 }
 
 function describe({ refType, refId, label }: ContextReference): string | undefined {
-  const id = refId as EARS.EntityId;
+  const id = refId as IdOf;
   switch (refType) {
     case 'note': {
-      const note = repository.noteQueries.byIdDTO(id);
+      const note = noteQueries.byIdDTO(id);
       return note ? `--- Note: ${note.title} ---\n${note.content}\n---` : `[Note: ${label} (not found)]`;
     }
     case 'thread': {
-      const thread = repository.threadQueries.byId(id);
+      const thread = threadQueries.byId(id);
       if (!thread) return `[Thread: ${label} (not found)]`;
       const refs = sessionsOf(id).flatMap(({ provider, ref }) => (ref ? [`${provider} session ${ref}`] : []));
       return `[Thread: ${thread.topic}${refs.length > 0 ? ` (${refs.join(', ')})` : ''}]`;
     }
     case 'document': {
-      const linked = repository.libraryQueries.resolveSymlinkPath(id);
+      const linked = libraryQueries.resolveSymlinkPath(id);
       if (linked) return `[Library doc: ${label} → ${linked.absolutePath}]`;
-      const text = repository.libraryQueries.getText(id);
+      const text = libraryQueries.getText(id);
       return text ? `--- Doc: ${label} ---\n${text}\n---` : `[Library doc: ${label} (not found)]`;
     }
     case 'folder': {
-      const linked = repository.libraryQueries.resolveSymlinkPath(id);
+      const linked = libraryQueries.resolveSymlinkPath(id);
       return `[Library folder: ${label} ${linked ? `→ ${linked.absolutePath}` : `(id: ${id})`}]`;
     }
     default:
