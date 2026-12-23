@@ -132,7 +132,8 @@ function watchedDirectories(root: string, changed: () => void): InputSubscriptio
  * move when a comment does. The dev server serves the frontend, so a build that moves only that has nothing to deliver.
  */
 export function backendRevision(root: string): string {
-  const backend = [PACK_LAYOUT.manifest, PACK_LAYOUT.runtimeEntry, `${PACK_LAYOUT.runtimeDir}/workers/`, `${PACK_LAYOUT.contentDir}/`];
+  const folders = [PACK_LAYOUT.workersDir, PACK_LAYOUT.contentDir, PACK_LAYOUT.documentsDir].map((folder) => `${folder}/`);
+  const backend = [PACK_LAYOUT.manifest, PACK_LAYOUT.runtimeEntry, ...folders];
   const files = Object.entries(readPackIntegrity(path.join(root, 'dist')).files).filter(
     ([file]) => !file.endsWith('.map') && [...backend, PACK_LAYOUT.snapshot].some((part) => file === part || file.startsWith(part)),
   );

@@ -165,6 +165,8 @@ export interface PackOrigin {
   version: string;
   /** Where the pack's files are: `packs/<id>`, for every pack */
   dir: string;
+  /** Where the pages it ships are, for a pack that ships any */
+  documents?: string;
   /** The pack's `apack.json`, which its loader read to find the pack at all */
   manifest?: PackManifest;
 }
@@ -705,6 +707,7 @@ export function createPackRegistry({
     getPackRegistration: (packId) => registrations.get(packId) ?? null,
     scripts: shipped((pack) => pack.scripts),
     flows: shipped((pack) => pack.flows),
+    documents: () => new Map([...origins].map(([id, { documents }]) => [id, documents])),
     flowEvents: derived(
       () =>
         new Map(

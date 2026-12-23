@@ -109,6 +109,7 @@ export function loadSingleExternalPack(registry: Pick<PackRegistry, 'catalog'>, 
       buildFiles,
       eventContracts: snapshot.eventContracts,
       dir,
+      ...(manifest.definition?.documents && { documents: path.join(dir, PACK_LAYOUT.documentsDir) }),
       manifest,
     },
   };

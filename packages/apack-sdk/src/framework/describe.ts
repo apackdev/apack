@@ -97,7 +97,7 @@ type Take = (path: FilePath, at: string[], atStart?: 'atStart') => true;
 
 function describe({ definition, file }: Pack, { version, license }: PackPackage, found: Found): PackManifest {
   const { id, name, description, hostVersion, features, settings, scripts, flows, content, contentWriters, migrations } = definition;
-  const { help, dsl, textEditor } = definition;
+  const { documents, help, dsl, textEditor } = definition;
   const takeFrom =
     (from: string | undefined): Take =>
     (path, at, atStart) => {
@@ -122,6 +122,7 @@ function describe({ definition, file }: Pack, { version, license }: PackPackage,
       pack: each(migrations.pack, (migration) => migration.description),
       app: each(migrations.app, (migration) => migration.description),
     },
+    documents: documents && (true as const),
     help: help && (true as const),
     dsl: each(dsl, ({ entry: _entry, inline: _inline, ...language }) => language),
     textEditor: each(textEditor, ({ extensions, popups, isSuggestionActive }, editor) => ({

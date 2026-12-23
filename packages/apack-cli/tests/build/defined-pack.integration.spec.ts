@@ -24,6 +24,7 @@ export default definePack({
   features: { memos },
   scripts: [greet],
   content: { memos: { path: './src/content/memos.json', format: { format: 'json', entity: 'Memo', identity: ['title'] } } },
+  documents: './src/pages',
   help: './src/help',
   build: { workers: { count: './src/count.worker.ts' } },
 });
@@ -64,6 +65,7 @@ export const greet = defineAction({
 });
 `,
   'src/content/memos.json': JSON.stringify([{ title: 'Shipped' }]),
+  'src/pages/guide/start.md': '---\nicon: 👋\n---\nBegin here',
   'src/help/start.md': '# Start\nFirst article\n',
   'src/count.worker.ts': "export const count = 'COUNT';\n",
 };
@@ -104,6 +106,7 @@ it('is built whole, and the app runs what it defines', async () => {
       'runtime/index.cjs.map',
       'runtime/workers/count.cjs',
       'runtime/content/memos.content.json',
+      'runtime/documents/guide/start.md',
       'runtime/fe.js',
       expect.stringMatching(/^runtime\/.*page.*\.js$/),
     ]),
@@ -123,6 +126,8 @@ it('is built whole, and the app runs what it defines', async () => {
   expect(Object.keys(registry.getPackRegistration('demo-pack')?.features?.memos?.commands ?? {})).toEqual(['add']);
   expect([...registry.scripts().keys()]).toEqual(['demo-pack/greet']);
   expect(fs.readFileSync(registry.workerFile('demo-pack', 'count')!, 'utf8')).toContain('COUNT');
+  const pages = registry.documents().get('demo-pack')!;
+  expect(fs.readFileSync(path.join(pages, 'guide/start.md'), 'utf8')).toBe(FILES['src/pages/guide/start.md']);
 });
 
 it('ships a script as text a person can read and change, in a minified build too', async () => {

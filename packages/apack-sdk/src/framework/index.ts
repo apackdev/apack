@@ -25,7 +25,7 @@ export { describePack, frontendModulesOf, iconsOf, PackDefinitionError, type Fro
 export type { PackManifest as BuiltPackManifest, ScriptManifest, SettingsManifest } from './pack-manifest.ts';
 export { registrationOf } from './registration.ts';
 export { _withDefinitionFiles } from '../define/source.ts';
-export { getFlowEvents, getShippedFlows, getShippedScripts } from './shipped.ts';
+export { getFlowEvents, getShippedDocuments, getShippedFlows, getShippedScripts } from './shipped.ts';
 export { systemAnswers, systemTakes } from './system-takes.ts';
 export type { ContentRuntime } from './content-runtime.ts';
 export { defineProjections, type ProjectionDefinition, type ProjectionDefinitions } from './projections.ts';

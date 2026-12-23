@@ -11,10 +11,13 @@ import { typedDoors } from './doors.ts';
 import { frontendModules } from './frontend.ts';
 import { listPack } from './listing.ts';
 import { oldManifest, type OldManifest } from './old-manifest.ts';
+import { packPath } from './paths.ts';
 
 export interface PackDescription extends OldManifest {
   /** What is compiled into its content */
   readonly content: PackConfig;
+  /** The folder of the pages it ships, from the pack's root */
+  readonly documents?: string;
 }
 
 export interface DescribedPack extends PackDescription {
@@ -63,5 +66,10 @@ function describe(root: string, pack: Pack, modules: readonly FrontendModule[], 
     ...(version ? [] : ['package.json has to say the version of the pack']),
     ...problems,
   ]);
-  return { ...oldManifest(root, pack, manifest, modules), content: contentConfig(root, pack, manifest) };
+  const { documents } = pack.definition;
+  return {
+    ...oldManifest(root, pack, manifest, modules),
+    content: contentConfig(root, pack, manifest),
+    ...(documents && { documents: packPath(root, pack, documents) }),
+  };
 }
