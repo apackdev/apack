@@ -576,6 +576,11 @@
       "types": "./dist/monaco/text.d.ts",
       "default": "./dist/monaco/text.js"
     },
+    "./tabs": {
+      "@apackdev/source": "./src/tabs.ts",
+      "types": "./dist/tabs.d.ts",
+      "default": "./dist/tabs.js"
+    },
     "./tailwind-preset": {
       "@apackdev/source": "./src/tailwind-preset.ts",
       "types": "./dist/tailwind-preset.d.ts",

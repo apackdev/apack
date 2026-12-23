@@ -2,7 +2,7 @@
 // panel then shows is a guess that git's answer replaces, so two things must not undo it meanwhile: a status that
 // was read before the write landed, and the answer to a status asked before the latest one.
 import { afterEach, expect, it } from 'vitest';
-import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts';
+import type { GitStatusFile } from '@apackdev/git';
 import { startCommit, type CommitHarness } from './_support.ts';
 
 const running: CommitHarness[] = [];
@@ -15,7 +15,7 @@ const staged: GitStatusFile = { path: 'a.ts', status: 'modified', staged: true }
 const NOTHING = { status: false, diffs: false, history: false, stashes: false, worktrees: false, refs: false };
 
 const status = (h: CommitHarness, files: GitStatusFile[]) =>
-  h.latestAsk('commit.GET_GIT_STATUS').answer({
+  h.latestAsk('readStatus').answer({
     files,
     truncated: false,
     branch: 'main',
@@ -43,13 +43,13 @@ it('moves a staged file at once, holds a status read before the write landed, an
 
   // Another window's news has the panel ask again, and the answer is of the repository before the write
   h.send({ type: 'commit.SHOWN' });
-  h.send({ type: 'commit.REPOSITORY_CHANGED', changed: { ...NOTHING, status: true } });
+  h.send({ type: 'repository.CHANGED', changed: { ...NOTHING, status: true } });
   await status(h, [edited]);
   expect(listed(), 'the file is not put back').toEqual([staged]);
 
-  const statusAsks = h.asksOf('commit.GET_GIT_STATUS').length;
-  await h.latestAsk('commit.STAGE_FILES').answer({ paths: ['a.ts'] });
-  expect(h.asksOf('commit.GET_GIT_STATUS'), 'git is asked once the write is answered').toHaveLength(statusAsks + 1);
+  const statusAsks = h.asksOf('readStatus').length;
+  await h.latestAsk('stage').answer(undefined);
+  expect(h.asksOf('readStatus'), 'git is asked once the write is answered').toHaveLength(statusAsks + 1);
 
   const fromGit: GitStatusFile[] = [staged, { path: 'b.ts', status: 'untracked', staged: false }];
   await status(h, fromGit);
@@ -71,7 +71,7 @@ it('puts a file back, and says why, when staging it is refused', async () => {
   const { h, listed } = await panelShowingAnEdit();
   h.send({ type: 'commit.STAGE_FILES', paths: ['a.ts'] });
 
-  await h.latestAsk('commit.STAGE_FILES').refuse('the index is locked', { kind: 'git' });
+  await h.latestAsk('stage').refuse('the index is locked', { kind: 'git' });
   expect(h.open().data.gitError).toBe('the index is locked');
   await status(h, [edited]);
 
@@ -82,20 +82,20 @@ it('asks git for the list once, after the last of several writes is answered', a
   const { h } = await panelShowingAnEdit();
   h.send({ type: 'commit.STAGE_FILES', paths: ['a.ts'] });
   h.send({ type: 'commit.UNSTAGE_FILES', paths: ['a.ts'] });
-  const statusAsks = h.asksOf('commit.GET_GIT_STATUS').length;
+  const statusAsks = h.asksOf('readStatus').length;
 
-  await h.latestAsk('commit.STAGE_FILES').answer({ paths: ['a.ts'] });
-  expect(h.asksOf('commit.GET_GIT_STATUS'), 'one write is still unanswered').toHaveLength(statusAsks);
+  await h.latestAsk('stage').answer(undefined);
+  expect(h.asksOf('readStatus'), 'one write is still unanswered').toHaveLength(statusAsks);
 
-  await h.latestAsk('commit.UNSTAGE_FILES').answer({ paths: ['a.ts'] });
-  expect(h.asksOf('commit.GET_GIT_STATUS')).toHaveLength(statusAsks + 1);
+  await h.latestAsk('unstage').answer(undefined);
+  expect(h.asksOf('readStatus')).toHaveLength(statusAsks + 1);
 });
 
 it('shows the answer to the latest status it asked for, and stops waiting on an earlier one', async () => {
   const { h, listed } = await panelShowingAnEdit();
   h.send({ type: 'commit.REFRESH_STATUS' });
   h.send({ type: 'commit.REFRESH_STATUS' });
-  const [earlier, latest] = h.asksOf('commit.GET_GIT_STATUS').slice(-2);
+  const [earlier, latest] = h.asksOf('readStatus').slice(-2);
 
   expect(earlier!.stopped).toBe(true);
   await earlier!.answer({
