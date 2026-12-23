@@ -49,7 +49,7 @@ export interface AppState {
   failedAgainst: Record<string, string>;
   /**
    * The surfaces whose sidebar tab the user showed or hid, by ref. A surface not here shows as its feature declares
-   * (`features[].settings`' `visible`), so a pack's default reaches everyone who never touched its tab.
+   * (its surface's `defaultVisible`), so a pack's default reaches everyone who never touched its tab.
    */
   surfaceVisibility: Record<string, boolean>;
   /** The surface the user last had open, by ref; a window opens on it once it connects */
