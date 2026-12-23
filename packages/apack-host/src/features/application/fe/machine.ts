@@ -4,6 +4,7 @@
 import { given } from '@apackdev/state';
 import type { HostShellEvent, HostShellState } from '@apackdev/sdk/fe';
 import { hostState } from '../../../state.ts';
+import { attentionHandlers, followAttention } from './attention.ts';
 import { createEntityOpeningState } from './entity-opening.ts';
 import { errorHandlers } from './errors.ts';
 import { hotkeyHandlers } from './hotkeys.ts';
@@ -72,6 +73,10 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
       searchSources: given,
       palette: CLOSED,
       uses: {},
+      attention: [],
+      attentionProblems: {},
+      lastAttention: null,
+      wantedAttention: null,
       activeSurfaceId: given,
       defaultSurfaceId: given,
       wantsDefaultSurface: given,
@@ -171,6 +176,12 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
             on: { CLIENT_CONNECTED: onFirstConnection },
           },
           connected: {
+            // Only here, since nothing is to need someone who is still being shown around
+            setup: ({ raise }) =>
+              followAttention(options, (listed) => {
+                raise(listed);
+                runtime.afterExternalStep();
+              }),
             on: {
               // The backend reconnected (after a crash and restart, say)
               CLIENT_CONNECTED: (event, scope) => ({ at: 'running.connected', data: applicationState(event, scope) }),
@@ -188,6 +199,7 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
       ...navigationHandlers(scope),
       ...hotkeyHandlers(scope),
       ...paletteHandlers(scope),
+      ...attentionHandlers,
       ...panelHandlers(scope),
       ...errorHandlers,
       COMMANDS_UPDATED: (event) => ({ data: { commands: event.commands } }),

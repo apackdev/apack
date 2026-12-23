@@ -1,5 +1,5 @@
 <template>
-  <Popover label="Needs you" side="right" align="end" content-class="w-96">
+  <Popover label="Needs you" side="right" content-class="w-96">
     <template #trigger>
       <IconButton :icon="Bell" :label="says" size="lg" side="right">
         <span
@@ -8,7 +8,12 @@
           aria-hidden="true"
           >{{ waiting > 99 ? '99+' : waiting }}</span
         >
-        <span v-else-if="items.length > 0" class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full" :class="ended" aria-hidden="true" />
+        <span
+          v-else-if="items.length > 0 || problems.length > 0"
+          class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full"
+          :class="hasFailed ? 'bg-danger' : 'bg-success'"
+          aria-hidden="true"
+        />
       </IconButton>
     </template>
     <template #default="{ close }">
@@ -19,7 +24,15 @@
           <Kbd :shortcut="nextShortcut" />
         </template>
       </div>
-      <AttentionList :items="items" @open="(key) => close(() => emit('open', key))" />
+      <AttentionList v-if="items.length > 0" :items="items" @open="(key) => close(() => emit('open', key))" />
+      <EmptyState
+        v-else-if="problems.length === 0"
+        title="Nothing needs you"
+        text="What waits for you, has failed or is done is listed here."
+      />
+      <ul v-if="problems.length > 0" class="shrink-0 border-line px-4 py-2 text-sm text-fg-muted" :class="{ 'border-t': items.length > 0 }">
+        <li v-for="problem in problems" :key="problem" class="break-words">{{ problem }}</li>
+      </ul>
     </template>
   </Popover>
 </template>
@@ -30,14 +43,18 @@ import { computed } from 'vue';
 import { Bell } from 'lucide-vue-next';
 import { isWaiting, type WindowAttention } from '@apackdev/host/fe';
 import type { Shortcut } from '@apackdev/sdk/utils/pure';
+import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Kbd from '@apackdev/ui/design/Kbd';
 import Popover from '@apackdev/ui/design/Popover';
+import { formatCount } from '@apackdev/ui/format';
 import AttentionList from './AttentionList.vue';
 
 const props = defineProps<{
   /** In the order a person goes through them */
   items: readonly WindowAttention[];
+  /** What keeps a feature from listing any, in words for the person */
+  problems: readonly string[];
   /** The keys that go to the next one */
   nextShortcut?: Shortcut;
 }>();
@@ -45,11 +62,12 @@ const props = defineProps<{
 const emit = defineEmits<{ open: [key: string] }>();
 
 const waiting = computed(() => props.items.filter(isWaiting).length);
-const ended = computed(() => (props.items.some(({ reason }) => reason === 'error') ? 'bg-danger' : 'bg-success'));
+const hasFailed = computed(() => props.problems.length > 0 || props.items.some(({ reason }) => reason === 'error'));
 
 /** The count is the first thing it says, since that is what one looks at it for */
 const says = computed(() => {
-  if (waiting.value > 0) return `Needs you: ${waiting.value} waiting`;
-  return props.items.length > 0 ? `Needs you: nothing is waiting, ${props.items.length} to look at` : 'Needs you: nothing';
+  const ended = props.items.length > 0 ? `nothing is waiting, ${props.items.length} to look at` : 'nothing';
+  const listed = waiting.value > 0 ? `${waiting.value} waiting` : ended;
+  return `Needs you: ${[listed, ...(props.problems.length > 0 ? [formatCount(props.problems.length, 'problem')] : [])].join(', ')}`;
 });
 </script>

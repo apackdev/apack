@@ -70,6 +70,7 @@ function monacoTheme(theme: ThemeName, color: (name: TokenName, opacity?: number
       'editor.findMatchBackground': color('warning', marks.found),
       'editor.findMatchBorder': color('warning-text'),
       'editor.findMatchHighlightBackground': color('warning', marks.found),
+      'editor.rangeHighlightBackground': color('hover', 0.45),
       'editorCursor.foreground': color('fg'),
       'editorWhitespace.foreground': color('line-strong'),
       'editorIndentGuide.background1': color('line'),

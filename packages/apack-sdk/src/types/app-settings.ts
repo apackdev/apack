@@ -5,6 +5,7 @@ export interface AppSettings {
    */
   appearance: "system" | "dark" | "light";
   hotkeys: ApplicationHotkeys;
+  attention: AppAttention;
   personal: AppPersonalInfo;
   projects: AppProject[];
 }
@@ -17,6 +18,16 @@ export interface KeyboardShortcut {
   key: string;
   modifiers: string[];
   global?: boolean;
+}
+export interface AppAttention {
+  /**
+   * While you are in another app, one for each thing. Click it to go there.
+   */
+  notifications: boolean;
+  /**
+   * How many things wait for you. macOS shows it only if the app may send notifications; Windows never does.
+   */
+  dockBadge: boolean;
 }
 export interface AppPersonalInfo {
   /**

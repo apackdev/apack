@@ -1,6 +1,6 @@
 <template>
   <SettingsPage v-bind="$props">
-    <SettingsForm :target="APP" :fields="['appearance', 'hotkeys']" />
+    <SettingsForm :target="APP" :fields="['appearance', 'attention', 'hotkeys']" />
 
     <Section title="Toolbar" help="Which surfaces have a button in it."><ToolbarSurfaces /></Section>
 

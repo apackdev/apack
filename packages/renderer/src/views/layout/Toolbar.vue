@@ -9,8 +9,14 @@
       <div class="window-drag flex shrink-0 items-center justify-center border-b border-line" :style="{ height: `${42 * zoomFactor}px` }">
         <WindowControls />
       </div>
-      <div class="flex shrink-0 justify-center pt-2">
+      <div class="flex shrink-0 flex-col items-center gap-2 border-b border-line py-2">
         <IconButton :icon="Search" label="Search everything" size="lg" side="right" :shortcut="searchShortcut" @click="emit('search')" />
+        <AttentionButton
+          :items="attention"
+          :problems="attentionProblems"
+          :next-shortcut="nextShortcut"
+          @open="(key) => emit('openAttention', key)"
+        />
       </div>
       <nav aria-label="Surfaces" class="flex min-h-0 flex-1 flex-col">
         <div class="my-2 flex min-h-0 flex-1 flex-col items-center gap-6 overflow-y-auto scrollbar-none">
@@ -42,24 +48,31 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Puzzle, Search } from 'lucide-vue-next';
-import { HOST, type SurfaceNavigationItem } from '@apackdev/host/fe';
+import { HOST, type SurfaceNavigationItem, type WindowAttention } from '@apackdev/host/fe';
 import type { Shortcut } from '@apackdev/sdk/utils/pure';
 import Badge from '@apackdev/ui/design/Badge';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import IconButton from '@apackdev/ui/design/IconButton';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import type { Surface } from '@/types';
+import AttentionButton from '@/views/attention/AttentionButton.vue';
 import ToolbarSurface from './ToolbarSurface.vue';
 import WindowControls from './WindowControls.vue';
 
 const props = defineProps<{
   activeSurface: Pick<Surface, 'id'>;
   surfaces: SurfaceNavigationItem[];
+  /** What needs the person, and what keeps a feature from saying so */
+  attention: readonly WindowAttention[];
+  attentionProblems: readonly string[];
   /** The keys that search everything */
   searchShortcut?: Shortcut;
+  /** The keys that go to what needs the person next */
+  nextShortcut?: Shortcut;
 }>();
 const emit = defineEmits<{
   search: [];
+  openAttention: [key: string];
   selectSurface: [id: string];
   openSurface: [id: string];
   setVisible: [id: string, visible: boolean];
