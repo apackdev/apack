@@ -12,8 +12,8 @@ afterEach(() => {
 describe('shutdown hooks', () => {
   it('runShutdownHooks calls every registered hook', () => {
     const calls: string[] = [];
-    registerShutdownHook(() => calls.push('global'));
-    registerShutdownHook(() => calls.push('pack-a'), 'pack-a');
+    registerShutdownHook(() => void calls.push('global'));
+    registerShutdownHook(() => void calls.push('pack-a'), 'pack-a');
 
     runShutdownHooks();
 
@@ -26,17 +26,42 @@ describe('shutdown hooks', () => {
     registerShutdownHook(() => {
       throw new Error('boom');
     });
-    registerShutdownHook(() => calls.push('after-error'));
+    registerShutdownHook(() => void calls.push('after-error'));
 
     runShutdownHooks();
 
     expect(calls).toEqual(['after-error']);
   });
 
+  it.each([
+    ['runShutdownHooks', runShutdownHooks],
+    ['runShutdownHooksForKey', () => runShutdownHooksForKey('pack-a')],
+  ])('%s calls them all at once, and settles when the ones that returned a promise have ended', async (_name, run) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const calls: string[] = [];
+    const written = Promise.withResolvers<void>();
+    registerShutdownHook(async () => {
+      calls.push('one begins');
+      await written.promise;
+      calls.push('one has ended');
+    }, 'pack-a');
+    registerShutdownHook(() => Promise.reject(new Error('boom')), 'pack-a');
+    registerShutdownHook(() => void calls.push('the last is called'), 'pack-a');
+
+    const ran = run().then(() => calls.push('all have ended'));
+    expect(calls).toEqual(['one begins', 'the last is called']);
+    await new Promise((resolve) => setImmediate(resolve));
+    written.resolve();
+    await ran;
+
+    expect(calls).toEqual(['one begins', 'the last is called', 'one has ended', 'all have ended']);
+    expect(console.error).toHaveBeenCalledExactlyOnceWith('[shutdown]', new Error('boom'));
+  });
+
   it("runShutdownHooksForKey runs and drops only that pack's hooks", () => {
     const calls: string[] = [];
-    registerShutdownHook(() => calls.push('a'), 'pack-a');
-    registerShutdownHook(() => calls.push('b'), 'pack-b');
+    registerShutdownHook(() => void calls.push('a'), 'pack-a');
+    registerShutdownHook(() => void calls.push('b'), 'pack-b');
 
     runShutdownHooksForKey('pack-a');
     runShutdownHooksForKey('pack-a');

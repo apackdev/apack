@@ -8,7 +8,7 @@ import { runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { _getLmdbPath } from '@apackdev/sdk/utils';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { useDataDir } from './_support/data-dir.ts';
 import { installPack } from './_support/installed-pack.ts';
 
@@ -41,25 +41,68 @@ it("says why the app didn't start, in the line main reads, and exits with 1", as
   fs.rmSync(path.dirname(file), { recursive: true });
 });
 
-// Windows has no SIGTERM to send: there, and in the app, main asks over the process's own port (`boot/lifecycle.spec.ts`)
-it.skipIf(process.platform === 'win32')('stops the app before it exits, when it is asked to end', async () => {
-  const stopped = path.join(dataDir, 'stopped');
-  await installPack(
-    { id: 'memo', name: 'Memo', version: '1.0.0', lifecycle: { onShutdown: 'src/lifecycle.ts#onShutdown' } },
-    `{ lifecycle: { onShutdown: () => require('node:fs').writeFileSync(${JSON.stringify(stopped)}, '') } }`,
+describe('a running app', () => {
+  /** What the pack did as it stopped: `told` at once, `done` a turn later */
+  const told = path.join(dataDir, 'told');
+  const done = path.join(dataDir, 'done');
+  const fail = path.join(dataDir, 'fail');
+  const published = () => fs.existsSync(runtimeFilePath(resolveAppEnvironment().appDir));
+
+  /** Runs one with a pack that has something left to do when it stops, and that throws where nobody catches it once `fail` is there */
+  async function runReadyServer() {
+    await installPack(
+      {
+        id: 'memo',
+        name: 'Memo',
+        version: '1.0.0',
+        lifecycle: { onInit: 'src/lifecycle.ts#onInit', onShutdown: 'src/lifecycle.ts#onShutdown' },
+      },
+      `{ lifecycle: {
+        onInit() {
+          const { existsSync } = require('node:fs');
+          setInterval(() => { if (existsSync(${JSON.stringify(fail)})) throw new Error('nobody caught this'); }, 20);
+        },
+        async onShutdown() {
+          const { writeFileSync } = require('node:fs');
+          writeFileSync(${JSON.stringify(told)}, '');
+          await new Promise((resolve) => setImmediate(resolve));
+          writeFileSync(${JSON.stringify(done)}, '');
+        },
+      } }`,
+    );
+    for (const file of [told, done, fail]) fs.rmSync(file, { force: true });
+    const { child, ended } = runServer();
+    await new Promise<void>((resolve, reject) => {
+      child.stdout!.on('data', (chunk) => String(chunk).includes('API Server ready') && resolve());
+      void ended.then(({ stderr }) => reject(new Error(`It ended before it was ready:\n${stderr}`)));
+    });
+    expect(published()).toBe(true);
+    expect(fs.existsSync(told)).toBe(false);
+    return { child, ended };
+  }
+
+  // Windows has no SIGTERM to send: there, and in the app, main asks over the process's own port (`boot/lifecycle.spec.ts`)
+  it.skipIf(process.platform === 'win32')(
+    'has stopped, with all that its packs had left to do, before it exits when it is asked to end',
+    async () => {
+      const { child, ended } = await runReadyServer();
+      child.kill('SIGTERM');
+
+      expect((await ended).code).toBe(0);
+      expect(fs.existsSync(done)).toBe(true);
+      expect(published()).toBe(false);
+    },
   );
-  const published = runtimeFilePath(resolveAppEnvironment().appDir);
 
-  const { child, ended } = runServer();
-  await new Promise<void>((resolve, reject) => {
-    child.stdout!.on('data', (chunk) => String(chunk).includes('API Server ready') && resolve());
-    void ended.then(({ stderr }) => reject(new Error(`It ended before it was ready:\n${stderr}`)));
+  it('is told to stop when an error nobody caught ends the process, which waits for nothing', async () => {
+    const { ended } = await runReadyServer();
+    fs.writeFileSync(fail, '');
+
+    const { code, stderr } = await ended;
+    expect(code).toBe(1);
+    expect(stderr).toContain('nobody caught this');
+    expect(fs.existsSync(told)).toBe(true);
+    expect(fs.existsSync(done)).toBe(false);
+    expect(published()).toBe(false);
   });
-  expect(fs.existsSync(published)).toBe(true);
-  expect(fs.existsSync(stopped)).toBe(false);
-  child.kill('SIGTERM');
-
-  expect((await ended).code).toBe(0);
-  expect(fs.existsSync(stopped)).toBe(true);
-  expect(fs.existsSync(published)).toBe(false);
 });

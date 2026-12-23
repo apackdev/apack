@@ -185,7 +185,11 @@ export interface FeatureDefinition<E, S, V, C, M, X, Setting extends string = st
    * What it returns is the answer. `throw refuse('taken', 'That name is taken')` says no, in words for the user.
    */
   commands?: C;
-  /** A machine, for what goes on over time: its `answers` are asked exactly as commands are */
+  /**
+   * A machine, for what goes on over time: its `answers` are asked exactly as commands are. When what it ends still has
+   * something to write, the cleanup its `setup` returns returns a promise of that: an app that closes waits for it before
+   * it closes the database, for as long as anything is being done.
+   */
   system?: M;
   /**
    * What the search across everything finds here, best first; with no text yet, what was used last, or nothing. Every feature

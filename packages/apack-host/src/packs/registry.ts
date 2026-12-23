@@ -30,7 +30,7 @@ import { appSettingsDefinition } from '../features/settings/be/app-definition.ts
 import type { AppMigrationTarget, PackMigrationTarget } from '../migrations/index.ts';
 import { checkAdmission } from './admission.ts';
 import { readAppPackSources } from './app-sources.ts';
-import { createShutdownHooks } from './backend-extensions.ts';
+import { createShutdownHooks, type ShutdownHook } from './backend-extensions.ts';
 import { captureData } from './captured-data.ts';
 import { createContributionCatalog, type ContributionCatalog, type PackCatalogProblem, type PackCatalogSource } from './catalog.ts';
 import { checkEARS, checkProjections, checkProvided } from './collisions.ts';
@@ -274,11 +274,11 @@ export interface PackRegistry extends PackRegistryView {
    */
   packContentTargets(packIds?: Iterable<string>): PackContentTarget[];
   /** Registers a hook run when the pack `key` stops, or, without a key, when the app exits */
-  registerShutdownHook(hook: () => void, key?: string): void;
-  /** Runs every registered shutdown hook (the app exiting) */
-  runShutdownHooks(): void;
-  /** Runs and removes a pack's shutdown hooks (the pack stopping) */
-  runShutdownHooksForKey(key: string): void;
+  registerShutdownHook(hook: ShutdownHook, key?: string): void;
+  /** Runs every registered shutdown hook, at once (the app exiting). Settles when those that returned a promise have ended */
+  runShutdownHooks(): Promise<void>;
+  /** Runs and removes a pack's shutdown hooks (the pack stopping), and settles in the same way */
+  runShutdownHooksForKey(key: string): Promise<void>;
   /** Removes a pack's shutdown hooks without running them */
   removeShutdownHooksForKey(key: string): void;
 }

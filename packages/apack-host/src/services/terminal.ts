@@ -538,8 +538,10 @@ export function createTerminalService({ startMs = TARGET_GREETING_MS }: { startM
     async shutdown() {
       await own.shutdown();
       for (const { sessions, relay } of targets.values()) {
-        await sessions.shutdown();
+        // Closing the relay ends the command, which a target that hasn't answered yet is given up on by
+        const left = sessions.shutdown();
         await (await relay.catch(() => undefined))?.close();
+        await left;
       }
       targets.clear();
     },

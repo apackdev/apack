@@ -328,13 +328,13 @@ export async function setupPackTests(options: PackTestOptions): Promise<void> {
     inTest = true;
     resetTestData();
   });
-  afterEach(() => {
+  afterEach(async () => {
     inTest = false;
     // Every cleanup runs, whichever fails
     const failures: unknown[] = [];
     for (const stop of [stopRunningShells, stopRunningApps]) {
       try {
-        stop();
+        await stop();
       } catch (error) {
         failures.push(error);
       }

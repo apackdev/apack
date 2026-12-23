@@ -44,7 +44,8 @@ export interface PackMigrations {
  */
 export interface PackLifecycleHooks {
   onInit?: () => void;
-  onShutdown?: () => void;
+  /** One that has more to do than it can at once returns a promise of its end, which the app stopping waits for */
+  onShutdown?: () => void | Promise<void>;
 }
 
 export interface PackEARS {

@@ -1,5 +1,6 @@
 // The lookups only the backend's registry (createPackRegistry) keeps of what registered packs contributed
 import type { ContentWriter } from '@apackdev/sdk/content';
+import type { PackLifecycleHooks } from '@apackdev/sdk/framework';
 import type { ContentApplier } from '@apackdev/sdk/utils';
 
 /** Content writers per entity type, each type's owned by the pack that registered it */
@@ -33,34 +34,35 @@ export function createApplierStore() {
   };
 }
 
+export type ShutdownHook = NonNullable<PackLifecycleHooks['onShutdown']>;
+
 /** Hooks run when a pack stops (keyed by pack id) or the app exits */
 export function createShutdownHooks() {
-  const byKey = new Map<string, Array<() => void>>();
-  const run = (hooks: ReadonlyArray<() => void>) => {
-    for (const hook of hooks) {
+  const byKey = new Map<string, ShutdownHook[]>();
+  /** Calls each of the hooks at once. Settles when those that returned a promise have ended too; one that failed is logged */
+  const run = async (hooks: readonly ShutdownHook[]): Promise<void> => {
+    const ends = hooks.map(async (hook) => {
       try {
-        hook();
+        await hook();
       } catch (err) {
         console.error('[shutdown]', err);
       }
-    }
+    });
+    await Promise.all(ends);
   };
   return {
-    registerShutdownHook(hook: () => void, key = '_global'): void {
+    registerShutdownHook(hook: ShutdownHook, key = '_global'): void {
       const hooks = byKey.get(key) ?? [];
       hooks.push(hook);
       byKey.set(key, hooks);
     },
     /** Runs every registered hook (the app exiting) */
-    runShutdownHooks(): void {
-      for (const hooks of byKey.values()) run(hooks);
-    },
+    runShutdownHooks: (): Promise<void> => run([...byKey.values()].flat()),
     /** Runs and removes a pack's hooks (the pack stopping) */
-    runShutdownHooksForKey(key: string): void {
-      const hooks = byKey.get(key);
-      if (!hooks) return;
-      run(hooks);
+    runShutdownHooksForKey(key: string): Promise<void> {
+      const hooks = byKey.get(key) ?? [];
       byKey.delete(key);
+      return run(hooks);
     },
     /** Removes a pack's hooks without running them */
     removeShutdownHooksForKey(key: string): void {

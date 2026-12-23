@@ -121,8 +121,12 @@ export interface PackDefinition<F> {
    * updated or turned on, and after a reset. It is one unit, so if it throws, nothing it wrote is kept
    */
   onInit?(): void;
-  /** Runs when the pack stops: when the app closes, or the pack is replaced or turned off */
-  onShutdown?(): void;
+  /**
+   * Runs when the pack stops: when the app closes, or the pack is replaced or turned off. When it still has something to
+   * write then, it returns a promise of that: an app that closes waits for it before it closes the database, for as long
+   * as anything is being done
+   */
+  onShutdown?(): void | Promise<void>;
 }
 
 /** A pack as it was defined: the default export of its `pack.ts` */

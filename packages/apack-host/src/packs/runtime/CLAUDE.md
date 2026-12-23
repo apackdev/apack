@@ -124,7 +124,9 @@ The server's `transport/packs.ts` answers the `packs.loaded` Control RPC method 
 9. bus.start()                     — starts every registered system; tellFeaturesTheirSettings() from then on
 ```
 
-What a step opens, binds or starts says there how it stops. Stopping the app goes back through them in the reverse order: the bus, each pack's `onShutdown`, the views, the binding, the databases, the console. A start that fails does the same for what it had started, and throws why.
+What a step opens, binds or starts says there how it stops, and stopping the app goes back through them. The systems and then each pack's `onShutdown` are told to at once; the app waits for those that are still at something; then it closes what they ran on, the last started first: the views, the binding, the databases, the console. A start that fails goes back through what it had started without the wait, and throws why.
+
+**A system or a pack that can't end at once returns a promise of its end**: the cleanup a `setup` returns, or `onShutdown`. The bus keeps what a cleanup returned, whichever state of a system it is of (`bus/cleanups.ts`), and `App.stop()` waits for all of them together for as long as the process does any work, so one that is stuck costs three seconds and is said in the logs. Nothing else is waited for: not what a state gives `onExit(...)`, nor a `run` or a command that goes on after its signal aborted. What such work still reports goes nowhere and what it still writes is refused, since a stopped app stays bound, with its databases closed, until another takes its place (`bindHost`). Stopping a pack while the app runs on (a reload, an update, turning it off, a reset) calls the same cleanups and the same `onShutdown` and waits for none.
 
 The engine reads the store from the moment it opens, so there is no load step to order packs before: an entity type is checked when a write or a query by type names it, which is after every pack has registered.
 

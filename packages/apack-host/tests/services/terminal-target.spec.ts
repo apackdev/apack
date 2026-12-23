@@ -129,6 +129,18 @@ describe.skipIf(!BINARY || process.platform === 'win32')('a terminal on a target
     );
   });
 
+  it('is given up on when the app leaves it before its command has answered', async () => {
+    // Longer to answer in than a test may do nothing for, so a stop that waited for the answer fails here
+    service = createTerminalService({ startMs: 600_000 });
+    const hangs = { command: ['/bin/sh', '-c', 'exec sleep 600'] };
+    const opening = expect(service.at(hangs).open({ cols: 80, rows: 24 }, reading().listeners)).rejects.toThrow(
+      'the broker connection ended',
+    );
+
+    await service.shutdown();
+    await opening;
+  });
+
   it('is reached once it is there, however often its command reached nothing before', async () => {
     service = createTerminalService();
     // A command that reaches nothing until a file says the far side is up: a network that came back

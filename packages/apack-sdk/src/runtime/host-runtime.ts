@@ -84,16 +84,27 @@ export interface HostRuntime {
 }
 
 let bound: HostRuntime | undefined;
+/** Whether the bound app has stopped, so that the next one takes its place */
+let released = false;
 let generation = 0;
 
 /** @internal A successful bind or unbind starts a distinct host lifetime, even with the same object. */
 export const _boundHostGeneration = (): number => generation;
 
-/** Binds the running app, and its engine as the one engine operations act on (`_bindEars`); once per process */
-export function bindHost(runtime: HostRuntime): void {
-  if (bound) throw new Error('A host is already bound in this process: bindHost runs once, at boot');
+/**
+ * Binds the running app, and its engine as the one engine operations act on (`_bindEars`); one at a time in a process.
+ * What it returns is called when the app has stopped, and lets another be bound.
+ *
+ * **A stopped app stays bound until then**, for the work that outlasts it: a system's or a command's that doesn't heed
+ * its signal, a timer, the end of a child process. What that still reports, logs or sends reaches the stopped app, where
+ * nobody listens, and its closed database refuses what it writes. With nothing bound, reporting an error would itself
+ * throw, and hide the error it was about.
+ */
+export function bindHost(runtime: HostRuntime): () => void {
+  if (bound && !released) throw new Error('A host is already bound in this process, where one app runs at a time');
   bound = runtime;
-  generation++;
+  released = false;
+  const lifetime = ++generation;
   _setBackendHostPort({
     get transport() {
       return runtime.transport;
@@ -107,11 +118,15 @@ export function bindHost(runtime: HostRuntime): void {
   });
   _bindEars(runtime.ears);
   setSecretValueMatcher(runtime.redaction && ((text, from, to) => runtime.redaction!.matchesSecret(text, from, to)));
+  return () => {
+    if (generation === lifetime) released = true;
+  };
 }
 
-/** @internal Forgets the bound app and uninstalls its engine, as the app stops, so that another can be bound */
+/** @internal Forgets the bound app and uninstalls its engine, as if none had been bound */
 export function unbindHost(): void {
   bound = undefined;
+  released = false;
   generation++;
   _setBackendHostPort(undefined);
   _bindEars(undefined);
