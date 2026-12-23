@@ -24,6 +24,8 @@ export interface MadeAsk {
   event: { type: string; [field: string]: unknown };
   /** Whether the machine stopped waiting on it */
   stopped: boolean;
+  /** Whether it was answered or refused */
+  ended: boolean;
   /** Ends it with its answer, and waits a microtask for the machine to settle */
   answer(value: unknown): Promise<void>;
   /** Ends it refused, with its kind/extra fields where given */
@@ -62,11 +64,14 @@ export function createAskPort(): AskPort {
         to,
         event: { ...payload, type: name },
         stopped: false,
+        ended: false,
         answer: async (value) => {
+          ask.ended = true;
           if (!ask.stopped) done({ ok: true, value });
           await Promise.resolve();
         },
         refuse: async (message, more) => {
+          ask.ended = true;
           if (!ask.stopped) {
             const failure = { kind: 'failed', message, ...more } as PortOutcome & { ok: false } extends { failure: infer F } ? F : never;
             done({ ok: false, failure });

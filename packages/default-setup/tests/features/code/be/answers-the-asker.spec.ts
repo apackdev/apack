@@ -33,7 +33,7 @@ it('answers a file read, and tells no window of it', async () => {
   await app.settle();
   told.length = 0;
 
-  expect(await app.ask('code', 'explorer.READ_FILE', { path: file }, { client: MAIN })).toMatchObject({
+  expect(await app.ask('code', 'readFile', { path: file }, { client: MAIN })).toMatchObject({
     ok: true,
     value: { content: 'hello' },
   });

@@ -237,7 +237,7 @@ import { MENU_ITEM_CLASS, MENU_ITEM_DANGER_CLASS, MENU_SEPARATOR_CLASS, MENU_DIS
 import { treeItemId } from './tree-item-id.ts';
 import { getFileIcon, videoExtensions } from '../../utils/file-icons.ts';
 import TrackedContextMenuRoot from '@apackdev/ui/design/TrackedContextMenuRoot';
-import type { FileInfo } from './state.ts';
+import type { FileInfo } from '#features/code/be/types.ts';
 
 const props = defineProps<{
   file: FileInfo;

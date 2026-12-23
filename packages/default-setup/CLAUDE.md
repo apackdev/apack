@@ -149,9 +149,8 @@ is the worked example of a read, notes of writes, threads of commands.
   `services.emitter.sendToWindow(client, surface, event)` — the commit panel's generated message. An action with no `client` fails saying nobody asked; it never broadcasts.
 
 **News is a broadcast, and carries what happened rather than the rows it touched.** The brain's state
-(`BRAIN_STARTED`, `BRAIN_PAUSED`), a file changed on disk (`explorer.FILE_CHANGED_EXTERNALLY`), the repository changed
-(`repository.CHANGED`, on the watcher and on a write alike), the code surface's directory moved
-(`BASE_DIRECTORY_CHANGED`), a flow's notifications to the chat (`SET_MODE`, `FLASH_CHAT_STATE`). Nobody asked for it. A **feed** is news too: a terminal's output and a brain run's
+(`BRAIN_STARTED`, `BRAIN_PAUSED`), the repository changed (`repository.CHANGED`, on the watcher and on a write alike), the
+code surface's directory moved (`BASE_DIRECTORY_CHANGED`), a flow's notifications to the chat (`SET_MODE`, `FLASH_CHAT_STATE`). Nobody asked for it. A **feed** is news too: a terminal's output and a brain run's
 `RUN_NODE_SPAWNED`/`RUN_NODE_UPDATED` patch what a window already holds, as streaming tokens would.
 
 **Git is run by one engine, which is a package of its own: `@apackdev/git`.** It runs every git process and keeps
@@ -171,14 +170,19 @@ or writes through `writing` (`repository-work.ts`), which refuses with git's rea
 system (`system.ts`) follows the folder that is shown, and does nothing but turn what may be a change into one
 announcement.
 
+**What is done to files is a command too, and names each by its whole path** (`code/be/commands/files.ts`), so none of them
+asks which folder is open. A window waits for each file it shows to change: `waitForChange` is told which version of the
+file the window has, and answers once another is there (`code/be/open-files.ts`). The wait ends with its window, and is
+made again with each version read.
+
 **A file event is a hint, and whoever owns the truth says whether anything changed.** The watchers of source
 control and of the open files are the worked example. The repository watcher (the engine's [`watcher.ts`](https://github.com/spankyed/apack-git/blob/master/src/watcher.ts)) reports only that a
 checkout *may* have changed, and where; git is then asked, and `repository.CHANGED` goes out only when a part of the
 repository differs from what the last check saw, naming the parts that do — its status, its files' diffs, its
 history, stashes or worktrees (`GitRepository.refreshSnapshot`) — so a window asks again for those alone, and reads
-again only the diffs it has open of the files the news names. The open-file watcher
-(`open-file-watcher.ts`) compares each file with how it last looked. So an event for nothing announces nothing, and
-neither watcher needs to be exact.
+again only the diffs it has open of the files the news names. An open file is looked at again, and is another one only
+if it was written since, or is another length. So an event for nothing announces nothing, and neither watcher needs to be
+exact.
 
 - **An event the platform never delivered is made up for by reading again**, when something says a change is
   likely: `CHECK_FOR_EXTERNAL_CHANGES`, sent when a window gains focus, a terminal command finishes, an agent's

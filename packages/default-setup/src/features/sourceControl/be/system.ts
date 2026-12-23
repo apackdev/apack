@@ -5,6 +5,7 @@ import { given, type Read } from '@apackdev/state';
 import { changedAnything, type RepositoryChange } from '@apackdev/git';
 import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';
 import { setDebugEnabled } from '@apackdev/sdk/logger';
+import { checkOpenFiles } from '#features/code/be/open-files.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { state } from '#generated/state.ts';
 import { GIT_COMMAND_LOG, openGitWatcher, type AppGitRepository } from './app-git-repository.ts';
@@ -218,10 +219,11 @@ export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state
           internal: {
             // What differs, and nothing where nothing does: staging a file moves no commit, so it asks nobody for the
             // log again, and the file event a write causes is not announced a second time
-            CHECKED: ({ changed }, { data, broadcast, tell }) => {
+            CHECKED: ({ changed }, { data, broadcast }) => {
               if (changedAnything(changed)) {
                 broadcast('code', { type: 'repository.CHANGED', directory: data.directory, changed });
-                tell('code', { type: 'OPEN_FILES_MAY_HAVE_CHANGED' });
+                // A checkout, a pull or a discard writes files that may be open in an editor
+                checkOpenFiles();
               }
               const unasked = changed.status || data.unasked;
               return data.next

@@ -1,10 +1,9 @@
-// The data of the backend's and the windows' machines is plain, in the code system's every child and grandchild too:
-// what cannot be kept as JSON is no part of a state.
+// The data of the backend's and the windows' machines is plain: what cannot be kept as JSON is no part of a state.
 import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { system, type System, type AsksOf, type EventsOf, type State } from '@apackdev/state';
+import { system, type System } from '@apackdev/state';
 import { manualClock } from '@apackdev/state/testing';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData } from '@apackdev/testing/harness';
@@ -12,11 +11,8 @@ import browserState from '#features/browser/fe/state.ts';
 import flowsState from '#features/flows/fe/state.ts';
 import { explorerState } from '#features/code/fe/features/explorer/state.ts';
 import codeState from '#features/code/fe/state.ts';
-import { codeSystem as code, type CodeShape } from '#features/code/be/system.ts';
+import codeSystem from '#features/code/be/system.ts';
 import sourceControlSystem from '#features/sourceControl/be/system.ts';
-
-// A machine that starts others leaves what it holds out of its type
-const codeSystem = code as unknown as State<CodeShape, EventsOf<typeof code>, AsksOf<typeof code>>;
 
 function assertPlainData(value: unknown, trail = 'root'): void {
   if (value === null || value === undefined) return;
@@ -51,7 +47,7 @@ afterEach(() => {
 });
 
 describe('state snapshot plain-data purity', () => {
-  it('keeps codeSystem and every child/grandchild snapshot free of Set, Map, functions, and class instances', async () => {
+  it('keeps the snapshots of the code and source control systems free of Set, Map, functions, and class instances', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'code-purity-'));
     dirs.push(dir);
     await execFileWhileWorking('git', ['init', '--quiet', dir]);
@@ -75,28 +71,6 @@ describe('state snapshot plain-data purity', () => {
     expect(codeSnap!.data.baseDirectory).toBe(dir);
     assertPlainData(codeSnap!.data, 'code.data');
     expect(() => JSON.stringify(codeSnap!.data)).not.toThrow();
-
-    const childSlots = ['explorer', 'search', 'codeActions', 'codePrompts'] as const;
-
-    let inspected = 0;
-    for (const slot of childSlots) {
-      const childHandle = sys.child(codeHandle, slot);
-      const childSnap = sys.read(childHandle);
-      expect(childSnap, `code.${slot} snapshot`).toBeDefined();
-      assertPlainData(childSnap!.data, `code.${slot}.data`);
-      expect(() => JSON.stringify(childSnap!.data)).not.toThrow();
-      inspected++;
-    }
-
-    // Also inspect the grandchild (`explorer.fileWatcher`)
-    const explorerHandle = sys.child(codeHandle, 'explorer');
-    const fileWatcherSnap = sys.read(sys.child(explorerHandle, 'fileWatcher'));
-    expect(fileWatcherSnap, 'code.explorer.fileWatcher snapshot').toBeDefined();
-    assertPlainData(fileWatcherSnap!.data, 'code.explorer.fileWatcher.data');
-    expect(() => JSON.stringify(fileWatcherSnap!.data)).not.toThrow();
-    inspected++;
-
-    expect(inspected).toBe(5);
 
     const sourceControlHandle = sys.start('default-setup/sourceControl', sourceControlSystem);
     sys.send(sourceControlHandle, { type: 'FOLDER_SHOWN', directory: dir });

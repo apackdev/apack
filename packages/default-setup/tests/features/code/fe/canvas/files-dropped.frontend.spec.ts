@@ -65,7 +65,7 @@ async function carry(from: Element, to: Element) {
 const terminal = () => lastView().element;
 const tabs = () => document.querySelector('[data-container="main"]')!;
 const offersToOpen = () => document.body.textContent?.includes('Drop to open file');
-const opened = () => h.asksOf('explorer.READ_FILE').map(({ event }) => event.path);
+const opened = () => h.asksOf('readFile').map(({ event }) => event.path);
 
 it('types the path of a file let go on a terminal, and does not open it', async () => {
   await drag('dragenter', tabs());
