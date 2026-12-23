@@ -156,10 +156,6 @@ const INVENTORY: Record<string, { calls: number; why: string }> = {
       + 'tree cannot tell a committed file from a build output, which is the distinction every repo-wide '
       + 'guard reading this rests on. One call, shared by every spec that asks',
   },
-  'packages/internal-repo-checks/tests/component-contracts.integration.spec.ts': {
-    calls: 1,
-    why: 'vue-tsc again, and it emits declarations for the component reports rather than only checking them',
-  },
   'packages/internal-repo-checks/tests/import-specifiers-script.integration.spec.ts': {
     calls: 2,
     why: 'check-import-specifiers run as a process, which is the thing the spec is about',

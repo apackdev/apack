@@ -2,7 +2,7 @@
 
 The pack-facing API and runtime types for apack packs, used by built-in and external packs alike. It holds the runtime-safe flow DSL helpers (`src/build/`), the content engine the host runs (`src/content/`), and the registries of what registered packs contributed, which read the registry the app binds (it holds no registry of its own). Manifest/snapshot Zod schemas live in `@apackdev/pack-format`, Node codegen/content compilers live in `@apackdev/pack-build`, and host-only modules live in `@apackdev/host`.
 
-The root `CLAUDE.md` covers the subpath split (`/repositories`, `/fe`, `/utils` vs `/utils/pure`), the `@apackdev/source` condition, `.ts` relative specifiers, and API reports. This file goes one level deeper. The typed EARS contract is in `TYPED-EARS.md`; read it before touching `src/types/entities.ts`, `src/types/sdk-entities.ts`, `@elmdb/ears`'s own types, or `generateEars` in `packages/apack-pack-build/src/generate/ears.ts`. Pack-facing guides: `docs/public-facing/manifest.md`, `content.md`, `services-and-data.md`, `testing.md`, `cli.md`.
+The root `CLAUDE.md` covers the subpath split (`/repositories`, `/fe`, `/utils` vs `/utils/pure`), the `@apackdev/source` condition and `.ts` relative specifiers. This file goes one level deeper. The typed EARS contract is in `TYPED-EARS.md`; read it before touching `src/types/entities.ts`, `src/types/sdk-entities.ts`, `@elmdb/ears`'s own types, or `generateEars` in `packages/apack-pack-build/src/generate/ears.ts`. Pack-facing guides: `docs/public-facing/manifest.md`, `content.md`, `services-and-data.md`, `testing.md`, `cli.md`.
 
 ## Layers
 
@@ -201,32 +201,14 @@ is the preamble eleven specs shared, `mkdtemp` plus a manifest plus a `package.j
 `node_modules`, four of them written identically.
 
 **It is a source-only export, and that is why it can live here.** The entry names
-`./src/testing/pack-fixture.ts` under `@apackdev/source` and nothing else, so `publishedManifest` drops it from
-the published manifest (`@apackdev/host/build/published-manifest`), no `etc/*.api.md` reports it so `api:check`
-does not review it, and **nothing outside this repo can resolve it** — a consumer of the tarball has no such
-entry, and a pack's config may not declare that condition, which `check:specifiers` enforces.
-`./runtime/internals` is the same shape and the precedent.
+`./src/testing/pack-fixture.ts` under `@apackdev/source` and nothing else, and a pack's config may not declare that
+condition (`check:specifiers`), so no pack can resolve it. `./runtime/internals` is the same shape. It is deliberately
+*not* in `src/testing/index.ts`, which packs import: this is repo-internal test tooling that no pack author
+materialises a pack to use. A pack author tests their own pack, which is already a directory (`PACK_DIR`), or its code
+through `setupPackTests`, which takes a registration rather than a tree.
 
-What the shape does *not* do, checked: the compiled file still **ships** (`files` is `["dist", …]`, and
-`publish/dist/testing/pack-fixture.{js,d.ts}` are staged, as `runtime/internals`' are). Dropping an entry hides
-a file from resolution; it does not keep it out of the tarball. It is deliberately *not*
-in `src/testing/index.ts`: that entry is published, and this is repo-internal test tooling that no pack author
-materialises a pack to use.
-
-**Not a workspace of its own**, which is the obvious-looking move: a private package costs its files and a
-registration in every list of workspaces for one function, and the premise that would buy it — that living in
-the SDK means living in the reviewed published surface — is false, because of the paragraph above. A workspace
-per helper is also the precedent that gets you twelve of them. `packages/internal-repo-checks/CLAUDE.md` has the
-guardrail that keeps this the only way to write one.
-
-**The condition that would make it public API** is a published pack-reading API. Every consumer of a pack
-directory is private today — the pack rules and the source parser are `@apackdev/cli`'s, which publishes no
-declarations, and the layout, subpath-imports and own-module-specifier readers are the private `@apackdev/host`'s —
-so a fixture for them has no user outside this repo. A pack author tests their own pack, which is already a
-directory (`PACK_DIR`), or its code through `setupPackTests`, which takes a registration rather than a tree.
-Publish any of that surface and this goes public in the same change; until then, publishing it would fix the
-default manifest's shape, the `manifest`/`rawManifest` split and the stub files as contract, and that default is
-chosen to make *this repo's* pack rules fire.
+**Not a workspace of its own**: a private package costs its files and a registration in every list of workspaces for one
+function. `packages/internal-repo-checks/CLAUDE.md` has the guardrail that keeps this the only way to write one.
 
 **What "complete" means, and what it is not for.** It writes both subpath maps, a manifest declaring a
 feature's two halves, and the files those paths name, so a case that adds one offending file gets a tree where
@@ -279,7 +261,6 @@ Run these from `packages/apack-sdk`, or from the repo root with `-w @apackdev/sd
 - `npm test`: vitest over `tests/**/*.spec.ts` (files in parallel: each test creates or installs its own engine) (`build/`, `designations/`, `env/`, `events/`, `framework/`, `logger/`, `repositories/` (the SDK entities' repositories), `runtime/`, `content/`, `services/`, `testing/`, `utils/`), with `@apackdev/source` set in `vitest.config.ts`. The root `test:unit` runs it, as CI does.
 - `npm run typecheck`: `tsc --noEmit`. `npm run build` is the same `tsconfig.json`, which sets `noEmit`, so it emits nothing.
 - `npm run build:package`: the repo's `scripts/build-package.ts`. It compiles `dist/` with `tsconfig.package.json`, copies hand-written `.d.ts` files, and checks that every bare import in `dist` is declared and every export target was built. The root `packages:build` runs it, and the root `packages:check` runs publint and `attw` over the staged `publish/` tree — where `./runtime/internals` is absent, being source-only, so nothing has to exclude it.
-- `npm run api:check` / `api:update`: `api:build` emits declarations to `.temp/api-types`, then `scripts/api-reports.ts` compares or rewrites `etc/<entry>.api.md`, one per export with `types`.
 
 ## Gotchas
 

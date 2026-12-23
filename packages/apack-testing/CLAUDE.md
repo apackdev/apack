@@ -125,7 +125,7 @@ carries no comments.
 
 | # | Door | Covers | Where |
 |---|---|---|---|
-| 1 | `npm run packages:ensure &&` in a root script | a repo command: `test`, `test:headed`, `test:explorer`, `test:external-pack`, `typecheck`, `typecheck:pack`, `build:default-setup`, `api:update` | root `package.json` |
+| 1 | `npm run packages:ensure &&` in a root script | a repo command: `test`, `test:headed`, `test:explorer`, `test:external-pack`, `typecheck`, `typecheck:pack`, `build:default-setup` | root `package.json` |
 | 2 | that workspace's `pretest` | `npm test -w @apackdev/cli`, `-w @app/default-setup` and `-w @app/internal-repo-checks` run directly, which no root script wraps | each package's `package.json` |
 | 3 | `ensureCheckoutPackages(packRoot)` | `apack pack build`, `apack pack test`, `apack pack dev`, `dev:drive` — from any directory, for a pack whose packages are a checkout's — and every watched rebuild, which an edit to a unit's input triggers | `apack-cli/src/build/checkout-packages.ts`, called from `build/build-process.ts`, `commands/test.ts` and `commands/drive.ts` |
 | 4 | the `Build publishable packages` step | CI, whose typecheck step already built them through `typecheck:pack` | `.github/workflows/ci.yml` |
@@ -137,8 +137,7 @@ mid-run would be wrong. All they can do is fail, and say what to run.
 |---|---|---|---|
 | 5 | `assertCheckoutPackagesFresh()` | a pack author's bare `npx vitest` or `npx playwright test`, with no CLI in front of it | `src/checkout-freshness.ts`, called from `setupPackTests` and the `electronApp` fixture |
 | 6 | a throw while the module loads | a spec that reads the built packages run without its `pretest` (`npx vitest`, a watch run): `@app/internal-publish-checks`' specs, `@app/internal-repo-checks`' `packaged-app-files` and `@apackdev/cli`'s specs that build a pack against them | `packagesBuiltOrRefuse()` in `@apackdev/host/build/packages-built`, called from the spec, or from `packages/internal-publish-checks/src/published-packages.ts` for one that installs the packed tarballs |
-| 7 | the same throw, in a report generator | `api:check`, which reads the built declarations and is a chain step — so it must not rebuild them, where `api:update` is a command a user runs and carries door 1's prefix | `scripts/api-reports.ts` |
-| 8 | the same throw, in a verification step | `packages:check`, which reads the published trees and is a chain step, so it must not rebuild them either. Every caller already builds first — the chain orders it after `packages:ensure` through the outputs it declares, and both workflows build in the step before — so what this catches is a by-hand run against a tree the sources have moved past, which the guides already told the reader to build first. A gate that reports the published packages fine about a tree it did not verify is the silent green `ALLOW_UNBUILT`'s comment records | `scripts/packages-check.ts` |
+| 7 | the same throw, in a verification step | `packages:check`, which reads the published trees and is a chain step, so it must not rebuild them either. Every caller already builds first — the chain orders it after `packages:ensure` through the outputs it declares, and both workflows build in the step before — so what this catches is a by-hand run against a tree the sources have moved past, which the guides already told the reader to build first. A gate that reports the published packages fine about a tree it did not verify is the silent green `ALLOW_UNBUILT`'s comment records | `scripts/packages-check.ts` |
 
 Three things follow.
 

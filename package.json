@@ -67,10 +67,7 @@
     "specifiers:fix": "node scripts/fix-specifiers.ts",
     "check:tiers": "node scripts/check-test-tiers.ts",
     "check:repro": "node scripts/repro.ts",
-    "api:check": "node scripts/api-check.ts",
-    "api:update": "npm run packages:ensure && npm run api:update -w @apackdev/sdk -w @apackdev/ui -w @apackdev/testing",
     "exports:check": "npm run exports:check -w @apackdev/ui",
-    "facade:check": "npm run facade:check -w @app/default-setup -- --from-build",
     "schema:check": "npm run schema:check -w @apackdev/pack-format",
     "schema:update": "npm run schema:update -w @apackdev/pack-format",
     "test": "node scripts/test.mjs",
@@ -156,8 +153,7 @@
     "tsdown": "^0.21.10",
     "tsup": "^9.0.0",
     "typescript": "^5.8.3",
-    "unplugin-vue": "^7.2.0",
-    "vue-component-type-helpers": "^2.2.12"
+    "unplugin-vue": "^7.2.0"
   },
   "dependencies": {
     "@app/server": "*",

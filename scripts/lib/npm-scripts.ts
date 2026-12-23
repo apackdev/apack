@@ -83,18 +83,15 @@ export interface Reached {
    * while its stamp says nothing moved.
    *
    * The shape to watch for is a step that delegates to a workspace script which names a repo file: the step's
-   * own text mentions neither, so nothing connects the file to the step that reads it. That is what asked for
-   * this field — `build:default-setup` running a pack's `facade:check`, whose script was a repo script (it is a CLI
-   * command now) that went undeclared for a commit.
+   * own text mentions neither, so only this field connects the file to the step that reads it.
    */
   readonly files: ReadonlySet<string>;
   /**
    * The scripts this one invokes, itself included: a root script as `<name>`, a workspace's as
    * `<workspace>:<name>`.
    *
-   * Separate from `text` because a script *named* in prose is not a script run. `check-import-specifiers.ts`
-   * mentions `api:check` in a message it prints, and a reachability check that searched the text would read
-   * that as the chain running it.
+   * Separate from `text` because a script *named* in prose is not a script run: a reachability check that
+   * searched the text would read a message naming a check as the chain running it.
    *
    * **One level, from the script's own text, and deliberately not from the files it runs.** Following `npm run`
    * out of a file's contents was tried and reverted: a text scan cannot tell a command from a mention, and

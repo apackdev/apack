@@ -20,7 +20,6 @@ src/composables/  useClickOutside, useContextMenu, useDebounce, useExternalFileD
 src/utils/        json-detection, path-truncation (pure helpers)
 scripts/exports.ts         computes the exports map; `--check` mode (the build reads it too)
 tsdown.config.ts           compile config
-etc/                       API and component contract reports (committed)
 ```
 
 There is no barrel: every public module is its own export subpath.
@@ -43,19 +42,9 @@ Workflow after adding, removing or renaming a public module:
 ```bash
 npm run exports:update -w @apackdev/ui   # rewrite package.json exports
 npm run exports:check -w @apackdev/ui    # (part of the root's npm run typecheck) fails on a stale map
-npm run api:update -w @apackdev/ui       # regenerate etc/ reports, commit them
 ```
 
 `findComponentsWithoutEntry()` scans every other `packages/*` and `tests/` for `@apackdev/ui/<path>` imports that name a `.vue` without a public entry. `exports:update`, `exports:check` and `build:package` all fail on those and print the entry to add (`missingEntriesMessage`).
-
-## API reports (`etc/`)
-
-`npm run api:check` / `api:update` run `api:build` (vue-tsc with `tsconfig.package.json` into `.temp/api-types`, gitignored) and then `scripts/api-reports.ts`:
-
-- `etc/<entry>.api.md` for each export (API Extractor), with `/` in the subpath written as `.` (`design.button.api.md`).
-- `etc/<entry>.component.md` for each component entry (a `.ts` whose source matches `export { default } from '*.vue'`). It records props, emits, slots and `exposed` members as the TypeScript checker resolves them through `vue-component-type-helpers`. Changing a component's props, emits, slots or `defineExpose` changes this report, so run `api:update`.
-- Stale reports are deleted on update. CI runs `api:check` for the SDK and UI, after `packages:build`: `tsconfig.api-extractor.json` resolves `@apackdev/*` dependencies to their built declarations, since API Extractor analyses `.d.ts` and follows a dependency read as source into it instead of reporting it as an import.
-- The reports carry API Extractor's messages (`scripts/api-reports.ts` sets them explicitly, because `ExtractorConfig.prepare()` applies none of its defaults and reports nothing without them). `ae-forgotten-export` — a type a public export names without exporting it — is recorded in the report, so a new one shows up as a report diff. On a component entry one of those names `__VLS_export`: that is vue-tsc's own symbol for the SFC's default export, not something to export.
 
 The published surface supports TypeScript 5.7+ (`typescript` peer `>=5.7`). `@app/internal-publish-checks`'s `published-ui-types` compiles consumers against the packed package with both compilers (`packages/internal-typescript-floor`).
 
@@ -79,7 +68,7 @@ The repo's `scripts/build-ui-package.ts` (it lives there, not here, so this pack
 - **`build.bundleUi: true`** in `apack.json` bundles all of `@apackdev/ui` into the pack's `fe.js`, so a pack never mixes its own copy with the host's. The pack's Tailwind build then also scans `@apackdev/ui` (its `src/` when linked to a checkout, else `dist/**/*.js`). Fixture: `tests/packs/bundled-ui-pack`.
 - **Consequences for this package:**
   - The app imports every public module at startup, so a module must do nothing when imported: no top-level listeners or registrations (`tests/import-side-effects.spec.ts`). Declarations are fine, including objects built from calls.
-  - Removing or renaming an export breaks packs built against it on newer hosts. The `etc/` reports make such changes visible in review.
+  - Removing or renaming an export breaks packs built against it on newer hosts.
 
 ## What stays in `@apackdev/sdk/fe`
 
@@ -117,7 +106,6 @@ UI modules also read `stepRegistry` from `@apackdev/sdk/steps` (`node-styles.ts`
 ```bash
 npm run typecheck:ui                  # vue-tsc --noEmit (src, scripts, tsdown config)
 npm run exports:check -w @apackdev/ui   # exports map + component entries
-npm run api:check -w @apackdev/ui       # etc/ reports current
 npm run packages:build && npm run packages:check   # dist, publint, attw (esm-only)
 npm test -w @app/internal-publish-checks       # the published-* dist checks
 npm test -w @apackdev/cli               # the fe-bundler-*ui specs

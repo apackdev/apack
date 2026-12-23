@@ -89,26 +89,13 @@ export interface PackFixtureOptions {
  * and is deleted (`487a8c115`); if a thin fixture is ever the worry again, the answer is an assertion in the
  * spec that would be wrong, not a rule about how other specs write files.
  *
- * **It sits in a published package and is unreachable from outside it**, as `@apackdev/sdk/testing/pack-fixture`:
- * an entry whose only branch is `@apackdev/source`, which `publishedManifest` drops from the published manifest
- * outright. So nothing can resolve the specifier — not a consumer of the tarball, which has no such entry, and
- * not a pack, whose config may not declare that condition (`check:specifiers`). It appears in no `etc/*.api.md`
- * either, so `api:check` does not review it. `./runtime/internals` is the same shape.
- *
- * **What that shape does not buy, measured rather than assumed, because the first draft claimed otherwise.**
- * The compiled file *ships*: `files` is `["dist", …]`, and `publish/dist/testing/pack-fixture.{js,d.ts}` are in
- * the staged tree, as `runtime/internals`' are — dropping the entry hides it, it does not leave it out.
- * Deliberately not exported from `testing/index.ts`, which is published.
- *
- * **The condition that would make it public API: a published pack-reading API.** Today every consumer of a pack
- * directory is private — the pack rules and the source parser are `@apackdev/cli`'s, which publishes no
- * declarations, and the layout, subpath-imports and own-module-specifier readers are the private
- * `@apackdev/host`'s. A fixture for tooling nobody outside can import has no user outside, and a pack author
- * tests their own pack, which is already a directory (`PACK_DIR`), or their pack's code through
- * `setupPackTests`, which takes a registration rather than a tree. Publish any of that pack-reading surface and
- * this should go public in the same change; until then publishing it would fix the default manifest's shape,
- * the `manifest`/`rawManifest` split and these stub files as contract — and the default is chosen to make
- * *this repo's* pack rules fire, which is the wrong promise to make to anyone else.
+ * **No pack can reach it.** It is `@apackdev/sdk/testing/pack-fixture`, an entry whose only branch is
+ * `@apackdev/source`, a condition a pack's config may not declare (`check:specifiers`), and `testing/index.ts`,
+ * which packs do import, doesn't re-export it. `./runtime/internals` is the same shape. What reads a pack
+ * directory is private — the pack rules and the source parser are `@apackdev/cli`'s, the layout and specifier
+ * readers `@apackdev/host`'s — and the default manifest is chosen to make this repo's pack rules fire. A pack
+ * author tests their own pack, which is already a directory (`PACK_DIR`), or its code through
+ * `setupPackTests`, which takes a registration rather than a tree.
  *
  * **It makes a pack's *source* tree and stops there.** Building one is `buildPack(dir)` and installing one is
  * the installer's own helper: composition, not options, because both already take a directory. A `built: true`

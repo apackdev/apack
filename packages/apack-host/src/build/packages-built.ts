@@ -97,28 +97,6 @@ export interface BuildUnit {
    * Distinct from `outputs`, which must exist for the unit to count as built. An exclusion need not exist.
    */
   readonly excludes?: readonly string[];
-  /**
-   * Suffixes inside `inputs` that are not part of the fingerprint — `excludes` by extension rather than by
-   * path, for a unit that reads one kind of file out of a tree holding several.
-   *
-   * `api:check` is the case and the reason this exists. An API report is a function of the `.d.ts` files a
-   * package built, and of nothing else it built; declaring `dist` keys it on the `.js` beside them too, so
-   * editing a function body — which moves the compiled output and not the declaration — re-ran a check that
-   * provably could not reach a different answer. Measured 2026-10-05, before this: 1438 declared files, of
-   * which 239 were the declarations it reads.
-   *
-   * It is sound here only because the declarations rebuild byte-identically (`KNOWN_IRREPRODUCIBLE` is
-   * empty, and `npm run check:repro` is what keeps that true). A unit narrowing its key this way over
-   * irreproducible output would cache on a file that moves on its own.
-   *
-   * **It reaches the key by removing files from the hashed set, and is deliberately not hashed itself.** So
-   * narrowing a unit's rule makes it stale — a file it used to hash stops being hashed — while a rule change
-   * with no effect on the tree, such as excluding a suffix nothing under the inputs has, changes nothing and
-   * re-runs nothing. Hashing the list as well was written first and a mutation check refuted it: deleting
-   * that `update` left all 88 cases green, because the set already carries every rule change that can matter,
-   * and what it added was an invalidation for a rule that cannot.
-   */
-  readonly excludeSuffixes?: readonly string[];
   /** Paths the build writes; all must exist for the unit to count as built */
   readonly outputs: readonly string[];
   /**
@@ -599,10 +577,8 @@ const digestOf = (contents: Buffer | null): string => (contents === null ? ABSEN
  * rather than about a name, which skips exactly those four and no other tracked file (measured).
  *
  * `READS_MARKDOWN` is the other half: directory names whose markdown is **content**, read or shipped rather
- * than read by a person. `etc` holds the recorded API reports `api:check` compares against — a hand-edited
- * one must invalidate it, which is the one hole the deleted stamp could not see. `content` is a pack's
- * content sources, compiled into entities a user gets. `templates` is the CLI's scaffold, rendered into a
- * new pack.
+ * than read by a person. `content` is a pack's content sources, compiled into entities a user gets.
+ * `templates` is the CLI's scaffold, rendered into a new pack.
  * `fixtures` is test input. `docs` is the document tree `doc-links` resolves every relative link in, which
  * is why it is an input of `@app/internal-repo-checks` rather than of every repo-scope step.
  *
@@ -614,7 +590,7 @@ const digestOf = (contents: Buffer | null): string => (contents === null ? ABSEN
  * `fingerprint-scope.integration.spec.ts` holds each of these trees to being unskippable rather than
  * trusting the list, and mutates it to prove it can fail.
  */
-export const READS_MARKDOWN: ReadonlySet<string> = new Set(['etc', 'content', 'help', 'templates', 'fixtures', 'docs']);
+export const READS_MARKDOWN: ReadonlySet<string> = new Set(['content', 'help', 'templates', 'fixtures', 'docs']);
 
 const GUIDE = 'CLAUDE.md';
 
@@ -639,16 +615,6 @@ const isProse = (file: string): boolean => {
 export const GUIDES_A_CHECK_READS: ReadonlySet<string> = new Set(['packages/internal-repo-checks/CLAUDE.md']);
 
 /**
- * Whether a unit's `excludeSuffixes` puts this file outside its key.
- *
- * Exported for the same reason `skipsFingerprint` is: `chain-inputs.spec.ts` resolves a step's inputs to ask
- * what it covers, and that walk and this key have to agree about what an input *means*. Two implementations
- * of one rule is how they would stop agreeing.
- */
-export const excludedBySuffix = (suffixes: readonly string[] | undefined, file: string): boolean =>
-  suffixes !== undefined && suffixes.some((suffix) => file.endsWith(suffix));
-
-/**
  * Whether a file under a unit's inputs is left out of its fingerprint whatever that unit declares.
  *
  * Exported so a check can ask the same question without hashing anything: the gate that holds the rule
@@ -662,12 +628,10 @@ export function fingerprintInputs(
   exclude: readonly string[] = [],
   collect?: (file: string, digest: string) => void,
   tree: TreeReader = readTree,
-  excludeSuffixes?: readonly string[],
 ): string {
   const hash = createHash('sha256');
   const excluded = exclude.map(repoRelative);
-  const isExcluded = (file: string): boolean =>
-    skipsFingerprint(file) || excludedBySuffix(excludeSuffixes, file) || excluded.some((out) => covers(out, file));
+  const isExcluded = (file: string): boolean => skipsFingerprint(file) || excluded.some((out) => covers(out, file));
   for (const file of [...new Set(inputs.flatMap((target) => tree.listInputs(target)))].sort().filter((f) => !isExcluded(f))) {
     // A hash over each file's digest rather than over its bytes — the same thing Bazel and Buck2 build an
     // action key from, and the reason a file declared by several units is read and hashed once rather than
@@ -702,7 +666,7 @@ export function fingerprintUnit(unit: BuildUnit, collect?: (file: string, digest
       // surviving on the builds happening to be deterministic, and the pack build is already known not to be
       // (two lines of `Omit<…>` union ordering). Excluding self-output here means declaring `outputs`
       // honestly is the whole fix, rather than every such step needing its inputs hand-narrowed.
-      .update(fingerprintInputs(unit.inputs, [...unit.outputs, ...(unit.excludes ?? [])], collect, tree, unit.excludeSuffixes))
+      .update(fingerprintInputs(unit.inputs, [...unit.outputs, ...(unit.excludes ?? [])], collect, tree))
       .digest('hex')
   );
 }
@@ -1488,7 +1452,7 @@ export interface StampedUnit {
  * projects, and fingerprinting each one as its own stamp was written measured the units after the first
  * against a tree the run had already begun touching. Nothing writes into a unit's inputs today, so the
  * readings were identical — correct by luck rather than by construction. The day a suite rewrites something
- * under its own `tests/` or `etc/` while it runs (a `content-parity:update`, a recorded snapshot), a later unit
+ * under its own `tests/` while it runs (a `content-parity:update`, a recorded snapshot), a later unit
  * would stamp a fingerprint of the output instead of the input and read fresh next time when it was not.
  */
 export async function stampedRunAll(

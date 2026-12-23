@@ -14,8 +14,7 @@ import { sealBuildSession } from '../build/build-metadata.ts';
  *
  * It is worth doing because of *where* the step sits rather than what it costs: `build:runtime` is on the
  * chain's critical path (`packages:ensure -> build:default-setup -> build:runtime -> test:packaged-authoring`) and is the
- * whole cost of a one-package edit. `api-check.ts` made the same change for the same reason and records
- * the same shape of measurement.
+ * whole cost of a one-package edit.
  *
  * WHAT THE FOUR BUILDS OWE EACH OTHER: NOTHING
  *

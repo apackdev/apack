@@ -150,7 +150,7 @@ export type SurfaceEventTypes = Set<string>;
  * generated registration can see, and a built-in pack has no install directory of its own to report.
  *
  * It is a second argument to `registerPack` rather than a field on `PackRegistration` because that type is
- * the pack contract: `generate-entries` writes it into every pack and `etc/framework.api.md` pins it.
+ * the pack contract: `generate-entries` writes it into every pack.
  */
 export interface PackOrigin {
   id: string;
