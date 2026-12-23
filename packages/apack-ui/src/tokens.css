@@ -22,7 +22,7 @@
   --line: 42 42 42;
   --line-strong: 66 66 66;
 
-  /* Text. On `--selected`, the quietest that reads is `--fg-muted` */
+  /* Text. `--fg-subtle` is too quiet for `--selected` */
   --fg: 236 236 236;
   --fg-muted: 176 176 176;
   --fg-subtle: 148 148 148;
@@ -114,6 +114,11 @@
   --syntax-meta: 134 45 134;
 
   --shadow: 60 60 80;
+}
+
+/* What is quiet in a row reads where the row is selected, too */
+.bg-selected {
+  --fg-subtle: var(--fg-muted);
 }
 
 /*
