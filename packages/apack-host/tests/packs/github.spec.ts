@@ -1,12 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  DOWNLOAD_TIMEOUT_MS,
-  GitHubRequestError,
-  fetchReleaseAsset,
-  fetchRepoFile,
-  githubFetch,
-  githubToken,
-} from '../../src/packs/github.ts';
+import { DOWNLOAD_TIMEOUT_MS, GitHubRequestError, fetchReleaseAsset, githubFetch, githubToken } from '../../src/packs/github.ts';
 
 /**
  * Every GitHub request a pack install or update check makes goes through `githubFetch`, and what it
@@ -181,16 +174,5 @@ describe('githubFetch', () => {
     await fetchReleaseAsset({ name: 'p.tgz', url: 'https://api.github.com/a', browser_download_url: 'https://x/p.tgz' });
     const headers = (fetchMock.mock.calls[0] as unknown as [string, { headers: Record<string, string> }])[1].headers;
     expect(headers.Accept).toContain('octet-stream');
-  });
-
-  it('reads a repo file at a ref from the raw endpoint', async () => {
-    const fetchMock = respond(200);
-    vi.stubGlobal('fetch', fetchMock);
-    await fetchRepoFile('owner', 'repo', 'v1.0.0', 'apack.json');
-    const url = (fetchMock.mock.calls[0] as unknown as [string])[0];
-    expect(url).toContain('owner');
-    expect(url).toContain('repo');
-    expect(url).toContain('v1.0.0');
-    expect(url).toContain('apack.json');
   });
 });

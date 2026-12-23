@@ -12,6 +12,9 @@ export type {
   PackOrigin,
 } from './registry.ts';
 
+// A pack's code, bound to what its manifest says of it
+export { bindPack } from './bind.ts';
+
 // Loading pack runtime code on the loader's own @apackdev/sdk
 export { withModuleBridge } from './module-bridge.ts';
 
@@ -79,6 +82,7 @@ export { checkForUpdates } from './updater.ts';
 export {
   PACK_LAYOUT_VERSION,
   PACK_LAYOUT,
+  packManifestFile,
   sealPackBuild,
   stagePack,
   verifyPack,
@@ -94,7 +98,7 @@ export {
   getLoadedPackEntries,
   getPacksWithClientLoadedFrontends,
 } from './layout.ts';
-export type { PackIntegrity, PackBuild, LoadedPackEntry } from './layout.ts';
+export type { PackArchive, PackIntegrity, PackBuild, LoadedPackEntry } from './layout.ts';
 
 export { assertPackSettings } from './settings-admission.ts';
 export {

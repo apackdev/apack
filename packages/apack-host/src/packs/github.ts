@@ -97,13 +97,3 @@ export function fetchReleaseAsset(asset: GitHubReleaseAsset): Promise<Response> 
     ? githubFetch(asset.url, 'application/octet-stream', DOWNLOAD_TIMEOUT_MS)
     : githubFetch(asset.browser_download_url, 'application/octet-stream', DOWNLOAD_TIMEOUT_MS);
 }
-
-/** A file at a tag: the contents API when authenticated (private repositories), else raw.githubusercontent.com. */
-export function fetchRepoFile(owner: string, repo: string, ref: string, file: string): Promise<Response> {
-  return githubToken()
-    ? githubFetch(
-        `https://api.github.com/repos/${owner}/${repo}/contents/${file}?ref=${encodeURIComponent(ref)}`,
-        'application/vnd.github.raw+json',
-      )
-    : githubFetch(`https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(ref)}/${file}`, 'application/json');
-}
