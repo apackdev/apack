@@ -41,6 +41,7 @@ import type {
 } from '../events/index.ts';
 import type { FeatureClient, FeSettingsHandle } from '../fe/index.ts';
 import type { NetViews } from '../framework/views.ts';
+import type { OwnSecrets } from '../services/secrets.ts';
 import type { AppSettings, SettingsHandle } from '../types/index.ts';
 import type { SDK_REL_KINDS, SDK_ROLES, SdkEntityShapes } from '../types/sdk-entities.ts';
 
@@ -108,11 +109,13 @@ export type SettingsIn<Module, Id extends string = never> = Module extends { rea
     ? SettingFieldsOf<Declared>
     : {};
 
-/** What the user set, for the backend: by feature, and by group of the pack's own */
+/** What the user set, for the backend, by feature and by group of the pack's own, and what the pack keeps secret */
 export interface PackSettings<Features, Groups> {
   /** `settingsOf('prompts').get().sort`. The handle can be kept: it answers as they are when it is asked */
   settingsOf<Id extends keyof Features & string>(feature: Id): SettingsHandle<Held<Features[Id]>>;
   packSettingsOf<Id extends keyof Groups & string>(group: Id): SettingsHandle<Held<Groups[Id]>>;
+  /** What this pack keeps for itself, a sign-in's token for one: `ownSecrets.get('token')`. No other pack is handed it */
+  ownSecrets: OwnSecrets;
 }
 
 // ── The features: `#generated/state` and `#generated/events` ─────────────────

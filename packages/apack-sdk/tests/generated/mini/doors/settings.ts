@@ -1,5 +1,5 @@
 import type { PackSettings, SettingsIn } from '../../../../src/generated/index.ts';
-import { packSettings } from '../../../../src/services/index.ts';
+import { _packSettings } from '../../../../src/services/index.ts';
 import { packId } from './ref.ts';
 
 export interface FeatureSettings {
@@ -9,6 +9,7 @@ export interface FeatureSettings {
 export interface SettingsGroups {
   assistant: (typeof import('../settings.ts'))['assistant'];
 }
-export const { settingsOf, packSettingsOf }: PackSettings<FeatureSettings, SettingsGroups> = packSettings<FeatureSettings, SettingsGroups>(
-  packId,
-);
+export const { settingsOf, packSettingsOf, ownSecrets }: PackSettings<FeatureSettings, SettingsGroups> = _packSettings<
+  FeatureSettings,
+  SettingsGroups
+>(packId);
