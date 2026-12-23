@@ -1,7 +1,7 @@
 # Native compiler input boundary
 
-Status: Accepted — bounded native support approved on 2026-10-17; bound-only PE refusal explicitly approved on 2026-10-18. Implementation and acceptance remain separately tracked.
-Date: 2026-10-17.
+Status: **superseded**, 2026-12-23, by [a pack is built from its files as they are](plain-pack-build.md). None of what it decides is in the
+code any more. It was accepted on 2026-10-17, and the refusal of bound-only PE images on 2026-10-18.
 
 ## Context and evidence
 

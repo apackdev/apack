@@ -9,6 +9,7 @@ For repository implementation and validation rules, read [CLAUDE.md](../CLAUDE.m
 |---|---|---|
 | [references/](references/) | How the current system works | Architecture, internal contracts, operational guidance and reusable lessons |
 | [references/guides/](references/guides/) | Development environment guides | Agent access, practical workflows, resource ownership and operational safeguards |
+| [references/adr/](references/adr/) | Decisions that shape the code | What was decided and why, what it gives up, and when to look at it again. One that was reversed stays, and names what took its place |
 | [goals/](goals/) | Delivery scope and completion | Required outcomes, execution order, remaining checkpoints and acceptance |
 | [plans/](plans/) | Intended designs | Proposed contracts, decisions, dependencies and acceptance cases |
 | [references/evidence/](references/evidence/) | What happened | Evidence for active investigations; archive completed or superseded records with their attached data |
