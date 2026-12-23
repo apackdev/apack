@@ -1,6 +1,6 @@
 import { nativeFrontendDeclarationFixture } from '@apackdev/sdk/testing';
-// The window's shell reads the panel sizes the user set from localStorage: a saved value it can't read leaves the
-// window on the defaults, rather than failing the shell and the window with it.
+// The window's shell over what the window has: the panel sizes the user set, from localStorage, where a saved value it can't
+// read leaves the window on the defaults rather than failing the shell and the window with it, and the preload's bridge.
 import { afterEach, expect, it, vi } from 'vitest';
 import { state } from '@apackdev/state';
 
@@ -41,6 +41,20 @@ const openedPanelSizes = () => {
 it('opens with the panel sizes the user set', () => {
   localStorage.setItem(PANEL_SIZES_KEY, JSON.stringify({ canvasHeight: 70 }));
   expect(openedPanelSizes()).toMatchObject({ canvasHeight: 70, inspectionWidth: 448 });
+});
+
+it('hears of the notification that was clicked', () => {
+  let click!: (key: string) => void;
+  const onOpen = (clicked: typeof click) => {
+    click = clicked;
+    return () => {};
+  };
+  vi.stubGlobal('electronAPI', { attention: { set() {}, onOpen } });
+  const shell = createAppShell({ ownsLastActiveSurface: false }).start();
+  click('memo-pack/memos/a');
+  expect(shell.read()!.data.wantedAttention).toBe('memo-pack/memos/a');
+  shell.stop();
+  vi.unstubAllGlobals();
 });
 
 it("opens with the defaults when the saved sizes aren't JSON", () => {

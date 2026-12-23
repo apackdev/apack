@@ -20,6 +20,7 @@ export const appSettingsDefinition: SettingsDefinition = {
         'modifiers': ['cmd'],
       },
     },
+    'attention': { 'notifications': true, 'dockBadge': true },
     'personal': {},
     'projects': [],
   },
@@ -39,6 +40,11 @@ export const appSettingsDefinition: SettingsDefinition = {
         'title': 'Keyboard shortcuts',
         'description': 'Keys that work on every surface',
       },
+      'attention': {
+        '$ref': '#/definitions/AppAttention',
+        'title': 'What needs you',
+        'description': 'How you are told of what waits for you, has failed or is done',
+      },
       'personal': {
         '$ref': '#/definitions/AppPersonalInfo',
         'title': 'Contact',
@@ -50,7 +56,7 @@ export const appSettingsDefinition: SettingsDefinition = {
         },
       },
     },
-    'required': ['appearance', 'hotkeys', 'personal', 'projects'],
+    'required': ['appearance', 'hotkeys', 'attention', 'personal', 'projects'],
     'additionalProperties': false,
     '$schema': 'http://json-schema.org/draft-07/schema#',
     'definitions': {
@@ -94,6 +100,23 @@ export const appSettingsDefinition: SettingsDefinition = {
           },
         },
         'required': [],
+        'additionalProperties': false,
+      },
+      'AppAttention': {
+        'type': 'object',
+        'properties': {
+          'notifications': {
+            'type': 'boolean',
+            'title': 'Notifications',
+            'description': 'While you are in another app, one for each thing. Click it to go there',
+          },
+          'dockBadge': {
+            'type': 'boolean',
+            'title': 'Count on the app’s icon',
+            'description': 'How many things wait for you. macOS shows it only if the app may send notifications; Windows never does',
+          },
+        },
+        'required': ['notifications', 'dockBadge'],
         'additionalProperties': false,
       },
       'AppAddress': {

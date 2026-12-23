@@ -3,15 +3,17 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, type App } from 'vue';
 import { state, system } from '@apackdev/state';
-import { HOST, provideHostState } from '@apackdev/host/fe';
+import { HOST, NEXT_ATTENTION_COMMAND, provideHostState } from '@apackdev/host/fe';
 import WebApp from '@/views/WebApp.vue';
 
 const surface = vi.hoisted(() => ({ id: 'fixture/chat', label: 'Chat' }));
 /** Whether that surface's feature has settings of its own */
 const settings = vi.hoisted(() => ({ areThere: true }));
+/** What the shell was sent */
+const sent = vi.hoisted((): unknown[] => []);
 vi.mock('@/main', () => ({
   applicationState: {
-    send: () => {},
+    send: (event: unknown) => sent.push(event),
     surface: () => surface,
     surfaces: () => [surface],
     system: { read: () => undefined, subscribe: () => () => {} },
@@ -27,7 +29,15 @@ vi.mock('@/views/layout/useSurfaceTrail', async () => {
 });
 vi.mock('@/runtime/settings', () => ({ useHasSettings: () => (ref: string) => settings.areThere && ref === 'fixture/chat' }));
 vi.mock('@/views/settings/contextual-help', () => ({ useContextualHelp: () => ({ hasHelp: () => false, openFeatureHelp: () => {} }) }));
-vi.mock('@/views/layout/Toolbar.vue', () => ({ default: { render: () => null } }));
+vi.mock('@/views/layout/Toolbar.vue', async () => {
+  const { h } = await import('vue');
+  type Shown = { attention: { key: string; title: string }[]; nextShortcut?: string; $emit(event: string, key: string): void };
+  const rows = ({ attention, nextShortcut, $emit }: Shown) =>
+    attention.map(({ key, title }) => h('button', { onClick: () => $emit('openAttention', key) }, [title, ' ', nextShortcut]));
+  return {
+    default: { props: ['attention', 'nextShortcut'], emits: ['openAttention'], render: (toolbar: Shown) => h('div', rows(toolbar)) },
+  };
+});
 vi.mock('@/views/layout/CanvasArea.vue', async () => {
   const { h } = await import('vue');
   const rows = ({ menuItems }: { menuItems: { label: string }[] }) => menuItems.map(({ label }) => h('li', label));
@@ -41,7 +51,9 @@ const data = {
   defaultSurfaceId: surface.id,
   surfaceIds: [surface.id],
   surfaceGenerations: {},
-  windowCommands: [],
+  windowCommands: [{ key: NEXT_ATTENTION_COMMAND, shortcut: 'cmd+j' }],
+  attention: [{ key: 'fixture/chat/1', title: 'Which branch?' }],
+  attentionProblems: {},
   defaultToggles: { canvas: false },
   panelSizes: { canvasHeight: 50, inspectionWidth: 0, chatMaximized: false },
 };
@@ -65,6 +77,12 @@ afterEach(() => {
   app.unmount();
   sys.stop();
   document.body.replaceChildren();
+});
+
+it('has what needs the person in the toolbar with the keys for the next one, and goes to what is chosen there', () => {
+  open();
+  [...document.querySelectorAll('button')].find((button) => button.textContent === 'Which branch? cmd+j')!.click();
+  expect(sent.splice(0)).toEqual([{ type: 'OPEN_ATTENTION', key: 'fixture/chat/1' }]);
 });
 
 it.each([true, false])('leads to the settings of the surface that is open when it has some: %s', (areThere) => {

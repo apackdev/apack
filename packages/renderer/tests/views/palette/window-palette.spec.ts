@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defineComponent, getCurrentInstance, h, nextTick, shallowRef, type VNodeChild } from 'vue';
 import { state } from '@apackdev/state';
-import type { PaletteEntry, SearchHit } from '@apackdev/sdk/define';
+import type { AttentionItem, PaletteEntry, SearchHit } from '@apackdev/sdk/define';
 import type { FeatureRef } from '@apackdev/sdk/ids';
 import { fakeSettings, nativeFrontendDeclarationFixture } from '@apackdev/sdk/testing';
 import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
@@ -36,6 +36,8 @@ let shell: ShellRuntime;
 /** What a shortcut that was pressed over a page of the browser comes in by */
 let pressedInPage: (shortcut: 'cmd+k') => void;
 const giveBack = vi.fn();
+/** Lists what needs the person in the chat */
+let listed: (items: AttentionItem[]) => void;
 /** What lies over the surfaces, when a case has something there */
 const over = shallowRef<() => VNodeChild>(() => null);
 
@@ -99,7 +101,7 @@ beforeEach(async () => {
     label,
     palette,
     isSearched: feature === 'board',
-    hasAttention: false,
+    hasAttention: feature === 'chat',
   });
   let connection!: ShellConnection;
   shell = createShell({
@@ -114,7 +116,10 @@ beforeEach(async () => {
         connection = next;
         return () => {};
       },
-      watchView: () => () => {},
+      watchView({ view }, hear) {
+        if (view === 'attention') listed = (value) => hear({ ok: true, value, commit: 0 });
+        return () => {};
+      },
       packClientReady: () => Promise.resolve(),
       entityExists: () => Promise.resolve(true),
       describeConnection: () => Promise.resolve(''),
@@ -183,6 +188,14 @@ it('leaves the focus where what was found is shown, which is done once the palet
   await press('Enter');
   await settle();
   expect([heard, wasOpen, focused()]).toEqual([[['SHOW', 'mine/board']], false, 'Title']);
+});
+
+it('goes to what needs the person, which it lists before anything is typed', async () => {
+  listed([{ id: 'a', reason: 'question', title: 'Which branch?', since: 0, open: { type: 'SHOW' } }]);
+  await command('k');
+  byRole('option', 'Which branch?, Has a question').click();
+  await settle();
+  expect([heard, isOpen()]).toEqual([[['SHOW', 'mine/chat']], false]);
 });
 
 it('does what the keys of a command do while it is open, which it lists them with, and closes by its own', async () => {
