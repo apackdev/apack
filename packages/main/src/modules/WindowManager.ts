@@ -156,10 +156,9 @@ export class WindowManager {
     try {
       await loadAppPage(window, this.#args.renderer, query);
     } catch (error) {
-      // A page that began again while it loaded is still on its way: the dev server has one do that when it has had to
-      // prepare another package for it
-      const beganAgain = (error as { code?: string }).code === 'ERR_ABORTED';
-      if (!beganAgain && !window.isDestroyed()) {
+      // A page that something outside it reloaded while it loaded, as the developer tools can, is still on its way
+      const reloaded = (error as { code?: string }).code === 'ERR_ABORTED';
+      if (!reloaded && !window.isDestroyed()) {
         window.destroy();
         throw error;
       }

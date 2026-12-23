@@ -507,7 +507,7 @@ small script that *is* a bash as far as the spec can tell, and runs the real one
 (`shell-integration.ts`). Record what failed and stop the task.
 
 **Record the results** by adding a short dated subsection under `## Vouched shell marks` in
-`docs/goals/evidence/terminal-view.md`: a table of version, what was run, and the result, in the
+`docs/archive/references/evidence/terminal-view.md`: a table of version, what was run, and the result, in the
 style of the table already there, and remove 5.1, 5.3 and bash-preexec from that section's
 "Not run" sentence if they ran clean.
 

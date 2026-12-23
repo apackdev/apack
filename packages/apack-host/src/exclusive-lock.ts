@@ -13,7 +13,7 @@ import * as path from 'node:path';
 import { lockIsHeld, sameWriter } from './process-liveness.ts';
 // By path: the chain's own runner takes its lock through this module before any package is built, and
 // `@apackdev/sdk` resolves to its `dist` outside a host build
-import { createStallTracker, IDLE_MS, readTreeCpuMs } from '../../apack-sdk/src/progress.ts';
+import { IDLE_MS, pollWhileWorking, processWork } from '../../apack-sdk/src/progress.ts';
 
 /**
  * What the file holds. `pid` answers the question the lock exists to ask, "is the holder still running";
@@ -167,100 +167,47 @@ export function holdExclusiveLock(options: {
   return { release, [Symbol.dispose]: release };
 }
 
-/** How often a waiter tries again. The take is the test, so this is only how long a loser sleeps */
-const POLL_MS = 500;
-/** How often a waiter reads the holder's CPU: a listing of every process is too costly for each poll */
-const HOLDER_READ_MS = 5_000;
-
-const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-
-/** How a wait on a held lock reads its holder: injected by a spec, so its bound is reached without waiting it out */
-export interface HolderWatchOptions {
-  /** How long the holder may do no work before the waiter gives up on it; half the watchdog's window by default */
+/**
+ * `holdExclusiveLock`, waiting for a held lock when `wait` is set, for as long as its holder works. It is refused once the
+ * process the lock names has done nothing for `idleMs`: a holder that is only slow, on a busy machine, is waited for. That is
+ * half of what a check here may do nothing for, since a waiter does nothing itself and would be ended just as it gave up.
+ *
+ * The take is what is tried again, never a look and then a take: the create is the test, so of two that arrive together
+ * one loses and waits for the other. A lock this process holds is refused at once, since waiting for oneself never ends.
+ */
+export async function holdExclusiveLockWaiting(options: {
+  file: string;
+  what: string;
+  refuse: (holder: string, waited: boolean) => Error;
+  /** Whether to wait for a held lock at all: without it, a held lock is refused at once */
+  wait: boolean;
+  /** Told once that it waits, since a wait that prints nothing reads as a hang */
+  onWait?: (holder: string) => void;
+  /** Ends the wait, with the signal's own reason */
+  signal?: AbortSignal;
   idleMs?: number;
-  now?: () => number;
-  /** The holder's process tree's CPU; nothing where it cannot be read */
-  readWork?: (pid: number) => Promise<ReadonlyMap<number, number> | undefined>;
-}
-
-/**
- * Whether the process holding `file` has stopped working, asked once per look: the stall decision `watchWork`
- * takes, over readings of whoever holds the lock at each look. Each holder is watched from its own start, so one
- * holder's silence is never charged to the next, and a holder on another machine, or one whose lock cannot be
- * read, gives no reading and is bounded by its silence.
- */
-function watchHolder(file: string, { idleMs = IDLE_MS / 2, now = Date.now, readWork = readTreeCpuMs }: HolderWatchOptions) {
-  let watching: { pid: number | undefined; tracker: ReturnType<typeof createStallTracker>; readAt: number } | undefined;
-  return async (): Promise<boolean> => {
-    const holder = readLock(file);
-    const pid = holder !== null && holder.machine === os.hostname() ? holder.pid : undefined;
-    const at = now();
-    const current =
-      watching !== undefined && watching.pid === pid
-        ? watching
-        : { pid, tracker: createStallTracker(idleMs, at), readAt: Number.NEGATIVE_INFINITY };
-    watching = current;
-    if (at - current.readAt < Math.min(HOLDER_READ_MS, idleMs / 4)) return false;
-    current.readAt = at;
-    return current.tracker.reading((pid === undefined ? undefined : await readWork(pid)) ?? new Map(), at);
-  };
-}
-
-/**
- * `holdExclusiveLock`, waiting for a held lock instead of refusing at once when `wait` is set — for as long as its
- * holder keeps working, then refusing.
- *
- * **The holder's progress, not a clock, is the bound**: it returns the moment the holder is gone, and refuses
- * once the process the lock names has done no work for `idleMs`, which is a wedge rather than a queue. A holder
- * slow only because the machine is busy is waited for, however long it takes. Half the watchdog's window by
- * default, because a waiter does no work itself, and a run the watchdog bounds would otherwise be killed at the
- * moment it would have refused. `onWait` is told once, because a wait that prints nothing reads as a hang.
- *
- * **The retry is around the take, never a check and then a take.** The create is the test (`wx`), so two
- * waiters arriving together cannot both win and a loser simply waits again. Asking who holds it and taking
- * afterwards is the shape that lets every racer read "nothing holds it", which is what this module's header
- * was written against.
- *
- * **A lock this process already holds is refused *before* the take is attempted**, which is load-bearing twice
- * over. It keeps the no-re-entrancy rule above a refusal rather than a wedge, since waiting for yourself cannot
- * succeed. The synchronous take also preserves an incumbent after refusal; this precheck prevents a
- * waiting request from sleeping until its own timeout when that incumbent belongs to this process.
- *
- * Separate from `holdExclusiveLock` rather than an option on it, because that one is synchronous and its three
- * callers take it inline; an `await` there would reach every one of them for a wait none of them wants.
- */
-export async function holdExclusiveLockWaiting(
-  options: {
-    file: string;
-    what: string;
-    refuse: (holder: string, waited: boolean) => Error;
-    /** Whether to wait for a held lock at all: without it, a held lock is refused at once */
-    wait: boolean;
-    onWait?: (holder: string) => void;
-    pause?: (ms: number) => Promise<void>;
-    releaseOnSignal?: boolean;
-  } & HolderWatchOptions,
-): Promise<ExclusiveLock> {
-  const { file, what, refuse, wait, onWait, pause = sleep, releaseOnSignal } = options;
-  const stalled = watchHolder(file, options);
-  let told = false;
+  /** As `holdExclusiveLock` takes it */
+  releaseOnSignal?: boolean;
+}): Promise<ExclusiveLock> {
+  const { file, what, refuse, wait, onWait, signal, idleMs = IDLE_MS / 2, releaseOnSignal } = options;
+  let waited = false;
   for (;;) {
-    const mine = readLock(file);
-    if (mine !== null && mine.pid === process.pid && mine.machine === os.hostname()) {
-      throw refuse(findLockHolder(file) ?? mine.what, told);
-    }
+    const holder = readLock(file);
+    const here = holder?.machine === os.hostname();
+    if (here && holder?.pid === process.pid) throw refuse(findLockHolder(file) ?? holder.what, waited);
     try {
-      return holdExclusiveLock({ file, what, refuse: (holder) => refuse(holder, told), releaseOnSignal });
-    } catch (err) {
-      if (!wait || (await stalled())) throw err;
-      if (!told) {
-        told = true;
-        onWait?.(findLockHolder(file) ?? what);
-      }
-      await pause(POLL_MS);
+      return holdExclusiveLock({ file, what, refuse: (by) => refuse(by, waited), releaseOnSignal });
+    } catch (refused) {
+      const by = findLockHolder(file);
+      if (!wait || by === null) throw refused;
+      if (!waited) onWait?.(by);
+      waited = true;
+      // Whoever takes it next is another holder, watched from its own start
+      const over = () => (signal?.aborted || findLockHolder(file) === null || !sameWriter(readLock(file), holder) ? true : undefined);
+      await pollWhileWorking(over, { what: '', work: processWork(here ? holder?.pid : undefined), pollMs: 500, idleMs }).catch(() => {
+        throw refused;
+      });
+      signal?.throwIfAborted();
     }
   }
 }

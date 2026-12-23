@@ -109,7 +109,7 @@ const listed = (prs: GhPullRequest[], next: string | null) => ({ prs, next });
 
 it('reads the list when it is opened, a page at a time, each pull request once', async () => {
   const h = started();
-  h.send({ type: 'pr.GIT_STATUS_REFRESHED', data: { timestamp: new Date() } });
+  h.send({ type: 'repository.CHANGED' });
   expect(asked(h, 'pr.LIST_PRS'), 'nobody sees the list while it is shut').toEqual([]);
 
   sendList(h, { type: 'pr.LIST_SHOWN' });
