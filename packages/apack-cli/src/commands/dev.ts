@@ -226,26 +226,22 @@ export function idleVerdict(lastAttachedMs: number, nowMs: number, idleMs: numbe
   return remaining > 0 ? { reap: false, againInMs: remaining } : { reap: true, againInMs: 0 };
 }
 
-/**
- * Waits for the app to publish its port file, which is what says the API is up and so what says the pack
- * can be installed and reloaded. One waiter, bounded: a crashed launch must report that rather than hang.
- */
-/**
- * Waits for an API on the data dir, and says **whose** — which is the half that matters.
- *
- * The child is checked first, and that order is the point: a port file appearing says an API is up, not
- * that it is ours. Another app can take the data dir between the check above and this launch, and Electron's
- * single-instance lock — scoped to the data dir — then refuses ours and exits. Reading the port file first
- * made that look like a successful start, and what followed published a session carrying this process's pid
- * and the other app's port.
- *
- * `other` is not a failure: one app per data dir, so the app that got there first is the one to use. Only
- * both — no child and no API — is.
- */
+/** Whether an API runs on the data dir: it publishes itself (`api-runtime.json`) once it is up */
 function apiIsLive(appDir: string): boolean {
   return readApiRuntimeFile(appDir) !== undefined;
 }
 
+/**
+ * Waits for an API on the data dir, which is when the pack can be installed and reloaded, and says **whose** it is.
+ *
+ * The child is checked first, and that order is the point: an API that has published itself is up, and not
+ * necessarily ours. Another app can take the data dir between the check above and this launch, and Electron's
+ * single-instance lock — scoped to the data dir — then refuses ours, which exits. Taken for a successful start,
+ * that would publish a session carrying this process's pid and the other app's debug port.
+ *
+ * `other` is not a failure: one app per data dir, so the app that got there first is the one to use. Only
+ * both — no child and no API — is.
+ */
 async function waitForApi(appDir: string, child: ChildProcess): Promise<'ours' | 'other'> {
   // For as long as the app is working to start: a cold start on a busy machine is slow, and only a stall is a failure
   let stalled: string | undefined;

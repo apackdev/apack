@@ -100,14 +100,13 @@ const writeRecord = (dir: string, record: ProfileRecord): void => {
  * second app over are one question: Electron allows one app per data dir, and taking a dir from a running
  * app does not stop it — it writes the directory back.
  *
- * **The API's port file** is the primary record. Its path comes from `resolveAppEnvironment` rather than a join
- * of its own: the API writes that file and a second opinion about where it is becomes a refusal that never
- * fires. It read `<dir>/api-port` while the API wrote `<dir>/apack/api-port` for exactly one commit, which
- * made every check answer "no app" — and the spec held the same wrong path, so the suite stayed green. The
- * build is immaterial: every path in the returned context is joined onto the dir it is given.
+ * **The API's `api-runtime.json`** is the primary record. Its path comes from `resolveAppEnvironment`, as the
+ * API's own does, rather than a join here: a second opinion about where that file is, once wrong, answers
+ * "no app" to every check and fires no refusal. The build is immaterial: every path in the returned context
+ * is joined onto the dir it is given.
  *
- * **Chromium's own lock** is the second, because an Electron can be running with no port file at all — its
- * API not up yet, dead, or a record removed — and then the first alone reports nothing while a browser has
+ * **Chromium's own lock** is the second, because an Electron can be running with no such record at all — its
+ * API not up yet, dead, or the file removed — and then the first alone reports nothing while a browser has
  * the dir open.
  */
 export function dataDirInUse(dir: string): boolean {
@@ -119,8 +118,8 @@ export function dataDirInUse(dir: string): boolean {
  *
  * **Never the only signal**: this is another product's private format, POSIX-only, and it fails *open* —
  * unreadable, or Windows, and the answer is silently "nothing here". That is why `findRunningApp` refuses
- * it for the database question, where a wrong "no app" lets a tool write under a running one. Added to the
- * port file it can only find an app that one missed, never hide one it found.
+ * it for the database question, where a wrong "no app" lets a tool write under a running one. Added to
+ * `api-runtime.json` it can only find an app that one missed, never hide one it found.
  *
  * The host is kept because the two questions below need it, and they want opposite answers about it.
  */
@@ -145,8 +144,8 @@ function chromiumLock(dir: string): { host: string; pid: number } | undefined {
  * synced volume, a network home, a restored backup or a VM mount carries the lock of the machine that
  * wrote it, whose pid means nothing here: pids are small integers and collide, so signalling one would
  * end whatever local process happens to hold that number. `@apackdev/host/process-liveness` states the rule
- * this follows — only for a record this machine wrote, which the write lock's `machine` field and the
- * instance lock's hostname both check first. Here the hostname is in the link itself.
+ * this follows — only for a record this machine wrote, which the `machine` in the write lock and in `app.lock`
+ * says. Here the hostname is in the link itself.
  */
 export function chromiumHolding(dir: string): number | undefined {
   const lock = chromiumLock(dir);
