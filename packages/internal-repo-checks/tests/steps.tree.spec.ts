@@ -2,7 +2,7 @@
 // names nothing that is gone, and that the jobs of the strict workflow leave no step out.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { isUnder, readsFile, withNeeds } from '../../../scripts/lib/runner.ts';
 import { STEPS, stepsNamed, WORKSPACES } from '../../../scripts/lib/steps.ts';
@@ -78,6 +78,24 @@ it('names no file that is gone', () => {
     outputs.some((output) => isUnder(input, output) || isUnder(output, input)) || files.some((file) => isUnder(file, input));
   const gone = STEPS.flatMap((step) => step.inputs.filter((input) => !isThere(input)).map((input) => `${step.name}: ${input}`));
   expect(gone).toEqual([]);
+});
+
+it('is the same in every checkout, whatever git ignores there', async () => {
+  onTestFinished(() => void vi.doUnmock('node:fs'));
+  // Every folder holds a few files more, as those of a checkout that is worked in do
+  vi.doMock('node:fs', async (original) => {
+    const real = await original<typeof fs>();
+    const readdirSync = (dir: string, options?: object) => [
+      ...real.readdirSync(dir, options),
+      ...(options ? [] : ['.env', '.temp', 'notes.txt']),
+    ];
+    return { ...real, readdirSync };
+  });
+  vi.resetModules();
+  const there = await import('../../../scripts/lib/steps.ts');
+  const inputsOf = (steps: typeof STEPS) => Object.fromEntries(steps.map(({ name, inputs }) => [name, inputs]));
+  expect(there.STEPS).not.toBe(STEPS);
+  expect(inputsOf(there.STEPS)).toEqual(inputsOf(STEPS));
 });
 
 it('refuses a name no step has', () => {
