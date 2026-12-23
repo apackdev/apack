@@ -1,109 +1,44 @@
 # @apackdev/ui
 
-Vue 3 components, editors (tiptap, Monaco) and UI composables for pack frontends and the app itself. It is built into `dist/` as compiled ESM with vue-tsc declarations. Packs import it by subpath (`@apackdev/ui/design/button`) and, by default, use the host app's copy at runtime. Paths below are relative to `packages/apack-ui`.
+The Vue components, editors and composables every screen is drawn with, the app's own and every pack's. A pack imports a module by its path (`@apackdev/ui/design/Button`) and runs on the app's copy of it, unless its manifest sets `build.bundleUi`. Paths below start at `packages/apack-ui`.
 
-## Layout
+## What is here
 
-```
-src/design/       general-purpose controls: button, dialog, tag-input, Autocomplete, ColorPicker, EmojiPicker,
-                  ConfirmationDialog, ContextMenuPopup, TrackedContextMenuRoot, ToastNotification, CopyButton, ...
-src/layout/       panel-resizer
-src/components/   app-level pieces: BaseForm, BaseNode + node-styles/node-dimensions/node-handles (flow canvas),
-                  DataRenderer, Json* viewers/editors, Simple/UnifiedMonacoEditor + monaco-config/monaco-actions,
-                  KeyboardShortcutInput, RunNodeListItem, TipSection
-src/components/tiptap/   TiptapEditor, TiptapSearchBar, internal menus (TiptapBubbleMenu, TiptapBlockMenu,
-                  TiptapImageBubbleMenu, bubble-menu/*), extensions.ts + extensions/*, composables/*,
-                  editor-config.ts, tiptap-theme.css
-src/composables/  useClickOutside, useContextMenu, useDebounce, useExternalFileDrag, useInfiniteScroll, useTabDragDrop,
-                  and the keyboard's half of what a mouse does: useGestureKeys (once per window: Shift+F10, Cmd+Enter),
-                  usePopupKeys (every hand-drawn popup), useMoveKeys, useTabKeys, announce
-src/utils/        json-detection (a pure helper)
-scripts/exports.ts         computes the exports map; `--check` mode (the build reads it too)
-tsdown.config.ts           compile config
-```
+| Where | What |
+|---|---|
+| `src/tokens.css`, `src/tailwind-preset.ts`, `src/theme.ts` | The colours of the dark and the light theme; the names of those colours, and of the text sizes, layers and durations, as Tailwind classes; the theme in effect, for what draws without classes |
+| `src/design/` | The controls. To press: `Button`, `IconButton`, `CopyButton`. To fill in: `TextField`, `TextArea`, `NumberField`, `Select`, `Segmented`, `Switch`, `Checkbox`, `Slider`, `TagField`, `SearchBox`, `Autocomplete`, `ColorPicker`, `EmojiPicker`. Over the page: `Dialog`, `Popover`, `Menu`, `ContextMenu`, `Tooltip`. Many things at once: `Tree`, `TabStrip`. To look at: `Badge`, `Kbd`, `Highlight`, `Spinner`, `EmptyState`. Code: `CodeEditor`, `DiffEditor` |
+| `src/monaco/` | What the two code editors run on. Monaco itself loads when the first editor opens |
+| `src/components/` | Larger pieces: the rich text editor (`tiptap/`), JSON shown and edited, the nodes of the flow canvas |
+| `src/composables/` | What a mouse does, for the keyboard too: moving, dragging, popups, tabs; saving after a pause; what a screen reader is told |
+| `src/format.ts` | Dates, durations, sizes, counts and shortcuts in words |
 
-There is no barrel: every public module is its own export subpath.
+`ContextMenuPopup`, `TrackedContextMenuRoot` and `useContextMenu` are there for the screens that still use them. Anything new takes `ContextMenu` or `Menu`.
 
-## Public modules and the entry-per-component rule
+## Adding a component
 
-`scripts/exports.ts` derives the public surface from `src/`:
+1. Write `src/design/<Name>.vue` with typed props and emits, and `src/design/<Name>.ts` beside it, which makes it public:
 
-- **Public** = every `.ts` file under `src/` except `*.spec.ts`, `*.test.ts`, `*.d.ts` and anything under an `internal/` directory (`isPublicModule`). Private helpers under `internal/` are bundled through their public importers.
-- **An SFC is public only through a `.ts` entry next to it** with exactly this content (see `design/button.ts`):
-  ```ts
-  export { default } from './button.vue';
-  export * from './button.vue';
-  ```
-  TypeScript can't resolve an exports target that is a `.vue` file, so the entry is what consumers import. An SFC without an entry is internal (`components/JsonViewerDialog.vue`, the tiptap menus, `bubble-menu/*`); other files in this package import it by relative path.
-- `computeExports()` gives each public module `{ "@apackdev/source": "./src/<m>.ts", "types": "./dist/<m>.d.ts", "default": "./dist/<m>.js" }`. There are no wildcards, and the map is checked into `package.json`. `@apackdev/sdk` lists its map by hand, where the map *is* the definition of public. Computing this one buys a component being public by default, and costs `src/` and the map being able to disagree, which is what `exports:check` exists for.
+   ```ts
+   export { default } from './Name.vue';
+   export * from './Name.vue';
+   ```
 
-Workflow after adding, removing or renaming a public module:
+   Others import that module, since TypeScript can't resolve an export that is a `.vue` file. A component without one is this package's own, as is everything in a folder named `internal`.
+2. `npm run exports:update -w @apackdev/ui` writes the `exports` of `package.json` from `src/`. `npm run exports:check -w @apackdev/ui`, which `npm run typecheck` runs too, fails when they differ, and when somebody imports a component that has no such module.
+3. Test what a person can tell in `tests/design/`: the keys, the focus, what a screen reader is told, what is emitted. Not its classes.
 
-```bash
-npm run exports:update -w @apackdev/ui   # rewrite package.json exports
-npm run exports:check -w @apackdev/ui    # (part of the root's npm run typecheck) fails on a stale map
-```
+The app compiles `src/`. Packs and their tests use `dist/`, which `npm run packages:ensure` brings up to date.
 
-`findComponentsWithoutEntry()` scans every other `packages/*` and `tests/` for `@apackdev/ui/<path>` imports that name a `.vue` without a public entry. `exports:update`, `exports:check` and `build:package` all fail on those and print the entry to add (`missingEntriesMessage`).
+## Rules
 
-## Build (`npm run build:package`, part of root `packages:build`)
+- **Tokens, never the palette.** `bg-raised`, `text-fg-muted`, `border-line`, `z-popover`, `duration-fast`: each follows the theme, where `bg-neutral-800` is right in one of the two. `tests/tokens.spec.ts` holds every text colour to its contrast on what it is written on.
+- **One component for one job.** Look for it here first, and give the one there is what it lacks before writing a second. What is drawn by hand on a screen misses the keys, the focus and the names these have.
+- **No compatibility copies.** A new name or a changed prop changes every user in the same commit: no alias, and no old component beside the new one.
+- **Every control has a name.** `label` is required where the control has no text of its own, and `hideLabel` is for one that is not to be seen.
+- **Importing a module does nothing**, since any screen may be the first to load it: no listener and no registration at the top of a file (`tests/import-side-effects.spec.ts`).
+- **It imports `@apackdev/sdk` and nothing else of the app's**, and the SDK never imports it. What there is one of in a window, and a pack needs with or without this package, is in `@apackdev/sdk/fe`: the shell, the settings, whether a menu is open.
+- **Classes are written whole** in the source, since the app's Tailwind, not this package's build, reads them there, and never two that set the same property. What no class says is plain CSS in `<style scoped>`.
+- `v-model` is the prop `modelValue` and the event `update:modelValue`. A relative import names the file with its extension.
 
-The repo's `scripts/build-ui-package.ts` (it lives there, not here, so this package's own `scripts/` imports nothing above its layer):
-
-1. Fails on missing entries or a stale exports map.
-2. tsdown (`tsdown.config.ts`) compiles `computeEntries()` to `dist/` as ESM, `platform: 'neutral'`, with source maps. Shared modules become chunks. `unplugin-vue` compiles the SFCs. `dependencies` and `peerDependencies` are never bundled (`deps.neverBundle`, `onlyBundle: []`), so importing an undeclared package fails the build.
-3. CSS: `css.inject` makes each compiled component import its own CSS. The postcss transformer inlines relative `@import`s (the tiptap theme). **Tailwind does not run here**: utility classes in templates stay class names, and the consumer's Tailwind generates them (see Styling).
-4. `vue-tsc -p tsconfig.package.json` type-checks and emits declarations. `<name>.vue.d.ts` files are renamed to `<name>.d.vue.ts`, the name TypeScript looks for under node16/nodenext.
-5. `BareImports.assertDeclared` (`scripts/lib/published-imports.ts`) checks that every bare import in `dist/**/*.js` is declared in `package.json`, and `assertExportTargetsBuilt` that every export target exists.
-
-This package's own suite holds `exports` (the map) and `import-side-effects` (its source); `packages/apack-cli/tests/build/fe-bundler-host-registry.integration.spec.ts` bundles packs against `dist/`.
-
-Monorepo tooling resolves `src/` through the `@apackdev/source` condition (`tsconfig.json` `customConditions`, the renderer's Vite `resolve.conditions`), which only a checkout can satisfy.
-
-## How packs get it at runtime
-
-- **Host copy (default).** `getUiFeModules()` (`@apackdev/host/build/shared-deps`) lists every key of this package's exports map, and `sharedFeModules()` folds them in beside the deps and the SDK's frontend modules. The renderer's `hostSharedModulesPlugin` (`packages/renderer/vite.config.ts`) serves each as a build entry and names it in the document's import map under its full specifier. The pack FE bundler (`apack-cli/src/build/fe-bundler.ts`, `packExternalsPlugin`) leaves a pack's `@apackdev/ui/*` imports external, so the browser resolves them through that map. Stateful modules therefore have one instance app-wide: `monaco-config.ts` (registered DSL libs, initialized languages). An import of a module or a name this apack does not have fails when the pack's frontend links, naming it. Specs: `fe-bundler-externals`, `fe-bundler-host-registry`.
-- **`build.bundleUi: true`** in `apack.json` bundles all of `@apackdev/ui` into the pack's `fe.js`, so a pack never mixes its own copy with the host's. The pack's Tailwind build then also scans `@apackdev/ui` (its `src/` when linked to a checkout, else `dist/**/*.js`). Fixture: `tests/packs/bundled-ui-pack`.
-- **Consequences for this package:**
-  - The app imports every public module at startup, so a module must do nothing when imported: no top-level listeners or registrations (`tests/import-side-effects.spec.ts`). Declarations are fine, including objects built from calls.
-  - Removing or renaming an export breaks packs built against it on newer hosts.
-
-## What stays in `@apackdev/sdk/fe`
-
-Contracts and host-shared state that packs need even without `@apackdev/ui` live in the SDK (`packages/apack-sdk/src/fe/`) and are shared through `SDK_FE_MODULES`. UI code imports them from `@apackdev/sdk/fe` and does not define its own copies:
-
-- `useShell` (`KeyboardShortcutInput.vue`)
-- menu state: `onMenuOpenChange` (`TrackedContextMenuRoot.vue`), `useTrackedMenuOpen` (`ContextMenuPopup.vue`, `composables/useContextMenu.ts`)
-- registries of what pack frontends registered, which read the renderer's bound registry (`bindFeHost({ packs })`): `textEditorExtensionsRegistry` (`TiptapEditor.vue`); and `EXTRA_BLOCK_ITEMS_KEY` (`TiptapBlockMenu.vue`). DSL readers use static catalog data; `internal/dsl-libraries.ts` shares owned Monaco libraries and follows declaration updates
-- `openLink` (`tiptap/composables/createEditorClickHandler.ts`)
-
-UI modules also read `stepRegistry` from `@apackdev/sdk/steps` (`node-styles.ts`, `node-dimensions.ts`) and types from `@apackdev/sdk/steps` (`RunNodeListItem.vue`) and `@apackdev/sdk/types` (`KeyboardShortcutInput.vue`). The dependency goes one way only: `@apackdev/sdk` must not import `@apackdev/ui`, and the SDK's `package.json` doesn't declare it. `@apackdev/sdk` is a peer, as are `vue`, `reka-ui`, `lucide-vue-next`, `@vue-flow/core`, the tiptap core packages, `monaco-editor` and `elkjs`. Tiptap extensions, `highlight.js`, `lowlight`, `tiptap-markdown` and `@guolao/vue-monaco-editor` are regular dependencies.
-
-## Component conventions (as used in `src/`)
-
-- **SFC shape**: `<script setup lang="ts">` with type-only `defineProps<{...}>()` (`withDefaults` where defaults are needed) and typed `defineEmits<{...}>()`, in call-signature form (`(e: 'click', event: Event): void`) or tuple form (`save: [...]`). A component that needs module-level exports adds a plain `<script lang="ts">` block: `ColorPicker.vue` exports `DEFAULT_COLORS`, `BaseNode.vue` sets `name` and re-exports `HandleConfig`. Those exports reach consumers through the entry's `export *`.
-- **v-model** uses a `modelValue` prop plus an `update:modelValue` emit. `defineModel` isn't used.
-- **Class passthrough**: some components take a `class?: string` prop and merge it (`button.vue`: `[baseClasses, variantClasses, props.class]`). `dialog.vue` has `contentClass`.
-- **Variants** are a string-union prop mapped to class strings in a `computed` (`button.vue` `variant`: `primary | secondary | transparent | ghost | danger`, plus disabled styles).
-- **Primitives**: dialogs, menus and popovers wrap `reka-ui` (`dialog.vue`, `ConfirmationDialog.vue`, `TrackedContextMenuRoot.vue`, `tag-input.vue`, `ImageLightbox.vue`, `JsonHoverPopup.vue`). Icons come from `lucide-vue-next`.
-- **Relative imports** name the file with its extension (`./editor-config.ts`, `./node-handles.ts`, `./button.vue`). `tsconfig.json` sets `allowImportingTsExtensions`, and `npm run check:specifiers` rejects relative `.js` specifiers.
-- **Naming** (observed, not enforced):
-  - Most SFCs are PascalCase (`CopyButton.vue`, `TiptapEditor.vue`). A few older primitives are kebab/lowercase (`button.vue`, `dialog.vue`, `tag-input.vue`, `panel-resizer.vue`); keep existing names, since they are export paths.
-  - Non-component modules are kebab-case (`node-styles.ts`, `monaco-config.ts`). Composables are named for the function they export, `use…` (`create…` for factories in `tiptap/composables`).
-  - Emit names mix kebab-case (`toggle-link`, `clear-filters`) and camelCase (`imageClick`, `focusTitle`).
-
-## Styling
-
-- Tailwind utility classes in templates, on the app's dark theme with no `dark:` variants: mostly `neutral-*` (a few `gray-*`) for surfaces, text and borders, and the app's `primary-400…700` scale for accents.
-- The app's Tailwind config (`packages/renderer/tailwind.config.ts`) scans `apack-ui/src/**` and defines `primary`. A class used only here is generated by the host build, and a pack with `build.bundleUi` generates it itself. `primary-*` exists only where the Tailwind config defines it.
-- Component-specific CSS goes in `<style scoped>` as plain CSS (no `@apply`), as in `dialog.vue` (`.dialog-overlay`, `.dialog-content`). Unscoped `<style>` is kept for styles that must reach rendered or third-party DOM (`TiptapEditor.vue` `@import "./tiptap-theme.css"`, `UnifiedMonacoEditor.vue`, `ColorPicker.vue`, `JsonViewerDialog.vue`); those rules are namespaced by a class the component owns (`.tiptap-wrapper .ProseMirror`), so a second copy of this package inside a `build.bundleUi` pack restyles nothing outside it. **No module here imports a stylesheet from another package**: those are global, and this package ships inside every such pack, so the app imports them itself (`highlight.js/styles/github-dark.css`, in `packages/renderer/src/main.ts`). `tests/import-side-effects.spec.ts` fails one that comes back.
-- These styles ship as CSS files that the compiled component imports. Consumers' bundlers collect them.
-
-## Checks
-
-```bash
-npm run typecheck:ui                  # vue-tsc --noEmit (src, scripts, tsdown config)
-npm run exports:check -w @apackdev/ui   # exports map + component entries
-npm run packages:build                # dist
-npm test -w @apackdev/cli               # the fe-bundler-*ui specs
-```
+`npm run typecheck:ui` checks the types, and `npm run spec -- packages/apack-ui/src/<file>` runs the specs a file reaches.

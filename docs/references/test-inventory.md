@@ -48,7 +48,6 @@ What a check may read is root `CLAUDE.md`'s [*What a test may read*](../../CLAUD
 | **Contract over build output** | `apack-cli/tests/build/`, `default-setup/tests/content/` | the built `@apackdev` packages, a pack's `dist` |
 | **Command / process** | `apack-cli/tests/commands/`, `apack-cli/tests/harness/` | real builds, installs and child processes |
 | **Repo tooling** | `@app/internal-repo-checks` | the chain table, `scripts/`, the tracked tree |
-| **Published packages** | `@app/internal-publish-checks` | the packed tarballs, installed in a consumer |
 | **App runtime** | `packages/server/tests/runtime/` | the composed runtime over a temp data dir |
 | **Fixture pack** | `tests/packs/*` | a pack built and tested as a third party would |
 | **E2E** | `tests/e2e/` | the built app, real Electron |
@@ -95,9 +94,8 @@ all of them live in `@app/internal-repo-checks`:
 
 - **`repo-check-boundary.spec.ts`**: a spec whose subject is a repo script lives in `@app/internal-repo-checks`, and
   that package holds nothing else.
-- **`spec-placement.spec.ts`**: a package with a `src/` has a suite, a spec's directory names one under `src/`, a spec
-  about the published packages lives in `@app/internal-publish-checks`, and no spec reads another package's tree by a
-  relative path. Each has its own list of exceptions with their reasons.
+- **`spec-placement.spec.ts`**: a package with a `src/` has a suite, a spec's directory names one under `src/`, and no
+  spec reads another package's tree by a relative path. Each has its own list of exceptions with their reasons.
 - **`suite-timeouts.spec.ts`**: no config or test buys itself more CPU than its half allows without a listed reason.
 - **`chain-inputs.spec.ts`**: the chain reads every tracked source file, and a pool step and its projects cache on the
   same inputs.

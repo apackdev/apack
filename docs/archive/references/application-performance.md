@@ -1,9 +1,12 @@
 # Application performance recording
 
+Status: abandoned 2026-12-23. The recorder and its suite were deleted and nothing replaced them. This is how they worked,
+for the archived measurements that cite it.
+
 The manual application suite measures real thread opening, deterministic reply streaming, current-query
-search and populated startup. [The suite guide](../../tests/performance/README.md) owns the commands,
+search and populated startup. The suite guide (`tests/performance/README.md`) owns the commands,
 fixtures, completion conditions, report format and comparison workflow. The
-[qualification evidence](../archive/references/evidence/2026-10-30-application-performance.md) records measured results and
+[qualification evidence](evidence/2026-10-30-application-performance.md) records measured results and
 limitations; it is not a timing golden or a promise about other machines.
 
 ## Ownership and admission
@@ -80,7 +83,7 @@ compatibility are checked before qualification. Admission requires the captures 
 mode and role; a complete flag cannot replace missing profiles or resource observations. Revision
 coordination refuses observed worker exits before final release. A new process does not imply a cold filesystem cache.
 Storage changes require a distinct asserted machine identity; see the
-[Docker storage guide](guides/docker-storage.md#performance-evidence). Keep historic measurements
+[Docker storage guide](../../references/guides/docker-storage.md#performance-evidence). Keep historic measurements
 source-qualified rather than repeating them for unrelated documentation or runner changes.
-See the [admission and formatter comparison](../archive/references/evidence/pack-admission-2026-11-04.json)
+See the [admission and formatter comparison](evidence/pack-admission-2026-11-04.json)
 for a source-qualified run with both successful warm trials and a retained cold-start failure.

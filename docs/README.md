@@ -1,13 +1,12 @@
 # Documentation
 
-Start with [getting started](public-facing/getting-started.md) for using apack and authoring packs.
+Start with the [README](../README.md) for using apack and authoring packs.
 For repository implementation and validation rules, read [CLAUDE.md](../CLAUDE.md).
 
 ## Where to look
 
 | Directory | Purpose | What belongs here |
 |---|---|---|
-| [public-facing/](public-facing/) | User and pack-author documentation | Supported workflows, APIs, CLI commands and manifest contracts |
 | [references/](references/) | How the current system works | Architecture, internal contracts, operational guidance and reusable lessons |
 | [references/guides/](references/guides/) | Development environment guides | Agent access, practical workflows, resource ownership and operational safeguards |
 | [goals/](goals/) | Delivery scope and completion | Required outcomes, execution order, remaining checkpoints and acceptance |
@@ -36,9 +35,8 @@ transfer, focused validation, costs, shutdown and recovery; it does not replace 
 For this host's shared external OrbStack data location, safe relocation and verification, see the
 [Docker storage guide](references/guides/docker-storage.md).
 
-For recording contracts and the maintained diagnosis/comparison workflow, see
-[application performance recording](references/application-performance.md). For repeatable backend
-counts, see [storage measurements](references/storage-measurements.md) and the
+For the work each backend operation may ask of the database, which specs count and hold, see
+[storage measurements](references/storage-measurements.md) and the
 [elmdb cutover plan](plans/elmdb-v3-cutover-and-read-efficiency.md).
 
 A terminal's process is owned by a Rust broker outside the app, installed as a package from its own repository: see
@@ -54,7 +52,7 @@ Deferred goals and plans stay in their respective directories with an explicit s
 for reconsideration. Deferral is not permission to start work. Rejected proposals belong in the archive
 with their reasons; historical rejected/deferred decision collections may remain together there.
 
-When implementation finishes, document its resulting contract in reference or public-facing docs,
+When implementation finishes, document its resulting contract in the reference docs,
 record closure evidence, and archive the goal and completed plans. A completed proposal must not be
 the only account of current behavior. Do not archive unfinished requirements as completed or lose them
 when absorbing one goal into another.
