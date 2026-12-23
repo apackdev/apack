@@ -29,13 +29,18 @@ export type {
 } from './chrome.ts';
 export { isState } from '../state-guard.ts';
 export type { PackFEFeature, PackFERegistration } from './pack-fe-registration.ts';
+export { useFeature, type FeatureClient } from './feature.ts';
+export { usePlace, type Place } from './place.ts';
+export { useDraft, type Draft, type Edits } from './draft.ts';
+export { pageSurface, type PageSurfaceOptions } from './page-surface.ts';
+export { frontendRegistrationOf, type PackFrontend } from './pack-frontend.ts';
 export { surfaceStorage, type SurfaceStorage } from './surface-storage.ts';
 export { useSurfaceDraft } from './surface-draft.ts';
 export { pasteIntoElement } from './input-paste.ts';
 export { _surfaceRunning, _readSurfaceData, _useSurfaceData } from './surface-data.ts';
 export { untypedUseView, type UseViewOptions, type ViewState } from './views.ts';
 export { freshKey } from './fresh-key.ts';
-export type { ViewDiagnostics, ViewRequest, ViewUpdate } from '../framework/views.ts';
+export type { ViewRequest, ViewUpdate } from '../framework/views.ts';
 export { useShell, type Shell, type HostShellEvent, type HostShellState, type ShellPanelSizes } from './shell.ts';
 export { isAnyMenuOpen, onMenuOpenChange, useTrackedMenuOpen } from './menu-state.ts';
 export { getDslDeclaration, getDslDeclarations, onDslDeclarationsChanged, useDslDeclarations } from './dsl-reader.ts';
@@ -54,6 +59,7 @@ export { createNavHistory, pushNavHistory, goBack, goForward, canGoBack, canGoFo
 export {
   createHotkeyProcessor,
   matchesHotkey,
+  primaryModifierIsMeta,
   processHotkeys,
   type HotkeyEvent,
   type HotkeysMap,

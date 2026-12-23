@@ -42,7 +42,7 @@ export const CONFIG_BY_HALF: Readonly<Record<Half, string>> = {
 /**
  * The vitest configs a package runs its specs under, read from the package rather than assumed.
  *
- * `@apackdev/cli`, `@app/internal-repo-checks` and `@app/internal-publish-checks` have two; the others have one.
+ * `@apackdev/cli` and `@app/internal-repo-checks` have two; the others have one.
  */
 export function configsFor(packageDir: string): string[] {
   return Object.values(CONFIG_BY_HALF).filter((file) => fs.existsSync(path.join(packageDir, file)));

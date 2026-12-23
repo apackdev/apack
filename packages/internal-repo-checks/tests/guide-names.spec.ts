@@ -41,7 +41,6 @@ const NOT_OURS: Readonly<Record<string, string>> = {
   ModelMessage: "a type of `ai`'s, which a pack imports from there",
   showUntrackedFiles: "git's config key",
   ignoreRevsFile: "git's config key",
-  SEARCH_INDEX_FF: "the tag on the library search index's commented-out lines, which its guides say to grep for",
   StrictHostKeyChecking: "ssh's option",
   ComSpec: "Windows' environment variable for its command interpreter",
   NativeCommandError: "PowerShell's error for a program that wrote to stderr",
@@ -62,7 +61,7 @@ const SOURCE = /\.(ts|tsx|mts|cts|vue|mjs|cjs|js|json|sh|ps1|ya?ml|html|css|toml
 const CODE_FILE = /\.(ts|tsx|mts|cts|vue|mjs|cjs|js|sh|ps1|rs)$/;
 
 /** What a build or a run writes, which a checkout need not hold: a path through one is never judged */
-const WRITTEN = /(^|\/)(dist|publish|node_modules|__generated__|\.apack)(\/|$)/;
+const WRITTEN = /(^|\/)(dist|node_modules|__generated__|\.apack)(\/|$)/;
 
 /**
  * Guides whose reader is in a pack of their own, where `src/`, `tests/` and `types/` are that pack's: only a path

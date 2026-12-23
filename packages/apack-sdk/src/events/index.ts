@@ -1,4 +1,3 @@
-import { _performanceEnvelope, type PerformanceCarrier } from '../runtime/performance.ts';
 // Messaging between frontend surfaces and backend systems. Frontend-safe: no Node modules and no
 // `services`, since pack frontends get this module from the host (the `sdkEvents` global).
 import { _boundBackendHost, _isBackendHostBound } from '../runtime/backend-port.ts';
@@ -69,8 +68,6 @@ export { _currentDelivery, _runDelivery, type _Delivery, type _Asker, type _AskD
  * Messages sent in (`tell`) go to systems, and messages sent out (`broadcast`) to surfaces.
  */
 export interface Message {
-  /** Ephemeral diagnostic context; it does not route, authorize or identify the sender. */
-  diagnostics?: PerformanceCarrier;
   to: string;
   event: { type: string; [key: string]: unknown };
   /**
@@ -496,7 +493,6 @@ export const HOST_SURFACE_EVENT_TYPES = {
  * A bound frontend wins, as it does for the registered packs' lookups (`_boundPackExtensions`).
  */
 function sendIncoming(message: Message): void {
-  message = _performanceEnvelope(message);
   if (_isFeHostBound()) boundFeHost().client.send(message);
   else if (_isBackendHostBound()) _boundBackendHost().transport.rootEvents.emitIncoming(message);
   else
@@ -518,15 +514,13 @@ function sendIncoming(message: Message): void {
  * no pack provides is reported to the user once loading settles.
  */
 function deliverInWindow(message: Message): void {
-  message = _performanceEnvelope(message);
   const ref = message.to;
   if (!splitRef(ref)) throw new Error(`"${ref}" doesn't name a surface: a surface is named "<packId>/<featureId>"`);
-  const { from, via, sender, answering, call, diagnostics } = message;
+  const { from, via, sender, answering, call } = message;
   boundFeHost().stateSystem.send(
     { ref: 'host/application' },
     {
       type: 'SEND_TO_SURFACE',
-      ...(diagnostics && { diagnostics }),
       surface: ref,
       events: [message.event],
       ...(from ? { from } : {}),
@@ -597,9 +591,13 @@ export function createSends({ resolve = (name: string) => name, from, via }: Sen
           `broadcast("${name}") is the backend's, over the bus to every window. In the renderer, send to this window's surface with sendToSurface from #generated/events`,
         );
       }
-      _boundBackendHost().transport.rootEvents.emitSurfaceSend(
-        _performanceEnvelope({ to: resolve(name), event, call: newCall(), ...labels, ...answerAddress() }),
-      );
+      _boundBackendHost().transport.rootEvents.emitSurfaceSend({
+        to: resolve(name),
+        event,
+        call: newCall(),
+        ...labels,
+        ...answerAddress(),
+      });
     },
 
     sendToSurface(name: string, event: { type: string; [key: string]: unknown }): void {
@@ -639,9 +637,14 @@ export function createSends({ resolve = (name: string) => name, from, via }: Sen
           `sendToWindow("${name}") was given no connection to send to. A handler is handed the one it is serving as \`client\`, which is absent when the message came from another system or from nothing — to reach every window showing that surface, use broadcast.`,
         );
       }
-      _boundBackendHost().transport.rootEvents.emitSurfaceSend(
-        _performanceEnvelope({ to: resolve(name), event, call: newCall(), ...labels, ...answerAddress(), client }),
-      );
+      _boundBackendHost().transport.rootEvents.emitSurfaceSend({
+        to: resolve(name),
+        event,
+        call: newCall(),
+        ...labels,
+        ...answerAddress(),
+        client,
+      });
     },
 
     /**
@@ -741,7 +744,7 @@ function askVia(
     const sender =
       _currentDelivery()?.receiver
       ?? (sendClient !== undefined || client !== undefined ? ASK_RETURN_ADDRESS.window : ASK_RETURN_ADDRESS.backend);
-    const message = _performanceEnvelope({ to, event, call, ...labels, sender, ...(client === undefined ? {} : { client }) });
+    const message: Message = { to, event, call, ...labels, sender, ...(client === undefined ? {} : { client }) };
     // A send the API refuses is an ask nothing will answer: no system of that name runs. Answered here as the bus
     // answers one that runs and takes nothing, so the asker has its answer either way
     if (sendClient)
@@ -976,13 +979,13 @@ export function _replyTo(delivery: _Delivery | undefined): Reply | undefined {
     // Its own call as well as the one it answers: a reply is a message, so it mints like every other send and
     // can itself be answered — which is the pattern this channel already supports. `answering` names another
     // message's call; `call` names this one.
-    const message = _performanceEnvelope({
+    const message: Message = {
       to: asker.ref,
       event,
       sender: receiver,
       call: newCall(),
       ...(call === undefined ? {} : { answering: call }),
-    });
+    };
     if (_isFeHostBound()) {
       if (asker.kind === 'window') {
         deliverInWindow(message);

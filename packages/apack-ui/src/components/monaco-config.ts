@@ -5,13 +5,14 @@
 
 import type { editor, IDisposable } from 'monaco-editor';
 import { getDslDeclarations } from '@apackdev/sdk/fe';
+import { MONACO_THEME } from './monaco-theme.ts';
 import { windowMonaco } from './internal/window-monaco.ts';
 import { acquireDslLibraries, disposeDslLibraries, registeredDslLibraries } from './internal/dsl-libraries.ts';
 
 type Monaco = typeof import('monaco-editor');
 type Language = 'javascript' | 'typescript' | 'json' | 'html' | 'css' | 'plaintext';
 type DslType = string;
-type EditorPreset = 'default' | 'readonly' | 'minimal' | 'dsl' | 'codeEditor';
+type EditorPreset = 'default' | 'readonly' | 'dsl' | 'codeEditor';
 
 // ============================================================================
 // CONSTANTS
@@ -75,7 +76,7 @@ const baseEditorOptions: editor.IStandaloneEditorConstructionOptions = {
   fontSize: 14,
   scrollBeyondLastLine: false,
   wordWrap: 'on',
-  theme: 'vs-dark',
+  theme: MONACO_THEME,
   fontFamily: MONO_FONT_STACK,
   lineHeight: 20,
   padding: { top: 12, bottom: 12 },
@@ -87,35 +88,6 @@ const baseEditorOptions: editor.IStandaloneEditorConstructionOptions = {
     horizontalScrollbarSize: 10,
   },
   fixedOverflowWidgets: true,
-};
-
-// Suggest options with all features disabled
-const SUGGEST_ALL_OFF: editor.ISuggestOptions = {
-  showMethods: false,
-  showFunctions: false,
-  showConstructors: false,
-  showFields: false,
-  showVariables: false,
-  showClasses: false,
-  showStructs: false,
-  showInterfaces: false,
-  showModules: false,
-  showProperties: false,
-  showEvents: false,
-  showOperators: false,
-  showUnits: false,
-  showValues: false,
-  showConstants: false,
-  showEnums: false,
-  showEnumMembers: false,
-  showKeywords: false,
-  showWords: false,
-  showColors: false,
-  showFiles: false,
-  showReferences: false,
-  showFolders: false,
-  showTypeParameters: false,
-  showSnippets: false,
 };
 
 // Suggest options with all features enabled
@@ -166,16 +138,6 @@ export const editorPresets: Record<EditorPreset, Readonly<editor.IStandaloneEdit
     occurrencesHighlight: 'off',
     codeLens: false,
     contextmenu: false,
-  },
-
-  // Minimal preset with no suggestions
-  minimal: {
-    ...baseEditorOptions,
-    quickSuggestions: false,
-    parameterHints: { enabled: false },
-    suggestOnTriggerCharacters: false,
-    wordBasedSuggestions: 'currentDocument',
-    suggest: SUGGEST_ALL_OFF,
   },
 
   // DSL preset with full intellisense

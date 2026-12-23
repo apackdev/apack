@@ -506,8 +506,8 @@ describe('a step whose runner reads stamps declares forceArgs', () => {
  * standing between it and a silent staleness was a spec in another package that happens to compare the file.
  *
  * One direction only. Requiring an `:update` for every `:check` would buy an exceptions list and nothing
- * else: `lint:check` pairs with `lint:fix` and `packages:check` with `packages:build`, both under the
- * `<action>:<variant>` shape, and neither records a file that can go stale.
+ * else: `lint:check` pairs with `lint:fix`, under the `<action>:<variant>` shape, and records no file that can go
+ * stale.
  */
 describe('a recorded file has both halves', () => {
   const scriptsByManifest = (): { where: string; scripts: Record<string, string> }[] =>

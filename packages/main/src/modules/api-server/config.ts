@@ -15,13 +15,11 @@ export const API_CONFIG = {
 
 // API Server Events
 export const API_EVENTS = {
-  STARTING: 'api:starting',
   STARTED: 'api:started',
   STOPPED: 'api:stopped',
   ERROR: 'api:error',
   RESTARTING: 'api:restarting',
   FATAL: 'api:fatal',
-  LOG: 'api:log',
 } as const;
 
 // Direct MessagePort channels brokered between app windows and the API UtilityProcess

@@ -8,16 +8,26 @@ import { importFlows, startApp } from '@apackdev/testing/harness';
 import { entry, fire, keepAlive, on } from '#generated/flow-helpers.ts';
 import { untypedQuery } from '@apackdev/sdk/ears';
 
-const notes = () => untypedQuery('SearchIndex').pickAll() as Array<Record<string, unknown>>;
+const artifacts = () => untypedQuery('Artifact').pickAll() as Array<Record<string, unknown>>;
 
-/** A create step that sets `content` literally *and* maps it, so the two overlap on one field */
+/** A create step that sets `title` literally *and* maps it, so the two overlap on one field */
 async function runWithBoth(map: Record<string, unknown>) {
   importFlows({
     Outer: {
       root: true,
       tracks: [
         entry([keepAlive()]),
-        on('go', [[{ type: 'create', entity: 'SearchIndex', label: 'mk', params: { content: 'the literal' }, map }]]),
+        on('go', [
+          [
+            {
+              type: 'create',
+              entity: 'Artifact',
+              label: 'mk',
+              params: { artifactType: 'markdown', content: '', title: 'the literal' },
+              map,
+            },
+          ],
+        ]),
       ],
     },
   });
@@ -29,24 +39,24 @@ async function runWithBoth(map: Record<string, unknown>) {
 
 describe('a mapping and a literal params entry on one field', () => {
   it('takes the mapping when its source resolves', async () => {
-    await runWithBoth({ content: '$.event.data.payload.present' });
+    await runWithBoth({ title: '$.event.data.payload.present' });
 
-    expect(notes().at(-1)!.content).toBe('from the event');
+    expect(artifacts().at(-1)!.title).toBe('from the event');
   });
 
   it('takes the fallback when the source misses and one is given', async () => {
-    await runWithBoth({ content: { source: '$.event.data.payload.absent', default: 'the fallback' } });
+    await runWithBoth({ title: { source: '$.event.data.payload.absent', default: 'the fallback' } });
 
-    expect(notes().at(-1)!.content).toBe('the fallback');
+    expect(artifacts().at(-1)!.title).toBe('the fallback');
   });
 
   // A mapping that resolved to nothing writes nothing, so the literal shows through. It used to write the
   // target as `undefined`, which overrides in a spread, and the step ran on nothing rather than on the value
   // the author had typed beside the mapping.
   it('leaves the literal alone when the source misses and no fallback is given', async () => {
-    await runWithBoth({ content: '$.event.data.payload.absent' });
+    await runWithBoth({ title: '$.event.data.payload.absent' });
 
-    expect(notes().at(-1)!.content).toBe('the literal');
+    expect(artifacts().at(-1)!.title).toBe('the literal');
   });
 });
 

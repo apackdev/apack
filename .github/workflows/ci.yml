@@ -139,13 +139,6 @@ jobs:
       - name: Build publishable packages
         run: npm run packages:ensure
 
-      # publint and arethetypeswrong on every packed package (@apackdev/cli ships no types, so attw skips it)
-      - name: Validate packed packages
-        run: npm run packages:check
-
-      - name: Publish dry run
-        run: npm run packages:publish -- --dry-run
-
       - name: Unit tests (cli)
         run: npm test --workspace @apackdev/cli -- --reporter=verbose
 

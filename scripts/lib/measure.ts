@@ -1,8 +1,7 @@
 /**
  * What a timing run decides: whether the machine is quiet enough to measure on, what a series of samples
- * says, how a number should be quoted, and what its arguments mean. Mostly pure; the sampling and the
- * burners are here rather than in either command because two of them need each, and a second copy of
- * either is a second answer to one question.
+ * says, how a number should be quoted, and what its arguments mean. Mostly pure; the burners are here
+ * rather than in a command because two of them induce load (`scripts/measure.ts`, `scripts/stress.ts`).
  *
  * The definition, not the command — `scripts/measure.ts` is the command over it, the same split as
  * `scripts/test-unit-pool.ts` over `scripts/lib/unit-pool.ts`. Separate so a spec can assert the arithmetic
@@ -112,16 +111,10 @@ export const coresBusy = (before: CpuTimes, after: CpuTimes, cores: number): num
  * floor that holds: the point is that the number in a commit message was taken on a quiet box, and a gate
  * nobody respects does not deliver that.
  *
- * **It is the only floor, and the two commands that ask it both print** — `npm run measure` and
- * `npm run measure:loop`, which also take `--idle` to move it per run and whose output carries its own
- * conditions (`citation`). There was a stricter one for a command that wrote a measurement into a committed
- * file; nothing writes one now, so what a reading leaves behind is a citation in a commit message and
- * this is the floor that has to hold for it.
+ * `npm run measure` takes `--idle` to move it per run, and its output carries its own conditions (`citation`),
+ * which is what a reading leaves behind in a commit message.
  */
 export const IDLE_FLOOR = 0.7;
-
-export const refusesAsBusy = (input: { readonly idle: number; readonly floor: number; readonly force: boolean }): boolean =>
-  !input.force && input.idle < input.floor;
 
 /**
  * Whether conditions moved under a series that was allowed to start.
@@ -490,14 +483,10 @@ export function startBurners(count: number, signal: AbortSignal): void {
 }
 
 /**
- * The arguments both measure commands take, parsed by the rules `spec-cost`'s `parseArgs` already
- * established: an unknown flag is an error, and so is a flag whose value is missing.
+ * A command's arguments: an unknown flag is an error, and so is a flag whose value is missing.
  *
- * **Because the hand-rolled version made a wrong answer quietly.** `npm run measure -- "cmd" --busy` read
- * the token after `--busy`, found nothing, and fell back to *no load at all* — then printed a citation
- * saying the box was 95% idle, with nothing to say the load it had been asked for never happened. Both
- * commands had that, because one was written from the other, and neither had a single case over its
- * arguments. A flag with no value is the shape that produced it, so that is the shape this refuses.
+ * Reading a missing value as "not given" makes a wrong answer quietly: `npm run measure -- "cmd" --busy` would
+ * run with no load at all and print a citation saying the box was idle.
  *
  * Values are `string`; range and kind are the caller's, through `asNumber` and its own bounds, so a
  * message can name what was wrong rather than printing usage at everything.

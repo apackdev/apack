@@ -21,7 +21,6 @@ export default defineConfigWithVueTs(
     '**/coverage/**',
     '**/.apack/**',
     '**/__generated__/**',
-    '**/publish/**',
     'packages/apack-cli/templates/**',
     'tests/**',
   ]),
@@ -69,6 +68,12 @@ export default defineConfigWithVueTs(
       // `<select @change>` is how a select is bound; the rule is about browsers no longer supported
       'vuejs-accessibility/no-onchange': 'off',
     },
+  },
+  {
+    // What names a field of the kit is among what `useField` binds to it (`v-bind="control"`), which the rule can't read
+    name: 'apack/kit-fields',
+    files: ['packages/apack-ui/src/design/{Checkbox,NumberField,Slider,TextArea,TextField}.vue'],
+    rules: { 'vuejs-accessibility/form-control-has-label': 'off' },
   },
 
   ...pluginOxlint.configs['flat/recommended'],

@@ -74,32 +74,26 @@ usePopupKeys({
   },
 });
 
-const textColors = [
-  { name: 'Default', value: null },
-  { name: 'Purple', value: '#c084fc' },
-  { name: 'Red', value: '#f87171' },
-  { name: 'Yellow', value: '#fbbf24' },
-  { name: 'Blue', value: '#60a5fa' },
-  { name: 'Green', value: '#4ade80' },
-  { name: 'Orange', value: '#fb923c' },
-  { name: 'Pink', value: '#f472b6' },
-  { name: 'Gray', value: '#a3a3a3' },
-];
+/** The colours a document may name. What is stored is the token, so a text keeps its contrast in both themes */
+const COLORS = [
+  { name: 'Purple', tag: 3 },
+  { name: 'Red', tag: 5 },
+  { name: 'Yellow', tag: 7 },
+  { name: 'Blue', tag: 1 },
+  { name: 'Green', tag: 4 },
+  { name: 'Orange', tag: 2 },
+  { name: 'Pink', tag: 8 },
+  { name: 'Gray', tag: 9 },
+] as const;
 
+const textColors = [{ name: 'Default', value: null }, ...COLORS.map(({ name, tag }) => ({ name, value: `rgb(var(--tag-${tag}))` }))];
 const highlightColors = [
   { name: 'None', value: null },
-  { name: 'Purple', value: 'rgba(192,132,252,0.25)' },
-  { name: 'Red', value: 'rgba(248,113,113,0.25)' },
-  { name: 'Yellow', value: 'rgba(251,191,36,0.25)' },
-  { name: 'Blue', value: 'rgba(96,165,250,0.25)' },
-  { name: 'Green', value: 'rgba(74,222,128,0.25)' },
-  { name: 'Orange', value: 'rgba(251,146,60,0.25)' },
-  { name: 'Pink', value: 'rgba(244,114,182,0.25)' },
-  { name: 'Gray', value: 'rgba(163,163,163,0.2)' },
+  ...COLORS.map(({ name, tag }) => ({ name, value: `rgb(var(--tag-${tag}) / 0.25)` })),
 ];
 
 const currentColor = computed(() => {
-  return props.editor.getAttributes('textStyle').color || '#f5f5f5';
+  return props.editor.getAttributes('textStyle').color || 'rgb(var(--fg))';
 });
 
 function isActiveColor(value: string | null) {

@@ -165,8 +165,8 @@
           @keydown.escape.stop="relinkForm.show = false"
           @click.stop
         />
-        <Button @click.stop="browseRelinkPath" variant="transparent" size="sm">Browse</Button>
-        <Button @click.stop="confirmRelink" variant="primary" size="sm" :disabled="!relinkForm.path.trim()">Re-link</Button>
+        <Button @click.stop="browseRelinkPath" variant="ghost">Browse</Button>
+        <Button @click.stop="confirmRelink" variant="solid" tone="accent" :disabled="!relinkForm.path.trim()">Re-link</Button>
         <button type="button" aria-label="Close" @click.stop="relinkForm.show = false" class="p-1 text-neutral-500 hover:text-neutral-300">
           <span class="text-xs">&#x2715;</span>
         </button>
@@ -206,7 +206,7 @@ import {
   Copy,
   FolderOpen,
 } from 'lucide-vue-next';
-import Button from '@apackdev/ui/design/button';
+import Button from '@apackdev/ui/design/Button';
 import { ContextMenuRoot, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuSeparator } from 'reka-ui';
 import type { LibraryItem } from '#generated/types.ts';
 import { formatDate, pathOnDisk } from '../utils/naming.ts';

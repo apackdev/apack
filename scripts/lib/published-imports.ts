@@ -74,7 +74,7 @@ export class BareImports {
     const undeclared = [...this.imports].filter(([name]) => !declared.has(name) && !builtins.has(name));
     if (undeclared.length === 0) return;
     throw new Error(
-      `Shipped ${manifest.name} modules import packages the published manifest does not declare:\n`
+      `Shipped ${manifest.name} modules import packages its manifest does not declare:\n`
         + undeclared.map(([name, importers]) => `  ${name} <- ${[...importers].slice(0, 3).join(', ')}`).join('\n')
         + `\nAdd them to ${workspaceManifest} dependencies (or peerDependencies for host-shared libraries).`,
     );
@@ -111,14 +111,13 @@ export const isDeclaration = (file: string): boolean => file.endsWith('.d.ts') |
  * only in emitted JavaScript, never in the `.d.ts` beside it. A published declaration was therefore
  * left saying `from './framework/index.ts'`, for a file that does not exist in `dist`.
  *
- * It resolved anyway, because TypeScript substitutes `.ts` → `.d.ts` when it resolves a specifier,
- * which is why the published-types specs passed. But it relies on that substitution, and every other
- * published package on npm ships `.js` here, so anything that resolves declarations by a plainer rule
+ * TypeScript would resolve that anyway, since it substitutes `.ts` → `.d.ts` in a specifier. But that relies
+ * on the substitution, and packages on npm ship `.js` here, so anything that resolves declarations by a plainer rule
  * — a bundler, an editor's language server, a doc generator — is entitled to fail. `.js` resolves through the
  * ordinary JavaScript-to-declaration mapping instead, which needs no special case.
  *
  * Only relative specifiers ending in `.ts` change. `.vue` is left alone: @apackdev/ui's declarations
- * import `./button.vue`, which resolves to the `button.d.vue.ts` beside it.
+ * import `./Button.vue`, which resolves to the `button.d.vue.ts` beside it.
  *
  * The specifiers come from `ts.preProcessFile`, the scanner `fromDeclaration` uses, rather than a
  * regex over the text. A regex matching `from '...'` and `import('...')` reaches neither a bare

@@ -80,12 +80,12 @@ export const surfaceRequestHandlers = ({ catalog, runtime, entityOpening, curren
     },
 
     SEND_TO_SURFACE: (event, { data, raise, tell, child }) => {
-      const { surface, events, from, via, asker, answering, call, diagnostics } = event;
+      const { surface, events, from, via, asker, answering, call } = event;
       const request: WaitingRequest = {
         surface,
         events,
         select: false,
-        sender: { from, via, asker, diagnostics },
+        sender: { from, via, asker },
         answering,
         call,
       };
@@ -109,7 +109,6 @@ export const surfaceRequestHandlers = ({ catalog, runtime, entityOpening, curren
           asker,
           answering,
           call,
-          diagnostics,
         });
       }
     },
@@ -133,7 +132,7 @@ export const surfaceRequestHandlers = ({ catalog, runtime, entityOpening, curren
     },
 
     DELIVER_SURFACE_EVENTS: (event, { data, tell, child }) => {
-      const { surface, events, asker, entityToken, answering, call, diagnostics } = event;
+      const { surface, events, asker, entityToken, answering, call } = event;
       if (entityToken) {
         tell(child('entityOpening'), { type: 'DELIVER', token: entityToken });
         return;
@@ -146,7 +145,7 @@ export const surfaceRequestHandlers = ({ catalog, runtime, entityOpening, curren
         );
         return;
       }
-      const callInfo = { call, answering, diagnostics };
+      const callInfo = { call, answering };
       for (const e of events) {
         tell({ peer: 'shellDeliver' }, { type: 'DELIVER', ref: surface, event: e, asker, call: callInfo });
       }

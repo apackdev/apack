@@ -6,18 +6,8 @@
     <!-- Search / New Action toolbar -->
     <div class="flex-shrink-0 p-3 border-b border-neutral-800/50">
       <div v-if="!isSearchMode" class="flex gap-2">
-        <Button
-          variant="transparent"
-          class="!p-2 !h-auto text-neutral-300 hover:text-white hover:bg-white/[0.03]"
-          @click="handleSearchClick"
-          title="Search actions"
-        >
-          <Search class="w-4 h-4" />
-        </Button>
-        <Button
-          class="flex-1 !text-[0.8125rem] !font-medium !py-2 !px-3 text-center flex items-center justify-center"
-          @click="createActionInline()"
-        >
+        <IconButton :icon="Search" label="Search actions" @click="handleSearchClick" />
+        <Button variant="solid" tone="accent" class="flex-1" @click="createActionInline()">
           <span>New Action</span>
         </Button>
       </div>
@@ -275,7 +265,8 @@ import type { ActionEntity } from '@apackdev/sdk';
 import { ContextMenuRoot, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuPortal } from 'reka-ui';
 import { MENU_CONTENT_CLASS, MENU_ITEM_CLASS } from '../explorer/constants.ts';
 import { useInfiniteScroll } from '@apackdev/ui/composables/useInfiniteScroll';
-import Button from '@apackdev/ui/design/button';
+import Button from '@apackdev/ui/design/Button';
+import IconButton from '@apackdev/ui/design/IconButton';
 import uFuzzy from '@leeoniya/ufuzzy';
 
 // The code surface's codeActions child for tab management

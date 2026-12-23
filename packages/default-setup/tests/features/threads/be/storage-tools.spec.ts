@@ -3,7 +3,7 @@ import { boundEars, type EarsEngine } from '@apackdev/sdk/ears';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { EARS, query } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
-import { enforceWriterUnits, measureStorage, recordStorageWork, withQueryResults } from '../../../storage-work.ts';
+import { enforceWriterUnits, measureStorage, withQueryResults } from '../../../storage-work.ts';
 
 // Count earlier entries that came back, including pickOne for an update by known ID.
 function measure(entryRows: ReadonlySet<EARS.EntityId>, run: () => void) {
@@ -86,7 +86,6 @@ it.each([10, 50, 100])('appends %i distinct tools and patches one in place', (si
   expect(append.units).toBe(size);
   expect(append.writeOps).toBeLessThanOrEqual(2 * size);
   expect(append.readCalls).toBeLessThanOrEqual(5 * size);
-  recordStorageWork(`tools.append-${size}`, append);
 
   const [entryRowId] = entryRows;
   const done = { ...entries[0]!, status: 'ok' as const };
@@ -101,7 +100,6 @@ it.each([10, 50, 100])('appends %i distinct tools and patches one in place', (si
   expect(update.units).toBe(1);
   expect(update.writeOps).toBe(1);
   expect(update.readCalls).toBeLessThanOrEqual(2);
-  recordStorageWork(`tools.update-${size}`, update);
 });
 
 it('detaches both probes on failure and distinguishes an empty operation from missing data', () => {

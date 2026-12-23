@@ -13,12 +13,11 @@ const setupFiles = [
 
 // Specs that use fake timers, vi.mock, global spies, or process/global mutations stay isolated.
 const ISOLATED = [
+  'tests/app.spec.ts',
   'tests/application-window.spec.ts',
   'tests/engine/cdp-page.spec.ts',
   'tests/engine/session.spec.ts',
   'tests/fixture-registration.spec.ts',
-  'tests/performance/markers.spec.ts',
-  'tests/performance/revision.spec.ts',
   'tests/vitest-exit-with-parent.spec.ts',
 ];
 

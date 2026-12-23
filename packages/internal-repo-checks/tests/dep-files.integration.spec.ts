@@ -226,11 +226,10 @@ describe('the compiler says what it read', () => {
    * **Ownership comes from the script, not from `scopeOf`, and that is the whole point.** A leg's `scope`
    * is its cache key, which wants to be *wide* — every file it reads — while ownership wants to be
    * *narrow*: only what it compiles. Reading one field for both meant widening a key made a leg vouch for
-   * reads it never compiles, so the honest declaration could not be made. It cost two answers before it
-   * was split: `packages:ensure` owned six dep files it only builds, and `internal-repo-checks` and
-   * `internal-publish-checks` owned none at all, because the leg that compiles them declares `scope: 'repo'` for
-   * its key and so was not in the owning set — they were being vouched for by `lint:check`, the very
-   * hole this case was tightened to close.
+   * reads it never compiles, so the honest declaration could not be made. With one field for both,
+   * `packages:ensure` would own dep files it only builds, and `internal-repo-checks` none at all, because the
+   * leg that compiles it declares `scope: 'repo'` for its key: `lint:check` would vouch for it, the very hole
+   * this case closes.
    */
   const covering = (depFile: string) => {
     const dir = sourceOf(depFile)?.workspace;
@@ -456,7 +455,6 @@ describe('what has looked at a step at all', () => {
     ).toEqual([
       'build:default-setup',
       'build:runtime',
-      'packages:check',
       'test:e2e',
       'test:external-pack:app',
       'test:external-pack:contract',

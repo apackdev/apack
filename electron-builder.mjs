@@ -256,13 +256,9 @@ export default /** @type import('electron-builder').Configuration */
     // Include compiled output
     'packages/*/dist/**',
     ...APP_WORKSPACES.map((name) => `!packages/${name}/dist/**`),
-    // ...but not the tree each publishable package stages for npm (stagePublishTree): a second copy of the same
-    // dist, which the app never loads — it resolves @apackdev/sdk through node_modules to packages/apack-sdk/dist.
-    // electron-builder reads no .gitignore, so ignoring it there was not enough: 'packages/**/*' above took it.
-    '!packages/*/publish/**',
-    // ...nor a pack's working directory: `apack pack build` keeps its staging, its lock and its generation record in
-    // `.apack/` (@apackdev/host/build/pack-workdir), none of which the app loads — and `packages/**/*` above took all
-    // of it, dotted directories and all, because electron-builder reads no .gitignore either.
+    // ...but not a pack's working directory: `apack pack build` keeps its staging, its lock and its generation record
+    // in `.apack/` (@apackdev/host/build/pack-workdir), none of which the app loads — and `packages/**/*` above takes
+    // all of it, dotted directories and all, because electron-builder reads no .gitignore.
     '!packages/*/.apack/**',
     // The CLI's scaffold templates, which are .ts and .vue files it reads at run time rather than code the
     // app loads — so the exclusions above would strip every one of them and `apack pack init` from the CLI this

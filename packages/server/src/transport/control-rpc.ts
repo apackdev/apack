@@ -4,10 +4,9 @@
  * Rides on `@apackdev/host/transport/mux`'s Control lane (`'C' + JSON`) so both Electron window
  * `MessagePort` connections and local-tool Unix socket / Windows named pipe connections speak one
  * validated, connection-scoped contract for host-only operations (secrets, settings access & mutations,
- * pack catalog/readiness, dev/test performance recordings, and dev pack reload/install).
+ * pack catalog/readiness, and dev pack reload/install).
  */
 import * as path from 'node:path';
-import type { PerformanceRecordingReport, RecordingMode } from '@apackdev/host/diagnostics';
 import type { LoadedPackEntry, PackCatalogFrame } from '@apackdev/host/packs';
 import { SettingsRefusedError } from '@apackdev/host/settings';
 import { ControlRpcError, createControlServer, type ControlLane, type ControlServer } from '@apackdev/host/transport/mux';
@@ -18,7 +17,6 @@ import {
   type SettingsPackIdentity,
 } from '@apackdev/host/transport/control-contract';
 import { providerLabels } from '@apackdev/sdk/models';
-import { _RECORDING_MODES } from '@apackdev/sdk/runtime';
 import type { SecretMetadata, SecretProvider, SecretsSnapshot } from '@apackdev/sdk/services';
 
 export { createHostControlClient };
@@ -30,8 +28,6 @@ const SECRET_VALUE_MIN_LENGTH = 1;
 const SECRET_VALUE_MAX_LENGTH = 10_000;
 
 const VALID_SECRET_PROVIDERS: ReadonlySet<string> = new Set([...Object.keys(providerLabels), 'custom']);
-
-const VALID_RECORDING_MODES: ReadonlySet<string> = new Set(_RECORDING_MODES);
 
 const SETTINGS_OPEN_PACK_KEYS: ReadonlySet<string> = new Set(['id', 'registrationId', 'declarationRevision', 'buildRevision']);
 const SETTINGS_CLOSE_KEYS: ReadonlySet<string> = new Set(['credential']);
@@ -77,16 +73,6 @@ export interface HostControlPacksDeps {
   onClientReady(packId: string, registrationId: string): void | Promise<void>;
 }
 
-export interface HostControlPerformanceDeps {
-  start(
-    connectionId: string,
-    args: { readonly mode: RecordingMode; readonly startup?: boolean },
-    signal: AbortSignal,
-  ): void | Promise<void>;
-  stop(connectionId: string): Promise<PerformanceRecordingReport>;
-  releaseConnection(connectionId: string): void;
-}
-
 export interface HostControlDevDeps {
   reload(packId: string): void | Promise<void>;
   install(root: string): { readonly packId?: string } | void | Promise<{ readonly packId?: string } | void>;
@@ -97,115 +83,7 @@ export interface HostControlServerDeps {
   readonly secrets: HostControlSecretsDeps;
   readonly settings: HostControlSettingsDeps;
   readonly packs: HostControlPacksDeps;
-  readonly performance?: HostControlPerformanceDeps;
   readonly dev?: HostControlDevDeps;
-}
-
-/** Structural slice of `@apackdev/host/diagnostics/node`'s performance controller. */
-export interface HostPerformanceController {
-  start(mode: RecordingMode): void;
-  ready(): Promise<void>;
-  stop(): Promise<PerformanceRecordingReport>;
-}
-
-/** Structural slice of `createStartupPerformance` for adopting a test startup capture. */
-export interface HostStartupPerformance {
-  readonly controller: HostPerformanceController;
-  adopt(mode: RecordingMode): void;
-}
-
-interface RecordingOwner {
-  readonly connectionId: string;
-  stopping: boolean;
-}
-
-/**
- * Coordinates single-connection ownership for host performance recordings across all active control
- * connections. One instance is shared across connections; each connection passes its `connectionId`
- * and calls `releaseConnection` on teardown.
- */
-export function createHostPerformanceControl(
-  controller: HostPerformanceController,
-  startup?: HostStartupPerformance,
-): HostControlPerformanceDeps {
-  let owner: RecordingOwner | undefined;
-
-  const release = (claim: RecordingOwner): void => {
-    if (owner === claim) owner = undefined;
-  };
-
-  const stopAndRelease = (claim: RecordingOwner): void => {
-    if (claim.stopping) return;
-    claim.stopping = true;
-    // Ownership is held until stop() settles so a recording started in between belongs to its own claim.
-    try {
-      void controller
-        .stop()
-        .finally(() => {
-          release(claim);
-        })
-        .catch(() => {});
-    } catch {
-      release(claim);
-    }
-  };
-
-  return {
-    async start(connectionId, args, signal) {
-      if (owner) {
-        throw new ControlRpcError('CONFLICT', 'A performance recording is already active');
-      }
-      if (signal.aborted) {
-        throw new ControlRpcError('BAD_REQUEST', 'The connection is closed');
-      }
-      if (args.startup) {
-        if (!startup || startup.controller !== controller) {
-          throw new ControlRpcError('CONFLICT', 'No startup recording is available');
-        }
-        try {
-          startup.adopt(args.mode);
-        } catch {
-          throw new ControlRpcError('CONFLICT', 'No matching startup recording is available');
-        }
-      } else {
-        controller.start(args.mode);
-      }
-
-      const claim: RecordingOwner = { connectionId, stopping: false };
-      owner = claim;
-
-      try {
-        await controller.ready();
-      } catch (error) {
-        stopAndRelease(claim);
-        throw error;
-      }
-
-      if (signal.aborted) {
-        if (owner === claim) stopAndRelease(claim);
-        throw new ControlRpcError('BAD_REQUEST', 'The connection is closed');
-      }
-    },
-
-    async stop(connectionId) {
-      const claim = owner;
-      if (!claim || claim.connectionId !== connectionId || claim.stopping) {
-        throw new ControlRpcError('FORBIDDEN', 'This connection does not own the performance recording');
-      }
-      claim.stopping = true;
-      try {
-        return await controller.stop();
-      } finally {
-        release(claim);
-      }
-    },
-
-    releaseConnection(connectionId) {
-      const claim = owner;
-      if (!claim || claim.connectionId !== connectionId) return;
-      stopAndRelease(claim);
-    },
-  };
 }
 
 function asPlainObject(value: unknown, context: string): Record<string, unknown> {
@@ -243,13 +121,6 @@ function assertSecretProvider(value: unknown): SecretProvider {
   return value as SecretProvider;
 }
 
-function assertRecordingMode(value: unknown): RecordingMode {
-  if (typeof value !== 'string' || !VALID_RECORDING_MODES.has(value)) {
-    throw new ControlRpcError('BAD_REQUEST', 'mode must be a valid recording mode');
-  }
-  return value as RecordingMode;
-}
-
 function scrubSecretError(error: unknown, secretValue: string): ControlRpcError {
   const code = error instanceof ControlRpcError ? error.code : 'INTERNAL_ERROR';
   const rawMessage = error instanceof Error ? error.message : String(error);
@@ -269,8 +140,7 @@ function mapSettingsError(error: unknown): never {
 /**
  * Attaches the off-bus Host Control RPC server dispatcher to `lane`.
  *
- * Connection-scoped resources (settings leases and any active performance recording owned by
- * `deps.connectionId`) are released atomically and at most once when `lane` closes or `dispose()` runs.
+ * The settings leases `deps.connectionId` holds are released at most once, when `lane` closes or `dispose()` runs.
  */
 export function createHostControlServer(lane: ControlLane, deps: HostControlServerDeps): ControlServer {
   let connectionReleased = false;
@@ -278,23 +148,7 @@ export function createHostControlServer(lane: ControlLane, deps: HostControlServ
   const releaseConnection = (): void => {
     if (connectionReleased) return;
     connectionReleased = true;
-    let firstError: unknown;
-    let hasError = false;
-    try {
-      deps.settings.releaseConnection(deps.connectionId);
-    } catch (error) {
-      hasError = true;
-      firstError = error;
-    }
-    try {
-      deps.performance?.releaseConnection(deps.connectionId);
-    } catch (error) {
-      if (!hasError) {
-        hasError = true;
-        firstError = error;
-      }
-    }
-    if (hasError) throw firstError;
+    deps.settings.releaseConnection(deps.connectionId);
   };
 
   const assertSettingsConnectionOpen = (signal: AbortSignal): void => {
@@ -452,27 +306,6 @@ export function createHostControlServer(lane: ControlLane, deps: HostControlServ
           throw new ControlRpcError('CONFLICT', 'The frontend belongs to an unavailable pack runtime.');
         }
         await deps.packs.onClientReady(packId, registrationId);
-      },
-
-      'performance.start': async (rawInput, meta) => {
-        const performance = deps.performance;
-        if (!performance) {
-          throw new ControlRpcError('FORBIDDEN', 'Performance recording is available only in development and test');
-        }
-        const obj = asPlainObject(rawInput, 'performance.start');
-        const mode = assertRecordingMode(obj.mode);
-        if (obj.startup !== undefined && typeof obj.startup !== 'boolean') {
-          throw new ControlRpcError('BAD_REQUEST', 'startup must be a boolean');
-        }
-        await performance.start(deps.connectionId, obj.startup === undefined ? { mode } : { mode, startup: obj.startup }, meta.signal);
-      },
-
-      'performance.stop': async () => {
-        const performance = deps.performance;
-        if (!performance) {
-          throw new ControlRpcError('FORBIDDEN', 'Performance recording is available only in development and test');
-        }
-        return await performance.stop(deps.connectionId);
       },
 
       'dev.reload': async (rawInput) => {

@@ -103,7 +103,7 @@ describe('the threads views', () => {
 
     testCalls().start();
     thread('Unrelated');
-    transact(() => artifactService.create({ artifactType: 'todo', title: 'Tasks', content: {}, threadId: id }));
+    transact(() => artifactService.create({ artifactType: 'markdown', title: 'Tasks', content: '', threadId: id }));
     expect(await tab.next()).toMatchObject({ ok: true, value: { artifacts: [expect.objectContaining({ title: 'Tasks' })] } });
     const { watches } = testCalls().stop();
     expect(watches.length).toBeGreaterThan(0);

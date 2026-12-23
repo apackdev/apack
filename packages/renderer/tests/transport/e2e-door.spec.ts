@@ -26,7 +26,7 @@ it('translates native @apackdev/link ask outcomes into ASK_ANSWERED and ASK_FAIL
     .mockResolvedValueOnce({ ok: false, failure: { kind: 'unavailable', message: 'not ready' } });
 
   const answered = await e2eSystems.ask('default-setup/code', { type: 'explorer.READ_FILE', path: '/a' });
-  expect(linkAsk).toHaveBeenNthCalledWith(1, 'default-setup/code', 'explorer.READ_FILE', { path: '/a' }, { diagnostics: undefined });
+  expect(linkAsk).toHaveBeenNthCalledWith(1, 'default-setup/code', 'explorer.READ_FILE', { path: '/a' });
   expect(answered).toEqual({ type: 'ASK_ANSWERED', asked: 'explorer.READ_FILE', answer: { content: 'hello' } });
 
   const failed = await e2eSystems.ask('default-setup/code', { type: 'explorer.READ_FILE', path: '/b' });

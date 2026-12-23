@@ -1,4 +1,3 @@
-import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 // The window's client, over `windowTransport` (`muxTransport` → `@apackdev/link` + Control Lane) and Electron's API status.
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Message } from '@apackdev/sdk/events';
@@ -22,13 +21,7 @@ const linkAsk =
     ) => Promise<{ ok: true; value: unknown } | { ok: false; failure: { kind: string; message: string } }>
   >();
 const linkFollow = vi.fn<
-  (
-    feature: string,
-    view: string,
-    args: unknown,
-    handlers: { onUpdate(u: ViewUpdate): void; onError(e: Error): void },
-    diagnostics?: unknown,
-  ) => { stop(): void }
+  (feature: string, view: string, args: unknown, handlers: { onUpdate(u: ViewUpdate): void; onError(e: Error): void }) => { stop(): void }
 >(() => ({ stop: vi.fn() }));
 const subscribeTransport = vi.fn((_handlers: Subscriber) => () => {});
 const controlCall = vi.fn<(method: string, input?: unknown) => Promise<unknown>>(async (method) => {
@@ -70,7 +63,6 @@ afterEach(async () => {
   subscribeTransport.mockClear();
   controlCall.mockClear();
   controlSubscribe.mockClear();
-  stopFeTestRuntime();
 });
 
 it('announces a connected shell only after a fresh validated settings snapshot on each connection', async () => {
@@ -98,7 +90,7 @@ it('announces a connected shell only after a fresh validated settings snapshot o
               runId,
               revision: 0,
               status: 'ready',
-              values: { app: { hotkeys: {}, personal: {}, projects: [] }, packs: {}, features: {} },
+              values: { app: { appearance: 'dark', hotkeys: {}, personal: {}, projects: [] }, packs: {}, features: {} },
               catalog: { revision: 0, app: { schema: { type: 'object' }, defaults: {} }, packs: {}, features: {}, dependencies: {} },
             },
           },
@@ -257,66 +249,19 @@ it('preserves view results and ignores deliveries after a subscription has stopp
   expect(observer).toHaveBeenCalledTimes(1);
 });
 
-it('carries request context and restores each delivery context separately', () => {
-  const sent = { traceparent: '00-11111111111111111111111111111111-2222222222222222-01' };
-  const received = { traceparent: '00-33333333333333333333333333333333-4444444444444444-01' };
-  const withCarrier = vi.fn<(carrier: unknown) => void>();
-  startFeTestRuntime({
-    diagnostics: {
-      capture: () => sent,
-      withCarrier: (carrier, fn) => {
-        withCarrier(carrier);
-        return fn();
-      },
-      carryEvent() {},
-      withEvent: (_event, fn) => fn(),
-      record() {},
-    },
-  });
-  const observer = vi.fn();
-  const stop = feClient.watchView({ ref: 'pack/feature', view: 'page' }, observer);
-  try {
-    expect(linkFollow.mock.calls[0][4]).toEqual(sent);
-    linkFollow.mock.calls[0][3].onUpdate({
-      ok: true,
-      value: ['one'],
-      commit: 1,
-      diagnostics: { carrier: received, subscription: 'one', delivery: 1 },
-    });
-    expect(withCarrier.mock.calls[0][0]).toEqual(received);
-    linkFollow.mock.calls[0][3].onUpdate({ ok: true, value: ['background'], commit: 2 });
-    expect(withCarrier.mock.calls[1][0], 'an uncorrelated update cannot inherit the subscription action').toBeUndefined();
-  } finally {
-    stop();
-  }
-});
-
 it('drops old view callbacks when a reconnected transport session starts a new subscription generation', () => {
   linkSend.mockResolvedValue();
-  const original = { traceparent: '00-11111111111111111111111111111111-2222222222222222-01' };
-  const fresh = { traceparent: '00-33333333333333333333333333333333-4444444444444444-01' };
-  startFeTestRuntime({
-    diagnostics: {
-      capture: () => fresh,
-      withCarrier: (_carrier, fn) => fn(),
-      carryEvent() {},
-      withEvent: (_event, fn) => fn(),
-      record() {},
-    },
-  });
   const observer = vi.fn();
   const stopBus = feClient.subscribe({ onConnected() {}, onDisconnected() {}, onFailed() {}, onMessage() {} });
   const handlers = subscribeTransport.mock.calls[0][0];
   handlers.onConnected();
-  const stopView = feClient.watchView({ ref: 'pack/feature', view: 'page', diagnostics: original }, observer);
+  const stopView = feClient.watchView({ ref: 'pack/feature', view: 'page' }, observer);
   try {
-    expect(linkFollow.mock.calls[0][4]).toEqual(original);
     const old = linkFollow.mock.calls[0][3];
     // Backend restarts and hands over a fresh port generation
     handlers.onDisconnected();
     handlers.onConnected();
     expect(linkFollow).toHaveBeenCalledTimes(2);
-    expect(linkFollow.mock.calls[1][4]).toEqual(fresh);
     old.onUpdate({ ok: true, value: 'stale', commit: 1 });
     old.onError(Error('stale error'));
     expect(observer).not.toHaveBeenCalled();

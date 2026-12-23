@@ -21,7 +21,6 @@
     "content-parity:update": "UPDATE_CONTENT_GOLDEN=1 npm test -- tests/content"
   },
   "dependencies": {
-    "@antv/g6": "^5.0.48",
     "@apackdev/git": "0.1.0",
     "@apackdev/sdk": "*",
     "@apackdev/terminal-view": "0.1.0",

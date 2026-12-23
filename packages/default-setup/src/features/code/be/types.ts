@@ -25,13 +25,6 @@ export interface FileContent {
   isVideo?: boolean;
 }
 
-export interface FileOperation {
-  type: 'create' | 'update' | 'delete' | 'rename';
-  path: string;
-  newPath?: string;
-  content?: string;
-}
-
 export interface CodeSystemError {
   code: 'NOT_FOUND' | 'PERMISSION_DENIED' | 'INVALID_PATH' | 'IO_ERROR' | 'FILE_TOO_LARGE' | 'SEARCH_ERROR';
   message: string;
@@ -120,17 +113,6 @@ export interface RepositoryOperation {
 /** What can be done with what git is in the middle of: carry on once its conflicts are settled, leave out the commit a rebase stopped at, or give it up */
 export const OPERATION_MOVES = ['continue', 'skip', 'abort'] as const;
 export type OperationMove = (typeof OPERATION_MOVES)[number];
-
-export interface GitBranch {
-  name: string;
-  current: boolean;
-}
-
-export interface GitCommitInfo {
-  message: string;
-  author?: string;
-  date?: Date;
-}
 
 /**
  * The parts of a repository a window shows, each read and refreshed on its own: its changed files with the branch
@@ -430,45 +412,6 @@ export interface TerminalInfo {
    * command sits on screen looking typed, and nothing happens. Measured on Windows rather than assumed.
    */
   submit: string;
-}
-
-export interface TerminalOutput {
-  terminalId: EARS.EntityId;
-  data: string;
-}
-
-export interface TerminalInput {
-  terminalId: EARS.EntityId;
-  data: string;
-}
-
-export interface TerminalResize {
-  terminalId: EARS.EntityId;
-  cols: number;
-  rows: number;
-}
-
-export interface TerminalCreate {
-  id?: EARS.EntityId;
-  /** One of the code settings' `terminalTargets`, by id: where to run it instead of on this machine */
-  target?: string;
-  title?: string;
-  cwd?: string;
-  shell?: string;
-  cols?: number;
-  rows?: number;
-}
-
-export interface TerminalClose {
-  terminalId: string;
-}
-
-// Quick Open types
-export interface QuickOpenOptions {
-  query: string;
-  baseDirectory: string;
-  excludePatterns?: string[];
-  maxResults?: number;
 }
 
 export interface QuickOpenResult {

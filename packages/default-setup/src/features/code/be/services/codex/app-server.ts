@@ -10,7 +10,6 @@
 
 import { spawn, type ChildProcess } from 'child_process';
 import { createInterface, type Interface } from 'readline';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { createLogger } from '@apackdev/sdk/logger';
 import { answerWhileWorking, processWork } from '@apackdev/sdk/progress';
 import { resolveForService } from '../../utils/resolve-cli.ts';
@@ -96,6 +95,8 @@ export class CodexAppServer {
   private _stopping = false;
   private _initResolve: (() => void) | null = null;
   private _initReject: ((err: Error) => void) | null = null;
+  /** The start under way, which everyone who needs the server meanwhile waits for */
+  private _starting: Promise<void> | undefined;
 
   get status(): ServerStatus {
     return this._status;
@@ -108,23 +109,18 @@ export class CodexAppServer {
 
   async start(): Promise<void> {
     if (this._status === 'ready') return;
-    if (this._status === 'starting') return;
-    // A test run never starts the Codex installed on the machine it runs on: every flow run that starts the brain
-    // reaches this, and what it would start is the user's own, signed in as them. A spec that needs the service
-    // stands one in (`mockService('codex', …)`)
-    if (resolveAppEnvironment().env === 'test') {
-      throw new Error('The Codex app server is not started in the test environment: a spec stands in `services.codex`');
-    }
-
-    this._status = 'starting';
-    this._error = undefined;
-
-    await this.launch(await resolveForService('codex'));
+    this._starting ??= resolveForService('codex')
+      .then((cliPath) => this.launch(cliPath))
+      .finally(() => {
+        this._starting = undefined;
+      });
+    await this._starting;
   }
 
   /** Starts the app server of the `codex` at `cliPath`, and waits for it to answer */
   async launch(cliPath: string): Promise<void> {
     this._status = 'starting';
+    this._error = undefined;
     logger.info('Starting codex app-server', { cliPath });
 
     this.process = launchAppServer(cliPath);

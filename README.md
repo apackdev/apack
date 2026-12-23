@@ -128,7 +128,7 @@ apack separates the desktop host from the features it runs:
 | `packages/apack-sdk`, `packages/apack-ui` | Pack-facing APIs, types, components and editors |
 | `packages/apack-pack-format`, `packages/apack-pack-build` | The pack manifest and archive formats, and the code generation and content compilers over them |
 | `packages/apack-cli`, `packages/apack-testing` | The `apack` command, the pack bundlers and the test helpers |
-| `packages/internal-*` | Checks of the repository's own tooling and of the published packages, and what those checks and the build install |
+| `packages/internal-*` | Checks of the repository's own tooling, and the Node and Chrome versions Electron bundles, which the builds target |
 
 See [architecture](docs/public-facing/architecture.md) for pack lifecycle and runtime boundaries.
 For the documentation map, start at [docs/README.md](docs/README.md). Contributors should also read

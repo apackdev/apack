@@ -328,33 +328,7 @@ describe("the packaged app's file list", () => {
     expect(population('every package source file', perPackage('src')).filter(ships)).toEqual([]);
   });
 
-  /**
-   * The trees `stagePublishTree` writes so `npm publish` has something to publish. The app never loads one — it
-   * resolves `@apackdev/sdk` through `node_modules` to `packages/apack-sdk/dist` — and the recursive include of
-   * `packages` took all three until the publish exclusion was added, because electron-builder reads no
-   * `.gitignore`.
-   */
   describe.skipIf(!PACKAGES_BUILT)('over the built trees', () => {
-    it('ships no tree staged for npm', () => {
-      expect(population('the staged trees', perPackage('publish')).filter(ships)).toEqual([]);
-    });
-
-    /**
-     * The mutation. Not *all* of them come back: the `.js`, `.css` and `.json` do, where the `.d.ts`, `.map` and
-     * `.md` are named by other exclusions already. So the claim is that this pattern is the only thing standing
-     * between the app and a second copy of the packages, not that it is the only thing that ever touches those
-     * files — which is why the assertion below is "more than none" rather than a number that would date on the
-     * next module this package gains.
-     */
-    it('would carry them without the one pattern that excludes them', () => {
-      const stripped = without('!packages/*/publish/**');
-      const staged = population('the staged trees', perPackage('publish'));
-      expect(
-        staged.filter((file) => shipsUnder(stripped, file)).length,
-        'nothing came back, so this pattern is not what keeps the staged trees out',
-      ).toBeGreaterThan(0);
-    });
-
     it("ships every file of a package's compiled output", () => {
       expect(population("@apackdev/sdk's dist", filesUnder('packages/apack-sdk/dist')).filter((file) => !ships(file))).toEqual([]);
     });

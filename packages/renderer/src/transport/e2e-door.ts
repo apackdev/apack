@@ -4,7 +4,6 @@
 // Rides directly over this window's `@apackdev/link` connection so asks correlate natively by per-link id without
 // claiming a participant name, and `send` rejects on server validation refusal.
 import { _answered, _failedAnswer, newCall, type AskFailure, type Message } from '@apackdev/sdk/events';
-import { _performanceCarrier, _performanceEnvelope } from '@apackdev/sdk/runtime';
 import { windowTransport } from '@/transport';
 
 type SystemEvent = Message['event'];
@@ -18,14 +17,12 @@ export interface E2eSystems {
 
 export const e2eSystems: E2eSystems = {
   send: async (to, event) => {
-    await windowTransport.linkSend(_performanceEnvelope({ to, event, call: newCall() }));
+    await windowTransport.linkSend({ to, event, call: newCall() });
   },
 
   ask: async (to, event) => {
     const { type, ...args } = event;
-    const outcome = await windowTransport.linkAsk(to, type, args, {
-      diagnostics: _performanceCarrier(),
-    });
+    const outcome = await windowTransport.linkAsk(to, type, args);
     return outcome.ok ? _answered(type, outcome.value) : _failedAnswer(type, outcome.failure as AskFailure);
   },
 };

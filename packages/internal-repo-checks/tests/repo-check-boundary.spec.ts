@@ -20,7 +20,6 @@ import { repoFiles } from './_support/repo-files.ts';
 
 /** Where the repo's own scripts live — not a package's `scripts/`, which is that package's business */
 const REPO_SCRIPTS = path.join(REPO_ROOT, 'scripts') + path.sep;
-const PERFORMANCE_HARNESS = path.join(REPO_ROOT, 'tests/performance') + path.sep;
 
 /**
  * **Importing** a module under the repo's `scripts/`.
@@ -38,11 +37,7 @@ const importsRepoTooling = (file: string): boolean => {
   const abs = path.join(REPO_ROOT, file);
   // From the tree, not a pattern over the text: a side-effect `import './x'` has no `from` for a regex to
   // find, and a specifier written inside a fixture string is not an import at all
-  return relativeSpecifiers(abs).some((specifier) => {
-    const target = path.resolve(path.dirname(abs), specifier);
-    // Manual scenarios use their own harness; unit checks of that harness belong to this workspace.
-    return target.startsWith(REPO_SCRIPTS) || (target.startsWith(PERFORMANCE_HARNESS) && !abs.startsWith(PERFORMANCE_HARNESS));
-  });
+  return relativeSpecifiers(abs).some((specifier) => path.resolve(path.dirname(abs), specifier).startsWith(REPO_SCRIPTS));
 };
 
 /**

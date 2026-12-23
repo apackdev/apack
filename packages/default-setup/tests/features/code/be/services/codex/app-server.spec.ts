@@ -1,7 +1,4 @@
-// A test run starts no Codex: the brain's Codex flow starts the server as it begins, so every spec that runs the
-// brain would otherwise launch whatever Codex the machine has installed, signed in as its user.
-// `start()` looks that Codex up itself, so no spec calls it outside the test environment: what it launches is given
-// to `launchAppServer` by path
+// The Codex app server as a process: how it is started and what it is sent, and who answers what it asks
 import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +6,8 @@ import { text } from 'node:stream/consumers';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { CodexApprovalRequest, CodexQuestionsRequest } from '#features/code/be/services/codex/types.ts';
 import { CodexAppServer, launchAppServer } from '#features/code/be/services/codex/app-server.ts';
+import { featureSettings } from '#generated/settings.ts';
+import { installFakeAgents } from '../../../../../_support/fake-agents/install.ts';
 
 let folder: string | undefined;
 afterEach(async () => {
@@ -17,12 +16,33 @@ afterEach(async () => {
   folder = undefined;
 });
 
-it('does not start in the test environment, and says a spec stands the service in', async () => {
+it("starts no Codex of the machine's in a test run, which would act as its user", async () => {
   const server = new CodexAppServer();
 
-  await expect(server.start()).rejects.toThrow('not started in the test environment');
+  await expect(server.start()).rejects.toThrow('A test run starts only the codex set as its path, and none is set');
 
   expect(server.status).toBe('stopped');
+});
+
+it.skipIf(process.platform === 'win32')('has whoever needs it while it is starting wait for it to have started', async () => {
+  folder = await mkdtemp(join(tmpdir(), 'codex-stand-in-'));
+  const fakes = installFakeAgents(folder);
+  vi.stubEnv('CODEX_HOME', join(folder, 'codex-home'));
+  featureSettings.forFeature('code').set({ path: ['cliPaths', 'codex'], value: fakes.paths.codex });
+  fakes.startSlowly();
+  const server = new CodexAppServer();
+  try {
+    const first = server.start();
+    await vi.waitFor(() => expect(server.status).toBe('starting'));
+    const second = server.start().then(() => server.startThread({ cwd: folder }));
+    fakes.release('start');
+
+    await expect(second).resolves.toMatchObject({ cwd: folder });
+    await first;
+    expect(fakes.journal().filter(({ agent }) => agent === 'codex')).toHaveLength(1);
+  } finally {
+    await server.stop();
+  }
 });
 
 it.skipIf(process.platform === 'win32')(

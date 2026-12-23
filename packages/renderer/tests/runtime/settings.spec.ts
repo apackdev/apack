@@ -51,7 +51,7 @@ const snapshot: SettingsSnapshot = {
   revision: 0,
   status: 'ready',
   values: {
-    app: { hotkeys: {}, personal: {}, projects: [] },
+    app: { appearance: 'dark', hotkeys: {}, personal: {}, projects: [] },
     packs: { example: { assistant: { name: 'Ada' } } },
     features: { 'example/code': { limit: 3 } },
   },

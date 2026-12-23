@@ -325,8 +325,8 @@ export const LAYERS: {
   // it imported `@apackdev/testing` and didn't declare it until this row existed.
   //
   // `@apackdev/ui` is here as the pack FE bundler's *subject* rather than as a dependency of this code: `src`
-  // only ever resolves it by name — the Tailwind content globs, the host-proxy decision (`build.bundleUi`),
-  // `CHECKOUT_PACKAGES` — and the one real import is a test checking that proxying against the real module.
+  // only ever resolves it by name — its Tailwind preset, the Tailwind content globs, the host-proxy decision
+  // (`build.bundleUi`), `CHECKOUT_PACKAGES` — and the one real import is the spec that holds a pack's CSS to that preset.
   {
     name: '@apackdev/cli',
     dir: 'packages/apack-cli',
@@ -345,7 +345,6 @@ export const LAYERS: {
     dir: 'packages/internal-repo-checks',
     allowed: ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/pack-build', '@apackdev/host'],
   },
-  { name: '@app/internal-publish-checks', dir: 'packages/internal-publish-checks', allowed: ['@apackdev/sdk', '@apackdev/host'] },
 ];
 
 /**
@@ -488,8 +487,7 @@ export function findUpwardImports(
  *
  * Over the whole package, not just `src`/`tests`/`scripts`: `@app/internal-electron-versions` is imported by
  * `vite.config.js` at the package root, and a population that stopped at those three directories reported it
- * as unimported — measured, twice. `publish/` is excluded because it is a staged copy of `src`, where a
- * second reading of the same import would hide a real finding.
+ * as unimported — measured, twice.
  */
 export function findUnimportedDependencies(root = repoRoot, runtimeOnly = RUNTIME_ONLY_DEPS): string[] {
   const problems: string[] = [];
@@ -499,8 +497,7 @@ export function findUnimportedDependencies(root = repoRoot, runtimeOnly = RUNTIM
     const declared = MANIFEST_FIELDS.flatMap((field) => Object.keys(manifest[field] ?? {})).filter((name) => DIR_BY_PACKAGE.has(name));
     if (declared.length === 0) continue;
     const imported = new Set<string>();
-    const files = filesUnder([dir], root).filter((file) => !file.includes(`${path.sep}publish${path.sep}`));
-    for (const file of files) {
+    for (const file of filesUnder([dir], root)) {
       for (const { text } of readSource(file).specifiers) {
         const named = declared.find((name) => text === name || text.startsWith(`${name}/`));
         if (named !== undefined) imported.add(named);
@@ -593,9 +590,6 @@ const REPO_FILES_READER = 'packages/internal-repo-checks/tests/_support/repo-fil
  * An entry that stops applying is reported, so the list cannot outlive its reasons.
  */
 const ASKS_GIT_DIRECTLY: Record<string, string> = {
-  'packages/apack-testing/src/performance/identity.ts':
-    '`--others --exclude-standard` asks only for untracked source; tracked changes come from git diff, '
-    + 'so a combined tracked/untracked enumeration would misclassify clean tracked files as dirty',
   'packages/internal-repo-checks/tests/chain-inputs.spec.ts':
     '`--others --ignored --directory` asks which roots are gitignored — a different question, which lists '
     + 'directories and reads none of them',

@@ -1,13 +1,10 @@
 /**
  * Where a test file starts a subprocess, read from its syntax tree.
  *
- * **The question is what a file can do, not what its arguments say.** The check this replaces asked whether
- * a call's argument text matched `/\b(tsc|vue-tsc|TSC_VERSIONS)\b/` and whether its callee was in a
- * hand-written list of spawner names. Both halves were wrong on the tree they shipped against: it reported
- * three spawning specs where there are twelve, and the one it caught was the cheapest of them. It missed a
- * spec running `node <CLI> build` twice (no compiler in the argument text), one calling
- * `spawnSync(command, …)` through a variable (nothing to match), and `execFile`, which the list omitted
- * while carrying both other sync/async pairs.
+ * **The question is what a file can do, not what its arguments say.** Matching a call's argument text for a
+ * compiler's name misses a spec running `node <CLI> build` (no compiler in the text) and one calling
+ * `spawnSync(command, …)` through a variable (nothing to match), and a list of spawner names misses the one
+ * left out of it.
  *
  * So nothing here is named. The names come from the `child_process` import in each file, however it is
  * spelled, and a spawn is a call of one of them. Hoisting a binary path into a const, renaming a helper and

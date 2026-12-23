@@ -5,7 +5,6 @@
     :filePath="filePath"
     :language="language"
     :readOnly="readOnly"
-    :theme="theme || 'vs-dark'"
     :mode="diffMode ? 'diff' : 'multi-file'"
     :diffOriginal="originalContent"
     :diffModified="modifiedContent"
@@ -31,7 +30,6 @@ const props = defineProps<{
   filePath?: string;
   language?: string;
   readOnly?: boolean;
-  theme?: string;
   diffMode?: boolean;
   originalContent?: string;
   modifiedContent?: string;

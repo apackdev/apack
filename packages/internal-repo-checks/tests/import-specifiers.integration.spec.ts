@@ -418,7 +418,7 @@ describe('findUpwardImports', () => {
       { dependencies: { '@apackdev/host': '*', '@apackdev/sdk': '*', '@apackdev/ui': '*' } },
       {
         'src/main.ts': "import { createFePackRegistry } from '@apackdev/host/fe';\nimport { bindFeHost } from '@apackdev/sdk/runtime';\n",
-        'src/App.vue': '<script setup lang="ts">\nimport Button from \'@apackdev/ui/design/button\';\n</script>\n',
+        'src/App.vue': '<script setup lang="ts">\nimport Button from \'@apackdev/ui/design/Button\';\n</script>\n',
       },
     );
   };
@@ -438,8 +438,8 @@ describe('findUpwardImports', () => {
     [
       'sdk',
       'src/fe/ui.ts',
-      "export type { Button } from '@apackdev/ui/design/button';",
-      'layers/sdk/src/fe/ui.ts:1: @apackdev/ui/design/button',
+      "export type { Button } from '@apackdev/ui/design/Button';",
+      'layers/sdk/src/fe/ui.ts:1: @apackdev/ui/design/Button',
     ],
     [
       'host',
@@ -463,8 +463,8 @@ describe('findUpwardImports', () => {
     [
       'server',
       'src/router.ts',
-      "import Button from '@apackdev/ui/design/button';",
-      'layers/server/src/router.ts:1: @apackdev/ui/design/button',
+      "import Button from '@apackdev/ui/design/Button';",
+      'layers/server/src/router.ts:1: @apackdev/ui/design/Button',
     ],
     [
       'renderer',
@@ -498,13 +498,13 @@ describe('findUpwardImports', () => {
     allowed();
     writeAt(
       'layers/host/src/broker.ts',
-      "import type { Event } from '@apackdev/terminal';\nimport Button from '@apackdev/ui/design/button';\n",
+      "import type { Event } from '@apackdev/terminal';\nimport Button from '@apackdev/ui/design/Button';\n",
     );
     rewriteAt(
       'layers/host/package.json',
       JSON.stringify({ name: 'x', dependencies: { '@elmdb/ears': '*', '@apackdev/sdk': '*', '@apackdev/terminal': '0.1.0' } }),
     );
-    expect(findUpwardImports(layers, root)).toEqual(['layers/host/src/broker.ts:2: @apackdev/ui/design/button']);
+    expect(findUpwardImports(layers, root)).toEqual(['layers/host/src/broker.ts:2: @apackdev/ui/design/Button']);
   });
 
   it.each([

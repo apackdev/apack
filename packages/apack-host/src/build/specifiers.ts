@@ -1,7 +1,7 @@
 /**
  * What a module specifier names, for the tooling that reads one.
  *
- * Here rather than in the repo's `scripts/` because both sides need it: the build scripts that pack the
+ * Here rather than in the repo's `scripts/` because both sides need it: the scripts that build the
  * published packages, and packages' own code and specs. A module in `scripts/` belongs to no package, so a
  * package reaching it has to do so by relative path out of its own tree — which `check:specifiers` now
  * refuses, and which made a spec unreachable from the file it covers (`npm run spec` routes `scripts/` to

@@ -11,10 +11,11 @@ import { untypedQuery } from '@apackdev/sdk/ears';
 const LONG_TEXT_LENGTH = 20_000;
 const LONG_LIST_LENGTH = 150;
 
-const noteRows = () => untypedQuery('SearchIndex').pickAll() as Array<Record<string, unknown>>;
+/** What the last artifact created holds: everything the flow's first step returned */
+const lastContent = () => untypedQuery('Artifact').pickAll().at(-1)!.content as Record<string, unknown>;
 
-/** A flow whose first step returns oversized data, mapped into a create step's fields */
-async function runCreateWithBigFields() {
+/** A flow whose first step returns oversized data, mapped into a create step's field */
+async function runCreateWithBigData() {
   repository.actionCommands.create({
     label: 'Big',
     actionFn: `return { text: 'x'.repeat(${LONG_TEXT_LENGTH}), items: Array.from({ length: ${LONG_LIST_LENGTH} }, (_, i) => i) }`,
@@ -29,9 +30,10 @@ async function runCreateWithBigFields() {
             action('Big', { label: 'big' }),
             {
               type: 'create',
-              entity: 'SearchIndex',
+              entity: 'Artifact',
               label: 'mk',
-              map: { content: '$.lastStep.result.text', tags: '$.lastStep.result.items' },
+              params: { artifactType: 'markdown' },
+              map: { content: '$.lastStep.result' },
             },
           ],
         ]),
@@ -46,24 +48,24 @@ async function runCreateWithBigFields() {
 
 describe('the params a step runs on', () => {
   it('write a long string whole, not cut off at the run node limit', async () => {
-    await runCreateWithBigFields();
+    await runCreateWithBigData();
 
-    const note = noteRows().at(-1)!;
-    expect(typeof note.content).toBe('string');
-    expect((note.content as string).length).toBe(LONG_TEXT_LENGTH);
-    expect(note.content as string).not.toContain('...');
+    const { text } = lastContent();
+    expect(typeof text).toBe('string');
+    expect(text as string).toHaveLength(LONG_TEXT_LENGTH);
+    expect(text as string).not.toContain('...');
   });
 
   it('write a long array as an array, not as a truncation wrapper', async () => {
-    await runCreateWithBigFields();
+    await runCreateWithBigData();
 
-    const note = noteRows().at(-1)!;
-    expect(Array.isArray(note.tags), `tags were ${JSON.stringify(note.tags).slice(0, 120)}`).toBe(true);
-    expect(note.tags as unknown[]).toHaveLength(LONG_LIST_LENGTH);
+    const { items } = lastContent();
+    expect(Array.isArray(items), `items were ${JSON.stringify(items).slice(0, 120)}`).toBe(true);
+    expect(items as unknown[]).toHaveLength(LONG_LIST_LENGTH);
   });
 
   it('still bound the run node copy the UI reads', async () => {
-    const app = await runCreateWithBigFields();
+    const app = await runCreateWithBigData();
 
     const big = app.flowSteps('Outer').find((step) => step.label === 'big')!;
     // The run node keeps each oversized field as a `{ value, _truncated }` marker, so a run node stays bounded

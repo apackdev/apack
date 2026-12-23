@@ -19,7 +19,6 @@ const PURE_SPECS = [
   'tests/build/build-lock.spec.ts',
   'tests/build/declaration-text.spec.ts',
   'tests/build/fe-bundler-externals.spec.ts',
-  'tests/build/fe-bundler-ui-theme.spec.ts',
   'tests/build/host-import-guard.spec.ts',
   'tests/build/output-evidence.spec.ts',
   'tests/build/pack-externals.spec.ts',

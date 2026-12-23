@@ -5,9 +5,8 @@ import { importFlows, startApp } from '@apackdev/testing/harness';
 import { entry, keepAlive } from '#generated/flow-helpers.ts';
 import { query, transact, type EARS } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
-import { recordStorageWork } from '../../../storage-work.ts';
 
-it('records where a real Brain run starts its history nodes relative to app transactions', async () => {
+it('starts the history nodes of a real Brain run inside its app transactions', async () => {
   importFlows({ Root: { root: true, tracks: [entry([keepAlive('waiting')])] } });
   // afterCommit runs inline outside an app unit. Probe the service call site before it writes to the other store.
   const inAppUnit = () => {
@@ -35,7 +34,6 @@ it('records where a real Brain run starts its history nodes relative to app tran
   expect(steps).toMatchObject([{ label: 'waiting', status: 'active', rootId: root!.id }]);
   expect(starts).toHaveBeenCalledTimes(1 + tree.children.length + steps.length);
   expect(inside).toBe(starts.mock.calls.length);
-  recordStorageWork('history.start', { starts: starts.mock.calls.length, startsInsideAppUnit: inside });
   await app.send('brain', { type: 'KILL_BRAIN' });
   expect(history.get(root!.id)?.status).toBe('stopped');
   expect(history.get(steps[0]!.id)?.status).toBe('stopped');

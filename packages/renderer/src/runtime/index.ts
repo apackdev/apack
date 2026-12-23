@@ -1,4 +1,3 @@
-import { windowPerformance } from './performance.ts';
 import { createRendererClockLifecycle, type RendererClockLifecycle } from './clock.ts';
 // The renderer's side of the SDK's frontend port (bindFeHost): the app shell, the secrets client, the app's
 // settings, the window's client to the API, the window's registered pack frontends, its shared clock, and
@@ -48,9 +47,6 @@ export function bindRendererHost(stateSystem: () => System | undefined): void {
   try {
     bindFeHost({
       catalog: windowCatalog.catalog,
-      get diagnostics() {
-        return windowPerformance.execution;
-      },
       get stateSystem() {
         const sys = stateSystem();
         if (!sys) throw new Error("The frontend state system isn't created yet: SDK code reached it while the renderer was starting");
