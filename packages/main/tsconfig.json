@@ -11,7 +11,6 @@
     "sourceMap": false,
     "isolatedModules": true,
     "paths": {
-      "@app/preload": ["../preload"],
       "@app/renderer": ["../renderer"]
     }
   },

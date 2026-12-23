@@ -40,6 +40,6 @@ initApp({
         },
 
   preload: {
-    path: fileURLToPath(new URL('./preload/dist/exposed.mjs', import.meta.url)),
+    path: fileURLToPath(new URL('./preload/dist/index.cjs', import.meta.url)),
   },
 });

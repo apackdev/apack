@@ -71,8 +71,8 @@ export interface FeHostRuntime {
   packs: FePackRegistryView;
   /**
    * Opens a connection to this app's terminal broker, as a view (`terminalViews`, `@apackdev/sdk/fe`). A
-   * resource of the window, so the window binds it: only the process a window runs in can reach the
-   * broker's socket. Absent where there is no broker to reach, which `terminalViews` answers as a
+   * resource of the window, so the window binds it: the connection is the main process's, and it ends with
+   * the page that asked for it. Absent where there is no broker to reach, which `terminalViews` answers as a
    * connection that is already over.
    */
   terminalViews?(target?: string): TerminalViewStream;
