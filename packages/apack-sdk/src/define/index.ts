@@ -51,8 +51,9 @@ export type {
   SettingsGroup,
   TextEditorParts,
 } from './pack.ts';
-export { defineAction, definePrompt } from './script.ts';
-export type { PromptAnswer, PromptMessage, ScriptDefinition, ScriptScope } from './script.ts';
+export { defineAction, definePrompt, outputSchema, paramsSchema } from './script.ts';
+export { SCRIPT_NAMES, scriptText } from './script-text.ts';
+export type { ParamSchema, ParamsSchema, PromptAnswer, PromptMessage, ScriptDefinition, ScriptScope } from './script.ts';
 export type { FilePath } from './source.ts';
 export type { CommandScope } from '../framework/commands.ts';
 
