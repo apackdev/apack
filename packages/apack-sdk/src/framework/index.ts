@@ -20,7 +20,7 @@ export type {
   PackMigration,
   PackMigrations,
 } from './pack-registration.ts';
-export type { CommandScope, FeatureCommand, FeatureCommands, Refusals } from './commands.ts';
+export type { CommandAsk, CommandScope, FeatureCommand, FeatureCommands, Refusals } from './commands.ts';
 export { describePack, frontendModulesOf, iconsOf, type FrontendModule, type PackPackage } from './describe.ts';
 export type { PackManifest as BuiltPackManifest, ScriptManifest, SettingsManifest } from './pack-manifest.ts';
 export { registrationOf } from './registration.ts';
