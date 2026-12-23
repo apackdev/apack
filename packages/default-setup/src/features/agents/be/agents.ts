@@ -26,9 +26,8 @@ import { refusalOfChange } from './settings-schema.ts';
 import { cancelQueued, goOnWith, isHeld, settleTurn, startTurn, stopTurn } from './turn.ts';
 import type { AgentRequest, PlanRequest, RequestAnswer } from './types.ts';
 
-export interface SendArgs {
-  text: string;
-  references?: MessageReferences;
+/** Where something is said, and to whom */
+export interface Where {
   /** The thread it is said in; absent to start one with it */
   threadId?: EARS.EntityId;
   /** The agent it is said to, by its id; absent for the one the thread talks to */
@@ -37,6 +36,11 @@ export interface SendArgs {
   plan?: boolean;
   /** The folder a thread that is started works in; absent for the one the app works in */
   folder?: string;
+}
+
+export interface SendArgs extends Where {
+  text: string;
+  references?: MessageReferences;
   /** Asks the user which folder to work in, even where one is known */
   pickFolder?: boolean;
 }
@@ -48,20 +52,40 @@ export interface Sent {
   started: boolean;
 }
 
-/** Says something to a thread's agent, or starts a thread with it */
-export function send({ threadId, agent, plan, folder, ...said }: SendArgs, { refuse }: CommandScope<'gone' | 'no-agent'>): Sent {
-  const thread = threadId && query.ids(threadId).ofType(EARS.Entity.Thread).pickOne(['agent', 'plan']);
-  if (threadId && !thread) throw refuse('gone', 'That thread was deleted');
-  const provider = agent ?? (thread ? thread.agent : undefined) ?? agentOfNewThreads().id;
-  if (!PROVIDERS.some(({ id }) => id === provider)) throw refuse('no-agent', `There is no agent "${provider}". Choose another one`);
-  const plans = plan ?? (thread ? thread.plan : undefined) ?? featureSettings.forFeature('agents').get().plansFirst;
+/** What something is given that may refuse what it is asked, of the scope of the command it does it for */
+export type Refusing<Kinds extends string> = Pick<CommandScope<Kinds>, 'refuse'>;
 
+/** A thread, and its session with the agent it talks to from now on */
+export interface Place {
+  thread: EARS.EntityId;
+  session: EARS.EntityId;
+  /** The agent, by its id */
+  agent: string;
+  plan: boolean;
+  /** Whether the thread was started for this */
+  started: boolean;
+}
+
+/** Finds where something is said, in the unit of whoever calls it. A thread that is started for it is called `topic` */
+export function placeFor({ threadId, agent, plan, folder }: Where, topic: string, { refuse }: Refusing<'gone' | 'no-agent'>): Place {
+  const found = threadId && query.ids(threadId).ofType(EARS.Entity.Thread).pickOne(['agent', 'plan']);
+  if (threadId && !found) throw refuse('gone', 'That thread was deleted');
+  const provider = agent ?? (found ? found.agent : undefined) ?? agentOfNewThreads().id;
+  if (!PROVIDERS.some(({ id }) => id === provider)) throw refuse('no-agent', `There is no agent "${provider}". Choose another one`);
+  const plans = plan ?? (found ? found.plan : undefined) ?? featureSettings.forFeature('agents').get().plansFirst;
+
+  const thread = threadId ?? repository.chatCommands.createThreadFromMessage(topic).threadId;
+  if (!threadId) repository.threadCommands.markAsVisited(thread);
+  write(thread).setMany({ agent: provider, plan: plans });
+  const session = threadId ? sessionFor(thread, provider) : addSession({ thread, provider, cwd: folder });
+  return { thread, session, agent: provider, plan: plans, started: !threadId };
+}
+
+/** Says something to a thread's agent, or starts a thread with it */
+export function send({ text, references, pickFolder, ...where }: SendArgs, scope: Refusing<'gone' | 'no-agent'>): Sent {
   return transact(() => {
-    if (threadId) return { threadId, messageId: say(threadId, sessionFor(threadId, provider), { ...said, plan: plans }), started: false };
-    const { threadId: started } = repository.chatCommands.createThreadFromMessage(said.text);
-    repository.threadCommands.markAsVisited(started);
-    const session = addSession({ thread: started, provider, cwd: folder });
-    return { threadId: started, messageId: say(started, session, { ...said, plan: plans }), started: true };
+    const { thread, session, plan, started } = placeFor(where, text, scope);
+    return { threadId: thread, messageId: say(thread, session, { text, references, plan, pickFolder }), started };
   });
 }
 
@@ -69,7 +93,6 @@ type Said = Pick<SendArgs, 'text' | 'references' | 'pickFolder'> & { plan: boole
 
 /** Adds a message and the turn that answers it. A turn under way is finished first; one that waits for the user gives way */
 function say(thread: EARS.EntityId, session: EARS.EntityId, { text, references, plan, pickFolder }: Said): EARS.EntityId {
-  write(thread).setMany({ agent: sessionById(session)!.provider, plan });
   // One message waits at most: a later one takes its place
   cancelQueued(queuedTurnsOf(thread).filter(({ message }) => message));
   const waits = isHeld(thread);
@@ -125,7 +148,7 @@ export interface Answered {
 }
 
 /** Answers something an agent asked */
-export function answer({ messageId, blockId, response }: AnswerArgs, { refuse }: CommandScope<'gone' | 'invalid'>): Answered {
+export function answer({ messageId, blockId, response }: AnswerArgs, { refuse }: Refusing<'gone' | 'invalid'>): Answered {
   const asked = findOpenRequest(messageId, blockId);
   if (!asked) throw refuse('gone', 'Nothing waits for this answer any more');
   const problem = refusalOfAnswer(asked.request, response);
@@ -160,15 +183,20 @@ function act(asked: AskedOfUser, response: RequestAnswer): Answered {
   return {};
 }
 
-/** Has a turn that had no folder start in the one the user chose. The app works there from then on, new threads included */
+/** Has a turn that had no folder start in the one the user chose */
 function workIn({ turn, open }: AskedOfUser, answer: Extract<RequestAnswer, { kind: 'folder' }>): void {
   const { path, worktree } = answer;
   const session = sessionById(turn.session)!;
   const settings = worktree === undefined ? session.settings : { ...session.settings, worktree };
-  changeSession(session.id, { cwd: path, settings });
-  featureSettings.forFeature('code').set({ path: ['defaultBaseDirectory'], value: path });
+  changeSession(session.id, { cwd: path, worktreeOf: undefined, settings });
+  workFrom(path);
   settleRequest(turn, open, answer);
   startTurn(turn.id);
+}
+
+/** Has the app work in a folder the user chose from now on, new threads included */
+export function workFrom(folder: string): void {
+  featureSettings.forFeature('code').set({ path: ['defaultBaseDirectory'], value: folder });
 }
 
 /** Has a thread of its own carry a plan out, whose agent starts from the plan alone */
@@ -176,6 +204,7 @@ function carryOutAfresh(session: EARS.EntityId, { plan, settings }: PlanRequest)
   const { provider, cwd, worktreeOf, addDirs, settings: changed } = sessionById(session)!;
   const { id: thread } = repository.threadCommands.create({ topic: headingOf(plan) ?? 'Implementation Plan', instructions: '' });
   repository.threadCommands.markAsVisited(thread);
+  write(thread).setMany({ agent: provider, plan: false });
   const own = addSession({ thread, provider, cwd, worktreeOf, addDirs, settings: { ...changed, ...settings } });
   say(thread, own, { text: `Implement the following plan:\n\n${plan}`, plan: false });
   return thread;
@@ -226,7 +255,7 @@ export interface ChangeSettingsArgs {
 }
 
 /** Changes what an agent is set to in a thread, which its turn under way goes by from there on too */
-export function changeSettings({ threadId, agent, change }: ChangeSettingsArgs, { refuse }: CommandScope<'invalid'>): void {
+export function changeSettings({ threadId, agent, change }: ChangeSettingsArgs, { refuse }: Refusing<'invalid'>): void {
   const problem = refusalOfChange(providerOf(agent).settings, change);
   if (problem) throw refuse('invalid', problem);
   transact(() => {

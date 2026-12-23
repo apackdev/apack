@@ -7,15 +7,13 @@ import { sessionById, type SessionChange } from './repository.ts';
 import { settingsOf } from './settings-schema.ts';
 import type { AgentSession } from './types.ts';
 
-export function settingsNow({ provider: id, settings, worktreeOf, goal }: AgentSession): Record<string, unknown> {
+export function settingsNow({ provider: id, settings, goal }: AgentSession): Record<string, unknown> {
   const provider = providerOf(id);
-  return {
-    ...settingsOf(provider.settings, settings),
-    // It is in the worktree it was to make
-    ...(worktreeOf !== undefined && { worktree: false }),
-    ...(goal?.state === 'active' && provider.towardsGoal),
-  };
+  return { ...settingsOf(provider.settings, settings), ...(goal?.state === 'active' && provider.towardsGoal) };
 }
+
+/** Whether its agent has a worktree to make, as it is set to work in one and is in none yet */
+export const needsWorktree = (session: AgentSession): boolean => session.worktreeOf === undefined && settingsNow(session).worktree === true;
 
 /** A session as its provider is given it, but for what the agent calls it. It has to have a folder by now */
 export function inputOf(session: AgentSession): Omit<SessionInput, 'ref'> {
@@ -25,7 +23,10 @@ export function inputOf(session: AgentSession): Omit<SessionInput, 'ref'> {
     cwd: cwd!,
     addDirs,
     ...(instructions && { instructions }),
-    settings: () => settingsNow(sessionById(id) ?? session),
+    settings: () => {
+      const now = sessionById(id) ?? session;
+      return now.worktreeOf === undefined ? settingsNow(now) : { ...settingsNow(now), worktree: false };
+    },
   };
 }
 
@@ -39,8 +40,9 @@ export function asksNothing(session: AgentSession): boolean {
  * Has a session leave its worktree, or go into one, where that was changed since its last turn. An agent finds a session
  * by the folder it is in, so it starts one there, and is told what was said
  */
-export function movedByWorktree({ provider, settings, ref, worktreeOf }: AgentSession): SessionChange {
-  const inOne = settingsOf(providerOf(provider).settings, settings).worktree === true;
-  if (!inOne && worktreeOf !== undefined) return { cwd: worktreeOf, worktreeOf: undefined, ref: undefined };
-  return inOne && worktreeOf === undefined && ref !== undefined ? { ref: undefined } : {};
+export function movedByWorktree(session: AgentSession): SessionChange {
+  const { ref, worktreeOf } = session;
+  if (needsWorktree(session)) return ref === undefined ? {} : { ref: undefined };
+  if (worktreeOf === undefined || settingsNow(session).worktree === true) return {};
+  return { cwd: worktreeOf, worktreeOf: undefined, ref: undefined };
 }

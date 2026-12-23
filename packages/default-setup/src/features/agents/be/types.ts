@@ -108,6 +108,8 @@ export interface TurnUsage {
   output: number;
   cacheRead?: number;
   cacheWrite?: number;
+  /** What it thought with, which `output` counts too; absent where the agent does not say */
+  reasoning?: number;
 }
 
 /** A request the user has not answered. What it asks is its block's, which keeps the answer beside it */

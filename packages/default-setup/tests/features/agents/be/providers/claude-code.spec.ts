@@ -1,13 +1,16 @@
 // What is Claude Code's own: the lines its CLI writes, what its settings allow by themselves, and the files it keeps
 // its sessions in
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { lstat, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { SessionAt } from '#features/agents/be/provider.ts';
 import { windowIn } from '#features/agents/be/providers/claude-code/context.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
+import { summaryOf } from '#features/agents/be/providers/claude-code/tools.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
+import { transact } from '#generated/ears.ts';
+import { repository } from '#generated/repository.ts';
 import { featureSettings } from '#generated/settings.ts';
 import { agentsAtWork, listener, takeTurn } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
@@ -153,6 +156,16 @@ describe('the reply', () => {
   });
 });
 
+it.each([
+  ['its file', { file_path: 'a.txt', content: 'words' }, 'a.txt'],
+  ['its command', { command: 'make it', description: 'Makes it' }, 'make it'],
+  ['the page it fetches', { url: 'https://example.com', prompt: 'What does it say?' }, 'https://example.com'],
+  ['what it hands on', { description: 'Find the caller', prompt: 'Look for …' }, 'Find the caller'],
+  ['the names of its fields', { left: 1, right: 2 }, 'left, right'],
+])('a tool is told by %s', (_, input, line) => {
+  expect(summaryOf(input)).toBe(line);
+});
+
 describe('a permission', () => {
   const answered = async (told: () => Promise<Told[]>) =>
     (await told()).filter(({ type }) => type === 'control_response').map(({ response }) => response);
@@ -244,12 +257,17 @@ describe('a plan', () => {
   });
 
   it.each([
-    [true, 'handle it directly'],
-    [false, 'Implement only what the plan specifies'],
-  ])('is made and carried out on advice of its own: %s', async (plan, advice) => {
-    const heard = await turn('rules', { plan });
-    await heard.ended;
-    expect(heard.text).toContain(advice);
+    ['made', true, 'Plan Phase Tips System'],
+    ['carried out', false, 'Edit Phase Tips System'],
+  ])('is %s on advice the user may change, or take away', async (_, plan, label) => {
+    const rules = async (instructions?: string) => {
+      const heard = await turn('rules', { plan, instructions });
+      await heard.ended;
+      return heard.text;
+    };
+    expect(await rules()).toBe('My rules: none');
+    transact(() => repository.promptCommands.create({ label, inputs: {}, templateFn: 'return "Take your time"' }));
+    expect(await rules('Be kind')).toBe('My rules: Be kind\n\nTake your time');
   });
 
   it('says which commands it wants to be allowed with it', async () => {
@@ -417,6 +435,74 @@ describe('the sessions it keeps', () => {
     await writeFile(join(work.folder, 'secret.jsonl'), '{}');
     expect(await claudeCode.sessions.read('../../../secret')).toBeUndefined();
   });
+});
+
+describe("the user's configuration of it", () => {
+  const file = () => join(process.env.CLAUDE_CONFIG_DIR!, 'settings.json');
+  const { read, write } = claudeCode.config;
+
+  it('is their own file, which is changed where it really is and stays as open to others as it was', async () => {
+    const kept = join(work.folder, 'my-settings.json');
+    await writeFile(kept, JSON.stringify({ hooks: { Stop: [] }, model: 'one' }), { mode: 0o640 });
+    await symlink(kept, file());
+    await write('model', 'another');
+    expect(JSON.parse(await readFile(kept, 'utf8'))).toEqual({ hooks: { Stop: [] }, model: 'another' });
+    expect((await lstat(file())).isSymbolicLink()).toBe(true);
+    expect((await stat(kept)).mode & 0o777).toBe(0o640);
+  });
+
+  it.each([
+    ['{ "model": ', 'is not valid JSON'],
+    ['[]', 'does not hold a JSON object'],
+  ])('is left alone where it can not be understood: %s', async (text, why) => {
+    await writeFile(file(), text);
+    await expect(write('model', 'another')).rejects.toThrow(`${file()} ${why}`);
+    await expect(read('model')).rejects.toThrow(why);
+    expect(await readFile(file(), 'utf8')).toBe(text);
+  });
+
+  it('can not be changed where Claude Code has no folder', async () => {
+    await rm(process.env.CLAUDE_CONFIG_DIR!, { recursive: true });
+    expect(await read('model')).toBeUndefined();
+    await expect(write('model', 'another')).rejects.toThrow('Is Claude Code installed?');
+  });
+});
+
+it('lists the memory files and the skills it finds, the user s and those of the folder', async () => {
+  const mine = process.env.CLAUDE_CONFIG_DIR!;
+  const files = {
+    memory: [
+      [join(mine, 'CLAUDE.md'), 'user'],
+      [join(mine, 'rules', 'style.md'), 'user'],
+      [join(work.folder, 'CLAUDE.md'), 'project'],
+      [join(work.folder, 'CLAUDE.local.md'), 'local'],
+      [join(work.folder, '.claude', 'rules', 'tests.md'), 'project'],
+    ],
+    skills: [
+      [join(mine, 'skills', 'review', 'SKILL.md'), 'review', 'user'],
+      [join(mine, 'commands', 'ship.md'), 'ship', 'user'],
+      [join(work.folder, '.claude', 'skills', 'release', 'SKILL.md'), 'release', 'project'],
+    ],
+  };
+  const { memory, skills } = claudeCode.commands;
+  const at = { cwd: work.folder };
+  expect(await memory.run([], at)).toBe('It has no memory files here.');
+  expect(await skills.run([], at)).toBe('It has no skills here.');
+  for (const [file] of [...files.memory, ...files.skills]) {
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, 'Words');
+  }
+  // A folder that is no skill
+  await mkdir(join(mine, 'skills', 'notes'));
+  expect(await memory.run([], at)).toBe(files.memory.map(([file, scope]) => `- \`${file}\` (${scope})`).join('\n'));
+  expect(await skills.run([], at)).toBe(files.skills.map(([, name, scope]) => `- \`/${name}\` (${scope})`).join('\n'));
+});
+
+it('is given what the user typed after a command of its own', async () => {
+  const { mcp, doctor } = claudeCode.commands;
+  expect(await mcp.run([], { cwd: work.folder })).toBe('```text\nThe fake Claude Code was asked for: mcp list\n```');
+  expect(await mcp.run(['remove', 'one'], { cwd: work.folder })).toContain('asked for: mcp remove one');
+  expect(await doctor.run([], {})).toContain('asked for: doctor');
 });
 
 describe('how full a session is', () => {

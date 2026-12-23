@@ -1,6 +1,6 @@
 // The agents a spec talks to: the fakes, each a real process, and what one says of a turn, kept to be looked at.
 import { realpathSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -27,8 +27,13 @@ export function agentsAtWork(): AgentsAtWork {
     home = realpathSync(await mkdtemp(join(tmpdir(), 'agents-')));
     work.folder = realpathSync(await mkdtemp(join(tmpdir(), 'project-')));
     work.fakes = installFakeAgents(home);
-    vi.stubEnv('CLAUDE_CONFIG_DIR', join(home, 'claude-home'));
-    vi.stubEnv('CODEX_HOME', join(home, 'codex-home'));
+    for (const [variable, name] of [
+      ['CLAUDE_CONFIG_DIR', 'claude-home'],
+      ['CODEX_HOME', 'codex-home'],
+    ]) {
+      await mkdir(join(home, name));
+      vi.stubEnv(variable, join(home, name));
+    }
     for (const { id } of PROVIDERS) {
       const program = work.fakes.paths[id as keyof FakeAgents['paths']];
       featureSettings.forFeature('agents').set({ path: ['agents', id], value: { program } });

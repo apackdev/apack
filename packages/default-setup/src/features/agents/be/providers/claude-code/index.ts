@@ -2,6 +2,8 @@
 import { runAgent } from '../../agent-process.ts';
 import type { AgentProvider, SessionAt, SessionLeft } from '../../provider.ts';
 import type { SessionCut } from '../../types.ts';
+import { claudeCommands } from './commands.ts';
+import { claudeConfig } from './config.ts';
 import { windowIn } from './context.ts';
 import { claude, claudeEnv } from './program.ts';
 import { copyOf, idOf, resuming } from './session-ref.ts';
@@ -38,6 +40,8 @@ export const claudeCode: AgentProvider = {
     list: listSessions,
     read: (ref) => readSession(idOf(ref)),
     rename: (ref, title) => renameSession(idOf(ref), title),
+    nameOf: idOf,
+    commandFor: (ref) => `claude --resume ${idOf(ref)}`,
   },
 
   async readWindow({ ref, cwd }, signal) {
@@ -45,14 +49,29 @@ export const claudeCode: AgentProvider = {
     return windowIn(await runAgent(claude, args, { cwd, signal, env: claudeEnv, timeoutMs: 60_000 }));
   },
 
-  ask: ({ system, text, cwd, signal }) =>
-    runAgent(claude, ['-p', text, '--system-prompt', system], { cwd, signal, env: claudeEnv, timeoutMs: 60_000 }),
+  commands: claudeCommands,
+  config: claudeConfig,
 
-  async signedIn() {
-    const { authenticated, loggedIn } = JSON.parse(await runAgent(claude, ['auth', 'status', '--json'])) as Record<string, unknown>;
-    return authenticated === true || loggedIn === true;
+  // What it is asked can be longer than a system takes on a command line, so it is piped in
+  ask({ system, text, cwd, signal }) {
+    const args = ['-p', 'Here is what you are given:', '--system-prompt', system, '--tools', '', '--no-session-persistence'];
+    return runAgent(claude, args, { cwd, input: text, signal, env: claudeEnv, timeoutMs: 60_000 });
+  },
+
+  async account() {
+    const status = JSON.parse(await runAgent(claude, ['auth', 'status', '--json'])) as AuthStatus;
+    return status.loggedIn === true || status.authenticated === true ? (status.email ?? status.authMethod ?? 'an account') : undefined;
   },
 };
+
+/** What the CLI says of who is signed in to it, as far as it is read here */
+interface AuthStatus {
+  loggedIn?: boolean;
+  /** What it says in place of that where it is given a key */
+  authenticated?: boolean;
+  email?: string;
+  authMethod?: string;
+}
 
 /**
  * The session up to the last reply that is kept, where it still has that: it can be cut at a reply alone, so what the

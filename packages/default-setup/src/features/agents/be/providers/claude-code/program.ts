@@ -1,4 +1,7 @@
-// The Claude Code CLI as a program: what it is called, where it is installed, and what its environment tells it.
+// The Claude Code CLI as a program: what it is called, where it is installed, where it keeps its files, and what its
+// environment tells it.
+import * as os from 'node:os';
+import * as path from 'node:path';
 import type { AgentIdentity } from '../../programs.ts';
 
 export const claude: AgentIdentity = {
@@ -19,6 +22,9 @@ export const claude: AgentIdentity = {
     install: 'npm install -g @anthropic-ai/claude-code',
   },
 };
+
+/** The folder it keeps the user's settings and all its sessions in */
+export const configFolder = () => process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 
 export const claudeEnv = {
   // Its tools are listed to the model from the start. Left to search for them, it finds no `ExitPlanMode` in a session's

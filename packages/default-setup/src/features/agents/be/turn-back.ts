@@ -1,20 +1,19 @@
 // Taking a thread back to an earlier message: that message goes and all after it, and so does what the agents remember
 // of them, which each forgets as it takes its next turn (`cut.ts`). The files can go back too. Or nothing is taken back,
 // and an agent sums up what was said from the message on, which is then hidden under what it made of it (`summary.ts`).
-import { afterCommit } from '@apackdev/sdk/ears';
-import type { CommandScope } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { EARS, query, transact, write } from '#generated/ears.ts';
 import { tell } from '#generated/events.ts';
 import { repository } from '#generated/repository.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
-import { stop } from './agents.ts';
+import { stop, type Refusing } from './agents.ts';
 import { cutThread, dropTurns } from './cut.ts';
+import { tellFlows } from './flow-events.ts';
 import { providerOf } from './providers/index.ts';
 import { addTurn, changeSession, removeTurns, sessionsOf } from './repository.ts';
 import { inputOf } from './session-settings.ts';
 import { summaryPrompt } from './summary.ts';
-import { endTurn, holdThread, isHeld, settleTurn, startTurn } from './turn.ts';
+import { endTurn, holdThread, settleTurn, takeNext } from './turn.ts';
 import type { AgentSession } from './types.ts';
 
 export interface TurnBackArgs {
@@ -23,14 +22,12 @@ export interface TurnBackArgs {
   messageId: EARS.EntityId;
 }
 
-type Refuse = CommandScope<'gone'>['refuse'];
-
 /** Takes a thread back to before a message, and with `restoreFiles` the files its agents changed since */
 export function revert(
   { threadId, messageId, restoreFiles = false }: TurnBackArgs & { restoreFiles?: boolean },
-  { refuse }: CommandScope<'gone'>,
+  scope: Refusing<'gone'>,
 ): void {
-  const cut = cutAt({ threadId, messageId }, refuse);
+  const cut = cutAt({ threadId, messageId }, scope);
   transact(() => {
     const over = endTurn(threadId);
     const { deletedIds } = repository.chatCommands.softDeleteMessagesAfter({ threadId, messageId });
@@ -54,19 +51,18 @@ export function revert(
         for (const { session, left } of shortened) if (left.dropped.length > 0) await putFilesBack(session, left.dropped[0]);
       },
     }));
-    tellFlows({ threadId, messageId }, restoreFiles ? 'rewind' : 'revert', deletedIds);
+    tellFlows('thread.revert', { threadId, messageId, kind: restoreFiles ? 'rewind' : 'revert', deletedMessageIds: deletedIds });
   });
 }
 
 /** Has the agent that answered last sum up what was said from a message on. What was said before that stays as it is */
-export function summarize(args: TurnBackArgs, { refuse }: CommandScope<'gone' | 'nothing'>): void {
-  const { threadId, messageId } = args;
-  const last = cutAt(args, refuse).dropped.findLast(({ ref }) => ref !== undefined);
-  if (!last) throw refuse('nothing', 'There is nothing to sum up: no agent has answered since that message');
+export function summarize({ threadId, messageId }: TurnBackArgs, scope: Refusing<'gone' | 'nothing'>): void {
+  const last = cutAt({ threadId, messageId }, scope).dropped.findLast(({ ref }) => ref !== undefined);
+  if (!last) throw scope.refuse('nothing', 'There is nothing to sum up: no agent has answered since that message');
   const { text } = query.ids(messageId).ofType(EARS.Entity.Message).pickOne(['text'])!;
   transact(() => {
     stop({ threadId });
-    const turn = addTurn({
+    addTurn({
       thread: threadId,
       session: last.session,
       state: 'queued',
@@ -75,20 +71,15 @@ export function summarize(args: TurnBackArgs, { refuse }: CommandScope<'gone' | 
       compactsFrom: messageId,
       text: summaryPrompt(text),
     });
-    if (!isHeld(threadId)) startTurn(turn);
-    tellFlows(args, 'summarize', []);
+    takeNext(threadId);
+    tellFlows('thread.revert', { threadId, messageId, kind: 'summarize', deletedMessageIds: [] });
   });
 }
 
-function cutAt({ threadId, messageId }: TurnBackArgs, refuse: Refuse) {
+function cutAt({ threadId, messageId }: TurnBackArgs, { refuse }: Refusing<'gone'>) {
   const cut = cutThread(threadId, messageId, 'before');
   if (!cut) throw refuse('gone', 'That message is not in the thread any more');
   return cut;
-}
-
-function tellFlows({ threadId, messageId }: TurnBackArgs, kind: 'revert' | 'rewind' | 'summarize', deletedMessageIds: string[]): void {
-  const payload = { threadId, messageId, kind, deletedMessageIds };
-  afterCommit(() => tell('brain', { type: 'TRIGGER_BRAIN_EVENT', eventType: 'thread.revert', payload }));
 }
 
 /** Has an agent put the files back as they were before one of its turns */

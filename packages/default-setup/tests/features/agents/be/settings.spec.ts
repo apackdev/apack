@@ -1,8 +1,8 @@
 // What an agent is set to in a thread, and the folder it works in: what the next turn goes by, whichever agent it is.
 import { describe, expect, it } from 'vitest';
 import { send, sessionFor } from '#features/agents/be/agents.ts';
-import { findSession, sessionsOf } from '#features/agents/be/repository.ts';
-import { movedByWorktree, settingsNow } from '#features/agents/be/session-settings.ts';
+import { changeSession, findSession, sessionsOf } from '#features/agents/be/repository.ts';
+import { inputOf, movedByWorktree, settingsNow } from '#features/agents/be/session-settings.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { AgentSession } from '#features/agents/be/types.ts';
 import { transact } from '#generated/ears.ts';
@@ -78,9 +78,16 @@ describe('a session', () => {
     expect(movedByWorktree(session(inWorktree))).toEqual({ cwd: '/work', worktreeOf: undefined, ref: undefined });
   });
 
-  it('makes no second worktree, and asks nothing on the way to a goal', () => {
-    const inWorktree = session({ settings: { worktree: true }, worktreeOf: '/work' });
-    expect(settingsNow(inWorktree)).toMatchObject({ worktree: false });
+  it('is still set to a worktree once it is in one, and makes no second', () => {
+    const one = chatWith(work, claude.provider, { worktree: true });
+    const given = () => inputOf(one.session()).settings();
+    expect(given()).toMatchObject({ worktree: true });
+    transact(() => changeSession(one.session().id, { worktreeOf: '/work' }));
+    expect(given()).toMatchObject({ worktree: false });
+    expect(settingsNow(one.session())).toMatchObject({ worktree: true });
+  });
+
+  it('asks nothing on the way to a goal', () => {
     const goal = { text: 'it works', state: 'active', turns: 1 } as const;
     expect(settingsNow(session({ goal }))).toMatchObject(claude.provider.towardsGoal!);
     expect(settingsNow(session({ goal: { ...goal, state: 'paused' } }))).not.toMatchObject(claude.provider.towardsGoal!);
