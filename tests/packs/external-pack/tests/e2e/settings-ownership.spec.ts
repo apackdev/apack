@@ -38,8 +38,7 @@ test('backup import restores all settings owners and updates an open window', as
     await appPage.evaluate(() => (window as any).electronAPI.surfaces.popout('host/settings', 'Settings'));
     second = await opened;
     await second.waitForLoadState('domcontentloaded');
-    await second.getByRole('button', { name: 'Features', exact: true }).click();
-    await second.getByText('e2e-fixture/memos', { exact: true }).click();
+    await second.getByTestId('settings-pages').getByRole('button', { name: 'Memos', exact: true }).click();
     const other = second.getByTestId('memos-list-title');
     await expect(other).toHaveValue('Saved Memos');
     await toggleCompanion();
@@ -106,18 +105,16 @@ test('backup import restores all settings owners and updates an open window', as
     expect(restored.features['e2e-fixture/memos'].listTitle).toBe('Saved Memos');
     await toggleCompanion();
     await frontendAccepted(appPage, 'bundled-ui-fixture', companionRuntime);
-    await appPage.locator('[data-onboarding-id="settings-packs-tab"]').click();
-    await appPage.getByText('bundled-ui-fixture/assistant', { exact: true }).click();
+    await app.openSettings({ kind: 'pack', packId: 'bundled-ui-fixture', groupId: 'assistant' });
     await expect(appPage.getByLabel('Scribbles assistant name', { exact: true })).toHaveValue('Saved Scribbles assistant');
     // These fixtures share an app within a worker; restore the incoming preferences for subsequent cases.
     await (await openSettingsJson(appPage, app)).save(original);
-    await appPage.locator('[data-onboarding-id="settings-packs-tab"]').click();
-    await appPage.getByText('e2e-fixture/assistant', { exact: true }).click();
+    await app.openSettings({ kind: 'pack', packId: 'e2e-fixture', groupId: 'assistant' });
     await expect(appPage.getByLabel('Fixture assistant name', { exact: true })).toHaveValue(
       JSON.parse(original).packs['e2e-fixture'].assistant.name,
     );
     await app.ask('host/packs', { type: 'uninstall', packId: 'bundled-ui-fixture' });
-    await expect(appPage.getByText('bundled-ui-fixture/assistant', { exact: true })).toHaveCount(0);
+    await expect(appPage.getByRole('button', { name: 'Scribbles Assistant', exact: true })).toHaveCount(0);
   } finally {
     await second?.close();
     fs.rmSync(backups, { recursive: true, force: true });
@@ -128,21 +125,19 @@ test('two external assistant groups survive independent edits, disable, reset an
   const install = () => app.ask('host/packs', { type: 'install', packSlug: companion, sourceKind: 'local' });
   await install();
   await app.waitForSurface('bundled-ui-fixture/scribbles');
-  await app.navigate('host/settings');
-  await appPage.locator('[data-onboarding-id="settings-packs-tab"]').click();
-  const select = (owner: string) => appPage.getByText(`${owner}/assistant`, { exact: true }).click();
+  const select = (packId: string) => app.openSettings({ kind: 'pack', packId, groupId: 'assistant' });
   const memo = appPage.getByLabel('Fixture assistant name', { exact: true });
   const scribbles = appPage.getByLabel('Scribbles assistant name', { exact: true });
   await select('e2e-fixture');
   await expect(memo).toHaveValue('Memo helper');
   await memo.fill('Morgan');
   await memo.blur();
-  await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
+  await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
   await select('bundled-ui-fixture');
   await expect(scribbles).toHaveValue('Scribbles helper');
   await scribbles.fill('Sydney');
   await scribbles.blur();
-  await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
+  await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
 
   const toggle = (packId: string) =>
     appPage.evaluate(
@@ -155,7 +150,9 @@ test('two external assistant groups survive independent edits, disable, reset an
     await toggle(owner);
     // Its own form is gone with its code. What it declares is drawn in its place
     await expect(appPage.getByLabel('Name', { exact: true })).toHaveValue(owner === 'e2e-fixture' ? 'Morgan' : 'Sydney');
-    await expect(appPage.getByText(`${owner}/assistant`, { exact: true })).toBeVisible();
+    await expect(
+      appPage.getByRole('heading', { name: owner === 'e2e-fixture' ? 'Fixture Assistant' : 'Scribbles Assistant', exact: true }),
+    ).toBeVisible();
     await select(owner === 'e2e-fixture' ? 'bundled-ui-fixture' : 'e2e-fixture');
     await expect(owner === 'e2e-fixture' ? scribbles : memo).toHaveValue(owner === 'e2e-fixture' ? 'Sydney' : 'Morgan');
     await toggle(owner);
@@ -173,9 +170,9 @@ test('two external assistant groups survive independent edits, disable, reset an
   await select('bundled-ui-fixture');
   await scribbles.fill('Restored Sydney');
   await scribbles.blur();
-  await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
+  await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
   await app.ask('host/packs', { type: 'uninstall', packId: 'bundled-ui-fixture' });
-  await expect(appPage.getByText('bundled-ui-fixture/assistant', { exact: true })).toHaveCount(0);
+  await expect(appPage.getByRole('button', { name: 'Scribbles Assistant', exact: true })).toHaveCount(0);
   await install();
   await app.waitForSurface('bundled-ui-fixture/scribbles');
   await select('bundled-ui-fixture');

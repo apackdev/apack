@@ -1,39 +1,35 @@
 <template>
   <div ref="root" class="@container flex min-w-0 flex-col" :class="isCards ? 'gap-6' : 'gap-5'">
-    <section v-for="(part, index) in drawn" :key="index" :aria-labelledby="part.title && `${id}-${index}`" class="min-w-0">
-      <h3 v-if="part.title" :id="`${id}-${index}`" class="text-sm font-semibold text-fg">
-        <Highlight :text="part.title" :query="query" />
-      </h3>
-      <p v-if="part.help" class="mt-0.5 max-w-prose text-xs text-fg-subtle"><Highlight :text="part.help" :query="query" /></p>
-      <div v-if="'component' in part" class="min-w-0" :class="[(part.title || part.help) && 'mt-2', isCards && [CARD, 'p-4']]">
-        <slot name="part" :component="part.component" />
-      </div>
-      <div
-        v-else
-        class="flex min-w-0 flex-col"
-        :class="[(part.title || part.help) && 'mt-2', isCards ? [CARD, 'divide-y divide-line'] : 'gap-4']"
-      >
-        <template v-for="row in part.rows" :key="row.path.join('\n')">
-          <div v-if="'heading' in row" :class="isCards && 'px-4 py-3'" :style="indentOf(row)">
-            <h4 class="text-sm font-medium text-fg-muted"><Highlight :text="row.heading" :query="query" /></h4>
-            <p v-if="row.help" class="max-w-prose text-xs text-fg-subtle"><Highlight :text="row.help" :query="query" /></p>
-          </div>
-          <SchemaFieldRow
-            v-else
-            ref="rows"
-            :class="isCards && 'px-4 py-3'"
-            :style="indentOf(row)"
-            :field="row.field"
-            :value="valueAt(held, row.path)"
-            :store="(value) => store(row.path, value)"
-            :reset="reset && (() => reset!(row.path))"
-            :pause="save && PAUSE_MS"
-            :is-beside="isCards"
-            :query="query"
-          />
-        </template>
-      </div>
-    </section>
+    <Section
+      v-for="(part, index) in drawn"
+      :key="index"
+      :title="part.title"
+      :help="part.help"
+      :frame="!isCards ? 'none' : 'component' in part ? 'padded' : 'lined'"
+      :query="query"
+    >
+      <slot v-if="'component' in part" name="part" :component="part.component" />
+      <template v-for="row in part.rows" v-else :key="row.path.join('\n')">
+        <div v-if="'heading' in row" :class="isCards && 'px-4 py-3'" :style="indentOf(row)">
+          <h4 class="text-sm font-medium text-fg-muted"><Highlight :text="row.heading" :query="query" /></h4>
+          <p v-if="row.help" class="max-w-prose text-xs text-fg-subtle"><Highlight :text="row.help" :query="query" /></p>
+        </div>
+        <SchemaFieldRow
+          v-else
+          ref="rows"
+          :class="isCards && 'px-4 py-3'"
+          :style="indentOf(row)"
+          :field="row.field"
+          :value="valueAt(held, row.path)"
+          :store="(value) => store(row.path, value)"
+          :reset="reset && (() => reset!(row.path))"
+          :pause="save && PAUSE_MS"
+          :is-beside="isCards"
+          :query="query"
+        />
+      </template>
+    </Section>
+    <slot v-if="drawn.length === 0" name="empty" />
   </div>
 </template>
 
@@ -48,13 +44,13 @@ export const isFoundInForm = (query: string, schema: JsonSchema, layout?: FormLa
 
 /** How long typing rests before a form that saves by itself saves it */
 const PAUSE_MS = 500;
-const CARD = 'rounded-lg border border-line';
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import type { SettingsWriteResult } from '@apackdev/sdk/types';
 import Highlight from '../design/Highlight.vue';
+import Section from '../design/Section.vue';
 import { valueAt, withValue, type FieldPath, type FormRow } from './internal/schema-fields.ts';
 import SchemaFieldRow from './internal/SchemaFieldRow.vue';
 
@@ -86,9 +82,13 @@ const props = withDefaults(
 
 const emit = defineEmits<{ 'update:modelValue': [value: Record<string, unknown>] }>();
 
-defineSlots<{ /** A part its layout names a component for */ part?(scope: { component: string }): unknown }>();
+defineSlots<{
+  /** A part its layout names a component for */
+  part?(scope: { component: string }): unknown;
+  /** In its place when it has nothing to ask, or a search finds nothing in it */
+  empty?(): unknown;
+}>();
 
-const id = useId();
 const isCards = computed(() => props.variant === 'cards');
 const parts = computed(() => readForm(props.schema, props.layout, props.defaults));
 const drawn = computed(() => (props.query?.trim() ? searchForm(parts.value, props.query) : parts.value));
