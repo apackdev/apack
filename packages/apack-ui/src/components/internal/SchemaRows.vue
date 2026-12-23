@@ -4,7 +4,7 @@
       <span v-if="isOrdered" />
       <span v-for="cell in lines.cells" :key="cell.name" class="truncate">{{ cell.kind === 'color' ? '' : cell.label }}</span>
     </div>
-    <ReorderList ref="list" :items="drawn" :name-of="nameOf" class="gap-1.5" @reorder="set($event, 'chosen')">
+    <ReorderList v-show="drawn.length > 0" ref="list" :items="drawn" :name-of="nameOf" class="gap-1.5" @reorder="set($event, 'chosen')">
       <template #default="{ item: line, index, handle }">
         <div role="group" :aria-label="nameOf(line, index)" class="grid items-start gap-2" :style="columns">
           <ReorderHandle v-if="isOrdered" v-bind="handle" class="h-7" />

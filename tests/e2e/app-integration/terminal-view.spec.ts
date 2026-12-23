@@ -275,11 +275,11 @@ test('a terminal on a target is drawn and typed at like any other', async ({ app
   const far = path.join(workDir!, 'far.sock');
   // Named where a person names one: in the code feature's settings
   await app.openSettings({ kind: 'feature', featureRef: CODE });
-  await appPage.getByRole('button', { name: 'Terminal Targets' }).click();
-  await appPage.getByLabel("New target's name").fill('elsewhere');
-  await appPage.getByLabel("New target's command").fill(`"${broker}" proxy "${far}"`);
-  await appPage.getByLabel("New target's command").press('Enter');
-  await expect(appPage.locator('[data-terminal-target-row]')).toHaveCount(1);
+  const target = appPage.getByRole('group', { name: 'Add to Terminal targets' });
+  await target.getByLabel('Name').fill('elsewhere');
+  await target.getByLabel('Command').fill(`"${broker}" proxy "${far}"`);
+  await target.getByLabel('Command').press('Enter');
+  await expect(appPage.getByRole('button', { name: 'Remove elsewhere' })).toBeVisible();
   await app.navigate(CODE);
 
   const drawn = appPage.locator('[data-apack-terminal]');
