@@ -1,7 +1,7 @@
 import type { Read } from '@apackdev/state';
 import { state, type PackNet } from '#generated/state.ts';
 import type { CodeSettings } from '#generated/types.ts';
-import type { TerminalInfo, TerminalStatus } from '../../../be/types.ts';
+import type { TerminalInfo, TerminalNews, TerminalStatus } from '#features/terminal/be/types.ts';
 import { terminalPool } from '../../utils/terminal-pool.ts';
 import { terminalNameFor } from '../../utils/terminal-name.ts';
 import { lookedAt, needsLooking, newlyWanting, statusNotification } from './status.ts';
@@ -12,7 +12,7 @@ import { lookedAt, needsLooking, newlyWanting, statusNotification } from './stat
  */
 export type { TerminalInfo };
 
-type CodeAsks = PackNet['systems']['code']['asks'];
+type TerminalAsks = PackNet['systems']['terminal']['asks'];
 
 /** How long a bell paints its terminal's flash (Phase 2, D7) */
 export const BELL_FLASH_MS = 150;
@@ -103,7 +103,7 @@ export type CodeTerminalReport =
 type TerminalGrid = { terminalId: string; cols: number; rows: number };
 
 type CreateCallInput = {
-  args: CodeAsks['terminal.CREATE_TERMINAL']['args'];
+  args: TerminalAsks['CREATE']['args'];
   /** `'tab'` routes the created terminal to a canvas tab; otherwise it goes to the panel */
   target: 'tab' | null;
   /** A command to run in it once it exists */
@@ -126,33 +126,16 @@ export type CodeTerminalEvent =
   | { type: 'terminal.REFRESH_LIST' }
   | { type: 'terminal.OPEN_TAB'; terminalInfo: TerminalInfo }
   | { type: 'terminal.OPEN_TABS'; terminalIds: string[] }
-  | { type: 'terminal.CREATED'; data: { terminalId: string } }
-  | { type: 'terminal.CLOSED'; data: { terminalId: string } }
-  | { type: 'terminal.CRASHED'; data: { terminalId: string; code: number | null } }
-  | { type: 'terminal.RESTARTED'; data: TerminalInfo }
-  | { type: 'terminal.RENAMED'; data: { terminalId: string; customTitle: string } }
-  | { type: 'terminal.CWD_CHANGED'; data: { terminalId: string; cwd: string; title?: string } }
-  | { type: 'terminal.CLIPBOARD'; data: { terminalId: string; text: string } }
-  | { type: 'terminal.BELL'; data: { terminalId: string; bellId: string } }
-  | { type: 'terminal.NOTIFIED'; data: { terminalId: string; notificationId: string; title: string; body: string } }
-  | {
-      type: 'terminal.PROGRESS';
-      data: { terminalId: string; state: 'none' | 'running' | 'error' | 'indeterminate' | 'paused'; percent: number | null };
-    }
-  | { type: 'terminal.TITLED'; data: { terminalId: string; title: string } }
-  /** What a terminal's programs say they are doing, every record as it stands, and what of it has been seen */
-  | { type: 'terminal.STATUS'; data: { terminalId: string; statuses: TerminalStatus[] } }
+  | TerminalNews
   /** The person is looking at that terminal: what was waiting for them to is no longer */
   | { type: 'terminal.SEEN'; terminalId: string }
   // The person was told of these failures, which stop being held: the canvas says so as it shows them
   | { type: 'terminal.FAILURES_TOLD'; told: readonly TerminalAskFailure[] }
   | { type: 'terminal.KEEP'; terminalId: string; kept: boolean }
-  | { type: 'terminal.KEPT'; data: { terminalId: string; kept: boolean } }
   | { type: 'terminal.REWIND'; terminalId: string; cols: number; rows: number }
   | { type: 'terminal.REWIND_SEEK'; at: number }
   | { type: 'terminal.REWIND_CLOSE' }
-  | { type: 'terminal.REWIND_RESIZE'; cols: number; rows: number }
-  | { type: 'terminal.RESIZED'; data: TerminalGrid };
+  | { type: 'terminal.REWIND_RESIZE'; cols: number; rows: number };
 
 type CodeTerminalShape = {
   data: CodeTerminalData;
@@ -165,14 +148,14 @@ type CodeTerminalShape = {
   calls: {
     list: 'single';
     create: { readonly many: CreateCallInput };
-    close: { readonly many: CodeAsks['terminal.CLOSE_TERMINAL']['args'] };
-    restart: { readonly many: CodeAsks['terminal.RESTART_TERMINAL']['args'] };
-    resize: { readonly many: CodeAsks['terminal.RESIZE_TERMINAL']['args'] };
-    rename: { readonly many: CodeAsks['terminal.RENAME_TERMINAL']['args'] };
-    openTab: { readonly many: CodeAsks['terminal.OPEN_TERMINAL_TAB']['args'] };
-    keep: { readonly many: CodeAsks['terminal.KEEP_TERMINAL']['args'] };
-    rewind: { readonly many: CodeAsks['terminal.REWIND']['args'] };
-    seek: { readonly many: CodeAsks['terminal.REWIND_SEEK']['args'] };
+    close: { readonly many: TerminalAsks['CLOSE']['args'] };
+    restart: { readonly many: TerminalAsks['RESTART']['args'] };
+    resize: { readonly many: TerminalAsks['RESIZE']['args'] };
+    rename: { readonly many: TerminalAsks['RENAME']['args'] };
+    openTab: { readonly many: TerminalAsks['GET']['args'] };
+    keep: { readonly many: TerminalAsks['KEEP']['args'] };
+    rewind: { readonly many: TerminalAsks['REWIND']['args'] };
+    seek: { readonly many: TerminalAsks['REWIND_SEEK']['args'] };
   };
 };
 
@@ -249,7 +232,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     }),
   }),
   calls: ({ single, many }) => ({
-    list: single('code', 'terminal.REFRESH_LIST', {
+    list: single('terminal', 'LIST', {
       done: (outcome, { data, report }) => {
         if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
         const terminals = outcome.value;
@@ -260,7 +243,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
         return { data: { terminals } };
       },
     }),
-    create: many('code', 'terminal.CREATE_TERMINAL', {
+    create: many('terminal', 'CREATE', {
       args: (input) => input.args,
       done: (outcome, { input, data, report, tell }) => {
         if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
@@ -269,21 +252,21 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
         // Run pending command if set. Ended the way this shell ends a line (X6): a window cannot know
         // which shell is on the other end, so the descriptor carries it.
         if (input.command) {
-          tell('code', {
-            type: 'terminal.TERMINAL_INPUT',
+          tell('terminal', {
+            type: 'INPUT',
             terminalId: terminalInfo.id,
             data: input.command + (terminalInfo.submit ?? '\n'),
           });
         }
       },
     }),
-    close: many('code', 'terminal.CLOSE_TERMINAL', {
+    close: many('terminal', 'CLOSE', {
       done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
     }),
-    restart: many('code', 'terminal.RESTART_TERMINAL', {
+    restart: many('terminal', 'RESTART', {
       done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
     }),
-    resize: many('code', 'terminal.RESIZE_TERMINAL', {
+    resize: many('terminal', 'RESIZE', {
       done: (outcome, { data }) => {
         if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
         // Refused fit answers with the grid the pty runs at instead
@@ -292,19 +275,19 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
         }
       },
     }),
-    rename: many('code', 'terminal.RENAME_TERMINAL', {
+    rename: many('terminal', 'RENAME', {
       done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
     }),
-    openTab: many('code', 'terminal.OPEN_TERMINAL_TAB', {
+    openTab: many('terminal', 'GET', {
       done: (outcome, { data, report }) => {
         if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
         report({ type: 'TERMINAL_OPEN_TAB_REQUEST', terminalInfo: outcome.value, preserveActive: true });
       },
     }),
-    keep: many('code', 'terminal.KEEP_TERMINAL', {
+    keep: many('terminal', 'KEEP', {
       done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
     }),
-    rewind: many('code', 'terminal.REWIND', {
+    rewind: many('terminal', 'REWIND', {
       done: (outcome, { data }) => {
         if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
         const opened = outcome.value;
@@ -314,7 +297,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
         return { data: { rewind: { ...opened, at: opened.last } } };
       },
     }),
-    seek: many('code', 'terminal.REWIND_SEEK', {
+    seek: many('terminal', 'REWIND_SEEK', {
       done: (outcome, { data }) => {
         if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
         const sought = outcome.value;
@@ -357,10 +340,10 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       call('restart', { terminalId });
     },
     'terminal.INPUT': ({ terminalId, data: inputData }, { tell }) => {
-      tell('code', { type: 'terminal.TERMINAL_INPUT', terminalId, data: inputData });
+      tell('terminal', { type: 'INPUT', terminalId, data: inputData });
     },
     'terminal.DETACHED': ({ terminalId }, { tell }) => {
-      tell('code', { type: 'terminal.STOPPED_FITTING', terminalId });
+      tell('terminal', { type: 'STOPPED_FITTING', terminalId });
     },
     'terminal.RESIZE': ({ terminalId, cols, rows, cellWidth, cellHeight }, { call }) => {
       call('resize', { terminalId, cols, rows, cellWidth, cellHeight });
@@ -533,7 +516,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       }
 
       if (needsLooking(data.terminals.find((t) => t.id === terminalId)?.statuses)) {
-        tell('code', { type: 'terminal.STATUS_SEEN', terminalId });
+        tell('terminal', { type: 'STATUS_SEEN', terminalId });
       }
 
       if (!activity && !statusNotified) return;
@@ -564,14 +547,14 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     },
     'terminal.REWIND_CLOSE': (_event, { data, tell }) => {
       if (data.rewind) {
-        tell('code', { type: 'terminal.REWIND_CLOSE', session: data.rewind.session });
+        tell('terminal', { type: 'REWIND_CLOSE', session: data.rewind.session });
         terminalPool.dispose(rewindViewId(data.rewind.session));
       }
       return { data: { rewind: null } };
     },
     'terminal.REWIND_RESIZE': ({ cols, rows }, { data, tell }) => {
       if (data.rewind) {
-        tell('code', { type: 'terminal.REWIND_RESIZE', session: data.rewind.session, cols, rows });
+        tell('terminal', { type: 'REWIND_RESIZE', session: data.rewind.session, cols, rows });
       }
     },
     'terminal.RESIZED': ({ data: grid }, { data }) => ({

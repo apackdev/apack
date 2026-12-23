@@ -114,6 +114,11 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     }
   }
 
+  function checkPath(path: readonly string[]): void {
+    if (!Array.isArray(path) || path.some((key) => typeof key !== 'string'))
+      throw new SettingsRefusedError(['Settings paths contain strings']);
+  }
+
   function compare(condition: SettingsWriteCondition | undefined, value: unknown): void {
     if (condition === undefined) return;
     if (
@@ -236,17 +241,17 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     set(target: SettingsTarget, path: readonly string[], value: unknown, caller?: string, condition?: SettingsWriteCondition): void {
       authorize(target, caller, true);
       refuseDuringRecovery();
-      if (!Array.isArray(path) || path.some((key) => typeof key !== 'string'))
-        throw new SettingsRefusedError(['Settings paths contain strings']);
+      checkPath(path);
       if (condition) compare(condition, getIn(effective(), [...settingsTargetPath(target), ...path]));
       write(setIn(stored(), [...settingsTargetPath(target), ...path], value));
     },
-    reset(target: SettingsTarget, caller?: string): void {
+    reset(target: SettingsTarget, path: readonly string[] = [], caller?: string): void {
       // Host reset may remove an orphan; pack code requires a current authorized declaration.
       if (caller !== undefined) authorize(target, caller, true);
       else targetDefinition(target);
       refuseDuringRecovery();
-      removeOverrides(settingsTargetPath(target));
+      checkPath(path);
+      removeOverrides([...settingsTargetPath(target), ...path]);
     },
     replaceAll(next: unknown, condition?: SettingsWriteCondition): void {
       refuseDuringRecovery();

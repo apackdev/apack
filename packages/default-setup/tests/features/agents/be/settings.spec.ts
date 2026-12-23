@@ -1,0 +1,88 @@
+// What an agent is set to in a thread, and the folder it works in: what the next turn goes by, whichever agent it is.
+import { describe, expect, it } from 'vitest';
+import { send, sessionFor } from '#features/agents/be/agents.ts';
+import { findSession, sessionsOf } from '#features/agents/be/repository.ts';
+import { movedByWorktree, settingsNow } from '#features/agents/be/session-settings.ts';
+import { settingsOf } from '#features/agents/be/settings-schema.ts';
+import type { AgentSession } from '#features/agents/be/types.ts';
+import { transact } from '#generated/ears.ts';
+import { agentsAtWork } from './_support/agents-at-work.ts';
+import { AGENTS, chatWith, quietIn, shownIn } from './_support/chats.ts';
+
+const work = agentsAtWork();
+const [claude, codex] = AGENTS;
+
+describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, strict }) => {
+  it('is set to its defaults until something is changed, which is all that is kept', () => {
+    const one = chatWith(work, provider);
+    const defaults = settingsOf(provider.settings, {});
+    expect(settingsNow(one.session())).toEqual(defaults);
+    one.set(strict);
+    expect(one.session().settings).toEqual(strict);
+    expect(settingsNow(one.session())).toEqual({ ...defaults, ...strict });
+    one.set(Object.fromEntries(Object.keys(strict).map((name) => [name, null])));
+    expect(one.session().settings).toEqual({});
+  });
+
+  it('refuses a setting it does not have, and a value that is none', () => {
+    const one = chatWith(work, provider);
+    const [name] = Object.keys(strict);
+    expect(() => one.set({ nonsense: true })).toThrow(expect.objectContaining({ kind: 'invalid' }));
+    expect(() => one.set({ [name]: 'nonsense' })).toThrow(expect.objectContaining({ kind: 'invalid' }));
+    expect(one.session().settings).toEqual({});
+  });
+
+  it('is set in one thread and not in another', () => {
+    const one = chatWith(work, provider);
+    const other = chatWith(work, provider);
+    one.set(strict);
+    expect(other.session().settings).toEqual({});
+  });
+});
+
+it('is changed by a turn under way, for the rest of it', async () => {
+  const one = chatWith(work, claude.provider, claude.strict);
+  one.say('wait go then run make it then say done');
+  one.set(claude.provider.bypass);
+  work.fakes.release('go');
+  await one.quiet();
+  expect(one.shown()).toEqual(['user: wait go then run make it then say done', 'assistant: [ok] done']);
+});
+
+it('is one session for each agent of a thread, made as it is first needed, for the folder the last one works in', () => {
+  const one = chatWith(work, claude.provider);
+  expect(findSession(one.thread, codex.provider.id)).toBeUndefined();
+  const made = transact(() => sessionFor(one.thread, codex.provider.id));
+  expect(transact(() => sessionFor(one.thread, codex.provider.id))).toBe(made);
+  expect(sessionsOf(one.thread)).toHaveLength(2);
+  expect(findSession(one.thread, codex.provider.id)).toMatchObject({ cwd: work.folder, settings: {} });
+});
+
+it('is a folder of its own for a thread that is started in one', async () => {
+  const { threadId } = send({ text: 'say hello', agent: claude.provider.id, plan: false, folder: work.folder });
+  await quietIn(threadId);
+  expect(findSession(threadId, claude.provider.id)).toMatchObject({ cwd: work.folder });
+  expect(shownIn(threadId)).toEqual(['user: say hello', 'assistant: hello']);
+});
+
+describe('a session', () => {
+  const session = (over: Partial<AgentSession>) =>
+    ({ provider: claude.provider.id, settings: {}, cwd: '/work', ref: 'abc', ...over }) as AgentSession;
+
+  it('goes into a worktree and out of it as a turn starts, once it is set to', () => {
+    const wants = { settings: { worktree: true } };
+    expect(movedByWorktree(session({}))).toEqual({});
+    expect(movedByWorktree(session(wants))).toEqual({ ref: undefined });
+    const inWorktree = { cwd: '/work/.worktree', worktreeOf: '/work' };
+    expect(movedByWorktree(session({ ...wants, ...inWorktree }))).toEqual({});
+    expect(movedByWorktree(session(inWorktree))).toEqual({ cwd: '/work', worktreeOf: undefined, ref: undefined });
+  });
+
+  it('makes no second worktree, and asks nothing on the way to a goal', () => {
+    const inWorktree = session({ settings: { worktree: true }, worktreeOf: '/work' });
+    expect(settingsNow(inWorktree)).toMatchObject({ worktree: false });
+    const goal = { text: 'it works', state: 'active', turns: 1 } as const;
+    expect(settingsNow(session({ goal }))).toMatchObject(claude.provider.towardsGoal!);
+    expect(settingsNow(session({ goal: { ...goal, state: 'paused' } }))).not.toMatchObject(claude.provider.towardsGoal!);
+  });
+});

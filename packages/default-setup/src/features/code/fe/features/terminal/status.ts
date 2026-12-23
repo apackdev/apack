@@ -1,6 +1,6 @@
 // What a terminal's programs say they are doing (OSC 7501), as its tab shows it and as the person is told it.
 // Pure: the surface's machine and its components decide when, and this says what.
-import type { TerminalStatus } from '../../../be/types.ts';
+import type { TerminalStatus } from '#features/terminal/be/types.ts';
 
 /** A record that is waiting on the person, or finished or failed without their having looked */
 const wantsThePerson = (record: TerminalStatus): boolean =>

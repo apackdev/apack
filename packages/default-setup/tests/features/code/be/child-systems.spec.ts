@@ -29,7 +29,7 @@ describe('the code system’s child systems', () => {
     expect(keys, `children were ${JSON.stringify(keys)}`).not.toContain('undefined');
     expect(new Set(keys).size, 'each child holds its own id').toBe(keys.length);
     expect(keys).toEqual(
-      expect.arrayContaining(['gitWatcher', 'explorer', 'search', 'commit', 'pr', 'terminal', 'github', 'codeActions', 'codePrompts']),
+      expect.arrayContaining(['gitWatcher', 'explorer', 'search', 'commit', 'pr', 'github', 'codeActions', 'codePrompts']),
     );
 
     sys.stop();

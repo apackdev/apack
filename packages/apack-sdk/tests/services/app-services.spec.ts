@@ -1,7 +1,7 @@
 // What a pack's own code calls of the app, and what one run of a script is handed as `services`.
 import * as os from 'node:os';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { scriptServices, services } from '../../src/services/index.ts';
+import { _packSettings, scriptServices, services } from '../../src/services/index.ts';
 import { addTestSecret, resetTestData, startTestRuntime, testPacks, testRootEvents } from '../../src/testing/index.ts';
 import type { LogEvent } from '../../src/logger/index.ts';
 
@@ -27,10 +27,15 @@ describe('with an app', () => {
     expect(services.secrets.list().map(({ label }) => label)).toEqual(['Mine']);
   });
 
-  it('keeps what one pack holds secret from what another does', () => {
-    services.secrets.own('one').set('token', 'gho_one');
-    expect(services.secrets.own('one').get('token')).toBe('gho_one');
-    expect(services.secrets.own('two').get('token')).toBeUndefined();
+  it('keeps what a pack holds secret to that pack', () => {
+    const [one, two] = ['one', 'two'].map((packId) => _packSettings(packId).ownSecrets);
+    one.set('token', 'gho_one');
+    expect(one.get('token')).toBe('gho_one');
+    expect(two.get('token')).toBeUndefined();
+    two.delete('token');
+    expect(one.get('token')).toBe('gho_one');
+    // The user's keys are for every pack, and lead to no pack's own
+    expect(Object.keys(services.secrets).sort()).toEqual(['delete', 'list', 'rename', 'select', 'status']);
   });
 
   it('gives a script what the features offer beside what the app does, which no feature can stand in for', () => {

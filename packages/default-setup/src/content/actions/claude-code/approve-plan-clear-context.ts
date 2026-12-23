@@ -3,9 +3,8 @@
  * creates a fresh thread, injects the plan as the first user message,
  * switches the frontend, and fires a new chat query with acceptEdits.
  *
- * This mirrors what claude-code's REPL does for "Yes, clear context
- * and auto-accept edits": clearConversation() + re-inject plan as
- * initialMessage in a new session.
+ * It is what "Yes, clear context and auto-accept edits" does in Claude
+ * Code's own terminal: the plan is the first message of a new session.
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';

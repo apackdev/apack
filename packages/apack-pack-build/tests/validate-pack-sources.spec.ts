@@ -292,6 +292,25 @@ describe('pack settings forms', () => {
     ]);
   });
 
+  it('reports a missing part of the page at its manifest address', () => {
+    const layout = [{ fields: ['name'] }, { title: 'Backup', component: 'src/Backup.vue' }];
+    const result = validatePackSources(pack([]), {
+      id: 'example',
+      features: { notes: { description: 'Keep notes.', settings: { schema: { type: 'object' }, defaults: {}, layout } } },
+      extensions: { settings: { preferences: { schema: { type: 'object' }, defaults: {}, layout } } },
+    });
+    expect(result.diagnostics).toMatchObject([
+      {
+        path: ['features', 'notes', 'settings', 'layout', '1', 'component'],
+        message: 'Feature "notes": settings.layout[1] file "src/Backup.vue" not found',
+      },
+      {
+        path: ['extensions', 'settings', 'preferences', 'layout', '1', 'component'],
+        message: 'Settings group "preferences": layout[1] file "src/Backup.vue" not found',
+      },
+    ]);
+  });
+
   it('accepts a declaration with no custom form', () => {
     expect(
       validatePackSources(pack([]), {

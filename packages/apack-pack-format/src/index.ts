@@ -1,5 +1,5 @@
 // Layout & host compatibility
-export { PACK_LAYOUT, PACK_LAYOUT_VERSION, type PackIntegrity } from './layout.ts';
+export { PACK_FILE, PACK_LAYOUT, PACK_LAYOUT_VERSION, type PackIntegrity } from './layout.ts';
 export { isHostCompatible } from './host-compatibility.ts';
 
 // Manifest, snapshot, content index & native declaration schemas + validators

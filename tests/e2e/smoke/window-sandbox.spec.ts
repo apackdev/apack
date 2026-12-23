@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { test, expect } from '@apackdev/testing';
+import { test, expect, waitForAppReady } from '@apackdev/testing';
 
 /** What the policy refused in any window since the app started, which Chromium says on the console and the app logs */
 async function refusals(page: Page): Promise<string[]> {
@@ -125,6 +125,34 @@ test('a window has no Node, and runs in the operating system’s sandbox', async
   if (process.platform !== 'linux') expect(pages.filter((page) => !page.sandboxed)).toEqual([]);
 });
 
+/**
+ * Has `page` go to another site, as what it shows could have it do, and answers whether the app refused and where the
+ * page is then.
+ *
+ * Playwright waits for a navigation it saw begin until the page has had another one, and the app is shared by every
+ * spec of the worker. So the page is sent to its own address after it, whatever came of the first.
+ */
+async function sentElsewhere(electronApp: ElectronApplication, page: Page): Promise<{ refused: boolean | undefined; at: string }> {
+  const address = page.url();
+  const window = await electronApp.browserWindow(page);
+  const answer = await window.evaluateHandle(({ webContents }) => {
+    const answer: { refused?: boolean } = {};
+    webContents.once('will-navigate', (event: { defaultPrevented: boolean }) => (answer.refused = event.defaultPrevented));
+    return answer;
+  });
+  try {
+    await page.evaluate(() => {
+      location.href = 'https://elsewhere.invalid/';
+    });
+    const read = () => answer.evaluate(({ refused }) => refused);
+    await expect.poll(read).toBeDefined();
+    return { refused: await read(), at: page.url() };
+  } finally {
+    await page.goto(address);
+    await waitForAppReady(page);
+  }
+}
+
 test('a window stays on its page, opens no other, and has only the permissions the app uses', async ({ appPage, electronApp }) => {
   // Where a link goes, in place of the browser of whoever runs this
   await electronApp.evaluate(({ shell }) => {
@@ -136,18 +164,7 @@ test('a window stays on its page, opens no other, and has only the permissions t
   try {
     for (const page of [appPage, popout]) {
       const address = page.url();
-      const window = await electronApp.browserWindow(page);
-      const kept = window.evaluate(
-        ({ webContents }) =>
-          new Promise<boolean>((resolve) => {
-            webContents.once('will-navigate', (event: { defaultPrevented: boolean }) => resolve(event.defaultPrevented));
-          }),
-      );
-      await page.evaluate(() => {
-        location.href = 'https://elsewhere.invalid/';
-      });
-      expect(await kept).toBe(true);
-      expect(page.url()).toBe(address);
+      expect(await sentElsewhere(electronApp, page)).toEqual({ refused: true, at: address });
 
       expect(await page.evaluate(() => open('https://elsewhere.invalid/followed'))).toBeNull();
 

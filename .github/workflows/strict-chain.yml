@@ -12,10 +12,9 @@ concurrency:
   cancel-in-progress: false
 
 # The strict chain as parallel jobs. `npm run chain -- --job <name>` derives each job's steps from the chain
-# graph (`scripts/lib/chain-only.ts`): `producers` runs what the expensive pools read, then the integration
-# and native shards, and the app half with the remaining checks, run beside each other on its outputs. Each consumer
-# refuses unless the producers' outputs and stamps it downloaded are current, so no job can pass over
-# missing preparation.
+# graph (`scripts/lib/chain-only.ts`): `producers` runs what the integration pool reads, then that pool's shards, and
+# the app half with the remaining checks, run beside each other on its outputs. Each consumer refuses unless the
+# producers' outputs and stamps it downloaded are current, so no job can pass over missing preparation.
 jobs:
   producers:
     runs-on: macos-26
@@ -53,18 +52,13 @@ jobs:
       - name: Install dependencies
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        # **Every strict job installs identically, and that is not a preference.** A pack records its package
-        # graph in `dist/build-inputs.json`, and `tests/packs/external-pack`'s graph includes
-        # `node_modules/electron` — so `readPackageInputs` hashes that package's files. `producers` builds the
-        # pack and the consumers unpack and test it, which means an install that differs between them changes
-        # the hash and every case refuses with *"Pack build package inputs changed; rebuild the complete
-        # pack"*. Skipping the download here did exactly that on 2026-11-08 (run 42472092232, app-and-rest), so no
-        # job sets `ELECTRON_SKIP_BINARY_DOWNLOAD`.
+        # Every strict job installs identically: a pack's build is current only beside the install it was built with
+        # (`node_modules/.package-lock.json`), and `producers` builds the packs the others test
         run: npm ci
       - name: Producers
         run: npm run chain -- --strict --all --cores 2 --job producers | tee "$RUNNER_TEMP/strict-chain.log"
       # A tarball keeps file modes and symlinks, which the stamps and the CLI bundle depend on. Times need not
-      # survive: a build records a file's content where a compiler read its modification time
+      # survive: whether a build is current is asked of contents alone
       - name: Package producer outputs
         run: |
           node scripts/with-source.mjs npx tsx scripts/strict-job-artifact.ts > "$RUNNER_TEMP/producers.list"
@@ -92,12 +86,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Five, because a free account runs at most five macOS jobs at once: a sixth waits for one of these
-          # to finish and pays its own setup on top, so more shards lengthen the gate rather than shorten it
+          # At most five, which is how many macOS jobs a free account runs at once: a sixth waits for one of these
+          # to finish and pays its own setup on top
           - { job: integration, shard: '1/2', name: integration-1 }
           - { job: integration, shard: '2/2', name: integration-2 }
-          - { job: native, shard: '1/2', name: native-1 }
-          - { job: native, shard: '2/2', name: native-2 }
           - { job: 'app,rest', shard: '', name: app-and-rest }
     name: ${{ matrix.name }}
     timeout-minutes: 60
@@ -130,13 +122,8 @@ jobs:
       - name: Install dependencies
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        # **Every strict job installs identically, and that is not a preference.** A pack records its package
-        # graph in `dist/build-inputs.json`, and `tests/packs/external-pack`'s graph includes
-        # `node_modules/electron` — so `readPackageInputs` hashes that package's files. `producers` builds the
-        # pack and the consumers unpack and test it, which means an install that differs between them changes
-        # the hash and every case refuses with *"Pack build package inputs changed; rebuild the complete
-        # pack"*. Skipping the download here did exactly that on 2026-11-08 (run 42472092232, app-and-rest), so no
-        # job sets `ELECTRON_SKIP_BINARY_DOWNLOAD`.
+        # Every strict job installs identically: a pack's build is current only beside the install it was built with
+        # (`node_modules/.package-lock.json`), and `producers` builds the packs the others test
         run: npm ci
       - name: Receive producer outputs
         uses: actions/download-artifact@v7

@@ -7,7 +7,7 @@ import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { userChangesSince } from '#features/code/be/services/user-changes.ts';
-import { answered, refused } from '../_support/asks.ts';
+import { answered, refused } from '../../../../_support/asks.ts';
 
 const dirs: string[] = [];
 let app: Awaited<ReturnType<typeof startApp>> | undefined;

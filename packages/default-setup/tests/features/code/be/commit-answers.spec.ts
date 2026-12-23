@@ -14,7 +14,7 @@ import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
-import { answered, refused } from './_support/asks.ts';
+import { answered, refused } from '../../../_support/asks.ts';
 
 const asWindow = { client: 'c-main' };
 const dirs: string[] = [];

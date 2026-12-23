@@ -4,16 +4,8 @@
  * tool input into the shape chat.ts uses to render a plan artifact
  * and a plan-specific approval block.
  *
- * The CLI's SDK-facing input schema (leaked source at
- *   packages/claude-code/src/tools/ExitPlanModeTool/ExitPlanModeV2Tool.ts:97-108)
- * is `{ plan?: string, planFilePath?: string, allowedPrompts?: Array<{ tool:'Bash', prompt:string }> }`.
- * These helpers defensively parse that shape without throwing even if
- * the CLI ever reshuffles fields, which is important because they run
- * inside the pump's control_request dispatch and must not break the
- * stream on malformed payloads.
- *
- * Colocated with the helper under test (`src/actions/claude-code/_helpers/`)
- * so ownership is clear and renames / moves stay within one package.
+ * They read the request inside the turn's stream, so a payload of any other
+ * shape has to come out as an empty plan and never as a throw.
  */
 
 import {

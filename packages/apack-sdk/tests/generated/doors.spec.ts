@@ -7,11 +7,11 @@ import { describePack, registrationOf } from '../../src/framework/index.ts';
 import type { FeatureRef } from '../../src/ids/index.ts';
 import type { SettingsTarget } from '../../src/types/settings.ts';
 import { resetTestData, setTestWriteUnitEnforcement, startTestRuntime, testRootEvents } from '../../src/testing/index.ts';
-import { create, getAttr, newId, query, transact, update, upsert, write } from './mini/doors/ears.ts';
-import { ask, broadcast, sendToSurface, sendToWindow, tell } from './mini/doors/events.ts';
-import { ref } from './mini/doors/ref.ts';
-import { packSettingsOf, settingsOf } from './mini/doors/settings.ts';
-import type { PackNet } from './mini/doors/state.ts';
+import { create, getAttr, newId, query, transact, update, upsert, write } from './mini/src/__generated__/ears.ts';
+import { ask, broadcast, sendToSurface, sendToWindow, tell } from './mini/src/__generated__/events.ts';
+import { ref } from './mini/src/__generated__/ref.ts';
+import { packSettingsOf, settingsOf } from './mini/src/__generated__/settings.ts';
+import type { PackNet } from './mini/src/__generated__/state.ts';
 import pack from './mini/pack.ts';
 
 process.env.APACK_ENV ??= 'test';
@@ -40,6 +40,7 @@ startTestRuntime({
           create('Memo', { label: 'written beside the setting' });
           settingsWrites.push({ target, path, value });
         },
+        reset: (target: SettingsTarget, path?: readonly string[]) => settingsWrites.push({ target, reset: path ?? 'all' }),
       })[member as string],
   }),
 });
@@ -253,10 +254,22 @@ describe('settings', () => {
     expect(query('Memo').count()).toBe(1);
   });
 
+  it('resets all of them, or the one a path names', () => {
+    const target = { kind: 'feature', featureRef: 'mini/notes' };
+    settingsOf('notes').reset();
+    settingsOf('notes').reset(['chat', 'quick']);
+    expect(settingsWrites).toEqual([
+      { target, reset: 'all' },
+      { target, reset: ['chat', 'quick'] },
+    ]);
+  });
+
   it('refuses what no feature declares', () => {
     const wrong = () => {
       // @ts-expect-error no such setting
       void settingsOf('notes').get().recentLimt;
+      // @ts-expect-error no such setting
+      settingsOf('notes').reset(['recentLimt']);
       // @ts-expect-error a wrong value
       settingsOf('notes').set({ path: ['chat', 'quick'], value: 1 });
       // @ts-expect-error no such feature

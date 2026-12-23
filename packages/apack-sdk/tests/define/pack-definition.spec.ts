@@ -3,6 +3,7 @@
 import { state } from '@apackdev/state';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  bool,
   defineAction,
   defineArtifacts,
   defineBlocks,
@@ -65,7 +66,17 @@ const board = defineFeature({
   designation: 'board',
 });
 const onInit = vi.fn();
-const notify = defineAction({ id: 'notify', label: 'Notify', description: 'Shows a notice', params: { title: text() }, run: () => {} });
+const notify = defineAction({
+  id: 'notify',
+  label: 'Notify',
+  description: 'Shows a notice',
+  category: 'Reach me',
+  params: { title: text() },
+  output: { shown: bool() },
+  run({ params }) {
+    return { shown: params.title.length > 0 };
+  },
+});
 const summary = definePrompt({ id: 'summary', label: 'Summary', run: () => 'Summarise this' });
 const greet = defineFlow({ id: 'greet', label: 'Greet', triggers: [{ id: 'start', on: { event: 'app.started' }, steps: [] }] });
 const pack = definePack({
@@ -160,8 +171,24 @@ describe('describePack', () => {
         },
       },
       scripts: [
-        { id: 'notify', kind: 'action', label: 'Notify', description: 'Shows a notice' },
-        { id: 'summary', kind: 'prompt', label: 'Summary' },
+        {
+          id: 'notify',
+          kind: 'action',
+          label: 'Notify',
+          description: 'Shows a notice',
+          category: 'Reach me',
+          params: { type: 'object', properties: { title: { type: 'string' } }, required: ['title'] },
+          output: { type: 'object', properties: { shown: { type: 'boolean' } }, required: ['shown'], additionalProperties: false },
+          code: 'return { shown: params.title.length > 0 };',
+        },
+        {
+          id: 'summary',
+          kind: 'prompt',
+          label: 'Summary',
+          category: 'General',
+          params: { type: 'object', properties: {} },
+          code: expect.stringMatching(/^return .Summarise this.;$/),
+        },
       ],
       flows: [{ id: 'greet', label: 'Greet' }],
       content: { actions: {}, pages: { onUserEdit: 'offer', entities: ['Note'], identity: ['title'], relKind: 'contains' } },
@@ -171,6 +198,12 @@ describe('describePack', () => {
 
   it('is plain data: what is read back from a file is what was written', () => {
     expect(JSON.parse(JSON.stringify(manifest))).toEqual(manifest);
+  });
+
+  it('refuses a script whose text would mean something else in the hands of a user who edits it', () => {
+    const wrong = defineAction({ id: 'wrong', label: 'Wrong', run: (scope) => scope.params });
+    const withWrong = definePack({ id: 'mine', name: 'Mine', features: {}, scripts: [wrong] });
+    expect(() => describePack(withWrong, { version: '1.0.0' })).toThrow('Write the script "wrong" as `run({ params, services }) { … }`');
   });
 
   it('refuses two scripts or flows with one id, naming both: asked for by that id, one would never be found', () => {
@@ -321,7 +354,10 @@ describe('frontendModulesOf', () => {
 describe('registrationOf', () => {
   it('registers what the manifest says with the code of the definition', () => {
     const registration = registrationOf(pack, manifest);
-    expect(registration.scripts).toEqual([notify, summary]);
+    expect(registration.scripts).toEqual([
+      { ...manifest.scripts![0], run: notify.run },
+      { ...manifest.scripts![1], run: summary.run },
+    ]);
     expect(registration.flows).toEqual([greet]);
     expect(registration).toMatchObject({
       id: 'mine',

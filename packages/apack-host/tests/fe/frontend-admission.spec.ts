@@ -83,14 +83,15 @@ it('captures every metadata container while retaining machines, components and c
   };
   const registration = {
     id: 'owner',
-    features: { view: { surface, settingsForm: component } },
+    features: { view: { surface, settingsForm: component, settingsParts: { 'native/part.vue': component } } },
     settingsForms: { extra: component },
+    settingsParts: { extra: { 'native/part.vue': component } },
     appExtensions: { welcome: component },
     artifacts: [{ type: 'card', fe: { icon: component, component } }],
     blocks: [{ type: 'answer', fe: { component } }],
     steps: [{ type: 'memo', node: { label: 'Memo' } }],
   } satisfies PackFERegistration;
-  const preference = { schema: { type: 'object' }, defaults: {}, form: 'native/form.vue' };
+  const preference = { schema: { type: 'object' }, defaults: {}, form: 'native/form.vue', layout: [{ component: 'native/part.vue' }] };
   const declaration: NativePackDeclaration = {
     id: 'owner',
     features: {
@@ -128,6 +129,8 @@ it('captures every metadata container while retaining machines, components and c
   surface.fallbackPanel.toggle.type = 'CHANGED';
   registration.features.view.settingsForm = replacement;
   registration.settingsForms.extra = replacement;
+  registration.features.view.settingsParts['native/part.vue'] = replacement;
+  registration.settingsParts.extra['native/part.vue'] = replacement;
   registration.appExtensions.welcome = replacement;
   registration.artifacts[0].fe.component = replacement;
   registration.blocks[0].fe.component = replacement;
@@ -147,6 +150,8 @@ it('captures every metadata container while retaining machines, components and c
   expect(accepted.panel).toBe(component);
   expect(registry.settingsForm({ kind: 'feature', featureRef: 'owner/view' })).toBe(component);
   expect(registry.settingsForm({ kind: 'pack', packId: 'owner', groupId: 'extra' })).toBe(component);
+  expect(registry.settingsPart({ kind: 'feature', featureRef: 'owner/view' }, 'native/part.vue')).toBe(component);
+  expect(registry.settingsPart({ kind: 'pack', packId: 'owner', groupId: 'extra' }, 'native/part.vue')).toBe(component);
   expect(registry.appExtension('welcome')).toBe(component);
   expect(registry.artifact('card')?.fe?.component).toBe(component);
   expect(registry.block('answer')?.fe?.component).toBe(component);

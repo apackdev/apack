@@ -41,7 +41,7 @@ export function fitParams({ properties, required = [] }: ParamsSchema, given: Re
   return fitted;
 }
 
-const typesOf = ({ type }: ParamSchema): string[] => (type === undefined ? [] : Array.isArray(type) ? type : [type]);
+const typesOf = ({ type = [] }: ParamSchema): readonly string[] => (typeof type === 'string' ? [type] : type);
 const takesNull = (schema: ParamSchema): boolean => typesOf(schema).includes('null') || (schema.anyOf ?? []).some(takesNull);
 
 function fitValue(value: unknown, schema: ParamSchema): { value: unknown } | { problem: string } {
