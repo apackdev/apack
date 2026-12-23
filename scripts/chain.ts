@@ -15,10 +15,9 @@
 // The steps are parallelisable and the hard part was never the ordering: after `packages:ensure` and
 // `build`, nothing writes what another step reads, each app launch takes its own port (`getPort` in main's
 // `ApiServer`) and its own data dir (`mkdtemp` in `@apackdev/testing`), and `ensurePackagesBuilt` returns
-// before taking the build lock when nothing is stale. One step did not admit to its shared state —
-// `test:packaged-authoring` runs `npm run packages:build` first (`tests/acceptance/packaged-authoring/test-packaged-authoring.sh`)
-// and so rewrites the `dist/` every other step reads — and `APACK_PACKAGES_PREBUILT=1` reports that now
-// rather than racing it.
+// before taking the build lock when nothing is stale. Every step after `packages:ensure` runs with
+// `APACK_PACKAGES_PREBUILT=1`, so one that finds a package stale refuses rather than rewriting the `dist/` its
+// neighbours read.
 //
 // **The constraint is cores.** Measured 2026-09-24 over seven steps, three at a time cut wall time from
 // 348s to 168s by doing 268s of work, and a variant that took the whole machine for one step did 567s of

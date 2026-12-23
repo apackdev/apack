@@ -425,16 +425,13 @@ describe('what has looked at a step at all', () => {
    * **Two kinds of entry sit in this list, and the difference is the whole of what to do about them.**
    * Measured 2026-10-02, because the distinction keeps being re-derived.
    *
-   * *No tool can report on it.* The two packaged-authoring halves are five `npm pack`s and two
-   * `npm install`s into a temp tree outside the monorepo — a package manager writes no dep file, and
-   * resolving from the published tarballs is the thing they exist to prove. There is nothing to build here,
-   * and what protects them instead is that their inputs are **derived** (`PACKAGE_BUILD_OUTPUTS`,
-   * `APP_OUTPUTS`) rather than hand-listed, which is the only protection available to a step nothing can
-   * observe. `build:runtime` has one leg that derivation does not reach — it compiles the built-in pack's own
-   * sources into the renderer and the api, which no output of another step covers — so that leg is
-   * hand-listed and `chain-inputs.spec.ts` asserts it, which is the third kind of protection and the one to
-   * reach for when a step reads something nothing writes. Two entries because the check is two steps, split at the app boundary. `test:smoke` and
-   * `test` are the same shape: Playwright driving a real Electron process.
+   * *No tool can report on it.* `test:smoke`, `test:e2e` and `test:external-pack:app` are Playwright driving a
+   * real Electron process, which writes no dep file. What protects them instead is that their inputs are
+   * **derived** (`PACKAGE_BUILD_OUTPUTS`, `APP_OUTPUTS`) rather than hand-listed, which is the only protection
+   * available to a step nothing can observe. `build:runtime` has one leg that derivation does not reach — it
+   * compiles the built-in pack's own sources into the renderer and the api, which no output of another step
+   * covers — so that leg is hand-listed and `chain-inputs.spec.ts` asserts it, which is the third kind of
+   * protection and the one to reach for when a step reads something nothing writes.
    *
    * *A tool could report part of it.* `build:default-setup` and `test:external-pack:contract` run
    * `apack pack build`, whose bundlers know their module graphs while its codegen and its content compilation
@@ -458,9 +455,6 @@ describe('what has looked at a step at all', () => {
       'test:e2e',
       'test:external-pack:app',
       'test:external-pack:contract',
-      'test:external-pack:fork',
-      'test:packaged-authoring:app',
-      'test:packaged-authoring:author',
       'test:smoke',
       'typecheck:renderer',
     ]);
@@ -474,8 +468,8 @@ describe('what has looked at a step at all', () => {
  * defect. `@apackdev/cli` and `@apackdev/testing` are bundled by esbuild
  * with `@apackdev/host` *and* the shared-instance packages inlined **from source**, and `bundled()` declared
  * only the first. So an edit to `@apackdev/sdk/src` left both bundles stale with their stamps reading fresh,
- * `packages:ensure` rebuilt nothing, and it surfaced only when a packaged-authoring run type-checked a
- * generated file against an SDK whose type no longer matched the CLI that emitted it.
+ * `packages:ensure` rebuilt nothing: a generated file was then type-checked against an SDK whose type no longer
+ * matched the CLI that emitted it.
  *
  * No other input check could see it. `chain-table`'s closure walk follows a build *script's* own imports, and
  * the bundler reaches these through the package being bundled; everything else compares one declaration

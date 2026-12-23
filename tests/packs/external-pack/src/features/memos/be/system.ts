@@ -1,13 +1,14 @@
 import type { Contract } from './contract.ts';
 import { state } from '#generated/state.ts';
-import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';
+import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents, StateMatchesContract } from '@apackdev/sdk/framework';
 
 import { repository } from '#generated/repository.ts';
+import { countWords } from './word-count.ts';
 
 type MemosEvent = IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'SEND_STATE' }>;
 
-export const memosSystem = state<{}, MemosEvent>()({
+export const memosSystem = state<{}, MemosEvent, NormalizeAsks<ContractAsks<Contract>>>()({
   on: {
     SEND_STATE: (_event, { broadcast }) => {
       broadcast('memos', { type: 'MEMOS_CONNECTED', memos: repository.memoQueries.all() });
@@ -15,6 +16,9 @@ export const memosSystem = state<{}, MemosEvent>()({
     ADD_MEMO: ({ text }, { broadcast }) => {
       broadcast('memos', { type: 'MEMO_ADDED', memo: repository.memoCommands.add(text) });
     },
+  },
+  answers: {
+    COUNT_WORDS: async ({ text }) => ({ words: await countWords(text) }),
   },
 });
 

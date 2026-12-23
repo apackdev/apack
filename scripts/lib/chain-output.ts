@@ -371,11 +371,10 @@ export function howLong(usually: number | undefined, ms: number, budget: number)
  * "what should I make faster" actually wants, and not the one a duration answers.
  *
  * A step's saving is capped by the second-longest path, so a long step on a dense graph is worth almost
- * nothing: measured 2026-10-06, `test:packaged-authoring:author` is 95s of a 118s path and making it
- * **free** buys 19s, because another route sits at 99s. Three proposals in one day were sized by reading a
- * duration and each was bounded by a path nobody had computed — the pack pool (0s, off the path), the
- * integration pool (0s cold), the renderer's vite build (0s). This is the line that answers them before
- * anyone spends a day.
+ * nothing: making a step **free** that is 95s of a 118s path buys 19s when another route sits at 99s
+ * (measured 2026-10-06). Three proposals in one day were sized by reading a duration and each was bounded by a
+ * path nobody had computed — the pack pool (0s, off the path), the integration pool (0s cold), the renderer's
+ * vite build (0s). This is the line that answers them before anyone spends a day.
  *
  * **Only a step on the path is asked**, because zeroing one off it cannot shorten the longest route — so
  * this is as many `criticalPath` calls as the path is long, three today, and not one per step.

@@ -2,7 +2,7 @@
   "name": "@app/internal-repo-checks",
   "version": "0.0.0",
   "private": true,
-  "description": "Specs whose subject is the repo's own tooling: the chain's graph and cache keys, the recorded spec costs, and the scripts that check the published packages",
+  "description": "Specs whose subject is the repo's own tooling: the chain's graph and cache keys, the recorded spec costs, and the scripts under scripts/ that the other checks run",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",

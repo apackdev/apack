@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The half of the external-pack check that needs no app: validate each fixture pack, build it, typecheck it
-# against its generated facades, and run its harness specs. The same path a third-party pack author takes.
+# The half of the external-pack check that needs no app: build each fixture pack, which generates its facades,
+# validate it, typecheck it against them, and run its harness specs.
 #
 # Its own file rather than a flag on one script, and that is not style. `check:tiers` reads a step's scripts
 # as text to find out whether it can reach the app, and a branch it never takes still reads as a reach — so a
@@ -16,9 +16,8 @@ source "$ROOT/tests/acceptance/external-pack/support.sh"
 
 for PACK in "${FIXTURE_PACKS[@]}"; do
   cd "$PACK"
-  "$APACK" pack build --codegen
-  "$APACK" pack validate
   "$APACK" pack build
+  "$APACK" pack validate
   "$ROOT/node_modules/.bin/tsc" --noEmit -p "$PACK"
   # Harness specs, where the pack has them. Through the CLI, so this runs what a pack author runs:
   # `apack pack test --contract` is a no-op with a message when a pack has no vitest config.

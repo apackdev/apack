@@ -58,9 +58,8 @@ jobs:
         # `node_modules/electron` — so `readPackageInputs` hashes that package's files. `producers` builds the
         # pack and the consumers unpack and test it, which means an install that differs between them changes
         # the hash and every case refuses with *"Pack build package inputs changed; rebuild the complete
-        # pack"*. Skipping the download here did exactly that on 2026-11-08 (run 42472092232, app-and-rest).
-        # `ELECTRON_SKIP_BINARY_DOWNLOAD` is therefore only safe where one job builds and consumes its own
-        # pack, which is `ci.yml`'s `check`.
+        # pack"*. Skipping the download here did exactly that on 2026-11-08 (run 42472092232, app-and-rest), so no
+        # job sets `ELECTRON_SKIP_BINARY_DOWNLOAD`.
         run: npm ci
       - name: Producers
         run: npm run chain -- --strict --all --cores 2 --job producers | tee "$RUNNER_TEMP/strict-chain.log"
@@ -136,9 +135,8 @@ jobs:
         # `node_modules/electron` — so `readPackageInputs` hashes that package's files. `producers` builds the
         # pack and the consumers unpack and test it, which means an install that differs between them changes
         # the hash and every case refuses with *"Pack build package inputs changed; rebuild the complete
-        # pack"*. Skipping the download here did exactly that on 2026-11-08 (run 42472092232, app-and-rest).
-        # `ELECTRON_SKIP_BINARY_DOWNLOAD` is therefore only safe where one job builds and consumes its own
-        # pack, which is `ci.yml`'s `check`.
+        # pack"*. Skipping the download here did exactly that on 2026-11-08 (run 42472092232, app-and-rest), so no
+        # job sets `ELECTRON_SKIP_BINARY_DOWNLOAD`.
         run: npm ci
       - name: Receive producer outputs
         uses: actions/download-artifact@v7

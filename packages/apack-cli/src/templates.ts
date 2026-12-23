@@ -46,7 +46,8 @@ const PLACEHOLDER = /__([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*)__/g;
  * `bin/` and `package.json`.
  *
  * **This module has to stay directly under `src/`.** One directory deeper, the source layout's `..` would be
- * `src/` while the bundle's stayed at the package root, which breaks the CLI the app carries and nothing else.
+ * `src/` while the bundle's stayed at the package root, so the CLI the packaged app carries would find no template
+ * (`bundled-cli.integration.spec.ts` runs that one).
  */
 export function templatesRoot(): string {
   return path.join(import.meta.dirname, '..', 'templates');

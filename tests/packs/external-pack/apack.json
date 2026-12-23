@@ -10,6 +10,11 @@
   },
   "hostVersion": ">=0.3.0",
   "permissions": [],
+  "build": {
+    "workers": {
+      "wordCount": "src/features/memos/be/word-count.worker.ts"
+    }
+  },
   "data": {
     "relations": {}
   },

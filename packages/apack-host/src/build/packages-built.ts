@@ -170,12 +170,10 @@ const INLINED_FROM = {
  * A package esbuild bundles into `dist/package/`, inlining @apackdev/host, the shared-instance packages and what they
  * link (scripts/bundle-package.ts): the host and the SDK from source, EARS from its built `dist`.
  *
- * **It declares every source it inlines, which is the whole of what it reads.** `apack-host/src` was there
- * and the shared-instance packages' were not, so an edit to `@apackdev/sdk/src` left the `@apackdev/cli` and
- * `@apackdev/testing` bundles stale with their stamps reading fresh — silent, and the way it surfaced was a
- * packaged-authoring run type-checking a generated file against an SDK whose type no longer matched the CLI
- * that emitted it. `chain-inputs.spec.ts` walks a build script's own imports, which these are not: the
- * bundler reaches them through the package being bundled.
+ * **It declares every source it inlines, which is the whole of what it reads.** One left out leaves the
+ * `@apackdev/cli` and `@apackdev/testing` bundles stale with their stamps reading fresh, and a file the CLI
+ * generates is then type-checked against an SDK it doesn't match. `chain-inputs.spec.ts` walks a build script's own
+ * imports, which these are not: the bundler reaches them through the package being bundled.
  */
 function bundled(at: CheckoutPaths, pkg: string, ...copiedPaths: string[]): BuildUnit {
   const { repoFile, pkgFile } = at;

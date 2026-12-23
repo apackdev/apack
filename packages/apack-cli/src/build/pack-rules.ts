@@ -90,9 +90,8 @@ export interface PackRule {
    * The rule's name, which `apack.json checks.allow` and `--rule` take.
    *
    * `string` rather than `PackRuleKey`, because that union is derived from this list below and a rule cannot be
-   * typed by a union it defines. So a misspelled key here does not fail at the declaration — it fails at the three
-   * places that pin the set: the precedence case and the firing-case coverage in `pack-rules.spec.ts`, and the
-   * check that `docs/public-facing/cli.md` documents exactly these rules.
+   * typed by a union it defines. So a misspelled key here does not fail at the declaration — it fails at the two
+   * places that pin the set: the precedence case and the firing-case coverage in `pack-rules.spec.ts`.
    */
   readonly key: string;
   /** The sentence reported when it fires, the same one `check:specifiers` prints */
