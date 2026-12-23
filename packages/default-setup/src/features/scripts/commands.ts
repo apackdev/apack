@@ -89,6 +89,10 @@ export function importFiles(
 }
 
 /** Writes each as a file of its own into a folder */
-export async function exportTo({ ids, folder }: { ids: string[]; folder: string }): Promise<void> {
-  for (const script of findScripts()) if (ids.includes(script.id)) await writeExport(folder, script, scriptFile(script));
+export async function exportTo({ ids, folder }: { ids: string[]; folder: string }, { refuse }: CommandScope<'unwritable'>): Promise<void> {
+  try {
+    for (const script of findScripts()) if (ids.includes(script.id)) await writeExport(folder, script, scriptFile(script));
+  } catch (error) {
+    throw refuse('unwritable', errorMessage(error));
+  }
 }

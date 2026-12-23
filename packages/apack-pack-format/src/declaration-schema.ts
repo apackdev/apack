@@ -26,6 +26,7 @@ import {
   dslDefinitionsProblem,
   type ArtifactDeclaration,
   type BlockDeclaration,
+  type BuiltPackManifest,
   type ContentFormatConfig,
   type ContentSourceConfig,
   type DslDeclaration,
@@ -1602,6 +1603,7 @@ export const ManifestSchema = z
     migrations: MigrationsSchema.optional(),
     build: BuildConfigSchema.optional(),
     checks: PackChecksSchema.optional(),
+    definition: z.custom<BuiltPackManifest>().describe('Written by the build of a pack that is defined by a pack.ts.').optional(),
   })
   .strict()
   .superRefine((manifest, ctx) => {

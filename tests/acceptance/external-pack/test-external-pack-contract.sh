@@ -1,13 +1,6 @@
 #!/usr/bin/env bash
-# The half of the external-pack check that needs no app: build each fixture pack, which generates its facades,
-# validate it, typecheck it against them, and run its harness specs.
-#
-# Its own file rather than a flag on one script, and that is not style. `check:tiers` reads a step's scripts
-# as text to find out whether it can reach the app, and a branch it never takes still reads as a reach — so a
-# `--contract` mode inside the script that also runs `apack pack test` defeats the check meant to keep the halves
-# apart. Two files make the dependency structural (docs/goals/goal-test-tiers.md).
-#
-# Proved by running this with packages/renderer/dist moved aside: 32 tests, exit 0, no app.
+# What a pack author does before starting the app, for each fixture pack: build it, validate it, type-check it against
+# what the build generated, and run its specs.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -19,7 +12,5 @@ for PACK in "${FIXTURE_PACKS[@]}"; do
   "$APACK" pack build
   "$APACK" pack validate
   "$ROOT/node_modules/.bin/tsc" --noEmit -p "$PACK"
-  # Harness specs, where the pack has them. Through the CLI, so this runs what a pack author runs:
-  # `apack pack test --contract` is a no-op with a message when a pack has no vitest config.
   "$APACK" pack test --contract
 done

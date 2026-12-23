@@ -5,7 +5,7 @@ import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-
 import { population } from '@apackdev/sdk/testing';
 import { createBuildSession } from '../../../build/build-metadata.ts';
 import { completeBuildFixture } from './_support/app-build.ts';
-import { PACKAGE_DIRS } from '../../../scripts/lib/workspace-deps.ts';
+import { WORKSPACES } from '../../../scripts/lib/steps.ts';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
 import * as fileMatcher from 'app-builder-lib/out/fileMatcher.js';
 import { FileMatcher } from 'app-builder-lib/out/fileMatcher.js';
@@ -14,9 +14,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // What the app installs, asked of the matcher electron-builder itself builds from `electron-builder.mjs`.
 //
-// Nothing else looks at that file: it is named by no chain step on purpose (`chain-inputs.spec.ts`'s
-// `NOT_A_CHAIN_INPUT` — it is read by `npm run build:production`, which is not one), and its patterns have gone wrong
-// silently before. The exclusion of `.ts` files once stripped the CLI's scaffold templates out of the installed
+// Nothing else looks at that file but `npm run build:production`, and its patterns have gone wrong silently before. The exclusion of `.ts` files once stripped the CLI's scaffold templates out of the installed
 // app, found by packaging the app and listing what arrived.
 //
 // Two things this spec does that a check on a config usually does not, both because both failed here first:
@@ -170,7 +168,7 @@ function dependencyRootFiles(): string[] {
 const packageShips = (file: string): boolean => dependencyShipsUnder(patterns, path.join(path.dirname(file), 'package.json'));
 
 /** Every `packages/<pkg>/<part>` that exists: the populations below are per-package, and derived */
-const perPackage = (part: string): string[] => PACKAGE_DIRS.flatMap((pkg) => filesUnder(path.join('packages', pkg, part)));
+const perPackage = (part: string): string[] => [...WORKSPACES.keys()].flatMap((pkg) => filesUnder(path.join('packages', pkg, part)));
 
 const TEMPLATES = 'packages/apack-cli/templates';
 const PACKED_TEMPLATES = 'packages/apack-cli/dist/package/templates';
@@ -237,7 +235,7 @@ describe("the packaged app's file list", () => {
    *
    * The population is the real directory, so it is whatever a build left there rather than a path named here.
    */
-  const workDirs = () => PACKAGE_DIRS.flatMap((pkg) => filesUnder(path.join('packages', pkg, PACK_WORK_DIR)));
+  const workDirs = () => [...WORKSPACES.keys()].flatMap((pkg) => filesUnder(path.join('packages', pkg, PACK_WORK_DIR)));
 
   it("ships no pack's working directory", () => {
     const found = workDirs();

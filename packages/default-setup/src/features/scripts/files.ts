@@ -1,6 +1,6 @@
 // Scripts and flows as files on the user's disk: each a JSON file of its own, named after it.
+import { readFile, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
-import { services } from '@apackdev/sdk/services';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { fileNameOf, objectsIn } from './model/parse.ts';
 
@@ -27,12 +27,16 @@ export function readFiles<T extends { id: string }>(files: readonly ChosenFile[]
  * before, and beside any other of that name
  */
 export async function writeExport(folder: string, { id, label }: { id: string; label: string }, text: string): Promise<void> {
-  const { filesystem } = services;
   const name = fileNameOf(label);
   for (let copy = 1; ; copy++) {
     const file = path.join(folder, copy === 1 ? `${name}.json` : `${name}-${copy}.json`);
-    if ((await filesystem.exists(file)) && !holds(await filesystem.readFile(file), id)) continue;
-    return filesystem.writeFile(file, text);
+    try {
+      // `wx` writes only where there is no file, one that was made a moment ago included
+      return await writeFile(file, text, { flag: 'wx' });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+    if (holds(await readFile(file, 'utf8'), id)) return writeFile(file, text);
   }
 }
 

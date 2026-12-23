@@ -1,8 +1,11 @@
 // What a user does with scripts, asked as the app's windows and other features ask it.
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import * as path from 'node:path';
 import { paramsSchema, text } from '@apackdev/sdk/define';
 import type { ScriptManifest } from '@apackdev/sdk/framework';
-import { mockService, registerPack, startApp, unregisterPack } from '@apackdev/testing/harness';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { registerPack, startApp, unregisterPack } from '@apackdev/testing/harness';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ask } from '#features/scripts/doors.ts';
 import type { ScriptItem } from '#features/scripts/model/items.ts';
 import { scriptFile } from '#features/scripts/model/transfer.ts';
@@ -145,20 +148,26 @@ describe('importing files', () => {
 });
 
 describe('exporting', () => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'scripts-'));
+  afterAll(() => rmSync(folder, { recursive: true }));
+  const written = () => readdirSync(folder).map((name) => readFileSync(path.join(folder, name), 'utf8'));
+
   it('writes each as a file of its own, over what was exported from it before and nothing else', async () => {
-    const files = new Map([['/out/say-it.json', 'notes of my own']]);
-    mockService('filesystem', {
-      exists: async (file: string) => files.has(file),
-      readFile: async (file: string) => files.get(file)!,
-      writeFile: async (file: string, text: string) => void files.set(file, text),
-    });
+    writeFileSync(path.join(folder, 'say-it.json'), 'notes of my own');
     const id = await answerOf(ask('scripts', 'add', { kind: 'action', label: 'Say it' }));
-    await answerOf(ask('scripts', 'exportTo', { ids: [id, SAY], folder: '/out' }));
-    expect([...files.keys()]).toEqual(['/out/say-it.json', '/out/say-it-2.json', '/out/say-it-3.json']);
+    await answerOf(ask('scripts', 'exportTo', { ids: [id, SAY], folder }));
+    expect(readdirSync(folder).toSorted()).toEqual(['say-it-2.json', 'say-it-3.json', 'say-it.json']);
 
     await answerOf(ask('scripts', 'change', { id, changes: { code: 'return 2;' } }));
-    await answerOf(ask('scripts', 'exportTo', { ids: [id], folder: '/out' }));
-    expect([...files.values()].toSorted()).toEqual(['notes of my own', scriptFile(at(id)), scriptFile(at(SAY))].toSorted());
+    await answerOf(ask('scripts', 'exportTo', { ids: [id], folder }));
+    expect(written().toSorted()).toEqual(['notes of my own', scriptFile(at(id)), scriptFile(at(SAY))].toSorted());
+  });
+
+  it('says why where it can’t', async () => {
+    expect(await ask('scripts', 'exportTo', { ids: [SAY], folder: path.join(folder, 'gone') })).toMatchObject({
+      ok: false,
+      failure: { kind: 'unwritable', message: expect.stringContaining('no such file or directory') },
+    });
   });
 });
 

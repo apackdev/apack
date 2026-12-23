@@ -45,7 +45,7 @@ export type { ViewRequest, ViewUpdate } from '../framework/views.ts';
 export { useShell, type Shell, type HostShellEvent, type HostShellState, type ShellPanelSizes } from './shell.ts';
 export { ask, confirm, notify, type Confirmation, type Notice, type Question, type ShellPrompts } from './prompts.ts';
 export { isAnyMenuOpen, onMenuOpenChange, useTrackedMenuOpen } from './menu-state.ts';
-export { getDslDeclaration, getDslDeclarations, onDslDeclarationsChanged, useDslDeclarations } from './dsl-reader.ts';
+export { useDslDeclarations } from './dsl-reader.ts';
 export {
   EXTRA_BLOCK_ITEMS_KEY,
   textEditorExtensionsRegistry,
