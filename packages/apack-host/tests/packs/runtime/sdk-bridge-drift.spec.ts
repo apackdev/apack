@@ -34,9 +34,8 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   // read every key the user has stored. Published as a subpath so the api's spec can mock it by specifier
   // rather than by a path into this package's src/ (`internal-repo-checks/tests/spec-placement.tree.spec.ts`).
   ['@apackdev/host/secrets/vault', 'host-only — a pack that could open the vault would read every stored key'],
-  // A 0600 atomic write. A pack has `services.filesystem` for files the user asked it to touch; this one
-  // writes the app's own private records — the API's token, the secrets store, the dev session — and a pack
-  // that could call it could write them.
+  // A 0600 atomic write. A pack has Node's own file functions for the files it works on; this one writes the app's own
+  // private records — the API's token, the secrets store, the dev session — and a pack has no business in those.
   ['@apackdev/host/private-file', "host-only — it writes the app's own private records, not a pack's files"],
   // The dev session file: what a launcher publishes so something can attach to the app it holds, including
   // the debug port. Only a launcher writes one and only a driver reads one, and a pack is neither; a pack

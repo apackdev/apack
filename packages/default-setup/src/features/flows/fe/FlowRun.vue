@@ -12,7 +12,7 @@
       <Button v-if="tree.data.status === 'active'" size="sm" :icon="Square" @click="stop({ run: id })">Stop</Button>
       <Button v-if="tree.data.flowId" size="sm" :icon="FlowIcon" @click="emit('open-flow', tree.data.flowId)">Open the flow</Button>
     </header>
-    <div class="@container min-h-0 flex-1 overflow-y-auto @3xl:overflow-hidden">
+    <div class="@container min-h-0 flex-1 overflow-y-auto">
       <div class="flex min-h-full flex-col @3xl:h-full @3xl:flex-row">
         <div class="min-w-0 shrink-0 p-2 @3xl:w-80 @3xl:overflow-y-auto @3xl:border-r @3xl:border-line @4xl:w-96">
           <Tree

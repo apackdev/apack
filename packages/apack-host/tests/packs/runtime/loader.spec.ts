@@ -3,6 +3,7 @@ import { sealBuild, sealPack } from './build-fixture.ts';
 import { _declarationRevision, type PackManifest } from '@apackdev/pack-format';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registry } from './test-host.ts';
+import { createNativePackTestRegistry } from '@apackdev/host/testing';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
@@ -498,6 +499,18 @@ describe('pack-loader: bundled runtime (runtime/index.cjs)', () => {
     // content live under runtime/content for bundled packs
     const mod = require(path.join(dir, 'runtime', 'index.cjs'));
     expect(mod.compiledDirSeen).toBe(path.join(dir, 'runtime', 'content'));
+  });
+
+  it('loads it afresh, as it is installed by then, for an app that starts where one ran before', () => {
+    const bindServices = "bindServices: require('@apackdev/sdk/services')._createPackServices().bindServices";
+    for (const version of ['first', 'second']) {
+      makeBundledPack('started-twice', registration('started-twice', `services: { hello: () => '${version}' }, ${bindServices},`));
+      const app = createNativePackTestRegistry();
+      const { loaded } = loadAppPacks(app);
+
+      expect(app.loadProblem('started-twice')).toBeUndefined();
+      expect(loaded.map((pack) => (pack.registration.services!.hello as () => string)())).toEqual([version]);
+    }
   });
 
   it('refuses omitted EARS bindings instead of filling them from the manifest', () => {

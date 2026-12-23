@@ -5,11 +5,12 @@ import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { packSystemIds } from '../contributions.ts';
 import type { PackRegistry } from '../registry.ts';
+import { pendingPackMigrations } from '../../migrations/index.ts';
 import { installShippedPacks } from '../installer.ts';
 import { readPackRecord } from '../installed.ts';
 import { activationProblem } from './activation-outcome.ts';
-import { loadSingleExternalPack, clearPackRequireCache, registerExternalPacks } from './loader.ts';
-import { initializePack, replacePackRuntime, type PackBusTarget } from './lifecycle.ts';
+import { loadSingleExternalPack, registerExternalPacks } from './loader.ts';
+import { initializePack, replacePackRuntime, teardownPack, type PackBusTarget } from './lifecycle.ts';
 import { beginPlacement } from './placement.ts';
 
 const logger = createLogger('pack-reload');
@@ -52,12 +53,12 @@ export async function reloadPackById(registry: PackRegistry, packId: string, bus
     bus.send({ type: 'PACK_CHANGED', packId });
     return;
   }
-  const problem = reloadInPlace(registry, packId, path.join(packsDir, packId), bus);
+  const problem = await reloadInPlace(registry, packId, path.join(packsDir, packId), bus);
   if (problem) throw new Error(`${packId} was reloaded but ${problem}`);
 }
 
 /** Loads what is in the pack's directory now over what runs; answers what went wrong once it had, and throws before */
-function reloadInPlace(registry: PackRegistry, packId: string, packDir: string, bus: PackBusTarget): string | undefined {
+async function reloadInPlace(registry: PackRegistry, packId: string, packDir: string, bus: PackBusTarget): Promise<string | undefined> {
   if (!fs.existsSync(packDir)) {
     throw new Error(`Pack directory not found: ${packDir}`);
   }
@@ -69,7 +70,6 @@ function reloadInPlace(registry: PackRegistry, packId: string, packDir: string, 
   const previous = registry.getPackRegistration(packId);
   const oldSystemIds = previous ? packSystemIds(previous) : [];
   logger.info(`Reloading pack: ${packId}`);
-  clearPackRequireCache(packDir);
   const loaded = loadSingleExternalPack(registry, packDir);
   if ('problem' in loaded) {
     if (!previous) registry.recordLoadProblem(packId, loaded.problem);
@@ -88,17 +88,23 @@ function reloadInPlace(registry: PackRegistry, packId: string, packDir: string, 
     throw new Error(`Failed to register pack ${packId}: ${registry.loadProblem(packId) ?? 'see the app logs'}`);
   }
 
-  registry.runShutdownHooksForKey(packId);
+  void registry.runShutdownHooksForKey(packId);
   const onShutdown = loaded.registration.lifecycle?.onShutdown;
   if (onShutdown) registry.registerShutdownHook(onShutdown, packId);
-  // By here the old registration is gone and its shutdown hooks have run, so the systems are restarted whatever
-  // happens to the pack's data: a throw that escaped would leave the fresh registration live with nothing running.
+  // By here the old registration is gone and its shutdown hooks have run, so whatever happens to the pack's data its
+  // systems are restarted, or the pack is stopped as a whole: a throw that escaped would leave the fresh registration
+  // live with nothing running.
   let problem: string | undefined;
   try {
     registry.refreshCatalog(resolveAppEnvironment().packsDir);
     initializePack(registry, loaded.registration);
     problem = activationProblem(registry, packId, true);
   } catch (error) {
+    // Its rows, as the last build left them, wait for a migration of this one, so its code can't run over them
+    if (registry.packMigrationTargets('pack', [packId]).some((pack) => pendingPackMigrations(pack).length > 0)) {
+      await teardownPack(registry, packId, bus, `initialization failed: ${errorMessage(error)}`);
+      return activationProblem(registry, packId, false);
+    }
     problem = `its data wasn't brought up to date: ${errorMessage(error)}`;
     logger.error(`Pack ${packId} reloaded, but ${problem}`);
   }

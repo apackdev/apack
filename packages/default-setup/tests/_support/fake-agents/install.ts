@@ -13,6 +13,8 @@ export interface JournalEntry {
   env?: Record<string, string | undefined>;
   /** A line it was sent */
   told?: Record<string, unknown>;
+  /** What a one-shot was asked on its standard input */
+  asked?: string;
 }
 
 export interface FakeAgents {

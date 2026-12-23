@@ -4,7 +4,7 @@
     :commands="palette.commands"
     :surfaces="surfaces"
     :open="shell.data.activeSurfaceId"
-    :attention="[]"
+    :attention="shell.data.attention"
     :sources="sources"
     :ask="ask"
     :uses="shell.data.uses"

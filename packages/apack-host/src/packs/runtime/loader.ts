@@ -109,6 +109,7 @@ export function loadSingleExternalPack(registry: Pick<PackRegistry, 'catalog'>, 
       buildFiles,
       eventContracts: snapshot.eventContracts,
       dir,
+      ...(manifest.definition?.documents && { documents: path.join(dir, PACK_LAYOUT.documentsDir) }),
       manifest,
     },
   };
@@ -127,6 +128,8 @@ function loadBundledRuntime(
 ): PackRegistration | PackLoadProblem {
   let registration: PackRegistration | PackLoadProblem;
   try {
+    // The code that is installed now, in modules of this load's own: those of an earlier load are bound to what loaded them
+    clearPackRequireCache(dir);
     registration = withHostResolution(() => {
       const mod = esmRequire(runtimeEntry) as PackRuntimeModule;
       if (manifest.definition) return bindPack(manifest.definition, mod.default!, declarationRevision);

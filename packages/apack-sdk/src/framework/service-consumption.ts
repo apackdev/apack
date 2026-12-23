@@ -10,7 +10,6 @@ export const _HOST_SERVICE_NAMES = [
   'runHistory',
   'inference',
   'secrets',
-  'filesystem',
   'terminal',
 ] as const;
 

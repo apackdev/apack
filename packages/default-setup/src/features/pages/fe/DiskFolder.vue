@@ -1,0 +1,101 @@
+<template>
+  <section class="flex h-full flex-col" :aria-label="titleOf(page)">
+    <header class="mx-auto flex w-full max-w-3xl shrink-0 items-center gap-1 px-6 pb-3 pt-9">
+      <div class="min-w-0 flex-1">
+        <h1 class="flex items-center gap-2 text-xl font-semibold text-fg">
+          <PageIcon :page="page" :size="20" />
+          <span class="truncate">{{ titleOf(page) }}</span>
+        </h1>
+        <p class="flex min-w-0 items-center gap-1 text-xs text-fg-subtle">
+          <span class="truncate">{{ page.path }}</span>
+          <CopyButton :text="page.path!" label="Copy path" />
+        </p>
+      </div>
+      <template v-if="!problem">
+        <IconButton :icon="FilePlus2" label="New file" @click="files.addFile(top)" />
+        <IconButton :icon="FolderPlus" label="New folder" @click="files.addFolder(top)" />
+        <IconButton :icon="RefreshCw" label="Read again" @click="folders.refresh(page.id)" />
+        <IconButton :icon="FolderOpen" label="Show in the file manager" @click="files.show(page.path!)" />
+      </template>
+      <Menu v-if="entry" :items="() => pageMenu(pages, entry!, { isOpen: true })" align="end">
+        <IconButton :icon="Ellipsis" label="What to do with the folder" />
+      </Menu>
+    </header>
+
+    <EmptyState v-if="problem" title="This folder can't be read" :text="problem" :icon="FolderX">
+      <Button variant="solid" tone="accent" @click="pages.relinkFolder(page.id)">Choose the folder again…</Button>
+      <Button @click="folders.refresh(page.id)">Try again</Button>
+      <Button @click="pages.trash([page.id])">Remove from the pages</Button>
+    </EmptyState>
+    <div v-else class="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto px-4 pb-10">
+      <Tree
+        v-if="nodes"
+        v-model:expanded="pages.expanded.value"
+        v-model:selection="selection"
+        v-model:renaming="renaming"
+        :label="`Files of ${titleOf(page)}`"
+        :nodes="nodes"
+        multiple
+        renamable
+        :file-names="isFile"
+        movable
+        :can-move="canMove"
+        :menu="menuOf"
+        :validate-name="problemWith"
+        @open="open"
+        @rename="rename"
+        @remove="remove"
+        @move="move"
+      >
+        <template #icon="{ node, isOpen }"><RowIcon :item="node.data" :is-open="isOpen" /></template>
+        <template #empty><EmptyState title="There is nothing in this folder" :icon="FolderOpen" /></template>
+      </Tree>
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { Ellipsis, FilePlus2, FolderOpen, FolderPlus, FolderX, RefreshCw } from 'lucide-vue-next';
+import Button from '@apackdev/ui/design/Button';
+import CopyButton from '@apackdev/ui/design/CopyButton';
+import EmptyState from '@apackdev/ui/design/EmptyState';
+import IconButton from '@apackdev/ui/design/IconButton';
+import Menu from '@apackdev/ui/design/Menu';
+import Tree from '@apackdev/ui/design/Tree';
+import type { PageFile } from '../files.ts';
+import { titleOf } from '../tree.ts';
+import type { OpenPage } from '../views.ts';
+import { pageMenu } from './menus.ts';
+import { nodesOf, type Node } from './nodes.ts';
+import PageIcon from './PageIcon.vue';
+import { usePages } from './pages.ts';
+import RowIcon from './RowIcon.vue';
+import { useRows } from './rows.ts';
+
+const props = defineProps<{ page: OpenPage }>();
+
+const pages = usePages();
+const { files, folders, tree } = pages;
+const top: PageFile = { id: props.page.id, file: '' };
+
+const entry = computed(() => tree.value.page(props.page.id));
+const row = computed(() => entry.value && nodesOf([entry.value], () => [], folders.listed)[0]);
+const nodes = computed(() => row.value?.children);
+const problem = computed(() => row.value?.problem);
+
+const selection = ref<string[]>([]);
+const renaming = ref<string | null>(null);
+const { canMove, isFile, menuOf, move, problemWith, remove, rename } = useRows(pages, {
+  renaming,
+  menu: () => [
+    { label: 'New file', icon: FilePlus2, run: () => void files.addFile(top) },
+    { label: 'New folder', icon: FolderPlus, run: () => void files.addFolder(top) },
+  ],
+});
+
+function open({ data }: Node) {
+  // A folder in it opens by itself, as its row is pressed
+  if ('entry' in data && data.entry.kind !== 'folder') files.open(data);
+}
+</script>

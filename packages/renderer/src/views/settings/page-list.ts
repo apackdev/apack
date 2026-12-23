@@ -49,10 +49,10 @@ const APP = { kind: 'app' } as const;
 const APP_PAGES: Record<Exclude<AppSettingsPage, 'packs'>, Omit<SettingsPageEntry, 'id'>> = {
   application: {
     title: 'Application',
-    description: 'How the app looks, its shortcuts, what the toolbar shows, and what is kept on this device.',
+    description: 'How the app looks, what it tells you, its shortcuts, what the toolbar shows, and what is kept on this device.',
     icon: SlidersHorizontal,
     page: Application,
-    settings: { target: APP, fields: ['appearance', 'hotkeys'] },
+    settings: { target: APP, fields: ['appearance', 'attention', 'hotkeys'] },
     words: 'surfaces show hide developer logs database import pack content clear app cache',
   },
   providers: {

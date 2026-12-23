@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { payloadOf } from '#features/flows/model/catalog.ts';
 import { stepsBefore } from '#features/flows/model/document.ts';
 import { parsePath, readPath, type FlowData } from '#features/flows/model/paths.ts';
-import { dataTypes, mayHold, pathsFor, resultOf, sampleOf } from '#features/flows/model/shapes.ts';
+import { dataTypes, findPath, mayHold, pathsFor, resultOf, sampleOf } from '#features/flows/model/shapes.ts';
 import { catalog } from '../../../_support/flow-catalog.ts';
 
 const notify: FlowStep = { id: 'notify', type: 'action', action: 'my-pack/notify' };
@@ -87,20 +87,69 @@ describe('what a step is offered to read', () => {
     expect(lastOf(notify, branch([ask]))).toMatchObject({ from: 'Whichever step ran last', schema: {} });
     expect(lastOf(notify, branch([ask]))).not.toHaveProperty('isUnsure');
   });
+
+  it('has why it failed for a step that the flow goes on after', () => {
+    const failing = flow([{ ...notify, onError: 'continue' }, { id: 'code', type: 'action', code: '', onError: 'continue' }, target]);
+    expect(offered(failing).slice(6)).toEqual([
+      '$.steps.notify',
+      '$.steps.notify.seen',
+      '$.steps.notify.error',
+      '$.steps.code',
+      '$.steps.code.error',
+      '$.last',
+    ]);
+  });
+
+  it('is what a step was seen to answer, where nobody says what that is', () => {
+    const code: FlowStep = { id: 'code', type: 'action', code: 'return found;' };
+    const seen: Record<string, unknown> = {
+      code: { count: 2, rows: [{ title: 'A' }], by: { name: 'Ada' }, at: null },
+      notify: { more: 1 },
+    };
+    const paths = pathsFor(flow([notify, code, target]), catalog, 'target', (step) => seen[step]);
+    expect(paths.slice(6).map(({ path, label, schema: { type } }) => [path, label, type])).toEqual([
+      ['$.steps.notify', 'Its result', 'object'],
+      ['$.steps.notify.seen', 'Seen', 'number'],
+      ['$.steps.code', 'Its result', 'object'],
+      ['$.steps.code.count', 'Count', 'number'],
+      ['$.steps.code.rows', 'Rows', 'array'],
+      ['$.steps.code.by', 'By', 'object'],
+      ['$.steps.code.by.name', 'Name', 'string'],
+      ['$.steps.code.at', 'At', undefined],
+      ['$.last', 'The result before', 'object'],
+    ]);
+  });
+
+  it('can be gone on from by hand, and is still known by where it is from', () => {
+    const paths = pathsFor(flow([notify, branch([{ id: 'code', type: 'action', code: '' }]), target]), catalog, 'target');
+    const known = (path: string) => {
+      const { label, from, isUnsure } = findPath(paths, path) ?? {};
+      return [label, from, isUnsure ?? false];
+    };
+    expect(known('$.event.title')).toEqual(['Title', 'A page was created', false]);
+    expect(known('$.steps.code.rows[0].title')).toEqual(['rows[0].title', 'Run code', true]);
+    expect(known('$.event.tags[1]')).toEqual(['[1]', 'A page was created', false]);
+    // `code` is the beginning of its name, and no step it could be a part of
+    expect(findPath(paths, '$.steps.coder')).toBeUndefined();
+  });
 });
 
 describe('the types a step’s code is written against', () => {
   it('are those of what it can read', () => {
     const types = dataTypes(flow([notify, branch([ask]), target]), catalog, 'target');
     const seen = '{ "seen": number }';
-    const summary = '{ "text"?: string; "output"?: { "points": Array<string> } }';
+    const summary = '{ "text": string; "output": { "points": Array<string> } }';
     expect(types).toEqual({
       event: '{ "page": string; "title": string; "by": { "name": string }; "tags": Array<string> }',
-      steps: `{ "notify": ${seen}; "choose": { "taken"?: string }; "ask"?: ${summary} }`,
+      steps: `{ "notify": ${seen}; "choose": { "taken": string | null }; "ask"?: ${summary} }`,
       last: `${seen} | ${summary}`,
       flow: '{ id: string; label: string }',
     });
     expect(dataTypes(flow([target]), catalog, 'target')).toMatchObject({ steps: '{  }', last: 'undefined' });
+    // One that failed has why in the place of what it answers
+    expect(dataTypes(flow([{ ...notify, onError: 'continue' }, target]), catalog, 'target')).toMatchObject({
+      last: '{ "seen"?: number; "error"?: string }',
+    });
   });
 });
 

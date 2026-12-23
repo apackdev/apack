@@ -6,11 +6,11 @@ import { _installProjections, type HostRuntime, type RootEvents } from '@apackde
 import { _guardBareWrites } from '@apackdev/sdk/runtime/internals';
 import type { EarsClock, EarsDatabase, EarsEngine } from '@elmdb/ears';
 import type { PackRegistry } from '../packs/registry.ts';
+import type { StopPack } from '../packs/runtime/start.ts';
 import { createAppData } from './app-data.ts';
 import { createOnboarding } from './onboarding.ts';
 import { HOST } from '../refs.ts';
 import { createLogger } from '@apackdev/sdk/logger';
-import { filesystem } from './filesystem.ts';
 import { createTerminalService, holdTerminalSessions, terminalViewEndpoint } from './terminal.ts';
 
 /** The app's own process holds every terminal session open; see the function's own note for why it is here */
@@ -44,6 +44,8 @@ export interface HostRuntimeOptions {
   transport: { rootEvents: RootEvents };
   /** The app's registered packs (`createPackRegistry()`): packs read them through the SDK, the services reset them and apply their content */
   packs: PackRegistry;
+  /** Stops a pack where its systems run: one that can't go on once the app's data was reset or replaced */
+  stopPack: StopPack;
   appVersion: string;
   /** Whether the runtime offers counting its engines' calls (`HostRuntime.diagnostics`): a development app's choice */
   countCalls?: boolean;
@@ -58,6 +60,7 @@ export function createHostRuntime({
   runHistory,
   engine: rawEngine,
   packs,
+  stopPack,
   countCalls,
   clock,
 }: HostRuntimeOptions): HostRuntime & {
@@ -95,6 +98,7 @@ export function createHostRuntime({
     history: { service: runHistoryService, database: runHistory.database, engine: runHistory.engine },
     registry: packs,
     settings,
+    stopPack,
     projections,
     onReplaced: () => transport.rootEvents.emitIncoming({ to: HOST.bus, event: { type: 'DATA_REPLACED' } }),
   });
@@ -189,7 +193,6 @@ export function createHostRuntime({
       runHistory: runHistoryService,
       inference,
       secrets,
-      filesystem,
       terminal,
       // All owners use the accepted declaration catalog.
       settings,

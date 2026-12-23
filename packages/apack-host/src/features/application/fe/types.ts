@@ -2,7 +2,9 @@ import type { Clock, Defect } from '@apackdev/state';
 import type { OpenEntity } from '@apackdev/sdk/events';
 // The app shell's state, events and the I/O it's given. Its machine (machine.ts) reads the rest of the app only
 // through these ports, so it runs the same in the renderer, over the API and the window, and in a pack's tests.
+import type { AttentionItem } from '@apackdev/sdk/define';
 import type { HotkeyEvent, SurfaceEvent, ShellPanelSizes, _HostBridge } from '@apackdev/sdk/fe';
+import type { ViewUpdate } from '@apackdev/sdk/framework';
 import type { HostSurfaceEvents, Message, _Asker } from '@apackdev/sdk/events';
 import type { PackCommand } from '@apackdev/sdk/commands';
 import type { ShellClient, ShellFailure } from '../../../fe/client.ts';
@@ -12,6 +14,7 @@ import type { FePackRegistry } from '../../../fe/pack-store.ts';
 import type { WindowSettings } from '../../../fe/window-settings.ts';
 import type { FeatureOffers } from '../../../packs/catalog-types.ts';
 import type { Uses } from '../uses.ts';
+import type { WindowAttention } from './attention.ts';
 import type { WindowCommand } from './palette/commands.ts';
 import type { PaletteChoice } from './palette/groups.ts';
 import type { SearchSource } from './palette/search.ts';
@@ -51,6 +54,8 @@ export interface ShellOptions {
   target?: EventTarget;
   /** What is pressed over a page of the in-app browser; left out where there is none */
   pageKeys?: _HostBridge['pageKeys'];
+  /** What the system tells of what needs the person; left out where there is no system to tell it */
+  attention?: _HostBridge['attention'];
   /** Optional clock override for the frontend `@apackdev/state` system; defaults to `boundFeHost().clock` or wall clock. */
   clock?: Clock;
   /** Optional hook called when the frontend `@apackdev/state` system reports a defect. */
@@ -130,7 +135,16 @@ export interface PaletteState {
 }
 
 /** What a choice comes to */
-export type ChosenAction = Extract<ShellEvent, { type: 'RUN_COMMAND' | 'OPEN_SURFACE' }>;
+export type ChosenAction = Extract<ShellEvent, { type: 'RUN_COMMAND' | 'OPEN_SURFACE' | 'OPEN_ATTENTION' }>;
+
+/** What a feature lists now as needing the person, or why it can't */
+export interface AttentionListed {
+  type: 'ATTENTION_LISTED';
+  /** Its ref */
+  from: string;
+  label: string;
+  update: ViewUpdate<readonly AttentionItem[]>;
+}
 
 export interface ShellContext {
   /** What can be done by name in this window: what the window does itself, then what its surfaces do */
@@ -140,6 +154,14 @@ export interface ShellContext {
   palette: PaletteState;
   /** What the person chose in the palette so far, the host's (AppState) */
   uses: Uses;
+  /** What needs the person, in the order they go through it */
+  attention: readonly WindowAttention[];
+  /** Why a feature can't say what needs the person, by its ref and as it is shown. What it said last is still listed */
+  attentionProblems: Readonly<Record<string, string>>;
+  /** Where the person went last, by its key: the next one is counted from it */
+  lastAttention: string | null;
+  /** Where they go once its feature has listed it: a notification that was clicked can have opened the window */
+  wantedAttention: string | null;
   defaultToggles: {
     canvas: boolean;
   };
@@ -235,6 +257,10 @@ export type ShellEvent =
   | { type: 'RUN_COMMAND'; command: string; isChosen?: boolean; inPage?: boolean }
   /** Its keys were let go of */
   | { type: 'RELEASE_COMMAND'; command: string }
+  | AttentionListed
+  /** Goes to something that needs the person, by its key */
+  | { type: 'OPEN_ATTENTION'; key: string }
+  | { type: 'OPEN_NEXT_ATTENTION' }
   | { type: 'DEFAULT_TOGGLE'; area: 'canvas' }
   | { type: 'TRAIL_CLICK'; target: string; info?: unknown }
   | { type: 'DELIVER_ENTITY'; surface: string; event: OpenEntity }

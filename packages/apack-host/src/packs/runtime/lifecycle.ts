@@ -21,16 +21,21 @@ export interface PackBusTarget {
  * Resolve when the bus has requested stop, drained earlier messages and run the retirement callback.
  * The pinned runtime can still be awaiting an asynchronous exit handler then. A caller that wants to reuse
  * an exclusive resource must wait separately for its owner to confirm release.
+ *
+ * `problem` is why the pack can't go on, when that is what stops it: it is the pack's load problem from then on.
  */
-export function teardownPack(registry: PackRegistry, packId: string, busActor: PackBusTarget): Promise<void> {
+export function teardownPack(registry: PackRegistry, packId: string, busActor: PackBusTarget, problem?: string): Promise<void> {
   const systemIds = registry.getRegisteredPackSystemIds(packId);
 
-  logger.info(`Tearing down pack: ${packId}`);
+  if (problem === undefined) logger.info(`Tearing down pack: ${packId}`);
+  else logger.error(`Pack ${packId} can't go on: ${problem}`);
 
   const finish = () => {
-    registry.runShutdownHooksForKey(packId);
-    // Whatever stopped it loading is no longer the pack's state: it is disabled, gone, or about to be activated again
-    registry.clearLoadProblem(packId);
+    void registry.runShutdownHooksForKey(packId);
+    // Before it is unregistered, which is when whoever shows the packs reads them again. What stopped it loading before is
+    // no longer its state: it is disabled, gone, or about to be activated again
+    if (problem === undefined) registry.clearLoadProblem(packId);
+    else registry.recordLoadProblem(packId, problem);
 
     // Asked, not caught: unregisterPack also throws when a contribution couldn't be taken back out, and
     // reporting that as a pack nobody had registered is the wrong story. The pack is unregistered either
@@ -123,7 +128,6 @@ export function acceptInstalledPack(registry: PackRegistry, packId: string, busA
   const packDir = path.join(resolveAppEnvironment().packsDir, packId);
   const previous = registry.getPackRegistration(packId);
   const previousSystemIds = previous ? packSystemIds(previous) : undefined;
-  clearPackRequireCache(packDir);
   let pack: LoadedPack;
   let cleanupProblems: string[] = [];
   try {
@@ -156,7 +160,8 @@ export function initializePack(registry: PackRegistry, registration: LoadedPack[
   const { lifecycle } = registration;
   boundEars().transact(() => {
     if (lifecycle?.onInit) boundEars().transact(() => lifecycle.onInit!());
-    runPackMigrations(registry.packMigrationTargets('pack', [packId]));
+    const [failed] = runPackMigrations(registry.packMigrationTargets('pack', [packId]));
+    if (failed) throw new Error(failed.problem);
     applyPacks(registry.packContentTargets([packId]));
   });
 }
@@ -166,13 +171,13 @@ function startAcceptedPack(registry: PackRegistry, pack: LoadedPack, busActor: P
   const systemIds = packSystemIds(pack.registration);
   const affectedSystemIds = [...new Set([...(previousSystemIds ?? []), ...systemIds])];
   const { lifecycle } = pack.registration;
-  if (previousSystemIds) registry.runShutdownHooksForKey(packId);
+  if (previousSystemIds) void registry.runShutdownHooksForKey(packId);
   if (lifecycle?.onShutdown) registry.registerShutdownHook(lifecycle.onShutdown, packId);
   try {
     registry.refreshCatalog(resolveAppEnvironment().packsDir);
     initializePack(registry, pack.registration);
   } catch (error) {
-    registry.runShutdownHooksForKey(packId);
+    void registry.runShutdownHooksForKey(packId);
     try {
       registry.unregisterPack(packId);
     } catch (cleanupError) {

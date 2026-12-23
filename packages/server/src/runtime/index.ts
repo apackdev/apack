@@ -1,11 +1,9 @@
 // The running app: what the API's process opens, what it makes over that, and how it stops. `server.ts` starts one and
 // serves it; a spec starts one in a directory of its own. Importing this module starts nothing.
 import { readFileSync, statSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { ClockController } from '@apackdev/clock';
 import { createAppBus, createParticipantClaims, type BackendBus } from '@apackdev/host/bus';
-import { assertSourceResolution } from '@apackdev/host/build/source-resolution';
 import { assertNoDatabaseWriter, openDatabaseStore, openRunHistory, storedSettings, type RunsDatabase } from '@apackdev/host/database';
 import {
   APPLICATION_SYSTEM_EVENTS,
@@ -16,7 +14,7 @@ import {
   hostRegistration,
 } from '@apackdev/host/features';
 import { createPackRegistry, installShippedPacks, prepareHostDataDirs, type PackRegistry } from '@apackdev/host/packs';
-import { loadAppPacks, startPacks } from '@apackdev/host/packs/runtime';
+import { loadAppPacks, startPacks, teardownPack, untilEnded, type StopPack } from '@apackdev/host/packs/runtime';
 import { forwardSecretsChanges } from '@apackdev/host/secrets';
 import { createHostRuntime } from '@apackdev/host/services';
 import { compileSettingsCatalog, tellFeaturesTheirSettings } from '@apackdev/host/settings';
@@ -25,7 +23,6 @@ import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { createLogger, reportError } from '@apackdev/sdk/logger';
 import { bindHost, type HostRuntimeServices } from '@apackdev/sdk/runtime';
-import { unbindHost } from '@apackdev/sdk/runtime/internals';
 import { _getLmdbPath, _getRunHistoryPath } from '@apackdev/sdk/utils';
 import type { EarsDatabase, EarsEngine } from '@elmdb/ears';
 import pkg from '../../../../package.json';
@@ -51,11 +48,14 @@ export interface App extends AsyncDisposable {
   /** What the packs' systems and commands run on */
   readonly bus: BackendBus;
   /**
-   * Stops the app, the part that started last first and each part once. A part that fails to stop is logged, and the
-   * others stop all the same. The app has stopped when this returns, which is all the end of a process has time for;
-   * what it returns resolves once the terminal brokers have been left too.
+   * Stops the app. The packs and their systems are told to at once. One with more to do than it can at once returns a
+   * promise of its end (a system's cleanup, a pack's `onShutdown`), which is waited for while the process is doing any
+   * work, and only then does what it may still need close: the views, the databases, the logs. A part that fails to stop
+   * is logged, and the others stop all the same.
    */
   stop(): Promise<void>;
+  /** Stops it without waiting for anything, which is all that the end of a process has time for */
+  stopNow(): void;
 }
 
 /**
@@ -128,10 +128,14 @@ function reportBusError(error: unknown): void {
  * throws why.
  */
 export async function startApp(): Promise<App> {
-  using started = new DisposableStack();
-  /** Has `stop` run when the app stops: before everything started so far, and after everything started from here on */
-  const onStop = (part: string, stop: () => void) =>
-    started.defer(() => {
+  // How everything started so far stops, the last first: what runs the packs, and after it what they run on
+  using opened = new DisposableStack();
+  using running = new DisposableStack();
+  /** The ends of the systems and packs that were told to stop */
+  const packsEnding: Promise<void>[] = [];
+
+  const onStop = (part: string, stop: () => void, parts = opened) =>
+    parts.defer(() => {
       try {
         stop();
       } catch (error) {
@@ -174,6 +178,9 @@ export async function startApp(): Promise<App> {
   const runHistory = openRunHistory(_getRunHistoryPath(), { clock: clock.clock });
   onStop('the run history', () => runHistory.database.close());
 
+  // How a pack ends that can't go on over the data as they are, at this start or once they were reset or replaced
+  const stopPack: StopPack = (packId, problem) => teardownPack(packs, packId, bus, problem);
+
   // The host's services over them, bound as the app the SDK reaches: its loggers, its sends, `services` and the engine
   const runtime = createHostRuntime({
     database,
@@ -183,21 +190,16 @@ export async function startApp(): Promise<App> {
     transport: { rootEvents },
     appVersion: version,
     packs,
+    stopPack,
     countCalls: development,
   });
-  bindHost(runtime);
-  onStop('the bound app', unbindHost);
+  onStop('the bound app', bindHost(runtime));
 
   // What the packs' systems and commands run on, which runs nothing until it is started below, and the views
   const bus = createAppBus(packs, { claims: appClaims, clock: clock.clock });
   bus.onError(reportBusError);
   const views = createViewHost({ ears: () => engine, packs, systems: bus });
   onStop('the views', () => views.close());
-
-  // Packs require workspace @apackdev/* packages at runtime: from a checkout they must get source, not a stale dist
-  // (main starts the API with the condition; manual boots must pass it). The packaged app runs the API on Electron's
-  // runtime and ships no workspace source.
-  if (!process.versions.electron) assertSourceResolution(createRequire(import.meta.url).resolve, 'The API server');
 
   // Before discovery: a pack an interrupted install left only as its moved-aside copy is restored,
   // and apack pack install learns which apack uses this data dir
@@ -241,7 +243,7 @@ export async function startApp(): Promise<App> {
   console.log(`[app] apack v${version} startupId=${process.env.APACK_STARTUP_ID ?? 'unknown'}`);
 
   // Each pack's onShutdown, by pack id: a reload runs that pack's alone
-  onStop('the packs', () => packs.runShutdownHooks());
+  onStop('the packs', () => void packsEnding.push(packs.runShutdownHooks()), running);
   for (const { registration, origin } of loaded) {
     if (registration.lifecycle?.onShutdown) packs.registerShutdownHook(registration.lifecycle.onShutdown, origin.id);
   }
@@ -249,18 +251,28 @@ export async function startApp(): Promise<App> {
 
   // Each pack's onInit, the migrations (the app's, then each pack's own), their content, then what they derive from rows
   if (!recovering) {
-    startPacks(packs);
+    await startPacks(packs, stopPack);
     await runtime.catchUpProjections();
   }
 
-  onStop('the bus', () => bus.stop());
+  onStop('the bus', () => void packsEnding.push(bus.stop()), running);
   bus.start();
-  onStop('telling features their settings', tellFeaturesTheirSettings());
+  onStop('telling features their settings', tellFeaturesTheirSettings(), running);
 
-  const parts = started.move();
-  const stop = (): Promise<void> => {
-    parts.dispose();
-    return runtime.leaveTerminals();
+  // It has started, so what ends it from here on is being stopped
+  const allRunning = running.move();
+  const allOpened = opened.move();
+  const stopNow = () => {
+    allRunning.dispose();
+    allOpened.dispose();
   };
-  return { database, runHistory, engine, packs, services: runtime.services, views, bus, stop, [Symbol.asyncDispose]: stop };
+  let stopped: Promise<void> | undefined;
+  const stop = () =>
+    (stopped ??= (async () => {
+      allRunning.dispose();
+      await untilEnded('the packs', Promise.all(packsEnding));
+      await untilEnded('the connections to terminals', runtime.leaveTerminals());
+      allOpened.dispose();
+    })());
+  return { database, runHistory, engine, packs, services: runtime.services, views, bus, stop, stopNow, [Symbol.asyncDispose]: stop };
 }

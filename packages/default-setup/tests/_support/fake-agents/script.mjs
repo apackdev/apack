@@ -105,9 +105,9 @@ export async function* wordsOf(text, signal) {
   }
 }
 
-/** Waits for the spec to `release(name)` */
+/** Waits for the spec to `release(name)`. It looks less often the longer that takes, for looking is work too: a wait in vain is to be found idle */
 export async function released(name, signal) {
-  while (!signal.aborted && !fs.existsSync(path.join(HOME, 'released', name))) await after(10);
+  for (let looks = 1; !signal.aborted && !fs.existsSync(path.join(HOME, 'released', name)); looks++) await after(10 + looks / 2);
 }
 
 /** A tool's file written, and what it held before, which a rewind puts back */
@@ -118,8 +118,11 @@ export function writeFile({ file, content }) {
   return before;
 }
 
-/** What a one-shot is answered with: what the spec left for it, or a line that says it was asked */
-export function oneShotAnswer() {
+/** Reads what a one-shot asks, and answers with what the spec left for it, or a line that says it was asked */
+export async function oneShotAnswer() {
+  let asked = '';
+  for await (const chunk of process.stdin) asked += chunk;
+  note({ asked });
   const answer = path.join(HOME, 'one-shot-answer');
   return fs.existsSync(answer) ? fs.readFileSync(answer, 'utf8') : 'chore: a one-shot answer';
 }

@@ -1,6 +1,7 @@
 import { settingsOf } from '#generated/settings.ts';
 import * as path from 'path';
 import { randomBytes } from 'node:crypto';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import type { Read } from '@apackdev/state';
 import type { TerminalInfo, TerminalSettings, TerminalStatus } from './types.ts';
 import { transact } from '#generated/ears.ts';
@@ -160,6 +161,15 @@ export function recordingFor(id: string, userDataDir = resolveAppEnvironment().u
   return path.join(userDataDir, 'apack', 'terminal-recordings', `${id}.recording`);
 }
 
+/** Removes the recording of a terminal that was closed, if it had one */
+export async function removeRecording(id: string): Promise<void> {
+  try {
+    await rm(recordingFor(id), { force: true });
+  } catch {
+    // Nothing reads the recording of a closed terminal again, so one that can't be removed only takes space
+  }
+}
+
 /**
  * A command line as the arguments it is: split at spaces, with quotes holding a part together and a
  * backslash taking the next character as it is.
@@ -266,7 +276,9 @@ export async function arrangeIntegration(shell: string, settings = settingsOf('c
 
   try {
     for (const file of arrangement.files) {
-      await services.filesystem.writeFile(path.join(directory, file.at), file.contents);
+      const hook = path.join(directory, file.at);
+      await mkdir(path.dirname(hook), { recursive: true });
+      await writeFile(hook, file.contents);
     }
   } catch (error) {
     logger.warn('Could not write shell integration; the terminal will not report its directory', { error });

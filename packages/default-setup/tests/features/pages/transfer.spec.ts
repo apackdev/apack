@@ -111,7 +111,7 @@ describe('a folder from elsewhere', () => {
     expect(pictures).toBe(4);
     expect(problems.toSorted()).toEqual([
       expect.stringMatching(/^bytes\.md: .*doesn't hold text/),
-      'trip.md: the picture "missing.png" can\'t be read',
+      "trip.md: the picture “missing.png” can't be read",
     ]);
   });
 

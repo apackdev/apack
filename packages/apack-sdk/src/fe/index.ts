@@ -4,7 +4,7 @@
 // The preload bridge: its declaration, and the `window.electronAPI` global that is a view of it. Naming
 // the types is also what keeps this module in the emitted declarations — without a re-export of some kind,
 // every pack importing `@apackdev/sdk/fe` loses the global with nothing to say so.
-export type { _ApiStatusEvent, _BackendPortTransport, _HostBridge } from './electron-api.ts';
+export type { _ApiStatusEvent, _AttentionNotice, _BackendPortTransport, _HostBridge } from './electron-api.ts';
 // What the bridge's `browser` says of the in-app browser's pages, for the feature that has them
 export type { BrowserDownload, BrowserKey, BrowserPage, BrowserPageAction, BrowserPagePlace, BrowserPageTab } from './browser-pages.ts';
 // The event type that global's `speech.onEvent` hands back, by name because the main process sends it
@@ -31,7 +31,7 @@ export { isState } from '../state-guard.ts';
 export type { PackFEFeature, PackFERegistration } from './pack-fe-registration.ts';
 export { useFeature, type FeatureClient } from './feature.ts';
 export { packWindow } from './pack-window.ts';
-export { usePlace, type Place } from './place.ts';
+export { usePageCommands, usePlace, type Place } from './place.ts';
 export { useDraft, type Draft, type Edits } from './draft.ts';
 export { pageSurface, type PageSurfaceOptions } from './page-surface.ts';
 export { frontendRegistrationOf, type PackFrontend } from './pack-frontend.ts';

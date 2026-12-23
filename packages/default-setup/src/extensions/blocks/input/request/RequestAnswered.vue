@@ -5,16 +5,9 @@
   <dl v-else class="space-y-2 text-sm">
     <div v-for="({ asked, said, isNo }, index) in lines" :key="index">
       <dt :class="asked ? 'text-xs text-fg-subtle' : 'sr-only'">{{ asked ?? 'Your answer' }}</dt>
-      <dd class="flex items-start gap-1.5 text-fg-muted">
-        <component
-          :is="isNo ? X : Check"
-          v-if="said !== undefined"
-          :size="14"
-          class="mt-0.5 shrink-0"
-          :class="isNo ? 'text-danger' : 'text-success'"
-          aria-hidden="true"
-        />
-        <span class="min-w-0 whitespace-pre-wrap break-words">{{ said ?? 'No answer' }}</span>
+      <dd class="text-fg-muted">
+        <GivenAnswer v-if="said !== undefined" :is-no="isNo">{{ said }}</GivenAnswer>
+        <template v-else>No answer</template>
       </dd>
     </div>
   </dl>
@@ -22,9 +15,9 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Check, X } from 'lucide-vue-next';
 import type { AgentRequest, InputField, RequestAnswer } from '#features/agents/be/types.ts';
 import type { BlockQuestion, QuestionAnswer } from '#features/threads/be/types.ts';
+import GivenAnswer from '../parts/GivenAnswer.vue';
 
 /** What was answered to what an agent asked, or that nothing was */
 const { request, answer } = defineProps<{ request: AgentRequest; answer?: RequestAnswer; closed?: boolean }>();

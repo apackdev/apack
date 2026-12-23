@@ -46,7 +46,7 @@
       :name="row.node.name"
       :label="`Name of ${row.node.name || 'the new item'}`"
       :validate="validate"
-      :is-file-name="fileNames"
+      :is-file-name="isFileName"
       @rename="emit('rename', $event)"
       @end="emit('renamed', $event)"
     />
@@ -94,7 +94,7 @@ const props = defineProps<{
   query?: string;
   emptyText: string;
   validate?: (name: string) => string | undefined;
-  fileNames?: boolean;
+  isFileName?: boolean;
 }>();
 
 const emit = defineEmits<{ rename: [name: string]; renamed: [byKey: boolean] }>();

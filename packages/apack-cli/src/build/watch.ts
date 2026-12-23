@@ -145,8 +145,8 @@ function revisionOf(root: string, isTaken: (file: string) => boolean): string {
  * build that moves only that has nothing to deliver.
  */
 export function backendRevision(root: string): string {
-  const { manifest, runtimeEntry, runtimeDir, contentDir, snapshot } = PACK_LAYOUT;
-  const backend = [manifest, runtimeEntry, `${runtimeDir}/workers/`, `${contentDir}/`, snapshot];
+  const { manifest, runtimeEntry, workersDir, contentDir, documentsDir, snapshot } = PACK_LAYOUT;
+  const backend = [manifest, runtimeEntry, `${workersDir}/`, `${contentDir}/`, `${documentsDir}/`, snapshot];
   return revisionOf(root, (file) => backend.some((part) => file === part || file.startsWith(part)));
 }
 

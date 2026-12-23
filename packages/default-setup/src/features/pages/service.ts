@@ -51,7 +51,7 @@ export const pagesService = {
   search: (text: string, tag?: string): FoundPage[] => views.search({ text, tag }),
 
   /** Makes a page, at the end of the top when it isn't said where, and answers its id */
-  add: ({ target, position = 'inside', ...page }: Pick<NewOf<typeof Document>, Given> & Partial<PagePlace>): PageId =>
+  add: (page: Pick<NewOf<typeof Document>, Given>, { target, position = 'inside' }: Partial<PagePlace> = {}): PageId =>
     transact(() => addPage(page, { target, position }, scope)),
 
   /** Changes what it says, and clears what it says is `null` */

@@ -1,0 +1,379 @@
+// Slash commands: each kept in its thread with what came of it below, for every agent there is.
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { settles, testRootEvents } from '@apackdev/sdk/testing';
+import { changeSession, findSession, queuedTurnsOf } from '#features/agents/be/repository.ts';
+import { slash, type SlashArgs } from '#features/agents/be/slash.ts';
+import { commandsOf } from '#features/agents/be/slash-commands.ts';
+import type { Message } from '#features/threads/entities.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadQueries, threadCommands } from '#features/threads/be/repository/index.ts';
+import { promptCommands } from '#features/prompts/be/repository/index.ts';
+import { settingsOf } from '#generated/settings.ts';
+import { agentsAtWork } from './_support/agents-at-work.ts';
+import { AGENTS, chatWith, inThread, scope, toldToFlows, type Chat } from './_support/chats.ts';
+
+const work = agentsAtWork();
+
+const messagesIn = (thread: IdOf) => threadQueries.messages(thread) as Message[];
+
+/** Types a line in a chat, `/name text` */
+function type(thread: IdOf | undefined, line: string, over: Partial<SlashArgs> = {}) {
+  const [, name, text] = /^\/(\S+) ?([^]*)$/.exec(line)!;
+  return slash({ threadId: thread, name, text, ...over }, scope);
+}
+
+/** What is said of a command in the end, which is not that it is being done. A message that waits stays below it */
+const answerIn = (thread: IdOf) =>
+  settles(() => {
+    const { sender, text, blocks = [] } = messagesIn(thread).findLast(({ status }) => status !== 'queued')!;
+    if (sender === 'user' || text.endsWith('…')) throw new Error(`Nothing came of it yet: ${text}`);
+    return { text, blocks };
+  });
+
+/** The threads that are shown while `during` runs */
+async function shownDuring(during: () => Promise<unknown>): Promise<IdOf[]> {
+  const shown: IdOf[] = [];
+  const stopListening = testRootEvents.onSurfaceSend(({ event }) => {
+    if (event.type === 'SHOW_THREAD') shown.push((event as unknown as { threadId: IdOf }).threadId);
+  });
+  await during();
+  stopListening();
+  return shown;
+}
+
+const threadOf = (id: IdOf) => threadQueries.byId(id)!;
+
+describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict }) => {
+  /** A chat, and what comes of a line that is typed in it */
+  const chat = (settings: Record<string, unknown> = free) => typedIn(chatWith(work, provider, settings));
+  const typedIn = (one: Chat) => ({
+    ...one,
+    types: async (line: string) => {
+      type(one.thread, line);
+      return answerIn(one.thread);
+    },
+    /** Says something, and waits for the answer */
+    hears: async (text: string) => {
+      one.say(text);
+      return one.quiet();
+    },
+  });
+
+  it('keeps the command and its answer in the thread, and tells neither to an agent', async () => {
+    const one = chat();
+    const told = await toldToFlows(async () => {
+      expect(await one.types('/model')).toMatchObject({ text: 'It runs on its own choice.' });
+    });
+    expect(told).toMatchObject([
+      {
+        eventType: 'user.command',
+        payload: { threadId: one.thread, command: 'model', text: '', agent: provider.id, plan: expect.any(Boolean) },
+      },
+    ]);
+    expect(messagesIn(one.thread)).toMatchObject([
+      { sender: 'user', text: '/model', isCommand: true, command: 'model', id: told[0].payload.messageId },
+      { sender: 'assistant', isCommand: true },
+    ]);
+    expect(one.turns()).toEqual([]);
+    await one.hears('say hello');
+    await one.hears('recall');
+    expect(one.shown().at(-1)).toBe('assistant: I was told: say hello | recall');
+  });
+
+  it('starts a thread that is named after it', async () => {
+    const sent = type(undefined, '/model fake-large', { agent: provider.id, folder: work.folder });
+    expect(sent.started).toBe(true);
+    await answerIn(sent.threadId);
+    expect(threadOf(sent.threadId)).toMatchObject({ topic: '/model fake-large', agent: provider.id });
+    expect(findSession(sent.threadId, provider.id)).toMatchObject({ settings: { model: 'fake-large' }, cwd: work.folder });
+  });
+
+  it('says how a command is used, and why one could not be done', async () => {
+    const one = chat();
+    for (const line of ['/config', '/config get', '/import some', '/add-dir', '/add-dir --remember', '/set-dir']) {
+      expect((await one.types(line)).text).toMatch(new RegExp(`^It is \`${line.split(' ')[0]} .+\`\\.$`));
+    }
+    expect((await one.types('/add-dir nowhere')).text).toBe(`⚠️ /add-dir: There is no folder \`${path.join(work.folder, 'nowhere')}\``);
+  });
+
+  it('leaves one it does not know to the flows', async () => {
+    const one = chat();
+    const told = await toldToFlows(async () => type(one.thread, '/pr2md owner/repo#1'));
+    expect(told).toMatchObject([{ eventType: 'user.command', payload: { command: 'pr2md', text: 'owner/repo#1' } }]);
+    expect(messagesIn(one.thread)).toHaveLength(1);
+  });
+
+  it('says nothing in a thread that was deleted meanwhile', async () => {
+    const one = chat();
+    type(one.thread, '/status');
+    transact(() => threadCommands.delete(one.thread));
+    await settles(() => expect(work.fakes.journal().filter(({ agent }) => agent).length).toBeGreaterThan(1));
+    expect(() => type(one.thread, '/status')).toThrow('That thread was deleted');
+  });
+
+  it('/status says what it is, who is signed in and what it works on', async () => {
+    const one = chat();
+    const { text } = await one.types('/status');
+    expect(text).toMatch(/- Version: .*\d+\.\d+\.\d+/);
+    expect(text).toContain('- Signed in: user@example.com');
+    expect(text).toContain('- Session: none yet');
+    expect(text).toContain(`- Folder: \`${work.folder}\``);
+    await one.hears('say hello');
+    const later = (await one.types('/status')).text;
+    expect(later).toContain(`- Session: \`${provider.sessions.nameOf(one.session().ref!)}\``);
+    expect(later).toMatch(/- Model: fake-c/);
+    expect(later).toContain('- Turns: 1');
+
+    provider.close?.();
+    settingsOf('agents').set({ path: ['agents', provider.id], value: { program: '/no/such/program' } });
+    const missing = (await one.types('/status')).text;
+    expect(missing).toMatch(/- Version: .*\/no\/such\/program/);
+    expect(missing).toMatch(/- Signed in: .*\/no\/such\/program/);
+  });
+
+  it('/model chooses what its turns run on', async () => {
+    const one = chat();
+    expect((await one.types('/model fake-large')).text).toBe('It runs on `fake-large` from its next turn on.');
+    await one.hears('say hello');
+    expect(one.session()).toMatchObject({ model: 'fake-large' });
+    expect((await one.types('/model')).text).toBe('It runs on `fake-large`.');
+    await one.types('/model default');
+    expect(one.session().settings).toEqual(free);
+  });
+
+  it('/config reads and changes what holds wherever it is started', async () => {
+    const one = chat();
+    expect((await one.types('/config get some.key')).text).toBe('`some.key` is not set.');
+    expect((await one.types('/config set some.key {"deep": [1, 2]}')).text).toBe('`some.key` is `{"deep":[1,2]}` now.');
+    expect((await one.types('/config set some.other plain words')).text).toBe('`some.other` is `"plain words"` now.');
+    expect((await one.types('/config get some.key.deep')).text).toBe('`some.key.deep` is `[1,2]`.');
+    expect((await one.types('/config get some')).text).toBe('`some` is `{"key":{"deep":[1,2]},"other":"plain words"}`.');
+  });
+
+  it('/context shows how full the session is', async () => {
+    const one = chat();
+    expect((await one.types('/context')).text).toBe(`${provider.name} has no session of this thread yet.`);
+    await one.hears('say hello');
+    const { blocks } = await one.types('/context');
+    const props = {
+      window: { tokens: expect.any(Number), max: 200_000, percentage: expect.any(Number) },
+      model: expect.stringMatching(/fake/),
+    };
+    expect(blocks).toMatchObject([{ type: 'context-usage', props }]);
+  });
+
+  it('/compact shortens the session, once nothing is under way', async () => {
+    const one = chat(strict);
+    expect((await one.types('/compact')).text).toBe('There is nothing to compact yet.');
+    await one.hears('say hello');
+    one.say('run make it then say done');
+    await one.asked();
+    expect((await one.types('/compact')).text).toContain('The agent waits for your answer');
+    one.stop();
+    await one.quiet();
+    one.say('wait go then say on it');
+    expect((await one.types('/compact')).text).toContain('A turn is under way');
+    work.fakes.release('go');
+    await one.quiet();
+
+    type(one.thread, '/compact the numbers');
+    expect(await one.quiet()).toMatchObject({ state: 'done', compacts: true, text: 'the numbers' });
+    expect(messagesIn(one.thread).at(-1)!.sender).not.toBe('user');
+  });
+
+  it('/fork goes on from the last answer in a thread of its own', async () => {
+    const one = chat();
+    expect((await one.types('/fork')).text).toBe('There is no answer to go on from yet.');
+    await one.hears('say hello');
+    const [forked, ...more] = await shownDuring(async () => {
+      expect((await one.types('/fork')).text).toBe('Goes on in **Fork 1 - A chat**.');
+    });
+    expect(more).toEqual([]);
+    const other = inThread(forked, provider);
+    await other.quiet();
+    other.say('recall');
+    await other.quiet();
+    expect(other.shown().at(-1)).toBe('assistant: I was told: say hello | recall');
+  });
+
+  it('/rename names the thread and its session, or makes a name up', async () => {
+    const one = chat();
+    expect((await one.types('/rename')).text).toBe('Nothing was said yet to name it after.');
+    await one.types('/rename Before there is a session');
+    expect(threadOf(one.thread).topic).toBe('Before there is a session');
+    await one.hears('say hello');
+    await one.types('/rename After "it" was there');
+    expect(threadOf(one.thread).topic).toBe('After "it" was there');
+    expect(await provider.sessions.read(provider.sessions.nameOf(one.session().ref!))).toMatchObject({ title: 'After "it" was there' });
+
+    work.fakes.answerOneShotsWith(`"${'A long name '.repeat(10)}"\nfor a chat`);
+    await one.types('/rename');
+    const { topic } = threadOf(one.thread);
+    expect(topic).toMatch(/^A long name A long .*…$/);
+    expect(topic).toHaveLength(60);
+    const asked = work.fakes.journal().flatMap((entry) => entry.asked ?? []);
+    expect(asked).toEqual([expect.stringContaining('[User] say hello\n\n[Assistant] hello')]);
+  });
+
+  it('/bypass has it ask for nothing, and ask again', async () => {
+    const one = chat(strict);
+    one.say('run make it then say done');
+    await one.asked();
+    type(one.thread, '/bypass');
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(one.shown()).toContain('assistant: It asks for no permission in this thread any more.');
+    expect(one.session().settings).toMatchObject(provider.bypass);
+    expect((await one.types('/bypass')).text).toBe('It asks you again.');
+    for (const setting of Object.keys(provider.bypass)) expect(one.session().settings).not.toHaveProperty(setting);
+  });
+
+  it('/goal gives it one, and says, holds and takes it back', async () => {
+    const one = chat();
+    const goal = () => one.session().goal;
+    for (const word of ['show', 'edit', 'clear', 'resume']) expect((await one.types(`/goal ${word}`)).text).toBe('It has no goal.');
+    expect((await one.types(`/goal ${'long '.repeat(1000)}`)).text).toContain('A goal has at most 4000 characters');
+
+    type(one.thread, '/goal wait go then say on it');
+    await settles(() => expect(goal()).toMatchObject({ text: 'wait go then say on it', state: 'active', turns: 1 }));
+    expect((await one.types('/goal')).text).toBe('It works towards this goal (1 turn so far): wait go then say on it');
+    expect((await one.types('/goal edit')).text).toBe('Say "/goal" and what it is to work towards in place of: wait go then say on it');
+    await one.types('/goal pause');
+    work.fakes.release('go');
+    await one.quiet();
+    expect(goal()).toMatchObject({ state: 'paused', turns: 1 });
+    expect(one.turns()).toHaveLength(1);
+
+    type(one.thread, '/goal resume');
+    await settles(() => expect(goal()).toMatchObject({ state: 'active', turns: 2 }));
+    one.stop();
+    await one.quiet();
+    await one.types('/goal reset');
+    expect(goal()).toBeUndefined();
+  });
+
+  it('/goal takes it back at any of its words for that, alone', async () => {
+    const one = chat();
+    for (const word of ['clear', 'stop', 'off', 'reset', 'none', 'cancel']) {
+      transact(() => changeSession(one.session().id, { goal: { text: 'All of it', state: 'active', turns: 1 } }));
+      expect((await one.types(`/goal ${word}`)).text).toBe('It works towards this no more: All of it');
+      expect(one.session().goal).toBeUndefined();
+    }
+  });
+
+  it.each(['edit the notes', 'set up the tests', 'clear the table'])('/goal takes "%s" for a goal', async (text) => {
+    const one = chat();
+    type(one.thread, `/goal ${text}\nsay GOAL_MET`);
+    await settles(() => expect(one.session().goal).toMatchObject({ text: `${text}\nsay GOAL_MET`, state: 'reached', turns: 1 }));
+    expect((await one.types('/goal show')).text).toBe(`It reached this goal (1 turn so far): ${text}\nsay GOAL_MET`);
+  });
+
+  it('/goal gives it another in place of the one it has, once the turn that is under way is done', async () => {
+    const one = chat();
+    const goal = () => one.session().goal;
+    type(one.thread, '/goal wait go then say GOAL_MET');
+    await settles(() => expect(goal()).toMatchObject({ turns: 1 }));
+    const [first] = one.turns();
+    expect((await one.types('/goal wait further then say GOAL_MET')).text).toBe(
+      'Once this turn is done it works towards: wait further then say GOAL_MET',
+    );
+    expect(goal()).toMatchObject({ text: 'wait further then say GOAL_MET', state: 'active', turns: 0, first: first.id });
+
+    // It is there with the first, and has yet to begin on this one
+    work.fakes.release('go');
+    await settles(() => expect(goal()).toMatchObject({ state: 'active', turns: 1 }));
+    work.fakes.release('further');
+    await one.quiet();
+    expect(goal()).toMatchObject({ text: 'wait further then say GOAL_MET', state: 'reached', turns: 1 });
+    expect(one.turns()).toHaveLength(2);
+  });
+
+  it('/goal is worked towards after a turn that is being stopped', async () => {
+    const one = chat();
+    one.say('wait for-ever');
+    await settles(() => expect(one.turns()).toMatchObject([{ state: 'running' }]));
+    one.stop();
+    type(one.thread, '/goal say GOAL_MET');
+    await settles(() => expect(one.session().goal).toMatchObject({ text: 'say GOAL_MET', state: 'reached' }));
+    expect(one.turns()).toMatchObject([{ state: 'stopped' }, { state: 'done' }]);
+  });
+
+  it('/recap sums the thread up by the prompt for it, with what was done', async () => {
+    const one = chat();
+    expect((await one.types('/recap')).text).toBe('Nothing was said in this thread yet.');
+    await one.hears('read notes.txt then say done');
+    expect((await one.types('/recap')).text).toContain('There is no prompt "Recap System" any more');
+    transact(() => promptCommands.create({ label: 'Recap System', inputs: {}, templateFn: 'return "Sum it up"' }));
+    work.fakes.answerOneShotsWith('It read the notes.');
+    expect((await one.types('/recap')).text).toBe('It read the notes.');
+    const [asked] = work.fakes.journal().flatMap((entry) => entry.asked ?? []);
+    expect(asked).toMatch(/\[User\] read notes\.txt then say done\n\n\[Assistant\] done\n\n\[Tools\]\n {2}- .*notes\.txt.* \(ok\)/);
+    expect(asked).not.toContain('Nothing was said');
+  });
+
+  it('/sessions lists its sessions, and shows how one began', async () => {
+    const one = chat();
+    expect((await one.types('/sessions')).text).toBe('It has no sessions.');
+    await one.hears('say one');
+    await chat().hears('say two');
+    const { text, blocks } = await one.types('/sessions');
+    expect(text).toBe('2 sessions');
+    expect(blocks).toMatchObject([{ type: 'session-list', props: { sessions: [{ cwd: work.folder }, { cwd: work.folder }] } }]);
+    expect((await one.types('/sessions 1')).text).toBe('1 session');
+    const ref = provider.sessions.nameOf(one.session().ref!);
+    expect((await one.types(`/sessions ${ref}`)).text).toBe(`### say one\n\n**You**: say one\n\n**${provider.name}**: one`);
+    expect((await one.types('/sessions no-such-session')).text).toBe(`${provider.name} has no session \`no-such-session\`.`);
+  });
+
+  it('/add-dir lets it use another folder, in this thread or everywhere', async () => {
+    // One that is held to its folders is told of another
+    const one = chat({});
+    const folders = ['here too', 'there'].map((name) => path.join(work.folder, name));
+    for (const folder of folders) fs.mkdirSync(folder);
+    await one.types('/add-dir here too');
+    expect(one.session().addDirs).toEqual([folders[0]]);
+    expect(await provider.config.read(provider.config.folders)).toBeUndefined();
+    for (let times = 0; times < 2; times++) await one.types(`/add-dir ${folders[1]} --remember`);
+    expect(one.session().addDirs).toEqual(folders);
+    expect(await provider.config.read(provider.config.folders)).toEqual([folders[1]]);
+    await one.hears('say hello');
+    expect(work.fakes.journal().some((entry) => JSON.stringify(entry).includes(folders[0]))).toBe(true);
+  });
+
+  it('/set-dir works in another folder, in another thread where this one has a session', async () => {
+    const other = path.join(work.folder, 'other');
+    fs.mkdirSync(other);
+    const one = chat();
+    expect((await one.types('/set-dir other')).text).toBe(`It works in \`${other}\`.`);
+    expect(settingsOf('code').get().defaultBaseDirectory).toBe(other);
+    await one.hears('say hello');
+    expect(one.session().cwd).toBe(other);
+
+    const [shown] = await shownDuring(() => one.types(`/set-dir ${work.folder}`));
+    expect(one.session().cwd).toBe(other);
+    expect(threadOf(shown)).toMatchObject({ topic: `New session in ${path.basename(work.folder)}`, agent: provider.id });
+    expect(findSession(shown, provider.id)).toMatchObject({ cwd: work.folder, settings: free });
+  });
+
+  it.each(Object.keys(provider.commands))('/%s, which is its own, is asked of it', async (name) => {
+    const one = chat();
+    const { text } = await one.types(`/${name}`);
+    expect(text).not.toMatch(/^⚠️|^It is /);
+    expect(commandsOf(provider)[name].description).not.toBe('');
+  });
+});
+
+it('leaves what is under way as it is, and what waits for it', async () => {
+  const [{ provider }] = AGENTS;
+  const one = chatWith(work, provider);
+  one.say('wait go then say one');
+  one.say('say two');
+  type(one.thread, '/model');
+  await answerIn(one.thread);
+  expect(queuedTurnsOf(one.thread)).toHaveLength(1);
+  work.fakes.release('go');
+  await one.quiet();
+  expect(one.shown()).toEqual(expect.arrayContaining(['assistant: one', 'user: say two', 'assistant: two']));
+});

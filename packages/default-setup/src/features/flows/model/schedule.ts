@@ -93,7 +93,7 @@ function daysOf(part: string): number[] | undefined {
   return days.includes(Number.NaN) ? undefined : [...new Set(days)];
 }
 
-/** An expression as a person says it: `Every weekday at 09:00` */
+/** An expression as a person says it: `Every weekday at 9:00 AM` */
 export function scheduleInWords(cron: string): string {
   const schedule = scheduleOf(cron);
   switch (schedule.every) {
@@ -113,7 +113,10 @@ export function scheduleInWords(cron: string): string {
 }
 
 const twoDigits = (number: number): string => String(number).padStart(2, '0');
-const clockTime = ({ hour, minute }: { hour: number; minute: number }): string => `${twoDigits(hour)}:${twoDigits(minute)}`;
+
+/** Writes the time of day as the kit's `formatTime` does, which the backend can't import */
+const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
+const clockTime = ({ hour, minute }: { hour: number; minute: number }): string => clock.format(new Date(2000, 0, 1, hour, minute));
 
 function daysInWords(days: readonly number[]): string {
   const key = listed(days);
@@ -144,7 +147,7 @@ export function nextRun(cron: string, after: number): number | undefined {
 export interface ScheduledEvent {
   /** Milliseconds since 1970 */
   at: number;
-  /** `2026-12-23`, and `09:00`, on this computer's clock */
+  /** `2026-12-23`, and `09:00`, on this computer's clock and written the same in every language */
   date: string;
   time: string;
 }
@@ -154,6 +157,6 @@ export function scheduledEvent(at: number): ScheduledEvent {
   return {
     at,
     date: `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`,
-    time: clockTime({ hour: now.getHours(), minute: now.getMinutes() }),
+    time: `${twoDigits(now.getHours())}:${twoDigits(now.getMinutes())}`,
   };
 }

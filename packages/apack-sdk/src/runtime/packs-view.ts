@@ -50,6 +50,8 @@ export interface PackRegistryView extends PackExtensionsView {
   scripts(): ReadonlyMap<string, ScriptManifest>;
   /** The flows the registered packs ship, each by `<pack>/<id>` */
   flows(): ReadonlyMap<string, FlowDefinition>;
+  /** The folder of the pages that each registered pack ships, by the pack's id: nothing for one that ships none */
+  documents(): ReadonlyMap<string, string | undefined>;
   /** What the registered packs have flows start on, each by its name, with what it carries */
   flowEvents(): ReadonlyMap<string, ParamSchema>;
   /** Every registered feature's projections, with the name each is known by */

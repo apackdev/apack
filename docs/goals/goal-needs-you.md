@@ -1,10 +1,11 @@
 # Goal: one list of what needs the person
 
 **Status: in work, 2026-12-23, by a shorter way than D1 and D2.** A feature offers what needs the person as its live view
-`attention` (`defineFeature`), so nothing is raised, settled or replaced by hand, and no service holds a list. The parts
-of the window's list, its order (D4) and its button are built; the window shows none of them yet, no shipped feature
-offers anything (D9, D10), and the notification, the badge and the settings (D5, D6, D8) are not begun. What follows is the
-plan as it was written on 2026-11-16. [The terminal program status
+`attention` (`defineFeature`), so nothing is raised, settled or replaced by hand, and no service holds a list. The
+window's half is built: the list in the toolbar and in the palette, the key for the next one, the notification, the badge
+and the two settings. No shipped feature offers anything yet (D9, D10), so in the app the list is empty, and Phase 5 is not
+driven. The plan below is as it was written on 2026-11-16, but for its handoff and [where the result
+differs](#where-the-result-differs). [The terminal program status
 goal](../archive/goals/goal-terminal-program-status.md), whose Phases 1 to 3 this one waited for, is done.
 Owners: a new host service (`packages/apack-sdk`, `packages/apack-host`), the shell
 (`packages/apack-host/src/features/application`, `packages/renderer/src/views/layout`), Electron main and
@@ -12,6 +13,20 @@ preload, and two feeders in `packages/default-setup` (the Code feature and the T
 
 Written so that an implementer who did not write it can finish it. Seams were read at monorepo
 `c7d4ec6ce5`; re-read each before editing.
+
+## Where the result differs
+
+- **D1, D2, D12.** The shell of each window follows every feature's `attention`, once its person has been shown around.
+  The same thing that needs them anew is an item with another `id`, which is what `occurrence` was for, and `open` is the
+  `target`. A pack that leaves takes its items along, since its view goes. A feature that can't answer keeps what it said
+  last, and the list says what went wrong.
+- **D4.** `useShell()` has none of the three members: the window's own frame draws the list, and no pack asks for it.
+- **D5.** A window tells main its whole list on each change, not one request an item. A click goes to the item in the main
+  window, which it opens, and not in the window that asked: that may be a popout, or gone.
+- **D6.** macOS draws a badge only for an app that may send notifications, which the setting says. With no window open
+  nothing is listed, so there is no badge then.
+- **D7.** The key is a command of the window (`next-attention`, ⇧⌘U), which the palette lists too. It goes to the first, and
+  pressed again on through the list.
 
 ## Prompt
 
@@ -285,7 +300,9 @@ Done when, recorded in the evidence:
 
 ## Current handoff
 
-- **Source:** nothing started. Monorepo `master` at `c7d4ec6ce5`.
-- **Next:** Phase 1, which does not wait on the first goal.
-- **Blocked:** Phase 4, until the first goal's Phases 1 to 3 are merged.
-- **Proven:** nothing yet.
+- **Source:** the window's half, D3 to D8, D11 and D12.
+- **Next:** the feeders, as what Code and the agents offer (D9, D10), with the terminal's own notification and its setting
+  removed; then Phase 5.
+- **Blocked:** until the shipped packs are written with `defineFeature`, which is where a feature offers it.
+- **Proven:** by the specs of the shell, main and the window: the order, the key, a notification for each while nobody is
+  in the app and where its click leads, the count, and what each setting leaves out.

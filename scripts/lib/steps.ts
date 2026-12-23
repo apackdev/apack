@@ -60,7 +60,19 @@ const TOOLS = ['package-lock.json', 'package.json', 'tsconfig.base.json', 'tscon
 
 /** What a workspace takes by its path in the repository, where its manifest cannot say so */
 const BY_PATH: Record<string, readonly string[]> = {
-  ...Object.fromEntries(APP_WORKSPACES.map((dir) => [dir, ['build/build-metadata.ts', 'types']])),
+  // The window's bridge records what its build inlined as the others do, and may not name the host otherwise
+  ...Object.fromEntries(
+    APP_WORKSPACES.map((dir) => [
+      dir,
+      [
+        'build/build-metadata.ts',
+        'types',
+        ...['package.json', 'src/build/bundled-packages.ts'].map((file) => `packages/apack-host/${file}`),
+      ],
+    ]),
+  ),
+  // The generated doors that the SDK's type tests are written over, which it holds to what the generator writes
+  'apack-pack-build': ['packages/apack-sdk/tests/generated/mini'],
   'internal-repo-checks': [
     'scripts',
     'build',
@@ -167,6 +179,8 @@ const HOST_CONFIGURATIONS = [
 const ALSO_READS: Record<string, readonly string[]> = {
   [`test:unit:${PACK}`]: [GENERATED, `${BUILT_PACK}/runtime/content`],
   'test:unit:server': [BUILT_PACK, `${PACK_DIR}/pack.ts`],
+  // Every module of the kit is one that a pack's frontend can share with the window
+  'test:unit:apack-host': ['packages/apack-ui/package.json'],
   // What finds the packages to build, and the check of what the packaged app carries, which it starts
   'test:unit:apack-cli': [...MANIFESTS, 'build/prod'],
   // An archive is only made of a build that is current, so what it was built of is read too
@@ -186,8 +200,6 @@ const ALSO_READS: Record<string, readonly string[]> = {
     // What the packaged app is made with
     'electron-builder.mjs',
   ],
-  // The generated doors that the SDK's type tests are written over, which it holds to what the generator writes
-  'test:unit:apack-pack-build': ['packages/apack-sdk/tests/generated/mini'],
 };
 
 const typechecks: Step[] = [...WORKSPACES].flatMap(([dir, { scripts }]) =>
@@ -271,7 +283,7 @@ export const PROGRAMS: readonly Step[] = APP_WORKSPACES.map((dir) =>
     name: `build:${dir}`,
     run: WORKSPACES.get(dir)!.scripts!.build!,
     cwd: `packages/${dir}`,
-    inputs: [...TOOLS, ...compiled(dir), 'resources'],
+    inputs: [...TOOLS, ...compiled(dir), 'resources', 'scripts/with-source.mjs'],
     reads: isShipped,
     outputs: [`packages/${dir}/dist`],
     cores: 2,
@@ -340,7 +352,16 @@ const checks: Step[] = [
   {
     name: 'typecheck:tests',
     run: 'tsc -p tests',
-    inputs: [...TOOLS, 'tests', 'playwright.config.ts', ...LIBRARIES, 'packages/apack-host/tests', `${PACK_DIR}/tests/_support`],
+    inputs: [
+      ...TOOLS,
+      'tests',
+      'drive/look.ts',
+      'drive/look',
+      'playwright.config.ts',
+      ...LIBRARIES,
+      'packages/apack-host/tests',
+      `${PACK_DIR}/tests/_support`,
+    ],
     reads: isCompiled,
   },
   { name: 'lint:check', run: 'npm run lint:check', ...EVERY_SOURCE, cores: 2 },

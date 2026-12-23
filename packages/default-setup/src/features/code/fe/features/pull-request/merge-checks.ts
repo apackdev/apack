@@ -1,4 +1,4 @@
-import type { GhPullRequest } from '../../../be/types.ts';
+import type { GhPullRequest } from '#features/pullRequests/be/types.ts';
 
 export type StatusCheck = NonNullable<GhPullRequest['statusCheckRollup']>[number];
 

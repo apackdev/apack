@@ -10,5 +10,8 @@ export const getShippedScripts = (): ScriptManifest[] =>
 /** The flows that the running packs ship, each by `<pack>/<id>` */
 export const getShippedFlows = (): FlowDefinition[] => [..._boundBackendHost().packs.flows()].map(([id, flow]) => ({ ...flow, id }));
 
+/** The folder of the pages that each running pack ships, by the pack's id: nothing for one that ships none */
+export const getShippedDocuments = (): ReadonlyMap<string, string | undefined> => _boundBackendHost().packs.documents();
+
 /** What the running packs have flows start on, each by its name, with what it carries */
 export const getFlowEvents = (): ReadonlyMap<string, ParamSchema> => _boundBackendHost().packs.flowEvents();

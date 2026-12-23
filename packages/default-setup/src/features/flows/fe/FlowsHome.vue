@@ -13,7 +13,7 @@
         <SearchBox v-model="query" label="Search flows" size="sm" class="min-w-0 max-w-56 flex-1" />
         <div class="ml-auto flex shrink-0 items-center gap-1">
           <Button size="sm" variant="solid" tone="accent" :icon="Plus" @click="make">New flow</Button>
-          <Menu :items="moreItems" align="end"><IconButton :icon="Ellipsis" label="More" size="sm" /></Menu>
+          <Menu :items="moreItems" align="end"><IconButton :icon="Ellipsis" label="Pause, import and export" size="sm" /></Menu>
         </div>
       </template>
     </header>

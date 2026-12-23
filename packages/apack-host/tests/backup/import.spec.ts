@@ -13,6 +13,7 @@ import { openDatabaseStore } from '../../src/database/open.ts';
 import { readInstalledSchema } from '../../src/database/schema.ts';
 import { createSettingsBackupValidator } from '../../src/features/settings/be/backup.ts';
 import { appSettingsDefinition } from '../../src/features/settings/be/app-definition.ts';
+import type { StopPack } from '../../src/packs/runtime/start.ts';
 import { createHostRuntime } from '../../src/services/index.ts';
 import { createNativePackTestRegistry } from '../../src/testing/pack-registry.ts';
 import { _openTestRunHistory, testRootEvents } from '@apackdev/sdk/testing';
@@ -69,7 +70,7 @@ async function fixture(settings: unknown = {}) {
   return { backup, database, engine, notes, current, media: paths.media };
 }
 
-function appData(f: Awaited<ReturnType<typeof fixture>>, packs = createNativePackTestRegistry()) {
+function appData(f: Awaited<ReturnType<typeof fixture>>, packs = createNativePackTestRegistry(), stopPack: StopPack = async () => {}) {
   vi.stubEnv('APACK_ENV', 'test');
   vi.stubEnv('APACK_USER_DATA_DIR', f.current);
   const runtime = createHostRuntime({
@@ -77,6 +78,7 @@ function appData(f: Awaited<ReturnType<typeof fixture>>, packs = createNativePac
     database: f.database,
     engine: f.engine,
     packs,
+    stopPack,
     appVersion: '1.0.0',
     transport: { rootEvents: testRootEvents },
   });
@@ -112,6 +114,38 @@ it('names the pack whose rows it brings back while that doesn’t run, and only 
     { type: 'Relic', count: 1 },
   ]);
   expect(f.notes.query('Note').ids()).toEqual(['Note-current']);
+});
+
+it('stops a pack of which a migration fails over the rows it brings back, and brings them back all the same', async () => {
+  const f = await fixture();
+  const migration = { description: 'Give every note a title', up: 'migration.ts#up' };
+  const manifest: PackManifest = { id: 'notebook', name: 'Notebook', version: '1.0.0', migrations: { pack: { '1.0.0': migration } } };
+  const packs = createNativePackTestRegistry();
+  packs.registerPack(
+    {
+      id: manifest.id,
+      migrations: {
+        pack: [
+          {
+            target: '1.0.0',
+            description: migration.description,
+            up: () => {
+              throw new Error(`no title in ${f.notes.query('Note').ids()}`);
+            },
+          },
+        ],
+      },
+    },
+    { id: manifest.id, name: manifest.name, version: '1.0.0', manifest, dir: '/packs/notebook', declarationRevision: 'fixture' },
+  );
+  const stopped = vi.fn<StopPack>(async () => {});
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+
+  await appData(f, packs, stopped).importBackup(f.backup);
+
+  expect(stopped.mock.calls).toEqual([['notebook', 'its migration to 1.0.0 failed: no title in Note-candidate']]);
+  expect(f.notes.query('Note').ids()).toEqual(['Note-candidate']);
 });
 
 it('restores the incumbent when installing the imported data fails', async () => {

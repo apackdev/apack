@@ -1,13 +1,13 @@
 // What the windows read of the pages, live. The tree reads no page's text, so typing in one is heard by the windows that
 // show it and by no other.
 import { query } from './doors.ts';
-import type { Document, PageId } from './entities.ts';
+import { packOf, type Document, type PageId } from './entities.ts';
 import { beginningOf, excerptOf, type Mark } from './excerpt.ts';
 import { hashOf } from './shipped.ts';
-import { ENTRY_FIELDS, inTreeOrder, type PageEntry } from './tree.ts';
+import { commandName, ENTRY_FIELDS, inTreeOrder, type PageEntry } from './tree.ts';
 
 /** A page where a list names it */
-const LISTED = ['title', 'type', 'icon', 'completed'] as const;
+const LISTED = ['title', 'type', 'icon', 'completed', 'path'] as const;
 export interface ListedPage extends Pick<Document, (typeof LISTED)[number]> {
   id: PageId;
 }
@@ -19,7 +19,6 @@ const SHOWN = [
   'favorite',
   'hideCompleted',
   'description',
-  'path',
   'shortCode',
   'createdAt',
   'updatedAt',
@@ -62,7 +61,7 @@ const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base'
 export const views = {
   /** Every page as the tree shows it, in the order it is drawn */
   tree: (): PageEntry[] =>
-    inTreeOrder(query('Document').pick(ENTRY_FIELDS), query(['Document', 'PageTree']).outEdges('contains', 'Document')),
+    inTreeOrder(query('Document').pick(ENTRY_FIELDS), query(['Document', 'PageTree']).outEdges('has_page', 'Document')),
 
   /** A page to show. One in the trash still is, and says since when. `null` is one that is gone for good */
   byId: ({ id }: { id: PageId }): OpenPage | null => {
@@ -101,6 +100,13 @@ export const views = {
       .slice(0, MOST_FOUND);
   },
 
+  /** Every page as a text can refer to it: those that were open last first, then by their titles */
+  references: () =>
+    query('Document')
+      .orderBy('title')
+      .pick(['title', 'shortCode', 'seenAt'])
+      .toSorted((a, b) => (b.seenAt ?? 0) - (a.seenAt ?? 0)),
+
   /** The pages that were open last, the latest first */
   recent: ({ limit }: { limit: number }): (ListedPage & { seenAt: number })[] =>
     query('Document')
@@ -117,7 +123,7 @@ export const views = {
     const parents = new Map<string, string>(
       query
         .trashed('Document')
-        .outEdges('contains', 'Document')
+        .outEdges('has_page', 'Document')
         .map(({ source, target }) => [target, source]),
     );
     const wentWith = (page: (typeof pages)[number]): (typeof pages)[number] => {
@@ -151,12 +157,20 @@ export const views = {
     return [...counts].map(([name, pages]) => ({ name, count: pages.length })).toSorted((a, b) => byName.compare(a.name, b.name));
   },
 
+  /** How many of the pages that each pack ships are deleted, by the pack's id. They can be brought back */
+  deletedOfPacks: (): Record<string, number> =>
+    Object.fromEntries(
+      query('PackPages')
+        .pick(['written'])
+        .map(({ id, written }) => {
+          const ids = Object.keys(written) as PageId[];
+          return [packOf(id), ids.length - query.ids(ids).count()];
+        }),
+    ),
+
   /** How often the text of a file in a folder on disk was saved from one of the windows */
   fileSaves: ({ id }: { id: PageId }): number => query.ids(id).pickOne(['fileSaves'])?.fileSaves ?? 0,
 };
-
-/** The word a slash command is typed by: its title, without the slash some give it and without spaces */
-export const commandName = (title: string): string => title.trim().replace(/^\/+/, '').replace(/\s+/g, '-');
 
 type SearchedPage = Pick<Document, (typeof SEARCHED)[number]> & { id: PageId };
 

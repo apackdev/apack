@@ -312,6 +312,19 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   });
 });
 
+it('says how many questions it has where they are several, as the block shows each', () => {
+  const one = chatWith(work, AGENTS[0].provider);
+  const asked = (...questions: string[]) =>
+    transact(() => {
+      const id = addTurn({ thread: one.thread, session: one.session().id, state: 'waiting', requests: [] });
+      const request = { kind: 'question' as const, questions: questions.map((question) => ({ id: question, question, options: [] })) };
+      const { messageId } = putRequest(turnById(id)!, 'ask-1', request);
+      return query.ids(messageId).ofType('Message').pickOne(['text'])!.text;
+    });
+  expect(asked('Which colour?')).toBe('Which colour?');
+  expect(asked('Which colour?', 'How big?')).toBe('It has 2 questions');
+});
+
 describe('a secret', () => {
   const [{ provider }] = AGENTS;
   const field = { label: 'Key', required: true };

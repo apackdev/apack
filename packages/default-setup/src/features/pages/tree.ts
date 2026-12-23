@@ -11,7 +11,7 @@ export interface PageEntry extends Pick<Document, (typeof ENTRY_FIELDS)[number]>
   parent?: PageId;
 }
 
-/** An edge of `contains`: a page's place under another, or under `TOP` */
+/** An edge of `has_page`: a page's place under another, or under `TOP` */
 export interface Place {
   source: string;
   target: string;
@@ -21,6 +21,9 @@ export interface Place {
 export const titleOf = (page: { title: string }): string => page.title.trim() || 'Untitled';
 
 export const isTask = (page: Pick<PageEntry, 'completed'>): boolean => page.completed !== undefined;
+
+/** The word a slash command is typed by: its title, without the slash some give it and without spaces */
+export const commandName = (title: string): string => title.trim().replace(/^\/+/, '').replace(/\s+/g, '-');
 
 /**
  * Rows as one list in tree order: a page, then all that is under it, siblings by their places. A row whose parent isn't
@@ -100,7 +103,7 @@ export function moveProblem(tree: PageTree, ids: readonly string[], { target, po
   if (!beside) return 'The page it was put beside is gone';
   if ([beside, ...tree.above(target)].some(({ id }) => ids.includes(id))) return "A page can't be moved into itself";
   const parent = position === 'inside' ? beside : beside.parent && tree.page(beside.parent);
-  if (parent && parent.path !== undefined) return `"${titleOf(parent)}" is a folder on disk, which holds files only`;
+  if (parent && parent.path !== undefined) return `“${titleOf(parent)}” is a folder on disk, which holds files only`;
   return undefined;
 }
 

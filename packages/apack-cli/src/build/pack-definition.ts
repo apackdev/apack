@@ -87,8 +87,10 @@ function runBundle(root: string, file: string): Pack {
   } catch (error) {
     const at = error instanceof Error ? thrownAt(error, bundle, root, sourceOf) : undefined;
     const where = at ? `${path.relative(root, at.file)}:${at.line}` : PACK_FILE;
+    // Node says in lines of its own which files asked for a module that isn't there: here that is the bundle, which nobody wrote
+    const [reason] = errorMessage(error).split('\nRequire stack:');
     throw new Error(
-      `${where} failed when it was imported: ${errorMessage(error)}. A module of a pack defines things and does nothing else until it is called`,
+      `${where} failed when it was imported: ${reason}. A module of a pack defines things and does nothing else until it is called`,
       { cause: error },
     );
   }

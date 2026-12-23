@@ -1,7 +1,7 @@
 // What the palette lists: with nothing typed what a person can do from where they are, and with a text what it finds.
 import type { Mark, SearchHit } from '@apackdev/sdk/define';
 import type { Shortcut } from '@apackdev/sdk/utils/pure';
-import type { WindowAttention } from '../attention.ts';
+import { describeAttention, type WindowAttention } from '../attention.ts';
 import type { WindowCommand } from './commands.ts';
 import { rank, type RankedItem } from './rank.ts';
 import type { SearchSource, SourceAnswer } from './search.ts';
@@ -98,7 +98,7 @@ function doings({ commands, surfaces, open }: PaletteContents): Doing[] {
 const attentionRow = (item: WindowAttention): PaletteRow => ({
   key: `attention:${item.key}`,
   title: item.title,
-  detail: item.detail,
+  detail: describeAttention(item),
   choice: { kind: 'attention', item },
 });
 
@@ -165,7 +165,7 @@ function found(contents: PaletteContents): PaletteGroup[] {
     rank(doings(contents), text, weight).map(({ row }) => row),
   );
   if (within) return [commands];
-  const named = attention.map((item) => ({ key: item.key, title: item.title, label: item.detail, item }));
+  const named = attention.map((item) => ({ key: item.key, title: item.title, label: describeAttention(item), item }));
   return [
     fewOf(commands),
     waiting(rank(named, text, () => 0).map(({ item }) => item)),

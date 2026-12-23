@@ -8,7 +8,8 @@ import { secretsStore } from '../secrets/index.ts';
 import { _getMediaPath } from '@apackdev/sdk/utils';
 import { getAppVersion } from '@apackdev/sdk/env';
 import type { PackRegistry } from '../packs/registry.ts';
-import { startPacks } from '../packs/runtime/start.ts';
+import { startPacks, type StopPack } from '../packs/runtime/start.ts';
+import { untilEnded } from '../packs/runtime/stop.ts';
 import { runAppMigrations, runPackMigrations } from '../migrations/index.ts';
 import { createSettingsBackupValidator } from '../features/settings/be/backup.ts';
 
@@ -23,6 +24,7 @@ export function createAppData({
   history,
   registry,
   settings,
+  stopPack,
   onReplaced,
   projections,
 }: {
@@ -33,6 +35,7 @@ export function createAppData({
   history: { service: RunHistory; database: EarsDatabase; engine: EarsEngine };
   registry: PackRegistry;
   settings: SettingsAdmin;
+  stopPack: StopPack;
   onReplaced: () => void;
   /** The engine's projections, caught up once the data is replaced */
   projections: ProjectionRunner;
@@ -78,13 +81,13 @@ export function createAppData({
         replaceData(async () => {
           // Before the rest, since it is what may fail: the packs still run then, over data that is whole
           await fsp.rm(_getMediaPath(), { recursive: true, force: true, maxRetries: 5 });
-          registry.runShutdownHooks();
+          await untilEnded('the packs', registry.runShutdownHooks());
           // The engine reads the database, so emptying the database empties the engine, in one unit; its schema stays
           engine.admin.clear();
           history.database.reset();
           // Stored API keys go too, with their data keys, after the database is emptied, since the settings system hears of it
           secretsStore.clearAll();
-          startPacks(registry, engine);
+          await startPacks(registry, stopPack, engine);
           await projections.catchUp();
         }),
       );
@@ -100,14 +103,14 @@ export function createAppData({
       if (app === undefined && runs === undefined) return;
       await exclusive(() =>
         replaceData(async () => {
-          registry.runShutdownHooks();
+          await untilEnded('the packs', registry.runShutdownHooks());
           const adopted =
             (app === undefined || engine.admin.adoptReplacement(app))
             && (runs === undefined || history.engine.admin.adoptReplacement(runs));
           if (!adopted) throw new Error('Another process replaced the data again while this app started over');
           // Their stored keys may have gone with it, and this process's store hears only its own changes
           secretsStore.changedElsewhere();
-          startPacks(registry, engine);
+          await startPacks(registry, stopPack, engine);
           await projections.catchUp();
         }),
       );
@@ -133,8 +136,11 @@ export function createAppData({
           accept: async () => {
             // What a restored history left running can't be running now
             history.service.stopActive();
-            // Run declared versioned data changes after restore, before notifying consumers.
-            if (runAppMigrations(registry)) runPackMigrations(registry.packMigrationTargets('pack'));
+            // Run declared versioned data changes after restore, before notifying consumers. As at a start, a pack of which
+            // one failed doesn't go on over what was restored
+            if (runAppMigrations(registry)) {
+              for (const { packId, problem } of runPackMigrations(registry.packMigrationTargets('pack'))) await stopPack(packId, problem);
+            }
             await projections.catchUp();
           },
         });

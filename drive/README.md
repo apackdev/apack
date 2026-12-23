@@ -54,6 +54,22 @@ drive('how long the renderer takes', async ({ app, appPage }) => {
 });
 ```
 
+## Every screen at once
+
+`look.ts` is the one script that is kept here. It fills a fresh app with data that looks like somebody's and takes a picture
+of every surface, page of Settings, menu and dialog, in both themes and at two widths:
+
+```bash
+npm run dev:drive -- drive/look.ts
+LOOK_ONLY=settings,code-file LOOK_THEMES=light LOOK_WIDTHS=1400 npm run dev:drive -- drive/look.ts
+```
+
+`LOOK_ONLY` takes parts of the pictures' file names. `.apack/drive/screenshots/look/index.html` has them all side by side.
+The report, `look`, has every text that is too faint to read, with the colour it is on, and what could not be drawn, each
+with a picture of where it came to a stand in `not-drawn`. The script asks the app what there is, so a new surface, page or
+menu is in the pictures by itself. What shows only once something else was pressed is a line in `look/scenes.ts`. A page in
+the in-app browser is the one thing no picture has: it is a view of its own over the window.
+
 ## One question
 
 No script needed, and no session to stand up: a question is asked of the app `npm run dev` is holding, over

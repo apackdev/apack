@@ -51,16 +51,41 @@ export interface AgentProvider {
     /** What was said in one, or nothing when it has none of that name */
     read(ref: string): Promise<SessionTranscript | undefined>;
     rename(ref: string, title: string): Promise<void>;
+    /** What `list` calls the one a `ref` is of, which may say where in it to go on from as well */
+    nameOf(ref: string): string;
+    /** What goes on with one in a terminal */
+    commandFor(ref: string): string;
   };
   /** How full the session is, for an agent that says so only when asked */
   readWindow?(session: SessionAt, signal: AbortSignal): Promise<ContextWindow | undefined>;
 
+  /** What the user may type for it that no other agent has, by name. What every agent has is in `slash-commands.ts` */
+  readonly commands: Readonly<Record<string, AgentCommand>>;
+  /** The user's own configuration of it, which holds wherever it is started */
+  readonly config: AgentConfig;
+
   /** One answer, with no session and no tools */
   ask(question: OneOff): Promise<string>;
-  /** Whether it is there and signed in; rejects with what is wrong when it can't be asked */
-  signedIn(): Promise<boolean>;
+  /** Who is signed in to it, or nothing where nobody is; rejects with what is wrong when it can't be asked */
+  account(): Promise<string | undefined>;
   /** Ends whatever it keeps running between turns */
   close?(): void;
+}
+
+export interface AgentCommand {
+  readonly description: string;
+  /** What may follow its name */
+  readonly usage?: string;
+  /** Does it, and answers what is said of it. `words` are what followed its name, and `cwd` the folder it is asked in */
+  run(words: string[], at: { cwd?: string }): Promise<string>;
+}
+
+/** A key is a name in the configuration, or a path to one that is inside another: `sandbox.network` */
+export interface AgentConfig {
+  read(key: string, cwd?: string): Promise<unknown>;
+  write(key: string, value: unknown): Promise<void>;
+  /** The key of the folders it may use in every session, beside the one it works in */
+  readonly folders: string;
 }
 
 /** The program an agent is, and where it is looked for when the settings name no path */

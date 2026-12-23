@@ -1,25 +1,35 @@
 // What is at each path a step could read, from what the event carries and what the steps before it answer.
 import type { FlowDocument, FlowStep, ParamSchema } from '@apackdev/sdk/define';
+import { isPlainObject } from '@apackdev/sdk/utils/pure';
 import { labelOf } from '#features/scripts/model/params.ts';
 import { typeOf } from '#features/scripts/model/type-of.ts';
 import { payloadOf, scriptOf, stepInWords, triggerInWords, type FlowCatalog } from './catalog.ts';
 import { findStep, stepsBefore, type EarlierStep } from './document.ts';
 import { formatPath, type PathKeys } from './paths.ts';
 
-const TEXT: ParamSchema = { type: 'string' };
+/**
+ * What is known of a step's result. `{}` is anything. Where nobody says what it is, what the step was seen to answer
+ * shows it.
+ */
+export function resultOf(catalog: FlowCatalog, step: FlowStep, answered?: unknown): ParamSchema {
+  const result = whenItWorks(step, scriptOf(catalog, step)?.output) ?? shapeOf(answered);
+  if (step.onError !== 'continue') return result;
+  // The flow goes on after it failed, with why in the place of its result
+  const properties = { ...result.properties, error: { type: 'string', title: 'What went wrong' } };
+  return { ...result, type: 'object', properties, required: [] };
+}
 
-/** What a model step answers */
-export const modelResult = (output?: ParamSchema): ParamSchema => ({
-  type: 'object',
-  properties: { text: { ...TEXT, title: 'Text' }, ...(output && { output: { title: 'Answer', ...output } }) },
-});
-
-/** What is known of a step's result. `{}` is anything */
-export function resultOf(catalog: FlowCatalog, step: FlowStep): ParamSchema {
-  const output = scriptOf(catalog, step)?.output;
-  if (step.type === 'model') return modelResult(output);
-  if (step.type === 'branch') return { type: 'object', properties: { taken: { ...TEXT, title: 'Branch taken' } } };
-  return output ?? {};
+function whenItWorks(step: FlowStep, output: ParamSchema | undefined): ParamSchema | undefined {
+  const holding = (properties: Record<string, ParamSchema>): ParamSchema => ({
+    type: 'object',
+    properties,
+    required: Object.keys(properties),
+  });
+  if (step.type === 'branch')
+    return { ...holding({ taken: { type: ['string', 'null'], title: 'Branch taken' } }), additionalProperties: false };
+  if (step.type !== 'model') return output;
+  // It holds how long the answer was and why it ended too, which few steps read
+  return holding({ text: { type: 'string', title: 'Text' }, ...(output && { output: { title: 'Answer', ...output } }) });
 }
 
 /** A path a step could read, with what to say of it */
@@ -39,16 +49,25 @@ export interface PathOption {
 /** How deep in a value paths are offered. Anything below can still be typed */
 const DEPTH = 4;
 
-/** Everything a step could read, what happened first and then each step before it. For a flow's own, `id` is a trigger's */
-export function pathsFor(document: FlowDocument, catalog: FlowCatalog, id: string): PathOption[] {
+/**
+ * Everything a step could read, what happened first and then each step before it. For a flow's own, `id` is a trigger's.
+ * `answered` is what a step was seen to answer, which shows the shape of a result that nobody says the shape of.
+ */
+export function pathsFor(
+  document: FlowDocument,
+  catalog: FlowCatalog,
+  id: string,
+  answered: (step: string) => unknown = () => undefined,
+): PathOption[] {
   const trigger = findStep(document, id)?.trigger ?? document.triggers.find((own) => own.id === id);
   if (!trigger) return [];
   const before = stepsBefore(document, id);
   const last = lastBefore(before);
+  const resultIn = (step: FlowStep) => resultOf(catalog, step, answered(step.id));
   return [
     ...within(['event'], payloadOf(catalog, trigger.on), { label: 'What happened', from: triggerInWords(catalog, trigger.on) }),
     ...before.flatMap(({ step, isCertain }) =>
-      within(['steps', step.id], resultOf(catalog, step), {
+      within(['steps', step.id], resultIn(step), {
         label: 'Its result',
         from: stepInWords(catalog, step),
         ...(!isCertain && { isUnsure: true as const }),
@@ -60,7 +79,7 @@ export function pathsFor(document: FlowDocument, catalog: FlowCatalog, id: strin
             path: '$.last',
             label: 'The result before',
             from: last.steps.length === 1 ? stepInWords(catalog, last.steps[0]!) : 'Whichever step ran last',
-            schema: last.steps.length === 1 ? resultOf(catalog, last.steps[0]!) : {},
+            schema: last.steps.length === 1 ? resultIn(last.steps[0]!) : {},
             ...(!last.isCertain && { isUnsure: true as const }),
           },
         ]
@@ -84,6 +103,23 @@ function within(keys: PathKeys, schema: ParamSchema, about: Omit<PathOption, 'pa
     within([...keys, name], part, { ...about, label: labelOf(name, part) }, depth + 1),
   );
   return [own, ...parts];
+}
+
+/** The option a path is, or for one that goes on from where the options end, what is known of it by the nearest */
+export function findPath(paths: readonly PathOption[], path: string): PathOption | undefined {
+  const known = paths.findLast((own) => path === own.path || path.startsWith(`${own.path}.`) || path.startsWith(`${own.path}[`));
+  if (!known || known.path === path) return known;
+  const { from, isUnsure } = known;
+  return { path, label: path.slice(known.path.length).replace(/^\./, ''), from, schema: {}, ...(isUnsure && { isUnsure }) };
+}
+
+/** The shape that one value shows */
+export function shapeOf(value: unknown): ParamSchema {
+  if (Array.isArray(value)) return { type: 'array', items: shapeOf(value[0]) };
+  if (isPlainObject(value)) {
+    return { type: 'object', properties: Object.fromEntries(Object.entries(value).map(([name, part]) => [name, shapeOf(part)])) };
+  }
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? { type: typeof value } : {};
 }
 
 /** Whether a value of this shape may hold something there: only an object whose every field is known can't */

@@ -22,6 +22,7 @@ export interface WindowAsks {
   'shell:open-terminal-link': _HostBridge['shell']['openTerminalLink'];
   'shell:show-item-in-folder': _HostBridge['shell']['showItemInFolder'];
   'shell:open-path': _HostBridge['shell']['openPath'];
+  'shell:trash-item': _HostBridge['shell']['trashItem'];
   'clipboard:write-text': _HostBridge['clipboard']['writeText'];
   'notify:show': _HostBridge['notify']['show'];
 
@@ -62,6 +63,7 @@ export interface WindowTells {
   'browser:remove-download': _HostBridge['browser']['removeDownload'];
   'browser:set-shortcuts': _HostBridge['pageKeys']['setShortcuts'];
   'browser:give-back-keys': _HostBridge['pageKeys']['giveBack'];
+  'attention:set': _HostBridge['attention']['set'];
 }
 
 /** What a window tells with a port beside it, keeping the other end */
@@ -85,6 +87,7 @@ export interface MainTells {
   'browser:key': Heard<_HostBridge['browser']['onKey']>;
   'browser:downloads': Heard<_HostBridge['browser']['onDownloads']>;
   'browser:shortcut': Heard<_HostBridge['pageKeys']['onPressed']>;
+  'attention:open': Heard<_HostBridge['attention']['onOpen']>;
 }
 
 /** What the main process tells a window with a port beside it */

@@ -44,10 +44,12 @@ export function pageSurface({ ref, label, page, opens = [] }: PageSurfaceOptions
     if (isStored) surfaceStorage(ref).set('place', JSON.stringify(currentPlace(history)));
     return { data: { history } };
   };
+  /** What the page was asked to do where it was isn't meant for where it is now */
+  const elsewhere = (history: NavHistory<VisitedPlace>, data: PageData) => ({ data: { ...moved(history, data).data, command: undefined } });
   const go = (to: PlaceData, data: PageData, replace = false) => {
     if (isPlaceOf(currentPlace(data.history), to)) return undefined;
     const place = { ...(to.name !== undefined && { name: to.name }), params: to.params, breadcrumbs: [] };
-    return moved(replace ? replaced(data.history, place) : pushNavHistory(data.history, place), data);
+    return elsewhere(replace ? replaced(data.history, place) : pushNavHistory(data.history, place), data);
   };
 
   return {
@@ -55,7 +57,7 @@ export function pageSurface({ ref, label, page, opens = [] }: PageSurfaceOptions
       { data: PageData },
       PageEvent | OpenEntity | TrailClickEvent<PlaceData> | SurfaceLifecycleEvent | { type: 'NAVIGATE_BACK' } | { type: 'NAVIGATE_FORWARD' }
     >()({
-      data: { history: createNavHistory(HOME), isStored: false },
+      data: { history: createNavHistory(HOME), isStored: false, command: undefined },
       on: {
         SURFACE_STARTED: ({ ownsAppLayout }) => ({ data: { history: kept(), isStored: ownsAppLayout } }),
         'PAGE.GO': ({ name, params, replace }, { data }) => go({ name, params }, data, replace),
@@ -66,11 +68,11 @@ export function pageSurface({ ref, label, page, opens = [] }: PageSurfaceOptions
         },
         NAVIGATE_BACK: (_event, { data }) => {
           const back = goBack(data.history);
-          return back ? moved(back.history, data) : undefined;
+          return back ? elsewhere(back.history, data) : undefined;
         },
         NAVIGATE_FORWARD: (_event, { data }) => {
           const forward = goForward(data.history);
-          return forward ? moved(forward.history, data) : undefined;
+          return forward ? elsewhere(forward.history, data) : undefined;
         },
         'PAGE.BREADCRUMBS': ({ at, breadcrumbs }, { data }) => {
           const here = currentPlace(data.history);
@@ -78,6 +80,8 @@ export function pageSurface({ ref, label, page, opens = [] }: PageSurfaceOptions
           if (!isPlaceOf(here, at) || isEqual(here.breadcrumbs, breadcrumbs)) return undefined;
           return moved(replaced(data.history, { ...here, breadcrumbs }), data);
         },
+        'PAGE.RUN': ({ name }) => ({ data: { command: { name } } }),
+        'PAGE.TAKEN': () => ({ data: { command: undefined } }),
       },
     }),
     chrome: {

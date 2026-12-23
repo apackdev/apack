@@ -1,7 +1,6 @@
 // The data of the backend's and the windows' machines is plain, in the code system's every child and grandchild too:
-// what cannot be kept as JSON is no part of a state. And the fetch a merge on GitHub leads to is ended when the pull
-// requests stop or move to another folder.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+// what cannot be kept as JSON is no part of a state.
+import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -9,18 +8,12 @@ import { system, type System, type AsksOf, type EventsOf, type State } from '@ap
 import { manualClock } from '@apackdev/state/testing';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData } from '@apackdev/testing/harness';
-import { ownSecrets } from '#generated/settings.ts';
 import browserState from '#features/browser/fe/state.ts';
 import flowsState from '#features/flows/fe/state.ts';
 import { explorerState } from '#features/code/fe/features/explorer/state.ts';
 import codeState from '#features/code/fe/state.ts';
 import { codeSystem as code, type CodeShape } from '#features/code/be/system.ts';
-import { pullRequestSystem } from '#features/code/be/features/pull-request.ts';
-import { signInWith } from './_support/github-sign-in.ts';
-import { holdRepository } from '#features/sourceControl/be/repositories.ts';
 import sourceControlSystem from '#features/sourceControl/be/system.ts';
-import { startInstrumentedSystem } from '../../../_support/instrumented-system.ts';
-import { startGitHubApiStandIn } from './_support/github-api-stand-in.ts';
 
 // A machine that starts others leaves what it holds out of its type
 const codeSystem = code as unknown as State<CodeShape, EventsOf<typeof code>, AsksOf<typeof code>>;
@@ -83,7 +76,7 @@ describe('state snapshot plain-data purity', () => {
     assertPlainData(codeSnap!.data, 'code.data');
     expect(() => JSON.stringify(codeSnap!.data)).not.toThrow();
 
-    const childSlots = ['repositoryOwner', 'explorer', 'search', 'pr', 'github', 'codeActions', 'codePrompts'] as const;
+    const childSlots = ['explorer', 'search', 'codeActions', 'codePrompts'] as const;
 
     let inspected = 0;
     for (const slot of childSlots) {
@@ -103,7 +96,7 @@ describe('state snapshot plain-data purity', () => {
     expect(() => JSON.stringify(fileWatcherSnap!.data)).not.toThrow();
     inspected++;
 
-    expect(inspected).toBe(8);
+    expect(inspected).toBe(5);
 
     const sourceControlHandle = sys.start('default-setup/sourceControl', sourceControlSystem);
     sys.send(sourceControlHandle, { type: 'FOLDER_SHOWN', directory: dir });
@@ -169,115 +162,6 @@ describe('state snapshot plain-data purity', () => {
       }
     } finally {
       localStorage.clear();
-    }
-  });
-
-  /** A checkout of `octo/repo` on GitHub, held open as the code system holds the folder's, whose fetch is `fetch` */
-  function checkoutHeld(directory: string, fetch: () => Promise<void>) {
-    const { repository, release } = holdRepository(directory);
-    const origin = { name: 'origin', url: 'https://github.com/octo/repo.git' };
-    Object.assign(repository, {
-      fetch,
-      readRemotes: async () => [origin],
-      readRemote: async () => origin,
-      readCurrentBranch: async () => 'feature/test',
-      refsModel: async () => ({ branches: [], tags: [] }),
-    });
-    return release;
-  }
-
-  it('ends the fetch behind a merge when it is stopped, which announces nothing', async () => {
-    let resolveFetch!: () => void;
-    const fetch = vi.fn(
-      () =>
-        new Promise<void>((resolve) => {
-          resolveFetch = resolve;
-        }),
-    );
-    const api = await startGitHubApiStandIn({
-      rest: {
-        'PUT /repos/octo/repo/pulls/42/merge': async () => ({ body: { merged: true } }),
-      },
-    });
-    signInWith({ endpoints: { web: 'https://github.com', api: api.endpoints.api }, clientId: 'client-1' });
-    ownSecrets.set('github', JSON.stringify({ token: 'gho_test', scopes: ['repo'], account: { login: 'octocat' } }));
-    const release = checkoutHeld('/repo', fetch);
-    const pr = startInstrumentedSystem('default-setup/code/pr', pullRequestSystem, { directory: '/repo', githubRuntime: null });
-
-    try {
-      assertPlainData(pr.sys.read(pr.handle)!.data, 'pr.data');
-
-      expect(await pr.ask('pr.MERGE_PR', { number: 42 })).toEqual({ ok: true, value: { number: 42 } });
-      await expect.poll(() => fetch.mock.calls.length).toBe(1);
-
-      // Stopped while the fetch is under way: that it ends then is nobody's news
-      pr.stop();
-      resolveFetch();
-      await new Promise<void>((resolve) => setImmediate(resolve));
-      expect(pr.broadcasts).toEqual([]);
-    } finally {
-      await release();
-      await api.close();
-    }
-  });
-
-  it('ends the fetch behind a merge, and starts none, once another folder is shown', async () => {
-    let markMergeEntered!: () => void;
-    const mergeEntered = new Promise<void>((resolve) => {
-      markMergeEntered = resolve;
-    });
-    let releaseMerge!: () => void;
-    const mergeGate = new Promise<void>((resolve) => {
-      releaseMerge = resolve;
-    });
-    let resolveInFlightFetch!: () => void;
-    const fetchA = vi.fn(
-      () =>
-        new Promise<void>((resolve) => {
-          resolveInFlightFetch = resolve;
-        }),
-    );
-    const fetchB = vi.fn(async () => {});
-    const fetchC = vi.fn(async () => {});
-    const api = await startGitHubApiStandIn({
-      rest: {
-        'PUT /repos/octo/repo/pulls/98/merge': async () => ({ body: { merged: true } }),
-        'PUT /repos/octo/repo/pulls/99/merge': async () => {
-          markMergeEntered();
-          await mergeGate;
-          return { body: { merged: true } };
-        },
-      },
-    });
-    signInWith({ endpoints: { web: 'https://github.com', api: api.endpoints.api }, clientId: 'client-1' });
-    ownSecrets.set('github', JSON.stringify({ token: 'gho_test', scopes: ['repo'], account: { login: 'octocat' } }));
-    const releases = [checkoutHeld('/repo-a', fetchA), checkoutHeld('/repo-b', fetchB), checkoutHeld('/repo-c', fetchC)];
-    const pr = startInstrumentedSystem('default-setup/code/pr', pullRequestSystem, { directory: '/repo-a', githubRuntime: null });
-
-    try {
-      // The first folder's fetch is under way when the second is shown
-      expect(await pr.ask('pr.MERGE_PR', { number: 98 })).toEqual({ ok: true, value: { number: 98 } });
-      await expect.poll(() => fetchA.mock.calls.length).toBe(1);
-      pr.sys.send(pr.handle, { type: 'pr.UPDATE_BASE_DIRECTORY', directory: '/repo-b' });
-      resolveInFlightFetch();
-      await new Promise<void>((resolve) => setImmediate(resolve));
-      expect(pr.broadcasts).toEqual([]);
-
-      // The second folder's merge is under way at GitHub when the third is shown
-      const mergePromise = pr.ask('pr.MERGE_PR', { number: 99 });
-      await mergeEntered;
-      pr.sys.send(pr.handle, { type: 'pr.UPDATE_BASE_DIRECTORY', directory: '/repo-c' });
-
-      releaseMerge();
-      expect(await mergePromise).toEqual({ ok: true, value: { number: 99 } });
-      await new Promise<void>((resolve) => setImmediate(resolve));
-      expect(fetchB).not.toHaveBeenCalled();
-      expect(fetchC).not.toHaveBeenCalled();
-      expect(pr.broadcasts).toEqual([]);
-    } finally {
-      pr.stop();
-      for (const release of releases) await release();
-      await api.close();
     }
   });
 });

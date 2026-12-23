@@ -78,7 +78,7 @@ The declaration marks `electronAPI` optional, because it is missing outside Elec
 
 **The surface and the declaration are one thing, and the compiler holds them to each other.** `_HostBridge` (`apack-sdk/src/fe/electron-api.ts`) is the whole bridge; `src/index.ts` writes it as one literal that `satisfies` it, so a member exposed and not declared is an excess property and one declared and not exposed is missing. It has to stay one literal: a group taken out into a const of its own is assigned rather than written there, and an excess property inside it would pass.
 
-`window.electronAPI` is declared as `PackFacingBridge`, which is `_HostBridge` minus the host-only members selected by its `Omit`s: the backend port, `pageKeys` and `apiStatus.openLogFile`. The `Omit`s are the only place that list is written; a parallel array of member names beside them would be the same declaration twice.
+`window.electronAPI` is declared as `PackFacingBridge`, which is `_HostBridge` minus the host-only members selected by its `Omit`s: the backend port, `pageKeys`, `attention` and `apiStatus.openLogFile`. The `Omit`s are the only place that list is written; a parallel array of member names beside them would be the same declaration twice.
 
 **Which side of the `Omit`s a member goes on is who calls it.** One a pack needs is pack-facing, as `fileUtils.getPathForFile` is for a pack's drop targets; one only the app calls is host-only, as `apiStatus.openLogFile` is for the error page; one nothing calls is removed with its handler in main.
 
