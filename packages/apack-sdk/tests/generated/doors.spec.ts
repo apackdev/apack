@@ -6,9 +6,9 @@ import type { IdOf } from '../../src/define/index.ts';
 import { describePack, registrationOf } from '../../src/framework/index.ts';
 import type { FeatureRef } from '../../src/ids/index.ts';
 import type { SettingsTarget } from '../../src/types/settings.ts';
-import { resetTestData, setTestWriteUnitEnforcement, startTestRuntime, testRootEvents } from '../../src/testing/index.ts';
+import { resetTestData, setTestWriteUnitEnforcement, startTestRuntime, testPacks, testRootEvents } from '../../src/testing/index.ts';
 import { create, getAttr, newId, query, transact, update, upsert, write } from './mini/src/__generated__/ears.ts';
-import { ask, broadcast, sendToSurface, sendToWindow, tell } from './mini/src/__generated__/events.ts';
+import { ask, broadcast, emitFlowEvent, sendToSurface, sendToWindow, tell } from './mini/src/__generated__/events.ts';
 import { ref } from './mini/src/__generated__/ref.ts';
 import { packSettingsOf, settingsOf } from './mini/src/__generated__/settings.ts';
 import type { PackNet } from './mini/src/__generated__/state.ts';
@@ -225,6 +225,58 @@ describe('messages', () => {
       broadcast('notes', { type: 'NOTE.OPEN', id: note });
       // @ts-expect-error a surface that takes nothing
       broadcast('memos', { type: 'SHOW' });
+    };
+    expect([right, wrong]).toHaveLength(2);
+  });
+});
+
+describe('what flows start on', () => {
+  const renamed = { note, title: 'x' };
+
+  it('goes to the feature that runs them, once what it is said in is committed', async () => {
+    testPacks.designations.set('flows', 'any/runner');
+    expect(await sent(() => emitFlowEvent('note.renamed', renamed))).toEqual([
+      {
+        to: 'any/runner',
+        event: { type: 'FLOW_EVENT', name: 'note.renamed', payload: renamed },
+        from: 'mini',
+        call: expect.any(String),
+      },
+    ]);
+    const messages = await sent(() =>
+      transact(() => {
+        emitFlowEvent('notes.sorted');
+        expect(create('Memo', { label: 'x' }).id()).toBeTruthy();
+      }),
+    );
+    expect(messages).toMatchObject([{ event: { name: 'notes.sorted', payload: {} } }]);
+    const undone = await sent(() =>
+      expect(() =>
+        transact(() => {
+          emitFlowEvent('notes.sorted');
+          throw new Error('changed its mind');
+        }),
+      ).toThrow('changed its mind'),
+    );
+    expect(undone).toEqual([]);
+  });
+
+  it('goes nowhere in an app without flows', async () => {
+    testPacks.designations.clear();
+    expect(await sent(() => emitFlowEvent('note.renamed', renamed))).toEqual([]);
+  });
+
+  it('refuses what no feature declares', () => {
+    const right = () => emitFlowEvent('note.renamed', { note, title: 'x', was: 'y' });
+    const wrong = () => {
+      // @ts-expect-error no such event
+      emitFlowEvent('note.rename', renamed);
+      // @ts-expect-error something it carries is missing
+      emitFlowEvent('note.renamed', { note });
+      // @ts-expect-error it carries something
+      emitFlowEvent('note.renamed');
+      // @ts-expect-error another entity's id
+      emitFlowEvent('note.renamed', { note: memo, title: 'x' });
     };
     expect([right, wrong]).toHaveLength(2);
   });

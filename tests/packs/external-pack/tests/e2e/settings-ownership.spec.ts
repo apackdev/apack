@@ -30,7 +30,7 @@ test('backup import restores all settings owners and updates an open window', as
   const backupResult = () =>
     appPage.evaluate(() => (window as any).applicationState.readSurface('default-setup/database').data.backupResult);
   try {
-    await app.send('host/packs', { type: 'INSTALL_PACK', packSlug: companion, sourceKind: 'local' });
+    await app.ask('host/packs', { type: 'install', packSlug: companion, sourceKind: 'local' });
     await app.waitForSurface('bundled-ui-fixture/scribbles');
     const original = await change('Saved');
     const companionRuntime = await acceptedRuntime(appPage, 'bundled-ui-fixture');
@@ -116,7 +116,7 @@ test('backup import restores all settings owners and updates an open window', as
     await expect(appPage.getByLabel('Fixture assistant name', { exact: true })).toHaveValue(
       JSON.parse(original).packs['e2e-fixture'].assistant.name,
     );
-    await app.send('host/packs', { type: 'UNINSTALL_PACK', packId: 'bundled-ui-fixture' });
+    await app.ask('host/packs', { type: 'uninstall', packId: 'bundled-ui-fixture' });
     await expect(appPage.getByText('bundled-ui-fixture/assistant', { exact: true })).toHaveCount(0);
   } finally {
     await second?.close();
@@ -125,7 +125,7 @@ test('backup import restores all settings owners and updates an open window', as
 });
 
 test('two external assistant groups survive independent edits, disable, reset and reinstall', async ({ app, appPage }) => {
-  const install = () => app.send('host/packs', { type: 'INSTALL_PACK', packSlug: companion, sourceKind: 'local' });
+  const install = () => app.ask('host/packs', { type: 'install', packSlug: companion, sourceKind: 'local' });
   await install();
   await app.waitForSurface('bundled-ui-fixture/scribbles');
   await app.navigate('host/settings');
@@ -173,7 +173,7 @@ test('two external assistant groups survive independent edits, disable, reset an
   await scribbles.fill('Restored Sydney');
   await scribbles.blur();
   await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
-  await app.send('host/packs', { type: 'UNINSTALL_PACK', packId: 'bundled-ui-fixture' });
+  await app.ask('host/packs', { type: 'uninstall', packId: 'bundled-ui-fixture' });
   await expect(appPage.getByText('bundled-ui-fixture/assistant', { exact: true })).toHaveCount(0);
   await install();
   await app.waitForSurface('bundled-ui-fixture/scribbles');

@@ -125,8 +125,8 @@ test('add memo round-trip through the pack backend', async ({ appPage, app }) =>
 test("answers from the worker the pack's build carries", async ({ app }) => {
   await app.waitForSurface('memos');
   expect(await app.ask('memos', { type: 'COUNT_WORDS', text: 'three small words' })).toMatchObject({
-    type: 'ASK_ANSWERED',
-    answer: { words: 3 },
+    ok: true,
+    value: { words: 3 },
   });
 });
 

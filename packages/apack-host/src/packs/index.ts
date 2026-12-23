@@ -15,14 +15,7 @@ export type {
 export { discoverPacks, installedPacks } from './discovery.ts';
 export type { DiscoveredPack, InstalledPack, PackManifest } from './discovery.ts';
 export { createContributionCatalog, readInstalledContributionCatalog } from './catalog.ts';
-export type {
-  PackCatalogEntry,
-  PackCatalogSource,
-  PackCatalogSnapshot,
-  PackCatalogFrame,
-  SourcePackDeclaration,
-  SurfaceCatalogEntry,
-} from './catalog.ts';
+export type { PackCatalogEntry, PackCatalogSource, PackCatalogSnapshot, SourcePackDeclaration, SurfaceCatalogEntry } from './catalog.ts';
 
 export { readAppPackSources } from './app-sources.ts';
 export type { AppPackSource, AppPackSourceProblem, AppPackSources } from './app-sources.ts';

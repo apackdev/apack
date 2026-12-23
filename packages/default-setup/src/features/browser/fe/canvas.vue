@@ -1,214 +1,302 @@
 <template>
-  <div class="flex flex-col h-full bg-neutral-900">
-    <BrowserTabBar
-      :tabs="browser.data.tabs"
-      :activeTabId="browser.data.activeTabId"
-      :tabGroups="browser.data.tabGroups"
-      @select="send({ type: 'TAB.SELECT', tabId: $event })"
-      @close="send({ type: 'TAB.CLOSE', tabId: $event })"
-      @create="send({ type: 'TAB.CREATE' })"
-      @duplicate="send({ type: 'TAB.DUPLICATE', tabId: $event })"
-      @close-others="send({ type: 'TAB.CLOSE_OTHERS', tabId: $event })"
-      @toggle-mute="send({ type: 'TAB.TOGGLE_MUTE', tabId: $event })"
-      @create-group="send({ type: 'GROUP.CREATE', ...$event })"
-      @rename-group="send({ type: 'GROUP.RENAME', ...$event })"
-      @change-group-color="send({ type: 'GROUP.CHANGE_COLOR', ...$event })"
-      @delete-group="send({ type: 'GROUP.DELETE', ...$event })"
-      @toggle-group-collapse="send({ type: 'GROUP.TOGGLE_COLLAPSE', groupId: $event })"
-      @add-to-group="send({ type: 'TAB.ADD_TO_GROUP', ...$event })"
-      @remove-from-group="send({ type: 'TAB.REMOVE_FROM_GROUP', tabId: $event })"
-    />
-    <BrowserNavBar
-      ref="navBar"
-      :addressBarValue="browser.data.addressBarValue"
-      :canGoBack="activeTab?.canGoBack ?? false"
-      :canGoForward="activeTab?.canGoForward ?? false"
-      :isLoading="activeTab?.isLoading ?? false"
-      :suggestions="browser.data.suggestions"
-      :selectedSuggestionIndex="browser.data.selectedSuggestionIndex"
-      :inlineCompletion="browser.data.inlineCompletion"
-      :isBookmarked="isBookmarked"
-      :bookmarks="browser.data.bookmarks"
-      @toggle-bookmark="send({ type: 'BOOKMARK.TOGGLE' })"
-      @bookmark-navigate="send({ type: 'BOOKMARK.NAVIGATE', url: $event })"
-      @bookmark-remove="send({ type: 'BOOKMARK.REMOVE', url: $event })"
-      @back="send({ type: 'NAV.BACK' })"
-      @forward="send({ type: 'NAV.FORWARD' })"
-      @reload="send({ type: 'NAV.RELOAD' })"
-      @stop="send({ type: 'NAV.STOP' })"
-      @navigate="send({ type: 'NAV.GO', url: $event })"
-      @update:addressBarValue="send({ type: 'ADDRESS_BAR.UPDATE', value: $event })"
-      @focus="send({ type: 'ADDRESS_BAR.FOCUS' })"
-      @blur="send({ type: 'ADDRESS_BAR.BLUR' })"
-      @toggle-devtools="toggleDevTools"
-      @open-in-new-tab="send({ type: 'TAB.CREATE', url: $event })"
-      @autocomplete:select="send({ type: 'AUTOCOMPLETE.SELECT', index: $event })"
-      @autocomplete:dismiss="send({ type: 'AUTOCOMPLETE.DISMISS' })"
-      @autocomplete:accept-inline="send({ type: 'AUTOCOMPLETE.ACCEPT_INLINE' })"
+  <div class="flex h-full flex-col bg-base">
+    <BrowserTabs
+      v-if="data.window && data.tabs"
+      :window="data.window"
+      :tabs="data.tabs"
+      :groups="data.groups"
+      :active="data.active"
+      :pages="data.pages"
+      @select="send({ type: 'SELECT', id: $event })"
+      @open="send({ type: 'OPEN', ...$event })"
     />
 
-    <BrowserBookmarkBar
-      v-if="browser.data.bookmarks.length > 0 && showBookmarksBar"
-      :bookmarks="browser.data.bookmarks"
-      @navigate="send({ type: 'BOOKMARK.NAVIGATE', url: $event })"
-      @remove="send({ type: 'BOOKMARK.REMOVE', url: $event })"
-    />
-
-    <!-- Content placeholder: WebContentsView is overlaid here by the main process -->
-    <div ref="contentArea" class="flex-1 bg-neutral-950 overflow-hidden">
-      <div v-if="browser.data.tabs.length === 0" class="flex flex-col items-center justify-center h-full text-neutral-500">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="48"
-          height="48"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="mb-4 text-neutral-600"
-        >
-          <circle cx="12" cy="12" r="10" />
-          <line x1="2" y1="12" x2="22" y2="12" />
-          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-        </svg>
-        <p class="text-sm">Click + to open a new tab</p>
+    <div class="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1.5 border-b border-line px-2 py-1.5">
+      <div class="flex items-center gap-0.5">
+        <IconButton :icon="ArrowLeft" label="Back" :disabled="!page.canGoBack" @click="control('back')" />
+        <IconButton :icon="ArrowRight" label="Forward" :disabled="!page.canGoForward" @click="control('forward')" />
+        <IconButton v-if="page.isLoading" :icon="X" label="Stop" @click="control('stop')" />
+        <IconButton v-else :icon="RotateCw" label="Reload" shortcut="cmd+r" :disabled="!address" @click="control('reload')" />
       </div>
+      <!-- One for each tab, so that what was typed for a page isn't carried over to another -->
+      <AddressField
+        ref="field"
+        :key="data.active"
+        :address="address"
+        :suggestions="suggestions.data ?? []"
+        @type="suggestSoon"
+        @go="go($event, true)"
+        @open="send({ type: 'OPEN', url: $event })"
+        @leave="giveKeyboardBack"
+      />
+      <div class="flex items-center gap-0.5">
+        <IconButton
+          :icon="Star"
+          :label="isBookmarked ? 'Remove bookmark' : 'Bookmark this page'"
+          shortcut="cmd+d"
+          :pressed="isBookmarked"
+          :disabled="!isLasting(address)"
+          @click="toggleBookmark"
+        />
+        <BookmarksButton :bookmarks="bookmarks.data ?? []" @go="go($event)" @remove="removeBookmark" />
+        <DownloadsButton
+          v-if="data.downloads?.length"
+          :downloads="data.downloads"
+          @show="showInFolder"
+          @remove="browser?.removeDownload($event)"
+        />
+        <Menu :items="menu" align="end"><IconButton :icon="Ellipsis" label="More" /></Menu>
+      </div>
+    </div>
+
+    <BookmarksBar
+      v-if="bookmarks.data?.length && data.settings.showBookmarksBar !== false"
+      :bookmarks="bookmarks.data"
+      @go="go($event)"
+      @open="send({ type: 'OPEN', url: $event })"
+      @remove="removeBookmark"
+    />
+    <FindBar v-if="isFinding" ref="findBar" :found="page.found" @find="find" @close="stopFinding" />
+
+    <!-- The page is drawn over this by the main process, while there is one -->
+    <div ref="area" class="flex min-h-0 flex-1 flex-col justify-center bg-surface">
+      <EmptyState v-if="page.problem" :icon="CircleAlert" title="This page can’t be shown" :text="page.problem">
+        <Button :icon="RotateCw" @click="control('reload')">Try again</Button>
+      </EmptyState>
+      <EmptyState v-else-if="data.tabs?.length === 0" :icon="Globe" title="No tab is open">
+        <Button :icon="Plus" @click="send({ type: 'OPEN' })">New tab</Button>
+      </EmptyState>
+      <EmptyState v-else-if="data.active && !address" :icon="Globe" title="New tab" text="Type an address, or what to look for." />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
-import { isAnyMenuOpen } from '@apackdev/sdk/fe';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CircleAlert,
+  CodeXml,
+  Ellipsis,
+  Eraser,
+  ExternalLink,
+  Globe,
+  Plus,
+  RotateCw,
+  Search,
+  Star,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-vue-next';
+import {
+  confirm,
+  isAnyMenuOpen,
+  notify,
+  primaryModifierIsMeta,
+  type BrowserKey,
+  type BrowserPage,
+  type BrowserPageAction,
+} from '@apackdev/sdk/fe';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { useDebounce } from '@apackdev/ui/composables/useDebounce';
+import Button from '@apackdev/ui/design/Button';
+import EmptyState from '@apackdev/ui/design/EmptyState';
+import IconButton from '@apackdev/ui/design/IconButton';
+import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
+import { ask } from '#generated/events.ts';
+import { useView } from '#generated/fe.ts';
 import { useState } from '#generated/state-fe.ts';
-import BrowserTabBar from './components/BrowserTabBar.vue';
-import BrowserNavBar from './components/BrowserNavBar.vue';
-import BrowserBookmarkBar from './components/BrowserBookmarkBar.vue';
+import { isLasting } from '../address.ts';
+import AddressField from './components/AddressField.vue';
+import BookmarksBar from './components/BookmarksBar.vue';
+import BookmarksButton from './components/BookmarksButton.vue';
+import BrowserTabs from './components/BrowserTabs.vue';
+import DownloadsButton from './components/DownloadsButton.vue';
+import FindBar from './components/FindBar.vue';
+import { tabName } from './tabs.ts';
+import { zoomBeside } from './zoom.ts';
 
-const { state: browser, send } = useState('browser');
-// This feature's own settings, from its own machine — the app sends them to it (`FEATURE_SETTINGS_UPDATED`)
-const showBookmarksBar = computed(() => browser.value.data.settings?.showBookmarksBar ?? true);
+const { state, send } = useState('browser');
+const data = computed(() => state.value.data);
+const browser = window.electronAPI?.browser;
 
-const activeTab = computed(() => browser.value.data.tabs.find((t) => t.id === browser.value.data.activeTabId) ?? null);
-const isBookmarked = computed(() => {
-  const tab = activeTab.value;
-  if (!tab?.url) return false;
-  return browser.value.data.bookmarks.some((b) => b.url === tab.url);
+const tab = computed(() => data.value.tabs?.find(({ id }) => id === data.value.active));
+/** What the page that is up says, which is nothing before there is one */
+const page = computed((): Partial<BrowserPage> => (tab.value && data.value.pages[tab.value.id]) ?? {});
+/** Where it is, or is on its way to */
+const address = computed(() => {
+  const { going } = data.value;
+  return (going && going.tab === tab.value?.id ? going.url : page.value.url) || (tab.value?.url ?? '');
 });
 
-// Hide browser overlay when any app menu is open (toolbar, canvas header, tab context menu, etc.)
-watch(isAnyMenuOpen, (menuOpen) => {
-  if (menuOpen) {
-    window.electronAPI?.browser.hide();
-  } else {
-    window.electronAPI?.browser.show();
-  }
+const go = (url: string, isTyped = false) => send({ type: 'GO', url, isTyped });
+function control(action: BrowserPageAction) {
+  if (tab.value) browser?.control(tab.value.id, action);
+}
+
+// --- The address -----------------------------------------------------------------------------------------------------
+
+const typed = ref('');
+const { debounced: suggestSoon } = useDebounce((text: string) => (typed.value = text), 100);
+const suggestions = useView('browser', 'suggestions', () => (typed.value ? { typed: typed.value, now: Date.now() } : undefined), {
+  keepPrevious: true,
 });
 
-const navBar = ref<InstanceType<typeof BrowserNavBar> | null>(null);
-function toggleDevTools() {
-  if (browser.value.data.activeTabId !== null) {
-    window.electronAPI?.browser.toggleDevTools(browser.value.data.activeTabId);
+const field = useTemplateRef('field');
+/** The keyboard is the page's until the window has it back, which no field here could take from it */
+function typeAddress() {
+  browser?.focus(null);
+  field.value?.focus();
+}
+const giveKeyboardBack = () => tab.value && browser?.focus(tab.value.id);
+
+// A tab with no page is for an address to be typed in
+watch(
+  () => (tab.value && !address.value ? tab.value.id : undefined),
+  (isEmpty) => isEmpty && typeAddress(),
+  { flush: 'post' },
+);
+
+// --- Bookmarks -------------------------------------------------------------------------------------------------------
+
+const bookmarks = useView('browser', 'bookmarks');
+const isBookmarked = computed(() => bookmarks.data?.some(({ url }) => url === address.value) ?? false);
+function removeBookmark(url: string) {
+  void ask('browser', { type: 'removeBookmark', url });
+}
+function toggleBookmark() {
+  if (isBookmarked.value) removeBookmark(address.value);
+  else if (tab.value && isLasting(address.value)) {
+    void ask('browser', { type: 'bookmark', url: address.value, title: tabName(tab.value), icon: tab.value.icon });
   }
 }
 
-const contentArea = ref<HTMLDivElement | null>(null);
-let resizeObserver: ResizeObserver | null = null;
-let mounted = true;
+// --- Words in the page -----------------------------------------------------------------------------------------------
 
-function handleKeydown(e: KeyboardEvent) {
-  const mod = e.metaKey || e.ctrlKey;
-  if (!mod) return;
+const isFinding = ref(false);
+const findBar = useTemplateRef('findBar');
+function startFinding() {
+  if (!address.value) return;
+  browser?.focus(null);
+  isFinding.value = true;
+  findBar.value?.focus();
+}
+function find(text: string, step?: 'next' | 'previous') {
+  if (tab.value) browser?.find(tab.value.id, text, step);
+}
+function stopFinding() {
+  isFinding.value = false;
+  find('');
+  giveKeyboardBack();
+}
+watch(
+  () => data.value.active,
+  (_now, before) => {
+    if (isFinding.value && before) browser?.find(before, '');
+    isFinding.value = false;
+  },
+);
 
-  switch (e.key) {
-    case 't':
-      e.preventDefault();
-      send({ type: 'TAB.CREATE' });
-      break;
-    case 'w':
-      e.preventDefault();
-      if (browser.value.data.activeTabId !== null) {
-        send({ type: 'TAB.CLOSE', tabId: browser.value.data.activeTabId });
-      }
-      break;
-    case 'l':
-      e.preventDefault();
-      navBar.value?.focusAddressBar();
-      break;
-    case 'r':
-      e.preventDefault();
-      send({ type: 'NAV.RELOAD' });
-      break;
-    case 'd':
-      e.preventDefault();
-      send({ type: 'BOOKMARK.TOGGLE' });
-      break;
-  }
+// --- What is seldom needed ------------------------------------------------------------------------------------------
+
+const zoom = computed(() => page.value.zoom ?? 1);
+function setZoom(to: number) {
+  if (tab.value) browser?.setZoom(tab.value.id, to);
 }
 
-function reportBounds() {
-  if (!contentArea.value) return;
-  const rect = contentArea.value.getBoundingClientRect();
-  const zoom = window.electronAPI?.zoom.getZoomFactor() ?? 1;
-  window.electronAPI?.browser.setBounds({
-    x: Math.round(rect.x * zoom),
-    y: Math.round(rect.y * zoom),
-    width: Math.round(rect.width * zoom),
-    height: Math.round(rect.height * zoom),
+const showInFolder = (path: string) => window.electronAPI?.shell.showItemInFolder(path);
+
+function menu(): MenuItem[] {
+  const hasPage = address.value !== '';
+  return [
+    { label: 'Find in page', icon: Search, shortcut: 'cmd+f', disabled: !hasPage, run: startFinding },
+    { separator: true },
+    { label: 'Zoom in', icon: ZoomIn, shortcut: 'cmd+=', disabled: !hasPage, run: keys['='] },
+    { label: 'Zoom out', icon: ZoomOut, shortcut: 'cmd+-', disabled: !hasPage, run: keys['-'] },
+    { label: `Actual size (${Math.round(zoom.value * 100)}% now)`, shortcut: 'cmd+0', disabled: zoom.value === 1, run: keys['0'] },
+    { separator: true },
+    {
+      label: 'Open in your browser',
+      icon: ExternalLink,
+      disabled: !isLasting(address.value),
+      run: () => void window.electronAPI?.shell.openExternal(address.value),
+    },
+    { label: 'Developer tools', icon: CodeXml, disabled: !hasPage, run: () => control('devtools') },
+    { separator: true },
+    { label: 'Clear browsing data…', icon: Eraser, danger: true, run: () => void clearData() },
+  ];
+}
+
+async function clearData() {
+  const isSure = await confirm({
+    title: 'Clear the browsing data?',
+    text: 'It signs you out of every site and forgets the pages you visited. Your tabs and bookmarks stay.',
+    action: 'Clear',
+    danger: true,
   });
+  if (!isSure) return;
+  try {
+    await browser?.clearData();
+    const forgotten = await ask('browser', { type: 'forgetVisits' });
+    if (!forgotten.ok) throw new Error(forgotten.failure.message);
+    notify({ kind: 'success', title: 'Browsing data cleared' });
+  } catch (error) {
+    notify({ kind: 'error', title: 'The browsing data could not be cleared', text: errorMessage(error) });
+  }
 }
 
-let unsubFocusAddressBar: (() => void) | null = null;
+// --- Keys, from the window and from a page that has the keyboard ------------------------------------------------------
 
-onMounted(async () => {
-  window.addEventListener('keydown', handleKeydown);
+const keys: Record<BrowserKey, () => void> = {
+  't': () => send({ type: 'OPEN' }),
+  'w': () => void (tab.value && ask('browser', { type: 'close', ids: [tab.value.id] })),
+  'r': () => control('reload'),
+  'l': typeAddress,
+  'd': toggleBookmark,
+  'f': startFinding,
+  '=': () => setZoom(zoomBeside(zoom.value, 'in')),
+  '+': () => setZoom(zoomBeside(zoom.value, 'in')),
+  '-': () => setZoom(zoomBeside(zoom.value, 'out')),
+  '0': () => setZoom(1),
+};
+/** The others are the app's own zoom while the keyboard is the window's */
+const isOfWindow = (key: string): key is BrowserKey => 'twrldf'.includes(key);
 
-  // Listen for Cmd+L from the WebContentsView (main process forwards it)
-  unsubFocusAddressBar =
-    window.electronAPI?.browser.onFocusAddressBar(() => {
-      navBar.value?.focusAddressBar();
-    }) ?? null;
+function onKey(event: KeyboardEvent) {
+  const isCommand = primaryModifierIsMeta() ? event.metaKey : event.ctrlKey;
+  if (!isCommand || event.altKey || event.shiftKey || !isOfWindow(event.key)) return;
+  event.preventDefault();
+  keys[event.key]();
+}
 
-  // Report bounds first so the overlay appears at the correct position
-  reportBounds();
-  window.electronAPI?.browser.show();
+// --- Where the page is drawn -----------------------------------------------------------------------------------------
 
-  // Watch for size changes
-  resizeObserver = new ResizeObserver(reportBounds);
-  if (contentArea.value) {
-    resizeObserver.observe(contentArea.value);
-  }
+const area = useTemplateRef('area');
+// It lies over the window, so it goes while something is opened there
+const isDrawn = computed(() => address.value !== '' && !isAnyMenuOpen.value);
+function place() {
+  if (!area.value) return;
+  const { x, y, width, height } = area.value.getBoundingClientRect();
+  const size = window.electronAPI?.zoom.getZoomFactor() ?? 1;
+  const scaled = (length: number) => Math.round(length * size);
+  browser?.setPlace(isDrawn.value ? { x: scaled(x), y: scaled(y), width: scaled(width), height: scaled(height) } : null);
+}
+watch(isDrawn, place);
+const sizes = new ResizeObserver(place);
 
-  // Sync existing tabs from main process (e.g. popup-created tabs while on another surface)
-  const existingTabs = await window.electronAPI?.browser.getTabs();
-  const activeId = await window.electronAPI?.browser.getActiveTab();
-  if (!mounted) return;
-
-  if (existingTabs?.length) {
-    for (const tab of existingTabs) {
-      send({ type: 'IPC.TAB_CREATED', tab });
-    }
-    if (activeId != null) {
-      send({ type: 'IPC.ACTIVE_TAB_CHANGED', tabId: activeId });
-      // Load the active tab on first open (lazy tabs don't load until selected)
-      window.electronAPI?.browser.loadTab(activeId);
-    }
-  } else {
-    send({ type: 'TAB.CREATE' });
-  }
+let stopHearing: (() => void) | undefined;
+onMounted(() => {
+  if (area.value) sizes.observe(area.value);
+  window.addEventListener('keydown', onKey);
+  stopHearing = browser?.onKey((key) => keys[key]());
+  if (tab.value && !address.value) typeAddress();
 });
-
-onUnmounted(() => {
-  mounted = false;
-  window.removeEventListener('keydown', handleKeydown);
-  unsubFocusAddressBar?.();
-  window.electronAPI?.browser.hide();
-
-  if (resizeObserver) {
-    resizeObserver.disconnect();
-    resizeObserver = null;
-  }
+onBeforeUnmount(() => {
+  sizes.disconnect();
+  window.removeEventListener('keydown', onKey);
+  stopHearing?.();
+  browser?.setPlace(null);
 });
 </script>

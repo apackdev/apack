@@ -28,7 +28,7 @@ it('provides and resets app preferences without default-setup and owns returned 
   expect(settings.get({ kind: 'app' })).toEqual(appSettingsDefinition.defaults);
   settings.set({ kind: 'app' }, ['personal', 'name'], 'Ada');
   expect(settings.getOverrides()).toEqual({ app: { personal: { name: 'Ada' } } });
-  settings.removeOverrides(['app', 'personal', 'name']);
+  settings.reset({ kind: 'app' });
   expect(settings.get({ kind: 'app' })).toEqual(appSettingsDefinition.defaults);
 });
 
@@ -53,7 +53,7 @@ it('refuses writes retaining invalid app values, including an unchanged replacem
   expect(() => settings.replaceAll(settings.getAll())).toThrow();
   expect(settings.getOverrides()).toEqual(data);
   expect(heard).toEqual([]);
-  settings.removeOverrides(['app', 'projects']);
+  settings.reset({ kind: 'app' });
   settings.set({ kind: 'app' }, ['personal', 'name'], 'Ada');
   expect(settings.getOverrides()).toEqual({ app: { personal: { name: 'Ada' } } });
 });
@@ -118,13 +118,12 @@ it('refuses unknown root sections even when unchanged', () => {
   const settings = store();
   expect(() => settings.set({ kind: 'app' }, ['personal', 'name'], 'Ada')).toThrow('settings owner');
   expect(settings.getOverrides()).toEqual(data);
-  settings.removeOverrides(['obsolete']);
+  settings.resetAll();
   expect(settings.getOverrides()).toEqual({});
 });
 
-it('notifies a caller-bound handle when declared defaults change and stops on unsubscribe', async () => {
+it("notifies a pack's handle when declared defaults change and stops on unsubscribe", async () => {
   const { createContributionCatalog } = await import('../../../src/packs/catalog.ts');
-  const { createSettingsService } = await import('../../../src/services/settings.ts');
   const { _settingsHandle } = await import('@apackdev/sdk/services');
   const catalog = createContributionCatalog(appSettingsDefinition);
   const declaration = (name: string) => ({
@@ -138,8 +137,7 @@ it('notifies a caller-bound handle when declared defaults change and stops on un
   });
   catalog.setNative([declaration('Ada')]);
   const settings = createSettingsStore({ ears: boundEars, catalog: catalog.settings, onCatalogChanged: catalog.onChanged });
-  const service = createSettingsService(settings).forPack('observed');
-  const handle = _settingsHandle<{ name: string }>({ kind: 'pack', packId: 'observed', groupId: 'assistant' }, service);
+  const handle = _settingsHandle<{ name: string }>({ kind: 'pack', packId: 'observed', groupId: 'assistant' }, settings);
   const heard: string[] = [];
   const stop = handle.onChange((value) => heard.push(value.name));
   catalog.setNative([declaration('Grace')]);

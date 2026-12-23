@@ -146,9 +146,13 @@ not.
 
 ## Tests
 
-`npm test -w @apackdev/cli` runs the fast half and `npm run test:integration -w @apackdev/cli` the specs that run a compiler, a
-whole build or a live watcher (`*.integration.spec.ts`, where a test gets more CPU and the pool half the cores). Which half
-a spec is in is its file name's to say. `npm run spec:dry -- packages/apack-cli/tests` prices both.
+Three suites, and a spec's file name says which it is in:
+
+| `npm run` … `-w @apackdev/cli` | Runs |
+|---|---|
+| `test` | `*.spec.ts`: what starts nothing |
+| `test:integration` | `*.integration.spec.ts`: a compiler, a whole build, a live watcher. A test gets more CPU and the pool half the cores |
+| `test:shipped` | `*.shipped.spec.ts`: what reads the pack the app ships, so only these wait for its build and run again when it changes. `tests/shipped-pack-reads.spec.ts` holds that no other spec names it |
 
 - `tests/build/pack-build.integration.spec.ts` holds the build as a whole: what is in `dist`, one build at a time, an edit
   during a build, a killed build. `watcher.spec.ts` and `watch.integration.spec.ts` hold the loop.

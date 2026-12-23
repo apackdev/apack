@@ -21,7 +21,8 @@
     "pretest": "node ../../scripts/ensure-packages-built.ts",
     "test": "vitest run",
     "pretest:integration": "node ../../scripts/ensure-packages-built.ts",
-    "test:integration": "vitest run --config vitest.integration.config.ts"
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:shipped": "vitest run --config vitest.shipped.config.ts"
   },
   "dependencies": {
     "@apackdev/host": "*",

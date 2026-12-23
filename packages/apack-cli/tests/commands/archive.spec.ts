@@ -1,5 +1,5 @@
 // `apack pack export`: the archive it makes of a finished build, and the builds it makes none of. `dist` is sealed by hand
-// here; an archive of a real build is `scaffold.integration.spec.ts`'s and `default-pack/archive.integration.spec.ts`'s.
+// here; an archive of a real build is `scaffold.integration.spec.ts`'s and `archive.shipped.spec.ts`'s.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';

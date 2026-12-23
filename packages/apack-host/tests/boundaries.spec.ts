@@ -66,7 +66,7 @@ function runtimeClosure(entry: string): Set<string> {
   return seen;
 }
 
-/** The services the app implements, each in `src/services/<kebab-case key>.ts`; the type checks the list is complete */
+/** The services the app implements, each in `src/services/<kebab-case key>.ts`, but for the settings: the store of the feature of that name */
 const HOST_SERVICE_KEYS = [
   'appData',
   'onboarding',
@@ -75,9 +75,8 @@ const HOST_SERVICE_KEYS = [
   'secrets',
   'filesystem',
   'terminal',
-  'settings',
 ] as const satisfies readonly (keyof HostRuntime['services'])[];
-type MissingServiceKey = Exclude<keyof HostRuntime['services'], (typeof HOST_SERVICE_KEYS)[number]>;
+type MissingServiceKey = Exclude<keyof HostRuntime['services'], (typeof HOST_SERVICE_KEYS)[number] | 'settings'>;
 const serviceKeysComplete: [MissingServiceKey] extends [never] ? true : MissingServiceKey = true;
 const kebab = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
@@ -163,7 +162,7 @@ describe('host package boundaries', () => {
         .map((half) => `${f.name}/${half.name}`),
     );
 
-    expect(features.map((f) => f.name).sort()).toEqual(['application', 'developer', 'help', 'packs', 'settings']);
+    expect(features.map((f) => f.name).sort()).toEqual(['application', 'developer', 'packs', 'secrets', 'settings']);
     expect(
       halves.filter((h) => !/\/(be|fe)$/.test(h)),
       "a feature holds be/ and fe/, as a pack's does",

@@ -4,7 +4,6 @@ import { resolveName } from '@apackdev/sdk/ids';
 import { untypedOpenSurface } from '@apackdev/sdk/fe';
 import { describe, expectTypeOf, it } from 'vitest';
 import type { HostSurfaceEvents } from '@apackdev/sdk/events';
-import type { ApplicationHotkeys } from '@apackdev/sdk/types';
 import type { EARS } from '#generated/ears.ts';
 import type { Services } from '#generated/services.ts';
 import type { SurfaceInboxOf } from '@apackdev/sdk/events';
@@ -19,7 +18,6 @@ import type { Contract as FlowsContract } from '#features/flows/fe/contract.ts';
 type ThreadsAccepts = SurfaceInboxOf<ThreadsContract>;
 type FlowsAccepts = SurfaceInboxOf<FlowsContract>;
 
-declare const hotkeys: ApplicationHotkeys;
 // What a content action receives
 declare const services: Services;
 
@@ -43,7 +41,7 @@ describe('broadcast', () => {
     expectTypeOf(() => {
       broadcast('threads', { type: 'SHOW_THREAD', threadId: 't1' as EARS.EntityId });
       broadcast('flows', { type: 'FLOW.SELECT', flowId: 'Flow-1' as EARS.EntityId });
-      broadcast('host/application', { type: 'APPLICATION_HOTKEYS', hotkeys });
+      broadcast('host/application', { type: 'COMMANDS_UPDATED', commands: [] });
       broadcast('host/application', { type: 'SURFACE_VISIBILITY_UPDATED', surfaceVisibility: { 'default-setup/notes': false } });
     }).toBeFunction();
   });

@@ -10,12 +10,8 @@ vi.mock('../src/modules/api-server/logger.ts', () => ({
   logInfo: vi.fn(),
   logError: vi.fn(),
   logWarn: vi.fn(),
-  getLogger: vi.fn(),
+  logPaths: vi.fn(),
   logStartupBanner: vi.fn(),
-}));
-vi.mock('../src/modules/api-server/config.ts', async (original) => ({
-  ...(await original<object>()),
-  getApiPaths: () => ({ apiPath: '/api/server.js' }),
 }));
 
 const REFUSAL = "The database at /data/ears-db is in format 9, newer than this elmdb's 1; update elmdb to open it";
@@ -24,10 +20,10 @@ const REFUSAL = "The database at /data/ears-db is in format 9, newer than this e
 function server() {
   const api = new ApiServer() as unknown as {
     startApiServer(): void;
-    handleProcessExit(code: number | null, signal: NodeJS.Signals | null): void;
+    handleProcessExit(code: number): void;
     handleServerReady(socket?: string): void;
     waitForReady(): Promise<void>;
-    launchApiServer(apiPath: string): void;
+    launchApiServer(): void;
   };
   api.launchApiServer = vi.fn();
   return api;
@@ -54,7 +50,7 @@ it("rejects the window's wait with the API's own error once its restarts run out
   );
   api.startApiServer();
   for (let launch = 0; launch <= API_CONFIG.MAX_RESTART_ATTEMPTS; launch++) {
-    api.handleProcessExit(1, null);
+    api.handleProcessExit(1);
     await vi.advanceTimersByTimeAsync(API_CONFIG.RESTART_DELAY);
   }
   expect(await outcome).toBe(REFUSAL);
@@ -71,7 +67,7 @@ it("resolves the window's wait when a launch after a crash becomes ready", async
     (error: Error) => error.message,
   );
   api.startApiServer();
-  api.handleProcessExit(1, null);
+  api.handleProcessExit(1);
   await vi.advanceTimersByTimeAsync(API_CONFIG.RESTART_DELAY);
   api.handleServerReady();
   expect(await outcome).toBe('ready');
@@ -94,7 +90,7 @@ function supervised() {
   });
   const crash = () => {
     running.mockReturnValue(false);
-    api.handleProcessExit(1, null);
+    api.handleProcessExit(1);
   };
   return { api, crash };
 }

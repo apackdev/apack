@@ -203,8 +203,7 @@ export async function definePackTestConfig(options: PackTestConfig = {}): Promis
       // `tests/e2e/` is Playwright's, run by `apack pack test` — a different runner, not a cost half. `_support/`
       // is helpers and fixture packs: a fixture that grew a spec would otherwise join this suite.
       exclude: ['**/node_modules/**', '**/dist/**', 'tests/e2e/**', 'tests/_support/**', ...(options.exclude ?? [])],
-      // Small (`SIZE_MS` × `DEADLINE_FACTOR`, scripts/lib/unit-suites.ts): the CPU one test may spend. A test that
-      // needs more declares `meta.cpuBudgetMs`
+      // The CPU one test may spend. A test that needs more declares `meta: cpuBudget(ms)` (`@apackdev/testing/vitest`)
       provide: { 'apack.testCpuMs': 30_000 },
       // Vitest's clock is off: the progress guard among the data dir's setup files fails a test or hook whose process
       // tree stalls, and a test that spends the CPU budget above, so a busy machine fails nothing (`vitest-progress-guard.ts`)

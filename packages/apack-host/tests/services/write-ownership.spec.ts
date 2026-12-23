@@ -13,25 +13,20 @@ import { unbindHost } from '@apackdev/sdk/runtime/internals';
 import { createAppBus } from '../../src/bus/app.ts';
 import { createBus } from '../../src/bus/bus.ts';
 import { openDatabaseStore } from '../../src/database/open.ts';
-import { createWindowSettingsRuntime } from '../../src/fe/settings-runtime.ts';
 import { PACK_LAYOUT } from '../../src/packs/layout.ts';
 import { eventContractsFixture, sealBuild } from '../packs/runtime/build-fixture.ts';
 import {
-  authorizeDevPackRequest,
+  APPLICATION_SYSTEM_EVENTS,
   createApplicationSystem,
-  createPacksSystem,
-  createSettingsSystem,
+  createPacks,
   hostDeclaration,
   hostRegistration,
-  APPLICATION_SYSTEM_EVENTS,
-  packsEvents,
-  settingsEvents,
 } from '../../src/features/index.ts';
-import { bindSettingsRequest } from '../../src/features/settings/be/access.ts';
 import { SettingsRefusedError } from '../../src/features/settings/document.ts';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 import { createHostRuntime } from '../../src/services/index.ts';
+import { createViewHost } from '../../src/views/index.ts';
 import type { EarsDatabase } from '@elmdb/ears';
 
 const mockDatabase = (): EarsDatabase => ({ isOpen: true }) as unknown as EarsDatabase;
@@ -40,10 +35,7 @@ function startRuntimeWithBus() {
   const { database, engine } = _openTestDatabase({
     entityTypes: [...HOST_ENTITY_TYPES, 'Widget'],
   });
-  const packs = createPackRegistry({
-    nativeDeclarations: [hostDeclaration],
-    settingsForPack: (packId) => runtime.services.settings.forPack(packId),
-  });
+  const packs = createPackRegistry({ nativeDeclarations: [hostDeclaration] });
   const runtime = createHostRuntime({
     database,
     runHistory: _openTestRunHistory(),
@@ -54,12 +46,7 @@ function startRuntimeWithBus() {
   });
   bindHost(runtime);
 
-  packs.registerPack(
-    hostRegistration({
-      application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
-      settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
-    }),
-  );
+  packs.registerPack(hostRegistration({ application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS } }));
 
   const bus = createAppBus(packs).start();
 
@@ -73,6 +60,9 @@ function startRuntimeWithBus() {
     },
   };
 }
+
+const ask = (bus: ReturnType<typeof createBus>, to: string, name: string, args: Record<string, unknown> = {}) =>
+  new Promise<unknown>((resolve) => bus.ask({ to, name, args, onProgress: () => {}, onDone: resolve }));
 
 let cleanup: (() => void) | undefined;
 afterEach(() => {
@@ -329,16 +319,13 @@ describe('host write ownership under enforced bare-write guard', () => {
     expect(env.runtime.services.onboarding.isComplete()).toBe(true);
   });
 
-  it('INSTALL_PACK and DEV_INSTALL declare new pack entity types outside host.transact without outsideUnit errors', async () => {
+  it('declares the entity types of a pack that is installed outside every unit, from the Packs view and by its author', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-ownership-packs-'));
     const origEnv = { env: process.env.APACK_ENV, userDataDir: process.env.APACK_USER_DATA_DIR };
     process.env.APACK_ENV = 'test';
     process.env.APACK_USER_DATA_DIR = tmpDir;
 
-    const packs = createPackRegistry({
-      nativeDeclarations: [hostDeclaration],
-      settingsForPack: (packId) => runtime.services.settings.forPack(packId),
-    });
+    const packs = createPackRegistry({ nativeDeclarations: [hostDeclaration] });
     const { database, engine } = openDatabaseStore({
       path: path.join(tmpDir, 'app.elmdb'),
       schema: packs,
@@ -372,8 +359,7 @@ describe('host write ownership under enforced bare-write guard', () => {
     packs.registerPack(
       hostRegistration({
         application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
-        settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
-        packs: { machine: createPacksSystem(packs), receives: [...packsEvents] },
+        packs: createPacks(packs, { send: (event) => bus!.send(event) }),
       }),
     );
 
@@ -418,52 +404,34 @@ describe('host write ownership under enforced bare-write guard', () => {
       return { source, entityTypeName: Object.values(declaredEntities)[0]! };
     };
 
-    // 1. INSTALL_PACK with a brand-new entity type (triggers admin.declare via openDatabaseStore)
     const { source: installSource, entityTypeName: freshGadgetType } = writeLocalPack('fresh-install-pack', 'FreshGadget');
-    const installOutcome = await new Promise<any>((resolve) => {
-      bus!.ask({
-        to: 'host/packs',
-        name: 'INSTALL_PACK',
-        args: { packSlug: installSource, sourceKind: 'local' },
-        onProgress: () => {},
-        onDone: resolve,
-      });
+    expect(await ask(bus, 'host/packs', 'install', { packSlug: installSource, sourceKind: 'local' })).toMatchObject({
+      ok: true,
+      value: { packId: 'fresh-install-pack' },
     });
-    expect(installOutcome).toMatchObject({ ok: true, value: { packId: 'fresh-install-pack' } });
     // Newly declared entity type is immediately writable inside a transaction.
     runtime.ears.transact(() => {
       runtime.ears.create(freshGadgetType, { label: 'installed' });
     });
     expect(runtime.ears.query(freshGadgetType).ids()).toHaveLength(1);
 
-    // 2. DEV_INSTALL with another brand-new entity type (triggers admin.declare outside host.transact)
     const { source: devSource, entityTypeName: devWidgetType } = writeLocalPack('fresh-dev-pack', 'DevWidget');
-    const devArgs = authorizeDevPackRequest({ root: devSource });
-    const devOutcome = await new Promise<any>((resolve) => {
-      bus!.ask({
-        to: 'host/packs',
-        name: 'DEV_INSTALL',
-        args: devArgs,
-        onProgress: () => {},
-        onDone: resolve,
-      });
+    expect(await ask(bus, 'host/packs', 'devInstall', { root: devSource })).toMatchObject({
+      ok: true,
+      value: { packId: 'fresh-dev-pack' },
     });
-    expect(devOutcome).toMatchObject({ ok: true, value: { packId: 'fresh-dev-pack' } });
     runtime.ears.transact(() => {
       runtime.ears.create(devWidgetType, { label: 'dev-installed' });
     });
     expect(runtime.ears.query(devWidgetType).ids()).toHaveLength(1);
   });
 
-  it('RESET_APP runs real engine.admin.clear() outside host.transact and emits APP_RESET_COMPLETE', async () => {
+  it('clears the real database outside every unit when the app is reset', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-ownership-reset-'));
     const origEnv = { env: process.env.APACK_ENV, userDataDir: process.env.APACK_USER_DATA_DIR };
     process.env.APACK_ENV = 'test';
     process.env.APACK_USER_DATA_DIR = tmpDir;
-    const packs = createPackRegistry({
-      nativeDeclarations: [hostDeclaration],
-      settingsForPack: (packId) => runtime.services.settings.forPack(packId),
-    });
+    const packs = createPackRegistry({ nativeDeclarations: [hostDeclaration] });
     const { database, engine } = openDatabaseStore({
       path: path.join(tmpDir, 'app.elmdb'),
       schema: packs,
@@ -494,48 +462,23 @@ describe('host write ownership under enforced bare-write guard', () => {
     };
     bindHost(runtime);
 
-    packs.registerPack(
-      hostRegistration({
-        application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
-        settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
-      }),
-    );
-
-    const outgoing: Array<{ to: string; event: { type: string } }> = [];
-    let resolveReset!: () => void;
-    let rejectReset!: (error: Error) => void;
-    const resetDone = new Promise<void>((resolve, reject) => {
-      resolveReset = resolve;
-      rejectReset = reject;
-    });
+    packs.registerPack(hostRegistration({ application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS } }));
 
     bus = createBus({
       registry: packs,
       transact: (fn) => runtime.ears.transact(fn),
-      onOutgoing: (message) => {
-        outgoing.push({ to: message.to, event: message.event as { type: string } });
-        if (message.event.type === 'APP_RESET_COMPLETE') resolveReset();
-        if (message.event.type === 'APP_RESET_FAILED') {
-          rejectReset(new Error((message.event as { error?: string }).error ?? 'APP_RESET_FAILED'));
-        }
-      },
-      listen: (send) => testRootEvents.onIncoming((message) => send({ type: 'INCOMING', message })),
+      onOutgoing: () => {},
+      listen: () => () => {},
     });
     bus.start();
-    bus.send({ type: 'CLIENT_CONNECTED' });
     runtime.services.onboarding.complete();
     expect(runtime.services.onboarding.isComplete()).toBe(true);
 
-    const resetEvent = { type: 'RESET_APP' as const };
-    bindSettingsRequest(resetEvent, () => ({ kind: 'host', service: runtime.services.settings }));
-    bus.send({ type: 'INCOMING', message: { to: 'host/settings', event: resetEvent } });
-
-    await resetDone;
-    expect(outgoing.some((m) => m.to === 'host/settings' && m.event.type === 'APP_RESET_COMPLETE')).toBe(true);
+    expect(await ask(bus, 'host/settings', 'resetApp')).toEqual({ ok: true, value: undefined });
     expect(runtime.services.onboarding.isComplete()).toBe(false);
   });
 
-  it('publishes a pack action write to the window when another pack blocks an app reset', async ({ onTestFinished }) => {
+  it('takes and publishes settings writes after an app reset that another pack blocked', async ({ onTestFinished }) => {
     using profile = fs.mkdtempDisposableSync(path.join(os.tmpdir(), 'write-ownership-busy-'));
     vi.stubEnv('APACK_ENV', 'test');
     vi.stubEnv('APACK_USER_DATA_DIR', profile.path);
@@ -546,37 +489,23 @@ describe('host write ownership under enforced bare-write guard', () => {
     const env = startRuntimeWithBus();
     cleanup = env.cleanup;
     const { actionServices, target } = registerOwnerPack(env);
-    const window = createWindowSettingsRuntime({
-      send: async (message) => testRootEvents.emitIncoming({ ...message, client: 'window' }),
-    });
-    const events: string[] = [];
-    const off = testRootEvents.onOutgoing((message) => {
-      if (message.to === 'host/settings') events.push(message.event.type);
-      window.receive(message);
-    });
-    try {
-      testRootEvents.emitConnected();
-      window.connected();
-      await expect.poll(() => window.port.status()).toBe('ready');
-      actionServices.settings.set(target, ['count'], 20);
-      await expect.poll(() => window.port.get(target)).toEqual({ count: 20 });
-      events.length = 0;
+    const heard = vi.fn();
+    const watching = createViewHost({ ears: () => env.runtime.ears, packs: env.packs }).watch(
+      { ref: 'host/settings', view: 'snapshot', args: {} },
+      heard,
+    );
+    onTestFinished(watching.stop);
+    await expect.poll(() => heard.mock.calls.length).toBe(1);
 
-      using claim = env.packs.claimPackOperation('another-pack');
-      expect(claim).toBeTruthy();
-      const reset = { type: 'RESET_APP' };
-      bindSettingsRequest(reset, () => ({ kind: 'host', service: env.runtime.services.settings }));
-      testRootEvents.emitIncoming({ to: 'host/settings', event: reset });
-      expect(env.bus.read('host/settings')?.at).toBe('resetting');
-      actionServices.settings.set(target, ['count'], 42);
+    using claim = env.packs.claimPackOperation('another-pack');
+    expect(claim).toBeTruthy();
+    expect(await ask(env.bus, 'host/settings', 'resetApp')).toMatchObject({ ok: false, failure: { kind: 'busy' } });
 
-      await expect.poll(() => env.bus.read('host/settings')?.at).toBe('idle');
-      expect(actionServices.settings.get(target)).toEqual({ count: 42 });
-      expect(window.port.get(target)).toEqual({ count: 42 });
-      expect(events).toEqual(['APP_RESET_FAILED', 'SETTINGS_UPDATED']);
-    } finally {
-      off();
-      window.dispose();
-    }
+    actionServices.settings.set(target, ['count'], 42);
+    expect(actionServices.settings.get(target)).toEqual({ count: 42 });
+    expect(heard.mock.lastCall?.[0]).toMatchObject({
+      ok: true,
+      value: { snapshot: { values: { packs: { 'owner-pack': { schema: { count: 42 } } } } } },
+    });
   });
 });

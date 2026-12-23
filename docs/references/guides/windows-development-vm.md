@@ -284,7 +284,7 @@ what the task requires. Do not copy CI's whole workflow into the VM as an unexam
 
 The installed C++ tools are discoverable through `vswhere.exe`; they are not necessarily on PATH in an
 ordinary SSH shell. The repository already owns the matching Node headers/import-library and MSVC
-environment setup in [setup-node-native-sdk.ps1](../../../.github/scripts/setup-node-native-sdk.ps1).
+environment setup in `.github/scripts/setup-node-native-sdk.ps1` (deleted in `03f86c3a59`).
 Reuse it rather than writing a second native-fixture toolchain setup.
 
 That helper emits variables to a `GITHUB_ENV` file. For an interactive Windows shell, give it a local

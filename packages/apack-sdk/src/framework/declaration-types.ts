@@ -3,6 +3,7 @@ import type { PackEventContracts } from './event-contracts.ts';
 import type { FrontendDeclaration } from './frontend-declaration.ts';
 import type { PackLifecycleDeclaration } from './lifecycle-declaration.ts';
 import type { HelpDocument } from './pack-help.ts';
+import type { PackManifest as BuiltPackManifest } from './pack-manifest.ts';
 import type { ReferenceDeclarations } from './reference-declaration.ts';
 import type { PackConsumption } from './service-consumption.ts';
 import type { SettingsDefinition } from './settings-definition.ts';
@@ -319,6 +320,11 @@ export interface PackManifest {
   migrations?: PackMigrationsDeclaration;
   build?: PackBuildConfig;
   checks?: PackChecksDeclaration;
+  /**
+   * What a pack written as `pack.ts` says of itself. The app binds such a pack's code to this, and everything beside it
+   * here says the same in the words of a hand-written `apack.json`, for what still reads those
+   */
+  definition?: BuiltPackManifest;
 }
 
 export interface PackTypeManifest {

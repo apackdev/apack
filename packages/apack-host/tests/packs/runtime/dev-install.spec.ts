@@ -147,7 +147,7 @@ it.each([
 it('places nothing while another operation holds the pack', async () => {
   using claim = registry.claimPackOperation(ID);
   expect(claim).not.toBeNull();
-  await expect(installDevPack(registry, source, bus as never)).rejects.toThrow(/already in progress for dev-pack/);
+  await expect(installDevPack(registry, source, bus as never)).rejects.toThrow(/Another operation on dev-pack is in progress/);
   expect(fs.existsSync(packDir())).toBe(false);
   expect(registry.getPackRegistration(ID)).toBeNull();
   // The other operation's claim is untouched

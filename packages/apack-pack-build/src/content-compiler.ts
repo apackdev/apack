@@ -18,7 +18,7 @@ import { COMMANDS_DOCUMENT_TYPE } from '@apackdev/sdk/commands';
 import { SPECIALTY_COMPILERS } from './compilers/standard.ts';
 import { buildPackConfigFromManifest } from './manifest-bridge.ts';
 import { compileMarkdownTree } from './content/markdown-tree.ts';
-import { missingSourceMessage } from './content/resolve.ts';
+import { missingSourceMessage, type ContentCompilerModuleRef } from './content/resolve.ts';
 import {
   checkRecordEntities,
   compileBuiltinFormat,
@@ -116,6 +116,33 @@ function recordShapeProblems(value: unknown, at: string): string[] {
   });
 }
 
+/** The compiler a format names by its module. Throws, naming the content, for one that isn't there */
+async function loadCompiler(
+  key: string,
+  formatRef: string,
+  { module, exportName }: ContentCompilerModuleRef,
+  importModule: PackModuleLoader,
+): Promise<ContentCompilerModule> {
+  if (!module) {
+    throw new Error(
+      `Content "${key}": format "${formatRef}" compiles with a module, but its pack's build dir wasn't resolved (build the dependency first)`,
+    );
+  }
+  if (!fs.existsSync(module)) {
+    const dependency = formatRef.includes(':') ? formatRef.split(':')[0] : undefined;
+    throw new Error(
+      dependency
+        ? `Content "${key}": format "${formatRef}" compiles with ${dependency}'s content compilers, but ${module} doesn't exist: build ${dependency} first (apack pack build)`
+        : `Content "${key}": compiler module ${module} doesn't exist`,
+    );
+  }
+  const compile = (await importModule(module))[exportName];
+  if (typeof compile !== 'function') {
+    throw new Error(`Content "${key}": format "${formatRef}" has no compiler export "${exportName}" in ${module}`);
+  }
+  return compile as ContentCompilerModule;
+}
+
 /**
  * Compiles a pack's `content.sources` entries into `outputDir`, with the definitions it's given (or its pack config
  * loads): `<key>.content.json` for each entry,
@@ -198,35 +225,14 @@ export async function compilePack(options: CompilePackOptions): Promise<CompileP
     const { format } = source;
     let records: ContentItem[];
     if (source.compiler) {
-      if (!source.compiler.module) {
-        throw new Error(
-          `Content "${key}": format "${source.formatRef}" compiles with a module, but its pack's build dir wasn't resolved (build the dependency first)`,
-        );
-      }
-      if (!fs.existsSync(source.compiler.module)) {
-        const dependency = source.formatRef.includes(':') ? source.formatRef.split(':')[0] : undefined;
-        throw new Error(
-          dependency
-            ? `Content "${key}": format "${source.formatRef}" compiles with ${dependency}'s content compilers, but ${source.compiler.module} doesn't exist: build ${dependency} first (apack pack build)`
-            : `Content "${key}": compiler module ${source.compiler.module} doesn't exist`,
-        );
-      }
-      const mod = await importModule(source.compiler.module);
-      const compile = mod[source.compiler.exportName];
-      if (typeof compile !== 'function') {
-        throw new Error(
-          `Content "${key}": format "${source.formatRef}" has no compiler export "${source.compiler.exportName}" in ${source.compiler.module}`,
-        );
-      }
+      const compile =
+        typeof source.compiler === 'function' ? source.compiler : await loadCompiler(key, source.formatRef, source.compiler, importModule);
       const context: ContentCompileContext = { key, path: sourcePath, packDir, format, compileMarkdownTree };
-      const output: unknown = await (compile as ContentCompilerModule)(context);
+      const output: unknown = await compile(context);
       const problems = recordShapeProblems(output, 'output');
       if (problems.length > 0) {
-        errors.push(
-          ...problems.map(
-            (problem) => `${key}: compiler "${source.formatRef}" (${source.compiler!.module}) returned bad records: ${problem}`,
-          ),
-        );
+        const from = typeof source.compiler === 'function' ? '' : ` (${source.compiler.module})`;
+        errors.push(...problems.map((problem) => `${key}: compiler "${source.formatRef}"${from} returned bad records: ${problem}`));
         continue;
       }
       records = withContentHashes(output as ContentItem[]);

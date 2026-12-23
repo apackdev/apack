@@ -1,5 +1,5 @@
-// Only the specs in `tests/default-pack/` read the pack the app ships, so only they wait for its build and run again when
-// it changes (`vitest.integration.config.ts`). A spec elsewhere builds the pack it needs, or writes one sealed
+// Only the specs named `*.shipped.spec.ts` read the pack the app ships, so only they wait for its build and run again when
+// it changes (`vitest.shipped.config.ts`). Any other builds the pack it needs, or writes one sealed
 // (`_support/sealed-pack.ts`).
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -7,7 +7,6 @@ import ts from 'typescript';
 import { expect, it } from 'vitest';
 
 const TESTS = import.meta.dirname;
-const DEFAULT_PACK = path.join(TESTS, 'default-pack');
 
 /** The strings of a module that name the shipped pack's folder, by itself or within a path. A comment is no string */
 function shippedPackNames(text: string): string[] {
@@ -22,22 +21,17 @@ function shippedPackNames(text: string): string[] {
   return named;
 }
 
-const modules = (directory: string): string[] =>
-  fs
-    .readdirSync(directory, { recursive: true, encoding: 'utf8' })
-    .filter((file) => file.endsWith('.ts'))
-    .map((file) => path.join(directory, file));
-
-it('is read by the specs in the folder for it, and named by no other', () => {
-  const named = modules(TESTS)
-    .filter((file) => file !== import.meta.filename)
-    .map((file) => ({ file, names: shippedPackNames(fs.readFileSync(file, 'utf8')) }))
+it('is read by the specs named for it, and by no other module', () => {
+  const modules = fs.readdirSync(TESTS, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.ts'));
+  const reads = modules
+    .filter((file) => path.join(TESTS, file) !== import.meta.filename)
+    .map((file) => ({ file, names: shippedPackNames(fs.readFileSync(path.join(TESTS, file), 'utf8')) }))
     .filter(({ names }) => names.length > 0);
-  const within = named.filter(({ file }) => file.startsWith(DEFAULT_PACK + path.sep));
-  expect(within.map(({ file }) => file).sort()).toEqual(modules(DEFAULT_PACK).sort());
+  const shipped = modules.filter((file) => file.endsWith('.shipped.spec.ts'));
+  expect(shipped.filter((file) => !reads.some((read) => read.file === file))).toEqual([]);
   expect(
-    named.filter((entry) => !within.includes(entry)).map(({ file, names }) => `${path.relative(TESTS, file)}: ${names.join(', ')}`),
-    'move the spec to tests/default-pack, or give it a pack of its own',
+    reads.filter(({ file }) => !shipped.includes(file)).map(({ file, names }) => `${file}: ${names.join(', ')}`),
+    'name the spec *.shipped.spec.ts, or give it a pack of its own',
   ).toEqual([]);
 });
 

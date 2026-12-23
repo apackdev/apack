@@ -81,6 +81,16 @@ export function toDisplayName(str: string): string {
   return str.replace(/-/g, ' ');
 }
 
+/** A name as a person reads it, where nobody gave it one: `maxTokens` is `Max tokens` */
+export function inWords(name: string): string {
+  const words = name
+    .replace(/([a-z\d])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim()
+    .toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export function extractValueByPath(source: unknown, path: string): unknown {
   if (!path || path === '$') return source;
   const cleanPath = path.startsWith('$.') ? path.slice(2) : path;

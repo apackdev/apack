@@ -827,6 +827,7 @@ describe('the snapshot format', () => {
   /** The snapshot's manifest, which a dependent's codegen reads (features, services, content formats, version…) */
   const MANIFEST_FIELDS: Record<keyof PackManifest, true> = {
     $schema: true,
+    definition: true,
     lifecycle: true,
     build: true,
     checks: true,
@@ -928,6 +929,7 @@ describe('the snapshot format', () => {
   const REGISTRATION_FEATURE_FIELDS: Record<keyof PackFeature, true> = {
     commands: true,
     designation: true,
+    flowEvents: true,
     system: true,
     surface: true,
     services: true,
@@ -1006,6 +1008,7 @@ describe('the snapshot format', () => {
           'consumes',
           'content',
           'data',
+          'definition',
           'dependencies',
           'description',
           'extensions',
@@ -1078,7 +1081,7 @@ describe('the snapshot format', () => {
           'settings',
           'steps',
         ],
-        feature: ['commands', 'designation', 'projections', 'services', 'settings', 'surface', 'system', 'views'],
+        feature: ['commands', 'designation', 'flowEvents', 'projections', 'services', 'settings', 'surface', 'system', 'views'],
         system: ['asks', 'machine', 'receives'],
         surface: ['receives'],
       },

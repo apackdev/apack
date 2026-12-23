@@ -23,7 +23,6 @@ const PURE_DIR_ISOLATED = [
   'tests/framework/pack-system.spec.ts',
   'tests/services/embeddings.spec.ts',
   'tests/services/emitter.spec.ts',
-  'tests/services/secrets-client.spec.ts',
   'tests/steps/catalog.spec.ts',
   'tests/utils/applier-registry.spec.ts',
   'tests/utils/paths.spec.ts',
@@ -38,8 +37,7 @@ const shared = {
   test: {
     // A worker exits when its vitest does, rather than running on orphaned
     setupFiles,
-    // Small (`SIZE_MS` × `DEADLINE_FACTOR`, scripts/lib/unit-suites.ts): the CPU one test may spend. A test that
-    // needs more declares a reviewed `meta.cpuBudgetMs` (`suite-timeouts.spec.ts`)
+    // The CPU one test may spend. A test that needs more declares `meta: cpuBudget(ms)` (`@apackdev/testing/vitest`)
     provide: { 'apack.testCpuMs': 30_000 },
     // Vitest's clock is off: the progress guard in setupFiles fails a test or hook whose process tree stalls, and a
     // test that spends the CPU budget above (`vitest-progress-guard.ts`, `@apackdev/testing`)

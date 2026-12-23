@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 import path from 'node:path';
 import { createBuildSession, readBuildManifest } from '../build/build-metadata.ts';
-import { boundedSpawn } from './lib/bounded-spawn.ts';
-import { BUDGET_MS } from './lib/step-budgets.ts';
 import { previewEnvironment, previewVersion } from './lib/preview-build.ts';
+import { runWatched } from './lib/watched-spawn.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 if (process.argv.includes('--help')) {
@@ -32,9 +31,11 @@ if (process.argv.includes('--help')) {
   console.log(`Building ${metadata.productName} ${metadata.version}`);
   for (const [command, args] of commands) {
     console.log(`\n${command} ${args.join(' ')}`);
-    const invocation = command === 'npm' ? [npmCli, ...args] : [npmCli, 'exec', '--', ...args];
-    const result = await boundedSpawn(process.execPath, invocation, BUDGET_MS.scenario.ms, { cwd: root, env, stream: true });
-    if (result.code !== 0) throw new Error(`${command} ${args.join(' ')} failed${result.timedOut ? ' (timed out)' : ''}`);
+    const { code } = await runWatched([process.execPath, npmCli, ...(command === 'npm' ? [] : ['exec', '--']), ...args], {
+      cwd: root,
+      env,
+    });
+    if (code !== 0) throw new Error(`${command} ${args.join(' ')} failed`);
   }
   console.log('\nPreview built in dist/preview. It keeps its own data in apack-preview.');
 }

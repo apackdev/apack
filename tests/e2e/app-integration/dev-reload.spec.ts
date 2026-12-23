@@ -1,7 +1,7 @@
-// `apack pack dev` and the built-in pack's watcher rebuild a pack and then POST /dev/reload. The reload has to
+// `apack pack dev` and the built-in pack's watcher rebuild a pack and then ask the app to reload it. The reload has to
 // leave the pack as a boot would: its runtime pointed at the compiled content, and content a rebuild changed
-// imported. This drives the real endpoint against the running app, and the library's tree is what shows it:
-// the document it renames is one of default-setup's command documents, compiled under its `commands` key.
+// imported. This asks the running app the same, and the library's tree is what shows it: the document it renames is
+// one of default-setup's command documents, compiled under its `commands` key.
 //
 // The rebuild is modelled on the app's installed copy of the pack, in this worker's own data dir, never on the
 // checkout's `packages/default-setup/dist`: that tree is the shipped source other chain steps install and build
@@ -49,13 +49,13 @@ function renameWrittenDocument(records: LibraryRecord[], from: string, to: strin
  */
 const originalFiles = new Map<string, Buffer>();
 let reloadedFrom: { revision: string } | undefined;
-test.afterEach(async ({ appPage, connection }) => {
+test.afterEach(async ({ app, appPage }) => {
   for (const [file, bytes] of originalFiles) fs.writeFileSync(file, bytes);
   originalFiles.clear();
   if (!reloadedFrom) return;
   const { revision } = reloadedFrom;
   reloadedFrom = undefined;
-  await connection.reloadPack(PACK_ID);
+  await app.reloadPack(PACK_ID);
   // A reloaded frontend's stylesheet is linked from the build the window accepted, so this is the window on the
   // restored build rather than the API alone
   await expect
@@ -66,7 +66,7 @@ test.afterEach(async ({ appPage, connection }) => {
     .toBe(true);
 });
 
-test('a rebuilt built-in pack reloads with the content the rebuild changed', async ({ app, appPage, electronApp, connection }) => {
+test('a rebuilt built-in pack reloads with the content the rebuild changed', async ({ app, appPage, electronApp }) => {
   await app.waitForSurface('default-setup/library');
   await app.navigate('default-setup/library');
   await expect.poll(() => libraryDocuments(appPage)).toContain(WRITTEN_DOCUMENT);
@@ -92,7 +92,7 @@ test('a rebuilt built-in pack reloads with the content the rebuild changed', asy
   sealPackBuild(installed, manifest, build.integrity.sdkVersion);
 
   reloadedFrom = { revision: build.revision };
-  await connection.reloadPack(PACK_ID);
+  await app.reloadPack(PACK_ID);
 
   // The reload re-applies the content, and the library's views carry the change to the tree
   await expect.poll(() => libraryDocuments(appPage)).toContain(REBUILT_DOCUMENT);

@@ -55,8 +55,7 @@ const shared = {
   resolve: { conditions },
   ssr: { resolve: { conditions } },
   test: {
-    // Small (`SIZE_MS` × `DEADLINE_FACTOR`, scripts/lib/unit-suites.ts): the CPU one test may spend. A test that
-    // needs more declares a reviewed `meta.cpuBudgetMs` (`suite-timeouts.spec.ts`)
+    // The CPU one test may spend. A test that needs more declares `meta: cpuBudget(ms)` (`@apackdev/testing/vitest`)
     provide: { 'apack.testCpuMs': 30_000 },
     // Vitest's clock is off: the progress guard in setupFiles fails a test or hook whose process tree stalls, and a
     // test that spends the CPU budget above (`vitest-progress-guard.ts`, `@apackdev/testing`)
@@ -67,7 +66,8 @@ const shared = {
 };
 
 // The fast suite: every spec here runs in-process. The specs that run a real build, an install or
-// another process are `*.integration.spec.ts` and run from `vitest.integration.config.ts`.
+// another process are `*.integration.spec.ts` and run from `vitest.integration.config.ts`; those of them that read the
+// pack the app ships are `*.shipped.spec.ts` and run from `vitest.shipped.config.ts`, as only they wait for its build.
 // `CLAUDE.md` has the rule for choosing, which is a judgement rather than a measured threshold.
 export const projects: TestProjectConfiguration[] = [
   {
@@ -77,7 +77,7 @@ export const projects: TestProjectConfiguration[] = [
       name: '@apackdev/cli:pure',
       isolate: false,
       include: PURE_SPECS,
-      exclude: ['**/*.integration.spec.ts', '**/node_modules/**'],
+      exclude: ['**/*.{integration,shipped}.spec.ts', '**/node_modules/**'],
     },
   },
   {
@@ -87,7 +87,7 @@ export const projects: TestProjectConfiguration[] = [
       name: '@apackdev/cli:isolated',
       isolate: true,
       include: ['tests/**/*.spec.ts'],
-      exclude: ['**/*.integration.spec.ts', '**/node_modules/**', ...PURE_SPECS],
+      exclude: ['**/*.{integration,shipped}.spec.ts', '**/node_modules/**', ...PURE_SPECS],
     },
   },
 ];

@@ -13,7 +13,6 @@ const setupFiles = [
 
 // Specs that mutate process.env, globalThis, fake timers, or module mocks stay isolated.
 const ISOLATED = [
-  'tests/chain-inputs.spec.ts',
   'tests/identity-guard.spec.ts',
   'tests/packaged-app-files.spec.ts',
   'tests/packaged-app.spec.ts',
@@ -29,8 +28,7 @@ const shared = {
   test: {
     // A worker exits when its vitest does, rather than running on orphaned
     setupFiles,
-    // Small (`SIZE_MS` × `DEADLINE_FACTOR`, scripts/lib/unit-suites.ts): the CPU one test may spend. A test that
-    // needs more declares a reviewed `meta.cpuBudgetMs` (`suite-timeouts.spec.ts`)
+    // The CPU one test may spend. A test that needs more declares `meta: cpuBudget(ms)` (`@apackdev/testing/vitest`)
     provide: { 'apack.testCpuMs': 30_000 },
     // Vitest's clock is off: the progress guard in setupFiles fails a test or hook whose process tree stalls, and a
     // test that spends the CPU budget above (`vitest-progress-guard.ts`, `@apackdev/testing`)

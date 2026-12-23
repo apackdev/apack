@@ -91,6 +91,8 @@ function loaded(
 const withFrontend = ['runtime/fe.js'];
 
 let bus: BackendBus;
+/** A window has loaded the pack's frontend, which the packs feature tells the bus */
+const clientReady = (packId: string) => bus.send({ type: 'PACK_CLIENT_CONNECTED', packId });
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
@@ -119,11 +121,11 @@ describe('CLIENT_CONNECTED on the bus', () => {
     await flush();
     received.length = 0;
 
-    rootEvents.emitPackClientConnected('second-pack');
+    clientReady('second-pack');
     await flush();
     expect(received).toEqual(['second-pack']);
 
-    rootEvents.emitPackClientConnected('first-pack');
+    clientReady('first-pack');
     await flush();
     expect(received).toEqual(['second-pack', 'first-pack']);
   });
@@ -137,7 +139,7 @@ describe('CLIENT_CONNECTED on the bus', () => {
     await flush();
     expect(received).toEqual([]);
 
-    rootEvents.emitPackClientConnected('second-pack');
+    clientReady('second-pack');
     await flush();
     expect(received).toEqual(['second-pack']);
   });
@@ -175,8 +177,8 @@ describe('CLIENT_CONNECTED on the bus', () => {
     expect(received).toEqual(['first-pack']);
 
     // A client announces a pack whatever its frontend load added: surfaces, none, or nothing as it failed
-    rootEvents.emitPackClientConnected('external-pack');
-    rootEvents.emitPackClientConnected('second-pack');
+    clientReady('external-pack');
+    clientReady('second-pack');
     await flush();
     expect(received).toEqual(['first-pack', 'with surface', 'without surface', 'second-pack']);
   });
@@ -415,7 +417,7 @@ it('waits for frontend readiness before requesting state from a reloaded fronten
   rootEvents.emitConnected();
   await flush();
   expect(received).toEqual([]);
-  rootEvents.emitPackClientConnected('first-pack');
+  clientReady('first-pack');
   await flush();
   expect(received).toEqual(['initial: connected', 'initial: state']);
   received.length = 0;
@@ -426,7 +428,7 @@ it('waits for frontend readiness before requesting state from a reloaded fronten
   bus.send({ type: 'DATA_REPLACED' });
   await flush();
   expect(received).toEqual(['replacement: changed']);
-  rootEvents.emitPackClientConnected('first-pack');
+  clientReady('first-pack');
   await flush();
   expect(received).toEqual(['replacement: changed', 'replacement: connected', 'replacement: state']);
 });
