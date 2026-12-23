@@ -26,6 +26,17 @@ describe("a prompt's output schema", () => {
     expect(repository.promptQueries.byId(created.id as EARS.EntityId)!.outputSchema).toEqual(changed);
   });
 
+  it('is gone once an update takes it away, and stays with one that does not name it', async () => {
+    const app = await promptsApp();
+    const { id } = repository.promptCommands.create({ label: 'Summarize', templateFn: 'return "hi"', outputSchema: schema });
+
+    await app.send('prompts', { type: 'UPDATE_PROMPT', promptId: id, label: 'Renamed' });
+    expect(repository.promptQueries.byId(id)).toMatchObject({ label: 'Renamed', outputSchema: schema });
+
+    await app.send('prompts', { type: 'UPDATE_PROMPT', promptId: id, outputSchema: null });
+    expect(repository.promptQueries.byId(id)).not.toHaveProperty('outputSchema');
+  });
+
   it('is stored when prompts are imported', async () => {
     const app = await promptsApp();
     expect(

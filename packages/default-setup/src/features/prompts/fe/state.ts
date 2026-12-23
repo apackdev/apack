@@ -109,6 +109,13 @@ function selectPromptData(currentId: EARS.EntityId | undefined, promptId: EARS.E
   };
 }
 
+/** The update that saves the form: each of its fields as it stands, a schema cleared there included */
+const saved = (promptId: EARS.EntityId, formData: Read<PromptsData>['formData']) => ({
+  promptId,
+  ...formData,
+  outputSchema: formData.outputSchema ?? null,
+});
+
 const formUpdateHandlers = {
   'FORM.UPDATE_LABEL': (event: Extract<PromptsEvents, { type: 'FORM.UPDATE_LABEL' }>, { data }: { data: Read<PromptsData> }) => ({
     data: { formData: { ...data.formData, label: event.label } },
@@ -311,7 +318,7 @@ const promptsState = state<PromptsShape, PromptsEvents>()({
         ...formUpdateHandlers,
         'PROMPT.SAVE': (_event, { data, call }) => {
           if (!data.selectedPromptId) call('createPrompt', data.formData);
-          else call('updatePrompt', { promptId: data.selectedPromptId, ...data.formData });
+          else call('updatePrompt', saved(data.selectedPromptId, data.formData));
           return { at: 'list', data: CLEAR_SELECTED };
         },
       },
@@ -353,7 +360,7 @@ const promptsState = state<PromptsShape, PromptsEvents>()({
         ...formUpdateHandlers,
         'PROMPT.SAVE': (_event, { data, call }) => {
           if (!data.selectedPromptId || data.formFor !== data.selectedPromptId) return;
-          call('updatePrompt', { promptId: data.selectedPromptId, ...data.formData });
+          call('updatePrompt', saved(data.selectedPromptId, data.formData));
           return { at: 'list', data: CLEAR_SELECTED };
         },
         'PROMPT.DELETE': (event, { call }) => {
