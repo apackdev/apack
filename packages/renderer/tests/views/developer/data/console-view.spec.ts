@@ -232,6 +232,27 @@ describe('what came back is shown', () => {
     expect(result()).toContain('The first 149 of 8,999 rows');
     expect(result()).not.toContain('Name 101');
   });
+
+  it('from its start again when the code runs again, with none of what was open before', async () => {
+    const rows = Array.from({ length: 150 }, (_, at) => ({ id: `Thread-${at}` }));
+    answer = () => ({ result: rows, count: 150, ms: 1 });
+    const { root } = await console();
+    const press = async (at: number) => {
+      root.querySelectorAll('tbody tr')[at]!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await settle();
+    };
+    await run();
+    byRole('button', 'Next rows').click();
+    await settle();
+    await press(1);
+    expect(root.querySelector('section')!.textContent).toContain('Thread-101');
+    await press(1);
+    expect(root.querySelector('section'), 'pressed again, it is closed').toBeNull();
+    await press(2);
+    await run();
+    expect(root.querySelector('tbody tr')!.textContent!.trim()).toBe('Thread-0');
+    expect(root.querySelector('section')).toBeNull();
+  });
 });
 
 describe('code for the editor', () => {
@@ -327,6 +348,8 @@ describe('code asked for in words', () => {
     written = () => new Promise(() => {});
     await press('Enter');
     await settle();
+    await press('Enter');
+    expect(feature.asked, 'once for each time it is waited for').toHaveLength(2);
     expect(editor().readOnly).toBe(true);
     expect(root.textContent).not.toContain('There is no agent to ask');
     byRole('button', 'Stop').click();
@@ -334,10 +357,11 @@ describe('code asked for in words', () => {
     expect([editor().readOnly, editor().value]).toEqual([false, before]);
   });
 
-  it('goes to a new line with Shift, and is put away with Escape', async () => {
+  it('goes to a new line with Shift, takes the word an input method offers, and is put away with Escape', async () => {
     const { root } = await console();
     await ask('One');
     expect(await press('Enter', { shiftKey: true })).toBe(true);
+    expect(await press('Enter', { isComposing: true })).toBe(true);
     expect(feature.asked).toEqual([]);
     await press('Escape');
     await settle();

@@ -66,7 +66,7 @@ it('opens a registered surface and hands it the events, once it is open', async 
   app.send({
     type: 'OPEN_SURFACE',
     surface: 'default-setup/settings',
-    events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }],
+    events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/notes' }],
   });
 
   expect(opened()).toBe('default-setup/settings');
@@ -139,7 +139,7 @@ it('hands a registered surface its events without opening it', async () => {
   app.send({
     type: 'SEND_TO_SURFACE',
     surface: 'default-setup/settings',
-    events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }],
+    events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/notes' }],
   });
   await settle();
 
@@ -274,7 +274,7 @@ describe('a request from the app to open a surface', () => {
       event: {
         type: 'OPEN_SURFACE',
         surface: 'default-setup/settings',
-        events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }],
+        events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/notes' }],
       },
     });
     await settle();
@@ -314,7 +314,7 @@ describe('a request from the app to open a surface', () => {
       event: {
         type: 'OPEN_SURFACE',
         surface: 'default-setup/settings',
-        events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }],
+        events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/notes' }],
       },
     });
     await settle();

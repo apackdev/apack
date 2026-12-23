@@ -1,9 +1,7 @@
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { test, expect } from '@apackdev/testing';
 import { acceptedRuntime, frontendAccepted } from './_support/pack-frontend.ts';
 import { openSettingsJson } from './_support/settings-json.ts';
@@ -27,8 +25,6 @@ test('backup import restores all settings owners and updates an open window', as
     await settings.save(JSON.stringify(values, null, 2));
     return original;
   };
-  const backupResult = () =>
-    appPage.evaluate(() => (window as any).applicationState.readSurface('default-setup/database').data.backupResult);
   try {
     await app.ask('host/packs', { type: 'install', packSlug: companion, sourceKind: 'local' });
     await app.waitForSurface('bundled-ui-fixture/scribbles');
@@ -42,61 +38,19 @@ test('backup import restores all settings owners and updates an open window', as
     const other = second.getByTestId('memos-list-title');
     await expect(other).toHaveValue('Saved Memos');
     await toggleCompanion();
-    await app.navigate('default-setup/database');
-    await appPage.evaluate((targetPath) => {
-      // Through the shell's door, as a click is: a delivery names the surface, so the export it asks for is answered to it
-      (window as any).applicationState.send({
-        type: 'SEND_TO_SURFACE',
-        surface: 'default-setup/database',
-        events: [{ type: 'VIEW_BACKUP' }, { type: 'BACKUP.EXPORT', path: targetPath, name: 'settings', databases: ['lmdb'] }],
-      });
-    }, backups);
-    try {
-      await expect.poll(backupResult).toEqual({ operation: 'export' });
-    } catch (error) {
-      const state = await appPage.evaluate(() => {
-        const snapshot = (window as any).applicationState.readSurface('default-setup/database');
-        return { state: snapshot?.at, exporting: snapshot?.data.exporting, backupResult: snapshot?.data.backupResult };
-      });
-      const files: Record<string, number> = {};
-      for (const file of fs.readdirSync(backups, { recursive: true })) {
-        const stat = fs.statSync(path.join(backups, String(file)));
-        if (stat.isFile()) files[String(file)] = stat.size;
-      }
-      const diagnostic = test.info().outputPath('backup-export-stall.json');
-      fs.writeFileSync(diagnostic, JSON.stringify({ state, files }, null, 2));
-      await test.info().attach('backup-export-stall', { contentType: 'application/json', path: diagnostic });
-      if (process.env.DEBUG_E2E === 'sample' && process.platform === 'darwin') {
-        try {
-          const userDataDir = await electronApp.evaluate(({ app }) => app.getPath('userData'));
-          const { appDir } = resolveAppEnvironment({ env: 'test', userDataDir });
-          const { pid } = JSON.parse(fs.readFileSync(path.join(appDir, 'api-runtime.json'), 'utf8'));
-          const parent = Number(execFileSync('/bin/ps', ['-p', String(pid), '-o', 'ppid='], { encoding: 'utf8' }));
-          if (parent !== electronApp.process().pid) throw new Error('The recorded API is not this fixture’s child');
-          const sample = test.info().outputPath('backup-api.sample.txt');
-          execFileSync('/usr/bin/sample', [String(pid), '2', '-file', sample], { timeout: 10_000 });
-          await test.info().attach('backup-api-sample', { contentType: 'text/plain', path: sample });
-        } catch (sampleError) {
-          console.log('[backup diagnostic] sampling failed', String(sampleError));
-        }
-      }
-      throw error;
-    }
-    const entries = fs.readdirSync(backups);
-    expect(entries).toHaveLength(1);
-    const backup = path.join(backups, entries[0]);
+    await app.openSettings('data');
+    await appPage.getByRole('textbox', { name: 'Back up to', exact: true }).fill(backups);
+    await appPage.getByRole('textbox', { name: 'Name', exact: true }).fill('settings');
+    await appPage.getByRole('button', { name: 'Back up', exact: true }).click();
+    await expect(appPage.getByText('Backed up', { exact: true })).toBeVisible();
+    expect(fs.readdirSync(backups)).toEqual(['settings']);
     await change('Changed');
     await expect(other).toHaveValue('Changed Memos');
-    await app.navigate('default-setup/database');
-    await appPage.evaluate((backupPath) => {
-      (window as any).applicationState.send({
-        type: 'SEND_TO_SURFACE',
-        surface: 'default-setup/database',
-        events: [{ type: 'VIEW_BACKUP' }, { type: 'BACKUP.IMPORT', path: backupPath }],
-      });
-    }, backup);
-    // Exactly this shape: an import that succeeded carries its message and no error at all
-    await expect.poll(backupResult).toEqual({ operation: 'import', message: expect.stringContaining('restart the brain manually') });
+    await app.openSettings('data');
+    await appPage.getByRole('textbox', { name: 'Restore from', exact: true }).fill(path.join(backups, 'settings'));
+    await appPage.getByRole('button', { name: 'Restore…', exact: true }).click();
+    await appPage.getByRole('dialog').getByRole('button', { name: 'Restore', exact: true }).click();
+    await expect(appPage.getByText('Restored', { exact: true })).toBeVisible();
     await expect(other).toHaveValue('Saved Memos');
     const restored = JSON.parse(await (await openSettingsJson(appPage, app)).text());
     expect(restored.app.personal.name).toBe('Saved Person');

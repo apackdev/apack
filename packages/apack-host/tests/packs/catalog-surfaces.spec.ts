@@ -40,7 +40,7 @@ it('projects compiled claims without source or activation, leaving source previe
   const manifest = { ...source('source').snapshot.manifest, id: 'source' };
   catalog.setSources([{ dir: '/no-sources', manifest, declarationRevision: _declarationRevision(manifest) }]);
   expect(catalog.surfaces()).toMatchObject([
-    { featureRef: 'native/view', opens: ['Prompt'] },
+    { featureRef: 'native/view', description: 'Open actions', opens: ['Prompt'] },
     { featureRef: 'installed/view', enabled: false, opens: ['Action'] },
     { featureRef: 'source/view', origin: 'source' },
   ]);

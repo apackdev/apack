@@ -92,9 +92,9 @@ At monorepo `c7d4ec6ce5`:
 - **Global hotkeys:** `packages/apack-host/src/features/application/fe/input.ts:87` sends each key press
   as `PROCESS_GLOBAL_HOTKEY`; `fe/machine.ts:532` and `:819` handle it.
   `packages/apack-sdk/src/types/app-settings.ts:7` `ApplicationHotkeys` declares the app's own.
-- **Notifications:** `packages/preload/src/index.ts:62` `notify.show(title, body, tag)`.
-  `packages/main/src/modules/notify-access.ts`: `showNotification` `:31` shows one with no click handler,
-  and the handler at `:54` shows a tag once per `TAG_MEMORY_MS`.
+- **Notifications:** `packages/preload/src/index.ts` `notify.show(title, body, tag)`.
+  `packages/main/src/modules/notify-access.ts`: `showNotification` shows one with no click handler, and
+  the notifier of `createNotifier` shows a tag once per `TAG_MEMORY_MS`.
 - **Windows and focus in main:** `packages/main/src/modules/WindowManager.ts` holds the windows. Nothing asks which of them
   has the focus: a window asks for a notification only while it has none. Nothing sets a dock badge.
 - **Opening a surface from data:** `untypedOpenSurface(ref, event?)`, `@apackdev/sdk/fe`.
