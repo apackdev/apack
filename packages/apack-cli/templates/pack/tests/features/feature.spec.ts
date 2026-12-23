@@ -4,9 +4,9 @@ import { startApp } from '@apackdev/testing/harness';
 it('shows what was added', async () => {
   const app = await startApp();
   const all = app.watchView('__FEATURE__', 'all');
-  expect(await all.next()).toMatchObject({ result: [] });
+  expect(await all.next()).toMatchObject({ value: [] });
   expect(await app.ask('__FEATURE__', { type: 'add', title: 'First' })).toMatchObject({ ok: true });
-  expect(await all.next()).toMatchObject({ result: [{ title: 'First' }] });
+  expect(await all.next()).toMatchObject({ value: [{ title: 'First' }] });
 });
 
 it('adds nothing without a title', async () => {
