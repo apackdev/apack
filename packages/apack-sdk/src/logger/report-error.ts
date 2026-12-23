@@ -48,7 +48,7 @@ export interface ReportErrorInput {
   /**
    * How loudly the app shows it. `fatal` replaces the window with an error page, `error` raises a
    * toast, and `diagnostic` does neither: it is logged and recorded like the others, and reaches the
-   * Logs surface and `takeSystemErrors()` the same way, but it does not interrupt.
+   * app's log and `takeSystemErrors()` the same way, but it does not interrupt.
    *
    * `diagnostic` is for a report whose reader is whoever is building the app or a pack — a send to a
    * surface nobody declares, say. The person using the app cannot act on it, and a toast reading

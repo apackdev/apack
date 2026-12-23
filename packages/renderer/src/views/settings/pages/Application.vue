@@ -2,6 +2,8 @@
   <SettingsPage v-bind="$props">
     <SettingsForm :target="APP" :fields="['appearance', 'hotkeys']" />
 
+    <Section title="Toolbar" help="Which surfaces have a button in it."><ToolbarSurfaces /></Section>
+
     <Section title="Pack content"><PackContentImport /></Section>
 
     <Section title="On this device">
@@ -22,6 +24,7 @@ import Section from '@apackdev/ui/design/Section';
 import SettingsForm from '@/views/settings/SettingsForm.vue';
 import SettingsPage, { type PageHeading } from '@/views/settings/SettingsPage.vue';
 import PackContentImport from './PackContentImport.vue';
+import ToolbarSurfaces from './ToolbarSurfaces.vue';
 
 defineProps<PageHeading>();
 

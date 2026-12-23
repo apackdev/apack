@@ -1,4 +1,4 @@
-// What the Database console's editor types and what its code actually gets are one list: the manifest's
+// What the editor of the Developer page's console types and what its code actually gets are one list: the manifest's
 // dsl.database.globals, the defs module behind it (src/defs/database.ts) and the runners' helper sets
 // (@apackdev/sdk/database-console) must name the same things.
 import * as fs from 'node:fs';
@@ -11,7 +11,7 @@ const manifest = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '.
 const globals: Record<string, string> = manifest.extensions.dsl.database.globals;
 const provided = ['EARS', ...READ_HELPER_NAMES, ...WRITE_HELPER_NAMES].sort();
 
-describe('the Database console globals', () => {
+describe('the globals of console code', () => {
   it('are exactly what the console runners provide', () => {
     expect(Object.keys(globals).sort()).toEqual(provided);
   });

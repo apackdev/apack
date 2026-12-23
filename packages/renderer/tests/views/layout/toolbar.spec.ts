@@ -8,6 +8,7 @@ import { useGestureKeys } from '@apackdev/ui/composables/useGestureKeys';
 import Toolbar from '@/views/layout/Toolbar.vue';
 
 vi.mock('@/views/settings/contextual-help', () => ({ useContextualHelp: () => ({ hasHelp: () => false, openFeatureHelp: () => {} }) }));
+vi.mock('@/runtime/settings', () => ({ useHasSettings: () => (ref: string) => ref === 'fixture/notes' }));
 
 const popout = vi.fn();
 beforeEach(() => {
@@ -84,6 +85,19 @@ it('pops a surface out, and hides it, from the keyboard', async () => {
   await settle();
   expect(asked).toEqual([['hide', 'fixture/code']]);
   expect(buttons()).toEqual(['notes']);
+});
+
+it('leads to the settings of a surface that has some', async () => {
+  await draw(surface('notes'), surface('code'));
+  const offered = async (name: string) => {
+    await rightClick(byRole('button', name));
+    const rows = [...document.querySelectorAll('[role="menuitem"]')].map((row) => row.textContent?.trim());
+    await press('Escape');
+    await settle();
+    return rows;
+  };
+  expect(await offered('notes')).toEqual(['Pop out', 'Hide notes', 'notes settings']);
+  expect(await offered('code')).toEqual(['Pop out', 'Hide code']);
 });
 
 it('leaves the settings where they are, which is the way back to everything hidden', async () => {
