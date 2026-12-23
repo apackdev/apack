@@ -1,0 +1,12 @@
+import { expect, it } from 'vitest';
+import { importContent } from '@apackdev/testing/harness';
+import { query } from '#generated/ears.ts';
+
+it('adds the examples it ships', async () => {
+  expect(await importContent()).toEqual({ examples: { created: 1, updated: 0, skipped: 0 } });
+  expect(
+    query('__ENTITY__')
+      .pickAll()
+      .map((item) => item.title),
+  ).toEqual(['Hello']);
+});

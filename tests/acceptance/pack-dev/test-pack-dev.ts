@@ -1,5 +1,5 @@
 // `apack pack dev` on the fixture pack, whole: its build, the app, the frontend server and the watcher, then an edit to
-// the manifest reaching the app's window. It opens an app window and edits the fixture's manifest, which it puts back.
+// what a feature declares reaching the app's window. It opens an app window and edits the fixture, which it puts back.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,8 +11,8 @@ import { resolveAppEnvironment } from '@apackdev/sdk/env';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 const pack = path.join(root, 'tests/packs/external-pack');
-const manifestFile = path.join(pack, 'apack.json');
-const original = fs.readFileSync(manifestFile, 'utf8');
+const settingsFile = path.join(pack, 'src/features/memos/settings.ts');
+const original = fs.readFileSync(settingsFile, 'utf8');
 const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-pack-dev-acceptance-'));
 const output = path.join(root, '.apack/tests/results/pack-dev.log');
 fs.mkdirSync(path.dirname(output), { recursive: true });
@@ -60,10 +60,10 @@ try {
   const runtime = () => page.evaluate(() => (window as any).applicationState?.read()?.data.acceptedPackRuntimes['e2e-fixture']);
   await expect.poll(runtime).toBeTruthy();
   const previous = await runtime();
-  const manifest = JSON.parse(original);
-  manifest.features.memos.settings.defaults.listTitle = 'CLI rebuild memos';
-  fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
-  const installed = path.join(resolveAppEnvironment({ env: 'development', userDataDir }).packsDir, manifest.id, 'apack.json');
+  const edited = original.replace("default: 'Memos'", "default: 'CLI rebuild memos'");
+  expect(edited, "the default of the memo list's title is there to edit").not.toBe(original);
+  fs.writeFileSync(settingsFile, edited);
+  const installed = path.join(resolveAppEnvironment({ env: 'development', userDataDir }).packsDir, 'e2e-fixture', 'apack.json');
   // Bound complete publication separately from the frontend's 30s acknowledgment.
   await expect
     .poll(
@@ -88,7 +88,7 @@ try {
     )
     .toBe(true);
   expect(JSON.parse(fs.readFileSync(installed, 'utf8')).features.memos.settings.defaults.listTitle).toBe('CLI rebuild memos');
-  console.log('PASS: source pack dev initially installs, watches a manifest edit, and delivers a new accepted runtime');
+  console.log('PASS: source pack dev initially installs, watches an edit of a declaration, and delivers a new accepted runtime');
 } finally {
   try {
     await browser?.close();
@@ -116,7 +116,7 @@ try {
     } finally {
       clearTimeout(diagnostic);
       log.end();
-      fs.writeFileSync(manifestFile, original);
+      fs.writeFileSync(settingsFile, original);
       // A failed cleanup retains its private data for evidence; never remove a running app's database.
       if (child.exitCode !== null || child.signalCode !== null) fs.rmSync(userDataDir, { recursive: true, force: true });
     }

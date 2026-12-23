@@ -106,6 +106,23 @@ export const memos = defineFeature({
   expect(required.filter((file) => file.includes('/apack-sdk/src/'))).toEqual([]);
 });
 
+it('refuses a script that uses what its text will not have, by the names its author gave them', async () => {
+  write(root, {
+    'pack.ts': packOf('scripts: [greet]', "import { greet } from './src/greet.ts';"),
+    'src/words.ts': 'export const shout = (word: string) => word.toUpperCase();\n',
+    'src/greet.ts': `import { defineAction, paramsSchema, text } from '@apackdev/sdk/define';
+import { shout } from './words.ts';
+export const greet = defineAction({
+  id: 'greet',
+  label: 'Greet',
+  params: { name: text() },
+  run: ({ params }) => [shout(params.name), paramsSchema({})],
+});
+`,
+  });
+  expect(await failure()).toContain('The script "greet" uses shout, paramsSchema from outside its `run`.');
+});
+
 it('says which feature its pack.ts leaves out', async () => {
   write(root, { 'src/features/boards/feature.ts': "import './nothing.ts';\n" });
   const { manifest, warnings } = await readPackDefinition(root);
