@@ -5,12 +5,12 @@ import { truncateResult } from '@apackdev/sdk/steps';
 import { errorMessage, isEqual } from '@apackdev/sdk/utils/pure';
 import { create, query, settingsOf, update, write } from './doors.ts';
 import type { Script } from './entities.ts';
-import { readFiles, writeExport, type ChosenFile } from './files.ts';
+import { takeIn, writeExport, type ImportArgs, type ImportRefusals } from './files.ts';
 import { findScript, findScripts, servicesFor } from './find.ts';
 import { fieldsOf, type ScriptFields } from './model/items.ts';
 import { NO_PARAMS } from './model/params.ts';
 import { isShippedId } from './model/parse.ts';
-import { scriptFile, scriptsIn, type ScriptFile } from './model/transfer.ts';
+import { scriptFile, scriptsIn } from './model/transfer.ts';
 import { runScript } from './run/run.ts';
 
 type Changes = Omit<ChangesOf<typeof Script>, 'overrides'>;
@@ -60,24 +60,10 @@ export async function run(
 
 /**
  * Takes in the scripts of these files, all of them or none, and answers their ids. Each goes where it came from: under its
- * own id, or over the shipped script it was made from. It asks before it changes one that is there: `replace` says yes
+ * own id, or over the shipped script it was made from
  */
-export function importFiles(
-  { files, replace = false }: { files: ChosenFile[]; replace?: boolean },
-  { refuse }: CommandScope<{ 'unreadable': {}; 'would-replace': { labels: string[] } }>,
-): string[] {
-  let found: ScriptFile[];
-  try {
-    found = readFiles(files, scriptsIn);
-  } catch (error) {
-    throw refuse('unreadable', errorMessage(error));
-  }
-  const known = new Map(findScripts().map((script) => [script.id, script]));
-  const news = found
-    .map((file) => ({ file, now: known.get(file.id) }))
-    .filter(({ file, now }) => !now || !isEqual(fieldsOf(file), fieldsOf(now)));
-  const labels = news.flatMap(({ now }) => now?.label ?? []);
-  if (labels.length > 0 && !replace) throw refuse('would-replace', 'Some of these scripts are there already', { labels });
+export function importFiles(args: ImportArgs, scope: CommandScope<ImportRefusals>): string[] {
+  const { ids, news } = takeIn(args, scriptsIn, findScripts(), (file, now) => isEqual(fieldsOf(file), fieldsOf(now)), scope);
   for (const { file, now } of news) {
     const { id, ...fields } = file;
     // What the file doesn't have, the script no longer has
@@ -85,7 +71,7 @@ export function importFiles(
     else if (isShippedId(id)) create('Script', { ...fields, overrides: { id, code: now?.code ?? fields.code } });
     else create('Script', { id: id as Script['id'], ...fields });
   }
-  return found.map(({ id }) => id);
+  return ids;
 }
 
 /** Writes each as a file of its own into a folder */

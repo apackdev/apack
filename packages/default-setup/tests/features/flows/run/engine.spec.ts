@@ -10,16 +10,20 @@ import { handClock, HOUR, MINUTE } from '../../../_support/hand-clock.ts';
 /** Lets everything that waits on nothing but the code go on */
 const rest = () => new Promise<void>((resolve) => setImmediate(resolve));
 
+const off = (flow: RunnableFlow) => ({ ...flow, enabled: false });
+
+/** An engine with these flows, each of them on unless it is `off` */
 function engineOf(flows: RunnableFlow[], does: Does = {}) {
   const runs = runLog();
   const time = handClock('2026-12-23T08:58');
   const warnings: string[] = [];
   const engine = createFlowEngine({
-    tools: runToolsFor(runs.log, does, flows),
+    tools: runToolsFor(runs.log, does),
     clock: time.clock,
     warn: (message) => warnings.push(message),
   });
-  engine.setFlows(flows);
+  const set = (...now: RunnableFlow[]) => engine.setFlows(now.map((flow) => ({ enabled: true, ...flow })));
+  set(...flows);
   onTestFinished(() => engine.close());
   /** The events the runs so far started on, with how each run is */
   const started = () => runs.entries.filter(({ kind }) => kind === 'flow').map(({ event, state }) => `${String(event!.payload)} ${state}`);
@@ -29,6 +33,7 @@ function engineOf(flows: RunnableFlow[], does: Does = {}) {
     time,
     warnings,
     started,
+    set,
     ring: (payload: unknown, only?: string) => engine.emit({ name: 'rang', payload }, only),
   };
 }
@@ -67,6 +72,34 @@ describe('an event', () => {
     run.ring('one', 'Flow-B');
     await rest();
     expect(run.lines()).toEqual(['B completed', '  b completed']);
+  });
+
+  it('starts nothing that is off, which a flow that is on can still run', async () => {
+    const run = engineOf([
+      flow('A', [trigger([{ id: 'b', type: 'run-flow', flow: 'Flow-B' }])]),
+      off(flow('B', [trigger(steps('c'))])),
+      off(flow('Daily', [trigger(steps('d'), { on: { schedule: '0 9 * * *' } })])),
+    ]);
+    run.ring('one');
+    run.ring('two', 'Flow-B');
+    run.time.pass(2 * MINUTE);
+    await rest();
+    expect(run.lines()).toEqual(['A completed', '  b completed', '    B completed', '      c completed']);
+  });
+
+  it('is the same for each of them, whatever another makes of it', async () => {
+    const seen: unknown[] = [];
+    const run = engineOf([flow('A', [trigger(steps('a'))]), flow('B', [trigger(steps('a'))])], {
+      a: ({ event }) => {
+        seen.push({ ...(event as object) });
+        (event as { title: string }).title = 'Changed';
+      },
+    });
+    const sent = { title: 'Milk' };
+    run.ring(sent);
+    await rest();
+    expect(seen).toEqual([{ title: 'Milk' }, { title: 'Milk' }]);
+    expect(sent).toEqual({ title: 'Milk' });
   });
 });
 
@@ -135,7 +168,7 @@ describe('a flow that is changed', () => {
     run.ring('one');
     run.ring('two');
     await rest();
-    run.engine.setFlows([flow('A', [trigger(steps('new'))])]);
+    run.set(flow('A', [trigger(steps('new'))]));
     await done('one');
     expect(run.lines()).toEqual(['A completed', '  wait completed', '  old completed', 'A completed', '  new completed']);
   });
@@ -147,10 +180,10 @@ describe('a flow that is changed', () => {
     run.ring('one');
     run.ring('two');
     await rest();
-    run.engine.setFlows([]);
+    run.set(off(it));
     run.ring('three');
     // On again before that run is over: it is still waited for
-    run.engine.setFlows([it]);
+    run.set(it);
     run.ring('four');
     await rest();
     expect(run.started()).toEqual(['one running']);
@@ -158,13 +191,14 @@ describe('a flow that is changed', () => {
     expect(run.started()).toEqual(['one completed', 'four running']);
   });
 
-  it('ends where it is when all of it is stopped', async () => {
+  it('ends where it is when it is deleted, with what waits for it', async () => {
     const { does } = heldStep();
-    const run = engineOf([flow('A', [trigger(steps('wait'))]), flow('B', [trigger(steps('wait'))])], does);
+    const other = flow('B', [trigger(steps('wait'))]);
+    const run = engineOf([flow('A', [trigger(steps('wait'))]), other], does);
     run.ring('one');
     run.ring('two');
     await rest();
-    run.engine.stopFlow('Flow-A');
+    run.set(other);
     await rest();
     expect(run.lines()).toEqual(['A stopped', '  wait stopped', 'B running', '  wait running']);
     expect(run.warnings).toEqual([]);
@@ -195,10 +229,10 @@ describe('a schedule', () => {
 
   it('is missed while flows are paused, and by a flow that was switched off', async () => {
     const run = engineOf([daily]);
-    run.engine.pause();
+    run.engine.setPaused(true);
     run.time.pass(2 * MINUTE);
-    run.engine.resume();
-    run.engine.setFlows([]);
+    run.engine.setPaused(false);
+    run.set(off(daily));
     run.time.pass(25 * HOUR);
     await rest();
     expect(run.lines()).toEqual([]);
@@ -207,9 +241,9 @@ describe('a schedule', () => {
 
 describe('running a flow now', () => {
   it('runs it with what it is given, on or off, and answers which run it is', async () => {
-    const run = engineOf([]);
-    const off = flow('Off', [trigger(steps('a')), trigger(steps('b'), { id: 'other', on: { schedule: '0 9 * * *' } })]);
-    const id = run.engine.runNow(off, off.triggers[1]!, 'mine');
+    const it = flow('Off', [trigger(steps('a')), trigger(steps('b'), { id: 'other', on: { schedule: '0 9 * * *' } })]);
+    const run = engineOf([off(it)]);
+    const id = run.engine.runNow(it, it.triggers[1]!, 'mine');
     expect(run.find(id)).toMatchObject({ state: 'running', triggerId: 'other', event: { name: 'schedule', payload: 'mine' } });
     await rest();
     expect(run.lines()).toEqual(['Off completed', '  b completed']);
@@ -244,18 +278,30 @@ it('a pause holds every run before its next step, and what happens meanwhile, un
   run.ring('one');
   run.ring('two');
   await rest();
-  run.engine.pause();
+  run.engine.setPaused(true);
   await done('one');
-  expect(run.engine.isPaused).toBe(true);
   expect(run.lines()).toEqual(['A running', '  wait completed']);
-  run.engine.resume();
+  run.engine.setPaused(false);
   await rest();
   expect(run.lines()).toEqual(['A completed', '  wait completed', '  b completed', 'A running', '  wait running']);
 });
 
+it('every run is stopped, with what waits for them, and the next event starts one again', async () => {
+  const { does } = heldStep();
+  const run = engineOf([flow('A', [trigger(steps('wait'))]), flow('B', [trigger(steps('wait'))])], does);
+  run.ring('one');
+  run.ring('two');
+  await rest();
+  run.engine.stopAll();
+  await rest();
+  expect(run.started()).toEqual(['one stopped', 'one stopped']);
+  run.ring('three');
+  expect(run.started()).toEqual(['one stopped', 'one stopped', 'three running', 'three running']);
+});
+
 it('a run can be stopped while flows are paused', async () => {
   const run = engineOf([flow('A', [trigger(steps('a'))])]);
-  run.engine.pause();
+  run.engine.setPaused(true);
   run.ring('one');
   await rest();
   run.engine.stop('run-1');
@@ -305,18 +351,21 @@ describe('when the app closes', () => {
 it('nothing of a run is kept once it is over', async () => {
   setFlagsFromString('--expose-gc');
   const collect = runInNewContext('gc') as () => void;
-  const it = flow('A', [trigger(steps('a', 'b'))]);
   let id = 0;
+  const kept: WeakRef<object>[] = [];
   const engine = createFlowEngine({
-    tools: { ...runToolsFor({ start: () => ({ id: `run-${++id}` }), update() {}, finish() {} }), perform: async () => ({ large: true }) },
+    tools: {
+      ...runToolsFor({ start: () => ({ id: `run-${++id}` }), update() {}, finish() {} }),
+      perform: async (_step, data) => {
+        const result = { large: true };
+        kept.push(new WeakRef(data), new WeakRef(result));
+        return result;
+      },
+    },
   });
-  engine.setFlows([it]);
-  const carried = (() => {
-    const payload = { large: true };
-    engine.emit({ name: 'rang', payload });
-    return new WeakRef(payload);
-  })();
+  engine.setFlows([{ ...flow('A', [trigger(steps('a', 'b'))]), enabled: true }]);
+  engine.emit({ name: 'rang', payload: { large: true } });
   await rest();
   collect();
-  expect(carried.deref()).toBeUndefined();
+  expect(kept.map((ref) => ref.deref())).toEqual([undefined, undefined, undefined, undefined]);
 });
