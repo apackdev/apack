@@ -1,6 +1,7 @@
 // Scripts and flows as files on the user's disk: each a JSON file of its own, named after it.
 import { readFile, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
+import type { CommandScope } from '@apackdev/sdk/define';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { fileNameOf, objectsIn } from './model/parse.ts';
 
@@ -10,16 +11,45 @@ export interface ChosenFile {
   text: string;
 }
 
-/** What is in the files, each thing once by its id: of two with one id, the last. Throws for a file that `read` can't read, naming it */
-export function readFiles<T extends { id: string }>(files: readonly ChosenFile[], read: (text: string) => T[]): T[] {
-  const found = files.flatMap(({ name, text }) => {
+/** What an import is asked with. It asks before it changes what is there: `replace` says yes */
+export interface ImportArgs {
+  files: ChosenFile[];
+  replace?: boolean;
+}
+
+/** Why an import took in nothing: a file isn't one, or something is there already and is another */
+export type ImportRefusals = { 'unreadable': {}; 'would-replace': { labels: string[] } };
+
+/** Something a file holds, and what is there now under its id */
+interface Found<T, Now> {
+  file: T;
+  now: Now | undefined;
+}
+
+/**
+ * What these files hold: `ids` of all of it, and as `news` what isn't there just as it is. Of two with one id, the last
+ * counts. It refuses where any of them can't be read, and where one would change what is there and nobody said yes to that
+ */
+export function takeIn<T extends { id: string }, Now extends { id: string; label: string }>(
+  { files, replace = false }: ImportArgs,
+  read: (text: string) => T[],
+  there: readonly Now[],
+  isSame: (file: T, now: Now) => boolean,
+  { refuse }: Pick<CommandScope<ImportRefusals>, 'refuse'>,
+): { ids: string[]; news: Found<T, Now>[] } {
+  const found = new Map<string, T>();
+  for (const { name, text } of files) {
     try {
-      return read(text);
+      for (const item of read(text)) found.set(item.id, item);
     } catch (error) {
-      throw new Error(`${name}: ${errorMessage(error)}`, { cause: error });
+      throw refuse('unreadable', `${name}: ${errorMessage(error)}`);
     }
-  });
-  return [...new Map(found.map((item) => [item.id, item])).values()];
+  }
+  const known = new Map(there.map((item) => [item.id, item]));
+  const news = [...found.values()].map((file) => ({ file, now: known.get(file.id) })).filter(({ file, now }) => !now || !isSame(file, now));
+  const labels = news.flatMap(({ now }) => now?.label ?? []);
+  if (labels.length > 0 && !replace) throw refuse('would-replace', 'Some of these are there already', { labels });
+  return { ids: [...found.keys()], news };
 }
 
 /**

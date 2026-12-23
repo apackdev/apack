@@ -56,7 +56,11 @@ const notes = defineFeature({
   artifacts: defineArtifacts({ page: { icon: 'File', fe: './PageArtifact.vue' }, plain: { icon: 'File' } }),
   blocks: defineBlocks({ ask: { kind: 'input', fe: './Ask.vue' }, aside: { generateAsideText: () => 'aside' } }),
 });
-const machine = state<{ data: { n: number } }, { type: 'RUN' }>()({ data: { n: 0 }, on: { RUN: () => undefined } });
+const machine = state<{ data: { n: number } }, { type: 'RUN' }, { count: { args: {}; answer: number } }>()({
+  data: { n: 0 },
+  on: { RUN: () => undefined },
+  answers: { count: (_args, { data }) => data.n },
+});
 const attention = () => [{ id: 'a', reason: 'question' as const, title: 'A card', since: 0, open: { type: 'SHOW' } }];
 const palette = [
   { id: 'dictate', title: 'Dictate', shortcut: 'cmd+r', everywhere: true, event: { type: 'START' }, released: { type: 'STOP' } },
@@ -413,6 +417,7 @@ describe('registrationOf', () => {
     });
     expect(registration.ears?.rowRules?.Note, 'a rule of the database is no place for what a row starts as').not.toHaveProperty('defaults');
     expect(registration.features?.board).toMatchObject({ designation: 'board', system: { machine } });
+    expect(registration.features?.board?.system?.asks, 'which of what it takes is asked for an answer').toEqual({ count: [] });
     expect(registration.lifecycle?.onInit).toBe(onInit);
     const { title, schema, defaults } = manifest.settings!.shared!;
     expect(registration.settings, "how its page looks is the window's to read").toEqual({ shared: { title, schema, defaults } });
