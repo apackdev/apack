@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSpeechRecognition } from '../src/modules/speech-recognition/index.ts';
+import { installSpeechRecognition } from '../src/modules/speech-recognition/SpeechRecognition.ts';
 import { openAppWindow } from './app-window.ts';
 import { app, resetElectronStub } from './electron-stub.ts';
 
@@ -72,7 +72,7 @@ beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation((line) => {
     if (String(line).startsWith('[SpeechHelper] Exited')) exited();
   });
-  createSpeechRecognition().enable({} as never);
+  installSpeechRecognition();
 });
 afterEach(() => {
   for (const window of windows.splice(0)) window.close();

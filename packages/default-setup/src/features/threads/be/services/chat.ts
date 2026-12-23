@@ -89,15 +89,18 @@ export function sendBlockMessage(options: BlockMessageOptions): { messageId: EAR
   return { messageId: createBlockMessage(options).messageId };
 }
 
-/** Send a system message (non-interactive aside) */
-export function sendSystemMessage(options: { threadId: EARS.EntityId; text: string }): { messageId: EARS.EntityId } {
-  const { threadId, text } = options;
+/** Send a system message (non-interactive aside), shown as its blocks where it has any */
+export function sendSystemMessage(options: { threadId: EARS.EntityId; text: string; blocks?: BlockConfig[] }): {
+  messageId: EARS.EntityId;
+} {
+  const { threadId, text, blocks } = options;
 
   const result = transact(() =>
     repository.chatCommands.addMessage({
       threadId,
       text,
       sender: 'system',
+      blocks,
     }),
   );
 

@@ -190,6 +190,8 @@ describe('a feature', () => {
       defineFeature({ description: 'x', surface: { label: 'X', icon: 'X', page: 'src/features/x/page.vue' } }),
       // @ts-expect-error a page has no panel
       defineFeature({ description: 'x', surface: { label: 'X', icon: 'X', page: './page.vue', panel: './panel.vue' } }),
+      // @ts-expect-error Lucide has no icon of this name
+      defineFeature({ description: 'x', surface: { label: 'X', icon: 'Sparkel', page: './page.vue' } }),
       defineFeature({
         description: 'x',
         entities: { Template },

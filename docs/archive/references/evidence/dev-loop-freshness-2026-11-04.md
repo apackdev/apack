@@ -1,6 +1,6 @@
 # Dev-loop freshness readings (2026-11-04)
 
-Owner: [the dev-loop freshness goal](../../goals/goal-dev-loop-freshness.md). All readings are from one busy
+Owner: the dev-loop freshness goal (`goals/goal-dev-loop-freshness.md`). All readings are from one busy
 developer Mac with other sessions running, so they show what changed and don't state a quiet-machine cost. Each
 row is one `npm run dev` observation in a linked worktree with its own data dir. An edit appended an export to
 the named source file, and its revert is recorded as a second edit.

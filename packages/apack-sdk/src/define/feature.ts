@@ -13,6 +13,7 @@ import type { StepBuildFacet, StepNodeConfig, StepNodeFacet, StepRuntimeFacet, T
 import type { SdkEntityShapes } from '../types/sdk-entities.ts';
 import type { Entity, Relation } from './entity.ts';
 import type { Field, Held, Simplify } from './fields.ts';
+import type { IconName } from './icon.ts';
 import { definitionFile, type FilePath } from './source.ts';
 
 // Written as methods: a function of any one object is taken then, and one whose argument has no type is told so where
@@ -34,8 +35,7 @@ export type SettingsPart<K extends string = string> =
 interface SurfaceText {
   /** Its name in the menu and at the top of its page */
   label: string;
-  /** An icon by its Lucide name: `Sparkle` */
-  icon: string;
+  icon: IconName;
   /** Opens when the app starts. One surface of a pack may say so */
   default?: true;
   /** Listed until the user hides it, unless `false`: then only once they show it */
@@ -91,10 +91,10 @@ type AnySurface<Opens extends string> =
 /** What the text editor's `@` menu offers of this feature, and how a link to one is drawn */
 export interface References {
   readonly types: Readonly<
-    Record<string, { readonly category: string; readonly icon: string; readonly svgElements: readonly ReferenceSvgElement[] }>
+    Record<string, { readonly category: string; readonly icon: IconName; readonly svgElements: readonly ReferenceSvgElement[] }>
   >;
   /** `useItems` default-exports a composable that answers the category's items */
-  readonly categories: Readonly<Record<string, { readonly label: string; readonly icon: string; readonly useItems: FilePath }>>;
+  readonly categories: Readonly<Record<string, { readonly label: string; readonly icon: IconName; readonly useItems: FilePath }>>;
 }
 
 /** One kind of step in a flow, or one kind of thing that starts one (`trigger`) */
@@ -109,7 +109,7 @@ export interface StepParts {
   dsl?: StepDSLMeta;
   /** How the flow editor draws it */
   fe: {
-    readonly nodeConfig: Omit<StepNodeConfig, 'icon'> & { readonly icon: string };
+    readonly nodeConfig: Omit<StepNodeConfig, 'icon'> & { readonly icon: IconName };
     readonly colorKey?: string;
     readonly components?: { readonly node?: FilePath; readonly form?: FilePath };
     /** A `StepLayoutDescriptor`, for a node that isn't one input and one output */
@@ -120,7 +120,7 @@ export interface StepParts {
 
 /** One kind of artifact, and the component that shows one */
 export interface ArtifactParts {
-  icon: string;
+  icon: IconName;
   fe?: FilePath;
 }
 

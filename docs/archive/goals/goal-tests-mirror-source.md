@@ -92,7 +92,7 @@ The repo already decided that a level is not a directory concern.
 [`goal-test-cleanup.md`](goal-test-cleanup.md)'s Decision 13: *"don't move files between directories:
 `tests/build/`, `tests/cli/`, `tests/app/` and `tests/harness/` group by area, and the suffix is
 orthogonal."* The cost half rides on the `.integration.spec.ts` filename suffix, decided by measured cost
-([`goal-measured-placement.md`](goal-measured-placement.md)), precisely so that directories are free to
+(`goal-measured-placement.md`), precisely so that directories are free to
 carry subject.
 
 `default-setup` has both: `unit/` and `integration/` directories *and* the suffix. Two mechanisms for one
@@ -293,5 +293,5 @@ package's, and this package holds it on purpose".
 over `src/` dies on the first `.vue` file it reaches. `npm run spec` never does that walk — a source file
 plans a root run, and that package is not a root project — so nothing here depends on it. Worth knowing
 before anyone reaches for `related` inside that package, and separate from the reason
-[`goal-spec-follows-the-graph.md`](goal-spec-follows-the-graph.md) excludes it, which is that Node conditions
+`goal-spec-follows-the-graph.md` excludes it, which is that Node conditions
 are per process.

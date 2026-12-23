@@ -1,7 +1,7 @@
 import { definePack } from '../../../src/define/index.ts';
-import { memos } from './features/memos/feature.ts';
-import { notes } from './features/notes/feature.ts';
-import { assistant } from './settings.ts';
+import { memos } from './src/features/memos/feature.ts';
+import { notes } from './src/features/notes/feature.ts';
+import { assistant } from './src/settings.ts';
 
 export default definePack({
   id: 'mini',

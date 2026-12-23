@@ -190,7 +190,7 @@ All paths come from `resolveAppEnvironment()` (`@apackdev/sdk/env`). The context
 
 **Dev server** (`packs/dev-server.ts`)
 - `writeDevServerMarker` writes the marker with a temp file and a rename. `removeDevServerMarker` deletes it.
-- `devServerUrl(userDataDir, packId, filePath)` returns `null` when there is no marker or the process that wrote it is gone (`recordIsStale`), and throws on invalid JSON, a bad port or a missing pid. A marker outlives a crashed `apack pack dev`, and a dead port looks like a live one from here: without the check the pack's frontend fails to load with a connection error and nothing names the marker. `packages/main/src/modules/pack-protocol/PackProtocol.ts` calls it.
+- `devServerUrl(userDataDir, packId, filePath)` returns `null` when there is no marker or the process that wrote it is gone (`recordIsStale`), and throws on invalid JSON, a bad port or a missing pid. A marker outlives a crashed `apack pack dev`, and a dead port looks like a live one from here: without the check the pack's frontend fails to load with a connection error and nothing names the marker. `packages/server/src/transport/packs.ts` calls it, for the address a page imports the pack's frontend from.
 - A marker means a dev server was running and its process still is, never that anything on disk is current. Don't use it to skip a build.
 
 ## Bus composition (`bus/`)
