@@ -35,36 +35,6 @@ it('copies a cancelled message into a fork as cancelled, being one the agent was
 });
 
 /**
- * **Two blocks of a type, and only one holds the button.**
- *
- * A block is a row, and `writeMessageBlock` resolves one by *type* — which is right for a streaming writer
- * that owns the only block of its own, and wrong for anything walking a message's blocks. Writing them back
- * by type put the second one's content on the first one's row and left the second holding stale content.
- *
- * The case asserts both rows, because the defect wrote a correct-looking value to the wrong row: checking
- * only the block that was toggled passes while its neighbour carries the same buttons.
- */
-it('toggles the button in the block that holds it, not the first of its type', () => {
-  const threadId = thread();
-  const { id } = repository.chatCommands.addMessage({
-    threadId,
-    text: 'Pick',
-    sender: 'assistant',
-    blocks: [
-      { type: 'button-group', props: { buttons: [{ id: 'left', toggleStates: true, state: 'off' }] } },
-      { type: 'button-group', props: { buttons: [{ id: 'right', toggleStates: true, state: 'off' }] } },
-    ],
-  });
-
-  repository.chatCommands.updateMessageBlockResponse({ messageId: id, response: { buttonId: 'right', state: 'off' } });
-
-  const blocks = repository.chatQueries.blocksOf(id);
-  expect(blocks).toHaveLength(2);
-  expect(blocks[0]!.props.buttons).toMatchObject([{ id: 'left', state: 'off' }]);
-  expect(blocks[1]!.props.buttons).toMatchObject([{ id: 'right', state: 'on' }]);
-});
-
-/**
  * **A block is destroyed from two places and only one remembered its children.**
  *
  * A message being trashed or destroyed walks them; `removeMessageBlock` destroyed the block alone, which

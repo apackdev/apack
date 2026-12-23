@@ -212,21 +212,6 @@ const protocolAction = {
   },
 } satisfies _HostBridge['protocolAction'];
 
-// Expose APIs to renderer
-/**
- * **The whole bridge, held to its one declaration.** `satisfies` is the gate in both directions: a member
- * exposed and not declared is an excess property, and one declared and not exposed is missing. Each group
- * above asserts its own slice as well, because these are consts — assigning one here is an ordinary
- * assignment, so an excess property *inside* a group would pass this check alone.
- *
- * `_HostBridge` rather than the pack-facing view, since what a window has is the whole of it; which members
- * pack authors are pointed at is `PackFacingBridge`'s business, one declaration away.
- */
-const performance = {
-  start: (mode) => ipcRenderer.invoke('performance:renderer:start', mode),
-  stop: (id) => ipcRenderer.invoke('performance:renderer:stop', id),
-} satisfies _HostBridge['performance'];
-
 /** The longest greeting a broker is given to send before the connection is taken to be something else */
 const GREETING_BYTES = 4096;
 
@@ -326,8 +311,16 @@ const backendPort = createBackendPortBridge(
   typeof window !== 'undefined' ? window : undefined,
 ) satisfies _HostBridge['backendPort'];
 
+/**
+ * **The whole bridge, held to its one declaration.** `satisfies` is the gate in both directions: a member
+ * exposed and not declared is an excess property, and one declared and not exposed is missing. Each group
+ * above asserts its own slice as well, because these are consts — assigning one here is an ordinary
+ * assignment, so an excess property *inside* a group would pass this check alone.
+ *
+ * `_HostBridge` rather than the pack-facing view, since what a window has is the whole of it; which members
+ * pack authors are pointed at is `PackFacingBridge`'s business, one declaration away.
+ */
 const electronAPI = {
-  performance,
   windowControls,
   surfaces,
   fileUtils,

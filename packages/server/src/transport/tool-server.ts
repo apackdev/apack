@@ -35,14 +35,8 @@ import {
   type UtilityMessagePort,
   type WindowPortInfo,
 } from '../boot/lifecycle.ts';
-import { appClaims, appPacks, appPerformance, appSettingsAccess, appStartupPerformance, appViews, backendActor } from '../runtime/index.ts';
-import {
-  createHostControlServer,
-  createHostPerformanceControl,
-  type HostControlDevDeps,
-  type HostControlPerformanceDeps,
-  type HostControlServerDeps,
-} from './control-rpc.ts';
+import { appClaims, appPacks, appSettingsAccess, appViews, backendActor } from '../runtime/index.ts';
+import { createHostControlServer, type HostControlDevDeps, type HostControlServerDeps } from './control-rpc.ts';
 import { rootEvents } from './emitter.ts';
 import { createLinkBus, isAddressableRef, type LinkBusDeps } from './link-bus.ts';
 import { getLoadedPacks, getPackCatalogFrame } from './packs.ts';
@@ -165,13 +159,9 @@ export function createRuntimeDevControlDeps(deps: {
 
 /**
  * Builds the process-live `HostControlDepsFactory` wired directly to the booted server runtime
- * (`secretsStore`, `appSettingsAccess`, `appPacks`, `appPerformance`, and `HOST.packs` dev asks).
+ * (`secretsStore`, `appSettingsAccess`, `appPacks`, and `HOST.packs` dev asks).
  */
 export function createRuntimeControlDepsFactory(appEnv: AppEnv): HostControlDepsFactory {
-  const performance: HostControlPerformanceDeps | undefined = appPerformance
-    ? createHostPerformanceControl(appPerformance, appStartupPerformance)
-    : undefined;
-
   const devFor = (connectionId: string): HostControlDevDeps | undefined =>
     appEnv === 'development' || appEnv === 'test' ? createRuntimeDevControlDeps({ bus: backendActor, connectionId }) : undefined;
 
@@ -203,7 +193,6 @@ export function createRuntimeControlDepsFactory(appEnv: AppEnv): HostControlDeps
           rootEvents.emitPackClientConnected(packId);
         },
       },
-      ...(performance ? { performance } : {}),
       ...(dev ? { dev } : {}),
     };
   };

@@ -1,9 +1,7 @@
-import { _withPerformanceCarrier } from '@apackdev/sdk/runtime';
-import { createViewTransportObservation } from '@/runtime/performance-transport';
 // The window's client to the API: the SDK's sends, views, and shell subscription over the brokered
 // `MessagePort` (`muxTransport` → `@apackdev/link` + Control Lane) and Electron main's API status events.
 import type { ShellClient, ShellFailure } from '@apackdev/host/fe';
-import type { _ApiStatusEvent, ViewUpdate } from '@apackdev/sdk/fe';
+import type { _ApiStatusEvent } from '@apackdev/sdk/fe';
 import { windowTransport } from '@/transport';
 import { globalToast } from '@/adapters/toast';
 import { windowSettings, connectWindowSettings, disconnectWindowSettings } from '@/runtime/settings';
@@ -75,9 +73,7 @@ export const feClient: ShellClient = {
       },
       onMessage: (message) => {
         if (stopped) return;
-        _withPerformanceCarrier(message.diagnostics, () => {
-          if (!windowSettings.receive(message)) connection.onMessage(message);
-        });
+        if (!windowSettings.receive(message)) connection.onMessage(message);
       },
     });
 
@@ -105,8 +101,7 @@ export const feClient: ShellClient = {
     };
   },
 
-  watchView: (request, observer) => {
-    const observation = createViewTransportObservation(request);
+  watchView: ({ ref, view: name, args }, observer) => {
     let active = true;
     let generation = 0;
     let subscription: { stop(): void } | undefined;
@@ -114,26 +109,17 @@ export const feClient: ShellClient = {
       subscribe: () => {
         if (!active) return;
         const epoch = ++generation;
-        const delivery = observation.subscribe(epoch);
         subscription?.stop();
-        const { ref, view: viewName, args } = delivery.request;
-        const diagnostics = 'diagnostics' in delivery.request ? delivery.request.diagnostics : undefined;
-        subscription = windowTransport.linkFollow(
-          ref,
-          viewName,
-          args,
-          {
-            onUpdate: (update) => {
-              if (!active || generation !== epoch) return;
-              delivery.receive(update as ViewUpdate, observer);
-            },
-            onError: (error) => {
-              if (!active || generation !== epoch) return;
-              delivery.error(() => observer({ ok: false, error: errorMessage(error), commit: 0 }));
-            },
+        subscription = windowTransport.linkFollow(ref, name, args, {
+          onUpdate: (update) => {
+            if (!active || generation !== epoch) return;
+            observer(update);
           },
-          diagnostics,
-        );
+          onError: (error) => {
+            if (!active || generation !== epoch) return;
+            observer({ ok: false, error: errorMessage(error), commit: 0 });
+          },
+        });
       },
       unsubscribe: () => {
         active = false;

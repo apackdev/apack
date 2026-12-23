@@ -11,7 +11,7 @@ import { acquireDslLibraries, disposeDslLibraries, registeredDslLibraries } from
 type Monaco = typeof import('monaco-editor');
 type Language = 'javascript' | 'typescript' | 'json' | 'html' | 'css' | 'plaintext';
 type DslType = string;
-type EditorPreset = 'default' | 'readonly' | 'minimal' | 'dsl' | 'codeEditor';
+type EditorPreset = 'default' | 'readonly' | 'dsl' | 'codeEditor';
 
 // ============================================================================
 // CONSTANTS
@@ -89,35 +89,6 @@ const baseEditorOptions: editor.IStandaloneEditorConstructionOptions = {
   fixedOverflowWidgets: true,
 };
 
-// Suggest options with all features disabled
-const SUGGEST_ALL_OFF: editor.ISuggestOptions = {
-  showMethods: false,
-  showFunctions: false,
-  showConstructors: false,
-  showFields: false,
-  showVariables: false,
-  showClasses: false,
-  showStructs: false,
-  showInterfaces: false,
-  showModules: false,
-  showProperties: false,
-  showEvents: false,
-  showOperators: false,
-  showUnits: false,
-  showValues: false,
-  showConstants: false,
-  showEnums: false,
-  showEnumMembers: false,
-  showKeywords: false,
-  showWords: false,
-  showColors: false,
-  showFiles: false,
-  showReferences: false,
-  showFolders: false,
-  showTypeParameters: false,
-  showSnippets: false,
-};
-
 // Suggest options with all features enabled
 const SUGGEST_ALL_ON: editor.ISuggestOptions = {
   snippetsPreventQuickSuggestions: false,
@@ -166,16 +137,6 @@ export const editorPresets: Record<EditorPreset, Readonly<editor.IStandaloneEdit
     occurrencesHighlight: 'off',
     codeLens: false,
     contextmenu: false,
-  },
-
-  // Minimal preset with no suggestions
-  minimal: {
-    ...baseEditorOptions,
-    quickSuggestions: false,
-    parameterHints: { enabled: false },
-    suggestOnTriggerCharacters: false,
-    wordBasedSuggestions: 'currentDocument',
-    suggest: SUGGEST_ALL_OFF,
   },
 
   // DSL preset with full intellisense

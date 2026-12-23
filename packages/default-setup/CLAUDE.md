@@ -411,30 +411,31 @@ first run rather than at pack load — which is also what keeps `vue` and the ic
 ## Artifacts
 
 Declared in `apack.json` under `extensions.artifacts`, keyed by type: each entry names a `lucide-vue-next` icon and the
-viewer that opens it. 16 types, each with a viewer component in `src/extensions/artifacts/viewers/`:
+viewer that opens it. 7 types, each with a viewer component in `src/extensions/artifacts/viewers/`:
 
-text, code, review, image, slack, todo, project, json, graph, table, markdown, claude-session, codex-session, diff, plan, note
+text, markdown, claude-session, codex-session, diff, plan, note
+
+`text` is the one an artifact of a type no pack declares is shown in.
 
 Both facets are frontend ones, so codegen puts them in the pack's frontend entry alone and the backend
 registration carries each type and nothing else.
 
 **An interactive viewer is self-contained, and does it in three moves.** Most viewers only render, but one that
-the user can act on — `todo-artifact.vue`, `claude-session-artifact.vue`, `codex-session-artifact.vue` — holds
+the user can act on — `claude-session-artifact.vue`, `codex-session-artifact.vue`, `diff-artifact.vue` — holds
 its own state and logic over generic mechanisms, so **no feature carries artifact-specific code**. That is the
 whole point of an artifact: a new type is a definition and a component, never a case in somebody's system.
 
-- **Derive the backend's answer from `props.artifact`; mirror only what the user edits.** `status` is a
-  `computed` over `props.artifact.content?.status`, so the row is the single source of what was decided — a
-  `ref` written once from the prop shows the user an approval the backend never recorded. What the user types or
-  ticks does need local state (`todo-artifact.vue`'s `tasks`), and then it needs a `watch` on the prop to
-  resync, or it goes stale the first time anything else writes that row. The test is who owns the value: the
-  backend's is read, the user's in-progress edit is held.
+- **Derive the backend's answer from `props.artifact`; mirror only what the user edits.** What was decided is a
+  `computed` over `props.artifact.content`, so the row is the single source of it — a `ref` written once from the
+  prop shows the user an approval the backend never recorded. What the user types or ticks does need local state,
+  and then it needs a `watch` on the prop to resync, or it goes stale the first time anything else writes that row.
+  The test is who owns the value: the backend's is read, the user's in-progress edit is held.
 - **Read another surface's state with `useSurfaceState`** (`#generated/fe`), which is a value and not an actor, so
   it follows that surface arriving and reloading.
 - **Raise what the user did as an event, with `tell` to the feature hosting you** —
   `tell('threads', { type: 'FORWARD_BRAIN_EVENT', eventType, payload })`. The threads system forwards
   any `eventType` to the brain and a flow listens for it, so the decision travels without threads knowing what
-  a todo is.
+  was decided.
 
 **A viewer addresses a surface by its ref, and that is the whole of its reach.** It is rendered by the host outside
 any single feature component tree — the same viewer can be shown by several surfaces — so feature-scoped `useState('<feature>')`
@@ -451,13 +452,13 @@ Declared in `apack.json` under `extensions.blocks`, keyed by type: each entry na
 where there is one, the `"path#export"` of its backend facet. Codegen splits those between the two entries,
 so adding a block is one directory and one manifest entry and no barrel. Two kinds:
 
-**Display blocks** (default): prompt, note, markdown, link, tool-activity, thinking, tool-input, context-usage, session-list
+**Display blocks** (default): prompt, note, markdown, tool-activity, thinking, tool-input, context-usage, session-list
 
-**Input blocks** (`kind: 'input'`): actions, toggles, file-picker, choice, text, approval, button-group, question, project-select
+**Input blocks** (`kind: 'input'`): toggles, file-picker, choice, text, approval, question, project-select
 
 The components live under `src/extensions/blocks/{display,input}/`, which is where `apack pack add block` puts
-them — but `kind` is the manifest's and not the folder's: `actions` and `toggles` are input blocks sitting in
-`display/`.
+them — but `kind` is the manifest's and not the folder's: `toggles` is an input block sitting in `display/`.
+`display/ActionButtons.vue` is no block: the choice and text inputs draw their submit and cancel buttons with it.
 
 ## Extensions
 

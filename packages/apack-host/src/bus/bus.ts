@@ -107,7 +107,6 @@ export interface BusAskRequest {
   readonly client?: string;
   readonly sender?: string;
   readonly call?: string;
-  readonly diagnostics?: Message['diagnostics'];
   readonly how?: PortSending;
   readonly onProgress: (update: unknown, how?: PortSending) => void;
   readonly onDone: (outcome: PortOutcome, how?: PortSending) => void;
@@ -128,8 +127,8 @@ export interface BackendBus {
   /** Sends a bus event (`INCOMING`, `OUTGOING`, `CLIENT_CONNECTED`, pack lifecycle events, etc.). */
   send(event: BackendEvents | StateEvent): void;
   /**
-   * Dispatches a native ask through the bus queue using the same delivery, abort, diagnostics, and wire-origin
-   * plumbing as `INCOMING` asks. Returns a cancel function that aborts the ask (or skips it if still queued).
+   * Dispatches a native ask through the bus queue using the same delivery, abort and wire-origin plumbing as
+   * `INCOMING` asks. Returns a cancel function that aborts the ask (or skips it if still queued).
    */
   ask(request: BusAskRequest): () => void;
   /** Returns the running system reference for `id`, or `undefined` if not currently running. */

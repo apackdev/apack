@@ -1,7 +1,6 @@
 // The app shell as frontend code reaches it: what it may read and what it may ask. The shell is the host
 // `application` feature's surface, running on the window's `@apackdev/state` `System` under `host/application`.
 import { getCurrentScope, onScopeDispose, shallowReadonly, shallowRef, type Ref } from 'vue';
-import type { PerformanceCarrier } from '../runtime/performance.ts';
 import type { Surface } from './surface.ts';
 import type { PackCommand } from '../commands/index.ts';
 import { boundFeHost } from '../runtime/fe-host.ts';
@@ -57,7 +56,6 @@ export type HostShellEvent =
    */
   | {
       type: 'SEND_TO_SURFACE';
-      diagnostics?: PerformanceCarrier;
       surface: string;
       events: SurfaceEvent[];
       from?: string;

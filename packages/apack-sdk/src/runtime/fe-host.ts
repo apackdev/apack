@@ -1,4 +1,3 @@
-import type { PerformanceExecution } from './performance.ts';
 import type { StepFrontendBinding } from '../fe/step-bindings.ts';
 import type { ArtifactFrontendBinding, BlockFrontendBinding } from '../fe/viewer-bindings.ts';
 import type { PackCatalogView } from '../framework/catalog-view.ts';
@@ -55,8 +54,6 @@ export interface FePackRegistryView extends PackExtensionsView {
 
 /** The running app, as the SDK reaches it in the renderer */
 export interface FeHostRuntime {
-  /** Opt-in diagnostics owned by this window; absent in ordinary production operation. */
-  diagnostics?: PerformanceExecution;
   /** Common declarations, independent of the accepted executable frontend registry. */
   catalog: PackCatalogView;
   /** The per-window `@apackdev/state` system running `host/application` and every active surface. */

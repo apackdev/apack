@@ -22,7 +22,6 @@ import {
 } from '@apackdev/sdk/events';
 import { SYSTEM_EVENT_TYPES } from '@apackdev/sdk/framework';
 import { reportError } from '@apackdev/sdk/logger';
-import { _withPerformanceCarrier } from '@apackdev/sdk/runtime';
 import { isPlainObject } from '@apackdev/sdk/utils/pure';
 import { carrySettingsRequest } from '../features/settings/be/access.ts';
 import type { PackRegistry } from '../packs/registry.ts';
@@ -42,7 +41,6 @@ interface DispatchAskOptions {
   readonly sender?: string;
   readonly client?: string;
   readonly call?: string;
-  readonly diagnostics?: Message['diagnostics'];
   readonly how?: PortSending;
   readonly onProgress: (update: unknown, how?: PortSending) => void;
   readonly onDone: (outcome: PortOutcome, how?: PortSending) => void;
@@ -52,75 +50,73 @@ interface DispatchAskOptions {
 
 /**
  * Single ask dispatch path for both `INCOMING` bus asks and direct `BackendBus.ask(...)` calls
- * (e.g. from `@apackdev/link`). Wires performance carrier, `deliverAs`, `_askSignal` / `_askEnded`,
- * progress, wire `origin` (`how`), and cancellation.
+ * (e.g. from `@apackdev/link`). Wires `deliverAs`, `_askSignal` / `_askEnded`, progress, wire `origin` (`how`), and
+ * cancellation.
  */
 function dispatchStateAsk(sys: System, ref: string, asked: string, args: unknown, options: DispatchAskOptions): () => void {
-  const { incomingEvent, kinds, sender, client, call, diagnostics, how } = options;
+  const { incomingEvent, kinds, sender, client, call, how } = options;
   const ask = { kinds, taken: false };
 
-  return _withPerformanceCarrier(diagnostics, () =>
-    deliverAs(
-      { to: ref, sender, client, ...(call !== undefined ? { call } : {}), ...(diagnostics ? { diagnostics } : {}) },
-      incomingEvent,
-      () => {
-        const delivery = _currentDelivery();
-        if (delivery?.ask) delivery.ask.taken = true;
-        options.onEnter?.(delivery);
-        const signal = _askSignal(call, _clientOf(delivery));
+  return deliverAs(
+    { to: ref, sender, client, ...(call !== undefined ? { call } : {}) },
+    incomingEvent,
+    () => {
+      const delivery = _currentDelivery();
+      if (delivery?.ask) delivery.ask.taken = true;
+      options.onEnter?.(delivery);
+      const signal = _askSignal(call, _clientOf(delivery));
+      if (signal.aborted) {
+        _askEnded(call);
+        options.onAborted?.();
+        return () => {};
+      }
+
+      let settled = false;
+      let cancel: (() => void) | undefined;
+      const abortActive = () => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', abortActive);
+        _askEnded(call);
+        cancel?.();
+        options.onAborted?.();
+      };
+      const onProgress = (update: unknown, outHow?: PortSending) => {
+        if (!settled && !signal.aborted) options.onProgress(update, outHow);
+      };
+      const onDone = (outcome: PortOutcome, outHow?: PortSending) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', abortActive);
+        _askEnded(call);
         if (signal.aborted) {
-          _askEnded(call);
           options.onAborted?.();
-          return () => {};
+          return;
         }
+        options.onDone(outcome, outHow);
+      };
 
-        let settled = false;
-        let cancel: (() => void) | undefined;
-        const abortActive = () => {
-          if (settled) return;
-          settled = true;
-          signal.removeEventListener('abort', abortActive);
-          _askEnded(call);
-          cancel?.();
-          options.onAborted?.();
-        };
-        const onProgress = (update: unknown, outHow?: PortSending) => {
-          if (!settled && !signal.aborted) options.onProgress(update, outHow);
-        };
-        const onDone = (outcome: PortOutcome, outHow?: PortSending) => {
-          if (settled) return;
-          settled = true;
-          signal.removeEventListener('abort', abortActive);
-          _askEnded(call);
-          if (signal.aborted) {
-            options.onAborted?.();
-            return;
-          }
-          options.onDone(outcome, outHow);
-        };
+      cancel = sys.port.ask(ref, asked, args, onProgress, onDone, how);
+      if (!settled) {
+        if (signal.aborted) abortActive();
+        else signal.addEventListener('abort', abortActive, { once: true });
+      }
 
-        cancel = sys.port.ask(ref, asked, args, onProgress, onDone, how);
-        if (!settled) {
-          if (signal.aborted) abortActive();
-          else signal.addEventListener('abort', abortActive, { once: true });
-        }
-
-        return () => {
-          if (settled) return;
-          settled = true;
-          signal.removeEventListener('abort', abortActive);
-          _askEnded(call);
-          cancel?.();
-        };
-      },
-      ask,
-    ),
+      return () => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', abortActive);
+        _askEnded(call);
+        cancel?.();
+      };
+    },
+    ask,
   );
 }
 
 /** Dispatches an `INCOMING` bus message representing a declared ask and bridges replies/errors back onto the bus. */
 function dispatchIncomingAsk(sys: System, ref: string, message: Message, kinds: readonly string[]): void {
-  const { event: incoming, sender, client, call, diagnostics } = message;
+  const { event: incoming, sender, client, call } = message;
   const { type: asked, [_CALL_KEY]: _ignoredCall, ...args } = incoming;
   carrySettingsRequest(incoming, args);
 
@@ -132,7 +128,6 @@ function dispatchIncomingAsk(sys: System, ref: string, message: Message, kinds: 
     sender,
     client,
     call,
-    diagnostics,
     ...(origin ? { how: { origin } } : {}),
     onEnter: (delivery) => {
       if (sender !== undefined) reply = _replyTo(delivery);
@@ -263,7 +258,7 @@ export function createRouter({ sys, registry, isRunning, onOutgoing, participant
   function routeIncoming(message: Message): void {
     if (_settleAsk(message)) return;
     if (_cancelAsk(message)) return;
-    const { to, event: incoming, sender, client, call, diagnostics } = message;
+    const { to, event: incoming, sender, client, call } = message;
 
     // Messages addressed directly to `host/bus` (e.g. `untypedTell(HOST.bus, { type: 'DATA_REPLACED' })`)
     if (to === HOST.bus) {
@@ -308,7 +303,7 @@ export function createRouter({ sys, registry, isRunning, onOutgoing, participant
           : incoming;
       if (delivered !== incoming) carrySettingsRequest(incoming, delivered);
       const origin = messageOrigin(message);
-      deliverAs({ to, sender, client, call, diagnostics }, delivered, () => {
+      deliverAs({ to, sender, client, call }, delivered, () => {
         sys.port.tell(to, delivered, origin ? { origin } : undefined);
       });
     } else if (kinds !== undefined || _isPendingAsk(call)) {
@@ -319,7 +314,7 @@ export function createRouter({ sys, registry, isRunning, onOutgoing, participant
   }
 
   function askSystem(request: BusAskRequest, isCancelled: () => boolean): () => void {
-    const { to, name, args, client, sender, diagnostics, how, onProgress, onDone } = request;
+    const { to, name, args, client, sender, how, onProgress, onDone } = request;
     if (!isRunning(to)) {
       onDone({ ok: false, failure: { kind: 'unavailable', message: `No "${to}" system is running to answer "${name}"` } });
       return () => {};
@@ -337,7 +332,6 @@ export function createRouter({ sys, registry, isRunning, onOutgoing, participant
       sender,
       client,
       call: request.call,
-      diagnostics,
       how,
       onProgress: (update, outHow) => {
         if (!isCancelled()) onProgress(update, outHow);

@@ -50,7 +50,7 @@ const definition = { schema: { type: 'object' as const }, defaults: {} };
 const STORED = {
   personal: { name: 'Stored' },
   projects: [{ name: 'Stored', directories: ['/one'], color: 'blue' }],
-  hotkeys: { custom: [{ id: 'one', eventName: 'STORED', key: 'k', modifiers: ['cmd' as const] }] },
+  hotkeys: { switchSurfaceUp: { key: 'k', modifiers: ['cmd'] } },
   cliPaths: { git: '/stored' },
   name: 'Stored',
 };
@@ -140,12 +140,6 @@ const FORMS = {
     section: 'projects',
     field: '[placeholder="Project name"]',
     into: { target: { kind: 'app' }, path: ['projects'], value: [expect.objectContaining({ name: 'Typed last' })] },
-  },
-  hotkeys: {
-    tab: 'general',
-    section: 'application',
-    field: '[aria-label="Event name"]',
-    into: { target: { kind: 'app' }, path: ['hotkeys'], value: { custom: [expect.objectContaining({ eventName: 'Typed last' })] } },
   },
   'CLI providers': {
     tab: 'general',

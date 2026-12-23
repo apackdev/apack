@@ -9,10 +9,6 @@
       "types": "./dist/package/dist/index.d.ts",
       "default": "./dist/package/dist/index.js"
     },
-    "./performance": {
-      "types": "./dist/package/dist/performance.d.ts",
-      "default": "./dist/package/dist/performance.js"
-    },
     "./playwright": {
       "types": "./dist/package/dist/playwright.d.ts",
       "default": "./dist/package/dist/playwright.js"

@@ -61,31 +61,6 @@ export const appSettingsDefinition: SettingsDefinition = {
         'required': ['key', 'modifiers'],
         'additionalProperties': false,
       },
-      'CustomHotkey': {
-        'type': 'object',
-        'properties': {
-          'key': {
-            'type': 'string',
-          },
-          'modifiers': {
-            'type': 'array',
-            'items': {
-              'type': 'string',
-            },
-          },
-          'global': {
-            'type': 'boolean',
-          },
-          'id': {
-            'type': 'string',
-          },
-          'eventName': {
-            'type': 'string',
-          },
-        },
-        'required': ['key', 'modifiers', 'id', 'eventName'],
-        'additionalProperties': false,
-      },
       'ApplicationHotkeys': {
         'type': 'object',
         'properties': {
@@ -97,12 +72,6 @@ export const appSettingsDefinition: SettingsDefinition = {
           },
           'toggleInspectionPanel': {
             '$ref': '#/definitions/KeyboardShortcut',
-          },
-          'custom': {
-            'type': 'array',
-            'items': {
-              '$ref': '#/definitions/CustomHotkey',
-            },
           },
         },
         'required': [],

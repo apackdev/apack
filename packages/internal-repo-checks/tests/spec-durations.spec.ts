@@ -522,10 +522,9 @@ describe('halfTotal', () => {
 /**
  * Which of the two things that can bound a half's run actually does.
  *
- * `max(floor, work/cores)` was prose in `measure-suites.ts`' header for a month and existed nowhere in
- * code, and the gap is why `generate-entries.spec.ts` was split for nothing: an 18.3s floor read as
- * binding against a `work/cores` of 8.7s taken from test time alone, where the honest figure including
- * import and setup was 28.1s and the half was work-bound throughout.
+ * Computed rather than estimated, because `generate-entries.spec.ts` was split for nothing on an estimate: an
+ * 18.3s floor read as binding against a `work/cores` of 8.7s taken from test time alone, where the honest figure
+ * including import and setup was 28.1s and the half was work-bound throughout.
  */
 describe('halfBound', () => {
   // The host pool's own figures, 2026-10-06: 141.4s of tests, 139.6s of overhead, a 10.0s floor, 10 cores

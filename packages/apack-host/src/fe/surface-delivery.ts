@@ -1,4 +1,3 @@
-import { _performanceCarrier, _withPerformanceDelivery } from '@apackdev/sdk/runtime';
 // Handing an event to a surface in this window, named so the handler can be answered.
 //
 // **At the seam rather than in the shell, because more than one feature hands events to surfaces.** It was the
@@ -26,13 +25,10 @@ export function notifySurfaceActor(
   actor: SurfaceEventTarget,
   ref: string,
   event: SurfaceEvent,
-  call?: Pick<Message, 'call' | 'answering' | 'diagnostics'>,
+  call?: Pick<Message, 'call' | 'answering'>,
 ): void {
   const delivered = call === undefined ? event : { ...event, ..._callOn(call) };
-  const send = () => actor.send(delivered);
-  _runDelivery({ receiver: ref, event: delivered, ...(call?.call === undefined ? {} : { call: call.call }) }, () =>
-    _withPerformanceDelivery(delivered, _performanceCarrier(call?.diagnostics), send),
-  );
+  _runDelivery({ receiver: ref, event: delivered, ...(call?.call === undefined ? {} : { call: call.call }) }, () => actor.send(delivered));
 }
 
 /**
@@ -44,11 +40,10 @@ export function sendToSurfaceActor(
   ref: string,
   event: SurfaceEvent,
   asker: _Asker,
-  call?: Pick<Message, 'call' | 'answering' | 'diagnostics'>,
+  call?: Pick<Message, 'call' | 'answering'>,
 ): void {
   const delivered = call === undefined ? event : { ...event, ..._callOn(call) };
-  const send = () => actor.send(delivered);
   _runDelivery({ receiver: ref, asker, event: delivered, ...(call?.call === undefined ? {} : { call: call.call }) }, () =>
-    _withPerformanceDelivery(delivered, _performanceCarrier(call?.diagnostics), send),
+    actor.send(delivered),
   );
 }

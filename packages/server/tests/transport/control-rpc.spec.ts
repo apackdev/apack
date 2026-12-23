@@ -1,6 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createNodePerformanceController } from '@apackdev/host/diagnostics/node';
-import type { PerformanceRecordingReport } from '@apackdev/host/diagnostics';
 import { createContributionCatalog, type LoadedPackEntry, type PackCatalogFrame, type PackOrigin } from '@apackdev/host/packs';
 import { createSettingsAccess, SettingsRefusedError } from '@apackdev/host/settings';
 import {
@@ -16,15 +14,12 @@ import type { SecretMetadata, SecretProvider, SecretsSnapshot, SettingsAdmin } f
 import {
   createHostControlClient,
   createHostControlServer,
-  createHostPerformanceControl,
   type HostControlContract,
   type HostControlDevDeps,
   type HostControlPacksDeps,
-  type HostControlPerformanceDeps,
   type HostControlSecretsDeps,
   type HostControlServerDeps,
   type HostControlSettingsDeps,
-  type HostStartupPerformance,
 } from '../../src/transport/control-rpc.ts';
 
 /** Deterministic in-memory bidirectional `RawTransport` pair (microtask delivery, no timers). */
@@ -219,7 +214,6 @@ function createPairedConnection(overrides: Partial<HostControlServerDeps> = {}):
     secrets: overrides.secrets ?? createFakeSecretsDeps().deps,
     settings: overrides.settings ?? createNoopSettingsDeps(),
     packs: overrides.packs ?? createDefaultPacksDeps().deps,
-    ...(overrides.performance !== undefined ? { performance: overrides.performance } : {}),
     ...(overrides.dev !== undefined ? { dev: overrides.dev } : {}),
   };
   const server = createHostControlServer(serverMux.control, deps);
@@ -630,128 +624,6 @@ describe('Host Control RPC (packages/server/src/transport/control-rpc.ts)', () =
         );
       } finally {
         clientMux.close();
-      }
-    });
-  });
-
-  describe('performance.*', () => {
-    it('returns FORBIDDEN when performance recording is disabled (production)', async () => {
-      const { client, clientMux } = createPairedConnection();
-
-      try {
-        await expectRpcError(client.call('performance.start', { mode: 'lightweight' }), 'FORBIDDEN', /only in development and test/);
-        await expectRpcError(client.call('performance.stop'), 'FORBIDDEN', /only in development and test/);
-      } finally {
-        clientMux.close();
-      }
-    });
-
-    it('enforces single-owner CONFLICT, owner-only stop, startup adoption, and automatic release on lane close', async () => {
-      const controller = createNodePerformanceController();
-      const sharedPerformance = createHostPerformanceControl(controller);
-      const releaseSpy = vi.spyOn(sharedPerformance, 'releaseConnection');
-
-      const ownerConn = createPairedConnection({ connectionId: 'perf-owner', performance: sharedPerformance });
-      const otherConn = createPairedConnection({ connectionId: 'perf-other', performance: sharedPerformance });
-
-      try {
-        // Invalid input rejected with BAD_REQUEST
-        await expectRpcError(ownerConn.client.call('performance.start', { mode: 'bogus' as 'lightweight' }), 'BAD_REQUEST');
-        await expectRpcError(
-          ownerConn.client.call('performance.start', { mode: 'lightweight', startup: 'yes' as unknown as boolean }),
-          'BAD_REQUEST',
-        );
-
-        // Stopping when idle fails with FORBIDDEN
-        await expectRpcError(ownerConn.client.call('performance.stop'), 'FORBIDDEN', /does not own/);
-
-        // Owner starts recording; other connection gets CONFLICT on start and FORBIDDEN on stop
-        await ownerConn.client.call('performance.start', { mode: 'lightweight' });
-        await expectRpcError(otherConn.client.call('performance.start', { mode: 'lightweight' }), 'CONFLICT', /already active/);
-        await expectRpcError(otherConn.client.call('performance.stop'), 'FORBIDDEN', /does not own/);
-
-        const span = controller.begin('app.thread.open');
-        span?.end();
-        const report: PerformanceRecordingReport = await ownerConn.client.call('performance.stop');
-        expect(report.complete).toBe(true);
-
-        // Start a second recording on ownerConn, then abruptly close its lane
-        await ownerConn.client.call('performance.start', { mode: 'lightweight' });
-        ownerConn.clientMux.close();
-        await flushMicrotasks(20);
-
-        expect(releaseSpy).toHaveBeenCalledTimes(1);
-        expect(releaseSpy).toHaveBeenCalledWith('perf-owner');
-
-        // Ownership is automatically released so another connection can now record
-        await otherConn.client.call('performance.start', { mode: 'disabled' });
-        const nextReport = await otherConn.client.call('performance.stop');
-        expect(nextReport.complete).toBe(true);
-      } finally {
-        ownerConn.clientMux.close();
-        otherConn.clientMux.close();
-      }
-    });
-
-    it('adopts a matching startup recording once and refuses mismatched or repeated adoption', async () => {
-      const controller = createNodePerformanceController();
-      controller.start('lightweight');
-      let available = true;
-      const startup: HostStartupPerformance = {
-        controller,
-        adopt(mode) {
-          if (!available || mode !== 'lightweight') {
-            throw new Error('No matching startup recording is available');
-          }
-          available = false;
-        },
-      };
-      const sharedPerformance: HostControlPerformanceDeps = createHostPerformanceControl(controller, startup);
-      const conn = createPairedConnection({ connectionId: 'startup-owner', performance: sharedPerformance });
-
-      try {
-        await expectRpcError(conn.client.call('performance.start', { mode: 'disabled', startup: true }), 'CONFLICT', /matching startup/);
-
-        await conn.client.call('performance.start', { mode: 'lightweight', startup: true });
-        const report = await conn.client.call('performance.stop');
-        expect(report.complete).toBe(true);
-
-        await expectRpcError(conn.client.call('performance.start', { mode: 'lightweight', startup: true }), 'CONFLICT', /matching startup/);
-      } finally {
-        conn.clientMux.close();
-      }
-    });
-
-    it('releases ownership if the initiating lane closes while controller.ready() is pending', async () => {
-      const controller = createNodePerformanceController();
-      let resolveReady!: () => void;
-      const readySpy = vi.spyOn(controller, 'ready').mockReturnValueOnce(
-        new Promise<void>((resolve) => {
-          resolveReady = resolve;
-        }),
-      );
-      const sharedPerformance = createHostPerformanceControl(controller);
-      const first = createPairedConnection({ connectionId: 'perf-init', performance: sharedPerformance });
-      const second = createPairedConnection({ connectionId: 'perf-next', performance: sharedPerformance });
-
-      try {
-        const pendingStart = first.client.call('performance.start', { mode: 'lightweight' });
-        await flushMicrotasks();
-        expect(readySpy).toHaveBeenCalledTimes(1);
-
-        first.clientMux.close();
-        await flushMicrotasks(20);
-        resolveReady();
-        await expectRpcError(pendingStart, 'TRANSPORT_CLOSED');
-        await flushMicrotasks(20);
-
-        await second.client.call('performance.start', { mode: 'disabled' });
-        const report = await second.client.call('performance.stop');
-        expect(report.complete).toBe(true);
-      } finally {
-        readySpy.mockRestore();
-        first.clientMux.close();
-        second.clientMux.close();
       }
     });
   });

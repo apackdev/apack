@@ -352,10 +352,3 @@ export async function moveSymlinkItems(symlinkIds: string[], targetFolderId: str
 }
 
 export const libraryService = new LibraryService();
-
-/**
- * What this pack serves under the `commands` designation.
- *
- * A function rather than a list, because the rows are content the user edits: the registry calls it on
- * every read, so there is nothing to invalidate when a command document changes.
- */

@@ -28,7 +28,7 @@
  * *event-loop block* halved from 44.1s against birpc's 60s window — which was never true, because the
  * loop-turn hook below already caps a file at its longest single case rather than the sum of them. The
  * file's longest case is ~2s, so its block was `beforeAll` plus that, not the 44.1s the duration cache
- * records for the whole file. Measured with `npm run measure:loop` on 2026-10-06: 5.8s after the split,
+ * records for the whole file. Measured on 2026-10-06: 5.8s after the split,
  * against ~9s before, when one `beforeAll` installed the packed packages as well.
  *
  * So the honest payoff is the loop nobody was measuring: **running these tests alone is 23.1s before and

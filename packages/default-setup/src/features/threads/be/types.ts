@@ -4,7 +4,6 @@ type Simplify<T> = { [K in keyof T]: T[K] } & {};
 import type { PermissionMode } from '#features/code/be/services/claude-code/types.ts';
 
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
-import type { ButtonGroupResponse } from '@apackdev/sdk/blocks';
 
 // Block-based interaction system (composable architecture)
 export type BlockType = string;
@@ -17,10 +16,8 @@ export interface BlockConfig {
 /**
  * A block as a read hands it back: what it holds, and **which block it is**.
  *
- * A message may hold two blocks of one type, so a type does not address one. Everything that acts on a
- * block someone else is also writing needs the row — the button-group toggle writes back the block that
- * holds the button, and a window splices a streamed run into the block the feed names — and both got the
- * first block of the type before this field existed.
+ * A message may hold two blocks of one type, so a type does not address one. A window splicing a streamed
+ * run into a block another writer also writes needs the row, which the feed names.
  *
  * It is not on `BlockConfig`, which is what a caller passes to *create* a block and has no row yet.
  */
@@ -169,8 +166,6 @@ export interface ThinkingBlockProps {
   defaultOpen?: boolean;
 }
 
-// Button-group block types — canonical definitions live in the SDK
-
 export interface FileReference {
   name: string;
   path: string;
@@ -234,8 +229,6 @@ export type BlockResponse =
   | string[]
   /** A folder or file picker shown with toggles: InteractionContainer `handleSubmitFrom`, naming the block answered. */
   | { path: string | string[]; toggles: Record<string, boolean>; _source?: string }
-  /** A button of a button group, and the state it was in when pressed: ButtonGroupInput `handleButtonPress`. */
-  | ButtonGroupResponse
   /** What a question block asked: QuestionInput, each answer by its question's id. */
   | { answers: Record<string, QuestionAnswer> };
 

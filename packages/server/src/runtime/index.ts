@@ -1,6 +1,3 @@
-import { createViewObservation } from '@apackdev/host/diagnostics';
-import { createStartupPerformance, observeIndexAdmission } from './startup-performance.ts';
-import { createNodePerformanceController } from '@apackdev/host/diagnostics/node';
 import { createLogger, reportError } from '@apackdev/sdk/logger';
 import { bindHost } from '@apackdev/sdk/runtime';
 import { _getLmdbPath, _getRunHistoryPath } from '@apackdev/sdk/utils';
@@ -76,8 +73,6 @@ export let appSettingsAccess: ReturnType<typeof createSettingsAccess>;
 export let appViews: ViewHost;
 
 /** The open database, so shutdown can close it, which syncs what is owed */
-export let appPerformance: ReturnType<typeof createNodePerformanceController> | undefined;
-
 export let appDatabase: EarsDatabase | undefined;
 
 /** The run history's open database, so shutdown can close it */
@@ -87,14 +82,6 @@ export let appRunHistory: RunsDatabase | undefined;
 export let appClock: ClockController | undefined;
 let unregisterPowerState: (() => void) | undefined;
 
-/**
- * Opens the app's data and binds the app: the registered packs (`createPackRegistry()`, empty until the caller
- * registers them), the elmdb database and the app's engine over it (`openDatabaseStore`, `@apackdev/host/database`,
- * which `apack db` opens a data dir with too) with their entity types, the run history's database, and
- * `bindHost(createHostRuntime(...))` with the root event bus, whose log events are printed, the app version, the
- * registry (the SDK's lookups read it), the engine (packs get its operations, bound by the bind) and the host
- * services over the database and the engine's admin face.
- */
 /**
  * What the app holds at boot, once its packs are registered: the heap, and the database's size on disk. The engine
  * reads the database rather than a copy of it, so neither grows with the other; this is the reading that says so
@@ -110,7 +97,15 @@ function bootReading(): string {
   return `Database ${onDisk} on disk, heap ${mb(process.memoryUsage().heapUsed)}`;
 }
 
-export function openAppStore(performance?: ReturnType<typeof createNodePerformanceController>): AppStore {
+/**
+ * Opens the app's data and binds the app: the registered packs (`createPackRegistry()`, empty until the caller
+ * registers them), the elmdb database and the app's engine over it (`openDatabaseStore`, `@apackdev/host/database`,
+ * which `apack db` opens a data dir with too) with their entity types, the run history's database, and
+ * `bindHost(createHostRuntime(...))` with the root event bus, whose log events are printed, the app version, the
+ * registry (the SDK's lookups read it), the engine (packs get its operations, bound by the bind) and the host
+ * services over the database and the engine's admin face.
+ */
+export function openAppStore(): AppStore {
   // Installed packs that aren't running keep their settings: the settings take writes for their features too
   let runtime: ReturnType<typeof createHostRuntime>;
   const packs = createPackRegistry({
@@ -137,10 +132,6 @@ export function openAppStore(performance?: ReturnType<typeof createNodePerforman
   unwind.defer(() => database.close());
   const runHistory = openRunHistory(_getRunHistoryPath(), { clock: clock.clock });
   unwind.defer(() => runHistory.database.close());
-  const env = resolveAppEnvironment().env;
-  appPerformance = performance ?? (env === 'development' || env === 'test' ? createNodePerformanceController() : undefined);
-  appPerformance?.attach(engine, 'app');
-  appPerformance?.attach(runHistory.engine, 'runHistory');
   runtime = createHostRuntime({
     database,
     runHistory,
@@ -149,7 +140,6 @@ export function openAppStore(performance?: ReturnType<typeof createNodePerforman
     transport: { rootEvents },
     appVersion: APP_VERSION,
     packs,
-    performance: appPerformance?.execution,
     countCalls: resolveAppEnvironment().env === 'development',
   });
   bindHost(runtime);
@@ -157,8 +147,7 @@ export function openAppStore(performance?: ReturnType<typeof createNodePerforman
   printLogEvents();
   appPacks = packs;
   appSettingsAccess = createSettingsAccess(runtime.services.settings, packs.getPackRuntime);
-  const recording = appPerformance;
-  appViews = createViewHost({ ears: () => engine, packs, observe: recording ? () => createViewObservation(recording) : undefined });
+  appViews = createViewHost({ ears: () => engine, packs });
   appDatabase = database;
   appRunHistory = runHistory;
   const previousUnregisterPower = unregisterPowerState;
@@ -188,32 +177,16 @@ export const appClaims = createParticipantClaims();
 // Exported for graceful shutdown (SIGTERM handler stops the backend bus)
 export let backendActor: BackendBus;
 
-export let appStartupPerformance: ReturnType<typeof createStartupPerformance>;
 export async function setupBackend(): Promise<void> {
   initializeLogCapture();
-  const env = resolveAppEnvironment().env;
-  const startup = createStartupPerformance(env, process.env.APACK_PERFORMANCE_STARTUP);
-  appStartupPerformance = startup;
-  try {
-    if (startup) {
-      await startup.controller.ready();
-      await startup.run(() => initializeBackend(startup.controller));
-    } else await initializeBackend();
-    startup?.finish();
-  } catch (error) {
-    startup?.finish('error');
-    throw error;
-  }
-}
 
-async function initializeBackend(performance?: ReturnType<typeof createNodePerformanceController>): Promise<void> {
   // Before anything opens the database: a tool replacing it (`apack db reset`, `import`) holds a lock until it's done,
   // and boot's own writes (content applied, migrations) would land in the middle of that
   const appContext = resolveAppEnvironment();
   assertNoDatabaseWriter(appContext.userDataDir);
 
   // The app's data: the engine reads and writes it from here on
-  const { engine, packs, clock, catchUpProjections } = openAppStore(performance);
+  const { engine, packs, clock, catchUpProjections } = openAppStore();
 
   // Packs require workspace @apackdev/* packages at runtime: from a checkout they must get source,
   // not a stale dist (main starts the API with the condition; manual boots must pass it). The
@@ -276,7 +249,7 @@ async function initializeBackend(performance?: ReturnType<typeof createNodePerfo
   );
 
   // Recovery starts only host actors; no executable external pack is imported.
-  const loadedPacks = observeIndexAdmission(appPerformance, () => (recoveringSettings ? [] : loadAppPacks(packs).loaded));
+  const loadedPacks = recoveringSettings ? [] : loadAppPacks(packs).loaded;
 
   console.log(`[app] apack v${APP_VERSION} startupId=${process.env.APACK_STARTUP_ID ?? 'unknown'}`);
 

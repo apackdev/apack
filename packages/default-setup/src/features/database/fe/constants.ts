@@ -37,32 +37,3 @@ for (const entityId of allEntities) {
 }
 
 return results.slice(0, 20);`;
-
-export const transactionExampleQuery = `// Create a new note entity
-// A created row holds every field its type requires: a missing one is refused
-const noteId = create(EARS.Entity.Note, {
-  title: 'My Note', content: 'A helpful note', icon: null, noteType: 'document', completed: false,
-  hideCompletedChildren: false, displayOrder: 0, lastSeen: 0,
-}).id();
-
-// Update existing entity
-write(noteId)
-  .set('lastSeen', Date.now())
-  .merge('tags', ['chat', 'analysis']);
-
-// Create relationships
-const threadId = create(EARS.Entity.Thread, { topic: 'New Conversation', instructions: '', status: 'active', timestamp: Date.now() })
-  .link(EARS.RelKind.CONTAINS, noteId)
-  .id();
-
-return {
-  created: { noteId, threadId },
-  message: 'Successfully created note and thread'
-};
-
-// More transaction examples:
-// Delete an entity: write(entityId).destroy();
-// Grant/revoke a declared role: write(entityId).grant(EARS.RoleKind.X).revoke(EARS.RoleKind.Y);
-// Set several attributes: write(id).setMany({ name: 'New Name', status: 'updated' });
-// Write or create by id: upsert(EARS.Entity.Thread, { id, topic: 'Kept', instructions: '', status: 'active', timestamp: Date.now() });
-`;
