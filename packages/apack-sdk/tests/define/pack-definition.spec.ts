@@ -196,6 +196,13 @@ describe('describePack', () => {
     });
   });
 
+  it('names the settings of a feature that has no surface to name them', () => {
+    const sourceControl = defineFeature({ description: 'Git', settings: { autoFetch: bool({ default: true }) } });
+    const { features } = describePack(definePack({ id: 'mine', name: 'Mine', features: { notes, sourceControl } }), { version: '1.0.0' });
+    expect(features.sourceControl.settings).toMatchObject({ title: 'Source control' });
+    expect(features.notes.settings).not.toHaveProperty('title');
+  });
+
   it('is plain data: what is read back from a file is what was written', () => {
     expect(JSON.parse(JSON.stringify(manifest))).toEqual(manifest);
   });
