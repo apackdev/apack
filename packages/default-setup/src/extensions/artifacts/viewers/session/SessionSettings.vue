@@ -38,11 +38,10 @@ const {
 }>();
 
 const id = useId();
-const values = computed(() => settings ?? startOf(agent.settings));
-
 const all = computed(() => Object.entries(agent.settings.properties));
 const held = computed(() => all.value.filter(([name]) => fixed.includes(name)).map(([name, setting]) => ({ name, setting })));
 const free = computed(() => ({ ...agent.settings, properties: Object.fromEntries(all.value.filter(([name]) => !fixed.includes(name))) }));
+const values = computed(() => settings ?? startOf(free.value));
 
 async function change(name: string, value: unknown): Promise<SettingsWriteResult> {
   const outcome = await ask('agents', 'changeSettings', { threadId, agent: agent.id, change: { [name]: value } });

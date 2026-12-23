@@ -32,6 +32,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Shapes } from 'lucide-vue-next';
+import type { IdOf } from '@apackdev/sdk/define';
 import { getArtifactBinding, useArtifactDeclarations } from '@apackdev/sdk/fe';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import SessionPanel from '#extensions/artifacts/viewers/SessionPanel.vue';
@@ -51,7 +52,8 @@ defineProps<{
 const { child } = useState('threads');
 const { state: tabBar, send: sendTabs } = useState(() => child('tabBar'));
 
-const active = computed(() => tabBar.value?.data.active);
+// A tab's id is its thread's
+const active = computed(() => tabBar.value?.data.active as IdOf | undefined);
 const artifacts = computed(() => (active.value === undefined ? [] : tabBar.value?.data.artifacts[active.value]));
 const sessions = useFeature('agents').view.sessions(() => (active.value === undefined ? null : { threadId: active.value }));
 // The panel says why they can't be read
