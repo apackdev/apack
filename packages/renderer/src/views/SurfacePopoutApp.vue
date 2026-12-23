@@ -8,13 +8,15 @@
             canShowPanel && shell.data.panelSizes.inspectionWidth > 0 ? `calc(100% - ${shell.data.panelSizes.inspectionWidth}px)` : '100%',
         }"
       >
-        <PopoutTitlebar
+        <SurfaceHeader
           :breadcrumbs="trail.crumbs"
           :menu-items="allMenuItems"
           :header-class="activeSurface.options?.headerClass"
           @crumb-click="(target: string, info?: unknown) => send({ type: 'TRAIL_CLICK', target, info })"
           @menu-action="handleMenuAction"
-        />
+        >
+          <div class="mr-3 flex h-full items-center border-r border-line pr-3"><WindowControls /></div>
+        </SurfaceHeader>
         <div class="min-h-0 flex-1 overflow-y-auto">
           <SurfacePane :surface="activeSurface" area="canvas" :target="trail.target ?? ''" />
         </div>
@@ -46,8 +48,9 @@ import { PanelRight } from 'lucide-vue-next';
 import { applicationState } from '@/main';
 import InspectionPanel from '@/views/layout/InspectionPanel.vue';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
-import PopoutTitlebar from '@/views/layout/PopoutTitlebar.vue';
+import SurfaceHeader from '@/views/layout/SurfaceHeader.vue';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
+import WindowControls from '@/views/layout/WindowControls.vue';
 import { useSurfaceTrail } from '@/views/layout/useSurfaceTrail';
 import type { ContextMenuItem } from '@apackdev/sdk/fe';
 import { notifySurfaceActor, useHostState } from '@apackdev/host/fe';

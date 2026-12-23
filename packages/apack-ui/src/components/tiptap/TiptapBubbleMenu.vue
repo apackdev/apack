@@ -1,75 +1,74 @@
 <template>
-  <BubbleMenu
-    v-if="editor"
-    :editor="editor"
-    :options="{ placement: 'top', offset: 8, strategy: 'absolute', inline: true }"
-    :should-show="shouldShow"
-    class="bubble-menu flex flex-col bg-neutral-800 border border-neutral-700 rounded-lg shadow-lg"
-  >
-    <div class="flex items-center">
-      <BubbleMenuNodeSelector v-if="hasHeadings" :editor="editor" />
-      <div v-if="hasHeadings" class="w-px self-stretch bg-neutral-700" />
-      <BubbleMenuToolbar :editor="editor" @toggle-link="linkInput?.show()" />
-      <template v-if="hasColors">
-        <div class="w-px self-stretch bg-neutral-700" />
+  <FloatingBar :editor="editor" label="Text format" :should-show="shouldShow" @leave="leave">
+    <div class="flex items-center gap-px p-px">
+      <template v-if="schema.nodes.heading">
+        <BubbleMenuNodeSelector :editor="editor" />
+        <span class="h-4 w-px bg-line" />
+      </template>
+      <IconButton
+        v-for="{ name, ...button } in marks"
+        :key="name"
+        v-bind="button"
+        :pressed="editor.isActive(name)"
+        @click="editor.chain().focus().toggleMark(name).run()"
+      />
+      <IconButton :icon="Link" :label="isLink ? 'Edit link' : 'Add link'" :tone="isLink ? 'accent' : 'neutral'" @click="link?.show()" />
+      <template v-if="schema.marks.highlight">
+        <span class="h-4 w-px bg-line" />
         <BubbleMenuColorSelector :editor="editor" />
       </template>
     </div>
-    <BubbleMenuLinkInput ref="linkInput" :editor="editor" />
-  </BubbleMenu>
+    <BubbleMenuLinkInput ref="link" :editor="editor" />
+  </FloatingBar>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
-import { BubbleMenu } from '@tiptap/vue-3/menus';
+import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import type { Editor } from '@tiptap/vue-3';
 import type { Editor as CoreEditor } from '@tiptap/core';
 import type { EditorState } from '@tiptap/pm/state';
-import BubbleMenuNodeSelector from './bubble-menu/BubbleMenuNodeSelector.vue';
-import BubbleMenuToolbar from './bubble-menu/BubbleMenuToolbar.vue';
+import { Bold, Code, Italic, Link, Strikethrough, Underline } from 'lucide-vue-next';
+import IconButton from '../../design/IconButton.vue';
 import BubbleMenuColorSelector from './bubble-menu/BubbleMenuColorSelector.vue';
 import BubbleMenuLinkInput from './bubble-menu/BubbleMenuLinkInput.vue';
+import BubbleMenuNodeSelector from './bubble-menu/BubbleMenuNodeSelector.vue';
+import FloatingBar from './internal/FloatingBar.vue';
 
+/** What can be made of the text that is selected, over it */
 const props = defineProps<{ editor: Editor }>();
 
-const linkInput = ref<InstanceType<typeof BubbleMenuLinkInput>>();
+const MARKS = [
+  { name: 'bold', label: 'Bold', icon: Bold, shortcut: 'cmd+b' },
+  { name: 'italic', label: 'Italic', icon: Italic, shortcut: 'cmd+i' },
+  { name: 'underline', label: 'Underline', icon: Underline, shortcut: 'cmd+u' },
+  { name: 'strike', label: 'Strikethrough', icon: Strikethrough, shortcut: 'cmd+shift+s' },
+  { name: 'code', label: 'Inline code', icon: Code, shortcut: 'cmd+e' },
+] as const;
 
-let rightClicked = false;
+// What a text may have is another matter in a page and in a message
+const { schema } = props.editor;
+const marks = MARKS.filter(({ name }) => name in schema.marks);
 
-function onContextMenu() {
-  rightClicked = true;
+const isLink = computed(() => props.editor.isActive('link'));
+const link = useTemplateRef('link');
+
+function leave() {
+  link.value?.hide();
+  props.editor.commands.focus();
 }
-function onMouseDown() {
-  rightClicked = false;
-}
 
-onMounted(() => {
-  const el = props.editor.view.dom;
-  el.addEventListener('contextmenu', onContextMenu);
-  el.addEventListener('mousedown', onMouseDown);
-});
-
+let isRightClicked = false;
+const onPress = (event: MouseEvent) => (isRightClicked = event.type === 'contextmenu');
+const PRESSES = ['contextmenu', 'mousedown'] as const;
+onMounted(() => PRESSES.forEach((name) => props.editor.view.dom.addEventListener(name, onPress)));
 onBeforeUnmount(() => {
-  if (props.editor.isDestroyed) return;
-  const el = props.editor.view.dom;
-  el.removeEventListener('contextmenu', onContextMenu);
-  el.removeEventListener('mousedown', onMouseDown);
+  if (!props.editor.isDestroyed) PRESSES.forEach((name) => props.editor.view.dom.removeEventListener(name, onPress));
 });
 
-const atomicNodes = ['image', 'subDocumentLink', 'reference'];
+const NOT_TEXT = ['image', 'subDocumentLink', 'reference'];
 
-const hasHeadings = computed(() => {
-  return props.editor.extensionManager.extensions.some((ext) => ext.name === 'heading');
-});
-
-const hasColors = computed(() => {
-  return props.editor.extensionManager.extensions.some((ext) => ext.name === 'color');
-});
-
+/** Not for what a right click selects, which has a menu of its own */
 function shouldShow({ editor, state }: { editor: CoreEditor; state: EditorState }) {
-  if (rightClicked) return false;
-  if (state.selection.empty) return false;
-  if (editor.isEmpty) return false;
-  return !atomicNodes.some((node) => editor.isActive(node));
+  return !isRightClicked && !state.selection.empty && !editor.isEmpty && !NOT_TEXT.some((node) => editor.isActive(node));
 }
 </script>

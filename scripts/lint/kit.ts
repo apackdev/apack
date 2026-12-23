@@ -11,15 +11,16 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
   'rework/agents': [
     'packages/default-setup/src/extensions/artifacts/viewers/claude-session-artifact.vue',
     'packages/default-setup/src/extensions/artifacts/viewers/codex-session-artifact.vue',
-    'packages/default-setup/src/extensions/blocks/input/**',
+    'packages/default-setup/src/extensions/blocks/input/ApprovalButtons.vue',
+    'packages/default-setup/src/extensions/blocks/input/ChoiceInput.vue',
+    'packages/default-setup/src/extensions/blocks/input/FilePickerInput.vue',
+    'packages/default-setup/src/extensions/blocks/input/ProjectSelectInput.vue',
+    'packages/default-setup/src/extensions/blocks/input/QuestionInput.vue',
+    'packages/default-setup/src/extensions/blocks/input/TextInput.vue',
     'packages/default-setup/src/features/threads/**',
   ],
   'rework/code': ['packages/default-setup/src/features/code/**'],
-  'rework/developer': [
-    'packages/default-setup/src/features/browser/**',
-    'packages/default-setup/src/features/database/**',
-    'packages/default-setup/src/features/logs/**',
-  ],
+  'rework/developer': ['packages/default-setup/src/features/database/**', 'packages/default-setup/src/features/logs/**'],
   'rework/flows': [
     'packages/apack-ui/src/components/BaseForm.vue',
     'packages/apack-ui/src/components/BaseNode.vue',
@@ -42,16 +43,12 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/apack-ui/src/design/DirectorySelect.vue',
     'packages/default-setup/src/extensions/settings/**',
     'packages/renderer/src/views/packs/**',
-    'packages/renderer/src/views/settings/**',
   ],
   'rework/pages': ['packages/default-setup/src/features/library/**', 'packages/default-setup/src/features/notes/**'],
-  'rework/palette': ['packages/renderer/src/views/layout/**'],
   'rework/sweep': [
-    'packages/apack-ui/src/components/tiptap/**',
     'packages/apack-ui/src/design/ContextMenuPopup.vue',
     'packages/apack-ui/src/design/ToastNotification.vue',
     'packages/default-setup/src/extensions/app/**',
-    'packages/default-setup/src/extensions/tiptap/**',
   ],
 };
 

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-// Code in colour: what loads the languages, and what is read again as the text changes
+// Code in a text: the button that copies it, what loads the languages it is coloured by, and what is read again as it changes
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
+import { byRole, press } from '@apackdev/sdk/testing/fe';
 
 const load = vi.hoisted(() => ({ times: 0, fails: false, read: [] as string[] }));
 vi.mock('lowlight', async (importOriginal) => {
@@ -47,6 +48,21 @@ const code = (text: string, language = 'ts') => `<pre><code class="language-${la
 /** What is in colour in a text, with what it is */
 const colors = (editor: Editor) =>
   Array.from(editor.view.dom.querySelectorAll('code span'), (part) => [part.textContent, part.className.replaceAll('hljs-', '')]);
+
+it('is copied as it is now by its button, which writes nothing in it', async () => {
+  const writeText = vi.fn(async () => {});
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  const editor = await open(code('const a = 1'));
+  await vi.waitFor(() => expect(colors(editor)).toHaveLength(2));
+  editor.commands.insertContentAt(1 + 'const a = 1'.length, '2');
+  const text = editor.getText();
+
+  byRole('button', 'Copy the code').focus();
+  await press('Enter');
+  expect(writeText.mock.calls).toEqual([['const a = 12']]);
+  await vi.waitFor(() => byRole('button', 'Copied'));
+  expect(editor.getText()).toBe(text);
+});
 
 it('loads the languages for the first text with code in it, and for no other', async () => {
   const editor = await open('<p>Hello</p>');

@@ -83,6 +83,17 @@ describe('something that happens', () => {
   });
 });
 
+it('an event that carries more than data fails what it would start, and the next one starts it again', async () => {
+  const ids = [await on('One', []), await on('Other', [])];
+  flows.emit('rang', { n: 1 });
+  flows.emit('rang', { call: () => 1 });
+  flows.emit('rang', { n: 2 });
+  await settles(() => expect(ids.map(of)).toEqual([1, 2].map(() => ['completed', 'failed', 'completed'])));
+  expect(ids.map((flow) => runs({ flow, limit: 2 })[1]!.error)).toEqual(
+    ids.map(() => `"rang" carries something that can't be copied: $.event.call (function)`),
+  );
+});
+
 it('the app’s start is one, whatever windows open after', async () => {
   const id = await on('First thing', [], { event: 'app.started' });
   await app.connect();

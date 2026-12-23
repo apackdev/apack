@@ -262,7 +262,9 @@ on storage (`storageHold`: a process in the uninterruptible state, or a thread a
 filesystem that lives on a disk or of the layer that queues writes to one) and does not count the interval
 if it is. Held to `STORAGE_ALLOWANCE_FACTOR` idle windows between two pieces of work, because a disk that
 never answers is a run that never ends. Asked of a child writing 1.2 GB in the container, it found the child
-held in 33 of 92 looks; asked while the child only slept, in none of 79.
+held in 33 of 92 looks; asked while the child only slept, in none of 79. The two are `machineHold` and
+`MACHINE_ALLOWANCE_FACTOR` (`packages/apack-sdk/src/progress.ts`), and a process that wants to run and is given no
+processor is held in the same way.
 
 **What it did not fix.** The next run allowed 44 s of storage waits and failed anyway, on a watcher case that
 ran 43 minutes, spent 22 of them on CPU, printed nothing and then went idle with 1,767 file watches open

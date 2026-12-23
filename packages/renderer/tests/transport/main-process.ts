@@ -1,9 +1,11 @@
 // The main process as a window knows it: what gives the window its ports and says how the backend is. At the other end of
 // each port is a backend, which records what reaches it, and answers and shows what a case has it answer and show.
-import { join, listen, memoryPair, type Outcome, type Port } from '@apackdev/link';
+import { join, listen, memoryPair, type Failure, type Outcome, type Port } from '@apackdev/link';
 import type { _ApiStatusEvent, _BackendPortTransport } from '@apackdev/sdk/fe';
 
-type Asked = { to: string; name: string; args: unknown; answer(outcome: Outcome): void; left: boolean };
+/** What a case answers. A refusal carries what its ask says of it beside a kind and a message */
+type Answer = Outcome | { ok: false; failure: Failure & Readonly<Record<string, unknown>> };
+type Asked = { to: string; name: string; args: unknown; answer(outcome: Answer): void; left: boolean };
 type Followed = { view: string; show(update: unknown): void; stopped: boolean };
 
 /** Lets everything sent over the link in memory arrive */

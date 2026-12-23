@@ -2,11 +2,11 @@
   <SchemaForm
     v-if="definition"
     variant="cards"
-    :schema="schema"
-    :layout="fields ? undefined : definition.layout"
+    :schema="definition.schema"
+    :layout="definition.layout"
     :defaults="definition.defaults"
     :model-value="stored"
-    :save="(path, value) => besideField(set({ path, value }))"
+    :save="(path, value) => besideField(set({ path, value: tidy ? tidy(path, value) : value }))"
     :reset="(path) => besideField(reset(path))"
     :query="query"
   >
@@ -20,36 +20,33 @@
         <component :is="partOf(target, component)" />
       </ContributionBoundary>
     </template>
+    <template #empty><EmptyState :icon="SlidersHorizontal" title="There is nothing to set here" /></template>
   </SchemaForm>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { settingsDefinition } from '@apackdev/host/fe';
+import { SlidersHorizontal } from 'lucide-vue-next';
 import { untypedUseSettings } from '@apackdev/sdk/fe';
-import { settingsTargetPath, type SettingsTarget, type SettingsWriteResult } from '@apackdev/sdk/types';
+import { settingsTargetPath, type SettingsWriteResult } from '@apackdev/sdk/types';
 import SchemaForm from '@apackdev/ui/components/SchemaForm';
+import EmptyState from '@apackdev/ui/design/EmptyState';
 import { useWindowSettingsSnapshot } from '@/runtime/settings';
 import ContributionBoundary from '@/views/layout/ContributionBoundary.vue';
-import { ownerOf, useSettingsComponents } from '@/views/settings/forms';
+import { declarationOf, ownerOf, useSettingsComponents, type DrawnSettings } from '@/views/settings/forms';
 
 /** The settings of one owner, drawn from what it declares of them. Each is saved as it is changed */
-const props = defineProps<{
-  target: SettingsTarget;
-  /** Only these of them, by name */
-  fields?: readonly string[];
-  /** Only what a search finds of them */
-  query?: string;
-}>();
+const props = defineProps<
+  DrawnSettings & {
+    /** Only what a search finds of them */
+    query?: string;
+    /** Puts a value in order before it is stored */
+    tidy?: (path: readonly string[], value: unknown) => unknown;
+  }
+>();
 
 const snapshot = useWindowSettingsSnapshot();
-const definition = computed(() => snapshot.value && settingsDefinition(snapshot.value.catalog, props.target));
-const schema = computed(() => {
-  const { schema } = definition.value!;
-  if (!props.fields) return schema;
-  const properties = schema.properties as Record<string, unknown>;
-  return { ...schema, properties: Object.fromEntries(props.fields.map((name) => [name, properties[name]])) };
-});
+const definition = computed(() => declarationOf(snapshot.value?.catalog, props));
 
 const { value: stored, set, reset } = untypedUseSettings(props.target);
 const owner = computed(() => ownerOf(props.target));

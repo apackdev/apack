@@ -73,6 +73,29 @@ describe('a menu', () => {
     expect(byRole('menuitem', 'Copy').hasAttribute('aria-checked')).toBe(false);
   });
 
+  it('stays open for what is turned on and off one after another, and runs it at once', async () => {
+    const run = vi.fn();
+    const done = vi.fn();
+    await openMenu({
+      items: [
+        { label: 'Tests', checked: true, staysOpen: true, run },
+        { label: 'Done', run: done },
+      ],
+    });
+    byRole('menuitemcheckbox', 'Tests').focus();
+    await press('Enter');
+    expect(run).toHaveBeenCalledOnce();
+    await settle();
+    byRole('menuitemcheckbox', 'Tests').click();
+    await settle();
+    expect(run).toHaveBeenCalledTimes(2);
+
+    byRole('menuitem', 'Done').click();
+    await settle();
+    expect(done).toHaveBeenCalledOnce();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
+
   it('opens a menu of its own beside the row, and runs what is chosen there', async () => {
     const run = vi.fn();
     const button = await openMenu({ items: [{ label: 'Open with', items: [{ label: 'Preview' }, { label: 'Editor', run }] }] });
@@ -258,6 +281,33 @@ describe('a popover', () => {
     close();
     await settle();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('does what was chosen in it once the focus is back, so that it can go where that takes it', async () => {
+    const focusedThen = vi.fn(focused);
+    await mount(
+      Popover,
+      { label: 'Recent' },
+      {
+        trigger: () => h('button', { type: 'button' }, 'Recent'),
+        default: ({ close }: { close: (then?: () => void) => void }) =>
+          h('button', { type: 'button', onClick: () => close(focusedThen) }, 'Groceries'),
+      },
+    );
+    const trigger = byRole('button', 'Recent');
+    trigger.focus();
+    trigger.click();
+    await settle();
+    byRole('button', 'Groceries').click();
+    await settle();
+    expect(focusedThen).toHaveBeenCalledOnce();
+    expect(focusedThen).toHaveReturnedWith(trigger);
+
+    trigger.click();
+    await settle();
+    await press('Escape');
+    await settle();
+    expect(focusedThen).toHaveBeenCalledOnce();
   });
 
   it('is named by itself where nothing on the page opened it', async () => {

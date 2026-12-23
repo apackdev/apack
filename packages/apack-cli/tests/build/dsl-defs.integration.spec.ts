@@ -77,6 +77,13 @@ describe('bundleDslDefs', () => {
     );
   });
 
+  it("inlines the engine's types, which the SDK passes on", async () => {
+    write('src/defs/console.ts', "export { untypedQuery as query } from '@apackdev/sdk/ears';\n");
+    const defs = await consoleDefs();
+    expect(defs).toMatch(/interface QueryBuilder</);
+    expect(defs).not.toMatch(/from '/);
+  });
+
   it.each([
     ['its own folder', { paths: { '#own/*': ['./src/own/*'] } }],
     ['a folder its tsconfig sets', { baseUrl: './src', paths: { '#own/*': ['own/*'] } }],

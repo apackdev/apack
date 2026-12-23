@@ -1,6 +1,6 @@
 // services.appData: reset, back up and restore the app's stored data
 import type { ProjectionRunner } from '@apackdev/sdk/runtime';
-import { AppDataBusyError, type AppDataService, type BackupDatabase, type RunHistory, type SettingsAdmin } from '@apackdev/sdk/services';
+import { AppDataBusyError, type AppDataService, type RunHistory, type SettingsAdmin } from '@apackdev/sdk/services';
 import type { EarsDatabase, EarsEngine } from '@elmdb/ears';
 import { databaseBackupStore, exportDatabase, readBackupSummary, importDatabase, type BackupStores } from '../backup/index.ts';
 import { secretsStore } from '../secrets/index.ts';
@@ -103,8 +103,12 @@ export function createAppData({
         }),
       );
     },
-    exportBackup: (targetPath, name, databases) =>
-      exportDatabase(stores, targetPath, { name, databases, mediaPath: _getMediaPath(), appVersion: getAppVersion() }),
+    exportBackup: (targetPath, { name, withRunHistory } = {}) =>
+      exportDatabase(withRunHistory ? stores : { lmdb: stores.lmdb }, targetPath, {
+        name,
+        mediaPath: _getMediaPath(),
+        appVersion: getAppVersion(),
+      }),
     async importBackup(backupPath, options) {
       return exclusive(async () => {
         const entityTypes = registry.getRegisteredEntityTypes();
@@ -124,9 +128,6 @@ export function createAppData({
         });
       });
     },
-    async readBackupSummary(backupPath) {
-      const info = await readBackupSummary(backupPath);
-      return info && { ...info, databases: info.databases as BackupDatabase[] };
-    },
+    readBackupSummary,
   };
 }

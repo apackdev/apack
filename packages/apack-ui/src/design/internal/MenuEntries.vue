@@ -37,7 +37,7 @@
       :aria-keyshortcuts="item.shortcut && ariaShortcut(item.shortcut)"
       :disabled="item.disabled"
       :text-value="item.label"
-      @select="emit('choose', item)"
+      @select="choose(item, $event)"
     >
       <MenuRow :item="item" :has-checks="hasChecks" :has-icons="hasIcons" />
       <Kbd v-if="item.shortcut" :shortcut="item.shortcut" class="ml-4" />
@@ -73,6 +73,12 @@ const rowClass = (item: MenuAction) => [
   'flex h-7 cursor-default select-none items-center gap-2 rounded px-2 text-sm outline-none data-[disabled]:opacity-50',
   item.danger ? 'text-danger data-[highlighted]:bg-danger/10' : 'text-fg data-[highlighted]:bg-hover data-[state=open]:bg-hover',
 ];
+
+function choose(item: MenuAction, event: Event) {
+  if (!item.staysOpen) return emit('choose', item);
+  event.preventDefault();
+  item.run?.();
+}
 
 const ROWS = '[data-reka-collection-item]:not([data-disabled])';
 

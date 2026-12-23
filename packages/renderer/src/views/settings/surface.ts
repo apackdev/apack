@@ -20,5 +20,5 @@ export const settingsSurface: SurfaceDefinition = {
     report: (message) => notify({ kind: 'error', title: message }),
   }),
   // Loaded when it is first opened, as a pack's screens are
-  canvas: defineAsyncComponent(() => import('./canvas/index.vue')),
+  canvas: defineAsyncComponent(() => import('./canvas.vue')),
 };

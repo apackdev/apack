@@ -7,7 +7,9 @@ The broker lives in its own repository, [spankyed/apack-terminal](https://github
 attaches each commit's packages to a release: `@apackdev/terminal` (the protocol's types and `brokerBinary()`), one
 platform package per target holding the binary and its notices, and `@apackdev/terminal-view`. The root's `overrides`
 name the release (`npm run deps:pin -- apack-terminal <commit>`), and npm installs the platform package this machine
-runs.
+runs, whose binary `brokerBinary()` answers, with ConPTY beside it on Windows. npm skips an optional dependency it fails
+to fetch and says nothing, so the install and the chain ask whether it is there and refuse without it, naming the package
+([`broker-installed.mjs`](../../scripts/lib/broker-installed.mjs)). `APACK_TERMINAL_BINARY` runs a build of your own.
 
 ## Why it is a separate process
 
@@ -46,7 +48,8 @@ session nobody answers never starts. The broker's core computes those replies â€
 which is why this was invisible until the suite first ran on Windows.
 
 **The broker is told what the window looks like, because it answers for it.** A session is started with the
-colours it is drawn in (`Spawn.colors`, from `be/terminal-colors.ts`) and a resize carries the size of one
+colours it is drawn in (`Spawn.colors`, from
+[`colors.ts`](../../packages/default-setup/src/features/terminal/be/colors.ts)) and a resize carries the size of one
 cell in pixels, so a program asking the terminal for its background or its size hears the window's. Until a
 window has measured a cell a size in pixels is not answered at all. Grapheme clustering (mode 2027) is on,
 and the Kitty image protocol is on for a session a window draws (`Spawn.images`) and off for any other,
@@ -74,10 +77,10 @@ forgotten as its exit is reported, so a later write is refused by code rather th
 
 ## How a window draws a terminal
 
-A window opens **its own connection to the broker** and greets as a `view`. Its preload opens the socket
-(`packages/preload`), main says where the socket is and what to greet it with, and a pack is handed the
-byte stream by `terminalViews()` (`@apackdev/sdk/fe`). The API process is not on this path: a terminal's
-rows and its keys cross no process but the broker and the window.
+A window has **a connection to the broker of its own**, which greets as a `view`. A sandboxed window can open no socket,
+so main opens it, checks that the broker which answered is the app's, and joins it to a port of the window's
+([`terminal-views.ts`](../../packages/main/src/modules/terminal-views.ts)); from then on it passes bytes and reads none. A
+pack is handed the stream by `terminalViews()` (`@apackdev/sdk/fe`). The API process is not on this path.
 
 After the greeting the connection is length-prefixed binary ([`src/view/wire.rs`](https://github.com/spankyed/apack-terminal/blob/master/src/view/wire.rs) in the broker,
 [`view/src/broker/wire.ts`](https://github.com/spankyed/apack-terminal/blob/master/view/src/broker/wire.ts) in the view, in the same repository). Its two halves meet in a file of vectors the
@@ -187,8 +190,13 @@ to hold to it.
 
 Newline-delimited JSON, because the first consumer is a Node client and a debuggable frame is worth more than
 a compact one. Every connection's first message is `hello` with a protocol number; anything else is refused
-with `HANDSHAKE`, and nothing can be asked before it. That is what makes a stale pin a clear refusal rather
-than a strange bug.
+with `HANDSHAKE`, and nothing can be asked before it.
+
+**The number is 1, and a change to what a message means is no reason to move it.** The two halves, the broker and
+[`client.ts`](../../packages/apack-host/src/broker/client.ts), are pinned to each other by the release the overrides name
+and change together, so no app is left reading an older shape. What the greeting is for is a broker of another build, which
+a local checkout (`deps:local`) or `APACK_TERMINAL_BINARY` can name: it is refused with both numbers. The number moves when
+there is a consumer that cannot move with it.
 
 ## Bounded output
 
@@ -224,7 +232,7 @@ something a caller can comply with.
   being read, and the bytes stay in the kernel's pty buffer: it fills, the program blocks on its own write,
   and nothing accumulates anywhere. Two things follow and are the contract: the chunk a read already
   outstanding returns still arrives (as it does for `node-pty`'s `pause()`), and a paused session's screen
-  stops being fed, so a `screen`, a `facts` and a `text` wait describe it as it was. An exit is unaffected.
+  stops being fed, so its `facts` describe it as it was. An exit is unaffected.
 - **A pause does not outlive the client that asked for one.** The connection leaving resumes everything,
   because the next client never asked and has no way to find out.
 - **`signal` is for driving a particular program**, where `terminate` ends a session and its whole tree.

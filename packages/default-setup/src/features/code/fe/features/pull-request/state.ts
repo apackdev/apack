@@ -7,11 +7,8 @@ import type { OpenFile } from '../../contract.ts';
 import type { PanelType } from '../../inbox.ts';
 import type { GhPullRequest, GhPRComment, GhReviewThread } from '#generated/types.ts';
 import { state, type PackNet } from '#generated/state.ts';
-import { freshKey, untypedOpenSurface } from '@apackdev/sdk/fe';
-import { resolveName } from '@apackdev/sdk/ids';
+import { freshKey, openSettings } from '@apackdev/sdk/fe';
 import { getCommentDatabaseId } from './comment-id.ts';
-
-const HOST_SETTINGS = resolveName('settings', 'host');
 
 export type { GhPullRequest, GhPRComment };
 
@@ -1471,8 +1468,6 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
   on: {
     SYNC_PANEL_SHOWN: ({ isPanelShown }) => ({ data: { isPanelShown } }),
     'pr.SET_COMMENT_TAB': ({ tab }) => ({ data: { commentTab: tab } }),
-    'pr.NAVIGATE_TO_HELP': () => {
-      untypedOpenSurface(HOST_SETTINGS, [{ type: 'TAB.SELECT', tab: 'help' }]);
-    },
+    'pr.NAVIGATE_TO_HELP': () => openSettings('help'),
   },
 });

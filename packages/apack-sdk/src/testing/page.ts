@@ -1,40 +1,9 @@
 // A page to draw a component in, used as a person uses it: what is on it is found by the role and the name a screen
 // reader has for it, and a key goes to whatever has the focus. For a spec in jsdom (`// @vitest-environment jsdom`).
 import { createApp, h, nextTick, reactive, type App, type Component } from 'vue';
+import { fillInBrowser } from './jsdom.ts';
 
 const apps: App[] = [];
-
-/** What jsdom leaves out of a browser and a component calls. Nothing is laid out there, so none of it has anything to do */
-function fillInBrowser(): void {
-  globalThis.ResizeObserver ??= class {
-    observe(): void {}
-    unobserve(): void {}
-    disconnect(): void {}
-  };
-  globalThis.CSS ??= { escape: (text: string) => text.replace(/[^\w-]/g, (letter) => `\\${letter}`) } as typeof CSS;
-  const missing: Partial<Element> = {
-    scrollIntoView() {},
-    scrollTo() {},
-    hasPointerCapture: () => false,
-    setPointerCapture() {},
-    releasePointerCapture() {},
-  };
-  for (const [name, method] of Object.entries(missing)) {
-    if (!(name in Element.prototype)) Object.assign(Element.prototype, { [name]: method });
-  }
-}
-
-/** The most turns a millisecond is waited for. One where the spec holds the clock still never comes */
-const LONGEST_MS = 100_000;
-
-/**
- * Lets the clock move on. Of an event as old as the listeners that hear it, Vue tells only the first, which a click in the
- * millisecond a component was drawn in is.
- */
-async function nextMillisecond(): Promise<void> {
-  const now = Date.now();
-  for (let turn = 0; turn < LONGEST_MS && Date.now() === now; turn++) await nextTick();
-}
 
 /** Draws a component in the page. `props` is read on every render, so a reactive object changes what it is given. */
 export async function mount(
@@ -48,7 +17,6 @@ export async function mount(
   apps.push(app);
   app.mount(root);
   await nextTick();
-  await nextMillisecond();
   return root;
 }
 
@@ -86,9 +54,8 @@ export function unmountAll(): void {
  */
 export async function press(
   key: string,
-  modifiers: Pick<KeyboardEventInit, 'altKey' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'repeat'> = {},
+  modifiers: Pick<KeyboardEventInit, 'altKey' | 'code' | 'ctrlKey' | 'isComposing' | 'metaKey' | 'shiftKey' | 'repeat'> = {},
 ): Promise<boolean> {
-  await nextMillisecond();
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers });
   const target = document.activeElement ?? document.body;
   target.dispatchEvent(event);
@@ -125,8 +92,9 @@ const OF_ROLE: Record<string, string> = {
 
 /** What a screen reader calls an element: what names it from elsewhere, its `aria-label`, its label's text or its own */
 function nameOf(element: Element): string | null | undefined {
-  const named = element.getAttribute('aria-labelledby')?.split(/\s+/);
-  if (named) return named.map((id) => document.getElementById(id)?.textContent?.trim()).join(' ');
+  // As a browser has it: what names nothing on the page is passed over
+  const named = (element.getAttribute('aria-labelledby') ?? '').split(/\s+/).flatMap((id) => document.getElementById(id) ?? []);
+  if (named.length > 0) return named.map((by) => by.getAttribute('aria-label') ?? by.textContent.trim()).join(' ');
   return (
     element.getAttribute('aria-label')
     ?? (element as HTMLInputElement).labels?.[0]?.textContent?.trim()

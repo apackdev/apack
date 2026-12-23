@@ -2,29 +2,25 @@
   <!-- Two cells of the toolbar's grid: the field in its row, and what is suggested in one of its own under it. It is
        drawn over nothing: the page below lies over whatever of the window is there, so it gets less room instead. -->
   <div class="contents">
-    <div
-      class="flex h-7 min-w-0 items-center rounded-md border border-line-strong bg-raised transition-colors duration-fast focus-within:border-accent focus-within:ring-1 focus-within:ring-accent"
-    >
-      <input
-        ref="field"
-        type="text"
-        role="combobox"
-        aria-label="Address"
-        aria-autocomplete="both"
-        :aria-expanded="listed.length > 0"
-        :aria-controls="listId"
-        :aria-activedescendant="place === -1 ? undefined : `${listId}-${place}`"
-        placeholder="Type an address or what to look for"
-        autocomplete="off"
-        spellcheck="false"
-        class="h-full w-full min-w-0 bg-transparent px-2 text-sm text-fg outline-none placeholder:text-fg-subtle"
-        @focus="text ??= address"
-        @blur="stopTyping"
-        @input="type($event as InputEvent)"
-        @keydown="onKey"
-        @auxclick.middle.prevent="leaveFor('open')"
-      />
-    </div>
+    <TextField
+      ref="field"
+      :model-value="content"
+      label="Address"
+      hide-label
+      role="combobox"
+      aria-autocomplete="both"
+      :aria-expanded="listed.length > 0"
+      :aria-controls="listId"
+      :aria-activedescendant="place === -1 ? undefined : `${listId}-${place}`"
+      placeholder="Type an address or what to look for"
+      autocomplete="off"
+      spellcheck="false"
+      @focus="text ??= address"
+      @blur="stopTyping"
+      @input="type($event as InputEvent)"
+      @keydown="onKey"
+      @auxclick.middle.prevent="leaveFor('open')"
+    />
     <div
       v-if="listed.length > 0"
       :id="listId"
@@ -55,6 +51,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, useId, useTemplateRef, watch } from 'vue';
+import TextField from '@apackdev/ui/design/TextField';
 import { addressOf, completionOf, shownAddress } from '../../address.ts';
 import type { Suggestion } from '../tabs.ts';
 import SiteIcon from './SiteIcon.vue';
@@ -77,6 +74,7 @@ const emit = defineEmits<{
 }>();
 
 const field = useTemplateRef('field');
+const input = () => (field.value?.$el as HTMLElement | undefined)?.querySelector('input');
 const listId = useId();
 
 /** What was typed, and nothing while the field only says where the page is */
@@ -98,17 +96,17 @@ const rest = computed(() => {
 const content = computed(() => chosen.value?.url ?? (text.value === undefined ? props.address : text.value + rest.value));
 
 function write() {
-  const input = field.value;
-  if (!input) return;
-  if (input.value !== content.value) input.value = content.value;
-  if (rest.value) input.setSelectionRange(content.value.length - rest.value.length, content.value.length);
+  const element = input();
+  if (!element) return;
+  if (element.value !== content.value) element.value = content.value;
+  if (rest.value) element.setSelectionRange(content.value.length - rest.value.length, content.value.length);
 }
 onMounted(write);
 // What was typed is watched too: the same content can be the field's again after a letter was typed into it
 watch([content, text], write, { flush: 'post' });
 
 function type({ inputType, isComposing }: InputEvent) {
-  text.value = field.value?.value ?? '';
+  text.value = input()?.value ?? '';
   // What was taken away isn't put back, and nothing is written into a word that is still being composed
   isForward.value = inputType.startsWith('insert') && !isComposing;
   isListed.value = true;
@@ -118,7 +116,7 @@ function type({ inputType, isComposing }: InputEvent) {
 
 /** Forgets what was typed, once the field is left. It isn't when the person turns to another window. */
 function stopTyping() {
-  if (document.activeElement === field.value) return;
+  if (document.activeElement === input()) return;
   text.value = undefined;
   dismiss();
   emit('type', '');
@@ -139,7 +137,7 @@ function target(): string {
 
 function leaveFor(how: 'go' | 'open', url = target()) {
   if (!url) return;
-  field.value?.blur();
+  input()?.blur();
   if (how === 'go') emit('go', url);
   else emit('open', url);
 }
@@ -160,7 +158,7 @@ function act({ key, metaKey, ctrlKey, repeat }: KeyboardEvent): boolean {
   if (key === 'Escape') {
     if (listed.value.length > 0) dismiss();
     else {
-      field.value?.blur();
+      input()?.blur();
       emit('leave');
     }
     return true;

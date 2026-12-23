@@ -551,6 +551,7 @@
         "chatCommands": "src/features/threads/be/repository/index.ts#chatCommands"
       },
       "views": "src/features/threads/be/views.ts#threadViews",
+      "commands": "src/features/threads/be/commands.ts#threadsCommands",
       "references": {
         "types": {
           "thread": {
@@ -653,7 +654,11 @@
         "defaults": {
           "agents": {},
           "plansFirst": true
-        }
+        },
+        "layout": [
+          { "fields": ["agents", "defaultAgent", "plansFirst", "oneOffAgent"] },
+          { "title": "Usage", "component": "src/features/agents/fe/usage.vue" }
+        ]
       }
     },
     "code": {
@@ -2494,6 +2499,10 @@
         "kind": "input",
         "fe": "src/extensions/blocks/display/TogglesBlock.vue"
       },
+      "request": {
+        "kind": "input",
+        "fe": "src/extensions/blocks/input/RequestInput.vue"
+      },
       "file-picker": {
         "kind": "input",
         "fe": "src/extensions/blocks/input/FilePickerInput.vue"
@@ -2531,7 +2540,9 @@
           "@ai-sdk/provider",
           "@ai-sdk/provider-utils",
           "@ai-sdk/gateway",
-          "@standard-schema/spec"
+          "@standard-schema/spec",
+          "json-schema",
+          "zod"
         ],
         "globals": {
           "services": "typeof _dsl.services",
