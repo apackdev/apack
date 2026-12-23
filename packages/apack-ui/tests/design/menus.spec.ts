@@ -310,6 +310,28 @@ describe('a popover', () => {
     expect(focusedThen).toHaveBeenCalledOnce();
   });
 
+  it('gives the focus back to what had it, when a key opened it from there and not its button', async () => {
+    const text = document.body.appendChild(document.createElement('textarea'));
+    const beside = document.body.appendChild(document.createElement('input'));
+    text.focus();
+    const trigger = () => h('button', { type: 'button' }, 'Recent');
+    const held = await mountHeld(Popover, { label: 'Recent', open: false }, ['open'], { trigger, default: field });
+    held.props.open = true;
+    await settle();
+    expect(focused()).toBe(byRole('textbox', 'Name'));
+    await press('Escape');
+    await settle();
+    expect(focused()).toBe(text);
+
+    held.props.open = true;
+    await settle();
+    beside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    beside.focus();
+    await settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(focused()).toBe(beside);
+  });
+
   it('is named by itself where nothing on the page opened it', async () => {
     await mount(Popover, { label: 'Link', open: true, anchor: { getBoundingClientRect: () => new DOMRect() } }, { default: field });
     await settle();

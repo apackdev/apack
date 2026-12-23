@@ -145,6 +145,15 @@ describe('what a property is asked for with', () => {
     });
   });
 
+  it.each<[string, JsonSchema]>([
+    ['one of a few', { type: 'string', enum: ['low', 'high'] }],
+    ['on, off or neither', { type: ['boolean', 'null'] }],
+    ['one of a few that are named', { 'type': 'string', 'enum': ['low', 'high'], 'x-labels': { low: 'A little' } }],
+  ])('calls none of %s what an empty one is said to show', (_what, schema) => {
+    const field = fieldOf({ ...schema, 'x-placeholder': 'Its own choice' }, { isRequired: false });
+    expect(field).toHaveProperty('choices.0', { value: null, label: 'Its own choice' });
+  });
+
   it('takes away one that is neither required nor given a default when it is emptied', () => {
     const optional = fieldOf({ type: 'string' }, { isRequired: false });
     expect(optional.none).toBe('absent');

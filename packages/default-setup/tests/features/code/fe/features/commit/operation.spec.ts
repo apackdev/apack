@@ -1,7 +1,7 @@
 // Git can be stopped in the middle of a merge, a rebase, a cherry-pick or a revert. The commit panel says so from
 // the status it is sent, and has git carry on with it, skip a commit or give it up.
 import { afterEach, expect, it } from 'vitest';
-import type { RepositoryOperation } from '#features/code/be/types.ts';
+import type { RepositoryOperation } from '@apackdev/git';
 import { startCommit, type CommitHarness } from './_support.ts';
 
 const running: CommitHarness[] = [];
@@ -11,11 +11,11 @@ afterEach(() => {
 
 const MERGE: RepositoryOperation = { kind: 'merge', subject: 'side' };
 
-async function panelTold(operation?: RepositoryOperation, fetchSuspended?: boolean) {
+async function panelTold(operation?: RepositoryOperation, fetchSuspended = false) {
   const h = startCommit();
   running.push(h);
   h.send({ type: 'commit.REFRESH_STATUS' });
-  await h.latestAsk('commit.GET_GIT_STATUS').answer({
+  await h.latestAsk('readStatus').answer({
     files: [],
     truncated: false,
     branch: 'main',
@@ -43,10 +43,10 @@ it('has git move it on, and is busy with that until git answers', async () => {
   const h = await panelTold(MERGE);
 
   h.sendRemotes({ type: 'MOVE_OPERATION', move: 'continue' });
-  expect(h.latestAsk('commit.MOVE_OPERATION').event).toEqual({ type: 'commit.MOVE_OPERATION', move: 'continue' });
+  expect(h.latestAsk('moveOperation').event).toEqual({ type: 'moveOperation', directory: '/work/one', move: 'continue' });
   expect(h.remotes().pending.moveOperation).toBe(true);
 
-  await h.latestAsk('commit.MOVE_OPERATION').answer({ move: 'continue' });
+  await h.latestAsk('moveOperation').answer(undefined);
   expect(h.remotes().pending.moveOperation).toBe(false);
 });
 
@@ -54,7 +54,7 @@ it('says why when git could not, and is no longer busy', async () => {
   const h = await panelTold(MERGE);
   h.sendRemotes({ type: 'MOVE_OPERATION', move: 'continue' });
 
-  await h.latestAsk('commit.MOVE_OPERATION').refuse('you have unmerged files', { kind: 'git' });
+  await h.latestAsk('moveOperation').refuse('you have unmerged files', { kind: 'git' });
 
   expect(h.remotes().pending.moveOperation).toBe(false);
   expect(h.open().data).toMatchObject({ gitError: 'you have unmerged files', operation: MERGE });

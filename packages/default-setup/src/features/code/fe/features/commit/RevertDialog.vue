@@ -69,7 +69,7 @@
 import { computed } from 'vue';
 import { AlertCircle } from 'lucide-vue-next';
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui';
-import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts';
+import type { GitStatusFile } from '@apackdev/git';
 
 const props = defineProps<{
   show: boolean;

@@ -1,6 +1,6 @@
 /**
- * Whether the process that wrote a record on disk is still running: the database write lock, the instance
- * lock, staging dirs, the dev server's marker, and the API's own port file.
+ * Whether the process that wrote a record on disk is still running: the database write lock, `app.lock`,
+ * staging dirs, the dev server's marker, and the API's `api-runtime.json`.
  *
  * A pid alone cannot answer it. Pids are recycled, so a record a crash left behind names whatever took its
  * number, and reads as live for as long as the file exists. Bounding the pid by when the record was written
@@ -20,11 +20,8 @@
  * this app writes itself, is to record the writer's own start time in the record and bound by that instead
  * of the file's mtime, as `@apackdev/host/build/packages-built` does with its lock's `startedAt`: an mtime is
  * whatever last touched the file, a recorded `startedAt` is the writer saying when it began. It doesn't
- * reach every caller — Chromium writes the instance lock, and a staging dir carries its pid in its name —
- * so it would shrink this problem rather than end it.
- *
- * `readApiEndpoint` is here too: it is the one reader outside this file that needs the bound, and what a
- * running process published belongs with whether that process is still there.
+ * reach every caller — Chromium's own lock on a data dir is asked about too, and a staging dir carries its
+ * pid in its name — so it would shrink this problem rather than end it.
  */
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -65,11 +62,11 @@ function writtenAt(file: string): number | null {
  * The pid alone decides. A dead holder whose pid this boot reassigned reads as held until someone deletes
  * the lock, and no live holder is ever missed. Bounding the pid by when the lock was written would clear
  * the first and buy it with the second, and a lock is the wrong place for that trade: the database write
- * lock and the app's instance lock both guard against two writers, where missing a live holder is silent
+ * lock and `app.lock` both keep a second writer out of a data dir, where missing a live holder is silent
  * data loss and inventing a dead one is an error naming the file to delete.
  *
- * Pass only a lock this machine wrote. A caller that can tell whose it is — the write lock's `machine`,
- * the instance lock's hostname — checks that first, since a foreign pid means nothing here.
+ * Pass only a lock this machine wrote. A caller that can tell whose it is, by the `machine` in either, checks
+ * that first, since a foreign pid means nothing here.
  */
 export function lockIsHeld(pid: number): boolean {
   return processExists(pid);
@@ -82,7 +79,7 @@ export function lockIsHeld(pid: number): boolean {
  * Errs toward stale, the cheap direction for a recorded handle — the caller falls back, re-derives or
  * cleans up. It can call a live writer stale, because `bootTime()` is `Date.now() - os.uptime()` and so
  * moves with the wall clock: a forward step of `X` makes a record written at uptime `u` look pre-boot
- * whenever `X > u`. Never use it for a lock, where that would mean two writers; `_lockIsHeld` is that
+ * whenever `X > u`. Never use it for a lock, where that would mean two writers; `lockIsHeld` is that
  * question.
  *
  * Pass only a record this machine wrote: a foreign mtime is on another clock.

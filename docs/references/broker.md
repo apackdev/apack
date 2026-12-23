@@ -369,6 +369,6 @@ know which shell is on the other end.
   that wait is one per session. apack-terminal's [`design.md`](https://github.com/spankyed/apack-terminal/blob/master/docs/architecture/design.md) records it.
 - **The hooks outside the suite, and on Windows.** `shell-marks.spec.ts` runs the bash (3.2) and zsh
   hooks in the real shells this machine has. fish's and PowerShell's were run by hand in containers
-  ([evidence](../goals/evidence/terminal-view.md)) and are held in the suite only to their text, neither
+  ([evidence](../archive/references/evidence/terminal-view.md)) and are held in the suite only to their text, neither
   shell being installed where the suite runs; PowerShell was run on Linux, so how a Windows console
   orders the hook's writes against the prompt is unseen. bash newer than 3.2 was not run.

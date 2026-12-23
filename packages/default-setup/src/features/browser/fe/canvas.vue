@@ -91,7 +91,7 @@ import {
   ZoomOut,
 } from 'lucide-vue-next';
 import { confirm, isAnyMenuOpen, notify, type BrowserKey, type BrowserPage, type BrowserPageAction } from '@apackdev/sdk/fe';
-import { errorMessage, primaryModifierIsMeta } from '@apackdev/sdk/utils/pure';
+import { errorMessage, shortcutOf } from '@apackdev/sdk/utils/pure';
 import { useDebounce } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
@@ -254,13 +254,15 @@ const keys: Record<BrowserKey, () => void> = {
   '0': () => setZoom(1),
 };
 /** The others are the app's own zoom while the keyboard is the window's */
-const isOfWindow = (key: string): key is BrowserKey => 'twrldf'.includes(key);
+const OF_WINDOW = ['t', 'w', 'r', 'l', 'd', 'f'] as const;
 
 function onKey(event: KeyboardEvent) {
-  const isCommand = primaryModifierIsMeta() ? event.metaKey : event.ctrlKey;
-  if (!isCommand || event.altKey || event.shiftKey || !isOfWindow(event.key)) return;
+  const pressed = shortcutOf(event);
+  const key = OF_WINDOW.find((one) => pressed === `cmd+${one}`);
+  // Without a tab to close, that key is left to the window: a popout closes by it
+  if (!key || (key === 'w' && !tab.value)) return;
   event.preventDefault();
-  keys[event.key]();
+  keys[key]();
 }
 
 // --- Where the page is drawn -----------------------------------------------------------------------------------------

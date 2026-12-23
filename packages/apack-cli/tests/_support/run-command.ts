@@ -1,4 +1,4 @@
-import { describeRefusal, runProcess } from '@apackdev/sdk/progress';
+import { runProcess } from '@apackdev/sdk/progress';
 
 /**
  * How much CPU a command's tree may spend: for the one hang the idle watch can't see, a loop that spins. CPU rather than
@@ -31,11 +31,6 @@ export async function runCommand(
   if (failure.kind === 'not-started') throw new Error(`${label}: ${failure.error.message}`, { cause: failure.error });
   const output = failure.stdout + failure.stderr;
   if (failure.kind === 'exited' && failure.exitCode !== null) return { code: failure.exitCode, output, stdout: failure.stdout };
-  const why =
-    failure.kind === 'refused'
-      ? describeRefusal(failure.refusal)
-      : failure.kind === 'aborted'
-        ? 'was cancelled'
-        : `ended on ${failure.signal}`;
+  const why = failure.kind === 'refused' ? failure.why : failure.kind === 'aborted' ? 'was cancelled' : `ended on ${failure.signal}`;
   throw new Error(`${label}: it ${why}\n${output}`);
 }

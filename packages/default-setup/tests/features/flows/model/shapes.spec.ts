@@ -1,10 +1,10 @@
 import type { FlowDocument, FlowStep, FlowTrigger } from '@apackdev/sdk/define';
-import { choice, json, list, nullable, number, object, optional, paramsSchema, text } from '@apackdev/sdk/define';
+import { choice, json, list, nullable, number, paramsSchema, text } from '@apackdev/sdk/define';
 import { describe, expect, it } from 'vitest';
 import { payloadOf } from '#features/flows/model/catalog.ts';
 import { stepsBefore } from '#features/flows/model/document.ts';
 import { parsePath, readPath, type FlowData } from '#features/flows/model/paths.ts';
-import { dataTypes, mayHold, pathsFor, resultOf, sampleOf, typeOf } from '#features/flows/model/shapes.ts';
+import { dataTypes, mayHold, pathsFor, resultOf, sampleOf } from '#features/flows/model/shapes.ts';
 import { catalog } from '../../../_support/flow-catalog.ts';
 
 const notify: FlowStep = { id: 'notify', type: 'action', action: 'my-pack/notify' };
@@ -100,16 +100,6 @@ describe('the types a step’s code is written against', () => {
       flow: '{ id: string; label: string }',
     });
     expect(dataTypes(flow([target]), catalog, 'target')).toMatchObject({ steps: '{  }', last: 'undefined' });
-  });
-
-  it('say what each kind of value is', () => {
-    const schema = paramsSchema({
-      how: choice({ options: ['fast', 'slow'], default: 'slow' }),
-      icon: nullable(text()),
-      more: optional(json<unknown>()),
-      list: list(object({ n: number() })),
-    });
-    expect(typeOf(schema)).toBe('{ "how": "fast" | "slow"; "icon": string | null; "more"?: any; "list": Array<{ "n": number }> }');
   });
 });
 

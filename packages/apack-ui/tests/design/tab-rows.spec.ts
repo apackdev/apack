@@ -10,21 +10,10 @@ import {
   type TabMove,
   type TabTarget,
 } from '../../src/design/internal/tab-rows.ts';
+import { drawnTabs as drawn } from '../_support/drawn-tabs.ts';
 
 const tab = (id: string, group?: string, isPinned?: boolean): StripTab => ({ id, name: id, group, isPinned });
 const group = (id: string, more: Partial<StripGroup> = {}): StripGroup => ({ id, name: id, color: 'blue', ...more });
-
-/** A strip in one line: `[p] a | X(b c) d` is the pinned row, then the other, a group with its tabs in brackets */
-function drawn(tabs: readonly StripTab[], groups: readonly StripGroup[]): string {
-  const rows = tabRows(tabs, groups).map(({ isPinned, runs }) => {
-    const words = runs.map((run) => {
-      const ids = run.tabs.map(({ id }) => id).join(' ');
-      return run.group ? `${run.group.id}(${ids})` : ids;
-    });
-    return `${isPinned ? '[p] ' : ''}${words.join(' ')}`;
-  });
-  return rows.join(' | ');
-}
 
 describe('the rows', () => {
   it('put a group where the first of its tabs is, and what is pinned over the others', () => {

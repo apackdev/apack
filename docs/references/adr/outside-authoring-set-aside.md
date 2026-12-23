@@ -35,5 +35,5 @@ of the packaged app (one copy of what must be shared, the notices).
 
 When somebody else is to write packs. The order then is: packages on npm
 ([the deferred plan](../../plans/deferred/npm-and-homebrew-distribution.md)), the checks from outside, and a pack's release, for which
-[the list of what it needs](../../plans/deferred/external-pack-release-readiness.md) is kept.
+[the list of what it needs](../../archive/plans/external-pack-release-readiness.md) is kept.
 [A shipped pack with a repository of its own](../../goals/goal-independent-default-setup.md) needs the first of these too.
