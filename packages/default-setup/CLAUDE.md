@@ -401,9 +401,9 @@ A new step is one directory and one line in `steps.ts`, keyed by its type, which
 ## Artifacts
 
 Listed in `src/extensions/artifacts/artifacts.ts`, keyed by type: each entry names a `lucide-vue-next` icon and the
-viewer that opens it. 7 types, each with a viewer component in `src/extensions/artifacts/viewers/`:
+viewer that opens it. 5 types, each with a viewer component in `src/extensions/artifacts/viewers/`:
 
-text, markdown, claude-session, codex-session, diff, plan, note
+text, markdown, diff, plan, note
 
 `text` is the one an artifact of a type no pack declares is shown in.
 
@@ -414,7 +414,7 @@ the thread's session with its agent, and changes its settings and its goal, from
 Both are the window's: the backend is told each type and nothing else.
 
 **An interactive viewer is self-contained, and does it in three moves.** Most viewers only render, but one that
-the user can act on — `claude-session-artifact.vue`, `codex-session-artifact.vue`, `diff-artifact.vue` — holds
+the user can act on — `diff-artifact.vue` — holds
 its own state and logic over generic mechanisms, so **no feature carries artifact-specific code**. That is the
 whole point of an artifact: a new type is a definition and a component, never a case in somebody's system.
 
