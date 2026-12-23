@@ -133,7 +133,7 @@ describe('boot lifecycle bridge', () => {
     const bridge = createLifecycleBridge(proc);
     bridge.installShutdownBridge();
 
-    // Suspend arrives during boot before appClock registers
+    // Suspend arrives during boot, before the app's clock follows it
     portEmitter.emit('message', { data: { type: 'power', state: 'suspended' } });
     expect(bridge.powerState()).toBe('suspended');
 

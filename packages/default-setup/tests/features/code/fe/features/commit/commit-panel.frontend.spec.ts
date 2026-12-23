@@ -4,7 +4,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, type App } from 'vue';
 import { state, system, type AnyEvent } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { bindSettings } from '#generated/settings-fe.ts';
 import { provide as providePackState } from '#generated/state-fe.ts';
 import {
   commitState,
@@ -30,15 +29,13 @@ let app: App | undefined;
 let sys: ReturnType<typeof system> | undefined;
 let askPort: AskPort | undefined;
 let stopRuntime: (() => void) | undefined;
-let settings: { dispose(): void } | undefined;
 
 afterEach(() => {
   app?.unmount();
   sys?.stop();
-  settings?.dispose();
   stopRuntime?.();
   stopFeTestRuntime();
-  app = sys = askPort = stopRuntime = settings = undefined;
+  app = sys = askPort = stopRuntime = undefined;
   document.body.replaceChildren();
 });
 
@@ -80,15 +77,13 @@ async function panel(
     data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, commands: [], panelSizes: {} },
   };
   stopRuntime = startFeTestRuntime({
+    settings: fakeSettings({ features: { [CODE_SURFACE]: { showStashes: true, showCommits: true } } }),
     stateSystem: {
       read: ({ ref }: { ref: string }) => (ref === 'host/application' ? shellSnap : sys?.read({ ref })),
       subscribe: () => () => {},
       send() {},
     } as never,
   });
-  const bound = bindSettings(fakeSettings({ features: { [CODE_SURFACE]: { showStashes: true, showCommits: true } } }));
-  bound.activate();
-  settings = bound;
 
   sys.send(commitHandle, { type: 'CODE_STARTED', directory: '/work/repo', openedDirectory: '/work/repo' });
   await askPort.latestAsk('readStatus').answer({

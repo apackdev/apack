@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { population } from '@apackdev/sdk/testing';
-import { PACKAGE_DIRS } from '../../../scripts/lib/workspace-deps.ts';
+import { WORKSPACES } from '../../../scripts/lib/steps.ts';
 
 /**
  * The compiler reports unused code, in every package, and nothing has to opt in.
@@ -29,7 +29,7 @@ import { PACKAGE_DIRS } from '../../../scripts/lib/workspace-deps.ts';
  * through `extends` rather than spelling it.
  */
 
-const packageDirs = (): string[] => [...PACKAGE_DIRS];
+const packageDirs = (): string[] => [...WORKSPACES.keys()];
 
 interface Config {
   readonly rel: string;

@@ -1,5 +1,5 @@
 // Whether a process tree is still working: the CPU it adds and the output it writes, for whatever bounds a process by
-// its progress rather than a clock (`scripts/lib/bounded-spawn.ts`, `apack-cli/tests/_support/run-command.ts`, and pack
+// its progress rather than a clock (`scripts/lib/watched-spawn.ts`, `apack-cli/tests/_support/run-command.ts`, and pack
 // code waiting on a process it started). A starved process is slow and still working, and a budget that measures the
 // clock kills it for the machine being busy, which is why the ceiling counts CPU time where a tree can be read.
 //
@@ -10,7 +10,7 @@ import * as fs from 'node:fs';
 
 /**
  * How long a process tree may go without CPU or output before whatever watches it ends it as stalled: one number
- * for every watcher — `boundedSpawn`, `runCommand` and the vitest progress guard — so a stall means the same at
+ * for every watcher — `runWatched`, `runCommand` and the vitest progress guard — so a stall means the same at
  * every layer.
  */
 export const IDLE_MS = 120_000;
@@ -36,7 +36,7 @@ export interface ProcessRow {
   readonly ppid: number;
   readonly pgid: number;
   readonly ms: number;
-  /** `ps`'s state for it, where the listing has one: `D` on Linux and `U` on macOS are a process waiting on a disk */
+  /** `ps`'s state for it, where the listing has one: `D` on Linux and `U` on macOS wait on a disk, `R` is ready to run */
   readonly state?: string;
   /**
    * When the process was created, where the listing says: Windows keeps a process's parent id after the parent
@@ -170,31 +170,41 @@ const WIN32_PROCESSES =
  *
  * From when it finished, and a listing still being taken answers whoever asks meanwhile: on a busy machine a `ps`
  * takes seconds, and a window counted from its start had lapsed by the time it answered, so the question a watch
- * asks straight after a reading (`storageHold`) started a second listing behind the first and doubled every reading.
+ * asks straight after a reading (`machineHold`) started a second listing behind the first and doubled every reading.
  */
 const LISTING_REUSE_MS = 1_000;
 
 /** The real clock, held before a spec's fake timers could replace it: a listing reused for ever is no reading */
 const realNow = Date.now.bind(Date);
 
+interface Listing {
+  readonly rows: readonly ProcessRow[];
+  /** The CPU each process had spent at the listing taken before this one */
+  readonly spentBefore: ReadonlyMap<number, number>;
+}
+
 /** The last listing, and when it finished: absent while it is still being taken */
-let latest: { finishedAt?: number; readonly rows: Promise<ProcessRow[] | undefined> } | undefined;
+let latest: { finishedAt?: number; readonly listing: Promise<Listing | undefined> } | undefined;
+let lastSpent: ReadonlyMap<number, number> = new Map();
 
 /** Every process on the machine, or nothing where no listing could be taken */
-function listProcesses(): Promise<ProcessRow[] | undefined> {
+function listProcesses(): Promise<Listing | undefined> {
   if (latest !== undefined && (latest.finishedAt === undefined || realNow() - latest.finishedAt < LISTING_REUSE_MS)) {
-    return latest.rows;
+    return latest.listing;
   }
   const taking: NonNullable<typeof latest> = {
-    rows: new Promise<ProcessRow[] | undefined>((resolve) => {
+    listing: new Promise<Listing | undefined>((resolve) => {
       execFile(LISTING.file, [...LISTING.args], LISTING.options, (error, stdout) => {
         taking.finishedAt = realNow();
-        resolve(error ? undefined : LISTING.parse(stdout));
+        if (error) return resolve(undefined);
+        const rows = LISTING.parse(stdout);
+        resolve({ rows, spentBefore: lastSpent });
+        lastSpent = new Map(rows.map(({ pid, ms }) => [pid, ms]));
       });
     }),
   };
   latest = taking;
-  return taking.rows;
+  return taking.listing;
 }
 
 /** How this platform lists every process, and how the listing reads */
@@ -234,8 +244,8 @@ export function readTreeCpuMsSync(leader: number): Map<number, number> | undefin
 
 /** One reading of the tree's CPU, or nothing when no listing could be taken */
 export const readTreeCpuMs = async (leader: number): Promise<Map<number, number> | undefined> => {
-  const rows = await listProcesses();
-  return rows === undefined ? undefined : treeCpuMsFrom(rows, leader);
+  const listing = await listProcesses();
+  return listing === undefined ? undefined : treeCpuMsFrom(listing.rows, leader);
 };
 
 /** A wait whose condition has not held yet: when it began, how often it has been tried, and what it last failed with */
@@ -358,7 +368,7 @@ export function describeTree(leader: number): Promise<string | undefined> {
     ({ stdout }) => {
       const tree = treeProcessesIn(treeProcessRows(stdout), leader);
       if (tree.length === 0) return undefined;
-      return `Its process tree when it was found doing nothing (state D waits on a disk, S on an event, R runs, Z has exited):\n${tree
+      return `Its process tree when it was found doing nothing (state D waits on a disk, S on an event, R runs or waits for a processor, Z has exited):\n${tree
         .map(
           (each) =>
             `  pid ${each.pid} (parent ${each.ppid}) ${each.state}, ${each.cpu} CPU in ${each.elapsed}${
@@ -433,7 +443,7 @@ function machineWaits(): string {
  * read. Where it begins is the reading's to say: `processWork` over a child just spawned counts from its start, and
  * `fromNow` makes any reading count from its first, for a party that was running before anyone watched it.
  *
- * `held` is what the party is waiting on that is not its to hurry, where that can be told (`storageHold`): a party
+ * `held` is what the party is waiting on that is not its to hurry, where that can be told (`machineHold`): a party
  * held does no work and has not stopped, so a watch asks before it counts a quiet interval against it.
  */
 export type WorkReading = (() => Promise<number | undefined>) & { readonly held?: () => Promise<string | undefined> };
@@ -481,24 +491,36 @@ function filesystemsOnDisks(): readonly string[] {
 }
 
 /**
- * What in `leader`'s tree is waiting on storage, as one line, or nothing when nothing is — or nothing can tell.
- *
- * **A tree waiting on a disk spends no CPU and writes nothing, which is all a stall is measured by.** On a slow
- * disk a filesystem flushing what was written to it holds every process that touches it, for as long as the flush
- * takes: over two minutes was measured in the Linux test container, whose disk is an image on an external drive,
- * and the test it happened to was failed as stalled. Which is the machine being slow, and never a reason to end
- * work: so a watch asks this before it counts a quiet interval (`watchWork`).
- *
- * From the listing's state for each process — uninterruptible is `D` on Linux and `U` on macOS, and is what waiting
- * on a disk is — and, where the kernel says where each thread sleeps (Linux's `/proc`), from that.
+ * What a process waits for that is the machine's to give, by its line in two listings: a disk, or a processor, which
+ * one that is ready to run and has spent nothing since the listing before was not given.
  */
-export async function storageHold(leader: number): Promise<string | undefined> {
-  const rows = await listProcesses();
-  if (rows === undefined) return undefined;
-  const members = treeCpuMsFrom(rows, leader);
-  for (const row of rows) {
+export function waitsForMachine({ state = '', ms }: ProcessRow, spentBefore: number | undefined): 'a disk' | 'a processor' | undefined {
+  if (/^[DU]/.test(state)) return 'a disk';
+  return state.startsWith('R') && ms === spentBefore ? 'a processor' : undefined;
+}
+
+/**
+ * What in `leader`'s tree is waiting for the machine, as one line, or nothing when nothing is — or nothing can tell.
+ *
+ * **A tree waiting for a disk or for a processor spends no CPU and writes nothing, which is all a stall is measured
+ * by.** On a slow disk a filesystem flushing what was written to it holds every process that touches it, for as long
+ * as the flush takes: over two minutes was measured in the Linux test container, whose disk is an image on an external
+ * drive. And a busy machine gives some threads no processor at all: at a load of 175 on ten cores, macOS gave a
+ * process of background priority none in 25 seconds, and Chromium writes its profile on threads of that priority while
+ * it quits. Each failed a healthy test as stalled. Which is the machine being slow, and never a reason to end work: so
+ * a watch asks this before it counts a quiet interval (`watchWork`).
+ *
+ * From the listing's state for each process (`waitsForMachine`) and, where the kernel says where each thread sleeps
+ * (Linux's `/proc`), from that.
+ */
+export async function machineHold(leader: number): Promise<string | undefined> {
+  const listing = await listProcesses();
+  if (listing === undefined) return undefined;
+  const members = treeCpuMsFrom(listing.rows, leader);
+  for (const row of listing.rows) {
     if (!members.has(row.pid)) continue;
-    if (row.state !== undefined && /^[DU]/.test(row.state)) return `pid ${row.pid} waits on a disk`;
+    const awaited = waitsForMachine(row, listing.spentBefore.get(row.pid));
+    if (awaited !== undefined) return `pid ${row.pid} waits for ${awaited}`;
     const place = threadSleepingInStorage(row.pid);
     if (place !== undefined) return `pid ${row.pid} sleeps in ${place}`;
   }
@@ -545,7 +567,7 @@ export function processWork(pid: number, read: typeof readTreeCpuMs = readTreeCp
       last = tree;
       return total;
     },
-    read === readTreeCpuMs ? { held: () => storageHold(pid) } : {},
+    read === readTreeCpuMs ? { held: () => machineHold(pid) } : {},
   );
 }
 
@@ -600,7 +622,7 @@ export function describeRefusal(refusal: Refusal): string {
       return `did no work for ${seconds(refusal.idleMs)}${
         refusal.held === undefined
           ? ''
-          : `, after ${seconds(refusal.held.ms)} of waiting on storage that was allowed for (${refusal.held.by})`
+          : `, after ${seconds(refusal.held.ms)} of waiting for the machine that was allowed for (${refusal.held.by})`
       }`;
     case 'clock':
       return `ran past ${seconds(refusal.fallbackMs)} on the clock, its work unreadable`;
@@ -635,7 +657,7 @@ export interface Watch {
   output(): void;
   /** What the party has spent, as its reading counts it: a lower bound, a short-lived process being unseen */
   spentMs(): number;
-  /** How long, in all, the party was found waiting on storage and not counted idle for it: a reading */
+  /** How long, in all, the party was found waiting for the machine and not counted idle for it: a reading */
   heldMs(): number;
 }
 
@@ -648,12 +670,12 @@ export interface Watch {
 export const LOOSE_CEILING_FACTOR = 10;
 
 /**
- * How many idle windows of waiting on storage a watch allows a party for, between one piece of work and the next
- * (`WorkReading.held`). Allowed rather than counted, because a disk that is slow is the machine being slow; and
- * finite, because a disk that never answers is a party that never will, and a run that cannot end cannot fail.
- * A declared class: twenty minutes at the default window, against the two a slow disk was measured taking.
+ * How many idle windows of waiting for the machine a watch allows a party for, between one piece of work and the next
+ * (`WorkReading.held`). Allowed rather than counted, because a slow disk or a busy processor is the machine being
+ * slow; and finite, because a disk that never answers is a party that never will, and a run that cannot end cannot
+ * fail. A declared class: twenty minutes at the default window, against the two a slow disk was measured taking.
  */
-export const STORAGE_ALLOWANCE_FACTOR = 10;
+export const MACHINE_ALLOWANCE_FACTOR = 10;
 
 /**
  * The most of a stall window one reading may account for, however late it arrives (`watchWork`). A declared class:
@@ -669,7 +691,7 @@ const ceilingFactor = (): number => (process.env.APACK_CEILING === 'loose' ? LOO
  * Watches another party's work and says when it should be given up on: when its work stops growing for `idleMs` —
  * the stall decision (`createStallTracker`) — or when it has spent `ceilingMs` of CPU since the watch began, which
  * only a loop that spins reaches. Every bound in the repo that would otherwise end work on a fixed time is one of
- * these: `boundedSpawn`'s, `runCommand`'s, the vitest progress guard's, and the waits below.
+ * these: `runWatched`'s, `runCommand`'s, the vitest progress guard's, and the waits below.
  *
  * Spent is the reading's own count (`WorkReading`), so a party watched after it started is held to what it does
  * under the watch by a reading that says so (`fromNow`). A reading that cannot be taken repeats the last
@@ -677,9 +699,9 @@ const ceilingFactor = (): number => (process.env.APACK_CEILING === 'loose' ? LOO
  * failed reading between two good ones cannot pass off the whole total as new work. Where readings cannot be taken
  * at all — a system with neither `ps` nor PowerShell — `fallbackMs` is the bound on the clock from the first one that failed.
  *
- * **An interval the party spent waiting on storage is not counted as idle** (`WorkReading.held`, `storageHold`):
+ * **An interval the party spent waiting for the machine is not counted as idle** (`WorkReading.held`, `machineHold`):
  * it is asked after every reading that found no work, and a party found held has its window start again. Up to
- * `STORAGE_ALLOWANCE_FACTOR` windows between one piece of work and the next; past that it is refused as stalled,
+ * `MACHINE_ALLOWANCE_FACTOR` windows between one piece of work and the next; past that it is refused as stalled,
  * and the refusal says how long it was allowed for and what held it.
  *
  * **Nor is time the watch could not see the party in.** A reading says what the party did up to the moment it was
@@ -730,7 +752,7 @@ export function watchWork({
   let unreadableSince: number | undefined;
   let reading = false;
   let done = false;
-  /** How long the party has been allowed for waiting on storage since it last worked, and what held it */
+  /** How long the party has been allowed for waiting for the machine since it last worked, and what held it */
   let held: { ms: number; by: string } | undefined;
   let heldInAll = 0;
   let readAt = startedAt;
@@ -763,8 +785,8 @@ export function watchWork({
           lastTotal = total ?? lastTotal;
           let stalled = tracker.reading(new Map([[0, lastTotal ?? 0]]), seenBy(at));
           if (tracker.quietFor(seenBy(at)) <= 0) held = undefined;
-          // Quiet, and not yet past what storage is allowed: asked what holds it before the quiet is counted
-          else if (work.held !== undefined && (held?.ms ?? 0) < idleMs * STORAGE_ALLOWANCE_FACTOR) {
+          // Quiet, and not yet past what the machine is allowed: asked what holds it before the quiet is counted
+          else if (work.held !== undefined && (held?.ms ?? 0) < idleMs * MACHINE_ALLOWANCE_FACTOR) {
             const by = await work.held().catch(() => undefined);
             if (by !== undefined) {
               held = { ms: (held?.ms ?? 0) + sinceLast, by };

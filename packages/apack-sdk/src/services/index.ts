@@ -20,6 +20,7 @@ export type { PackServiceAccess } from './pack-service-access.ts';
 import { services } from './app-services.ts';
 
 export { _packSettings, services, type AppServices } from './app-services.ts';
+export { historyView } from './history-view.ts';
 export type { AppDataService, BackupDatabase, BackupSummary } from './app-data.ts';
 export type { OnboardingService } from './onboarding.ts';
 export { AppDataBusyError, UnknownBackupDatabasesError } from './app-data.ts';
@@ -94,6 +95,15 @@ const logger = createLogger('log-service');
  * query: `untypedQuery(type).where('shortCode', code).first()`.
  */
 export const entityTypeOfShortCode = (code: string): string | undefined => boundHost().packs.entityTypeOfShortCode(code);
+
+/**
+ * How a pack finds the bundles of its workers, which its build puts beside the backend's. `#generated/workers.ts` is
+ * this, with the names `pack.ts` gives them.
+ */
+export const packWorkers =
+  <Name extends string>(packId: string) =>
+  (name: Name): string =>
+    boundHost().packs.workerFile(packId, name);
 
 /** The bound app's registered packs' repositories, by name; reading one no pack declares throws */
 export const repository: Record<string, unknown> = new Proxy(
@@ -254,11 +264,11 @@ function createActionRepository(
 export function scriptServices(sender: ActionSender): Readonly<Record<string, unknown>> {
   const { packs, ears } = boundHost();
   return {
+    repository: createActionRepository(packs, () => ears),
     ...packs.getRegisteredServices(),
     ...services,
     logger: createLogger(sender.via),
     emitter: createActionEmitter(sender),
-    repository: createActionRepository(packs, () => ears),
   };
 }
 

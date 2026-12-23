@@ -3,7 +3,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
-import { ALLOWABLE_PACK_CHECKS, PackChecksSchema, _namingRefusedValue } from '@apackdev/pack-format';
+import { ALLOWABLE_PACK_CHECKS, PACK_FILE, PackChecksSchema, _namingRefusedValue } from '@apackdev/pack-format';
+import { isDefinedPack, readPackText } from '@apackdev/pack-build';
 import { ownModuleFindings, type OwnModuleSpecifier } from '@apackdev/host/build/own-module-specifiers';
 import { readSubpathImports } from '@apackdev/host/build/subpath-imports';
 // The key itself, not a copy of it: one declaration, so a rename there renames what this refuses
@@ -573,14 +574,16 @@ export function packPlaces(packDir: string, within: readonly string[]): { view: 
 export function packRuleProblems(packDir: string, dirs: readonly string[] = ['src']): Map<PackRuleKey, string[]> {
   // Source-only callers need no manifest; owned packs use the same checks schema as full validation.
   const manifestFile = path.join(packDir, 'apack.json');
-  const checks: unknown = fs.existsSync(manifestFile)
-    ? (JSON.parse(fs.readFileSync(manifestFile, 'utf8')) as { checks?: unknown }).checks
-    : undefined;
+  const checks: unknown = isDefinedPack(packDir)
+    ? readPackText(packDir).checks
+    : fs.existsSync(manifestFile)
+      ? (JSON.parse(fs.readFileSync(manifestFile, 'utf8')) as { checks?: unknown }).checks
+      : undefined;
   const result = PackChecksSchema.safeParse(checks === undefined ? {} : checks, { error: _namingRefusedValue });
   if (!result.success)
     throw new Error(
       result.error.issues
-        .map((issue) => `apack.json checks${issue.path.length ? '.' + issue.path.join('.') : ''}: ${issue.message}`)
+        .map((issue) => `${declaringFile(packDir)} checks${issue.path.length ? '.' + issue.path.join('.') : ''}: ${issue.message}`)
         .join('\n'),
     );
   const allowed = new Set<PackRuleKey>(result.data.allow ?? []);
@@ -637,6 +640,9 @@ export function packRuleProblems(packDir: string, dirs: readonly string[] = ['sr
   return problems;
 }
 
+/** Where the pack says which rules it allows itself */
+const declaringFile = (packDir: string): string => (isDefinedPack(packDir) ? PACK_FILE : 'apack.json');
+
 /**
  * Throws naming every rule that fired, or returns.
  *
@@ -650,7 +656,7 @@ export function refusePackRuleViolations(packDir: string, dirs?: readonly string
   const blocks = [...problems].map(([key, found]) => {
     const rule = PACK_RULES.find((candidate) => candidate.key === key) as PackRule;
     const lines = [`  ${rule.rule}:`, ...found.map((problem) => `    - ${problem}`)];
-    if (rule.switchable) lines.push(`    to allow this, put { "checks": { "allow": ["${key}"] } } in apack.json`);
+    if (rule.switchable) lines.push(`    to allow this, put { "checks": { "allow": ["${key}"] } } in ${declaringFile(packDir)}`);
     return lines.join('\n');
   });
   throw new Error(`${problems.size} pack rule${problems.size === 1 ? '' : 's'} failed.\n\n${blocks.join('\n\n')}`);

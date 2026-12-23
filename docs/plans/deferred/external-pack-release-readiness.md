@@ -22,9 +22,9 @@ local build/output record; it does not require uploading a public release.
 
 ## Inspected baseline
 
-- [release.ts](../../../packages/apack-cli/src/commands/release.ts) implements `apack pack release`,
+- `packages/apack-cli/src/commands/release.ts` (deleted in `dcc25001a4`) implemented `apack pack release`,
   `release publish`, dry-run preparation and partial local-release state reporting.
-- [The scaffolded workflow](../../../packages/apack-cli/templates/pack/github/workflows/release.yml)
+- The scaffolded workflow (`packages/apack-cli/templates/pack/github/workflows/release.yml`, deleted in `dcc25001a4`)
   installs dependencies with `npm ci`, uses `APACK_HOST=beta` on macOS ARM64, checks/builds/archives
   the pack and uploads a GitHub release with provenance attestation.
 - [init.ts](../../../packages/apack-cli/src/commands/init.ts) scaffolds dependencies on versioned public
@@ -37,7 +37,7 @@ local build/output record; it does not require uploading a public release.
 - Publishing currently creates a public GitHub release before uploading its files. An interrupted
   upload can therefore expose an incomplete release. Review the existing retry behavior before
   choosing the smallest repair.
-- [Release integration tests](../../../packages/apack-cli/tests/commands/release.integration.spec.ts)
+- Release integration tests (`packages/apack-cli/tests/commands/release.integration.spec.ts`, deleted in `dcc25001a4`)
   include injected Git commands, a build stand-in, verified archives and mocked GitHub API calls.
   Their evidence must distinguish those seams from an actual compiler or remote release execution.
 - No check scaffolds, builds, archives or installs a pack from npm tarballs outside the monorepo.

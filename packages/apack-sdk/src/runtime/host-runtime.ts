@@ -112,7 +112,7 @@ export function bindHost(runtime: HostRuntime): void {
   setSecretValueMatcher(runtime.redaction && ((text, from, to) => runtime.redaction!.matchesSecret(text, from, to)));
 }
 
-/** @internal Tests only: forgets the bound app and uninstalls its engine, so a test can bind another */
+/** @internal Forgets the bound app and uninstalls its engine, as the app stops, so that another can be bound */
 export function unbindHost(): void {
   bound = undefined;
   generation++;

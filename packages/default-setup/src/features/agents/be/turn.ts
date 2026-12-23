@@ -15,16 +15,27 @@ import { repository } from '#generated/repository.ts';
 import { services } from '#generated/services.ts';
 import { diffOfTurn, startOfTurn } from './changes.ts';
 import { noteWindow } from './context-window.ts';
+import { forgetDropped } from './cut.ts';
 import { goOnWithGoal } from './goal.ts';
 import { keepPlan, noteBranch } from './plans.ts';
 import type { AgentProvider, RunningTurn, TurnEnd, TurnSink } from './provider.ts';
 import { providerOf } from './providers/index.ts';
 import { readAttached } from './references.ts';
 import { completeLeftReply, createReply, createSummary, type Reply } from './reply.ts';
-import { changeSession, changeTurn, latestTurnOf, queuedTurnsOf, removeTurns, sessionById, turnById, turnsIn } from './repository.ts';
+import {
+  changeSession,
+  changeTurn,
+  latestTurnOf,
+  queuedTurnsOf,
+  removeTurns,
+  sessionById,
+  turnById,
+  turnsIn,
+  type TurnChange,
+} from './repository.ts';
 import { closeRequest, putRequest, settleRequest } from './requests.ts';
 import { toldBefore } from './said.ts';
-import { movedByWorktree, settingsNow } from './session-settings.ts';
+import { inputOf, movedByWorktree, settingsNow } from './session-settings.ts';
 import { createTurnSlots } from './turn-slots.ts';
 import type { AgentRequest, OpenRequest, PermissionRequest, RequestAnswer, Turn } from './types.ts';
 
@@ -124,17 +135,22 @@ export function stopTurn(thread: EARS.EntityId): void {
   if (hold) return hold.stop();
   // Nothing runs of one that waits for a folder, or that waited when the app was restarted
   const turn = latestTurnOf(thread);
-  if (turn?.state === 'waiting') endWaiting(turn);
+  if (turn && turn.endedAt === undefined) settleTurn(turn, { outcome: 'stopped' });
 }
 
-/** Ends a turn that waits for an answer, and of which nothing runs */
-export function endWaiting(turn: Turn): void {
+/** Ends a turn of which nothing runs, keeping what it did */
+export function settleTurn(turn: Turn, how: TurnEnd): void {
   transact(() => {
-    closeRequests(turn.id);
-    completeLeftReply(turn, { outcome: 'stopped' });
-    changeTurn(turn.id, { state: 'stopped', endedAt: Date.now() });
+    completeLeftReply(turn, how);
+    changeTurn(turn.id, { requests: [], ...endedAs(how) });
   });
 }
+
+const endedAs = (how: TurnEnd): TurnChange => ({
+  state: how.outcome,
+  endedAt: Date.now(),
+  ...(how.outcome === 'failed' && { error: how.error }),
+});
 
 /** Goes on with a turn whose request was answered. False where nothing of the turn runs any more */
 export function goOnWith(thread: EARS.EntityId, open: OpenRequest, answer: RequestAnswer): boolean {
@@ -161,11 +177,10 @@ export function settleTurns(): void {
     cancelQueued(turnsIn('queued'));
     const waiting = turnsIn('waiting').filter(({ requests }) => requests.some(({ kind }) => kind === 'input'));
     for (const turn of [...turnsIn('running'), ...waiting]) {
-      const error = 'The app was restarted before this was done';
-      closeRequests(turn.id);
-      completeLeftReply(turn, { outcome: 'failed', error });
-      changeTurn(turn.id, { state: 'failed', error, endedAt: Date.now() });
+      settleTurn(turn, { outcome: 'failed', error: 'The app was restarted before this was done' });
     }
+    // The user stopped it, and the app went before it had
+    for (const turn of turnsIn('stopped')) if (turn.endedAt === undefined) settleTurn(turn, { outcome: 'stopped' });
   });
 }
 
@@ -259,6 +274,7 @@ function takeTurn(id: EARS.EntityId, held: () => boolean, allowed: AllowedAlread
     };
 
     await start;
+    if (!stopping) await forgetDropped(session.id, provider);
     if (stopping) ended.resolve({ outcome: 'stopped' });
     else {
       agent = begin(turn, provider, sink);
@@ -274,7 +290,7 @@ function takeTurn(id: EARS.EntityId, held: () => boolean, allowed: AllowedAlread
     const diff = start && (await diffOfTurn(await start, { folder: sessionById(session.id)!.cwd!, edited }));
     if (!held()) return;
     transact(() => {
-      changeTurn(id, { state: how.outcome, endedAt: Date.now(), ...(how.outcome === 'failed' && { error: how.error }) });
+      changeTurn(id, endedAs(how));
       if (diff) {
         const { artifactId } = repository.chatCommands.createArtifact({ artifactType: 'diff', threadId: turn.thread, ...diff });
         written.linkChanges({ artifactId, label: diff.content.summary });
@@ -295,7 +311,7 @@ function takeTurn(id: EARS.EntityId, held: () => boolean, allowed: AllowedAlread
     run: () =>
       run().catch((error: unknown) => {
         // No agent's doing, and still no reason to have the thread wait for ever
-        if (held()) transact(() => changeTurn(id, { state: 'failed', error: errorMessage(error), endedAt: Date.now() }));
+        if (held()) transact(() => changeTurn(id, endedAs({ outcome: 'failed', error: errorMessage(error) })));
         throw error;
       }),
   };
@@ -304,21 +320,20 @@ function takeTurn(id: EARS.EntityId, held: () => boolean, allowed: AllowedAlread
 /** Tells the agent what the turn is told, in the session it has of the thread */
 async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink): Promise<RunningTurn> {
   const session = sessionById(turn.session)!;
+  const { ref } = session;
+  const at = inputOf(session);
+  if (turn.compacts) {
+    if (ref === undefined) throw new Error(`There is nothing to compact: ${provider.name} has no session of this thread`);
+    return provider.compact({ ...at, ref, words: turn.text }, sink);
+  }
   const message = turn.message && query.ids(turn.message).ofType(EARS.Entity.Message).pickOne(['text', 'references']);
   const attached = readAttached(message ? message.references : undefined);
-  const { instructions } = repository.threadQueries.byId(turn.thread)!;
-  const at = {
-    ref: session.ref,
-    cwd: session.cwd!,
-    addDirs: [...new Set([...(session.addDirs ?? []), ...attached.dirs])],
-    ...(instructions && { instructions }),
-    settings: () => settingsNow(sessionById(session.id) ?? session),
-  };
-  if (turn.compacts) return provider.compact({ ...at, ref: session.ref!, words: turn.text }, sink);
   const words = turn.text ?? (message ? message.text : '');
   return provider.start(
     {
       ...at,
+      ref,
+      addDirs: [...new Set([...at.addDirs, ...attached.dirs])],
       ...toldBefore(turn, session),
       text: [attached.text, words].filter(Boolean).join('\n\n'),
       images: attached.images,
@@ -346,8 +361,8 @@ function closeRequests(id: EARS.EntityId): void {
 async function readWindowOf(id: EARS.EntityId, provider: AgentProvider): Promise<void> {
   try {
     const session = sessionById(id);
-    if (!session?.ref || !session.cwd) return;
-    const at = { ref: session.ref, cwd: session.cwd, addDirs: [], settings: () => settingsNow(session) };
+    if (session?.ref === undefined) return;
+    const at = { ...inputOf(session), ref: session.ref };
     const window = provider.readWindow ? await provider.readWindow(at, readings.signal) : session.window;
     if (window) noteWindow(id, window);
   } catch (error) {

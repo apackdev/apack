@@ -16,6 +16,7 @@ export const PACK_LAYOUT = {
   feEntry: 'runtime/fe.js',
   feStyles: 'runtime/fe.css',
   contentDir: 'runtime/content',
+  workersDir: 'runtime/workers',
   typesDir: 'types',
   snapshot: 'types/snapshot.json',
 } as const;

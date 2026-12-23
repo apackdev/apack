@@ -1444,7 +1444,9 @@ const codeState = state<CodeShape, CodeEvent>()({
 
     // ── Hotkeys & Navigation ──────────────────────────────────────────────────────────
     HOTKEY_PRESSED: (event, { data, raise }) => {
-      const actionType = processHotkeys(event, data.hotkeys as HotkeysMap, {
+      // Without a tab the key that closes one is left to the window: a popout closes by it
+      const hotkeys = data.activeFilePath ? data.hotkeys : { ...data.hotkeys, closeTab: null };
+      const actionType = processHotkeys(event, hotkeys as HotkeysMap, {
         openTerminal: 'OPEN_TERMINAL',
         openTerminalTab: 'OPEN_TERMINAL_TAB',
         navigatePrevPanel: 'NAVIGATE_PREV_PANEL',

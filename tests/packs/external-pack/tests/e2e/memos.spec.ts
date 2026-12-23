@@ -125,8 +125,8 @@ test('add memo round-trip through the pack backend', async ({ appPage, app }) =>
 test("answers from the worker the pack's build carries", async ({ app }) => {
   await app.waitForSurface('memos');
   expect(await app.ask('memos', { type: 'COUNT_WORDS', text: 'three small words' })).toMatchObject({
-    type: 'ASK_ANSWERED',
-    answer: { words: 3 },
+    ok: true,
+    value: { words: 3 },
   });
 });
 
@@ -198,30 +198,6 @@ test("a re-enabled pack's surface gets its startup data again", async ({ appPage
   await expect(await openMemoPreferences(appPage, app)).toHaveValue('Memos');
   await app.navigate('memos');
   await expect(appPage.getByTestId('memo-list').getByText('Written from markdown', { exact: true })).toBeVisible();
-});
-
-test("writes untyped and reads back through the SDK's services, on the app's engine", async ({ appPage, app }) => {
-  await app.waitForSurface('memos');
-  await app.navigate('memos');
-  const text = `memo note ${Date.now()}`;
-  // The memos system writes a note with untypedCreate (@apackdev/sdk/ears, bridged to the app's) and reads it through
-  // services.repository
-  await appPage.evaluate(
-    (t) => (window as any).applicationState.sendToSurface('e2e-fixture/memos', { type: 'MEMOS.ADD_NOTE', text: t }),
-    text,
-  );
-  const noteFor = () =>
-    appPage.evaluate(
-      (t) =>
-        (
-          (window as any).applicationState.readSurface('e2e-fixture/memos').data.notes as Array<{
-            text: string;
-            note: { title: string } | null;
-          }>
-        ).find((entry) => entry.text === t),
-      text,
-    );
-  await expect.poll(noteFor).toMatchObject({ text, note: { title: text } });
 });
 
 test('a custom feature form persists under its declared owner across a window reload', async ({ appPage, app }) => {

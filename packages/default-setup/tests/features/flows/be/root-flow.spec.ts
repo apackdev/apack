@@ -20,7 +20,7 @@ const rootOf = (update: { ok: boolean; value?: unknown }) => (update.ok ? (updat
 describe('the root flow', () => {
   it('is the flow with the root role, which the flows list view names, and no setting', async () => {
     const rootId = importRoot('Main');
-    const app = await startApp({ systems: ['flows', 'host/settings'] });
+    const app = await startApp({ systems: ['flows'] });
     const list = app.watchView('flows', 'list');
 
     expect(rootOf(await list.next())).toBe(rootId);
@@ -30,7 +30,7 @@ describe('the root flow', () => {
   it('changes with SET_ROOT_FLOW, taking the role from the previous root, and null leaves none', async () => {
     const first = importRoot('First');
     const second = repository.flowsCommands.createFlow({ label: 'Second' }).id;
-    const app = await startApp({ systems: ['flows', 'host/settings'] });
+    const app = await startApp({ systems: ['flows'] });
     const list = app.watchView('flows', 'list');
     expect(rootOf(await list.next())).toBeDefined();
 
@@ -45,19 +45,19 @@ describe('the root flow', () => {
   });
 
   it('reaches the list when a pack content import brought it', async () => {
-    const app = await startApp({ systems: ['brain', 'flows', 'host/settings', 'host/packs'] });
+    const app = await startApp({ systems: ['brain', 'flows'] });
     await app.connect();
     const list = app.watchView('flows', 'list');
     expect(rootOf(await list.next())).toBeUndefined();
-    await app.send('host/packs', {
-      type: 'IMPORT_PACK_CONTENT',
+    const imported = await app.ask('host/packs', {
+      type: 'importContent',
       directory: DIST,
       include: { flows: null, actions: null, prompts: null },
       mode: 'replace-on-collision',
       restartBrain: false,
     });
-    await app.nextEmit('host/settings', 'PACK_CONTENT_IMPORTED');
 
+    expect(imported).toMatchObject({ ok: true });
     expect(flowRepository.rootFlow()).toBeDefined();
     await app.settle();
     expect(rootOf(list.updates.at(-1)!)).toBe(flowRepository.rootFlow());

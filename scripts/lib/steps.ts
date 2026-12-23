@@ -1,0 +1,343 @@
+// What `npm run chain` runs: every build and check of the repository, with what each reads and builds.
+//
+// Most of it is read from the workspaces themselves, so one that is added, renamed or joined to another needs no edit
+// here: a workspace with a `typecheck` script gets a step that runs it, one with a `vitest.config.ts` a step for its
+// specs, and what either reads is its own files and the source of the workspaces its manifest names. What a step reads
+// besides is named here.
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { isPackInputPath } from '@apackdev/host/build/pack-inputs';
+import { BUILD_UNITS, PACKAGES_PREBUILT_ENV, repoRelative, REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { APP_WORKSPACES } from '../../build/build-metadata.ts';
+import { Refusal } from './run-steps.ts';
+import { isUnder, type Step } from './runner.ts';
+
+interface Manifest {
+  readonly name: string;
+  readonly main?: string;
+  readonly exports?: unknown;
+  readonly scripts?: Readonly<Record<string, string>>;
+  readonly dependencies?: Readonly<Record<string, string>>;
+  readonly devDependencies?: Readonly<Record<string, string>>;
+  readonly peerDependencies?: Readonly<Record<string, string>>;
+}
+
+/** The directories in `dir` that hold a package, by name */
+const packagesIn = (dir: string) =>
+  fs.readdirSync(path.join(REPO_ROOT, dir)).filter((name) => fs.existsSync(path.join(REPO_ROOT, dir, name, 'package.json')));
+
+/** Every workspace, by its directory under `packages/` */
+export const WORKSPACES: ReadonlyMap<string, Manifest> = new Map(
+  packagesIn('packages').map((dir) => [
+    dir,
+    JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf8')) as Manifest,
+  ]),
+);
+
+const dirOf = new Map([...WORKSPACES].map(([dir, manifest]) => [manifest.name, dir]));
+
+/** The pack the app ships */
+const PACK = 'default-setup';
+
+/** What Electron's main process starts from its place on disk, and imports nothing of */
+export const STARTED_FROM_DISK = ['@app/server', '@app/renderer', '@apackdev/cli'];
+
+/** The workspaces `dir` imports, and what they import in turn */
+function importedBy(dir: string, seen = new Set([dir])): string[] {
+  const { name, dependencies, devDependencies, peerDependencies } = WORKSPACES.get(dir)!;
+  return Object.keys({ ...dependencies, ...devDependencies, ...peerDependencies }).flatMap((dependency) => {
+    const imported = dirOf.get(dependency);
+    if (imported === undefined || seen.has(imported) || (name === '@app/main' && STARTED_FROM_DISK.includes(dependency))) return [];
+    seen.add(imported);
+    return [imported, ...importedBy(imported, seen)];
+  });
+}
+
+/** What every tool here is: the installed packages, by the lockfile that pins them, and what all configurations extend */
+const TOOLS = ['package-lock.json', 'package.json', 'tsconfig.base.json', 'tsconfig.node.json', 'tsconfig.dom.json'];
+
+/** What a workspace takes by its path in the repository, where its manifest cannot say so */
+const BY_PATH: Record<string, readonly string[]> = {
+  ...Object.fromEntries(APP_WORKSPACES.map((dir) => [dir, ['build/build-metadata.ts', 'types']])),
+  'internal-repo-checks': ['scripts', 'build', 'types', 'playwright.config.ts', 'packages/apack-cli/src', 'packages/apack-testing/dist'],
+};
+
+/**
+ * What an import of a workspace reads: what its `exports` name, and how that is compiled. Of source beside a build a
+ * pack takes the build, others the source
+ */
+function exportedBy(dir: string, toPack: boolean): string[] {
+  const { exports, main } = WORKSPACES.get(dir)!;
+  // A path that a colon follows is the name of an export, and not where it is
+  const named = new Set([...JSON.stringify(exports ?? main ?? '').matchAll(/"\.\/([^/"]+)[^"]*"(?!:)/g)].map(([, name]) => name!));
+  if (named.has('src') && named.has('dist')) named.delete(toPack ? 'src' : 'dist');
+  const compiledAs = ['package.json', 'tsconfig.json'].filter((name) => fs.existsSync(path.join(REPO_ROOT, 'packages', dir, name)));
+  return [...compiledAs, ...named].map((name) => `packages/${dir}/${name}`);
+}
+
+/** A workspace's own files, and what it imports */
+const compiled = (dir: string) => [
+  `packages/${dir}`,
+  ...importedBy(dir).flatMap((imported) => exportedBy(imported, dir === PACK)),
+  ...(BY_PATH[dir] ?? []),
+];
+
+/** The published packages, each built into its own `dist` */
+const PUBLISHED = [...WORKSPACES].filter(([, { scripts }]) => scripts?.['build:package']).map(([dir]) => `packages/${dir}/dist`);
+
+/** What the repository's scripts and the end-to-end specs import by name, which have no manifest that says so */
+const LIBRARIES = [...WORKSPACES].filter(([, { name }]) => name.startsWith('@apackdev/')).flatMap(([dir]) => exportedBy(dir, false));
+
+/** What is generated into the shipped pack's source, and what is built of the whole */
+const GENERATED = `packages/${PACK}/src/__generated__`;
+const BUILT_PACK = `packages/${PACK}/dist`;
+/** All in its folder but its specs and what tools write there */
+const PACK_SOURCES = fs
+  .readdirSync(path.join(REPO_ROOT, 'packages', PACK))
+  .filter(isPackInputPath)
+  .map((name) => `packages/${PACK}/${name}`);
+const FIXTURE_PACKS = packagesIn('tests/packs').map((name) => `tests/packs/${name}`);
+
+/** Guides for whoever works on the code: nothing runs differently for one, so no step reads them */
+const isGuide = (file: string) => /(^|\/)CLAUDE\.md$|^packages\/[^/]+\/[^/]+\.md$/.test(file);
+const withoutGuides = (step: Step): Step => ({ ...step, reads: (file) => !isGuide(file) && (step.reads?.(file) ?? true) });
+
+const isCompiled = (file: string) => /\.([cm]?[jt]s|tsx|vue|json)$/.test(file);
+const isShipped = (file: string) => !/^packages\/[^/]+\/(tests|drive)\//.test(file);
+const isDocument = (file: string) => file.startsWith('docs/') || file.endsWith('.md');
+
+const cores = os.availableParallelism();
+
+/** What starts every suite and sets it up, each by its path */
+const SUITE_SETUP = [
+  'scripts/with-source.mjs',
+  'scripts/lib/host-suite.ts',
+  'packages/apack-host/src/build/node-options.js',
+  'packages/apack-testing/src',
+  'packages/apack-testing/tsconfig.json',
+  'packages/apack-sdk/src/progress.ts',
+  'packages/apack-sdk/tsconfig.json',
+];
+
+/** What a suite's specs read from disk besides what they import */
+const ALSO_READS: Record<string, readonly string[]> = {
+  [`test:unit:${PACK}`]: [GENERATED, `${BUILT_PACK}/runtime/content`],
+  'test:unit:server': [BUILT_PACK, `packages/${PACK}/apack.json`],
+  // An archive is only made of a build that is current, so what it was built of is read too
+  'test:shipped:apack-cli': [BUILT_PACK, ...PACK_SOURCES],
+  // The shipped pack's manifest, as the example of a real one
+  'test:unit:apack-host': [`packages/${PACK}/apack.json`],
+  'test:unit:apack-pack-format': [`packages/${PACK}/apack.json`],
+  // The window's dev server, with the frontends of the shipped pack and of one that is no workspace
+  'test:integration:renderer': [
+    `packages/${PACK}/src`,
+    GENERATED,
+    'tests/packs/external-pack',
+    'tests/packs/external-pack/src/__generated__',
+  ],
+  // What eslint holds the screens to, and those it leaves out, each asked whether it still has to be
+  'test:unit:internal-repo-checks': ['eslint.config.ts', 'packages/apack-ui/src', `packages/${PACK}/src`, 'packages/renderer/src'],
+  // The generated doors that the SDK's type tests are written over, which it holds to what the generator writes
+  'test:unit:apack-pack-build': ['packages/apack-sdk/tests/generated/mini'],
+};
+
+const typechecks: Step[] = [...WORKSPACES].flatMap(([dir, { scripts }]) =>
+  scripts?.typecheck
+    ? {
+        name: `typecheck:${dir}`,
+        run: scripts.typecheck,
+        cwd: `packages/${dir}`,
+        inputs: [...TOOLS, ...compiled(dir), ...(dir === PACK ? [GENERATED] : [])],
+        reads: isCompiled,
+      }
+    : [],
+);
+
+/** The specs one vitest configuration runs */
+export interface Suite {
+  readonly step: Step;
+  /** The workspace's name, its directory from the repository's root, and the configuration in it */
+  readonly workspace: string;
+  readonly cwd: string;
+  readonly config: string;
+  /** `unit` for the specs that start nothing, and otherwise what their file names say: `integration`, `shipped` */
+  readonly half: string;
+  /** Whether it resolves the published packages, as a pack's does, rather than their source */
+  readonly ofPack: boolean;
+  /** What decides a result of its specs without any of them importing it */
+  readonly besides: readonly string[];
+}
+
+/**
+ * The suites: `vitest.config.ts` runs a workspace's specs that start nothing, and `vitest.<half>.config.ts` those that
+ * build a pack, install one or start a process, which stop at the first failure
+ */
+export const SUITES: readonly Suite[] = [...WORKSPACES].flatMap(([dir, { name: workspace, scripts }]) =>
+  fs
+    .readdirSync(path.join(REPO_ROOT, 'packages', dir))
+    .filter((file) => /^vitest\.(\w+\.)?config\.ts$/.test(file))
+    .map((config) => {
+      const half = config === 'vitest.config.ts' ? 'unit' : config.split('.')[1]!;
+      const name = `test:${half}:${dir}`;
+      const cwd = `packages/${dir}`;
+      const ofPack = dir === PACK;
+      const besides = [
+        ...TOOLS,
+        ...SUITE_SETUP,
+        ...(scripts?.pretest?.includes('ensure-packages-built') ? PUBLISHED : []),
+        ...(ALSO_READS[name] ?? []),
+      ];
+      const run = `${ofPack ? '' : 'node ../../scripts/with-source.mjs '}vitest run --config ${config}${half === 'unit' ? '' : ' --bail=1'}`;
+      const inputs = [...besides, ...compiled(dir)];
+      const step = withoutGuides({ name, run, cwd, inputs, cores: half === 'unit' ? cores - 1 : Math.ceil(cores / 2) });
+      return { step, workspace, cwd, config, half, ofPack, besides };
+    }),
+);
+
+/** The suite a spec is in, by the half its name says. None for the app's own specs and the fixture packs' */
+export function suiteOf(spec: string): Suite | undefined {
+  const inWorkspace = SUITES.filter(({ cwd }) => isUnder(spec, cwd));
+  return inWorkspace.find(({ half }) => spec.endsWith(`.${half}.spec.ts`)) ?? inWorkspace.find(({ half }) => half === 'unit');
+}
+
+/** A workspace's `<name>:check` scripts: each derives a file that is committed, and compares. One that runs specs is in their step */
+const recordedFiles: Step[] = [...WORKSPACES].flatMap(([dir, { scripts }]) =>
+  Object.entries(scripts ?? {})
+    .filter(([name, run]) => name.endsWith(':check') && !run.startsWith('npm test'))
+    .map(([name, run]) => ({ name, run, cwd: `packages/${dir}`, inputs: [...TOOLS, ...compiled(dir)] })),
+);
+
+/** The app's four programs, each bundled from source. No pack is compiled into any of them */
+export const PROGRAMS: readonly Step[] = APP_WORKSPACES.map((dir) =>
+  withoutGuides({
+    name: `build:${dir}`,
+    run: WORKSPACES.get(dir)!.scripts!.build!,
+    cwd: `packages/${dir}`,
+    inputs: [...TOOLS, ...compiled(dir), 'resources'],
+    reads: isShipped,
+    outputs: [`packages/${dir}/dist`],
+    cores: 2,
+  }),
+);
+
+/** What an end-to-end run starts: the built app with the pack it ships, driven through the published packages */
+const APP = [...PROGRAMS.flatMap((program) => program.outputs!), BUILT_PACK, ...PUBLISHED, 'packages/entry-point.mjs'];
+
+const EVERY_SOURCE = { inputs: ['.'], reads: (file: string) => !isDocument(file) };
+
+/** What the shipped pack is compiled from */
+const shippedPack = {
+  cwd: `packages/${PACK}`,
+  inputs: [...TOOLS, `packages/${PACK}`, ...PUBLISHED],
+  reads: (file: string) => !isUnder(file, `packages/${PACK}`) || isPackInputPath(file.slice(`packages/${PACK}/`.length)),
+};
+
+const builds: Step[] = [
+  {
+    name: 'packages:ensure',
+    run: 'node scripts/ensure-packages-built.ts',
+    env: { [PACKAGES_PREBUILT_ENV]: '' },
+    inputs: [
+      'scripts/ensure-packages-built.ts',
+      // npm finds the workspace to build in by reading each one's manifest
+      ...[...WORKSPACES.keys()].map((dir) => `packages/${dir}/package.json`),
+      ...Object.values(BUILD_UNITS).flatMap((unit) => unit.inputs.map(repoRelative)),
+    ].filter((input) => !input.startsWith('node_modules/')),
+    outputs: PUBLISHED,
+    cores: 2,
+  },
+  // Apart from the build, so that a type check waits for no bundler
+  { ...shippedPack, name: `generate:${PACK}`, run: 'apack pack build --codegen', outputs: [GENERATED] },
+  {
+    ...shippedPack,
+    name: `build:${PACK}`,
+    run: 'apack pack build',
+    inputs: [...shippedPack.inputs, GENERATED],
+    outputs: [BUILT_PACK],
+    cores: 2,
+  },
+  {
+    name: 'test:external-pack:contract',
+    run: 'bash tests/acceptance/external-pack/test-external-pack-contract.sh',
+    inputs: [...TOOLS, 'tests/packs', 'tests/acceptance', ...PUBLISHED],
+    outputs: FIXTURE_PACKS.flatMap((pack) => [`${pack}/dist`, `${pack}/src/__generated__`]),
+    cores: 2,
+  },
+];
+
+const checks: Step[] = [
+  ...typechecks,
+  {
+    name: 'typecheck:scripts',
+    run: 'tsc -p scripts',
+    inputs: [
+      ...TOOLS,
+      'scripts',
+      'build',
+      'types',
+      ...LIBRARIES,
+      'packages/apack-cli/src',
+      'packages/apack-ui/scripts',
+      // Each suite's configuration, and what the window's takes from its build's
+      'vitest.config.ts',
+      'vitest.integration.config.ts',
+      ...SUITES.filter(({ ofPack }) => !ofPack).map(({ cwd, config }) => `${cwd}/${config}`),
+      ...['vite.config.ts', 'content-security-policy.ts', 'scripts'].map((name) => `packages/renderer/${name}`),
+    ],
+    reads: isCompiled,
+  },
+  {
+    name: 'typecheck:tests',
+    run: 'tsc -p tests',
+    inputs: [...TOOLS, 'tests', 'playwright.config.ts', ...LIBRARIES, 'packages/apack-host/tests', `packages/${PACK}/tests/_support`],
+    reads: isCompiled,
+  },
+  { name: 'lint:check', run: 'npm run lint:check', ...EVERY_SOURCE, cores: 2 },
+  { name: 'format:check', run: 'npm run format:check', ...EVERY_SOURCE, cores: 2 },
+  { name: 'check:specifiers', run: 'node scripts/check-import-specifiers.ts', ...EVERY_SOURCE },
+  ...recordedFiles,
+  // What holds of the pack's state machines is known from their types, which its build doesn't look at
+  { ...shippedPack, name: `check:${PACK}`, run: 'apack pack validate', inputs: [...shippedPack.inputs, GENERATED] },
+  {
+    name: 'test:e2e',
+    run: 'node scripts/with-source.mjs playwright test',
+    inputs: [...TOOLS, 'tests/e2e', 'playwright.config.ts', ...APP],
+    cores,
+    sealed: false,
+  },
+  {
+    name: 'test:external-pack:app',
+    run: 'bash tests/acceptance/external-pack/test-external-pack-app.sh',
+    inputs: [...TOOLS, 'tests/packs', 'tests/acceptance', ...FIXTURE_PACKS.map((pack) => `${pack}/dist`), ...APP],
+    cores,
+    sealed: false,
+  },
+];
+
+/** Of steps that are ready together, the first here starts first */
+export const STEPS: readonly Step[] = [
+  ...builds.map(withoutGuides),
+  ...PROGRAMS,
+  ...SUITES.map((suite) => suite.step),
+  ...checks.map(withoutGuides),
+  // Documents too, which nothing else reads, and every other file: one that moves can be what a document leads to
+  { name: 'check:links', run: 'node scripts/check-links.ts', inputs: ['.'] },
+  { name: 'check:words', run: 'node scripts/check-words.ts', inputs: ['.'] },
+];
+
+/** The steps `--only` names, each rule applied to what those before it chose */
+export function stepsNamed(only: string): Step[] {
+  const rules = only.split(',').map((rule) => rule.trim());
+  const chosen = new Set<Step>(rules[0]!.startsWith('!') ? STEPS : []);
+  for (const rule of rules) {
+    const name = new RegExp(`^${rule.replace(/^!/, '').replaceAll('*', '.*')}$`);
+    const matched = STEPS.filter((step) => name.test(step.name));
+    if (matched.length === 0) throw new Refusal(`No step is called ${rule}. Steps: ${STEPS.map((step) => step.name).join(', ')}`);
+    for (const step of matched) {
+      if (rule.startsWith('!')) chosen.delete(step);
+      else chosen.add(step);
+    }
+  }
+  return STEPS.filter((step) => chosen.has(step));
+}

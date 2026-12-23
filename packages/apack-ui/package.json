@@ -321,6 +321,11 @@
       "types": "./dist/design/DirectorySelect.d.ts",
       "default": "./dist/design/DirectorySelect.js"
     },
+    "./design/Disclosure": {
+      "@apackdev/source": "./src/design/Disclosure.ts",
+      "types": "./dist/design/Disclosure.d.ts",
+      "default": "./dist/design/Disclosure.js"
+    },
     "./design/EmojiPicker": {
       "@apackdev/source": "./src/design/EmojiPicker.ts",
       "types": "./dist/design/EmojiPicker.d.ts",
@@ -380,6 +385,11 @@
       "@apackdev/source": "./src/design/ReorderHandle.ts",
       "types": "./dist/design/ReorderHandle.d.ts",
       "default": "./dist/design/ReorderHandle.js"
+    },
+    "./design/RowButton": {
+      "@apackdev/source": "./src/design/RowButton.ts",
+      "types": "./dist/design/RowButton.d.ts",
+      "default": "./dist/design/RowButton.js"
     },
     "./design/ScrollToBottomFob": {
       "@apackdev/source": "./src/design/ScrollToBottomFob.ts",

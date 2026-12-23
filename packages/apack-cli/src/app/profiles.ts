@@ -8,7 +8,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { APP_ENVS, appDataDirFor, resolveAppEnvironment } from '@apackdev/sdk/env';
 import { lockIsHeld } from '@apackdev/host/process-liveness';
-import { readApiRuntime } from '@apackdev/host/transport/tool-client';
+import { readApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
 import { describeRefusal, fromNow, processWork, watchWork } from '@apackdev/sdk/progress';
 import { _pathSegmentProblem, randomId } from '@apackdev/sdk/utils/pure';
 import type { CliDirs } from './pack-host';
@@ -111,7 +111,7 @@ const writeRecord = (dir: string, record: ProfileRecord): void => {
  * the dir open.
  */
 export function dataDirInUse(dir: string): boolean {
-  return readApiRuntime(resolveAppEnvironment({ env: 'development', userDataDir: dir }).appDir) !== undefined || chromiumLockHeld(dir);
+  return readApiRuntimeFile(resolveAppEnvironment({ env: 'development', userDataDir: dir }).appDir) !== undefined || chromiumLockHeld(dir);
 }
 
 /**
@@ -231,7 +231,7 @@ export async function endAppHolding(dir: string, pid: number): Promise<void> {
  * notice: `Local Storage` holds the panel sizes and whatever `runWindowStorageMigrations` moved, `Partitions`
  * holds the in-app browser's logged-in sessions (`persist:browser`, 292MB of that same dir), and
  * `Preferences`, `Cookies`, `Session Storage` and `Trust Tokens` are state rather than cache. The app
- * writes none of the names below — `getDataDirPath` refuses them outright so a pack cannot shadow one —
+ * writes none of the names below: it keeps to a folder of its own beside them (`_appDirOf`), a pack's files included,
  * which is what makes them Chromium's alone to rebuild.
  */
 export const REGENERABLE_DIRS = [

@@ -14,15 +14,14 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..', '..');
  */
 const ACCOUNTED_FOR: readonly string[] = [...SHARED_INSTANCE_PACKAGES, '@apackdev/host'];
 const SDK_MODULES_FILE = path.join(REPO_ROOT, 'packages', 'apack-host', 'src', 'packs', 'runtime', 'sdk-modules.ts');
-const RUNTIME_ENTRY = path.join(REPO_ROOT, 'packages', 'default-setup', 'dist', 'runtime', 'index.cjs');
 
 /**
  * Subpaths unbridged by policy: pack runtime code never requires them. These
  * CAN fail under plain Node (relative imports), so their safety rests on the policy
- * holding — the built-runtime test checks the built pack never requires them.
+ * holding: the server's `packaged-boot.spec.ts` checks the built pack never requires them.
  */
 const UNBRIDGED_BY_POLICY = new Map<string, string>([
-  // Shared-instance exports the bridge leaves out (the Content DSL, test tooling), with their reasons
+  // Shared-instance exports the bridge leaves out (test and analysis tooling), with their reasons
   ...Object.entries(APP_UNBRIDGED),
   // Redaction's host side: only the secrets store registers the values logs must mask, and a pack must not
   // The bound runtimes and unbinding: a pack could otherwise unbind the app or reach its raw services
@@ -125,21 +124,13 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   // The app's log files: Electron main and the API append to them; a pack logs through createLogger, which
   // reaches the same files as a log event, redacted and capped like everything else the app writes
   ['@apackdev/host/logs', "the app's log files, appended to by main and the API"],
-  // Host transport primitives (multiplexer, control RPC contract, local tool socket & client): composed by API, renderer, CLI, and testing; packs never require them
-  [
-    '@apackdev/host/transport/control-contract',
-    'host off-bus control RPC contract and client, used by the API, renderer, CLI, and testing',
-  ],
-  [
-    '@apackdev/host/transport/link-protocol',
-    'host @apackdev/link wire envelope and diagnostic cause helpers, used by the API, renderer, and testing',
-  ],
-  ['@apackdev/host/transport/mux', 'host window-to-API transport multiplexer, used by the API and preload'],
-  ['@apackdev/host/transport/tool-client', 'host local-tool socket client, used by the API, CLI, and testing'],
-  [
-    '@apackdev/host/transport/tool-socket',
-    'host local-tool socket server and api-runtime.json discovery, used by the API, CLI, and testing',
-  ],
+  // Both ends of what connects to the API: windows, and the tools of the user running it. A pack is reached over them, and holds neither
+  ['@apackdev/host/transport/client-end', 'what a window or a tool is to the API over their link'],
+  ['@apackdev/host/transport/link-protocol', "how a message goes over a window's link, read by the API and the renderer"],
+  ['@apackdev/host/transport/sign-in', 'what a connection to the tool socket says first, asked for by the API'],
+  ['@apackdev/host/transport/tool-client', "a tool's connection to the running app: the CLI's and the test driver's"],
+  ['@apackdev/host/transport/tool-socket', 'the tool socket and api-runtime.json, written by the API and read by tools'],
+  ['@apackdev/host/testing/tool-app', 'test fixture: an app a tool can connect to'],
   // Metadata: tooling reads it, code never requires it.
   ['@apackdev/sdk/package.json', 'package metadata, not code'],
 ]);
@@ -250,19 +241,6 @@ describe('SDK bridge drift', () => {
     const stale = getBridgedSdkSpecifiers().filter((s) => !exported.has(s) && !isFeSpecifier(s));
 
     expect(stale, 'SDK_BRIDGE references specifiers absent from the exports maps').toEqual([]);
-  });
-
-  // The policy-only entries above rely on this check. dist/ is gitignored, so it is skipped until default-setup is
-  // built, which the chain does first
-  it.skipIf(!fs.existsSync(RUNTIME_ENTRY))('bridges every SDK and host specifier the built runtime actually imports', () => {
-    const source = fs.readFileSync(RUNTIME_ENTRY, 'utf8');
-    const required = [...source.matchAll(/['"](@apackdev\/(?:sdk|ears|host|state)(?:\/[a-zA-Z0-9._/-]+)?)['"]/g)].map((m) => m[1]);
-    expect(required.length, 'found no @apackdev/sdk specifiers — regex or bundle shape changed').toBeGreaterThan(0);
-
-    const bridged = new Set(getBridgedSdkSpecifiers());
-    const missing = [...new Set(required)].filter((s) => !isFeSpecifier(s) && !bridged.has(s)).sort();
-
-    expect(missing, 'the built runtime requires subpaths that are not bridged').toEqual([]);
   });
 
   it('has no unbridged-by-design entry for a specifier the packages no longer export', () => {

@@ -1,7 +1,7 @@
 /**
  * Process lifecycle bridge for the API server.
  *
- * Installed at the top of `server.ts` before `setupBackend()` so a `{ type: 'shutdown' }` message or `SIGTERM`
+ * Installed at the top of `server.ts`, before the app starts, so a `{ type: 'shutdown' }` message or `SIGTERM`
  * arriving mid-boot is never lost: boot aborts before it serves any window rather than waiting out a full startup or
  * hitting main's 5s SIGKILL escalation.
  *

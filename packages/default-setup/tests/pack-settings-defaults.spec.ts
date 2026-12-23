@@ -33,7 +33,7 @@ describe("packs' feature settings as defaults", () => {
       }),
     ]);
     expect(getSettingsCatalog().features['memo-pack/memos']?.defaults).toEqual({ sort: 'newest' });
-    expect(getTestSettings().forPack('memo-pack').get({ kind: 'feature', featureRef: 'memo-pack/memos' })).toEqual({ sort: 'newest' });
+    expect(getTestSettings().get({ kind: 'feature', featureRef: 'memo-pack/memos' })).toEqual({ sort: 'newest' });
     expect(getTestSettings().getSnapshot().values.features['memo-pack/memos']).toEqual({ sort: 'newest' });
 
     unregisterPack('memo-pack');
@@ -73,8 +73,8 @@ describe("packs' feature settings as defaults", () => {
         },
       }),
     ]);
-    getTestSettings().forPack('memo-pack').set({ kind: 'feature', featureRef: 'memo-pack/memos' }, ['sort'], 'oldest');
-    expect(getTestSettings().forPack('memo-pack').get({ kind: 'feature', featureRef: 'memo-pack/memos' })).toEqual({ sort: 'oldest' });
+    getTestSettings().set({ kind: 'feature', featureRef: 'memo-pack/memos' }, ['sort'], 'oldest');
+    expect(getTestSettings().get({ kind: 'feature', featureRef: 'memo-pack/memos' })).toEqual({ sort: 'oldest' });
   });
 
   // Settings are keyed by the surface's ref, so another pack's `code` feature has its own slice

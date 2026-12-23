@@ -2,10 +2,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ControlRpcError, createControlServer, muxTransport } from '@apackdev/host/transport/mux';
-import type { HostControlContract } from '@apackdev/host/transport/control-contract';
-import { toolSocketTransport } from '@apackdev/host/transport/tool-client';
-import { startToolSocketServer, writeApiRuntimeFile, type ToolSocketServer } from '@apackdev/host/transport/tool-socket';
+import { serveToolApp } from '@apackdev/host/testing/tool-app';
+import { writeApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
 
 const installPackFromLocal = vi.fn(async () => ({ dir: '/installed', missingDependencies: [] }));
 vi.mock('@apackdev/host/packs', async (importOriginal) => ({
@@ -71,99 +69,69 @@ describe('apack pack dev', () => {
 });
 
 describe('apack pack dev reloads', () => {
-  const activeServers: ToolSocketServer[] = [];
-
+  const closing: Array<() => Promise<void>> = [];
   afterEach(async () => {
-    for (const server of activeServers.splice(0)) {
-      await server.close();
-    }
+    for (const close of closing.splice(0)) await close();
   });
 
-  /** A stand-in for the dev app's tool socket + Control RPC server, recording each dev call. */
-  async function fakeToolApi(
-    options: {
-      token?: string;
-      refuseReload?: ControlRpcError;
-    } = {},
-  ): Promise<{
-    server: ToolSocketServer;
-    calls: Array<{ method: 'dev.reload' | 'dev.install'; input: unknown }>;
-  }> {
-    const calls: Array<{ method: 'dev.reload' | 'dev.install'; input: unknown }> = [];
-    const server = await startToolSocketServer({
+  /** A running dev app that records what its packs are asked, and answers as `answer` says */
+  async function runningApp(answer: () => unknown = () => undefined) {
+    const asked: unknown[] = [];
+    const app = await serveToolApp({
       appDir,
-      token: options.token ?? 'the-dev-token',
-      onConnection: (socket, initialBytes) => {
-        const mux = muxTransport(toolSocketTransport(socket, initialBytes));
-        createControlServer<{
-          readonly requests: Pick<HostControlContract['requests'], 'dev.reload' | 'dev.install'>;
-        }>(mux.control, {
-          requests: {
-            'dev.reload': (input) => {
-              calls.push({ method: 'dev.reload', input });
-              if (options.refuseReload) throw options.refuseReload;
-              return { ok: true };
-            },
-            'dev.install': (input) => {
-              calls.push({ method: 'dev.install', input });
-              return { ok: true };
-            },
-          },
-        });
+      answer: (to, name, args) => {
+        asked.push({ to, name, args });
+        return answer();
       },
     });
-    activeServers.push(server);
-    return { server, calls };
+    closing.push(app.close);
+    return { app, asked };
   }
 
-  it('sends dev.reload over the authenticated local tool socket discovered via api-runtime.json', async () => {
-    const api = await fakeToolApi();
+  it('asks the running app to reload the pack', async () => {
+    const { asked } = await runningApp();
     const { reloadPack } = await import('../../src/app/app-api.ts');
 
     expect(await reloadPack('my-pack')).toEqual({ status: 'delivered' });
-    expect(api.calls).toEqual([{ method: 'dev.reload', input: { packId: 'my-pack' } }]);
+    expect(asked).toEqual([{ to: 'host/packs', name: 'devReload', args: { packId: 'my-pack' } }]);
   });
 
-  it("asks the app to install the build at the pack's absolute root over Control RPC", async () => {
-    const api = await fakeToolApi();
+  it("asks it to install the build at the pack's absolute root", async () => {
+    const { asked } = await runningApp();
     const { installPackInApp } = await import('../../src/app/app-api.ts');
 
     expect(await installPackInApp('relative/pack')).toEqual({ status: 'delivered' });
-    expect(api.calls).toEqual([{ method: 'dev.install', input: { root: path.resolve('relative/pack') } }]);
+    expect(asked).toEqual([{ to: 'host/packs', name: 'devInstall', args: { root: path.resolve('relative/pack') } }]);
   });
 
-  it('reports a missing runtime file, pid-only runtime, refused RPC, and an unreachable socket cleanly', async () => {
+  it('tells no app, an app without a socket, a refusal and an app that went apart', async () => {
     const { reloadPack } = await import('../../src/app/app-api.ts');
+    expect(await reloadPack('my-pack')).toMatchObject({ status: 'not-running', detail: expect.stringContaining('api-runtime.json') });
 
-    expect(await reloadPack('my-pack')).toMatchObject({
-      status: 'not-running',
-      detail: expect.stringContaining('api-runtime.json'),
-    });
-
-    // Production/beta pid-only runtime exposes no local tool socket
     writeApiRuntimeFile(appDir, { pid: process.pid });
-    expect(await reloadPack('my-pack'), 'pid-only runtime').toMatchObject({
+    expect(await reloadPack('my-pack')).toMatchObject({
       status: 'not-running',
       detail: expect.stringContaining('no local tool socket'),
     });
 
-    // Refused Control RPC (e.g. FORBIDDEN / CONFLICT)
-    const api = await fakeToolApi({
-      refuseReload: new ControlRpcError('CONFLICT', 'another operation on this pack is in progress'),
+    const { app } = await runningApp(() => {
+      throw new Error('my-pack is being updated');
     });
-    const socketPath = api.server.address;
-    expect(await reloadPack('my-pack')).toMatchObject({
-      status: 'failed',
-      detail: expect.stringContaining('CONFLICT'),
-    });
+    expect(await reloadPack('my-pack')).toEqual({ status: 'failed', detail: 'my-pack is being updated' });
 
-    // Socket closes, but api-runtime.json still points at the dead socket -> unreachable
-    await api.server.close();
-    writeApiRuntimeFile(appDir, { pid: process.pid, socket: socketPath, token: 'the-dev-token' });
-    expect(await reloadPack('my-pack')).toMatchObject({
-      status: 'unreachable',
-      detail: expect.stringContaining(socketPath),
+    // A record of an app that quit without removing it
+    await app.close();
+    writeApiRuntimeFile(appDir, { pid: process.pid, socket: app.address, token: 'the-token' });
+    expect(await reloadPack('my-pack')).toMatchObject({ status: 'unreachable', detail: expect.stringContaining(app.address) });
+  });
+
+  it('says the app went when it quits before it answered', async () => {
+    const { reloadPack } = await import('../../src/app/app-api.ts');
+    const { app } = await runningApp(() => {
+      void app.close();
+      return new Promise(() => {});
     });
+    expect(await reloadPack('my-pack')).toMatchObject({ status: 'unreachable' });
   });
 });
 
@@ -187,7 +155,7 @@ describe('what restarts a packaged app', () => {
     writeReceipt(root, build);
     const first = backendRevision(root);
 
-    writeReceipt(root, { ...build, 'runtime/fe.js': 'f2', 'runtime/canvas-y.js': 'k2', 'build-inputs.json': 'i2' });
+    writeReceipt(root, { ...build, 'runtime/fe.js': 'f2', 'runtime/canvas-y.js': 'k2', 'build-receipt.json': 'r2' });
     expect(backendRevision(root), 'a frontend-only rebuild').toBe(first);
     writeReceipt(root, { ...build, 'runtime/index.cjs': 'b2' });
     expect(backendRevision(root), 'a backend rebuild').not.toBe(first);

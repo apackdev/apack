@@ -1,4 +1,5 @@
 // A chat with an agent as the app has it: what is said in it, its turns and what they ask, with a fake taking them.
+import { onTestFinished, vi } from 'vitest';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
 import { answer, changeSettings, send, stop, type SendArgs } from '#features/agents/be/agents.ts';
 import type { AgentProvider } from '#features/agents/be/provider.ts';
@@ -6,7 +7,7 @@ import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
 import { addSession, findSession, latestTurnOf, turnsOf } from '#features/agents/be/repository.ts';
 import { findOpenRequest, type AskedOfUser } from '#features/agents/be/requests.ts';
-import { isHeld } from '#features/agents/be/turn.ts';
+import { endAllTurns, isHeld, settleTurns } from '#features/agents/be/turn.ts';
 import type { RequestAnswer, Turn } from '#features/agents/be/types.ts';
 import type { MessageEntity, ToolActivityEntry } from '#features/threads/be/types.ts';
 import { transact, type EARS } from '#generated/ears.ts';
@@ -36,15 +37,20 @@ export const scope = {
 export type Chat = ReturnType<typeof chatWith>;
 
 /** A thread whose agent works in the spec's folder */
-export function chatWith(work: AgentsAtWork, { id: agent }: AgentProvider, settings: Record<string, unknown> = {}) {
+export function chatWith(work: AgentsAtWork, provider: AgentProvider, settings: Record<string, unknown> = {}) {
   const thread = transact(() => {
     const { id } = repository.threadCommands.create({ topic: 'A chat', instructions: '' });
-    addSession({ thread: id, provider: agent, cwd: work.folder, settings });
+    addSession({ thread: id, provider: provider.id, cwd: work.folder, settings });
     return id;
   });
+  return inThread(thread, provider);
+}
+
+/** A thread there is, as its user has it */
+export function inThread(thread: EARS.EntityId, { id: agent }: AgentProvider) {
   return {
     thread,
-    say: (text: string, over: Partial<SendArgs> = {}) => send({ threadId: thread, agent, plan: false, text, ...over }),
+    say: (text: string, over: Partial<SendArgs> = {}) => send({ threadId: thread, agent, plan: false, text, ...over }, scope),
     stop: () => stop({ threadId: thread }),
     set: (change: Record<string, unknown>) => changeSettings({ threadId: thread, agent, change }, scope),
     session: () => findSession(thread, agent)!,
@@ -93,6 +99,33 @@ export function shownIn(thread: EARS.EntityId): string[] {
     const marks = [...(status ? [`(${status})`] : []), ...(tools.length > 0 ? [`[${tools.join(', ')}]`] : [])];
     return [`${sender}:`, ...marks, text].join(' ').trimEnd();
   });
+}
+
+/** Closes the app and opens it again, as far as its agents can tell */
+export function restartApp(): void {
+  endAllTurns();
+  settleTurns();
+}
+
+/** Has something an agent does take until it is let go on */
+export function slowly(provider: AgentProvider, what: 'fork' | 'rollBack'): () => void {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const original = provider[what];
+  const spy = vi.spyOn(provider, what).mockImplementation(async (...args) => {
+    await promise;
+    return original(...args);
+  });
+  onTestFinished(() => {
+    resolve();
+    spy.mockRestore();
+  });
+  return resolve;
+}
+
+/** Has something an agent does fail */
+export function failing(provider: AgentProvider, what: 'fork' | 'rollBack', why: string): void {
+  const spy = vi.spyOn(provider, what).mockRejectedValue(new Error(why));
+  onTestFinished(() => void spy.mockRestore());
 }
 
 /** What the flows are told while `during` runs */

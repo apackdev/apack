@@ -6,7 +6,7 @@ export { contentPath } from './content-path.ts';
 export type { PackConfig, PackBuildDefinitions, CompilePackOptions, CompilePackResult, PackModuleLoader } from './types.ts';
 
 // Content compiler framework
-export { _clearCompiledContent, compilePack, CONTENT_INDEX_FILE } from './content-compiler.ts';
+export { compilePack, CONTENT_INDEX_FILE } from './content-compiler.ts';
 export {
   compileMarkdownTree,
   parseMarkdownFile,
@@ -97,11 +97,15 @@ export {
   entitiesWithoutShapes,
   PACK_TYPES_FACADE,
   STEPS_BUILD_MODULE,
-  WORKERS_DIR,
   _depTypesFile,
   _depTypesVersion,
 } from './generate-entries.ts';
 export type { GenerateEntriesOptions } from './generate-entries.ts';
+
+// A pack that is defined by a `pack.ts`
+export { isDefinedPack, listPack, readPackText, type PackListing } from './pack/listing.ts';
+export { typedDoors } from './pack/doors.ts';
+export { describePackSource, type DescribedPack } from './pack/read.ts';
 
 // Pack validation & settings codegen
 export { validateManifest, validatePackSources } from './validate.ts';

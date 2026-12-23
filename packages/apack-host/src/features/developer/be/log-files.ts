@@ -88,7 +88,7 @@ export function openLog(file: string, request: Omit<LogRequest, 'log'>, signal?:
           position.end = await eachLine(newer, { from: position.end, to: now.size, signal }, (text, at) => lines.take(text, identity, at));
         }
         isRead = true;
-        return goesOn && lines.taken === before ? undefined : lines.page();
+        return goesOn && lines.taken === before ? undefined : { file, ...lines.page() };
       } finally {
         await newer?.close();
       }
@@ -135,7 +135,7 @@ function linesOf({ limit, levels = LOG_LEVELS, text = '', hidden = [], after }: 
       const entries = readLogLine(text);
       entries.forEach((entry, index) => takeEntry(entry, `${identity}:${at}${index > 0 ? `+${index}` : ''}`, text.length));
     },
-    page(): LogPage {
+    page(): Omit<LogPage, 'file'> {
       const shown: LogLine[] = [];
       let length = 0;
       for (const each of kept.slice(-limit).reverse()) {

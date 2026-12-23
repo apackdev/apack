@@ -2,9 +2,10 @@ import { join } from 'node:path';
 import { app, BrowserWindow, dialog, type App, type BrowserWindowConstructorOptions } from 'electron';
 import contextMenu from 'electron-context-menu';
 import { splitRef } from '@apackdev/sdk/ids';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { AppInitConfig } from '../AppInitConfig.ts';
 import { loadAppPage } from '../app-page.ts';
-import { showWindow } from '../app-window.ts';
+import { showWindow, windowsAppear } from '../app-window.ts';
 import { onAsk, onTell } from '../ipc.ts';
 import type { ApiServer } from './api-server/ApiServer.ts';
 import type { SplashScreen } from './splash-screen/SplashScreen.ts';
@@ -64,23 +65,27 @@ export class WindowManager {
     this.#args = args;
   }
 
-  /** Opens the main window once the API is up, and from then on whenever the app is asked for and it isn't open */
+  /** Opens the main window once the API is up, and from then on whenever the person comes back to the app */
   async start(app: App): Promise<void> {
     if (!app.isPackaged) app.dock?.setIcon(SOURCE_ICON);
 
     onAsk('surface:popout', (_window, ref, title) => this.#popOut(ref, title));
     onTell('renderer:ready', (window) => this.#ready.get(window)?.());
-    // Launched again, or its dock icon clicked
-    app.on('second-instance', () => void this.openMainWindow());
-    app.on('activate', () => void this.openMainWindow());
 
     try {
       await this.#args.apiServer.waitForReady();
+      this.#mayOpen.resolve();
+      await this.openMainWindow();
     } catch (error) {
       return this.#giveUp(app, error);
     }
-    this.#mayOpen.resolve();
-    await this.openMainWindow();
+
+    // Launched again, or its dock icon clicked. Before now its window was on its way already. One that can't be opened
+    // doesn't end the app, which may have popouts open, and is tried again the next time.
+    const comeBack = () =>
+      void this.openMainWindow().catch((error: unknown) => sayFailure('The window could not be opened', error, ['OK']));
+    app.on('second-instance', comeBack);
+    app.on('activate', comeBack);
   }
 
   /**
@@ -89,13 +94,10 @@ export class WindowManager {
    */
   async openMainWindow(): Promise<BrowserWindow> {
     await this.#mayOpen.promise;
-    try {
-      const window = await (this.#main ??= this.#openMain());
-      showWindow(window);
-      return window;
-    } finally {
-      setTimeout(() => void this.#args.splashScreen.close(), SPLASH_LINGER_MS);
-    }
+    const window = await (this.#main ??= this.#openMain());
+    showWindow(window);
+    setTimeout(() => void this.#args.splashScreen.close(), SPLASH_LINGER_MS);
+    return window;
   }
 
   #openMain(): Promise<BrowserWindow> {
@@ -118,11 +120,6 @@ export class WindowManager {
   #openPopout(ref: string, title?: string): Promise<BrowserWindow> {
     const window = this.#create({ ...POPOUT, title: `apack-Popout-${ref}` });
     window.once('closed', () => this.#popouts.delete(ref));
-    window.webContents.on('before-input-event', (event, { key, meta, control }) => {
-      if (key.toLowerCase() !== 'w' || !(process.platform === 'darwin' ? meta : control)) return;
-      event.preventDefault();
-      window.close();
-    });
     return this.#load(window, { popout: 'surface', surfaceId: ref, ...(title ? { title } : {}) });
   }
 
@@ -185,20 +182,25 @@ export class WindowManager {
     this.#ready.delete(window);
   }
 
-  /** Says that the API didn't start, and quits, starting the app again if that is what the person chooses */
+  /** Says why the app can't start, and quits, starting it again if that is what the person chooses */
   async #giveUp(app: App, error: unknown): Promise<void> {
-    console.error('[MAIN] API server failed to start:', error);
-    this.#args.splashScreen.updateStatus('Failed to start API server. Please restart the application.');
-    const { response } = await dialog.showMessageBox({
-      type: 'error',
-      title: 'Startup Error',
-      message: 'Failed to start API server',
-      detail: (error as Error)?.message || 'The backend process could not start. You can relaunch to try again.',
-      buttons: ['Relaunch', 'Quit'],
-      defaultId: 0,
-    });
-    if (response === 0) app.relaunch();
+    const failure = 'The app could not start';
+    this.#args.splashScreen.updateStatus(failure);
+    const chosen = await sayFailure(failure, error, ['Relaunch', 'Quit']);
+    if (chosen === 'Relaunch') app.relaunch();
+    // Only now: off macOS an app without a window quits, and would take the question with it
     await this.#args.splashScreen.close();
     app.quit();
   }
+}
+
+/**
+ * Says what went wrong where there is no page to say it on, and answers which of `buttons` the person pressed. In a run
+ * whose windows don't appear it is only logged, and nobody pressed any.
+ */
+async function sayFailure(message: string, error: unknown, buttons: string[]): Promise<string | undefined> {
+  console.error(`[MAIN] ${message}:`, error);
+  if (!windowsAppear()) return undefined;
+  const { response } = await dialog.showMessageBox({ type: 'error', message, detail: errorMessage(error), buttons, defaultId: 0 });
+  return buttons[response];
 }

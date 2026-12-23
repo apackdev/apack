@@ -27,7 +27,7 @@ const logger = createLogger('pack-content');
  * re-import every item, since that loop reinstalls. Content is what "changed" means here, as it does
  * everywhere else in this repo that compares a tree against a record.
  *
- * Putting a pack's data back on purpose is `IMPORT_PACK_CONTENT` (`features/packs/be/types.ts`), which Settings
+ * Putting a pack's data back on purpose is `importContent` (`features/packs/asks.ts`), which Settings
  * drives with a preview, a per-key selection and a collision mode — more than a reinstall ever gave, and it
  * leaves this record alone, so asking for the data again does not change what counts as changed.
  */

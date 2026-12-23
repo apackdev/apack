@@ -1,6 +1,6 @@
 // @slow: each case starts the app on default-setup's flows and content and runs the onboarding flow through
 import { expect, it } from 'vitest';
-import { getTestSettings, importContent, importFlows, startApp, takeSystemErrors, type TestApp } from '@apackdev/testing/harness';
+import { importContent, importFlows, startApp, takeSystemErrors, type TestApp } from '@apackdev/testing/harness';
 import { entry, keepAlive } from '#generated/flow-helpers.ts';
 import { repository } from '#generated/repository.ts';
 import { packSettings } from '#generated/settings.ts';
@@ -21,7 +21,7 @@ async function start(withRoot = true) {
     const root = repository.flowsQueries.rootFlow();
     if (root) repository.flowsCommands.revokeRootFlowRole(root);
   }
-  return startApp({ systems: ['host/settings', 'threads', 'brain'] });
+  return startApp({ systems: ['threads', 'brain'] });
 }
 async function initializedOnce(app: TestApp) {
   await expect.poll(() => initialized(app).length).toBe(1);
@@ -40,12 +40,7 @@ it('starts on readiness without keys, once across connections and preference res
   const state = structuredClone(progress());
   await app.connect();
   await app.connect();
-  const reset = await app.send(
-    'host/settings',
-    { type: 'RESET_ALL_SETTINGS' },
-    { settingsAccess: { kind: 'host', service: getTestSettings() }, sender: 'host/settings', client: 'c-window' },
-  );
-  await app.nextEmit('host/settings', 'ASK_ANSWERED', { answering: reset });
+  expect(await app.ask('host/settings', { type: 'resetAll' })).toMatchObject({ ok: true });
   await app.settle();
   expect(initialized(app)).toHaveLength(1);
   expect(activeFlowIds(app)).toHaveLength(rootActors + 1);
@@ -105,7 +100,7 @@ it('leaves completed onboarding alone', async () => {
 it('lets an authored root opt out of onboarding', async () => {
   await importContent({ keys: ['actions', 'flows'] });
   importFlows({ Custom: { root: true, tracks: [entry([keepAlive()])] } });
-  const app = await startApp({ systems: ['host/settings', 'threads', 'brain'] });
+  const app = await startApp({ systems: ['threads', 'brain'] });
   await app.connect();
   expect(initialized(app)).toEqual([]);
   expect(thread()).toBeUndefined();

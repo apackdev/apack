@@ -13,16 +13,12 @@ import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
 import { stepRegistry } from '@apackdev/sdk/steps';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { describeRefusal, processWork, watchWork } from '@apackdev/sdk/progress';
-import { bindSettingsRequest } from '@apackdev/host/settings';
-import type { SettingsAdmin, SettingsService } from '@apackdev/sdk/services';
+import { tellFeaturesTheirSettings } from '@apackdev/host/settings';
 
 export type { Message };
 
 /** An event a surface receives, exactly as the system that sent it wrote it */
 export type SurfaceEvent = Message['event'];
-
-/** Explicit test-fixture authority; never serialized or inferred from sender/client labels. */
-export type TestSettingsAccess = { kind: 'host'; service: SettingsAdmin } | { kind: 'pack'; service: SettingsService };
 
 export interface StartAppOptions {
   /**
@@ -134,7 +130,7 @@ export interface TestApp {
   send(
     systemId: string,
     event: { type: string; [key: string]: unknown },
-    options?: { sender?: string; client?: string; call?: string; settingsAccess?: TestSettingsAccess },
+    options?: { sender?: string; client?: string; call?: string },
   ): Promise<string>;
   /**
    * Asks a feature one of its commands, or its system one of its declared asks, and answers with how it ended — its
@@ -223,6 +219,22 @@ interface AppPacks {
 }
 
 const running = new Set<TestApp>();
+const buses = new Set<BackendBus>();
+const systemListeners = new Set<(changed: readonly string[]) => void>();
+/** The systems of every running app, which the test file's one view host reads */
+const runningSystems = {
+  read: (ref: string) =>
+    buses
+      .values()
+      .map((bus) => bus.read(ref))
+      .find((value) => value !== undefined),
+  subscribe(listener: (changed: readonly string[]) => void) {
+    systemListeners.add(listener);
+    return () => void systemListeners.delete(listener);
+  },
+};
+/** Stops telling systems their settings. One teller for the file: what it sends reaches every running app */
+let stopTellingSettings: (() => void) | undefined;
 let registry: AppPacks | undefined;
 let packId: string | undefined;
 /** What the harness uses of the host's view host, in published types: the declarations can't name `@apackdev/host` */
@@ -239,7 +251,15 @@ export function setAppPacks(packs: AppPacks, id?: string): void {
   registry = packs;
   packId = id;
   // The test file's views, on whichever engine is bound when each starts: a test's reset binds a fresh one
-  views = createViewHost({ ears: boundEars, packs });
+  views = createViewHost({ ears: boundEars, packs, systems: runningSystems });
+}
+
+/**
+ * @internal Sends the bus of every running app what became of a pack, as the app's own packs feature sends its bus. In
+ * published types: a declaration that named the host's bus would have every pack's type check compile the host
+ */
+export function sendToRunningApps(event: { type: string }): void {
+  for (const bus of buses) bus.send(event);
 }
 
 /** @internal The test file's views, which apps and the harness's shell subscribe to as the app's windows do */
@@ -428,7 +448,6 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
     listen: (send) => {
       const unsubscribes = [
         testRootEvents.onConnected(() => send({ type: 'CLIENT_CONNECTED' })),
-        testRootEvents.onPackClientConnected((id) => send({ type: 'PACK_CLIENT_CONNECTED', packId: id })),
         testRootEvents.onIncoming((message) => send({ type: 'INCOMING', message })),
         testRootEvents.onSurfaceSend((message) => send({ type: 'OUTGOING', message })),
       ];
@@ -547,8 +566,8 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
       call(async () => {
         // Whether there is a `client` is the whole of what `reply` reads it for, which makes '' the one string
         // that lies: the field is present, so `reply` answers that connection, while the app delivers only to
-        // the connection whose id matches (`api/src/transport/bus.ts`) and none is ever named ''. Refused rather
-        // than passed, because the answer would otherwise be addressed to nobody and dropped in silence.
+        // the connection whose id matches (`packages/server/src/transport/link-bus.ts`), and none is ever named ''.
+        // Refused rather than passed, because the answer would otherwise be addressed to nobody and dropped in silence.
         if (options?.client === '') {
           throw new Error(
             "app.send was given client: '', which says the ask arrived on a connection and names none, so the "
@@ -563,10 +582,7 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
         // a handler's `reply` then has a call to echo whether or not the spec cares which. Named `sentUnder`
         // rather than `call`, which is the enclosing helper this body runs inside
         const sentUnder = options?.call ?? newCall();
-        const request = { ...event };
-        const settingsAccess = options?.settingsAccess;
-        if (settingsAccess) bindSettingsRequest(request, () => settingsAccess);
-        testRootEvents.emitIncoming({ to: resolveSystemId(systemId, systems), event: request, call: sentUnder, ...sender, ...client });
+        testRootEvents.emitIncoming({ to: resolveSystemId(systemId, systems), event, call: sentUnder, ...sender, ...client });
         await settle();
         return sentUnder;
       }),
@@ -754,12 +770,16 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
       for (const subscription of watched) subscription.stop();
       stopped = true;
       stopRecording.forEach((unsubscribe) => unsubscribe());
+      buses.delete(bus);
       bus.stop();
       // A call the stop ends rejects for whoever awaits it, and isn't an unhandled rejection when nobody does
       for (const pending of calls) pending.catch(() => {});
       for (const wait of waits) wait.end(stoppedError());
+      if (running.size > 0) return;
+      stopTellingSettings?.();
+      stopTellingSettings = undefined;
       // Pack modules keep state outside the stopped actors (schedules, listeners): process-wide, so once no app runs
-      if (running.size === 0 && packsUp) shutDownPacks();
+      if (packsUp) shutDownPacks();
     },
   };
 
@@ -771,7 +791,10 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
     if (running.size === 1) startPacks();
     // Not before: startPacks shuts the packs down again itself when it fails, and stop() must not repeat it
     packsUp = true;
+    bus.subscribe((changed) => systemListeners.forEach((listener) => listener(changed)));
+    stopTellingSettings ??= tellFeaturesTheirSettings();
     bus.start();
+    buses.add(bus);
     await settle();
   } catch (error) {
     app.stop();

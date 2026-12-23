@@ -1,35 +1,15 @@
 // Pages out to a folder and in again, with their pictures.
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { testMediaPath } from '@apackdev/testing/harness';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { FiledPage } from '#features/pages/codec.ts';
 import type { PageId } from '#features/pages/entities.ts';
 import type { PageBranch } from '#features/pages/folder.ts';
 import { readPages, writePages } from '#features/pages/transfer.ts';
+import { filesIn, folderOf } from '../../_support/folders.ts';
 
-const made: string[] = [];
-afterEach(() => {
-  for (const dir of made.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
-});
-
-function folderOf(files: Record<string, string> = {}): string {
-  const folder = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'pages-transfer-'));
-  made.push(folder);
-  for (const [name, text] of Object.entries(files)) {
-    fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
-    fs.writeFileSync(path.join(folder, name), text);
-  }
-  return folder;
-}
-
-const filesIn = (folder: string) =>
-  fs
-    .readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
-    .toSorted();
+const pathsIn = (folder: string) => Object.keys(filesIn(folder));
 
 /** Keeps a picture for a page as the editor does, and answers its address */
 function picture(page: string, name: string, bytes: string): string {
@@ -67,7 +47,7 @@ describe('pages with pictures', () => {
       folderOf(),
     );
     expect(written).toEqual({ pages: 3, pictures: 3, problems: [] });
-    expect(filesIn(folder)).toEqual(['ideas.md', 'plans/index.md', 'plans/media/one.png', 'plans/media/two.png', 'plans/now.md']);
+    expect(pathsIn(folder)).toEqual(['ideas.md', 'plans/index.md', 'plans/media/one.png', 'plans/media/two.png', 'plans/now.md']);
     expect(fs.readFileSync(path.join(folder, 'plans/index.md'), 'utf8')).toContain(
       '![first](media/one.png#w=50) and ![](media/two.png)\n\n![web](https://example.com/3.png)\n',
     );
@@ -91,7 +71,7 @@ describe('pages with pictures', () => {
       folderOf(),
     );
     expect(problems).toEqual(['a.md: a picture it shows is gone']);
-    expect(filesIn(directory)).toEqual(['a.md']);
+    expect(pathsIn(directory)).toEqual(['a.md']);
   });
 
   it('are written into a folder of their own, and what is beside it stays as it was', async () => {
@@ -100,7 +80,7 @@ describe('pages with pictures', () => {
     const first = await writePages([branch('Document-a', 'first')], folder);
     const second = await writePages([branch('Document-a', 'second')], folder);
     for (const [name, text] of Object.entries(mine)) expect(fs.readFileSync(path.join(folder, name), 'utf8')).toBe(text);
-    expect(filesIn(folder)).toHaveLength(4);
+    expect(pathsIn(folder)).toHaveLength(4);
     expect([first, second].map(({ directory }) => fs.readFileSync(path.join(directory, 'a.md'), 'utf8').split('\n').at(-2))).toEqual([
       'first',
       'second',

@@ -9,7 +9,7 @@ export type { Side as TooltipSide } from './internal/place-beside.ts';
 
 <script setup lang="ts">
 import { Slot } from 'reka-ui';
-import type { Shortcut } from '../format.ts';
+import type { Shortcut } from '@apackdev/sdk/utils/pure';
 import type { Side } from './internal/place-beside.ts';
 import TooltipBubble from './internal/TooltipBubble.vue';
 import { useTooltip } from './internal/use-tooltip.ts';

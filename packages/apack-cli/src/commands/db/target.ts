@@ -10,7 +10,8 @@ import {
   type AppDatabase,
   type RunningApp,
 } from '@apackdev/host/database';
-import { connectToolClient, createToolLinkClient, inspectApiRuntime, type ToolClient } from '@apackdev/host/transport/tool-client';
+import { connectToolClient, type ToolClient } from '@apackdev/host/transport/tool-client';
+import { inspectApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
 import { consoleEars, type ConsoleScope } from '@apackdev/sdk/database-console';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { cliDirs } from '../../app/pack-host';
@@ -90,9 +91,10 @@ export const ALLOW_RUNNING_APP_OPTION = {
 export const ALLOW_RUNNING_APP_USAGE =
   '  --allow-running-app    Write directly to the database files even while apack is running (unsafe: concurrent writes can stop the running app on a write conflict)';
 
-const DATABASE_SYSTEM = 'default-setup/database';
+/** The feature of a running app that runs console code */
+const DEVELOPER = 'host/developer';
 
-/** A live connection to the running app's `EXECUTE_TRANSACTION` handler over the local tool socket. */
+/** A live connection to the running app's console over the local tool socket. */
 export interface RunningAppTransactions {
   execute(code: string): Promise<unknown>;
   close(): Promise<void>;
@@ -101,7 +103,7 @@ export interface RunningAppTransactions {
 const clearHint = (running: RunningApp): string => (running.marker ? ` If it isn't running, delete ${running.marker} and try again.` : '');
 
 /**
- * Connects to the running app's local tool socket to route console transaction code through `EXECUTE_TRANSACTION`,
+ * Connects to the running app's local tool socket to have console transaction code run by the app itself,
  * or returns `null` when no app is running on `target`. Refuses when an app is running without a local tool socket
  * (for example a production build without `APACK_TOOL_SOCKET=1`, or while the API is starting), rather than falling
  * back silently to direct file writes that can stop the running app on a write conflict.
@@ -115,7 +117,7 @@ export async function connectRunningAppTransactions(target: DbTarget, io: DbIo):
   assertNoDatabaseWriter(target.userDataDir);
 
   const appDir = _appDirOf(target.userDataDir);
-  const inspected = inspectApiRuntime(appDir);
+  const inspected = inspectApiRuntimeFile(appDir);
   if (inspected.status !== 'live' || !inspected.record.socket || !inspected.record.token) {
     throw new Error(
       `apack is running on ${target.userDataDir} (${running.why}) and exposes no local tool socket to route this write through: `
@@ -125,7 +127,8 @@ export async function connectRunningAppTransactions(target: DbTarget, io: DbIo):
 
   let client: ToolClient;
   try {
-    client = await connectToolClient({ socket: inspected.record.socket, token: inspected.record.token });
+    const { socket, token, pid } = inspected.record;
+    client = await connectToolClient({ socket, token, pid });
   } catch (error) {
     throw new Error(
       `Couldn't reach the running apack on ${target.userDataDir} (${errorMessage(error)}): `
@@ -134,12 +137,11 @@ export async function connectRunningAppTransactions(target: DbTarget, io: DbIo):
     );
   }
 
-  const link = createToolLinkClient(client);
   io.err(`Database: ${target.userDataDir} (via running app)`);
   return {
     execute: async (code: string) => {
-      const answer = await link.ask<{ result?: unknown }>(DATABASE_SYSTEM, 'EXECUTE_TRANSACTION', { code });
-      return answer?.result;
+      const { result } = await client.ask<{ result?: unknown }>(DEVELOPER, 'runCode', { kind: 'transaction', code });
+      return result;
     },
     close: () => client.close(),
   };

@@ -25,18 +25,9 @@ async function codeOverPlainDirectory() {
   dirs.push(directory);
   const broker = recordingBroker();
   const watched = vi.spyOn(GitWatcherService.prototype, 'startWatching');
-  app = await startApp({ systems: ['code', 'sourceControl', 'terminal', 'host/settings'] });
+  app = await startApp({ systems: ['code', 'sourceControl', 'terminal'] });
   await app.connect();
-  await app.send(
-    'host/settings',
-    {
-      type: 'UPDATE_SETTINGS',
-      target: { kind: 'feature', featureRef: 'default-setup/code' },
-      path: ['defaultBaseDirectory'],
-      value: directory,
-    },
-    { settingsAccess: { kind: 'host', service: getTestSettings() } },
-  );
+  getTestSettings().set({ kind: 'feature', featureRef: 'default-setup/code' }, ['defaultBaseDirectory'], directory);
   await app.settle();
   await expect.poll(() => (watched.mock.contexts.at(-1) as GitWatcherService | undefined)?.isActive()).toBe(true);
   return { directory, broker };

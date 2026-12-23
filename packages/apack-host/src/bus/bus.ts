@@ -136,6 +136,8 @@ export interface BackendBus {
   getSystem(id: string): RunningSystemRef | undefined;
   /** Reads the committed `@apackdev/state` value for a running system, or `undefined`. */
   read(id: string): StateSystemValue | undefined;
+  /** Calls `listener` after each step with the systems that changed, started or stopped in it; returns the unsubscribe. */
+  subscribe(listener: (changed: readonly string[]) => void): () => void;
   /** Subscribes to unhandled fatal errors on the bus; returns an unsubscribe function. */
   onError(listener: (error: unknown) => void): () => void;
 }
@@ -592,27 +594,6 @@ export function createBus(options: BusOptions): BackendBus {
             enqueueFromFlush(event as BackendEvents);
           },
         }),
-        sys.peer('feature', {
-          tell: (_peer, raw, how) => {
-            if (isStopped()) return;
-            const envelope = raw as {
-              type: 'TELL' | 'BROADCAST';
-              to: string;
-              event: StateEvent;
-            };
-            const message: Message = {
-              to: envelope.to,
-              event: envelope.event,
-              call: newCall(),
-            };
-            attachMessageOrigin(message, how?.origin);
-            if (envelope.type === 'BROADCAST') {
-              deliverOutgoingFromFlush({ type: 'OUTGOING', message });
-            } else {
-              enqueueFromFlush({ type: 'INCOMING', message });
-            }
-          },
-        }),
         ...ROLE_PEERS.map((peer) =>
           sys.peer(peer, {
             tell: (name, event, how) => {
@@ -667,6 +648,7 @@ export function createBus(options: BusOptions): BackendBus {
     ask,
     getSystem: (id) => handles.get(id),
     read: (id) => readSystem(id),
+    subscribe: (listener) => sys.subscribe((changed) => listener(changed)),
     onError: (listener) => {
       errorListeners.add(listener);
       return () => {

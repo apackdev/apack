@@ -1,14 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { system } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { bindSettings } from '#generated/settings-fe.ts';
 import { provide as providePackState } from '#generated/state-fe.ts';
 import logsState from '#features/logs/fe/state.ts';
 import LogsCanvas from '#features/logs/fe/canvas.vue';
 import { button, focused, mount, press, pressMenuKey, unmountAll } from '../../../_support/page.ts';
 
 let sys: ReturnType<typeof system>;
-let settings: { dispose(): void };
 
 beforeEach(async () => {
   vi.stubGlobal(
@@ -18,10 +16,7 @@ beforeEach(async () => {
       disconnect() {}
     },
   );
-  startFeTestRuntime();
-  const bound = bindSettings(fakeSettings({ features: { 'default-setup/logs': { maxLogs: 1000, excludedSources: [] } } }));
-  bound.activate();
-  settings = bound;
+  startFeTestRuntime({ settings: fakeSettings({ features: { 'default-setup/logs': { maxLogs: 1000, excludedSources: [] } } }) });
   sys = system({ side: 'window' });
   const logs = sys.start('default-setup/logs', logsState);
   sys.send(logs, {
@@ -33,7 +28,6 @@ beforeEach(async () => {
 afterEach(() => {
   unmountAll();
   sys.stop();
-  settings.dispose();
   stopFeTestRuntime();
   vi.unstubAllGlobals();
 });

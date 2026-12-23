@@ -7,7 +7,6 @@ import { builtinModules } from 'node:module';
 import ts from 'typescript';
 import { SHARED_INSTANCE_PACKAGES } from '@apackdev/host/build/shared-deps';
 import { packageName } from '@apackdev/host/build/specifiers';
-import { SOURCE_CONDITION } from '@apackdev/host/build/source-resolution';
 import { ownModuleFindings } from '@apackdev/host/build/own-module-specifiers';
 import { packRuleProblems, type PackRuleKey } from '../packages/apack-cli/src/build/pack-rules.ts';
 import { moduleOf, readSource, sourceFiles } from '../packages/apack-cli/src/build/pack-sources.ts';
@@ -29,14 +28,8 @@ import {
   repoRoot,
   SOURCE_EXTENSIONS,
 } from './lib/import-populations.ts';
-import { DIR_BY_PACKAGE, RUNTIME_ONLY_DEPS } from './lib/workspace-deps.ts';
+import { STARTED_FROM_DISK, WORKSPACES } from './lib/steps.ts';
 import { repositoryOf } from './lib/external-packages.mjs';
-import {
-  DECLARES_SOURCE_BY_DESIGN,
-  findMissingSourceConditions,
-  RESOLVES_DIST_BY_DESIGN,
-  sourceConditionPackages,
-} from './lib/import-source-conditions.ts';
 import { backed, type ImportRule, type PackParity, packRule } from './lib/import-rules.ts';
 import { importedCallsIn } from './lib/imported-calls.ts';
 import { syncSpawnImportsIn, tsFilesUnder } from './lib/process-spawns.ts';
@@ -44,11 +37,17 @@ import { clockedDeadlines } from './lib/test-timeouts.ts';
 import { listLines, ruleRows as rowsOf, type RuleRow, ruleTable } from './lib/import-list.ts';
 
 // Re-exported so the consumers of this file keep importing from it: it is the command, and the command is the
-// name everything else knows. `scripts/lib/import-populations.ts` and `./lib/import-source-conditions.ts` are
-// where they are defined.
+// name everything else knows. `scripts/lib/import-populations.ts` is where they are defined.
 export { checkedDirs, packCodeDirs, packDirs, packageSourceDirs };
 export { type ImportRule, type PackParity, packRule };
-export { DECLARES_SOURCE_BY_DESIGN, findMissingSourceConditions, RESOLVES_DIST_BY_DESIGN, sourceConditionPackages };
+
+/** The name of every workspace */
+const WORKSPACE_NAMES = new Set([...WORKSPACES.values()].map(({ name }) => name));
+
+/** The workspaces a manifest names and its code does not import, as `<directory> <package>`, with what they are named for */
+export const RUNTIME_ONLY_DEPS: ReadonlyMap<string, string> = new Map(
+  STARTED_FROM_DISK.map((name) => [`packages/main ${name}`, 'main starts it from its place on disk, and the packaged app carries it']),
+);
 
 /** `file:line: specifier` for each specifier in `files` that `matches` */
 function findSpecifiers(files: string[], root: string, matches: (text: string) => boolean): string[] {
@@ -460,7 +459,7 @@ export function findUpwardImports(
     }
     // The direction that asks whether `allowed` is too wide. `imported` is already built above, so this walks
     // nothing of its own — and the reason for a permission nothing uses is the reason its *dependency* is
-    // unused, which `RUNTIME_ONLY_DEPS` holds for `workspaceDeps` as well. One record, read twice
+    // unused, which `RUNTIME_ONLY_DEPS` holds
     for (const pkg of allowed) {
       const because = runtimeOnly.get(`${dir} ${pkg}`);
       if (!imported.has(pkg)) {
@@ -475,15 +474,9 @@ export function findUpwardImports(
 
 /**
  * Every workspace dependency a manifest declares is one that package's code imports, or is named in
- * `RUNTIME_ONLY_DEPS` with what it is for instead.
- *
- * **`workspaceDeps` is a proxy, and this is its self-check.** It reads manifests to answer "what does this
- * package compile", which is a guess about someone else's code, and this repo's rule for a proxy is that it
- * needs one (root `CLAUDE.md`, "Three kinds of recorded file"). The other direction has been checked
- * for a while — an import
- * with no declaration is `findUpwardImports`' `undeclared:` clause, and it is what caught `@apackdev/ui`'s peer
- * dependency. This is the direction nothing asked: a declaration no import needs, which silently widens every
- * cache key derived from it.
+ * `RUNTIME_ONLY_DEPS` with what it is for instead. The steps of `npm run chain` read a workspace's imports from its
+ * manifest (`scripts/lib/steps.ts`), so a declaration no import needs runs them for changes that cannot matter. The
+ * other direction, an import with no declaration, is `findUpwardImports`' `undeclared:` clause.
  *
  * Over the whole package, not just `src`/`tests`/`scripts`: `@app/internal-electron-versions` is imported by
  * `vite.config.js` at the package root, and a population that stopped at those three directories reported it
@@ -494,7 +487,7 @@ export function findUnimportedDependencies(root = repoRoot, runtimeOnly = RUNTIM
   const applied = new Set<string>();
   for (const dir of workspacesWithCode(root)) {
     const manifest = readJsonFile<Record<string, Record<string, string> | undefined>>(path.join(root, dir, 'package.json'));
-    const declared = MANIFEST_FIELDS.flatMap((field) => Object.keys(manifest[field] ?? {})).filter((name) => DIR_BY_PACKAGE.has(name));
+    const declared = MANIFEST_FIELDS.flatMap((field) => Object.keys(manifest[field] ?? {})).filter((name) => WORKSPACE_NAMES.has(name));
     if (declared.length === 0) continue;
     const imported = new Set<string>();
     for (const file of filesUnder([dir], root)) {
@@ -589,11 +582,7 @@ const REPO_FILES_READER = 'packages/internal-repo-checks/tests/_support/repo-fil
  *
  * An entry that stops applying is reported, so the list cannot outlive its reasons.
  */
-const ASKS_GIT_DIRECTLY: Record<string, string> = {
-  'packages/internal-repo-checks/tests/chain-inputs.spec.ts':
-    '`--others --ignored --directory` asks which roots are gitignored — a different question, which lists '
-    + 'directories and reads none of them',
-};
+const ASKS_GIT_DIRECTLY: Record<string, string> = {};
 
 /**
  * `file:line: "ls-files"` for each caller that asks git for the repo's files without going through
@@ -890,15 +879,7 @@ export function findRepositoryCasts(dirs: readonly string[] = packageSourceDirs(
   return packRule('repository-casts', dirs, root);
 }
 
-/** The export condition under which @apackdev/* workspace packages resolve their TypeScript source */
-// Re-exported rather than declared: `@apackdev/host/build/source-resolution` owns it beside the packages it
-// applies to, and internal-repo-checks' integration spec imports the name from here
-export { SOURCE_CONDITION };
-
 /** What a pack author's own `apack pack build` reports, for the spec that holds the two runners to agreeing */
-// Same reason as above: internal-repo-checks may not reach into another package's tree, and this script is already
-// where it reads the rules from. The property it buys is the one this file's header claims — one rule,
-// two entry points — which nothing could check while only one of them was reachable
 export { packRuleProblems };
 
 /**
@@ -931,7 +912,7 @@ export { GENERATED_BEHIND_A_CONTRACT } from '../packages/apack-cli/src/build/pac
  * A package's own `scripts/` imports that package's `src/` and its declared dependencies, nothing else.
  *
  * Two of the three followed this already — `apack-host/scripts/sdk-modules.ts` reads `../src/build`, and
- * `apack-sdk/scripts/generate-schema.ts` reads `../src` plus a declared dependency. The third,
+ * `apack-pack-format/scripts/generate-schema.ts` reads `../src` plus a declared dependency. The third,
  * `apack-ui/scripts/exports.ts`, reached out to `scripts/lib/published-imports.ts` for a string constant
  * and a five-line directory walk.
  *
@@ -1071,7 +1052,7 @@ const RULE_LIST = [
     id: 'findUnimportedDependencies',
     repoOnly: { kind: 'inapplicable', note: "About this repo's own manifests against its own imports; a pack declares no workspace" },
     find: findUnimportedDependencies,
-    rule: 'Every workspace dependency a manifest declares is one that package imports, or is named in RUNTIME_ONLY_DEPS with what it is for instead — because workspaceDeps reads those manifests to build cache keys',
+    rule: 'Every workspace dependency a manifest declares is one that package imports, or is named in RUNTIME_ONLY_DEPS with what it is for instead — because the steps of npm run chain read what a workspace imports from its manifest',
   },
   {
     id: 'findElmdbImports',
@@ -1165,16 +1146,6 @@ const RULE_LIST = [
     repoOnly: { kind: 'inapplicable', note: 'Worktrees nested in this checkout, which is a property of the checkout and not of any pack' },
     find: findCrossCheckoutResolution,
     rule: 'Workspace packages resolve inside this checkout, so a worktree nested in the repository never typechecks against the parent checkout',
-  },
-  {
-    id: 'findMissingSourceConditions',
-    repoOnly: {
-      kind: 'covered',
-      by: 'source-resolution',
-      note: "What is left here is the repo's own configs, which declare the condition where a pack's must not",
-    },
-    find: findMissingSourceConditions,
-    rule: "The repo's own configs declare the @apackdev/source condition when they compile or bundle code importing @apackdev/sdk or @apackdev/ui, so they read TypeScript source instead of a stale dist; a pack's configs declare none, because a pack resolves the published dist",
   },
 ] as const satisfies readonly ImportRule[];
 

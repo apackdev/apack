@@ -10,7 +10,7 @@ import type packsMachineRef from '../features/packs/fe/machine.ts';
 import type { createSettingsMachine as createSettingsMachineRef } from '../features/settings/fe/machine.ts';
 
 export type { Surface } from '@apackdev/sdk/fe';
-export { createFePackRegistry, type FePackRegistry, type FrontendSettingsBinding, type PreparedFrontend } from './pack-store.ts';
+export { createFePackRegistry, type FePackRegistry, type PreparedFrontend } from './pack-store.ts';
 export { HOST } from '../refs.ts';
 export { hostState, type HostNet } from '../state.ts';
 export { hostDeclaration, hostSurfaceDeclarations } from '../features/declaration.ts';
@@ -37,6 +37,13 @@ export {
   type SurfaceStateValue,
 } from '../features/application/fe/chrome.ts';
 export type { ShellNotify, ShellOptions, ShellParams, ShellStorage } from '../features/application/fe/types.ts';
+
+// What the palette lists and searches, and what needs the person (`features/application/fe/{palette,attention.ts}`)
+export { isWaiting, type WindowAttention } from '../features/application/fe/attention.ts';
+export { type WindowCommand } from '../features/application/fe/palette/commands.ts';
+export { COMMANDS, paletteGroups, searched, type PaletteChoice, type PaletteRow } from '../features/application/fe/palette/groups.ts';
+export { createSearch, type AskSource, type SearchSource, type SourceAnswer } from '../features/application/fe/palette/search.ts';
+export { keepSelection, moveSelection, selectRow, selectTop } from '../features/application/fe/palette/selection.ts';
 
 // The Packs surface, the pack-frontend loader the shell is given, and the install a deep link asks for
 // (`features/packs/fe/`)
@@ -81,10 +88,12 @@ export const provideHostState = hostBinding.provide;
 /** Vue binding for host surfaces and their started children. */
 export const useHostState = hostBinding.useState;
 
-export { createWindowSettingsRuntime, type WindowSettingsIO } from './settings-runtime.ts';
+export type { FollowView } from './followed.ts';
+export { createWindowSettings, type AskSettings, type WindowSettings } from './window-settings.ts';
 export { settingsProblems, isEqual } from '../features/settings/document.ts';
 
-export { createWindowPackCatalog, type WindowPackCatalogIO } from './pack-catalog.ts';
-export type { PackCatalogFrame, PackCatalogSnapshot } from '../packs/catalog-types.ts';
+export type { SecretsAsks } from '../features/secrets/asks.ts';
+export { createWindowPackCatalog } from './pack-catalog.ts';
+export type { PackCatalogSnapshot } from '../packs/catalog-types.ts';
 
 export type { FrontendAdmission } from './frontend-admission.ts';

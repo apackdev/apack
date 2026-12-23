@@ -309,6 +309,17 @@ describe('a dialog', () => {
     expect(submitted).toHaveBeenCalledOnce();
   });
 
+  it('is named by a title that is only said where nothing but its body is drawn', async () => {
+    const { changes, opener } = await openDialog({ bare: true }, { default: () => h('input', { 'aria-label': 'Search' }) });
+    expect(textOf('aria-labelledby')).toBe('Rename note');
+    expect(dialog().querySelector('button')).toBeNull();
+    expect(focused()).toBe(byRole('textbox', 'Search'));
+    await press('Escape');
+    expect(changes).toEqual([['open', false]]);
+    await settle();
+    expect(focused()).toBe(opener);
+  });
+
   it('stays where it must be answered', async () => {
     const { changes } = await openDialog({ dismissible: false }, { footer: () => h(Button, null, () => 'Restart') });
     await press('Escape');

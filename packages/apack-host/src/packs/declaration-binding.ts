@@ -71,6 +71,8 @@ export function backendBindingProblem(
   registration: unknown,
   eventContracts?: Readonly<PackEventContracts>,
 ): string | undefined {
+  // `bindPack` made its registration from the manifest itself
+  if (manifest.definition) return undefined;
   const problem = (path: string) => `Pack "${manifest.id}" runtime ${path} does not match its accepted declarations`;
   if (!isPlainObject(registration)) return problem('registration');
   const declared = manifest.features ?? {};

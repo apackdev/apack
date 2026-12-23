@@ -1,6 +1,7 @@
 // The preload IPC surface the host exposes to renderer and pack FE code alike.
 // Lives in the SDK because packs consume it; fe/index.ts re-exports this module's type surface so anything
 // importing '@apackdev/sdk/fe' sees the global in source and in declarations.
+import type { BrowserDownload, BrowserKey, BrowserPage, BrowserPageAction, BrowserPagePlace, BrowserPageTab } from './browser-pages.ts';
 import type { SpeechEvent } from './speech-event.ts';
 import type { TerminalViewStream } from './terminal-views.ts';
 
@@ -146,33 +147,36 @@ export interface _HostBridge {
       fatal?: boolean;
     }) => Promise<void>;
   };
+  /** The in-app browser's pages, each in a view over the window's own page (`browser-pages.ts`) */
   browser: {
-    createTab: (
-      url?: string,
-      options?: { lazy?: boolean; title?: string; favicon?: string; activate?: boolean; persistedId?: string },
-    ) => Promise<BrowserTabState | null>;
-    loadTab: (tabId: number) => Promise<void>;
-    closeTab: (tabId: number) => void;
-    selectTab: (tabId: number) => void;
-    navigate: (tabId: number, url: string) => void;
-    goBack: (tabId: number) => void;
-    goForward: (tabId: number) => void;
-    reload: (tabId: number) => void;
-    stop: (tabId: number) => void;
-    setBounds: (bounds: { x: number; y: number; width: number; height: number }) => void;
-    show: () => void;
-    hide: () => void;
-    onTabCreated: (callback: (tab: BrowserTabState) => void) => () => void;
-    onTabRemoved: (callback: (tabId: number) => void) => () => void;
-    onTabUpdated: (callback: (tabId: number, changes: Partial<BrowserTabState>) => void) => () => void;
-    onActiveTabChanged: (callback: (tabId: number) => void) => () => void;
-    toggleDevTools: (tabId: number) => void;
-    onFocusAddressBar: (callback: () => void) => () => void;
-    duplicateTab: (tabId: number) => Promise<BrowserTabState | null>;
-    setTabMuted: (tabId: number, muted: boolean) => Promise<void>;
-    clearCache: () => Promise<void>;
-    getTabs: () => Promise<BrowserTabState[]>;
-    getActiveTab: () => Promise<number | null>;
+    /**
+     * The tabs this window has, and which of them is up. A page opens when its tab first is with a place to be drawn in,
+     * and closes when its tab is no longer among them.
+     */
+    setTabs: (tabs: readonly BrowserPageTab[], shown: string | null) => void;
+    /** Where the page that is up is drawn, and null while it isn't: it would cover whatever of the window is there */
+    setPlace: (place: BrowserPagePlace | null) => void;
+    navigate: (tab: string, url: string) => void;
+    control: (tab: string, action: BrowserPageAction) => void;
+    setZoom: (tab: string, zoom: number) => void;
+    /** Marks where a page has `text`, from the start or `step` from the place marked last. '' ends it. */
+    find: (tab: string, text: string, step?: 'next' | 'previous') => void;
+    /** Gives the keyboard to a page, or with null back to the window: a field of the window has it only then */
+    focus: (tab: string | null) => void;
+    /** What was said before this window listened: by its pages, and of the downloads */
+    getState: () => Promise<{ pages: Record<string, BrowserPage>; downloads: BrowserDownload[] }>;
+    /** Takes a download off the list, stopping one that is under way. A file that is there stays. */
+    removeDownload: (id: number) => void;
+    /** Signs out of every site, and forgets all that was kept of them */
+    clearData: () => Promise<void>;
+    /** Hears what a page says of itself, each time as much as changed */
+    onPage: (callback: (tab: string, said: Partial<BrowserPage>) => void) => () => void;
+    /** Hears of a window or tab a page asked for */
+    onOpen: (callback: (url: string, from: string) => void) => () => void;
+    /** Hears that a page closed itself */
+    onClose: (callback: (tab: string) => void) => () => void;
+    onKey: (callback: (key: BrowserKey) => void) => () => void;
+    onDownloads: (callback: (downloads: BrowserDownload[]) => void) => () => void;
   };
   protocolAction: {
     onAction: (callback: (data: { action: string; params: Record<string, string> }) => void) => () => void;
@@ -210,17 +214,5 @@ type PackFacingBridge = Omit<_HostBridge, 'backendPort'> & {
 declare global {
   interface Window {
     electronAPI?: PackFacingBridge;
-  }
-
-  interface BrowserTabState {
-    id: number;
-    persistedId?: string;
-    url: string;
-    title: string;
-    favicon: string;
-    isLoading: boolean;
-    canGoBack: boolean;
-    canGoForward: boolean;
-    isMuted: boolean;
   }
 }

@@ -15,7 +15,6 @@ import { createTerminalService, holdTerminalSessions, terminalViewEndpoint } fro
 
 /** The app's own process holds every terminal session open; see the function's own note for why it is here */
 export { holdTerminalSessions, terminalViewEndpoint };
-import { createSettingsService } from './settings.ts';
 import { createSettingsStore } from '../features/settings/be/store.ts';
 
 import { inference } from './inference.ts';
@@ -67,15 +66,15 @@ export function createHostRuntime({
   /**
    * Leaves every terminal broker this runtime reached, and stops serving its targets' sockets. A broker
    * with no owner ends when its last client leaves, so this is what lets one a runtime started go while
-   * the process that started it lives on — a spec's worker, which runs the next file. The app itself
-   * never calls it: its process ending is the leaving.
+   * the process that started it lives on — a spec's worker, which runs the next file. A process that ends
+   * has left them by ending.
    */
   leaveTerminals(): Promise<void>;
 } {
   // Enforce that every runtime row mutation runs inside a `@apackdev/state` step or explicit Category B/C `transact()`.
   const engine = _guardBareWrites(rawEngine, { enforced: true, rows: { rulesOf: packs.getRowRules, defaultsOf: packs.getRowDefaults } });
   const terminal = createTerminalService();
-  const settingsStore = createSettingsStore({
+  const settings = createSettingsStore({
     ears: () => engine,
     catalog: packs.settingsCatalog,
     onCatalogChanged: packs.onCatalogChanged,
@@ -84,10 +83,9 @@ export function createHostRuntime({
     wants: (type) => type === 'Settings',
     run: () => {
       if (!engine.admin.pendingChanges()?.entities['Settings-app']) return;
-      settingsStore.assertValidStoredRow();
+      settings.assertValidStoredRow();
     },
   });
-  const settings = createSettingsService(settingsStore);
   packs.catalog.setSettingsAdmission((candidate) => compileSettingsCatalog(candidate).validate(settings.getOverrides()));
   const runHistoryService = createRunHistory(runHistory.engine);
   // The service replaces the data; naming what the app is told about it belongs here, with the wiring
@@ -120,7 +118,7 @@ export function createHostRuntime({
         logger.error('Asking whether another process replaced the data failed:', error as Error);
       }
       try {
-        settingsStore.adoptStored();
+        settings.adoptStored();
       } catch (error) {
         logger.error('Reviewing the stored settings after a commit from another process failed:', error as Error);
       }

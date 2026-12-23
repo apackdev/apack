@@ -49,7 +49,7 @@ async function sourceControlOverARemoteWantingASignIn() {
   await git(directory, 'add', '.');
   await git(directory, 'commit', '--quiet', '-m', 'first');
   await git(directory, 'remote', 'add', 'origin', `http://127.0.0.1:${(server.address() as AddressInfo).port}/repo.git`);
-  app = await startApp({ systems: ['sourceControl', 'host/settings'] });
+  app = await startApp({ systems: ['sourceControl'] });
   await app.connect();
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory });
   await app.settle();
@@ -122,7 +122,7 @@ it('tells the window that pushed how far along the push is', async () => {
   await git(directory, 'commit', '--quiet', '-m', 'first');
   await execFileWhileWorking('git', ['init', '--quiet', '--bare', '--initial-branch=main', remote]);
   await git(directory, 'remote', 'add', 'origin', remote);
-  app = await startApp({ systems: ['sourceControl', 'host/settings'] });
+  app = await startApp({ systems: ['sourceControl'] });
   await app.connect();
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory });
   await app.settle();

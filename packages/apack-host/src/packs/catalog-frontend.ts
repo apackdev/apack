@@ -1,8 +1,8 @@
-import type { PackCatalogSnapshot } from './catalog-types.ts';
+import type { DeclaredPacks } from './catalog-types.ts';
 import type { FrontendCatalogEntry, DeclarationData, FrontendDeclaration } from '@apackdev/sdk/framework';
 
 /** Frontend identities are shared data even when no implementation is eligible or loaded. */
-export function frontendCatalogEntries(snapshot: PackCatalogSnapshot): readonly FrontendCatalogEntry[] {
+export function frontendCatalogEntries(snapshot: DeclaredPacks): readonly FrontendCatalogEntry[] {
   const collect = (
     packId: string,
     declaration: DeclarationData<FrontendDeclaration> | undefined,

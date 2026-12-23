@@ -18,7 +18,7 @@ import { COMMANDS_DOCUMENT_TYPE } from '@apackdev/sdk/commands';
 import { SPECIALTY_COMPILERS } from './compilers/standard.ts';
 import { buildPackConfigFromManifest } from './manifest-bridge.ts';
 import { compileMarkdownTree } from './content/markdown-tree.ts';
-import { missingSourceMessage } from './content/resolve.ts';
+import { missingSourceMessage, type ContentCompilerModuleRef } from './content/resolve.ts';
 import {
   checkRecordEntities,
   compileBuiltinFormat,
@@ -79,23 +79,6 @@ export { CONTENT_INDEX_FILE };
 // Orchestrator
 // ============================================================================
 
-/** Ordinary media bytes use the same scoped reads as records; native copying bypasses captured inputs. */
-function copyMedia(source: string, destination: string, writeFile: (file: string, bytes: Uint8Array) => void): void {
-  const stat = fs.lstatSync(source);
-  if (stat.isDirectory()) {
-    fs.mkdirSync(destination, { recursive: true });
-    for (const name of fs.readdirSync(source)) copyMedia(path.join(source, name), path.join(destination, name), writeFile);
-    fs.chmodSync(destination, stat.mode);
-  } else if (stat.isFile()) {
-    fs.mkdirSync(path.dirname(destination), { recursive: true });
-    writeFile(destination, fs.readFileSync(source));
-    fs.chmodSync(destination, stat.mode);
-  } else {
-    // Preserve native link/special-file behavior; installed builds still enforce their regular-file layout.
-    fs.cpSync(source, destination, { recursive: true });
-  }
-}
-
 async function loadPackConfig(options: CompilePackOptions): Promise<PackConfig> {
   if (options.packConfig) return options.packConfig;
   const manifestPath = path.join(options.packDir, 'apack.json');
@@ -104,8 +87,8 @@ async function loadPackConfig(options: CompilePackOptions): Promise<PackConfig> 
   return buildPackConfigFromManifest(manifest, options.packDir);
 }
 
-/** @internal Removes what compilePack writes, so a key or media dropped from the sources doesn't linger (apack pack build clears it up front) */
-export function _clearCompiledContent(outputDir: string): void {
+/** Removes what compilePack writes, so a key or media dropped from the sources doesn't linger */
+function clearCompiledContent(outputDir: string): void {
   if (!fs.existsSync(outputDir)) return;
   for (const entry of fs.readdirSync(outputDir, { withFileTypes: true })) {
     if (entry.isFile() && (entry.name.endsWith(contentFile('')) || entry.name === CONTENT_INDEX_FILE)) {
@@ -133,6 +116,33 @@ function recordShapeProblems(value: unknown, at: string): string[] {
   });
 }
 
+/** The compiler a format names by its module. Throws, naming the content, for one that isn't there */
+async function loadCompiler(
+  key: string,
+  formatRef: string,
+  { module, exportName }: ContentCompilerModuleRef,
+  importModule: PackModuleLoader,
+): Promise<ContentCompilerModule> {
+  if (!module) {
+    throw new Error(
+      `Content "${key}": format "${formatRef}" compiles with a module, but its pack's build dir wasn't resolved (build the dependency first)`,
+    );
+  }
+  if (!fs.existsSync(module)) {
+    const dependency = formatRef.includes(':') ? formatRef.split(':')[0] : undefined;
+    throw new Error(
+      dependency
+        ? `Content "${key}": format "${formatRef}" compiles with ${dependency}'s content compilers, but ${module} doesn't exist: build ${dependency} first (apack pack build)`
+        : `Content "${key}": compiler module ${module} doesn't exist`,
+    );
+  }
+  const compile = (await importModule(module))[exportName];
+  if (typeof compile !== 'function') {
+    throw new Error(`Content "${key}": format "${formatRef}" has no compiler export "${exportName}" in ${module}`);
+  }
+  return compile as ContentCompilerModule;
+}
+
 /**
  * Compiles a pack's `content.sources` entries into `outputDir`, with the definitions it's given (or its pack config
  * loads): `<key>.content.json` for each entry,
@@ -141,11 +151,7 @@ function recordShapeProblems(value: unknown, at: string): string[] {
  */
 export async function compilePack(options: CompilePackOptions): Promise<CompilePackResult> {
   const { packDir, outputDir } = options;
-  const writeFile = (file: string, bytes: string | Uint8Array) => {
-    fs.writeFileSync(file, bytes);
-    options.recordOutput?.(path.resolve(file), bytes);
-  };
-  _clearCompiledContent(outputDir);
+  clearCompiledContent(outputDir);
   const importModule = options.importModule ?? importPackModule;
   const log = options.log ?? console.log;
   const packConfig = await loadPackConfig(options);
@@ -219,35 +225,14 @@ export async function compilePack(options: CompilePackOptions): Promise<CompileP
     const { format } = source;
     let records: ContentItem[];
     if (source.compiler) {
-      if (!source.compiler.module) {
-        throw new Error(
-          `Content "${key}": format "${source.formatRef}" compiles with a module, but its pack's build dir wasn't resolved (build the dependency first)`,
-        );
-      }
-      if (!fs.existsSync(source.compiler.module)) {
-        const dependency = source.formatRef.includes(':') ? source.formatRef.split(':')[0] : undefined;
-        throw new Error(
-          dependency
-            ? `Content "${key}": format "${source.formatRef}" compiles with ${dependency}'s content compilers, but ${source.compiler.module} doesn't exist: build ${dependency} first (apack pack build)`
-            : `Content "${key}": compiler module ${source.compiler.module} doesn't exist`,
-        );
-      }
-      const mod = await importModule(source.compiler.module);
-      const compile = mod[source.compiler.exportName];
-      if (typeof compile !== 'function') {
-        throw new Error(
-          `Content "${key}": format "${source.formatRef}" has no compiler export "${source.compiler.exportName}" in ${source.compiler.module}`,
-        );
-      }
+      const compile =
+        typeof source.compiler === 'function' ? source.compiler : await loadCompiler(key, source.formatRef, source.compiler, importModule);
       const context: ContentCompileContext = { key, path: sourcePath, packDir, format, compileMarkdownTree };
-      const output: unknown = await (compile as ContentCompilerModule)(context);
+      const output: unknown = await compile(context);
       const problems = recordShapeProblems(output, 'output');
       if (problems.length > 0) {
-        errors.push(
-          ...problems.map(
-            (problem) => `${key}: compiler "${source.formatRef}" (${source.compiler!.module}) returned bad records: ${problem}`,
-          ),
-        );
+        const from = typeof source.compiler === 'function' ? '' : ` (${source.compiler.module})`;
+        errors.push(...problems.map((problem) => `${key}: compiler "${source.formatRef}"${from} returned bad records: ${problem}`));
         continue;
       }
       records = withContentHashes(output as ContentItem[]);
@@ -298,11 +283,11 @@ export async function compilePack(options: CompilePackOptions): Promise<CompileP
   parseContentIndex(index);
   const mediaRoot = path.join(outputDir, 'media');
   for (const { key, media, output, index } of compiled) {
-    writeFile(path.join(outputDir, contentFile(key)), `${JSON.stringify(output, null, 2)}\n`);
-    if (media && fs.existsSync(media)) copyMedia(media, path.join(mediaRoot, key), writeFile);
+    fs.writeFileSync(path.join(outputDir, contentFile(key)), `${JSON.stringify(output, null, 2)}\n`);
+    if (media && fs.existsSync(media)) fs.cpSync(media, path.join(mediaRoot, key), { recursive: true });
     log(`  ${key}: ${index.count}`);
   }
-  writeFile(path.join(outputDir, CONTENT_INDEX_FILE), `${JSON.stringify(index, null, 2)}\n`);
+  fs.writeFileSync(path.join(outputDir, CONTENT_INDEX_FILE), `${JSON.stringify(index, null, 2)}\n`);
 
   return { counts: Object.fromEntries(compiled.map(({ key, index }) => [key, index.count])), warnings: [] };
 }

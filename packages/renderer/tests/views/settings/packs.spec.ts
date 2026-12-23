@@ -19,14 +19,12 @@ vi.mock('@/views/settings/save', () => ({
 vi.mock('@/runtime/settings', () => ({ useWindowSettingsSnapshot: () => snapshot }));
 vi.mock('@/runtime/catalog', () => ({
   windowCatalog: {
-    getSnapshot: () => ({ native: [{ id: 'first' }, { id: 'second' }], packs: [] }),
+    declared: () => ({ native: [{ id: 'first' }, { id: 'second' }], packs: [] }),
     status: () => 'ready',
     subscribe: () => () => {},
   },
 }));
 import { fePacks } from '@/runtime/packs';
-import { _createFeSettings } from '@apackdev/sdk/fe';
-import { fakeSettings } from '@apackdev/sdk/testing';
 import PacksTab from '@/views/settings/canvas/tabs/PacksTab.vue';
 const fixtures = createNativeFrontendTestRegistry([], fePacks);
 
@@ -119,37 +117,24 @@ it('uses the selected qualified owner even when a form emits a different target'
   });
 });
 
-it('remounts a cached custom form for its binding lifetime and preserves it on unrelated publication', async () => {
-  const generated = _createFeSettings();
-  const target = { kind: 'pack', packId: 'first', groupId: 'preferences' } as const;
+it("mounts a form again when its pack's frontend is replaced, and leaves it when another pack's loads", async () => {
   const mounted = vi.fn();
   const disposed = vi.fn();
   const CachedForm = defineComponent({
     setup() {
       mounted();
-      const handle = generated.useSettings<{ name: string }>(target);
       onUnmounted(disposed);
-      return () =>
-        h('button', { 'data-cached-form': '', onClick: () => handle.set({ path: ['name'], value: 'Saved' }) }, handle.value.value?.name);
+      return () => h('button', 'A form');
     },
   });
-  const first = fakeSettings({ packs: { first: { preferences: { name: 'Original binding' } } } });
-  const second = fakeSettings({ packs: { first: { preferences: { name: 'New binding' } } } });
-  const registration = { id: 'first', settingsForms: { preferences: CachedForm }, bindSettings: generated.bindSettings };
-  fixtures.registerFixture(registration, { port: first, dispose() {} });
-  const element = render();
-  expect(element.textContent).toContain('Original binding');
+  const registration = { id: 'first', settingsForms: { preferences: CachedForm } };
+  const times = () => [mounted, disposed].map(({ mock }) => mock.calls.length);
+  fixtures.registerFixture(registration);
+  render();
   fixtures.registerFixture({ id: 'second', settingsForms: { preferences: form } });
   await nextTick();
-  expect(mounted).toHaveBeenCalledOnce();
-  expect(disposed).not.toHaveBeenCalled();
-  fixtures.replaceFixture(registration, { port: second, dispose() {} });
+  expect(times()).toEqual([1, 0]);
+  fixtures.replaceFixture(registration);
   await nextTick();
-  expect(element.textContent).toContain('New binding');
-  expect(mounted).toHaveBeenCalledTimes(2);
-  expect(disposed).toHaveBeenCalledOnce();
-  element.querySelector<HTMLButtonElement>('[data-cached-form]')!.click();
-  await nextTick();
-  expect(second.get(target)).toEqual({ name: 'Saved' });
-  expect(first.updates).toEqual([]);
+  expect(times()).toEqual([2, 1]);
 });

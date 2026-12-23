@@ -76,7 +76,7 @@ export function sharedInstanceExports(pkg: string, fromFile: string): Record<str
  *
  * So a pack bundle leaves them external (`@apackdev/cli`'s `be-bundler.ts`) and the bridge resolves them from
  * the loader (`withModuleBridge`'s `hostPackages`, `packs/runtime/bridge.ts`). Resolving from the loader is
- * the half that has to be here: `stagePack` copies a pack's `dist/{runtime,build,types}` and nothing else, so
+ * the half that has to be here: `stagePack` copies a pack's `dist/{runtime,types}` and nothing else, so
  * an installed pack has no `node_modules` for an external specifier to come from, wherever it was installed
  * from. `packages/server` declares the ones this app ships, and `electron-builder.mjs` packages both its
  * `node_modules` and the hoisted root one, which is what makes them resolvable beside the API bundle.

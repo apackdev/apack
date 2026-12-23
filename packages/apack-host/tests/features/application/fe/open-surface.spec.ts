@@ -48,9 +48,10 @@ beforeEach(() => {
 
 afterEach(() => app.stop());
 
-/** The window connects and its pack frontend loader reads the loaded packs, loading `packs` */
+/** The window connects to a backend that runs `packs`, whose frontends it loads */
 async function connectLoading(packs: Array<{ id: string; surfaces: Surface[] }>, release?: Promise<void>) {
-  shell.client.loadedPacks.mockResolvedValue(packs.map(({ id }) => ({ id, feEntry: 'runtime/fe.js' })));
+  for (const { surfaces } of packs) surfaces.forEach(shell.declareSurface);
+  shell.run(...packs.map(({ id }) => ({ id })));
   shell.packFrontends.load.mockImplementation(async (pack) => {
     await release;
     return packs.find((p) => p.id === pack.id)?.surfaces ?? null;
@@ -91,15 +92,10 @@ it("waits for a surface whose pack's frontend is still loading, and opens it wit
   expect(shell.notify.error).not.toHaveBeenCalled();
 });
 
-it('refuses a surface no pack provides once loading settles, naming it', async () => {
-  let loaded!: () => void;
-  const release = new Promise<void>((resolve) => {
-    loaded = resolve;
-  });
-  await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }], release);
-
+it('refuses a surface no pack provides once the window knows the packs, naming it', async () => {
   app.send({ type: 'OPEN_SURFACE', surface: 'memo-pack/memoz', events: [] });
-  loaded();
+  expect(shell.notify.error).not.toHaveBeenCalled();
+  await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }]);
   await settle();
 
   expect(opened()).toBe('default-setup/notes');
@@ -182,17 +178,13 @@ it('says exactly the same thing whether it refuses at once or after waiting', as
     via: 'action:Add Memo',
   };
 
-  let loaded!: () => void;
-  const release = new Promise<void>((resolve) => {
-    loaded = resolve;
-  });
-  await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }], release);
   app.send({ ...send });
-  loaded();
+  expect(shell.notify.error).not.toHaveBeenCalled();
+  await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }]);
   await settle();
   const afterWaiting = (shell.notify.error as ReturnType<typeof vi.fn>).mock.calls.at(-1);
 
-  // Loading has settled, so the same send is now refused on the other branch
+  // The packs are known, so the same send is now refused on the other branch
   app.send({ ...send });
   await settle();
   const atOnce = (shell.notify.error as ReturnType<typeof vi.fn>).mock.calls.at(-1);
@@ -200,17 +192,10 @@ it('says exactly the same thing whether it refuses at once or after waiting', as
   expect(atOnce).toEqual(afterWaiting);
 });
 
-// Waiting is where naming the sender helps most: the send waited precisely because the surface's pack was still
-// loading, and it is refused because that pack never provided it
-it('reports a send to a surface no pack provides once loading settles, naming who sent it', async () => {
-  let loaded!: () => void;
-  const release = new Promise<void>((resolve) => {
-    loaded = resolve;
-  });
-  await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }], release);
-
+// Waiting is where naming the sender helps most: by the time it is refused, what sent it is long done
+it('reports a send to a surface no pack provides once the window knows the packs, naming who sent it', async () => {
   app.send({ type: 'SEND_TO_SURFACE', surface: 'memo-pack/memoz', events: [{ type: 'X' }], from: 'other-pack', via: 'action:Add Memo' });
-  loaded();
+  await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }]);
   await settle();
 
   expect(shell.notify.error).toHaveBeenCalledWith(
@@ -247,39 +232,6 @@ it('logs rather than toasts when an answer reaches no surface', async () => {
   expect(shell.notify.error, 'no toast for a machine-to-machine loss').not.toHaveBeenCalled();
   expect(warn).toHaveBeenCalledWith(expect.stringContaining('Dropped an answer for "memo-pack/memoz"'));
   expect(warn, 'and it names who was answering').toHaveBeenCalledWith(expect.stringContaining('memo-pack'));
-  warn.mockRestore();
-});
-
-/**
- * **The queued branch, which is why the flag travels with the request rather than only on the event.** An
- * answer for a surface whose pack is still loading waits like anything else, and the refusal comes later, read
- * off the queued request by `finishPackFrontendLoad` — not through the drain, which re-raises only the
- * requests whose surface *did* arrive and so never refuses anything. Take `answering` off `SurfaceRequest` and
- * every case above still passes while this one toasts.
- */
-it('logs rather than toasts for an answer refused after waiting', async () => {
-  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  let loaded!: () => void;
-  const release = new Promise<void>((resolve) => {
-    loaded = resolve;
-  });
-  await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }], release);
-
-  app.send({
-    type: 'SEND_TO_SURFACE',
-    surface: 'memo-pack/memoz',
-    events: [{ type: 'ANSWER' }],
-    asker: { kind: 'window', ref: 'default-setup/notes' },
-    answering: 'c-asked',
-    from: 'memo-pack',
-  });
-  expect(app.read()!.data.awaitingSurface, 'it waited like any other send').toHaveLength(1);
-
-  loaded();
-  await settle();
-
-  expect(shell.notify.error).not.toHaveBeenCalled();
-  expect(warn).toHaveBeenCalledWith(expect.stringContaining('Dropped an answer for "memo-pack/memoz"'));
   warn.mockRestore();
 });
 

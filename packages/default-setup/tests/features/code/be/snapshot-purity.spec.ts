@@ -143,24 +143,8 @@ describe('state snapshot plain-data purity', () => {
       sys.send(explorerHandle, { type: 'explorer.EXPAND_DIRECTORY', path: '/tmp/dir' });
       sys.send(databaseHandle, { type: 'VIEW_MODE.TOGGLE' });
       sys.send(databaseHandle, { type: 'RUNS.EXPAND_NODE', nodeId: 'node-1' });
-      sys.send(browserHandle, {
-        type: 'IPC.TAB_CREATED',
-        tab: {
-          id: 1,
-          url: 'https://example.com',
-          title: 'Example',
-          favicon: '',
-          isLoading: false,
-          canGoBack: false,
-          canGoForward: false,
-          isMuted: false,
-        },
-      });
-      sys.send(browserHandle, {
-        type: 'IPC.TAB_UPDATED',
-        tabId: 1,
-        changes: { url: 'https://example.com/docs', title: 'Docs' },
-      });
+      sys.send(browserHandle, { type: 'SELECT', id: 'BrowserTab-1' });
+      sys.send(browserHandle, { type: 'GO', url: 'https://example.com/docs', isTyped: true });
 
       const explorerSnap = sys.read(explorerHandle)!;
       expect(explorerSnap.data.expandedDirs['/tmp/dir']).toBe(true);
@@ -171,7 +155,7 @@ describe('state snapshot plain-data purity', () => {
       expect(databaseSnap.data.expandedNodes['node-1']).toBe(true);
 
       const browserSnap = sys.read(browserHandle)!;
-      expect(browserSnap.data.history?.length).toBeGreaterThan(0);
+      expect(browserSnap.data.going?.url).toBe('https://example.com/docs');
 
       const codeSnap = sys.read(codeHandle)!;
       expect(codeSnap.data.pendingPersistedMetadata?.['/src/a.ts']).toMatchObject({ isPinned: true, groupId: 'g-1' });

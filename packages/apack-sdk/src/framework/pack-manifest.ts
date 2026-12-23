@@ -70,9 +70,14 @@ export interface FeatureManifest {
   readonly views?: readonly string[];
   readonly commands?: readonly string[];
   readonly system?: true;
+  /** It has these for the whole window, which asks for the first as a command and follows the second as a view, by these names */
+  readonly search?: true;
+  readonly attention?: true;
   readonly surface?: SurfaceManifest;
   readonly services?: readonly string[];
   readonly projections?: readonly string[];
+  /** What flows can start on, each with what it carries. Its `title` is what the user reads */
+  readonly flowEvents?: Readonly<Record<string, ParamSchema>>;
   readonly references?: ReferencesManifest;
   readonly steps?: Readonly<Record<string, StepManifest>>;
   readonly artifacts?: Readonly<Record<string, { readonly icon: string; readonly fe?: true }>>;

@@ -61,7 +61,7 @@
           <!-- Node Attributes (lazy loaded or from node itself) -->
           <div v-if="recordedDetails && Object.keys(recordedDetails).length > 0" class="mb-3">
             <div class="text-xs font-medium text-neutral-400 mb-2">Node Attributes</div>
-            <DataRenderer :data="recordedDetails" :default-expanded="false" :compact="true" />
+            <DataRenderer :data="recordedDetails" />
           </div>
 
           <!-- All info inline at the bottom with responsive breakpoints -->

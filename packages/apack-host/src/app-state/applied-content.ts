@@ -66,6 +66,15 @@ export const appliedContent = {
     return { revision: row.revision ?? '', items: row.items ?? {} };
   },
 
+  /** Every pack's items, by pack id: what the user has been offered of each and what they kept */
+  all: (): Record<string, Record<string, AppliedItem>> =>
+    Object.fromEntries(
+      (untypedQuery(APPLIED_CONTENT_ENTITY).pick(['id', 'items']) as { id: string; items?: Record<string, AppliedItem> }[]).map((row) => [
+        row.id.slice(APPLIED_CONTENT_ENTITY.length + 1),
+        row.items ?? {},
+      ]),
+    ),
+
   /**
    * Moves a pack's applied content forward: the entry of every item this apply **wrote** replaces what was
    * there, and every other entry is **kept as it was** — the entity still holds what we wrote before, so that

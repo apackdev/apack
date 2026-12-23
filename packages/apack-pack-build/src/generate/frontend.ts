@@ -38,7 +38,7 @@ export const ref = (name: FeatureName): FeatureRef => resolveName(name, packId);
 export function generatePaths(context: GenerationContext): string {
   const { manifest } = context;
   return `${HEADER}
-import { _packDataDir } from '@apackdev/sdk/utils';
+import { packDataDir } from '@apackdev/sdk/utils';
 
 /**
  * A directory this pack keeps data in, under its own namespace (\`pack-data/${manifest.id}/<name>\`).
@@ -46,7 +46,7 @@ import { _packDataDir } from '@apackdev/sdk/utils';
  * \`name\` is one directory: letters, digits, dot, dash and underscore, up to 64 characters. A separator or a
  * traversal throws, because the name used to be joined straight onto the directory Chromium also writes to.
  */
-export const getDataDirPath = (name: string): string => _packDataDir('${manifest.id}', name);
+export const getDataDirPath = (name: string): string => packDataDir('${manifest.id}', name);
 `;
 }
 
@@ -163,7 +163,7 @@ export type DependencySurfaceName = keyof DependencySurfaceState & string;
  * The events are the target's inbox, the same one \`sendToSurface\` takes — this delivers to that surface's actor
  * too, so leaving it open would be a second, unchecked door to what the inbox exists to declare. A pack's own
  * surfaces take their own feature's system's events as well, so a UI command a machine handles
- * (\`FLOW.SELECT\`, \`TAB.CREATE\`) needs declaring only where another pack sends it.
+ * (\`FLOW.SELECT\`) needs declaring only where another pack sends it.
  */
 export function openSurface<Name extends SurfaceName>(
   name: Name,
