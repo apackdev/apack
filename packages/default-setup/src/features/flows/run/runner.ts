@@ -3,10 +3,10 @@ import type { BranchStep, FlowCondition, FlowDocument, FlowStep, FlowTrigger, Ru
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { compileExpression, withLine } from '#features/scripts/run/compile.ts';
 import { BY_HAND } from '../model/catalog.ts';
-import { holds } from '../model/conditions.ts';
 import { branchName, OTHERWISE } from '../model/document.ts';
 import { ROOTS, type FlowData } from '../model/paths.ts';
 import { resolveValue } from '../model/values.ts';
+import { holds } from './conditions.ts';
 
 /** A flow as it is run: its document as it was when the run began, whatever is saved meanwhile */
 export interface RunnableFlow extends FlowDocument {

@@ -6,7 +6,7 @@
 //   say <words>                      streams the words
 //   think <words>                    streams them as its thinking
 //   read <file>                      uses a tool that needs nobody's permission
-//   run <command>                    asks to run a command, and says it ran; nothing is run
+//   run <command> & <command> …      asks to run the commands, all at once, and says each ran; nothing is run
 //   write <file> <words>             writes the file with its tool, asking first where its settings say to
 //   make <file> <words>              has a command write the file, which says nothing of what it wrote
 //   ask <question>? <option>, …      asks the user, and says what they chose

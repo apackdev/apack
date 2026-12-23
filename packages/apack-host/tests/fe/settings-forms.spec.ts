@@ -19,6 +19,27 @@ it('registers feature and group forms independently of surfaces and keeps identi
   expect(packs.settingsForm({ ...group, packId: 'other' })).toEqual({ name: 'OtherForm' });
 });
 
+it('finds the component of a part by the page it is on and the path that page names it by', () => {
+  const packs = createNativeFrontendTestRegistry();
+  const cache = { name: 'Cache' };
+  const backup = { name: 'Backup' };
+  packs.registerFixture({
+    id: 'owner',
+    features: { shared: { settingsParts: { 'src/Cache.vue': cache } } },
+    settingsForms: { shared: groupForm },
+    settingsParts: { shared: { 'src/Backup.vue': backup }, parted: { 'src/Cache.vue': cache } },
+  });
+  expect(packs.settingsPart(feature, 'src/Cache.vue')).toBe(cache);
+  expect(packs.settingsPart(feature, 'src/Backup.vue')).toBeUndefined();
+  expect(packs.settingsForm(feature)).toBeUndefined();
+  expect(packs.settingsPart(group, 'src/Backup.vue')).toBe(backup);
+  expect(packs.settingsForm(group)).toBe(groupForm);
+  expect(packs.settingsPart({ ...group, groupId: 'parted' }, 'src/Cache.vue')).toBe(cache);
+  packs.unregisterPackFE('owner');
+  expect(packs.settingsPart(feature, 'src/Cache.vue')).toBeUndefined();
+  expect(packs.settingsPart(group, 'src/Backup.vue')).toBeUndefined();
+});
+
 it('publishes accepted forms atomically and never publishes a refused registration', () => {
   const packs = createNativeFrontendTestRegistry();
   const read = vi.fn(() => packs.settingsForm(group));
@@ -46,6 +67,7 @@ it('publishes accepted forms atomically and never publishes a refused registrati
 it('refuses group IDs that could claim another owner', () => {
   const packs = createNativeFrontendTestRegistry();
   expect(() => packs.registerFixture({ id: 'owner', settingsForms: { 'other/shared': groupForm } })).toThrow();
+  expect(() => packs.registerFixture({ id: 'owner', settingsParts: { 'other/shared': { 'src/Part.vue': groupForm } } })).toThrow();
   expect(packs.settingsForm({ ...group, packId: 'other' })).toBeUndefined();
 });
 

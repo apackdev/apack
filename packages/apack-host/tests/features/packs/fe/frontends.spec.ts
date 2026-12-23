@@ -152,8 +152,11 @@ describe('loadPackFEEntry', () => {
     expect(warnings()).toEqual([expect.stringMatching(/registers nothing[\s\S]*default export declares none of them/)]);
   });
 
-  it("doesn't warn for the generated entry of a pack without FE extensions", async () => {
-    const { io } = fakeIO({ 'pack://ext/fe.js': { features: {} } });
+  it.each([
+    ['the generated entry of a pack without FE extensions', { features: {} }],
+    ['one that brings only parts of a settings page', { settingsParts: { group: {} } }],
+  ])("doesn't warn for %s", async (_what, registration) => {
+    const { io } = fakeIO({ 'pack://ext/fe.js': registration });
 
     await loadPackFEEntry(io, 'fe.js', 'pack://ext');
 
@@ -650,6 +653,7 @@ describe("a pack's frontend", () => {
   it.each([
     { features: { ghost: {} } },
     { settingsForms: { foreign: {} } },
+    { settingsParts: { foreign: {} } },
     { appExtensions: { foreign: {} } },
     { artifacts: [{ type: 'foreign' }] },
   ])('refuses same-stamp undeclared frontend contributions before styles, settings or registry effects: %j', async (contributions) => {

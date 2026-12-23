@@ -10,6 +10,7 @@ import { compact, startTurn } from './turn.ts';
 export const codexAgent: AgentProvider = {
   ...codex,
   settings: codexSettings,
+  bypass: { approvals: 'auto_review' },
   start: startTurn,
   compact,
   fork: forkThread,

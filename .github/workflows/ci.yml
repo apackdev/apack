@@ -26,50 +26,26 @@ on:
         options: [all, app, external, cli, build, integration]
         default: all
       app_acceptance_test:
-        description: Playwright name pattern; integration requires space-separated integration or native spec file paths
+        description: Playwright name pattern; integration requires space-separated integration spec file paths
         type: string
         default: ''
       strict_chain:
         description: Run the strict chain on disposable macOS runners, as a run that asks for nothing does
         type: boolean
         default: false
-      compiler_windows:
-        description: Run only the focused Windows compiler checks
+      pack_build:
+        description: Build the shipped pack and run the build's own specs on Linux and Windows
         type: boolean
         default: false
-      compiler_windows_test:
-        description: Optional compiler test name pattern (skips accepted platform stages)
-        type: string
-        default: ''
-      compiler_macos:
-        description: Run focused compiler and native checks on a disposable macOS runner
-        type: boolean
-        default: false
-      compiler_macos_test:
-        description: Optional compiler test name pattern (skips other compiler checks)
-        type: string
-        default: ''
-      compiler_macos_signing:
-        description: Exercise a private Electron copy with the app's strict signing profile
-        type: boolean
-        default: false
-      compiler_linux:
-        description: Run focused compiler native checks on a disposable Linux runner
-        type: boolean
-        default: false
-      compiler_linux_test:
-        description: Optional shared native integration test name pattern (skips other acceptance stages)
-        type: string
-        default: ''
   # push:
   #   branches: [master]
   # pull_request:
   #   branches: [master]
 
 concurrency:
-  group: ci-${{ github.ref }}-${{ inputs.app_acceptance && 'app' || '' }}-${{ inputs.strict_chain && 'strict' || '' }}-${{ inputs.compiler_windows && 'windows' || '' }}-${{ inputs.compiler_macos && 'macos' || '' }}-${{ inputs.compiler_linux && 'linux' || '' }}
-  # Native diagnostic results must finish; full CI still supersedes older runs.
-  cancel-in-progress: ${{ !inputs.app_acceptance && !inputs.strict_chain && !inputs.compiler_windows && !inputs.compiler_macos && !inputs.compiler_linux }}
+  group: ci-${{ github.ref }}-${{ inputs.app_acceptance && 'app' || '' }}-${{ inputs.strict_chain && 'strict' || '' }}-${{ inputs.pack_build && 'pack-build' || '' }}
+  # A run asked for by name finishes; one that asks for nothing supersedes the one before it
+  cancel-in-progress: ${{ !inputs.app_acceptance && !inputs.strict_chain && !inputs.pack_build }}
 
 jobs:
   app-acceptance:
@@ -83,14 +59,14 @@ jobs:
 
   # Every check of the repository, as `npm run chain` runs them
   strict-chain:
-    if: ${{ inputs.strict_chain || !(inputs.app_acceptance || inputs.compiler_windows || inputs.compiler_macos || inputs.compiler_linux) }}
+    if: ${{ inputs.strict_chain || !(inputs.app_acceptance || inputs.pack_build) }}
     permissions:
       contents: read
     uses: ./.github/workflows/strict-chain.yml
 
   # Cuts releases and undoes them in a scratch repository, which no step of the chain does
   release-scripts:
-    if: ${{ inputs.strict_chain || !(inputs.app_acceptance || inputs.compiler_windows || inputs.compiler_macos || inputs.compiler_linux) }}
+    if: ${{ inputs.strict_chain || !(inputs.app_acceptance || inputs.pack_build) }}
     permissions:
       contents: read
     runs-on: macos-26
@@ -105,19 +81,8 @@ jobs:
       - name: Release and unrelease, against a scratch origin
         run: packages/internal-repo-checks/tests/release-scripts.test.sh
 
-  compiler:
-    if: ${{ inputs.compiler_windows || inputs.compiler_macos || inputs.compiler_linux }}
+  pack-build:
+    if: ${{ inputs.pack_build }}
     permissions:
       contents: read
-    uses: ./.github/workflows/compiler.yml
-    with:
-      linux: ${{ inputs.compiler_linux || false }}
-      linux_test: ${{ inputs.compiler_linux_test || '' }}
-      macos: ${{ inputs.compiler_macos || false }}
-      macos_test: ${{ inputs.compiler_macos_test || '' }}
-      macos_signing: ${{ inputs.compiler_macos_signing || false }}
-      windows: ${{ inputs.compiler_windows || false }}
-      windows_test: ${{ inputs.compiler_windows_test || '' }}
-    secrets:
-      certificate: ${{ secrets.MAC_CERTIFICATE_P12_BASE64 }}
-      certificate_password: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+    uses: ./.github/workflows/pack-build.yml

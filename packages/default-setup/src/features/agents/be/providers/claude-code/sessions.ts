@@ -30,18 +30,15 @@ const TITLE_LENGTH = 60;
 type SessionPlace = Pick<SessionAt, 'ref' | 'cwd'>;
 
 /** Whether the CLI still has the session, which it finds by the folder it is started in */
-export function hasSession({ ref, cwd }: SessionPlace): Promise<boolean> {
-  return fs.promises.access(path.join(folderFor(cwd), `${ref}.jsonl`)).then(
-    () => true,
-    () => false,
-  );
+export async function hasSession({ ref, cwd }: SessionPlace): Promise<boolean> {
+  return (await fileAt(path.join(await folderFor(cwd), `${ref}.jsonl`))) !== undefined;
 }
 
 /** Whether the session still loads the reply: what was said before it was compacted, it no longer does */
 export async function hasReply({ ref, cwd }: SessionPlace, uuid: string): Promise<boolean> {
   let has = false;
   try {
-    for await (const line of linesOf(path.join(folderFor(cwd), `${ref}.jsonl`))) {
+    for await (const line of linesOf(path.join(await folderFor(cwd), `${ref}.jsonl`))) {
       if (line.subtype === 'compact_boundary') has = false;
       else if (line.type === 'assistant' && line.uuid === uuid) has = true;
     }
@@ -52,7 +49,7 @@ export async function hasReply({ ref, cwd }: SessionPlace, uuid: string): Promis
 }
 
 export async function listSessions({ cwd, limit }: { cwd?: string; limit: number }): Promise<SessionSummary[]> {
-  const folders = cwd === undefined ? await subfolders() : [folderFor(cwd)];
+  const folders = cwd === undefined ? await subfolders() : [await folderFor(cwd)];
   const files = (await Promise.all(folders.map(sessionFiles))).flat().sort((a, b) => b.updatedAt - a.updatedAt);
   return Promise.all(files.slice(0, limit).map(summaryOf));
 }
@@ -94,17 +91,31 @@ interface SessionFile {
 
 const projectsFolder = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects');
 
-/** The folder the CLI keeps the sessions of `cwd` in: its path as a name, cut where it is long and told apart by a hash */
-function folderFor(cwd: string): string {
+/** How much of a path the CLI keeps in the name of its folder */
+const NAME_LENGTH = 200;
+
+/**
+ * The folder the CLI keeps the sessions of `cwd` in, there or not: its path as a name. A longer one is cut and ends in a
+ * hash the CLI's documentation says nothing of, so that folder is found by where its sessions say they were started.
+ */
+async function folderFor(cwd: string): Promise<string> {
   const name = cwd.replace(/[^a-zA-Z0-9]/g, '-');
-  return path.join(projectsFolder(), name.length <= 200 ? name : `${name.slice(0, 200)}-${hashOf(cwd)}`);
+  const kept = name.slice(0, NAME_LENGTH);
+  if (kept !== name) {
+    for (const folder of await subfolders()) {
+      if (path.basename(folder).startsWith(`${kept}-`) && (await startFolderIn(folder)) === cwd) return folder;
+    }
+  }
+  return path.join(projectsFolder(), kept);
 }
 
-/** djb2, which is what the CLI hashes a long path with */
-function hashOf(text: string): string {
-  let hash = 5381;
-  for (let i = 0; i < text.length; i++) hash = (hash * 33 + text.charCodeAt(i)) | 0;
-  return (hash >>> 0).toString(36);
+/** Where the sessions of a folder were started, by the first of them that says it */
+async function startFolderIn(folder: string): Promise<string | undefined> {
+  for (const file of await sessionFiles(folder)) {
+    const { cwd } = await summaryOf(file);
+    if (cwd) return cwd;
+  }
+  return undefined;
 }
 
 async function subfolders(): Promise<string[]> {

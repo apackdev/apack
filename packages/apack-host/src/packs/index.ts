@@ -80,8 +80,7 @@ export { recordHostCompatibility, readHostCompatibility, type HostCompatibility 
 export { prepareHostDataDirs } from './staging.ts';
 
 // Updater
-export { checkForUpdates, getAvailableUpdates, findLatestRelease } from './updater.ts';
-export type { ReleaseCandidate } from './updater.ts';
+export { checkForUpdates } from './updater.ts';
 
 // Pack layout (build output, release archive and installed layout)
 export {
@@ -93,7 +92,6 @@ export {
   readPackIntegrity,
   readPackBuild,
   isPackLayout,
-  stagedFileHashes,
   packFrontendFiles,
   packBuildRevision,
   readPackAsset,

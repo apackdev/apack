@@ -53,7 +53,7 @@ interface Fired {
   chain: readonly string[];
 }
 
-/** How many runs of a trigger are going on, and what waits for them to end */
+/** How many runs of a trigger are going on, and what waits for them to end. A trigger has one only while it has a run */
 interface Lane {
   running: number;
   waiting: Fired[];
@@ -126,6 +126,7 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {}, on
       const now = findTrigger(key);
       const next = now && !isClosed ? lane.waiting.shift() : undefined;
       if (now && next) fire(now.flow, now.trigger, next);
+      else if (lane.running === 0) lanes.delete(key);
     });
   }
 
