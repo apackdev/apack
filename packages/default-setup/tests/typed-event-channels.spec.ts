@@ -1,7 +1,6 @@
 // Compile-time checks, run by `vue-tsc` (npm run typecheck:pack). Exact type equality and expected
 // errors fail if the generated events regress to `any` or accept a wrong event.
-import { resolveName } from '@apackdev/sdk/ids';
-import { untypedOpenSurface } from '@apackdev/sdk/fe';
+import { openSettings } from '@apackdev/sdk/fe';
 import { describe, expectTypeOf, it } from 'vitest';
 import type { HostSurfaceEvents } from '@apackdev/sdk/events';
 import type { EARS } from '#generated/ears.ts';
@@ -124,7 +123,10 @@ describe('openSurface', () => {
   it("takes this pack's surfaces by feature id, and nothing it can't name", () => {
     expectTypeOf(() => {
       openSurface('notes');
-      untypedOpenSurface(resolveName('settings', 'host'), { type: 'TAB.SELECT', tab: 'features' });
+      openSettings('projects');
+      openSettings({ kind: 'feature', featureRef: 'default-setup/notes' });
+      // @ts-expect-error the app has no such page
+      openSettings('project');
       // @ts-expect-error a misspelled ref names no surface
       openSurface('default-setp/notes');
       // @ts-expect-error nor does a misspelled feature id

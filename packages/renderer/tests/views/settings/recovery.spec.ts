@@ -1,34 +1,44 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue';
+// What is shown while the stored settings are none the app can start from: what is wrong, and what putting it right takes
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { reactive } from 'vue';
 import type { SettingsRecovery as Recovery, SettingsWriteResult } from '@apackdev/sdk/types';
+import { byRole, fakePrompts, mount, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import SettingsRecovery from '@/views/settings/SettingsRecovery.vue';
 
-const io = vi.hoisted(() => ({ recover: vi.fn(), relaunch: vi.fn() }));
+const io = vi.hoisted(() => ({ recover: vi.fn<(request: unknown) => Promise<SettingsWriteResult>>(), relaunch: vi.fn() }));
 vi.mock('@/runtime/settings', () => ({ windowSettings: { recover: io.recover } }));
-let app: App | undefined;
+
+let agrees: boolean;
+let prompts: ReturnType<typeof fakePrompts>;
+let stopHost: () => void;
+beforeEach(() => {
+  agrees = true;
+  prompts = fakePrompts({ confirm: () => agrees });
+  stopHost = startFeTestRuntime({ prompts });
+  io.recover.mockImplementation(async (request) => {
+    structuredClone(request); // The window's transport clones a request, which a Vue proxy doesn't survive
+    return { status: 'saved' };
+  });
+  vi.stubGlobal('electronAPI', { apiStatus: { relaunch: io.relaunch } });
+});
 afterEach(() => {
-  app?.unmount();
-  app = undefined;
+  unmountAll();
+  stopHost();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
 
-function render(recovery: Recovery) {
-  const value = ref(recovery);
-  io.recover.mockResolvedValue({ status: 'saved' } satisfies SettingsWriteResult);
-  vi.stubGlobal('electronAPI', { apiStatus: { relaunch: io.relaunch } });
-  const el = document.createElement('div');
-  app = createApp(defineComponent({ setup: () => () => h(SettingsRecovery, { recovery: value.value }) }));
-  app.mount(el);
-  return { el, value };
+async function render(recovery: Recovery) {
+  const props = reactive({ recovery });
+  await mount(SettingsRecovery, props);
+  return props;
 }
-async function click(el: HTMLElement, text: string) {
-  const button = [...el.querySelectorAll('button')].find((button) => button.textContent === text)!;
-  expect(button).toBeDefined();
-  button.click();
-  await nextTick();
-  await nextTick();
-}
+const click = async (role: string, name: string) => {
+  byRole(role, name).click();
+  await settle();
+};
+const words = () => document.body.textContent;
+
 const invalid: Recovery = {
   version: { runId: 'run', revision: 0 },
   problems: [
@@ -37,57 +47,48 @@ const invalid: Recovery = {
   ],
 };
 
-it('shows attributed errors, confirms the selected groups, and offers relaunch once repaired', async () => {
-  const { el, value } = render(invalid);
-  expect(el.textContent).toContain('app · projects: must be array');
-  expect(el.querySelectorAll('input:checked')).toHaveLength(2);
-  await click(el, 'Reset selected groups');
+it('says what is wrong and where, resets those groups once the person agrees, and offers to start the app again', async () => {
+  const props = await render(invalid);
+  expect(words()).toContain('app · projects: must be array');
+  agrees = false;
+  await click('button', 'Reset selected groups…');
   expect(io.recover).not.toHaveBeenCalled();
-  await click(el, 'Confirm reset');
-  expect(io.recover).toHaveBeenCalledWith({ version: invalid.version, reset: invalid.problems.map((problem) => problem.target) });
-  value.value = { version: { ...invalid.version, revision: 1 }, problems: [] };
-  await nextTick();
-  expect(el.textContent).toContain('Settings repaired');
-  await click(el, 'Restart app');
+  agrees = true;
+  await click('button', 'Reset selected groups…');
+  expect(prompts.confirmations.at(-1)).toMatchObject({ title: 'Reset app, features/memo/notes?', danger: true });
+  expect(io.recover.mock.calls).toEqual([[{ version: invalid.version, reset: invalid.problems.map(({ target }) => target) }]]);
+  props.recovery = { version: { ...invalid.version, revision: 1 }, problems: [] };
+  await settle();
+  expect(words()).toContain('Settings repaired');
+  await click('button', 'Restart app');
   expect(io.relaunch).toHaveBeenCalledTimes(1);
 });
 
-it('offers only a complete reset for a malformed document', async () => {
-  const { el } = render({ ...invalid, problems: [{ path: [], message: 'Malformed document' }] });
-  expect([...el.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Reset all preferences']);
-  await click(el, 'Reset all preferences');
-  expect(el.textContent).toContain('unavailable packs');
-  await click(el, 'Confirm reset');
-  expect(io.recover).toHaveBeenCalledWith({ version: invalid.version, reset: 'all' });
+it('resets only the groups that are chosen', async () => {
+  await render(invalid);
+  await click('checkbox', 'app');
+  await click('button', 'Reset selected groups…');
+  expect(io.recover.mock.calls).toEqual([[{ version: invalid.version, reset: [invalid.problems[1].target] }]]);
 });
 
-it('shows a refusal and asks for confirmation again when the diagnostics change', async () => {
-  const { el, value } = render(invalid);
+it('offers only to reset everything when what is stored is no settings at all', async () => {
+  await render({ ...invalid, problems: [{ path: [], message: 'Malformed document' }] });
+  expect([...document.querySelectorAll('button')].map((button) => button.textContent?.trim())).toEqual(['Reset all settings…']);
+  await click('button', 'Reset all settings…');
+  expect(prompts.confirmations[0].text).toContain('packs that aren’t available');
+  expect(io.recover.mock.calls).toEqual([[{ version: invalid.version, reset: 'all' }]]);
+});
+
+it('resets what the person was asked about, and says so when the host refuses since it has changed', async () => {
+  const props = await render(invalid);
   io.recover.mockResolvedValue({ status: 'refused', problems: ['Review current problems'] });
-  await click(el, 'Reset selected groups');
-  await click(el, 'Confirm reset');
-  expect(el.textContent).toContain('Review current problems');
-  expect(el.textContent).not.toContain('Settings repaired');
-  await click(el, 'Reset selected groups');
-  value.value = { ...invalid, version: { ...invalid.version, revision: 1 } };
-  await nextTick();
-  expect(el.textContent).not.toContain('Confirm reset');
-});
-
-it('sends only the groups explicitly selected and keeps the group list visible during confirmation', async () => {
-  const { el } = render(invalid);
-  const fields = el.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-  fields[0].checked = false;
-  fields[0].dispatchEvent(new Event('change', { bubbles: true }));
-  await nextTick();
-  await click(el, 'Reset selected groups');
-  expect(el.textContent).toContain('Other groups will be kept.');
-  expect(el.querySelectorAll('input:checked')).toHaveLength(1);
-  io.recover.mockImplementationOnce(async (request) => {
-    structuredClone(request); // The window transport clones requests; Vue proxies must not cross it.
-    return { status: 'saved' } satisfies SettingsWriteResult;
-  });
-  await click(el, 'Confirm reset');
-  await expect(io.recover.mock.results[0].value).resolves.toEqual({ status: 'saved' });
-  expect(io.recover).toHaveBeenCalledWith({ version: invalid.version, reset: [invalid.problems[1].target] });
+  const { confirm } = prompts;
+  prompts.confirm = (confirmation) => {
+    props.recovery = { ...invalid, version: { ...invalid.version, revision: 1 } };
+    return confirm(confirmation);
+  };
+  await click('button', 'Reset selected groups…');
+  expect(io.recover.mock.calls).toMatchObject([[{ version: invalid.version }]]);
+  expect(words()).toContain('Review current problems');
+  expect(words()).not.toContain('Settings repaired');
 });

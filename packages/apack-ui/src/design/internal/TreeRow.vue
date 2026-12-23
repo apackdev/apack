@@ -44,6 +44,7 @@
       :name="row.node.name"
       :label="`Name of ${row.node.name || 'the new item'}`"
       :validate="validate"
+      :is-file-name="fileNames"
       @rename="emit('rename', $event)"
       @end="emit('renamed', $event)"
     />
@@ -72,7 +73,7 @@ import { computed } from 'vue';
 import { ChevronRight } from 'lucide-vue-next';
 import Highlight from '../Highlight.vue';
 import Spinner from '../Spinner.vue';
-import RenameField from './RenameField.vue';
+import RenameField from '../RenameField.vue';
 import type { TreeNode, TreePlace, TreeRow } from './tree-rows.ts';
 
 const props = defineProps<{
@@ -91,6 +92,7 @@ const props = defineProps<{
   query?: string;
   emptyText: string;
   validate?: (name: string) => string | undefined;
+  fileNames?: boolean;
 }>();
 
 const emit = defineEmits<{ rename: [name: string]; renamed: [byKey: boolean] }>();

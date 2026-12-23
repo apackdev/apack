@@ -26,7 +26,6 @@ vi.mock('@/views/layout/useSurfaceTrail', async () => {
 vi.mock('@/views/settings/contextual-help', () => ({ useContextualHelp: () => ({ hasHelp: () => false, openFeatureHelp: () => {} }) }));
 vi.mock('@/views/layout/Toolbar.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/views/layout/CanvasArea.vue', () => ({ default: { render: () => null } }));
-vi.mock('@/views/layout/ChatArea.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/views/layout/InspectionPanel.vue', () => ({ default: { render: () => null } }));
 
 const data = {

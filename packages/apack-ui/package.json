@@ -61,6 +61,11 @@
       "types": "./dist/components/TipSection.d.ts",
       "default": "./dist/components/TipSection.js"
     },
+    "./components/TransferPanel": {
+      "@apackdev/source": "./src/components/TransferPanel.ts",
+      "types": "./dist/components/TransferPanel.d.ts",
+      "default": "./dist/components/TransferPanel.js"
+    },
     "./components/node-dimensions": {
       "@apackdev/source": "./src/components/node-dimensions.ts",
       "types": "./dist/components/node-dimensions.d.ts",
@@ -121,10 +126,10 @@
       "types": "./dist/components/tiptap/composables/useCommandItems.d.ts",
       "default": "./dist/components/tiptap/composables/useCommandItems.js"
     },
-    "./components/tiptap/composables/usePluginState": {
-      "@apackdev/source": "./src/components/tiptap/composables/usePluginState.ts",
-      "types": "./dist/components/tiptap/composables/usePluginState.d.ts",
-      "default": "./dist/components/tiptap/composables/usePluginState.js"
+    "./components/tiptap/composables/useExtensionState": {
+      "@apackdev/source": "./src/components/tiptap/composables/useExtensionState.ts",
+      "types": "./dist/components/tiptap/composables/useExtensionState.d.ts",
+      "default": "./dist/components/tiptap/composables/useExtensionState.js"
     },
     "./components/tiptap/composables/useSubDocumentTracking": {
       "@apackdev/source": "./src/components/tiptap/composables/useSubDocumentTracking.ts",
@@ -211,6 +216,11 @@
       "types": "./dist/components/tiptap/extensions/sub-document-link.d.ts",
       "default": "./dist/components/tiptap/extensions/sub-document-link.js"
     },
+    "./components/tiptap/place-after": {
+      "@apackdev/source": "./src/components/tiptap/place-after.ts",
+      "types": "./dist/components/tiptap/place-after.d.ts",
+      "default": "./dist/components/tiptap/place-after.js"
+    },
     "./composables/announce": {
       "@apackdev/source": "./src/composables/announce.ts",
       "types": "./dist/composables/announce.d.ts",
@@ -265,6 +275,11 @@
       "@apackdev/source": "./src/composables/useTabKeys.ts",
       "types": "./dist/composables/useTabKeys.d.ts",
       "default": "./dist/composables/useTabKeys.js"
+    },
+    "./design/ActionRow": {
+      "@apackdev/source": "./src/design/ActionRow.ts",
+      "types": "./dist/design/ActionRow.d.ts",
+      "default": "./dist/design/ActionRow.js"
     },
     "./design/Autocomplete": {
       "@apackdev/source": "./src/design/Autocomplete.ts",
@@ -406,6 +421,11 @@
       "types": "./dist/design/Popover.d.ts",
       "default": "./dist/design/Popover.js"
     },
+    "./design/RenameField": {
+      "@apackdev/source": "./src/design/RenameField.ts",
+      "types": "./dist/design/RenameField.d.ts",
+      "default": "./dist/design/RenameField.js"
+    },
     "./design/ReorderHandle": {
       "@apackdev/source": "./src/design/ReorderHandle.ts",
       "types": "./dist/design/ReorderHandle.d.ts",
@@ -430,6 +450,11 @@
       "@apackdev/source": "./src/design/SearchBox.ts",
       "types": "./dist/design/SearchBox.d.ts",
       "default": "./dist/design/SearchBox.js"
+    },
+    "./design/Section": {
+      "@apackdev/source": "./src/design/Section.ts",
+      "types": "./dist/design/Section.d.ts",
+      "default": "./dist/design/Section.js"
     },
     "./design/Segmented": {
       "@apackdev/source": "./src/design/Segmented.ts",

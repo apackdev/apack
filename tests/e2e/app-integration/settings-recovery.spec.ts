@@ -36,8 +36,8 @@ test('repairs invalid persisted settings in the app and starts packs only after 
     const page = await launch();
     await expect(page.getByRole('heading', { name: 'Settings need attention' })).toBeVisible();
     await expect(page.getByText('features/default-setup/code', { exact: true }).first()).toBeVisible();
-    await page.getByRole('button', { name: 'Reset selected groups' }).click();
-    await page.getByRole('button', { name: 'Confirm reset' }).click();
+    await page.getByRole('button', { name: 'Reset selected groups…' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Reset', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Settings repaired' })).toBeVisible();
     // A fresh window runtime must retain the restart requirement, rather than try to run a host-only shell.
     await page.reload();

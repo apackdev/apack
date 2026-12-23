@@ -4,7 +4,7 @@ import { system, type PortOutcome } from '@apackdev/state';
 import { HOST } from '@apackdev/host/fe';
 import { fakePrompts, startFeTestRuntime } from '@apackdev/sdk/testing/fe';
 
-vi.mock('@/views/settings/canvas/index.vue', () => ({ default: { render: () => null } }));
+vi.mock('@/views/settings/canvas.vue', () => ({ default: { render: () => null } }));
 const { settingsSurface } = await import('@/views/settings/surface');
 
 const originalElectron = Object.getOwnPropertyDescriptor(window, 'electronAPI');

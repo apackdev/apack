@@ -1,0 +1,141 @@
+<template>
+  <div ref="block" role="group" :aria-label="name" class="space-y-3">
+    <PermissionDetails v-if="request.kind === 'permission'" :request="request" />
+    <Button v-else-if="request.kind === 'plan'" variant="link" tone="accent" @click="showPlan(request.artifactId)">Open the plan</Button>
+
+    <RequestAnswered v-if="closed || isGone" :request="request" :answer="answer" :closed="closed" />
+    <component
+      :is="KINDS[request.kind]"
+      v-else
+      ref="asking"
+      :request="request"
+      :block-id="blockId"
+      :sending="sending"
+      @answer="send"
+      @decline="decline"
+    />
+    <p v-if="problem" role="alert" class="text-sm text-danger">{{ problem }}</p>
+    <div v-if="unsaid" class="flex items-start gap-2 text-sm text-fg-muted">
+      <p class="min-w-0 whitespace-pre-wrap break-words">You wrote: {{ unsaid }}</p>
+      <CopyButton :text="unsaid" label="Copy what you wrote" />
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, useTemplateRef, type Component } from 'vue';
+import { notify } from '@apackdev/sdk/fe';
+import Button from '@apackdev/ui/design/Button';
+import CopyButton from '@apackdev/ui/design/CopyButton';
+import type { EARS } from '#generated/ears.ts';
+import { ask, sendToSurface } from '#generated/events.ts';
+import type { AgentRequest, RequestAnswer } from '#features/agents/be/types.ts';
+import FolderChoices from './request/FolderChoices.vue';
+import InputForm from './request/InputForm.vue';
+import PermissionChoices from './request/PermissionChoices.vue';
+import PermissionDetails from './request/PermissionDetails.vue';
+import PlanChoices from './request/PlanChoices.vue';
+import QuestionForm from './request/QuestionForm.vue';
+import RequestAnswered from './request/RequestAnswered.vue';
+import type { Instead, Sending } from './request/answering.ts';
+import { focusFirst, isNextToPress, noteAnswered } from './request/focus.ts';
+
+/** Something an agent asks the user on its turn: what it needs, the ways to answer, and what was answered once it was */
+const { request, threadId, messageId, blockId } = defineProps<{
+  request: AgentRequest;
+  /** What was answered, but for what is to be kept secret */
+  answer?: RequestAnswer;
+  /** Nothing waits for an answer any more */
+  closed?: true;
+  threadId: EARS.EntityId;
+  messageId: EARS.EntityId;
+  blockId: EARS.EntityId;
+}>();
+
+// What the chat gives every block that takes an answer is not for this one, which keeps its own
+defineOptions({ inheritAttrs: false });
+
+const KINDS: Record<AgentRequest['kind'], Component> = {
+  permission: PermissionChoices,
+  plan: PlanChoices,
+  question: QuestionForm,
+  input: InputForm,
+  folder: FolderChoices,
+};
+const NAMES = { plan: 'Plan', question: 'Question', folder: 'Folder' };
+/** For a screen reader. The message above says it in full */
+const name = computed(() => ('title' in request ? request.title : NAMES[request.kind]));
+
+const block = useTemplateRef<HTMLElement>('block');
+const asking = useTemplateRef<{ $el: HTMLElement }>('asking');
+
+/** Kept once the answer was taken, until the block is closed: its row says so a moment later */
+const sending = ref<Sending>();
+const problem = ref<string>();
+/** Nothing waited for the answer that was sent, whatever the row still says */
+const isGone = ref(false);
+/** What the person wrote that did not reach the agent, for them to take along */
+const unsaid = ref<string>();
+/** What had the focus as the answer was sent. It can't be pressed meanwhile, and loses it */
+let pressed: HTMLElement | null = null;
+
+async function send(answer: RequestAnswer, instead?: Instead) {
+  if (!begin(answer)) return;
+  const outcome = await ask('agents', { type: 'answer', messageId, blockId, response: answer });
+  if (!outcome.ok) {
+    const { kind, message } = outcome.failure;
+    if (kind !== 'gone') return again(message);
+    isGone.value = true;
+    unsaid.value = wordsIn(answer, instead);
+    notify({ kind: 'warning', title: 'Your answer came too late', text: message });
+    return;
+  }
+  const started = outcome.value.threadId;
+  if (started) sendToSurface('threads', { type: 'OPEN_THREAD_CHAT', threadId: started });
+  if (!instead) return;
+  // A "no" has ended the turn: what to do instead is the next thing said to the agent
+  const told = await ask('agents', { type: 'send', threadId, ...instead });
+  if (told.ok) return;
+  unsaid.value = instead.text;
+  notify({ kind: 'error', title: "It wasn't told what to do instead", text: told.failure.message });
+}
+
+/** Ends the turn, which has nothing to go on with */
+async function decline() {
+  if (!begin('nothing')) return;
+  const outcome = await ask('agents', { type: 'stop', threadId });
+  if (!outcome.ok) await again(outcome.failure.message);
+}
+
+function begin(what: Sending): boolean {
+  if (sending.value) return false;
+  noteAnswered(block.value!);
+  pressed = document.activeElement as HTMLElement | null;
+  problem.value = undefined;
+  sending.value = what;
+  return true;
+}
+
+/** Says why it did not arrive, with everything as it was before it was sent */
+async function again(message: string) {
+  sending.value = undefined;
+  problem.value = message;
+  await nextTick();
+  if (block.value?.contains(pressed)) pressed!.focus();
+}
+
+/** What of an answer the person wrote themselves */
+function wordsIn(answer: RequestAnswer, instead?: Instead): string {
+  if (answer.kind === 'question') {
+    const written = Object.values(answer.answers).flatMap(({ words }) => words ?? []);
+    return written.join('\n');
+  }
+  return (answer.kind === 'plan' ? answer.words : instead?.text) ?? '';
+}
+
+const showPlan = (artifactId: string) => sendToSurface('threads', { type: 'SELECT_ARTIFACT', artifactId });
+
+onMounted(() => {
+  if (asking.value && isNextToPress()) focusFirst(asking.value.$el);
+});
+</script>

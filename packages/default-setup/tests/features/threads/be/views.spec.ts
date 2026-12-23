@@ -44,6 +44,7 @@ describe('a streamed reply', () => {
       message: app.watchView<MessageEntity | null>('threads', 'message', { id: reply }),
       chat: app.watchView<ChatPage | null>('threads', 'chat', { threadId: id, limit: 50 }),
       detail: app.watchView('threads', 'detail', { id }),
+      threads: app.watchView('threads', 'threads', { order: 'used', limit: 20 }),
       list: app.watchView('threads', 'list'),
       recent: app.watchView('threads', 'recent', { limit: 7, sortOrder: 'message' }),
       tab: app.watchView('threads', 'tab', { threadId: id }),
@@ -58,7 +59,15 @@ describe('a streamed reply', () => {
     await app.settle();
 
     const streaming = Object.fromEntries(Object.entries(views).map(([name, view]) => [name, view.updates.length - 1]));
-    expect(streaming, 'a flush carries characters, not a row').toEqual({ message: 0, chat: 0, detail: 0, list: 0, recent: 0, tab: 0 });
+    expect(streaming, 'a flush carries characters, not a row').toEqual({
+      message: 0,
+      chat: 0,
+      detail: 0,
+      threads: 0,
+      list: 0,
+      recent: 0,
+      tab: 0,
+    });
 
     writer.finalize();
     await views.message.next();
@@ -69,6 +78,7 @@ describe('a streamed reply', () => {
       message: 1,
       chat: 0,
       detail: 0,
+      threads: 0,
       list: 0,
       recent: 0,
       tab: 0,
