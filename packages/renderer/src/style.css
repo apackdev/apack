@@ -16,6 +16,25 @@
   }
 }
 
+/* Where the keyboard is, on everything it can press. `!important` because a pack's stylesheet comes after this one and
+   its elements may set `outline-none`. A button drawn only while its row is hovered is drawn while it has the focus.
+   Text fields and editors are left out: their border and cursor show the focus. */
+:is(
+  a[href],
+  button,
+  select,
+  summary,
+  input:is([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
+  [role='button'],
+  [role='tab'],
+  [role='treeitem'],
+  [tabindex='0']:not([contenteditable='true'], input, textarea)
+):focus-visible {
+  outline: 2px solid theme('colors.blue.300') !important;
+  outline-offset: -1px !important;
+  opacity: 1 !important;
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar {
   width: 1rem;

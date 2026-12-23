@@ -7,10 +7,11 @@
  */
 
 import { CodexAppServer } from './app-server.ts'
-import { storeHandle, getHandle, clearHandle, endHandle, forgetAllTurns } from './handle-store.ts'
+import { claimTurn, hasTurn, holdsTurn, storeHandle, getHandle, releaseTurn, endTurn, forgetAllTurns } from './handle-store.ts'
 import * as codexSessions from './sessions.ts'
 import type {
   ServerStatus,
+  ThreadRunning,
   ThreadStartParams,
   ThreadReadParams,
   ThreadForkParams,
@@ -25,8 +26,8 @@ import type {
   ListMcpServersParams,
 } from './types.ts'
 
-export type { ServerStatus, ThreadStartParams, ThreadReadParams, ThreadForkParams, ThreadRollbackParams, ThreadListParams, ConfigReadParams, ConfigValueWriteParams, TurnStartParams, ApprovalDecision, ConsumerHandlers, CodexTurnHandle }
-export { storeHandle, getHandle, clearHandle, endHandle }
+export type { ServerStatus, ThreadRunning, ThreadStartParams, ThreadReadParams, ThreadForkParams, ThreadRollbackParams, ThreadListParams, ConfigReadParams, ConfigValueWriteParams, TurnStartParams, ApprovalDecision, ConsumerHandlers, CodexTurnHandle }
+export { claimTurn, hasTurn, holdsTurn, storeHandle, getHandle, releaseTurn, endTurn }
 
 const server = new CodexAppServer()
 
@@ -76,11 +77,14 @@ export const codexService = {
   registerConsumer: (codexThreadId: string, handlers: ConsumerHandlers) => server.registerConsumer(codexThreadId, handlers),
   unregisterConsumer: (codexThreadId: string) => server.unregisterConsumer(codexThreadId),
 
-  // Handle store
+  // Which threads have a turn, starting or running (`turn-slots.ts`)
+  claimTurn,
+  hasTurn,
+  holdsTurn,
   storeHandle,
   getHandle,
-  clearHandle,
-  endHandle,
+  releaseTurn,
+  endTurn,
 
   // Session listing (reads ~/.codex/sessions/ JSONL files)
   listAllSessions: codexSessions.listAll,

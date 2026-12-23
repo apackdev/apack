@@ -19,6 +19,7 @@
       :zoom-on-double-click="false"
       :min-zoom="0.5"
       :max-zoom="2"
+      @keydown="handleNodeKeydown"
     >
       <template #node-run-node="nodeProps">
         <BaseNode
@@ -29,12 +30,12 @@
         />
       </template>
       <Background variant="dots" />
-      <Controls />
       
       <!-- Back button (top left) -->
       <div v-if="canGoBack" class="absolute z-10 top-4 left-4">
         <button
           class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium transition-all duration-200 rounded-md bg-neutral-900/90 border border-neutral-800 hover:bg-neutral-800 text-neutral-300 hover:text-neutral-100 backdrop-blur-sm"
+          type="button"
           @click="$emit('back-click')"
         >
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -49,6 +50,7 @@
         <!-- Fit to View Button -->
         <button
           class="flex items-center justify-center p-1.5 text-sm rounded-md bg-neutral-900/90 border border-neutral-800 text-neutral-300 hover:bg-neutral-800 hover:text-neutral-100 transition-all backdrop-blur-sm"
+          type="button"
           title="Jump to latest"
           @click="panToLatestTrack"
         >
@@ -84,7 +86,6 @@ import {
   useVueFlow,
 } from '@vue-flow/core';
 import { Background } from '@vue-flow/background';
-import { Controls } from '@vue-flow/controls';
 import type { RunTree } from '@apackdev/sdk/steps';
 import BaseNode from '@apackdev/ui/components/BaseNode';
 import { Maximize } from 'lucide-vue-next';
@@ -170,6 +171,7 @@ const createVueFlowNode = (runNode: RunTree, position: { x: number; y: number })
   return {
     id: runNode.id,
     type: 'run-node',
+    ariaLabel: runNode.label,
     position,
     data: {
       label: runNode.label,
@@ -283,6 +285,20 @@ onNodeClick((event: NodeMouseEvent) => {
     emit('node-click', event.node.id);
   }
 });
+
+// A node with the keyboard focus: Space does what a click on it does, Enter what a double click does where there is one
+const handleNodeKeydown = (event: KeyboardEvent) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const focused = event.target as HTMLElement;
+  const node = focused.classList.contains('vue-flow__node') && nodes.value.find(({ id }) => id === focused.dataset.id);
+  if (!node) return;
+  const { kind } = node.data as { kind?: string };
+  if (kind !== 'flow' && kind !== 'step' && kind !== 'event') return;
+
+  event.preventDefault();
+  if (kind === 'flow' && event.key === 'Enter') emit('flow-navigate', node.id);
+  else emit('node-click', node.id);
+};
 
 onNodeDoubleClick((event: NodeMouseEvent) => {
   const nodeData = event.node.data as { kind?: string };

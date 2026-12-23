@@ -50,6 +50,17 @@ it('keeps the commit message typed through a stash of one file, and gives it to 
   expect(h.root().data.commitMessage, 'the stash took the message').toBe('');
 });
 
+it('keeps a commit message typed since a stash was named with the one before it', async () => {
+  const h = open();
+  h.send({ type: 'commit.UPDATE_MESSAGE', message: 'Fix the thing' });
+  h.sendStashes({ type: 'STASH_PUSH', message: 'Fix the thing', stagedOnly: false, takesMessage: true });
+  h.send({ type: 'commit.UPDATE_MESSAGE', message: 'Another thing' });
+
+  await h.latestAsk('commit.STASH_PUSH').answer({ message: 'Saved' });
+
+  expect(h.root().data.commitMessage).toBe('Another thing');
+});
+
 it('leaves the commit message typed when a stash is applied or popped', async () => {
   const h = open();
   h.send({ type: 'commit.UPDATE_MESSAGE', message: 'Fix the thing' });

@@ -12,17 +12,18 @@
     >
       <!-- ▸ Breadcrumbs with inline ⋮ menu trigger.
            Keep the breadcrumb strip no-drag so wheel events work, while the
-           surrounding header remains draggable for window movement. -->
+           surrounding header remains draggable for window movement.
+           A right click on the strip opens the menu its trigger does. -->
+      <div v-if="breadcrumbs?.length" class="contents" role="presentation" @contextmenu.prevent="menuItems.length > 0 && (menuOpen = true)">
       <nav
-        v-if="breadcrumbs?.length"
         aria-label="Breadcrumb"
         class="no-drag flex items-center gap-1 ml-2 py-2 text-sm text-neutral-500 whitespace-nowrap min-w-max"
-        @contextmenu.prevent="menuItems.length > 0 && (menuOpen = true)"
       >
         <DropdownMenuRoot v-model:open="menuOpen">
           <!-- ⋮ icon as part of the breadcrumb row -->
           <DropdownMenuTrigger v-if="menuItems.length > 0" as-child>
             <button
+              type="button"
               class="p-0.5 -ml-0.5 mr-1 rounded text-neutral-500 hover:text-neutral-300 hover:bg-neutral-800 transition-colors"
               title="Surface menu"
             >
@@ -47,12 +48,13 @@
         </DropdownMenuRoot>
 
         <div v-for="(crumb, idx) in breadcrumbs" :key="idx" class="flex items-center">
-          <span
+          <button
+            type="button"
             class="text-xs font-semibold tracking-wider uppercase transition-colors cursor-pointer hover:text-white"
             @click="$emit('crumb-click', crumb.target || '', crumb.info)"
           >
             {{ crumb.label }}
-          </span>
+          </button>
           <!-- separator, skip after last -->
           <ChevronRight
             v-if="idx < breadcrumbs?.length - 1"
@@ -61,6 +63,7 @@
           />
         </div>
       </nav>
+      </div>
     </div>
 
     <!-- MAIN SCROLL AREA (hidden when headerOnly — chat-maximized mode) -->
@@ -132,8 +135,7 @@ defineEmits<{
 /* Ensure interactive elements remain clickable */
 .canvas-header .no-drag,
 .canvas-header button,
-.canvas-header a,
-.canvas-header span[class*="cursor-pointer"] {
+.canvas-header a {
   -webkit-app-region: no-drag;
 }
 </style>

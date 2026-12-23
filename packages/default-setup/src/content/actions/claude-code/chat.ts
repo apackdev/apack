@@ -6,9 +6,7 @@
  * The action returns immediately so the brain's step actor is not blocked
  * for the duration of the CLI session.
  *
- * Stream processing, tool-activity tracking, control_request handling,
- * diff artifact creation, and queued-message drain all live in
- * `_helpers/stream-consumer.ts`.
+ * Everything the running turn does is `_helpers/stream-consumer.ts`'s.
  *
  * Triggered from the "Claude Code" flow when a user.message arrives with
  * `mode === 'Claude Code'`.
@@ -20,10 +18,14 @@ import type { Services, EntityId } from '#generated/services.ts';
 import { createStreamWriter } from './_helpers/stream-writer.ts';
 import { createToolActivityWriter } from './_helpers/tool-activity-writer.ts';
 import { createThinkingWriter } from './_helpers/thinking-writer.ts';
-import { getClaudeState, persistClaudeState, setRunning, enqueueMessage, killTurn, ensureSessionMarker, updateChatState, extractStaleSessionId, markSessionBroken } from './_helpers/thread-context.ts';
-import { consumeStream, finalizeSessionError } from './_helpers/stream-consumer.ts';
+import { getClaudeState, persistClaudeState, enqueueMessage, killTurn, ensureSessionMarker, updateChatState, extractStaleSessionId, markSessionBroken, type ClaudeCodeThreadState } from './_helpers/thread-context.ts';
+import { consumeStream } from './_helpers/stream-consumer.ts';
+import { finalizeSessionError } from './_helpers/session-error.ts';
+import { giveThreadBack } from './_helpers/queued-message.ts';
 import { buildSessionBootstrapPrompt } from '../_helpers/session-bootstrap.ts';
-import { checkpointTurn } from '../_helpers/turn-changes.ts';
+import { startOfTurn } from '../_helpers/turn-changes.ts';
+import { threadFolder } from '../_helpers/working-folder.ts';
+import type { TurnClaim } from '#features/code/be/services/claude-code/turn-slots.ts';
 
 export const meta: ActionMeta = {
   label: 'Claude Code Chat',
@@ -33,7 +35,7 @@ export const meta: ActionMeta = {
     threadId: { type: 'string', description: 'Target thread', required: true },
     text: { type: 'string', description: 'User message text', required: true },
     mode: { type: 'string', description: 'Agent mode (passed through from user.message)', required: false },
-    phase: { type: 'string', description: 'Sub-phase within mode (Plan/Edit/review)', required: false },
+    phase: { type: 'string', description: 'Phase within the mode, by its id (plan/edit)', required: false },
     model: { type: 'string', description: 'Override Claude model (alias or full id)', required: false },
     allowedTools: { type: 'array', description: 'Tools allowed without prompting', required: false },
     disallowedTools: { type: 'array', description: 'Tools always denied', required: false },
@@ -67,12 +69,27 @@ const DEFAULT_ALLOWED_TOOLS = [
 ];
 
 const PHASE_TIP_PROMPTS: Record<string, string> = {
-  Plan: 'Plan Phase Tips System',
-  Edit: 'Edit Phase Tips System',
+  plan: 'Plan Phase Tips System',
+  edit: 'Edit Phase Tips System',
 };
 
 export const phaseTipPromptLabel = (phase: string | undefined) =>
   phase ? PHASE_TIP_PROMPTS[phase] : undefined;
+
+interface ChatParams {
+  threadId: EntityId;
+  text: string;
+  mode?: string;
+  phase?: string;
+  model?: string;
+  allowedTools?: string[];
+  disallowedTools?: string[];
+  systemPrompt?: string;
+  messageId?: string;
+  references?: any;
+  cwdOverride?: string;
+  forceDirectoryPicker?: boolean;
+}
 
 export async function action(
   params: Record<string, any>,
@@ -82,24 +99,9 @@ export async function action(
     threadId,
     text,
     phase,
-    model,
-    allowedTools,
-    disallowedTools,
-    systemPrompt,
     messageId: userMessageId,
     references,
-  } = params as {
-    threadId: EntityId;
-    text: string;
-    mode?: string;
-    phase?: string;
-    model?: string;
-    allowedTools?: string[];
-    disallowedTools?: string[];
-    systemPrompt?: string;
-    messageId?: string;
-    references?: any;
-  };
+  } = params as ChatParams;
 
   const log = services.logger;
   log.debug('chat action invoked', { threadId, mode: params.mode, phase, textLen: text?.length });
@@ -151,47 +153,28 @@ export async function action(
     revert: revertTo?.cliUuid ?? null,
   });
 
-  // ─── Fork-pending guard ────────────────────────────────────────────
-  // The backend forkThread action sets forkPending before navigation.
-  // Queue the message until CC: Handle Fork finishes persisting state.
-  if (prior?.forkPending) {
-    log.debug('fork in progress — queuing message', { threadId });
+  /** Keeps the message until the thread is free, and says so on it */
+  const queue = () => {
     enqueueMessage(services, threadId, { text, mode: params.mode as string, phase, messageId: userMessageId, references });
     if (userMessageId) {
       services.chat.updateMessageState(userMessageId as any, { status: 'queued' } as any);
     }
     return { success: true, queued: true };
+  };
+
+  // ─── Fork-pending guard ────────────────────────────────────────────
+  // The backend forkThread action sets forkPending before navigation.
+  // Queue the message until CC: Handle Fork finishes persisting state.
+  if (prior?.forkPending) {
+    log.debug('fork in progress — queuing message', { threadId });
+    return queue();
   }
 
-  // ─── Concurrency guard ──────────────────────────────────────────────
-  log.info('[concurrency-guard] state snapshot', {
-    threadId,
-    isRunning: prior?.isRunning ?? null,
-    hasPendingControlRequest: !!prior?.pendingControlRequest,
-    pendingToolName: prior?.pendingControlRequest?.toolName ?? null,
-  });
-
-  if (prior?.isRunning) {
-    // Handle exists → CLI process is genuinely running, queue the message
-    const handleExists = !!(services.cli as any).claudeCode.getHandle(threadId);
-    if (handleExists) {
-      log.debug('action already running — queuing message', { threadId });
-      enqueueMessage(services, threadId, { text, mode: params.mode as string, phase, messageId: userMessageId, references });
-      if (userMessageId) {
-        services.chat.updateMessageState(userMessageId as any, { status: 'queued' } as any);
-      }
-      return { success: true, queued: true };
-    }
-    // No handle → stale isRunning from a previous process, clear and proceed
-    log.info('[concurrency-guard] stale isRunning (no handle) — clearing', { threadId });
-    setRunning(services, threadId, false);
-  }
-
-  // If the turn is paused on a permission prompt (isRunning=false but
-  // pendingControlRequest exists), kill the old CLI subprocess so the old
-  // consumer exits cleanly, then proceed with this message as a new turn.
+  // ─── One turn at a time ─────────────────────────────────────────────
+  // A turn parked on a permission prompt gives way to a new message: it is
+  // ended, so its consumer exits cleanly, and this message is a new turn.
   if (prior?.pendingControlRequest) {
-    log.info('[concurrency-guard] killing paused turn — will invalidate approval block', {
+    log.info('ending the turn parked on a prompt', {
       threadId,
       toolName: prior.pendingControlRequest.toolName,
       approvalMessageId: prior.pendingControlRequest.approvalMessageId,
@@ -199,17 +182,45 @@ export async function action(
     killTurn(services, threadId);
   }
 
-  // Mark this thread as having an active turn.
-  setRunning(services, threadId, true);
-
-  // Race guard: if a parallel invocation (from a duplicate flow actor)
-  // already stored a CLI handle for this thread, bail out to prevent
-  // creating orphaned "Thinking…" placeholder messages.
-  const existingHandle = (services.cli as any).claudeCode.getHandle(threadId);
-  if (existingHandle) {
-    log.warn('[concurrency-guard] parallel invocation detected — bailing', { threadId });
-    return { success: false, error: 'parallel invocation' };
+  // The thread is this turn's from here, before anything of it is started, to
+  // the end of its stream. A message sent while another turn has it waits.
+  const claim = services.cli.claudeCode.claimTurn(threadId);
+  if (!claim) {
+    log.debug('the thread has a turn — queuing message', { threadId });
+    return queue();
   }
+
+  let streaming = false;
+  try {
+    const result = await startTurn(params, services, claim, { resumeSessionId, forkFrom, revertTo });
+    streaming = 'streaming' in result;
+    return result;
+  } finally {
+    // The stream consumer gives the thread back once the turn is over. One that
+    // did not start is over here, and a message may have been waiting for it.
+    if (!streaming) await giveThreadBack(services, claim);
+  }
+}
+
+/** Starts the turn on a thread it holds: the CLI, and the consumer its output is handed to */
+async function startTurn(
+  params: Record<string, any>,
+  services: Services,
+  claim: TurnClaim,
+  resume: {
+    resumeSessionId?: string;
+    forkFrom?: ClaudeCodeThreadState['forkFrom'];
+    revertTo?: ClaudeCodeThreadState['revertTo'];
+  },
+) {
+  const {
+    threadId, text, phase, model, allowedTools, disallowedTools, systemPrompt,
+    messageId: userMessageId, references,
+  } = params as ChatParams;
+  const log = services.logger;
+  const prior = getClaudeState(services, threadId);
+  const { forkFrom, revertTo } = resume;
+  let { resumeSessionId } = resume;
 
   // Disable fork on user messages in Claude Code threads. Forking from a
   // user message creates a mismatch: the app shows the message but the CLI
@@ -222,12 +233,8 @@ export async function action(
 
   // ─── CWD check — prompt for directory if none configured ────────────
   // Runs before the placeholder message so the empty bubble never appears.
-  const cwdOverride = params.cwdOverride as string | undefined;
-  const forceDirectoryPicker = params.forceDirectoryPicker as boolean | undefined;
-
-  const codeSettings = services.settings.get({ kind: 'feature', featureRef: 'default-setup/code' }) as any;
-  const hasCwd = codeSettings?.defaultBaseDirectory || codeSettings?.baseDirectory || prior?.cwd;
-  if (forceDirectoryPicker || (!hasCwd && !cwdOverride)) {
+  const { cwdOverride, forceDirectoryPicker } = params as ChatParams;
+  if (forceDirectoryPicker || !threadFolder(services, prior, cwdOverride)) {
     const projects = services.settings.get<AppSettings>({ kind: 'app' }).projects;
     const blocks: any[] = [
       { type: 'prompt', props: { content: 'Select a project directory' } },
@@ -265,7 +272,6 @@ export async function action(
         references,
       },
     });
-    setRunning(services, threadId, false);
     return { success: true, awaitingDirectory: true };
   }
 
@@ -291,7 +297,7 @@ export async function action(
 
   // Read the user's current permission-mode and worktree choices.
   const activePermissionMode = prior?.permissionMode ?? 'acceptEdits';
-  const effectivePermissionMode = phase === 'Plan' ? 'plan' : activePermissionMode;
+  const effectivePermissionMode = phase === 'plan' ? 'plan' : activePermissionMode;
   const useWorktree = prior?.useWorktree ?? false;
   log.debug('active settings', { permissionMode: effectivePermissionMode, worktree: useWorktree });
 
@@ -307,26 +313,34 @@ export async function action(
     resumeSessionId = undefined;
   }
 
-  // Phase-aware system-prompt nudging (plan/edit/review).
+  // Phase-aware system-prompt nudging (plan/edit).
   const tipLabel = phaseTipPromptLabel(phase);
   const phaseTip = tipLabel ? services.prompt.usePrompt(tipLabel, {}) : undefined;
   const composedSystemPrompt = [phaseTip, systemPrompt].filter(Boolean).join('\n\n') || undefined;
 
-  // Clear one-shot flags before the query — their purpose is consumed the
-  // moment we read them. If the query throws, we don't want the next turn
-  // to re-fork or re-revert.
-  if (forkFrom || revertTo) {
+  /**
+   * Takes the fork or revert point off the thread, once a process has it or the turn has failed with it. A turn stopped
+   * before then leaves it for the next one, which would otherwise resume the whole session, or a fork's source
+   */
+  const spendResumePoint = () => {
+    if (!forkFrom && !revertTo) return;
     persistClaudeState(services, threadId, {
       ...(forkFrom && { forkFrom: undefined }),
       ...(revertTo && { revertTo: undefined }),
     });
-  }
+  };
+
+  /** The turn's message, closed with nothing said: whoever ended the turn has seen to the thread */
+  const endedWhileStarting = () => {
+    log.debug('the turn was ended while it was starting', { threadId });
+    toolActivity.finalise('done');
+    services.chat.updateMessageState(currentMessageId as any, { responseTimestamp: Date.now(), forkable: false } as any);
+    return { success: false, error: 'the turn was ended while it was starting', messageId: currentMessageId };
+  };
 
   // ─── Fire the query ─────────────────────────────────────────────────
   let sessionCwd: string | undefined; // TODO: remove — hoisted for debug logging in catch block
   try {
-    // Resolve references inside try/catch so a failure doesn't permanently
-    // lock the thread in isRunning=true.
     const resolved = await services.chat.resolveReferences(references);
     const fullText = resolved.textPrefix ? `${resolved.textPrefix}\n\n${text}` : text;
     const promptText = !resumeSessionId && !forkFrom && !revertTo
@@ -362,21 +376,14 @@ export async function action(
     });
     // When resuming, use the CWD where the session was originally created so
     // the CLI can locate the session JSONL in the correct project bucket.
-    // For new sessions, fallback chain:
-    //   cwdOverride — explicit directory from "New Thread in Project" menu (one-shot)
-    //   prior?.cwd — thread already had a session (e.g. expired/broken); keep its project dir
-    //                even if the user navigated elsewhere since then
-    //   baseDirectory / defaultBaseDirectory — current base directory from settings
-    sessionCwd = resumeSessionId
-      ? prior?.cwd
-      : (cwdOverride || prior?.cwd || codeSettings?.baseDirectory || codeSettings?.defaultBaseDirectory || undefined);
+    // A new session runs in the thread's folder.
+    sessionCwd = resumeSessionId ? prior?.cwd : threadFolder(services, prior, cwdOverride);
 
-    // Fallback: if resuming but prior.cwd is missing, try project settings —
-    // but only if the session file actually exists under that directory.
-    // Blindly using defaultBaseDirectory when it differs from the thread's
-    // original cwd causes "session not found" (wrong project bucket).
+    // Fallback: if resuming but prior.cwd is missing, try the folder a thread
+    // with none works in — but only if the session file actually exists under
+    // it: a session looked for in another project's bucket is "not found".
     if (resumeSessionId && !sessionCwd) {
-      const fallbackCwd = codeSettings?.defaultBaseDirectory || codeSettings?.baseDirectory || undefined;
+      const fallbackCwd = services.cli.workingFolder();
       if (fallbackCwd) {
         const exists = await services.cli.claudeCode.sessionExists(resumeSessionId, { cwd: fallbackCwd });
         if (exists) {
@@ -394,8 +401,8 @@ export async function action(
           threadId, resumeSessionId, revertTo: revertTo?.cliUuid ?? null,
         });
         const isRevert = !!revertTo;
+        spendResumePoint();
         toolActivity.finalise('error');
-        setRunning(services, threadId, false);
         updateChatState(services, threadId, 'idle');
         writer.finalize(isRevert
           ? '⚠️ Could not revert — the project directory for this session is unknown. The session may predate directory tracking.'
@@ -421,8 +428,8 @@ export async function action(
           threadId, resumeSessionId, sessionCwd, isRevert: !!revertTo,
         });
         const isRevert = !!revertTo;
+        spendResumePoint();
         toolActivity.finalise('error');
-        setRunning(services, threadId, false);
         writer.finalize(isRevert
           ? '⚠️ Could not revert — the CLI session file no longer exists on disk. It may have been cleaned up by the Claude CLI.'
           : '⚠️ Could not resume — the CLI session file no longer exists on disk.');
@@ -432,7 +439,10 @@ export async function action(
     }
 
     // The working tree as the turn starts, which what it changed is read against when it ends
-    persistClaudeState(services, threadId, { turnCheckpoint: await checkpointTurn(services) });
+    const turnStart = await startOfTurn(services, sessionCwd);
+
+    // Stopped while it was being started: nothing is launched for it
+    if (!services.cli.claudeCode.holdsTurn(claim)) return endedWhileStarting();
 
     const handle = await services.cli.claudeCode.query({
       ...(sessionCwd && { cwd: sessionCwd }),
@@ -456,8 +466,10 @@ export async function action(
     } as any);
 
     // Store the handle so "CC: Route Response" and the stream consumer
-    // can write control_responses back to the CLI's stdin.
-    (services.cli as any).claudeCode.storeHandle(threadId, handle);
+    // can write control_responses back to the CLI's stdin. A turn stopped
+    // since has no thread to keep it for, and its process is ended with it.
+    if (!services.cli.claudeCode.storeHandle(claim, handle)) return endedWhileStarting();
+    spendResumePoint();
 
     log.debug('query handle received, kicking off stream consumer');
 
@@ -465,7 +477,7 @@ export async function action(
     // processing events until the CLI stream ends. The action returns
     // immediately so the brain's step actor is freed.
     consumeStream(handle, {
-      services, threadId, text, phase, userMessageId,
+      services, threadId, claim, turnStart, text, phase, userMessageId,
       resumeSessionId: resumeSessionId ?? undefined,
       sessionCwd: sessionCwd ?? undefined,
       isFork: !!(forkFrom || revertTo),
@@ -478,8 +490,7 @@ export async function action(
       // Safety net — consumeStream has its own try/catch, but guard
       // against truly unexpected escapes. Mirror its cleanup path.
       log.error('consumeStream escaped error boundary', { err: err?.message });
-      (services.cli as any).claudeCode.clearHandle(threadId);
-      setRunning(services, threadId, false);
+      services.cli.claudeCode.releaseTurn(claim);
       updateChatState(services, threadId, 'idle');
       services.emitter.broadcast('default-setup/threads', {
         type: 'FLASH_CHAT_STATE', threadId, stateId: 'error', durationMs: 3000,
@@ -488,10 +499,11 @@ export async function action(
 
     return { success: true, streaming: true };
   } catch (err: any) {
+    if (!services.cli.claudeCode.holdsTurn(claim)) return endedWhileStarting();
+    spendResumePoint();
     const message = err?.message || 'Claude Code query failed to start';
     log.error('chat action failed to start query', { message, stack: err?.stack });
     toolActivity.finalise('error');
-    setRunning(services, threadId, false);
 
     // ─── Session-not-found: clear stale sessionId, mark session broken ──
     if (extractStaleSessionId(message)) {

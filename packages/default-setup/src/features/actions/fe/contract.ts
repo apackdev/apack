@@ -31,7 +31,7 @@ export interface ActionsContext {
     category?: string;
     input: Record<string, ActionParameter>;
     actionFn: string;
-    output?: any;
+    output?: unknown;
     parametersExpanded?: boolean;
     outputExpanded?: boolean;
     metadataExpanded?: boolean;
@@ -41,10 +41,10 @@ export interface ActionsContext {
 /** Opening and editing, which the code surface's actions panel and the action step's form ask of it */
 export type ActionsInboxEvent =
   | { type: 'ACTION.CREATE' }
-  | { type: 'ACTION.UPDATE_INPUT'; actionId: string; input: Record<string, any> }
+  | { type: 'ACTION.UPDATE_INPUT'; actionId: string; input: Record<string, ActionParameter> }
   | { type: 'ACTION.UPDATE_LABEL'; actionId: string; label: string }
   | { type: 'ACTION.DELETE'; actionId: EARS.EntityId }
-  | { type: 'ACTION.CREATE_INLINE'; label: string; actionFn: string; input: Record<string, any> }
+  | { type: 'ACTION.CREATE_INLINE'; label: string; actionFn: string; input: Record<string, ActionParameter> }
   | { type: 'ACTION.SELECT'; actionId: EARS.EntityId }
 
 export type Contract = {

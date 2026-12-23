@@ -5,6 +5,7 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { EntityId, Services } from '#generated/services.ts';
 import { ensureSessionMarker, getCodexState, persistCodexState, updateChatState } from './_helpers/thread-context.ts';
+import { threadFolder } from '../_helpers/working-folder.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Session Ops',
@@ -68,14 +69,7 @@ async function ensureServer(services: Services): Promise<any> {
 }
 
 function effectiveCwd(services: Services, threadId?: string, cwdOverride?: string): string | undefined {
-  const prior = threadId ? getCodexState(services, threadId) : undefined;
-  const codeSettings = services.settings.get({ kind: 'feature', featureRef: 'default-setup/code' }) as any;
-  return cwdOverride
-    || prior?.cwdOverride
-    || prior?.cwd
-    || codeSettings?.defaultBaseDirectory
-    || codeSettings?.baseDirectory
-    || undefined;
+  return threadFolder(services, threadId ? getCodexState(services, threadId) : undefined, cwdOverride);
 }
 
 function titleFor(thread: any, fallbackPrefix = 'Session'): string {
@@ -229,11 +223,9 @@ async function handleResume(
     sandbox: 'workspace-write',
     startedAt: Date.now(),
     chatState: 'idle',
-    isRunning: false,
     pendingApproval: undefined,
     queuedMessage: undefined,
     turnId: undefined,
-    activeMessageId: undefined,
   });
   updateChatState(services, targetThreadId as EntityId, 'idle');
 

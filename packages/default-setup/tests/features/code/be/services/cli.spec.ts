@@ -6,11 +6,13 @@ import { cliService } from '#features/code/be/services/cli.ts';
 
 describe('cliService repository lifecycle', () => {
   let baseDirectory: string | null = '/repo-a';
+  let defaultBaseDirectory: string | null = null;
   const opened: AppGitRepository[] = [];
   const closed: AppGitRepository[] = [];
 
   beforeEach(() => {
     baseDirectory = '/repo-a';
+    defaultBaseDirectory = null;
     opened.length = 0;
     closed.length = 0;
 
@@ -22,7 +24,7 @@ describe('cliService repository lifecycle', () => {
           get: () => ({
             ...realForFeature('code').get(),
             baseDirectory,
-            defaultBaseDirectory: null,
+            defaultBaseDirectory,
           }),
         };
       }
@@ -53,6 +55,21 @@ describe('cliService repository lifecycle', () => {
 
     expect(opened.map((repo) => repo.getWorkingDir())).toEqual(['/repo-a', '/repo-b']);
     expect(closed).toEqual(opened);
+  });
+
+  it('works in the folder last opened, then in the default one, unless the work names its own', async () => {
+    defaultBaseDirectory = '/default';
+    expect(cliService.workingFolder()).toBe('/repo-a');
+    expect(await cliService.git.readCurrentBranch()).toBe('main-/repo-a');
+    expect(await cliService.git.readCurrentBranch({ cwd: '/named' })).toBe('main-/named');
+
+    baseDirectory = null;
+    expect(cliService.workingFolder()).toBe('/default');
+    expect(await cliService.git.readCurrentBranch()).toBe('main-/default');
+
+    defaultBaseDirectory = null;
+    expect(cliService.workingFolder()).toBeUndefined();
+    await expect(cliService.git.readCurrentBranch()).rejects.toThrow('No project directory configured');
   });
 
   it('closes the AppGitRepository even when the git operation throws', async () => {

@@ -25,13 +25,15 @@
     <CollapsibleSection label="Task List" :default-open="true" class="mb-8">
       <div class="space-y-4">
         <div class="flex items-center gap-3">
-          <label class="text-sm font-medium text-neutral-300 min-w-[120px]">
+          <div :id="positionLabelId" class="text-sm font-medium text-neutral-300 min-w-[120px]">
             Panel Position:
-          </label>
-          <div class="flex gap-1">
+          </div>
+          <div role="group" :aria-labelledby="positionLabelId" class="flex gap-1">
             <button
               v-for="option in positionOptions"
               :key="option.value"
+              type="button"
+              :aria-pressed="panelPosition === option.value"
               @click="updatePosition(option.value)"
               :class="[
                 'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
@@ -138,6 +140,7 @@
             :value="exportDirectory"
             readonly
             placeholder="Select output directory..."
+            aria-label="Output directory"
             class="flex-1 px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white text-sm focus:outline-none cursor-default placeholder-neutral-500"
           />
           <button
@@ -197,13 +200,15 @@ import { useSettingsDraft } from '@apackdev/sdk/fe'
 import { useState } from '#generated/state-fe.ts'
 import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts'
 
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection'
 
 interface Props {
   settings: SettingsOf<'notes'>
 }
+
+const positionLabelId = useId()
 
 const props = defineProps<Props>()
 

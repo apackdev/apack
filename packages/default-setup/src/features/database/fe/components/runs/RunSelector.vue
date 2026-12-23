@@ -26,11 +26,13 @@
       </div>
       
       <div v-else class="space-y-1">
-        <div
+        <button
           v-for="flow in database.data.flowRuns"
           :key="flow.id"
+          type="button"
+          :aria-current="database.data.currentFlowId === flow.id ? 'true' : undefined"
           :class="[
-            'group px-3 py-2.5 rounded-lg cursor-pointer transition-all duration-150',
+            'group block w-full px-3 py-2.5 rounded-lg text-left cursor-pointer transition-all duration-150',
             database.data.currentFlowId === flow.id
               ? 'bg-blue-900/30 text-blue-300 border border-blue-800/50'
               : 'hover:bg-neutral-800/50 text-neutral-400'
@@ -66,11 +68,11 @@
           
           <!-- Flow ID (shown on hover) -->
           <div 
-            class="mt-1 text-xs transition-opacity duration-200 opacity-0 group-hover:opacity-100 text-neutral-600"
+            class="mt-1 text-xs transition-opacity duration-200 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 text-neutral-600"
           >
             {{ flow.id }}
           </div>
-        </div>
+        </button>
       </div>
     </div>
   </div>

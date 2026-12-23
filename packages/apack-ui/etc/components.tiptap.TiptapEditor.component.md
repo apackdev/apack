@@ -9,6 +9,7 @@ props {
   editorClass?: string | undefined;
   entityId?: string | undefined;
   inHistoryMode?: boolean | undefined;
+  label?: string | undefined;
   mode: TiptapMode;
   modelValue?: string | undefined;
   onClearInput?: (() => any) | undefined;

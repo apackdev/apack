@@ -27,8 +27,8 @@ is a benefit of leaving the API process rather than a reason to choose a languag
 
 | Layer | What it owns | Where |
 |---|---|---|
-| the process layer | spawn, the pty, the lifetime, the bounded coalesced output channel. Nothing here knows what a screen is | `src/session.rs`, `src/output.rs` |
-| the terminal capability | the VT core, the cursor, which screen is showing, a bounded run of lines above the viewport | `src/screen.rs` |
+| the process layer | spawn, the pty, the lifetime, the bounded coalesced output channel. Nothing here knows what a screen is | [`src/session.rs`](https://github.com/spankyed/apack-terminal/blob/master/src/session.rs), [`src/output.rs`](https://github.com/spankyed/apack-terminal/blob/master/src/output.rs) |
+| the terminal capability | the VT core, the cursor, which screen is showing, a bounded run of lines above the viewport | [`src/screen.rs`](https://github.com/spankyed/apack-terminal/blob/master/src/screen.rs) |
 
 The second layer exists because a session's state must not depend on a window being alive to hold it: a
 session nobody is drawing still has a screen, and `Request::Screen` answers it.
@@ -79,8 +79,8 @@ A window opens **its own connection to the broker** and greets as a `view`. Its 
 byte stream by `terminalViews()` (`@apackdev/sdk/fe`). The API process is not on this path: a terminal's
 rows and its keys cross no process but the broker and the window.
 
-After the greeting the connection is length-prefixed binary (`src/view/wire.rs` in the broker,
-`view/src/broker/wire.ts` in the view, in the same repository). Its two halves meet in a file of vectors the
+After the greeting the connection is length-prefixed binary ([`src/view/wire.rs`](https://github.com/spankyed/apack-terminal/blob/master/src/view/wire.rs) in the broker,
+[`view/src/broker/wire.ts`](https://github.com/spankyed/apack-terminal/blob/master/view/src/broker/wire.ts) in the view, in the same repository). Its two halves meet in a file of vectors the
 broker's suite writes from its encoder and the view's suite reads where it lies, so one commit — the one
 whose release the overrides name — holds both.
 
@@ -105,7 +105,7 @@ whose release the overrides name — holds both.
   [Program Status Protocol](https://www.superlogical.com/rex/docs/build/program-status)): idle, working,
   done, blocked on the person with what it needs (permission, a question, a sign-in), or failed. Codex
   reports unasked; Claude Code asks whether the terminal reads the protocol first, and the broker answers.
-  - **The broker is the only place the records' rules are written** (`src/status.rs`): a report replaces
+  - **The broker is the only place the records' rules are written** ([`src/status.rs`](https://github.com/spankyed/apack-terminal/blob/master/src/status.rs)): a report replaces
     its record, a clear takes a subtree, at most 256 are held, and a program's command or session ending
     takes what it was in the middle of and keeps what it finished or failed at. A `programStatus` event,
     `facts()` and a session's summary each carry every record as it stands, so nothing downstream merges
@@ -181,14 +181,9 @@ long it ran and what it wrote to stderr.
 ## The protocol
 
 Rust is the source of truth, and the TypeScript is generated from it with ts-rs — **inside the npm package
-the broker ships**, at `node/protocol.ts` there, where `cargo xtask check-generated` holds it to the Rust.
-`client.ts` imports those types from `apack-terminal` like any dependency's.
-
-This repository kept a copy of that file instead, with a script that re-derived and compared it and a
-typecheck leg to run the comparison. All three are gone. The copy existed because nothing resolved the broker's
-package, and the check could not fail where it mattered: CI never had a checkout, so it printed *not derived here*
-and passed — a gate that reports nothing because it looked at nothing. The package is a dependency now, so there is
-one file and nothing watching a second.
+the broker ships**, at [`node/protocol.d.ts`](https://github.com/spankyed/apack-terminal/blob/master/node/protocol.d.ts) there, where `cargo xtask check-generated` holds it to the Rust.
+`client.ts` imports those types from `@apackdev/terminal` like any dependency's, so there is one file and no copy here
+to hold to it.
 
 Newline-delimited JSON, because the first consumer is a Node client and a debuggable frame is worth more than
 a compact one. Every connection's first message is `hello` with a protocol number; anything else is refused
@@ -206,7 +201,7 @@ last flush, so the first bytes after a pause leave at once — a keystroke's ech
 session waits on its reader and no timer.
 
 A flush that had to wait reports `Throttled` with the microseconds it waited. It is a wait and not a loss: the
-reader hands its chunks to the coalescer over a queue of eight (`READ_AHEAD`), so when credit runs out that
+reader hands its chunks to the coalescer over a queue of eight ([`READ_AHEAD`](https://github.com/spankyed/apack-terminal/blob/master/src/output.rs)), so when credit runs out that
 queue fills, the reader stops reading the pty, the pty's own buffer fills and the process blocks on its
 write. Every byte still arrives, and the broker holds almost none of them.
 
@@ -216,7 +211,7 @@ sent only when the last was drawn, so there is no stream to bound and nothing fo
 
 ## Stopping one session, and signalling one program
 
-**A pack never holds a pty**, and the three things that used to need one are requests now: `pause`/`resume`
+**A pack never holds a pty**, and the three things that would need one are requests: `pause`/`resume`
 on a session, `signal` to its process, its group or one pid inside its tree, and an `exit` that says whether
 a code or a signal ended it. The reason to know this is the mistake it prevents — a feature that needs any
 of the three reaches for `node-pty`, which puts a pty back in the API process and takes the Electron-ABI
@@ -294,7 +289,7 @@ listening exits.
 descriptor a Windows pipe gets grants read access to Everyone, so the broker creates its listener with one
 of its own — the starting account and `SYSTEM`, in a protected DACL — and refuses to listen rather than
 fall back if it cannot be built. The broker owns that decision and has read it back off a live pipe:
-`docs/architecture/windows-pipe-access.md` in its repository.
+[`docs/architecture/windows-pipe-access.md`](https://github.com/spankyed/apack-terminal/blob/master/docs/architecture/windows-pipe-access.md) in its repository.
 
 ## Owning a process tree
 
@@ -346,7 +341,7 @@ know which shell is on the other end.
 - **The app on Windows.** The broker's own suite passes there in full — 12 of 12, on a Windows VM on
   2026-11-07 — and so does the parser's. What has not been done there is launching the Electron app itself.
   See the [Windows development VM guide](guides/windows-development-vm.md).
-- **The channel's bounds on Windows.** `tests/channel.rs` is POSIX-only: its cases need a shell that produces
+- **The channel's bounds on Windows.** [`tests/channel.rs`](https://github.com/spankyed/apack-terminal/blob/master/tests/channel.rs) is POSIX-only: its cases need a shell that produces
   a megabyte as fast as the pty takes it, which Windows has no one-liner for. The coalescing and the credit
   are the broker's own code and platform-independent; how much output it takes to fill a *named pipe*, which
   the bound's arithmetic includes, is not.
@@ -363,7 +358,7 @@ know which shell is on the other end.
   opens a named source without waiting and refuses what is not a regular file, so a FIFO or a device stalls
   nothing. But a file on a mount that has stopped answering holds that session's output until the read has
   gone five seconds without the system answering it, and then the program is told no; the thread left in
-  that wait is one per session. apack-terminal's `design.md` records it.
+  that wait is one per session. apack-terminal's [`design.md`](https://github.com/spankyed/apack-terminal/blob/master/docs/architecture/design.md) records it.
 - **The hooks outside the suite, and on Windows.** `shell-marks.spec.ts` runs the bash (3.2) and zsh
   hooks in the real shells this machine has. fish's and PowerShell's were run by hand in containers
   ([evidence](../goals/evidence/terminal-view.md)) and are held in the suite only to their text, neither

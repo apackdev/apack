@@ -2,10 +2,11 @@
   <div class="space-y-6">
     <!-- Index Name -->
     <div>
-      <label class="block text-xs font-medium text-neutral-400 mb-1.5">
+      <label :for="`${formId}-name`" class="block text-xs font-medium text-neutral-400 mb-1.5">
         INDEX NAME <span class="text-red-500">*</span>
       </label>
       <input
+        :id="`${formId}-name`"
         v-model="localData.name"
         type="text"
         placeholder="Enter index name"
@@ -16,10 +17,11 @@
 
     <!-- About Index -->
     <div>
-      <label class="block text-xs font-medium text-neutral-400 mb-1.5">
+      <label :for="`${formId}-description`" class="block text-xs font-medium text-neutral-400 mb-1.5">
         DESCRIPTION
       </label>
       <textarea
+        :id="`${formId}-description`"
         v-model="localData.description"
         placeholder="Describe the purpose of this index"
         rows="3"
@@ -31,7 +33,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, useId, watch } from 'vue'
 import type { SearchIndexFormData } from '../../types/search-index.ts'
 
 const props = defineProps<{
@@ -42,6 +44,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: SearchIndexFormData]
 }>()
 
+const formId = useId()
 const localData = ref<SearchIndexFormData>({ ...props.modelValue })
 
 watch(() => props.modelValue, (newValue) => {

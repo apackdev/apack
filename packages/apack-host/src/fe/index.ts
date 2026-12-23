@@ -21,13 +21,9 @@ export { runWindowStorageMigrations, type WindowStorageMigration, type WindowSto
 export type { ShellPackFrontends } from './pack-frontends.ts';
 
 // The app shell (`features/application/fe/`)
-export {
-  createShell,
-  createShellState,
-  type ShellRuntime,
-  type ShellShape,
-  type ShellState,
-} from '../features/application/fe/machine.ts';
+export { createShell, type ShellRuntime } from '../features/application/fe/shell.ts';
+export { createShellState, type ShellState } from '../features/application/fe/machine.ts';
+export type { ShellShape } from '../features/application/fe/shell-scope.ts';
 export { withHostLast } from '../features/application/fe/surfaces.ts';
 export { surfaceNavigationItems, type SurfaceNavigationItem } from './surface-navigation.ts';
 export { notifySurfaceActor, sendToSurfaceActor, type SurfaceEventTarget } from './surface-delivery.ts';
@@ -46,7 +42,7 @@ export type { ShellNotify, ShellOptions, ShellParams, ShellStorage } from '../fe
 // (`features/packs/fe/`)
 export { default as packsMachine, packsChrome, type PacksContext, type PacksState, type InstalledPackSummary, type AppPackSourceSummary } from '../features/packs/fe/machine.ts';
 export { createPackFrontends, loadPackFEEntry, type DevPackFrontends, type PackFrontendIO, type PackFrontendStyles, type PackFrontendStyle } from '../features/packs/fe/frontends.ts';
-export { installFromProtocol, packInstallRequest, requestPackInstall, type PackInstallRequest } from '../features/packs/fe/install-url.ts';
+export { installFromProtocol, readInstallLink, type InstallLink, type PackInstallRequest } from '../features/packs/fe/install-url.ts';
 
 // The Settings view's machine, as the renderer pairs it with the view's components (`features/settings/fe/`)
 export { createSettingsMachine, settingsChrome, type SettingsContext, type SettingsEvents, type SettingsIO, type SettingsState } from '../features/settings/fe/machine.ts';

@@ -48,6 +48,15 @@ describe('explicit app and pack command routing', () => {
     expect(scaffold).not.toHaveBeenCalled();
   });
 
+  it('says what each option of pack build does, and leaves none out', async () => {
+    const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const { takes } = COMMANDS.pack.children.build;
+    await runCommand(['pack', 'build', '--help']);
+    const help = output.mock.calls.flat().join('\n');
+    expect(takes.flags.length).toBeGreaterThan(0);
+    for (const flag of takes.flags) expect(help).toMatch(new RegExp(`^  ${flag} +\\S`, 'm'));
+  });
+
   it('prints pack uninstall help without invoking the handler', async () => {
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
     const handler = vi.spyOn(COMMANDS.pack.children.uninstall, 'load');

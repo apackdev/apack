@@ -30,6 +30,7 @@ export async function action(
   if (!prior) return { success: false, reason: 'no claude state on thread' };
 
   const updates: Record<string, unknown> = { permissionMode: mode };
+  let resumed = false;
 
   // If switching to bypass and there's a paused control request, auto-approve it.
   if (mode === 'bypassPermissions') {
@@ -46,7 +47,7 @@ export async function action(
           blockResponse: { approved: true },
         } as any);
         updates.pendingControlRequest = undefined;
-        updates.isRunning = true;
+        resumed = true;
       }
     }
   }
@@ -54,7 +55,7 @@ export async function action(
   persistClaudeState(services, threadId, updates as any);
 
   // If bypass auto-approved a paused turn, transition chat state immediately.
-  if (updates.isRunning) {
+  if (resumed) {
     updateChatState(services, threadId as EntityId, 'working');
   }
 

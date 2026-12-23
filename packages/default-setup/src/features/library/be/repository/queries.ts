@@ -190,12 +190,9 @@ export const libraryQueries = {
     const items: LibraryItem[] = []
 
     // The folders in this directory: at the root, the collections nothing is a parent of
-    let folders: any[]
-    if (folderId === null) {
-      folders = query(EARS.Entity.Collection).unlinkedFrom(EARS.RelKind.PARENT_OF).pick(FOLDER_FIELDS)
-    } else {
-      folders = query.ids(folderId).out(EARS.RelKind.PARENT_OF, EARS.Entity.Collection).pick(FOLDER_FIELDS)
-    }
+    const folders = folderId === null
+      ? query(EARS.Entity.Collection).unlinkedFrom(EARS.RelKind.PARENT_OF).pick(FOLDER_FIELDS)
+      : query.ids(folderId).out(EARS.RelKind.PARENT_OF, EARS.Entity.Collection).pick(FOLDER_FIELDS)
 
     // Each folder's children, its folders and documents, for all of them in a read each
     const folderIds = folders.map(folder => folder.id as EARS.EntityId)
@@ -235,17 +232,10 @@ export const libraryQueries = {
     }
     
     // The documents in this directory: at the root, the documents nothing contains
-    let documents: any[] = []
+    const documents = folderId === null
+      ? query(EARS.Entity.Document).unlinkedFrom(EARS.RelKind.CONTAINS).pickAll()
+      : query.ids(folderId).out(EARS.RelKind.CONTAINS, EARS.Entity.Document).pickAll()
 
-    if (folderId === null) {
-      documents = query(EARS.Entity.Document).unlinkedFrom(EARS.RelKind.CONTAINS).pickAll()
-    } else {
-      // Get documents in this collection
-      documents = query.ids(folderId)
-        .out(EARS.RelKind.CONTAINS, EARS.Entity.Document)
-        .pickAll()
-    }
-    
     // Convert documents to document items
     for (const doc of documents) {
       const documentId = doc.id

@@ -12,7 +12,7 @@ export interface LogEntry {
   level: 'debug' | 'info' | 'warn' | 'error';
   message: string;
   source?: string;
-  meta?: Record<string, any>;
+  meta?: Record<string, unknown>;
   stack?: string;
 }
 

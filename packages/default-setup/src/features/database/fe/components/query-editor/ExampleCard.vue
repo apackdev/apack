@@ -1,5 +1,7 @@
 <template>
+  <!-- A click anywhere on the card uses the example, as its button does -->
   <div
+    role="presentation"
     class="relative p-3 transition-colors rounded-lg cursor-pointer group bg-neutral-900 hover:bg-neutral-700"
     @click="$emit('select')"
   >
@@ -14,8 +16,11 @@
         <pre class="p-2 font-mono text-xs rounded text-neutral-300 bg-neutral-800">{{ example.query }}</pre>
       </div>
       <button
+        type="button"
         class="p-1 transition-all rounded opacity-0 group-hover:opacity-100 hover:bg-neutral-600"
         title="Use this example"
+        :aria-label="`Use example ${example.title}`"
+        @click.stop="$emit('select')"
       >
         <ArrowRight class="w-4 h-4 text-neutral-400" />
       </button>

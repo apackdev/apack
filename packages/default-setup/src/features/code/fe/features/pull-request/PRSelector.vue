@@ -1,6 +1,9 @@
 <template>
-  <div ref="dropdownContainer" class="relative flex-1 min-w-0">
+  <div ref="dropdownContainer" class="relative flex-1 min-w-0" role="presentation" @keydown.esc="closeDropdown">
     <button
+      ref="opener"
+      type="button"
+      :aria-expanded="isDropdownOpen"
       @click="toggle"
       class="flex items-center w-full gap-1.5 pl-2 pr-2.5 py-1.5 text-xs rounded border border-neutral-700 text-neutral-300 bg-neutral-900 hover:bg-neutral-800 transition-colors"
     >
@@ -15,6 +18,8 @@
     <div
       v-if="isDropdownOpen"
       class="absolute z-50 w-full mt-1 rounded border border-neutral-700 bg-neutral-800 shadow-lg"
+      role="group"
+      aria-label="Pull requests"
     >
       <div class="flex items-center gap-1 px-2 pt-2" role="tablist">
         <button
@@ -34,6 +39,7 @@
           data-testid="pr-list-search"
           type="search"
           placeholder="Search, or #number"
+          aria-label="Search pull requests, or #number"
           class="w-full px-2 py-1 text-xs rounded border border-neutral-700 bg-neutral-900 text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-neutral-500"
           @keydown.enter="searchNow"
         />
@@ -42,6 +48,8 @@
         <button
           v-for="pr in list.prs"
           :key="pr.number"
+          type="button"
+          :aria-current="selectedPR?.number === pr.number || undefined"
           @click="selectPR(pr.number)"
           class="flex items-center w-full gap-2 px-3 py-1.5 text-xs text-left transition-colors hover:bg-neutral-700"
           :class="selectedPR?.number === pr.number ? 'text-blue-400' : 'text-neutral-300'"
@@ -102,6 +110,7 @@ const PR_LIST_STATES = Object.keys(STATE_LABELS) as PRListState[]
 
 const isDropdownOpen = ref(false)
 const dropdownContainer = useTemplateRef<HTMLElement>('dropdownContainer')
+const opener = useTemplateRef<HTMLButtonElement>('opener')
 /** What is typed in the search box, which the list is searched by once typing pauses */
 const query = ref(props.list.query)
 
@@ -114,8 +123,15 @@ const toggle = () => {
   if (isDropdownOpen.value) emit('shown')
 }
 
-const selectPR = (number: number) => {
+/** Closes the list, which gives the focus back to the button that opened it */
+const closeDropdown = () => {
+  if (!isDropdownOpen.value) return
   isDropdownOpen.value = false
+  opener.value?.focus()
+}
+
+const selectPR = (number: number) => {
+  closeDropdown()
   emit('select-pr', number)
 }
 

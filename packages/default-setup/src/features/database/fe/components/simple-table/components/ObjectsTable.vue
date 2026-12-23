@@ -16,7 +16,9 @@
         <ContextMenuRoot v-for="(row, index) in rows" :key="index">
           <ContextMenuTrigger as-child>
             <tr
+              tabindex="0"
               @dblclick="copyRowAsJson(row, index)"
+              @keydown.enter.self="openRowMenu"
               class="cursor-pointer hover:bg-neutral-700/30 relative"
             >
               <td
@@ -112,7 +114,7 @@ interface Props {
   rows: Record<string, any>[];
 }
 
-const props = defineProps<Props>();
+defineProps<Props>();
 const emit = defineEmits<{
   delete: [entityId: string]
 }>();
@@ -132,6 +134,13 @@ function getEntityId(row: Record<string, any>): string | null {
     return row.id;
   }
   return null;
+}
+
+// The row's menu, which a right click opens where the pointer is, opens from the keyboard below the row
+function openRowMenu(event: KeyboardEvent) {
+  const row = event.currentTarget as HTMLElement;
+  const { left, bottom } = row.getBoundingClientRect();
+  row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: left, clientY: bottom }));
 }
 
 async function copyRowAsJson(row: Record<string, any>, index: number) {

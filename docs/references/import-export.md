@@ -197,4 +197,4 @@ JSON exports preserve the entity-based structure: `media/{entityId}/{filename}`.
 | `parseDocumentSections(body)` | `@apackdev/sdk/content` | Parse `<!-- section:TYPE -->` markers into `ContentSection[]` |
 | `serializeDocumentSections(sections)` | `@apackdev/sdk/content` | `ContentSection[]` → markdown with section markers |
 | `importCompiledContent(options)` | `@apackdev/sdk/utils` (`utils/apply.ts`) | Run the registered appliers over a compiled content directory |
-| `computeManifestContentRevision(dir, files)` | `@apackdev/host/packs/runtime` (`apply.ts`, internal) | SHA-256 hash of a boot apply's compiled files |
+| `contentRevision(contentDir)` | `@apackdev/host/packs/runtime` (`apply.ts`, internal) | Hash of a pack's compiled content files, by name and bytes |

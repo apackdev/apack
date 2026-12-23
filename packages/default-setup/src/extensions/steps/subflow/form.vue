@@ -9,7 +9,7 @@
       <!-- Flow Selection -->
       <div>
         <div class="flex items-center justify-between mb-3">
-          <label class="text-xs font-semibold tracking-wider uppercase text-neutral-500">
+          <label :for="`${formId}-flow`" class="text-xs font-semibold tracking-wider uppercase text-neutral-500">
             Flow
           </label>
           <button
@@ -34,6 +34,7 @@
             <ComboboxTrigger as-child>
               <div class="inline-flex items-center justify-between w-full gap-2 px-3 py-2.5 text-sm leading-none transition-all duration-200 border rounded-md outline-none bg-neutral-800/50 border-neutral-700 text-neutral-200 hover:border-neutral-600 focus-within:border-neutral-600 focus-within:bg-neutral-800/70" :data-open="isFlowDropdownOpen">
                 <ComboboxInput
+                  :id="`${formId}-flow`"
                   class="flex-1 bg-transparent outline-none placeholder-neutral-500"
                   :placeholder="selectedFlow ? '' : 'Select a flow...'"
                   :value="selectedFlow ? selectedFlow.label : flowQuery"
@@ -91,18 +92,19 @@
 
       <!-- Entry Parameter -->
       <div v-if="selectedFlow" class="pt-6 border-t border-neutral-800">
-        <label class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
+        <h3 class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
           Entry Parameter
-        </label>
+        </h3>
         <div class="border rounded-md bg-neutral-800/30 border-neutral-700">
           <div class="p-4">
             <div class="flex items-center gap-3">
               <div class="flex-1">
-                <label class="flex items-baseline gap-1 mb-2 text-sm font-medium text-neutral-400">
+                <label :for="`${formId}-payload`" class="flex items-baseline gap-1 mb-2 text-sm font-medium text-neutral-400">
                   Payload
                   <span class="text-xs text-neutral-600">(data passed to flow.entry event)</span>
                 </label>
                 <input
+                  :id="`${formId}-payload`"
                   :value="entryPayload"
                   type="text"
                   placeholder="e.g. $.event.data.payload or $.lastStep.result"
@@ -123,7 +125,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, useId } from 'vue'
 import { Check, ChevronDown, ExternalLink } from 'lucide-vue-next'
 import {
   ComboboxAnchor,
@@ -154,6 +156,8 @@ const emit = defineEmits<{
   'update-node': [updates: Record<string, any>]
   'close': []
 }>()
+
+const formId = useId()
 
 // UI state only
 const flowQuery = ref('')

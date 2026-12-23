@@ -17,8 +17,11 @@
       <div v-else class="flex flex-col">
         <ContextMenuRoot v-for="(thread, index) in recentThreads" :key="thread.id">
           <ContextMenuTrigger as-child>
+        <!-- A click anywhere on the row opens the thread, as pressing its name does -->
         <div
           ref="threadRowRefs"
+          :data-thread-id="thread.id"
+          role="presentation"
           class="group flex items-center gap-3 w-full px-3 py-2 rounded-md cursor-pointer transition-colors"
           :class="[
             selectedIndex === index ? 'bg-neutral-700/60 text-white' : 'hover:bg-neutral-800 hover:text-white',
@@ -41,15 +44,23 @@
             v-if="editingThreadId === thread.id"
             ref="renameInputRef"
             v-model="editingName"
+            type="text"
+            aria-label="Thread name"
             class="flex-1 min-w-0 text-sm bg-neutral-800 text-neutral-100 border border-neutral-600 rounded px-1.5 py-0.5 outline-none focus:border-neutral-400"
-            @keydown.enter.stop.prevent="confirmRename"
-            @keydown.escape.stop.prevent="cancelRename"
+            @keydown.enter.stop.prevent="confirmRename(); focusRow(index)"
+            @keydown.escape.stop.prevent="cancelRename(); focusRow(index)"
             @blur="confirmRename"
             @click.stop
           />
-          <span v-else class="flex-1 min-w-0 truncate text-sm text-neutral-300 group-hover:text-white">
+          <button
+            v-else
+            type="button"
+            class="flex-1 min-w-0 truncate text-left text-sm text-neutral-300 group-hover:text-white"
+            :aria-current="thread.id === currentThread?.id || undefined"
+            @click.stop="handleSelectThread(thread.id)"
+          >
             {{ thread.topic || 'Untitled' }}
-          </span>
+          </button>
           <button
             v-if="thread.pinned"
             type="button"
@@ -139,10 +150,13 @@
     </div>
     </Teleport>
 
-    <div class="-mt-4 pt-4 flex items-center content-between cursor-pointer" @click="isOpen = !isOpen">
+    <!-- A click anywhere on the bar opens and closes the list, a press of its button among them -->
+    <div role="presentation" class="-mt-4 pt-4 flex items-center content-between cursor-pointer" @click="isOpen = !isOpen">
       <button
+        ref="toggleRef"
         type="button"
         class="flex items-center px-5 pb-2 text-sm transition-colors text-neutral-500 hover:text-neutral-200"
+        :aria-expanded="isOpen"
       >
         <History v-if="!isOpen" :size="16" class="mr-2" />
         <ChevronUp v-else :size="16" class="mr-2" />
@@ -155,19 +169,23 @@
           v-if="currentThread?.topic"
           class="group inline-flex items-center justify-center gap-2 max-w-full"
         >
-          <PanelLeft :size="14" class="shrink-0 cursor-pointer transition-colors hover:text-neutral-200" title="Toggle thread sidebar" @mousedown.prevent @click.stop="handleToggleSidebar" @contextmenu.prevent.stop="handleToggleInlineDashboard" />
+          <button type="button" class="shrink-0 cursor-pointer transition-colors hover:text-neutral-200" title="Toggle thread sidebar" @mousedown.prevent @click.stop="handleToggleSidebar" @contextmenu.prevent.stop="handleToggleInlineDashboard">
+            <PanelLeft :size="14" />
+          </button>
           <input
             v-if="editingTitleBar"
             ref="titleBarInputRef"
             v-model="editingName"
+            type="text"
+            aria-label="Thread name"
             :size="Math.max(editingName.length + 1, 1)"
             class="min-w-0 text-sm bg-neutral-800 text-neutral-100 border border-neutral-600 rounded px-1.5 py-0.5 outline-none focus:border-neutral-400 text-center"
-            @keydown.enter.stop.prevent="confirmTitleBarRename"
-            @keydown.escape.stop.prevent="cancelTitleBarRename"
+            @keydown.enter.stop.prevent="confirmTitleBarRename(); focusTitle()"
+            @keydown.escape.stop.prevent="cancelTitleBarRename(); focusTitle()"
             @blur="confirmTitleBarRename"
             @click.stop
           />
-          <span v-else class="min-w-[3ch] truncate cursor-pointer transition-colors hover:text-neutral-200 hover:underline underline-offset-4 decoration-neutral-600" title="Thread Artifacts" @click.stop="handleTitleClick" @contextmenu.prevent="startTitleBarRename">{{ currentThread?.topic }}</span>
+          <button v-else ref="titleRef" type="button" class="min-w-[3ch] truncate cursor-pointer transition-colors hover:text-neutral-200 hover:underline underline-offset-4 decoration-neutral-600" title="Thread Artifacts" @click.stop="handleTitleClick" @contextmenu.prevent="startTitleBarRename">{{ currentThread?.topic }}</button>
         </span>
       </div>
 
@@ -295,6 +313,8 @@ const selectedIndex = ref(-1)
 const containerRef = ref<HTMLDivElement | null>(null)
 const popupRef = ref<HTMLDivElement | null>(null)
 const threadRowRefs = ref<HTMLDivElement[]>([])
+const toggleRef = ref<HTMLButtonElement | null>(null)
+const titleRef = ref<HTMLButtonElement | null>(null)
 
 // Inline rename state for recent threads list
 const editingThreadId = ref<string | null>(null)
@@ -307,6 +327,20 @@ const titleBarInputRef = ref<HTMLInputElement | null>(null)
 
 // Position the teleported popup above the container using fixed coords
 const popupStyle = ref<CSSProperties>({})
+
+/** What had the focus when the list opened: the chat's text, for one opened with its shortcut */
+let openedFrom: HTMLElement | null = null
+
+// Sync, since its shortcut takes the focus from the text as it opens the list, and closing takes the rows away
+watch(isOpen, (open) => {
+  if (open) openedFrom = document.activeElement === document.body ? null : document.activeElement as HTMLElement | null
+  else if (popupRef.value?.querySelector(':focus-visible')) (openedFrom?.isConnected ? openedFrom : toggleRef.value)?.focus()
+}, { flush: 'sync' })
+
+function closeByKey() {
+  isOpen.value = false
+  if (document.activeElement === document.body) openedFrom?.focus()
+}
 
 watch(isOpen, async (open) => {
   if (!open || !containerRef.value) return
@@ -353,47 +387,66 @@ function isNonChatInputFocused() {
     || !!el.closest?.('.monaco-editor')
 }
 
+/** Gives a row's name the focus, once the list is drawn as it now stands */
+async function focusRow(index: number) {
+  await nextTick()
+  // By its thread: the rows are kept in the order they were first drawn in, which is not the list's once it changes
+  const row = threadRowRefs.value.find(({ dataset }) => dataset.threadId === recentThreads.value[index]?.id)
+  row?.scrollIntoView?.({ block: 'nearest' })
+  row?.querySelector('button')?.focus({ preventScroll: true })
+}
+
+function highlight(index: number) {
+  selectedIndex.value = index
+  focusRow(index)
+}
+
 const handleKeydown = (e: KeyboardEvent) => {
   // Ctrl+Space: toggle popup (only when not typing in an editor/input)
   if (e.key === ' ' && e.ctrlKey && !e.metaKey && !e.shiftKey) {
     if (!isOpen.value && isNonChatInputFocused()) return
     e.preventDefault()
-    isOpen.value = !isOpen.value
     selectedIndex.value = -1
-    if (isOpen.value) (document.activeElement as HTMLElement)?.blur()
+    if (isOpen.value) return closeByKey()
+    isOpen.value = true
+    ;(document.activeElement as HTMLElement)?.blur()
     return
   }
 
-  if (!isOpen.value) return
+  if (!isOpen.value || editingThreadId.value) return
+  // A menu opened over the list answers for its own keys
+  if ((e.target as Element).closest?.('[role="menu"]')) return
 
   const currentIdx = recentThreads.value.findIndex(t => t.id === props.currentThread?.id)
+  // The arrows go on from the row whose button has the focus, and Enter presses that button
+  const focusedRow = threadRowRefs.value.find(row => row.contains(document.activeElement))
+  const focusedIdx = focusedRow ? recentThreads.value.findIndex(t => t.id === focusedRow.dataset.threadId) : -1
+  const from = focusedIdx >= 0 ? focusedIdx : selectedIndex.value
 
   switch (e.key) {
     case 'ArrowDown': {
       e.preventDefault()
-      let next = selectedIndex.value + 1
+      let next = from + 1
       if (next === currentIdx) next++
-      if (next < recentThreads.value.length) selectedIndex.value = next
-      nextTick(() => threadRowRefs.value[selectedIndex.value]?.scrollIntoView({ block: 'nearest' }))
+      if (next < recentThreads.value.length) highlight(next)
       break
     }
     case 'ArrowUp': {
       e.preventDefault()
-      let next = selectedIndex.value <= 0 ? 0 : selectedIndex.value - 1
+      let next = from <= 0 ? 0 : from - 1
       if (next === currentIdx) next--
-      if (next >= 0) selectedIndex.value = next
-      nextTick(() => threadRowRefs.value[selectedIndex.value]?.scrollIntoView({ block: 'nearest' }))
+      if (next >= 0) highlight(next)
       break
     }
     case 'Enter':
-      if (selectedIndex.value >= 0) {
+      if (focusedIdx < 0 && selectedIndex.value >= 0) {
         e.preventDefault()
         handleSelectThread(recentThreads.value[selectedIndex.value]?.id)
       }
       break
     case 'Escape':
       e.preventDefault()
-      isOpen.value = false
+      closeByKey()
       break
   }
 }
@@ -478,6 +531,12 @@ const confirmTitleBarRename = () => {
 
 const cancelTitleBarRename = () => {
   editingTitleBar.value = false
+}
+
+/** Gives the title the focus once it is back in place of the field a key closed */
+async function focusTitle() {
+  await nextTick()
+  titleRef.value?.focus()
 }
 
 const handleArchiveThread = (id: string | undefined) => {

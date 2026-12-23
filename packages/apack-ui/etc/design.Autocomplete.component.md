@@ -5,6 +5,7 @@
 ```ts
 props {
   inputClass?: string | undefined;
+  label?: string | undefined;
   modelValue: string;
   onEnter?: (() => any) | undefined;
   onUpdate:modelValue?: ((value: string) => any) | undefined;

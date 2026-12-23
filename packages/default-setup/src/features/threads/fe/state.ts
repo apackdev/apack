@@ -28,12 +28,12 @@ import type {
   ThreadsSettings,
 } from '#generated/types.ts';
 import type { OutgoingThreadsEvents } from '#features/threads/be/types.ts';
-import { loadThreadTabGroups } from '#features/threads/fe/canvas/agent/tabs/tab-groups.ts';
 import type { Contract, ThreadListItem, ThreadsContext, ThreadsInboxEvent } from './contract.ts';
 import {
   defaultThread,
   extractChatSettings,
   getInitialView,
+  loadGroups,
   loadTabsFromStorage,
   persistDashboardView,
   persistKanbanView,
@@ -305,7 +305,7 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
 
         tell(child('catalog'), { type: 'SETTINGS_UPDATED', settings: start.settings });
         tell(child('activeChat'), { type: 'SETTINGS_UPDATED', settings: start.settings, initial: true });
-        tell(child('tabBar'), { type: 'RESTORE_TABS', tabs, activeTabId, tabGroups: loadThreadTabGroups() });
+        tell(child('tabBar'), { type: 'RESTORE_TABS', tabs, activeTabId, tabGroups: loadGroups() });
 
         const threadToLoad = activeTabId || start.currentThreadId;
         if (threadToLoad) raise({ type: 'OPEN_THREAD_CHAT', threadId: threadToLoad, restore: true });

@@ -8,10 +8,11 @@
     <div class="space-y-6">
       <!-- Prompt -->
       <div>
-        <label class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
+        <label :for="`${formId}-request`" class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
           Request
         </label>
         <textarea
+          :id="`${formId}-request`"
           :value="nodeData.prompt || ''"
           rows="4"
           placeholder="e.g. The 10 most recent threads with their topic and status"
@@ -25,10 +26,11 @@
 
       <!-- Model -->
       <div>
-        <label class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
+        <label :for="`${formId}-model`" class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
           Model
         </label>
         <select
+          :id="`${formId}-model`"
           :value="nodeData.model || ''"
           class="w-full px-3 py-2 text-sm border rounded-md bg-neutral-800 border-neutral-700 text-neutral-200 focus:border-neutral-600 focus:outline-none focus:ring-1 focus:ring-neutral-600"
           @change="$emit('update-node', { model: ($event.target as HTMLSelectElement).value || undefined })"
@@ -43,10 +45,11 @@
 
       <!-- Result key -->
       <div>
-        <label class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
+        <label :for="`${formId}-result`" class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
           Result Key
         </label>
         <input
+          :id="`${formId}-result`"
           :value="nodeData.resultKey || ''"
           type="text"
           :placeholder="DEFAULT_RESULT_KEY"
@@ -62,7 +65,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import BaseForm from '@apackdev/ui/components/BaseForm'
 import type { NodeEntity } from '#generated/types.ts'
 import type { FormResources } from '../form-props.ts'
@@ -81,6 +84,7 @@ defineEmits<{
   'close': []
 }>()
 
+const formId = useId()
 const nodeData = computed(() => props.node as Partial<QueryNode>)
 
 const listed = computed(() => props.resources?.models?.some((model) => model.id === nodeData.value.model) ?? false)

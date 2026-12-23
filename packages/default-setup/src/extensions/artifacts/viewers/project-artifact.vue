@@ -74,7 +74,7 @@ const HOST_SETTINGS = resolveName('settings', 'host')
 import { useAppSettings } from '#generated/settings-fe.ts'
 
 
-const props = defineProps<{
+defineProps<{
   artifact: ArtifactItem
 }>()
 

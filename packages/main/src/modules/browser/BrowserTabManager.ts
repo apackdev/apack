@@ -1,4 +1,5 @@
 import {BrowserWindow, WebContentsView, session, type Session} from 'electron';
+import {limitSitePermissions} from './site-permissions.ts';
 import type {TabState, TabBounds} from './types.ts';
 
 const BROWSER_PARTITION = 'persist:browser';
@@ -47,15 +48,7 @@ export class BrowserTabManager {
       .replace(/\s*apack\/[\w.]+/, '');
     ses.setUserAgent(cleanUA);
 
-    // Permission request handler
-    ses.setPermissionRequestHandler((_webContents, permission, callback) => {
-      const allowed = ['notifications', 'clipboard-read', 'clipboard-sanitized-write'];
-      if (allowed.includes(permission)) {
-        callback(true);
-        return;
-      }
-      callback(false);
-    });
+    limitSitePermissions(ses);
 
     // Download handler — Electron prompts the user for save location by default
     ses.on('will-download', (_event, item) => {

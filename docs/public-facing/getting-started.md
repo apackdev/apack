@@ -22,7 +22,7 @@ Whichever `apack` you run, inside a pack it hands off to the `@apackdev/cli` ver
 
 | Package | What it is |
 |---|---|
-| `@apackdev/sdk` | Pack-facing API and types (`@apackdev/sdk/fe`, `/steps`, `/events`, …). A dependency of every pack. Libraries shared with the host (vue, xstate, zod) and the AI SDK (`ai` 7, whose types `services.inference` uses) are peer dependencies, and so is TypeScript (5.7 or later). |
+| `@apackdev/sdk` | Pack-facing API and types (`@apackdev/sdk/fe`, `/steps`, `/events`, …). A dependency of every pack. Libraries shared with the host (vue, `@apackdev/state`) and the AI SDK (`ai` 7, whose types `services.inference` uses) are peer dependencies. It supports TypeScript 5.7 and later. |
 | `@elmdb/ears` | The EARS data engine, which `@apackdev/sdk` depends on, so a pack installs the one its SDK was built with and names it nowhere. What packs use of it comes through the SDK: `@apackdev/sdk/ears` holds the untyped operations over the app's engine (`untypedQuery`, `untypedWrite`, `findRelations`, `wouldCreateCycle`) and the engine's types and helpers the generated `#generated/ears` builds on (`defineEars`, `QueryBuilder`, `BaseEntity`, `RESERVED_ATTRIBUTES`), and `@apackdev/sdk` its `EARS` namespace. `RepositoryError`, which a repository throws, is `@apackdev/sdk/repositories`. The app shares one instance with every pack, as it does `@apackdev/sdk`. |
 | `@apackdev/ui` | Vue components, tiptap and Monaco editors and UI composables (`@apackdev/ui/design/button`, `@apackdev/ui/components/tiptap/TiptapEditor`). Add it when your pack's UI uses them; it brings the editor libraries, so backend-only packs leave it out. Packs use the app's copy at runtime (see `build.bundleUi` in the manifest docs). |
 | `@apackdev/cli` | The `apack` command and build toolchain. A devDependency of every pack. |
@@ -153,7 +153,7 @@ apack pack clean      # Remove dist/, .apack/, __generated__/
 
 - **Manifest (`apack.json`)** — declares everything: features, steps, services, content, entities. See [Manifest Reference](manifest.md).
 - **Generated files (`__generated__/`)** — auto-generated from the manifest. Never edit these. The build regenerates them when their declared inputs change. `pack-entry.ts` and `pack-entry-fe.ts` supply executable bindings for systems, services, repositories, steps and views. The sealed build snapshot supplies discoverable declarations, including DSL definitions, without activating those bindings. Modules never register contributions as an import side effect.
-- **Host dependencies** — packs share `vue`, `xstate`, tiptap, `lucide-vue-next` and other libraries, the SDK modules and `@apackdev/ui` with the host app. The build pipeline leaves those imports external and the app's document carries an import map naming its own copy of each, so your pack gets the app's instance.
+- **Host dependencies** — packs share `vue`, `@apackdev/state`, tiptap, `lucide-vue-next` and other libraries, the SDK modules and `@apackdev/ui` with the host app. The build pipeline leaves those imports external and the app's document carries an import map naming its own copy of each, so your pack gets the app's instance.
 - **Content** — actions, prompts, flows and entity rows are compiled at build time and written when the pack loads. See [Content](content.md) for what action code may import.
 - **`pack://` protocol** — the host loads your pack's FE bundle at runtime via `pack://<id>/builds/<revision>/runtime/fe.js`. This is handled automatically.
 

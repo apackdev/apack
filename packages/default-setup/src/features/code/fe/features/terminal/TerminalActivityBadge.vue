@@ -5,11 +5,12 @@
   program other than the one in front is drawn faint: anything in a terminal can write one.
 -->
 <template>
-  <span v-if="kept" class="flex-shrink-0 text-neutral-500" title="Keeps running when the app quits" data-terminal-kept>
+  <span v-if="kept" role="img" class="flex-shrink-0 text-neutral-500" title="Keeps running when the app quits" data-terminal-kept>
     <Pin class="h-2.5 w-2.5" />
   </span>
   <span
     v-if="status"
+    role="img"
     class="flex flex-shrink-0 items-center text-[10px]"
     :class="[statusClass, status.confirmed === 'mismatched' && 'opacity-40']"
     :title="statusTitle(status, Date.now())"
@@ -35,6 +36,7 @@
   >{{ activity.progress.percent === null ? '…' : `${activity.progress.percent}%` }}</span>
   <span
     v-if="activity?.notification || activity?.bell"
+    role="img"
     class="h-1.5 w-1.5 flex-shrink-0 rounded-full"
     :class="activity.notification ? 'bg-blue-400' : 'bg-amber-400'"
     :title="activity.notification ? [activity.notification.title, activity.notification.body].filter(Boolean).join(' — ') : 'Rang the bell'"

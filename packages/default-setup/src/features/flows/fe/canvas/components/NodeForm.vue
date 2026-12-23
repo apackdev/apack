@@ -2,6 +2,7 @@
   <div v-if="selectedNode">
     <!-- Backdrop overlay -->
     <div
+      role="presentation"
       class="absolute top-0 left-0 w-full h-full bg-black/30 z-[5]"
       @click="$emit('close')"
     />
@@ -11,7 +12,13 @@
       class="absolute top-0 right-0 w-2/5 h-full z-[6] flex"
     >
       <!-- Form content -->
-      <div class="flex-1 bg-neutral-800" data-onboarding-id="flow-node-form" @keydown.stop>
+      <div
+        ref="formElement"
+        role="presentation"
+        class="flex-1 bg-neutral-800"
+        data-onboarding-id="flow-node-form"
+        @keydown="handleFormKeydown"
+      >
         <component
           :is="getFormComponent(selectedNode.nodeType)"
           :key="selectedNode.id"
@@ -27,7 +34,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, provide } from 'vue'
+import { ref, computed, nextTick, watch, provide } from 'vue'
 import type { NodeEntity } from '#generated/types.ts'
 import { getStepBinding, useStepDeclarations } from '@apackdev/sdk/fe'
 
@@ -92,8 +99,37 @@ provide('nextStep', {
   },
 })
 
+const formElement = ref<HTMLElement | null>(null)
+
+// Opened from the keyboard, the form takes the focus, and gives it back to the node it was opened from
+let openedFrom: HTMLElement | null = null
+
 // Watch for selected node changes and reset menu state
-watch(() => props.selectedNode?.id, () => {
+watch(() => props.selectedNode?.id, (id, previousId) => {
   showNextStepMenu.value = false
+
+  if (id && !previousId) {
+    const focused = document.activeElement as HTMLElement | null
+    openedFrom = focused?.matches('.vue-flow__node:focus-visible') ? focused : null
+    if (openedFrom) nextTick(() => formElement.value?.querySelector<HTMLElement>('input, select, textarea, button')?.focus())
+  } else if (!id) {
+    // The form also closes when its node goes, while the user may be typing somewhere else
+    const active = document.activeElement
+    if (active === document.body || formElement.value?.contains(active)) openedFrom?.focus()
+    openedFrom = null
+  }
 })
+
+// Keys pressed in the form stay in it, since the canvas behind it deletes the selected node on Backspace. Escape
+// closes the form, and before that a list a field has open, which hears the key at the window.
+function handleFormKeydown(event: KeyboardEvent) {
+  const field = event.target as HTMLElement
+  if (event.key === 'Escape' && field.getAttribute('aria-expanded') === 'true') return
+
+  event.stopPropagation()
+  if (event.key !== 'Escape' || event.defaultPrevented) return
+  // Leaving the field saves what it holds, as pressing outside the form does
+  field.blur()
+  emit('close')
+}
 </script>

@@ -31,7 +31,7 @@ export interface PromptsContext {
     category?: string;
     inputs: Record<string, TemplateInput>;
     templateFn: string;
-    outputSchema?: any;
+    outputSchema?: unknown;
     inputsExpanded?: boolean;
     outputExpanded?: boolean;
     metadataExpanded?: boolean;
@@ -40,10 +40,10 @@ export interface PromptsContext {
 
 /** Editing, which the code surface's prompts panel asks of it */
 export type PromptsInboxEvent =
-  | { type: 'PROMPT.UPDATE_INPUTS'; promptId: string; inputs: Record<string, any> }
+  | { type: 'PROMPT.UPDATE_INPUTS'; promptId: string; inputs: Record<string, TemplateInput> }
   | { type: 'PROMPT.UPDATE_LABEL'; promptId: string; label: string }
   | { type: 'PROMPT.DELETE'; promptId: EARS.EntityId }
-  | { type: 'PROMPT.CREATE_INLINE'; label: string; templateFn: string; inputs: Record<string, any> }
+  | { type: 'PROMPT.CREATE_INLINE'; label: string; templateFn: string; inputs: Record<string, TemplateInput> }
   | { type: 'PROMPT.SELECT'; promptId: EARS.EntityId }
 
 export type Contract = {

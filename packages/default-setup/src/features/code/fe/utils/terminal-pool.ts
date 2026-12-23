@@ -249,7 +249,9 @@ export interface TerminalAttachmentHandlers {
 
 const exitedNotice = (info: TerminalInfo, code: number | null) =>
   info.exited?.unreached
-    ? `Not connected to ${info.target?.label ?? 'its target'}. Restart the terminal to connect.`
+    ? info.target
+      ? `Not connected to ${info.target.label}. Restart the terminal to connect.`
+      : 'Its shell could not be started. Restart the terminal to try again.'
     : `The shell ended ${code === null ? 'without a status (a signal)' : `with status ${code}`}. Nothing new will appear here.`
 
 const unreachableNotice = 'The connection this terminal is drawn over ended and could not be made again. Restart the terminal, or reload the window.'

@@ -18,6 +18,7 @@
           :class="isListView
             ? 'bg-neutral-700 text-neutral-100'
             : 'text-neutral-400 hover:text-neutral-200'"
+          :aria-pressed="isListView"
           title="List View"
         >
           <List :size="16" />
@@ -28,6 +29,7 @@
           :class="isKanbanView
             ? 'bg-neutral-700 text-neutral-100'
             : 'text-neutral-400 hover:text-neutral-200'"
+          :aria-pressed="isKanbanView"
           title="Kanban Board"
         >
           <Columns3 :size="16" />
@@ -38,6 +40,7 @@
           :class="isDashboardView
             ? 'bg-neutral-700 text-neutral-100'
             : 'text-neutral-400 hover:text-neutral-200'"
+          :aria-pressed="isDashboardView"
           title="Dashboard"
         >
           <PanelLeft :size="16" />
@@ -88,11 +91,13 @@
         <input
           v-model="searchKeyword"
           type="text"
+          aria-label="Search threads"
           placeholder="Search threads..."
           class="w-32 @3xl:w-64 px-10 py-1.5 text-sm transition-all duration-200 border rounded-md bg-neutral-800 border-neutral-700 placeholder-neutral-600 text-neutral-100 focus:outline-none focus:border-neutral-600 focus:bg-neutral-800"
         />
         <button
           v-if="searchKeyword"
+          aria-label="Clear search"
           @click="searchKeyword = ''"
           class="absolute -translate-y-1/2 right-2.5 top-1/2 text-neutral-500 hover:text-neutral-300 transition-colors"
         >

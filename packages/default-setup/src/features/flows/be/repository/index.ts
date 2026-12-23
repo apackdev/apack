@@ -1,10 +1,9 @@
 import { query, write } from '#generated/ears.ts';
 import { EARS } from '#generated/ears.ts';
-import { flowRepository } from '@apackdev/sdk/repositories';
+import { flowRepository, type FlowNodeInput } from '@apackdev/sdk/repositories';
 import type {
   NodeEntity,
   FlowExtendedData,
-  NodeCreateInput,
   FlowsList
 } from '../types.ts';
 import type { FlowEntity } from '@apackdev/sdk';
@@ -96,6 +95,6 @@ export const flowsCommands = {
   },
 
   // The SDK's row, typed as this pack's step nodes
-  createNode: (flowId: EARS.EntityId, nodeData: NodeCreateInput): NodeEntity =>
+  createNode: (flowId: EARS.EntityId, nodeData: FlowNodeInput): NodeEntity =>
     flowRepository.createNode(flowId, nodeData) as NodeEntity,
 } as const;

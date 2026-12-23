@@ -53,6 +53,7 @@
             v-model="installInput"
             type="text"
             placeholder="owner/repo, owner/repo@tag, or local path"
+            aria-label="Pack to install"
             class="flex-1 px-3 py-2 bg-neutral-800 border border-neutral-700 rounded-lg text-sm text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-primary-500"
             @keydown.enter="handleInstall"
             :disabled="!!packs.data.installing"
@@ -114,15 +115,16 @@
               </div>
             </div>
 
-            <!-- Normal pack row -->
+            <!-- Normal pack row: a click anywhere on it opens the pack, as pressing its name does -->
             <div
               v-else
+              role="presentation"
               class="flex items-center justify-between cursor-pointer"
               @click="selectPack(pack.id)"
             >
               <div class="flex flex-col min-w-0">
                 <div class="flex items-center gap-2">
-                  <span class="text-sm text-neutral-200">{{ pack.name }}</span>
+                  <button type="button" class="text-sm text-neutral-200" @click.stop="selectPack(pack.id)">{{ pack.name }}</button>
                   <span v-if="pack.version" class="text-xs text-neutral-600">v{{ pack.version }}</span>
                   <span
                     v-if="pack.availableVersion"

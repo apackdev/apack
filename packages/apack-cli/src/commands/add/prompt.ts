@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import { validateName, toLabel, writeIfNotExists, logCreated, hasFlag } from './write';
 import { renderTemplate } from '../../templates.ts';
+import { contentSourceDir, readManifest } from './manifest';
 
 
 const HELP = `
@@ -20,7 +21,8 @@ export async function addPrompt(args: string[], root: string) {
   validateName(name, 'Prompt');
 
   const label = toLabel(name);
-  const filePath = path.join(root, 'src', 'content', 'prompts', `${name}.ts`);
+  const { dir, declared } = contentSourceDir(root, readManifest(root), 'prompts');
+  const filePath = path.join(root, dir, `${name}.ts`);
 
   const created: string[] = [];
   if (writeIfNotExists(filePath, renderTemplate('pack/src/content/prompts/prompt.ts', { LABEL: label }))) {
@@ -29,4 +31,5 @@ export async function addPrompt(args: string[], root: string) {
 
   console.log(`\nCreated prompt "${name}":`);
   logCreated(root, created);
+  if (declared) console.log('  ~ apack.json (content.sources.prompts)');
 }

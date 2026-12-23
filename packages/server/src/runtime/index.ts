@@ -191,7 +191,7 @@ async function initializeBackend(performance?: ReturnType<typeof createNodePerfo
   assertNoDatabaseWriter(appContext.userDataDir);
 
   // The app's data: the engine reads and writes it from here on
-  const { engine, packs, catchUpProjections } = openAppStore(performance);
+  const { engine, packs, clock, catchUpProjections } = openAppStore(performance);
 
   // Packs require workspace @apackdev/* packages at runtime: from a checkout they must get source,
   // not a stale dist (main starts the API with the condition; manual boots must pass it). The
@@ -264,7 +264,7 @@ async function initializeBackend(performance?: ReturnType<typeof createNodePerfo
   }
 
   // ── Start backend bus ────────────────────────────────────────────────
-  backendActor = createAppBus(packs, appClaims);
+  backendActor = createAppBus(packs, { claims: appClaims, clock: clock.clock });
   backendActor.onError(logFatalError('Backend'));
   backendActor.start();
 }

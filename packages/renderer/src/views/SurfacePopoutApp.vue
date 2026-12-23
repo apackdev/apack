@@ -22,6 +22,7 @@
       <PanelResizer
         v-if="canShowPanel"
         orientation="horizontal"
+        label="Resize inspection panel"
         :collapsed="!isPanelOpen"
         @resize="handleInspectionResize"
         @click="send({ type: 'TOGGLE_INSPECTION_PANEL' })"

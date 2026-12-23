@@ -5,15 +5,20 @@ import { createLogger, reportError } from '@apackdev/sdk/logger';
 
 const logger = createLogger('node-executor');
 
+/** The machine a step runs as, which its handler tells how it ended */
+interface StepActor {
+  send(event: { type: 'COMPLETE'; result?: unknown } | { type: 'ERROR'; error?: unknown }): void;
+}
+
 /** Completes a step with nothing to run, after the spawn that runs it finishes */
-function completeLater(actor: { send(event: { type: string; result?: unknown }): void }): void {
+function completeLater(actor: StepActor): void {
   queueMicrotask(() => {
     try { actor.send({ type: 'COMPLETE', result: { executed: true } }); } catch { /* actor gone */ }
   });
 }
 
 /** Records a step's error on its run node and fails it, after the spawn that runs it finishes */
-function failLater(actor: { send(event: { type: string; error?: unknown }): void }, report: () => unknown): void {
+function failLater(actor: StepActor, report: () => unknown): void {
   queueMicrotask(() => {
     const error = report();
     try { actor.send({ type: 'ERROR', error }); } catch { /* actor gone */ }
@@ -24,7 +29,7 @@ export function executeStep(
   input: StepInput,
   node: NodeEntity,
   executionContext: ExecutionContext,
-  actor: any
+  actor: StepActor
 ) {
   if (stepRegistry.isTrigger(node.nodeType)) {
     logger.warn(`Trigger node "${node.label}" executed as step — this shouldn't happen`);

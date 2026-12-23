@@ -1,8 +1,9 @@
 <template>
-  <div class="flex flex-col h-full bg-neutral-900" @keydown="handleKeydown">
+  <div role="presentation" class="flex flex-col h-full bg-neutral-900" @keydown="handleKeydown">
     <!-- Header -->
-    <NameSaveHeader :isEditing="!!action" :isValid="isValid" @back="$emit('back')" @save="handleSave">
+    <NameSaveHeader #default="{ inputId }" :isEditing="!!action" :isValid="isValid" @back="$emit('back')" @save="handleSave">
       <input
+        :id="inputId"
         :value="formData.label"
         @input="$emit('update-label', ($event.target as HTMLInputElement).value)"
         type="text"
@@ -11,6 +12,7 @@
         placeholder="Enter action name"
       />
       <select
+        aria-label="Category"
         :value="formData.category || ''"
         @input="$emit('update-category', ($event.target as HTMLSelectElement).value)"
         class="px-3 py-2 text-sm font-medium transition-colors border rounded-md shrink-0 bg-neutral-800 border-neutral-700 text-neutral-100 hover:border-neutral-600 focus:outline-none focus:border-blue-500"
@@ -43,9 +45,9 @@
           <!-- Action Function -->
           <div class="pt-6 border-t border-neutral-800">
             <div class="flex items-center gap-3 mb-2">
-              <label class="text-xs font-medium tracking-wider uppercase text-neutral-400">
+              <h3 class="text-xs font-medium tracking-wider uppercase text-neutral-400">
                 Function Template<span class="text-red-400">*</span>
-              </label>
+              </h3>
               <button
                 v-if="action"
                 @click="openInEditor"
@@ -83,6 +85,7 @@
           <div class="pt-6 border-t border-neutral-800">
             <CollapsibleSection label="Description" :defaultOpen="false">
               <textarea
+                aria-label="Description"
                 :value="formData.description"
                 @input="$emit('update-description', ($event.target as HTMLTextAreaElement).value)"
                 rows="3"

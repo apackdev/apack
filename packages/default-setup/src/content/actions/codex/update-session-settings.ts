@@ -38,6 +38,7 @@ export async function action(
   if (!threadId) return { success: false, reason: 'missing threadId' };
 
   const patch: Record<string, any> = {};
+  let resumed = false;
   if (approvalMode) {
     if (!APPROVAL_MODES.has(approvalMode)) return { success: false, reason: 'invalid approvalMode' };
     patch.approvalMode = approvalMode;
@@ -75,13 +76,13 @@ export async function action(
       } as any);
 
       patch.pendingApproval = undefined;
-      patch.isRunning = true;
+      resumed = true;
     }
   }
 
   persistCodexState(services, threadId, patch as any);
 
-  if (patch.isRunning) {
+  if (resumed) {
     updateChatState(services, threadId as EntityId, 'working');
   }
 

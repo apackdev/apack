@@ -5,6 +5,7 @@
 ```ts
 props {
   collapsed?: boolean | undefined;
+  label?: string | undefined;
   max?: number | undefined;
   min?: number | undefined;
   onClick?: (() => any) | undefined;

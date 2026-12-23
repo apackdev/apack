@@ -2,8 +2,6 @@
  * Shared utilities for managing tabs in the code editor
  */
 
-import type { TabGroup } from '../state.ts'
-
 // Base tab interface - all tabs must have at least a path
 interface BaseTab {
   path: string
@@ -87,13 +85,6 @@ export function pushTabViewHistory(history: readonly string[], path: string): st
   return updated.length > MAX_TAB_VIEW_HISTORY ? updated.slice(-MAX_TAB_VIEW_HISTORY) : updated
 }
 
-/**
- * Replaces an old path with a new path in tab view history (e.g. after rename)
- */
-export function renameInTabViewHistory(history: string[], oldPath: string, newPath: string): string[] {
-  return history.map(p => p === oldPath ? newPath : p)
-}
-
 function findMostRecentTab(history: string[], openPaths: Set<string>): string | undefined {
   for (let i = history.length - 1; i >= 0; i--) {
     if (openPaths.has(history[i])) return history[i]
@@ -155,61 +146,4 @@ export function reorderTabs<T extends BaseTab>(
   result.splice(finalToIndex, 0, movedTab)
 
   return result
-}
-
-/**
- * Groups tabs by their groupId, maintaining order within each group
- * @param tabs - Array of tabs
- * @param groups - Array of tab groups (for ordering)
- * @returns Object with pinned tabs, pinned groups, grouped tabs by group, and ungrouped tabs
- */
-export function groupTabs<T extends BaseTab>(
-  tabs: readonly T[],
-  groups: readonly TabGroup[]
-): {
-  pinnedTabs: T[]
-  pinnedGroups: { group: TabGroup; tabs: T[] }[]
-  groupedTabs: Map<string, T[]>
-  ungroupedTabs: T[]
-} {
-  const pinnedTabs: T[] = []
-  const pinnedGroupsData: { group: TabGroup; tabs: T[] }[] = []
-  const groupedTabs = new Map<string, T[]>()
-  const ungroupedTabs: T[] = []
-
-  // Separate pinned and unpinned groups
-  const pinnedGroups = groups.filter(g => g.isPinned).sort((a, b) => a.order - b.order)
-  const unpinnedGroups = groups.filter(g => !g.isPinned).sort((a, b) => a.order - b.order)
-
-  // Initialize pinned groups
-  pinnedGroups.forEach(group => {
-    pinnedGroupsData.push({ group, tabs: [] })
-  })
-
-  // Initialize unpinned groups map
-  unpinnedGroups.forEach(group => {
-    groupedTabs.set(group.id, [])
-  })
-
-  // Categorize tabs
-  for (const tab of tabs) {
-    if (tab.groupId && tab.isPinned) {
-      // Tab belongs to pinned group
-      const pinnedGroupData = pinnedGroupsData.find(pg => pg.group.id === tab.groupId)
-      if (pinnedGroupData) {
-        pinnedGroupData.tabs.push(tab)
-      }
-    } else if (tab.isPinned && !tab.groupId) {
-      // Individual pinned tab
-      pinnedTabs.push(tab)
-    } else if (tab.groupId && groupedTabs.has(tab.groupId)) {
-      // Tab in unpinned group
-      groupedTabs.get(tab.groupId)!.push(tab)
-    } else {
-      // Ungrouped tab
-      ungroupedTabs.push(tab)
-    }
-  }
-
-  return { pinnedTabs, pinnedGroups: pinnedGroupsData, groupedTabs, ungroupedTabs }
 }

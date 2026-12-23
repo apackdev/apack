@@ -7,7 +7,10 @@
  * wrapper silently returns empty session lists for any real project.
  */
 
-import { encodeProjectPath, MAX_SANITIZED_LENGTH } from '#features/code/be/services/claude-code/sessions.ts'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { encodeProjectPath, listAll, MAX_SANITIZED_LENGTH } from '#features/code/be/services/claude-code/sessions.ts'
 
 describe('encodeProjectPath', () => {
   it('replaces forward slashes with dashes', () => {
@@ -65,5 +68,60 @@ describe('encodeProjectPath', () => {
     // developer machine (and in CI after a first successful claude run).
     expect(encodeProjectPath('/Users/spankyed/Develop/Projects/apack'))
       .toBe('-Users-spankyed-Develop-Projects-apack')
+  })
+})
+
+// The bucket's name can't be read back: every character that is not a letter or a digit is written as `-`
+describe('listAll', () => {
+  let configFolder: string
+
+  beforeEach(async () => {
+    configFolder = await mkdtemp(join(tmpdir(), 'claude-sessions-'))
+    vi.stubEnv('CLAUDE_CONFIG_DIR', configFolder)
+  })
+  afterEach(async () => {
+    vi.unstubAllEnvs()
+    await rm(configFolder, { recursive: true, force: true })
+  })
+
+  async function saveSession(cwd: string, id: string, lines: readonly object[]) {
+    const bucket = join(configFolder, 'projects', encodeProjectPath(cwd))
+    await mkdir(bucket, { recursive: true })
+    await writeFile(join(bucket, `${id}.jsonl`), lines.map((line) => JSON.stringify(line)).join('\n'))
+  }
+
+  it.each(['/Users/me/my-app', '/Users/me/site.com', '/Users/me/my_app', '/Users/me/My Project', 'C:\\Users\\me\\app', '/tmp/"quoted"'])(
+    'gives a session of %s the folder it was recorded in',
+    async (cwd) => {
+      await saveSession(cwd, 'session-1', [{ type: 'summary', summary: 'A title' }, { type: 'user', cwd, message: { role: 'user', content: 'hi' } }])
+
+      expect(await listAll()).toMatchObject([{ id: 'session-1', cwd }])
+    },
+  )
+
+  it('tells two folders written as one bucket apart', async () => {
+    await saveSession('/Users/me/my-app', 'dashed', [{ type: 'user', cwd: '/Users/me/my-app' }])
+    await saveSession('/Users/me/my.app', 'dotted', [{ type: 'user', cwd: '/Users/me/my.app' }])
+
+    const folders = Object.fromEntries((await listAll()).map((session) => [session.id, session.cwd]))
+    expect(folders).toEqual({ dashed: '/Users/me/my-app', dotted: '/Users/me/my.app' })
+  })
+
+  it('finds the folder after a first message longer than one read, and is not misled by one a message quotes', async () => {
+    const cwd = '/Users/me/my-app'
+    await saveSession(cwd, 'session-1', [
+      { type: 'file-history-snapshot', snapshot: 'x'.repeat(200_000) },
+      { type: 'user', message: { role: 'user', content: 'see {"cwd":"/elsewhere"}', cwd: '/nested' }, cwd },
+    ])
+
+    expect(await listAll()).toMatchObject([{ cwd }])
+  })
+
+  it('gives no folder for a session that recorded none', async () => {
+    await saveSession('/Users/me/my-app', 'session-1', [{ type: 'summary', summary: 'A title' }])
+
+    const [session] = await listAll()
+    expect(session).toMatchObject({ id: 'session-1' })
+    expect(session!.cwd).toBeUndefined()
   })
 })

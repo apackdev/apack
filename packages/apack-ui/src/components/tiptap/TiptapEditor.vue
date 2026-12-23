@@ -2,6 +2,7 @@
   <div
     class="tiptap-wrapper"
     :class="[`tiptap-${mode}`, `tiptap-${mode}-${variant}`, $attrs.class]"
+    role="presentation"
     @mousedown="onWrapperMouseDown"
     @click="onWrapperClick"
   >
@@ -22,7 +23,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { watch } from 'vue'
 import { EditorContent } from '@tiptap/vue-3'
 import { Selection } from '@tiptap/pm/state'
 import { createExtensions, type TiptapMode, type TiptapVariant } from './extensions.ts'
@@ -38,12 +39,15 @@ import { createImageHandlers } from './composables/createImageHandlers.ts'
 import { createEditorClickHandler, createViewerClickHandler } from './composables/createEditorClickHandler.ts'
 import { useSubDocumentTracking } from './composables/useSubDocumentTracking.ts'
 import { createKeyboardHandler } from './composables/createEditorKeyboard.ts'
+import { createTabExit, TAB_EXIT_HINT } from './composables/internal/tab-exit.ts'
 
 const props = withDefaults(defineProps<{
   mode: TiptapMode
   variant?: TiptapVariant
   modelValue?: string
   placeholder?: string
+  /** What a screen reader calls the text being written: its placeholder, where this isn't given */
+  label?: string
   disabled?: boolean
   editorClass?: string
   entityId?: string
@@ -57,6 +61,7 @@ const props = withDefaults(defineProps<{
   variant: 'full',
   modelValue: '',
   placeholder: '',
+  label: '',
   disabled: false,
   editorClass: '',
   entityId: undefined,
@@ -107,12 +112,23 @@ const { suppressNodeDeletionEvents, onTransaction: subDocOnTransaction } = useSu
   subDocumentLinkRestored: (id) => emit('subDocumentLinkRestored', id),
 })
 
-const lastResetMarkdown = ref<string | null>(null)
+/**
+ * The text as it was given, with what the editor writes it as: it has one spelling for what Markdown has several, and
+ * keeps an empty last line of its own. Text that is as it was given is answered as it was given
+ */
+let given: { source: string; written: string } | undefined
+/** The text as whoever holds it has it: what was last given, or last emitted */
+let held = props.modelValue
 // Track values we've emitted to recognize echoes from parent (debounced round-trip)
 const emittedValues = new Set<string>()
 
-function getMarkdown(): string {
-  return (editor.value!.storage as any).markdown.getMarkdown()
+function getMarkdown(e: { storage: object } = editor.value!): string {
+  return (e.storage as any).markdown.getMarkdown()
+}
+
+function take(source: string, written: string) {
+  given = { source, written }
+  held = source
 }
 
 function selectStart(e: { state: import('@tiptap/pm/state').EditorState, view: import('@tiptap/pm/view').EditorView }) {
@@ -133,11 +149,11 @@ function selectStart(e: { state: import('@tiptap/pm/state').EditorState, view: i
 // `<h2>` characters in their streaming bubble. Pass the markdown string
 // straight through and let the override handle the single parse.
 function resetContent(content: string, resetSelection = false) {
-  if (!editor.value) { resetDocument(); return }
+  if (!editor.value) { held = content; resetDocument(); return }
   suppressNodeDeletionEvents.value = true
   editor.value.chain().setMeta('addToHistory', false).setContent(content).run()
   if (resetSelection) selectStart(editor.value)
-  lastResetMarkdown.value = getMarkdown()
+  take(content, getMarkdown())
   suppressNodeDeletionEvents.value = false
 }
 
@@ -152,16 +168,19 @@ const clickHandler = cfg.editorInteractions
     ? { handleDOMEvents: { click: createViewerClickHandler({ imageClick: (src) => emit('imageClick', src), openLink: props.openViewerLink }) } }
     : {}
 
+// A suggestion holds Escape, whoever owns it: the editor's own built-ins answer for their keys, and each
+// contributed group answers for its own through the predicate it declares. Without the first half Escape
+// reaches the chat's handler while the command popup is open, and pauses the turn instead of closing it.
+const isSuggestionActive = (view: import('@tiptap/pm/view').EditorView) =>
+  commandSuggestionKey.getState(view.state)?.active === true
+  || groups.value.some(group => group.binding.isSuggestionActive?.(view.state))
+
 const handleKeyDown = createKeyboardHandler({
   cfg,
   getEditor: () => editor.value,
   getInHistoryMode: () => props.inHistoryMode,
   getPauseAvailable: () => props.pauseAvailable,
-  // A suggestion holds Escape, whoever owns it: the editor's own built-ins answer for their keys, and each
-  // contributed group answers for its own through the predicate it declares. Without the first half Escape
-  // reaches the chat's handler while the command popup is open, and pauses the turn instead of closing it.
-  isSuggestionActive: view => commandSuggestionKey.getState(view.state)?.active === true
-    || groups.value.some(group => group.binding.isSuggestionActive?.(view.state)),
+  isSuggestionActive,
   emit: {
     submit: () => emit('submit'),
     focusTitle: () => emit('focusTitle'),
@@ -183,18 +202,30 @@ const { editor, groups, generation, problem, resetDocument } = useContributedEdi
   content: props.modelValue,
   editable: cfg.editable && !props.disabled,
   editorProps: {
+    // Text only shown is not a field, which is what an editor calls itself unless told
+    attributes: (): Record<string, string> => {
+      if (!cfg.editable) return { role: 'none' }
+      const label = props.label || props.placeholder
+      return { 'aria-description': TAB_EXIT_HINT, ...(label && { 'aria-label': label }) }
+    },
     handleKeyDown,
+    ...(cfg.editable && { handleDOMEvents: createTabExit(isSuggestionActive) }),
     ...clickHandler,
     ...imageHandlers,
   },
   onCreate: ({ editor: e }) => {
+    // The first change is where the editor adds its own last line, which nobody typed
+    suppressNodeDeletionEvents.value = true
     selectStart(e)
+    if (cfg.editable) take(held, getMarkdown(e))
+    suppressNodeDeletionEvents.value = false
   },
   onUpdate: () => {
     if (suppressNodeDeletionEvents.value) return
-    const md = getMarkdown()
-    if (lastResetMarkdown.value !== null && md === lastResetMarkdown.value) return
-    lastResetMarkdown.value = null
+    const written = getMarkdown()
+    const md = written === given?.written ? given.source : written
+    if (md === held) return
+    held = md
     emittedValues.add(md)
     emit('update:modelValue', md)
   },
@@ -207,9 +238,11 @@ const { editor, groups, generation, problem, resetDocument } = useContributedEdi
 // normalizes whitespace differently from the source markdown.
 watch(() => props.modelValue, (newVal) => {
   if (emittedValues.delete(newVal)) return
-  if (!editor.value) { resetDocument(); return }
+  if (!editor.value) { held = newVal; resetDocument(); return }
   if (!cfg.editable) { resetContent(newVal); return }
-  if (newVal !== getMarkdown()) resetContent(newVal)
+  const written = getMarkdown()
+  if (newVal === written) take(newVal, written)
+  else resetContent(newVal)
 })
 
 // Force-reset editor content on entity switch to prevent stale content display

@@ -2,7 +2,7 @@
   <!-- Open PR actions -->
   <div v-if="pr && pr.state === 'OPEN'" class="flex items-center gap-1.5 px-3 py-2 border-t border-neutral-800 bg-neutral-800/30">
     <!-- Merge -->
-    <div ref="mergeContainer" class="relative">
+    <div ref="mergeContainer" class="relative" role="presentation" @keydown.esc="closeMergeOptions">
       <div class="flex">
         <HoverCardRoot :open-delay="300" :close-delay="100">
           <HoverCardTrigger as-child>
@@ -33,9 +33,12 @@
           </HoverCardPortal>
         </HoverCardRoot>
         <button
+          ref="mergeOptionsButton"
+          type="button"
           @click="showMergeOptions = !showMergeOptions"
           :disabled="!canMerge"
-          :aria-label="mergeTooltip"
+          aria-label="How to merge"
+          :aria-expanded="showMergeOptions"
           :class="CHEVRON_BTN_CLASSES[mergeVariant]"
           class="px-1 py-1 rounded-r transition-colors"
         >
@@ -50,6 +53,8 @@
         <button
           v-for="method in mergeMethodList"
           :key="method.value"
+          type="button"
+          :aria-pressed="selectedMethod === method.value"
           @click="selectMethod(method.value)"
           class="flex items-center w-full gap-2 px-3 py-1.5 text-xs text-left transition-colors hover:bg-neutral-700"
           :class="selectedMethod === method.value ? 'text-green-400' : 'text-neutral-300'"
@@ -222,6 +227,14 @@ function confirmDeleteBranch() {
 const showMergeOptions = ref(false)
 const selectedMethod = ref<'merge' | 'squash' | 'rebase'>('merge')
 const mergeContainer = useTemplateRef<HTMLElement>('mergeContainer')
+const mergeOptionsButton = useTemplateRef<HTMLButtonElement>('mergeOptionsButton')
+
+/** Closes the list of ways to merge, which gives the focus back to the button that opened it */
+const closeMergeOptions = () => {
+  if (!showMergeOptions.value) return
+  showMergeOptions.value = false
+  mergeOptionsButton.value?.focus()
+}
 
 useClickOutside(mergeContainer, () => {
   showMergeOptions.value = false
@@ -235,6 +248,6 @@ const mergeMethodList = [
 
 const selectMethod = (method: 'merge' | 'squash' | 'rebase') => {
   selectedMethod.value = method
-  showMergeOptions.value = false
+  closeMergeOptions()
 }
 </script>

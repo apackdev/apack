@@ -14,7 +14,7 @@
         <!-- Array of Primitives -->
         <PrimitivesTable 
           v-if="isArrayOfPrimitives && resultCount > 0"
-          :values="queryResult"
+          :values="primitives"
         />
 
         <!-- Array of Objects -->
@@ -85,6 +85,7 @@ const {
 } = useResultAnalysis(queryResult);
 
 // Computed Properties
+const primitives = computed((): unknown[] => (Array.isArray(queryResult.value) ? queryResult.value : []));
 const currentState = computed(() => {
   if (isLoading.value) return 'loading';
   if (database.value.data.error) return 'error';

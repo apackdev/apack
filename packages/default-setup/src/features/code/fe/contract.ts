@@ -18,6 +18,8 @@ export interface OpenFile {
   isDiff?: boolean
   gitDiff?: GitDiff
   gitFile?: GitStatusFile
+  /** For a diff, the folder it was opened over: `gitFile`'s path is from the top of the checkout that folder is in */
+  checkoutOf?: string
   externallyModified?: boolean
   externalModificationTime?: Date
   pendingSaveConflict?: boolean
@@ -25,7 +27,6 @@ export interface OpenFile {
   isVideo?: boolean
   isBinary?: boolean
   isRichText?: boolean
-  _richTextBaselineSet?: boolean
   isPrDiff?: boolean
   isPinned?: boolean
   groupId?: string
@@ -119,6 +120,16 @@ export type CodeContext = {
   panelTerminalExpanded: boolean
   pendingTerminalTabIds: string[] | undefined
   pendingTerminalClose: { path: string; name: string } | null
+  /**
+   * A close waiting to be told what to do with text nobody has saved, of one tab or of every tab in a group. `edited`
+   * are the tabs with such text, `saving` those being saved so the close can go on, and `failure` why one was not
+   */
+  pendingEditedClose: {
+    closing: { path: string } | { groupId: string }
+    edited: string[]
+    saving: string[]
+    failure?: string
+  } | null
   panelNavHistory: NavHistory<PanelType>
 }
 

@@ -19,6 +19,7 @@
       v-model="inputValue"
       :type="inputType"
       :placeholder="placeholder"
+      :aria-label="placeholder"
       :required="required"
       :disabled="disabled"
       :class="[
@@ -47,6 +48,7 @@
       v-else
       v-model="inputValue"
       :placeholder="placeholder"
+      :aria-label="placeholder"
       :required="required"
       :rows="rows"
       :disabled="disabled"

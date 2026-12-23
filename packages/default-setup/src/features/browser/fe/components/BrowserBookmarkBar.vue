@@ -10,6 +10,7 @@
           <img
             v-if="bookmark.favicon && !failedFavicons.has(bookmark.url)"
             :src="bookmark.favicon"
+            alt=""
             class="w-3.5 h-3.5 shrink-0"
             @error="failedFavicons.add(bookmark.url)"
           />

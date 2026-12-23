@@ -4,8 +4,8 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services } from '#generated/services.ts';
-import { getClaudeState, persistClaudeState, updateChatState, dequeueMessage } from './_helpers/thread-context.ts';
-import { replayQueuedMessage } from './_helpers/stream-consumer.ts';
+import { getClaudeState, persistClaudeState, updateChatState } from './_helpers/thread-context.ts';
+import { giveThreadBack } from './_helpers/queued-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Compact',
@@ -51,9 +51,12 @@ async function handleCompact(
   const ccState = getClaudeState(services, threadId);
   const sessionId = ccState?.sessionId;
   if (!sessionId) return { text: 'No active session — run a Claude Code turn first.' };
-  if (ccState?.isRunning) return { text: 'A turn is already running — wait for it to finish before compacting.' };
 
-  persistClaudeState(services, threadId, { isRunning: true, commandActive: true });
+  // Compacting is a turn of the thread's: a message sent meanwhile waits for it, and pausing ends it
+  const { claimTurn, storeHandle, holdsTurn } = services.cli.claudeCode;
+  const claim = claimTurn(threadId);
+  if (!claim) return { text: 'A turn is already running — wait for it to finish before compacting.' };
+
   updateChatState(services, threadId as any, 'working');
   try {
     const sessionCwd = ccState?.cwd;
@@ -65,6 +68,7 @@ async function handleCompact(
       permissionMode: 'plan',
     });
 
+    if (!storeHandle(claim, handle)) return { text: 'Compaction stopped.' };
     const result = await handle.result;
 
     // The CLI forks the session during /compact — persist the new ID
@@ -81,13 +85,11 @@ async function handleCompact(
     });
 
     return { text: summaryText, skipMessage: compactedMessageIds.length > 0 };
+  } catch (error) {
+    // Its process was ended with the turn, which is not a compaction that failed
+    if (!holdsTurn(claim)) return { text: 'Compaction stopped.' };
+    throw error;
   } finally {
-    // Dequeue before clearing isRunning to close the race window (same
-    // pattern as stream-consumer.ts). Any message sent during compaction
-    // was queued by chat.ts's isRunning guard — replay it now.
-    const queued = dequeueMessage(services, threadId);
-    persistClaudeState(services, threadId, { isRunning: false, commandActive: false });
-    if (!queued) updateChatState(services, threadId as any, 'idle');
-    if (queued) await replayQueuedMessage(services, threadId as any, queued, services.logger);
+    if (holdsTurn(claim) && !await giveThreadBack(services, claim)) updateChatState(services, threadId as any, 'idle');
   }
 }

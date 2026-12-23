@@ -90,7 +90,7 @@ function byType<T extends { type: string }>(backend: readonly T[], frontend: rea
 /** Stops every shell a test started; the harness calls it after each test */
 export function stopRunningShells(): void {
   // The copy is the point: `stop()` deletes from `running`, so this iterates a set the body is shortening.
-  // eslint-disable-next-line no-useless-spread
+  // oxlint-disable-next-line unicorn/no-useless-spread
   for (const shell of [...running]) shell.stop();
 }
 

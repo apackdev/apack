@@ -9,9 +9,8 @@
       <!-- Header with mode toggle -->
       <div>
         <div class="flex items-center justify-between mb-3">
-          <label class="text-xs font-semibold tracking-wider uppercase text-neutral-500">
-            {{ isCodeMode ? 'Inline Code' : 'Template' }}
-          </label>
+          <h3 v-if="isCodeMode" class="text-xs font-semibold tracking-wider uppercase text-neutral-500">Inline Code</h3>
+          <label v-else :for="`${formId}-template`" class="text-xs font-semibold tracking-wider uppercase text-neutral-500">Template</label>
           <div class="flex items-center gap-2">
             <button
               @click="toggleMode"
@@ -79,6 +78,7 @@
               <ComboboxTrigger as-child>
                 <div class="inline-flex items-center justify-between w-full gap-2 px-3 py-2.5 text-sm leading-none transition-all duration-200 border rounded-md outline-none bg-neutral-800/50 border-neutral-700 text-neutral-200 hover:border-neutral-600 focus-within:border-neutral-600 focus-within:bg-neutral-800/70" :data-open="isActionDropdownOpen">
                   <ComboboxInput
+                    :id="`${formId}-template`"
                     class="flex-1 bg-transparent outline-none placeholder-neutral-500"
                     :placeholder="selectedAction ? '' : 'Select an action...'"
                     :value="selectedAction ? selectedAction.label : actionQuery"
@@ -142,9 +142,9 @@
 
       <!-- Field Mappings (template mode only) -->
       <div v-if="!isCodeMode && selectedAction" class="pt-6 border-t border-neutral-800">
-        <label class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
+        <h3 class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
           Field Mappings
-        </label>
+        </h3>
         <div class="border rounded-md bg-neutral-800/30 border-neutral-700">
           <div v-if="!actionInputKeys.length" class="p-4 text-sm text-neutral-600">
             No input fields required for this action.
@@ -156,13 +156,14 @@
               class="flex items-center gap-3"
             >
               <div class="flex-1">
-                <label class="flex items-baseline gap-1 mb-2 text-sm font-medium text-neutral-400">
+                <label :for="`${formId}-field-${key}`" class="flex items-baseline gap-1 mb-2 text-sm font-medium text-neutral-400">
                   {{ key }}
                   <span v-if="selectedAction.input[key].required" class="text-xs text-red-500">*</span>
                   <span class="text-xs text-neutral-600">({{ selectedAction.input[key].type }})</span>
                 </label>
                 <div class="flex items-center gap-2">
                   <input
+                    :id="`${formId}-field-${key}`"
                     :value="getFieldMapping(key)"
                     type="text"
                     :placeholder="selectedAction.input[key].placeholder || `e.g. $.event.data.${key}`"
@@ -173,6 +174,7 @@
                     :value="getFieldDefault(key)"
                     type="text"
                     placeholder="fallback"
+                    :aria-label="`Fallback for ${key}`"
                     title="Used when the source resolves to nothing. Leave empty for no fallback."
                     class="w-1/4 px-3 py-2 text-sm border rounded-md bg-neutral-800/50 border-neutral-700 text-neutral-200 placeholder-neutral-500 focus:border-neutral-600 focus:outline-none focus:ring-1 focus:ring-neutral-600"
                     @input="updateFieldDefault(key, ($event.target as HTMLInputElement).value)"
@@ -192,7 +194,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, useId } from 'vue'
 import { Check, ChevronDown, Code, ExternalLink, Plus } from 'lucide-vue-next'
 import { openEntity } from '@apackdev/sdk/fe'
 import { openSurface } from '#generated/fe.ts'
@@ -226,6 +228,8 @@ const emit = defineEmits<{
   'update-node': [updates: Record<string, any>]
   'close': []
 }>()
+
+const formId = useId()
 
 // UI state only
 const actionQuery = ref('')

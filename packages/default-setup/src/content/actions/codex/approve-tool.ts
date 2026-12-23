@@ -2,7 +2,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
-import { persistCodexState, getCodexState, setRunning, updateChatState } from './_helpers/thread-context.ts';
+import { persistCodexState, getCodexState, updateChatState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Approve Tool',
@@ -48,11 +48,12 @@ export async function action(params: Record<string, any>, services: Services) {
     if (decision === 'accept' || decision === 'acceptForSession') {
       // Start a new turn in execute mode — the plan context is already in the thread
       updateChatState(services, threadId as EntityId, 'working');
+      services.emitter.broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'default' });
       await services.action.executeIfFound('Codex Chat', {
         threadId,
         text: 'Approved. Implement the plan now.',
         mode: 'Codex',
-        // phase undefined → no collaborationMode → default execution mode
+        phase: 'default',
       });
     } else {
       updateChatState(services, threadId as EntityId, 'idle');
@@ -70,7 +71,6 @@ export async function action(params: Record<string, any>, services: Services) {
 
   // Clear pending state and resume running
   persistCodexState(services, threadId, { pendingApproval: undefined });
-  setRunning(services, threadId, true);
   updateChatState(services, threadId as EntityId, 'working');
 
   return { success: true, decision };

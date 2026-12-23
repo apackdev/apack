@@ -67,9 +67,10 @@ describe('packages/renderer/src', () => {
   // A view reads a machine's state (useSelector) and sends it events; the machine itself is the host's, so the app's
   // own behaviour can't drift back here one component at a time
   it('defines no state machine in views/', () => {
-    const defined = fs.readdirSync(path.join(SRC, 'views'), { recursive: true }).map(String)
-      .filter((f) => /\.(vue|ts)$/.test(f))
-      .filter((f) => /createMachine|\bsetup\(\{/.test(fs.readFileSync(path.join(SRC, 'views', f), 'utf8')));
+    // `state` is what defines one; a view may take the package's readers (`within`)
+    const defined = read('views', fs.readdirSync(path.join(SRC, 'views'), { recursive: true }).map(String)
+      .filter((f) => /\.(vue|ts)$/.test(f)))
+      .filter((f) => /import\s*\{[^}]*\bstate\b[^}]*\}\s*from\s*['"]@apackdev\/state['"]/.test(fs.readFileSync(path.join(SRC, 'views', f), 'utf8')));
 
     expect(defined, "a view renders: its machine belongs in @apackdev/host/fe, which every frontend gets").toEqual([]);
   });

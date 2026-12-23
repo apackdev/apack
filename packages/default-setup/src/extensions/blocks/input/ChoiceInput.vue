@@ -15,12 +15,15 @@
     <template v-else>
       <!-- Choices -->
     <div class="space-y-2" :class="compact ? 'max-h-40 overflow-y-auto' : ''">
-      <div
+      <button
         v-for="choice in choices"
         :key="choice.id"
-        @click="!disabled && toggleChoice(choice.id)"
+        type="button"
+        :disabled="disabled"
+        :aria-pressed="isSelected(choice.id)"
+        @click="toggleChoice(choice.id)"
         :class="[
-          'px-4 py-3 rounded-lg border transition-all duration-200',
+          'block w-full text-left px-4 py-3 rounded-lg border transition-all duration-200',
           disabled
             ? 'cursor-not-allowed opacity-50'
             : 'cursor-pointer',
@@ -31,9 +34,9 @@
               : 'bg-neutral-700/50 border-neutral-600 hover:border-neutral-500'
         ]"
       >
-        <div class="flex items-start gap-3">
+        <span class="flex items-start gap-3">
           <!-- Radio/Checkbox Icon -->
-          <div
+          <span
             :class="[
               'flex-shrink-0 w-5 h-5 rounded transition-all',
               multiSelect ? 'rounded-md' : 'rounded-full',
@@ -42,25 +45,25 @@
                 : 'bg-neutral-600 border-2 border-neutral-500'
             ]"
           >
-            <div
+            <span
               v-if="isSelected(choice.id)"
               class="w-full h-full flex items-center justify-center"
             >
               <Check class="w-3 h-3 text-white" />
-            </div>
-          </div>
+            </span>
+          </span>
 
           <!-- Choice Content -->
-          <div class="flex-1 min-w-0" :class="compact ? 'flex items-center gap-2' : ''">
-            <div class="text-sm font-medium text-neutral-200 shrink-0">
+          <span class="flex-1 min-w-0" :class="compact ? 'flex items-center gap-2' : ''">
+            <span class="block text-sm font-medium text-neutral-200 shrink-0">
               {{ choice.label }}
-            </div>
-            <div v-if="choice.description" :class="compact ? 'text-xs text-neutral-500 truncate' : 'text-xs text-neutral-400 mt-1'">
+            </span>
+            <span v-if="choice.description" class="block" :class="compact ? 'text-xs text-neutral-500 truncate' : 'text-xs text-neutral-400 mt-1'">
               {{ choice.description }}
-            </div>
-          </div>
-        </div>
-      </div>
+            </span>
+          </span>
+        </span>
+      </button>
     </div>
 
     <!-- Skip text link (single-select only — multi-select uses the action button) -->
@@ -81,6 +84,7 @@
         rows="1"
         :disabled="disabled"
         placeholder="Type your custom response..."
+        aria-label="Custom response"
         :class="[
           'w-full px-3 py-2 border rounded-lg text-sm placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-transparent resize-none max-h-32 overflow-y-auto',
           disabled

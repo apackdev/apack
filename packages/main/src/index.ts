@@ -5,7 +5,7 @@ import {createWindowManagerModule} from './modules/window-manager/index.ts';
 import {terminateAppOnLastWindowClose} from './modules/ApplicationTerminatorOnLastWindowClose.ts';
 import {hardwareAccelerationMode} from './modules/HardwareAccelerationModule.ts';
 // import {autoUpdater} from './modules/AutoUpdater.js';
-import {allowInternalOrigins} from './modules/BlockNotAllowdOrigins.ts';
+import {allowInternalOrigins} from './modules/BlockNotAllowedOrigins.ts';
 import {allowExternalUrls} from './modules/ExternalUrls.ts';
 import {createApiServer} from './modules/api-server/ApiServer.ts';
 import {createDevApiReloader} from './modules/api-server/dev-reloader.ts';
@@ -34,10 +34,11 @@ export async function initApp(initConfig: AppInitConfig) {
   // Create instances that need to be shared between modules
   const apiServer = createApiServer();
   const splashScreen = createSplashScreen();
+  const windowManager = createWindowManagerModule({initConfig, openDevTools: false, apiServer, splashScreen});
 
   const moduleRunner = createModuleRunner()
     .init(disallowMultipleAppInstance())
-    .init(createProtocolHandler())
+    .init(createProtocolHandler({openMainWindow: () => windowManager.openMainWindow()}))
     .init(hardwareAccelerationMode({enable: true}))
     .init(createPrivilegedSchemes())  // Before app ready, which Electron requires
     .init(createMediaProtocol())
@@ -50,8 +51,7 @@ export async function initApp(initConfig: AppInitConfig) {
     .init(createDevApiReloader(apiServer))
     .init(createSpeechRecognition())
     .init(createPerformanceModule())
-    // .init(createWindowManagerModule({initConfig, openDevTools: import.meta.env.DEV}))
-    .init(createWindowManagerModule({initConfig, openDevTools: false, apiServer, splashScreen}))
+    .init(windowManager)
     .init(terminateAppOnLastWindowClose())
     .init(createBrowserModule())
     .init(createAppMenu())

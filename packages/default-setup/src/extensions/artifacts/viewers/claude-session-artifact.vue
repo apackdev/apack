@@ -315,7 +315,7 @@ interface SessionContent {
   }
 }
 
-const props = defineProps<{
+defineProps<{
   artifact: ArtifactItem<SessionContent>
 }>()
 

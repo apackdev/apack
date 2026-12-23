@@ -23,6 +23,7 @@
           ? 'bg-neutral-800 text-neutral-500 cursor-not-allowed'
           : 'bg-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-700 border border-neutral-700/50'"
         title="Test if CLI is available"
+        :aria-label="status === 'testing' ? `Testing ${label}` : `Test ${label}`"
       >
         <Loader2
           v-if="status === 'testing'"
@@ -38,6 +39,7 @@
       :value="modelValue"
       @input="emit('update:modelValue', ($event.target as HTMLInputElement).value.trim())"
       :placeholder="placeholder"
+      :aria-label="`${label} path`"
       class="w-full px-3 py-1.5 bg-neutral-800/60 border border-neutral-700/50 rounded-md text-white placeholder-neutral-600 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
     />
 

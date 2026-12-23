@@ -1,18 +1,47 @@
 # Contributing
 
-First and foremost, thank you! We appreciate that you want to contribute to vite-electron-builder.
+This repository holds the apack desktop app, the packages packs are built on, and the pack the app ships. To
+build a pack of your own instead, start with [pack authoring](docs/public-facing/getting-started.md).
 
-## Issues
-- All reports of bugs, problems, and flaws are welcome.
-- Improvements of documentation are welcome as well.
-- If you have a question or a request for help, please prefer to create it in the discussion section.
+## Set up
 
-## Pull Requests
-- Developing this template is no different from using it to develop an end application. Just follow the [README.md](README.md) for instructions to set up. 
-  It also describes the structure of the template and the available commands.
-- Save your time. Before proposing any changes to the main repository, create an issue for discussion a proposal.
-- When creating this template, I try to stick to minimalism. Please prefer to use the native features of the platform and avoid adding third-party dependencies without a really good reason.
-- I follow the idea that code style should be left to the end template-user, so this repo does not contain any linters or formatters by default.
-  I also don't make any requirements for strict adherence to the code style.
-  That's up to you. Try to keep things consistent and don't go crazy.
-- This repo has configured end-to-end tests. If you can't run tests locally - make a PR in draft.
+You need the Node.js and npm versions the root `package.json` declares under `engines` (Node 24 LTS and npm 11 or
+newer), and Git.
+
+```sh
+npm ci
+npm run dev
+```
+
+`npm run dev` builds what the app needs, starts its watchers and opens it. The [README](README.md) has the other
+ways to run it.
+
+## Check a change
+
+```sh
+npm run spec     # while working: the specs your uncommitted changes affect
+npm run chain    # when done: every check, in dependency order; a step whose inputs have not changed is skipped
+```
+
+`npm run chain -- --dry` says what would run and why. On a Mac the chain's native step runs in a Linux container and
+needs Docker; `npm run chain -- --no-native` leaves it out, for a change that does not touch the pack compiler.
+
+Some changes need a recorded file regenerated and committed with them: a public export of the SDK or the UI package,
+the shipped pack's facade, and its content. [What to run after a change](CLAUDE.md#what-to-run-after-a-change) lists the
+commands.
+
+## Read before changing code
+
+- [CLAUDE.md](CLAUDE.md): the architecture, the naming rules, and what to run. It is written for coding agents and
+  holds the rules people follow too.
+- A package's own `CLAUDE.md`, beside its `package.json`, for how that package works.
+- [docs/README.md](docs/README.md): the map of the rest, from pack authoring to references and plans.
+
+## Open a pull request
+
+- Work on a branch and open the pull request against `master`. `npm run session:new -- <name>` creates a branch in a
+  worktree of its own, for work that must stay apart from your checkout
+  ([worktree development](docs/references/worktree-development.md)).
+- CI does not run by itself on a push or a pull request, so say which checks you ran and what they reported. The CI
+  workflow can be started by hand for the platforms you don't have.
+- Leave version numbers, changelogs and release notes alone: the release process owns them.

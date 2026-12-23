@@ -13,7 +13,7 @@ import {
   persistClaudeState,
   endGoal,
 } from './_helpers/thread-context.ts';
-import { replayQueuedMessage } from './_helpers/stream-consumer.ts';
+import { replayQueuedMessage } from './_helpers/queued-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Goal',
@@ -107,7 +107,7 @@ async function handleSet(
 
   const ccState = getClaudeState(services, threadId);
   if (!ccState?.sessionId) return { text: 'No active session — run a Claude Code turn first.' };
-  if (ccState.isRunning) return { text: 'A turn is already running — wait for it to finish.' };
+  if (services.cli.claudeCode.hasTurn(threadId)) return { text: 'A turn is already running — wait for it to finish.' };
   if (ccState.goal?.status === 'active') return { text: 'A goal is already active. Run /cc-goal clear first.' };
   if (condition.length > MAX_CONDITION_LENGTH) return { text: `Goal condition is limited to ${MAX_CONDITION_LENGTH} characters.` };
 

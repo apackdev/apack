@@ -14,7 +14,7 @@ import { ContractAsks, HostSurfaceEvents, HostSystemEvents, IncomingEventsOf, Ou
 import { HotkeysMap, NavHistory, SurfaceInbox, SurfaceStateOf, TabGroup } from '@apackdev/sdk/fe';
 import { ModelCatalogEntry, ModelId } from '@apackdev/sdk/models';
 import * as _apackdev_sdk_repositories from '@apackdev/sdk/repositories';
-import { FlowEdge } from '@apackdev/sdk/repositories';
+import { FlowEdge, FlowNodeInput } from '@apackdev/sdk/repositories';
 import { HostServices, ProgramStatusRecord } from '@apackdev/sdk/services';
 import { ExecutionContext, FieldMapping, RunNode, RunNodeId, RunStatus, RunTree, StepInput, StepRuntimeError } from '@apackdev/sdk/steps';
 import { BinaryOperator } from '@apackdev/sdk/utils';
@@ -27,9 +27,9 @@ type ActionAsks = {
     CREATE_ACTION: {
         args: {
             label: string;
-            input: Record<string, any>;
+            input: Record<string, ActionParameter>;
             actionFn: string;
-            output?: any;
+            output?: unknown;
             description?: string;
             category?: string;
         };
@@ -38,9 +38,9 @@ type ActionAsks = {
         args: {
             actionId: string;
             label?: string;
-            input?: Record<string, any>;
+            input?: Record<string, ActionParameter>;
             actionFn?: string;
-            output?: any;
+            output?: unknown;
             description?: string;
             category?: string;
         };
@@ -53,7 +53,7 @@ type ActionAsks = {
     /** Imported with what could not be, unless nothing could, which fails */
     IMPORT_ACTIONS: {
         args: {
-            actions: any;
+            actions: unknown;
         };
         answer: {
             count: number;
@@ -79,7 +79,7 @@ interface ActionNode extends NodeBase {
     mode?: 'code' | 'template';
     actionId?: string;
     actionFn?: string;
-    params?: Record<string, any>;
+    params?: Record<string, unknown>;
     fieldMappings?: FieldMapping[];
 }
 
@@ -152,7 +152,7 @@ interface ActionsContext {
         category?: string;
         input: Record<string, ActionParameter>;
         actionFn: string;
-        output?: any;
+        output?: unknown;
         parametersExpanded?: boolean;
         outputExpanded?: boolean;
         metadataExpanded?: boolean;
@@ -165,7 +165,7 @@ type ActionsInboxEvent = {
 } | {
     type: 'ACTION.UPDATE_INPUT';
     actionId: string;
-    input: Record<string, any>;
+    input: Record<string, ActionParameter>;
 } | {
     type: 'ACTION.UPDATE_LABEL';
     actionId: string;
@@ -177,7 +177,7 @@ type ActionsInboxEvent = {
     type: 'ACTION.CREATE_INLINE';
     label: string;
     actionFn: string;
-    input: Record<string, any>;
+    input: Record<string, ActionParameter>;
 } | {
     type: 'ACTION.SELECT';
     actionId: EARS.EntityId;
@@ -460,13 +460,13 @@ interface BrainContext {
     brainIsPaused: boolean;
     latestRuntimeError?: StepRuntimeError;
     runtimeErrors: StepRuntimeError[];
-    settings?: any;
+    settings?: unknown;
 }
 
 interface BrainContext$1 {
     eventQueue: Array<{
         eventType: string;
-        payload?: any;
+        payload?: unknown;
         targetFlowId?: string;
     }>;
     /** Why the brain last failed to start, while it stays stopped for that reason: part of each client's startup data */
@@ -493,7 +493,7 @@ interface BrainFlowSpec {
     readonly isFinalStep: boolean;
     readonly entryData?: Record<string, unknown>;
     readonly entrySteps: Pick<ExecutionContext, 'lastStep' | 'steps'>;
-    readonly eventNodes: readonly BrainTriggerNode[];
+    readonly eventNodes: readonly FlowTriggerNode[];
     readonly hasPersistentTriggers: boolean;
     readonly startPaused: boolean;
 }
@@ -520,16 +520,6 @@ type BrainInternalEvents = {
 type BrainStateEvent = Extract<OutgoingBrainEvents, {
     type: 'BRAIN_STATE';
 }>;
-
-interface BrainTriggerNode {
-    id?: string;
-    label?: string;
-    eventType?: string;
-    triggerType: string;
-    scope?: string;
-    cronExpression?: string;
-    trackKey?: string;
-}
 
 /** How a local branch stands against the branch it follows */
 interface BranchStandingOf {
@@ -681,33 +671,68 @@ type ChatStart = {
     settings: ThreadsSettings;
 };
 
+interface ChunkInfo {
+    sourceDocId: EARS.EntityId;
+    segmentIndex: number;
+    itemIndex?: number;
+    chunkType: 'full' | 'segment-item';
+    chunkKey: string;
+}
+
+interface ChunkMetadata {
+    shortCode: string;
+    name: string;
+    indexedAt: number;
+}
+
 interface CliServiceType {
+    /** The folder work that names none runs in: the one last opened in the code panel, then the default one; nothing when neither is set */
+    workingFolder(): string | undefined;
     git: {
         commit(message: string): Promise<void>;
         readStatus(): Promise<GitStatusFile[]>;
-        readCurrentBranch(): Promise<string>;
+        readCurrentBranch(opts?: GitFolderOptions): Promise<string>;
         getWorkingDir(): string;
         /**
          * Return the unified diff for the working copy vs HEAD. Pass a list of
-         * paths to restrict to specific files; omit to get all changes. Used by
-         * the Claude Code chat action to assemble a `diff` artifact after file-
-         * mutating tool calls (Write/Edit/NotebookEdit).
+         * paths to restrict to specific files, absolute or as the repository names
+         * them, from its top; omit to get all changes. Used by the agents' chats to
+         * assemble a `diff` artifact of what a turn changed.
          */
-        readDiff(paths?: string[]): Promise<string>;
-        /** A copy of the working tree, kept outside the repository: its id, for `changedSince` and `restoreCheckpoint` */
-        checkpoint(): Promise<string>;
-        /** What differs now from a copy, each file with whether it was added, modified or deleted since */
-        changedSince(id: string): Promise<{
+        readDiff(paths?: string[], opts?: GitFolderOptions): Promise<string>;
+        /**
+         * A copy of the working tree, or of the files `paths` names, kept outside the repository: its id, for
+         * `changedSince` and `restoreCheckpoint`, and the files too large to be kept, which it can say nothing of
+         */
+        checkpoint(opts?: GitFolderOptions & {
+            paths?: string[];
+        }): Promise<{
+            id: string;
+            notKept: string[];
+        }>;
+        /** What differs now from a copy, each file with whether it was added, modified or deleted since; of `paths` alone when given */
+        changedSince(id: string, opts?: GitFolderOptions & {
+            paths?: string[];
+        }): Promise<{
             path: string;
             change: 'added' | 'deleted' | 'modified';
         }[]>;
-        /** Puts the working tree back as a copy has it, removing what was made since */
-        restoreCheckpoint(id: string): Promise<void>;
+        /** Puts the working tree back as a copy has it, removing what was made since; `paths` alone when given */
+        restoreCheckpoint(id: string, opts?: GitFolderOptions & {
+            paths?: string[];
+        }): Promise<void>;
+        /**
+         * Files as the repository names them, from its top with `/` between: `paths` are absolute, or from the folder. One
+         * outside the repository has no such name and is left out
+         */
+        pathsInRepository(paths: string[], opts?: GitFolderOptions): Promise<string[]>;
     };
+    /** The files and folders the user changed through the app from a time (`Date.now()`) on, by their real paths */
+    userChangesSince(time: number): string[];
     /** The pull requests of the repository the working directory's remote names on GitHub, with the app's sign-in */
     github: {
         /** `null` where there is none, and where GitHub could not be asked */
-        findPRForBranch(branch?: string): Promise<GhPullRequest | null>;
+        findPRForBranch(branch?: string, opts?: GitFolderOptions): Promise<GhPullRequest | null>;
         getPRDetails(number: number, repo?: {
             owner: string;
             name: string;
@@ -758,14 +783,23 @@ interface CliServiceType {
             offset?: number;
         }): Promise<SessionTranscriptEntry[]>;
         getWorkingDir(): string;
-        /** Store a live query handle so other actions can write control_responses. */
-        storeHandle(key: string, handle: QueryHandle): void;
-        /** Retrieve a stored query handle by key (typically threadId). */
-        getHandle(key: string): QueryHandle | undefined;
-        /** Clear a stored handle (call on query end to avoid leaking references). */
-        clearHandle(key: string): void;
-        /** Kill and clear an active handle for `key` (used on thread delete/revert/summarize). */
-        endHandle(key: string): void;
+        /** Takes a thread for a new turn, before anything of it is started; nothing when it has one, starting or running */
+        claimTurn(threadId: string): TurnClaim | undefined;
+        /** Whether a thread has a turn, starting or running */
+        hasTurn(threadId: string): boolean;
+        /** Whether a turn is still its thread's: false once it was released, or ended by someone else */
+        holdsTurn(claim: TurnClaim): boolean;
+        /**
+         * Keeps a turn's query handle, so other actions can write control_responses. False when the turn was ended while
+         * it was starting, and the handle with it.
+         */
+        storeHandle(claim: TurnClaim, handle: QueryHandle): boolean;
+        /** The query handle of a thread's turn; nothing while the turn is starting, or when there is none */
+        getHandle(threadId: string): QueryHandle | undefined;
+        /** Gives a turn's thread back, the turn being over */
+        releaseTurn(claim: TurnClaim): void;
+        /** Ends a thread's turn, starting or running, and gives the thread back (pause, revert, summarize, thread delete) */
+        endTurn(threadId: string): void;
         /**
          * Low-level one-shot CLI invocation. Used by `CC: Handle Revert` to run
          * `claude --resume <sid> --rewind-files <uuid>` for file-rewind on revert.
@@ -774,9 +808,9 @@ interface CliServiceType {
         exec(args: readonly string[], opts?: Omit<ExecOnceOptions, 'cwd'> & {
             cwd?: string;
         }): Promise<ExecOnceResult>;
-        /** Read the CLI's user-scope settings.json (~/.claude/settings.json). */
+        /** The CLI's user-scope settings.json (~/.claude/settings.json): none when there is no file, refused when it can't be read as settings */
         readSettings(): Promise<Record<string, any>>;
-        /** Write the CLI's user-scope settings.json (~/.claude/settings.json). */
+        /** Replaces the CLI's user-scope settings.json with these, whole */
         writeSettings(settings: Record<string, any>): Promise<void>;
         /** List skill files from user (~/.claude/skills/) and project (.claude/skills/) dirs. */
         listSkills(): Promise<Array<{
@@ -872,6 +906,20 @@ type CodeContext = {
     pendingTerminalClose: {
         path: string;
         name: string;
+    } | null;
+    /**
+     * A close waiting to be told what to do with text nobody has saved, of one tab or of every tab in a group. `edited`
+     * are the tabs with such text, `saving` those being saved so the close can go on, and `failure` why one was not
+     */
+    pendingEditedClose: {
+        closing: {
+            path: string;
+        } | {
+            groupId: string;
+        };
+        edited: string[];
+        saving: string[];
+        failure?: string;
     } | null;
     panelNavHistory: NavHistory<PanelType>;
 };
@@ -1992,7 +2040,7 @@ type DatabaseAsks = {
 interface DatabaseContext {
     schema: DatabaseSchemaInfo;
     currentQuery: string;
-    queryResult: any;
+    queryResult: unknown;
     error: string | null;
     executionTime: number | null;
     selectedSchemaItem: {
@@ -2329,18 +2377,24 @@ type ExplorerAsks = {
         answer: DirectoryContent;
         refuses: FileFailure;
     };
-    /** A file's content for an editor, which is watched from then on until the editor closes it (`explorer.CLOSE_FILE`) */
+    /**
+     * A file's content for an editor, which is watched from then on until the editor closes it (`explorer.CLOSE_FILE`).
+     * With `checkoutOf`, `path` is as git names it: from the top of the checkout that folder is in
+     */
     'explorer.READ_FILE': {
         args: {
             path: string;
+            checkoutOf?: string;
         };
         answer: FileContent;
         refuses: FileFailure;
     };
+    /** Answers with where the file is. With `checkoutOf`, as `explorer.READ_FILE` takes it, the file has to be there */
     'explorer.WRITE_FILE': {
         args: {
             path: string;
             content: string;
+            checkoutOf?: string;
         };
         answer: {
             path: string;
@@ -2384,6 +2438,7 @@ type ExplorerAsks = {
         answer: QuickOpenResult$1[];
         refuses: FileFailure;
     };
+    /** Moves all of them or refuses; `movedPaths` is where each of the answer's `sourcePaths` is now, which leaves out what moved with its folder */
     'explorer.MOVE_FILES': {
         args: {
             sourcePaths: string[];
@@ -2476,6 +2531,18 @@ interface FlowRunNodeData {
     }>;
 }
 
+/** A trigger node as its flow registers it: what every trigger has, and the fields its own type is read with */
+type FlowTriggerNode = {
+    id: EARS.EntityId;
+    label?: string;
+    eventType: string;
+    triggerType: string;
+    scope?: string;
+    cronExpression?: string;
+    trackKey?: string;
+    [field: string]: unknown;
+};
+
 /**
  * What a window asks the flows system, each answered once: the editor applies its own edits at once and holds the
  * flow's view behind its unanswered writes, so every write is an ask. A create answers with what it made, for the
@@ -2508,7 +2575,7 @@ type FlowsAsks = {
         args: {
             flowId: string;
             tempId: string;
-            nodeData: any;
+            nodeData: FlowNodeInput;
         };
         answer: {
             tempId: string;
@@ -2520,7 +2587,7 @@ type FlowsAsks = {
         args: {
             flowId: string;
             nodeId: string;
-            nodeData: any;
+            nodeData: FlowNodeInput;
         };
     };
     DELETE_NODE: {
@@ -2580,7 +2647,7 @@ type FlowsAsks = {
     /** Answered with the flows it made; refused, with every reference it could not resolve, when one does not */
     IMPORT_DSL: {
         args: {
-            dsl: any;
+            dsl: unknown;
         };
         answer: {
             flowIds: EARS.EntityId[];
@@ -2678,7 +2745,7 @@ interface FolderContents {
     currentPath: string[];
     currentFolderId: EARS.EntityId | null;
     breadcrumbs: BreadcrumbItem[];
-    searchIndices?: any[];
+    searchIndices?: SearchIndex[];
     isBroken?: boolean;
     lastKnownPath?: string;
 }
@@ -2837,6 +2904,11 @@ type GitFails = {
  */
 type GitFailure = Omit<CommitFailure, 'message'>;
 
+/** Where a git operation runs: `cwd` names the folder whose repository it is for, and defaults to `workingFolder()` */
+interface GitFolderOptions {
+    cwd?: string;
+}
+
 interface GitHubAccount {
     login: string;
     name?: string;
@@ -2975,12 +3047,12 @@ type IncomingBrainEvents = {
 } | {
     type: 'HANDLE_BRAIN_EVENT';
     eventType: string;
-    payload?: any;
+    payload?: unknown;
     targetFlowId?: string;
 } | {
     type: 'TRIGGER_BRAIN_EVENT';
     eventType: string;
-    payload?: any;
+    payload?: unknown;
     targetFlowId?: string;
 };
 
@@ -3115,6 +3187,15 @@ type IncomingThreadsEvents = {
     type: 'THREAD_DELETED';
     threadId: string;
 };
+
+interface IndexSearchResult {
+    documentId: EARS.EntityId;
+    /** Similarity to the query, from 0 to 1, higher first */
+    score: number;
+    text: string;
+    metadata: ChunkMetadata;
+    chunkInfo?: ChunkInfo;
+}
 
 /** `keep_alive` — NDJSON heartbeat, silently ignored by readers. */
 interface KeepAliveLine {
@@ -3322,7 +3403,7 @@ interface LibraryContext {
     testingIndexId?: string;
     testingIndex?: SearchIndex;
     testQuery: string;
-    testResults: any[];
+    testResults: IndexSearchResult[];
     isSearching: boolean;
     isInSymlinkContext: boolean;
     currentSymlinkRootId: string | null;
@@ -3425,7 +3506,7 @@ interface LogEntry {
     level: LogLevel;
     message: string;
     source?: string;
-    meta?: Record<string, any>;
+    meta?: Record<string, unknown>;
     stack?: string;
 }
 
@@ -3584,11 +3665,6 @@ interface MessageTextEntity {
 interface ModelCatalog {
     models: ModelCatalogEntry[];
 }
-
-type NodeCreateInput = Partial<NodeEntity> & {
-    actionId?: string;
-    promptTemplateId?: string;
-};
 
 /** Discriminated union (on `nodeType`) of this pack's step node entities. */
 type NodeEntity = ActionNode | LLMNode | FireNode | FlowNode | QueryNode | CreateNode | UpdateNode | TransformNode | KeepAliveNode | KillNode | SwitchNode | ScheduleNode | ListenerNode;
@@ -3796,6 +3872,8 @@ interface OpenFile {
     isDiff?: boolean;
     gitDiff?: GitDiff;
     gitFile?: GitStatusFile;
+    /** For a diff, the folder it was opened over: `gitFile`'s path is from the top of the checkout that folder is in */
+    checkoutOf?: string;
     externallyModified?: boolean;
     externalModificationTime?: Date;
     pendingSaveConflict?: boolean;
@@ -3803,7 +3881,6 @@ interface OpenFile {
     isVideo?: boolean;
     isBinary?: boolean;
     isRichText?: boolean;
-    _richTextBaselineSet?: boolean;
     isPrDiff?: boolean;
     isPinned?: boolean;
     groupId?: string;
@@ -4487,8 +4564,8 @@ type PermissionMode = 'acceptEdits' | 'auto' | 'bypassPermissions' | 'default' |
 type Predicate = {
     key: string;
     operator: BinaryOperator;
-    value?: any;
-} | ((context: any) => boolean);
+    value?: unknown;
+} | ((context: unknown) => boolean);
 
 /** The commands whose progress the window that asked for one is told: a push, a pull, a checkout, a submodule update */
 type ProgressDuring = 'checkout' | 'pull' | 'push' | 'submodule';
@@ -4501,9 +4578,9 @@ type PromptAsks = {
     CREATE_PROMPT: {
         args: {
             label: string;
-            inputs: Record<string, any>;
+            inputs: Record<string, TemplateInput>;
             templateFn: string;
-            outputSchema?: any;
+            outputSchema?: unknown;
             description?: string;
             category?: string;
         };
@@ -4512,9 +4589,9 @@ type PromptAsks = {
         args: {
             promptId: string;
             label?: string;
-            inputs?: Record<string, any>;
+            inputs?: Record<string, TemplateInput>;
             templateFn?: string;
-            outputSchema?: any;
+            outputSchema?: unknown;
             description?: string;
             category?: string;
         };
@@ -4527,7 +4604,7 @@ type PromptAsks = {
     /** Imported with what could not be, unless nothing could, which fails */
     IMPORT_PROMPTS: {
         args: {
-            prompts: any;
+            prompts: unknown;
         };
         answer: {
             count: number;
@@ -4561,7 +4638,7 @@ declare class PromptService {
      * @param label - The prompt label
      * @param templateParams - Parameters to pass to the template
      */
-    usePrompt(label: string, templateParams: Record<string, any>): string | undefined;
+    usePrompt(label: string, templateParams: Record<string, unknown>): string | undefined;
 }
 
 interface PromptTab {
@@ -4624,7 +4701,7 @@ interface PromptsContext {
         category?: string;
         inputs: Record<string, TemplateInput>;
         templateFn: string;
-        outputSchema?: any;
+        outputSchema?: unknown;
         inputsExpanded?: boolean;
         outputExpanded?: boolean;
         metadataExpanded?: boolean;
@@ -4635,7 +4712,7 @@ interface PromptsContext {
 type PromptsInboxEvent = {
     type: 'PROMPT.UPDATE_INPUTS';
     promptId: string;
-    inputs: Record<string, any>;
+    inputs: Record<string, TemplateInput>;
 } | {
     type: 'PROMPT.UPDATE_LABEL';
     promptId: string;
@@ -4647,7 +4724,7 @@ type PromptsInboxEvent = {
     type: 'PROMPT.CREATE_INLINE';
     label: string;
     templateFn: string;
-    inputs: Record<string, any>;
+    inputs: Record<string, TemplateInput>;
 } | {
     type: 'PROMPT.SELECT';
     promptId: EARS.EntityId;
@@ -5129,7 +5206,7 @@ declare const REPOSITORY_PARTS: readonly ["status", "diffs", "history", "stashes
 
 /** What a query or a transaction answers with: its result, and how long it took */
 type Ran = {
-    result: any;
+    result: unknown;
     executionTime: number;
 };
 
@@ -5729,8 +5806,9 @@ interface TerminalInfo {
     /**
      * The terminal has no shell and was kept. Absent while one is running.
      *
-     * `unreached` is a terminal on a target this run has not connected to: there may be a shell there still,
-     * and starting the terminal again is what finds out.
+     * `unreached` is a terminal this run has no shell for yet: one on a target it has not connected to, where there
+     * may be a shell still, or one whose shell could not be started when the terminals were restored. Starting the
+     * terminal again is what finds out.
      */
     exited?: {
         code: number | null;
@@ -5893,6 +5971,13 @@ declare const ThreadRelations: readonly ["parent_of", "blocks", "duplicates"];
 interface ThreadRollbackParams {
     threadId: string;
     numTurns: number;
+}
+
+/** What the app server runs a thread on, as it says when the thread is started or resumed */
+interface ThreadRunning {
+    threadId: string;
+    model: string;
+    reasoningEffort: string | null;
 }
 
 /**
@@ -6162,6 +6247,22 @@ interface TrustRequest {
     asks: TrustAsk[];
 }
 
+/**
+ * Which threads have an agent turn, for one agent: the one answer to "is a turn running here?".
+ *
+ * A turn holds its thread's slot from before anything of it exists (its folder is still being read, its process still
+ * being started) to when its last word is written, so whoever asks in between is told there is one. The slots are this
+ * process's memory, as the processes behind them are its children: after a restart no thread has a turn, whatever its
+ * row still says.
+ *
+ * A slot is held by its claim rather than by its thread's id, so a turn that was ended, and whose thread has another
+ * by now, can tell that it is no longer the one (`holdsTurn`) and leaves the thread alone.
+ */
+/** A turn's hold on its thread, from `claimTurn` until the turn releases it or is ended */
+interface TurnClaim {
+    readonly threadId: string;
+}
+
 interface TurnStartParams {
     threadId: string;
     input: Array<{
@@ -6170,10 +6271,11 @@ interface TurnStartParams {
     }>;
     cwd?: string;
     collaborationMode?: {
-        mode: 'code' | 'custom' | 'default' | 'execute' | 'pair_programming' | 'plan';
+        mode: 'default' | 'plan';
         settings: {
-            model?: string;
-            developer_instructions?: string | null;
+            model: string;
+            reasoning_effort: string | null;
+            developer_instructions: string | null;
         };
     };
     approvalsReviewer?: 'auto_review' | 'user';
@@ -6956,8 +7058,6 @@ declare const chatQueries: {
     readonly messageById: (messageId: EARS.EntityId) => MessageEntity | null;
 };
 
-declare function clearHandle(key: string): void;
-
 /**
  * Folds a block's children into it, so a finished block is one row again.
  *
@@ -7019,9 +7119,6 @@ declare const databaseViews: {
     readonly schema: () => DatabaseSchemaInfo;
 };
 
-/** Aborts and forgets any active Codex turn for `key` (typically a threadId). */
-declare function endHandle(key: string): void;
-
 declare const featureServices: {
     chat: {
         sendBlockMessage: typeof sendBlockMessage;
@@ -7058,14 +7155,10 @@ declare const featureServices: {
         start: () => Promise<void>;
         stop: () => Promise<void>;
         readonly status: ServerStatus;
-        startThread: (params: ThreadStartParams) => Promise<{
-            threadId: string;
-            model: string;
+        startThread: (params: ThreadStartParams) => Promise<ThreadRunning & {
             cwd: string;
         }>;
-        resumeThread: (threadId: string, params?: Partial<ThreadStartParams>) => Promise<{
-            threadId: string;
-        }>;
+        resumeThread: (threadId: string, params?: Partial<ThreadStartParams>) => Promise<ThreadRunning>;
         readThread: (threadId: string, params?: ThreadReadParams) => Promise<{
             thread: any;
         }>;
@@ -7107,10 +7200,13 @@ declare const featureServices: {
         respondToApproval: (requestId: number, decision: ApprovalDecision) => void;
         registerConsumer: (codexThreadId: string, handlers: ConsumerHandlers) => void;
         unregisterConsumer: (codexThreadId: string) => void;
-        storeHandle: typeof storeHandle;
-        getHandle: typeof getHandle;
-        clearHandle: typeof clearHandle;
-        endHandle: typeof endHandle;
+        claimTurn: (threadId: string) => TurnClaim | undefined;
+        hasTurn: (threadId: string) => boolean;
+        holdsTurn: (claim: TurnClaim) => boolean;
+        storeHandle: (claim: TurnClaim, handle: CodexTurnHandle) => boolean;
+        getHandle: (threadId: string) => CodexTurnHandle | undefined;
+        releaseTurn: (claim: TurnClaim) => void;
+        endTurn: (threadId: string) => void;
         listAllSessions: typeof listAll;
         viewSessionByFile: typeof viewByFile;
     };
@@ -7160,7 +7256,7 @@ declare const flowsCommands: {
         relId: _apackdev_sdk.EARS.RelationId;
     };
     readonly updateFlowLabel: (flowId: _apackdev_sdk.EARS.EntityId, label: string) => void;
-    readonly updateNode: (nodeId: _apackdev_sdk.EARS.EntityId, updates: _apackdev_sdk_repositories.FlowNodeInput) => void;
+    readonly updateNode: (nodeId: _apackdev_sdk.EARS.EntityId, updates: FlowNodeInput) => void;
     readonly deleteNode: (nodeId: _apackdev_sdk.EARS.EntityId) => void;
     readonly deleteEdge: (edgeId: _apackdev_sdk.EARS.RelationId) => void;
     readonly updateEdge: (edgeId: _apackdev_sdk.EARS.RelationId, next: {
@@ -7183,7 +7279,7 @@ declare const flowsCommands: {
         flow: FlowEntity;
         entryNode: NodeEntity;
     };
-    readonly createNode: (flowId: EARS.EntityId, nodeData: NodeCreateInput) => NodeEntity;
+    readonly createNode: (flowId: EARS.EntityId, nodeData: FlowNodeInput) => NodeEntity;
 };
 
 declare const flowsQueries: {
@@ -7198,8 +7294,6 @@ declare const flowsQueries: {
     /** A flow's nodes and edges, or `null` for a flow that doesn't exist */
     readonly graph: (flowId: EARS.EntityId) => FlowExtendedData | null;
 };
-
-declare function getHandle(key: string): CodexTurnHandle | undefined;
 
 declare const gitHandle: unique symbol;
 
@@ -7503,8 +7597,6 @@ declare function sendSystemMessage(options: {
 declare function showThread(threadId: EARS.EntityId, options?: {
     restore?: boolean;
 }): void;
-
-declare function storeHandle(key: string, handle: CodexTurnHandle): void;
 
 /**
  * Sends the next characters of a growing **block** to the windows showing that message.

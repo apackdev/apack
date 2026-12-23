@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { renderTemplate } from '../../templates.ts';
+import { contentSourceDir, readManifest } from './manifest';
 import { validateName, toLabel, writeIfNotExists, logCreated, hasFlag } from './write';
 
 
@@ -32,7 +33,8 @@ export async function addFlow(args: string[], root: string) {
   }
 
   const label = toLabel(name);
-  const filePath = path.join(root, 'src', 'content', 'flows', `${name}.ts`);
+  const { dir, declared } = contentSourceDir(root, readManifest(root), 'flows');
+  const filePath = path.join(root, dir, `${name}.ts`);
 
   const created: string[] = [];
   if (writeIfNotExists(filePath, renderTemplate('pack/src/content/flows/flow.ts', { LABEL: label }))) {
@@ -41,4 +43,5 @@ export async function addFlow(args: string[], root: string) {
 
   console.log(`\nCreated flow "${name}":`);
   logCreated(root, created);
+  if (declared) console.log('  ~ apack.json (content.sources.flows)');
 }

@@ -1,5 +1,6 @@
 <template>
   <div
+    role="presentation"
     data-testid="notes-canvas"
     class="flex flex-col h-full relative"
     @dragenter="handleDragEnter"
@@ -45,6 +46,8 @@
               <Search :size="16" class="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
               <input
                 v-model="searchQuery"
+                type="text"
+                aria-label="Search notes"
                 placeholder="Search notes..."
                 class="w-full pl-9 pr-3 py-2 text-sm bg-neutral-800 border border-neutral-700 rounded-lg text-neutral-200 placeholder-neutral-500 outline-none focus:border-neutral-500"
               />
@@ -90,10 +93,11 @@
             <!-- Left edge shadow + arrow -->
             <div
               v-show="canScrollLeft"
+              role="presentation"
               class="absolute left-0 top-0 bottom-2 z-10 w-12 bg-gradient-to-r from-neutral-900/80 to-transparent group/left cursor-pointer"
               @click="scrollCarousel(-1)"
             >
-              <button class="absolute -left-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/left:opacity-100">
+              <button type="button" aria-label="Scroll recently visited left" class="absolute -left-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/left:opacity-100">
                 <ChevronLeft :size="16" class="text-neutral-200" />
               </button>
             </div>
@@ -123,10 +127,11 @@
             <!-- Right edge shadow + arrow -->
             <div
               v-show="canScrollRight"
+              role="presentation"
               class="absolute right-0 top-0 bottom-2 z-10 w-12 bg-gradient-to-l from-neutral-900/80 to-transparent group/right cursor-pointer"
               @click="scrollCarousel(1)"
             >
-              <button class="absolute -right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/right:opacity-100">
+              <button type="button" aria-label="Scroll recently visited right" class="absolute -right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/right:opacity-100">
                 <ChevronRight :size="16" class="text-neutral-200" />
               </button>
             </div>
@@ -142,10 +147,11 @@
             <!-- Left edge shadow + arrow -->
             <div
               v-show="favCanScrollLeft"
+              role="presentation"
               class="absolute left-0 top-0 bottom-2 z-10 w-12 bg-gradient-to-r from-neutral-900/80 to-transparent group/left cursor-pointer"
               @click="scrollFavCarousel(-1)"
             >
-              <button class="absolute -left-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/left:opacity-100">
+              <button type="button" aria-label="Scroll favorites left" class="absolute -left-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/left:opacity-100">
                 <ChevronLeft :size="16" class="text-neutral-200" />
               </button>
             </div>
@@ -175,10 +181,11 @@
             <!-- Right edge shadow + arrow -->
             <div
               v-show="favCanScrollRight"
+              role="presentation"
               class="absolute right-0 top-0 bottom-2 z-10 w-12 bg-gradient-to-l from-neutral-900/80 to-transparent group/right cursor-pointer"
               @click="scrollFavCarousel(1)"
             >
-              <button class="absolute -right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/right:opacity-100">
+              <button type="button" aria-label="Scroll favorites right" class="absolute -right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-neutral-700 border border-neutral-600 shadow-lg hover:bg-neutral-600 transition-all opacity-0 group-hover/right:opacity-100">
                 <ChevronRight :size="16" class="text-neutral-200" />
               </button>
             </div>
@@ -226,7 +233,7 @@
       />
 
       <!-- Editor area -->
-      <div class="flex flex-col flex-1 h-full min-w-0 relative" @keydown="handleEditorKeydown">
+      <div role="presentation" class="flex flex-col flex-1 h-full min-w-0 relative" @keydown="handleEditorKeydown">
         <!-- Search bar -->
         <TiptapSearchBar
           v-if="editorRef?.editor"
@@ -244,6 +251,8 @@
             <EmojiPicker :model-value="editingNote.icon" @update:model-value="handleIconUpdate">
               <template #default="{ toggle }">
                 <button
+                  type="button"
+                  aria-label="Note icon"
                   class="flex items-center justify-center w-8 h-8 rounded hover:bg-neutral-800 transition-colors shrink-0"
                   @click="toggle"
                 >
@@ -257,6 +266,8 @@
             <input
               ref="titleRef"
               v-model="localTitle"
+              type="text"
+              aria-label="Title"
               class="w-full text-2xl font-bold bg-transparent text-neutral-100 border-none outline-none placeholder-neutral-600"
               placeholder="Untitled"
               @input="handleTitleInput"

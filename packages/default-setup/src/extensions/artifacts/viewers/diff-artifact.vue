@@ -41,13 +41,36 @@
           <span class="truncate" :title="change.path">{{ shortenPath(change.path) }}</span>
         </div>
         <div v-if="content.turn.takenBack" class="text-[11px] text-neutral-500">Taken back: the files are as they were before this turn.</div>
-        <button
-          v-else-if="content.turn.changes.length > 0"
-          data-testid="take-back-turn"
-          type="button"
-          class="mt-1 w-full px-2 py-1 rounded text-xs text-neutral-200 bg-neutral-800 hover:bg-neutral-700"
-          @click="takeBack"
-        >Take back this turn</button>
+        <!-- Some of its files may hold the user's own work: taking the turn back loses that, so it is asked about by name -->
+        <div v-else-if="asked.length > 0" data-testid="changed-since-turn" class="space-y-1">
+          <template v-for="{ why, paths } in asked" :key="why">
+            <div class="text-[11px] text-amber-500/90">{{ why }}</div>
+            <div v-for="path in paths" :key="path" class="truncate text-[11px] font-mono text-neutral-300" :title="path">{{ shortenPath(path) }}</div>
+          </template>
+          <div class="flex gap-1">
+            <button
+              data-testid="take-back-anyway"
+              type="button"
+              class="flex-1 px-2 py-1 rounded text-xs text-neutral-200 bg-red-900/60 hover:bg-red-900"
+              @click="takeBack(asked.flatMap(({ paths }) => paths))"
+            >Take back anyway</button>
+            <button
+              data-testid="keep-changes"
+              type="button"
+              class="flex-1 px-2 py-1 rounded text-xs text-neutral-200 bg-neutral-800 hover:bg-neutral-700"
+              @click="keptChanges = true"
+            >Keep them</button>
+          </div>
+        </div>
+        <template v-else-if="content.turn.changes.length > 0">
+          <div v-if="content.turn.notTakenBack" class="text-[11px] text-red-400">Could not be taken back: {{ content.turn.notTakenBack }}</div>
+          <button
+            data-testid="take-back-turn"
+            type="button"
+            class="mt-1 w-full px-2 py-1 rounded text-xs text-neutral-200 bg-neutral-800 hover:bg-neutral-700"
+            @click="takeBack()"
+          >Take back this turn</button>
+        </template>
       </div>
     </div>
 
@@ -96,15 +119,29 @@ const { child } = useState('threads')
 const { state: activeChat } = useState(() => child('activeChat'))
 const currentThread = computed(() => activeChat.value?.data.currentThread ?? null)
 
-/** Asks for the turn to be taken back, through the flows: the files go back as they were when it started */
-function takeBack() {
-  const turn = content.value.turn
+/** The user chose to keep what they were asked about; asking for the turn again asks about it again */
+const keptChanges = ref(false)
+/** The files the user is being asked whether to lose what they may have done to, by why they are asked */
+const asked = computed(() => {
+  const { changedSince = [], changedDuring = [] } = (!keptChanges.value && content.value.turn) || {}
+  return [
+    { why: `${changedSince.length === 1 ? 'This file was' : 'These files were'} changed after this turn. Taking it back loses those changes:`, paths: changedSince },
+    { why: `You, or a command the agent ran, changed ${changedDuring.length === 1 ? 'this file' : 'these files'} during this turn. Taking it back loses those changes:`, paths: changedDuring },
+  ].filter(({ paths }) => paths.length > 0)
+})
+
+/**
+ * Asks for the turn to be taken back, through the flows: the files it changed go back as they were when it started.
+ * `overwrite` names the files they were asked about and agreed to lose
+ */
+function takeBack(overwrite?: string[]) {
   const threadId = currentThread.value?.id
-  if (!turn || !threadId) return
+  if (!content.value.turn || !threadId) return
+  keptChanges.value = false
   tell('threads', {
     type: 'FORWARD_BRAIN_EVENT',
     eventType: 'user.turn.takeBack',
-    payload: { threadId, artifactId: props.artifact.id, checkpoint: turn.checkpoint },
+    payload: { threadId, artifactId: props.artifact.id, ...(overwrite && { overwrite }) },
   })
 }
 

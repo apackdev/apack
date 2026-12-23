@@ -13,6 +13,7 @@
 // its inputs either way.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
@@ -108,9 +109,8 @@ describe("the lint gate's scaffold exclusion", () => {
  * `eslint-disable-next-line no-console` that had never suppressed anything, and a commit message claimed widening
  * the gate had given it teeth; both were wrong, and the comment was removed rather than the claim weakened.
  *
- * The exception is a workspace whose lint script also runs eslint, which enables rules oxlint has no notion of —
- * the renderer's `prefer-const`, which is a real finding there and not an oxlint rule at all. That is derived from
- * the scripts rather than named here, so a second workspace adding eslint is covered on the day it does.
+ * The other linter is eslint, which has the rules oxlint has no notion of. Which of them it runs over a file is asked of
+ * `eslint.config.ts` itself, so a rule turned off there leaves its disables inert here.
  */
 describe('a lint disable that names a rule nothing enables', () => {
   const DISABLE = /\/[/*]\s*(?:es|ox)lint-disable(?:-next-line|-line)?\s+([^\n*]+)/g;
@@ -131,20 +131,17 @@ describe('a lint disable that names a rule nothing enables', () => {
     return rules;
   }
 
-  /** The workspaces whose own `lint:check` runs eslint as well, where a non-oxlint rule can still be real */
-  async function eslintDirs(): Promise<string[]> {
-    const { stdout: workspaces } = await execFileWhileWorking('npm', ['query', '.workspace'], { cwd: REPO_ROOT });
-    return (JSON.parse(workspaces) as { location?: string; pkgid?: string }[])
-      .map(({ location }) => location ?? '')
-      .filter((location) => location !== '' && /(^|\s)eslint(\s|$)/.test(
-        (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, location, 'package.json'), 'utf-8')) as { scripts?: Record<string, string> })
-          .scripts?.['lint:check'] ?? ''));
+  /** The rules eslint runs over one file, by their full names; none for a file its config leaves out */
+  const eslint = new ESLint({ cwd: REPO_ROOT });
+  async function eslintRules(file: string): Promise<Set<string>> {
+    const config = await eslint.calculateConfigForFile(path.join(REPO_ROOT, file)) as { rules?: Record<string, readonly [number]> } | undefined;
+    return new Set(Object.entries(config?.rules ?? {}).filter(([, [severity]]) => severity > 0).map(([rule]) => rule));
   }
 
   it('is not there — every one names a rule its file is actually linted for', async () => {
     const enabled = await correctnessRules();
-    const alsoEslint = await eslintDirs();
-    expect(alsoEslint, 'no workspace runs eslint, so the exception below would hide nothing').not.toEqual([]);
+    expect(await eslintRules('packages/apack-ui/src/design/button.vue'), 'eslint runs no rule, so every name it alone has would fail')
+      .toContain('@typescript-eslint/no-explicit-any');
 
     const files = repoFiles().filter((file) => /\.(ts|tsx|vue|mts|cts|mjs|cjs|js)$/.test(file));
     const inert: string[] = [];
@@ -152,18 +149,17 @@ describe('a lint disable that names a rule nothing enables', () => {
     for (const file of files) {
       const source = fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8');
       for (const [, named] of source.matchAll(DISABLE)) {
-        // `-- reason` is the comment's own, and a surface prefix is not part of the name oxlint lists
-        for (const rule of named.split('--')[0]!.split(',').map((name) => name.trim().replace(/^.*\//, '')).filter(Boolean)) {
+        // `-- reason` is the comment's own, and oxlint lists a rule without its plugin's prefix
+        for (const rule of named.split('--')[0]!.split(',').map((name) => name.trim()).filter(Boolean)) {
           seen += 1;
-          if (enabled.has(rule)) continue;
-          if (alsoEslint.some((dir) => file.startsWith(`${dir}/`))) continue;
+          if (enabled.has(rule.replace(/^.*\//, '')) || (await eslintRules(file)).has(rule)) continue;
           inert.push(`${file}: ${rule}`);
         }
       }
     }
 
     expect(seen, 'no disable comment was found at all, so this passed over nothing').toBeGreaterThan(0);
-    expect(inert, 'these name a rule outside `correctness`, in a file only oxlint lints — so they suppress '
+    expect(inert, 'no linter runs these rules over these files — so they suppress '
       + 'nothing and read as protection. Delete the comment, or fix what it was hiding').toEqual([]);
   });
 });

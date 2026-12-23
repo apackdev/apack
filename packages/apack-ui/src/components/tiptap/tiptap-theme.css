@@ -468,7 +468,8 @@
   border-radius: 1px;
 }
 
-.tiptap-editor .block-handle.is-visible {
+.tiptap-editor .block-handle.is-visible,
+.tiptap-editor .block-handle:has(:focus-visible) {
   opacity: 1;
 }
 

@@ -2,16 +2,17 @@
  * Process lifecycle bridge for the API server.
  *
  * Installed at the top of `server.ts` before `setupBackend()` so a `{ type: 'shutdown' }` message or `SIGTERM`
- * arriving mid-boot is never lost: boot aborts cleanly before binding the WebSocket server rather than waiting out
- * a full startup or hitting main's 5s SIGKILL escalation.
+ * arriving mid-boot is never lost: boot aborts before it serves any window rather than waiting out a full startup or
+ * hitting main's 5s SIGKILL escalation.
  *
  * Typed structurally over Electron's `process.parentPort` so `@app/server` takes no runtime or type dependency on
  * `electron`. Note: Electron's `ParentPort` only defines `'message'` and `postMessage()` (no `'close'` event);
  * Chromium's `UtilityProcessHost` tears down the utility process automatically if the main browser process dies.
  */
+
 /**
- * Structural slice of Electron's `MessagePortMain` received from main over `process.parentPort`.
- * Matches `@apackdev/link`'s `MessagePortLike` (`EmitterPort`) directly so Wave 0 can pass it straight to `port()`.
+ * Structural slice of Electron's `MessagePortMain` received from main over `process.parentPort`. It matches
+ * `@apackdev/link`'s `MessagePortLike` (`EmitterPort`), so it passes straight to `port()`.
  */
 export interface UtilityMessagePort {
   on(event: 'message', listener: (event: { readonly data: unknown }) => void): void;

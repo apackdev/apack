@@ -1,14 +1,15 @@
 <template>
   <Teleport to="body">
-  <Transition name="quick-open">
+  <Transition name="quick-open" @after-leave="returnFocus">
     <div
       v-if="code.data.isQuickOpenVisible"
+      role="presentation"
       class="fixed inset-0 z-[9999] flex items-start justify-center pt-12"
       :style="overlayStyle"
       @click.self="handleClose"
     >
-      <!-- Palette -->
-      <div class="relative w-full max-w-2xl mx-4">
+      <!-- Palette: its field takes every key, so Tab has nowhere else to go in it -->
+      <div role="dialog" aria-modal="true" aria-label="Quick open" class="relative w-full max-w-2xl mx-4" @keydown.tab.prevent>
         <div class="overflow-hidden border rounded-lg shadow-2xl bg-neutral-900 border-neutral-800">
           <!-- Search Input -->
           <div class="flex items-center px-4 py-3 border-b border-neutral-800">
@@ -17,6 +18,12 @@
               ref="searchInput"
               v-model="searchQuery"
               type="text"
+              role="combobox"
+              aria-label="Search files by name"
+              aria-autocomplete="list"
+              :aria-expanded="filteredResults.length > 0"
+              :aria-controls="listId"
+              :aria-activedescendant="filteredResults.length > 0 ? optionId(code.data.quickOpenSelectedIndex) : undefined"
               placeholder="Search files by name..."
               class="flex-1 text-sm bg-transparent outline-none text-neutral-100 placeholder-neutral-500"
               @input="handleSearch"
@@ -44,18 +51,27 @@
           
           <div
             v-else-if="filteredResults.length > 0"
+            :id="listId"
             ref="resultsContainer"
+            role="listbox"
+            aria-label="Files"
             class="overflow-y-auto max-h-96"
           >
-            <div
+            <button
               v-for="(result, index) in filteredResults"
+              :id="optionId(index)"
               :key="result.item.path"
               :ref="el => setResultRef(el, index)"
-              class="flex items-center gap-3 px-4 py-2 transition-colors cursor-pointer"
+              type="button"
+              role="option"
+              tabindex="-1"
+              :aria-selected="index === code.data.quickOpenSelectedIndex"
+              class="flex items-center w-full gap-3 px-4 py-2 text-left transition-colors"
               :class="{
                 'bg-neutral-800': index === code.data.quickOpenSelectedIndex,
                 'bg-neutral-700/50': index === hoveredIndex && index !== code.data.quickOpenSelectedIndex,
               }"
+              @mousedown.prevent
               @click="handleSelect(index)"
               @mouseenter="handleMouseEnter(index)"
               @mouseleave="handleMouseLeave"
@@ -68,8 +84,8 @@
               />
               
               <!-- File Info -->
-              <div class="flex-1 min-w-0 flex items-center gap-2">
-                <div class="flex-1 min-w-0 flex items-baseline gap-2">
+              <span class="flex-1 min-w-0 flex items-center gap-2">
+                <span class="flex-1 min-w-0 flex items-baseline gap-2">
                   <!-- File Name with Highlighting -->
                   <span
                     class="text-sm truncate text-neutral-100"
@@ -80,10 +96,10 @@
                   <span class="text-xs truncate text-neutral-500">
                     {{ getDirectory(result.item.relativePath) }}
                   </span>
-                </div>
+                </span>
                 
                 <!-- Recent/Open Indicators -->
-                <div class="flex items-center gap-1 flex-shrink-0">
+                <span class="flex items-center gap-1 flex-shrink-0">
                   <span
                     v-if="result.isOpen"
                     class="px-1.5 py-0.5 text-xs bg-blue-500/20 text-blue-400 rounded"
@@ -97,14 +113,14 @@
                     <Clock class="w-3 h-3" />
                     recent
                   </span>
-                </div>
-              </div>
+                </span>
+              </span>
               
               <!-- Score (for debugging, remove in production) -->
               <!-- <span class="text-xs text-neutral-600">
                 {{ result.score.toFixed(2) }}
               </span> -->
-            </div>
+            </button>
           </div>
           
           <div
@@ -139,7 +155,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted, useId } from 'vue'
 import { useShell } from '@apackdev/sdk/fe'
 import { useState } from '#generated/state-fe.ts'
 import type { QuickOpenResult } from '#features/code/fe/state.ts'
@@ -164,6 +180,9 @@ interface EnhancedSearchResult {
 const shell = useShell()
 const { state: code, send } = useState('code')
 const panelSizes = shell.panelSizes
+
+const listId = useId()
+const optionId = (index: number) => `${listId}-${index}`
 
 // Local state
 const searchInput = ref<HTMLInputElement>()
@@ -452,7 +471,7 @@ const highlightedName = (result: any) => {
       Math.max(0, start - pathPrefixLength),
       Math.max(0, end - pathPrefixLength)
     ])
-    .filter(([start, end]: [number, number]) => start < result.item.name.length)
+    .filter(([start]: [number, number]) => start < result.item.name.length)
     .map(([start, end]: [number, number]) => [
       start,
       Math.min(end, result.item.name.length)
@@ -465,9 +484,17 @@ const highlightedName = (result: any) => {
   )
 }
 
+/** What had the focus when it opened, which has it back once it has closed unless something else took it */
+let openedFrom: Element | null = null
+const returnFocus = () => {
+  if (document.activeElement === document.body && openedFrom instanceof HTMLElement) openedFrom.focus()
+  openedFrom = null
+}
+
 // Focus input when visible
 watch(() => code.value.data.isQuickOpenVisible, (visible) => {
   if (visible) {
+    openedFrom = document.activeElement
     searchQuery.value = ''
     hoveredIndex.value = -1
     isKeyboardNavigation.value = false

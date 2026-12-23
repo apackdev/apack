@@ -22,9 +22,16 @@ const logger = createLogger('threads');
 
 /** Synchronously stop any live Claude or Codex turn running for `threadId` before mutating/deleting its rows. */
 function stopActiveThreadTurns(threadId: string): void {
-  try { services.cli?.claudeCode?.endHandle?.(threadId); } catch { /* already gone */ }
-  try { services.codex?.endHandle?.(threadId); } catch { /* already gone */ }
+  try { services.cli?.claudeCode?.endTurn?.(threadId); } catch { /* already gone */ }
+  try { services.codex?.endTurn?.(threadId); } catch { /* already gone */ }
 }
+
+/**
+ * How many turns of the app server's thread these messages are of. A user's message is not one turn each: one stopped as
+ * it was starting or cancelled while it waited has none, and carrying out a plan is a turn nobody wrote a message for
+ */
+const codexTurnsIn = (messages: { context?: Record<string, unknown> }[]) =>
+  messages.filter(({ context }) => context?.agent === 'Codex' && context.startedTurn).length;
 
 function reportThreadOperationError(
   operation: 'create' | 'update' | 'delete' | 'archive' | 'unarchive' | 'pin' | 'unpin' | 'status' | 'parent',
@@ -171,9 +178,7 @@ export const threadsSystem = state<
             m.context?.agent === 'Codex'
           ),
         };
-        const codexDeletedUserMessageCount = agents.codex
-          ? deletedMessages.filter((m: any) => m.sender === 'user' && m.context?.agent === 'Codex').length
-          : 0;
+        const codexDeletedTurnCount = codexTurnsIn(deletedMessages);
 
         // Unified `thread.revert` brain event — the `kind` discriminator
         // tells the claude-code flow which variant to run.
@@ -187,7 +192,7 @@ export const threadsSystem = state<
             deletedMessageIds: deletion.deletedIds,
             deletedUserMessageCount,
             agents,
-            codexDeletedUserMessageCount,
+            codexDeletedTurnCount,
             ...(restoreFiles && userCliUuid ? { userCliUuid } : {}),
           },
         });
@@ -221,14 +226,12 @@ export const threadsSystem = state<
             m.context?.agent === 'Codex'
           ),
         };
-        const codexDeletedUserMessageCount = agents.codex
-          ? deletedMessages.filter((m: any) => m.sender === 'user' && m.context?.agent === 'Codex').length
-          : 0;
+        const codexDeletedTurnCount = codexTurnsIn(deletedMessages);
 
         tell('brain', {
           type: 'TRIGGER_BRAIN_EVENT',
           eventType: 'thread.revert',
-          payload: { threadId, messageId, kind: 'summarize', deletedMessageIds: deletion.deletedIds, deletedUserMessageCount, agents, codexDeletedUserMessageCount },
+          payload: { threadId, messageId, kind: 'summarize', deletedMessageIds: deletion.deletedIds, deletedUserMessageCount, agents, codexDeletedTurnCount },
         });
       } catch (err) {
         logger.error('summarizeThread failed', { error: err });
@@ -456,9 +459,7 @@ export const threadsSystem = state<
       try {
         const sourceMessages = repository.chatQueries.threadData(threadId as EARS.EntityId)?.messages ?? [];
         const sourceIndex = sourceMessages.findIndex((m: any) => m.id === messageId);
-        const sourceUserMessagesAfterFork = sourceIndex >= 0
-          ? sourceMessages.slice(sourceIndex + 1).filter((m: any) => m.sender === 'user').length
-          : 0;
+        const codexTurnsAfterFork = sourceIndex >= 0 ? codexTurnsIn(sourceMessages.slice(sourceIndex + 1)) : 0;
         const originalTopic = threadTopic || 'Untitled';
 
         const forkCount = repository.threadCommands.forkCount(threadId as EARS.EntityId);
@@ -500,7 +501,7 @@ export const threadsSystem = state<
             sourceThreadId: threadId,
             sourceMessageId: messageId,
             newThreadId: created.id,
-            sourceUserMessagesAfterFork,
+            codexTurnsAfterFork,
           },
         });
         return { threadId: created.id };

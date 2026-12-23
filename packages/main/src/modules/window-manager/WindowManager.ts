@@ -26,6 +26,12 @@ class WindowManager implements AppModule {
   readonly #apiServer?: ApiServer;
   readonly #splashScreen?: SplashScreen;
   readonly #popoutWindows = new Map<string, BrowserWindow>();
+  /** The main window while it exists. Held rather than looked up: every property of a window is the page's to change. */
+  #mainWindow?: BrowserWindow;
+  /** The main window being created, which everyone who asks for it meanwhile is given */
+  #opening?: Promise<BrowserWindow>;
+  /** Settles once the app may open its main window, which waits for the backend */
+  readonly #mayOpen = Promise.withResolvers<void>();
 
   constructor({initConfig, openDevTools = false, apiServer, splashScreen}: {
     initConfig: AppInitConfig, 
@@ -96,31 +102,21 @@ class WindowManager implements AppModule {
       // this.#splashScreen.updateStatus('Loading...');
     }
     
+    this.#mayOpen.resolve();
     await this.restoreOrCreateWindow(true);
+
+    // The app launched again, or its dock icon clicked: its main window, opened again if only popouts are left
     app.on('second-instance', () => this.restoreOrCreateWindow(true));
-    
-    // On macOS, only create/restore window if there are no windows open
-    app.on('activate', () => {
-      // Check if there are any windows currently open
-      if (BrowserWindow.getAllWindows().length === 0) {
-        // No windows exist, create one
-        this.restoreOrCreateWindow(true);
-      } else {
-        // Windows exist, just focus the main one
-        const mainWindow = BrowserWindow.getAllWindows().find(w => 
-          !w.isDestroyed() && this.isMainWindow(w)
-        );
-        if (mainWindow) {
-          if (mainWindow.isMinimized()) {
-            mainWindow.restore();
-          }
-          if (process.env.PLAYWRIGHT_TEST !== 'true' || process.env.PLAYWRIGHT_VISIBLE === '1') {
-            mainWindow.show();
-            mainWindow.focus();
-          }
-        }
-      }
-    });
+    app.on('activate', () => this.restoreOrCreateWindow(true));
+  }
+
+  /**
+   * The main window, shown and with its page listening: what a link from outside the app is handed to. A link can
+   * launch the app, so this waits for the backend as the first window does.
+   */
+  async openMainWindow(): Promise<BrowserWindow> {
+    await this.#mayOpen.promise;
+    return this.restoreOrCreateWindow(true);
   }
 
   private setupWindowControls(): void {
@@ -429,7 +425,7 @@ class WindowManager implements AppModule {
       minWidth: WINDOW_CONFIG.MIN_WIDTH,
       minHeight: WINDOW_CONFIG.MIN_HEIGHT,
       center: true,
-      title: WINDOW_CONFIG.MAIN_TITLE, // Used for window identification
+      title: WINDOW_CONFIG.MAIN_TITLE,
       icon: iconPath, // Set the window icon
       titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
       ...(process.platform === 'darwin' ? { trafficLightPosition: {x: 10, y: 15} } : {}),
@@ -564,26 +560,26 @@ class WindowManager implements AppModule {
     }
   }
 
-  private isMainWindow(window: BrowserWindow): boolean {
-    // Use window title as identifier
-    return window.getTitle() === WINDOW_CONFIG.MAIN_TITLE;
+  private openNewMainWindow(): Promise<BrowserWindow> {
+    this.#opening = (async () => {
+      const ready = this.waitForRendererReady();
+      const window = await this.createWindow();
+      this.#mainWindow = window;
+      window.once('closed', () => {
+        if (this.#mainWindow === window) this.#mainWindow = undefined;
+      });
+      await ready;
+      return window;
+    })().finally(() => { this.#opening = undefined; });
+    return this.#opening;
   }
 
-  async restoreOrCreateWindow(show = false) {
-    // Find main window using window tagging
-    let window = BrowserWindow.getAllWindows().find(w =>
-      !w.isDestroyed() && this.isMainWindow(w)
-    );
+  /** Opens the main window, or gives the one open or on its way. `show` brings it to the front. */
+  async restoreOrCreateWindow(show = false): Promise<BrowserWindow> {
+    const open = this.#mainWindow?.isDestroyed() === false ? this.#mainWindow : undefined;
+    const window = await (this.#opening ?? open ?? this.openNewMainWindow());
 
-    const isNewWindow = window === undefined;
-    let rendererReadyPromise: Promise<void> | undefined;
-    if (isNewWindow) {
-      rendererReadyPromise = this.waitForRendererReady();
-      window = await this.createWindow();
-      await rendererReadyPromise;
-    }
-
-    if (!show || !window) {
+    if (!show || window.isDestroyed()) {
       return window;
     }
 

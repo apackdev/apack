@@ -1,14 +1,5 @@
 import { EARS } from '#generated/ears.ts';
-
-export type FlowTriggerNode = {
-  id?: string;
-  label?: string;
-  eventType?: string;
-  triggerType: string;
-  scope?: string;
-  cronExpression?: string;
-  trackKey?: string;
-};
+import type { FlowTriggerNode } from './types.ts';
 
 export interface TriggerDedupeWarning {
   kind: 'duplicate-track-key';
@@ -65,8 +56,8 @@ export function dedupeTriggerNodes(
       label: retained.label,
       triggerType: retained.triggerType,
       trackKey,
-      retainedNodeId: retained.id as EARS.EntityId,
-      duplicateNodeIds: skipped.map(node => node.id).filter(Boolean) as EARS.EntityId[],
+      retainedNodeId: retained.id,
+      duplicateNodeIds: skipped.map(node => node.id),
     };
   });
 

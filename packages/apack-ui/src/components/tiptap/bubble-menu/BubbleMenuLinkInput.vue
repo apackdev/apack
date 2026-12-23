@@ -6,13 +6,14 @@
       type="url"
       class="w-56 px-2 py-1 text-sm bg-neutral-900 border border-neutral-600 rounded text-neutral-100 focus:outline-none focus:border-blue-500"
       placeholder="Enter URL"
+      aria-label="Link URL"
       @keydown.enter="applyLink"
       @keydown.escape="cancel"
     />
-    <button @click="applyLink" class="px-2 py-1 text-xs bg-blue-600 hover:bg-blue-500 text-white rounded">
+    <button type="button" @click="applyLink" class="px-2 py-1 text-xs bg-blue-600 hover:bg-blue-500 text-white rounded">
       Apply
     </button>
-    <button v-if="hasExistingLink" @click="removeLink" class="p-1 text-neutral-400 hover:text-red-400 transition-colors" title="Remove link">
+    <button v-if="hasExistingLink" type="button" @click="removeLink" class="p-1 text-neutral-400 hover:text-red-400 transition-colors" title="Remove link">
       <X :size="14" />
     </button>
   </div>

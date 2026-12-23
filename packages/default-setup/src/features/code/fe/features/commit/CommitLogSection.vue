@@ -4,22 +4,24 @@
     v-if="commitLog.length > 0 && isCommitsExpanded"
     orientation="vertical"
     subtle
+    label="Resize commits"
     @resize="onCommitsResize"
   />
 
   <!-- Commits Section -->
   <div v-if="commitLog.length > 0 || history?.data.logPath" class="flex-shrink-0 border-t border-neutral-800">
-    <div class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors" @click="toggleCommitsExpanded">
-      <div class="flex items-center gap-1 text-xs font-medium text-neutral-400">
+    <!-- A click anywhere on the header folds the section, as pressing its title does -->
+    <div role="presentation" class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors" @click="toggleCommitsExpanded">
+      <button type="button" class="flex items-center gap-1 text-xs font-medium text-neutral-400" :aria-expanded="isCommitsExpanded" @click.stop="toggleCommitsExpanded">
         <ChevronRight v-if="!isCommitsExpanded" class="w-3 h-3" />
         <ChevronDown v-else class="w-3 h-3" />
         COMMITS ({{ commitSearchQuery.trim() ? `${filteredCommits.length}/` : '' }}{{ commitLog.length }})
-      </div>
-      <div class="flex items-center gap-1" @click.stop>
-        <button @click="toggleCommitSearch" class="p-1 hover:bg-neutral-700 rounded transition-colors" :class="showCommitSearch ? 'bg-neutral-700' : ''" title="Search Commits">
+      </button>
+      <div role="presentation" class="flex items-center gap-1" @click.stop>
+        <button type="button" :aria-pressed="showCommitSearch" @click="toggleCommitSearch" class="p-1 hover:bg-neutral-700 rounded transition-colors" :class="showCommitSearch ? 'bg-neutral-700' : ''" title="Search Commits">
           <Search class="w-3.5 h-3.5 text-neutral-400" />
         </button>
-        <button @click="refreshCommitLog" class="p-1 hover:bg-neutral-700 rounded transition-colors" title="Refresh Commit Log">
+        <button type="button" @click="refreshCommitLog" class="p-1 hover:bg-neutral-700 rounded transition-colors" title="Refresh Commit Log">
           <RefreshCw class="w-3.5 h-3.5 text-neutral-400" />
         </button>
       </div>
@@ -31,12 +33,16 @@
         <input
           ref="commitSearchInput"
           v-model="commitSearchQuery"
+          type="text"
+          aria-label="Search commits"
           placeholder="Search commits..."
           class="w-full pl-7 pr-7 py-1 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
           @click.stop
         />
         <button
           v-if="commitSearchQuery"
+          type="button"
+          aria-label="Clear search"
           @click.stop="commitSearchQuery = ''"
           class="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 hover:bg-neutral-700 rounded"
         >
@@ -65,9 +71,9 @@
               </div>
               <div class="text-[11px] text-neutral-500 truncate">{{ entry.hash.slice(0, 7) }} · {{ entry.authorName }} · {{ formatCommitDate(entry.date) }}</div>
             </div>
-            <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+            <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 transition-opacity flex-shrink-0">
               <template v-if="inCheckout.has(entry.hash) && entry.parents.length === 1">
-                <button data-testid="reword-commit" @click.stop="sendHistory({ type: 'START_REWORD', hash: entry.hash })" class="p-0.5 hover:bg-neutral-700 rounded" title="Reword this commit">
+                <button data-testid="reword-commit" @click.stop="startReword(entry.hash, $event)" class="p-0.5 hover:bg-neutral-700 rounded" title="Reword this commit">
                   <Pencil class="w-3 h-3 text-neutral-400" />
                 </button>
                 <button data-testid="squash-commit" @click.stop="sendHistory({ type: 'REWRITE_COMMIT', hash: entry.hash, action: 'squash' })" class="p-0.5 hover:bg-neutral-700 rounded" title="Fold this commit into the one before it, keeping that one's message">
@@ -77,7 +83,7 @@
                   <Trash2 class="w-3 h-3 text-neutral-400" />
                 </button>
               </template>
-              <button data-testid="tag-commit" @click.stop="startTag(entry.hash)" class="p-0.5 hover:bg-neutral-700 rounded" title="Tag this commit">
+              <button data-testid="tag-commit" @click.stop="startTag(entry.hash, $event)" class="p-0.5 hover:bg-neutral-700 rounded" title="Tag this commit">
                 <Tag class="w-3 h-3 text-neutral-400" />
               </button>
               <button v-if="!inCheckout.has(entry.hash)" data-testid="cherry-pick" @click.stop="sendRemotes({ type: 'START_OPERATION', kind: 'cherry-pick', target: entry.hash })" class="p-0.5 hover:bg-neutral-700 rounded" title="Pick this commit onto what is checked out">
@@ -100,13 +106,15 @@
             <input
               ref="tagInput"
               v-model="tagName"
+              type="text"
               data-testid="tag-name"
               placeholder="Tag name"
-              @keydown.enter="createTag(entry.hash)"
-              @keydown.escape="tagging = null"
+              aria-label="Tag name"
+              @keydown.enter.prevent="createTag(entry.hash)"
+              @keydown.escape="endTag"
               class="flex-1 min-w-0 px-2 py-0.5 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-200"
             />
-            <button class="px-2 py-0.5 text-[11px] rounded text-neutral-400 hover:bg-neutral-800" @click="tagging = null">Cancel</button>
+            <button class="px-2 py-0.5 text-[11px] rounded text-neutral-400 hover:bg-neutral-800" @click="endTag">Cancel</button>
             <button data-testid="tag-save" :disabled="!tagName.trim()" class="px-2 py-0.5 text-[11px] rounded text-neutral-200 bg-neutral-700 hover:bg-neutral-600 disabled:opacity-40" @click="createTag(entry.hash)">Tag</button>
           </div>
           <!-- A reword, over the commit's whole message once it is read -->
@@ -114,15 +122,16 @@
             <textarea
               v-if="history.data.rewording.message !== null"
               data-testid="reword-message"
+              aria-label="Commit message"
               :value="history.data.rewording.message"
               @input="rewordText = ($event.target as HTMLTextAreaElement).value"
-              @keydown.escape="sendHistory({ type: 'CANCEL_REWORD' })"
+              @keydown.escape="cancelReword"
               rows="3"
               class="w-full px-2 py-1 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-200 resize-y"
             />
             <div v-else class="text-[11px] text-neutral-500">Reading its message…</div>
             <div class="flex gap-1 justify-end">
-              <button class="px-2 py-0.5 text-[11px] rounded text-neutral-400 hover:bg-neutral-800" @click="sendHistory({ type: 'CANCEL_REWORD' })">Cancel</button>
+              <button class="px-2 py-0.5 text-[11px] rounded text-neutral-400 hover:bg-neutral-800" @click="cancelReword">Cancel</button>
               <button
                 data-testid="reword-save"
                 :disabled="history.data.rewording.message === null || !(rewordText ?? history.data.rewording.message).trim()"
@@ -184,7 +193,11 @@ const commitLog = computed(() => (history.value?.data.commitLog ?? []) as Commit
 const tagging = ref<string | null>(null)
 const tagName = ref('')
 const tagInput = ref<HTMLInputElement[] | null>(null)
-const startTag = (hash: string) => {
+/** The button a tag or a reword was started from, which has the focus again once it is over */
+let startedFrom: HTMLElement | null = null
+const returnFocus = () => nextTick(() => startedFrom?.focus())
+const startTag = (hash: string, event: MouseEvent) => {
+  startedFrom = event.currentTarget as HTMLElement
   tagging.value = hash
   tagName.value = ''
   nextTick(() => tagInput.value?.[0]?.focus())
@@ -193,7 +206,19 @@ const createTag = (hash: string) => {
   const name = tagName.value.trim()
   if (!name) return
   sendRemotes({ type: 'CREATE_TAG', name, commit: hash })
+  endTag()
+}
+const endTag = () => {
   tagging.value = null
+  returnFocus()
+}
+const startReword = (hash: string, event: MouseEvent) => {
+  startedFrom = event.currentTarget as HTMLElement
+  sendHistory({ type: 'START_REWORD', hash })
+}
+const cancelReword = () => {
+  sendHistory({ type: 'CANCEL_REWORD' })
+  returnFocus()
 }
 
 /** The reword's text as edited, until it is saved or another commit is reworded */

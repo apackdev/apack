@@ -7,8 +7,8 @@ export const WINDOW_CONFIG = {
   MIN_WIDTH: 900,
   MIN_HEIGHT: 600,
   
-  // Window identification
-  MAIN_TITLE: 'apack-Main',
+  // Titles until the page sets its own
+  MAIN_TITLE: 'apack',
   POPOUT_TITLE_PREFIX: 'apack-Popout',
   
   // Timing

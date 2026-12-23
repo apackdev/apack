@@ -1,7 +1,9 @@
 <template>
   <TrackedContextMenuRoot>
     <ContextMenuTrigger as-child>
+      <!-- A click anywhere on the row selects the file, as pressing its name does -->
       <div
+        role="presentation"
         @click="$emit('select', file)"
         :title="file.status === 'renamed' && file.originalPath ? `${file.originalPath} → ${file.path}` : file.path"
         :class="[
@@ -11,7 +13,13 @@
       >
         <div class="flex-1 min-w-0 flex items-center gap-1.5">
           <slot name="prefix" />
-          <span class="text-sm font-medium text-neutral-200 truncate min-w-0">{{ fileDisplay.filename }}</span>
+          <button
+            type="button"
+            class="text-sm font-medium text-neutral-200 truncate min-w-0"
+            :aria-current="isSelected || undefined"
+            :aria-expanded="expanded"
+            @click.stop="$emit('select', file)"
+          >{{ fileDisplay.filename }}</button>
           <span v-if="file.nameNotText" data-testid="name-not-text" class="flex-shrink-0 text-[10px] text-amber-400" title="Its name is not valid text, so git cannot be asked about it by name here: it is left out of Stage all, Unstage all and Discard all">name not text</span>
           <span v-if="fileDisplay.directory" dir="rtl" class="text-xs text-neutral-500 truncate min-w-0 shrink-[9999]">
             {{ fileDisplay.directory }}
@@ -28,6 +36,7 @@
         </slot>
         <button
           v-if="file.status !== 'deleted' && !file.isDirectory"
+          type="button"
           @click.stop="$emit('openFile', file)"
           class="p-0.5 hover:bg-neutral-700 rounded"
           title="Open file"
@@ -64,12 +73,14 @@ import { ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuPor
 import TrackedContextMenuRoot from '@apackdev/ui/design/TrackedContextMenuRoot'
 import { MENU_ITEM_CLASS, MENU_CONTENT_CLASS, MENU_SEPARATOR_CLASS } from '#features/code/fe/features/explorer/constants.ts'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   file: GitStatusFile
   isSelected: boolean
+  /** Whether a folder's row is open; a file's has nothing to open */
+  expanded?: boolean
   /** How many lines the file adds and removes, as git counts them, when it is counted */
   count?: { added: number; removed: number; binary: boolean }
-}>()
+}>(), { expanded: undefined, count: undefined })
 
 defineEmits<{
   select: [file: GitStatusFile]

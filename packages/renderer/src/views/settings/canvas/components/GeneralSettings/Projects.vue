@@ -39,6 +39,7 @@
             v-model="project.name"
             type="text"
             placeholder="Project name"
+            aria-label="Project name"
             class="flex-1 px-2 py-1 bg-neutral-800 border border-neutral-700/50 rounded text-white placeholder-neutral-600 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
             @input="debouncedSave"
           />

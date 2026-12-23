@@ -7,12 +7,13 @@ import type { LogEvent } from '@apackdev/sdk/logger'
 import type { EARS } from '@apackdev/sdk'
 import { repository } from '#generated/repository.ts'
 import type { Services } from '#generated/services.ts'
+import * as turns from '#features/code/be/services/claude-code/handle-store.ts'
 import { actionLabel, writeDefaultFlows } from '../../_support/flows.ts'
 
 it("pauses a running Claude Code turn: CC: Pause Turn's log entry and thread row", async () => {
   writeDefaultFlows()
   // No CLI process runs in the test
-  mockService<Services, 'cli'>('cli', { claudeCode: { getHandle: () => undefined, clearHandle: vi.fn() } } as never)
+  mockService<Services, 'cli'>('cli', { claudeCode: turns } as never)
   mockService<Services, 'threads'>('threads', { updateChatState: vi.fn() })
   vi.spyOn(console, 'info').mockImplementation(() => {})
   const { id } = repository.threadCommands.create({ topic: 'A running turn', instructions: '' })
@@ -21,7 +22,8 @@ it("pauses a running Claude Code turn: CC: Pause Turn's log entry and thread row
   await app.connect()
   // The Claude Code flow's entry track clears run state left over from a previous process: the turn starts after it
   await app.runFlow('Claude Code')
-  repository.threadCommands.update(threadId, { context: { claudeCode: { sessionId: 'session-1', isRunning: true } } })
+  repository.threadCommands.update(threadId, { context: { claudeCode: { sessionId: 'session-1' } } })
+  turns.claimTurn(threadId)
 
   const logs: LogEvent[] = []
   const stopLogs = testRootEvents.onLog((event) => { logs.push(event) })
@@ -33,5 +35,6 @@ it("pauses a running Claude Code turn: CC: Pause Turn's log entry and thread row
     source: 'action:CC: Pause Turn',
   }))
   const thread = repository.threadQueries.byId(threadId) as { context?: { claudeCode?: Record<string, unknown> } }
-  expect(thread.context?.claudeCode).toMatchObject({ sessionId: 'session-1', isRunning: false })
+  expect(thread.context?.claudeCode).toMatchObject({ sessionId: 'session-1', chatState: 'idle' })
+  expect(turns.hasTurn(threadId)).toBe(false)
 })

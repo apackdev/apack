@@ -1,12 +1,13 @@
 <template>
   <div
     v-if="isOpen"
-    class="absolute top-2 right-4 z-50 flex items-center gap-1.5 bg-neutral-800 border border-neutral-700 rounded-lg shadow-lg px-3 py-1.5"
+    class="absolute top-2 right-4 z-50 flex items-center gap-1.5 bg-neutral-800 border border-neutral-700 focus-within:border-neutral-500 rounded-lg shadow-lg px-3 py-1.5"
   >
     <input
       ref="inputRef"
       v-model="query"
       placeholder="Find..."
+      aria-label="Find in text"
       class="bg-transparent text-sm text-neutral-200 outline-none w-48 placeholder-neutral-500"
       @input="onQueryChange"
       @keydown="onKeydown"

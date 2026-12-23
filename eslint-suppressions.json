@@ -1,0 +1,1142 @@
+{
+  "packages/apack-cli/src/build/fe-bundler.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/apack-host/src/bus/bus.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "packages/apack-host/src/features/application/fe/shell.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/apack-pack-build/src/compile-utils.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/apack-pack-format/src/declaration-schema.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/apack-sdk/src/build/compilers/flow-compiler.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/apack-sdk/src/build/compilers/flow-to-dsl.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 33
+    }
+  },
+  "packages/apack-sdk/src/content/flow-applier.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/apack-sdk/src/utils/change-mapping.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/apack-testing/src/index.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 14
+    }
+  },
+  "packages/apack-ui/src/components/BaseForm.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/apack-ui/src/components/BaseNode.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/apack-ui/src/components/DataRenderer.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/apack-ui/src/components/JsonHoverPopup.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/apack-ui/src/components/JsonSchemaEditor.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/apack-ui/src/components/JsonViewerDialog.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/apack-ui/src/components/UnifiedMonacoEditor.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "packages/apack-ui/src/components/monaco-config.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/apack-ui/src/components/tiptap/TiptapBlockMenu.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/apack-ui/src/components/tiptap/TiptapBubbleMenu.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/apack-ui/src/components/tiptap/TiptapEditor.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/apack-ui/src/components/tiptap/TiptapImageBubbleMenu.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/apack-ui/src/components/tiptap/composables/createEditorClickHandler.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/apack-ui/src/components/tiptap/composables/createImageHandlers.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/apack-ui/src/components/tiptap/composables/useBlockHandle.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/apack-ui/src/components/tiptap/composables/useSubDocumentTracking.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/apack-ui/src/components/tiptap/extensions/details-block.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "packages/apack-ui/src/components/tiptap/extensions/empty-line-preserver.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/apack-ui/src/components/tiptap/extensions/markdown-parse-fixes.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/apack-ui/src/components/tiptap/extensions/sub-document-link.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/apack-ui/src/composables/useDebounce.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/apack-ui/src/design/EmojiPicker.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/apack-ui/src/utils/json-detection.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/content/actions/_helpers/format-provider-error.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/_helpers/context-parser.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/_helpers/context-usage.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/_helpers/control-requests.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/_helpers/jsonl-backfill.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/_helpers/queued-message.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/_helpers/reply-text.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/_helpers/session-events.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/_helpers/stream-consumer.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/_helpers/thread-context.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 18
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/_helpers/tool-activity-writer.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/_helpers/tool-tracking.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/_helpers/turn-message.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/_helpers/turn-result.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/answer-question.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/approve-plan-clear-context.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/approve-tool.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/auth-status.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/cc-command.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 26
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/cc-compact.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/cc-context.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/cc-dir-ops.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/cc-fork.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/cc-goal.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/cc-recap.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/cc-session-ops.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 42
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/chat.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 14
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/commit-message.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/db-query.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/db-transaction.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/deny-tool.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/handle-directory-select.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/handle-fork.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/handle-revert.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/handle-rewind.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/handle-summarize.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/list-sessions.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/one-shot.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/pause-turn.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/reconcile-state.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/reset-session.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/route-response.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/stream-paused.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/stream-started.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/turn-completed.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/unqueue-message.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/update-permission-mode.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "packages/default-setup/src/content/actions/claude-code/update-worktree.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/_helpers/approval-requests.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/_helpers/queued-message.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/_helpers/stream-consumer.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/_helpers/thread-context.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 22
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/_helpers/tool-tracking.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/_helpers/turn-message.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/approve-tool.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/cdx-command.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 20
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/cdx-compact.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/cdx-fork.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/cdx-session-ops.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 21
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/chat.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 12
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/commit-message.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/db-query.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/db-transaction.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/deny-tool.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/goal-continue.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/handle-directory-select.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/handle-fork.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/handle-revert.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/handle-rewind-unsupported.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/handle-summarize.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/pause-turn.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/reconcile-state.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/refine-plan.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/route-response.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/start-server.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/stream-paused.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/turn-completed.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/unqueue-message.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/content/actions/codex/update-session-settings.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/content/actions/commands/instructions.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/commands/pr2md.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 9
+    }
+  },
+  "packages/default-setup/src/content/actions/git/take-back-turn.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/onboarding/handle-onboarding-response.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/onboarding/ignore-onboarding-message.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/onboarding/init-onboarding.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/onboarding/onboarding-helpers.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "packages/default-setup/src/content/actions/onboarding/steps/handle-cc-import-threads-step.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 43
+    }
+  },
+  "packages/default-setup/src/content/actions/onboarding/steps/handle-choose-mode-step.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/onboarding/steps/handle-pick-thread-step.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/actions/onboarding/steps/handle-projects-step.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/content/actions/onboarding/steps/handle-welcome-step.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 9
+    }
+  },
+  "packages/default-setup/src/content/prompts/commit-message.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/prompts/db-query-system.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/content/prompts/db-transaction-system.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/defs/action.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/defs/prompt.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/env.d.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/extensions/artifacts/viewers/claude-session-artifact.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/extensions/artifacts/viewers/codex-session-artifact.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/extensions/blocks/display/LinkBlock.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/extensions/blocks/display/TogglesBlock.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/extensions/blocks/display/ToolInputBlock.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/extensions/blocks/input/ApprovalButtons.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/extensions/blocks/input/ChoiceInput.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/extensions/blocks/input/FilePickerInput.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/extensions/blocks/input/ProjectSelectInput.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/extensions/blocks/input/QuestionInput.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/extensions/blocks/input/TextInput.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/extensions/steps/action/form.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 10
+    }
+  },
+  "packages/default-setup/src/extensions/steps/fire/form.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "packages/default-setup/src/extensions/steps/listener/form.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/default-setup/src/extensions/steps/llm/form.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "packages/default-setup/src/extensions/steps/schedule/form.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/extensions/steps/subflow/form.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/default-setup/src/extensions/steps/switch/form.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/features/actions/be/services/action.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/default-setup/src/features/actions/fe/canvas.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/actions/fe/components/ActionDetail.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/features/actions/fe/settings.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/brain/fe/components/StepNodeDetails.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/browser/fe/components/BrowserGroupMenuItems.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/features/code/be/features/pull-request.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/code/be/repository/index.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/code/be/services/claude-code/query.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/features/code/be/services/claude-code/settings-file.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/code/be/services/claude-code/types.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/features/code/be/services/cli.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/features/code/be/services/codex/app-server.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 18
+    }
+  },
+  "packages/default-setup/src/features/code/be/services/codex/sessions.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/features/code/be/services/codex/types.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/features/code/be/services/filesystem.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 12
+    }
+  },
+  "packages/default-setup/src/features/code/be/services/github-api.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/code/be/utils/resolve-cli.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/code/fe/canvas/QuickOpenPalette.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/features/code/fe/canvas/Tabs.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "packages/default-setup/src/features/code/fe/canvas/VideoPlayer.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/features/code/fe/canvas/canvas.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/features/code/fe/components/GroupMenuItems.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/features/code/fe/features/CodePanelHeader.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/code/fe/features/commit/CommitPanel.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/features/code/fe/features/explorer/components/ProjectMenuItems.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "packages/default-setup/src/features/code/fe/features/pull-request/CreatePRForm.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/code/fe/features/pull-request/PullRequestPanel.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/code/fe/features/pull-request/state.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/code/fe/features/search/SearchPanel.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/code/fe/features/terminal/PanelTerminalSection.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/code/fe/state.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 11
+    }
+  },
+  "packages/default-setup/src/features/database/fe/components/BackupRestore.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/database/fe/components/graph/graph-explorer/components/NodeInfoPanel.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/database/fe/components/simple-table/components/JsonDisplay.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/database/fe/components/simple-table/components/ObjectsTable.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/features/database/fe/components/simple-table/components/PrimitiveDisplay.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/database/fe/components/simple-table/components/ResultsInfoBar.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/flows/fe/canvas/components/FlowEditor.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/features/flows/fe/canvas/components/NodeForm.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/features/flows/fe/canvas/flow-canvas.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/features/flows/fe/canvas/nodes/TriggerNode.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/flows/fe/settings.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/library/fe/canvas.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/features/library/fe/components/DocumentEditor.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/library/fe/components/FileSystemBrowser.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "packages/default-setup/src/features/library/fe/components/TreeTableRow.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/features/library/fe/components/content-sections/ContentSectionEditor.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/library/fe/panel.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "packages/default-setup/src/features/notes/fe/canvas.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/features/notes/fe/composables/useSubDocumentInsert.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/prompts/fe/canvas.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/prompts/fe/components/PromptDetail.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/features/prompts/fe/components/PromptInputsEditor.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/prompts/fe/settings.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/threads/be/export-threads.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/threads/be/export-types.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/threads/be/import-threads.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/features/threads/be/repository/index.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 17
+    }
+  },
+  "packages/default-setup/src/features/threads/be/services/artifact.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/features/threads/be/services/chat.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/features/threads/be/system.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 15
+    }
+  },
+  "packages/default-setup/src/features/threads/be/types.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/features/threads/fe/canvas/agent/tabs/group-menu-items.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/features/threads/fe/canvas/components/link-thread-input.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/default-setup/src/features/threads/fe/canvas/kanban.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/default-setup/src/features/threads/fe/chat/RevertHistoryPopup.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/default-setup/src/features/threads/fe/chat/chat.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/default-setup/src/features/threads/fe/chat/input.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/default-setup/src/features/threads/fe/chat/interactions/InteractionContainer.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "packages/default-setup/src/features/threads/fe/chat/message.vue": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/internal-publish-checks/src/published-packages.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/main/src/ModuleRunner.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/main/src/modules/api-server/logger.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "packages/main/src/modules/api-server/process-manager.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/main/src/modules/browser/BrowserTabManager.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/main/src/modules/cli-command.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "packages/main/src/modules/window-manager/WindowManager.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "packages/preload/src/index.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "packages/server/src/transport/emitter.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  }
+}

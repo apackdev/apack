@@ -7,8 +7,8 @@ import { BinaryOperator } from '@apackdev/sdk/utils';
 export type Predicate = {
   key: string;
   operator: BinaryOperator;
-  value?: any;
-} | ((context: any) => boolean);
+  value?: unknown;
+} | ((context: unknown) => boolean);
 
 export type Condition = {
   predicate?: Predicate;

@@ -6,8 +6,9 @@
       class="h-0.5 bg-blue-500 mx-2 rounded-full pointer-events-none"
       :style="{ marginLeft: `${depth * INDENT_PX + BASE_PADDING_PX}px` }"
     />
-    <!-- Node row -->
+    <!-- Node row. A click anywhere on it selects the note, as pressing its title does -->
     <div
+      role="presentation"
       data-note-tree-item
       class="mx-1 relative flex items-center gap-1 px-2 py-2 rounded-md cursor-pointer text-sm transition-colors group"
       :class="[
@@ -31,7 +32,10 @@
       <EmojiPicker :model-value="note.icon" @update:model-value="(icon: string | null) => $emit('update-icon', note.id, icon)">
         <template #default="{ toggle }">
           <button
+            type="button"
             class="flex items-center justify-center w-5 h-5 shrink-0"
+            :aria-label="children.length > 0 ? `Notes in ${title}` : `Icon of ${title}`"
+            :aria-expanded="children.length > 0 ? isExpanded : undefined"
             @click.stop="children.length > 0 ? $emit('toggle-expand', note.id) : toggle()"
           >
             <!-- Chevron: always visible when showCollapseIcon + has children, otherwise on hover -->
@@ -41,7 +45,7 @@
               class="transition-transform text-neutral-500"
               :class="[
                 isExpanded ? 'rotate-90' : '',
-                showCollapseIcon ? 'block' : 'hidden group-hover:block',
+                showCollapseIcon ? 'block' : 'hidden group-hover:block group-has-[:focus-visible]:block',
               ]"
             />
             <!-- Note icon: hidden entirely when showCollapseIcon + has children -->
@@ -49,25 +53,25 @@
               <span
                 v-if="note.icon"
                 class="text-sm leading-none"
-                :class="children.length > 0 ? 'group-hover:hidden' : ''"
+                :class="children.length > 0 ? 'group-hover:hidden group-has-[:focus-visible]:hidden' : ''"
               >{{ note.icon }}</span>
               <ListChecks
                 v-else-if="note.noteType === 'tasklist'"
                 :size="16"
                 class="text-neutral-500"
-                :class="children.length > 0 ? 'group-hover:hidden' : ''"
+                :class="children.length > 0 ? 'group-hover:hidden group-has-[:focus-visible]:hidden' : ''"
               />
               <CircleCheck
                 v-else-if="note.noteType === 'task'"
                 :size="16"
                 class="text-neutral-500"
-                :class="children.length > 0 ? 'group-hover:hidden' : ''"
+                :class="children.length > 0 ? 'group-hover:hidden group-has-[:focus-visible]:hidden' : ''"
               />
               <FileText
                 v-else
                 :size="16"
                 class="text-neutral-500"
-                :class="children.length > 0 ? 'group-hover:hidden' : ''"
+                :class="children.length > 0 ? 'group-hover:hidden group-has-[:focus-visible]:hidden' : ''"
               />
             </template>
           </button>
@@ -75,12 +79,20 @@
       </EmojiPicker>
 
       <!-- Title -->
-      <span class="truncate flex-1 ml-0.5" :class="note.completed ? 'line-through' : ''">{{ note.title || 'Untitled' }}</span>
+      <button
+        ref="titleButton"
+        type="button"
+        class="truncate flex-1 ml-0.5 text-left"
+        :class="note.completed ? 'line-through' : ''"
+        :aria-current="note.id === currentNoteId || undefined"
+        @click.stop="handleClick"
+        @keydown.down="handleTitleArrowDown"
+      >{{ title }}</button>
 
       <!-- Task checkbox (taskMode only, before action pill) -->
       <template v-if="taskMode && note.noteType === 'task'">
         <!-- Grouped action pill (visible on hover) -->
-        <div class="items-center gap-0.5 bg-neutral-700/50 rounded-md px-1 shrink-0 mr-1" :class="dropdownOpen ? 'flex' : 'hidden group-hover:flex'" @dblclick.stop>
+        <div class="items-center gap-0.5 bg-neutral-700/50 rounded-md px-1 shrink-0 mr-1" :class="dropdownOpen ? 'flex' : 'hidden group-hover:flex group-has-[:focus-visible]:flex'" @dblclick.stop>
           <DropdownMenuRoot v-model:open="dropdownOpen">
             <DropdownMenuTrigger as-child>
               <button
@@ -95,6 +107,7 @@
               <DropdownMenuContent
                 class="bg-neutral-800 border border-neutral-700 rounded-md shadow-lg py-1 min-w-[140px] z-50"
                 :side-offset="4"
+                @close-auto-focus="returnFocus"
               >
                 <DropdownMenuItem
                   v-for="item in menuItems"
@@ -119,6 +132,9 @@
         </div>
         <!-- Checkbox (always visible) -->
         <button
+          type="button"
+          :aria-label="`Completed: ${title}`"
+          :aria-pressed="note.completed"
           class="flex items-center justify-center w-4 h-4 shrink-0 rounded border transition-colors"
           :class="note.completed
             ? 'border-neutral-600 bg-neutral-700'
@@ -130,7 +146,7 @@
       </template>
 
       <!-- Actions (on hover, normal mode) -->
-      <div v-else class="items-center gap-0.5 bg-neutral-700/50 rounded-md px-1" :class="dropdownOpen ? 'flex' : 'hidden group-hover:flex'" @dblclick.stop>
+      <div v-else class="items-center gap-0.5 bg-neutral-700/50 rounded-md px-1" :class="dropdownOpen ? 'flex' : 'hidden group-hover:flex group-has-[:focus-visible]:flex'" @dblclick.stop>
         <DropdownMenuRoot v-model:open="dropdownOpen">
           <DropdownMenuTrigger as-child>
             <button
@@ -145,6 +161,7 @@
             <DropdownMenuContent
               class="bg-neutral-800 border border-neutral-700 rounded-md shadow-lg py-1 min-w-[140px] z-50"
               :side-offset="4"
+              @close-auto-focus="returnFocus"
             >
               <DropdownMenuItem
                 v-for="item in menuItems"
@@ -304,6 +321,15 @@ function handleClick(e: MouseEvent) {
   }
 }
 
+// Opens the note as a double click does, with the shortcut that opens the selected item in the library
+function handleTitleArrowDown(e: KeyboardEvent) {
+  if (!e.metaKey && !e.ctrlKey) return
+  e.preventDefault()
+  emit('open', props.note.id)
+}
+
+const title = computed(() => props.note.title || 'Untitled')
+
 const isTaskRelated = computed(() => props.note.noteType === 'tasklist' || props.note.noteType === 'task')
 
 const menuItems = computed<MenuItem[]>(() => {
@@ -334,8 +360,17 @@ const menuItems = computed<MenuItem[]>(() => {
   return items
 })
 
+const titleButton = ref<HTMLButtonElement | null>(null)
 const dropdownOpen = ref(false)
 useTrackedMenuOpen(dropdownOpen)
+
+// The menu's button is hidden again once the menu closes, so the focus goes to the row's title instead
+function returnFocus(e: Event) {
+  if (document.activeElement !== document.body) return
+  e.preventDefault()
+  titleButton.value?.focus()
+}
+
 const { showMenu: showContextMenu, menuPos: contextMenuPos, open: openContextMenu } = useContextMenu()
 
 function handleContextMenu(e: MouseEvent) {

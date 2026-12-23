@@ -216,7 +216,6 @@ node -e '
   const fs = require("fs");
   const m = JSON.parse(fs.readFileSync("apack.json", "utf8"));
   m.consumes = { services: ["host/inference"] };
-  m.content.sources = { prompts: "src/content/prompts", ...m.content.sources };
   fs.writeFileSync("apack.json", JSON.stringify(m, null, 2) + "\n");
 '
 # The digest service imports the AI SDK's pure pieces (Output) and zod; mockInference runs the AI SDK in tests

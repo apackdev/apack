@@ -29,6 +29,8 @@
             type="button"
             class="flex items-center justify-center w-5 h-5 text-neutral-400 hover:text-neutral-200 disabled:cursor-not-allowed"
             :disabled="row.isEmpty || importing"
+            :aria-label="`${row.label} items`"
+            :aria-expanded="expanded[row.key] ?? false"
             @click="emit('toggle-expand', row.key)"
           >
             <component
@@ -40,11 +42,10 @@
           <!-- Header checkbox -->
           <input
             type="checkbox"
-            role="checkbox"
             class="w-4 h-4 cursor-pointer disabled:cursor-not-allowed accent-blue-600"
             :checked="row.allSelected"
             :indeterminate.prop="row.indeterminate"
-            :aria-checked="row.indeterminate ? 'mixed' : row.allSelected"
+
             :aria-label="`Select all ${row.label}`"
             :disabled="row.isEmpty || importing"
             @change="emit('toggle-type-all', row.key)"
@@ -113,6 +114,7 @@
         :key="opt.value"
         type="button"
         :disabled="importing"
+        :aria-pressed="importMode === opt.value"
         :class="[
           'px-3 py-1.5 rounded-md text-xs font-medium transition-colors',
           importMode === opt.value

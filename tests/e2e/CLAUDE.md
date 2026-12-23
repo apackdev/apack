@@ -16,7 +16,7 @@ Run the affected spec with `npm run test:e2e -- ui/<spec>` or
 
 ## How the fixture works
 
-The test infrastructure lives in `@apackdev/testing` (source: `packages/apack-testing/src/index.ts`), and every spec imports it directly — the same line a pack author writes. A local re-export stood in front of it until it was removed: it forwarded three names and added nothing, while putting this suite one indirection away from what `apack pack init-tests` scaffolds.
+The test infrastructure lives in `@apackdev/testing` (source: `packages/apack-testing/src/index.ts`), and every spec imports it directly — the same line a pack author writes, and what `apack pack init-tests` scaffolds.
 
 ### Startup lifecycle
 
@@ -27,13 +27,13 @@ When a test worker starts, the fixture runs this sequence:
 2. **Pack setup** (only when `PACK_DIR` is set):
    - Read `apack.json` from `PACK_DIR` to get the pack ID and surface IDs
    - Always rebuild the pack with `node <apack bin> build` (the bin is `APACK_CLI`, else the `@apackdev/cli` the pack resolves, else the checkout's)
-   - Install it into the worker's temp data dir with the pack installer (stage → verify → place), passing the launched app's version (the checkout's `package.json`, or the packaged app's `Resources/app/package.json`) so a pack whose `hostVersion` excludes it fails to install
+   - Install it into the worker's temp data dir with the pack installer (stage → verify → place), passing the launched app's version (the checkout's `package.json`, or the packaged app's, `<resources>/app/package.json`) so a pack whose `hostVersion` excludes it fails to install
 
 3. **Launch Electron** — for a checkout, resolves `electron` from the checkout's `node_modules` (so external packs don't need `electron` installed) and launches `_electron.launch({ executablePath, args: [<appRoot>], cwd: appRoot })`; a packaged app launches its executable with no args. The env is the runner's minus `ELECTRON_RUN_AS_NODE` (inherited from an app-bundled `apack`, it would start Electron as plain Node) and minus the `@apackdev/source` condition in `NODE_OPTIONS`, plus `PLAYWRIGHT_TEST=true` and `APACK_USER_DATA_DIR=<worker dir>` (`src/launch-env.ts`). `PLAYWRIGHT_TEST` selects the `test` environment, a packaged build included; the app runs headless (no window display or splash screen) and crashes on uncaught exceptions.
 
 4. **Find main window** — `findMainWindow()` polls all Electron windows for `window.applicationState` (the app shell exposed on the renderer's `window`). This distinguishes the main renderer from the splash screen. Timeout: 45s. The viewport is then pinned to 1400×900, since the window's default size differs between dev and production builds of main.
 
-5. **Wait for connected state** — `page.waitForFunction()` checks `applicationState.read()?.at` for `'running.connected'` or an onboarding state (45s). If onboarding is detected, calls `window.__disableOnboardingUI()` then waits for `'running.connected'`.
+5. **Wait for connected state** — `waitForAppReady()` waits for `applicationState.read()?.at` to reach `'running.connected'` (45s), dismissing onboarding through `window.__disableOnboardingUI()` whenever it appears on the way.
 
 6. **Check the pack's applying** (only when `PACK_DIR` is set) — if the pack's entry in the test data dir's `installed-packs.json` has a `lastError` (its data failed to apply), the fixture fails with it.
 
@@ -47,7 +47,7 @@ After each test, `pageerror` and `console` listeners are removed to prevent accu
 
 ## Fixture API
 
-Three fixtures are provided, each at a different scope:
+The fixtures, and the scope each is made at:
 
 | Fixture        | Scope  | Description |
 |----------------|--------|-------------|
@@ -61,8 +61,8 @@ Three fixtures are provided, each at a different scope:
 ```ts
 app.screenshot(name)             // Save a PNG under .apack/drive/screenshots/ when driving,
                                  // or .apack/tests/screenshots/ under `apack pack test`
-app.navigate(surfaceId)           // Send SELECT_SURFACE + wait for activeSurface match + 500ms render delay
-app.getState()                   // Returns snapshot.value (e.g. 'running.connected')
+app.navigate(surfaceId)           // Open a surface by ref, and wait until it is the active one and on screen
+app.getState()                   // Returns the shell's state path (e.g. 'running.connected')
 app.getContext()                 // Returns { activeSurfaceId, surfaceIds }
 app.sendEvent(event)             // Send any event to applicationState
 app.waitForState(check, ms?)     // Wait for dot-separated state path (e.g. 'running.connected')
@@ -79,7 +79,7 @@ use `ask` when the spec needs the answer, rather than watching a surface for a s
 A spec about what the API grants a *client* — settings access issued to one pack's runtime, and refused once that
 runtime has gone — asks it as the `connection` fixture instead: a client of its own, so what it is granted is its
 own and not the window's. It waits for a broadcast with `connection.next(match)`, armed before the send whose
-outcome it awaits. Never write a tRPC client in a spec; extend `connection` with the verb it lacks.
+outcome it awaits. Never write a client of the API's protocol in a spec; extend `connection` with the verb it lacks.
 
 ### Direct page access
 
@@ -90,19 +90,21 @@ await appPage.locator('.some-selector').click();
 await appPage.waitForSelector('.loaded-indicator');
 ```
 
-## Surface IDs
+## Surface refs
 
-Available for `app.navigate()`: `threads` (default), `code`, `notes`, `browser`, `library`, `flows`, `actions`, `prompts`, `brain`, `database`, `logs`, `settings`.
+A spec here is no pack's, so it names every surface, and every system, by its ref: `default-setup/threads` (the one the
+app opens on), `default-setup/notes`, `host/settings`. A bare id is a pack's own feature, which only a run with
+`PACK_DIR` has.
 
 ## Writing tests
 
-Import from the local fixtures, not from `@playwright/test`:
+Import from `@apackdev/testing`, not from `@playwright/test`:
 
 ```ts
 import { test, expect } from '@apackdev/testing';
 
 test('verify my change', async ({ app, appPage }) => {
-  await app.navigate('code');
+  await app.navigate('default-setup/code');
   await expect(appPage.getByTestId('code-canvas')).toBeVisible();
 });
 ```
@@ -117,7 +119,7 @@ config, and outside every test glob:
 import { drive } from '@apackdev/testing';
 
 drive('check something', async ({ app, appPage }) => {
-  await app.navigate('notes');
+  await app.navigate('default-setup/notes');
   await appPage.locator('.note-item').first().click();
   await app.screenshot('notes-detail');
 });
@@ -168,7 +170,7 @@ console.error(`[DROPDBG] t=${Date.now()} surface=${surfaceId} keys=[${[...map.ke
 ```
 
 ```bash
-npm run build:server && DEBUG_E2E=1 npm run test:e2e -- tests/e2e/app-integration/surface-sends.spec.ts --grep "restarted pack" \
+npm run build:server && DEBUG_E2E=1 npm run test:e2e -- tests/e2e/app-integration/surface-sends.spec.ts --grep "reloaded pack" \
   2>&1 | grep -oE "\[DROPDBG\] t=[0-9]+ .*" | head -20
 ```
 
@@ -186,9 +188,9 @@ restore from that copy rather than by hand or with `git checkout`:
 
 ```bash
 SC=<your scratchpad>
-cp packages/apack-host/src/bus/machine.ts "$SC/machine.orig"
+cp packages/apack-host/src/bus/bus.ts "$SC/bus.orig"
 # …instrument, build, run, read…
-cp "$SC/machine.orig" packages/apack-host/src/bus/machine.ts
+cp "$SC/bus.orig" packages/apack-host/src/bus/bus.ts
 git status --porcelain   # confirm nothing of yours is left behind
 ```
 
@@ -202,8 +204,8 @@ The fixture is an app driver: `app.navigate(surfaceId)`, `app.sendEvent(...)`, `
 `drive/` (see above) that navigates to the screen, does the thing and waits is usually a faster reproducer
 than the real test you are chasing, and nothing collects it.
 
-For backend endpoints the renderer doesn't call, read the port and token from the page and `fetch`
-them from the test — `tests/e2e/app-integration/surface-sends.spec.ts` does this for `POST /dev/reload`.
+For what the API offers a local tool and the window never calls, use the `connection` fixture:
+`tests/e2e/app-integration/dev-reload.spec.ts` reloads a pack through `connection.reloadPack(id)`.
 
 ## Testing external packs
 
@@ -241,7 +243,7 @@ PACK_DIR=/path/to/my-pack npm run test:e2e -- tests/e2e/smoke
 4. **Install** — installs the built pack into that data dir through the pack installer; no other packs are present
 5. **Launch Electron** — starts the app, which discovers the pack in its packs directory
 6. **Check applying** — fails if the pack's installed-packs entry has a `lastError`
-7. **Wait for surfaces** — for each surface ID from the manifest, waits up to 30s for it to appear in `applicationState.context.surfaces`. Fails immediately, with the captured errors, if the pack's FE entry fails to load.
+7. **Wait for surfaces** — for each surface ID from the manifest, waits up to 30s for it to appear in `applicationState.read()?.data.surfaceIds`. Fails immediately, with the captured errors, if the pack's FE entry fails to load.
 
 The in-repo fixture pack at `tests/packs/external-pack` exercises this whole path from its own directory: `npm run test:external-pack`.
 

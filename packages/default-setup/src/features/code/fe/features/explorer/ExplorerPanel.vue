@@ -8,6 +8,7 @@
       <template #actions>
         <button
           v-if="baseDirectory"
+          type="button"
           @click="handleCreateNewFolder()"
           class="p-1.5 text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 rounded transition-colors"
           title="Create new folder"
@@ -16,6 +17,7 @@
         </button>
         <button
           v-if="baseDirectory"
+          type="button"
           @click="send({ type: 'explorer.REFRESH_TREE' })"
           class="p-1.5 text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 rounded transition-colors"
           title="Refresh"
@@ -30,7 +32,7 @@
     <Dialog
       v-model="showDeleteDialog"
       :title="`Delete ${fileToDelete?.type === 'directory' ? 'Directory' : 'File'}`"
-      :description="`Are you sure you want to delete '${fileToDelete?.name}'? This action cannot be undone.`"
+      :description="deleteDescription"
       show-default-actions
       confirm-text="Delete"
       @confirm="handleDelete"
@@ -44,6 +46,8 @@
         <AlertCircle :size="14" class="shrink-0" />
         <span class="flex-1 truncate">{{ code.data.error }}</span>
         <button
+          type="button"
+          aria-label="Dismiss"
           @click="dismissedError = code.data.error"
           class="shrink-0 p-0.5 rounded hover:bg-red-900/50 text-red-400 hover:text-red-200 transition-colors"
         >
@@ -65,6 +69,10 @@
       <div
         v-else-if="rootFiles.length > 0"
         ref="treeContainerRef"
+        role="tree"
+        aria-label="Files"
+        aria-multiselectable="true"
+        :aria-activedescendant="currentPath && treeItemId(currentPath)"
         class="flex-1 overflow-auto focus:outline-none"
         @click="handleEmptySpaceClick"
         @dragover.prevent="onEmptySpaceDragOver"
@@ -98,6 +106,8 @@ import EmptyState from '#features/code/fe/features/EmptyState.vue'
 import { FolderOpen, FolderPlus, RefreshCw, AlertCircle, X } from 'lucide-vue-next'
 import { useExplorerSelection } from './composables/useExplorerSelection.ts'
 import { useExplorerDragDrop } from './composables/useExplorerDragDrop.ts'
+import { treeItemId } from './tree-item-id.ts'
+import { isAtOrUnder } from '../../utils/file-paths.ts'
 import type { FileInfo } from './state.ts'
 
 // State selectors
@@ -109,6 +119,12 @@ const rootFiles = computed(() => explorer.value?.data.rootFiles ?? [])
 const expandedDirs = computed(() => explorer.value?.data.expandedDirs ?? {})
 const dirContents = computed(() => explorer.value?.data.dirContents ?? {})
 const selectedPaths = computed(() => explorer.value?.data.selectedPaths ?? [])
+/** The item the arrow keys go on from */
+const currentPath = computed(() => selectedPaths.value.at(-1))
+
+/** A file or folder the tree has read, whether or not it is showing */
+const findFile = (path: string): FileInfo | undefined =>
+  [rootFiles.value, ...Object.values(dirContents.value)].flat().find(file => file.path === path)
 
 // Error dismissal
 const dismissedError = ref<string | null>(null)
@@ -117,7 +133,19 @@ const showError = computed(() => !!code.value.data.error && code.value.data.erro
 // Delete functionality
 const showDeleteDialog = ref(false)
 const fileToDelete = ref<FileInfo | null>(null)
-
+/** Deleting closes the tabs of what is deleted, so the ones holding text nobody saved are named first */
+const deleteDescription = computed(() => {
+  const file = fileToDelete.value
+  if (!file) return ''
+  const question = `Are you sure you want to delete '${file.name}'? This action cannot be undone.`
+  const unsaved = code.value.data.openFiles.filter(tab => tab.modified && isAtOrUnder(tab.path, file.path))
+    // From the folder, since files in two of its folders may have one name
+    .map(tab => tab.path.slice(file.path.length + 1) || file.name)
+  if (unsaved.length === 0) return question
+  return unsaved.length === 1
+    ? `${question} "${unsaved[0]}" is open with changes that are not saved, and they are lost with it.`
+    : `${question} ${unsaved.length} files are open with changes that are not saved, and they are lost with them: ${unsaved.join(', ')}.`
+})
 // Local ref for inline rename — set when creating a folder, consumed by the tree item on mount
 const pendingRenamePath = ref<string | null>(null)
 
@@ -289,17 +317,10 @@ const cancelDelete = () => {
 const handleCreateNewFolder = () => {
   // Determine target directory: first selected directory, or baseDirectory
   let targetDir = baseDirectory.value
-  if (selectedPaths.value.length > 0) {
-    const allFiles = [...rootFiles.value]
-    for (const contents of Object.values(dirContents.value)) {
-      allFiles.push(...contents)
-    }
-    for (const path of selectedPaths.value) {
-      const file = allFiles.find(f => f.path === path)
-      if (file?.type === 'directory') {
-        targetDir = file.path
-        break
-      }
+  for (const path of selectedPaths.value) {
+    if (findFile(path)?.type === 'directory') {
+      targetDir = path
+      break
     }
   }
 
@@ -365,11 +386,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   if ((e.key === 'Delete' || e.key === 'Backspace') && selectedPaths.value.length > 0) {
     e.preventDefault()
     // Delete first selected item (show confirmation)
-    const allFiles = [...rootFiles.value]
-    for (const contents of Object.values(dirContents.value)) {
-      allFiles.push(...contents)
-    }
-    const file = allFiles.find(f => f.path === selectedPaths.value[0])
+    const file = findFile(selectedPaths.value[0])
     if (file) {
       confirmDelete(file)
     }
@@ -383,6 +400,20 @@ const handleKeydown = (e: KeyboardEvent) => {
     return
   }
 
+  // Space opens a file in a preview tab, which pressing it again keeps, as a click and a double click do;
+  // it expands or collapses a folder. On a folder's own arrow it presses that
+  if (e.key === ' ' && currentPath.value && !(e.target instanceof HTMLButtonElement)) {
+    e.preventDefault()
+    const path = currentPath.value
+    if (findFile(path)?.type === 'directory') {
+      send({ type: expandedDirs.value[path] ? 'explorer.COLLAPSE_DIRECTORY' : 'explorer.EXPAND_DIRECTORY', path })
+    } else {
+      sendCode({ type: 'PROMOTE_PREVIEW_TAB', path })
+      send({ type: 'explorer.OPEN_FILE', path })
+    }
+    return
+  }
+
   // Escape to clear selection
   if (e.key === 'Escape') {
     clearSelection()
@@ -391,15 +422,8 @@ const handleKeydown = (e: KeyboardEvent) => {
   // ArrowRight to expand, ArrowLeft to collapse
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     e.preventDefault()
-    const selected = selectedPaths.value[selectedPaths.value.length - 1]
-    if (selected == null) return
-
-    const allFiles = [...rootFiles.value]
-    for (const contents of Object.values(dirContents.value)) {
-      allFiles.push(...contents)
-    }
-    const file = allFiles.find(f => f.path === selected)
-    if (!file || file.type !== 'directory') return
+    const selected = currentPath.value
+    if (selected == null || findFile(selected)?.type !== 'directory') return
 
     if (e.key === 'ArrowRight' && !expandedDirs.value[selected]) {
       send({ type: 'explorer.EXPAND_DIRECTORY', path: selected })
@@ -415,9 +439,8 @@ const handleKeydown = (e: KeyboardEvent) => {
     const paths = getFlattenedVisiblePaths()
     if (paths.length === 0) return
 
-    const lastSelected = selectedPaths.value[selectedPaths.value.length - 1]
-    const currentIndex = lastSelected != null
-      ? paths.indexOf(lastSelected)
+    const currentIndex = currentPath.value != null
+      ? paths.indexOf(currentPath.value)
       : -1
 
     let nextIndex: number
@@ -428,6 +451,7 @@ const handleKeydown = (e: KeyboardEvent) => {
     }
 
     send({ type: 'explorer.SELECT_ITEMS', paths: [paths[nextIndex]] })
+    document.getElementById(treeItemId(paths[nextIndex]))?.scrollIntoView({ block: 'nearest' })
   }
 }
 </script>

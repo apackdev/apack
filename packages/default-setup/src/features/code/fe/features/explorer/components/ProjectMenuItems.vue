@@ -3,7 +3,7 @@ import { ChevronRight, FolderPlus, Folder, Settings } from 'lucide-vue-next'
 import { useProjectActions } from '../composables/useProjectActions.ts'
 import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS, MENU_DISABLED_CLASS } from '../constants.ts'
 
-const props = withDefaults(defineProps<{
+withDefaults(defineProps<{
   directoryPath: string
   showSeparator?: boolean
   // Component references for dynamic rendering
@@ -52,7 +52,7 @@ const {
           :is="CheckboxItemComponent"
           v-for="({ project, pIndex }) in allProjects"
           :key="`${pIndex}`"
-          :checked="isDirectoryInProject(project.directories, directoryPath)"
+          :model-value="isDirectoryInProject(project.directories, directoryPath)"
           @select="() => { if (!isDirectoryInProject(project.directories, directoryPath)) addDirectoryToProject(directoryPath, pIndex) }"
           :class="MENU_ITEM_CLASS"
         >

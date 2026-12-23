@@ -1,6 +1,7 @@
 /**
  * Prompt template types and definitions
  */
+import type { TemplateInput } from '@apackdev/sdk';
 
 // ── This feature's settings ───────────────────────────────────────────────
 // Its own shape, which the app stores without knowing: the app owns the document, each feature its slice.
@@ -11,11 +12,11 @@ export type PromptsSettings = import('#generated/settings.ts').SettingsOf<'promp
  * reaches every window through the views.
  */
 export type PromptAsks = {
-  CREATE_PROMPT: { args: { label: string; inputs: Record<string, any>; templateFn: string; outputSchema?: any; description?: string; category?: string } }
-  UPDATE_PROMPT: { args: { promptId: string; label?: string; inputs?: Record<string, any>; templateFn?: string; outputSchema?: any; description?: string; category?: string } }
+  CREATE_PROMPT: { args: { label: string; inputs: Record<string, TemplateInput>; templateFn: string; outputSchema?: unknown; description?: string; category?: string } }
+  UPDATE_PROMPT: { args: { promptId: string; label?: string; inputs?: Record<string, TemplateInput>; templateFn?: string; outputSchema?: unknown; description?: string; category?: string } }
   DELETE_PROMPT: { args: { promptId: string } }
   /** Imported with what could not be, unless nothing could, which fails */
-  IMPORT_PROMPTS: { args: { prompts: any }; answer: { count: number; errors?: string[] }; refuses: { invalid: {} } }
+  IMPORT_PROMPTS: { args: { prompts: unknown }; answer: { count: number; errors?: string[] }; refuses: { invalid: {} } }
   EXPORT_PROMPTS: { args: { directory: string }; answer: { filePath: string; promptCount: number } }
 }
 

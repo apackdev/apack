@@ -3,7 +3,7 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
 import { ensureSessionMarker, getCodexState, persistCodexState, dequeueMessage, updateChatState } from './_helpers/thread-context.ts';
-import { replayQueuedMessage } from './_helpers/stream-consumer.ts';
+import { replayQueuedMessage } from './_helpers/queued-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Handle Fork',
@@ -13,16 +13,16 @@ export const meta: ActionMeta = {
     sourceThreadId: { type: 'string', required: true },
     sourceMessageId: { type: 'string', required: false },
     newThreadId: { type: 'string', required: true },
-    sourceUserMessagesAfterFork: { type: 'number', required: false },
+    sourceTurnsAfterFork: { type: 'number', required: false },
   },
 };
 
 export async function action(params: Record<string, any>, services: Services) {
-  const { sourceThreadId, newThreadId, sourceUserMessagesAfterFork } = params as {
+  const { sourceThreadId, newThreadId, sourceTurnsAfterFork } = params as {
     sourceThreadId: string;
     sourceMessageId?: string;
     newThreadId: string;
-    sourceUserMessagesAfterFork?: number;
+    sourceTurnsAfterFork?: number;
   };
   if (!sourceThreadId || !newThreadId) {
     if (newThreadId) {
@@ -51,7 +51,7 @@ export async function action(params: Record<string, any>, services: Services) {
       approvalsReviewer: sourceState.approvalMode ?? 'user',
     });
     const forkedCodexThreadId = fork.threadId;
-    const rollbackTurns = Math.max(0, Number(sourceUserMessagesAfterFork ?? 0));
+    const rollbackTurns = Math.max(0, Number(sourceTurnsAfterFork ?? 0));
 
     if (forkedCodexThreadId && rollbackTurns > 0) {
       await (services.codex as any).rollbackThread({ threadId: forkedCodexThreadId, numTurns: rollbackTurns });
@@ -69,12 +69,10 @@ export async function action(params: Record<string, any>, services: Services) {
       turns: sourceState.turns,
       totalTokens: sourceState.totalTokens,
       chatState: 'idle',
-      isRunning: false,
       forkPending: undefined,
       pendingApproval: undefined,
       queuedMessage: undefined,
       turnId: undefined,
-      activeMessageId: undefined,
     });
     updateChatState(services, newThreadId as EntityId, 'idle');
 

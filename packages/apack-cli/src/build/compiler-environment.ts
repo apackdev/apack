@@ -11,9 +11,17 @@ const PRIVATE_ENVIRONMENT = new Set([
   'APACK_BUILD_INPUTS_DIRECTORY', 'APACK_BUILD_INPUTS_IPC', 'APACK_NO_BUILD_READS',
 ]);
 
+/**
+ * What a shell or terminal sets anew for each window or command it runs. It says where a build was started and nothing
+ * of what it builds, and counted it would make the same build in a second terminal another one.
+ */
+const SESSION_ENVIRONMENT = new Set([
+  '_', 'SHLVL', 'OLDPWD', 'WINDOWID', 'TERM_SESSION_ID', 'ITERM_SESSION_ID', 'WT_SESSION', 'SSH_CLIENT', 'SSH_CONNECTION', 'SSH_TTY',
+]);
+
 /** Record initial environment influence without storing values or private capture locations. */
 export function compilerEnvironmentIdentity(env: NodeJS.ProcessEnv = process.env, paths: readonly CompilerPathMapping[] = []): string {
-  const entries = Object.entries(env).filter(([key, value]) => value !== undefined && !PRIVATE_ENVIRONMENT.has(key))
+  const entries = Object.entries(env).filter(([key, value]) => value !== undefined && !PRIVATE_ENVIRONMENT.has(key) && !SESSION_ENVIRONMENT.has(key))
     .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
     .map(([key, value]) => [key, paths.reduce((value, { captured, source }) => value === captured ? source
       : value.split(captured + path.sep).join(path.join(source, path.sep)), value!)]);

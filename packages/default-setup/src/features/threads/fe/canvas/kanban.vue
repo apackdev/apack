@@ -279,19 +279,23 @@ async function dropItem<T extends KanbanList | WorkItem>(moving: MovingItem<T>) 
               class="group p-3 transition-all duration-200 border rounded-lg cursor-grab bg-neutral-800/50 hover:bg-neutral-800/80 border-neutral-800/50 hover:border-neutral-700/50"
             >
               <div class="flex items-center justify-between gap-2 mb-1 pointer-events-none" :title="card.topic || 'Untitled Thread'">
-                <p class="flex-1 min-w-0 text-sm font-medium leading-snug text-neutral-100 truncate">
-                  <span
-                    class="pointer-events-auto cursor-pointer hover:underline underline-offset-2 decoration-neutral-400"
+                <p class="flex-1 min-w-0 text-sm font-medium leading-snug text-neutral-100">
+                  <button
+                    type="button"
+                    class="block max-w-full truncate pointer-events-auto cursor-pointer hover:underline underline-offset-2 decoration-neutral-400"
                     @click.stop="onCardClick(card)"
                   >
                     {{ card.topic || 'Untitled Thread' }}
-                  </span>
+                  </button>
                 </p>
-                <SquarePen
-                  class="flex-shrink-0 w-3.5 h-3.5 text-neutral-400 opacity-0 group-hover:opacity-100 transition-all duration-200 hover:text-blue-400 rounded pointer-events-auto cursor-pointer"
+                <button
+                  type="button"
+                  class="flex-shrink-0 text-neutral-400 opacity-0 group-hover:opacity-100 transition-all duration-200 hover:text-blue-400 rounded pointer-events-auto cursor-pointer"
                   title="Edit details"
                   @click.stop="send({ type: 'SELECT_THREAD', id: card.id })"
-                />
+                >
+                  <SquarePen class="w-3.5 h-3.5" />
+                </button>
               </div>
               <!-- <div class="flex items-center gap-2 mt-2">
                 <span class="text-xs text-neutral-500">{{ card.date }}</span>

@@ -79,9 +79,13 @@ const { editor, groups, generation, problem } = useContributedEditor(groups => (
       injectedExtensions: groups.flatMap(group => Object.values(group.binding.extensions ?? {})) }),
     Message,
   ],
-  editorProps: { handleDOMEvents: { click: createViewerClickHandler({
-    imageClick: src => emit('imageClick', src), openLink: props.openViewerLink,
-  }) } },
+  editorProps: {
+    // Text only shown is not a field, which is what an editor calls itself unless told
+    attributes: { role: 'none' },
+    handleDOMEvents: { click: createViewerClickHandler({
+      imageClick: src => emit('imageClick', src), openLink: props.openViewerLink,
+    }) },
+  },
 }))
 
 async function notifyRendered() {

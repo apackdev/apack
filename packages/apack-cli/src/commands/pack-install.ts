@@ -40,7 +40,6 @@ Source can be:
   archive.tgz           Local archive (.tgz, .zip)
   https://example.com/pack.tgz   URL to archive
   owner/repo[@tag]      GitHub release
-  pack-name             Registry name (apack.dev)
 
 Options:
   --host <path|beta>    Source app; an associated host can supply it

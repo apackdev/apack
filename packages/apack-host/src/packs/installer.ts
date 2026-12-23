@@ -20,6 +20,7 @@ export { isHostCompatible } from '@apackdev/pack-format';
 import {
   PACK_LAYOUT,
   assertChecksum,
+  assertZipEntries,
   extractPackArchive,
   hasBuiltPackSections,
   isPackLayout,
@@ -29,6 +30,7 @@ import {
   shippedPackRevision,
   type PackIntegrity,
 } from './layout.ts';
+import { listPackFiles } from './assets.ts';
 import { errorMessage as reason } from '@apackdev/sdk/utils/pure';
 
 // The CLI installs without an app bound: its entries go to the console then
@@ -98,8 +100,17 @@ function ensurePacksDir(targetDir?: string): string {
   return dir;
 }
 
+/** What unpacks a zip: Windows has no unzip, and its own tar reads one. By full path, since another tar on PATH may not */
+export function zipCommand(zipPath: string, destDir: string, platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): [string, string[]] {
+  if (platform !== 'win32') return ['unzip', ['-o', zipPath, '-d', destDir]];
+  return [path.win32.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', zipPath, '-C', destDir]];
+}
+
 function extractZip(zipPath: string, destDir: string): void {
-  execFileSync('unzip', ['-o', zipPath, '-d', destDir], { stdio: 'pipe' });
+  assertZipEntries(zipPath);
+  execFileSync(...zipCommand(zipPath, destDir), { stdio: 'pipe' });
+  // An unpacker may read the zip differently, so what it wrote is checked for links too
+  listPackFiles(destDir, destDir, true);
 }
 
 function readValidManifest(dir: string): PackManifest {
@@ -111,8 +122,8 @@ function readValidManifest(dir: string): PackManifest {
   let raw: unknown;
   try {
     raw = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
-  } catch {
-    throw new Error('apack.json is not valid JSON');
+  } catch (error) {
+    throw new Error(`apack.json is not valid JSON: ${errorMessage(error)}`);
   }
 
   const parsed = parseManifest(raw);

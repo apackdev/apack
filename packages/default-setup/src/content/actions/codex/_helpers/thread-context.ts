@@ -28,15 +28,15 @@ export interface PendingApproval {
 export interface CodexThreadState {
   /** Codex app-server thread ID — for resume. */
   threadId?: string;
-  /** The copy of the working tree taken as the running turn started, which its diff is read against */
-  turnCheckpoint?: string;
   /** Active turn ID — for interrupt. */
   turnId?: string;
-  /** Current apack assistant message receiving Codex stream updates. */
-  activeMessageId?: string;
+  /** The user stopped a turn that is still being started: it is stopped as soon as there is something to stop */
+  stopRequested?: boolean;
   lastTurnAt?: number;
   cwd?: string;
   model?: string;
+  /** The collaboration mode the app server's thread was last put in, which it stays in until it is given another */
+  collaborationMode?: 'plan' | 'default';
   approvalMode?: 'user' | 'auto_review';
   sandbox?: 'read-only' | 'workspace-write' | 'danger-full-access';
   networkAccess?: boolean;
@@ -48,7 +48,6 @@ export interface CodexThreadState {
   toolCallCount?: number;
   recentTools?: Array<{ name: string; summary: string; at: number }>;
   sessionError?: string;
-  isRunning?: boolean;
   /** Set by backend forkThread; cleared by CDX: Handle Fork after state is ready. */
   forkPending?: boolean;
   queuedMessage?: QueuedMessage;
@@ -63,7 +62,6 @@ export interface CodexThreadState {
     references?: any;
   };
   additionalDirs?: string[];
-  cwdOverride?: string;
   forceDirectoryPicker?: boolean;
   goal?: {
     objective: string;
@@ -115,10 +113,6 @@ export function updateChatState(services: Services, threadId: EntityId, chatStat
   services.threads.updateChatState(threadId, chatState);
 }
 
-export function setRunning(services: Services, threadId: string, running: boolean): void {
-  persistCodexState(services, threadId, { isRunning: running });
-}
-
 export function enqueueMessage(services: Services, threadId: string, msg: QueuedMessage): void {
   const prior = getCodexState(services, threadId);
   const prevMessageId = prior?.queuedMessage?.messageId;
@@ -135,10 +129,14 @@ export function dequeueMessage(services: Services, threadId: string): QueuedMess
   return msg;
 }
 
-/** Request interruption while leaving the stream consumer registered to receive turn/completed. */
+/**
+ * Request interruption while leaving the turn its thread, and its stream consumer, until turn/completed arrives: two
+ * turns are never under way in one Codex thread. One still being started has no id to interrupt it by, and is stopped
+ * as it starts. False when the thread has no turn.
+ */
 export function requestTurnInterrupt(services: Services, threadId: string): boolean {
   const prior = getCodexState(services, threadId);
-  if (!prior?.threadId || !prior?.turnId) return false;
+  if (!prior || !services.codex.hasTurn(threadId)) return false;
 
   try {
     if (prior.pendingApproval?.requestId) {
@@ -151,7 +149,7 @@ export function requestTurnInterrupt(services: Services, threadId: string): bool
         asideText: `Cancelled — ${prior.pendingApproval.summary || 'tool request'}`,
       } as any);
     }
-    (services.codex as any).interruptTurn(prior.threadId, prior.turnId)?.catch?.(() => {});
+    if (prior.threadId && prior.turnId) (services.codex as any).interruptTurn(prior.threadId, prior.turnId)?.catch?.(() => {});
 
     // Cancel queued message so finalize() doesn't replay it after the interrupt
     const queued = dequeueMessage(services, threadId);
@@ -160,9 +158,9 @@ export function requestTurnInterrupt(services: Services, threadId: string): bool
     }
 
     persistCodexState(services, threadId, {
-      isRunning: false,
       pendingApproval: undefined,
       chatState: 'idle',
+      ...(!prior.turnId && { stopRequested: true }),
     });
     return true;
   } catch (error: any) {
@@ -172,44 +170,31 @@ export function requestTurnInterrupt(services: Services, threadId: string): bool
 }
 
 /**
- * Interrupt the active turn, unregister the consumer, invalidate pending
- * approval blocks, and clear all mid-turn flags.
+ * End the thread's turn, starting or running, unregister its consumer,
+ * invalidate pending approval blocks, and clear all mid-turn flags.
  */
 export function killTurn(services: Services, threadId: string): void {
   const prior = getCodexState(services, threadId);
 
-  // Interrupt the turn via app-server
-  if (prior?.threadId && prior?.turnId) {
-    try { (services.codex as any).interruptTurn(prior.threadId, prior.turnId)?.catch?.(() => {}); } catch { /* best effort */ }
-  }
+  // **Before the unregister**, which releases the consumer: its release runs the consumer's own finalise, which
+  // completes the turn and starts the queued message if the thread is still its own. Ended first, it finalises its
+  // writers and nothing else. Ending it interrupts the turn on the app server
+  services.codex.endTurn(threadId);
 
-  // Invalidate queued message. **Before the unregister**, which releases the consumer: its release runs
-  // the consumer's own finalise, and that one replays whatever is queued — so leaving this until after
-  // would start a turn this kill then tears the handle and the flags out from under
+  // Invalidate queued message
   const queued = dequeueMessage(services, threadId);
   if (queued?.messageId) {
     services.chat.updateMessageState(queued.messageId as any, { status: 'cancelled' } as any);
   }
 
-  // The mid-turn flags, for the same reason: the released consumer reads `activeMessageId` to decide
-  // whether it still owns the thread, so clearing it first leaves it finalising its writers and nothing else
   persistCodexState(services, threadId, {
-    isRunning: false,
     turnId: undefined,
-    activeMessageId: undefined,
     pendingApproval: undefined,
   });
 
   // Unregister consumer so stale notifications don't route
   if (prior?.threadId) {
     try { (services.codex as any).unregisterConsumer(prior.threadId); } catch { /* ok */ }
-  }
-
-  // Clear handle
-  const handle = (services.codex as any).getHandle(threadId);
-  if (handle) {
-    try { handle.abort()?.catch?.(() => {}); } catch { /* already gone */ }
-    (services.codex as any).clearHandle(threadId);
   }
 
   // Invalidate pending approval block

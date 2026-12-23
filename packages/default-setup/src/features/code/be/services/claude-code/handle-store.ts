@@ -1,29 +1,9 @@
 import type { QueryHandle } from './query.ts'
-import { createLogger } from '@apackdev/sdk/logger'
+import { createTurnSlots } from './turn-slots.ts'
 
-const logger = createLogger('claude-code-handle-store')
-const activeHandles = new Map<string, QueryHandle>()
-
-/** Kills and forgets any active Claude turn for `key` (typically a threadId). */
-export function endHandle(key: string): void {
-  const h = activeHandles.get(key)
-  if (!h) return
-  activeHandles.delete(key)
-  try { h.kill() } catch { /* already gone */ }
-}
-
-export function storeHandle(key: string, handle: QueryHandle): void {
-  const existing = activeHandles.get(key)
-  if (existing) {
-    try { existing.kill() } catch { /* already gone */ }
-    logger.warn('overwriting active handle — killed previous', { key })
-  }
-  activeHandles.set(key, handle)
-}
-
-export function getHandle(key: string): QueryHandle | undefined {
-  return activeHandles.get(key)
-}
+/** The threads with a Claude turn. Each turn's handle is a `claude` process of its own */
+const slots = createTurnSlots<QueryHandle>((handle) => handle.kill())
+export const { claimTurn, hasTurn, holdsTurn, storeHandle, getHandle, releaseTurn, endTurn } = slots
 
 /**
  * Ends every turn under way and holds none of them: for the pack's backend stopping, after which nothing here
@@ -31,16 +11,10 @@ export function getHandle(key: string): QueryHandle | undefined {
  *
  * **Let go of as well as ended.** A turn's consumer reads whether it still holds its thread's slot to tell why
  * its stream ended, and one that no longer does winds its message up and touches nothing else. Left holding the
- * slot, it would record a turn the app itself ended as a session that failed. What the thread then shows as
- * running is what a process ending mid-turn leaves, which the next turn on that thread already clears.
+ * slot, it would record a turn the app itself ended as a session that failed.
  */
 export function endAllTurns(): void {
-  for (const [key, handle] of activeHandles) {
-    activeHandles.delete(key)
+  for (const handle of slots.takeAll()) {
     try { handle.kill() } catch { /* already gone */ }
   }
-}
-
-export function clearHandle(key: string): void {
-  activeHandles.delete(key)
 }

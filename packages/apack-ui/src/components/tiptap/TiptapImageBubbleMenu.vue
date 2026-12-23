@@ -29,6 +29,7 @@
         class="p-1.5 rounded hover:bg-neutral-600 transition-colors text-neutral-400 hover:text-neutral-200"
         :class="{ 'bg-neutral-600 text-neutral-100': resizeVisible }"
         title="Resize image"
+        :aria-expanded="resizeVisible"
         @click="toggleResize"
       >
         <Maximize2 :size="15" />
@@ -45,6 +46,7 @@
     <div v-if="resizeVisible" class="flex items-center gap-2 px-2 py-1.5 border-t border-neutral-700">
       <input
         type="range"
+        aria-label="Image width"
         min="25"
         max="100"
         step="5"

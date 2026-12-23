@@ -42,13 +42,15 @@ function writeBuild(dir: string, id: string) {
 }
 
 describe('pack CLI: init', () => {
-  it('rejects invalid pack names', async () => {
+  // Nothing is left behind: a folder of that name would refuse the next try
+  it.each(['Invalid_Name', 'demo-', 'demo--pack'])('rejects the pack name %s without creating its folder', async (name) => {
     const { init } = await import('../../src/commands/init');
 
     const origCwd = process.cwd();
     process.chdir(tmpDir);
     try {
-      await expect(init(['Invalid_Name'])).rejects.toThrow(/lowercase alphanumeric/);
+      await expect(init([name])).rejects.toThrow(/lowercase alphanumeric/);
+      expect(fs.existsSync(path.join(tmpDir, name))).toBe(false);
     } finally {
       process.chdir(origCwd);
     }
@@ -73,6 +75,23 @@ describe('pack CLI: install', () => {
   it('install with no args returns without throwing (prints help)', async () => {
     const { install } = await import('../../src/commands/pack-install');
     await expect(install([])).resolves.toBeUndefined();
+  });
+
+  // A bare name resolves through a registry that doesn't exist, so offering one is offering an error
+  it('lists only the sources it can install from', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const { install } = await import('../../src/commands/pack-install');
+    await install(['--help']);
+    const help = log.mock.calls.flat().join('\n');
+    log.mockRestore();
+    expect(help).toContain('owner/repo[@tag]');
+    expect(help).not.toMatch(/registry/i);
+  });
+
+  it('says where a broken apack.json stops being JSON', async () => {
+    const { readManifest } = await import('../../src/utils');
+    fs.writeFileSync(path.join(tmpDir, 'apack.json'), '{\n  "id": "demo",\n  oops\n}');
+    expect(() => readManifest(tmpDir)).toThrow(/^apack\.json is not valid JSON: .*line 3 column 3/);
   });
 
   it('installPackFromLocal throws on nonexistent path', async () => {

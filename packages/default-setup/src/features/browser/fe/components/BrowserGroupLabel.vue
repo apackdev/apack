@@ -1,7 +1,9 @@
 <template>
   <ContextMenuRoot v-model:open="contextMenuOpen">
     <ContextMenuTrigger as-child>
+      <!-- A click anywhere on the label folds the group, as pressing its name does -->
       <div
+        role="presentation"
         class="flex items-center gap-1.5 px-2 py-0 min-h-[28px] cursor-pointer group-label flex-shrink-0 transition-all hover:brightness-110 rounded-t-md"
         :style="{
           backgroundColor: !isCollapsed ? `var(--color-${color})` : `color-mix(in srgb, var(--color-${color}) 10%, transparent)`,
@@ -10,13 +12,20 @@
         }"
         @click.stop="$emit('toggle')"
       >
-        <span class="text-xs font-medium whitespace-nowrap select-none group-label-text">
+        <button
+          type="button"
+          class="text-xs font-medium whitespace-nowrap select-none group-label-text"
+          :aria-expanded="!isCollapsed"
+          @click.stop="$emit('toggle')"
+        >
           {{ name }}
-        </span>
+        </button>
 
         <DropdownMenuRoot v-model:open="dropdownOpen">
           <DropdownMenuTrigger as-child>
             <button
+              type="button"
+              :aria-label="`${name} group actions`"
               @click.stop
               class="flex items-center justify-center w-4 h-4 transition-opacity rounded-sm hover:bg-neutral-700/50"
             >

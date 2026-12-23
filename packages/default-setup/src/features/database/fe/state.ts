@@ -165,7 +165,7 @@ const databaseState = state<DatabaseShape, DatabaseEvents>()({
       done: (outcome, { data, call, cancel }) => {
         if (!outcome.ok) return { data: { error: outcome.failure.message } };
         // A row was deleted: the current query is run again, to show what is left
-        if (Boolean(outcome.value.result?.deleted) && Boolean(data.currentQuery)) {
+        if (Boolean((outcome.value.result as { deleted?: unknown } | null)?.deleted) && Boolean(data.currentQuery)) {
           cancel('query');
           call('query', { code: data.currentQuery });
         }

@@ -10,6 +10,7 @@
     <input
       v-model="name"
       :placeholder="namePlaceholder"
+      aria-label="Key name"
       class="px-2 py-1 bg-neutral-800 border border-neutral-700/50 rounded-md text-white placeholder-neutral-600 text-sm focus:outline-none focus:border-blue-500/50"
       @keyup.enter="submit"
       @keyup.escape="cancel"
@@ -19,11 +20,12 @@
         v-model="value"
         :type="visible ? 'text' : 'password'"
         :placeholder="valuePlaceholder"
+        :aria-label="valuePlaceholder"
         class="w-full pr-8 px-2 py-1 bg-neutral-800 border border-neutral-700/50 rounded-md text-white placeholder-neutral-600 text-sm focus:outline-none focus:border-blue-500/50"
         @keyup.enter="submit"
         @keyup.escape="cancel"
       />
-      <button type="button" class="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5" @click="visible = !visible">
+      <button type="button" :aria-label="visible ? 'Hide key' : 'Show key'" class="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5" @click="visible = !visible">
         <Eye v-if="!visible" class="w-3.5 h-3.5 text-gray-400" />
         <EyeOff v-else class="w-3.5 h-3.5 text-gray-400" />
       </button>

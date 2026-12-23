@@ -73,6 +73,8 @@ const CONFIG = (): string => renderTemplate('drive/playwright.config.ts');
 
 function driveReadme(scope: DriveScope): string {
   const command = driveCommands(scope);
+  // The app on its own has no pack for a bare name to be short for
+  const surface = scope === 'app' ? 'default-setup/notes' : 'notes';
   return `# drive/
 
 Scripts that drive the app. **Not tests.** Nothing here is collected by \`apack pack test\` or gates anything.
@@ -86,7 +88,7 @@ can use it the same way — the app's windows are shown so you can watch.
 import { drive } from '@apackdev/testing';
 
 drive('open notes and look at it', async ({ app, appPage }) => {
-  await app.navigate('notes');
+  await app.navigate('${surface}');
   await app.screenshot('notes');
   // appPage is a Playwright Page: click, type, evaluate — whatever you need
 });

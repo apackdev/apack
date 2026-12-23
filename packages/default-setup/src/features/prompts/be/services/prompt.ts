@@ -13,7 +13,7 @@ export class PromptService {
    */
   private executeTemplate(
     templateFn: string, 
-    templateParams: Record<string, any>
+    templateParams: Record<string, unknown>
   ): string {
     const resolver = createTemplateResolver(executeTemplate, (label: string) => this.findByLabel(label));
     return executeTemplate(templateFn, templateParams, resolver);
@@ -26,7 +26,7 @@ export class PromptService {
    */
   usePrompt(
     label: string, 
-    templateParams: Record<string, any>
+    templateParams: Record<string, unknown>
   ) {
     const prompt = this.findByLabel(label);
     if (!prompt) {

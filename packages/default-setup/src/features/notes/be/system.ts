@@ -76,7 +76,7 @@ export const notesSystem = state<
       const noteId = args.id as EARS.EntityId;
       const noteBeforeUpdate = repository.noteQueries.byId(noteId) as NoteEntity | undefined;
       if (!noteBeforeUpdate) throw refuse('not-found', `No note ${noteId}`);
-      const updates: Record<string, any> = {};
+      const updates: Record<string, unknown> = {};
 
       if (args.title !== undefined) updates.title = args.title;
       if (args.content !== undefined) updates.content = args.content;

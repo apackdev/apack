@@ -33,6 +33,7 @@
           v-model="localQuery"
           @keydown.enter="handleEnterKey"
           placeholder="Enter your search query..."
+          aria-label="Search query"
           class="w-full px-3 py-2 bg-neutral-900 border border-neutral-700 rounded-md text-neutral-100 placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none overflow-y-auto"
           style="field-sizing: content; max-height: 5lh;"
           :disabled="library.data.isSearching"
@@ -78,40 +79,44 @@
           <!-- Grouped Results by Document -->
           <div v-for="[docId, chunks] of groupedResults" :key="docId" class="mb-4 border border-neutral-700 rounded-lg overflow-hidden">
             <!-- Document Header -->
-            <div
+            <button
+              type="button"
+              :aria-expanded="expandedDocuments.has(docId as string)"
               @click="toggleDocumentExpansion(docId as string)"
-              class="px-4 py-3 bg-neutral-850 border-b border-neutral-700 cursor-pointer hover:bg-neutral-800 transition-colors"
+              class="block w-full px-4 py-3 text-left bg-neutral-850 border-b border-neutral-700 cursor-pointer hover:bg-neutral-800 transition-colors"
             >
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-3">
+              <span class="flex items-center justify-between">
+                <span class="flex items-center gap-3">
                   <ChevronRight
                     class="w-4 h-4 text-neutral-500 transition-transform"
                     :class="{ 'rotate-90': expandedDocuments.has(docId as string) }"
                   />
                   <FileText class="w-4 h-4 text-neutral-500" />
-                  <h4 class="text-sm font-medium text-neutral-200">
+                  <span class="text-sm font-medium text-neutral-200">
                     {{ chunks[0].metadata?.name || `Document ${docId}` }}
                     <span class="text-xs text-neutral-500 ml-2">
                       {{ chunks[0].metadata?.shortCode || docId }}
                     </span>
-                  </h4>
-                </div>
-                <div class="text-xs text-neutral-400">
+                  </span>
+                </span>
+                <span class="text-xs text-neutral-400">
                   <span v-if="chunks.length === 1 && (!chunks[0].chunkInfo || chunks[0].chunkInfo.chunkType === 'full')">
                     Document
                   </span>
                   <span v-else>
                     {{ chunks.length }} {{ chunks.length === 1 ? 'chunk' : 'chunks' }}
                   </span>
-                </div>
-              </div>
-            </div>
+                </span>
+              </span>
+            </button>
 
             <!-- Document Chunks -->
             <div v-if="expandedDocuments.has(docId as string)" class="divide-y divide-neutral-700/50">
+              <!-- A click anywhere on the chunk shows its whole text, as the button in its header does -->
               <div
                 v-for="(result, index) in chunks"
                 :key="`${docId}-${index}`"
+                role="presentation"
                 class="p-4 hover:bg-neutral-850 transition-colors cursor-pointer relative"
                 @click="toggleChunkExpansion(result, index)"
               >
@@ -150,6 +155,16 @@
                     >
                       {{ getSimilarityPercentage(result.score) }}%
                     </span>
+
+                    <!-- Shown while it has the keyboard focus -->
+                    <button
+                      type="button"
+                      class="sr-only focus-visible:not-sr-only text-xs text-neutral-400"
+                      :aria-expanded="expandedChunks.has(getChunkId(result, index))"
+                      @click.stop="toggleChunkExpansion(result, index)"
+                    >
+                      Whole text
+                    </button>
                   </div>
                 </div>
 

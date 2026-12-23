@@ -14,7 +14,7 @@ that owns it; this table is the same answers in prose, and the data is what hold
 
 | | BigInt | a true loop | the same object twice | Date | a throwing getter | depth | function | `undefined` |
 |---|---|---|---|---|---|---|---|---|
-| **`jsonSafeEncoder`**<br>`api/src/transport/encoder.ts` | digits | `[circular]` where it closes | kept twice | ISO string | whole frame becomes `[unserialisable]`; **never throws** | no cap — a stack overflow in both passes lands on the placeholder | dropped | dropped |
+| **`safeJsonCodec`**<br>`packages/server/src/transport/encoder.ts` | digits | `[circular]` where it closes | kept twice | ISO string | throws a `TypeError`, which refuses that frame alone | no cap — a stack overflow in both passes refuses the frame | dropped | dropped |
 | **`toJSON`** / `safely`<br>`apack-cli/src/commands/db/output.ts` | digits | `[Repeated]` | `[Repeated]` | ISO string | throws | no cap | dropped | dropped |
 | **`serializable`**<br>`apack-sdk/src/logger/logger.ts` | digits | `[Repeated]`¹ | `[Repeated]`¹ | ISO string | throws | no cap | `[Function]` | `[Undefined]` |
 | **`redactSecrets`**<br>`apack-sdk/src/utils/redact.ts` | **kept as a BigInt** | `[Circular Reference]` where it closes | kept twice | kept as a Date | throws | 50 → `[Too deep]` | kept | kept |
@@ -39,32 +39,30 @@ the pass that makes a value JSON can hold. Whoever stringifies afterwards owns t
 Moving the fix into it would silently change a number's type for every caller, so `redact.spec.ts` pins the
 pass-through.
 
-**Only the encoder promises never to throw**, because its throw is the expensive one: it is called from the
-loop draining a subscription, so it would end a window's whole event stream rather than failing one send.
-That is also why it alone has no depth cap — for a frame on a socket, the honest answer to "too deep to
-serialise" is to say so, and the placeholder is that answer.
+**The encoder refuses one frame, never the connection.** `@apackdev/link` takes a `TypeError` from its codec as this
+frame's failure: the ask or view it answered fails, and the next frame is sent. That is also why the encoder alone has
+no depth cap: for a frame on a wire, the honest answer to "too deep to serialise" is to say so. `encodeJsonSafely`, in
+the same file, is the same two passes for the event log, which has nobody to refuse to: it never throws, and writes the
+placeholder its caller describes.
 
 **The depth caps differ by what the value is for.** `truncateResult` keeps 10 levels because a step result is
 read by a later step and bounded on purpose; `redactSecrets` keeps 50 because it is protecting a stack rather
 than bounding a payload.
 
-**A throwing getter throws in three of the five**, and the two that survive one are the two whose contracts
-forbid failing: the encoder, whose throw would end a window's event stream, and `truncateResult`, whose output is
-the only record of what a step returned. The CLI, the logger and `redactSecrets` have no such contract, and no
-value this app produces has such a getter — recorded rather than fixed, so that the reason is on the page rather
-than rediscovered.
+**A throwing getter throws in all but `truncateResult`**, whose output is the only record of what a step returned. No
+value this app produces has such a getter — recorded rather than fixed, so that the reason is on the page rather than
+rediscovered.
 
 **Depth is the one column the data does not carry.** The caps are 10, 50 and none, so one input cannot ask all
 five the same question; each pass's own spec covers its own cap.
 
 ## Adding a sixth
 
-Add a row, and answer every column before writing the walk. The BigInt column is the warning: four of these
-five handle a BigInt and two did not, which crashed the logger and discarded step results — and the app's own
-database returns BigInts, which is why the encoder exists at all. Nothing was holding those two answers
-together, so each was decided separately and two were never decided at all.
+Add a row, and answer every column before writing the walk. The BigInt column is the warning: the app's own database
+returns BigInts and `JSON.stringify` refuses one, so a pass that leaves the column undecided crashes on data this app
+produces.
 
 Each pass asserts its own row, so a change shows up where it was made:
-`api/tests/transport/encoder.spec.ts`, `apack-cli/tests/commands/db-output.spec.ts`,
+`packages/server/tests/transport/encoder.spec.ts`, `apack-cli/tests/commands/db-output.spec.ts`,
 `apack-sdk/tests/runtime/bound-transport.spec.ts`, `apack-sdk/tests/utils/redact.spec.ts`,
 `apack-sdk/tests/steps/result-truncator.spec.ts`.

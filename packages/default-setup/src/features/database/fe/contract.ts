@@ -11,7 +11,7 @@ import type { DatabaseSchemaInfo } from '../be/types.ts'
 export interface DatabaseContext {
   schema: DatabaseSchemaInfo;
   currentQuery: string;
-  queryResult: any;
+  queryResult: unknown;
   error: string | null;
   executionTime: number | null;
   selectedSchemaItem: {

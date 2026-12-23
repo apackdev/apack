@@ -8,12 +8,15 @@
     <!-- Frequency selector -->
     <div>
       <div class="flex items-center justify-between mb-2">
-        <label class="text-xs font-medium uppercase tracking-wider text-neutral-400">
+        <div :id="`${formId}-frequency`" class="text-xs font-medium uppercase tracking-wider text-neutral-400">
           FREQUENCY
-        </label>
+        </div>
         <div class="flex items-center gap-1.5">
           <span class="text-[10px] text-neutral-500">Custom</span>
           <button
+            role="switch"
+            :aria-checked="customMode"
+            aria-label="Custom cron expression"
             @click="toggleCustomMode"
             :class="[
               'relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full transition-colors duration-200',
@@ -33,10 +36,11 @@
         </div>
       </div>
       <template v-if="!customMode">
-      <div class="grid grid-cols-3 gap-1 rounded-lg border border-neutral-700 p-1">
+      <div role="group" :aria-labelledby="`${formId}-frequency`" class="grid grid-cols-3 gap-1 rounded-lg border border-neutral-700 p-1">
         <button
           v-for="option in frequencyOptions"
           :key="option.value"
+          :aria-pressed="frequency === option.value"
           @click="handleFrequencyChange(option.value)"
           :class="[
             'px-2 py-1.5 text-xs font-medium rounded-md transition-all duration-200',
@@ -54,11 +58,12 @@
 
     <!-- Second selector (every_second) -->
     <div v-if="!customMode && frequency === 'every_second'">
-      <label class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
+      <label :for="`${formId}-seconds`" class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
         INTERVAL (SECONDS)
       </label>
       <div class="flex gap-2">
         <select
+          :id="`${formId}-seconds`"
           :value="useCustomSeconds ? 'custom' : secondInterval"
           @change="handleSecondPresetChange(($event.target as HTMLSelectElement).value)"
           class="flex-1 px-3 py-2 text-sm border rounded-md bg-neutral-800 border-neutral-700 text-neutral-200 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
@@ -78,6 +83,7 @@
           min="1"
           max="59"
           placeholder="n"
+          aria-label="Custom interval in seconds"
           class="w-20 px-3 py-2 text-sm font-mono border rounded-md bg-neutral-800 border-neutral-700 text-neutral-200 placeholder-neutral-500 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
         />
       </div>
@@ -85,10 +91,11 @@
 
     <!-- Minute selector (hourly+) -->
     <div v-if="!customMode && showMinute">
-      <label class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
+      <label :for="`${formId}-minute`" class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
         AT MINUTE
       </label>
       <select
+        :id="`${formId}-minute`"
         :value="minute"
         @change="handleMinuteChange(Number(($event.target as HTMLSelectElement).value))"
         class="w-full px-3 py-2 text-sm border rounded-md bg-neutral-800 border-neutral-700 text-neutral-200 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
@@ -101,10 +108,11 @@
 
     <!-- Hour selector (daily+) -->
     <div v-if="!customMode && showHour">
-      <label class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
+      <label :for="`${formId}-hour`" class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
         AT HOUR
       </label>
       <select
+        :id="`${formId}-hour`"
         :value="hour"
         @change="handleHourChange(Number(($event.target as HTMLSelectElement).value))"
         class="w-full px-3 py-2 text-sm border rounded-md bg-neutral-800 border-neutral-700 text-neutral-200 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
@@ -116,14 +124,16 @@
     </div>
 
     <!-- Day filter (daily) -->
-    <div v-if="!customMode && frequency === 'daily'">
-      <label class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
+    <div v-if="!customMode && frequency === 'daily'" role="group" :aria-labelledby="`${formId}-days`">
+      <div :id="`${formId}-days`" class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
         ON DAYS
-      </label>
+      </div>
       <div class="flex gap-1">
         <button
           v-for="day in dayOptions"
           :key="day.value"
+          :aria-pressed="daysOfWeek.includes(day.value)"
+          :aria-label="day.name"
           @click="toggleDay(day.value)"
           :class="[
             'flex-1 px-1 py-1.5 text-xs font-medium rounded-md transition-all duration-200 border',
@@ -143,10 +153,11 @@
 
     <!-- Day of week selector (weekly) -->
     <div v-if="!customMode && frequency === 'weekly'">
-      <label class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
+      <label :for="`${formId}-weekday`" class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
         ON DAY
       </label>
       <select
+        :id="`${formId}-weekday`"
         :value="dayOfWeek"
         @change="handleDayOfWeekChange(Number(($event.target as HTMLSelectElement).value))"
         class="w-full px-3 py-2 text-sm border rounded-md bg-neutral-800 border-neutral-700 text-neutral-200 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
@@ -163,10 +174,11 @@
 
     <!-- Day of month selector (monthly) -->
     <div v-if="!customMode && frequency === 'monthly'">
-      <label class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
+      <label :for="`${formId}-monthday`" class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
         ON DAY
       </label>
       <select
+        :id="`${formId}-monthday`"
         :value="dayOfMonth"
         @change="handleDayOfMonthChange(Number(($event.target as HTMLSelectElement).value))"
         class="w-full px-3 py-2 text-sm border rounded-md bg-neutral-800 border-neutral-700 text-neutral-200 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
@@ -182,6 +194,8 @@
         @input="handleRawCronChange(($event.target as HTMLInputElement).value)"
         @keydown.enter="$emit('close')"
         placeholder="* * * * *"
+        aria-label="Cron expression"
+        :aria-invalid="cronError !== null"
         :class="[
           'w-full px-3 py-2 text-sm font-mono border rounded-md bg-neutral-800 text-neutral-200 placeholder-neutral-500 focus:outline-none focus:ring-1',
           cronError
@@ -205,7 +219,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import type { NodeEntity } from '#generated/types.ts'
 import BaseForm from '@apackdev/ui/components/BaseForm'
 import { validateCronExpression } from '@apackdev/sdk/cron'
@@ -221,6 +235,7 @@ const emit = defineEmits<{
   'close': []
 }>()
 
+const formId = useId()
 const nodeData = computed(() => props.node as any)
 
 const SECOND_PRESETS = [1, 5, 10, 15, 30] as const
@@ -235,13 +250,13 @@ const frequencyOptions: Array<{ value: Frequency; label: string }> = [
 ]
 
 const dayOptions = [
-  { value: 1, label: 'Mo' },
-  { value: 2, label: 'Tu' },
-  { value: 3, label: 'We' },
-  { value: 4, label: 'Th' },
-  { value: 5, label: 'Fr' },
-  { value: 6, label: 'Sa' },
-  { value: 0, label: 'Su' },
+  { value: 1, label: 'Mo', name: 'Monday' },
+  { value: 2, label: 'Tu', name: 'Tuesday' },
+  { value: 3, label: 'We', name: 'Wednesday' },
+  { value: 4, label: 'Th', name: 'Thursday' },
+  { value: 5, label: 'Fr', name: 'Friday' },
+  { value: 6, label: 'Sa', name: 'Saturday' },
+  { value: 0, label: 'Su', name: 'Sunday' },
 ]
 
 // Internal visual state

@@ -24,15 +24,41 @@ export function externalUrlProblem(url: string): string | undefined {
   return undefined;
 }
 
-/** Extensions the OS runs rather than opens. Refused whatever a window says they are: a `.app` is a folder, and runs */
-const RUNS_ON_OPEN = new Set(['.app', '.command', '.exe', '.bat', '.cmd', '.com', '.msi', '.scr', '.ps1', '.vbs', '.jar']);
+/**
+ * Extensions a system runs, installs or follows somewhere else rather than opens, whichever system it is: a file arrives
+ * from anywhere, and one that is only text here is refused too rather than asked which machine this is.
+ */
+const RUNS_ON_OPEN = new Set([
+  // macOS. An `.app` or a `.workflow` is a folder, and runs; an `.inetloc` or a `.fileloc` opens the address in it
+  '.app', '.command', '.tool', '.terminal', '.workflow', '.action', '.scpt', '.scptd', '.applescript', '.osax',
+  '.pkg', '.mpkg', '.prefpane', '.saver', '.mobileconfig', '.inetloc', '.fileloc', '.webloc',
+  // Windows
+  '.exe', '.com', '.bat', '.cmd', '.pif', '.scr', '.cpl', '.msc', '.msi', '.msp', '.mst', '.msix', '.msixbundle',
+  '.appx', '.appxbundle', '.appinstaller', '.application', '.appref-ms', '.gadget', '.hta', '.chm', '.reg', '.inf',
+  '.lnk', '.url', '.scf', '.ps1', '.psm1', '.vb', '.vbs', '.vbe', '.js', '.jse', '.ws', '.wsf', '.wsh',
+  // Linux
+  '.desktop', '.appimage', '.run',
+  // Wherever their interpreter is installed
+  '.jar', '.jnlp', '.sh', '.bash', '.zsh', '.csh', '.ksh', '.fish', '.py', '.pyw', '.pyz', '.pl', '.rb',
+]);
 
-/** Why `filePath` isn't a file to hand to its default app, or undefined when it is */
+/** The extension a system goes by: Windows drops the dots and spaces that trail a name, so `setup.exe.` is `setup.exe` */
+const extensionOf = (filePath: string) => path.extname(filePath.replace(/[. ]+$/, '')).toLowerCase();
+
+/**
+ * Why `filePath` isn't a file to hand to its default app, or undefined when it is. A link is judged by its own name and
+ * by the file it leads to, which is the one the system opens. With no extension the system goes by the file, and macOS
+ * runs an executable one in Terminal.
+ */
 export async function openablePathProblem(filePath: string): Promise<string | undefined> {
   if (!filePath) return 'it is empty';
-  if (RUNS_ON_OPEN.has(path.extname(filePath).toLowerCase())) return 'the system would run it rather than open it';
+  const runs = 'the system would run it rather than open it';
+  if (RUNS_ON_OPEN.has(extensionOf(filePath))) return runs;
   try {
-    await fs.stat(filePath);
+    const target = await fs.realpath(filePath);
+    if (RUNS_ON_OPEN.has(extensionOf(target))) return runs;
+    const stats = await fs.stat(target);
+    if (stats.isFile() && !extensionOf(target) && (stats.mode & 0o111) !== 0) return runs;
   } catch {
     return 'there is no such file';
   }

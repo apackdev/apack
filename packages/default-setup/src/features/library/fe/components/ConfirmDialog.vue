@@ -36,7 +36,7 @@ interface Props {
   cancelText?: string
 }
 
-const props = defineProps<Props>()
+defineProps<Props>()
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]

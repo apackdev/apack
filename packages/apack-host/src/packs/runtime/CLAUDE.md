@@ -2,7 +2,7 @@
 
 The pack runtime the app runs: loading built-in and external packs, the SDK bridge, activation and teardown, reload, writing, and the host `packs` system. It works on the registry it's given (`PackRegistry`, `createPackRegistry()` from `../registry.ts`): every function that registers, unregisters or reads packs takes it as its first argument, and the host `packs` system is `createPacksSystem(registry)`. Discovery, the registered packs (`createPackRegistry()`, with the shutdown hooks), the install registry, the installer and the pack layout live one level up in `@apackdev/host/packs` (`packages/apack-host/src/packs/`). That barrel, which the CLI imports, never imports this folder, and neither does `@apackdev/host/bus` (`tests/boundaries.spec.ts`).
 
-The API calls this runtime (`packages/server/src/runtime/index.ts`, `setup/websocket.ts`, `transport/packs.ts`), and so do the db scripts. What only the API has, it reaches through the SDK's bound runtime: logging through `createLogger` (`@apackdev/sdk/logger`) and the app version through `getAppVersion()` (`@apackdev/sdk/env`). Unbound (the CLI), loggers write to the console. Modules here import each other and the rest of host by relative `.ts` path.
+The server calls this runtime (`packages/server/src/runtime/index.ts`), and its `dev.*` methods reach it through the `packs` system. What only the server has, it reaches through the SDK's bound runtime: logging through `createLogger` (`@apackdev/sdk/logger`) and the app version through `getAppVersion()` (`@apackdev/sdk/env`). Unbound (the CLI), loggers write to the console. Modules here import each other and the rest of host by relative `.ts` path.
 
 ## Architecture
 
@@ -12,7 +12,7 @@ All paths come from `resolveAppEnvironment()` (`@apackdev/sdk/env`), under `user
 
 | Path | Contents |
 |------|----------|
-| `packs/<id>/` | Every installed pack, the ones the app ships included, in the pack layout (`apack.json`, `integrity.json`, `runtime/{index.cjs,fe.js,fe.css,content/}`, `build/`, `types/snapshot.json`; see `apack-host/src/packs/layout.ts`) |
+| `packs/<id>/` | Every installed pack, the ones the app ships included, in the pack layout (`apack.json`, `integrity.json`, `runtime/{index.cjs,fe.js,fe.css,content/}`, `build/`, `types/` with its `snapshot.json`; see `apack-host/src/packs/layout.ts`) |
 | `installed-packs.json` | Install state and `enabled` flag, for the packs that have a row |
 
 Hidden `.<id>.installing-*` directories hold candidates, `.<id>.previous-*` retain uncommitted incumbents, and `.<id>.retired-*` await cleanup after acceptance; `.<id>.placing.json` is the journal of a placement in progress. Before discovery, `prepareHostDataDirs` rolls back every placement whose journal outlived its writer — the pack's row, then its directory — and removes stale candidate/retired directories. Unresolved recovery blocks that pack from loading (see the host guide's Staging recovery).
@@ -72,14 +72,14 @@ In this folder (all exported from `index.ts`):
 | `dev-install.ts` | `prepareDevPackInstall()` / `installDevPack()` for `dev.install` (routed through `HOST.packs` `DEV_INSTALL` ask): copies the build in a pack's source directory into `packs/<id>/` as the user's own copy and starts it, under the registry's claim on the pack id |
 | `packs/be/system.ts` | Every mutating ask (`INSTALL_PACK`, `REPLACE_PACK`, `RESTORE_PACK`, `UNINSTALL_PACK`, `UPDATE_APP_PACK`, `UPDATE_PACK`, `TOGGLE_PACK_ENABLED`, `DEV_RELOAD`, `DEV_INSTALL`) claims its pack in the registry (`claimPackOperation`: install on the slug and then the resolved id, the rest on the pack id), so no two operations on one pack interleave. A reset or backup import claims every pack at once (`claimAllPackOperations`), so it neither starts under a pack operation nor admits one while it runs; a refused operation rejects its ask with typed `busy`/`forbidden`/`refused` failures. Post-I/O DB writes (`onInit`, migrations, `applyPacks`) and cross-window broadcasts (`PACKS_LIST`, `PACK_ENABLED_CHANGED`, `PACK_ACTIVATED`, `PACK_DEACTIVATED`) run inside synchronous `internal:` steps via `raise(...)`. Also handles `CHECK_FOR_UPDATES` (owned `calls.checkForUpdates`), `GET_INSTALLED_PACKS`, `SEND_STATE`, and content offer resolution |
 | `activation-outcome.ts` | `activationProblem()`: why a just-installed or updated pack isn't working (failed to load, with the load problem the registry recorded, or the content error recorded on its installed-packs entry) |
-| `apply.ts` | `contentRevision` (every file under the pack's `runtime/content`, by name and bytes, media included — **content only**: file times were in here so that reinstalling the version already installed would re-apply, which also made a `touch` re-apply and made every `apack pack dev` backend rebuild re-import every apply, that loop reinstalling. Asking for a pack's data back is `IMPORT_PACK_CONTENT`; a reinstall of a pack whose data failed still reports it, because the installation row keeps the `lastError` only the applier may clear), and `applyPacks` — **one function for every pack**, whoever ships it. Each pack's hash is recorded as its `AppliedContent.revision` (`appliedContent`, `@apackdev/host/app-state`), which keeps it while the pack is disabled; every applier the pack registered runs; failures are recorded as the installed-packs entry's `lastError`. If recording that diagnostic fails, activation still reports the failure from the database's `failedAgainst` marker, including on an unchanged reinstall. A pack is applied when its own compiled data changed, or when its last apply failed and a pack it depends on has applied since — `AppState.failedAgainst` holds what the failed attempt faced, so the retry happens when that changes rather than never, and a pack whose data and dependencies are both settled is skipped. Every key the pack declares is applied: there is no policy saying otherwise, because `content.sources` holds only entries that write entities, and what an apply leaves alone it decides from the merge rather than from a list of keys. **This is where the applied content is read and written**: the record of what the last apply wrote per item goes in, and what this one wrote, removed and flagged comes back out (`ApplyRecord`, `@apackdev/sdk/utils`). It is what makes an entity the user destroyed known to be theirs — the apply wrote its key and there is nothing behind it now — and what keeps the user's edit to one field of an item from freezing the rest of it. A pack whose content no longer declares an item has that item removed, unless the user has edited it, in which case it is kept and named. The revision is recorded whether or not the run succeeded, because what it wrote is written either way; a user-requested import (`IMPORT_PACK_CONTENT`) carries a write-only record, so it records what it wrote and reads nothing. What it leaves outstanding it records as an **offer** on the item's entry and logs, one line per kind, with the parts in the log event's meta — only for an entry whose `onUserEdit` is `offer`, since under `theirs` the edit is the user's writing and nothing asks them about it. The Packs view draws them (`InstalledPackSummary.contentOffers`) and the three resolutions are the `packs` system's `RESTORE_CONTENT_ITEM`, `DISMISS_CONTENT_OFFER` and `DELETE_CONTENT_ITEM` |
+| `apply.ts` | `contentRevision` (every file under the pack's `runtime/content`, by name and bytes, media included — **content only**: a file time in it would make a `touch` re-apply, and every `apack pack dev` backend rebuild re-import, that loop reinstalling. Asking for a pack's data back is `IMPORT_PACK_CONTENT`; a reinstall of a pack whose data failed still reports it, because the installation row keeps the `lastError` only the applier may clear), and `applyPacks` — **one function for every pack**, whoever ships it. Each pack's hash is recorded as its `AppliedContent.revision` (`appliedContent`, `@apackdev/host/app-state`), which keeps it while the pack is disabled; every applier the pack registered runs; failures are recorded as the installed-packs entry's `lastError`. If recording that diagnostic fails, activation still reports the failure from the database's `failedAgainst` marker, including on an unchanged reinstall. A pack is applied when its own compiled data changed, or when its last apply failed and a pack it depends on has applied since — `AppState.failedAgainst` holds what the failed attempt faced, so the retry happens when that changes rather than never, and a pack whose data and dependencies are both settled is skipped. Every key the pack declares is applied: there is no policy saying otherwise, because `content.sources` holds only entries that write entities, and what an apply leaves alone it decides from the merge rather than from a list of keys. **This is where the applied content is read and written**: the record of what the last apply wrote per item goes in, and what this one wrote, removed and flagged comes back out (`ApplyRecord`, `@apackdev/sdk/utils`). It is what makes an entity the user destroyed known to be theirs — the apply wrote its key and there is nothing behind it now — and what keeps the user's edit to one field of an item from freezing the rest of it. A pack whose content no longer declares an item has that item removed, unless the user has edited it, in which case it is kept and named. The revision is recorded whether or not the run succeeded, because what it wrote is written either way; a user-requested import (`IMPORT_PACK_CONTENT`) carries a write-only record, so it records what it wrote and reads nothing. What it leaves outstanding it records as an **offer** on the item's entry and logs, one line per kind, with the parts in the log event's meta — only for an entry whose `onUserEdit` is `offer`, since under `theirs` the edit is the user's writing and nothing asks them about it. The Packs view draws them (`InstalledPackSummary.contentOffers`) and the three resolutions are the `packs` system's `RESTORE_CONTENT_ITEM`, `DISMISS_CONTENT_OFFER` and `DELETE_CONTENT_ITEM` |
 
 In `packages/apack-host/src/packs/` (`@apackdev/host/packs`):
 
 | File | Purpose |
 |------|---------|
 | `discovery.ts` | `readInstalledPackBuilds`, `discoverPacks`, `installedPacks` |
-| `registry.ts` | `createPackRegistry()`, the registered packs as an instance: `registerPack`/`replacePack`/`unregisterPack` (the host's own features too, `hostRegistration`), boot hooks, migrations, EARS policy, extensions, shutdown hooks (`registerShutdownHook`, `runShutdownHooks`, `runShutdownHooksForKey`, `removeShutdownHooksForKey`), `getEventValidationMap()` (what `bus.send` accepts, cached until a registration changes), and the lookups the SDK reads once it's bound (`PackRegistryView`). Candidate admission and atomic runtime replacement |
+| `registry.ts` | `createPackRegistry()`, the registered packs as an instance: `registerPack`/`replacePack`/`unregisterPack` (the host's own features too, `hostRegistration`), boot hooks, migrations, EARS policy, extensions, shutdown hooks (`registerShutdownHook`, `runShutdownHooks`, `runShutdownHooksForKey`, `removeShutdownHooksForKey`), `getEventValidationMap()` (what a client may send, cached until a registration changes), and the lookups the SDK reads once it's bound (`PackRegistryView`). Candidate admission and atomic runtime replacement |
 | `extensions.ts`, `backend-extensions.ts` | The stores a registry keeps: definitions by type (one active owner per step wire), designations, content writers, appliers, commands, shutdown hooks |
 | `installed.ts` | `installed-packs.json` CRUD |
 | `module-bridge.ts` | `withModuleBridge()` |
@@ -89,7 +89,7 @@ In `packages/apack-host/src/packs/` (`@apackdev/host/packs`):
 | `updater.ts`, `github.ts` | Update checks against GitHub releases |
 | `host-info.ts` | Records the app version in the data dir for `apack pack install` |
 
-The API's `transport/packs.ts` serves `packs.loaded` from `getLoadedPackEntries()`.
+The server's `transport/packs.ts` answers the `packs.loaded` Control RPC method from `getLoadedPackEntries()`.
 
 ## Boot sequence (in the API's `runtime/index.ts`)
 
@@ -100,11 +100,13 @@ The API's `transport/packs.ts` serves `packs.loaded` from `getLoadedPackEntries(
                                      (openDatabaseStore, openRunHistory: @apackdev/host/database),
                                      bindHost(createHostRuntime({ ..., packs })), which binds the engine
                                      and binds the registry for the SDK's lookups; every step below works on it
-1. registerPack(hostRegistration) — the app's own features as the pack `host`: the application and packs systems and surfaces
-2. prepareHostDataDirs()           — record host version; recover staging in packs/
-3. forwardSecretsChanges()         — settings system hears of API key changes (@apackdev/host/secrets)
-4. installShippedPacks()           — install absent shipped ids unless deliberately removed; refresh only
+1. prepareHostDataDirs()           — record host version; recover staging in packs/
+2. forwardSecretsChanges()         — the systems that take it hear of API key changes (@apackdev/host/secrets)
+3. installShippedPacks()           — install absent shipped ids unless deliberately removed; refresh only
                                      app-owned copies when the shipped source revision changes
+4. refreshCatalog()                — read the installed packs' declarations and check the stored settings against
+                                     them; settings they refuse start the host alone, for the user to reset
+   registerPack(hostRegistration)  — the app's own features as the pack `host`
 5. loadAppPacks()                  — discover + reconcile installed packs + load enabled, shipped ids first;
                                      registerPack() each, with where it was found (PackOrigin)
 6. registry.registerShutdownHook() — each pack's onShutdown, keyed by pack id
@@ -115,7 +117,7 @@ The API's `transport/packs.ts` serves `packs.loaded` from `getLoadedPackEntries(
    runPackMigrations()             — external packs' migrations, each against its pack version
    applyPacks()                     — every pack's compiled content (hash-checked, in dependency order,
                                      every key each pack content)
-9. start the bus actor             — createAppBus(registry) (@apackdev/host/bus) with systemId `HOST.bus`, which spawns every registered system
+9. start the bus                   — createAppBus(registry) (@apackdev/host/bus), which starts every registered system
 ```
 
 The engine reads the store from the moment it opens, so there is no load step to order packs before: an entity type is checked when a write or a query by type names it, which is after every pack has registered.
@@ -132,13 +134,12 @@ export const registration: PackRegistration = {
   ears?: PackEARS;           // entities + relKinds
   repositories?: Record<string, unknown>;  // features[].repositories, registered with the app's engine
   lifecycle?: PackLifecycleHooks;      // onInit/onShutdown (lifecycle.onInit / lifecycle.onShutdown)
-  migrations?: PackMigration[];
+  migrations?: PackMigrations;  // by version line: app, pack
   steps?: StepDefinition[];
   artifacts?: ArtifactDefinition[];
   blocks?: BlockDefinition[];
-  content.writers?: Record<string, ContentWriter>;  // apack.json content.writers
+  contentWriters?: Record<string, ContentWriter>;  // apack.json content.writers
   appliers?: ContentApplier[];                     // one per content key (apack.json content.sources), run by importCompiledContent
-  commands?: PackCommand[];               // apack.json commands
 };
 ```
 
@@ -154,7 +155,7 @@ Designations come from the manifest's `features[].designation`, which generate-e
 | EARS entity type values | The SDK's and the host's, and all registered packs' entity values | Throws (blocks registration) |
 | EARS relation kind values | The SDK's, and all registered packs' relation values | Throws (blocks registration) |
 | Designation roles | All registered packs' roles | Throws (blocks registration) |
-| Service keys | Host service names (`logger`, `emitter`, `repository`, `onboarding`, `appData`, `runHistory`, `inference`, `secrets`, `filesystem`, `settings`) and all registered packs' keys | Throws (blocks registration) |
+| Service keys | Host service names (`HostServices`, `@apackdev/sdk/services`) and all registered packs' keys | Throws (blocks registration) |
 | Repository names | All registered packs' repository names | Throws (blocks registration) |
 | Content writers | Another pack's hooks for the entity type | Throws before candidate publication |
 | ContentAppliers | Two appliers for one content key in the pack | Throws before candidate publication |
@@ -224,13 +225,13 @@ receipt retained with each accepted backend runtime. It does not rediscover file
 (`createAppBus()` in `apack-host/src/bus/app.ts`) skips these packs when broadcasting a connection's
 `CLIENT_CONNECTED`, until this window accepts their frontend.
 
-After successful frontend acceptance, the renderer calls `trpc.bus.packClientReady({ packId })`, which
+After successful frontend acceptance, the renderer calls the `packs.clientReady` Control RPC method, which
 sends the pack's systems `CLIENT_CONNECTED` and asks them to publish. A failed frontend remains unloaded,
 including one whose replacement was refused, and may retry on a later load request; it is never announced ready. Reconnection accepts fresh bindings.
 
 ## External pack FE entry convention
 
-The `packs.loaded` query reports accepted `feEntry` and `feStyles` receipt members, declaration identity
+The `packs.loaded` method reports accepted `feEntry` and `feStyles` receipt members, declaration identity
 and build identity. Installed modules and styles use `pack://{packId}/builds/{buildRevision}/…`,
 so relative chunks inherit that same revision. The main protocol verifies the requested receipt and exact
 file bytes; it never serves a changed file or substitutes a shipped copy. Development source delivery is

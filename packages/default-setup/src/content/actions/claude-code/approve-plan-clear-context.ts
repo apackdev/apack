@@ -10,7 +10,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
-import { persistClaudeState, ensureSessionMarker, updateChatState } from './_helpers/thread-context.ts';
+import { getClaudeState, persistClaudeState, ensureSessionMarker, updateChatState } from './_helpers/thread-context.ts';
 import { resolvePlanDraft, type PlanArtifactContent } from './_helpers/plan-artifact.ts';
 
 export const meta: ActionMeta = {
@@ -46,18 +46,11 @@ export async function action(
   const planTitle = draft?.title || 'Implementation';
   const planPrompt = `Implement the following plan:\n\n${planContent}`;
 
-  // 2. Kill CLI handle on old thread
-  const handle = (services.cli as any).claudeCode.getHandle(threadId);
-  if (handle) {
-    handle.kill();
-    (services.cli as any).claudeCode.clearHandle(threadId);
-  }
+  // 2. End the old thread's turn
+  services.cli.claudeCode.endTurn(threadId);
 
   // 3. Clean up old thread state
-  persistClaudeState(services, threadId, {
-    pendingControlRequest: undefined,
-    isRunning: false,
-  });
+  persistClaudeState(services, threadId, { pendingControlRequest: undefined });
   resolvePlanDraft(services, threadId as EntityId, 'approved');
 
   // 4. Create new thread
@@ -75,19 +68,21 @@ export async function action(
     forkable: false,
   });
 
-  // 6. Set permission mode and create session marker on new thread
+  // 6. Set permission mode and create session marker on new thread, which works where the plan was made
+  const { cwd, useWorktree, additionalDirs } = getClaudeState(services, threadId) ?? {};
   ensureSessionMarker(services, newThreadId as EntityId);
-  persistClaudeState(services, newThreadId as string, { permissionMode: 'acceptEdits' });
+  persistClaudeState(services, newThreadId as string, { permissionMode: 'acceptEdits', cwd, useWorktree, additionalDirs });
 
   // 7. Switch frontend to new thread and set edit phase
   services.chat.showThread(newThreadId);
-  services.emitter.broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' });
+  services.emitter.broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'edit' });
   updateChatState(services, newThreadId as EntityId, 'working');
 
   // 8. Fire chat action on new thread (fresh CLI session, no resume)
   await services.action.executeIfFound('Claude Code Chat', {
     threadId: newThreadId,
     text: planPrompt,
+    phase: 'edit',
   });
 
   return { success: true, newThreadId };

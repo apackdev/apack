@@ -24,7 +24,7 @@ type UIEvent =
   | { type: 'FORM.UPDATE_DESCRIPTION'; description: string }
   | { type: 'FORM.UPDATE_PARAMETERS'; input: Record<string, ActionParameter> }
   | { type: 'FORM.UPDATE_ACTION'; actionFn: string }
-  | { type: 'FORM.UPDATE_OUTPUT'; output: any }
+  | { type: 'FORM.UPDATE_OUTPUT'; output: unknown }
   | { type: 'VIEW_LIST' }
   | { type: 'TOGGLE_PARAMETERS_SECTION'; show: boolean }
   | { type: 'TOGGLE_OUTPUT_SECTION'; show: boolean }

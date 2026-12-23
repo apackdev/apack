@@ -67,14 +67,48 @@ describe('a file opened with its default application', () => {
   });
 
   // The OS runs these rather than opening them, so a window asking for one is refused whatever it says it is
-  it.each(['app.command', 'installer.msi', 'macro.vbs', 'Thing.app'])('refuses %s, which the system would run', async (name) => {
+  const RUNS = 'the system would run it rather than open it';
+  it.each([
+    'app.command', 'Thing.app', 'Installer.pkg', 'Session.terminal', 'Build.workflow', 'link.inetloc', 'run.TOOL',
+    'installer.msi', 'macro.vbs', 'page.hta', 'script.js', 'keys.reg', 'shortcut.lnk', 'panel.cpl', 'app.msix',
+    'entry.desktop', 'Editor.AppImage', 'setup.sh', 'setup.py',
+    // Windows drops what trails the name, so it runs `setup.exe`
+    'setup.exe.', 'setup.exe ',
+  ])('refuses %s, which the system would run', async (name) => {
     const file = path.join(dir, name);
     fs.writeFileSync(file, 'x');
 
-    expect(await openablePathProblem(file)).toBe('the system would run it rather than open it');
+    expect(await openablePathProblem(file)).toBe(RUNS);
     await openFilePath(file);
 
     expect(shell.opened).toEqual([]);
+  });
+
+  it('refuses a link by what it leads to', async () => {
+    const target = path.join(dir, 'Thing.app');
+    fs.mkdirSync(target);
+    const link = path.join(dir, 'notes.md');
+    fs.symlinkSync(target, link, 'junction');
+
+    expect(await openablePathProblem(link)).toBe(RUNS);
+  });
+
+  // A name that says nothing about the file leaves the system to go by the file: macOS runs an executable one in Terminal
+  it.skipIf(process.platform === 'win32')('refuses an executable whose name has no extension, and opens one that only reads', async () => {
+    const program = path.join(dir, 'program');
+    const readme = path.join(dir, 'README');
+    fs.writeFileSync(program, '#!/bin/sh\n', { mode: 0o755 });
+    fs.writeFileSync(readme, 'hi', { mode: 0o644 });
+
+    expect(await openablePathProblem(program)).toBe(RUNS);
+    expect(await openablePathProblem(readme)).toBeUndefined();
+  });
+
+  it('opens a folder, executable as every folder is', async () => {
+    const folder = path.join(dir, 'project');
+    fs.mkdirSync(folder);
+
+    expect(await openablePathProblem(folder)).toBeUndefined();
   });
 
   it('refuses a path with no file behind it', async () => {

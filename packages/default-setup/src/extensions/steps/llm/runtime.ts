@@ -36,7 +36,7 @@ function generatePrompt(input: StepInput, node: LLMNode): string {
         return 'Error: Prompt template not found';
       }
 
-      const templateParams: Record<string, any> = input.params;
+      const templateParams: Record<string, unknown> = input.params;
 
       brainLogger.debug(`Using resolved params for ${node.label}:`, templateParams);
 
@@ -57,7 +57,7 @@ function generatePrompt(input: StepInput, node: LLMNode): string {
 
 export async function handler(input: StepInput, node: unknown, ctx: ExecutionContext, actor: unknown) {
   const n = node as LLMNode;
-  const a = actor as { send: (event: any) => void };
+  const a = actor as { send: (event: unknown) => void };
   const nodeData = input.settings;
 
   try {

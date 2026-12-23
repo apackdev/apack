@@ -28,7 +28,7 @@ export interface BrainContext {
   latestRuntimeError?: StepRuntimeError;
   runtimeErrors: StepRuntimeError[];
   // Settings
-  settings?: any; // BrainSettings
+  settings?: unknown; // BrainSettings
 }
 
 export type Contract = {

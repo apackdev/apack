@@ -14,8 +14,10 @@ import { resolveAppEnvironment } from '@apackdev/sdk/env'
 import { createLogger } from '@apackdev/sdk/logger'
 import { answerWhileWorking, processWork } from '@apackdev/sdk/progress'
 import { resolveForService } from '../../utils/resolve-cli.ts'
+import { buildCodexEnv } from './runner.ts'
 import type {
   ServerStatus,
+  ThreadRunning,
   ApprovalDecision,
   ThreadStartParams,
   ThreadForkParams,
@@ -41,6 +43,14 @@ interface PendingRequest {
 }
 
 // ─── App-Server Client ──────────────────────────────────────────────────────
+
+/** The server's process, of the `codex` at `cliPath`, talking over its standard streams */
+export function launchAppServer(cliPath: string): ChildProcess {
+  return spawn(cliPath, ['app-server', '--listen', 'stdio://'], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env: buildCodexEnv(),
+  })
+}
 
 export class CodexAppServer {
   private process: ChildProcess | null = null
@@ -76,9 +86,7 @@ export class CodexAppServer {
 
     logger.info('Starting codex app-server', { cliPath })
 
-    this.process = spawn(cliPath, ['app-server', '--listen', 'stdio://'], {
-      stdio: ['pipe', 'pipe', 'pipe'],
-    })
+    this.process = launchAppServer(cliPath)
 
     // Forward stderr to logger
     this.process.stderr?.on('data', (chunk: Buffer) => {
@@ -193,7 +201,7 @@ export class CodexAppServer {
 
   // ── Thread management ─────────────────────────────────────────────────
 
-  async startThread(params: ThreadStartParams): Promise<{ threadId: string; model: string; cwd: string }> {
+  async startThread(params: ThreadStartParams): Promise<ThreadRunning & { cwd: string }> {
     if (!params.cwd) {
       throw new Error('startThread requires a cwd — refusing to fall back to process.cwd()')
     }
@@ -206,18 +214,19 @@ export class CodexAppServer {
     return {
       threadId: result.thread?.id ?? result.thread?.sessionId ?? '',
       model: result.model ?? '',
+      reasoningEffort: result.reasoningEffort ?? null,
       cwd: result.cwd ?? '',
     }
   }
 
-  async resumeThread(threadId: string, params?: Partial<ThreadStartParams>): Promise<{ threadId: string }> {
+  async resumeThread(threadId: string, params?: Partial<ThreadStartParams>): Promise<ThreadRunning> {
     const result = await this._request('thread/resume', {
       threadId,
       ...(params?.model && { model: params.model }),
       ...(params?.sandbox && { sandbox: params.sandbox }),
       ...(params?.approvalsReviewer && { approvalsReviewer: params.approvalsReviewer }),
     })
-    return { threadId: result.thread?.id ?? threadId }
+    return { threadId: result.thread?.id ?? threadId, model: result.model ?? '', reasoningEffort: result.reasoningEffort ?? null }
   }
 
   async readThread(threadId: string, params: ThreadReadParams = {}): Promise<{ thread: any }> {

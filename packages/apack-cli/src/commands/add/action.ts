@@ -1,7 +1,7 @@
 import * as path from 'node:path';
 import { validateName, toLabel, writeIfNotExists, logCreated, parseFlag, hasFlag } from './write';
 import { renderTemplate } from '../../templates.ts';
-import { readManifest } from './manifest';
+import { contentSourceDir, readManifest } from './manifest';
 
 
 const HELP = `
@@ -26,7 +26,8 @@ export async function addAction(args: string[], root: string) {
   const manifest = readManifest(root);
   const category = parseFlag(args, '--category') || manifest.id;
   const label = toLabel(name);
-  const filePath = path.join(root, 'src', 'content', 'actions', category, `${name}.ts`);
+  const { dir, declared } = contentSourceDir(root, manifest, 'actions');
+  const filePath = path.join(root, dir, category, `${name}.ts`);
 
   const created: string[] = [];
   if (writeIfNotExists(filePath, renderTemplate('pack/src/content/actions/action.ts', { LABEL: label, CATEGORY: category }))) {
@@ -35,4 +36,5 @@ export async function addAction(args: string[], root: string) {
 
   console.log(`\nCreated action "${name}":`);
   logCreated(root, created);
+  if (declared) console.log('  ~ apack.json (content.sources.actions)');
 }

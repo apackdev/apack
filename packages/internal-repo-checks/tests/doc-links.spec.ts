@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { repoDocs } from './_support/repo-docs.ts';
 import { repoFiles } from './_support/repo-files.ts';
 
 /**
@@ -34,20 +35,8 @@ const LINK = /\]\(([^)\s]+?)(?:\s+"[^"]*")?\)/g;
 const isRelative = (target: string): boolean =>
   !/^[a-z][a-z0-9+.-]*:/i.test(target) && !target.startsWith('#') && !target.startsWith('/');
 
-/**
- * The markdown written for a reader of this repo — not content written into the app.
- *
- * A pack's content sources and the fixture packs' are markdown too, and their links mean something else: a
- * library document's `media/pic.png` is resolved by the media store against the written tree, not by this
- * checkout's directory layout, so three of them read as dead here and are not.
- */
-const docs = (): string[] =>
-  repoFiles('*.md')
-    .filter((file) => file.startsWith('docs/') || !file.includes('/') || /(^|\/)(CLAUDE|README)\.md$/.test(file))
-    .filter((file) => !file.includes('/fixtures/') && !file.includes('/content/'));
-
 describe("a link between the repo's documents resolves", () => {
-  const broken = (): string[] => docs().flatMap((file) => {
+  const broken = (): string[] => repoDocs().flatMap((file) => {
     const text = withoutCodeSpans(fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8'));
     return [...text.matchAll(LINK)]
       .map(([, target]) => target.replace(/#.*$/, ''))
@@ -57,7 +46,7 @@ describe("a link between the repo's documents resolves", () => {
   });
 
   it('there are links to check, so this is not vacuous', () => {
-    expect(docs().length).toBeGreaterThan(20);
+    expect(repoDocs().length).toBeGreaterThan(20);
   });
 
   it('leaves none of them dead', () => {
@@ -73,8 +62,7 @@ describe("a link between the repo's documents resolves", () => {
  * The same failure shape as a dead link, and quieter: `npm run x -w y` **exits 0 and prints nothing** when
  * `y` has no `x`, so a reader follows the instruction, sees silence, and reads it as a pass. That is how a
  * lint was "run" against a package that defines none during this file's own review — the root lints the
- * whole tree with one `oxlint .` and only the renderer has a per-package script, which is intentional and
- * documented, but the `-w` form for any other package is a no-op wearing a green exit.
+ * whole tree and no package has a lint script of its own, so the `-w` form is a no-op wearing a green exit.
  *
  * 53 such commands are in the docs and all 53 are valid, so this is a gate over something already true. The
  * mutation case below is what makes it a gate rather than a decoration.

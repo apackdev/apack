@@ -74,6 +74,8 @@ const OWN_PACKAGE = 'packages/internal-repo-checks/';
 const LAYOUT_CHECKS: Record<string, string> = {
   'tests/doc-links.spec.ts': 'that a relative link between the repo\'s documents resolves — a property of '
     + 'the doc tree, read from git, with no scripts/ module behind it either',
+  'tests/workflow-tests.spec.ts': 'that every vitest project and spec file a workflow names exists — a property of '
+    + 'the workflows against the root vitest configs and the tree, with no scripts/ module behind it',
   'tests/pack-test-config.spec.ts': 'that every pack\'s vitest config calls definePackTestConfig rather than '
     + 'restating it — a property of the packs in the tree, read from git and the manifests',
   'tests/playwright-config.spec.ts': 'that every Playwright config in the tree calls the helper for its '

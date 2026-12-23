@@ -181,7 +181,7 @@ export const GENERATED_BEHIND_A_CONTRACT = ['system-specs', 'events', 'fe', 'pac
  * generated code, which codegen writes after reading every contract, so a pack that names one there never builds
  * (`apack-sdk`'s `module-exports.ts` says so in the failure).
  *
- * The cycle is one of two reasons, and the other is cost, recorded at `generate-entries.ts:433`: the contracts are
+ * The cycle is one of two reasons, and the other is cost: the contracts are
  * in codegen's TypeScript program and the machines are not, so an import that puts one back in reach parses and
  * binds every machine and its whole closure, `@apackdev/state` and Vue included, for nothing.
  *

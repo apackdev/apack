@@ -6,6 +6,8 @@
       class="group"
     >
       <button
+        type="button"
+        :aria-expanded="expanded"
         @click="toggleExpanded"
         class="flex items-center w-full gap-2 px-2 py-1 transition-colors rounded hover:bg-neutral-800 min-w-0"
         :style="{ paddingLeft: `${(level * 16) + 12}px` }"
@@ -37,17 +39,25 @@
     <!-- File -->
     <TrackedContextMenuRoot v-else>
       <ContextMenuTrigger as-child>
+        <!-- A click anywhere on the row shows the file's changes, as pressing its name does -->
         <div
+          role="presentation"
           class="flex items-center w-full gap-2 px-2 py-1 transition-colors rounded hover:bg-neutral-800 cursor-pointer min-w-0"
           :style="{ paddingLeft: `${(level * 16) + 12 + 20}px` }"
           @click="$emit('select-file', item)"
         >
           <FileCode class="w-4 h-4 text-neutral-400 shrink-0" />
-          <span class="text-sm text-neutral-200 truncate" :title="item.path">{{ item.name }}</span>
+          <button
+            type="button"
+            class="text-sm text-neutral-200 truncate"
+            :title="item.path"
+            @click.stop="$emit('select-file', item)"
+          >{{ item.name }}</button>
           <span :class="getStatusColor(item.status)" class="ml-auto w-4 text-xs font-medium shrink-0">
             {{ getStatusIcon(item.status) }}
           </span>
           <button
+            type="button"
             @click.stop="$emit('open-file', item)"
             class="p-0.5 hover:bg-neutral-700 rounded"
             title="Open file"
@@ -98,7 +108,7 @@ const props = withDefaults(defineProps<{
   baseDirectory: ''
 })
 
-const emit = defineEmits<{
+defineEmits<{
   'select-file': [file: TreeNode]
   'open-file': [file: TreeNode]
 }>()

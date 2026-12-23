@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col w-full">
     <!-- Linked threads table + input row -->
-    <div v-if="values.length || isInputVisible" class="mt-2" @dragend="handleDragEnd">
+    <div v-if="values.length || isInputVisible" role="presentation" class="mt-2" @dragend="handleDragEnd">
       <table class="w-full">
         <thead v-if="values.length">
           <tr class="text-xs font-medium tracking-wider text-left uppercase border-b text-neutral-400 border-neutral-800">
@@ -32,6 +32,7 @@
               <td class="pl-2 pr-1 py-1.5">
                 <button
                   type="button"
+                  :aria-label="`Remove link to ${item.topic || 'Untitled thread'}`"
                   @click="removeLink(item.id)"
                   class="p-1 rounded-md hover:bg-neutral-700 focus:outline-none transition-colors"
                 >
@@ -65,6 +66,7 @@
             <td class="pl-2 pr-1 py-1.5">
               <button
                 type="button"
+                aria-label="Close"
                 @click="toggleInput"
                 class="p-1 rounded-md hover:bg-neutral-700 focus:outline-none transition-colors"
               >
@@ -72,7 +74,7 @@
               </button>
             </td>
             <td class="px-3 py-1.5">
-              <select v-model="relation" class="w-full px-2 py-0.5 text-xs font-medium rounded-md bg-neutral-800 border border-neutral-700 text-neutral-400 appearance-none">
+              <select v-model="relation" aria-label="Relation" class="w-full px-2 py-0.5 text-xs font-medium rounded-md bg-neutral-800 border border-neutral-700 text-neutral-400 appearance-none">
                 <option value="parent_of">parent_of</option>
                 <option value="blocks">blocks</option>
                 <option value="blocked by">blocked by</option>
@@ -83,6 +85,7 @@
               <ComboboxRoot v-model="query" :open="isOpen" @update:open="isOpen = $event" class="relative">
                 <ComboboxAnchor class="inline-flex items-center w-full gap-2 px-3 py-1 text-sm border rounded-md bg-neutral-800 border-neutral-700 text-neutral-200 focus-within:border-neutral-600">
                   <ComboboxInput
+                    aria-label="Search for threads"
                     placeholder="Search for threads..."
                     class="flex-1 w-full bg-transparent focus:outline-none placeholder:text-neutral-600"
                     @click="isOpen = true"

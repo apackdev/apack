@@ -8,7 +8,7 @@
 
 export abstract class ClaudeCodeError extends Error {
   abstract readonly code: string
-  constructor(message: string, readonly cause?: unknown) {
+  constructor(message: string, override readonly cause?: unknown) {
     super(message)
     this.name = this.constructor.name
   }

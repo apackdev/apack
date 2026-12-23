@@ -2,7 +2,7 @@
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { tsImport } from 'tsx/esm/api';
-import { withCheckoutProfile } from './lib/dev-profile.mjs';
+import { checkoutProfile, withCheckoutProfile } from './lib/dev-profile.mjs';
 
 const [operation, ...args] = process.argv.slice(2);
 const repositoryRoot = realpathSync(fileURLToPath(new URL('..', import.meta.url)));
@@ -30,7 +30,8 @@ Pack authors: run apack pack dev from your pack repository.`);
     }
   } else if (operation === 'drive') {
     const { drive } = await tsImport('../packages/apack-cli/src/commands/drive.ts', import.meta.url);
-    await drive(withCheckoutProfile(repositoryRoot, args));
+    // Naming no profile gives a script a disposable data dir and a question the development app; only a worktree has its own
+    await drive(checkoutProfile(repositoryRoot) === 'development' ? args : withCheckoutProfile(repositoryRoot, args));
   } else throw new Error('Use npm run dev:open or npm run dev:drive.');
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));

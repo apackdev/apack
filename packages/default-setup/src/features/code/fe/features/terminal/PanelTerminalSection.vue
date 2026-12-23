@@ -1,17 +1,23 @@
 <template>
   <div class="flex-shrink-0 border-t border-neutral-800">
-    <!-- Collapsible header -->
+    <!-- Collapsible header: a click anywhere on it folds the section, as pressing its title does -->
     <div
+      role="presentation"
       class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors"
       @click="sendCode({ type: 'TOGGLE_PANEL_TERMINAL' })"
       @contextmenu.prevent="onSectionContextMenu"
     >
-      <div class="flex items-center gap-1 text-xs font-medium text-neutral-400">
+      <button
+        type="button"
+        class="flex items-center gap-1 text-xs font-medium text-neutral-400"
+        :aria-expanded="isExpanded"
+        @click.stop="sendCode({ type: 'TOGGLE_PANEL_TERMINAL' })"
+      >
         <ChevronRight v-if="!isExpanded" class="w-3 h-3" />
         <ChevronDown v-else class="w-3 h-3" />
         TERMINAL
-      </div>
-      <div class="flex items-center gap-1" @click.stop>
+      </button>
+      <div role="presentation" class="flex items-center gap-1" @click.stop>
         <RunScriptPopover :scripts="terminalScripts" @run="runScript" @run-new="runScriptInNewTerminal" @update="updateScripts" />
         <button
           @click="stopTerminal"
@@ -119,17 +125,30 @@
       <!-- Resize handle between terminal and list -->
       <div
         v-if="terminals.length > 0"
+        role="presentation"
         class="w-0 h-full flex-shrink-0 relative cursor-col-resize group z-10"
         @mousedown.prevent="startListResize"
+        @keydown="resizeListByKey"
       >
-        <div class="absolute top-0 bottom-0 -left-1 w-2 group-hover:bg-blue-500/50 transition-colors" />
+        <div
+          role="separator"
+          tabindex="0"
+          aria-label="Resize terminal list"
+          aria-orientation="vertical"
+          :aria-valuenow="listWidth"
+          :aria-valuemin="MIN_LIST_WIDTH"
+          :aria-valuemax="MAX_LIST_WIDTH"
+          class="absolute top-0 bottom-0 -left-1 w-2 group-hover:bg-blue-500/50 transition-colors"
+        />
       </div>
 
       <!-- Terminal list (right sidebar) -->
       <div v-if="terminals.length > 0" class="flex-shrink-0 border-l border-neutral-800 overflow-y-auto" :style="{ width: `${listWidth}px` }">
         <ContextMenuRoot v-for="terminal in terminals" :key="terminal.id">
           <ContextMenuTrigger as-child>
+            <!-- A click anywhere on the row shows the terminal, as pressing its name does -->
             <div
+              role="presentation"
               @click="!isInTab(terminal.id) ? selectTerminal(terminal.id) : undefined"
               data-terminal-row
               class="group flex items-center gap-1.5 px-2 py-1.5 text-xs transition-colors"
@@ -144,17 +163,26 @@
             >
               <TerminalIcon class="w-3 h-3 flex-shrink-0" />
               <!-- Inline rename input -->
-              <div v-if="renamingTerminalId === terminal.id" @click.stop class="flex-1 min-w-0">
+              <div v-if="renamingTerminalId === terminal.id" role="presentation" @click.stop class="flex-1 min-w-0">
                 <input
                   ref="renameInput"
                   v-model="renameValue"
+                  type="text"
+                  aria-label="Terminal name"
                   @blur="finishRename"
-                  @keydown.enter="finishRename"
-                  @keydown.esc="cancelRename"
+                  @keydown.enter.prevent="endRenameByKey($event, finishRename)"
+                  @keydown.esc="endRenameByKey($event, cancelRename)"
                   class="w-full px-1 text-xs bg-transparent border border-primary-500 rounded text-neutral-200 focus:outline-none"
                 />
               </div>
-              <span v-else class="flex-1 min-w-0 truncate">{{ getTerminalDisplayName(terminal) }}</span>
+              <span v-else-if="isInTab(terminal.id)" class="flex-1 min-w-0 truncate">{{ getTerminalDisplayName(terminal) }}<span class="sr-only"> (in tab)</span></span>
+              <button
+                v-else
+                type="button"
+                class="flex-1 min-w-0 truncate text-left"
+                :aria-current="panelTerminalId === terminal.id || undefined"
+                @click.stop="selectTerminal(terminal.id)"
+              >{{ getTerminalDisplayName(terminal) }}</button>
               <span
                 v-if="terminal.target"
                 class="flex-shrink-0 rounded bg-neutral-700/60 px-1 text-[10px] text-neutral-300"
@@ -169,9 +197,10 @@
                 v-if="terminal.exited"
                 class="flex-shrink-0 text-[10px] uppercase tracking-wide text-amber-500/80"
                 :title="exitedTitle(terminal)"
-              >{{ terminal.exited.unreached ? 'not connected' : 'exited' }}</span>
+              >{{ !terminal.exited.unreached ? 'exited' : terminal.target ? 'not connected' : 'not started' }}</span>
               <button
                 v-if="renamingTerminalId !== terminal.id"
+                type="button"
                 @click.stop="handleCloseTerminal(terminal)"
                 class="p-0.5 rounded transition-colors opacity-0 group-hover:opacity-100 flex-shrink-0"
                 title="Close terminal"
@@ -263,7 +292,7 @@ import { useSectionVisibilityMenu } from '#features/code/fe/composables/useSecti
 import type { TerminalScript } from '#generated/types.ts'
 import type { TerminalAttachment } from '#features/code/fe/utils/terminal-pool.ts'
 
-const props = withDefaults(defineProps<{ height?: number }>(), { height: 256 })
+withDefaults(defineProps<{ height?: number }>(), { height: 256 })
 
 // State selectors
 const { state: code, send: sendCode, child } = useState('code')
@@ -312,7 +341,9 @@ let focusOnAttach = false
 
 /** What a terminal whose shell has gone says when you hover it */
 const exitedTitle = (terminal: TerminalInfo) => terminal.exited?.unreached
-  ? `Not connected to ${terminal.target?.label ?? 'its target'}. Restart the terminal to connect`
+  ? terminal.target
+    ? `Not connected to ${terminal.target.label}. Restart the terminal to connect`
+    : 'Its shell could not be started. Restart the terminal to try again'
   : terminal.exited?.code == null
   ? 'The shell ended without a status (a signal)'
   : `The shell ended with status ${terminal.exited.code}`
@@ -490,7 +521,7 @@ const killAllTerminals = () => {
   if (confirmTerminalClose.value && !confirm(`Kill all ${terminals.value.length} terminals?`)) return
   // The copy is the point: `terminals` is a selector over the actor's state and `send` is synchronous, so
   // closing one shortens the array being iterated.
-  // eslint-disable-next-line no-useless-spread
+  // oxlint-disable-next-line unicorn/no-useless-spread
   for (const terminal of [...terminals.value]) {
     send({ type: 'terminal.CLOSE', terminalId: terminal.id })
   }
@@ -560,6 +591,19 @@ const startListResize = (e: MouseEvent) => {
   document.body.style.userSelect = 'none'
 }
 
+/** The arrow keys move the divider as a drag does: to the left is a wider list */
+const resizeListByKey = (event: KeyboardEvent) => {
+  const width = {
+    ArrowLeft: listWidth.value + 16,
+    ArrowRight: listWidth.value - 16,
+    Home: MIN_LIST_WIDTH,
+    End: MAX_LIST_WIDTH,
+  }[event.key]
+  if (width === undefined) return
+  event.preventDefault()
+  listWidth.value = Math.max(MIN_LIST_WIDTH, Math.min(MAX_LIST_WIDTH, width))
+}
+
 // Rename
 const renamingTerminalId = ref<string | null>(null)
 const renameValue = ref('')
@@ -608,6 +652,14 @@ const finishRename = () => {
 const cancelRename = () => {
   renamingTerminalId.value = null
   renameValue.value = ''
+}
+
+/** Ends the rename from the keyboard, which goes on from the terminal's row */
+const endRenameByKey = async (event: KeyboardEvent, end: () => void) => {
+  const row = (event.target as HTMLElement).closest('[data-terminal-row]')
+  end()
+  await nextTick()
+  row?.querySelector('button')?.focus()
 }
 
 // Attach on mount if values are already available (e.g. after inspection panel re-open,

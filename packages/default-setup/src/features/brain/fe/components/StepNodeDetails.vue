@@ -9,6 +9,7 @@
   >
     <div
       v-if="node"
+      ref="panel"
       data-onboarding-id="brain-step-details"
       class="absolute inset-y-0 right-0 z-20 flex w-96 flex-col border-l border-neutral-800/50 bg-neutral-900 shadow-2xl"
       @click.stop
@@ -28,6 +29,8 @@
           </span>
         </div>
         <button
+          ref="closeButton"
+          type="button"
           @click="$emit('close')"
           class="rounded p-1 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200 transition-colors flex-shrink-0"
           aria-label="Close details"
@@ -116,7 +119,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { X, ExternalLink } from 'lucide-vue-next';
 import type { RunNode } from '@apackdev/sdk/steps';
 import type { EARS } from '@apackdev/sdk';
@@ -133,6 +136,24 @@ const props = defineProps<Props>();
 const emit = defineEmits<{
   close: [];
 }>();
+
+const panel = ref<HTMLElement | null>(null);
+const closeButton = ref<HTMLButtonElement | null>(null);
+
+// Opened from the keyboard, the panel takes the focus, and gives it back to the node it was opened from
+let openedFrom: HTMLElement | null = null;
+watch(() => props.node, (node, previous) => {
+  if (node && !previous) {
+    const focused = document.activeElement as HTMLElement | null;
+    openedFrom = focused?.matches('.vue-flow__node:focus-visible') ? focused : null;
+    if (openedFrom) nextTick(() => closeButton.value?.focus());
+  } else if (!node) {
+    // The panel also closes when its node goes, while the user may be typing somewhere else
+    const active = document.activeElement;
+    if (active === document.body || panel.value?.contains(active)) openedFrom?.focus();
+    openedFrom = null;
+  }
+});
 
 const openBlueprint = () => {
   const revealIn = props.node?.revealIn;

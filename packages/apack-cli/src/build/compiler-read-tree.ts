@@ -223,7 +223,6 @@ export function createCompilerReadTree(snapshot: CompilerReadSnapshot, paths: re
     // Even an empty snapshot retains a private, owner-only container.
     fs.chmodSync(directory, 0o500);
     entries.set(directory, names(directory));
-    assertCurrent();
     return {
       directory, workDirectory, path: ownedPath, sourcePath, include, assertCurrent, dispose,
       dataPath, includeData: (snapshot: CompilerReadSnapshot) => include(snapshot, dataPath, null),

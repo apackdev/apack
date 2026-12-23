@@ -7,10 +7,11 @@
   >
     <div class="space-y-6">
       <div>
-        <label class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
+        <label :for="`${formId}-target`" class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
           Target
         </label>
         <input
+          :id="`${formId}-target`"
           :value="nodeData.target || ''"
           placeholder="$.lastStep.result.id or an entity id"
           class="w-full px-3 py-2 text-sm border rounded-md bg-neutral-800/50 border-neutral-700 text-neutral-200 placeholder-neutral-500 focus:border-neutral-600 focus:outline-none focus:ring-1 focus:ring-neutral-600"
@@ -22,10 +23,11 @@
         @update:model-value="$emit('update-node', { fieldMappings: $event })"
       />
       <div>
-        <label class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
+        <label :for="`${formId}-missing`" class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
           When Missing
         </label>
         <select
+          :id="`${formId}-missing`"
           :value="nodeData.onMissing || 'fail'"
           class="w-full px-3 py-2 text-sm border rounded-md bg-neutral-800 border-neutral-700 text-neutral-200 focus:border-neutral-600 focus:outline-none focus:ring-1 focus:ring-neutral-600"
           @change="$emit('update-node', { onMissing: ($event.target as HTMLSelectElement).value as UpdateOnMissing })"
@@ -45,7 +47,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import type { NodeEntity } from '#generated/types.ts'
 import BaseForm from '@apackdev/ui/components/BaseForm'
 import Fields from '../create/fields.vue'
@@ -61,5 +63,6 @@ defineEmits<{
   'close': []
 }>()
 
+const formId = useId()
 const nodeData = computed(() => props.node as UpdateNode)
 </script>

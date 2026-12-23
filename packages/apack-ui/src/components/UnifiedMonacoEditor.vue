@@ -5,7 +5,13 @@ import { installMonacoErrorFilters } from './monaco-error-filters.ts'
 </script>
 
 <template>
-  <div class="w-full h-full unified-monaco-editor">
+  <div
+    class="w-full h-full unified-monaco-editor"
+    role="presentation"
+    @keydown.capture="tabExit.keydownCapture"
+    @keydown="tabExit.keydown"
+    @mousedown.capture="tabExit.mousedown"
+  >
     <!-- Diff Editor Mode -->
     <VueMonacoDiffEditor
       v-if="mode === 'diff'"
@@ -38,6 +44,8 @@ import { useDslDeclarations } from '@apackdev/sdk/fe'
 import { computed, ref, watch, shallowRef, onBeforeUnmount, onUnmounted } from 'vue'
 import { VueMonacoEditor, VueMonacoDiffEditor } from '@guolao/vue-monaco-editor'
 import type { editor, IDisposable } from 'monaco-editor'
+import { createCodeTabExit } from './internal/code-tab-exit.ts'
+import { TAB_EXIT_HINT } from './tiptap/composables/internal/tab-exit.ts'
 import {
   editorPresets,
   getLanguageFromPath,
@@ -111,6 +119,8 @@ const emit = defineEmits<{
 
 installMonacoErrorFilters()
 
+const tabExit = createCodeTabExit()
+
 // State
 const editorInstance = shallowRef<editor.IStandaloneCodeEditor>()
 const diffEditorInstance = shallowRef<editor.IStandaloneDiffEditor>()
@@ -178,6 +188,8 @@ const resolvedOptions = computed<editor.IStandaloneEditorConstructionOptions>(()
   const presetOptions = editorPresets[resolvedPreset.value]
   
   return {
+    // Tab passes through a read-only editor by itself
+    ...(!props.readOnly && { ariaLabel: `Editor content. ${TAB_EXIT_HINT}` }),
     ...presetOptions,
     ...props.options,
     readOnly: props.readOnly,

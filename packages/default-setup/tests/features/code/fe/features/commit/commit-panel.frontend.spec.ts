@@ -9,6 +9,7 @@ import { provide as providePackState } from '#generated/state-fe.ts';
 import { commitState, type CommitEvent, type HistoryEvent, type RemotesEvent, type StashesEvent } from '#features/code/fe/features/commit/state.ts';
 import CommitPanel from '#features/code/fe/features/commit/CommitPanel.vue';
 import { createAskPort, type AskPort } from '../../_support/asks.ts';
+import { press } from '../../../../../_support/page.ts';
 
 const CODE_SURFACE = 'default-setup/code';
 type File = { path: string; status: string; staged: boolean; nameNotText?: true; submodule?: { commit: boolean; modified: boolean; untracked: boolean } };
@@ -234,7 +235,7 @@ it('pushes a tag only once the push is confirmed, shows it busy, and says when i
   const pushTag = byTestId('push-tag');
   if (!pushTag) throw new Error(`no tag row drawn: ${document.body.innerHTML.slice(0, 400)}`);
 
-  pushTag.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  pushTag.click();
   await settle();
   expect(sent(), 'asked first').not.toContain('commit.PUSH_TAG');
   expect(document.body.textContent).toContain('Push the tag v1 to the remote');
@@ -316,4 +317,45 @@ it('commits on Cmd+Enter or Ctrl+Enter in the message box, only where Commit cou
   expect(commits()).toBe(1);
   await press({ metaKey: true });
   expect(commits(), 'one commit at a time').toBe(1);
+});
+
+it("reaches what can be done with a branch from the branch box: Tab on the branch the arrows are on, and Escape back", async () => {
+  const commit = await panel();
+  commit.sendRemotes({ type: 'GET_ALL_BRANCHES' });
+  await askPort!.latestAsk('commit.GET_ALL_BRANCHES').answer({ branches: ['main', 'feature'], tags: [] });
+  const box = document.querySelector<HTMLInputElement>('input[aria-label="Branch"]')!;
+  box.focus();
+  await press('ArrowDown');
+  await press('ArrowDown');
+  expect(document.getElementById(box.getAttribute('aria-activedescendant')!)?.textContent).toBe('feature');
+
+  await press('Tab');
+  expect(document.activeElement).toBe(byTestId('merge-branch'));
+  await press('Escape');
+  expect(document.activeElement).toBe(box);
+  expect(box.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('goes on renaming a branch after the Enter that asked to, held down or let go', async () => {
+  const commit = await panel();
+  commit.sendRemotes({ type: 'GET_ALL_BRANCHES' });
+  await askPort!.latestAsk('commit.GET_ALL_BRANCHES').answer({ branches: ['main', 'feature'], tags: [] });
+  document.querySelector<HTMLInputElement>('input[aria-label="Branch"]')!.focus();
+  await press('ArrowDown');
+  byTestId('rename-branch')!.focus();
+  await press('Enter');
+  await settle();
+  const box = byTestId('branch-name-input') as HTMLInputElement;
+  expect(document.activeElement).toBe(box);
+
+  await press('Enter', { repeat: true });
+  box.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
+  await settle();
+  expect(byTestId('branch-name-input')).toBe(box);
+
+  box.value = 'trunk';
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  await press('Enter');
+  expect(askPort!.latestAsk('commit.RENAME_BRANCH').event).toMatchObject({ to: 'trunk' });
+  expect(byTestId('branch-name-input')).toBeNull();
 });

@@ -3,7 +3,7 @@ import { writeManifest } from '../manifest-writer.ts';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { renderTemplate } from '../templates.ts';
-import { toPascalCase } from './add/write';
+import { toLabel, toPascalCase, validateName } from './add/write';
 import * as readline from 'node:readline';
 import { spawnSync } from 'node:child_process';
 import semver from 'semver';
@@ -12,11 +12,11 @@ import { generateEntries } from './generate-entries';
 import { cliVersion, readManifest, sdkVersion } from '../utils';
 
 const MANIFEST_TEMPLATE = (name: string): PackManifest => {
-  const pascalName = name.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join('');
+  const pascalName = toPascalCase(name);
   return {
     $schema: './node_modules/@apackdev/cli/apack.schema.json',
     id: name,
-    name: name.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' '),
+    name: toLabel(name),
     version: '0.1.0',
     hostVersion: '>=0.3.0',
     data: { entities: { [pascalName]: {} }, relations: {} },
@@ -272,9 +272,7 @@ async function prompt(question: string, defaultValue?: string): Promise<string> 
 export async function init(args: string[]) {
   const name = args[0] || await prompt('Pack name', 'my-pack');
 
-  if (!/^[a-z][a-z0-9-]*$/.test(name)) {
-    throw new Error('Pack name must be lowercase alphanumeric with hyphens (e.g. "my-pack")');
-  }
+  validateName(name, 'Pack');
 
   const dir = path.resolve(name);
   if (fs.existsSync(dir)) {

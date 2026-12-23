@@ -1,5 +1,5 @@
 import type { Read } from '@apackdev/state';
-import { surfaceStorage, type HotkeysMap } from '@apackdev/sdk/fe';
+import { loadTabGroups, saveTabGroups, surfaceStorage, type HotkeysMap, type TabGroup } from '@apackdev/sdk/fe';
 import { ref as featureRef } from '#generated/ref.ts';
 import type {
   AgentMode as AgentModeConfig,
@@ -63,6 +63,9 @@ export function getInitialView(): 'list' | 'kanban' | 'dashboard' {
   return 'list';
 }
 
+export const saveGroups = (groups: readonly TabGroup[]): void => saveTabGroups(storage, 'tab-groups', groups);
+export const loadGroups = (): TabGroup[] => loadTabGroups(storage, 'tab-groups');
+
 export function persistListView() { try { storage.set('view-preference', 'list'); } catch {} }
 export function persistKanbanView() { try { storage.set('view-preference', 'kanban'); } catch {} }
 export function persistDashboardView() { try { storage.set('view-preference', 'dashboard'); } catch {} }
@@ -116,13 +119,13 @@ export function resolveDefaultModePhase(
 
   const hasPhases = !!modeConfig?.phases?.length;
   const preferredPhase = settings?.defaultPhase
-    ? modeConfig?.phases?.find(p => p.name === settings.defaultPhase)
+    ? modeConfig?.phases?.find(p => p.id === settings.defaultPhase)
     : undefined;
   const fallbackPhaseConfig = fallbackPhase
-    ? modeConfig?.phases?.find(p => p.name === fallbackPhase)
+    ? modeConfig?.phases?.find(p => p.id === fallbackPhase)
     : undefined;
   const phase = hasPhases
-    ? (preferredPhase?.name ?? fallbackPhaseConfig?.name ?? modeConfig!.phases![0].name)
+    ? (preferredPhase?.id ?? fallbackPhaseConfig?.id ?? modeConfig!.phases![0].id)
     : fallbackPhase;
 
   return { mode, phase };

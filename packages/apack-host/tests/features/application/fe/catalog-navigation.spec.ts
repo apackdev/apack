@@ -3,7 +3,7 @@ import { state } from '@apackdev/state';
 import { resolveName } from '@apackdev/sdk/ids';
 import type { NativePackDeclaration } from '@apackdev/sdk/framework';
 import { createFePackRegistry } from '../../../../src/fe/pack-store.ts';
-import { createShell, type ShellRuntime } from '../../../../src/features/application/fe/machine.ts';
+import { createShell, type ShellRuntime } from '../../../../src/features/application/fe/shell.ts';
 import type { SurfaceCatalogEntry } from '../../../../src/packs/catalog.ts';
 import { fakeShell } from './fakes.ts';
 

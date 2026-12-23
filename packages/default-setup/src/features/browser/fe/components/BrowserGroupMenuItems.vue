@@ -22,6 +22,8 @@ const emit = defineEmits<{
 }>();
 
 const editingName = ref(props.name);
+// The menu's arrow keys walk its items alone, so the field gives the focus to the first and takes it back from it
+const nameInput = ref<HTMLInputElement | null>(null);
 
 watch(() => props.name, (newName) => {
   editingName.value = newName;
@@ -41,6 +43,9 @@ const handleKeydown = (event: KeyboardEvent) => {
     editingName.value = props.name;
     (event.target as HTMLInputElement).blur();
     emit('request-close');
+  } else if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    (event.target as HTMLElement).closest('[role="menu"]')?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
   }
 };
 
@@ -50,7 +55,10 @@ const ITEM_CLASS = 'flex items-center gap-2 px-3 py-2 text-sm transition-colors 
 <template>
   <div class="px-3 py-2">
     <input
+      ref="nameInput"
       v-model="editingName"
+      type="text"
+      aria-label="Group name"
       @blur="handleRename"
       @keydown="handleKeydown"
       @click.stop
@@ -62,7 +70,7 @@ const ITEM_CLASS = 'flex items-center gap-2 px-3 py-2 text-sm transition-colors 
   <component :is="SeparatorComponent" class="h-px my-1 bg-neutral-700" />
 
   <component :is="SubComponent">
-    <component :is="SubTriggerComponent" :class="ITEM_CLASS">
+    <component :is="SubTriggerComponent" :class="ITEM_CLASS" @keydown.up.prevent="nameInput?.focus()">
       <Palette class="w-4 h-4" />
       Change Color
       <ChevronRight class="w-3 h-3 ml-auto" />

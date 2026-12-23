@@ -29,7 +29,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
-import { persistClaudeState, getClaudeState, killTurn, updateChatState, setRunning } from './_helpers/thread-context.ts';
+import { persistClaudeState, getClaudeState, killTurn, updateChatState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Handle Summarize',
@@ -61,12 +61,10 @@ export async function action(
   // clean up plan drafts, approval blocks, queued messages, and all
   // mid-turn flags if the pause step was skipped or incomplete.
   killTurn(services, threadId);
-  // Re-acquire isRunning immediately after killTurn to prevent messages
-  // from slipping through during the validation window below.
-  setRunning(services, threadId, true);
+  // Nothing below waits before the chat action is called, so no message can
+  // start a turn of its own in between.
 
   const bail = (text: string, reason: string) => {
-    setRunning(services, threadId, false);
     updateChatState(services, threadId as EntityId, 'idle');
     services.chat.sendBlockMessage({ threadId: threadId as EntityId, text, blocks: [], forkable: false });
     log.info(`summarize skipped — ${reason}`, { threadId, messageId });
@@ -118,23 +116,18 @@ export async function action(
 
   // Hand off to the existing chat action. It reads `revertTo`, applies
   // fork+truncate, and runs `/compact` against the truncated session.
-  // Release isRunning so the chat action can re-acquire it synchronously
-  // (no race in single-threaded Node.js — setRunning(false) and the
-  // chat action's setRunning(true) execute in the same microtask).
   try {
-    setRunning(services, threadId, false);
     await services.action.executeIfFound('Claude Code Chat', {
       threadId,
       text: '/compact',
       messageId: synth.id,
     });
   } catch (err: any) {
-    // Safety net: if the chat action throws before its own try/catch
-    // (e.g. between setRunning(true) and the query), isRunning would be
-    // stuck true forever. Normalise state and surface the failure.
+    // Safety net: the chat action threw before its own try/catch, and
+    // nothing said so on the thread.
     const errMsg = err?.message || 'Summarize dispatch failed';
     log.error('summarize executeIfFound failed', { message: errMsg, stack: err?.stack });
-    persistClaudeState(services, threadId, { isRunning: false, autoAcceptEdits: undefined });
+    persistClaudeState(services, threadId, { autoAcceptEdits: undefined });
     updateChatState(services, threadId as EntityId, 'idle');
     services.chat.sendBlockMessage({
       threadId: threadId as EntityId,

@@ -1,3 +1,5 @@
+import type { ActionParameter } from '@apackdev/sdk';
+
 // ── This feature's settings ───────────────────────────────────────────────
 // Its own shape, which the app stores without knowing: the app owns the document, each feature its slice.
 export interface Category {
@@ -12,11 +14,11 @@ export type ActionsSettings = import('#generated/settings.ts').SettingsOf<'actio
  * reaches every window through the views.
  */
 export type ActionAsks = {
-  CREATE_ACTION: { args: { label: string; input: Record<string, any>; actionFn: string; output?: any; description?: string; category?: string } }
-  UPDATE_ACTION: { args: { actionId: string; label?: string; input?: Record<string, any>; actionFn?: string; output?: any; description?: string; category?: string } }
+  CREATE_ACTION: { args: { label: string; input: Record<string, ActionParameter>; actionFn: string; output?: unknown; description?: string; category?: string } }
+  UPDATE_ACTION: { args: { actionId: string; label?: string; input?: Record<string, ActionParameter>; actionFn?: string; output?: unknown; description?: string; category?: string } }
   DELETE_ACTION: { args: { actionId: string } }
   /** Imported with what could not be, unless nothing could, which fails */
-  IMPORT_ACTIONS: { args: { actions: any }; answer: { count: number; errors?: string[] }; refuses: { invalid: {} } }
+  IMPORT_ACTIONS: { args: { actions: unknown }; answer: { count: number; errors?: string[] }; refuses: { invalid: {} } }
   EXPORT_ACTIONS: { args: { directory: string }; answer: { filePath: string; actionCount: number } }
 }
 

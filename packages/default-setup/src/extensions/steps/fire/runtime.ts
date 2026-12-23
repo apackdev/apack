@@ -14,7 +14,7 @@ function resolvePayload(value: unknown, ctx: ExecutionContext): unknown {
 }
 
 export function handler(input: StepInput, node: unknown, ctx: ExecutionContext, actor: unknown) {
-  const a = actor as { send: (event: any) => void };
+  const a = actor as { send: (event: unknown) => void };
 
   const fireConfig = input.settings;
 

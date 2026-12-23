@@ -12,12 +12,15 @@ import { createStreamWriter } from '../claude-code/_helpers/stream-writer.ts';
 import { createToolActivityWriter } from '../claude-code/_helpers/tool-activity-writer.ts';
 import { createThinkingWriter } from '../claude-code/_helpers/thinking-writer.ts';
 import {
-  getCodexState, persistCodexState, setRunning, enqueueMessage,
+  getCodexState, persistCodexState, enqueueMessage,
   killTurn, ensureSessionMarker, updateChatState,
 } from './_helpers/thread-context.ts';
 import { createStreamConsumer } from './_helpers/stream-consumer.ts';
+import { giveThreadBack } from './_helpers/queued-message.ts';
 import { buildSessionBootstrapPrompt } from '../_helpers/session-bootstrap.ts';
-import { checkpointTurn } from '../_helpers/turn-changes.ts';
+import { startOfTurn } from '../_helpers/turn-changes.ts';
+import { threadFolder } from '../_helpers/working-folder.ts';
+import type { TurnClaim } from '#features/code/be/services/claude-code/turn-slots.ts';
 import {
   renderContinuationPrompt, renderBudgetLimitPrompt, renderObjectiveUpdatedPrompt,
 } from './_helpers/goal-prompts.ts';
@@ -30,69 +33,75 @@ export const meta: ActionMeta = {
     threadId: { type: 'string', description: 'Target thread', required: true },
     text: { type: 'string', description: 'User message text', required: true },
     mode: { type: 'string', required: false },
-    phase: { type: 'string', description: 'plan or edit', required: false },
+    phase: { type: 'string', description: 'Phase within the mode, by its id (plan/default)', required: false },
     model: { type: 'string', required: false },
     messageId: { type: 'string', required: false },
   },
 };
 
-export async function action(params: Record<string, any>, services: Services) {
-  const { threadId, text, phase, model, messageId: userMessageId, references } = params as {
-    threadId: EntityId; text: string; mode?: string; phase?: string; model?: string; messageId?: string; references?: any;
-  };
+interface ChatParams {
+  threadId: EntityId;
+  text: string;
+  mode?: string;
+  phase?: string;
+  model?: string;
+  messageId?: string;
+  references?: any;
+  cwdOverride?: string;
+  forceDirectoryPicker?: boolean;
+}
 
-  const log = services.logger;
+export async function action(params: Record<string, any>, services: Services) {
+  const { threadId, text, phase, messageId: userMessageId, references } = params as ChatParams;
   if (!threadId || !text?.trim()) return { success: false, error: 'threadId and text are required' };
 
+  const prior = getCodexState(services, threadId);
+
+  /** Keeps the message until the thread is free, and says so on it */
+  const queue = () => {
+    enqueueMessage(services, threadId, { text, mode: params.mode as string, phase, messageId: userMessageId, references });
+    if (userMessageId) services.chat.updateMessageState(userMessageId as any, { status: 'queued' } as any);
+    return { success: true, queued: true };
+  };
+
+  // ─── Fork-pending guard ────────────────────────────────────────────
+  if (prior?.forkPending) return queue();
+
+  // ─── One turn at a time ─────────────────────────────────────────────
+  // A turn parked on an approval gives way to a new message
+  if (prior?.pendingApproval) killTurn(services, threadId);
+
+  // The thread is this turn's from here, before anything of it is started, to
+  // its end. A message sent while another turn has it waits.
+  const claim = services.codex.claimTurn(threadId);
+  if (!claim) return queue();
+
+  let streaming = false;
+  try {
+    const result = await startTurn(params, services, claim);
+    streaming = 'streaming' in result;
+    return result;
+  } finally {
+    // The stream consumer gives the thread back once the turn is over. One that
+    // did not start is over here, and a message may have been waiting for it.
+    if (!streaming) await giveThreadBack(services, claim);
+  }
+}
+
+/** Starts the turn on a thread it holds: the app server's, and the consumer its notifications are handed to */
+async function startTurn(params: Record<string, any>, services: Services, claim: TurnClaim) {
+  const { threadId, text, phase, model, messageId: userMessageId, references, cwdOverride, forceDirectoryPicker } = params as ChatParams;
+  const log = services.logger;
   const prior = getCodexState(services, threadId);
   const codexThreadId = prior?.threadId;
   const effectiveModel = model || prior?.model;
   const approvalMode = prior?.approvalMode ?? 'user';
   const sandbox = prior?.sandbox ?? 'workspace-write';
 
-  // ─── Fork-pending guard ────────────────────────────────────────────
-  if (prior?.forkPending) {
-    enqueueMessage(services, threadId, { text, mode: params.mode as string, phase, messageId: userMessageId, references });
-    if (userMessageId) services.chat.updateMessageState(userMessageId as any, { status: 'queued' } as any);
-    return { success: true, queued: true };
-  }
-
-  // ─── Concurrency guard ──────────────────────────────────────────────
-  if (prior?.isRunning) {
-    const handleExists = !!(services.codex as any).getHandle(threadId);
-    if (handleExists) {
-      enqueueMessage(services, threadId, { text, mode: params.mode as string, phase, messageId: userMessageId, references });
-      if (userMessageId) services.chat.updateMessageState(userMessageId as any, { status: 'queued' } as any);
-      return { success: true, queued: true };
-    }
-    // No handle → stale isRunning from a previous process, clear and proceed
-    setRunning(services, threadId, false);
-  }
-
-  // Kill paused turn if pending approval
-  if (prior?.pendingApproval) {
-    killTurn(services, threadId);
-  }
-
-  setRunning(services, threadId, true);
-
-  // Race guard: if a parallel invocation (from a duplicate flow actor)
-  // already stored a handle for this thread, bail out.
-  const existingHandle = (services.codex as any).getHandle(threadId);
-  if (existingHandle) {
-    log.warn('[concurrency-guard] parallel invocation detected — bailing', { threadId });
-    return { success: false, error: 'parallel invocation' };
-  }
-
   if (userMessageId) services.chat.updateMessageState(userMessageId as any, { forkable: false } as any);
 
   // ─── CWD check ──────────────────────────────────────────────────────
-  const cwdOverride = params.cwdOverride as string | undefined;
-  const forceDirectoryPicker = params.forceDirectoryPicker as boolean | undefined;
-  const codeSettings = services.settings.get({ kind: 'feature', featureRef: 'default-setup/code' }) as any;
-  const hasCwd = codeSettings?.defaultBaseDirectory || codeSettings?.baseDirectory || prior?.cwd;
-
-  if (forceDirectoryPicker || (!hasCwd && !cwdOverride)) {
+  if (forceDirectoryPicker || !threadFolder(services, prior, cwdOverride)) {
     const projects = services.settings.get<AppSettings>({ kind: 'app' }).projects;
     const picker = services.chat.sendBlockMessage({
       threadId, text: 'Which project directory should I work in?',
@@ -106,25 +115,36 @@ export async function action(params: Record<string, any>, services: Services) {
     persistCodexState(services, threadId, {
       pendingDirectorySelect: { pickerMessageId: picker.messageId as string, text, mode: params.mode, phase, model: effectiveModel, messageId: userMessageId, references },
     });
-    setRunning(services, threadId, false);
     return { success: true, awaitingDirectory: true };
   }
 
   // ─── Placeholder message + writers ──────────────────────────────────
   const currentMessageId = services.chat.sendBlockMessage({ threadId, text: 'Thinking…', blocks: [], forkable: false }).messageId;
-  services.chat.updateMessageState(currentMessageId as any, { context: { agent: 'Codex' } } as any);
+  services.chat.updateMessageState(currentMessageId as EntityId, { context: { agent: 'Codex' } });
   const thinking = createThinkingWriter(services, currentMessageId);
   const writer = createStreamWriter(services, currentMessageId);
   const toolActivity = createToolActivityWriter(services, currentMessageId, {});
 
   ensureSessionMarker(services, threadId);
-  persistCodexState(services, threadId, { startedAt: prior?.startedAt ?? Date.now(), sessionError: undefined, ...(effectiveModel && { model: effectiveModel }) });
-
-  persistCodexState(services, threadId, { activeMessageId: currentMessageId as string });
+  persistCodexState(services, threadId, {
+    startedAt: prior?.startedAt ?? Date.now(), sessionError: undefined, turnId: undefined, stopRequested: undefined, ...(effectiveModel && { model: effectiveModel }),
+  });
   updateChatState(services, threadId, 'working');
 
   const codex = services.codex as any;
   let activeThreadId: string | undefined;
+  /** What the app server runs the thread on, which a collaboration mode has to name */
+  let running: { model?: string; reasoningEffort?: string | null } = {};
+  /** What the thread keeps of an app server thread opened for this turn, which knows nothing of the conversation yet */
+  let opened: { threadId: string; cwd?: string } | undefined;
+
+  /** The turn's message, closed with nothing said: whoever ended the turn has seen to the thread */
+  const endedWhileStarting = () => {
+    log.debug('[codex] the turn was ended while it was starting', { threadId });
+    toolActivity.finalise('done');
+    services.chat.updateMessageState(currentMessageId as any, { responseTimestamp: Date.now(), forkable: false } as any);
+    return { success: false, error: 'the turn was ended while it was starting', messageId: currentMessageId };
+  };
 
   try {
     // Ensure app-server is running
@@ -132,14 +152,7 @@ export async function action(params: Record<string, any>, services: Services) {
       await codex.start();
     }
 
-    // Resolve CWD — fallback chain:
-    //   cwdOverride — explicit directory from "New Thread in Project" menu (one-shot)
-    //   prior?.cwd — thread already had a session (e.g. expired/broken); keep its project dir
-    //                even if the user navigated elsewhere since then
-    //   baseDirectory / defaultBaseDirectory — current base directory from settings
-    const sessionCwd = codexThreadId
-      ? prior?.cwd
-      : (cwdOverride || prior?.cwd || codeSettings?.baseDirectory || codeSettings?.defaultBaseDirectory || undefined);
+    const sessionCwd = codexThreadId ? prior?.cwd : threadFolder(services, prior, cwdOverride);
 
     if (sessionCwd && !prior?.cwd) persistCodexState(services, threadId, { cwd: sessionCwd });
     if (codexThreadId) {
@@ -150,6 +163,7 @@ export async function action(params: Record<string, any>, services: Services) {
           sandbox,
         });
         activeThreadId = result.threadId;
+        running = result;
       } catch (resumeErr: any) {
         // Session expired/deleted/corrupted — fall back to a fresh thread
         log.warn('[codex] resume failed, starting fresh thread', { codexThreadId, error: resumeErr?.message });
@@ -160,7 +174,8 @@ export async function action(params: Record<string, any>, services: Services) {
           approvalsReviewer: approvalMode,
         });
         activeThreadId = result.threadId;
-        persistCodexState(services, threadId, { threadId: activeThreadId, cwd: result.cwd || sessionCwd, approvalMode, sandbox });
+        running = result;
+        opened = { threadId: result.threadId, cwd: result.cwd || sessionCwd };
       }
     } else {
       const result = await codex.startThread({
@@ -170,29 +185,27 @@ export async function action(params: Record<string, any>, services: Services) {
         approvalsReviewer: approvalMode,
       });
       activeThreadId = result.threadId;
-      persistCodexState(services, threadId, { threadId: activeThreadId, cwd: result.cwd || sessionCwd, approvalMode, sandbox });
+      running = result;
+      opened = { threadId: result.threadId, cwd: result.cwd || sessionCwd };
     }
 
     if (!activeThreadId) {
       throw new Error('Codex did not return a thread id from startThread/resumeThread');
     }
 
-    // Create stream consumer + register
-    const { handlers } = createStreamConsumer(
-      { services, threadId, codexThreadId: activeThreadId, text, phase },
-      { writer, toolActivity, thinking, messageId: currentMessageId as EntityId },
-    );
-    codex.registerConsumer(activeThreadId, handlers);
-
-    // Map collaboration mode from phase
-    const collaborationMode = phase === 'plan'
-      ? { mode: 'plan' as const, settings: { model: effectiveModel, developer_instructions: null } }
+    // The plan phase is the app server's plan mode. A mode names its model and effort, which override the turn's, so
+    // it is sent only where it changes something: to plan, and to build again on a thread last put in plan mode
+    const turnMode = phase === 'plan' ? 'plan' as const : 'default' as const;
+    const turnModel = effectiveModel || running.model;
+    if (turnMode === 'plan' && !turnModel) throw new Error('Codex did not say which model the thread runs on, which planning needs');
+    const collaborationMode = turnModel && (turnMode === 'plan' || prior?.collaborationMode === 'plan')
+      ? { mode: turnMode, settings: { model: turnModel, reasoning_effort: running.reasoningEffort ?? null, developer_instructions: null } }
       : undefined;
 
     // Attached notes, documents, threads and files go before the text, as Claude Code's chat does
     const resolved = await services.chat.resolveReferences(references);
     const fullText = resolved.textPrefix ? `${resolved.textPrefix}\n\n${text}` : text;
-    let turnText = !codexThreadId
+    let turnText = opened
       ? buildSessionBootstrapPrompt(services, {
         threadId,
         currentMessageId: userMessageId,
@@ -213,9 +226,25 @@ export async function action(params: Record<string, any>, services: Services) {
     }
 
     // The working tree as the turn starts, which what it changed is read against when it ends
-    persistCodexState(services, threadId, { turnCheckpoint: await checkpointTurn(services) });
+    const turnStart = await startOfTurn(services, sessionCwd);
 
-    // Start turn
+    // Stopped while it was being started: nothing is started for it
+    if (!services.codex.holdsTurn(claim) || getCodexState(services, threadId)?.stopRequested) return endedWhileStarting();
+
+    // Kept from here on, as this turn tells it of the conversation. One kept for a turn that was then stopped would
+    // have the next message sent to it alone
+    if (opened) persistCodexState(services, threadId, { ...opened, approvalMode, sandbox });
+
+    // Create stream consumer + register, before the turn whose notifications it is for
+    const { handlers } = createStreamConsumer(
+      { services, threadId, claim, turnStart, codexThreadId: activeThreadId, text, phase },
+      { writer, toolActivity, thinking, messageId: currentMessageId as EntityId },
+    );
+    codex.registerConsumer(activeThreadId, handlers);
+
+    // Start turn. Its message says so, for as many turns to be taken off the app server's thread as messages of theirs
+    // are taken off this one
+    services.chat.updateMessageState(currentMessageId as EntityId, { context: { agent: 'Codex', startedTurn: true } });
     const turnResult = await codex.startTurn({
       threadId: activeThreadId,
       input: [{ type: 'text', text: turnText }],
@@ -225,18 +254,18 @@ export async function action(params: Record<string, any>, services: Services) {
       approvalsReviewer: approvalMode,
     });
 
-    // Store handle for pause/abort
+    // Store handle for pause/abort. A turn that was ended since has no thread to keep it for, and is interrupted
+    // instead; its message is the consumer's from its registration on
     const turnId = turnResult.turnId;
-    persistCodexState(services, threadId, { turnId, activeMessageId: currentMessageId as string });
-    codex.storeHandle(threadId, {
-      codexThreadId: activeThreadId,
-      turnId,
-      abort: () => codex.interruptTurn(activeThreadId, turnId),
-    });
+    if (collaborationMode) persistCodexState(services, threadId, { collaborationMode: collaborationMode.mode });
+    const abort = () => codex.interruptTurn(activeThreadId, turnId);
+    if (!services.codex.storeHandle(claim, { codexThreadId: activeThreadId, turnId, abort })) return { success: true, streaming: true };
+    persistCodexState(services, threadId, { turnId });
 
     return { success: true, streaming: true };
   } catch (err: any) {
     const message = err?.message || 'Codex query failed to start';
+    if (!services.codex.holdsTurn(claim)) return endedWhileStarting();
     log.error('[codex] chat failed', { message, stack: err?.stack });
     // The writers first: unregistering releases the consumer, whose own finalise would otherwise claim the
     // stream writer's last word with its empty buffer and leave this message with no error on it
@@ -246,7 +275,9 @@ export async function action(params: Record<string, any>, services: Services) {
     if (activeThreadId) {
       try { codex.unregisterConsumer(activeThreadId); } catch { /* may not exist */ }
     }
-    setRunning(services, threadId, false);
+    // No turn told the new thread of the conversation, nor is there one to take off it
+    if (opened) persistCodexState(services, threadId, { threadId: undefined });
+    services.chat.updateMessageState(currentMessageId as EntityId, { context: { agent: 'Codex' } });
     updateChatState(services, threadId, 'idle');
     return { success: false, error: message, messageId: currentMessageId };
   }

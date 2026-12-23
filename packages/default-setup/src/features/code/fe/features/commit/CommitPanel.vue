@@ -79,9 +79,11 @@
         <input
           ref="newBranchInput"
           v-model="newBranchName"
+          type="text"
+          :aria-label="renamingBranch ? `New name for ${renamingBranch}` : 'New branch name'"
           data-testid="branch-name-input"
-          @keyup.enter="confirmCreateBranch"
-          @keyup.escape="cancelCreateBranch"
+          @keydown.enter="confirmBranchByKey"
+          @keydown.escape="cancelCreateBranch"
           :placeholder="renamingBranch ? `Rename ${renamingBranch} to...` : 'New branch name...'"
           class="flex-1 min-w-0 px-3 py-1.5 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
         />
@@ -109,14 +111,25 @@
             :size="12"
             class="absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none"
           />
+          <!-- The arrow keys walk the branches; Tab goes on to what can be done with the one they are on -->
           <input
+            ref="branchInput"
+            type="text"
+            role="combobox"
+            aria-label="Branch"
+            aria-autocomplete="list"
+            aria-haspopup="grid"
+            :aria-expanded="showBranchDropdown && filteredBranches.length > 0"
+            :aria-controls="branchListId"
+            :aria-activedescendant="showBranchDropdown && highlightedBranchIndex >= 0 ? `${branchListId}-${highlightedBranchIndex}` : undefined"
             :value="remotes?.data.branchInput ?? ''"
             @input="updateBranchInput"
             @keydown.enter.prevent="handleBranchEnter"
             @keydown.arrow-down.prevent="handleBranchArrowDown"
             @keydown.arrow-up.prevent="handleBranchArrowUp"
             @keydown.escape="handleBranchEscape"
-            @focus="showBranchDropdown = true; highlightedBranchIndex = -1"
+            @keydown.tab.exact="focusBranchActions"
+            @focus="openBranchDropdown"
             @blur="hideBranchDropdown"
             :disabled="isCheckingOutBranch"
             :placeholder="openCommit?.data.gitBranch || 'Select branch...'"
@@ -128,6 +141,8 @@
           />
         </div>
         <button
+          ref="createBranchButton"
+          type="button"
           @click="startCreateBranch"
           class="p-1 rounded transition-colors text-neutral-400 hover:text-neutral-200 hover:bg-neutral-700"
           title="Create new branch"
@@ -169,11 +184,21 @@
         <!-- Dropdown -->
         <div
           v-if="showBranchDropdown && filteredBranches.length > 0"
+          :id="branchListId"
+          ref="branchDropdown"
+          role="grid"
+          tabindex="-1"
+          aria-label="Branches"
+          @focusout="hideBranchDropdown"
+          @keydown.escape="leaveBranchDropdown"
           class="absolute left-0 right-8 z-10 mt-1 top-full bg-neutral-900 border border-neutral-700 rounded shadow-lg max-h-48 overflow-y-auto"
         >
           <div
             v-for="(branch, index) in filteredBranches"
             :key="branch"
+            role="row"
+            tabindex="-1"
+            :aria-selected="index === highlightedBranchIndex"
             @mousedown.prevent="selectBranch(branch)"
             @mouseenter="highlightedBranchIndex = Number(index)"
             :class="[
@@ -182,40 +207,49 @@
             ]"
           >
             <GitBranch :size="12" class="text-neutral-400" />
-            <span class="text-xs text-neutral-300">{{ branch }}</span>
+            <span :id="`${branchListId}-${index}`" role="gridcell" class="text-xs text-neutral-300">{{ branch }}</span>
             <span v-if="remotes?.data.branchStanding[branch]?.upstreamGone" class="text-[10px] text-amber-400" title="What it followed is gone from the remote">gone</span>
             <span v-else-if="remotes?.data.branchStanding[branch] && (remotes.data.branchStanding[branch].ahead || remotes.data.branchStanding[branch].behind)" class="text-[10px] tabular-nums text-neutral-500" :title="`Against ${remotes.data.branchStanding[branch].upstream}`">
               <span v-if="remotes.data.branchStanding[branch].ahead">↑{{ remotes.data.branchStanding[branch].ahead }}</span>
               <span v-if="remotes.data.branchStanding[branch].behind">↓{{ remotes.data.branchStanding[branch].behind }}</span>
             </span>
-            <span v-if="branch === openCommit?.data.gitBranch" class="ml-auto flex items-center gap-1">
+            <span v-if="branch === openCommit?.data.gitBranch" role="gridcell" class="ml-auto flex items-center gap-1">
               <button
                 data-testid="rename-branch"
-                @mousedown.stop.prevent="startRenameBranch(branch)"
+                type="button"
+                @mousedown.stop.prevent
+                @click="startRenameBranch(branch)"
                 :title="`Rename ${branch}`"
-                class="p-0.5 hover:bg-neutral-700 rounded opacity-0 group-hover:opacity-100"
+                class="p-0.5 hover:bg-neutral-700 rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
               ><Pencil :size="12" class="text-neutral-400" /></button>
-              <CheckCircle :size="12" class="text-green-500" />
+              <CheckCircle :size="12" class="text-green-500" role="img" aria-label="Checked out" />
             </span>
-            <span v-else class="ml-auto flex items-center gap-1 opacity-0 group-hover:opacity-100">
+            <span v-else role="gridcell" class="ml-auto flex items-center gap-1 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100">
               <button
                 v-if="remotes?.data.branchStanding[branch]"
                 data-testid="rename-branch"
-                @mousedown.stop.prevent="startRenameBranch(branch)"
+                type="button"
+                @mousedown.stop.prevent
+                @click="startRenameBranch(branch)"
                 :title="`Rename ${branch}`"
                 class="p-0.5 hover:bg-neutral-700 rounded"
               ><Pencil :size="12" class="text-neutral-400" /></button>
               <button
                 data-testid="merge-branch"
-                @mousedown.stop.prevent="startOperation('merge', branch)"
+                type="button"
+                @mousedown.stop.prevent
+                @click="startOperation('merge', branch)"
                 @mouseenter="sendRemotes({ type: 'PREVIEW_MERGE', target: branch })"
+                @focus="sendRemotes({ type: 'PREVIEW_MERGE', target: branch })"
                 :disabled="isStartingOperation || !!openCommit?.data.operation"
                 :title="mergeTitle(branch)"
                 class="p-0.5 hover:bg-neutral-700 rounded disabled:opacity-40"
               ><GitMerge :size="12" class="text-neutral-400" /></button>
               <button
                 data-testid="rebase-onto-branch"
-                @mousedown.stop.prevent="startOperation('rebase', branch)"
+                type="button"
+                @mousedown.stop.prevent
+                @click="startOperation('rebase', branch)"
                 :disabled="isStartingOperation || !!openCommit?.data.operation"
                 :title="`Rebase ${openCommit?.data.gitBranch} onto ${branch}`"
                 class="p-0.5 hover:bg-neutral-700 rounded disabled:opacity-40"
@@ -223,16 +257,16 @@
             </span>
           </div>
           <template v-if="(remotes?.data.tags.length ?? 0) > 0 && !remotes?.data.branchInput">
-            <div class="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wide text-neutral-500 border-t border-neutral-800">Tags</div>
-            <div v-for="tag in remotes!.data.tags" :key="tag.name" data-testid="tag-row" class="group px-3 py-1.5 flex items-center gap-2 hover:bg-neutral-800" @mousedown.prevent>
+            <div role="row" class="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wide text-neutral-500 border-t border-neutral-800"><span role="columnheader">Tags</span></div>
+            <div v-for="tag in remotes!.data.tags" :key="tag.name" role="row" tabindex="-1" data-testid="tag-row" class="group px-3 py-1.5 flex items-center gap-2 hover:bg-neutral-800" @mousedown.prevent>
               <Tag :size="12" class="text-neutral-400" />
-              <span class="text-xs text-neutral-300">{{ tag.name }}</span>
+              <span role="gridcell" class="text-xs text-neutral-300">{{ tag.name }}</span>
               <span class="text-[10px] text-neutral-500 font-mono">{{ tag.commit.slice(0, 7) }}</span>
-              <span class="ml-auto flex items-center gap-1 opacity-0 group-hover:opacity-100">
+              <span role="gridcell" class="ml-auto flex items-center gap-1 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100">
                 <Loader2 v-if="remotes?.data.tagBusy?.name === tag.name" data-testid="tag-busy" :size="12" class="animate-spin text-neutral-400" />
                 <template v-else>
-                  <button data-testid="push-tag" :disabled="!!remotes?.data.tagBusy" @mousedown.stop.prevent="tagConfirmation = { name: tag.name, action: 'push' }" :title="`Push ${tag.name}`" class="p-0.5 hover:bg-neutral-700 rounded disabled:opacity-40"><Upload :size="12" class="text-neutral-400" /></button>
-                  <button data-testid="delete-tag" :disabled="!!remotes?.data.tagBusy" @mousedown.stop.prevent="tagConfirmation = { name: tag.name, action: 'delete' }" :title="`Delete ${tag.name} here`" class="p-0.5 hover:bg-neutral-700 rounded disabled:opacity-40"><Trash2 :size="12" class="text-neutral-400" /></button>
+                  <button data-testid="push-tag" :disabled="!!remotes?.data.tagBusy" type="button" @mousedown.stop.prevent @click="tagConfirmation = { name: tag.name, action: 'push' }" :title="`Push ${tag.name}`" class="p-0.5 hover:bg-neutral-700 rounded disabled:opacity-40"><Upload :size="12" class="text-neutral-400" /></button>
+                  <button data-testid="delete-tag" :disabled="!!remotes?.data.tagBusy" type="button" @mousedown.stop.prevent @click="tagConfirmation = { name: tag.name, action: 'delete' }" :title="`Delete ${tag.name} here`" class="p-0.5 hover:bg-neutral-700 rounded disabled:opacity-40"><Trash2 :size="12" class="text-neutral-400" /></button>
                 </template>
               </span>
             </div>
@@ -281,8 +315,9 @@
 
     <!-- More than one repository under the folder: the panel works in the one chosen -->
     <div v-if="(openCommit?.data.repositories.length ?? 0) > 1" data-testid="repository-picker" class="flex items-center gap-2 px-3 py-1.5 text-xs border-b border-neutral-800 text-neutral-400">
-      <span class="shrink-0">Repository</span>
+      <label :for="repositoryId" class="shrink-0">Repository</label>
       <select
+        :id="repositoryId"
         class="flex-1 min-w-0 bg-neutral-900 border border-neutral-700 rounded px-1 py-0.5 text-neutral-200"
         :value="openCommit!.data.directory"
         @change="send({ type: 'commit.SELECT_REPOSITORY', path: ($event.target as HTMLSelectElement).value })"
@@ -445,10 +480,12 @@
       <div class="space-y-2">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-1">
-            <div class="relative -ml-1">
+            <div class="relative -ml-1" role="presentation" @focusout="hideStashMenu" @keydown.escape="closeStashMenu">
               <button
+                ref="stashMenuButton"
+                type="button"
+                :aria-expanded="showStashMenu"
                 @click="showStashMenu = !showStashMenu"
-                @blur="hideStashMenu"
                 :disabled="(openCommit?.data.gitStatus.length ?? 0) === 0 && !isStashing"
                 class="p-1 rounded transition-colors text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed"
                 title="More actions"
@@ -458,16 +495,21 @@
               </button>
               <div
                 v-if="showStashMenu"
+                ref="stashMenu"
                 class="absolute left-0 z-10 mt-1 w-44 bg-neutral-900 border border-neutral-700 rounded shadow-lg"
               >
                 <button
-                  @mousedown.prevent="stashAll"
+                  type="button"
+                  @mousedown.prevent
+                  @click="stashAll"
                   class="w-full px-3 py-2 text-left text-xs text-neutral-300 hover:bg-neutral-800 transition-colors"
                 >
                   Stash All Changes
                 </button>
                 <button
-                  @mousedown.prevent="stashStaged"
+                  type="button"
+                  @mousedown.prevent
+                  @click="stashStaged"
                   :disabled="stagedFiles.length === 0"
                   class="w-full px-3 py-2 text-left text-xs text-neutral-300 hover:bg-neutral-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -475,7 +517,7 @@
                 </button>
               </div>
             </div>
-            <label :class="['text-sm transition-colors', commit?.data.isGeneratingMessage ? 'text-amber-400/70 animate-pulse' : 'text-neutral-400']">
+            <label :for="messageId" :class="['text-sm transition-colors', commit?.data.isGeneratingMessage ? 'text-amber-400/70 animate-pulse' : 'text-neutral-400']">
               {{ commit?.data.isGeneratingMessage ? 'Generating...' : 'Commit Message' }}
             </label>
           </div>
@@ -490,6 +532,7 @@
           </button>
         </div>
         <textarea
+          :id="messageId"
           ref="commitTextarea"
           :value="commit?.data.commitMessage ?? ''"
           :readonly="commit?.data.isGeneratingMessage"
@@ -699,6 +742,7 @@
                 :file="file"
                 :count="openCommit?.data.lineCounts[`${file.staged}:${file.path}`]"
                 :isSelected="openCommit?.data.selectedGitFile?.path === file.path && openCommit?.data.selectedGitFile?.staged === file.staged"
+                :expanded="file.isDirectory ? Boolean(openCommit?.data.openFolders[file.path]) : undefined"
                 @select="file.isDirectory ? toggleFolder(file) : selectFile(file)"
                 @openFile="openFile"
               >
@@ -753,7 +797,7 @@
     </div>
 
     <!-- Commits Section -->
-    <div @contextmenu.prevent="onSectionContextMenu">
+    <div role="presentation" @contextmenu.prevent="onSectionContextMenu">
       <CommitLogSection v-if="codeSettings?.showCommits !== false" :toast="toast" />
     </div>
 
@@ -762,22 +806,24 @@
       v-if="codeSettings?.showStashes && (stashes?.data.stashList.length ?? 0) > 0 && isStashesExpanded"
       orientation="vertical"
       subtle
+      label="Resize stashes"
       @resize="onStashResize"
     />
 
     <!-- Stashes Section -->
-    <div v-if="codeSettings?.showStashes && (stashes?.data.stashList.length ?? 0) > 0" class="flex-shrink-0 border-t border-neutral-800" @contextmenu.prevent="onSectionContextMenu">
-      <div class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors" @click="isStashesExpanded = !isStashesExpanded">
-        <div class="flex items-center gap-1 text-xs font-medium text-neutral-400">
+    <div v-if="codeSettings?.showStashes && (stashes?.data.stashList.length ?? 0) > 0" role="presentation" class="flex-shrink-0 border-t border-neutral-800" @contextmenu.prevent="onSectionContextMenu">
+      <!-- A click anywhere on the header folds the section, as pressing its title does -->
+      <div role="presentation" class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors" @click="isStashesExpanded = !isStashesExpanded">
+        <button type="button" class="flex items-center gap-1 text-xs font-medium text-neutral-400" :aria-expanded="isStashesExpanded" @click.stop="isStashesExpanded = !isStashesExpanded">
           <ChevronRight v-if="!isStashesExpanded" class="w-3 h-3" />
           <ChevronDown v-else class="w-3 h-3" />
           STASHES ({{ stashSearchQuery.trim() ? `${filteredStashes.length}/` : '' }}{{ stashes!.data.stashList.length }})
-        </div>
-        <div class="flex items-center gap-1" @click.stop>
-          <button @click="toggleStashSearch" class="p-1 hover:bg-neutral-700 rounded transition-colors" :class="showStashSearch ? 'bg-neutral-700' : ''" title="Search Stashes">
+        </button>
+        <div role="presentation" class="flex items-center gap-1" @click.stop>
+          <button type="button" :aria-pressed="showStashSearch" @click="toggleStashSearch" class="p-1 hover:bg-neutral-700 rounded transition-colors" :class="showStashSearch ? 'bg-neutral-700' : ''" title="Search Stashes">
             <Search class="w-3.5 h-3.5 text-neutral-400" />
           </button>
-          <button @click="openClearStashesDialog" class="p-1 hover:bg-neutral-700 rounded transition-colors" title="Clear All Stashes">
+          <button type="button" @click="openClearStashesDialog" class="p-1 hover:bg-neutral-700 rounded transition-colors" title="Clear All Stashes">
             <Trash2 class="w-3.5 h-3.5 text-neutral-400" />
           </button>
         </div>
@@ -789,12 +835,16 @@
           <input
             ref="stashSearchInput"
             v-model="stashSearchQuery"
+            type="text"
+            aria-label="Search stashes"
             placeholder="Search stashes..."
             class="w-full pl-7 pr-7 py-1 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
             @click.stop
           />
           <button
             v-if="stashSearchQuery"
+            type="button"
+            aria-label="Clear search"
             @click.stop="stashSearchQuery = ''"
             class="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 hover:bg-neutral-700 rounded"
           >
@@ -803,19 +853,26 @@
           </div>
         </div>
         <div class="space-y-0.5 pl-3">
+          <!-- A click anywhere on the row shows the stash's files, as pressing its message does -->
           <div
             v-for="stash in filteredStashes"
             :key="stash.ref"
+            role="presentation"
             data-testid="stash-row"
             class="group px-2 py-1.5 rounded hover:bg-neutral-800/50 transition-colors cursor-pointer"
             @click="sendStashes({ type: 'TOGGLE_STASH_FILES', index: stash.index })"
           >
             <div class="flex items-center gap-2 min-w-0">
               <div class="flex-1 min-w-0">
-                <div class="text-xs text-neutral-200 truncate">{{ formatStashMessage(stash) }}</div>
+                <button
+                  type="button"
+                  class="block w-full text-left text-xs text-neutral-200 truncate"
+                  :aria-expanded="Boolean(stashes?.data.stashFiles[stash.index])"
+                  @click.stop="sendStashes({ type: 'TOGGLE_STASH_FILES', index: stash.index })"
+                >{{ formatStashMessage(stash) }}</button>
                 <div class="text-[11px] text-neutral-500 truncate">{{ stash.ref }} · {{ formatStashBranch(stash.message) }} · {{ formatStashDate(stash.date) }}</div>
               </div>
-              <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+              <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 transition-opacity flex-shrink-0">
                 <button @click.stop="sendStashes({ type: 'TOGGLE_STASH_FILES', index: stash.index })" class="p-0.5 hover:bg-neutral-700 rounded" title="Show its files" data-testid="stash-files-toggle">
                   <FileText class="w-3 h-3 text-neutral-400" />
                 </button>
@@ -834,7 +891,7 @@
               </div>
             </div>
             <!-- What the stash holds, read without applying it -->
-            <div v-if="stashes?.data.stashFiles[stash.index]" class="mt-1 pl-2 space-y-0.5" data-testid="stash-files" @click.stop>
+            <div v-if="stashes?.data.stashFiles[stash.index]" class="mt-1 pl-2 space-y-0.5" data-testid="stash-files" role="presentation" @click.stop>
               <div v-for="file in stashes.data.stashFiles[stash.index]" :key="file.path" class="flex items-center gap-2 text-[11px] font-mono text-neutral-400">
                 <span class="truncate flex-1" :title="file.path">{{ file.path }}</span>
                 <span v-if="!file.binary" class="tabular-nums flex-shrink-0"><span class="text-green-500/80">+{{ file.added }}</span> <span class="text-red-500/80">-{{ file.removed }}</span></span>
@@ -879,16 +936,17 @@
     />
 
     <!-- Worktrees Section -->
-    <div v-if="codeSettings?.showWorktrees && (worktrees?.data.worktreeList.length ?? 0) > 0" class="flex-shrink-0 border-t border-neutral-800" @contextmenu.prevent="onSectionContextMenu">
-      <div class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors" @click="isWorktreesExpanded = !isWorktreesExpanded">
-        <div class="flex items-center gap-1 text-xs font-medium text-neutral-400">
+    <div v-if="codeSettings?.showWorktrees && (worktrees?.data.worktreeList.length ?? 0) > 0" role="presentation" class="flex-shrink-0 border-t border-neutral-800" @contextmenu.prevent="onSectionContextMenu">
+      <!-- A click anywhere on the header folds the section, as pressing its title does -->
+      <div role="presentation" class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors" @click="isWorktreesExpanded = !isWorktreesExpanded">
+        <button type="button" class="flex items-center gap-1 text-xs font-medium text-neutral-400" :aria-expanded="isWorktreesExpanded" @click.stop="isWorktreesExpanded = !isWorktreesExpanded">
           <ChevronRight v-if="!isWorktreesExpanded" class="w-3 h-3" />
           <ChevronDown v-else class="w-3 h-3" />
           WORKTREES ({{ worktrees!.data.worktreeList.length }})
           <Loader2 v-if="isWorktreeLoading" class="w-3 h-3 animate-spin ml-1" />
-        </div>
-        <div class="flex items-center gap-1" @click.stop>
-          <button @click="startAddWorktree" :disabled="isWorktreeLoading" class="p-1 hover:bg-neutral-700 rounded transition-colors disabled:opacity-50" title="Add Worktree">
+        </button>
+        <div role="presentation" class="flex items-center gap-1" @click.stop>
+          <button ref="addWorktreeButton" type="button" @click="startAddWorktree" :disabled="isWorktreeLoading" class="p-1 hover:bg-neutral-700 rounded transition-colors disabled:opacity-50" title="Add Worktree">
             <Plus class="w-3.5 h-3.5 text-neutral-400" />
           </button>
         </div>
@@ -898,6 +956,8 @@
         <div v-if="showWorktreeAddForm" class="px-5 pb-2 space-y-2">
           <input
             v-model="newWorktreeBranch"
+            type="text"
+            aria-label="Branch name"
             placeholder="Branch name"
             class="w-full px-2 py-1 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
             @keydown.enter="addWorktree"
@@ -905,6 +965,8 @@
           />
           <input
             v-model="newWorktreePath"
+            type="text"
+            aria-label="Path"
             placeholder="Path"
             class="w-full px-2 py-1 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
             @keydown.enter="addWorktree"
@@ -926,9 +988,11 @@
 
         <!-- Worktree list -->
         <div class="space-y-0.5 pl-3">
+          <!-- A click anywhere on another worktree's row switches to it, as pressing its branch does -->
           <div
             v-for="wt in worktrees!.data.worktreeList"
             :key="wt.path"
+            role="presentation"
             class="group px-2 py-1.5 rounded hover:bg-neutral-800/50 transition-colors"
             :class="{ 'bg-neutral-800/30': wt.isCurrent, 'cursor-pointer': !wt.isCurrent }"
             @click="!wt.isCurrent && !isWorktreeLoading && switchWorktree(wt.path)"
@@ -938,12 +1002,18 @@
               <GitFork v-else class="w-3 h-3 flex-shrink-0" :class="wt.isCurrent ? 'text-blue-400' : 'text-neutral-500'" />
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-1.5">
-                  <span class="text-xs truncate" :class="wt.isCurrent ? 'text-blue-300 font-medium' : 'text-neutral-200'">{{ wt.branch || '(detached)' }}</span>
+                  <button
+                    v-if="!wt.isCurrent"
+                    type="button"
+                    class="text-xs truncate text-neutral-200"
+                    @click.stop="!isWorktreeLoading && switchWorktree(wt.path)"
+                  >{{ wt.branch || '(detached)' }}</button>
+                  <span v-else class="text-xs truncate text-blue-300 font-medium">{{ wt.branch || '(detached)' }}</span>
                   <span v-if="wt.isCurrent" class="text-[10px] px-1 py-0.5 rounded bg-blue-500/20 text-blue-400 flex-shrink-0">current</span>
                 </div>
                 <div class="text-[11px] text-neutral-500 truncate" :title="wt.path">{{ formatWorktreePath(wt.path) }}</div>
               </div>
-              <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+              <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 transition-opacity flex-shrink-0">
                 <button v-if="!wt.isCurrent" @click.stop="switchWorktree(wt.path)" class="p-0.5 hover:bg-neutral-700 rounded" title="Switch to this worktree">
                   <FolderSync class="w-3 h-3 text-neutral-400" />
                 </button>
@@ -982,12 +1052,12 @@
 <script setup lang="ts">
 import { whatCanBeDone, type Availability, type UnavailableReason } from '@apackdev/git/availability'
 
-import { computed, onBeforeUnmount, ref, nextTick, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, nextTick, useId, useTemplateRef, watch } from 'vue'
 import { within } from '@apackdev/state'
 import { useShell } from '@apackdev/sdk/fe'
 import { useState } from '#generated/state-fe.ts'
 import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts'
-import type { CommitTrailer, ConflictKind, OperationMove, ProgressDuring } from '#features/code/be/types.ts'
+import type { CommitTrailer, ConflictKind, OperationMove, ProgressDuring, RepositoryOperation } from '#features/code/be/types.ts'
 import { Folder, GitBranch, GitBranchPlus, GitCommit, GitFork, GitMerge, RefreshCw, Plus, Minus, RotateCcw, ChevronDown, ChevronRight, CheckCircle, Check, X, Sparkles, Loader2, ArrowDownToLine, ArrowUpFromLine, MoreVertical, Trash2, Copy, Search, FolderSync, Lock, FileText, GitPullRequestArrow, Pencil, Tag, Upload, Archive } from 'lucide-vue-next'
 import { ContextMenuItem } from 'reka-ui'
 import { MENU_ITEM_CLASS, MENU_ITEM_DANGER_CLASS } from '#features/code/fe/features/explorer/constants.ts'
@@ -1103,7 +1173,15 @@ const highlightedBranchIndex = ref(-1)
 const isCreatingBranch = ref(false)
 const newBranchName = ref('')
 const newBranchInput = ref<HTMLInputElement | null>(null)
+const branchListId = useId()
+const branchInput = useTemplateRef<HTMLInputElement>('branchInput')
+const branchDropdown = useTemplateRef<HTMLElement>('branchDropdown')
+const createBranchButton = useTemplateRef<HTMLButtonElement>('createBranchButton')
+const repositoryId = useId()
+const messageId = useId()
 const showStashMenu = ref(false)
+const stashMenu = useTemplateRef<HTMLElement>('stashMenu')
+const stashMenuButton = useTemplateRef<HTMLButtonElement>('stashMenuButton')
 const isStashesExpanded = ref(false)
 const MIN_STASH_HEIGHT = 80
 const MAX_STASH_HEIGHT = 400
@@ -1116,6 +1194,7 @@ const pendingDropIndex = ref<number | null>(null)
 const showClearStashesDialog = ref(false)
 const isWorktreesExpanded = ref(false)
 const showWorktreeAddForm = ref(false)
+const addWorktreeButton = useTemplateRef<HTMLButtonElement>('addWorktreeButton')
 const newWorktreeBranch = ref('')
 const newWorktreePath = ref('')
 const createNewWorktreeBranch = ref(true)
@@ -1421,17 +1500,17 @@ const CONFLICT_LABELS: Record<ConflictKind, string> = {
 const conflictLabel = (file: GitStatusFile) => file.conflict ? `In conflict: ${CONFLICT_LABELS[file.conflict]}` : 'In conflict'
 
 /** What git is in the middle of, as the panel names it */
-const operationTitle = computed(() => {
-  const current = openCommit.value?.data.operation
-  if (!current) return ''
-  const branch = openCommit.value?.data.gitBranch
+const describeOperation = (current: RepositoryOperation, branch: string | null | undefined): string => {
   switch (current.kind) {
     case 'merge': return `Merging ${current.subject}${branch && branch !== 'HEAD' ? ` into ${branch}` : ''}`
     case 'rebase': return `Rebasing ${current.branch ?? 'commits'} onto ${current.subject}${current.step ? ` (commit ${current.step} of ${current.steps})` : ''}`
     case 'cherry-pick': return `Cherry-picking ${current.subject}`
     case 'revert': return `Reverting ${current.subject}`
   }
-  return ''
+}
+const operationTitle = computed(() => {
+  const current = openCommit.value?.data.operation
+  return current ? describeOperation(current, openCommit.value?.data.gitBranch) : ''
 })
 const operationHint = computed(() => {
   const count = mergeConflictFiles.value.length
@@ -1503,14 +1582,22 @@ const confirmCreateBranch = () => {
     return
   }
   sendRemotes({ type: 'CREATE_BRANCH', branchName: name })
-  isCreatingBranch.value = false
-  newBranchName.value = ''
+  cancelCreateBranch()
 }
 
+/** Enter in the branch name box, but not the one still held down that opened it, nor one that picks a word being composed */
+const confirmBranchByKey = (event: KeyboardEvent) => {
+  if (event.repeat || event.isComposing) return
+  event.preventDefault()
+  confirmCreateBranch()
+}
+
+/** Puts the branch name box away, which leaves the focus on the button beside the branches */
 const cancelCreateBranch = () => {
   isCreatingBranch.value = false
   renamingBranch.value = null
   newBranchName.value = ''
+  nextTick(() => createBranchButton.value?.focus())
 }
 
 /** The local branch being renamed, in the branch name box */
@@ -1519,7 +1606,10 @@ const startRenameBranch = (branch: string) => {
   showBranchDropdown.value = false
   renamingBranch.value = branch
   newBranchName.value = branch
-  nextTick(() => newBranchInput.value?.select())
+  nextTick(() => {
+    newBranchInput.value?.focus()
+    newBranchInput.value?.select()
+  })
 }
 
 /** The submodule being brought to the commit this repository records for it, which holds the others back until it is */
@@ -1544,18 +1634,26 @@ const stashFile = (file: GitStatusFile) => {
 const hideStashMenu = () => {
   clearTimeout(stashMenuHideTimer)
   stashMenuHideTimer = setTimeout(() => {
+    // The focus only moved on into the menu
+    if (stashMenu.value?.contains(document.activeElement)) return
     showStashMenu.value = false
   }, 200)
 }
 
-const stashAll = () => {
+const closeStashMenu = () => {
+  if (!showStashMenu.value) return
   showStashMenu.value = false
+  stashMenuButton.value?.focus()
+}
+
+const stashAll = () => {
+  closeStashMenu()
   const message = commit.value?.data.commitMessage || undefined
   sendStashes({ type: 'STASH_PUSH', message, stagedOnly: false, takesMessage: Boolean(message) })
 }
 
 const stashStaged = () => {
-  showStashMenu.value = false
+  closeStashMenu()
   const message = commit.value?.data.commitMessage || undefined
   sendStashes({ type: 'STASH_PUSH', message, stagedOnly: true, takesMessage: Boolean(message) })
 }
@@ -1647,6 +1745,7 @@ const cancelAddWorktree = () => {
   showWorktreeAddForm.value = false
   newWorktreeBranch.value = ''
   newWorktreePath.value = ''
+  addWorktreeButton.value?.focus()
 }
 
 const openRemoveWorktreeDialog = (path: string) => {
@@ -1692,10 +1791,34 @@ watch(newWorktreeBranch, (branch) => {
   newWorktreePath.value = parent ? `${parent}/${sanitized}` : sanitized
 })
 
+const openBranchDropdown = () => {
+  clearTimeout(branchDropdownHideTimer)
+  showBranchDropdown.value = true
+  highlightedBranchIndex.value = -1
+}
+
+/** Tab, with a branch highlighted, goes to the buttons on its row */
+const focusBranchActions = (event: KeyboardEvent) => {
+  if (!showBranchDropdown.value || highlightedBranchIndex.value < 0) return
+  const row = branchDropdown.value?.querySelectorAll('[role="row"]')[highlightedBranchIndex.value]
+  const action = row?.querySelector<HTMLElement>('button:not(:disabled)')
+  if (!action) return
+  event.preventDefault()
+  action.focus()
+}
+
+const leaveBranchDropdown = () => {
+  // The branch box opens the list when it gets the focus, so the list is closed after
+  branchInput.value?.focus()
+  handleBranchEscape()
+}
+
 const hideBranchDropdown = () => {
   // Small delay to allow click events to fire
   clearTimeout(branchDropdownHideTimer)
   branchDropdownHideTimer = setTimeout(() => {
+    // The focus only moved on to a branch's own buttons
+    if (branchDropdown.value?.contains(document.activeElement)) return
     showBranchDropdown.value = false
     highlightedBranchIndex.value = -1
   }, 200)

@@ -103,6 +103,9 @@ export interface SurfaceRequest {
   call?: string;
 }
 
+/** A request with the events the surface is to be handed, as it waits for the surface's pack to load */
+export type WaitingRequest = SurfaceRequest & { events: SurfaceEvent[] };
+
 export interface ShellContext {
   defaultToggles: {
     canvas: boolean;
@@ -145,7 +148,7 @@ export interface ShellContext {
    * (`select: true`) or a `SEND_TO_SURFACE`. One queue, because the wait is the same question — has that pack's
    * frontend arrived — and `select` is the only thing that differs once it has.
    */
-  awaitingSurface: Array<SurfaceRequest & { events: SurfaceEvent[] }>;
+  awaitingSurface: WaitingRequest[];
   /** Whether this window's bus subscription is established; it reconnects after the connection drops */
   busSubscribed: boolean;
   /** Whether the pack frontend loader is running: one run at a time, so a pack is never loaded twice */

@@ -134,6 +134,35 @@ async function extractTitle(filePath: string, fileSize: number): Promise<string 
   }
 }
 
+/**
+ * The folder a session was started in, as its own first entry with one says. The bucket's name can't be read back into
+ * a folder (`encodeProjectPath` writes `/`, `-`, `.`, `_` and a space alike)
+ */
+async function recordedFolder(filePath: string): Promise<string | undefined> {
+  const input = fs.createReadStream(filePath, { encoding: 'utf8' })
+  try {
+    for await (const line of readline.createInterface({ input, crlfDelay: Infinity })) {
+      if (!line.includes('"cwd"')) continue
+      const cwd = folderOf(line)
+      if (cwd) return cwd
+    }
+  } catch (error) {
+    logger.warn('A session could not be read for its folder', { filePath, error: (error as Error).message })
+  } finally {
+    input.destroy()
+  }
+  return undefined
+}
+
+function folderOf(line: string): string | undefined {
+  try {
+    const { cwd } = JSON.parse(line) as SessionTranscriptEntry
+    return typeof cwd === 'string' ? cwd : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Extract a JSON string field value by simple string search (no full parse). */
 function extractJsonField(text: string, key: string): string | undefined {
   for (const pattern of [`"${key}":"`, `"${key}": "`]) {
@@ -207,14 +236,12 @@ export async function listAll(opts: { limit?: number } = {}): Promise<SessionInf
   for (const d of dirents) {
     if (!d.isDirectory()) continue
     const bucketPath = path.join(projectsDir, d.name)
-    // Best-effort cwd: derive from bucket dir name (replace leading hyphens with slashes)
-    const approxCwd = '/' + d.name.replace(/^-/, '').replace(/-/g, '/')
-    let sessions = await listBucket(bucketPath, approxCwd)
+    let sessions = await listBucket(bucketPath)
     if (opts.limit) {
       sessions.sort((a, b) => b.modifiedAt.getTime() - a.modifiedAt.getTime())
       sessions = sessions.slice(0, opts.limit)
     }
-    results.push(...sessions)
+    for (const session of sessions) results.push({ ...session, cwd: await recordedFolder(session.file) })
   }
 
   results.sort((a, b) => b.modifiedAt.getTime() - a.modifiedAt.getTime())

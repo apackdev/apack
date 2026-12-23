@@ -4,7 +4,7 @@ import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
 import { getCodexState, persistCodexState, updateCodexState, updateChatState } from './_helpers/thread-context.ts';
 import { parseUnifiedDiff } from '../claude-code/_helpers/parse-diff.ts';
-import { turnChanges } from '../_helpers/turn-changes.ts';
+import type { AgentTurnChanges } from '#features/threads/be/types.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Turn Completed',
@@ -17,17 +17,19 @@ export const meta: ActionMeta = {
     recentTools: { type: 'array', required: false },
     mutatedPaths: { type: 'array', required: false },
     hadErrors: { type: 'boolean', required: false },
+    turn: { type: 'object', description: 'What the turn changed, and the copies it can be taken back from', required: false },
   },
 };
 
 export async function action(params: Record<string, any>, services: Services) {
-  const { threadId, usage, hadErrors, mutatedPaths, toolCallCount, recentTools } = params as {
+  const { threadId, usage, hadErrors, mutatedPaths, toolCallCount, recentTools, turn } = params as {
     threadId: string;
     usage?: { input: number; output: number; reasoning?: number };
     hadErrors?: boolean;
     mutatedPaths?: string[];
     toolCallCount?: number;
     recentTools?: Array<{ name: string; summary?: string; at: number }>;
+    turn?: AgentTurnChanges;
   };
 
   if (!threadId) return { success: false, reason: 'missing threadId' };
@@ -73,20 +75,21 @@ export async function action(params: Record<string, any>, services: Services) {
   }
 
   const cdxState = getCodexState(services, threadId);
-  if (!cdxState?.isRunning && cdxState?.chatState !== 'error') {
+  // The message that waited for this turn may have started the thread's next one, whose state this is not to write over
+  const running = services.codex.hasTurn(threadId);
+  if (!running && cdxState?.chatState !== 'error') {
     const wasPaused = cdxState?.chatState === 'idle';
     updateChatState(services, threadId as EntityId, !hadErrors && !wasPaused ? 'success' : 'idle');
   }
 
   // Diff artifact
   let artifactId: string | undefined;
-  // What the turn changed, read against the copy taken as it started: every file, whatever wrote it. Without a
-  // copy, the files the agent's own tools wrote
-  const turn = await turnChanges(services, cdxState?.turnCheckpoint);
+  // Every file the turn changed, whatever wrote it. Without a copy to read that against, the files the agent's own
+  // tools wrote
   const paths = turn ? turn.changes.map(change => change.path) : Array.isArray(mutatedPaths) ? mutatedPaths : [];
   if (paths.length > 0) {
     try {
-      const parsed = parseUnifiedDiff(await services.cli.git.readDiff(paths));
+      const parsed = parseUnifiedDiff(await services.cli.git.readDiff(paths, { cwd: turn?.directory ?? cdxState?.cwd }));
       if (parsed.files.length > 0 || (turn?.changes.length ?? 0) > 0) {
         const named = parsed.files.length > 0 ? parsed.files.map(f => f.path) : paths;
         const basenames = named.map(f => f.split('/').pop() ?? f);
@@ -102,7 +105,7 @@ export async function action(params: Record<string, any>, services: Services) {
 
   const shouldContinueGoal = !!(
     cdxState?.goal?.status === 'active' &&
-    !cdxState?.isRunning &&
+    !running &&
     !hadErrors
   );
 

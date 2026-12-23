@@ -25,12 +25,16 @@
       <SchemaPanel />
       
       <!-- Resize Handle -->
-      <div
-        class="absolute top-0 right-0 w-1 h-full cursor-col-resize group hover:bg-blue-500/20"
-        @mousedown="startResizeSchema"
-      >
-        <div class="absolute inset-y-0 right-0 w-4 -mr-2"></div>
-      </div>
+      <ResizeHandle
+        v-model:value="schemaPanelWidth"
+        label="Resize schema panel"
+        orientation="vertical"
+        :min="minSchemaPanelWidth"
+        :max="maxSchemaPanelWidth"
+        :step="20"
+        class="hover:bg-blue-500/20"
+        @start="startResizeSchema"
+      />
     </div>
     
     <!-- Main Content Area -->
@@ -44,12 +48,16 @@
         <QueryEditor :active-mode="activeMode" @update:active-mode="activeMode = $event" />
         
         <!-- Resize Handle -->
-        <div
-          class="absolute top-0 right-0 w-1 h-full cursor-col-resize group hover:bg-blue-500/20"
-          @mousedown="startResizeQuery"
-        >
-          <div class="absolute inset-y-0 right-0 w-4 -mr-2"></div>
-        </div>
+        <ResizeHandle
+          v-model:value="queryPanelWidth"
+          label="Resize query editor"
+          orientation="vertical"
+          :min="minQueryPanelWidth"
+          :max="maxQueryPanelWidth"
+          :step="5"
+          class="hover:bg-blue-500/20"
+          @start="startResizeQuery"
+        />
       </div>
       
       <!-- Graph Explorer -->
@@ -64,6 +72,7 @@
 import { ref, onUnmounted } from 'vue'
 import SchemaPanel from '../SchemaPanel.vue'
 import QueryEditor from '../QueryEditor.vue'
+import ResizeHandle from '../ResizeHandle.vue'
 import GraphExplorer from './graph-explorer/GraphExplorer.vue'
 
 // Panel sizing

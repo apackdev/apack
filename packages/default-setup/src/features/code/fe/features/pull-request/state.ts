@@ -55,7 +55,7 @@ export type DiscussionWrite =
  * go of the text.
  */
 export interface WriteAnswer {
-  write: 'update-pr' | 'create-comment' | 'edit-comment' | 'reply' | 'edit-review-comment';
+  write: 'create-pr' | 'update-pr' | 'create-comment' | 'edit-comment' | 'reply' | 'edit-review-comment';
   target: number;
   ok: boolean;
 }
@@ -380,6 +380,13 @@ export interface CodePullRequestCreateData {
   createDraft: boolean;
 }
 
+/** What the user typed of a pull request GitHub does not have yet */
+export interface CreateDraft {
+  title?: string;
+  body?: string;
+  baseBranch?: string;
+}
+
 export interface CodePullRequestSelectedData {
   selectedPR: GhPullRequest;
   selectionMode: 'branch' | 'manual';
@@ -407,10 +414,11 @@ const openStart = (autoCheckBranch: boolean): CodePullRequestOpenData => ({
   latestPrDetailsFetchedAt: {},
 });
 
-const createStart = (): CodePullRequestCreateData => ({
-  createTitle: '',
-  createBody: '',
-  createBaseBranch: '',
+/** A pull request to be written, going on from what was typed of it before */
+const createStart = ({ title = '', body = '', baseBranch = '' }: CreateDraft = {}): CodePullRequestCreateData => ({
+  createTitle: title,
+  createBody: body,
+  createBaseBranch: baseBranch,
   createDraft: false,
 });
 
@@ -437,7 +445,8 @@ const selectedStart = (
 
 export type CodePullRequestReport =
   | { type: 'PR_OPEN_DIFF_TAB'; tab: OpenFile }
-  | { type: 'PR_OPEN_FILE'; path: string }
+  /** `path` is as git names it, from the top of the checkout the folder `checkoutOf` is in */
+  | { type: 'PR_OPEN_FILE'; path: string; checkoutOf: string }
   | { type: 'PR_SELECT_PANEL'; panel: PanelType };
 
 export type CodePullRequestEvent =
@@ -454,7 +463,7 @@ export type CodePullRequestEvent =
   | { type: 'pr.SELECT_PR_BY_NUMBER'; number: number }
   | { type: 'pr.REFRESH_PR'; number: number }
   | { type: 'pr.SET_VIEW_MODE'; mode: 'files' | 'pr' }
-  | { type: 'pr.NEW_PR' }
+  | { type: 'pr.NEW_PR'; draft?: CreateDraft }
   | { type: 'pr.UPDATE_CREATE_FIELD'; field: string; value: any }
   | { type: 'pr.SUBMIT_CREATE' }
   | { type: 'pr.SUBMIT_CREATE_DRAFT' }
@@ -755,7 +764,7 @@ const handleBranchPRResult = (
   };
 };
 
-export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent>()({
+export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent | PRAuthReport | PRListReport>()({
   data: {
     baseDirectory: '',
     isPanelShown: false,
@@ -827,19 +836,13 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
         AUTH_ERROR: ({ failure }) => ({ data: { prError: failure.message } }),
         LIST_FAILED: ({ failure }, { tell, child }) => ({ data: routeFailure(failure, tell, child) }),
         'pr.OPEN_FILE': ({ file }, { data, report }) => {
-          const baseDirectory = data.baseDirectory;
-          const fullPath = file.path.startsWith('/')
-            ? file.path
-            : baseDirectory.endsWith('/')
-              ? baseDirectory + file.path
-              : baseDirectory + '/' + file.path;
-          report({ type: 'PR_OPEN_FILE', path: fullPath });
+          report({ type: 'PR_OPEN_FILE', path: file.path, checkoutOf: data.baseDirectory });
         },
-        'pr.NEW_PR': () => ({
+        'pr.NEW_PR': ({ draft }) => ({
           at: 'open.create',
           data: {
             prError: null,
-            ...createStart(),
+            ...createStart(draft),
           },
         }),
         'pr.BACK_TO_BRANCH': (_event, { cancel }) => {
@@ -988,6 +991,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                     branchPR: outcome.value.pr,
                     prBaseBranch: outcome.value.pr.baseRefName,
                     ...selectedStart(outcome.value.pr, 'branch'),
+                    lastWriteAnswer: { write: 'create-pr', target: outcome.value.pr.number, ok: true },
                   },
                 };
               },

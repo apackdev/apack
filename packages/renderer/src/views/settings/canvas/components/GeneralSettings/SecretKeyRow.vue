@@ -5,6 +5,7 @@
       type="radio"
       :checked="secret.selected"
       :title="secret.selected ? 'Used for calls' : 'Use this key'"
+      :aria-label="`Use the key ${secret.label}`"
       class="h-3.5 w-3.5 accent-blue-500"
       @change="choose"
     />
@@ -13,6 +14,7 @@
     <input
       v-if="renaming"
       v-model="label"
+      aria-label="Key name"
       class="px-2 py-1 bg-neutral-800 border border-neutral-700/50 rounded-md text-white text-sm focus:outline-none focus:border-blue-500/50"
       @keyup.enter="saveLabel"
       @keyup.escape="cancelRename"
@@ -28,12 +30,13 @@
         v-model="value"
         :type="visible ? 'text' : 'password'"
         placeholder="Enter the new key"
+        aria-label="New key"
         class="w-full pr-8 px-2 py-1 bg-neutral-800 border border-neutral-700/50 rounded-md text-white placeholder-neutral-600 text-sm focus:outline-none focus:border-blue-500/50"
         @keyup.enter="saveValue"
         @keyup.escape="cancelReplace"
       />
       <span v-else class="w-full inline-block text-center text-xs text-gray-500 bg-neutral-800 px-3 py-1 rounded-md border border-neutral-700">••••••••</span>
-      <button v-if="replacing" type="button" class="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5" @click="visible = !visible">
+      <button v-if="replacing" type="button" :aria-label="visible ? 'Hide key' : 'Show key'" class="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5" @click="visible = !visible">
         <Eye v-if="!visible" class="w-3.5 h-3.5 text-gray-400" />
         <EyeOff v-else class="w-3.5 h-3.5 text-gray-400" />
       </button>

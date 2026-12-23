@@ -9,9 +9,9 @@
       <!-- Branches Section -->
       <div>
         <div class="flex items-center justify-between mb-3">
-          <label class="text-xs font-semibold tracking-wider uppercase text-neutral-500">
+          <h3 class="text-xs font-semibold tracking-wider uppercase text-neutral-500">
             Branches
-          </label>
+          </h3>
           <button
             @click="addBranch"
             class="flex items-center gap-1 px-2 py-1 text-xs font-medium text-blue-400 transition-colors rounded hover:bg-neutral-700/50 hover:text-blue-300"
@@ -26,6 +26,8 @@
           <div
             v-for="(condition, displayIndex) in regularConditions"
             :key="getConditionIndex(condition)"
+            role="group"
+            :aria-label="`Branch ${displayIndex + 1}`"
             class="p-3 border rounded-md bg-neutral-800/30 border-neutral-700"
           >
             <div class="flex items-start justify-between gap-2 mb-3">
@@ -55,10 +57,11 @@
 
             <!-- Branch Label (optional) -->
             <div class="mb-3">
-              <label class="block mb-1.5 text-xs font-medium text-neutral-400">
+              <label :for="fieldId(condition, 'label')" class="block mb-1.5 text-xs font-medium text-neutral-400">
                 Label <span class="text-neutral-600">(optional)</span>
               </label>
               <input
+                :id="fieldId(condition, 'label')"
                 :value="condition.label || ''"
                 @input="updateBranch(getConditionIndex(condition), 'label', ($event.target as HTMLInputElement).value)"
                 type="text"
@@ -71,10 +74,11 @@
             <template v-if="condition.mode === 'code'">
               <!-- Key (optional in code mode) -->
               <div class="mb-3">
-                <label class="block mb-1.5 text-xs font-medium text-neutral-400">
+                <label :for="fieldId(condition, 'key')" class="block mb-1.5 text-xs font-medium text-neutral-400">
                   Key <span class="text-neutral-600">(optional)</span>
                 </label>
                 <input
+                  :id="fieldId(condition, 'key')"
                   :value="getPredicateObject(condition.predicate)?.key || ''"
                   @input="updatePredicate(getConditionIndex(condition), 'key', ($event.target as HTMLInputElement).value)"
                   type="text"
@@ -88,9 +92,9 @@
 
               <!-- Code Editor -->
               <div>
-                <label class="block mb-1.5 text-xs font-medium text-neutral-400">
+                <div class="block mb-1.5 text-xs font-medium text-neutral-400">
                   Code <span class="text-red-500">*</span>
-                </label>
+                </div>
                 <div class="overflow-hidden border rounded-md border-neutral-700" style="height: 150px;">
                   <SimpleMonacoEditor
                     :model-value="condition.code || ''"
@@ -112,10 +116,11 @@
             <template v-else>
               <!-- Predicate: Key -->
               <div class="mb-3">
-                <label class="block mb-1.5 text-xs font-medium text-neutral-400">
+                <label :for="fieldId(condition, 'key')" class="block mb-1.5 text-xs font-medium text-neutral-400">
                   Key <span class="text-red-500">*</span>
                 </label>
                 <input
+                  :id="fieldId(condition, 'key')"
                   :value="getPredicateObject(condition.predicate)?.key || ''"
                   @input="updatePredicate(getConditionIndex(condition), 'key', ($event.target as HTMLInputElement).value)"
                   type="text"
@@ -126,10 +131,11 @@
 
               <!-- Predicate: Operator -->
               <div class="mb-3">
-                <label class="block mb-1.5 text-xs font-medium text-neutral-400">
+                <label :for="fieldId(condition, 'operator')" class="block mb-1.5 text-xs font-medium text-neutral-400">
                   Operator <span class="text-red-500">*</span>
                 </label>
                 <select
+                  :id="fieldId(condition, 'operator')"
                   :value="getPredicateObject(condition.predicate)?.operator || 'equals'"
                   @change="updatePredicate(getConditionIndex(condition), 'operator', ($event.target as HTMLSelectElement).value)"
                   class="w-full px-3 py-2 text-sm border rounded-md bg-neutral-800/50 border-neutral-700 text-neutral-200 focus:border-neutral-600 focus:outline-none focus:ring-1 focus:ring-neutral-600"
@@ -142,10 +148,11 @@
 
               <!-- Predicate: Value (hidden for unary operators) -->
               <div v-if="!isUnaryOperator(getPredicateObject(condition.predicate)?.operator)">
-                <label class="block mb-1.5 text-xs font-medium text-neutral-400">
+                <label :for="fieldId(condition, 'value')" class="block mb-1.5 text-xs font-medium text-neutral-400">
                   Value
                 </label>
                 <input
+                  :id="fieldId(condition, 'value')"
                   :value="getPredicateObject(condition.predicate)?.value ?? ''"
                   @input="updatePredicate(getConditionIndex(condition), 'value', ($event.target as HTMLInputElement).value)"
                   type="text"
@@ -177,10 +184,11 @@
               <span class="text-[11px] text-neutral-500">Matches when no other branch does</span>
             </div>
             <div>
-              <label class="block mb-1.5 text-xs font-medium text-neutral-400">
+              <label :for="fieldId(elseCondition, 'label')" class="block mb-1.5 text-xs font-medium text-neutral-400">
                 Label <span class="text-neutral-600">(optional)</span>
               </label>
               <input
+                :id="fieldId(elseCondition, 'label')"
                 :value="elseCondition.label || ''"
                 @input="updateBranch(elseIndex, 'label', ($event.target as HTMLInputElement).value)"
                 type="text"
@@ -199,7 +207,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
+import { computed, shallowRef, useId, watch } from 'vue'
 import { Plus, Trash2, Code } from 'lucide-vue-next'
 import BaseForm from '@apackdev/ui/components/BaseForm'
 import TipSection from '@apackdev/ui/components/TipSection'
@@ -304,6 +312,10 @@ const elseIndex = computed(() =>
 function getConditionIndex(condition: Condition): number {
   return localConditions.value.indexOf(condition)
 }
+
+const formId = useId()
+const fieldId = (condition: Condition, field: 'label' | 'key' | 'operator' | 'value') =>
+  `${formId}-${getConditionIndex(condition)}-${field}`
 
 function addBranch() {
   const insertedAt = elseIndex.value

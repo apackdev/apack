@@ -36,9 +36,12 @@
               type="text"
               class="w-full py-2 pr-8 text-xs transition-all duration-200 border rounded-md outline-none pl-9 bg-neutral-800/50 border-neutral-700/50 text-neutral-100 placeholder-neutral-500 focus:border-neutral-600 focus:bg-neutral-800/70"
               placeholder="Search flows..."
+              aria-label="Search flows"
               @keyup.escape="closeSearch"
             />
-            <button 
+            <button
+              type="button"
+              aria-label="Close search"
               class="absolute p-1 transition-colors -translate-y-1/2 rounded right-2 top-1/2 hover:bg-neutral-700/50 text-neutral-500 hover:text-neutral-300"
               @click="closeSearch"
             >
@@ -50,14 +53,15 @@
     
       <div
         v-if="filteredFlows.length > 0"
-        class="flex-1 overflow-y-auto pb-3 outline-none"
-        tabindex="0"
+        ref="flowList"
+        role="presentation"
+        class="flex-1 overflow-y-auto pb-3"
         @keydown="handleKeydown"
       >
           <FlowItem
             v-for="(flow, index) in filteredFlows"
             :key="flow.id"
-            :ref="(el: any) => setItemRef(index, el)"
+
             :flow="flow"
             :is-selected="flow.id === selectedFlowId"
             :is-multi-selected="multiSelectedFlowIds?.has(flow.id!)"
@@ -92,7 +96,7 @@
 </template>
 
 <script setup lang="ts">
-import type { ComponentPublicInstance } from 'vue'
+
 import { ref, computed, nextTick, watch } from 'vue'
 import { Workflow, Search, X } from 'lucide-vue-next'
 import type { FlowEntity } from '@apackdev/sdk'
@@ -125,37 +129,19 @@ const searchInput = ref<HTMLInputElement | null>(null)
 
 // Keyboard navigation
 const focusedIndex = ref(-1)
-const itemRefs = new Map<number, ComponentPublicInstance>()
+const flowList = ref<HTMLElement | null>(null)
 
-const setItemRef = (index: number, el: ComponentPublicInstance | null) => {
-  if (el) itemRefs.set(index, el)
-  else itemRefs.delete(index)
-}
-
-const scrollFocusedIntoView = () => {
-  const el = itemRefs.get(focusedIndex.value)
-  if (el?.$el) {
-    el.$el.scrollIntoView({ block: 'nearest' })
-  }
-}
-
+// The arrow keys move the focus from flow to flow; each is a button, which Enter and Space press
 const handleKeydown = (e: KeyboardEvent) => {
-  const len = filteredFlows.value.length
-  if (!len) return
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+  const items = [...flowList.value?.querySelectorAll('button') ?? []]
+  const current = items.findIndex(item => item === document.activeElement)
+  const next = e.key === 'ArrowDown' ? Math.min(current + 1, items.length - 1) : Math.max(current - 1, 0)
+  if (!items[next]) return
 
-  if (e.key === 'ArrowDown') {
-    e.preventDefault()
-    focusedIndex.value = Math.min(focusedIndex.value + 1, len - 1)
-    scrollFocusedIntoView()
-  } else if (e.key === 'ArrowUp') {
-    e.preventDefault()
-    focusedIndex.value = Math.max(focusedIndex.value - 1, 0)
-    scrollFocusedIntoView()
-  } else if (e.key === 'Enter' && focusedIndex.value >= 0) {
-    e.preventDefault()
-    const flow = filteredFlows.value[focusedIndex.value]
-    if (flow) emit('flow-click', flow, new MouseEvent('click'))
-  }
+  e.preventDefault()
+  items[next].focus()
+  focusedIndex.value = next
 }
 
 const handleItemClick = (flow: Partial<FlowEntity>, event: MouseEvent, index: number) => {

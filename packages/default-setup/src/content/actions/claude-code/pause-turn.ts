@@ -1,6 +1,6 @@
 /**
- * CC: Pause Turn — kills the CLI subprocess and ends the turn when the user
- * clicks the Pause button.
+ * CC: Pause Turn — ends the turn, and its CLI subprocess once it has one, when
+ * the user clicks the Pause button.
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
@@ -26,7 +26,7 @@ export async function action(
 
   // No-op if nothing is running.
   const prior = getClaudeState(services, threadId);
-  if (!prior?.isRunning && !prior?.pendingControlRequest) {
+  if (!services.cli.claudeCode.hasTurn(threadId) && !prior?.pendingControlRequest) {
     return { success: true, noop: true };
   }
 

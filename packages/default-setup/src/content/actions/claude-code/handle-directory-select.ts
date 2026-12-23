@@ -79,6 +79,7 @@ export async function action(
     systemPrompt: pendingDirectorySelect.systemPrompt,
     messageId: pendingDirectorySelect.messageId,
     references: pendingDirectorySelect.references,
+    cwdOverride: selectedDir,
   });
 
   return { success: true, directory: selectedDir };

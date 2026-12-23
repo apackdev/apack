@@ -88,7 +88,6 @@ export async function cacheClean(args: string[]): Promise<void> {
     console.log('Usage: apack cache clean [--all]\n\nRemove downloaded beta builds, keeping the newest unless --all is passed, and captured compiler installations, which builds capture again as needed. App installations and user data are kept.');
     return;
   }
-  if (args.some(arg => arg !== '--all')) throw new Error('Usage: apack cache clean [--all]');
   cleanApps(args.includes('--all'));
   await cleanCompilers();
 }

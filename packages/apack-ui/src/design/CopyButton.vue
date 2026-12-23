@@ -1,5 +1,6 @@
 <template>
   <button
+    type="button"
     @click="copyToClipboard"
     class="p-1 transition-colors rounded text-neutral-500 hover:text-neutral-200 hover:bg-neutral-700"
     title="Copy to clipboard"

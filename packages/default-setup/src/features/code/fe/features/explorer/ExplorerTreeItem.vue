@@ -1,8 +1,10 @@
 <template>
   <TrackedContextMenuRoot>
     <ContextMenuTrigger as-child>
+      <!-- The tree has the focus and its keys (ExplorerPanel), so the row's name is the item it stands on -->
       <div
         ref="itemEl"
+        role="presentation"
         data-explorer-item
         class="flex items-center gap-1 py-0.5 transition-colors cursor-pointer select-none relative"
         :class="[
@@ -28,6 +30,9 @@
           <!-- Expand/collapse arrow for directories -->
           <button
             v-if="file.type === 'directory'"
+            type="button"
+            tabindex="-1"
+            :aria-label="`${isExpanded ? 'Collapse' : 'Expand'} ${file.name}`"
             @click.stop="toggleExpand"
             class="w-4 h-4 flex items-center justify-center text-neutral-400 hover:text-neutral-200 transition-transform duration-150 flex-shrink-0"
             :class="{ 'rotate-90': isExpanded }"
@@ -47,6 +52,8 @@
           <input
             v-if="isEditing"
             v-model="editingName"
+            type="text"
+            aria-label="Name"
             @keydown.enter.stop="confirmRename"
             @keydown.esc.stop="cancelRename"
             @blur="confirmRename"
@@ -54,7 +61,15 @@
             class="flex-1 px-1 py-0 -mx-1 text-sm border rounded bg-neutral-900 border-neutral-600 text-neutral-200 focus:outline-none focus:border-blue-500 focus:bg-neutral-800 min-w-0"
             ref="renameInput"
           />
-          <span v-else class="text-sm truncate text-neutral-200">{{ file.name }}</span>
+          <span
+            v-else
+            :id="treeItemId(file.path)"
+            role="treeitem"
+            :aria-level="depth + 1"
+            :aria-selected="isSelected"
+            :aria-expanded="file.type === 'directory' ? isExpanded : undefined"
+            class="text-sm truncate text-neutral-200"
+          >{{ file.name }}</span>
         </div>
       </div>
     </ContextMenuTrigger>
@@ -257,6 +272,7 @@ import {
 } from 'reka-ui'
 import { useProjectActions } from './composables/useProjectActions.ts'
 import { MENU_ITEM_CLASS, MENU_ITEM_DANGER_CLASS, MENU_SEPARATOR_CLASS, MENU_DISABLED_CLASS } from './constants.ts'
+import { treeItemId } from './tree-item-id.ts'
 import { getFileIcon, videoExtensions } from '../../utils/file-icons.ts'
 import TrackedContextMenuRoot from '@apackdev/ui/design/TrackedContextMenuRoot'
 import type { FileInfo } from './state.ts'

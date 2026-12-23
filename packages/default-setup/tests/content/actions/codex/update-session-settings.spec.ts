@@ -30,7 +30,6 @@ describe('CDX: Update Session Settings', () => {
         method: 'item/commandExecution/requestApproval',
         approvalMessageId: 'approval-1',
       },
-      isRunning: false,
     });
 
     const result = await updateSessionSettings({ threadId, approvalMode: 'auto_review' }, services);
@@ -42,7 +41,7 @@ describe('CDX: Update Session Settings', () => {
     }));
     expect(updateChatState).toHaveBeenCalledWith(threadId, 'working');
     const state = codexState(threadId);
-    expect(state).toMatchObject({ approvalMode: 'auto_review', isRunning: true });
+    expect(state).toMatchObject({ approvalMode: 'auto_review' });
     expect(state?.pendingApproval).toBeUndefined();
   });
 
@@ -53,7 +52,6 @@ describe('CDX: Update Session Settings', () => {
         method: 'plan/approval',
         approvalMessageId: 'approval-plan',
       },
-      isRunning: false,
     });
 
     const result = await updateSessionSettings({ threadId, approvalMode: 'auto_review' }, services);

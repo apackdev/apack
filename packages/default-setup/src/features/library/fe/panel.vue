@@ -33,12 +33,13 @@
           </div>
           <div class="flex items-center justify-between">
             <span class="text-xs text-neutral-400">Code:</span>
-            <span
+            <button
+              type="button"
               class="font-mono text-xs cursor-pointer transition-colors"
               :class="codeCopied ? 'text-green-400' : 'text-blue-400 hover:text-blue-300'"
               title="Click to copy"
               @click="copyShortCode"
-            >{{ codeCopied ? 'Copied!' : (library.data.selectedDocument.shortCode ?? '') }}</span>
+            >{{ codeCopied ? 'Copied!' : (library.data.selectedDocument.shortCode ?? '') }}</button>
           </div>
         </div>
 
@@ -299,7 +300,7 @@ const tagCounts = computed(() => {
 })
 
 const sortedTags = computed(() => {
-  return allTags.value.sort((a, b) => {
+  return [...allTags.value].sort((a, b) => {
     const countDiff = tagCounts.value[b] - tagCounts.value[a]
     return countDiff !== 0 ? countDiff : a.localeCompare(b)
   })

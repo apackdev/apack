@@ -96,7 +96,7 @@ export const libraryCommands = {
   ): CollectionDTO {
     const collectionId = id
 
-    const attrs: Record<string, any> = {
+    const attrs: Record<string, unknown> = {
       name,
       ...(contentHash && { contentHash }),
     }
@@ -118,7 +118,7 @@ export const libraryCommands = {
 
     const path = collectionPath(collectionId)
 
-    const buildChildren = (children: any[]): CollectionDTO[] =>
+    const buildChildren = (children: typeof childCollections): CollectionDTO[] =>
       children.map(child => ({
         id: child.id,
         name: child.name as string,

@@ -136,9 +136,9 @@ mid-run would be wrong. All they can do is fail, and say what to run.
 | # | Door | Covers | Where |
 |---|---|---|---|
 | 5 | `assertCheckoutPackagesFresh()` | a pack author's bare `npx vitest` or `npx playwright test`, with no CLI in front of it | `src/checkout-freshness.ts`, called from `setupPackTests` and the `electronApp` fixture |
-| 6 | a throw while the module loads | a spec that reads the built packages run without its `pretest` (`npx vitest`, a watch run): `@app/internal-publish-checks`' specs and `@app/internal-repo-checks`' `published-sdk-peers` | `packagesBuiltOrRefuse()` in `@apackdev/host/build/packages-built`, called from `apack-cli/tests/helpers/published-packages.ts` and the spec |
+| 6 | a throw while the module loads | a spec that reads the built packages run without its `pretest` (`npx vitest`, a watch run): `@app/internal-publish-checks`' specs, `@app/internal-repo-checks`' `packaged-app-files` and `@apackdev/cli`'s specs that build a pack against them | `packagesBuiltOrRefuse()` in `@apackdev/host/build/packages-built`, called from the spec, or from `packages/internal-publish-checks/src/published-packages.ts` for one that installs the packed tarballs |
 | 7 | the same throw, in a report generator | `api:check`, which reads the built declarations and is a chain step — so it must not rebuild them, where `api:update` is a command a user runs and carries door 1's prefix | `scripts/api-reports.ts` |
-| 8 | the same throw, in a verification step | `packages:check`, which reads the five staged trees and is a chain step, so it must not rebuild them either. Every caller already builds first — the chain orders it after `packages:ensure` through the outputs it declares, and both workflows build in the step before — so what this catches is a by-hand run against a tree the sources have moved past, which the guides already told the reader to build first. A gate that reports the published packages fine about a tree it did not verify is the silent green `ALLOW_UNBUILT`'s comment records | `scripts/packages-check.ts` |
+| 8 | the same throw, in a verification step | `packages:check`, which reads the published trees and is a chain step, so it must not rebuild them either. Every caller already builds first — the chain orders it after `packages:ensure` through the outputs it declares, and both workflows build in the step before — so what this catches is a by-hand run against a tree the sources have moved past, which the guides already told the reader to build first. A gate that reports the published packages fine about a tree it did not verify is the silent green `ALLOW_UNBUILT`'s comment records | `scripts/packages-check.ts` |
 
 Three things follow.
 
@@ -153,10 +153,9 @@ Three things follow.
   loaded modules; a rebuild underneath it would leave half of two builds in memory. So doors 5 and 6 both
   **wait** for a build in flight and then re-read (`waitForPackageBuild`), and neither starts one: a build
   removes each stamp before rewriting it, so one running beside a check makes its packages read as unbuilt,
-  and a check that runs as a spec file loads runs whenever the scheduler happened to start it. Door 5
-  reported that instead of waiting until 2026-10-08, which failed a chain run about the race rather than
-  the code — two pool steps each ensure the packages, so one can build while the other's first spec loads.
-  What is still named is a holder that stopped working while it held the lock, which is a wedge rather than a queue.
+  and a check that runs as a spec file loads runs whenever the scheduler happened to start it: two pool steps each
+  ensure the packages, so one can build while the other's first spec loads. What is named is a holder that stopped
+  working while it held the lock, which is a wedge rather than a queue.
 
 One path is deliberately not in the table twice. `npm run dev` reaches door 3, because its
 dev launcher runs the built-in pack's watcher with `apack pack build --watch`, whose builds ensure —
@@ -209,26 +208,26 @@ module-target placeholders for declaration data, never executable fallbacks in t
 A pack's unit tests run its code without the app: content, repositories and content writers against an in-memory EARS, and with `registration` its systems, services, steps and flows, all including its dependencies' behaviour. The registered packs are the test file's own: `harness.ts` creates a registry (`createPackRegistry()` from `@apackdev/host/packs`) per test file, registers the pack and its dependencies in it with no guard against an earlier registration, binds it for the SDK's lookups and hands it to `startApp` (`setAppPacks`). `apack pack init` scaffolds the setup (`vitest.config.ts` with `isolatedDataDir`, `tests/setup.ts` passing `contentRuntime` and `registration`, an example content test); `apack pack add feature` scaffolds a system test, adding `tests/setup.ts` (and `vitest.config.ts` when vitest has no config, devDependencies) to a pack without it. Published declarations import only published packages (`Message` from `@apackdev/sdk/events`, never `@apackdev/host`). Pack-facing guide: `docs/public-facing/testing.md`.
 
 - **`setupPackTests({ contentRuntime, registration?, appliers?, packDir? })`** — from a vitest setup file. `packDir` defaults to the nearest `apack.json` at or above the injected vitest project root (else the working directory).
-  - Starts `@apackdev/sdk/testing`'s runtime (`startTestRuntime`), which creates and binds an EARS engine over a temporary elmdb database (`createEarsEngine`; `resetTestData` before each test binds a fresh one) checking the SDK's, the host's (`AppState`, `@apackdev/host/app-state`), pack's and dependencies' entity types, and the in-memory app it binds (`@apackdev/sdk/src/testing/host.ts`): `testRootEvents` as the bus behind `broadcast`/`tell`/`onConnected`/`onIncoming`, loggers and `onLog` (each log event printed to the console), the `SYSTEM_ERROR` events `reportError` sends (recorded for `takeSystemErrors`), version `0.0.0-test`, `appData` (reset, and `hasOnboarded`/`completeOnboarding` over the host's `AppState` row, as in the app), a run history in memory, emptied by `resetTestData`, `secrets` (metadata only, emptied by `resetTestData`), and an `inference` that fails until a test mocks it with `mockInference`.
+  - Starts `@apackdev/sdk/testing`'s runtime (`startTestRuntime`), which creates and binds an EARS engine over a temporary elmdb database (`createEarsEngine`; `resetTestData` before each test binds a fresh one) checking the SDK's, the host's (`AppState`, `@apackdev/host/app-state`), pack's and dependencies' entity types, and the in-memory app it binds (`@apackdev/sdk/src/testing/host.ts`): `testRootEvents` as the bus behind `broadcast`/`tell`/`onConnected`/`onIncoming`, loggers and `onLog` (each log event printed to the console), the `SYSTEM_ERROR` events `reportError` sends (recorded for `takeSystemErrors`), version `0.0.0-test`, `appData` (reset), `onboarding` (`isComplete`/`complete` over the host's `AppState` row, as in the app), a run history in memory, emptied by `resetTestData`, `secrets` (metadata only, emptied by `resetTestData`), and an `inference` that fails until a test mocks it with `mockInference`.
   - A test that needs a database of its own (tooling, a compiler) creates it with `createEarsEngine` from `@elmdb/ears` and passes it where the API takes one (`exportFlowsToDSL(dir, { engine })`), leaving the bound engine alone.
   - Binds it (`bindHost`) with `packs`: the test file's registry, with the current test's `mockService` mocks over its services (`@apackdev/sdk/testing`'s `testPacks` stand-in sits over it).
-  - Data tier (no `registration`): registers each dependency's `build/content-runtime.mjs`, then the pack's own content runtime with its `appliers`, in the registry, each as a registration (entity types, repositories, content writers, appliers).
+  - Data tier (no `registration`): registers each dependency's `dist/build/content-runtime.mjs`, then the pack's own content runtime with its `appliers`, in the registry, each as a registration (entity types, repositories, content writers, appliers).
   - Runtime tier (`registration`): reads each dependency's `.apack/deps/<id>/resolution.json`, verifies its immutable complete build through the shared host cache reader, then loads that build's `runtime/index.cjs` with `src/dependency-runtime.ts`, points it at `runtime/content`, and registers it and the pack's registration (which carries the pack's appliers) in the registry.
   - Before each test it empties the database and media store, and fails a concurrent test that can run alongside another (vitest runs a suite's consecutive concurrent children together; a lone `it.concurrent` passes): the database, mocks and apps are per file.
   - After each test it stops apps, clears mocks, and fails the test on system errors the test didn't take; every step runs even when an earlier one throws.
 - **Dependency runtimes load on the pack's SDK.** `withModuleBridge` (`@apackdev/host/packs`, shared with the API's pack loader) maps every export of the shared-instance packages (`@apackdev/sdk`, EARS among them as `@apackdev/sdk/ears`, and `@apackdev/state`: `sharedInstanceSpecifiers` from `@apackdev/host/build/shared-deps`) and `zod` to the namespaces the test process imported. A subpath whose optional peer isn't installed maps to a module that throws on use. npm packages the runtime keeps external that the pack doesn't install (default-setup's `playwright`, `@vscode/ripgrep`, …) load as modules that throw on use.
 - **`importContent({ keys?, mode? })`** — compiles the chosen content sources (by default every entry naming a format and no pack applier) with `compilePack` (with the registry's steps as its definitions), registering tsx's loader while the SDK's compilers import pack TypeScript (`#generated/*`), and writes them with `importCompiledContent`. Returns the counts of the compiled keys.
-- **`startApp({ systems })`** (`src/app.ts`) — the named registered systems under `@apackdev/host/bus`'s `createBusMachine` (the API's bus core), on `testRootEvents`.
-  - Members: `connect`, `send`, `emitted`, `nextEmit`, `settle`, `runFlow` (each waits while the test's processes work — `watchWork` over the test process's tree — and only an explicit `timeoutMs`, for asserting absence, waits on the clock), `flowSteps`, `system`, `watchView`, `viewStats`, `stop`. Bare system ids resolve as given, then as `<packId>.<id>` for the pack under test; an external dependency's systems need their full bus id.
+- **`startApp({ systems })`** (`src/app.ts`) — the named registered systems under `@apackdev/host/bus`'s `createBus` (the bus the API runs), on `testRootEvents`.
+  - Members: `connect`, `endConnection`, `send`, `ask`, `emitted`, `nextEmit`, `settle`, `runFlow` (each waits while the test's processes work — `watchWork` over the test process's tree — and only an explicit `timeoutMs`, for asserting absence, waits on the clock), `flowSteps`, `system` (its `ref`, `read()` and `send(event)`), `stateSystem`, `watchView`, `viewStats`, `stop`. A bare system id names the pack under test's; any other pack's is `<packId>/<featureId>`.
   - `watchView(feature, view, args?)` subscribes to a feature's view as a window's `useView` does, over the test file's view host (`createViewHost` from `@apackdev/host/views`, created by `setAppPacks` on the bound engine, which a test's reset replaces); each call is one subscriber, so two stand in for two windows, and the app's stop ends them. The harness's shell client subscribes to the same host, so a component's `useView` and a spec's `watchView` share watches as two windows would.
   - `connect` sends `CLIENT_CONNECTED` and then `SEND_STATE` to every running system, as the app's bus does: the test bus sets no `clientLoadedPacks`, so no pack waits for `PACK_CLIENT_CONNECTED`. `send` routes whether or not a client connected. `broadcast` goes through the bus (`OUTGOING`; the bus hears it through `testRootEvents.onSurfaceSend`), delivered only once connected, so `emitted` holds nothing sent before a client connected (`apack-cli/tests/harness/dependency-runtime.integration.spec.ts`).
-  - Events for systems (client events, `tell`, `fire` steps, schedule ticks) reach them from `startApp`, as in the app; only sends to surfaces wait for a client (`connect`, or `CLIENT_CONNECTED` from any app's `connect`, which reaches every running bus). The bus's state (`awaitingClient`, `clientSeen`) is its own.
+  - Events for systems (client events, `tell`, `fire` steps, schedule ticks) reach them from `startApp`, as in the app; only sends to surfaces wait for a client (`connect`, or `CLIENT_CONNECTED` from any app's `connect`, which reaches every running bus). Whether one has connected is each bus's own (`BusStatus`: `awaitingClient`, then `clientSeen`), and a wait that fails for want of one says so.
   - The first app to start (none running) calls every registered pack's `lifecycle.onInit` (the registry's `getLifecycleHooks`, registration order: dependencies first) before its bus starts, as the API does at boot after loading the packs and before starting the systems. A failing `onInit` shuts the packs down again and fails `startApp`.
-  - `stop` stops the bus, rejects pending waits with "The test app stopped" (marking in-flight calls handled, so a wait nobody awaits isn't an unhandled rejection), and, once no app runs, calls every registered pack's `lifecycle.onShutdown`, as the API does when it tears a pack down. So each test's apps run between one `onInit` and one `onShutdown`. Stopped actors never reach their own cleanup (default-setup's `killBrain`), so module-level state (cron jobs, the flow actor registry) is cleared there: default-setup's `features/hooks.ts` (whose `onInit` ensures the Settings entity, safe on each test's emptied database).
+  - `stop` stops the bus, rejects pending waits with "The test app stopped" (marking in-flight calls handled, so a wait nobody awaits isn't an unhandled rejection), and, once no app runs, calls every registered pack's `lifecycle.onShutdown`, as the API does when it tears a pack down. So each test's apps run between one `onInit` and one `onShutdown`. What a pack holds outside its systems' states is ended there: default-setup's `features/hooks.ts` stops the agents' child processes and marks unfinished runs stopped, while a flow's schedules belong to its state and end with it.
   - After `stop`, `connect`, `send`, `nextEmit`, `settle` and `runFlow` reject with "The test app stopped" (already handled, so `void app.nextEmit(…)` isn't an unhandled rejection) and `system` throws it; `emitted` and `flowSteps` still read what the app recorded.
   - `settle` waits zero-delay timer turns until the bus reports no activity.
   - `runFlow` and `flowSteps` drive default-setup's brain (designated `brain`). The brain runs the declared root flow (`root: true`, imported with `importFlows` or written) from `startApp`, and subflows it spawns. `runFlow` never grants the root role or restarts the brain: it sends `TRIGGER_BRAIN_EVENT` (global, as a client does) and waits on the brain's `RUN_NODE_SPAWNED`/`RUN_NODE_UPDATED` reports for the running flow with that label (root or subflow); without an event, it returns the entry tracks that flow ran. The reports are recorded from the bus's inspection, so trace reports from before a client connected are seen, and `runFlow` doesn't connect the app. `runFlow` returns only the tracks its event triggered; tracks started by their `fire` steps need `settle()` and `flowSteps`. Steps whose runtime sets `waits` (keep-alive) count as finished-waiting. Trace node rows are captured as reported, since the brain clears them when it stops. `flowSteps` finds a subflow by its flow's label (the subflow step's `flowRef`). `runFlow`'s timeout covers its sends and settling too.
-- **`startShell({ surfaces, defaultSurface?, designations? })`** (`src/shell.ts`) — the host's own shell (`createShellMachine` from `@apackdev/host/fe`, inlined like the rest of the host) with the test pack's surfaces registered in a fresh `createFePackRegistry()`, bound through `startFeTestRuntime` so `openSurface`, `openSurface` and `useShell()` reach it. The SDK reads roles, steps, artifacts and blocks through a bound frontend host whenever one is bound, so the frontend registry it binds answers those from the backend's registered packs first (`backendFirst`), and the pack's systems keep finding the brain and its steps while a shell runs (`default-setup/tests/harness-shell-lookups.spec.ts`). It refuses to start when a frontend host is already bound (`startFeTestRuntime`, or another shell in the test). Surfaces are passed as state machines, since surface modules import `.vue` files. Its `ShellClient` is `testRootEvents`: sends are incoming messages a `startApp` app's bus routes, and outgoing messages reach the surfaces' actors — held from the client's creation until the shell subscribes, because over the in-memory bus a surface asking for its data as it's spawned is answered before the shell's connection listener exists, where a socket would deliver it later. It connects at once (with a `CLIENT_CONNECTED` for the shell), loads no external pack frontends, stores nothing, and records what it would tell the user in `notices`. The harness stops shells after each test (`stopRunningShells`), before apps. Proofs: `tests/packs/external-pack/tests/features/memos/fe/shell.spec.ts` (opening by name with events, `useShell()` reading it, a refused ref, a surface's round trip to its system) and `default-setup/tests/features/logs/fe/link-navigation.spec.ts` (the Logs link opening Settings on the Logs surface, with the app's settings system running).
+- **`startShell({ surfaces, defaultSurface?, designations? })`** (`src/shell.ts`) — the host's own shell (`createShell` from `@apackdev/host/fe`, inlined like the rest of the host) with the test pack's surfaces registered in a fresh `createFePackRegistry()`, bound through `startFeTestRuntime` so `openSurface`, `untypedOpenSurface` and `useShell()` reach it. The SDK reads roles, steps, artifacts and blocks through a bound frontend host whenever one is bound, so the frontend registry it binds answers those from the backend's registered packs first (`backendFirst`), and the pack's systems keep finding the brain and its steps while a shell runs (`default-setup/tests/harness-shell-lookups.spec.ts`). It refuses to start when a frontend host is already bound (`startFeTestRuntime`, or another shell in the test). Surfaces are passed as state machines, since surface modules import `.vue` files. Its `ShellClient` is `testRootEvents`: sends are incoming messages a `startApp` app's bus routes, and outgoing messages reach the surfaces' actors — held from the client's creation until the shell subscribes, because over the in-memory bus a surface asking for its data as it's spawned is answered before the shell has subscribed, where a socket would deliver it later. It connects at once (with a `CLIENT_CONNECTED` for the shell), loads no external pack frontends, stores nothing, and records what it would tell the user in `notices`. The harness stops shells after each test (`stopRunningShells`), before apps. Proofs: `tests/packs/external-pack/tests/features/memos/fe/shell.spec.ts` (opening by name with events, `useShell()` reading it, a refused ref, a surface's round trip to its system) and `default-setup/tests/features/logs/fe/link-navigation.spec.ts` (the Logs link opening Settings on the Logs surface, with the app's settings system running).
 - **`resetTestData()`** — the SDK's (a fresh engine, the secrets emptied; registrations, repositories among them, stay) plus the media store, which is what a test between tests expects; the harness calls it before each test, and a test rewriting mid-run calls it itself. **`testMediaPath(entityId?)`** names that store, or one row's folder in it, for a test asserting on written media — the paths themselves are the app's (`_getMediaPath`), which is why they live here and not in a pack.
 - **`takeSystemErrors()`** — re-exported from `@apackdev/sdk/testing`: return and clear the `SYSTEM_ERROR` events systems reported (`message`, `source`, `stack`, …). A test that leaves one fails with `<source>: <message>`.
 - **Exported types:** `PackTestOptions`, `ImportContentOptions`, `ContentRuntime`, `StartShellOptions`, `TestShell`, `TestSurface`, `StartAppOptions`, `TestApp`, `FlowRun` (`eventRunNodeIds`, `steps`), `FlowRunStep`, `RunFlowOptions`, `SurfaceEvent`, `Message`.
@@ -302,24 +301,24 @@ compiles content would keep compiler dependencies unloaded for pure runtime spec
 ## A session over the app something else is holding (`src/engine/`)
 
 `npm run dev:drive -- --eval` asks one question of the app `apack pack dev` is holding, and `attachedSession`
-(`engine/index.ts`) is what it asks through. **It is assembled from the same four pieces a launched session
-is** — the page, the app helper over it, the session's own connection to the API, and the log — so
-`createSession` cannot tell which it was given, which is the property the whole design rests on.
+(`engine/index.ts`) is what it asks through. **It is assembled from four pieces, each a port** — the page, the app
+helper over it, the session's own connection to the API, and the log — so `createSession` cannot tell whether the app
+was attached to or launched, which is the property the whole design rests on.
 
 Three modules, and the split is what each one is allowed to know:
 
 - **`session.ts`** — the verbs, over two narrow ports: a `SessionPage` for what needs the window and a
-  `SessionApi` for what goes over the bus. Neither touches Playwright's or tRPC's types, so every verb is
+  `SessionApi` for what goes over the bus. Neither touches Playwright's types or the connection's, so every verb is
   exercised in process against a fake rather than by launching Electron. The two evaluation forms are
   separate methods on purpose: Playwright reads a string as an expression and a function as something to
   serialise, and a string *with* an argument silently drops the argument.
 - **`api-client.ts`** — the session's own connection to the app's API, and the reason the bus verbs do not
-  travel through the page. Zero dependencies: Node has had a global `WebSocket` since 22. tRPC's frames are
-  written by hand, so the version they were read at is recorded in the header and
-  `tests/engine/api-client.spec.ts` pins each shape against a real `applyWSSHandler` — the three that are
-  one mistake from a hang rather than an error each have a case.
-- **`cdp-page.ts`** — the attach. `_electron` has no `connect`, which is where *"whoever launches owns the
-  page"* came from; an Electron renderer is Chromium, so `chromium.connectOverCDP` attaches to one started
+  travel through the page. It dials the app's local tool socket (`connectToolClient`, found through
+  `api-runtime.json`) and speaks both of its lanes: Control RPC for what administers the app (`packs.loaded`,
+  `settings.openPack`, `dev.reload`), the `@apackdev/link` session for the bus (`CLAIM`, `SEND`, and what is
+  delivered back). It never reconnects: a connection that ends says why, and every later verb fails with that.
+  `tests/engine/api-client.spec.ts` runs it against a real tool socket server.
+- **`cdp-page.ts`** — the attach. `_electron` has no `connect`, but an Electron renderer is Chromium, so `chromium.connectOverCDP` attaches to one started
   with `--remote-debugging-port` and hands back a real `Page`. `playwright-core` is a lazily imported
   optional peer that throws with the install when absent — and `_chromium` takes its loader as a
   **parameter**, because that is the only way the hint has a case: the package resolves in any install that
@@ -334,50 +333,43 @@ Things worth knowing before changing it:
   `setViewport` sets the emulated viewport rather than moving one somebody is looking at — the right answer
   for a connection that did not open it. And there are **no historical renderer errors**: a listener wired
   on connect sees everything from then on, where the fixture's array goes back to the launch.
-- **`/query` and `/transact` go over the bus**, to default-setup's `EXECUTE_QUERY`/`EXECUTE_TRANSACTION`,
+- **`query` and `transact` go over the bus**, to default-setup's `EXECUTE_QUERY`/`EXECUTE_TRANSACTION`,
   which run against the live engine with every installed pack's entity types. So a write is visible to the
   next read in the same session, where `apack db exec` writes from its own process and tells the app when it ends.
-- **A write is visible to the next read and not to the UI, and `/reload` is the difference.** A surface's
-  state is what its system sent it, so a write that goes round every system reaches no view. Navigating
-  between surfaces does not refresh one — the actor survives — while a new connection does, because the bus
-  asks every system to publish (`SEND_STATE`). `/reload` is that connection. It must not be
-  `window.location.reload()`: the app blocks renderer-initiated navigation (`BlockNotAllowdOrigins`,
-  `packages/main`), so that call returns having done nothing.
-- **An answer arrives addressed, and is still matched by the call its ask was sent under.** The session
+- **A surface holding what its system sent it does not see a write that went round the system, and `reload` is what
+  makes it ask again.** A surface reading through its feature's views does see one, at the commit. For the rest,
+  navigating between surfaces changes nothing (the surface's state survives), while a new connection has the bus ask
+  every system to publish (`SEND_STATE`), and `reload` is that connection. It must not be `window.location.reload()`: the app
+  blocks renderer-initiated navigation (`BlockNotAllowedOrigins`, `packages/main`), so that call returns having done
+  nothing.
+- **An answer arrives addressed, and is matched by the call its ask was sent under.** The session
   claims `host/drive` and stamps `sender` on every bus send, so a system's answer comes back on this
   connection rather than to every window — which is what stops a person querying in the Database surface
   from being mistaken for the session. But addressing answers *which connection*, never *which ask*: the
   call is what tells concurrent asks apart. It rides on the envelope (`Message.call` out,
   `Message.answering` back) and never in the event.
-- **What the page bridge cannot carry is an uncorrelated answer.** A broadcast answers no call, so an app
-  that answers by broadcasting rather than replying cannot be matched however it is delivered — the
-  round-trip timeout says so rather than leaving it to be discovered. An app built before `host/drive`
-  existed does exactly that, which is what a stale build looks like from here.
-- **`/wait` is the fixture's own wait**, so a state is awaited rather than re-requested. Without it the only
-  way to wait is to ask `/state` repeatedly, which is the polling this repo avoids.
-- **`/set-setting` is a round trip, not a send.** It resolved as soon as the API accepted the send, so a
-  write the store refused answered `ok: true` and wrote nothing — and the refusal went to the Settings
-  surface, where the session could not see it. The settings system answers its sender now
-  (`@apackdev/host`'s `features/settings/be/answer.ts`), so the verb waits for
-  `SETTINGS_SAVED`/`SETTINGS_REFUSED` by the id it minted.
-- **`/screenshot` refuses a name that is not a name.** It is the one verb whose input becomes a path, and
-  `app.screenshot` joins it onto the screenshots directory, so `../../escaped` wrote outside it.
-- **`/eval` is total.** `page.evaluate` returns only structured-cloneable values, so the clone is attempted
+- **What the page bridge cannot carry is an uncorrelated answer.** A broadcast answers no call, so a system
+  that answers by broadcasting rather than replying cannot be matched however it is delivered, and the
+  round-trip timeout says so rather than leaving it to be discovered.
+- **`wait` is the fixture's own wait**, so a state is awaited rather than re-requested. Without it the only
+  way to wait is to ask `state` repeatedly, which is the polling this repo avoids.
+- **`setSetting` is an ask, not a send.** The API accepting a send says nothing about whether the store took the
+  write, so the verb asks the settings system and waits for its answer: a refusal comes back with its problems.
+- **`evaluate` is total.** `page.evaluate` returns only structured-cloneable values, so the clone is attempted
   in the page and a result that cannot survive it — a state machine, say — comes back described, with its
   keys and the instruction to return `JSON.stringify(...)` instead. The body is a function *body*, so one
   without a `return` answers no value.
 - **Two questions at once are ordinary, and the claim is what makes that work.** `host/drive` is claimed
   per connection and a second live claim is *refused*, which is right — two drivers must not receive each
-  other's answers. But every claim is now a question's, held about a second, so `_claimDrive` waits out a
-  holder for 10s before giving up. Waiting never takes a live claim; it waits for one to end, and a claim
+  other's answers. But every claim is a question's, held about a second, so `_claimDrive` waits out a
+  holder for `CLAIM_WAIT_MS` before giving up. Waiting never takes a live claim; it waits for one to end, and a claim
   still held after the window is a driver genuinely running, which the refusal says.
 - **A step that fails after the attach closes what is already open** (`_attachRollback`). A handle left
-  open does not fail, it *hangs*: Node keeps running while one is, so a refused claim printed its reason to
-  stderr and the process sat there for ever — measured still running 25s later, which reads as the verb
-  hanging rather than as a refusal that was reported.
-- **`/drops` and `/errors` read *and clear*.** The fixture throws on any dropped send left after the body,
+  open does not fail, it *hangs*: Node keeps running while one is, so a refused claim would print its reason to
+  stderr and the process sit there for ever, which reads as the verb hanging rather than as a refusal that was reported.
+- **`drainDrops` and `drainErrors` read *and clear*.** The fixture throws on any dropped send left after the body,
   which suits a test; a long session would collect every drop and fail at the end over ones already read.
-- **`/events` is capped** (`MAX_SEEN_EVENTS`) and reports what it dropped. The in-page inspector sees all of
+- **`drainEvents` is capped** (`MAX_SEEN_EVENTS`) and reports what it dropped. The in-page inspector sees all of
   the app's traffic, so a buffer nobody drains grows for as long as the session is up.
 
 ## Setup for external packs
@@ -430,7 +422,7 @@ The fixture honors the CLI's resolved `APACK_HOST_EXECUTABLE` or `APACK_HOST_ROO
 1. **Pack build/install** (if `PACK_DIR` is set):
    - Parse `apack.json` from `PACK_DIR` → extract pack `id` and `surfaceIds`
    - Always rebuild the pack with `apack pack build` (a stale `dist/` would otherwise be tested silently), including while `apack pack dev` runs for that pack: its marker means a dev server is up, not that `dist/` is current (N4 in `docs/archive/issues/postmortem-external-pack-calendar-extraction.md`). `PACK_ARCHIVE` skips the build and installs that packed `.tgz` as it is, so a run can exercise the build a release ships (`tests/acceptance/packaged-authoring/test-packaged-authoring.sh` step 8), and is compared against the local build's verified published-file hashes when `dist/` exists; that build's recorded inputs must remain current through installation. Without local `dist/`, the explicitly selected archive is verified and installed without source freshness comparison; `--release` requires a local release build for comparison. Everything else still comes from `PACK_DIR`
-   - Install it into the worker's data dir with `installPackFromLocal()` — the same stage → verify → place bundle path users get — passing `hostVersion`: the launched app's version (`src/app-version.ts`: the checkout's `package.json`, or the packaged app's `Resources/app/package.json` / `resources/app/package.json`), so a pack whose manifest `hostVersion` excludes it fails to install
+   - Install it into the worker's data dir with `installPackFromLocal()` — the same stage → verify → place bundle path users get — passing `hostVersion`: the launched app's version (`src/app-version.ts`: the checkout's `package.json`, or the packaged app's, `<resources>/app/package.json`), so a pack whose manifest `hostVersion` excludes it fails to install
    - `--prebuilt` (`APACK_PACK_PREBUILT`) skips compilation, verifies the sealed output and replays its completed source/dependency observations through `src/prebuilt-pack.ts`. The recorded compiler/execution context belongs to that build, not the Playwright process. `APACK_PACK_RELEASE` additionally requires the recorded `--release` option. Missing output, modified bytes and changed inputs refuse before app startup; timestamps do not establish freshness. `tests/prebuilt-pack.spec.ts` covers these boundaries.
    - It passes no `packFormat`. Whether the app can read a pack's build is the app's to decide, and it decides at boot, naming which side is older; the fixture reports that verdict (step 6) instead of forming its own. It has no way to form one: the app's `host.json` is written at its first boot, after this install, the CLI running the fixture needn't be the app's, and inferring the app's format from a build it ships (a built-in pack's snapshot) refuses good packs whenever that build is the stale one. `packs/runtime/load-messages.spec.ts` pins that a refusal reaches the fixture as a line it matches
    - Build uses `APACK_CLI` (set by `apack pack test`), else the `@apackdev/cli` the pack resolves, else the checkout's; it runs as `node <bin> build`
@@ -449,10 +441,10 @@ The fixture honors the CLI's resolved `APACK_HOST_EXECUTABLE` or `APACK_HOST_ROO
 
 4. **Find main window** — polls Electron windows for `window.applicationState` (the app shell). Distinguishes the main renderer from the splash screen. 45s timeout. Sets the viewport to 1400×900.
 
-5. **Wait for connected state** — checks `applicationState.getSnapshot().value` for `'running.connected'` or onboarding state. Bypasses onboarding via `window.__disableOnboardingUI()` if detected.
+5. **Wait for connected state** — waits for `applicationState.read()?.at` to reach `'running.connected'` (`waitForAppReady`), dismissing onboarding through `window.__disableOnboardingUI()` whenever it appears on the way.
 
 6. **Pack backend check** (if `PACK_DIR` is set) — waits for the loader's verdict on the pack, read from the app's output. Those lines are a contract, `PACK_LOAD_MESSAGES` in `@apackdev/host/packs`, imported by both the loader that writes them and this fixture, so a reword is a change to both. It is the only signal a backend-only pack leaves: it registers no surface, and the loaded packs the renderer is served leave out packs with no frontend files.
-6. **Pack surface waiting** (if `PACK_DIR` is set) — for each surface ID from the manifest, waits for it to appear in `applicationState.getSnapshot().context.surfaces`. A `console.error` listener detects `[pack-loader] Failed to load FE entry pack://<packId>/...` for the pack under test and fails the test immediately with the captured renderer and Electron/API errors, instead of timing out. A surface that never registers also fails with those errors attached.
+6. **Pack surface waiting** (if `PACK_DIR` is set) — for each surface the manifest declares, waits for its ref to appear in the shell's `data.surfaceIds`. A `console.error` listener detects `[pack-loader] Failed to load FE entry pack://<packId>/...` for the pack under test and fails the test immediately with the captured renderer and Electron/API errors, instead of timing out. A surface that never registers also fails with those errors attached.
 
 ### Test setup (`app` fixture, per test)
 
@@ -461,7 +453,7 @@ The fixture honors the CLI's resolved `APACK_HOST_EXECUTABLE` or `APACK_HOST_ROO
 ### Teardown
 
 - Per-test: `pageerror` and `console` listeners are removed. A test that failed while the app's API restarted under
-  it (the API's pid in its `api-port` file differs from the test's start) gets an `api-restarted` annotation and an
+  it (the API's pid in its `api-runtime.json` differs from the test's start) gets an `api-restarted` annotation and an
   `[e2e]` line naming both pids: the window reconnects and the shell replaces every surface's actor, which resets
   what their components held, so that restart is the cause to read first
   ([reconnect without remount](../../docs/archive/plans/reconnect-without-remount.md)). A test that passed through one is
@@ -471,7 +463,7 @@ The fixture honors the CLI's resolved `APACK_HOST_EXECUTABLE` or `APACK_HOST_ROO
   `before-quit` handler has stopped the API, carrying live Chromium helper PIDs from `app.getAppMetrics()`
   minus the API process) and then `SIGKILL`s Electron main followed by those Chromium helpers rather than
   waiting for Chromium to write a profile it is about to delete — terminating `main` and its helpers together
-  so a Chromium `NetworkService` helper cannot outlive `SIGKILL` and hold inherited stdout/stderr open under
+  so a Chromium helper (its network service, say) cannot outlive `SIGKILL` and hold inherited stdout/stderr open under
   PID 1, while keeping the API child excluded so the post-close API liveness check still fails loudly if the
   API leaked
   ([the evidence](../../docs/archive/references/evidence/build-input-snapshot-proof.md#electron-exit-hang-in-linked-worktrees-2026-10-25)).
@@ -512,8 +504,8 @@ The fixture honors the CLI's resolved `APACK_HOST_EXECUTABLE` or `APACK_HOST_ROO
 | Method | Description |
 |--------|-------------|
 | `screenshot(name)` | Save PNG to screenshots directory as `{name}.png` |
-| `navigate(surfaceId)` | Send `SELECT_SURFACE` event, wait for `activeSurface` match, 500ms render delay |
-| `getState()` | Returns `snapshot.value` (e.g. `'running.connected'`) |
+| `navigate(surfaceId)` | Open a surface, named as the pack's code names one, and wait until it is the active one and its canvas is on screen |
+| `getState()` | The shell's state path (e.g. `'running.connected'`) |
 | `getContext()` | Returns `{ activeSurfaceId, surfaceIds }` |
 | `sendEvent(event)` | Send any event object to `applicationState` |
 | `report(name, value)` | Write `.apack/drive/results/{name}.json` and print one `[drive:report] {name} {json}` line, for a driving run whose answer is meant to be read by a program rather than watched. Returns the path |
@@ -584,10 +576,10 @@ PACK_DIR=/path/to/my-pack npm run test:e2e -- tests/e2e/scratch
 
 - **Electron binary resolution**: for a checkout the fixture uses `createRequire(appRoot + '/package.json')` to resolve `electron` from its `node_modules`; a packaged app is its own executable. Packs don't need `electron` installed.
 - **App root validation**: `validateAppRoot()` checks for `packages/entry-point.mjs`, `node_modules/electron`, `packages/main/dist`, and `packages/renderer/dist` before attempting to launch. Missing files produce a clear error listing exactly what's needed, rather than an opaque Electron crash.
-- **Data dir alignment**: The fixture installs into `resolveAppEnvironment({ env: 'test', userDataDir: userDataDir }).packsDir` for the worker's temp dir and passes that dir as `APACK_USER_DATA_DIR`. The Electron app launched with `PLAYWRIGHT_TEST=true` infers the `test` environment in `packages/main/src/app-context.ts`, which sets the app name and `userData` from the same resolver (`@apackdev/sdk/env`) and passes `APACK_ENV` / `APACK_USER_DATA_DIR` to the API process, so both sides always agree.
+- **Data dir alignment**: The fixture installs into `resolveAppEnvironment({ env: 'test', userDataDir: userDataDir }).packsDir` for the worker's temp dir and passes that dir as `APACK_USER_DATA_DIR`. The Electron app launched with `PLAYWRIGHT_TEST=true` infers the `test` environment in `packages/main/src/app-environment.ts`, which sets the app name and `userData` from the same resolver (`@apackdev/sdk/env`) and passes `APACK_ENV` / `APACK_USER_DATA_DIR` to the API process, so both sides always agree.
 - **Pinned viewport**: the fixture sets the main window viewport to 1400×900. The window's default size depends on whether main was built in dev or production mode, so without this, layout and `toHaveScreenshot` baselines differ between `npm run dev` builds and `npm run build:runtime`/CI.
 - **Pack manifest caching**: `getPackManifest()` reads and parses `apack.json` once per process, cached at module scope. Surface IDs are the keys of `features` entries with a `surface` (the manifest's `surface` has no `id`).
-- **Dev server marker**: `apack pack dev` writes `{devUserDataDir}/pack-dev-servers/{packId}.json` containing `{ port, pid }` for the dev app's HMR. The E2E fixture ignores it: tests always run a fresh build in an isolated data dir.
+- **Dev server marker**: `apack pack dev` writes `pack-dev-servers/<packId>.json` in the dev app's data dir, containing `{ port, pid }` for the dev app's HMR. The E2E fixture ignores it: tests always run a fresh build in an isolated data dir.
 - **`pack://` protocol**: Custom Electron protocol (`packages/main/src/modules/pack-protocol/PackProtocol.ts`) that reads the marker through `devServerUrl` (`@apackdev/host/packs/dev-server`) and proxies to the Vite dev server if present, otherwise serves files from disk.
 
 

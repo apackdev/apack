@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import type { Editor } from '@tiptap/vue-3'
-import { NodeSelection } from '@tiptap/pm/state'
+import { NodeSelection, Selection } from '@tiptap/pm/state'
 
 export function useBlockHandle(getEditor: () => Editor) {
   const buttonVisible = ref(false)
@@ -90,6 +90,33 @@ export function useBlockHandle(getEditor: () => Editor) {
     dropIndicatorTop.value = null
     dragState = null
     dragHandlePressed = false
+  }
+
+  // The keyboard reaches the handle without hovering a block, so it acts on the one the cursor is in
+  function pointAtSelection() {
+    if (buttonVisible.value) return
+    const { view, state: { selection } } = getEditor()
+    // A block selected whole, an image or a rule, holds no cursor to look around
+    const at = selection instanceof NodeSelection ? view.nodeDOM(selection.from) : view.domAtPos(selection.from).node
+    const block = at && resolveBlock(at, view.dom)
+    hoveredBlockEl.value = block
+    if (block) updateButtonPosition(block)
+  }
+
+  /** Swaps the block with the one above (-1) or below (1) it */
+  function moveBlock(direction: -1 | 1) {
+    if (!hoveredBlockEl.value) return
+    const { view, state } = getEditor()
+    const { pos, node } = getBlockNodeAt(hoveredBlockEl.value)
+    const neighbour = state.doc.maybeChild(state.doc.resolve(pos).index(0) + direction)
+    if (!neighbour) return
+    const movedTo = pos + direction * neighbour.nodeSize
+    const tr = state.tr.delete(pos, pos + node.nodeSize).insert(movedTo, node)
+    view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(movedTo + 1))))
+    const moved = view.nodeDOM(movedTo)
+    if (!(moved instanceof HTMLElement)) return
+    hoveredBlockEl.value = moved
+    updateButtonPosition(moved)
   }
 
   function getDropBoundary(clientY: number): { indicatorY: number; insertPos: number } {
@@ -187,6 +214,8 @@ export function useBlockHandle(getEditor: () => Editor) {
     onDragHandleMouseUp,
     onDragStart,
     onDragEnd,
+    pointAtSelection,
+    moveBlock,
     mount,
   }
 }

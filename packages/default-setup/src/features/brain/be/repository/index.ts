@@ -1,12 +1,12 @@
 import { query } from '#generated/ears.ts';
 import { EARS } from '#generated/ears.ts';
 import { services } from '#generated/services.ts';
-import { findRelations, untypedQuery } from '@apackdev/sdk/ears';
+import { findRelations } from '@apackdev/sdk/ears';
 import type { FlowRunNodeData, EventListenerEntity } from '../types.ts';
 import type { NodeEntity } from '#generated/types.ts';
 import type { FlowNode } from '#extensions/steps/subflow/types.ts';
-import { stepRegistry } from '@apackdev/sdk/steps';
 import { prepareStepInput } from '../step-input.ts';
+import { triggerNodesOf } from '../trigger-nodes.ts';
 import { brainLogger } from '../utils/brain-inspect.ts';
 import type { ExecutionContext, RunTree, RunNode, RunNodeId, StepInput } from '@apackdev/sdk/steps';
 import type { FlowEntity } from '@apackdev/sdk';
@@ -115,29 +115,14 @@ export const brainQueries = {
     }
 
     // All triggers (listeners, schedules, etc.) via registry
-    const events: EventListenerEntity[] = [];
-    for (const def of stepRegistry.triggers()) {
-      const fields = ['id', 'nodeType', 'label', 'trackKey', ...(def.trigger?.queryFields || [])] as const;
-      // Untyped: each trigger names its own fields, which only some step node types have
-      const triggerNodes = untypedQuery.ids(flowId)
-        .out(EARS.RelKind.CONTAINS, [EARS.Entity.Node]).pick(fields)
-        .filter((n: any) => n.nodeType === def.type);
-      for (const n of triggerNodes as any[]) {
-        events.push({
-          id: `Event-${n.id}` as EARS.EntityId,
-          nodeId: n.id!,
-          eventType: `${def.type}.${n.id}`,
-          label: n.label || def.node?.label || def.type,
-          triggerType: def.type,
-          ...def.trigger?.queryFields?.reduce((acc: any, field: string) => {
-            if (n[field] !== undefined) acc[field] = n[field];
-            return acc;
-          }, {}),
-        });
-      }
-    }
-
-    return events;
+    return triggerNodesOf(flowId).map(({ def, node }) => ({
+      id: `Event-${node.id}` as EARS.EntityId,
+      nodeId: node.id,
+      eventType: `${def.type}.${node.id}`,
+      label: node.label || def.node?.label || def.type,
+      triggerType: def.type,
+      ...Object.fromEntries((def.trigger?.queryFields ?? []).filter((field) => node[field] !== undefined).map((field) => [field, node[field]])),
+    }));
   },
 
   /** The flow node a node ran under: the nearest flow above it, or undefined for a session's root */

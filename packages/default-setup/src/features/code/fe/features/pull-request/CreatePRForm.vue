@@ -2,8 +2,9 @@
   <div class="flex flex-col flex-1 overflow-y-auto p-3 gap-3">
     <!-- Title -->
     <div>
-      <label class="block text-xs text-neutral-400 mb-1">Title</label>
+      <label :for="titleId" class="block text-xs text-neutral-400 mb-1">Title</label>
       <input
+        :id="titleId"
         :value="title"
         @input="$emit('update-field', 'title', ($event.target as HTMLInputElement).value)"
         placeholder="PR title"
@@ -13,10 +14,11 @@
 
     <!-- Body -->
     <div class="flex-1 flex flex-col min-h-0">
-      <label class="block text-xs text-neutral-400 mb-1">Description</label>
+      <div class="block text-xs text-neutral-400 mb-1">Description</div>
       <div class="flex-1 min-h-[80px] max-h-[200px] overflow-y-auto rounded bg-neutral-800 border border-neutral-700">
         <TiptapEditor
           mode="editor"
+          label="Description"
           :modelValue="body"
           @update:modelValue="$emit('update-field', 'body', $event)"
           placeholder="Describe your changes..."
@@ -28,7 +30,7 @@
 
     <!-- Branches: head → base -->
     <div>
-      <label class="block text-xs text-neutral-400 mb-1">Merge into</label>
+      <label :for="baseId" class="block text-xs text-neutral-400 mb-1">Merge into</label>
       <div class="flex items-center gap-1.5">
         <div
           class="flex items-center gap-1 px-2 py-1.5 text-xs rounded bg-neutral-800/60 border border-neutral-700 text-neutral-300 min-w-0"
@@ -39,6 +41,7 @@
         </div>
         <ArrowRight :size="12" class="shrink-0 text-neutral-500" />
         <select
+          :id="baseId"
           :value="baseBranch || defaultBaseBranch"
           @change="$emit('update-field', 'baseBranch', ($event.target as HTMLSelectElement).value)"
           class="flex-1 min-w-0 px-2 py-1.5 text-xs rounded bg-neutral-800 border border-neutral-700 text-neutral-200 focus:outline-none focus:border-blue-600 appearance-none cursor-pointer"
@@ -76,7 +79,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { GitPullRequest, Loader2, FileEdit, GitBranch, ArrowRight } from 'lucide-vue-next'
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor'
 
@@ -89,6 +92,9 @@ const props = defineProps<{
   branches: readonly string[]
   isCreating: boolean
 }>()
+
+const titleId = useId()
+const baseId = useId()
 
 // Ensure defaultBaseBranch is always in the list, even if branches haven't loaded
 const branchOptions = computed(() => {

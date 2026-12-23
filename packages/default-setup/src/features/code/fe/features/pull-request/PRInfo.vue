@@ -7,8 +7,10 @@
           <div class="flex-1 min-w-0">
             <!-- Title: editable or read-only -->
             <input
-              v-if="editing"
-              v-model="editTitle"
+              v-if="edit"
+              v-model="edit.title"
+              type="text"
+              aria-label="Title"
               class="w-full text-sm font-medium bg-neutral-800 border border-neutral-700 rounded px-2 py-1 text-neutral-100 focus:outline-none focus:border-blue-600"
             />
             <div v-else class="text-base font-medium text-neutral-100 leading-snug">
@@ -16,16 +18,17 @@
             </div>
 
             <!-- Branch info -->
-            <div :class="['flex items-center gap-1 text-xs text-neutral-600', editing ? 'mt-2' : 'mt-0.5']">
+            <div :class="['flex items-center gap-1 text-xs text-neutral-600', edit ? 'mt-2' : 'mt-0.5']">
               <GitBranch :size="10" class="shrink-0" />
               <span class="truncate" :title="pr.headRefName">{{ pr.headRefName }}</span>
               <ArrowRight :size="10" class="shrink-0" />
               <!-- Base branch: editable or read-only -->
               <select
-                v-if="editing"
-                v-model="editBase"
+                v-if="edit"
+                v-model="edit.base"
+                aria-label="Merge into"
                 class="bg-neutral-800 border border-neutral-700 rounded px-1 py-0.5 text-xs text-neutral-200 focus:outline-none focus:border-blue-600 cursor-pointer truncate"
-                :style="{ maxWidth: `${Math.min(editBase.length + 4, 24)}ch` }"
+                :style="{ maxWidth: `${Math.min(edit.base.length + 4, 24)}ch` }"
               >
                 <option v-for="branch in branchOptions" :key="branch" :value="branch">{{ branch }}</option>
               </select>
@@ -33,17 +36,17 @@
             </div>
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <span v-if="!editing" class="text-sm text-neutral-500 shrink-0 py-1.5">#{{ pr.number }}</span>
+            <span v-if="!edit" class="text-sm text-neutral-500 shrink-0 py-1.5">#{{ pr.number }}</span>
             <!-- Edit toggle (only for OPEN PRs) -->
             <button
-              v-if="pr.state === 'OPEN' && !editing"
+              v-if="pr.state === 'OPEN' && !edit"
               @click="startEditing"
               class="p-1.5 rounded text-neutral-500 hover:text-neutral-300 hover:bg-neutral-700 transition-colors"
               title="Edit PR"
             >
               <Pencil :size="14" />
             </button>
-            <button v-if="!editing" @click="openOnGitHub" class="p-1.5 rounded text-neutral-500 hover:text-neutral-300 hover:bg-neutral-700 transition-colors" title="View on GitHub">
+            <button v-if="!edit" @click="openOnGitHub" class="p-1.5 rounded text-neutral-500 hover:text-neutral-300 hover:bg-neutral-700 transition-colors" title="View on GitHub">
               <ExternalLink :size="14" />
             </button>
           </div>
@@ -58,7 +61,7 @@
           <span>{{ formatDate(pr.createdAt) }}</span>
           <template v-if="pr.commits?.length">
             <span>&middot;</span>
-            <button @click="showCommits = !showCommits" :class="['transition-colors cursor-pointer', showCommits ? 'text-neutral-200 underline' : 'hover:text-neutral-300']">
+            <button type="button" :aria-expanded="showCommits" @click="showCommits = !showCommits" :class="['transition-colors cursor-pointer', showCommits ? 'text-neutral-200 underline' : 'hover:text-neutral-300']">
               {{ pr.commits.length }} commit{{ pr.commits.length !== 1 ? 's' : '' }}
             </button>
           </template>
@@ -73,11 +76,12 @@
 
       <template v-else>
       <!-- PR Body -->
-      <div v-if="editing" class="min-h-[120px] max-h-[350px] overflow-y-auto rounded bg-neutral-800 border border-neutral-700 p-2">
+      <div v-if="edit" class="min-h-[120px] max-h-[350px] overflow-y-auto rounded bg-neutral-800 border border-neutral-700 p-2">
         <TiptapEditor
           mode="editor"
-          :modelValue="editBody"
-          @update:modelValue="editBody = $event"
+          label="Description"
+          :modelValue="edit.body"
+          @update:modelValue="edit.body = $event"
           placeholder="Describe your changes..."
           editorClass="pr-markdown"
         />
@@ -102,7 +106,7 @@
       </div>
 
       <!-- Edit actions -->
-      <div v-if="editing" class="flex items-center gap-2">
+      <div v-if="edit" class="flex items-center gap-2">
         <button
           @click="save"
           :disabled="isUpdating"
@@ -138,7 +142,8 @@ import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor'
 import ImageLightbox from '@apackdev/ui/design/ImageLightbox'
 import type { GhPullRequest, GhPRComment } from '#generated/types.ts'
 import type { WriteAnswer } from './state.ts'
-import { openLink } from '@apackdev/sdk/fe'
+import { openLink, useSurfaceDraft } from '@apackdev/sdk/fe'
+import { ref as featureRef } from '#generated/ref.ts'
 
 const props = defineProps<{
   pr: GhPullRequest | null
@@ -189,11 +194,21 @@ function openLightbox(src: string) {
 
 const showCommits = ref(false)
 
-// Edit mode
-const editing = ref(false)
-const editTitle = ref('')
-const editBody = ref('')
-const editBase = ref('')
+/** The edit under way of a pull request: `sent` is what its last save carried, until GitHub has taken it */
+interface EditDraft {
+  title: string
+  body: string
+  base: string
+  sent?: { title: string; body: string; base: string }
+}
+
+// Kept per pull request, out of reach of the reconnect that draws this again: it is the one edit of the one it was
+// started on, and is come back to with it
+const edit = computed<EditDraft | null>({
+  get: () => (props.pr ? editOf(props.pr).value : null),
+  set: (value) => { if (props.pr) editOf(props.pr).value = value },
+})
+const editOf = (pr: GhPullRequest) => useSurfaceDraft<EditDraft | null>(featureRef('code'), `pr.edit:${pr.url}`, null)
 
 const branchOptions = computed(() => {
   if (props.branches.length === 0 && props.pr?.baseRefName) {
@@ -207,42 +222,44 @@ const branchOptions = computed(() => {
 
 function startEditing() {
   if (!props.pr) return
-  editTitle.value = props.pr.title
-  // The description as written: what is shown has its images at signed addresses that expire
-  editBody.value = props.pr.rawBody ?? props.pr.body ?? ''
-  editBase.value = props.pr.baseRefName
-  editing.value = true
-  emit('start-editing')
+  edit.value = {
+    title: props.pr.title,
+    // The description as written: what is shown has its images at signed addresses that expire
+    body: props.pr.rawBody ?? props.pr.body ?? '',
+    base: props.pr.baseRefName,
+  }
 }
+watch(() => edit.value !== null, (editing) => { if (editing) emit('start-editing') }, { immediate: true })
 
 function cancelEditing() {
-  editing.value = false
+  edit.value = null
 }
 
 function save() {
-  if (!props.pr) return
+  if (!props.pr || !edit.value) return
+  const { title, body, base } = edit.value
   const changes: { title?: string; body?: string; base?: string } = {}
-  if (editTitle.value !== props.pr.title) changes.title = editTitle.value
-  if (editBody.value !== (props.pr.rawBody ?? props.pr.body ?? '')) changes.body = editBody.value
-  if (editBase.value !== props.pr.baseRefName) changes.base = editBase.value
+  if (title !== props.pr.title) changes.title = title
+  if (body !== (props.pr.rawBody ?? props.pr.body ?? '')) changes.body = body
+  if (base !== props.pr.baseRefName) changes.base = base
   if (Object.keys(changes).length > 0) {
     emit('save', changes)
+    edit.value.sent = { title, body, base }
   } else {
-    editing.value = false
+    edit.value = null
   }
 }
 
-// The edit is left once GitHub has taken it, and kept when it refused it, so nothing typed is lost
-watch(() => props.answered, (answer) => {
-  if (answer?.write === 'update-pr' && answer.ok && answer.target === props.pr?.number) {
-    editing.value = false
-  }
-})
-
-// An edit belongs to the pull request it was started on
-watch(() => props.pr?.number, () => {
-  editing.value = false
-})
+/** The edit is left once GitHub has taken it: not when it is refused, and not with more typed into it since */
+function leaveTaken(answer: WriteAnswer | null | undefined) {
+  const sent = edit.value?.sent
+  if (!edit.value || !sent || answer?.write !== 'update-pr' || !answer.ok || answer.target !== props.pr?.number) return
+  const { title, body, base } = edit.value
+  edit.value = title === sent.title && body === sent.body && base === sent.base ? null : { title, body, base }
+}
+watch(() => props.answered, leaveTaken)
+// One answered while this was not drawn. While a save is still out, the last answer is to one before it
+if (!props.isUpdating) leaveTaken(props.answered)
 
 const statusLabel = computed(() => {
   if (!props.pr) return ''

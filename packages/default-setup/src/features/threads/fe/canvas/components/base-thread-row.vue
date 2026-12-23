@@ -27,22 +27,28 @@
         <input
           v-if="renamingName != null"
           ref="renameInput"
+          type="text"
+          aria-label="Thread name"
           :value="renamingName"
           class="text-sm font-medium text-neutral-100 bg-neutral-800 border border-blue-500 rounded px-1.5 py-0.5 outline-none w-full min-w-0"
           @input="$emit('rename-input', ($event.target as HTMLInputElement).value)"
-          @keydown.enter="$emit('rename-confirm')"
-          @keydown.escape="$emit('rename-cancel')"
+          @keydown.enter.prevent="$emit('rename-confirm'); focusName()"
+          @keydown.escape="$emit('rename-cancel'); focusName()"
           @blur="$emit('rename-confirm')"
           @click.stop
         />
-        <span
+        <button
           v-else
-          class="text-sm font-medium text-neutral-100 line-clamp-1 hover:underline hover:text-blue-400 transition-colors cursor-pointer"
+          ref="nameButton"
+          type="button"
+          class="min-w-0 text-left"
           :title="thread.topic || 'Untitled thread'"
           @click.stop="$emit('select', thread.id)"
         >
-          {{ thread.topic || 'Untitled thread' }}
-        </span>
+          <span class="text-sm font-medium text-neutral-100 line-clamp-1 hover:underline hover:text-blue-400 transition-colors cursor-pointer">
+            {{ thread.topic || 'Untitled thread' }}
+          </span>
+        </button>
       </div>
     </td>
 
@@ -67,6 +73,7 @@
     <!-- Status -->
     <td class="px-6 py-1.5 whitespace-nowrap">
       <select
+        aria-label="Status"
         @click.stop
         :value="thread.status"
         @change="(e) => $emit('status-change', thread.id, (e.target as HTMLSelectElement).value)"
@@ -121,6 +128,13 @@ defineEmits<{
 }>()
 
 const renameInput = ref<HTMLInputElement | null>(null)
+const nameButton = ref<HTMLButtonElement | null>(null)
+
+/** Gives the row's name the focus once it is back in place of the field a key closed */
+async function focusName() {
+  await nextTick()
+  nameButton.value?.focus()
+}
 
 watch(() => props.renamingName, (val) => {
   if (val != null) {

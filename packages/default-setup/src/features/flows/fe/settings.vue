@@ -8,10 +8,11 @@
 
       <div class="space-y-4">
         <div class="flex items-center gap-3">
-          <label class="text-sm font-medium text-neutral-300 min-w-[120px]">
+          <label :for="rootFlowSelectId" class="text-sm font-medium text-neutral-300 min-w-[120px]">
             Root Flow:
           </label>
           <select
+            :id="rootFlowSelectId"
             data-onboarding-id="settings-root-flow"
             v-model="selectedRootFlowId"
             @change="handleRootFlowChange"
@@ -140,6 +141,7 @@
             :value="exportDirectory"
             readonly
             placeholder="Select output directory..."
+            aria-label="Output directory"
             class="flex-1 px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white text-sm focus:outline-none cursor-default placeholder-neutral-500"
           />
           <button
@@ -205,7 +207,7 @@ import { untypedOpenSurface } from '@apackdev/sdk/fe'
 import { resolveName } from '@apackdev/sdk/ids'
 
 const HOST_SETTINGS = resolveName('settings', 'host')
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, useId } from 'vue'
 import { useView } from '#generated/fe.ts'
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection'
 
@@ -215,6 +217,8 @@ import { ref as featureRef } from '#generated/ref.ts'
 interface Props {
   settings?: SettingsOf<'flows'>
 }
+
+const rootFlowSelectId = useId()
 
 const props = withDefaults(defineProps<Props>(), {
   settings: undefined

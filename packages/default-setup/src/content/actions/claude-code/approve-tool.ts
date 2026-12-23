@@ -5,7 +5,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
-import { persistClaudeState, setRunning, updateClaudeState, updateChatState } from './_helpers/thread-context.ts';
+import { persistClaudeState, updateClaudeState, updateChatState } from './_helpers/thread-context.ts';
 import { resolvePlanDraft } from './_helpers/plan-artifact.ts';
 
 export const meta: ActionMeta = {
@@ -42,14 +42,14 @@ export async function action(
   if (!handle) {
     if (toolName === 'ExitPlanMode') {
       resolvePlanDraft(services, threadId as EntityId, 'approved');
-      services.emitter.broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' });
+      services.emitter.broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'edit' });
     }
     persistClaudeState(services, threadId, { pendingControlRequest: undefined });
     // Start a new turn that resumes the session — mirrors replayQueuedMessage.
     await services.action.executeIfFound('Claude Code Chat', {
       threadId,
       text: 'continue',
-      phase: toolName === 'ExitPlanMode' ? 'Edit' : undefined,
+      phase: toolName === 'ExitPlanMode' ? 'edit' : undefined,
     });
     return { success: true, resumed: true };
   }
@@ -58,7 +58,7 @@ export async function action(
 
   if (toolName === 'ExitPlanMode') {
     resolvePlanDraft(services, threadId as EntityId, 'approved');
-    services.emitter.broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' });
+    services.emitter.broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'edit' });
   }
 
   // If the user checked "auto-accept file edits", switch for current + future turns.
@@ -68,7 +68,6 @@ export async function action(
   } else {
     persistClaudeState(services, threadId, { pendingControlRequest: undefined });
   }
-  setRunning(services, threadId, true);
   updateChatState(services, threadId as EntityId, 'working');
 
   return { success: true };

@@ -8,16 +8,9 @@ import { phaseTipPromptLabel } from '../../../src/content/actions/claude-code/ch
 const chat = manifest.features.threads.settings.defaults.chat
 
 describe('mode name routing', () => {
-  it('uses display names for default mode and phase settings', () => {
-    expect(chat.defaultMode).toBe('Claude Code')
-    expect(chat.defaultPhase).toBe('Plan')
-  })
-
-  it('uses Default as the Codex default phase display name', () => {
-    const codexMode = chat.modes.find(mode => mode.id === 'codex')
-    const defaultPhase = codexMode?.phases?.find(phase => phase.id === 'default')
-
-    expect(defaultPhase?.name).toBe('Default')
+  it('names the default mode, and the default phase by an id that mode has', () => {
+    const mode = chat.modes.find(mode => mode.name === chat.defaultMode)
+    expect(mode?.phases?.map(phase => phase.id)).toContain(chat.defaultPhase)
   })
 
   describe('Claude Code user messages, run on the brain', () => {
@@ -44,9 +37,8 @@ describe('mode name routing', () => {
     })
   })
 
-  it('uses phase names for Claude Code phase tips', () => {
-    expect(phaseTipPromptLabel('Plan')).toBe('Plan Phase Tips System')
-    expect(phaseTipPromptLabel('Edit')).toBe('Edit Phase Tips System')
-    expect(phaseTipPromptLabel('plan')).toBeUndefined()
+  it('has tips for every phase of Claude Code, by its id', () => {
+    const phases = chat.modes.find(mode => mode.id === 'claude-code')!.phases!
+    expect(phases.map(phase => phaseTipPromptLabel(phase.id))).toEqual(['Plan Phase Tips System', 'Edit Phase Tips System'])
   })
 })

@@ -4,7 +4,7 @@
     <div v-if="showBulkMode" class="space-y-3">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-3">
-          <label class="text-xs font-medium tracking-wider uppercase text-neutral-400">
+          <label :for="bulkTextId" class="text-xs font-medium tracking-wider uppercase text-neutral-400">
             Bulk Add
           </label>
           <span v-if="bulkText.trim()" class="text-xs text-neutral-500">
@@ -21,6 +21,7 @@
         </label>
       </div>
       <textarea
+        :id="bulkTextId"
         v-model="bulkText"
         :placeholder="splitByParagraphs 
           ? 'Paste or type items separated by blank lines'
@@ -60,6 +61,7 @@
           @keydown.enter.prevent="handleEnter(index)"
           type="text"
           placeholder="List item"
+          aria-label="List item"
           class="list-editor-input flex-1 px-3 py-2 text-sm transition-colors border rounded-md bg-neutral-800 border-neutral-700 text-neutral-100 focus:outline-none focus:border-blue-500"
         />
         <button
@@ -93,7 +95,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, nextTick } from 'vue'
+import { computed, ref, nextTick, useId } from 'vue'
 import { X, Plus } from 'lucide-vue-next'
 import type { ListContent } from '#features/library/be/types.ts'
 
@@ -106,6 +108,7 @@ const emit = defineEmits<{
 }>()
 
 const items = computed(() => props.content.items)
+const bulkTextId = useId()
 const bulkText = ref('')
 const splitByParagraphs = ref(false)
 

@@ -1,5 +1,6 @@
 <template>
-  <div class="toolbar flex flex-col flex-shrink-0 h-full text-white border-r border-neutral-800" data-onboarding-id="toolbar" :style="toolbarZoomStyle" @contextmenu.prevent="onContextMenu">
+  <!-- A right click offers which surfaces are shown, as the settings' Surfaces tab does -->
+  <div role="presentation" class="toolbar flex flex-col flex-shrink-0 h-full text-white border-r border-neutral-800" data-onboarding-id="toolbar" :style="toolbarZoomStyle" @contextmenu.prevent="onContextMenu">
     <!-- Window controls area (macOS traffic lights / Windows buttons) -->
     <div class="window-controls-area flex-shrink-0 flex items-center justify-center border-b border-neutral-800" :style="controlsAreaStyle">
       <WindowControls v-if="!isMac" />
@@ -12,6 +13,8 @@
           <button
             v-for="item in surfaceItems"
             :key="item.id"
+            type="button"
+            :aria-current="activeSurface.id === item.id ? 'page' : undefined"
             :data-onboarding-id="`surface-${item.id}`"
             :class="[
               'p-2 rounded-lg transition-all duration-200 ease-in-out', item.loaded ? '' : 'opacity-50',
@@ -33,6 +36,8 @@
         <button
           v-for="item in pinnedItems"
           :key="item.id"
+          type="button"
+          :aria-current="activeSurface.id === item.id ? 'page' : undefined"
           :data-onboarding-id="`surface-${item.id}`"
           :class="[
             'p-2 rounded-lg transition-all duration-200 ease-in-out', item.loaded ? '' : 'opacity-50',

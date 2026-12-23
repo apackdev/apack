@@ -139,17 +139,23 @@
       <template v-else>
       <!-- PR view (create form or info) -->
       <template v-if="isInPrView">
-        <!-- Back to files bar -->
+        <!-- Back to files bar: a click anywhere on it goes back, as pressing its text does -->
         <div
+          role="presentation"
           @click="send({ type: 'pr.SET_VIEW_MODE', mode: 'files' })"
           class="flex items-center px-3 border-b border-neutral-800 bg-neutral-800/50 cursor-pointer text-neutral-500 hover:text-neutral-300 transition-colors h-[42px]"
         >
-          <div class="flex items-center gap-1.5 text-sm">
+          <button
+            type="button"
+            class="flex items-center gap-1.5 text-sm"
+            @click.stop="send({ type: 'pr.SET_VIEW_MODE', mode: 'files' })"
+          >
             <ArrowLeft :size="12" />
             Back to files
-          </div>
+          </button>
           <button
             v-if="selectedPR"
+            type="button"
             @click.stop="handleRefreshPR()"
             :disabled="isLoadingDetails"
             class="ml-auto p-0.5 rounded text-neutral-500 hover:text-neutral-200 hover:bg-neutral-700 transition-colors disabled:opacity-50"
@@ -191,6 +197,7 @@
               :reviewThreads="selectedState.data.reviewThreads"
               :tab="openPr.data.commentTab"
               :prNumber="selectedState.data.selectedPR.number"
+              :prUrl="selectedState.data.selectedPR.url"
               :isOpen="selectedState.data.selectedPR.state === 'OPEN'"
               :isSubmitting="isSubmittingComment"
               :answered="selectedState.data.lastWriteAnswer"
@@ -259,6 +266,8 @@
           <AlertCircle :size="12" class="shrink-0" />
           <span class="flex-1">{{ openPr.data.prError }}</span>
           <button
+            type="button"
+            aria-label="Dismiss"
             @click="send({ type: 'pr.CLEAR_ERROR' })"
             class="p-0.5 rounded text-red-500 hover:text-red-300 hover:bg-red-900/30 transition-colors shrink-0"
           >
@@ -277,9 +286,10 @@ import { within } from '@apackdev/state'
 import { computed, ref, watch } from 'vue'
 import type { PRBranchCheckout } from '#generated/types.ts'
 import ToastNotification from '@apackdev/ui/design/ToastNotification'
-import { useShell } from '@apackdev/sdk/fe'
+import { useShell, useSurfaceDraft } from '@apackdev/sdk/fe'
+import { ref as featureRef } from '#generated/ref.ts'
 import { useState } from '#generated/state-fe.ts'
-import { branchDeletable, refKey } from '#features/code/fe/features/pull-request/state.ts'
+import { branchDeletable, refKey, type CreateDraft } from '#features/code/fe/features/pull-request/state.ts'
 import {
   AlertCircle, AlertTriangle, GitBranch, GitPullRequest, RefreshCw,
   Loader2, ArrowLeft, X
@@ -463,8 +473,18 @@ const handleSelectPRFromDropdown = (number: number) => {
   send({ type: 'pr.SELECT_PR_BY_NUMBER', number })
 }
 
+/**
+ * What was typed of the pull request for a branch, kept where neither looking at its files nor a reconnect loses it.
+ * A field left as the commits filled it in is not held, so it is filled in again from the commits there are by then
+ */
+const createDraftOf = (branch: string | null) =>
+  useSurfaceDraft<CreateDraft>(featureRef('code'), `pr.create:${code.value.data.baseDirectory}:${branch ?? ''}`, {})
+watch(() => selectedState.value?.data.lastWriteAnswer, (answer) => {
+  if (answer?.write === 'create-pr') createDraftOf(selectedPR.value!.headRefName).value = {}
+}, { immediate: true })
+
 const handleCreatePR = () => {
-  send({ type: 'pr.NEW_PR' })
+  send({ type: 'pr.NEW_PR', draft: { ...createDraftOf(gitBranch.value).value } })
   // Ensure branches are loaded for the base branch select
   sendRemotes({ type: 'GET_ALL_BRANCHES' })
 }
@@ -486,6 +506,8 @@ const handleBackToBranch = () => {
 
 const handleUpdateField = (field: string, value: any) => {
   send({ type: 'pr.UPDATE_CREATE_FIELD', field, value })
+  const draft = createDraftOf(gitBranch.value)
+  draft.value = { ...draft.value, [field]: value }
 }
 
 const handleSubmitCreate = () => {

@@ -11,6 +11,7 @@ import { COMMANDS_DOCUMENT_TYPE } from '@apackdev/sdk/commands';
 import { SPECIALTY_COMPILERS } from './compilers/standard.ts';
 import { buildPackConfigFromManifest } from './manifest-bridge.ts';
 import { compileMarkdownTree } from './content/markdown-tree.ts';
+import { missingSourceMessage } from './content/resolve.ts';
 import {
   checkRecordEntities, compileBuiltinFormat, countRecords, formatEntities, itemLabel, withContentHashes,
   type ContentCompileContext, type ContentCompilerModule, type ContentItem,
@@ -172,9 +173,9 @@ export async function compilePack(options: CompilePackOptions): Promise<CompileP
     }
 
     const sourcePath = path.resolve(packDir, source.path);
+    if (!fs.existsSync(sourcePath)) throw new Error(missingSourceMessage(key, sourcePath));
     if (source.kind === 'specialty') {
       const specialty = SPECIALTY_COMPILERS[key];
-      if (!fs.existsSync(sourcePath)) throw new Error(`Content "${key}": source path does not exist: ${sourcePath}`);
       const data = await specialty.compile(sourcePath, { packDir, importModule });
       for (const message of specialty.collectErrors?.(data) ?? []) errors.push(`${key}: ${message}`);
       specialtyData.set(key, data);

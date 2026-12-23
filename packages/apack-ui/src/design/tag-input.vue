@@ -89,6 +89,7 @@ const filteredOptions = computed(() =>
             >
               <TagsInputInput
                 placeholder="Search tags..."
+                aria-label="Search tags"
                 class="focus:outline-none flex-1 !bg-transparent placeholder:text-neutral-600 px-1 py-0.5 text-sm"
                 @keydown.enter.prevent
               />

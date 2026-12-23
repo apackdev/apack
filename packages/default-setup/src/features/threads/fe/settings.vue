@@ -77,6 +77,7 @@
               <input
                 v-model="mode.name"
                 type="text"
+                aria-label="Mode name"
                 placeholder="Mode name"
                 class="w-32 px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white placeholder-neutral-600 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
                 @input="debouncedSaveModes"
@@ -84,6 +85,7 @@
               <input
                 v-model="mode.description"
                 type="text"
+                aria-label="Mode description"
                 placeholder="Description of this mode"
                 class="flex-1 px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white placeholder-neutral-600 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
                 @input="debouncedSaveModes"
@@ -125,8 +127,9 @@
         </p>
 
         <div class="mb-4">
-          <label class="block text-sm text-neutral-400 mb-2">Select mode to configure phases:</label>
+          <label for="phases-mode" class="block text-sm text-neutral-400 mb-2">Select mode to configure phases:</label>
           <select
+            id="phases-mode"
             v-model="selectedModeName"
             class="w-full px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
           >
@@ -156,6 +159,7 @@
                 <input
                   v-model="phase.name"
                   type="text"
+                  aria-label="Phase name"
                   placeholder="Phase name"
                   class="w-32 px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white placeholder-neutral-600 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
                   @input="debouncedSaveModes"
@@ -163,6 +167,7 @@
                 <input
                   v-model="phase.description"
                   type="text"
+                  aria-label="Phase description"
                   placeholder="Description of this phase"
                   class="flex-1 px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white placeholder-neutral-600 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
                   @input="debouncedSaveModes"
@@ -195,8 +200,9 @@
         </p>
         <div class="flex items-end gap-3">
           <div class="flex-1">
-            <label class="block text-sm text-neutral-400 mb-2">Mode</label>
+            <label for="default-mode" class="block text-sm text-neutral-400 mb-2">Mode</label>
             <select
+              id="default-mode"
               v-model="defaultMode"
               class="w-full px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
               @change="onDefaultModeChange"
@@ -212,8 +218,9 @@
             </select>
           </div>
           <div v-if="defaultModePhases.length > 0" class="flex-1">
-            <label class="block text-sm text-neutral-400 mb-2">Phase</label>
+            <label for="default-phase" class="block text-sm text-neutral-400 mb-2">Phase</label>
             <select
+              id="default-phase"
               v-model="defaultPhase"
               class="w-full px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
               @change="saveDefaultPhase"
@@ -222,7 +229,7 @@
               <option
                 v-for="phase in defaultModePhases"
                 :key="phase.id"
-                :value="phase.name"
+                :value="phase.id"
               >
                 {{ phase.name }}
               </option>
@@ -246,6 +253,7 @@
               v-auto-resize
               v-model="prompt.text"
               rows="1"
+              aria-label="Prompt text"
               placeholder="Prompt text"
               class="flex-1 px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white placeholder-neutral-600 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all resize-none overflow-y-hidden"
               style="max-height: calc(1.5em * 5 + 16px)"
@@ -327,6 +335,7 @@
           <input
             v-model="status.label"
             type="text"
+            aria-label="Status label"
             placeholder="Status label"
             class="flex-1 px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white placeholder-neutral-600 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
             @input="debouncedSave"
@@ -374,6 +383,7 @@
           <input
             v-model="tag.name"
             type="text"
+            aria-label="Tag name"
             placeholder="Tag name"
             class="flex-1 px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white placeholder-neutral-600 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
             @input="debouncedSaveTags"
@@ -422,6 +432,7 @@
           <input
             v-model="cs.label"
             type="text"
+            :aria-label="`Label of the ${cs.id} state`"
             class="flex-1 px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white placeholder-neutral-600 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
             @input="debouncedSaveChatStates"
           />
@@ -430,6 +441,8 @@
           <TooltipRoot>
             <TooltipTrigger as-child>
               <button
+                :aria-label="`Use ${cs.label} as the busy state`"
+                :aria-pressed="cs.busy ?? false"
                 @click="setChatStateBusy(index)"
                 class="px-3 py-2 rounded-lg border transition-all text-xs"
                 :class="cs.busy
@@ -623,6 +636,7 @@
           <div class="flex items-center gap-2">
             <input
               type="text"
+              aria-label="Output directory"
               :value="exportDirectory"
               readonly
               placeholder="Select output directory..."
@@ -872,7 +886,7 @@ const saveDefaultPhase = () => {
 const onDefaultModeChange = () => {
   // Clear phase if it doesn't belong to the newly-selected mode
   const phases = defaultModePhases.value
-  if (defaultPhase.value && !phases.some(p => p.name === defaultPhase.value)) {
+  if (defaultPhase.value && !phases.some(p => p.id === defaultPhase.value)) {
     defaultPhase.value = ''
     saveDefaultPhase()
   }

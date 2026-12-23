@@ -35,7 +35,7 @@ roots select these adapters; business code calls the boundary without interpreti
 | View reads and delivery | Host `diagnostics/views.ts`, injected through `ViewObservation` | Resolve views, share watches, compare results and release subscriptions |
 | Wire subscriptions | API `transport/diagnostics.ts` | Validate requests and forward updates |
 | Renderer subscriptions | Renderer `runtime/performance-transport.ts` | Reconnect and reject stale callbacks |
-| Engine operations and watch causes | EARS `observation.ts` | Execute transactions, track reads and schedule invalidations |
+| Engine operations and watch causes | `@elmdb/ears`, which calls the observer it is given | Execute transactions, track reads and schedule invalidations |
 | Startup recording | Main `modules/performance/startup.ts`, API `runtime/startup-performance.ts`, renderer `runtime/startup-view-receipts.ts` | Launch windows, admit packs and display views |
 
 Each watch and wire subscription owns its observation state. Reconnection captures a fresh cause;

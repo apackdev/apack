@@ -1,0 +1,43 @@
+// Compacting a Codex thread is a turn of it, and its text hides every message before it: only a summary may
+import { expect, it, vi } from 'vitest';
+import { services } from '#generated/services.ts';
+import { repository } from '#generated/repository.ts';
+import * as turns from '#features/code/be/services/codex/handle-store.ts';
+import { action as summarize } from '../../../../src/content/actions/codex/handle-summarize.ts';
+import { codexThread, sendToCodex, standInCodex } from '../_support/stand-in-codex.ts';
+
+const messages = (threadId: any) => repository.chatQueries.threadData(threadId)!.messages! as any[];
+/** What the thread was summed up as, each hiding the messages before it */
+const summaries = (threadId: any) => messages(threadId).filter(message => message.sender === 'marker').map(message => message.text);
+
+it('sends what waited for the summary once it is there', async () => {
+  const codex = standInCodex();
+  const threadId = codexThread({ threadId: 'codex-1' });
+  expect(await summarize({ threadId }, services)).toMatchObject({ success: true, compacting: true });
+
+  expect(await sendToCodex(threadId, 'and then this')).toEqual({ success: true, queued: true });
+  codex.say('item/agentMessage/delta', { itemId: 'said-1', delta: 'The summary' });
+  codex.complete('turn-1');
+
+  await vi.waitFor(() => expect(codex.started).toHaveLength(1));
+  expect(codex.started[0]!.text).toContain('and then this');
+  expect(summaries(threadId)).toEqual(['The summary']);
+  turns.endTurn(threadId);
+});
+
+it('hides nothing when it could not be started, says so, and sends what waited', async () => {
+  let fail: (error: Error) => void = () => {};
+  const codex = standInCodex({ compact: () => new Promise((_, reject) => { fail = reject; }) });
+  const threadId = codexThread({ threadId: 'codex-1' });
+  const summarizing = summarize({ threadId }, services);
+  await vi.waitFor(() => expect(turns.hasTurn(threadId)).toBe(true));
+  await sendToCodex(threadId, 'and then this');
+
+  fail(new Error('the server is busy'));
+
+  expect(await summarizing).toMatchObject({ success: false, error: 'the server is busy' });
+  expect(messages(threadId).map(message => message.text)).toContain('⚠️ Codex summarize failed — the server is busy.');
+  expect(summaries(threadId)).toEqual([]);
+  expect(codex.started.map(turn => turn.text)).toEqual([expect.stringContaining('and then this')]);
+  turns.endTurn(threadId);
+});

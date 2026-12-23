@@ -34,10 +34,12 @@ function appendAppEventLog(event: LogEvent) {
   appendCappedLine(logDir, 'app-events.log', `${line}\n`);
 }
 
-/** The app's event bus: what the SDK binds as HostRuntime.transport, and the tRPC routers serve */
-/** Exported for its own cases: a case about telling the holders needs a bus of its own, not the app's */
+/**
+ * The app's event bus: what the SDK binds as HostRuntime.transport, and what the link bus sends windows. Exported for its
+ * own cases: one about telling the holders needs a bus of its own, not the app's.
+ */
 export class RootEventEmitter extends EventEmitter implements RootEvents {
-  emit<_K>(eventName: string | symbol, ...args: any[]): boolean {
+  override emit<_K>(eventName: string | symbol, ...args: any[]): boolean {
     return super.emit(eventName, ...args);
   }
 

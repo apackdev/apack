@@ -4,7 +4,7 @@
 // codegen read the contract without resolving the machine, whose imports cycle back through `#generated/events`.
 // `apack.json` names it at `features[].surface.contract`.
 import type { NavHistory, SurfaceInbox } from '@apackdev/sdk/fe'
-import type { BreadcrumbItem, DocumentDTO, LibraryItem, SearchIndex } from '#generated/types.ts'
+import type { BreadcrumbItem, DocumentDTO, IndexSearchResult, LibraryItem, SearchIndex } from '#generated/types.ts'
 import type { EARS } from '#generated/ears.ts'
 
 export interface LibraryContext {
@@ -43,7 +43,7 @@ export interface LibraryContext {
   testingIndexId?: string
   testingIndex?: SearchIndex
   testQuery: string
-  testResults: any[]
+  testResults: IndexSearchResult[]
   isSearching: boolean
 
   // Symlink context

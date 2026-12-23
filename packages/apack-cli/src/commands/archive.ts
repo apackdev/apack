@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { parseFlag } from './add/write';
 import { findPackRoot, readValidManifest, sdkVersion } from '../utils';
 import { createPackArchive, stagePack, type PackIntegrity } from '@apackdev/host/packs';
 import { readPackBuildInputs, assertPackBuildInputsCurrent } from '@apackdev/host/build/pack-build-inputs';
@@ -69,12 +70,9 @@ export async function exportPack(args: string[]) {
     console.log(HELP);
     return;
   }
-  if (args.length && (args[0] !== '--out' || args.length !== 2 || args[1]!.startsWith('-'))) {
-    throw new Error('Usage: apack pack export [--out <dir>]');
-  }
   const root = findPackRoot(process.cwd());
-  const outIndex = args.indexOf('--out');
-  const outDir = outIndex >= 0 && args[outIndex + 1] ? path.resolve(args[outIndex + 1]) : undefined;
+  const out = parseFlag(args, '--out');
+  const outDir = out ? path.resolve(out) : undefined;
 
   const result = await buildPackArchive(root, outDir);
   const show = (p: string) => {

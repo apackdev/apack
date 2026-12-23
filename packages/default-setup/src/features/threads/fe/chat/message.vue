@@ -22,12 +22,14 @@
 
     <div v-show="!isMarker" class="group max-w-full min-w-0">
       <!-- Aside: collapsed interactive message (click to expand) -->
-      <div v-if="message.autoHide && message.asideText && !expanded"
-           class="text-xs italic py-1 px-2 cursor-pointer hover:bg-neutral-800/50 rounded transition-colors"
+      <button v-if="message.autoHide && message.asideText && !expanded"
+           type="button"
+           class="block text-left text-xs italic py-1 px-2 cursor-pointer hover:bg-neutral-800/50 rounded transition-colors"
+           aria-expanded="false"
            @click="expanded = true">
         <span class="text-neutral-400">{{ asideOutcome }}</span>
         <span v-if="asideContext" class="text-neutral-600 ml-2">{{ asideContext }}</span>
-      </div>
+      </button>
 
       <!-- System message: non-interactive aside -->
       <div v-else-if="isSystem" class="text-xs italic py-1 px-2 text-neutral-500">
@@ -38,7 +40,7 @@
       <div v-show="!isSystem && (!message.autoHide || !message.asideText || expanded)" class="relative">
       <!-- Floating hover UI -->
       <div
-        class="absolute transition-opacity duration-200 opacity-0 pointer-events-none -bottom-3 -right-4 z-10 group-hover:opacity-100 group-hover:pointer-events-auto"
+        class="absolute transition-opacity duration-200 opacity-0 pointer-events-none -bottom-3 -right-4 z-10 group-hover:opacity-100 group-hover:pointer-events-auto group-has-[:focus-visible]:opacity-100"
       >
         <div class="flex items-center overflow-hidden border rounded-lg shadow-lg bg-neutral-800 border-neutral-700">
           <!-- Timestamp -->
@@ -126,8 +128,10 @@
         </div>
       </div>
 
-      <!-- Bubble (visual styling + overflow constraint) -->
+      <!-- Bubble (visual styling + overflow constraint). A click anywhere on a message cut short shows all of it,
+           a press of the button at its foot among them -->
       <div
+        role="presentation"
         :class="[
           'rounded-xl transition-all duration-200 overflow-hidden relative',
           isUser
@@ -188,9 +192,9 @@
         <!-- Truncation overlay for long user messages -->
         <div v-if="isUser && isTruncated && !userExpanded"
           class="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-neutral-800 via-neutral-800/90 to-transparent flex items-end justify-center pb-2 pointer-events-none">
-          <span class="text-xs text-neutral-400 flex items-center gap-1">
+          <button type="button" class="text-xs text-neutral-400 flex items-center gap-1" aria-expanded="false">
             <ChevronDown :size="14" /> Click to view
-          </span>
+          </button>
         </div>
       </div>
       </div>

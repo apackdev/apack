@@ -54,6 +54,7 @@
             <input
               type="checkbox"
               :checked="task.completed"
+              :aria-label="task.description || 'Task'"
               disabled
               :class="[
                 'w-4 h-4 rounded   transition-all cursor-not-allowed',
@@ -77,6 +78,7 @@
               type="text"
               class="w-full px-2 py-1 text-sm transition-colors bg-transparent rounded text-neutral-100 focus:outline-none focus:bg-neutral-900/50"
               placeholder="Enter task description..."
+              aria-label="Task description"
               @input="updateTaskDescription(task.id, $event)"
             />
             <p 

@@ -19,7 +19,7 @@ export interface TabGroup {
   isPinned?: boolean;
 }
 
-export function getNextAvailableColor(tabGroups: TabGroup[], isPinned = false): TabGroupColor {
+export function getNextAvailableColor(tabGroups: readonly TabGroup[], isPinned = false): TabGroupColor {
   const sameRowGroups = tabGroups.filter(g => (g.isPinned || false) === isPinned);
   const lastColor = sameRowGroups[sameRowGroups.length - 1]?.color;
   const nextIndex = tabGroups.length % ALL_COLORS.length;
@@ -28,7 +28,7 @@ export function getNextAvailableColor(tabGroups: TabGroup[], isPinned = false): 
     : ALL_COLORS[nextIndex];
 }
 
-export function saveTabGroups(storage: SurfaceStorage, name: string, groups: TabGroup[]): void {
+export function saveTabGroups(storage: SurfaceStorage, name: string, groups: readonly TabGroup[]): void {
   try {
     storage.set(name, JSON.stringify(groups));
   } catch (error) {

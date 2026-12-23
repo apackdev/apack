@@ -94,7 +94,8 @@ export function createKeyboardHandler({ cfg, getEditor, getInHistoryMode, getPau
     // sinkListItem / liftListItem when the cursor is in a list item, and
     // swallows Tab harmlessly everywhere else (including orphaned list
     // items where sink/lift fails). In viewer mode we let Tab pass through
-    // so keyboard-only users can move focus past read-only content.
+    // so keyboard-only users can move focus past read-only content; an
+    // editable one they leave with Escape, then Tab (`internal/tab-exit.ts`).
     if (event.key === 'Tab') {
       if (!cfg.editable) return false
       if (event.shiftKey) {

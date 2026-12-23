@@ -96,7 +96,7 @@
 <script setup lang="ts">
 import { computed, ref, nextTick, watch, onMounted, onUnmounted } from 'vue'
 import { useVueFlow } from '@vue-flow/core'
-import type { Connection, NodeMouseEvent, Node as VueFlowNode, EdgeUpdateEvent, EdgeMouseEvent } from '@vue-flow/core'
+import type { Connection, NodeMouseEvent, Node as VueFlowNode, EdgeUpdateEvent } from '@vue-flow/core'
 import { calculateLayoutAsync, type LayoutDirection } from '#features/flows/fe/canvas/layout-utils.ts'
 import { useNodeStyles } from '@apackdev/ui/components/node-styles'
 
@@ -343,11 +343,11 @@ function handleRemoveHandle(nodeId: string, handleId?: string) {
   }
 }
 
-function handleNodeClick(e: NodeMouseEvent) {
+function handleNodeClick(e: Pick<NodeMouseEvent, 'node'>) {
   send({ type: 'NODE.CLICK', nodeId: e.node.id })
 }
 
-function handleNodeDoubleClick(e: NodeMouseEvent) {
+function handleNodeDoubleClick(e: Pick<NodeMouseEvent, 'node'>) {
   send({ type: 'NODE.DOUBLE_CLICK', nodeId: e.node.id })
 }
 
@@ -589,7 +589,7 @@ function handleEdgeUpdate(event: EdgeUpdateEvent) {
   }
 }
 
-function handleEdgeUpdateEnd(event: EdgeMouseEvent) {
+function handleEdgeUpdateEnd() {
   // Vue Flow handles the visual state automatically
 }
 </script>

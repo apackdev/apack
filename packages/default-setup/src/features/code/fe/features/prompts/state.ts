@@ -1,4 +1,4 @@
-import type { EARS, PromptEntity } from '@apackdev/sdk';
+import type { EARS, PromptEntity, TemplateInput } from '@apackdev/sdk';
 import { state, type PackNet } from '#generated/state.ts';
 import type { PromptTab } from '../../contract.ts';
 export type { PromptTab } from '../../contract.ts';
@@ -7,7 +7,9 @@ type CodeAsks = PackNet['systems']['code']['asks'];
 
 export type CodePromptsReport =
   | { type: 'CODE_PROMPTS_SHOW_TAB'; tab: PromptTab }
-  | { type: 'CODE_PROMPTS_PROMPT_SAVED'; prompt: PromptEntity };
+  /** `content` is what was saved, which the tab may have moved on from */
+  | { type: 'CODE_PROMPTS_PROMPT_SAVED'; prompt: PromptEntity; content: string }
+  | { type: 'CODE_PROMPTS_SAVE_FAILED'; promptId: string; message: string };
 
 export type CodePromptsEvent =
   | { type: 'codePrompts.OPEN_PROMPT'; promptId: string }
@@ -21,10 +23,10 @@ export type CodePromptsEvent =
    * so a send it makes carries no `Message.sender` and the prompts surface has no address to answer a refusal or
    * an error to. A send made from this machine carries the code surface's ref.
    */
-  | { type: 'codePrompts.UPDATE_INPUTS'; promptId: string; inputs: Record<string, unknown> }
+  | { type: 'codePrompts.UPDATE_INPUTS'; promptId: string; inputs: Record<string, TemplateInput> }
   | { type: 'codePrompts.UPDATE_LABEL'; promptId: string; label: string }
   | { type: 'codePrompts.DELETE'; promptId: EARS.EntityId }
-  | { type: 'codePrompts.CREATE_INLINE'; label: string; templateFn: string; inputs: Record<string, unknown> };
+  | { type: 'codePrompts.CREATE_INLINE'; label: string; templateFn: string; inputs: Record<string, TemplateInput> };
 
 type CodePromptsShape = {
   reports: CodePromptsReport;
@@ -52,9 +54,9 @@ export const promptsState = state<CodePromptsShape, CodePromptsEvent>()({
       },
     }),
     save: many('code', 'codePrompts.SAVE_PROMPT', {
-      done: (outcome, { report }) => {
-        if (!outcome.ok) return;
-        report({ type: 'CODE_PROMPTS_PROMPT_SAVED', prompt: outcome.value });
+      done: (outcome, { input: { promptId, templateFn }, report }) => {
+        if (outcome.ok) report({ type: 'CODE_PROMPTS_PROMPT_SAVED', prompt: outcome.value, content: templateFn });
+        else report({ type: 'CODE_PROMPTS_SAVE_FAILED', promptId, message: outcome.failure.message });
       },
     }),
   }),

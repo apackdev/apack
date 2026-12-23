@@ -93,7 +93,8 @@ export type CommitChildReport =
   | { type: 'CHILD_ERROR'; failure: Refusal }
   | { type: 'CHILD_CLEAR_ERROR' }
   | { type: 'CHILD_UNDOABLE'; undoable: { id: string; summary: string } | null }
-  | { type: 'CLEAR_COMMIT_MESSAGE'; clearSelection?: boolean }
+  /** `usedMessage` is the message that was committed, amended or stashed with: one typed since is for the next, and stays */
+  | { type: 'CLEAR_COMMIT_MESSAGE'; usedMessage: string; clearSelection?: boolean }
   | { type: 'SET_COMMIT_MESSAGE'; message: string; expectedMessage?: string }
   | { type: 'GENERATE_MESSAGE_STARTED' }
   | { type: 'GENERATE_MESSAGE_FAILED' }
@@ -213,17 +214,16 @@ export const composerState = state<ComposerShape, ComposerEvent>()({
   }),
   calls: ({ single, many }) => ({
     commit: single('code', 'commit.COMMIT', {
-      done: (outcome, { report }) => {
+      done: (outcome, { input, report }) => {
         if (!outcome.ok) {
           report({ type: 'CHILD_ERROR', failure: outcome.failure });
           return;
         }
-        report({ type: 'CLEAR_COMMIT_MESSAGE', clearSelection: true });
+        report({ type: 'CLEAR_COMMIT_MESSAGE', usedMessage: input.message, clearSelection: true });
         if (outcome.value.undoable !== undefined) {
           report({ type: 'CHILD_UNDOABLE', undoable: outcome.value.undoable });
         }
         report({ type: 'REQUEST_STATUS_REFRESH' });
-        return { data: { trailersMessage: '', trailersParagraph: null, trailersRequestMessage: '', trailers: [] } };
       },
     }),
     amend: single('code', 'commit.AMEND', {
@@ -240,19 +240,11 @@ export const composerState = state<ComposerShape, ComposerEvent>()({
           report({ type: 'CHILD_ERROR', failure: outcome.failure });
           return;
         }
-        report({ type: 'CLEAR_COMMIT_MESSAGE' });
+        report({ type: 'CLEAR_COMMIT_MESSAGE', usedMessage: input.message ?? '' });
         if (outcome.value.undoable !== undefined) {
           report({ type: 'CHILD_UNDOABLE', undoable: outcome.value.undoable });
         }
         report({ type: 'REQUEST_LOG_REFRESH' });
-        return {
-          data: {
-            trailersMessage: '',
-            trailersParagraph: null,
-            trailersRequestMessage: '',
-            trailers: [],
-          },
-        };
       },
     }),
     removeTrailer: many('code', 'commit.REMOVE_TRAILER', {
@@ -1002,12 +994,12 @@ export const stashesState = state<StashesShape, StashesEvent>()({
         stagedOnly: input.stagedOnly,
         ...(input.paths ? { paths: input.paths } : {}),
       }),
-      done: (outcome, { data, report }) => {
+      done: (outcome, { data, input, report }) => {
         if (!outcome.ok) {
           report({ type: 'CHILD_ERROR', failure: outcome.failure });
           return { data: { stashTakesMessage: false } };
         }
-        if (data.stashTakesMessage) report({ type: 'CLEAR_COMMIT_MESSAGE' });
+        if (data.stashTakesMessage) report({ type: 'CLEAR_COMMIT_MESSAGE', usedMessage: input.message ?? '' });
         report({ type: 'REQUEST_STATUS_REFRESH' });
         return { data: { stashTakesMessage: false } };
       },
@@ -1755,11 +1747,13 @@ export const commitState = state<CommitShape, CommitEvent>()({
         CHILD_UNDOABLE: ({ undoable }, { tell, child }) => {
           tell(child('recovery'), { type: 'SET_UNDOABLE', undoable });
         },
-        CLEAR_COMMIT_MESSAGE: ({ clearSelection }, { tell, child }) => {
-          tell(child('composer'), { type: 'MESSAGE_CHANGED', message: '' });
+        CLEAR_COMMIT_MESSAGE: ({ usedMessage, clearSelection }, { data, tell, child }) => {
+          // Compared as git is given it, without the space around it
+          const isStillThere = data.commitMessage.trim() === usedMessage.trim();
+          if (isStillThere) tell(child('composer'), { type: 'MESSAGE_CHANGED', message: '' });
           return {
             data: {
-              commitMessage: '',
+              ...(isStillThere ? { commitMessage: '' } : {}),
               ...(clearSelection ? { selectedGitFile: null } : {}),
             },
           };

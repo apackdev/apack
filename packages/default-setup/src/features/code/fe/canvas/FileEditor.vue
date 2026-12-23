@@ -20,6 +20,7 @@
       @delete-group="(groupId) => $emit('delete-group', groupId)"
       @toggle-group-collapse="(groupId) => $emit('toggle-group-collapse', groupId)"
       @add-tab-to-group="(tabPath, groupId) => $emit('add-tab-to-group', tabPath, groupId)"
+      @add-tab-to-group-at="(path, groupId, targetPath, side) => $emit('add-tab-to-group-at', path, groupId, targetPath, side)"
       @remove-tab-from-group="(path) => $emit('remove-tab-from-group', path)"
       @ungroup-all="(groupId) => $emit('ungroup-all', groupId)"
       @close-all-in-group="(groupId) => $emit('close-all-in-group', groupId)"
@@ -92,14 +93,14 @@
           <div v-if="isImageDiff" class="flex-1 min-w-0 flex flex-col border-r border-neutral-700">
             <div class="text-neutral-500 text-xs px-3 py-1.5 border-b border-neutral-800 shrink-0">Original</div>
             <div class="flex-1 min-h-0 overflow-auto flex items-center justify-center p-6">
-              <img v-if="diffOriginalContent" :src="diffOriginalContent" class="max-w-full max-h-full object-contain" />
+              <img v-if="diffOriginalContent" :src="diffOriginalContent" alt="Original image" class="max-w-full max-h-full object-contain" />
               <span v-else class="text-neutral-500 text-sm italic">File added</span>
             </div>
           </div>
           <div v-if="isImageDiff" class="flex-1 min-w-0 flex flex-col">
             <div class="text-neutral-500 text-xs px-3 py-1.5 border-b border-neutral-800 shrink-0">Modified</div>
             <div class="flex-1 min-h-0 overflow-auto flex items-center justify-center p-6">
-              <img v-if="diffModifiedContent" :src="diffModifiedContent" class="max-w-full max-h-full object-contain" />
+              <img v-if="diffModifiedContent" :src="diffModifiedContent" alt="Modified image" class="max-w-full max-h-full object-contain" />
               <span v-else class="text-neutral-500 text-sm italic">File deleted</span>
             </div>
           </div>
@@ -229,6 +230,7 @@ const emit = defineEmits<{
   'delete-group': [groupId: string]
   'toggle-group-collapse': [groupId: string]
   'add-tab-to-group': [tabPath: string, groupId: string]
+  'add-tab-to-group-at': [path: string, groupId: string, targetPath: string, side: 'left' | 'right']
   'remove-tab-from-group': [path: string]
   'ungroup-all': [groupId: string]
   'close-all-in-group': [groupId: string]

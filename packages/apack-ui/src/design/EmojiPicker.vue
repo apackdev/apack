@@ -5,6 +5,7 @@
     <Transition name="picker">
       <div
         v-if="showPicker"
+        ref="pickerElement"
         class="absolute z-50 mt-1 bg-neutral-800 border border-neutral-700 rounded-lg shadow-xl w-80"
       >
         <!-- Search input -->
@@ -14,6 +15,7 @@
             v-model="searchQuery"
             type="text"
             placeholder="Search icons..."
+            aria-label="Search icons"
             class="w-full px-2.5 py-1.5 text-xs bg-neutral-900 border border-neutral-700 rounded-md text-neutral-200 placeholder-neutral-500 outline-none focus:border-neutral-500 transition-colors"
             @click.stop
           />
@@ -24,6 +26,8 @@
           <button
             v-for="cat in categories"
             :key="cat.id"
+            type="button"
+            :aria-label="cat.name"
             @click.stop="scrollToCategory(cat.id)"
             class="w-6 h-6 flex items-center justify-center rounded text-sm hover:bg-neutral-700 transition-colors shrink-0"
             :class="activeCategory === cat.id ? 'bg-neutral-700' : ''"
@@ -87,6 +91,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { usePopupKeys } from '../composables/internal/usePopupKeys.ts'
 
 interface Props {
   modelValue?: string | null
@@ -101,6 +106,8 @@ const emit = defineEmits<{
 }>()
 
 const showPicker = ref(false)
+const pickerElement = ref<HTMLElement>()
+usePopupKeys({ isOpen: () => showPicker.value, close: () => { showPicker.value = false }, popup: () => pickerElement.value })
 const searchQuery = ref('')
 const searchInput = ref<HTMLInputElement>()
 const gridContainer = ref<HTMLElement>()

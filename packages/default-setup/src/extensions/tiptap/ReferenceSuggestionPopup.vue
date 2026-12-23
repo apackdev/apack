@@ -8,9 +8,14 @@
     >
       <!-- Category Level -->
       <template v-if="level === 'category'">
+        <div :id="listId" role="listbox" aria-label="Reference categories">
         <div
           v-for="(cat, index) in filteredCategories"
+          :id="optionId(index)"
           :key="`${cat.featureRef}/${cat.id}`"
+          role="option"
+          tabindex="-1"
+          :aria-selected="index === selectedIndex"
           class="reference-suggestion-item"
           :class="{ 'is-selected': index === selectedIndex }"
           @mousedown.prevent="selectCategory(cat.id)"
@@ -19,6 +24,7 @@
           <component :is="getCategoryIcon(cat.id)" class="reference-suggestion-icon" :size="16" />
           <span>{{ cat.declaration.label }}</span>
         </div>
+        </div>
         <div v-if="filteredCategories.length === 0" class="reference-suggestion-empty">
           No matching categories
         </div>
@@ -26,16 +32,23 @@
 
       <!-- Items Level -->
       <template v-else>
+        <!-- From the keyboard, Backspace in the editor goes back -->
         <div
+          role="presentation"
           class="reference-suggestion-header"
           @mousedown.prevent="goBackToCategories"
         >
           <span class="reference-suggestion-back">&larr;</span>
           <span>{{ activeCategoryLabel }}</span>
         </div>
+        <div :id="listId" role="listbox" :aria-label="activeCategoryLabel">
         <div
           v-for="(item, index) in items"
+          :id="optionId(index)"
           :key="item.id"
+          role="option"
+          tabindex="-1"
+          :aria-selected="index === selectedIndex"
           class="reference-suggestion-item"
           :class="{ 'is-selected': index === selectedIndex }"
           @mousedown.prevent="insertReference(item)"
@@ -44,6 +57,7 @@
           <component :is="getReferenceTypeBinding(item.type)?.binding.icon" class="reference-suggestion-icon" :size="16" />
           <span class="reference-suggestion-label">{{ item.label }}</span>
           <span class="reference-suggestion-code" :title="item.shortCode">{{ item.shortCode.length > 12 ? item.shortCode.slice(0, 12) + '…' : item.shortCode }}</span>
+        </div>
         </div>
         <div v-if="items.length === 0" class="reference-suggestion-empty">
           No matching items
@@ -54,7 +68,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, shallowRef, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, shallowRef, computed, watch, onMounted, onBeforeUnmount, nextTick, useId } from 'vue'
 import type { Editor } from '@tiptap/core'
 import { referenceSuggestionKey, type ReferenceSuggestionState } from './reference-suggestion.ts'
 import { useReferenceItems, type ReferenceCategory, type ReferenceItem } from './useReferenceItems.ts'
@@ -66,6 +80,8 @@ const props = defineProps<{
 }>()
 
 const selectedIndex = ref(0)
+const listId = useId()
+const optionId = (index: number) => `${listId}-${index}`
 const popupEl = ref<HTMLElement | null>(null)
 const popupStyle = ref<Record<string, string>>({ bottom: '0px', left: '0px' })
 
@@ -125,6 +141,20 @@ const { items, categories } = useReferenceItems(selectedCategory, itemQuery, isA
 watch([filteredCategories, items, level], () => {
   selectedIndex.value = 0
 })
+
+// The editor keeps the focus, so it is what tells a screen reader which suggestion is highlighted
+watch([isActive, level, filteredCategories, items, selectedIndex], () => {
+  if (props.editor.isDestroyed) return
+  const { dom } = props.editor.view
+  const suggestions = level.value === 'category' ? filteredCategories.value : items.value
+  if (isActive.value && suggestions.length > 0) {
+    dom.setAttribute('aria-controls', listId)
+    dom.setAttribute('aria-activedescendant', optionId(selectedIndex.value))
+  } else {
+    dom.removeAttribute('aria-controls')
+    dom.removeAttribute('aria-activedescendant')
+  }
+}, { flush: 'post' })
 
 function updatePosition() {
   if (!isActive.value || !suggestionState.value) return

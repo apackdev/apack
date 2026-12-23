@@ -219,9 +219,9 @@
     "@apackdev/state": "0.1.0",
     "@microsoft/api-extractor": "^7.59.1",
     "ai": "^7.0.100",
-    "vite": "^7.3.7",
+    "vite": "^7.3.8",
     "vitest": "^4.1.12",
-    "jsdom": "^26.1.0"
+    "jsdom": "^28.1.0"
   },
   "publishConfig": {
     "access": "public",

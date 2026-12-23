@@ -26,6 +26,12 @@ it('excludes private transport and temp locations while retaining semantic launc
   expect(compilerEnvironmentIdentity({ NODE_ENV: 'production' })).not.toBe(compilerEnvironmentIdentity({ NODE_ENV: 'development' }));
 });
 
+it('is the same in another terminal, whose own variables say nothing of the build', () => {
+  const terminal = (id: string) => ({ SHLVL: id, _: `/bin/${id}`, OLDPWD: `/${id}`, TERM_SESSION_ID: id, SSH_TTY: id, NODE_ENV: 'production' });
+  expect(compilerEnvironmentIdentity(terminal('1'))).toBe(compilerEnvironmentIdentity(terminal('2')));
+  expect(compilerEnvironmentIdentity(terminal('1'))).toBe(compilerEnvironmentIdentity({ NODE_ENV: 'production' }));
+});
+
 it('normalizes owned paths without conflating unrelated paths with the same prefix', () => {
   const captured = path.resolve('private/captured'), source = path.resolve('original');
   const paths = [{ captured, source }];

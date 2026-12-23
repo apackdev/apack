@@ -7,10 +7,10 @@ export interface ResultAnalysis {
   isArrayOfPrimitives: ComputedRef<boolean>;
   resultCount: ComputedRef<number>;
   tableHeaders: ComputedRef<string[]>;
-  tableData: ComputedRef<Record<string, any>[]>;
+  tableData: ComputedRef<Record<string, unknown>[]>;
 }
 
-export function useResultAnalysis(queryResult: Ref<any>): ResultAnalysis {
+export function useResultAnalysis(queryResult: Ref<unknown>): ResultAnalysis {
   const resultType = computed<ResultType>(() => {
     if (!queryResult.value) return null;
     if (Array.isArray(queryResult.value)) return 'array';
@@ -39,7 +39,7 @@ export function useResultAnalysis(queryResult: Ref<any>): ResultAnalysis {
     }
     
     const allKeys = new Set<string>();
-    queryResult.value.forEach((item: any) => {
+    queryResult.value.forEach((item: unknown) => {
       if (typeof item === 'object' && item !== null) {
         Object.keys(item).forEach(key => allKeys.add(key));
       }
@@ -57,8 +57,8 @@ export function useResultAnalysis(queryResult: Ref<any>): ResultAnalysis {
   const tableData = computed(() => {
     if (!Array.isArray(queryResult.value) || isArrayOfPrimitives.value) return [];
     
-    return queryResult.value.map((item: any) => {
-      const row: Record<string, any> = {};
+    return queryResult.value.map((item: Record<string, unknown> | null | undefined) => {
+      const row: Record<string, unknown> = {};
       tableHeaders.value.forEach(header => {
         row[header] = item?.[header] ?? null;
       });

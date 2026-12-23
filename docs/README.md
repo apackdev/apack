@@ -41,7 +41,7 @@ For recording contracts and the maintained diagnosis/comparison workflow, see
 counts, see [storage measurements](references/storage-measurements.md) and the
 [elmdb cutover plan](plans/elmdb-v3-cutover-and-read-efficiency.md).
 
-A terminal's process is owned by a Rust broker outside the app, pinned as a sibling checkout: see
+A terminal's process is owned by a Rust broker outside the app, installed as a package from its own repository: see
 [the terminal broker](references/broker.md).
 
 ## Document lifecycle

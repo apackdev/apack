@@ -133,6 +133,7 @@ export default {
             recentTools: "$.event.data.payload.recentTools",
             mutatedPaths: "$.event.data.payload.mutatedPaths",
             hadErrors: "$.event.data.payload.hadErrors",
+            turn: "$.event.data.payload.turn",
           },
         }),
         branch([
@@ -217,7 +218,7 @@ export default {
                       map: {
                         threadId: "$.event.data.payload.threadId",
                         messageId: "$.event.data.payload.messageId",
-                        deletedUserMessageCount: "$.event.data.payload.codexDeletedUserMessageCount",
+                        deletedTurnCount: "$.event.data.payload.codexDeletedTurnCount",
                       },
                     }),
                   ],
@@ -230,7 +231,7 @@ export default {
                       map: {
                         threadId: "$.event.data.payload.threadId",
                         messageId: "$.event.data.payload.messageId",
-                        deletedUserMessageCount: "$.event.data.payload.codexDeletedUserMessageCount",
+                        deletedTurnCount: "$.event.data.payload.codexDeletedTurnCount",
                       },
                     }),
                   ],
@@ -243,7 +244,7 @@ export default {
                       map: {
                         threadId: "$.event.data.payload.threadId",
                         messageId: "$.event.data.payload.messageId",
-                        deletedUserMessageCount: "$.event.data.payload.codexDeletedUserMessageCount",
+                        deletedTurnCount: "$.event.data.payload.codexDeletedTurnCount",
                       },
                     }),
                   ],
@@ -264,7 +265,7 @@ export default {
             sourceThreadId: "$.event.data.payload.sourceThreadId",
             sourceMessageId: "$.event.data.payload.sourceMessageId",
             newThreadId: "$.event.data.payload.newThreadId",
-            sourceUserMessagesAfterFork: "$.event.data.payload.sourceUserMessagesAfterFork",
+            sourceTurnsAfterFork: "$.event.data.payload.codexTurnsAfterFork",
           },
         }),
       ]],

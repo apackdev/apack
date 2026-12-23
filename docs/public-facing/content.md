@@ -2,7 +2,9 @@
 
 A pack's content is source files compiled to JSON at build time and written into the database when the pack is installed or updated. `apack.json` `content.sources` names each one.
 
-A declared specialty source (`actions`, `prompts`, `flows`, `documents` or `commands`) must exist; a missing path fails the build.
+The path of every source and dataset must exist: a missing one fails `apack pack build` and `apack pack validate`,
+since a source with no items has the next update remove the rows the pack wrote. An existing empty folder is such a
+source, and allowed.
 Completed builds validate the content index against the manifest: compiled sources are written entries,
 datasets are non-written entries, and each has its compiled JSON file. Applier-only sources read their
 own data and have no compiled index entry. Build publication, staging and installation refuse missing
@@ -127,9 +129,9 @@ Ordinary pack source imports its own `services` and `Services` from `#generated/
 
 | Service | Description |
 |---|---|
-| `services.chat` | Chat messages and blocks (`sendBlockMessage`, `sendSystemMessage`, `sendChoiceBlock`, `sendQuestionBlock`, `createThreadAndNotify`, …) |
+| `services.chat` | Chat messages and blocks (`sendBlockMessage`, `sendSystemMessage`, `sendChoiceBlock`, `sendQuestionBlock`, `createThread`, …) |
 | `services.threads` | Thread chat state (`updateChatState`) |
-| `services.artifact` | Artifact creation and updates (`createAndNotify`, `updateAndNotify`, `findOrCreateByType`) |
+| `services.artifact` | A thread's artifacts (`create`, `update`, `findOrCreateByType`, `contentOf`) |
 | `services.library` | Library documents and folders (`find`, `findByCode`, `findByName`, `findByPath`, `getText`, `list`, `create`, `update`, `createFolder`, `rename`, `move`, `remove`). The chat's slash commands are not here: they are a derivation over stored documents, read with `getCommands()` (see [Slash commands](#slash-commands)) |
 | `services.prompt` | Prompt templates (`usePrompt`, `findByLabel`) |
 | `services.action` | Look up and run actions (`findByLabel`, `executeAction`, `executeIfFound`) |
@@ -461,7 +463,7 @@ Point your manifest at the content directories:
 }
 ```
 
-A specialty key takes its path as a string or `{ "path": … }`; any other key is a [content source](#writing-entities). `apack pack build` compiles each key into `<key>.content.json` (media into `media/<key>/`) and writes `content.json`, which names the pack and indexes the keys and their items for Settings → Import Pack Content. Writing runs at boot and when a pack is installed or reloaded, in `replace-on-collision` mode, and is skipped when the compiled output's hash hasn't changed. The hash covers every written key's compiled file, so changing one key's source re-runs the pack's boot apply, its other rows still being skipped by their own hashes. At boot, packs content in dependency order, so a pack's content can reference what a pack it declares a dependency on written. An apply that reports errors fails: an external pack's error is recorded on its installed-packs entry, and the same output isn't retried until it changes — or until one of the packs it depends on content, since that is the other thing that can change the outcome. Installing the pack again is also a fresh attempt, even at the version already installed: an install replaces the compiled files, and what was last written is remembered as the files and not only their contents.
+A specialty key takes its path as a string or `{ "path": … }`; any other key is a [content source](#writing-entities). `apack pack build` compiles each key into `<key>.content.json` (media into `media/<key>/`) and writes `content.json`, which names the pack and indexes the keys and their items for Settings → Import Pack Content. Writing runs at boot and when a pack is installed or reloaded, in `replace-on-collision` mode, and is skipped when the compiled output's hash hasn't changed. The hash covers every written key's compiled file, so changing one key's source re-runs the pack's boot apply, its other rows still being skipped by their own hashes. Keys are written in the order `content.sources` lists them, except `flows`, which comes last so that a flow can name any action or prompt of the pack. At boot, packs content in dependency order, so a pack's content can reference what a pack it declares a dependency on written. An apply that reports errors fails: an external pack's error is recorded on its installed-packs entry, and the same output isn't retried until it changes — or until one of the packs it depends on content, since that is the other thing that can change the outcome. Installing the pack again is also a fresh attempt, even at the version already installed: an install replaces the compiled files, and what was last written is remembered as the files and not only their contents.
 
 ### Documents and commands
 

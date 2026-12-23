@@ -7,10 +7,14 @@
       :style="popupStyle"
     >
       <!-- Level 1: messages -->
-      <template v-if="level === 'messages'">
+      <div v-if="level === 'messages'" :id="listId" role="listbox" aria-label="Messages to go back to">
         <div
           v-for="(msg, index) in visibleMessages"
+          :id="optionId(index)"
           :key="msg.id"
+          role="option"
+          tabindex="-1"
+          :aria-selected="index === selectedIndex"
           class="revert-history-item"
           :class="{ 'is-selected': index === selectedIndex }"
           @mousedown.prevent="onMessageActivate(index)"
@@ -21,24 +25,31 @@
           <span class="revert-history-snippet">{{ snippet(msg.text) }}</span>
           <ChevronRight :size="14" class="revert-history-caret" />
         </div>
-      </template>
+      </div>
 
       <!-- Level 2: actions for the selected message -->
       <template v-else>
-        <div
-          v-for="(action, index) in actions"
-          :key="action.id"
-          class="revert-history-item"
-          :class="{
-            'is-selected': index === selectedIndex,
-            'is-disabled': isActionDisabled(action.id),
-          }"
-          :title="isActionDisabled(action.id) ? 'No prior assistant turn to summarize' : ''"
-          @mousedown.prevent="isActionDisabled(action.id) ? null : runAction(action.id)"
-          @mouseenter="selectedIndex = index"
-        >
-          <component :is="action.icon" :size="14" class="revert-history-icon" />
-          <span class="revert-history-snippet">{{ action.label }}</span>
+        <div :id="listId" role="listbox" aria-label="How to go back">
+          <div
+            v-for="(action, index) in actions"
+            :id="optionId(index)"
+            :key="action.id"
+            role="option"
+            tabindex="-1"
+            :aria-selected="index === selectedIndex"
+            :aria-disabled="isActionDisabled(action.id)"
+            class="revert-history-item"
+            :class="{
+              'is-selected': index === selectedIndex,
+              'is-disabled': isActionDisabled(action.id),
+            }"
+            :title="isActionDisabled(action.id) ? 'No prior assistant turn to summarize' : ''"
+            @mousedown.prevent="isActionDisabled(action.id) ? null : runAction(action.id)"
+            @mouseenter="selectedIndex = index"
+          >
+            <component :is="action.icon" :size="14" class="revert-history-icon" />
+            <span class="revert-history-snippet">{{ action.label }}</span>
+          </div>
         </div>
         <div class="revert-history-hint">
           <span class="revert-history-hint-key">Enter</span>
@@ -53,7 +64,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, watch, onBeforeUnmount, nextTick, useId } from 'vue'
 import { Undo2, FileCode2, Sparkles, ChevronRight } from 'lucide-vue-next'
 import type { MessageEntity } from '#generated/types.ts'
 
@@ -154,6 +165,20 @@ function scrollSelectedIntoView() {
 }
 
 watch(selectedIndex, () => nextTick(scrollSelectedIntoView))
+
+// The chat's text keeps the focus, so it is what tells a screen reader which row is highlighted
+const listId = useId()
+const optionId = (index: number) => `${listId}-${index}`
+watch([() => props.open && visibleMessages.value.length > 0, level, selectedIndex], ([shown]) => {
+  const text = props.anchorEl?.querySelector('.ProseMirror')
+  if (shown) {
+    text?.setAttribute('aria-controls', listId)
+    text?.setAttribute('aria-activedescendant', optionId(selectedIndex.value))
+  } else {
+    text?.removeAttribute('aria-controls')
+    text?.removeAttribute('aria-activedescendant')
+  }
+}, { flush: 'post' })
 
 // When drilling into actions, start on the first action. When popping
 // back to messages, `goBackToMessages` chooses the right index itself

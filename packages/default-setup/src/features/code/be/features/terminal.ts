@@ -531,9 +531,36 @@ async function restoreAllTerminals(
       );
     } catch (error) {
       logger.error(`Failed to restore terminal ${row.id}`, { error });
-      if (runtime.isActive()) {
+      if (!runtime.isActive()) return;
+      // A target that is no longer in the settings names nowhere to run, so there is no terminal to bring back
+      if (error instanceof TerminalTargetError) {
         runtime.dispatch({ type: 'MARK_RESTORE_FAILED', terminalId: row.id });
+        continue;
       }
+      // Kept with no shell, as one on a target that has not been reached is: what failed may be no fault of the
+      // terminal's (a broker that did not start fails every one of them), and restarting it is how to find out
+      const shell = shellFor(row.shell);
+      runtime.dispatch({
+        type: 'COMMIT_RESTORED_TERMINAL',
+        record: {
+          info: {
+            id: row.id,
+            title: row.title,
+            customTitle: row.customTitle,
+            pid: null,
+            shell,
+            generation: 1,
+            cwd: directoryFor(row.cwd),
+            cols: row.cols,
+            rows: row.rows,
+            submit: submitFor(shell),
+          },
+          state: { kind: 'exited', code: null, unreached: true },
+          fittedBy: {},
+          decided: { cols: row.cols, rows: row.rows },
+          sizing: 0,
+        },
+      });
     }
   }
 }

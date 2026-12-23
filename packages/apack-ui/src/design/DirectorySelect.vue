@@ -6,6 +6,12 @@
       @click="toggleDropdown"
       @keydown="handleTriggerKeydown"
       type="button"
+      role="combobox"
+      aria-haspopup="listbox"
+      :aria-label="label"
+      :aria-expanded="showDropdown"
+      :aria-controls="listId"
+      :aria-activedescendant="showDropdown ? optionId(highlightedIndex) : undefined"
       class="w-full px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed text-left flex items-center justify-between"
       :disabled="disabled"
     >
@@ -30,28 +36,34 @@
           :style="dropdownStyle"
           class="fixed z-50 overflow-hidden bg-neutral-800 border border-neutral-700 rounded-lg shadow-xl"
         >
-          <div class="max-h-96 overflow-y-auto py-1">
+          <div :id="listId" role="listbox" :aria-label="label" class="max-h-96 overflow-y-auto py-1">
             <!-- "Use last opened directory" option -->
-            <div
+            <button
+              :id="optionId(0)"
+              type="button"
+              role="option"
+              tabindex="-1"
+              :aria-selected="modelValue === null"
+              @mousedown.prevent
               @click="selectOption(null)"
-              @mouseenter="hoveredIndex = -1"
+              @mouseenter="highlightedIndex = 0"
               :class="[
-                'px-3 py-2 text-sm cursor-pointer transition-colors',
-                modelValue === null && hoveredIndex === -1
+                'block w-full text-left px-3 py-2 text-sm cursor-pointer transition-colors',
+                modelValue === null && highlightedIndex === 0
                   ? 'bg-blue-600 text-white'
-                  : hoveredIndex === -1
+                  : highlightedIndex === 0
                   ? 'bg-neutral-700 text-neutral-200'
                   : 'text-neutral-200 hover:bg-neutral-700'
               ]"
             >
               Use last opened directory
-            </div>
+            </button>
 
             <!-- Separator -->
             <div v-if="projects.length > 0" class="my-1 border-t border-neutral-700"></div>
 
             <!-- Project directories -->
-            <template v-for="(project, pIndex) in projects" :key="`project-${pIndex}`">
+            <div v-for="(project, pIndex) in projects" :key="`project-${pIndex}`" role="group" :aria-label="project.name || `Project ${pIndex + 1}`">
               <!-- Project header -->
               <div class="px-3 py-1.5 text-xs font-medium text-neutral-400 bg-neutral-800/50 flex items-center gap-2">
                 <div
@@ -61,35 +73,41 @@
                 {{ project.name || `Project ${pIndex + 1}` }}
               </div>
 
-              <div
+              <button
                 v-for="(directory, dIndex) in project.directories"
+                :id="optionId(getOptionIndex(directory))"
                 :key="`dir-${pIndex}-${dIndex}`"
+                type="button"
+                role="option"
+                tabindex="-1"
+                :aria-selected="modelValue === directory"
+                @mousedown.prevent
                 @click="selectOption(directory)"
-                @mouseenter="hoveredIndex = getOptionIndex(directory)"
+                @mouseenter="highlightedIndex = getOptionIndex(directory)"
                 :class="[
-                  'px-3 py-2 text-sm cursor-pointer transition-colors pl-6',
-                  modelValue === directory && hoveredIndex === getOptionIndex(directory)
+                  'block w-full text-left px-3 py-2 text-sm cursor-pointer transition-colors pl-6',
+                  modelValue === directory && highlightedIndex === getOptionIndex(directory)
                     ? 'bg-blue-600 text-white'
-                    : hoveredIndex === getOptionIndex(directory)
+                    : highlightedIndex === getOptionIndex(directory)
                     ? 'bg-neutral-700 text-neutral-200'
                     : 'text-neutral-200 hover:bg-neutral-700'
                 ]"
               >
-                <div class="flex items-center justify-between gap-3">
-                  <div class="flex items-center gap-2 flex-1 min-w-0 truncate">
-                    <div
+                <span class="flex items-center justify-between gap-3">
+                  <span class="flex items-center gap-2 flex-1 min-w-0 truncate">
+                    <span
                       class="w-2 h-2 rounded-full flex-shrink-0"
                       :style="{ backgroundColor: project.color || 'red' }"
-                    ></div>
+                    ></span>
                     <span class="font-medium">{{ getFolderName(directory) }}</span>
                     <span class="text-xs text-neutral-400">{{ formatFullPath(directory) }}</span>
-                  </div>
-                  <div class="text-xs text-neutral-500 flex-shrink-0">
+                  </span>
+                  <span class="text-xs text-neutral-500 flex-shrink-0">
                     {{ project.name }}{{ project.directories.length > 1 ? ` (${dIndex + 1})` : '' }}
-                  </div>
-                </div>
-              </div>
-            </template>
+                  </span>
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </Transition>
@@ -98,7 +116,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick, useId } from 'vue'
 
 interface Project {
   name: string
@@ -110,9 +128,11 @@ interface Props {
   modelValue: string | null
   projects: Project[]
   disabled?: boolean
+  /** What a screen reader calls the select: what is shown in it is only its value */
+  label?: string
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { label: 'Directory' })
 
 const emit = defineEmits<{
   'update:modelValue': [value: string | null]
@@ -122,7 +142,9 @@ const containerRef = ref<HTMLDivElement>()
 const triggerRef = ref<HTMLButtonElement>()
 const dropdownRef = ref<HTMLDivElement>()
 const showDropdown = ref(false)
-const hoveredIndex = ref(-1)
+const highlightedIndex = ref(0)
+const listId = useId()
+const optionId = (index: number) => `${listId}-${index}`
 const dropdownStyle = ref<{ top: string; left: string; width: string }>({
   top: '0px',
   left: '0px',
@@ -166,7 +188,7 @@ const formatFullPath = (path: string): string => {
 
   // Replace home directory with ~
   const homeDir = '/Users/spankyed'
-  let displayPath = path.replace(homeDir, '~')
+  const displayPath = path.replace(homeDir, '~')
 
   // If path is short enough, return as-is
   if (displayPath.length <= 50) return displayPath
@@ -212,55 +234,44 @@ const toggleDropdown = () => {
 const selectOption = (value: string | null) => {
   emit('update:modelValue', value)
   showDropdown.value = false
-  hoveredIndex.value = -1
 }
 
+// The trigger keeps the focus while the list is open, and moves the highlight through it
 const handleTriggerKeydown = (event: KeyboardEvent) => {
-  if (props.disabled) return
+  if (!showDropdown.value) {
+    if (!['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(event.key)) return
+    event.preventDefault()
+    showDropdown.value = true
+    return
+  }
 
   switch (event.key) {
+    case 'ArrowDown':
+      highlight(Math.min(highlightedIndex.value + 1, allOptions.value.length - 1))
+      break
+    case 'ArrowUp':
+      highlight(Math.max(highlightedIndex.value - 1, 0))
+      break
     case 'Enter':
     case ' ':
-    case 'ArrowDown':
-      event.preventDefault()
-      showDropdown.value = true
-      hoveredIndex.value = getOptionIndex(props.modelValue)
-      break
-    case 'ArrowUp':
-      event.preventDefault()
-      showDropdown.value = true
-      hoveredIndex.value = getOptionIndex(props.modelValue)
-      break
-  }
-}
-
-const handleDropdownKeydown = (event: KeyboardEvent) => {
-  if (!showDropdown.value) return
-
-  switch (event.key) {
-    case 'ArrowDown':
-      event.preventDefault()
-      hoveredIndex.value = Math.min(
-        hoveredIndex.value + 1,
-        allOptions.value.length - 1
-      )
-      break
-    case 'ArrowUp':
-      event.preventDefault()
-      hoveredIndex.value = Math.max(hoveredIndex.value - 1, -1)
-      break
-    case 'Enter':
-      event.preventDefault()
-      if (hoveredIndex.value >= 0) {
-        selectOption(allOptions.value[hoveredIndex.value])
-      }
+      selectOption(allOptions.value[highlightedIndex.value])
       break
     case 'Escape':
-      event.preventDefault()
       showDropdown.value = false
-      triggerRef.value?.focus()
       break
+    case 'Tab':
+      showDropdown.value = false
+      return
+    default:
+      return
   }
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+const highlight = (index: number) => {
+  highlightedIndex.value = index
+  document.getElementById(optionId(index))?.scrollIntoView?.({ block: 'nearest' })
 }
 
 const updateDropdownPosition = () => {
@@ -290,9 +301,9 @@ const handleClickOutside = (event: MouseEvent) => {
 
 watch(showDropdown, async (isVisible) => {
   if (isVisible) {
+    highlightedIndex.value = Math.max(getOptionIndex(props.modelValue), 0)
     await nextTick()
     updateDropdownPosition()
-    hoveredIndex.value = getOptionIndex(props.modelValue)
   }
 })
 
@@ -300,14 +311,12 @@ onMounted(() => {
   window.addEventListener('scroll', updateDropdownPosition, true)
   window.addEventListener('resize', updateDropdownPosition)
   window.addEventListener('click', handleClickOutside)
-  window.addEventListener('keydown', handleDropdownKeydown)
 })
 
 onUnmounted(() => {
   window.removeEventListener('scroll', updateDropdownPosition, true)
   window.removeEventListener('resize', updateDropdownPosition)
   window.removeEventListener('click', handleClickOutside)
-  window.removeEventListener('keydown', handleDropdownKeydown)
 })
 </script>
 

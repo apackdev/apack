@@ -17,6 +17,8 @@
           <!-- Tabs -->
           <div class="flex items-center bg-neutral-800/50 rounded-lg p-1">
             <button
+              type="button"
+              :aria-pressed="activeTab === 'export'"
               :class="[
                 'px-4 py-1.5 text-sm font-medium rounded-md transition-all duration-200 flex items-center gap-2',
                 activeTab === 'export'
@@ -29,6 +31,8 @@
               <span>Export</span>
             </button>
             <button
+              type="button"
+              :aria-pressed="activeTab === 'import'"
               :class="[
                 'px-4 py-1.5 text-sm font-medium rounded-md transition-all duration-200 flex items-center gap-2',
                 activeTab === 'import'
@@ -78,11 +82,12 @@
           <div class="bg-neutral-900/50 rounded-xl border border-neutral-800 p-6">
             <div class="space-y-4">
               <div>
-                <label class="block text-xs font-medium text-neutral-400 mb-2">Backup Location</label>
+                <label :for="`${formId}-location`" class="block text-xs font-medium text-neutral-400 mb-2">Backup Location</label>
                 <div class="flex gap-2">
                   <div class="relative flex-1">
                     <Folder class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
                     <input
+                      :id="`${formId}-location`"
                       v-model="exportPath"
                       type="text"
                       placeholder="/Users/spankyed/Documents/apack Backups"
@@ -100,10 +105,11 @@
               </div>
 
               <div>
-                <label class="block text-xs font-medium text-neutral-400 mb-2">Backup Name <span class="text-neutral-600">(Optional)</span></label>
+                <label :for="`${formId}-name`" class="block text-xs font-medium text-neutral-400 mb-2">Backup Name <span class="text-neutral-600">(Optional)</span></label>
                 <div class="relative">
                   <FileText class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
                   <input
+                    :id="`${formId}-name`"
                     v-model="backupName"
                     type="text"
                     :placeholder="`backup-${new Date().toISOString().split('T')[0]}`"
@@ -214,6 +220,7 @@
                   v-model="importPath"
                   type="text"
                   placeholder="Backup directory to restore from"
+                  aria-label="Backup directory to restore from"
                   class="w-full pl-10 pr-3 py-2 bg-neutral-800 border border-neutral-700 rounded-lg text-sm text-white placeholder-neutral-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 transition-all"
                 />
               </div>
@@ -287,7 +294,7 @@ import { surfaceStorage } from '@apackdev/sdk/fe'
 import { ref as featureRef } from '#generated/ref.ts'
 import { useState } from '#generated/state-fe.ts'
 
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, useId } from 'vue';
 import {
   ArrowLeft,
   HardDriveDownload,
@@ -316,6 +323,8 @@ const storage = surfaceStorage(featureRef('database'));
 const { state: database, send } = useState('database');
 const isExporting = computed(() => database.value.pending.export);
 const isImporting = computed(() => database.value.pending.import);
+
+const formId = useId();
 
 // Tab state
 const activeTab = ref<'export' | 'import'>('export');
@@ -414,7 +423,7 @@ function handleExport() {
   if (!canExport.value) return;
 
   const databases = Object.entries(selectedDatabases.value)
-    .filter(([_, selected]) => selected)
+    .filter(([, selected]) => selected)
     .map(([key]) => key) as Array<'lmdb' | 'runHistory'>; // 'searchIndices' removed [SEARCH_INDEX_FF]
 
   send({

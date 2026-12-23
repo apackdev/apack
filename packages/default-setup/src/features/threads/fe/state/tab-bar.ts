@@ -1,16 +1,15 @@
 import type { Read } from '@apackdev/state';
 import { state } from '#generated/state.ts';
 import type { Tab, ThreadTabView } from '#generated/types.ts';
-import { getNextAvailableColor, type TabGroupColor, type ThreadTabGroup } from '#features/threads/fe/canvas/agent/tabs/types.ts';
-import { saveThreadTabGroups } from '#features/threads/fe/canvas/agent/tabs/tab-groups.ts';
-import { saveTabsToStorage } from './shared.ts';
+import { getNextAvailableColor, type TabGroup, type TabGroupColor } from '@apackdev/sdk/fe';
+import { saveGroups, saveTabsToStorage } from './shared.ts';
 
 export interface ThreadsTabBarData {
   tabs: Tab[];
   /** Open thread IDs driving `follows.tabs`. */
   tabIds: string[];
   activeTabId: string;
-  tabGroups: ThreadTabGroup[];
+  tabGroups: TabGroup[];
   tabsRead: string[];
   writesLocked: boolean;
   /** Latest server tab view snapshots cached while writes are in flight (pruned to `tabIds`). */
@@ -23,7 +22,7 @@ export type ThreadsTabBarReport =
   | { type: 'TAB_DROPPED'; threadId: string; wasActive: boolean; nextActiveTabId: string };
 
 export type ThreadsTabBarEvent =
-  | { type: 'RESTORE_TABS'; tabs: Tab[]; activeTabId: string; tabGroups: ThreadTabGroup[] }
+  | { type: 'RESTORE_TABS'; tabs: Tab[]; activeTabId: string; tabGroups: TabGroup[] }
   | { type: 'ENSURE_TAB'; threadId: string }
   | { type: 'DROP_TAB'; threadId: string }
   | { type: 'SET_WRITES_LOCKED'; locked: boolean; refused?: boolean }
@@ -52,10 +51,10 @@ type ThreadsTabBarShape = {
   reports: ThreadsTabBarReport;
 };
 
-function cleanupAndPersistGroups(tabs: readonly Read<Tab>[], tabGroups: readonly Read<ThreadTabGroup>[]): ThreadTabGroup[] {
+function cleanupAndPersistGroups(tabs: readonly Read<Tab>[], tabGroups: readonly Read<TabGroup>[]): TabGroup[] {
   const tabGroupIds = new Set(tabs.map(t => t.groupId).filter(Boolean));
-  const nextGroups = tabGroups.filter(g => tabGroupIds.has(g.id)) as ThreadTabGroup[];
-  saveThreadTabGroups(nextGroups);
+  const nextGroups = tabGroups.filter(g => tabGroupIds.has(g.id)) as TabGroup[];
+  saveGroups(nextGroups);
   return nextGroups;
 }
 
@@ -218,7 +217,7 @@ export const threadsTabBarState = state<ThreadsTabBarShape, ThreadsTabBarEvent>(
         : ([...data.tabs] as Tab[]);
       let tabsRead = [...data.tabsRead];
       let activeTabId = data.activeTabId;
-      let tabGroups = [...data.tabGroups] as ThreadTabGroup[];
+      let tabGroups = [...data.tabGroups] as TabGroup[];
       let changed = droppedIds.size > 0;
 
       if (droppedIds.size > 0) {
@@ -353,7 +352,7 @@ export const threadsTabBarState = state<ThreadsTabBarShape, ThreadsTabBarEvent>(
       const firstTab = event.tabIds?.[0] ? data.tabs.find(t => t.id === event.tabIds![0]) : undefined;
       const isPinned = firstTab?.pinned || false;
       const color = getNextAvailableColor(data.tabGroups, isPinned);
-      const newGroup: ThreadTabGroup = {
+      const newGroup: TabGroup = {
         id: crypto.randomUUID(),
         name: 'New Group',
         color,
@@ -364,24 +363,24 @@ export const threadsTabBarState = state<ThreadsTabBarShape, ThreadsTabBarEvent>(
       const tabs = event.tabIds
         ? data.tabs.map(t => event.tabIds!.includes(t.id) ? { ...(t as Tab), groupId: newGroup.id } : (t as Tab))
         : ([...data.tabs] as Tab[]);
-      const tabGroups = [...data.tabGroups, newGroup] as ThreadTabGroup[];
+      const tabGroups = [...data.tabGroups, newGroup] as TabGroup[];
       saveTabsToStorage(tabs, data.activeTabId);
-      saveThreadTabGroups(tabGroups);
+      saveGroups(tabGroups);
       return { data: { tabGroups, tabs } };
     },
     RENAME_TAB_GROUP: (event, { data }) => {
-      const tabGroups = data.tabGroups.map(g => g.id === event.groupId ? { ...g, name: event.name } : g) as ThreadTabGroup[];
-      saveThreadTabGroups(tabGroups);
+      const tabGroups = data.tabGroups.map(g => g.id === event.groupId ? { ...g, name: event.name } : g) as TabGroup[];
+      saveGroups(tabGroups);
       return { data: { tabGroups } };
     },
     CHANGE_TAB_GROUP_COLOR: (event, { data }) => {
-      const tabGroups = data.tabGroups.map(g => g.id === event.groupId ? { ...g, color: event.color } : g) as ThreadTabGroup[];
-      saveThreadTabGroups(tabGroups);
+      const tabGroups = data.tabGroups.map(g => g.id === event.groupId ? { ...g, color: event.color } : g) as TabGroup[];
+      saveGroups(tabGroups);
       return { data: { tabGroups } };
     },
     TOGGLE_TAB_GROUP_COLLAPSE: (event, { data }) => {
-      const tabGroups = data.tabGroups.map(g => g.id === event.groupId ? { ...g, isCollapsed: !g.isCollapsed } : g) as ThreadTabGroup[];
-      saveThreadTabGroups(tabGroups);
+      const tabGroups = data.tabGroups.map(g => g.id === event.groupId ? { ...g, isCollapsed: !g.isCollapsed } : g) as TabGroup[];
+      saveGroups(tabGroups);
       return { data: { tabGroups } };
     },
     ADD_TAB_TO_GROUP: (event, { data }) => {
@@ -389,7 +388,7 @@ export const threadsTabBarState = state<ThreadsTabBarShape, ThreadsTabBarEvent>(
       if (!group) return;
       const tabs = data.tabs.map(t => t.id === event.tabId ? { ...(t as Tab), groupId: event.groupId, pinned: group.isPinned || false } : (t as Tab));
       saveTabsToStorage(tabs, data.activeTabId);
-      saveThreadTabGroups([...data.tabGroups] as ThreadTabGroup[]);
+      saveGroups(data.tabGroups);
       return { data: { tabs } };
     },
     ADD_TAB_TO_GROUP_AT: (event, { data }) => {
@@ -402,7 +401,7 @@ export const threadsTabBarState = state<ThreadsTabBarShape, ThreadsTabBarEvent>(
       const insertIdx = event.side === 'left' ? targetIdx : targetIdx + 1;
       tabs.splice(insertIdx, 0, moved);
       saveTabsToStorage(tabs, data.activeTabId);
-      saveThreadTabGroups([...data.tabGroups] as ThreadTabGroup[]);
+      saveGroups(data.tabGroups);
       return { data: { tabs } };
     },
     REMOVE_TAB_FROM_GROUP: (event, { data }) => {
@@ -411,10 +410,10 @@ export const threadsTabBarState = state<ThreadsTabBarShape, ThreadsTabBarEvent>(
       return { data: { tabs } };
     },
     UNGROUP_ALL_IN_GROUP: (event, { data }) => {
-      const tabGroups = data.tabGroups.filter(g => g.id !== event.groupId) as ThreadTabGroup[];
+      const tabGroups = data.tabGroups.filter(g => g.id !== event.groupId) as TabGroup[];
       const tabs = data.tabs.map(t => t.groupId === event.groupId ? { ...(t as Tab), groupId: undefined } : (t as Tab));
       saveTabsToStorage(tabs, data.activeTabId);
-      saveThreadTabGroups(tabGroups);
+      saveGroups(tabGroups);
       return { data: { tabGroups, tabs } };
     },
     CLOSE_ALL_IN_GROUP: (event, { data, report }) => {
@@ -424,11 +423,11 @@ export const threadsTabBarState = state<ThreadsTabBarShape, ThreadsTabBarEvent>(
       const newActiveTabId = needNewActive
         ? (remainingTabs[remainingTabs.length - 1]?.id ?? '')
         : data.activeTabId;
-      const tabGroups = data.tabGroups.filter(g => g.id !== event.groupId) as ThreadTabGroup[];
+      const tabGroups = data.tabGroups.filter(g => g.id !== event.groupId) as TabGroup[];
       if (needNewActive) {
         report({ type: 'TAB_DROPPED', threadId: data.activeTabId, wasActive: true, nextActiveTabId: newActiveTabId });
       }
-      saveThreadTabGroups(tabGroups);
+      saveGroups(tabGroups);
       return {
         data: {
           ...syncTabs(remainingTabs, newActiveTabId, data.tabsRead, data.serverTabs),
@@ -437,17 +436,17 @@ export const threadsTabBarState = state<ThreadsTabBarShape, ThreadsTabBarEvent>(
       };
     },
     PIN_TAB_GROUP: (event, { data }) => {
-      const tabGroups = data.tabGroups.map(g => g.id === event.groupId ? { ...g, isPinned: true } : g) as ThreadTabGroup[];
+      const tabGroups = data.tabGroups.map(g => g.id === event.groupId ? { ...g, isPinned: true } : g) as TabGroup[];
       const tabs = data.tabs.map(t => t.groupId === event.groupId ? { ...(t as Tab), pinned: true } : (t as Tab));
       saveTabsToStorage(tabs, data.activeTabId);
-      saveThreadTabGroups(tabGroups);
+      saveGroups(tabGroups);
       return { data: { tabGroups, tabs } };
     },
     UNPIN_TAB_GROUP: (event, { data }) => {
-      const tabGroups = data.tabGroups.map(g => g.id === event.groupId ? { ...g, isPinned: undefined } : g) as ThreadTabGroup[];
+      const tabGroups = data.tabGroups.map(g => g.id === event.groupId ? { ...g, isPinned: undefined } : g) as TabGroup[];
       const tabs = data.tabs.map(t => t.groupId === event.groupId ? { ...(t as Tab), pinned: false } : (t as Tab));
       saveTabsToStorage(tabs, data.activeTabId);
-      saveThreadTabGroups(tabGroups);
+      saveGroups(tabGroups);
       return { data: { tabGroups, tabs } };
     },
   },

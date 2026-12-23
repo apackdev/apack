@@ -2,8 +2,9 @@
   <div class="min-w-0 w-full flex flex-col flex-shrink-0">
     <!-- Pinned row -->
     <div
-      v-if="categorized.pinnedTabs.length > 0 || categorized.pinnedGroups.length > 0"
+      v-if="rows.pinned.tabs.length > 0 || rows.pinned.groups.length > 0"
       ref="pinnedContainer"
+      role="presentation"
       class="tab-container relative flex items-center min-w-full overflow-x-auto overflow-y-visible border-b border-neutral-800"
       data-container="pinned"
       @dragover="handleDragOver"
@@ -13,13 +14,13 @@
     >
       <!-- Drop indicator for pinned -->
       <div
-        v-if="dropPosition && isPinnedContext(dropPosition.context) && dropPosition.index !== null && draggedTab"
+        v-if="isPinnedContext(dropPosition.context) && dropPosition.index !== null && draggedTab"
         class="absolute top-0 bottom-0 w-0.5 pointer-events-none z-50 transition-opacity bg-blue-500"
         :style="getDropIndicatorStyle()"
       ></div>
 
       <!-- Pinned groups -->
-      <template v-for="{ group, tabs: groupTabs } in categorized.pinnedGroups" :key="group.id">
+      <template v-for="{ group, tabs: groupTabs } in rows.pinned.groups" :key="group.id">
         <GroupLabel
           :group-id="group.id"
           :name="group.name"
@@ -69,7 +70,7 @@
 
       <!-- Individual pinned tabs (no group) -->
       <TabItem
-        v-for="tab in categorized.pinnedTabs"
+        v-for="tab in rows.pinned.tabs"
         :key="tab.id"
         :tab="tab"
         :isActive="tab.id === activeTabId"
@@ -94,6 +95,7 @@
     <!-- Main/unpinned row -->
     <div
       ref="mainContainer"
+      role="presentation"
       class="tab-container relative flex items-center min-w-full overflow-x-auto overflow-y-visible"
       data-container="main"
       @dragover="handleDragOver"
@@ -103,42 +105,42 @@
     >
       <!-- Drop indicator for main -->
       <div
-        v-if="dropPosition && !isPinnedContext(dropPosition.context) && dropPosition.index !== null && draggedTab"
+        v-if="!isPinnedContext(dropPosition.context) && dropPosition.index !== null && draggedTab"
         class="absolute top-0 bottom-0 w-0.5 pointer-events-none z-50 transition-opacity bg-blue-500"
         :style="getDropIndicatorStyle()"
       ></div>
 
       <!-- Sorted unpinned groups -->
-      <template v-for="[groupId, groupTabs] in sortedUnpinnedGroups" :key="groupId">
+      <template v-for="{ group, tabs: groupTabs } in rows.main.groups" :key="group.id">
         <GroupLabel
-          :group-id="groupId"
-          :name="getGroup(groupId)!.name"
-          :color="getGroup(groupId)!.color"
-          :is-collapsed="getGroup(groupId)!.isCollapsed"
+          :group-id="group.id"
+          :name="group.name"
+          :color="group.color"
+          :is-collapsed="group.isCollapsed"
           :is-pinned="false"
-          :is-drag-over="dragOverGroupId === groupId"
+          :is-drag-over="dragOverGroupId === group.id"
           :tab-count="groupTabs.length"
-          :auto-edit="groupId === newlyCreatedGroupId"
-          @toggle="sendTabBar({ type: 'TOGGLE_TAB_GROUP_COLLAPSE', groupId })"
-          @rename="(name: string) => sendTabBar({ type: 'RENAME_TAB_GROUP', groupId, name })"
-          @change-color="(color: string) => sendTabBar({ type: 'CHANGE_TAB_GROUP_COLOR', groupId, color: color as TabGroupColor })"
-          @ungroup-all="sendTabBar({ type: 'UNGROUP_ALL_IN_GROUP', groupId })"
-          @close-all="sendTabBar({ type: 'CLOSE_ALL_IN_GROUP', groupId })"
-          @pin-group="sendTabBar({ type: 'PIN_TAB_GROUP', groupId })"
-          @unpin-group="sendTabBar({ type: 'UNPIN_TAB_GROUP', groupId })"
+          :auto-edit="group.id === newlyCreatedGroupId"
+          @toggle="sendTabBar({ type: 'TOGGLE_TAB_GROUP_COLLAPSE', groupId: group.id })"
+          @rename="(name: string) => sendTabBar({ type: 'RENAME_TAB_GROUP', groupId: group.id, name })"
+          @change-color="(color: string) => sendTabBar({ type: 'CHANGE_TAB_GROUP_COLOR', groupId: group.id, color: color as TabGroupColor })"
+          @ungroup-all="sendTabBar({ type: 'UNGROUP_ALL_IN_GROUP', groupId: group.id })"
+          @close-all="sendTabBar({ type: 'CLOSE_ALL_IN_GROUP', groupId: group.id })"
+          @pin-group="sendTabBar({ type: 'PIN_TAB_GROUP', groupId: group.id })"
+          @unpin-group="sendTabBar({ type: 'UNPIN_TAB_GROUP', groupId: group.id })"
           @edit-started="newlyCreatedGroupId = null"
-          @group-drag-over="(e: DragEvent) => handleGroupDragOver(e, groupId)"
-          @group-drag-leave="(e: DragEvent) => handleGroupDragLeave(e, groupId)"
-          @group-drop="(e: DragEvent) => handleGroupDrop(e, groupId)"
+          @group-drag-over="(e: DragEvent) => handleGroupDragOver(e, group.id)"
+          @group-drag-leave="(e: DragEvent) => handleGroupDragLeave(e, group.id)"
+          @group-drop="(e: DragEvent) => handleGroupDrop(e, group.id)"
         />
-        <template v-if="!getGroup(groupId)!.isCollapsed">
+        <template v-if="!group.isCollapsed">
           <TabItem
             v-for="tab in groupTabs"
             :key="tab.id"
             :tab="tab"
             :isActive="tab.id === activeTabId"
             :isPinned="false"
-            :groupId="groupId"
+            :groupId="group.id"
             :tabGroups="tabGroups"
             :isDragging="draggedTab?.id === tab.id"
             @select="selectTab(tab.id)"
@@ -159,7 +161,7 @@
 
       <!-- Ungrouped tabs -->
       <TabItem
-        v-for="tab in categorized.ungroupedTabs"
+        v-for="tab in rows.main.tabs"
         :key="tab.id"
         :tab="tab"
         :isActive="tab.id === activeTabId"
@@ -188,9 +190,8 @@ import { computed, ref, watch, nextTick } from 'vue';
 import TabItem from './tab-item.vue';
 import GroupLabel from './group-label.vue';
 import type { Tab } from '#generated/types.ts';
-import type { ThreadTabGroup, TabGroupColor } from './types.ts';
-import { categorizeThreadTabs } from './tab-utils.ts';
-import { useTabDragDrop } from './useTabDragDrop.ts';
+import type { TabGroup, TabGroupColor } from '@apackdev/sdk/fe';
+import { arrangeTabs, useTabDragDrop, type DraggableTab } from '@apackdev/ui/composables/useTabDragDrop';
 import { useState } from '#generated/state-fe.ts';
 
 const { send, child } = useState('threads');
@@ -200,7 +201,7 @@ const { send: sendCatalog } = useState(() => child('catalog'));
 const props = defineProps<{
   tabs: readonly Tab[];
   activeTabId: string;
-  tabGroups: readonly ThreadTabGroup[];
+  tabGroups: readonly TabGroup[];
 }>();
 
 function selectTab(tabId: string) {
@@ -230,103 +231,46 @@ watch(() => props.activeTabId, () => {
   });
 });
 
-const categorized = computed(() => categorizeThreadTabs(props.tabs, props.tabGroups));
+const draggable = ({ id, pinned, groupId }: Tab): DraggableTab => ({ id, pinned, groupId });
 
-const pinnedTabsComputed = computed(() => categorized.value.pinnedTabs);
-const ungroupedTabsComputed = computed(() => categorized.value.ungroupedTabs);
-
-const sortedUnpinnedGroups = computed(() => {
-  const groups = props.tabGroups.filter(g => !g.isPinned).sort((a, b) => a.order - b.order);
-  return groups.map(g => [g.id, categorized.value.groupedTabs.get(g.id) || []] as [string, Tab[]]);
-});
-
-function getGroup(groupId: string): ThreadTabGroup | undefined {
-  return props.tabGroups.find(g => g.id === groupId);
-}
-
-function getTabsForGroup(groupId: string): Tab[] {
-  return categorized.value.groupedTabs.get(groupId) || [];
-}
-
-function isPinnedContext(context: string): boolean {
-  if (context === 'pinned') return true;
-  const group = props.tabGroups.find(g => g.id === context);
-  return group?.isPinned || false;
-}
+const rows = computed(() => arrangeTabs(props.tabs, props.tabGroups, draggable));
 
 const {
   draggedTab,
   dropPosition,
+  dragOverGroupId,
+  isPinnedContext,
   handleDragStart,
   handleDragOver,
   handleDrop,
   handleDragEnd,
   handleDragLeave,
+  handleGroupDragOver,
+  handleGroupDragLeave,
+  handleGroupDrop,
   getDropIndicatorStyle,
 } = useTabDragDrop({
-  tabs: computed(() => props.tabs),
-  pinnedTabs: pinnedTabsComputed,
-  ungroupedTabs: ungroupedTabsComputed,
-  getTabsForGroup,
+  tabs: computed(() => props.tabs.map(draggable)),
   tabGroups: computed(() => props.tabGroups),
   pinnedContainer,
   mainContainer,
-  onPinTab: (tabId) => sendCatalog({ type: 'PIN_THREAD', threadId: tabId }),
-  onUnpinTab: (tabId) => sendCatalog({ type: 'UNPIN_THREAD', threadId: tabId }),
-  onPinTabAt: (tabId, targetTabId, side) => sendTabBar({ type: 'PIN_TAB_AT', tabId, targetTabId, side }),
-  onUnpinTabAt: (tabId, targetTabId, side) => sendTabBar({ type: 'UNPIN_TAB_AT', tabId, targetTabId, side }),
+  onPinTab: (threadId) => sendCatalog({ type: 'PIN_THREAD', threadId }),
+  onUnpinTab: (threadId) => sendCatalog({ type: 'UNPIN_THREAD', threadId }),
+  // The tab bar keeps where a tab is, and the thread whether it is pinned
+  onPinTabAt: (tabId, targetTabId, side) => {
+    sendTabBar({ type: 'PIN_TAB_AT', tabId, targetTabId, side });
+    sendCatalog({ type: 'PIN_THREAD', threadId: tabId });
+  },
+  onUnpinTabAt: (tabId, targetTabId, side) => {
+    sendTabBar({ type: 'UNPIN_TAB_AT', tabId, targetTabId, side });
+    sendCatalog({ type: 'UNPIN_THREAD', threadId: tabId });
+  },
   onAddToGroup: (tabId, groupId) => sendTabBar({ type: 'ADD_TAB_TO_GROUP', tabId, groupId }),
   onAddToGroupAt: (tabId, groupId, targetTabId, side) => sendTabBar({ type: 'ADD_TAB_TO_GROUP_AT', tabId, groupId, targetTabId, side }),
   onRemoveFromGroup: (tabId) => sendTabBar({ type: 'REMOVE_TAB_FROM_GROUP', tabId }),
-  onReorder: (from, to) => sendTabBar({ type: 'REORDER_TABS', fromIndex: from, toIndex: to }),
+  onReorder: (fromIndex, toIndex) => sendTabBar({ type: 'REORDER_TABS', fromIndex, toIndex }),
+  onExpandGroup: (groupId) => sendTabBar({ type: 'TOGGLE_TAB_GROUP_COLLAPSE', groupId }),
 });
-
-// Group drag-over state
-const dragOverGroupId = ref<string | null>(null);
-
-function handleGroupDragOver(event: DragEvent, groupId: string) {
-  if (!draggedTab.value) return;
-  event.preventDefault();
-  event.dataTransfer!.dropEffect = 'move';
-  dragOverGroupId.value = groupId;
-
-  // Auto-expand collapsed group when dragging over it
-  const group = getGroup(groupId);
-  if (group?.isCollapsed) {
-    sendTabBar({ type: 'TOGGLE_TAB_GROUP_COLLAPSE', groupId });
-  }
-
-  // Set drop position to sentinel for empty group drop
-  const groupTabs = getTabsForGroup(groupId);
-  if (groupTabs.length === 0) {
-    dropPosition.value = { index: -1, side: 'left', context: groupId };
-  }
-}
-
-function handleGroupDragLeave(_event: DragEvent, groupId: string) {
-  if (dragOverGroupId.value === groupId) {
-    dragOverGroupId.value = null;
-  }
-}
-
-function handleGroupDrop(event: DragEvent, groupId: string) {
-  if (!draggedTab.value) return;
-  event.preventDefault();
-  dragOverGroupId.value = null;
-
-  const sourceTab = props.tabs.find(t => t.id === draggedTab.value!.id);
-  if (!sourceTab) return;
-
-  // Add to group
-  if (sourceTab.groupId !== groupId) {
-    if (sourceTab.groupId) {
-      sendTabBar({ type: 'REMOVE_TAB_FROM_GROUP', tabId: sourceTab.id });
-    }
-    sendTabBar({ type: 'ADD_TAB_TO_GROUP', tabId: sourceTab.id, groupId });
-  }
-
-  handleDragEnd();
-}
 </script>
 
 <style>

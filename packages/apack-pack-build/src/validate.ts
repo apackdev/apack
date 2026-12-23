@@ -2,6 +2,9 @@ import { findSourceModule, SCRIPT_MODULE_EXTENSIONS, TYPE_MODULE_EXTENSIONS } fr
 import { _packModuleTargets, _moduleTargetSource } from './module-targets.ts';
 import { resolveTypeModule } from './type-module.ts';
 import * as fs from 'node:fs';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
+import * as path from 'node:path';
+import { missingSourceMessage } from './content/resolve.ts';
 import {
   packFeatures, packValidation, parseManifest,
   type PackDiagnostic, type PackManifest, type PackValidation,
@@ -15,8 +18,9 @@ export function validateManifest(manifestPath: string): PackValidation {
   let raw: unknown;
   try {
     raw = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
-  } catch {
-    return packValidation([{ code: 'manifest.json', severity: 'error', path: [], message: 'apack.json is not valid JSON' }]);
+  } catch (error) {
+    // The parser says where it stopped, by line and column or by quoting the text there
+    return packValidation([{ code: 'manifest.json', severity: 'error', path: [], message: `apack.json is not valid JSON: ${errorMessage(error)}` }]);
   }
 
   return parseManifest(raw);
@@ -61,6 +65,14 @@ export function validatePackSources(packRoot: string, manifest: Partial<PackMani
     } catch (error) {
       diagnostics.push({ code: 'module.invalid-target', severity: 'error', packId: manifest.id, path: ['build', 'workers', name], source: target,
         message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  for (const section of ['sources', 'datasets'] as const) {
+    for (const [key, entry] of Object.entries(manifest.content?.[section] ?? {})) {
+      const source = typeof entry === 'string' ? entry : entry.path;
+      if (source === undefined || fs.existsSync(path.resolve(packRoot, source))) continue;
+      diagnostics.push({ code: 'content.missing-source', severity: 'error', packId: manifest.id, path: ['content', section, key],
+        source, message: missingSourceMessage(key, source) });
     }
   }
   const designatedBy = new Map<string, string>();

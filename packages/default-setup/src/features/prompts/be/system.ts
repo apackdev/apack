@@ -32,7 +32,7 @@ export const promptsSystem = state<
 
       const renames = toMap(categoryChanges.renames);
       // Categories use 'name' property as identifier
-      const removed = toIdentifierSet(categoryChanges.removed, (item: any) => item.name);
+      const removed = toIdentifierSet(categoryChanges.removed, (item) => String(item.name));
 
       if (!renames.size && !removed.size) return;
 
@@ -57,7 +57,7 @@ export const promptsSystem = state<
       });
     },
     UPDATE_PROMPT: (args) => {
-      const updates: Record<string, any> = {};
+      const updates: Record<string, unknown> = {};
 
       if (args.label !== undefined) updates.label = args.label;
       if (args.inputs !== undefined) updates.inputs = args.inputs;

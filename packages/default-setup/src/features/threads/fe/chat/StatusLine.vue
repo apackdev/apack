@@ -1,11 +1,12 @@
 <template>
 <Teleport to="body">
-  <span v-if="statusLine && pos && isAnchorVisible"
+  <button v-if="statusLine && pos && isAnchorVisible"
+    type="button"
     class="px-2 py-0.5 rounded-full bg-neutral-800 border border-neutral-700 text-[11px] text-neutral-500 font-mono truncate select-none cursor-pointer hover:text-neutral-300 hover:border-neutral-500 transition-colors"
     :style="pos"
     @click="emit('click')">
     {{ statusLine }}
-  </span>
+  </button>
 </Teleport>
 </template>
 

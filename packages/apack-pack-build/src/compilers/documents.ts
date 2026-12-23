@@ -29,7 +29,7 @@ function toRecords(items: MarkdownItem[], defaultDocumentType?: string): Content
       };
     }
     const name = text(item.frontmatter.name) ?? item.displayName;
-    const content = parseDocumentSections(item.body || item.text);
+    const content = parseDocumentSections(item.body);
     const tags = Array.isArray(item.frontmatter.tags) ? item.frontmatter.tags.map(String) : [];
     const resolvedTags = tags.length ? tags : ['default'];
     // What the document is, which is the document's own property: its frontmatter says so, and the key

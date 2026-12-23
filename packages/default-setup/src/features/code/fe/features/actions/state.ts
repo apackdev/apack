@@ -1,4 +1,4 @@
-import type { ActionEntity, EARS } from '@apackdev/sdk';
+import type { ActionEntity, ActionParameter, EARS } from '@apackdev/sdk';
 import { state, type PackNet } from '#generated/state.ts';
 import type { ActionTab } from '../../contract.ts';
 export type { ActionTab } from '../../contract.ts';
@@ -7,7 +7,9 @@ type CodeAsks = PackNet['systems']['code']['asks'];
 
 export type CodeActionsReport =
   | { type: 'CODE_ACTIONS_SHOW_TAB'; tab: ActionTab }
-  | { type: 'CODE_ACTIONS_ACTION_SAVED'; action: ActionEntity };
+  /** `content` is what was saved, which the tab may have moved on from */
+  | { type: 'CODE_ACTIONS_ACTION_SAVED'; action: ActionEntity; content: string }
+  | { type: 'CODE_ACTIONS_SAVE_FAILED'; actionId: string; message: string };
 
 export type CodeActionsEvent =
   | { type: 'codeActions.OPEN_ACTION'; actionId: string }
@@ -21,10 +23,10 @@ export type CodeActionsEvent =
    * so a send it makes carries no `Message.sender` and the actions surface has no address to answer a refusal or
    * an error to. A send made from this machine carries the code surface's ref.
    */
-  | { type: 'codeActions.UPDATE_INPUT'; actionId: string; input: Record<string, unknown> }
+  | { type: 'codeActions.UPDATE_INPUT'; actionId: string; input: Record<string, ActionParameter> }
   | { type: 'codeActions.UPDATE_LABEL'; actionId: string; label: string }
   | { type: 'codeActions.DELETE'; actionId: EARS.EntityId }
-  | { type: 'codeActions.CREATE_INLINE'; label: string; actionFn: string; input: Record<string, unknown> };
+  | { type: 'codeActions.CREATE_INLINE'; label: string; actionFn: string; input: Record<string, ActionParameter> };
 
 type CodeActionsShape = {
   reports: CodeActionsReport;
@@ -52,9 +54,9 @@ export const actionsState = state<CodeActionsShape, CodeActionsEvent>()({
       },
     }),
     save: many('code', 'codeActions.SAVE_ACTION', {
-      done: (outcome, { report }) => {
-        if (!outcome.ok) return;
-        report({ type: 'CODE_ACTIONS_ACTION_SAVED', action: outcome.value });
+      done: (outcome, { input: { actionId, actionFn }, report }) => {
+        if (outcome.ok) report({ type: 'CODE_ACTIONS_ACTION_SAVED', action: outcome.value, content: actionFn });
+        else report({ type: 'CODE_ACTIONS_SAVE_FAILED', actionId, message: outcome.failure.message });
       },
     }),
   }),

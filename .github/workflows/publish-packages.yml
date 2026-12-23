@@ -50,20 +50,17 @@ jobs:
       # `packages:build` and `packages:check` and then fails inside Changesets, where the message is about
       # npm auth rather than about what to set up. The dry run needs nothing and is left alone.
       #
-      # **OIDC first, a token as the fallback, which is what makes switching it on a switch.** `id-token:
-      # write` above is what npm exchanges for publish rights, so trusted publishing needs no standing
-      # credential to rotate or leak — and this step must not block the day it is configured. The probe is
-      # `ACTIONS_ID_TOKEN_REQUEST_URL`, which Actions sets only when that permission is granted.
-      #
-      # **That arm is unreachable until a package has a trusted publisher**, so nothing exercises it yet. The
-      # edit that does is configuring one on npmjs.com; until then the token arm is the live one and this
-      # ordering is what stops the step being the thing that has to change at the same time.
+      # **Trusted publishing is declared, since a run can't tell.** `id-token: write` above is what npm exchanges
+      # for publish rights, and GitHub grants it whether or not npmjs.com trusts this workflow. So the repository
+      # variable `NPM_TRUSTED_PUBLISHING` says it does: set it to `true` once every package has its trusted
+      # publisher. Until then a publish needs the token.
       - name: Refuse a publish with no credential
         if: inputs.publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TRUSTED_PUBLISHING: ${{ vars.NPM_TRUSTED_PUBLISHING }}
         run: |
-          if [ -n "$ACTIONS_ID_TOKEN_REQUEST_URL" ]; then
+          if [ "$TRUSTED_PUBLISHING" = true ]; then
             echo "Publishing over OIDC (trusted publishing); no npm token is needed or used."
             exit 0
           fi
@@ -80,7 +77,8 @@ jobs:
           so npm exchanges GitHub's token for publish rights and there is no standing credential to
           rotate or leak. It is configured per package on npmjs.com, which needs the package to exist —
           so the first publish is bootstrapped with one short-lived granular token, set as NPM_TOKEN,
-          and revoked the same day.
+          and revoked the same day. Once each package trusts this workflow, set the repository variable
+          NPM_TRUSTED_PUBLISHING to true.
 
           Re-run with `publish: false` for a dry run, which needs no credential and exercises everything
           above this step.
@@ -101,7 +99,7 @@ jobs:
         run: npm run packages:check
 
       - name: Version PR or publish
-        uses: changesets/action@v1
+        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0, by commit: it is handed this job's write token
         with:
           title: 'chore: version packages'
           commit: 'chore: version packages'

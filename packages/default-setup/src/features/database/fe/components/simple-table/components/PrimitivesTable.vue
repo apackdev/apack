@@ -27,7 +27,7 @@
 
 <script setup lang="ts">
 interface Props {
-  values: any[];
+  values: unknown[];
 }
 
 defineProps<Props>();

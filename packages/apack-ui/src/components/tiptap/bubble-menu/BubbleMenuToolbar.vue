@@ -7,6 +7,7 @@
       class="p-1.5 rounded hover:bg-neutral-600 transition-colors text-neutral-400 hover:text-neutral-200"
       :class="{ 'bg-neutral-600 text-neutral-100': item.isActive?.() }"
       :title="item.title"
+      :aria-pressed="item.action === 'link' ? undefined : item.isActive?.()"
       @click="item.action === 'link' ? emit('toggle-link') : item.command()"
     >
       <component :is="item.icon" :size="15" />

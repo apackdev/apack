@@ -58,3 +58,15 @@ describe('carry', () => {
     expect(buildReads(tmp())!.carry('fe')).toBe(false);
   });
 });
+
+// A build that finds nothing to do leaves the record as it is, so it has to know there is one
+it('is recorded once a build has written which files its phases read', () => {
+  const pack = tmp();
+  fs.writeFileSync(path.join(pack, 'a.ts'), 'export const a = 1');
+  const reads = buildReads(pack)!;
+  expect(reads.recorded()).toBe(false);
+  reads.forPhase('types')({ bundler: 'rollup', version: '1', files: [path.join(pack, 'a.ts')] });
+  expect(buildReads(pack)!.recorded()).toBe(false);
+  reads.write();
+  expect(buildReads(pack)!.recorded()).toBe(true);
+});

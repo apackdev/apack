@@ -114,8 +114,6 @@ export async function validatePack(root: string): Promise<PackValidation & { dep
 }
 
 export async function validate(args: string[]) {
-  const unknown = args.filter(arg => arg !== '--json');
-  if (unknown.length) throw new Error(`Unknown option(s): ${unknown.join(', ')}`);
   const root = findPackRoot(process.cwd());
   const report = await validatePack(root);
   if (args.includes('--json')) {

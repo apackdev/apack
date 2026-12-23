@@ -1,7 +1,7 @@
 import { type NodeEntity } from '#generated/types.ts';
 import { EARS } from '#generated/ears.ts';
 import type { ModelCatalogEntry } from '@apackdev/sdk/models';
-import type { FlowEdge } from '@apackdev/sdk/repositories';
+import type { FlowEdge, FlowNodeInput } from '@apackdev/sdk/repositories';
 
 /*─────────────────────────────────────────────────────────────────
  * Flow & Edge entities
@@ -19,11 +19,6 @@ export type EdgeEntity = FlowEdge;
 export type { NodeEntity } from '#generated/types.ts';
 
 export type NodeKind = NodeEntity['nodeType'] | (string & {});
-
-export type NodeCreateInput = Partial<NodeEntity> & {
-  actionId?: string;
-  promptTemplateId?: string;
-};
 
 /*─────────────────────────────────────────────────────────────────
  * Connected data / UI types
@@ -62,8 +57,8 @@ export type FlowsAsks = {
   DELETE_FLOW: { args: { flowId: string } }
   UPDATE_FLOW_LABEL: { args: { flowId: string; label: string } }
   /** Answered with the node made, for the editor to put in place of the one it added under `tempId` */
-  CREATE_NODE: { args: { flowId: string; tempId: string; nodeData: any }; answer: { tempId: string; nodeId: EARS.EntityId; node: NodeEntity } }
-  UPDATE_NODE: { args: { flowId: string; nodeId: string; nodeData: any } }
+  CREATE_NODE: { args: { flowId: string; tempId: string; nodeData: FlowNodeInput }; answer: { tempId: string; nodeId: EARS.EntityId; node: NodeEntity } }
+  UPDATE_NODE: { args: { flowId: string; nodeId: string; nodeData: FlowNodeInput } }
   DELETE_NODE: { args: { flowId: string; nodeId: string } }
   /** Answered with the relation made, for the editor to give the edge it drew */
   CREATE_EDGE: {
@@ -76,7 +71,7 @@ export type FlowsAsks = {
   /** Makes a flow the root flow the brain runs (its root role), or, with null, leaves no flow the root */
   SET_ROOT_FLOW: { args: { flowId: string | null } }
   /** Answered with the flows it made; refused, with every reference it could not resolve, when one does not */
-  IMPORT_DSL: { args: { dsl: any }; answer: { flowIds: EARS.EntityId[] }; refuses: { invalid: {} } }
+  IMPORT_DSL: { args: { dsl: unknown }; answer: { flowIds: EARS.EntityId[] }; refuses: { invalid: {} } }
   /** Every flow, or the one named, written to a file in `directory` */
   EXPORT_DSL: { args: { directory: string; flowId?: string }; answer: { filePath: string; flowCount: number; skipped: string[] } }
 }

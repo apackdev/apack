@@ -21,7 +21,7 @@ export const PULSE_DURATION_MS = 400;
 type SystemEvent =
   | OutgoingBrainEvents
   | { type: 'INSPECT_TOGGLED'; enabled: boolean }
-  | { type: 'FEATURE_SETTINGS_UPDATED'; settings: any }
+  | { type: 'FEATURE_SETTINGS_UPDATED'; settings: unknown }
   | { type: 'BRAIN_PAUSED' }
   | { type: 'BRAIN_RESUMED' }
   | { type: 'BRAIN_RUNTIME_ERROR'; error: StepRuntimeError };
@@ -64,7 +64,7 @@ type BrainData = Omit<
   startError: string | undefined;
   runningRootFlowId: string | undefined;
   latestRuntimeError: StepRuntimeError | undefined;
-  settings: any;
+  settings: unknown;
   /** Current details fetch request; bumping `seq` or changing `runNodeId` cancels any in-flight ask. */
   detailsRequest: { readonly runNodeId: string; readonly seq: number } | null;
   /** Monotonic sequence for details requests. */
