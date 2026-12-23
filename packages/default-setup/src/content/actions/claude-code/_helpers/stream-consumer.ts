@@ -66,7 +66,7 @@ export async function consumeStream(handle: QueryHandle, ctx: TurnContext, write
   async function end(outcome: Record<string, unknown>): Promise<void> {
     if (!stillCurrent()) return;
     // Read before the thread is given back: from then on another turn may be changing files
-    const turn = await changesOfTurn(services, ctx.turnStart);
+    const turn = await changesOfTurn(services, ctx.turnStart, tools.writtenPaths);
     if (!stillCurrent()) {
       log.debug('the turn was ended by someone else — skipping thread cleanup & emit');
       return;

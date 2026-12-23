@@ -923,7 +923,6 @@ const codeState = state<CodeShape, CodeEvent>()({
         originalContent: file.content,
         modified: false,
         isRichText: reason === 'refresh' ? existingFile?.isRichText : isRichText,
-        _richTextBaselineSet: false,
         ...(existingFile
           ? {
               externallyModified: false,
@@ -1261,12 +1260,6 @@ const codeState = state<CodeShape, CodeEvent>()({
         if (!('originalContent' in f)) return { ...f, content, modified: true };
 
         const isModified = content !== f.originalContent;
-
-        // Tiptap normalizes markdown on mount — update baseline once, skip promotion
-        if (!f.modified && f.isRichText && isModified && !f._richTextBaselineSet) {
-          return { ...f, content, originalContent: content, modified: false, _richTextBaselineSet: true };
-        }
-
         return {
           ...f,
           content,

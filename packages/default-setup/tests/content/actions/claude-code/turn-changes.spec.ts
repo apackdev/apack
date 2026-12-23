@@ -1,12 +1,13 @@
 // What a Claude Code turn leaves to be looked at and taken back: its diff artifact, however the turn ended. The files are
 // written in a real repository, as the agent's tools and its shell would write them.
+import * as path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { services, type EntityId } from '#generated/services.ts';
 import { action as denyTool } from '../../../../src/content/actions/claude-code/deny-tool.ts';
 import { action as pauseTurn } from '../../../../src/content/actions/claude-code/pause-turn.ts';
 import { action as turnCompleted } from '../../../../src/content/actions/claude-code/turn-completed.ts';
 import { action as takeBackTurn } from '../../../../src/content/actions/git/take-back-turn.ts';
-import { claudeState, claudeThread, messageOf, sendToClaude, standInClaude, type PlayedTurn } from '../_support/stand-in-claude.ts';
+import { claudeState, claudeThread, messageOf, sendToClaude, standInClaude, writeWithTool, type PlayedTurn } from '../_support/stand-in-claude.ts';
 import { diffsOf, folderAt, linesOf, repositoryFolder } from '../_support/repository-folder.ts';
 
 type Claude = ReturnType<typeof standInClaude>;
@@ -100,7 +101,7 @@ async function parkedTurn(claude: Claude, state: Record<string, unknown> = {}) {
   const folder = await repositoryFolder();
   const threadId = claudeThread(folder.directory, state);
   await sendToClaude(threadId, 'do it');
-  folder.write('a.txt', "the turn's\n");
+  writeWithTool(claude.turns[0]!, path.join(folder.directory, 'a.txt'), "the turn's\n");
   claude.turns[0]!.say(asks('Bash'));
   await vi.waitFor(() => expect(claudeState(threadId).pendingControlRequest).toBeDefined());
   return { folder, threadId };
@@ -211,7 +212,7 @@ describe('a turn whose process dies', () => {
     const folder = await repositoryFolder();
     const threadId = claudeThread(folder.directory);
     await sendToClaude(threadId, 'do it');
-    folder.write('a.txt', "the turn's\n");
+    writeWithTool(claude.turns[0]!, path.join(folder.directory, 'a.txt'), "the turn's\n");
 
     claude.turns[0]!.die(new Error('claude exited with code 137'));
     await seenTo(claude);
@@ -246,7 +247,7 @@ describe('a turn in a worktree of its own', () => {
     expect(claude.turns[0]!.options).toMatchObject({ cwd: main.directory, worktree: true });
     // The CLI makes the worktree as it starts
     await main.git('worktree', 'add', '--quiet', '-b', 'its-own', worktree.directory);
-    await writesIn(claude.turns[0]!, worktree.directory, () => worktree.write('a.txt', "the turn's\n"));
+    await writesIn(claude.turns[0]!, worktree.directory, () => writeWithTool(claude.turns[0]!, path.join(worktree.directory, 'a.txt'), "the turn's\n"));
     await seenTo(claude);
 
     const { id, content } = onlyDiffOf(threadId);

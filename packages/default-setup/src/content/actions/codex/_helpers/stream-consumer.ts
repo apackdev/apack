@@ -181,7 +181,7 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
   /** Gives the thread back, and tells the flow the turn is over */
   async function complete(): Promise<void> {
     // What the turn changed, read before the thread is given back: from then on another turn may be changing files
-    const turn = await changesOfTurn(services, ctx.turnStart);
+    const turn = await changesOfTurn(services, ctx.turnStart, tools.writtenPaths);
     if (!stillCurrent()) return;
 
     const outcome = { hadErrors: hadErrors(), ...(stopped() && { stopped: true }) };

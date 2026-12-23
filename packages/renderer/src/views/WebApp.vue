@@ -3,6 +3,7 @@
      canvas below, so a test can wait for a navigation to be on screen rather than sleep after it. -->
 <div class="flex flex-col h-screen" :data-active-surface="shell.data.activeSurfaceId">
     <ToastNotification ref="toast" />
+    <InstallLink />
     <div class="flex flex-grow overflow-hidden">
     <!-- Left Toolbar (hidden during onboarding) -->
     <Toolbar
@@ -96,6 +97,7 @@ import { applicationState } from '@/main'
 import { HOST, notifySurfaceActor, useHostState } from '@apackdev/host/fe'
 import { untypedOpenSurface } from '@apackdev/sdk/fe'
 import SurfacePane from '@/views/layout/SurfacePane.vue'
+import InstallLink from '@/views/packs/InstallLink.vue'
 import { useSurfaceTrail } from '@/views/layout/useSurfaceTrail'
 import { useContextualHelp } from '@/views/settings/contextual-help';
 const { hasHelp, openFeatureHelp } = useContextualHelp();
