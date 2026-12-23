@@ -19,6 +19,7 @@ const preview = (output: string) => (output.length > 120 ? `${output.slice(0, 11
 
 export function createToolTracking(message: TurnMessage) {
   const mutatedPaths = new Set<string>();
+  const writtenPaths = new Set<string>();
   const recentTools: Array<{ name: string; summary: string; at: number }> = [];
   /** The files each change is of, from its start on: a request to approve one names the item and not the files */
   const changing = new Map<string, string[]>();
@@ -52,6 +53,10 @@ export function createToolTracking(message: TurnMessage) {
     get mutatedPaths() {
       return [...mutatedPaths];
     },
+    /** The ones of them a change of files did change: one that was declined, or failed, wrote nothing */
+    get writtenPaths() {
+      return [...writtenPaths];
+    },
     get recentTools() {
       return recentTools.slice(-5);
     },
@@ -82,11 +87,14 @@ export function createToolTracking(message: TurnMessage) {
           end(item, ok, 'command', item.command, { output: item.aggregatedOutput ?? '' });
           return;
         }
-        case 'fileChange':
-          for (const file of filesIn(item.changes)) mutatedPaths.add(file);
-          if (!completed) failed = true;
+        case 'fileChange': {
+          const files = filesIn(item.changes);
+          for (const file of files) mutatedPaths.add(file);
+          if (completed) for (const file of files) writtenPaths.add(file);
+          else failed = true;
           end(item, completed, 'file_change', summaryOf(item.changes));
           return;
+        }
         case 'mcpToolCall':
           end(item, completed, mcpToolName(item), item.tool, item.error ? { error: item.error.message } : {});
           return;

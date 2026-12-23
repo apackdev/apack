@@ -51,7 +51,9 @@ describe('the format check', () => {
       formatted.filter((file) => !declared.has(file)),
       'add these to EVERY_SOURCE, or to .prettierignore with a reason',
     ).toEqual([]);
-    for (const config of ['.oxfmtrc.json', '.prettierignore']) expect(declared, config).toContain(config);
+    // Nor any that says how it writes them, or which it leaves out: it follows every `.gitignore`, as git does
+    const settings = ['.oxfmtrc.json', '.editorconfig', '.prettierignore', ...repoFiles('.gitignore', '**/.gitignore')];
+    expect(settings.filter((file) => !declared.has(file))).toEqual([]);
   });
 
   it('leaves what a string holds as it was written', async () => {

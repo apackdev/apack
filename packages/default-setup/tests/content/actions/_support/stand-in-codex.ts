@@ -1,5 +1,6 @@
 // Codex's chat driven without its app server: each turn the chat starts is one the spec plays, notification by
 // notification, over the app's own handle store, thread rows and messages
+import * as fs from 'node:fs';
 import { vi } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
 import { services, servicesForAction, type EntityId, type Services } from '#generated/services.ts';
@@ -25,16 +26,19 @@ export type TurnStatus = ParamsOf<CodexNotification, 'turn/completed'>['turn']['
 
 /**
  * Stands the Codex app server in for the current test: `started` is each turn asked of it, and `say`, `ask`,
- * `askQuestions` and `crash` are what it then says of the thread. `hold` makes it slow to open a thread and
- * `holdTurn` to start a turn, until `launch()`; `compact` is what asking it to compact a thread does, and
- * `respondToApproval` and `answerQuestions` what answering one of its requests does
+ * `askQuestions` and `crash` are what it then says of the thread, and `write` is Codex writing a file. `hold` makes it
+ * slow to open a thread and `holdTurn` to start a turn, until `launch()`; `compact` is what asking it to compact a thread
+ * does, `rollback` what asking it to take turns off one does, and `respondToApproval` and `answerQuestions` what answering
+ * one of its requests does
  */
 export function standInCodex({
   compact = async () => {},
+  rollback = async () => {},
   respondToApproval,
   answerQuestions,
 }: {
   compact?: () => Promise<void>;
+  rollback?: () => Promise<void>;
   respondToApproval?: (requestId: number, decision: string) => void;
   answerQuestions?: (requestId: number, answers: CodexAnswers) => void;
 } = {}) {
@@ -72,6 +76,10 @@ export function standInCodex({
       return { turnId };
     },
     compactThread: compact,
+    rollbackThread: async ({ threadId }: { threadId: string }) => {
+      await rollback();
+      return { thread: { id: threadId } };
+    },
     respondToApproval:
       respondToApproval
       ?? ((requestId: number, decision: string) => {
@@ -96,6 +104,8 @@ export function standInCodex({
       if (event.type === 'TRIGGER_BRAIN_EVENT') brainEvents.push({ eventType: event.eventType, payload: event.payload });
     },
   } as never);
+  const say = <Method extends CodexNotification['method']>(method: Method, params: ParamsOf<CodexNotification, Method>) =>
+    consumer!.onNotification({ method, params } as CodexNotification);
   return {
     started,
     interrupted,
@@ -118,8 +128,14 @@ export function standInCodex({
       gate = undefined;
       turnGate = undefined;
     },
-    say: <Method extends CodexNotification['method']>(method: Method, params: ParamsOf<CodexNotification, Method>) =>
-      consumer!.onNotification({ method, params } as CodexNotification),
+    say,
+    /** Codex writing a file that is there with its own tool */
+    write(at: string, text: string) {
+      const item = { type: 'fileChange' as const, id: `tool-${at}`, changes: [{ path: at, kind: { type: 'update' as const } }] };
+      say('item/started', { item: { ...item, status: 'inProgress' } });
+      fs.writeFileSync(at, text);
+      say('item/completed', { item: { ...item, status: 'completed' } });
+    },
     ask: <Method extends CodexApprovalRequest['method']>(method: Method, id: number, params: ParamsOf<CodexApprovalRequest, Method>) =>
       consumer!.onApproval({ method, id, params } as CodexApprovalRequest),
     askQuestions: (id: number, questions: CodexQuestion[]) =>

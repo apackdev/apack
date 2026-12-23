@@ -31,6 +31,7 @@ Some surfaces have more:
 |---|---|---|
 | Shift+Up, Shift+Down | the file explorer, the library | Selects more or fewer items, from where the selection started |
 | Cmd or Ctrl+Up, Cmd or Ctrl+Down | the file explorer | Moves to a file without selecting it, for Cmd or Ctrl+Enter |
+| Delete, or Backspace | the file explorer | Asks whether to delete the item with the focus, whatever else is selected |
 | Cmd or Ctrl+Down | the library | Opens the item selected |
 | Cmd or Ctrl+Enter | the browser's address bar | Opens the address in a tab of its own |
 | Escape | the chat | Closes what is open, and pauses the agent when nothing is |

@@ -28,7 +28,6 @@ export interface OpenFile {
   isVideo?: boolean;
   isBinary?: boolean;
   isRichText?: boolean;
-  _richTextBaselineSet?: boolean;
   isPrDiff?: boolean;
   /** The deleted file this tab stands for: there's nothing to show in it */
   deletedFilePath?: string;

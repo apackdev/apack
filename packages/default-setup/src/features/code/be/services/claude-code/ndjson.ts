@@ -24,8 +24,9 @@ export type DecodedLine = { ok: true; value: unknown } | { ok: false; raw: strin
 /**
  * Split a Readable byte stream on `\n` and JSON.parse each non-empty line.
  *
- * Handles partial lines across chunks by carrying a buffer. Never throws —
- * malformed lines yield `{ok:false}` entries.
+ * Handles partial lines across chunks by carrying a buffer. Malformed lines yield
+ * `{ok:false}` entries rather than throw. A stream closed before its end has said all
+ * there is to read of it, and ends here too.
  */
 const MAX_BUFFER_LENGTH = 10 * 1024 * 1024; // ~10 M code units
 
@@ -33,7 +34,7 @@ export async function* decodeNdjson(stream: Readable): AsyncGenerator<DecodedLin
   let buffer = '';
   stream.setEncoding('utf8');
 
-  for await (const chunk of stream as AsyncIterable<string>) {
+  for await (const chunk of untilClosed(stream)) {
     buffer += chunk;
     if (buffer.length > MAX_BUFFER_LENGTH) {
       yield {
@@ -55,6 +56,14 @@ export async function* decodeNdjson(stream: Readable): AsyncGenerator<DecodedLin
   // Flush any trailing partial line the process produced before exiting.
   const tail = buffer.trim();
   if (tail.length > 0) yield parseLine(tail);
+}
+
+async function* untilClosed(stream: Readable): AsyncGenerator<string> {
+  try {
+    yield* stream as AsyncIterable<string>;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') throw error;
+  }
 }
 
 function parseLine(line: string): DecodedLine {

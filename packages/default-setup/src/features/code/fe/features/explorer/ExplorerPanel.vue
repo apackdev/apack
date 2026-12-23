@@ -28,7 +28,7 @@
     <Dialog
       v-model="showDeleteDialog"
       :title="`Delete ${fileToDelete?.type === 'directory' ? 'Directory' : 'File'}`"
-      :description="`Are you sure you want to delete '${fileToDelete?.name}'? This action cannot be undone.`"
+      :description="deleteDescription"
       show-default-actions
       confirm-text="Delete"
       @confirm="handleDelete"
@@ -99,6 +99,7 @@ import { FolderOpen, FolderPlus, RefreshCw, AlertCircle, X } from 'lucide-vue-ne
 import { useExplorerSelection } from './composables/useExplorerSelection.ts';
 import { useExplorerDragDrop } from './composables/useExplorerDragDrop.ts';
 import { treeItemId } from './tree-item-id.ts';
+import { isAtOrUnder } from '../../utils/file-paths.ts';
 import type { FileInfo } from './state.ts';
 
 // State selectors
@@ -133,7 +134,20 @@ const showError = computed(() => !!code.value.data.error && code.value.data.erro
 // Delete functionality
 const showDeleteDialog = ref(false);
 const fileToDelete = ref<FileInfo | null>(null);
-
+/** Deleting closes the tabs of what is deleted, so the ones holding text nobody saved are named first */
+const deleteDescription = computed(() => {
+  const file = fileToDelete.value;
+  if (!file) return '';
+  const question = `Are you sure you want to delete '${file.name}'? This action cannot be undone.`;
+  const unsaved = code.value.data.openFiles
+    .filter((tab) => tab.modified && isAtOrUnder(tab.path, file.path))
+    // From the folder, since files in two of its folders may have one name
+    .map((tab) => tab.path.slice(file.path.length + 1) || file.name);
+  if (unsaved.length === 0) return question;
+  return unsaved.length === 1
+    ? `${question} "${unsaved[0]}" is open with changes that are not saved, and they are lost with it.`
+    : `${question} ${unsaved.length} files are open with changes that are not saved, and they are lost with them: ${unsaved.join(', ')}.`;
+});
 // Local ref for inline rename — set when creating a folder, consumed by the tree item on mount
 const pendingRenamePath = ref<string | null>(null);
 
@@ -378,14 +392,11 @@ const handleKeydown = (e: KeyboardEvent) => {
     return;
   }
 
-  // Delete/Backspace to delete selected
-  if ((e.key === 'Delete' || e.key === 'Backspace') && selectedPaths.value.length > 0) {
+  // Delete or Backspace asks whether to delete the item the keys are on
+  if ((e.key === 'Delete' || e.key === 'Backspace') && currentPath.value) {
     e.preventDefault();
-    // Delete first selected item (show confirmation)
-    const file = findFile(selectedPaths.value[0]);
-    if (file) {
-      confirmDelete(file);
-    }
+    const file = findFile(currentPath.value);
+    if (file) confirmDelete(file);
     return;
   }
 

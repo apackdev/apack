@@ -472,9 +472,19 @@ const EVERY_SOURCE = [
   'package.json',
   '.oxlintrc.type-aware.json',
   'eslint.config.ts',
-  // How the source is written, and the workflows, which are held to it as the source is
+  // How the source is written: the formatter's own settings, the indentation it takes from `.editorconfig`, and what it
+  // leaves out, which is what git ignores too. And the workflows, which are held to it as the source is
   '.oxfmtrc.json',
+  '.editorconfig',
   '.prettierignore',
+  '.gitignore',
+  'drive/.gitignore',
+  'packages/apack-sdk/.gitignore',
+  'packages/apack-ui/.gitignore',
+  'packages/default-setup/.gitignore',
+  'packages/renderer/.gitignore',
+  'tests/packs/bundled-ui-pack/.gitignore',
+  'tests/packs/external-pack/.gitignore',
   '.github/workflows',
   // The drive layer's one tracked file. The driving scripts beside it are gitignored and ad-hoc, so naming
   // the directory would re-run a typecheck every time someone poked at the app

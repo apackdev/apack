@@ -81,9 +81,9 @@
                   <ReorderHandle
                     class="p-1"
                     :name="script.label"
-                    :index="localScripts.indexOf(script)"
+                    :index="localScripts.findIndex(({ id }) => id === script.id)"
                     :count="localScripts.length"
-                    @move="(from, to) => placeScripts(moved(localScripts, from, to))"
+                    @move="(from, to) => changeScripts(moved(localScripts, from, to))"
                   />
                   <div class="flex-1 min-w-0 flex flex-col gap-0.5">
                     <input
@@ -183,21 +183,26 @@ import { PopoverRoot, PopoverTrigger, PopoverPortal, PopoverContent } from 'reka
 import { ArrangeableList, type MovingItem } from 'vue-arrange';
 import { moved } from '@apackdev/ui/composables/useMoveKeys';
 import ReorderHandle from '@apackdev/ui/design/ReorderHandle';
+import { useSavedSetting } from '@apackdev/sdk/fe';
+import type { SettingsWriteResult } from '@apackdev/sdk/types';
 import type { TerminalScript } from '#generated/types.ts';
 
 const props = defineProps<{
   scripts: TerminalScript[];
+  save: (scripts: TerminalScript[]) => Promise<SettingsWriteResult>;
 }>();
 
 const emit = defineEmits<{
   (e: 'run', script: TerminalScript): void;
   (e: 'run-new', script: TerminalScript): void;
-  (e: 'update', scripts: TerminalScript[]): void;
 }>();
 
 const open = ref(false);
 const editing = ref(false);
-const localScripts = ref<TerminalScript[]>([...props.scripts]);
+const { value: localScripts, change: changeScripts } = useSavedSetting(
+  () => props.scripts,
+  (scripts) => props.save(scripts),
+);
 
 // Edit existing script
 const editingId = ref<string | null>(null);
@@ -229,7 +234,6 @@ const arrangeableOptions = {
   hoverClass: 'shadow-lg shadow-black/40 scale-[1.02] cursor-grabbing',
   pickedItemClass: 'opacity-30',
 };
-let droppingItem = false;
 
 // Copy feedback
 const copiedId = ref<string | null>(null);
@@ -241,19 +245,6 @@ function copyCommand(script: TerminalScript) {
     copiedId.value = null;
   }, 1500);
 }
-
-// Sync from props
-watch(
-  () => props.scripts,
-  (val) => {
-    if (droppingItem) {
-      droppingItem = false;
-      return;
-    }
-    localScripts.value = [...val];
-  },
-  { deep: true },
-);
 
 // Reset when popover closes
 watch(open, (isOpen) => {
@@ -289,9 +280,7 @@ function finishEdit(id: string) {
   if (label && command) {
     const script = localScripts.value.find((s) => s.id === id);
     if (script && (script.label !== label || script.command !== command)) {
-      script.label = label;
-      script.command = command;
-      emit('update', [...localScripts.value]);
+      changeScripts(localScripts.value.map((each) => (each.id === id ? { ...each, label, command } : each)));
     }
   }
   editingId.value = null;
@@ -302,20 +291,11 @@ function cancelEdit() {
 }
 
 function deleteScript(id: string) {
-  const updated = localScripts.value.filter((s) => s.id !== id);
-  localScripts.value = updated;
-  emit('update', updated);
+  changeScripts(localScripts.value.filter((s) => s.id !== id));
 }
 
 function reorderScript(moving: MovingItem<TerminalScript>) {
-  if (moving.destination?.listItems) placeScripts(moving.destination.listItems);
-}
-
-function placeScripts(reordered: readonly TerminalScript[]) {
-  droppingItem = true;
-  const updated = [...reordered];
-  localScripts.value = updated;
-  emit('update', updated);
+  if (moving.destination?.listItems) changeScripts([...moving.destination.listItems]);
 }
 
 function addScript() {
@@ -327,11 +307,9 @@ function addScript() {
     label,
     command,
   };
-  const updated = [...localScripts.value, newScript];
-  localScripts.value = updated;
+  changeScripts([...localScripts.value, newScript]);
   newLabel.value = '';
   newCommand.value = '';
-  emit('update', updated);
 }
 </script>
 

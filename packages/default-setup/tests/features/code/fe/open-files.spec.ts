@@ -66,6 +66,24 @@ const showPrompt = () =>
     tab: { path: 'prompt:Prompt-1', content: 'one', modified: false, isPrompt: true, promptEntity: { id: 'Prompt-1', label: 'Ask' } },
   } as never);
 
+it('counts the first thing typed into a file as a change, however it is edited, and the first after a save', async () => {
+  for (const editorMode of ['richText', 'plainText']) {
+    const path = `/work/${editorMode}.md`;
+    click(path, { editorMode });
+    await landed(path, '# One\n');
+
+    type(path, '# One typed');
+    expect(tab(path)).toMatchObject({ content: '# One typed', originalContent: '# One\n', modified: true });
+
+    h.send({ type: 'SAVE_TAB', path });
+    await h.latestAsk('explorer.WRITE_FILE').answer({ path });
+    changedOnDisk(path);
+    await landed(path, '# One typed');
+    type(path, '# One typed again');
+    expect(tab(path)).toMatchObject({ content: '# One typed again', originalContent: '# One typed', modified: true });
+  }
+});
+
 describe('opening a file that is open already', () => {
   it('goes to its tab and keeps what was typed into it', async () => {
     await open('/work/a.ts');

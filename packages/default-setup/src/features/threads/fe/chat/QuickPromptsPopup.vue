@@ -93,9 +93,9 @@
                   <ReorderHandle
                     class="p-1 mt-0.5"
                     :name="prompt.text.split('\n')[0]"
-                    :index="localPrompts.indexOf(prompt)"
+                    :index="localPrompts.findIndex(({ id }) => id === prompt.id)"
                     :count="localPrompts.length"
-                    @move="(from, to) => placePrompts(moved(localPrompts, from, to))"
+                    @move="(from, to) => changePrompts(moved(localPrompts, from, to))"
                   />
                   <textarea
                     v-if="editingId === prompt.id"
@@ -181,11 +181,13 @@ import type { ReferenceElement } from '@floating-ui/vue';
 import { ArrangeableList, type MovingItem } from 'vue-arrange';
 import { moved } from '@apackdev/ui/composables/useMoveKeys';
 import ReorderHandle from '@apackdev/ui/design/ReorderHandle';
+import type { SettingsWriteResult } from '@apackdev/sdk/types';
 import type { QuickPrompt } from '#generated/types.ts';
-import { pasteIntoElement } from '@apackdev/sdk/fe';
+import { pasteIntoElement, useSavedSetting } from '@apackdev/sdk/fe';
 
 const props = defineProps<{
   prompts: QuickPrompt[];
+  save: (prompts: QuickPrompt[]) => Promise<SettingsWriteResult>;
   insertOnNumberKey?: boolean;
   disabled?: boolean;
   virtualReference?: ReferenceElement | null;
@@ -193,15 +195,14 @@ const props = defineProps<{
   chatText?: () => HTMLElement | null;
 }>();
 
-const emit = defineEmits<{
-  (e: 'update', prompts: QuickPrompt[]): void;
-}>();
-
 const open = defineModel<boolean>('open', { default: false });
 const truncatedIds = reactive(new Set<string>());
 const editing = ref(false);
 const newPromptText = ref('');
-const localPrompts = ref<QuickPrompt[]>([...props.prompts]);
+const { value: localPrompts, change: changePrompts } = useSavedSetting(
+  () => props.prompts,
+  (prompts) => props.save(prompts),
+);
 const addPromptRef = ref<HTMLTextAreaElement | null>(null);
 const editingId = ref<string | null>(null);
 const editingText = ref('');
@@ -219,20 +220,6 @@ const arrangeableOptions = {
   hoverClass: 'shadow-lg shadow-black/40 scale-[1.02] cursor-grabbing',
   pickedItemClass: 'opacity-30',
 };
-
-let droppingItem = false;
-
-watch(
-  () => props.prompts,
-  (val) => {
-    if (droppingItem) {
-      droppingItem = false;
-      return;
-    }
-    localPrompts.value = [...val];
-  },
-  { deep: true },
-);
 
 // Reset edit mode when popover closes, check truncation when it opens
 watch(open, async (isOpen) => {
@@ -253,7 +240,7 @@ watch(open, async (isOpen) => {
     if (!previousFocus.value) capturePreviousFocus();
     window.addEventListener('keydown', handleNumberKey, true);
     await nextTick();
-    for (const prompt of props.prompts) {
+    for (const prompt of localPrompts.value) {
       if (prompt.text.includes('\n')) {
         truncatedIds.add(prompt.id);
         continue;
@@ -271,7 +258,7 @@ function handleNumberKey(e: KeyboardEvent) {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const idx = Number(e.key) - 1;
   if (!Number.isInteger(idx) || idx < 0 || idx > 8) return;
-  const prompt = props.prompts[idx];
+  const prompt = localPrompts.value[idx];
   if (!prompt) return;
   e.preventDefault();
   e.stopPropagation();
@@ -314,14 +301,7 @@ function selectPrompt(text: string) {
 }
 
 function reorderPrompt(moving: MovingItem<QuickPrompt>) {
-  if (moving.destination?.listItems) placePrompts(moving.destination.listItems);
-}
-
-function placePrompts(reordered: readonly QuickPrompt[]) {
-  droppingItem = true;
-  const updated = [...reordered];
-  localPrompts.value = updated;
-  emit('update', updated);
+  if (moving.destination?.listItems) changePrompts([...moving.destination.listItems]);
 }
 
 function copyPrompt(text: string) {
@@ -348,8 +328,7 @@ function commitEdit(id: string) {
   if (!trimmed) return;
   const prompt = localPrompts.value.find((p) => p.id === id);
   if (prompt && prompt.text !== trimmed) {
-    prompt.text = trimmed;
-    emit('update', [...localPrompts.value]);
+    changePrompts(localPrompts.value.map((each) => (each.id === id ? { ...each, text: trimmed } : each)));
   }
 }
 
@@ -370,9 +349,7 @@ async function endEditByKey(id: string, end: () => void) {
 }
 
 function deletePrompt(id: string) {
-  const updated = localPrompts.value.filter((p) => p.id !== id);
-  localPrompts.value = updated;
-  emit('update', updated);
+  changePrompts(localPrompts.value.filter((p) => p.id !== id));
 }
 
 function resizeTextarea(el: HTMLTextAreaElement) {
@@ -397,14 +374,12 @@ function addPrompt() {
     id: `qp_${Date.now()}`,
     text,
   };
-  const updated = [...localPrompts.value, newPrompt];
-  localPrompts.value = updated;
+  changePrompts([...localPrompts.value, newPrompt]);
   newPromptText.value = '';
   if (addPromptRef.value) {
     addPromptRef.value.style.height = 'auto';
     addPromptRef.value.style.overflowY = 'hidden';
   }
-  emit('update', updated);
 }
 </script>
 

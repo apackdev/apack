@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 // What the keyboard and a screen reader get from an editor: a name, and a way out of text that keeps Tab for itself
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { h, nextTick } from 'vue';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { h, nextTick, ref } from 'vue';
+import type { Editor } from '@tiptap/vue-3';
+import { Selection } from '@tiptap/pm/state';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing/fe';
 import ConversationViewer from '../../../src/components/tiptap/ConversationViewer.vue';
 import TiptapEditor from '../../../src/components/tiptap/TiptapEditor.vue';
@@ -74,4 +76,73 @@ it('pauses on an Escape that has nothing else to do: not the one that lets Tab l
 
   await press('Escape');
   expect(paused).toHaveBeenCalledOnce();
+});
+
+describe('what an editor says was changed', () => {
+  // Each is written another way by the editor, or gets a last line of its own after it
+  const SPELLED_OTHERWISE = [
+    '# Title\n\ntext\n',
+    '* one\n* two\n',
+    'Title\n===\n\ntext',
+    '1) one\n',
+    '| a |\n|---|\n| 1 |\n',
+    '```js\nx\n```\n',
+    '> said\n',
+    '***\n',
+    '',
+  ];
+
+  /** An editor over a text its holder keeps as it is told to, and what it was told */
+  async function held(text: string) {
+    const value = ref(text);
+    const told: string[] = [];
+    let instance: { editor: Editor } | undefined;
+    const Holder = () =>
+      h(TiptapEditor, {
+        ref: (each: unknown) => {
+          instance = each as { editor: Editor } | undefined;
+        },
+        mode: 'editor',
+        modelValue: value.value,
+        'onUpdate:modelValue': (text: string) => {
+          told.push(text);
+          value.value = text;
+        },
+      } as never);
+    await mount(Holder, {});
+    await vi.waitFor(() => expect(instance?.editor).toBeDefined());
+    // The editor is ready a moment after it is there
+    await new Promise((resolve) => {
+      setTimeout(resolve);
+    });
+    return { value, told, editor: instance!.editor };
+  }
+
+  it.each(SPELLED_OTHERWISE)('is nothing until something is, for %j', async (text) => {
+    const { told, editor } = await held(text);
+    editor.view.dispatch(editor.state.tr.setSelection(Selection.atEnd(editor.state.doc)));
+
+    expect(told).toEqual([]);
+  });
+
+  it.each(SPELLED_OTHERWISE)('is the first thing typed, and nothing once that is undone, for %j', async (text) => {
+    const { told, editor } = await held(text);
+
+    editor.commands.insertContentAt(editor.state.doc.content.size, 'typed');
+    expect(told).toEqual([expect.stringContaining('typed')]);
+    await nextTick();
+
+    editor.commands.undo();
+    expect(told.at(-1)).toBe(text);
+  });
+
+  it('is told of text it was given later as of the first', async () => {
+    const { value, told, editor } = await held('one');
+    value.value = '* two\n';
+    await nextTick();
+    expect(told).toEqual([]);
+
+    editor.commands.insertContentAt(editor.state.doc.content.size, 'typed');
+    expect(told).toEqual([expect.stringContaining('typed')]);
+  });
 });
