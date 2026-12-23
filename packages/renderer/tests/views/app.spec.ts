@@ -29,19 +29,26 @@ vi.mock('@/runtime/settings', async () => {
   return { useSettingsRecovery: () => shallowRef(recovery.current) };
 });
 
+// jsdom has none, and the notices are measured by one
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 const Welcome = defineComponent({ render: () => h('div', { class: 'pack-welcome' }, 'Hello') });
 
 const stubShellState = state<
   {
-    states: { onboarding: { states: { letter: Record<string, never> } } };
+    states: { onboarding: { states: { letter: Record<string, never>; wizard: Record<string, never> } } };
   },
-  never
+  { type: 'CLOSE' }
 >()({
   initial: 'onboarding',
   states: {
     onboarding: {
       initial: 'letter',
-      states: { letter: {} },
+      states: { letter: { on: { CLOSE: () => ({ at: 'onboarding.wizard' }) } }, wizard: {} },
     },
   },
 });
@@ -120,6 +127,24 @@ describe('the keys every surface of the window has', () => {
       vi.unstubAllGlobals();
     }
   });
+});
+
+// The letter lies over every dialog: a question that came with it, a link's say, would be answered unseen
+it('asks what comes under the welcome letter once that is closed', async () => {
+  const mounted = document.body.appendChild(render());
+  const question = () => document.querySelector('[role="alertdialog"]')?.textContent;
+  try {
+    const answer = windowPrompts.confirm({ title: 'Install memos?', action: 'Install' });
+    await settle();
+    expect(question()).toBeUndefined();
+    stateSys!.send({ ref: HOST.application } as never, { type: 'CLOSE' } as never);
+    await settle();
+    expect(question()).toContain('Install memos?');
+    windowPrompts.asked[0].settle(false as never);
+    await expect(answer).resolves.toBe(false);
+  } finally {
+    mounted.remove();
+  }
 });
 
 it.each([

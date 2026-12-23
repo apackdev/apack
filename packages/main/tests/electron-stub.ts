@@ -152,8 +152,8 @@ class SessionStub extends EventEmitter {
   }
   /** What was cleared of all that it keeps */
   cleared: string[] = [];
-  async clearStorageData(): Promise<void> {
-    this.cleared.push('storage');
+  async clearStorageData({ storages }: { storages: string[] }): Promise<void> {
+    this.cleared.push(...storages);
   }
   async clearCache(): Promise<void> {
     this.cleared.push('cache');

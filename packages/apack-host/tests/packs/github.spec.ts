@@ -3,7 +3,7 @@ import { DOWNLOAD_TIMEOUT_MS, GitHubRequestError, fetchReleaseAsset, githubFetch
 
 /**
  * Every GitHub request a pack install or update check makes goes through `githubFetch`, and what it
- * turns a failed response into is what the user reads: the Packs view shows the message, and the
+ * turns a failed response into is what the user reads: Settings shows the message, and the
  * `reason` decides whether the app offers to retry. None of it was covered — `updater.spec.ts` mocks
  * `fetch` above this layer, so the whole mapping from status code to message was untested.
  */

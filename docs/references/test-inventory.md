@@ -7,7 +7,7 @@ in the [test placement guide](../../tests/README.md).
 
 **A spec's path under `tests/` mirrors the source path it covers.** `src/bus/commands.ts` is covered by
 `tests/bus/commands.spec.ts`. Exactly, rather than collapsed, because exact is checkable and collapsing is a judgement
-call per file: [`spec-placement.spec.ts`](../../packages/internal-repo-checks/tests/spec-placement.spec.ts) fails a
+call per file: [`spec-placement.tree.spec.ts`](../../packages/internal-repo-checks/tests/spec-placement.tree.spec.ts) fails a
 directory under `tests/` that names no directory or module under `src/`.
 
 - **A directory never denotes a level, a cost, or a history.** No `unit/`, no `integration/`. Which suite a spec
@@ -15,9 +15,8 @@ directory under `tests/` that names no directory or module under `src/`.
 - **Support directories carry a `_` prefix**: `_support/` for helpers and fixtures. The prefix is what tells a reader,
   and the guard, that it is not claiming to mirror anything.
 - **A spec covering several modules mirrors the entry point it drives**, not a new directory for things that span two.
-- **No package colocates.** No config includes a spec under `src/`, so one there would never run, and
-  [`spec-placement.integration.spec.ts`](../../packages/internal-repo-checks/tests/spec-placement.integration.spec.ts)
-  fails for a spec that no suite finds.
+- **No package colocates.** No config includes a spec under `src/`, so one there would never run: the same guard fails for a
+  spec that no suite finds.
 
 **Which suite a spec is in is a decision, declared by its filename**, never derived from a measured cost.
 
@@ -26,6 +25,7 @@ directory under `tests/` that names no directory or module under `src/`.
 | `.spec.ts` | unit | everything that needs neither of the others; the per-change loop |
 | `.integration.spec.ts` | integration | real builds, installs and child processes |
 | `.shipped.spec.ts` | shipped | the shipped pack as it is built |
+| `.tree.spec.ts` | tree | what holds of every file of the repository; `check:tree` runs them after a change to any but a document |
 
 A package has a suite where it has its configuration (`vitest.config.ts`, `vitest.integration.config.ts`), which
 [`steps.ts`](../../scripts/lib/steps.ts) makes a step of. A test may spend the same CPU in any of them, and one that needs
@@ -86,12 +86,12 @@ the share of tests carrying a signal is about the same whatever type of commit w
 A guard is what makes a rule survive the next refactor; prose does not. These fail when a placement rule breaks, and
 all of them live in `@app/internal-repo-checks`:
 
-- **`spec-placement.spec.ts`**: a package with a `src/` has a suite, a directory of specs is named after the source they
-  are about, and what a spec imports by its path is something its suite reads.
-- **`spec-placement.integration.spec.ts`**: vitest finds every spec.
-- **`spec-waits.spec.ts`**: no test waits by the clock, but for those listed with their reasons.
-- **`steps.spec.ts`**: an edit of a document or of a feature runs what it should and no more, and no step reads a file that
-  is gone.
+- **`spec-placement.tree.spec.ts`**: a package with a `src/` has a suite and vitest finds every spec, a directory of specs
+  is named after the source they are about, what a spec imports by its path is something its suite reads, and one that
+  lists the repository's files is a `.tree.spec.ts`.
+- **`spec-waits.tree.spec.ts`**: no test waits by the clock, but for those listed with their reasons.
+- **`steps.tree.spec.ts`**: an edit of a document or of a feature runs what it should and no more, and no step reads a file
+  that is gone.
 
 The survey these rules came from is in
 [the archive](../archive/references/test-inventory-2026-09-25.md).

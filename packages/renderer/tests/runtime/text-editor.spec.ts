@@ -9,11 +9,10 @@ import { undoDepth } from '@tiptap/pm/history';
 import { ReferenceNode } from '@apackdev/ui/components/tiptap/extensions/reference-node';
 import { commandSuggestionKey } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
 
-// Exercise the real host registration and editor; these canvases are outside the editor contract.
-vi.mock('@/views/packs/canvas.vue', () => ({ default: { render: () => null } }));
+// Exercise the real host registration and editor; what Settings draws is outside the editor contract.
 vi.mock('@/views/settings/canvas.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/runtime/settings', () => ({ resetApp: vi.fn() }));
-import { hostFrontend } from '@/views/packs/surface';
+import { hostFrontend } from '@/views/host-frontend';
 
 let app: App | undefined;
 afterEach(() => {

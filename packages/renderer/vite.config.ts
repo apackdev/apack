@@ -43,7 +43,7 @@ function devPackFrontendsPlugin(serving: boolean): Plugin {
   const virtualContent = devPackFrontendsModule(packs);
   // Those packs' components are in this window's CSS too, and `tailwind.config.ts` is loaded by PostCSS
   // rather than from here, so this is how it is told. **A declaration, not an inference**: it must not read
-  // `NODE_ENV` to work out whether a dev server is running (`identity-guard.spec.ts`), and nothing but a
+  // `NODE_ENV` to work out whether a dev server is running (`identity-guard.tree.spec.ts`), and nothing but a
   // serving config writes this.
   process.env.APACK_DEV_PACK_SOURCES = packs.map((pack) => dirname(dirname(dirname(pack.feEntry)))).join(delimiter);
   if (serving) console.log(`[dev-pack-frontends] serving from source: ${packs.map((pack) => pack.id).join(', ') || 'none'}`);
@@ -296,15 +296,17 @@ export default defineConfig(({ command }) => ({
       ...(command === 'build' && {
         input: {
           index: resolve(import.meta.dirname, 'index.html'),
+          // The kit's components on one page, for whoever works on them (`src/boot/gallery.ts`). A packaged app hasn't it
+          ...(!process.env.APACK_BUILD_ROOT && { gallery: resolve(import.meta.dirname, 'gallery.html') }),
           ...Object.fromEntries(SHARED_ENTRIES.map((specifier) => [entryName(specifier), specifier])),
         },
         // Each shared module is an entry so that the import map can name it, and what the map promises is
         // its exports. Rollup may otherwise drop an entry's signature when it is also imported internally.
         preserveEntrySignatures: 'exports-only' as const,
-        // Monaco's files are named for it, which is how an error of its own is told from the app's (`@apackdev/ui/monaco/errors`)
+        // Monaco's files have a folder of their own: a file of ours can be called after it too, as `src/boot/monaco.ts` is
         output: {
           chunkFileNames: ({ moduleIds }: Rollup.PreRenderedChunk) =>
-            `assets/${moduleIds.some((id) => id.includes('/node_modules/monaco-editor/')) ? 'monaco-' : ''}[name]-[hash].js`,
+            `assets/${moduleIds.some((id) => id.includes('/node_modules/monaco-editor/')) ? 'monaco/' : ''}[name]-[hash].js`,
         },
       }),
     },
