@@ -320,7 +320,7 @@ import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import { EXTRA_BLOCK_ITEMS_KEY, type BlockItem } from '@apackdev/sdk/fe';
 import { NotebookText, FileText, ListChecks, CircleCheck, Search, Clock, ChevronLeft, ChevronRight, Star, Plus } from 'lucide-vue-next';
 import EmojiPicker from '@apackdev/ui/design/EmojiPicker';
-import { useDebounce } from '@apackdev/ui/composables/useDebounce';
+import { useDebounce, useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import { useNoteFocus } from './composables/useNoteFocus.ts';
 import { useNoteScroll } from './composables/useNoteScroll.ts';
 import { useSubDocumentInsert } from './composables/useSubDocumentInsert.ts';
@@ -470,22 +470,22 @@ onMounted(() =>
 useNoteFocus(titleRef, editorRef);
 useSubDocumentInsert(editorRef, editingNote);
 
-// Debounced handlers
+// What is typed is saved after a pause, and at once when the canvas closes, as when another surface is opened
 const SAVE_DEBOUNCE_MS = 150;
-const { debounced: debouncedUpdateContent, flush: flushContentUpdate } = useDebounce((noteId: string, content: string) => {
+const { debounced: debouncedUpdateContent, flush: flushContentUpdate } = useDebouncedSave((noteId: string, content: string) => {
   send({ type: 'NOTE.UPDATE_CONTENT', noteId, content });
 }, SAVE_DEBOUNCE_MS);
-const { debounced: debouncedUpdateTitle, flush: flushTitleUpdate } = useDebounce((noteId: string, title: string) => {
+const { debounced: debouncedUpdateTitle, flush: flushTitleUpdate } = useDebouncedSave((noteId: string, title: string) => {
   send({ type: 'NOTE.UPDATE_TITLE', noteId, title });
 }, SAVE_DEBOUNCE_MS);
-const { debounced: debouncedUpdateTaskContent, flush: flushTaskContentUpdate } = useDebounce((taskId: string, content: string) => {
+const { debounced: debouncedUpdateTaskContent, flush: flushTaskContentUpdate } = useDebouncedSave((taskId: string, content: string) => {
   send({ type: 'TASK.UPDATE_CONTENT', taskId, content });
 }, SAVE_DEBOUNCE_MS);
-const { debounced: debouncedUpdateTaskTitle, flush: flushTaskTitleUpdate } = useDebounce((taskId: string, title: string) => {
+const { debounced: debouncedUpdateTaskTitle, flush: flushTaskTitleUpdate } = useDebouncedSave((taskId: string, title: string) => {
   send({ type: 'TASK.UPDATE_TITLE', taskId, title });
 }, SAVE_DEBOUNCE_MS);
 
-// Flush pending debounced updates when the edited note/task changes (covers deletion, switching, deselection)
+// The canvas stays when the edited note or task changes (one is opened, closed or deleted), so what waits is saved here
 watch(editingNote, () => {
   flushContentUpdate();
   flushTitleUpdate();
