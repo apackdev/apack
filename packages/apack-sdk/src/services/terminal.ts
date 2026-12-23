@@ -277,12 +277,6 @@ export interface TerminalSession {
   readonly recorded: boolean | null;
   /** Whether it began with the screen its recording held */
   readonly restored: boolean;
-  /**
-   * How many lines above the screen this session answers when its screen is read as text, from the
-   * broker's handshake. What a window drawing the session can scroll back through is the broker's own
-   * history, which is longer and is not this number.
-   */
-  readonly scrollback: number;
   /** Bytes the user typed */
   write(data: string): Promise<void>;
   /**
@@ -317,8 +311,8 @@ export interface TerminalSession {
    * **The bytes are held by the kernel, not accumulated anywhere**: the pty's buffer fills and the program
    * blocks on its own write, so a pause is backpressure reaching it. Two things follow, and both are the
    * contract rather than a limitation — output a read already outstanding returns still arrives, and a
-   * paused session's `scrollback` stops growing because nothing is being parsed. An exit is unaffected: it
-   * is waited for on the process rather than read off the pty.
+   * paused session's `facts` describe it as it was, because nothing is being parsed. An exit is unaffected:
+   * it is waited for on the process rather than read off the pty.
    */
   pause(): Promise<void>;
   /** Reads it again, and delivers what arrived while it was not being read */

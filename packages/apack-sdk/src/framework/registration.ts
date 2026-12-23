@@ -30,7 +30,6 @@ export function registrationOf({ definition }: Pack, manifest: PackManifest): Pa
     inBoth: <T>(part: string, declared: Names, code: Readonly<Record<string, T>> | undefined) =>
       inBoth(`features.${featureId}.${part}`, declared, code),
   }));
-  const scripts = byId(manifest.scripts);
   const migrations = (line: 'pack' | 'app') =>
     migrationsOf(inBoth(`migrations.${line}`, manifest.migrations?.[line], definition.migrations?.[line]));
 
@@ -69,7 +68,7 @@ export function registrationOf({ definition }: Pack, manifest: PackManifest): Pa
         ...(generateAsideText && { be: { generateAsideText } }),
       })),
     ),
-    scripts: inBoth('scripts', idsOf(manifest.scripts), byId(definition.scripts)).map(([id, { run }]) => ({ ...scripts[id]!, run })),
+    scripts: manifest.scripts,
     flows: inBoth('flows', idsOf(manifest.flows), byId(definition.flows)).map(([, flow]) => flow),
     contentWriters: Object.fromEntries(inBoth('contentWriters', manifest.contentWriters, definition.contentWriters)),
     ...(manifest.settings && {

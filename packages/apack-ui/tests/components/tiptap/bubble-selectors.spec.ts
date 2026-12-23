@@ -4,9 +4,9 @@ import { afterEach, expect, it } from 'vitest';
 import { nextTick } from 'vue';
 import { Editor } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
+import { mount, unmountAll } from '@apackdev/sdk/testing/fe';
 import BubbleMenuColorSelector from '../../../src/components/tiptap/bubble-menu/BubbleMenuColorSelector.vue';
 import BubbleMenuNodeSelector from '../../../src/components/tiptap/bubble-menu/BubbleMenuNodeSelector.vue';
-import { mount, unmountAll } from '../../_support/mount.ts';
 
 let editor: Editor;
 afterEach(() => {
