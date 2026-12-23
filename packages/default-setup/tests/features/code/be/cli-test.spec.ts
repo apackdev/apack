@@ -39,7 +39,7 @@ describe('TEST_CLI_PROVIDER', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-cli-test-'));
     onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
     const broken = path.join(dir, 'codex');
-    fs.writeFileSync(broken, 'exit 1\n', { mode: 0o755 });
+    fs.writeFileSync(broken, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
     const app = await startApp({ systems: ['code'] });
     featureSettings.forFeature('code').set({ path: ['cliPaths', 'codex'], value: broken });
 
