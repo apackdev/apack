@@ -171,5 +171,6 @@ a throw alike). An editor that can't be loaded says so in its place and offers t
 TypeScript one is the app's own (`typescript.worker.ts`): it also reads the text of a function's body, which is what a
 script of a pack is (`typescript-scripts.ts`).
 
-The chunks that hold it are named `monaco-…`, which is how the errors it makes by cancelling its own work are told from
-the app's (`@apackdev/ui/monaco/errors`). An error of the app that only passed through it still reaches the reporter.
+An editor that goes cancels the work it was waiting for, and Monaco throws that at whoever waits. The window knows such an
+error by its name and its words, as Monaco itself does, and drops it (`@apackdev/ui/monaco/errors`): the file it is thrown
+from is named for Monaco (`monaco-…`) in a built window alone. Every other error reaches the reporter.
