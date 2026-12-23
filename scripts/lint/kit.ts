@@ -4,7 +4,7 @@ import type { ESLint, Linter } from 'eslint';
 import pluginVue from 'eslint-plugin-vue';
 
 /**
- * The screens that are still drawn another way, by the branch that replaces them. `internal-repo-checks`' `lint/kit.spec.ts`
+ * The screens that are still drawn another way, by the branch that replaces them. `internal-repo-checks`' `lint/kit.tree.spec.ts`
  * holds each to be so: one that is converted leaves this list with the change that converts it. A new screen never enters it.
  */
 export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
@@ -50,7 +50,6 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/default-setup/src/features/flows/fe/settings.vue',
     'packages/default-setup/src/features/prompts/**',
   ],
-  'rework/kit': ['packages/renderer/src/views/packs/**'],
   'rework/pages': ['packages/default-setup/src/features/library/**', 'packages/default-setup/src/features/notes/**'],
 };
 

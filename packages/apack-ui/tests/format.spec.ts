@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatCount, formatDate, formatDateTime, formatDuration, formatRelativeTime, formatSize, formatTime } from '../src/format.ts';
 
 const now = new Date(2026, 2, 12, 14, 5, 9);
@@ -6,6 +6,8 @@ const ago = (milliseconds: number) => new Date(now.getTime() - milliseconds);
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+
+afterEach(() => void vi.restoreAllMocks());
 
 describe('a moment', () => {
   it('names the year only when it is another one', () => {
@@ -16,6 +18,20 @@ describe('a moment', () => {
   it('writes seconds only when asked', () => {
     expect(formatTime(now)).not.toContain('09');
     expect(formatTime(now, { seconds: true })).toContain('09');
+  });
+
+  it.each([
+    ['en-US', '9:05 AM'],
+    ['de-DE', '09:05'],
+  ])('writes the hour as it is written in %s', async (language, written) => {
+    const { DateTimeFormat } = Intl;
+    vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (_language, options) {
+      return new DateTimeFormat(language, options);
+    });
+    // Its formats are made once, for the language there is then
+    vi.resetModules();
+    const { formatTime: format } = await import('../src/format.ts');
+    expect(format(new Date(2026, 2, 12, 9, 5)).replace(/\s/g, ' ')).toBe(written);
   });
 
   it('calls the last two days by name', () => {

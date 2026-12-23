@@ -153,7 +153,7 @@ test('an editor that was closed is let go of', async ({ app, appPage }) => {
     await remember(appPage);
     await app.navigate(CODE);
   }
-  await app.navigate('host/packs');
+  await app.openSettings('packs');
 
   const cdp = await appPage.context().newCDPSession(appPage);
   const held = async () => {

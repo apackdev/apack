@@ -32,7 +32,7 @@ A pack's Playwright configs are calls to a helper, not copies of one — the sam
 gives for vitest, for the same reason. There were six copies (the repo's own E2E config, the one
 `apack pack init` scaffolds, both fixture packs', and the drive layer's pair), and the repo's own had
 already drifted to a `use` block giving it screenshots and traces the three packs' lacked. Nobody decided
-that; it is what six copies do. `@app/internal-repo-checks`' `playwright-config.spec.ts` is the gate.
+that; it is what six copies do. `@app/internal-repo-checks`' `playwright-config.tree.spec.ts` is the gate.
 
 `definePackE2EConfig` runs one worker per three cores (`e2eWorkers`): each worker launches its own app on its
 own temporary data dir, and the app's single-instance lock is scoped by data dir, so workers do not contend.

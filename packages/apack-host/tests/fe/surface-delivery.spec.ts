@@ -3,10 +3,8 @@
 // Two claims, and the second is the one that had no case until a probe went looking. A send made while
 // handling a message carries the handler's ref, which is what the whole delivery scope is for; so a surface
 // that reaches another actor's `send` directly, from inside its own delivery, hands that actor its own
-// scope. Measured 2026-10-06: the shell handling a pack unload that way saw itself as the *packs surface*,
-// with the packs system as its asker — so a send it made there would have been stamped with a surface that
-// did not make it, and a handler it ran would have been handed a `reply` for a question asked of somebody
-// else.
+// scope: a send made there would be stamped with a surface that did not make it, and its handler handed a
+// `reply` for a question asked of somebody else.
 //
 // That is why nothing may reach an actor's `send` around these two functions. `check:specifiers` cannot see
 // the difference — both are `.send(` — so this is where the difference is held.

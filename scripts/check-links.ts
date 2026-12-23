@@ -8,7 +8,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { treeFiles } from './lib/runner.ts';
+import { treePaths } from './lib/runner.ts';
 import { WORKSPACES } from './lib/steps.ts';
 
 /** Every path a link may lead to, folders included, and the text of each document */
@@ -66,7 +66,7 @@ export const missingScripts = (file: string, text: string, scripts: Scripts): st
     .map(([command]) => `${file}: ${command}: no such script`);
 
 if (import.meta.main) {
-  const files = [...treeFiles(REPO_ROOT).keys()];
+  const files = treePaths(REPO_ROOT);
   const read = (file: string): string => fs.readFileSync(path.join(REPO_ROOT, file), 'utf8');
   const repository = repositoryOf(files, read);
   const scripts: Scripts = new Map(

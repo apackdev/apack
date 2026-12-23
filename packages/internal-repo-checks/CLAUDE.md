@@ -9,6 +9,9 @@ it. Nothing here is published or part of the app. It is a workspace because a sp
 - A rule about imports goes in `scripts/check-import-specifiers.ts` (`npm run check:specifiers`), one about code or a
   template is a lint rule of our own (`scripts/lint/`, with its spec in `tests/lint/`), and one about a word goes in
   `scripts/check-words.ts`. Each of those answers with the file and the line.
+- A spec that asks something of the whole repository is a `*.tree.spec.ts`. These run in a step of their own,
+  `check:tree`, after a change to any file but a document: with `npm run check`, `npm run typecheck` and the chain, and
+  not with `npm run test:unit`.
 - A spec that starts a compiler, a build or a tree of processes is a `*.integration.spec.ts`.
 
 ## How a check here is written
@@ -21,8 +24,8 @@ it. Nothing here is published or part of the app. It is a workspace because a sp
 - **One case shows it failing**, on an offence it plants. What it reads as text matches a comment too, so it reads syntax
   where the two can differ (`tests/_support/config-code.ts`).
 - **An exception is named with its reason**, and is a failure itself once nothing needs it.
-- **What it opens by a path is said in the suite's step** (`scripts/lib/steps.ts`). For a file no step names, the chain
-  goes on with the last pass.
+- **What any other spec opens by a path is said in its suite's step** (`scripts/lib/steps.ts`). For a file no step names,
+  the chain goes on with the last pass; `npm run chain -- --only <step> --sealed` refuses the step such a file.
 
 ## What to use
 

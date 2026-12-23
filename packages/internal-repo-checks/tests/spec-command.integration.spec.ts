@@ -1,5 +1,5 @@
-// `npm run spec`, asked about files of this repository: what it finds, what it says it did not look at, and the code it
-// ends with, which is what a script that calls it goes by.
+// `npm run spec`, asked about scripts of this repository and this workspace's specs: what it finds, what it says it did not
+// look at, and the code it ends with, which is what a script that calls it goes by.
 import * as path from 'node:path';
 import { expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
@@ -16,9 +16,11 @@ async function spec(...args: string[]): Promise<{ code: number; said: string }> 
 }
 
 it('finds the specs that import a file, and names the suites that read it in another way', async () => {
-  const { code, said } = await spec('--dry', 'packages/preload/src/backend-port.ts');
-  expect(said).toContain('  packages/preload/tests/backend-port.spec.ts');
-  expect(said).toMatch(/Not run, though they read it in another way:\n {2}npm run chain -- --only '?\S*test:e2e/);
+  const { code, said } = await spec('--dry', 'scripts/lib/janitor-policy.ts');
+  expect(said).toContain('1 of packages/internal-repo-checks\n  packages/internal-repo-checks/tests/janitor-policy.spec.ts\n');
+  expect(said).toMatch(
+    /Not run, though they read it in another way:\n {2}npm run chain -- --only '?\S*test:integration:internal-repo-checks/,
+  );
   expect(code).toBe(0);
 });
 
@@ -27,9 +29,9 @@ it('takes a part of a name for the specs called that, and lists too many instead
     code: 0,
     said: expect.stringContaining('1 of packages/internal-repo-checks') as string,
   });
-  expect(await spec('--dry', 'system')).toMatchObject({
+  expect(await spec('--dry', 'internal-repo-checks/')).toMatchObject({
     code: 2,
-    said: expect.stringMatching(/\d+ specs are called system\. Name one/) as string,
+    said: expect.stringMatching(/\d+ specs are called internal-repo-checks\/\. Name one/) as string,
   });
   expect(await spec('--dry', 'no-such-spec')).toMatchObject({
     code: 2,

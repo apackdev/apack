@@ -34,11 +34,11 @@ export function formatDate(at: Moment | null | undefined, now: Moment = Date.now
   return write(date, { day: 'numeric', month: 'short', ...(isThisYear ? {} : { year: 'numeric' }) });
 }
 
-/** The time of day: `14:05`, or `14:05:09` with its seconds */
+/** The time of day: `14:05`, or `14:05:09` with its seconds, and `2:05 PM` where that is how it is written */
 export function formatTime(at: Moment | null | undefined, options: { seconds?: boolean } = {}): string {
   const date = toDate(at);
   if (!date) return '';
-  return write(date, { hour: '2-digit', minute: '2-digit', ...(options.seconds ? { second: '2-digit' } : {}) });
+  return write(date, { timeStyle: options.seconds ? 'medium' : 'short' });
 }
 
 /** The day and the time: `Today, 14:05`, `Yesterday, 14:05`, `12 Mar, 14:05` */
