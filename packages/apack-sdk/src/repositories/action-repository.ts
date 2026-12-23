@@ -1,7 +1,7 @@
 // Actions (Action rows), which action steps run: the SDK declares Action, and its flow compiler and
 // appliers resolve actions by label
 import { RepositoryError, RepositoryErrorCode } from './repository-error.ts';
-import { boundEars as ears } from '../ears/index.ts';
+import { boundEars as ears, transact } from '../ears/index.ts';
 import { sdkEntities } from '../ears/sdk-entities.ts';
 import { EARS } from '../types/entities.ts';
 import type { ActionEntity, ActionParameter } from '../types/sdk-entities.ts';
@@ -35,11 +35,15 @@ export const actionRepository = {
     return sdkEntities.create(EARS.Entity.Action, { ...data, input: data.input || {} }).row();
   },
 
-  update: (id: EARS.EntityId, updates: Partial<ActionInput>): void => {
+  /** Writes the fields given, and takes the output schema away when `output` is `null` */
+  update: (id: EARS.EntityId, { output, ...updates }: Partial<ActionInput>): void => {
     if (!actionRepository.byId(id)) throw new RepositoryError(`Action ${id} not found`, RepositoryErrorCode.NOT_FOUND);
-    ears()
-      .write(id)
-      .setMany({ ...updates });
+    transact(() => {
+      const action = ears()
+        .write(id)
+        .setMany({ ...updates, ...(output !== null && { output }) });
+      if (output === null) action.delete('output');
+    });
   },
 
   /** Moves an action to the trash; it stays stored */

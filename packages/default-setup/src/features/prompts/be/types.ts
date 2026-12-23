@@ -28,6 +28,7 @@ export type PromptAsks = {
       label?: string;
       inputs?: Record<string, TemplateInput>;
       templateFn?: string;
+      /** `null` takes the prompt's schema away */
       outputSchema?: unknown;
       description?: string;
       category?: string;

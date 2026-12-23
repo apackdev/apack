@@ -367,6 +367,24 @@ describe('actionRepository and promptRepository', () => {
     expect(untypedQuery.withTrashed.ids([action.id]).pickOne(['trashedAt'])?.trashedAt).toEqual(expect.any(Number));
   });
 
+  it('keep an output schema an update does not name, and take it away for `null`', () => {
+    const schema = { type: 'object', properties: { summary: { type: 'string' } } };
+    const action = actionRepository.create({ label: 'Greet', actionFn: 'return {}', output: schema });
+    const prompt = promptRepository.create({ label: 'Hello', templateFn: 'return "hi"', outputSchema: schema });
+
+    actionRepository.update(action.id, { label: 'Welcome' });
+    promptRepository.update(prompt.id, { label: 'Welcome' });
+    expect(actionRepository.byId(action.id)).toMatchObject({ label: 'Welcome', output: schema });
+    expect(promptRepository.byId(prompt.id)).toMatchObject({ label: 'Welcome', outputSchema: schema });
+
+    actionRepository.update(action.id, { label: 'Part', output: null });
+    promptRepository.update(prompt.id, { label: 'Part', outputSchema: null });
+    expect(actionRepository.byId(action.id)).toMatchObject({ label: 'Part' });
+    expect(actionRepository.byId(action.id)).not.toHaveProperty('output');
+    expect(promptRepository.byId(prompt.id)).toMatchObject({ label: 'Part' });
+    expect(promptRepository.byId(prompt.id)).not.toHaveProperty('outputSchema');
+  });
+
   it('refuse an action or prompt without its label or body, and a missing id', () => {
     expect(() => actionRepository.create({ label: ' ', actionFn: 'return 1' })).toThrow('Label is required');
     expect(() => promptRepository.create({ label: 'P', templateFn: '' })).toThrow('Template is required');
