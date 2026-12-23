@@ -167,11 +167,8 @@ describe('every turn writer is bounded', () => {
   });
 
   /**
-   * The firing case, over the **input** rather than the expectation.
-   *
-   * `subprocess-inventory.spec.ts`'s header records why: its predecessor doctored the expected list and
-   * passed with the detector stubbed to return nothing. Dropping a real writer from the population and
-   * requiring the answer to follow is the version that cannot do that.
+   * The firing case, over the **input** rather than the expectation: dropping a real writer from the population and
+   * requiring the answer to follow, which a detector that returns nothing cannot pass.
    */
   it('follows the population it is given', () => {
     const whole = turnWriters();

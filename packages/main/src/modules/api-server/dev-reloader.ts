@@ -11,7 +11,6 @@
  * is also the honest signal: it says the thing that would be loaded has changed.
  */
 import * as fs from 'node:fs';
-import * as path from 'node:path';
 import type { ApiServer } from './ApiServer.ts';
 import { getApiPaths } from './config.ts';
 import { getAppEnvironment } from '../../app-environment.ts';
@@ -76,9 +75,7 @@ export function coalescing(work: () => Promise<void>, delayMs: number = DEBOUNCE
 export function reloadApiOnRebuild(apiServer: Pick<ApiServer, 'reloadApiServer'>): void {
   if (!devReloadArmed(getAppEnvironment().env, process.env)) return;
 
-  const paths = getApiPaths();
-  // `serverFile` is relative to `apiPath`, as `launchApiServer` spawns it
-  const bundle = path.join(paths.apiPath, paths.serverFile);
+  const { serverFile } = getApiPaths();
 
   const runner = coalescing(async () => {
     logInfo('[MAIN] API bundle changed — reloading the API');
@@ -88,8 +85,8 @@ export function reloadApiOnRebuild(apiServer: Pick<ApiServer, 'reloadApiServer'>
   });
 
   try {
-    fs.watch(bundle, () => runner.request());
-    logInfo(`[MAIN] Watching ${bundle} — an API rebuild reloads the API`);
+    fs.watch(serverFile, () => runner.request());
+    logInfo(`[MAIN] Watching ${serverFile} — an API rebuild reloads the API`);
   } catch (error) {
     // An app that runs without the loop beats one that refuses to start because of it
     logError('[MAIN] Not watching the API bundle, so rebuilds will not reload it:', error);

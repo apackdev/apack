@@ -7,19 +7,10 @@ import { defectGuard } from '@apackdev/state/testing';
 import { isState } from '@apackdev/sdk/framework';
 import { resetTestData } from '@apackdev/sdk/testing';
 import '../../packs/runtime/test-host.ts';
-import { registry } from '../../packs/runtime/test-host.ts';
 import { appState } from '../../../src/app-state/index.ts';
 import { createApplicationSystem } from '../../../src/features/application/be/system.ts';
 import { documentRepository } from '@apackdev/sdk/repositories';
 import { COMMANDS_DOCUMENT_TYPE } from '@apackdev/sdk/commands';
-
-/** A registry whose features declare `defaults` as their tabs' visibility */
-const withDefaults = (visibility: Record<string, boolean>, surfaceIds: string[] = []) => ({
-  surfaceDefaults: () => visibility,
-  surfaceIds: () => surfaceIds,
-  loadedPacks: () => [],
-  getPackRuntime: () => null,
-});
 
 const commandNames = (event: unknown) => (event as { commands: Array<{ name: string }> }).commands.map((command) => command.name);
 
@@ -38,11 +29,8 @@ type SentMessage = { to: string; event: { type: string; [key: string]: unknown }
 
 let stop: (() => void) | undefined;
 
-/** The application system, and what it sends to surfaces */
-function runApplicationSystem(
-  defaultsOrRegistry: Record<string, boolean> | Pick<typeof registry, 'surfaceDefaults' | 'loadedPacks' | 'getPackRuntime'> = {},
-  surfaceIds: string[] = [],
-) {
+/** The application system over features whose tabs show by default as `defaults` says, and what it sends to surfaces */
+function runApplicationSystem(defaults: Record<string, boolean> = {}) {
   const sent: SentMessage[] = [];
   const guard = defectGuard();
   const sys = createStateSystem({ side: 'backend', onDefect: guard.onDefect });
@@ -59,11 +47,7 @@ function runApplicationSystem(
       return { stop: () => {} };
     },
   });
-  const reg =
-    'surfaceDefaults' in defaultsOrRegistry
-      ? (defaultsOrRegistry as Pick<typeof registry, 'surfaceDefaults' | 'loadedPacks' | 'getPackRuntime'>)
-      : withDefaults(defaultsOrRegistry as Record<string, boolean>, surfaceIds);
-  const stateDef = createApplicationSystem(reg);
+  const stateDef = createApplicationSystem({ surfaceDefaults: () => defaults });
   expect(isState(stateDef)).toBe(true);
   const handle = sys.start('host/application', stateDef);
   stop = () => {
@@ -72,14 +56,10 @@ function runApplicationSystem(
     guard[Symbol.dispose]();
     stop = undefined;
   };
-  const visibilitySent = () => sent.filter((message) => message.event.type === 'SURFACE_VISIBILITY_UPDATED');
-  const commandsSent = () => sent.filter((message) => message.event.type === 'COMMANDS_UPDATED');
   return {
-    sent,
     send: (event: EventsOf<typeof stateDef>) => sys.send(handle, event),
-    ask: (name: 'ENTITY_EXISTS', args: { id: string }) => sys.ask(handle, name, args),
-    visibilitySent,
-    commandsSent,
+    visibilitySent: () => sent.filter((message) => message.event.type === 'SURFACE_VISIBILITY_UPDATED'),
+    commandsSent: () => sent.filter((message) => message.event.type === 'COMMANDS_UPDATED'),
     stop: () => stop?.(),
   };
 }
@@ -195,52 +175,4 @@ describe('the host application system', () => {
     expect(app.commandsSent()).toHaveLength(1);
     expect(commandNames(app.commandsSent()[0]!.event)).toEqual(['first', 'second', 'third']);
   });
-
-  it('answers ENTITY_EXISTS for existing, missing, and invalid entity IDs', async () => {
-    const app = runApplicationSystem();
-    const doc = documentRepository.create({ name: 'Exists check', content: [{ type: 'text', text: 'hi' }] });
-
-    expect(await app.ask('ENTITY_EXISTS', { id: doc.id })).toEqual({ ok: true, value: { exists: true } });
-    expect(await app.ask('ENTITY_EXISTS', { id: 'Document-does-not-exist' })).toEqual({ ok: true, value: { exists: false } });
-    expect(await app.ask('ENTITY_EXISTS', { id: 'not-an-id-without-hyphen'.replace(/-/g, '') })).toEqual({
-      ok: true,
-      value: { exists: false },
-    });
-  });
-});
-
-it('publishes accepted runtime lifetimes through ordinary state requests without persisting them', () => {
-  const app = runApplicationSystem(registry);
-  const id = 'runtime-publication';
-  const origin = { id, declarationRevision: 'fixture', name: 'Runtime publication', version: '1.0.0', dir: '/fixture/runtime-publication' };
-  try {
-    registry.registerPack({ id }, origin);
-    const before = structuredClone(appState.get());
-    app.send({ type: 'SEND_STATE' });
-    expect(app.sent.find((message) => message.event.type === 'PACK_RUNTIMES_UPDATED')?.event).toEqual({
-      type: 'PACK_RUNTIMES_UPDATED',
-      runtimes: { [id]: registry.getPackRuntime(id)!.registrationId },
-    });
-    const first = registry.getPackRuntime(id)!.registrationId;
-    registry.replacePack({ id }, origin);
-    app.sent.length = 0;
-    app.send({ type: 'SEND_STATE' });
-    const current = registry.getPackRuntime(id)!.registrationId;
-    expect(current).not.toBe(first);
-    expect(app.sent.find((message) => message.event.type === 'PACK_RUNTIMES_UPDATED')?.event).toEqual({
-      type: 'PACK_RUNTIMES_UPDATED',
-      runtimes: { [id]: current },
-    });
-    registry.unregisterPack(id);
-    app.sent.length = 0;
-    app.send({ type: 'SEND_STATE' });
-    expect(app.sent.find((message) => message.event.type === 'PACK_RUNTIMES_UPDATED')?.event).toEqual({
-      type: 'PACK_RUNTIMES_UPDATED',
-      runtimes: {},
-    });
-    expect(appState.get()).toEqual(before);
-  } finally {
-    if (registry.getPackRegistration(id)) registry.unregisterPack(id);
-    app.stop();
-  }
 });

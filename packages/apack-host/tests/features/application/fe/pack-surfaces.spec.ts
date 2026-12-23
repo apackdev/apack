@@ -59,16 +59,6 @@ describe('pack surfaces in the application actor', () => {
     expect(spawnedWhenAsked).toBe(true);
   });
 
-  it('asks once the connection comes for a pack whose surfaces loaded before it', () => {
-    loaded({ type: 'PACK_FRONTEND_LOADED', registrationId: 'runtime', packId: 'ext', surfaces: [surface('ext/own')] });
-    expect(app.readSurface('ext/own')).toBeDefined();
-    expect(packClientReady).not.toHaveBeenCalled();
-
-    connect();
-    expect(packClientReady).toHaveBeenCalledTimes(1);
-    expect(packClientReady).toHaveBeenCalledWith('ext', 'runtime');
-  });
-
   it('waits for frontend reacceptance before requesting startup data on reconnect', async () => {
     connect();
     await settle();

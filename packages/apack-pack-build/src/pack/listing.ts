@@ -15,6 +15,8 @@ export interface FeatureListing {
   readonly entities: boolean;
   /** `settings.ts`: its settings. Without one they are in `feature.ts` */
   readonly settings: boolean;
+  /** `flow-events.ts`: what happens in it that flows can start on */
+  readonly flowEvents: boolean;
   /** `be/contract.ts`: what its system takes, answers and sends its surface */
   readonly systemContract: boolean;
   /** `fe/contract.ts`: what its surface takes from others */
@@ -48,6 +50,7 @@ export function listPack(root: string): PackListing {
       id: feature,
       entities: has('features', feature, 'entities.ts'),
       settings: has('features', feature, 'settings.ts'),
+      flowEvents: has('features', feature, 'flow-events.ts'),
       systemContract: has('features', feature, 'be', 'contract.ts'),
       surfaceContract: has('features', feature, 'fe', 'contract.ts'),
     })),

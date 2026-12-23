@@ -2,6 +2,7 @@
 // createPackRegistry and createFePackRegistry) and binds read-only views: HostRuntime.packs in a backend process,
 // FeHostRuntime.packs (FePackRegistryView, fe-host.ts) in the renderer.
 import type { FlowDefinition } from '../define/flow.ts';
+import type { ParamSchema } from '../define/script.ts';
 import type { ScriptManifest } from '../framework/pack-manifest.ts';
 import type { ProjectionDefinition } from '../framework/projections.ts';
 import type { FeatureRef } from '../ids/refs.ts';
@@ -49,6 +50,8 @@ export interface PackRegistryView extends PackExtensionsView {
   scripts(): ReadonlyMap<string, ScriptManifest>;
   /** The flows the registered packs ship, each by `<pack>/<id>` */
   flows(): ReadonlyMap<string, FlowDefinition>;
+  /** What the registered packs have flows start on, each by its name, with what it carries */
+  flowEvents(): ReadonlyMap<string, ParamSchema>;
   /** Every registered feature's projections, with the name each is known by */
   projections(): ReadonlyArray<{ name: string; projection: ProjectionDefinition }>;
   /** The repository a registered pack declares under `name`, or undefined */

@@ -5,7 +5,7 @@ import type { Entity } from '../define/entity.ts';
 import type { AnyFeature, Artifact, Block, MachineSurface, References, SettingsPart, Step } from '../define/feature.ts';
 import type { ContentSource, Pack, SettingsGroup } from '../define/pack.ts';
 import { scriptText } from '../define/script-text.ts';
-import { outputSchema, paramsSchema, type ScriptDefinition } from '../define/script.ts';
+import { outputSchema, paramsSchema, type ParamSchema, type ScriptDefinition } from '../define/script.ts';
 import type { FilePath } from '../define/source.ts';
 import { inWords } from '../utils/shared.ts';
 import { manifestProblems } from './manifest-problems.ts';
@@ -53,17 +53,13 @@ export function describePack(pack: Pack, from: PackPackage, known: readonly stri
 
 /** What a feature's command and its system would both answer. The command would, and the system never hear of it */
 const asksOfTwo = ({ definition }: Pack): string[] =>
-  Object.entries(definition.features).flatMap(
-    ([
-      id,
-      {
-        definition: { commands = {}, system },
-      },
-    ]) =>
-      (system ? systemAnswers(system) : [])
-        .filter((name) => Object.hasOwn(commands, name))
-        .map((name) => `The ask "${name}" of ${id} is answered twice: features.${id}.commands, features.${id}.system`),
-  );
+  Object.entries(definition.features).flatMap(([id, { definition: feature }]) => {
+    const { commands = {}, search, system } = feature;
+    return (system ? systemAnswers(system) : []).flatMap((name) => {
+      const other = Object.hasOwn(commands, name) ? 'commands' : search && name === 'search' ? 'search' : undefined;
+      return other ? [`The ask "${name}" of ${id} is answered twice: features.${id}.${other}, features.${id}.system`] : [];
+    });
+  });
 
 /** Every frontend module a pack names, each with where it names it */
 export function frontendModulesOf(pack: Pack): FrontendModule[] {
@@ -154,9 +150,12 @@ function describeFeature(
     views: namesOf(definition.views),
     commands: namesOf(definition.commands),
     system: definition.system && true,
+    search: definition.search && true,
+    attention: definition.attention && true,
     surface: definition.surface && describeSurface(definition.surface, [...at, 'surface'], take),
     services: namesOf(definition.services),
     projections: namesOf(definition.projections),
+    flowEvents: each(definition.flowEvents, ({ schema }) => schema as ParamSchema),
     references: definition.references && describeReferences(definition.references, [...at, 'references'], take),
     steps: each(definition.steps, (step, type) => describeStep(step, [...at, 'steps', type], takeFrom(step.file ?? file))),
     artifacts: each(definition.artifacts, ({ icon, fe, file: from }: Artifact, type) => ({

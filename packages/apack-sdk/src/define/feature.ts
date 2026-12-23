@@ -1,10 +1,10 @@
 // Features: what a pack does, each in one file. A feature's file says what it stores, what its pages read and what they
 // may ask it to do, so an editor completes the names wherever they are used and a wrong one doesn't compile.
-import type { AnyState, Shape, State } from '@apackdev/state';
+import type { AnyState, Shape, ShapeOf, State, Value } from '@apackdev/state';
 import type { RankDeclaration } from '@elmdb/ears';
 import type { BlockBEFacet } from '../blocks/types.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '../events/index.ts';
-import type { CommandScope } from '../framework/commands.ts';
+import type { CommandAsk, CommandScope } from '../framework/commands.ts';
 import type { StepDSLMeta } from '../framework/declaration-types.ts';
 import type { HostLifecycleEvents } from '../framework/define-system.ts';
 import type { ProjectionDefinitions } from '../framework/projections.ts';
@@ -14,6 +14,7 @@ import type { SdkEntityShapes } from '../types/sdk-entities.ts';
 import type { Entity, Relation } from './entity.ts';
 import type { Field, Held, Simplify } from './fields.ts';
 import type { IconName } from './icon.ts';
+import type { AttentionItem, PaletteEntry, SearchHit, SearchQuery } from './offers.ts';
 import { definitionFile, type FilePath } from './source.ts';
 
 // Written as methods: a function of any one object is taken then, and one whose argument has no type is told so where
@@ -22,6 +23,9 @@ type View = { read(args: object): unknown }['read'];
 type Command = { run(args: object, scope: CommandScope): unknown }['run'];
 export type Views = Readonly<Record<string, View>>;
 export type Commands = Readonly<Record<string, Command>>;
+
+/** What a feature has flows start on, by name, each with what it carries (`object`) */
+export type FlowEvents = Readonly<Record<string, Field<object, false, boolean>>>;
 
 /** Settings always have a value, so a field without a default isn't one, unless it may be absent */
 export type SettingFields = Readonly<Record<string, Field<unknown, true, boolean> | Field<unknown, boolean, true>>>;
@@ -42,13 +46,8 @@ interface SurfaceText {
   defaultVisible?: boolean;
   /** Among the icons at the bottom of the menu */
   isPinned?: boolean;
-  /** What the command palette lists for it. Choosing one sends its event to the surface */
-  palette?: readonly {
-    readonly id: string;
-    readonly title: string;
-    readonly shortcut?: string;
-    readonly event: { readonly type: string };
-  }[];
+  /** What the command palette lists for it. Choosing one opens the surface and sends it the event */
+  palette?: readonly PaletteEntry[];
   options?: { readonly headerClass?: string };
 }
 
@@ -154,6 +153,9 @@ function inThisFile<K extends string, T extends object>(parts: Readonly<Record<K
   return Object.fromEntries(Object.entries<T>(parts).map(([name, part]) => [name, { ...part, file }])) as Record<K, T & Defined>;
 }
 
+/** Where its system is and what it holds, for a feature that has one */
+type SystemValue<M> = M extends AnyState ? Value<ShapeOf<M>> : {};
+
 /** Everything a feature may be made of. Only `description` is asked for */
 export interface FeatureDefinition<E, S, V, C, M, X, Setting extends string = string, Opens extends string = string> {
   /** What it is for, in a few words */
@@ -185,6 +187,17 @@ export interface FeatureDefinition<E, S, V, C, M, X, Setting extends string = st
   commands?: C;
   /** A machine, for what goes on over time: its `answers` are asked exactly as commands are */
   system?: M;
+  /**
+   * What the search across everything finds here, best first; with no text yet, what was used last, or nothing. Every feature
+   * is asked at once and shown as it answers, so a slow one keeps nobody waiting. It is asked as a command is: `signal`
+   * aborts once the person has typed on.
+   */
+  search?(query: SearchQuery, scope: CommandScope): readonly SearchHit[] | Promise<readonly SearchHit[]>;
+  /**
+   * What needs the person here, live as a view is: read again after a write that changes its answer and, for a feature with
+   * a `system`, after a change to that. An item goes when this no longer lists it, and never because it was opened.
+   */
+  attention?(system: SystemValue<M>): readonly AttentionItem[];
   /** Its place in the app's menu, and what draws it */
   surface?: AnySurface<Opens>;
   /** The part it plays for the app, which finds it by this rather than by name: `{ role: 'brain' }` */
@@ -193,6 +206,17 @@ export interface FeatureDefinition<E, S, V, C, M, X, Setting extends string = st
   services?: X;
   /** Rows it keeps in step with other rows, whoever writes those */
   projections?: ProjectionDefinitions;
+  /**
+   * What happens here that a user's flows can start on, each by its name in the app and what it carries. `flow-events.ts`
+   * beside this file exports them under this name, and `emitFlowEvent` (`#generated/events`) says that one happened:
+   *
+   * ```ts
+   * export const flowEvents = {
+   *   'thread.created': object({ thread: id('Thread'), title: text() }, { label: 'A thread was created' }),
+   * };
+   * ```
+   */
+  flowEvents?: FlowEvents;
   references?: References;
   /** The kinds of step it adds to flows, and the kinds of artifact and message block it shows */
   steps?: Readonly<Record<string, Step>>;
@@ -277,11 +301,6 @@ export type SystemOf<C, S extends Shape = Shape> = State<S, IncomingOnlyEventsOf
 type SystemAsks<M> = M extends State<infer _S, infer _E, infer A, infer _G> ? A : {};
 /** What was given, or nothing: where none was, TypeScript infers the constraint, which has every name */
 type Given<T> = string extends keyof T ? {} : T;
-type CommandAsk<F> = F extends (args: infer A, scope: infer Scope) => infer R
-  ? { args: unknown extends A ? {} : A; answer: Awaited<R> } & (Scope extends CommandScope<infer K, infer P>
-      ? { refuses: K; progress: P }
-      : { refuses: never })
-  : never;
 
 /** The settings a feature declares, as fields */
 export type SettingFieldsOf<F> = [F] extends [Feature<infer _E, infer S, infer _V, infer _C, infer _M, infer _X>] ? S : {};

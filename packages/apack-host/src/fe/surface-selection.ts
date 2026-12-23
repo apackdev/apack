@@ -1,10 +1,13 @@
 import { isEqual } from '../features/settings/document.ts';
 import type { SurfaceCatalogEntry } from '../packs/catalog-types.ts';
+import type { LoadedPackEntry } from '../packs/layout-types.ts';
 import type { SurfaceFrontendBinding } from './pack-store.ts';
 
+/** What the shell reads of the packs: the surfaces they declare, and which of them the backend runs */
 export interface ShellSurfaceCatalog {
-  status(): 'loading' | 'ready' | 'disconnected' | 'error' | 'disposed';
+  status(): 'loading' | 'ready' | 'disconnected';
   surfaces(): readonly SurfaceCatalogEntry[];
+  running(): readonly LoadedPackEntry[];
   subscribe(listener: () => void): () => void;
 }
 

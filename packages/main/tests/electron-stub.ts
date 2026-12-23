@@ -1,3 +1,5 @@
+import { EventEmitter } from 'node:events';
+
 // Electron's `app`, as much of it as the main process's own modules use. A test asks for the module under
 // test, not for Electron, so the parts that talk to a running browser process stand in as recorded calls.
 import { readFile } from 'node:fs/promises';
@@ -135,8 +137,21 @@ export const BrowserWindow = {
 };
 type PermissionRequest = (contents: unknown, permission: string, answer: (granted: boolean) => void) => void;
 type PermissionCheck = (contents: unknown, permission: string) => boolean;
-/** A session, as far as the permissions its pages have: Electron grants what it was given no handler for */
-class SessionStub {
+/** A session. Electron grants a permission it was given no handler for. */
+class SessionStub extends EventEmitter {
+  userAgent = 'Mozilla/5.0 (Macintosh) Chrome/140.0 apack/0.4.0 Electron/44.9.3 Safari/537.36';
+  getUserAgent = () => this.userAgent;
+  setUserAgent(userAgent: string): void {
+    this.userAgent = userAgent;
+  }
+  /** What was cleared of all that it keeps */
+  cleared: string[] = [];
+  async clearStorageData(): Promise<void> {
+    this.cleared.push('storage');
+  }
+  async clearCache(): Promise<void> {
+    this.cleared.push('cache');
+  }
   #request: PermissionRequest = (_contents, _permission, answer) => answer(true);
   #check: PermissionCheck = () => true;
   setPermissionRequestHandler(handler: PermissionRequest): void {
@@ -164,6 +179,67 @@ export const session = {
     return partition;
   },
 };
+/**
+ * The page of a view. A test is the site and the system around it: it emits what Electron says of the page, and reads
+ * where the page was sent.
+ */
+class ViewedPage extends EventEmitter {
+  loaded: string[] = [];
+  /** What was done to it, in order */
+  done: unknown[][] = [];
+  isMuted = false;
+  zoom = 1;
+  hasKeyboard = false;
+  isClosed = false;
+  opens?: (details: { url: string }) => { action: string };
+  readonly navigationHistory = {
+    canGoBack: () => this.loaded.length > 1,
+    canGoForward: () => false,
+    goBack: () => void this.done.push(['back']),
+    goForward: () => void this.done.push(['forward']),
+  };
+  async loadURL(url: string): Promise<void> {
+    this.loaded.push(url);
+  }
+  reload = () => void this.done.push(['reload']);
+  stop = () => void this.done.push(['stop']);
+  findInPage = (...asked: unknown[]) => void this.done.push(['find', ...asked]);
+  stopFindInPage = () => void this.done.push(['find no more']);
+  setAudioMuted(muted: boolean): void {
+    this.isMuted = muted;
+  }
+  setZoomFactor(zoom: number): void {
+    this.zoom = zoom;
+  }
+  getZoomFactor = () => this.zoom;
+  setWindowOpenHandler(opens: (details: { url: string }) => { action: string }): void {
+    this.opens = opens;
+  }
+  isFocused = () => this.hasKeyboard;
+  focus(): void {
+    this.hasKeyboard = true;
+  }
+  isDestroyed = () => this.isClosed;
+  close(): void {
+    if (this.isClosed) return;
+    this.isClosed = true;
+    this.emit('destroyed');
+  }
+}
+/** Electron's `WebContentsView` */
+export class WebContentsView {
+  readonly webContents = new ViewedPage();
+  isVisible = true;
+  bounds?: object;
+  setVisible(visible: boolean): void {
+    this.isVisible = visible;
+    // A view that is hidden loses the keyboard to nobody in particular
+    if (!visible) this.webContents.hasKeyboard = false;
+  }
+  setBounds(bounds: object): void {
+    this.bounds = bounds;
+  }
+}
 /** Electron's `powerMonitor`: records suspend/resume listeners so tests can drive OS sleep transitions. */
 export const powerMonitor = {
   listeners: new Map<string, Set<() => void>>(),

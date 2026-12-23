@@ -40,11 +40,9 @@ function fixture() {
     stateSystem: {} as never,
     settings: {} as never,
     prompts: {} as never,
-    secrets: {} as never,
     client: {} as never,
     catalog: {
       status: () => state.status,
-      problem: () => undefined,
       references: () => [],
       frontend: () => [],
       artifacts: () => [],
@@ -81,7 +79,7 @@ it('reads owned declarations and stable eligible bindings without executing comp
   expect(f.render).not.toHaveBeenCalled();
 });
 
-it.each(['loading', 'disconnected', 'error', 'disposed'] as const)('retains metadata but refuses bindings while %s', (status) => {
+it.each(['loading', 'disconnected'] as const)('retains metadata but refuses bindings while %s', (status) => {
   const f = fixture();
   f.state.status = status;
   expect(getStepDeclaration('memo')).toBe(f.entry);

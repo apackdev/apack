@@ -163,7 +163,7 @@ export type DependencySurfaceName = keyof DependencySurfaceState & string;
  * The events are the target's inbox, the same one \`sendToSurface\` takes — this delivers to that surface's actor
  * too, so leaving it open would be a second, unchecked door to what the inbox exists to declare. A pack's own
  * surfaces take their own feature's system's events as well, so a UI command a machine handles
- * (\`FLOW.SELECT\`, \`TAB.CREATE\`) needs declaring only where another pack sends it.
+ * (\`FLOW.SELECT\`) needs declaring only where another pack sends it.
  */
 export function openSurface<Name extends SurfaceName>(
   name: Name,

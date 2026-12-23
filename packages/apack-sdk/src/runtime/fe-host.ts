@@ -5,7 +5,6 @@ import type { PackCatalogView } from '../framework/catalog-view.ts';
 import type { ReferenceTypeConfig, ReferenceBindings, ReferenceBinding } from '../fe/reference-types.ts';
 import type { Message } from '../events/index.ts';
 import type { ViewRequest, ViewUpdate } from '../framework/views.ts';
-import type { SecretsClient } from '../fe/secrets-client.ts';
 import type { FeClock } from '../fe/clock.ts';
 import type { TerminalViewStream } from '../fe/terminal-views.ts';
 import type { SettingsPort } from '../fe/settings.ts';
@@ -18,8 +17,7 @@ import type { PackExtensionsView } from './packs-view.ts';
 
 /**
  * The window's client to the API, as SDK code uses it: sending to backend systems and subscribing to views. The
- * host's shell extends it with what only the host reads (the bus subscription, the loaded packs), in
- * `@apackdev/host/fe`.
+ * host's shell extends it with what only the host reads (the bus subscription), in `@apackdev/host/fe`.
  */
 export interface FeClient {
   /**
@@ -59,8 +57,6 @@ export interface FeHostRuntime {
   catalog: PackCatalogView;
   /** The per-window `@apackdev/state` system running `host/application` and every active surface. */
   stateSystem: System;
-  /** The API's secrets procedures */
-  secrets: SecretsClient;
   /** The app's settings, as frontend code reads and changes them */
   settings: SettingsPort;
   /** What tells the person at this window something, and asks them */

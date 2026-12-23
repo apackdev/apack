@@ -70,11 +70,6 @@ export class RootEventEmitter extends EventEmitter implements RootEvents {
     }
   }
 
-  /** A client has loaded a pack's frontend (its surface actors exist) and is ready for its systems' data */
-  emitPackClientConnected(packId: string) {
-    this.emit('pack-connected', packId);
-  }
-
   // System bus events
   emitIncoming(message: Message) {
     this.emit('incoming', message);
@@ -97,11 +92,6 @@ export class RootEventEmitter extends EventEmitter implements RootEvents {
   onConnected(callback: () => void) {
     this.on('connected', callback);
     return () => this.off('connected', callback);
-  }
-
-  onPackClientConnected(callback: (packId: string) => void) {
-    this.on('pack-connected', callback);
-    return () => this.off('pack-connected', callback);
   }
 
   onConnectionEnded(callback: (client: string) => void) {

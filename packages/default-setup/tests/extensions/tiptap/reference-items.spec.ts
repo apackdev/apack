@@ -42,7 +42,6 @@ function fixture() {
   startFeTestRuntime({
     stateSystem: {} as never,
     settings: {} as never,
-    secrets: {} as never,
     client: {} as never,
     catalog: {
       frontend: () => [],
@@ -52,7 +51,6 @@ function fixture() {
       dsl: () => [],
       steps: () => [],
       status: () => (state.ready ? 'ready' : 'disconnected'),
-      problem: () => undefined,
       references: () => state.entries,
       subscribe(listener) {
         declarations.add(listener);

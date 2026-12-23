@@ -100,14 +100,22 @@ export const state: ReturnType<typeof forNet<PackNet>> = forNet<PackNet>((name) 
 `;
 }
 
-function eventsDoor(): string {
+function eventsDoor({ features }: PackListing): string {
+  const declaring = features.filter(({ flowEvents }) => flowEvents);
+  const all = declaring.map(({ id }) => `FlowEventsIn<${moduleOf(id, 'flow-events.ts')}>`).join(',\n    ');
   return `import { packSends } from '@apackdev/sdk/events';
-import type { PackSends } from '@apackdev/sdk/generated';
+import type { FlowEventsIn, PackSends } from '@apackdev/sdk/generated';
 import { packId } from './ref.ts';
 import type { PackNet } from './state.ts';
 
+/** What happens in the pack that the user's flows can start on */
+export interface FlowEvents${all && ` extends\n    ${all}`} {}
+
 /** What the pack sends and asks, by the names of its features, and the host's as \`host/<feature>\` */
-export const { tell, ask, broadcast, sendToWindow, sendToSurface }: PackSends<PackNet> = packSends<PackNet>(packId);
+export const { tell, ask, broadcast, sendToWindow, sendToSurface, emitFlowEvent }: PackSends<PackNet, FlowEvents> = packSends<
+  PackNet,
+  FlowEvents
+>(packId);
 `;
 }
 

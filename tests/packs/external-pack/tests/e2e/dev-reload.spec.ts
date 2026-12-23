@@ -1,12 +1,12 @@
-// `apack pack dev` rebuilds a pack and asks the running app to reload it, over POST /dev/reload. For an
+// `apack pack dev` rebuilds a pack and asks the running app to reload it. For an
 // external pack that reload can be the app's first sight of it — `apack pack dev` installs into a running
 // app — so it has to leave the pack running. The repo's own dev-reload spec covers the built-in path;
-// this is the external one, against the real endpoint.
+// this is the external one, asked of the app as the command asks it.
 import { test, expect } from '@apackdev/testing';
 
 const PACK_ID = 'e2e-fixture';
 
-test('a reloaded pack is left running', async ({ app, appPage, connection }) => {
+test('a reloaded pack is left running', async ({ app, appPage }) => {
   await app.waitForSurface('memos');
   const previous = await appPage.evaluate((packId) => {
     const shell = (window as any).applicationState;
@@ -14,9 +14,9 @@ test('a reloaded pack is left running', async ({ app, appPage, connection }) => 
     return { runtime: data.acceptedPackRuntimes[packId], generation: data.surfaceGenerations[`${packId}/memos`] };
   }, PACK_ID);
 
-  await connection.reloadPack(PACK_ID);
+  await app.reloadPack(PACK_ID);
 
-  // The endpoint commits the backend; frontend acceptance and actor handoff follow asynchronously.
+  // The reload commits the backend; frontend acceptance and actor handoff follow asynchronously.
   await expect
     .poll(() =>
       appPage.evaluate(

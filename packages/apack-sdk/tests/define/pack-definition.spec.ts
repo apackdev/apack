@@ -13,6 +13,8 @@ import {
   definePrompt,
   defineStep,
   entity,
+  id,
+  object,
   optional,
   relation,
   text,
@@ -25,6 +27,7 @@ import { systemTakes } from '../../src/framework/system-takes.ts';
 const Note = entity({ title: text({ default: 'Untitled' }), body: optional(text()) }, { indexed: ['title'], shortCode: 'NTE' });
 const byId = ({ id }: { id: string }) => id;
 const rename = async ({ title }: { title: string }) => title;
+const search = ({ text }: { text: string }) => [{ id: text, title: text, open: { type: 'OPEN_ENTITY', id: text } }];
 const stamp = defineStep({
   node: { label: 'Stamp', defaults: { count: 1 } },
   build: { compile: () => ({ entity: {}, relations: [] }), validate: () => [], getLabel: () => 'Stamp' },
@@ -45,22 +48,30 @@ const notes = defineFeature({
   settingsLayout: [{ title: 'Words', fields: ['greeting'] }, { component: './Preview.vue' }],
   views: { byId },
   commands: { rename },
+  search,
   surface: { label: 'Notes', icon: 'Notebook', page: './page.vue', opens: ['Note'], default: true },
   services: { count: () => 1 },
+  flowEvents: { 'note.added': object({ note: id('Note'), title: text() }, { label: 'A note was added' }) },
   steps: { stamp },
   artifacts: defineArtifacts({ page: { icon: 'File', fe: './PageArtifact.vue' }, plain: { icon: 'File' } }),
   blocks: defineBlocks({ ask: { kind: 'input', fe: './Ask.vue' }, aside: { generateAsideText: () => 'aside' } }),
 });
 const machine = state<{ data: { n: number } }, { type: 'RUN' }>()({ data: { n: 0 }, on: { RUN: () => undefined } });
+const attention = () => [{ id: 'a', reason: 'question' as const, title: 'A card', since: 0, open: { type: 'SHOW' } }];
+const palette = [
+  { id: 'dictate', title: 'Dictate', shortcut: 'cmd+r', everywhere: true, event: { type: 'START' }, released: { type: 'STOP' } },
+] as const;
 const board = defineFeature({
   description: 'A board',
   system: machine,
+  attention,
   surface: {
     label: 'Board',
     icon: 'Kanban',
     state: './fe/state.ts',
     canvas: { list: './fe/list.vue', card: './fe/card.vue' },
     chrome: './fe/chrome.ts',
+    palette,
     fallbackPanel: { label: 'Inspect', toggle: { type: 'TOGGLE' }, isShown: './fe/is-shown.ts' },
   },
   designation: 'board',
@@ -132,8 +143,18 @@ describe('describePack', () => {
           },
           views: ['byId'],
           commands: ['rename'],
+          search: true,
           surface: { label: 'Notes', icon: 'Notebook', default: true, opens: ['Note'], page: true },
           services: ['count'],
+          flowEvents: {
+            'note.added': {
+              title: 'A note was added',
+              type: 'object',
+              properties: { note: { type: 'string' }, title: { type: 'string' } },
+              required: ['note', 'title'],
+              additionalProperties: false,
+            },
+          },
           steps: {
             stamp: {
               node: { label: 'Stamp', defaults: { count: 1 } },
@@ -153,9 +174,11 @@ describe('describePack', () => {
           description: 'A board',
           designation: 'board',
           system: true,
+          attention: true,
           surface: {
             label: 'Board',
             icon: 'Kanban',
+            palette,
             canvas: ['list', 'card'],
             chrome: true,
             fallbackPanel: { label: 'Inspect', toggle: { type: 'TOGGLE' } },
@@ -241,7 +264,8 @@ describe('describePack', () => {
       settingsLayout: [{ fields: ['greeting'] }, { title: 'Again', fields: ['greeting'] }],
       surface: { label: 'Twin', icon: 'Notebook', page: './page.vue', opens: ['Note'], default: true, palette },
     });
-    const answering = state<{}, never, { rename: { args: {}; answer: void } }>()({ answers: { rename: () => undefined } });
+    type Answers = { rename: { args: {}; answer: void }; search: { args: {}; answer: void } };
+    const answering = state<{}, never, Answers>()({ answers: { rename: () => undefined, search: () => undefined } });
     const clashing = definePack({
       id: 'mine',
       name: 'Mine',
@@ -249,7 +273,8 @@ describe('describePack', () => {
         notes,
         twin,
         board,
-        other: defineFeature({ description: 'x', designation: 'board', system: answering, commands: { rename } }),
+        other: defineFeature({ description: 'x', designation: 'board', system: answering, commands: { rename }, search }),
+        both: defineFeature({ description: 'x', commands: { search }, views: { attention }, search, attention }),
       },
       textEditor: { first: extensions, second: extensions },
     });
@@ -267,6 +292,7 @@ describe('describePack', () => {
         'The relation "contains" is declared twice: features.notes.relations, features.twin.relations',
         'The role "daily" is declared twice: features.notes.roles, features.twin.roles',
         'The service "count" is declared twice: features.notes.services, features.twin.services',
+        'The flow event "note.added" is declared twice: features.notes.flowEvents, features.twin.flowEvents',
         'The step "stamp" is declared twice: features.notes.steps, features.twin.steps',
         'The artifact "page" is declared twice: features.notes.artifacts, features.twin.artifacts',
         'The artifact "plain" is declared twice: features.notes.artifacts, features.twin.artifacts',
@@ -277,8 +303,11 @@ describe('describePack', () => {
         'The palette entry "new" of twin is declared twice: features.twin.surface.palette[0] ("New note"), features.twin.surface.palette[1] ("New list")',
         'The setting "greeting" of twin is shown twice: features.twin.settingsLayout[0], features.twin.settingsLayout[1]',
         'The designation "board" is declared twice: features.board, features.other',
+        'The ask "search" of both is answered twice: features.both.search, features.both.commands',
+        'The view "attention" of both is declared twice: features.both.attention, features.both.views',
         'The text editor\'s extension "mention" is declared twice: textEditor.first.extensions, textEditor.second.extensions',
         'The ask "rename" of other is answered twice: features.other.commands, features.other.system',
+        'The ask "search" of other is answered twice: features.other.search, features.other.system',
       ].map((line) => `  ${line}`),
     );
   });
@@ -363,6 +392,7 @@ describe('registrationOf', () => {
     const registration = registrationOf(pack, manifest);
     expect(registration.scripts).toEqual(manifest.scripts);
     expect(registration.flows).toEqual([greet]);
+    expect(registration.features!.notes!.flowEvents).toEqual(manifest.features.notes!.flowEvents);
     expect(registration).toMatchObject({
       id: 'mine',
       ears: {
@@ -394,11 +424,19 @@ describe('registrationOf', () => {
     expect(features?.notes?.views?.byId).toBe(byId);
   });
 
+  it('has the window ask for what a feature finds as for any command, and follow what needs a person as any view', () => {
+    const { features } = registrationOf(pack, manifest);
+    expect(features?.notes?.commands?.search?.run).toBe(search);
+    expect(features?.board?.views?.attention).toBe(attention);
+  });
+
   it('refuses code that came with the manifest of another build, naming what one has and the other has not', () => {
     const without = { ...manifest, features: { ...manifest.features, notes: { ...manifest.features.notes!, commands: undefined } } };
     expect(() => registrationOf(pack, without)).toThrow("has features.notes.commands.rename, and doesn't say so");
     const withMore = { ...manifest, features: { ...manifest.features, notes: { ...manifest.features.notes!, views: ['byId', 'all'] } } };
     expect(() => registrationOf(pack, withMore)).toThrow("says it has features.notes.views.all, and its code doesn't");
+    const searched = { ...manifest, features: { ...manifest.features, board: { ...manifest.features.board!, search: true as const } } };
+    expect(() => registrationOf(pack, searched)).toThrow("says it has features.board.search, and its code doesn't");
     expect(() => registrationOf(pack, { ...manifest, id: 'other' })).toThrow('"mine" came with the manifest of "other"');
   });
 });

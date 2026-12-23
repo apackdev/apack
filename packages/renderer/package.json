@@ -8,11 +8,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "run-p type-check \"build-only {@}\" --",
+    "build": "cross-env NODE_OPTIONS=--max-old-space-size=4096 vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "build-only": "vite build",
-    "type-check": "vue-tsc --build"
+    "typecheck": "vue-tsc --build"
   },
   "dependencies": {
     "@apackdev/clock": "0.1.0",
@@ -51,9 +50,9 @@
     "@vitejs/plugin-vue": "^6.0.1",
     "@vue/tsconfig": "^0.7.0",
     "autoprefixer": "^10.4.14",
+    "cross-env": "^10.1.0",
     "jiti": "^2.4.2",
     "jsdom": "^28.1.0",
-    "npm-run-all2": "^8.0.4",
     "postcss": "^8.4.24",
     "sass": "^1.87.0",
     "tailwindcss": "^3.3.2",

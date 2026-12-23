@@ -23,9 +23,7 @@ import { mintProfile, openProfile } from '../../src/app/profiles';
 import type { CliDirs } from '../../src/app/pack-host';
 import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { sealPackBuild, PACK_LAYOUT } from '@apackdev/host/packs';
-import { muxTransport } from '@apackdev/host/transport/mux';
-import { serveToolLinkAsks, toolSocketTransport } from '@apackdev/host/transport/tool-client';
-import { startToolSocketServer, type ToolSocketServer } from '@apackdev/host/transport/tool-socket';
+import { serveToolApp } from '@apackdev/host/testing/tool-app';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { settles } from '@apackdev/sdk/testing/waiting';
 
@@ -41,9 +39,9 @@ vi.mock('../../src/app/pack-host', async (importOriginal) => ({
 const DEFAULT_SETUP_DIST = path.resolve(import.meta.dirname, '..', '..', '..', 'default-setup', 'dist');
 
 const dirs: string[] = [];
-const toolServers: ToolSocketServer[] = [];
+const toolApps: Array<{ close(): Promise<void> }> = [];
 afterEach(async () => {
-  for (const server of toolServers.splice(0)) await server.close();
+  for (const app of toolApps.splice(0)) await app.close();
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -487,21 +485,30 @@ describe('naming the data dir', () => {
 });
 
 describe('the lock a change holds', () => {
-  /** What holds the data dir's database while `command` runs, and what holds it after */
+  /** The code of a command that goes on until `writerDuring` has looked */
+  const UNTIL_SEEN = 'globalThis.untilSeen()';
+
+  /** What holds the data dir's database while a command runs `UNTIL_SEEN`, and what holds it after */
   async function writerDuring(args: string[], dir: string) {
+    const started = Promise.withResolvers<void>();
+    const seen = Promise.withResolvers<void>();
+    vi.stubGlobal('untilSeen', () => {
+      started.resolve();
+      return seen.promise;
+    });
     const running = ok(args);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await Promise.race([started.promise, running]);
     const during = findDatabaseWriter(dir);
+    seen.resolve();
     await running;
+    vi.unstubAllGlobals();
     return { during, after: findDatabaseWriter(dir) };
   }
 
-  const slowCode = 'return new Promise((resolve) => setTimeout(() => resolve(1), 60))';
-
   it('is held by a script with --admin and released after, so an app that starts meanwhile refuses to open the database', async () => {
     const dir = await appDataDir();
-    const script = path.join(dir, 'slow.mjs');
-    fs.writeFileSync(script, `export default () => new Promise((resolve) => setTimeout(() => resolve(1), 60));`);
+    const script = path.join(dir, 'held.mjs');
+    fs.writeFileSync(script, `export default () => ${UNTIL_SEEN};`);
     expect(await writerDuring(['script', script, '--admin', '--data-dir', dir], dir)).toEqual({
       during: `apack db script (pid ${process.pid})`,
       after: null,
@@ -510,8 +517,8 @@ describe('the lock a change holds', () => {
 
   it('is held by an offline row writer and released after, while --allow-running-app skips the lock', async () => {
     const dir = await appDataDir();
-    const script = path.join(dir, 'slow.mjs');
-    fs.writeFileSync(script, `export default () => new Promise((resolve) => setTimeout(() => resolve(1), 60));`);
+    const script = path.join(dir, 'held.mjs');
+    fs.writeFileSync(script, `export default () => ${UNTIL_SEEN};`);
     expect(await writerDuring(['script', script, '--data-dir', dir], dir)).toEqual({
       during: `apack db script (pid ${process.pid})`,
       after: null,
@@ -534,7 +541,7 @@ describe('the lock a change holds', () => {
 
   it('is not taken by a command that only reads', async () => {
     const dir = await appDataDir();
-    expect(await writerDuring(['query', slowCode, '--data-dir', dir], dir)).toEqual({ during: null, after: null });
+    expect(await writerDuring(['query', `return ${UNTIL_SEEN}`, '--data-dir', dir], dir)).toEqual({ during: null, after: null });
   });
 
   it('refuses a second command, and is released when one fails', async () => {
@@ -655,29 +662,18 @@ describe('apack db exec', () => {
       expect(refused()[0]).toMatch(/must be string/);
     });
 
-    /** A stand-in for a running app exposing a local tool socket serving `EXECUTE_TRANSACTION`. */
-    async function runningToolApp(
-      dir: string,
-      handler: (code: string) => unknown,
-    ): Promise<{ calls: Array<{ to: string; name: string; args: unknown }> }> {
-      const calls: Array<{ to: string; name: string; args: unknown }> = [];
-      const server = await startToolSocketServer({
+    /** A running app whose database system runs code as `run` says */
+    async function runningToolApp(dir: string, run: (code: string) => unknown): Promise<{ asked: unknown[] }> {
+      const asked: unknown[] = [];
+      const app = await serveToolApp({
         appDir: _appDirOf(dir),
-        token: 'test-db-tool-token',
-        onConnection: (socket, initialBytes) => {
-          const mux = muxTransport(toolSocketTransport(socket, initialBytes));
-          serveToolLinkAsks(mux.link, (to, name, args) => {
-            calls.push({ to, name, args });
-            if (to !== 'default-setup/database' || name !== 'EXECUTE_TRANSACTION') {
-              throw new Error(`Unexpected ask ${to}/${name}`);
-            }
-            const code = (args as { code: string }).code;
-            return { result: handler(code), executionTime: 1 };
-          });
+        answer: (to, name, args) => {
+          asked.push({ to, name, args });
+          return { result: run((args as { code: string }).code), executionTime: 1 };
         },
       });
-      toolServers.push(server);
-      return { calls };
+      toolApps.push(app);
+      return { asked };
     }
 
     it('routes apack db exec through the running app tool socket when one is exposed', async () => {
@@ -686,7 +682,7 @@ describe('apack db exec', () => {
       const { out, err } = await ok(['exec', "return 'hi'", '--data-dir', dir, '-o', 'json']);
       expect(JSON.parse(out)).toEqual({ routed: "return 'hi'" });
       expect(err).toContain('(via running app)');
-      expect(api.calls).toEqual([{ to: 'default-setup/database', name: 'EXECUTE_TRANSACTION', args: { code: "return 'hi'" } }]);
+      expect(api.asked).toEqual([{ to: 'default-setup/database', name: 'EXECUTE_TRANSACTION', args: { code: "return 'hi'" } }]);
       // Did not open or modify the files directly
       expect(await titleIn(dir)).toBe('Alpha');
     });
@@ -720,7 +716,7 @@ describe('apack db exec', () => {
       expect(out).toEqual(['ok:return 1', 'ok:return 2']);
       expect(err.join('\n')).toContain('(via running app)');
       expect(err).toContain('Error: tx boom');
-      expect(api.calls).toHaveLength(3);
+      expect(api.asked).toHaveLength(3);
 
       const noSocket = await appDataDir();
       runningApp(noSocket);
@@ -1057,7 +1053,7 @@ describe('apack db script', () => {
     const dir = await appDataDir();
     const file = writeScript(
       dir,
-      'slow.mjs',
+      'held.mjs',
       [
         'export default async ({ db, log }) => {',
         "  log('first');",

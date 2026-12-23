@@ -8,13 +8,11 @@ import QuickPromptsPopup from '#features/threads/fe/chat/QuickPromptsPopup.vue';
 import Kanban from '#features/threads/fe/canvas/kanban.vue';
 import ThreadList from '#features/threads/fe/canvas/list.vue';
 import threadsState from '#features/threads/fe/state.ts';
-import { bindSettings } from '#generated/settings-fe.ts';
 import { provide } from '#generated/state-fe.ts';
 import { announced, button, focused, mount, press, pressMenuKey, unmountAll } from '../../../_support/page.ts';
 
 let sys: ReturnType<typeof system>;
 let threads: ReturnType<typeof start>;
-let settings: ReturnType<typeof bindSettings>;
 let asked: [name: string, args: unknown][];
 let answer: () => void;
 let pushThreads: (threads: { id: string; topic: string; status: string; timestamp: number }[]) => void;
@@ -34,9 +32,7 @@ beforeEach(() => {
     },
   );
   Element.prototype.scrollIntoView = () => {};
-  startFeTestRuntime();
-  settings = bindSettings(fakeSettings());
-  settings.activate();
+  startFeTestRuntime({ settings: fakeSettings() });
   asked = [];
   sys = system({ side: 'window' });
   sys.attach({
@@ -58,7 +54,6 @@ beforeEach(() => {
 afterEach(() => {
   unmountAll();
   sys.stop();
-  settings.dispose();
   stopFeTestRuntime();
   vi.unstubAllGlobals();
 });
@@ -80,6 +75,25 @@ it('moves a tab among the ones beside it and closes it, and the focus stays in t
   expect([names(), focused(), announced()]).toEqual([['Two', 'One', 'Three'], 'One', 'One, 2 of 3']);
   await press('Delete');
   expect([names(), focused()]).toEqual([['Two', 'Three'], 'Three']);
+});
+
+it.each([
+  ['the main window, and has used the key', true, ['Thread-Two'], 1],
+  ['a popout, which draws no chat and closes by that key', false, ['Thread-One', 'Thread-Two'], 0],
+])('closes the tab that is up by its key in %s', (_window, ownsAppLayout, left, used) => {
+  sys.send(threads, { type: 'SURFACE_STARTED', ownsAppLayout });
+  sys.send(threads, {
+    type: 'FEATURE_SETTINGS_UPDATED',
+    settings: { chat: { modes: [], hotkeys: { closeTab: { key: 'w', modifiers: ['ctrl'] } } } },
+  } as never);
+  const tabBar = sys.child(threads, 'tabBar');
+  const tabs = ['One', 'Two'].map((label) => ({ id: `Thread-${label}`, label, artifacts: [] }));
+  sys.send(tabBar, { type: 'RESTORE_TABS', activeTabId: 'Thread-One', tabGroups: [], tabs });
+
+  const preventDefault = vi.fn();
+  sys.send(threads, { type: 'HOTKEY_PRESSED', key: 'w', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, preventDefault });
+  expect(sys.read(tabBar)!.data.tabs.map(({ id }) => id)).toEqual(left);
+  expect(preventDefault).toHaveBeenCalledTimes(used);
 });
 
 it('selects several threads from their names, and puts them under another from its menu', async () => {

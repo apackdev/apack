@@ -44,8 +44,7 @@ import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { describeRefusal, processWork, watchWork } from '@apackdev/sdk/progress';
 import type { AppEnv } from '@apackdev/sdk/env';
-import { readApiRuntime } from '@apackdev/host/transport/tool-client';
-import { runtimeFilePath } from '@apackdev/host/transport/tool-socket';
+import { readApiRuntimeFile, runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 import { withoutSourceCondition } from '@apackdev/host/build/source-resolution';
 import { installPackFromLocal, PACK_LAYOUT, readHostCompatibility } from '@apackdev/host/packs';
 import { removeDevServerMarker, writeDevServerMarker, DEV_SERVER_HOST } from '@apackdev/host/packs/dev-server';
@@ -244,7 +243,7 @@ export function idleVerdict(lastAttachedMs: number, nowMs: number, idleMs: numbe
  * both — no child and no API — is.
  */
 function apiIsLive(appDir: string): boolean {
-  return readApiRuntime(appDir) !== undefined;
+  return readApiRuntimeFile(appDir) !== undefined;
 }
 
 async function waitForApi(appDir: string, child: ChildProcess): Promise<'ours' | 'other'> {

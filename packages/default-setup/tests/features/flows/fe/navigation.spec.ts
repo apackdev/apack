@@ -300,7 +300,6 @@ it('puts the node the backend made in place of the one drawn, and keeps it even 
   const stopFe = startFeTestRuntime({
     catalog: {
       status: () => 'ready',
-      problem: () => undefined,
       references: () => [],
       frontend: () => [],
       artifacts: () => [],

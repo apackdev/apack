@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { registry } from './test-host.ts';
+import { registry, settings } from './test-host.ts';
 import { createNativePackTestRegistry } from '@apackdev/host/testing';
-import { _createPackServices, type SettingsService } from '@apackdev/sdk/services';
+import { _createPackServices } from '@apackdev/sdk/services';
 import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { _appDirOf } from '@apackdev/sdk/env';
 import { PACK_LAYOUT, getLoadedPackEntries } from '../../../src/packs/layout.ts';
@@ -355,7 +355,9 @@ if (module.exports.registration) module.exports.registration.declarationRevision
     );
     sealPack(dir);
     bus.send.mockClear();
-    await reloadPackById(registry, SHIPPED_ID, bus as never);
+    await expect(reloadPackById(registry, SHIPPED_ID, bus as never)).rejects.toThrow(
+      new RegExp(`${SHIPPED_ID} was reloaded but .*initialization failed`),
+    );
     expect(bus.send).toHaveBeenCalledWith({ type: 'RELOAD_PACK', packId: SHIPPED_ID, systemIds: [`${SHIPPED_ID}/widget`] });
     expect(bus.send).toHaveBeenCalledWith({ type: 'PACK_CHANGED', packId: SHIPPED_ID });
     expect(loggedErrors.join('\n')).toContain('initialization failed');
@@ -368,7 +370,7 @@ if (module.exports.registration) module.exports.registration.declarationRevision
 
     // A rebuild running again mid-reload takes the compiled content out from under the applier
     applyFailure = new Error("ENOENT: no such file or directory, open 'actions.content.json'");
-    await reloadPackById(registry, SHIPPED_ID, bus as never);
+    await expect(reloadPackById(registry, SHIPPED_ID, bus as never)).rejects.toThrow('ENOENT');
 
     // The swap already happened, so the systems have to be restarted whatever the apply did
     expect(bus.send).toHaveBeenCalledWith({ type: 'RELOAD_PACK', packId: SHIPPED_ID, systemIds: [`${SHIPPED_ID}/widget`] });
@@ -407,20 +409,7 @@ describe('reloading a pack', () => {
   });
 
   it('retains incumbent generated handles and origin after a late candidate binding failure', async () => {
-    const listeners = new Set<() => void>();
-    const source: SettingsService = {
-      get: <T>() => ({ retained: true }) as T,
-      set() {},
-      reset() {},
-      onChange(listener) {
-        const notify = () => listener('written');
-        listeners.add(notify);
-        return () => {
-          listeners.delete(notify);
-        };
-      },
-    };
-    const isolated = createNativePackTestRegistry({ settingsForPack: () => source });
+    const isolated = createNativePackTestRegistry();
     const generated = _createPackServices();
     const handle = generated.settingsHandle({ kind: 'app' });
     const manifest = {
@@ -453,14 +442,15 @@ describe('reloading a pack', () => {
       expect(isolated.getPackRegistration(PACK_ID)).toBe(old);
       expect(isolated.packOrigin(PACK_ID)).toBe(acceptedOrigin);
       expect(isolated.getPackRuntime(PACK_ID)).toEqual(acceptedRuntime);
-      expect(handle.get()).toEqual({ retained: true });
-      for (const notify of listeners) notify();
+      expect(handle.get()).toEqual(settings.get({ kind: 'app' }));
+      settings.set({ kind: 'app' }, ['personal', 'name'], 'Ada');
       expect(heard).toHaveBeenCalledOnce();
       expect(bus.send).not.toHaveBeenCalled();
     } finally {
       isolated.unregisterPack(PACK_ID);
     }
-    expect(listeners.size).toBe(0);
+    settings.resetAll();
+    expect(heard).toHaveBeenCalledOnce();
     expect(() => handle.get()).toThrow('revoked');
   });
 
@@ -520,7 +510,7 @@ describe('reloading a pack', () => {
       JSON.stringify({ version: 1, packId: PACK_ID, entries: [] }),
     );
     sealPack(path.join(_appDirOf(tmpDir), 'packs', PACK_ID));
-    await reloadPackById(registry, PACK_ID, bus as never);
+    await expect(reloadPackById(registry, PACK_ID, bus as never)).rejects.toThrow('content apply failed');
 
     expect(readInstalledPacks()).toMatchObject([
       expect.objectContaining({ id: PACK_ID, lastError: expect.stringContaining('content apply failed') }),
