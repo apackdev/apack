@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { system, type Clock, type EventsOf, type Outcome } from '@apackdev/state';
 import { defectGuard, waitFor } from '@apackdev/state/testing';
 import type { BrainStateEvent } from '#features/brain/be/types.ts';
-import brainState, { brainChrome, PULSE_DURATION_MS } from '#features/brain/fe/state.ts';
+import brainState, { PULSE_DURATION_MS } from '#features/brain/fe/state.ts';
+import brainChrome from '#features/brain/fe/chrome.ts';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());

@@ -1,9 +1,9 @@
 import { executeTemplate, createTemplateResolver } from '@apackdev/sdk/templates';
-import { repository } from '#generated/repository.ts';
+import { promptQueries } from '../repository/index.ts';
 
 export class PromptService {
   findByLabel(label: string) {
-    return repository.promptQueries.byLabel(label);
+    return promptQueries.byLabel(label);
   }
 
   /**

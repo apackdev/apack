@@ -1,17 +1,28 @@
-import * as path from 'node:path';
+import { PACK_FILE } from '@apackdev/pack-format';
+import { holdPackBuildLock } from '../../build/build-lock.ts';
+import { readPackDefinition } from '../../build/pack-definition.ts';
 import { renderTemplate } from '../../templates.ts';
-import { contentSourceDir, readManifest } from './manifest';
-import { validateName, toLabel, writeIfNotExists, logCreated, hasFlag } from './write';
+import { contentFolder } from './definition.ts';
+import { hasFlag, logCreated, toLabel, validateName, writeNew } from './write';
 
 const HELP = `
 Usage: apack pack add flow <name>
 
-A flow is a trigger and the steps it runs, each one this pack declares, so it needs one of both first:
+A flow is a trigger and the steps it runs, each one this pack defines, so it needs one of both first:
 apack pack add step <type> --trigger, and apack pack add step <type>.
 
 Example:
   apack pack add flow onboarding
 `.trim();
+
+/** What the pack's features list as steps, triggers among them */
+async function stepsOf(root: string) {
+  using _lock = await holdPackBuildLock(root, {
+    what: 'apack pack add flow',
+    onWait: (holder) => console.log(`Waiting for ${holder} to finish...`),
+  });
+  return Object.entries((await readPackDefinition(root)).manifest.extensions?.steps ?? {});
+}
 
 export async function addFlow(args: string[], root: string) {
   if (hasFlag(args, '--help') || hasFlag(args, '-h')) {
@@ -22,27 +33,22 @@ export async function addFlow(args: string[], root: string) {
   const name = args[0];
   validateName(name, 'Flow');
 
-  const manifest = readManifest(root);
-  const steps = Object.entries(manifest.extensions?.steps ?? {});
+  const steps = await stepsOf(root);
   const track = steps.find(([, { trigger }]) => trigger)?.[1].trigger?.trackField;
   const step = steps.find(([, { trigger }]) => !trigger)?.[0];
   if (!track || !step) {
     const [missing, flag] = track ? ['step', ''] : ['trigger', ' --trigger'];
     throw new Error(
-      `A flow is a trigger and the steps it runs, and this pack declares no ${missing}. Add one first: apack pack add step <type>${flag}`,
+      `A flow is a trigger and the steps it runs, and this pack defines no ${missing}. Add one first: apack pack add step <type>${flag}`,
     );
   }
 
-  const label = toLabel(name);
-  const { dir, declared } = contentSourceDir(root, manifest, 'flows');
-  const filePath = path.join(root, dir, `${name}.ts`);
-
-  const created: string[] = [];
-  if (writeIfNotExists(filePath, renderTemplate('pack/src/content/flows/flow.ts', { LABEL: label, TRACK: track, STEP: step }))) {
-    created.push(filePath);
-  }
+  const { folder, added } = contentFolder(root, 'flows');
+  const created = writeNew(root, {
+    [`${folder}/${name}.ts`]: renderTemplate('pack/src/content/flows/flow.ts', { LABEL: toLabel(name), TRACK: track, STEP: step }),
+  });
 
   console.log(`\nCreated flow "${name}":`);
-  logCreated(root, created);
-  if (declared) console.log('  ~ apack.json (content.sources.flows)');
+  logCreated(created);
+  if (added) console.log(`  ~ ${PACK_FILE} (content.flows)`);
 }

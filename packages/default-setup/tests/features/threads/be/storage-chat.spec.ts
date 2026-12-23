@@ -1,25 +1,27 @@
 import { expect, it, vi } from 'vitest';
 import { boundEars } from '@apackdev/sdk/ears';
 import { startApp, type TestView } from '@apackdev/testing/harness';
-import { transact, type EARS } from '#generated/ears.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { ref } from '#generated/ref.ts';
-import { repository } from '#generated/repository.ts';
-import type { ChatPage, MessageEntity } from '#generated/types.ts';
+import { threadCommands, chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
+import type { ChatPage } from '#features/threads/be/types.ts';
+import type { Message } from '#features/threads/entities.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { MESSAGE_PAGE_SIZE } from '#features/threads/fe/state/shared.ts';
 import { enforceWriterUnits, startStorage } from '../../../storage-work.ts';
 
 function seedChat() {
   return transact(() => {
-    const threadId = repository.threadCommands.create({ topic: 'Paged chat', instructions: '' }).id;
+    const threadId = threadCommands.create({ topic: 'Paged chat', instructions: '' }).id;
     const say = (text: string, sender: 'assistant' | 'user') => {
-      const { id } = repository.chatCommands.addMessage({ threadId, text, sender, skipRelink: true });
+      const { id } = chatCommands.addMessage({ threadId, text, sender, skipRelink: true });
       return { id, text, sender };
     };
     const history = Array.from({ length: 2 * MESSAGE_PAGE_SIZE }, (_, i) => say(`Message ${i}`, i % 2 ? 'assistant' : 'user'));
     const queued = ['first', 'second', 'third'].map((text) => {
       const message = say(text, 'user');
-      repository.chatCommands.updateMessageState({ messageId: message.id, updates: { status: 'queued' } });
+      chatCommands.updateMessageState({ messageId: message.id, updates: { status: 'queued' } });
       return { ...message, status: 'queued' };
     });
     return { threadId, history, queued };
@@ -28,7 +30,7 @@ function seedChat() {
 
 interface ChatWindow {
   page: TestView<ChatPage | null>;
-  messages: Map<EARS.EntityId, TestView<MessageEntity | null>>;
+  messages: Map<IdOf, TestView<Message | null>>;
 }
 
 it('shares a page across windows, loads only older messages and follows one streamed reply', async () => {
@@ -85,7 +87,7 @@ it('shares a page across windows, loads only older messages and follows one stre
       const messages = new Map(previous?.messages);
       for (const id of update.value.messageIds) {
         if (messages.has(id)) continue;
-        const view = app.watchView<MessageEntity | null>('threads', 'message', { id });
+        const view = app.watchView<Message | null>('threads', 'message', { id });
         messages.set(id, view);
         subscriptions.push(view);
       }
@@ -159,20 +161,20 @@ it('shares a page across windows, loads only older messages and follows one stre
 
 it('keeps the chat header on both readers and follows a state-only change', async () => {
   const thread = { topic: 'Active', forcedMode: 'Custom', instructions: 'Check the build', pinned: true };
-  const created = repository.threadCommands.create(thread);
+  const created = threadCommands.create(thread);
   const threadId = created.id;
   const context = { claudeCode: { sessionId: 'active-session' } };
-  repository.threadCommands.update(threadId, { context, chatState: 'working' });
-  const message = repository.chatCommands.addMessage({ threadId, sender: 'user', text: 'Start' });
+  threadCommands.update(threadId, { context, chatState: 'working' });
+  const message = chatCommands.addMessage({ threadId, sender: 'user', text: 'Start' });
   const app = await startApp({ systems: ['threads'] });
   const page = app.watchView<ChatPage | null>('threads', 'chat', { threadId, limit: MESSAGE_PAGE_SIZE });
 
   const check = async (chatState: string) => {
     const header = { ...thread, ...created, context, chatState };
     expect(await page.next()).toMatchObject({ ok: true, value: { ...header, messageIds: [message.id] } });
-    expect(repository.chatQueries.threadData(threadId)).toMatchObject({ ...header, messages: [{ id: message.id }] });
+    expect(chatQueries.threadData(threadId)).toMatchObject({ ...header, messages: [{ id: message.id }] });
   };
   await check('working');
-  transact(() => repository.threadCommands.update(threadId, { chatState: 'paused' }));
+  transact(() => threadCommands.update(threadId, { chatState: 'paused' }));
   await check('paused');
 });

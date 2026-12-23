@@ -61,7 +61,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
 import BaseForm from '@apackdev/ui/components/BaseForm';
-import type { NodeEntity } from '#generated/types.ts';
+import type { NodeEntity } from '../nodes.ts';
 import type { FormResources } from '../form-props.ts';
 import { parseModelId, providerLabels, type ModelCatalogEntry, type ProviderName } from '@apackdev/sdk/models';
 import { DEFAULT_MODEL } from '../llm/model.ts';

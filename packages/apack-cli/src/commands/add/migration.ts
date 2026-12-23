@@ -1,10 +1,11 @@
-import { writeManifest } from '../../manifest-writer.ts';
+// `apack pack add migration`: a change to stored data that comes with a version of the pack, or with `--app` of the app.
+import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { renderTemplate } from '../../templates.ts';
+import { MIGRATION_TARGET_PATTERN, PACK_FILE, type MigrationLine } from '@apackdev/pack-format';
 import { regenerateAfterScaffold } from '../../build/codegen.ts';
-import { writeIfNotExists, logCreated, parseFlag, hasFlag } from './write';
-import { MIGRATION_TARGET_PATTERN, type MigrationLine } from '@apackdev/pack-format';
-import { readManifest, addMigration as addMigrationToManifest } from './manifest';
+import { renderTemplate } from '../../templates.ts';
+import { openDefinition } from './definition.ts';
+import { hasFlag, logCreated, parseFlag, writeNew } from './write';
 
 const HELP = `
 Usage: apack pack add migration [version] [options]
@@ -24,56 +25,36 @@ Example:
   apack pack add migration 0.4.1 --app
 `.trim();
 
+const releaseOf = (version: string): string => version.replace(/[-+].*$/, '');
+
 export async function addMigration(args: string[], root: string) {
   if (hasFlag(args, '--help') || hasFlag(args, '-h')) {
     console.log(HELP);
     return;
   }
 
-  const manifest = readManifest(root);
-  // The pack's own line is the default, since a pack's data usually moves when the pack does — and because
-  // the app's line is a third party putting code on apack's versions, which should be asked for
+  // The app's versions are asked for: a pack's data usually changes when the pack does
   const line: MigrationLine = hasFlag(args, '--app') ? 'app' : 'pack';
-  // The positional is the first argument that is not a flag, so `add migration --app` falls through to the
-  // manifest's version. Reading `args[0]` instead takes `--app` as the version it targets, and the
-  // normalisation below strips from the first `-`: the manifest gains a key of `""` naming a file called
-  // `.ts`, and the only thing that objects is the next command to read the manifest
-  const positional = args.find((arg) => !arg.startsWith('-'));
-  const asked = parseFlag(args, '--version') || positional || manifest.version || '0.0.0';
-  // A migration targets a *release*, on either line: the manifest key is three numbers and nothing else, and
-  // the app's runner reads a prerelease as its release (`0.4.0-beta.2` runs the `0.4.0` migrations), so a
-  // prerelease target is one nothing would ever match. The default is the manifest's version, which during
-  // a beta is a prerelease, so it is normalised rather than refused
-  const version = asked.replace(/[-+].*$/, '');
-  // Checked before anything is written. The manifest's schema holds the same rule and is the backstop, but
-  // it speaks on the next read of the manifest — too late to stop this command writing the entry and an
-  // empty module and reporting that it worked
+  const { version: own = '0.1.0' } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version?: string };
+  // The first argument that is not a flag: `add migration --app` names no version
+  const asked = parseFlag(args, '--version') || args.find((arg) => !arg.startsWith('-')) || own;
+  // The app reads a prerelease as its release, so a migration that targets a prerelease would never run
+  const version = releaseOf(asked);
   if (!MIGRATION_TARGET_PATTERN.test(version)) {
-    const example = manifest.version?.replace(/[-+].*$/, '') || '0.1.0';
-    throw new Error(`"${asked}" is not a version a migration can target: give it as "major.minor.patch" (e.g. ${example})`);
+    throw new Error(`"${asked}" is not a version a migration can target: give it as "major.minor.patch" (e.g. ${releaseOf(own)})`);
   }
   if (version !== asked) console.log(`  ${asked} targets its release, ${version}`);
-  const filePath = path.join(root, 'src', 'migrations', `${version}.ts`);
 
-  // The manifest entry first: it is the declaration, its key is the version the migration targets and the
-  // map it goes in is the line that version is on, so a file no manifest names runs never. It refuses a
-  // version already declared on that line rather than writing twice
-  addMigrationToManifest(manifest, line, version, {
-    description: 'Describe what this migration changes',
-    up: `src/migrations/${version}.ts#up`,
-  });
-  writeManifest(root, manifest);
+  const name = `${line}_${version.replaceAll('.', '_')}`;
+  const file = `src/migrations/${line}-${version}.ts`;
+  const pack = openDefinition(root, PACK_FILE);
+  pack.add(['migrations', line], version, name);
+  pack.import(name, file);
+  const created = writeNew(root, { [file]: renderTemplate('pack/src/migrations/migration.ts', { NAME: name }) });
+  pack.save();
 
-  const created: string[] = [];
-  if (writeIfNotExists(filePath, renderTemplate('pack/src/migrations/migration.ts', {}))) {
-    created.push(filePath);
-  }
-
-  const regenerated = await regenerateAfterScaffold(root);
-
-  const lineSays = line === 'app' ? "apack's version" : "this pack's version";
-  console.log(`\nCreated migration targeting ${lineSays} "${version}":`);
-  logCreated(root, created);
-  console.log(`  ~ apack.json (migrations.${line}.${version})`);
-  if (regenerated) console.log(`\n  __generated__/ regenerated`);
+  console.log(`\nCreated migration targeting ${line === 'app' ? "apack's version" : "this pack's version"} "${version}":`);
+  logCreated(created);
+  console.log(`  ~ ${PACK_FILE} (migrations.${line}.${version})`);
+  await regenerateAfterScaffold(root);
 }

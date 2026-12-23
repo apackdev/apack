@@ -1,12 +1,6 @@
-// Writing a scaffold's files: create-if-absent, the report of what was created, and the name casings a
-// template is rendered with. The templates themselves are files under `templates/`, read through
-// `src/templates.ts`. Nothing here rewrites a file that is already there — every scaffold declares what it
-// adds in `apack.json` (`add/manifest.ts`), which is a structured write rather than a splice.
-//
-// One scaffold appends rather than creates, and the line is what a scaffold's unit is: `add command` adds a
-// `**name**: placeholder` line to a document's field section (`add/command.ts`), because a command *is* one
-// such line and a document per command would be the odd outcome. It appends to a declared list and rewrites
-// nothing, which is the same structured write by a different name.
+// Writing a scaffold's files, saying which, and the forms of a name a template is rendered with. The templates are files
+// under `templates/` (`src/templates.ts`). A file that is there is left as it is; what makes a new one part of the pack is
+// written into `pack.ts` or a `feature.ts` by `add/definition.ts`.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -22,8 +16,10 @@ export function toCamelCase(name: string): string {
   return pascal[0].toLowerCase() + pascal.slice(1);
 }
 
+/** The words of a name, whichever way it joins them: `calendar-events` and `calendarEvents` are "Calendar Events" */
 export function toLabel(name: string): string {
   return name
+    .replaceAll(/[A-Z]/g, (capital) => `-${capital}`)
     .split('-')
     .map((w) => w[0].toUpperCase() + w.slice(1))
     .join(' ');
@@ -37,20 +33,22 @@ export function validateName(name: string, entity: string): void {
   }
 }
 
-export function writeIfNotExists(filePath: string, content: string): boolean {
-  if (fs.existsSync(filePath)) {
-    console.warn(`  skip ${path.relative(process.cwd(), filePath)} (already exists)`);
-    return false;
-  }
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, content);
-  return true;
+/** Writes the files that aren't there, by path from the pack's root, and answers which those were */
+export function writeNew(root: string, files: Readonly<Record<string, string>>): string[] {
+  return Object.entries(files).flatMap(([file, content]) => {
+    const target = path.join(root, file);
+    if (fs.existsSync(target)) {
+      console.warn(`  skip ${file} (already exists)`);
+      return [];
+    }
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, content);
+    return [file];
+  });
 }
 
-export function logCreated(root: string, files: string[]): void {
-  for (const f of files) {
-    console.log(`  + ${path.relative(root, f)}`);
-  }
+export function logCreated(files: readonly string[]): void {
+  for (const file of files) console.log(`  + ${file}`);
 }
 
 /** The value of `--flag value` or `--flag=value` */

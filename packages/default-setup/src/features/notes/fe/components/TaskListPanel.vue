@@ -152,7 +152,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import type { NoteSummary } from '#generated/types.ts';
+import type { NoteSummary } from '../../be/types.ts';
 import { Copy, Plus, ListChecks, Eye, EyeOff, FilePlus, MoreHorizontal, Trash2 } from 'lucide-vue-next';
 import { DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem } from 'reka-ui';
 import NoteTreeItem from './NoteTreeItem.vue';

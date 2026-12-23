@@ -66,8 +66,8 @@ const makesPack = (dir: string, name: string): boolean =>
   name === 'apack.json' || (name === 'pack.ts' && fs.existsSync(path.join(dir, 'package.json')));
 
 /**
- * Every pack in this checkout, plus the scaffold's templates — the pack every pack author starts from, which has no
- * manifest because `apack.json` is the one thing the scaffold still builds in code.
+ * Every pack in this checkout, plus the scaffold's templates — the pack every pack author starts from, whose `pack.ts` has
+ * no `package.json` beside it, since the scaffold builds that one in code.
  *
  * Derived rather than listed, so a fixture pack added tomorrow is covered by every rule here on the day it
  * lands. `dist`, `node_modules` and dot-directories are skipped, which is what keeps a *built* pack's copy of
@@ -153,11 +153,8 @@ export const SOURCE_EXTENSIONS: Record<string, string[]> = { '.js': ['.ts', '.ts
  * the parent, which is what the specs that pass `['src/pack']` mean by a pack.
  */
 export function packRootOf(from: string, root: string): string {
-  // A directory this repo already calls a pack wins over the walk below. The CLI's scaffold is one and has no
-  // manifest to be found by — `apack.json` is built in code, from computed keys — so the walk climbed past it
-  // to `packages/apack-cli` and handed every rule that package as the pack. Measured: `contract-leaves`,
-  // `cross-feature-imports` and `own-modules` all reported nothing over the scaffold, each for a different
-  // reason and none of them "it is clean".
+  // A directory this repo already calls a pack wins over the walk below, which would climb past the CLI's scaffold to
+  // `packages/apack-cli` and hand every rule that package as the pack: the scaffold's `package.json` is built in code
   const inside = (pack: string) => from === pack || from.startsWith(pack + path.sep);
   const known = packDirs(root)
     .map((pack) => path.join(root, pack))

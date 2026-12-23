@@ -181,8 +181,8 @@ test('an editor that was closed is let go of', async ({ app, appPage }) => {
 });
 
 test('an editor that can not be loaded says so, and comes with the window loaded again', async ({ app, appPage }) => {
-  // The files that hold Monaco are named for it. The window starts again without them, since it may have them by now
-  const monaco = /\/monaco-[^/]*\.js$/;
+  // The files that hold Monaco are in one folder. The window starts again without them, since it may have them by now
+  const monaco = /\/assets\/monaco\/[^/]*\.js$/;
   await appPage.route(monaco, (route) => route.abort());
   await appPage.reload();
   await waitForAppReady(appPage);

@@ -1,7 +1,8 @@
 import * as path from 'path';
-import { repository } from '#generated/repository.ts';
+import { libraryQueries, libraryCommands } from '../repository/index.ts';
 import type { DocumentDTO, CollectionDTO, LibraryItem } from '#features/library/be/types.ts';
-import { EARS, transact } from '#generated/ears.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import * as symlink from '#features/library/be/repository/symlink.ts';
 import type { ContentSection, DocumentShortCode } from '#features/library/be/types.ts';
 
@@ -90,7 +91,7 @@ function makeSymlinkCollectionDTO(id: string, name: string): CollectionDTO {
 export class LibraryService {
   // Lookups
 
-  async find(id: EARS.EntityId): Promise<DocumentDTO | undefined> {
+  async find(id: IdOf): Promise<DocumentDTO | undefined> {
     if (symlink.isSymlinkId(id)) {
       const resolved = symlink.resolveSymlinkPath(id);
       if (!resolved) return undefined;
@@ -100,22 +101,22 @@ export class LibraryService {
       const section: ContentSection = info.type === 'code' ? { type: 'code', text, language: info.language } : { type: info.type, text };
       return makeSymlinkDocumentDTO(id, name, [section]);
     }
-    const document = repository.libraryQueries.findDocument(id);
+    const document = libraryQueries.findDocument(id);
     return document || undefined;
   }
 
   async findByCode(shortCode: string): Promise<DocumentDTO | undefined> {
-    const document = repository.libraryQueries.findDocumentByShortCode(shortCode as DocumentShortCode);
+    const document = libraryQueries.findDocumentByShortCode(shortCode as DocumentShortCode);
     return document || undefined;
   }
 
   async findByName(name: string): Promise<DocumentDTO | undefined> {
-    const allDocuments = repository.libraryQueries.getDocuments();
+    const allDocuments = libraryQueries.getDocuments();
     return allDocuments.find((doc: DocumentDTO) => doc.name === name);
   }
 
   async findByPath(collectionPath: string[], name: string): Promise<DocumentDTO | undefined> {
-    const allDocuments = repository.libraryQueries.getDocuments();
+    const allDocuments = libraryQueries.getDocuments();
     return allDocuments.find((doc: DocumentDTO) => {
       if (doc.name !== name) return false;
       const docPath = doc.collectionPath ?? [];
@@ -124,13 +125,13 @@ export class LibraryService {
     });
   }
 
-  async getText(id: EARS.EntityId): Promise<string | undefined> {
+  async getText(id: IdOf): Promise<string | undefined> {
     const doc = await this.find(id);
     return doc && textOf(doc.content);
   }
 
-  async list(folderId?: EARS.EntityId): Promise<LibraryItem[]> {
-    const folderContents = await repository.libraryQueries.getFolderContents(folderId ?? null);
+  async list(folderId?: IdOf): Promise<LibraryItem[]> {
+    const folderContents = await libraryQueries.getFolderContents(folderId ?? null);
     return folderContents.items;
   }
 
@@ -180,7 +181,7 @@ export class LibraryService {
       if (!resolved) throw new Error(`Document not found: ${id}`);
       const name = params.name ?? path.basename(resolved.absolutePath);
       // The file is written only with the text an update brings: one without any leaves what it holds
-      if (params.content === undefined) return { ...(await this.find(id as EARS.EntityId))!, name };
+      if (params.content === undefined) return { ...(await this.find(id as IdOf))!, name };
       const content = normalizeContent(params.content);
       await symlink.writeFile(resolved.absolutePath, textOf(content));
       return makeSymlinkDocumentDTO(id, name, content);
@@ -205,7 +206,7 @@ export class LibraryService {
       return makeSymlinkCollectionDTO(newId, name);
     }
 
-    return transact(() => repository.libraryCommands.createCollection(name, undefined, parentId ? (parentId as EARS.EntityId) : undefined));
+    return transact(() => libraryCommands.createCollection(name, undefined, parentId ? (parentId as IdOf) : undefined));
   }
 
   async remove(ids: string[]): Promise<void> {
@@ -215,7 +216,7 @@ export class LibraryService {
     await removeSymlinkItems(symlinkIds);
 
     if (regularIds.length > 0) {
-      transact(() => repository.libraryCommands.deleteItems(regularIds.map((id) => id as EARS.EntityId)));
+      transact(() => libraryCommands.deleteItems(regularIds.map((id) => id as IdOf)));
     }
   }
 
@@ -228,9 +229,9 @@ export class LibraryService {
 
     if (regularIds.length > 0) {
       transact(() =>
-        repository.libraryCommands.moveItems(
-          regularIds.map((id) => id as EARS.EntityId),
-          targetFolderId ? (targetFolderId as EARS.EntityId) : null,
+        libraryCommands.moveItems(
+          regularIds.map((id) => id as IdOf),
+          targetFolderId ? (targetFolderId as IdOf) : null,
         ),
       );
     }
@@ -247,17 +248,17 @@ export class LibraryService {
 
     transact(() => {
       // For DB items, determine type from existence checks
-      const doc = repository.libraryQueries.findDocument(id as EARS.EntityId);
+      const doc = libraryQueries.findDocument(id as IdOf);
       if (doc) {
-        repository.libraryCommands.updateDocument(id as EARS.EntityId, newName, doc.content, doc.tags, doc.collectionId);
+        libraryCommands.updateDocument(id as IdOf, newName, doc.content, doc.tags, doc.collectionId);
         return;
       }
 
       // Must be a collection
-      const collections = repository.libraryQueries.getCollections();
+      const collections = libraryQueries.getCollections();
       const collection = collections.find((c: CollectionDTO) => c.id === id);
       if (collection) {
-        repository.libraryCommands.updateCollection(id as EARS.EntityId, newName, collection.description);
+        libraryCommands.updateCollection(id as IdOf, newName, collection.description);
       }
     });
   }
@@ -271,11 +272,11 @@ export function createDbDocument(params: {
   parentId?: string;
   documentType?: string;
 }): DocumentDTO {
-  return repository.libraryCommands.createDocument(
+  return libraryCommands.createDocument(
     params.name,
     normalizeContent(params.content),
     params.tags ?? [],
-    params.parentId ? (params.parentId as EARS.EntityId) : undefined,
+    params.parentId ? (params.parentId as IdOf) : undefined,
     undefined,
     undefined,
     params.documentType,
@@ -284,14 +285,14 @@ export function createDbDocument(params: {
 
 /** Synchronous DB-only document update (kept outside `LibraryService`'s async facade so steps roll back on throw). */
 export function updateDbDocument(params: { id: string; name?: string; content?: string | ContentSection[]; tags?: string[] }): DocumentDTO {
-  const existing = repository.libraryQueries.findDocument(params.id as EARS.EntityId);
+  const existing = libraryQueries.findDocument(params.id as IdOf);
   if (!existing) throw new Error(`Document not found: ${params.id}`);
 
   const name = params.name ?? existing.name;
   const content = params.content !== undefined ? normalizeContent(params.content) : existing.content;
   const tags = params.tags ?? existing.tags;
 
-  return repository.libraryCommands.updateDocument(params.id as EARS.EntityId, name, content, tags, existing.collectionId);
+  return libraryCommands.updateDocument(params.id as IdOf, name, content, tags, existing.collectionId);
 }
 
 /** Disk-only removal for symlink library ids (kept outside `LibraryService`'s public facade). */
@@ -312,7 +313,7 @@ export const STORED_NOT_ON_DISK = 'A linked folder shows the files on disk, so n
 
 /** Whether this would put something the library stores into a folder on disk, which would then show it nowhere */
 export const movesStoredOntoDisk = (ids: readonly string[], targetFolderId: string | null): boolean =>
-  repository.libraryQueries.isDiskFolder(targetFolderId) && ids.some((id) => !symlink.isSymlinkId(id));
+  libraryQueries.isDiskFolder(targetFolderId) && ids.some((id) => !symlink.isSymlinkId(id));
 
 /** Disk-only move for symlink library ids (kept outside `LibraryService`'s public facade). */
 export async function moveSymlinkItems(symlinkIds: string[], targetFolderId: string | null): Promise<void> {

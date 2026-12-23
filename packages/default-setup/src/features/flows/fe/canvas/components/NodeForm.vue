@@ -29,7 +29,7 @@
 
 <script setup lang="ts">
 import { ref, computed, nextTick, watch, provide } from 'vue';
-import type { NodeEntity } from '#generated/types.ts';
+import type { NodeEntity } from '#extensions/steps/nodes.ts';
 import { getStepBinding, useStepDeclarations } from '@apackdev/sdk/fe';
 
 import BaseForm from '@apackdev/ui/components/BaseForm';

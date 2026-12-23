@@ -28,8 +28,7 @@ it('opens its surface by name, hands it the events, and the shell reads it as op
 });
 
 // `sendToSurface` is the renderer's half: it reaches this window's actor directly, without opening the surface.
-// What it may carry is the inbox the surface's `Contract` declares (`fe/types.ts`) — this is the only place an
-// external pack's declared inbox is exercised, the app's own packs being built by the same codegen.
+// What it may carry is the inbox the surface's `Contract` declares (`fe/contract.ts`).
 it('sends a declared event to a surface in this window without opening it', async () => {
   const shell = await startShell({ surfaces: { notes: { state: notesState }, memos: { state: memosState } } });
   expect(shell.opened()).toBe('e2e-fixture/notes');

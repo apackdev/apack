@@ -8,7 +8,7 @@ import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 
 const directories: string[] = [];
 const closing: Array<() => unknown> = [];
@@ -138,7 +138,7 @@ it('is due nothing once the repository is closed, or told to stop', async () => 
 
 it('fetches the repository that is shown with no window asking, and announces what it brought', async () => {
   const repo = await cloneBehindItsRemote();
-  featureSettings.forFeature('code').set({ path: ['autoFetchRemote'], value: true });
+  settingsOf('code').set({ path: ['autoFetchRemote'], value: true });
   const app = await startApp({ systems: ['sourceControl'] });
   closing.unshift(() => app.stop());
   await app.connect();

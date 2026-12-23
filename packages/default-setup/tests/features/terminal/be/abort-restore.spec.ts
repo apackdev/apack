@@ -4,8 +4,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { system } from '@apackdev/state';
 import { mockService, resetTestData } from '@apackdev/testing/harness';
-import { EARS, newId } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { newId } from '#generated/ears.ts';
+import { terminalCommands } from '#features/terminal/be/repository/index.ts';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';
 import { terminalSystem } from '#features/terminal/be/system.ts';
 
@@ -26,8 +26,8 @@ describe('terminalSystem restore gate abort safety', () => {
     });
 
     // Persist a terminal row with a session id so restoreAll blocks on `services.terminal.sessions()`
-    const rowId = newId(EARS.Entity.Terminal);
-    repository.terminalCommands.create({
+    const rowId = newId('Terminal');
+    terminalCommands.create({
       id: rowId,
       title: 'Restoring',
       shell: defaultShell(),

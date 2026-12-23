@@ -8,11 +8,11 @@
 // Driven on fake timers against the shared recorder, as its siblings are: the subject is which call
 // happens when.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EntityId } from '#generated/services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { createToolActivityWriter } from '../../../../../src/content/actions/claude-code/_helpers/tool-activity-writer.ts';
 import { recordTurnWrites } from './_support/turn-writes.ts';
 
-const MESSAGE = 'message-one' as EntityId;
+const MESSAGE = 'message-one' as IdOf;
 const entry = (id: string, over: Record<string, unknown> = {}) => ({
   id,
   tool: 'Read',

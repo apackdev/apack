@@ -1,7 +1,8 @@
 import type { ExecutionContext, StepInput, FieldMapping } from '@apackdev/sdk/steps';
-import type { EARS } from '@apackdev/sdk';
-import type { NodeEntity } from '#generated/types.ts';
-import { repository } from '#generated/repository.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { NodeEntity } from '../nodes.ts';
+import { flowsQueries } from '#features/flows/be/repository/index.ts';
+import { actionQueries } from '#features/actions/be/repository/index.ts';
 import { createLogger, reportError } from '@apackdev/sdk/logger';
 import { runActionCode } from './sandbox.ts';
 
@@ -52,13 +53,13 @@ export async function handler(input: StepInput, node: unknown, ctx: ExecutionCon
       return;
     }
 
-    actionId = repository.flowsQueries.getNodeActionId(n.id);
+    actionId = flowsQueries.getNodeActionId(n.id);
 
     if (!actionId) {
       throw new Error('No action linked to this node');
     }
 
-    const action = repository.actionQueries.byId(actionId as EARS.EntityId);
+    const action = actionQueries.byId(actionId as IdOf);
     if (!action) {
       throw new Error(`Action not found: ${actionId}`);
     }
@@ -97,7 +98,7 @@ export async function handler(input: StepInput, node: unknown, ctx: ExecutionCon
         nodeId: n.id,
         nodeLabel: n.label,
         nodeType: n.nodeType,
-        actionId: actionId as EARS.EntityId | undefined,
+        actionId: actionId as IdOf | undefined,
         actionLabel,
         eventType: ctx.event?.type,
       },

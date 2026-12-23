@@ -6,7 +6,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import type { AgentThreadData } from '#features/threads/be/types.ts';
 import type { CommandParams } from '../_helpers/slash-command.ts';
 import type { ToolActivityBlockProps } from './_helpers/tool-activity-types.ts';

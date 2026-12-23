@@ -1,11 +1,10 @@
 import type { TriggerFacet } from '@apackdev/sdk/steps';
-import { EARS } from '@apackdev/sdk';
 
 export const compile: TriggerFacet['compile'] = (track, trackId, ts, trackKey) => {
   const t = track as Record<string, unknown>;
   return {
     id: trackId,
-    entityType: EARS.Entity.Node,
+    entityType: 'Node',
     createdAt: ts,
     nodeType: 'listener',
     label: t.label || t.event || 'Listener',

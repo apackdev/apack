@@ -1,6 +1,6 @@
 import { watch, type Ref } from 'vue';
-import { useState } from '#generated/state-fe.ts';
-import type { NoteSummary } from '#generated/types.ts';
+import { useState } from '#generated/fe.ts';
+import type { NoteSummary } from '../../be/types.ts';
 import type TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 
 export function useSubDocumentInsert(editorRef: Ref<InstanceType<typeof TiptapEditor> | null>, editingNote: Ref<NoteSummary | null>) {

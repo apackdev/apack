@@ -14,7 +14,7 @@
 
 import type { AppSettings } from '@apackdev/sdk/types';
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import { createStreamWriter } from './_helpers/stream-writer.ts';
 import { createToolActivityWriter } from './_helpers/tool-activity-writer.ts';
 import { createThinkingWriter } from './_helpers/thinking-writer.ts';

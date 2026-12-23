@@ -207,7 +207,7 @@ import { nativeVideoExtensions } from '#features/code/fe/utils/file-icons.ts';
 import type { TabGroupColor } from '@apackdev/sdk/fe';
 import type { ActionTab } from '#features/code/fe/features/actions/state.ts';
 import type { PromptTab } from '#features/code/fe/features/prompts/state.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 // Props
 const props = defineProps<{

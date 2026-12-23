@@ -1,7 +1,7 @@
 /** CDX: Handle Rewind Unsupported — Codex rollback cannot restore local files. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import { giveThreadBack } from './_helpers/queued-message.ts';
 import { rollBackHistory, takeThread } from './_helpers/revert.ts';
 

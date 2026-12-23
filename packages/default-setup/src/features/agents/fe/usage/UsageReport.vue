@@ -50,7 +50,7 @@ import Disclosure from '@apackdev/ui/design/Disclosure';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import Segmented from '@apackdev/ui/design/Segmented';
 import { formatCount, formatDate } from '@apackdev/ui/format';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import type { UsageSum } from '#features/agents/be/usage.ts';
 import type { UsageReport } from '#features/agents/be/views.ts';
 import UsageChart from './UsageChart.vue';
@@ -66,7 +66,7 @@ const props = defineProps<{
   /** What an agent is called, by its id */
   nameOf: (agent: string) => string;
 }>();
-const emit = defineEmits<{ openThread: [thread: EARS.EntityId] }>();
+const emit = defineEmits<{ openThread: [thread: IdOf] }>();
 
 interface Measure {
   label: string;

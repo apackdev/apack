@@ -1,28 +1,28 @@
-import { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import type { FlowTriggerNode } from './types.ts';
 
 export interface TriggerDedupeWarning {
   kind: 'duplicate-track-key';
-  flowId: EARS.EntityId;
-  flowRunNodeId: EARS.EntityId;
+  flowId: IdOf;
+  flowRunNodeId: IdOf;
   eventType?: string;
   label?: string;
   triggerType: string;
   trackKey?: string;
-  retainedNodeId?: EARS.EntityId;
-  duplicateNodeIds: EARS.EntityId[];
+  retainedNodeId?: IdOf;
+  duplicateNodeIds: IdOf[];
 }
 
 export function dedupeMatchingTriggerNodes(
   nodes: FlowTriggerNode[],
-  details: { flowId: EARS.EntityId; flowRunNodeId: EARS.EntityId; eventType: string },
+  details: { flowId: IdOf; flowRunNodeId: IdOf; eventType: string },
 ): { nodes: FlowTriggerNode[]; warnings: TriggerDedupeWarning[] } {
   return dedupeTriggerNodes(nodes, details);
 }
 
 export function dedupeTriggerNodes(
   nodes: FlowTriggerNode[],
-  details: { flowId: EARS.EntityId; flowRunNodeId: EARS.EntityId; eventType?: string },
+  details: { flowId: IdOf; flowRunNodeId: IdOf; eventType?: string },
 ): { nodes: FlowTriggerNode[]; warnings: TriggerDedupeWarning[] } {
   const byTrackKey = new Map<string, FlowTriggerNode>();
   const skippedByTrackKey = new Map<string, FlowTriggerNode[]>();
