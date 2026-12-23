@@ -439,6 +439,18 @@ describe('packContentTargets', () => {
     });
   });
 
+  it('says where the pages of each pack are, and of one that ships none that it is there', () => {
+    const pages = '/packs/with-pages/runtime/documents';
+    registerPack({ id: 'with-pages' } as PackRegistration, { ...origin('with-pages')!, documents: pages });
+    registerPack({ id: 'without-pages' } as PackRegistration, origin('without-pages'));
+    registered.push('with-pages', 'without-pages');
+
+    expect([...registry.documents()]).toEqual([
+      ['with-pages', pages],
+      ['without-pages', undefined],
+    ]);
+  });
+
   // The order content run in, so a pack's content can reference what the packs it depends on written
   it('orders a pack after the packs it depends on', () => {
     registerPack({ id: 'base-pack' } as PackRegistration, origin('base-pack'));

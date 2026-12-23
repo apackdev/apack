@@ -22,7 +22,7 @@ const page = (title: string) => views.byId({ id: idOf(title) })!;
 /** The app with a page of the user's and a pack's pages */
 async function installed() {
   const { run } = await startPages();
-  await answerOf(run.add({ title: 'Mine' }));
+  await answerOf(run.add({ page: { title: 'Mine' } }));
   applyShipped('setup', pagesOf(GUIDE));
   return run;
 }

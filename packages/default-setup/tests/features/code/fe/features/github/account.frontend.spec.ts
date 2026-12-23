@@ -90,3 +90,9 @@ it('says who the app is signed in as, and signs out', async () => {
   byRole('button', 'Sign out').click();
   expect(asked).toEqual(['github.GET_ACCOUNT', 'github.SIGN_OUT']);
 });
+
+it('says why signing out left the app signed in', async () => {
+  await draw('idle', { ...NOBODY, account: { login: 'octocat' }, failure: { reason: 'failed', message: 'The keychain is locked' } });
+  expect(document.body.textContent).toContain('Signed in as octocat');
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe('The keychain is locked');
+});

@@ -237,8 +237,10 @@ describe('a form that saves by itself', () => {
   it('shows what is stored again when a choice was refused', async () => {
     await draw({}, 'Not now');
     await click('switch', 'Preview');
-    expect(byRole('switch', 'Preview').getAttribute('aria-checked')).toBe('true');
-    expect(text()).toContain('Not now');
+    const preview = byRole('switch', 'Preview');
+    expect(preview.getAttribute('aria-checked')).toBe('true');
+    // Which is read out with it
+    expect(document.getElementById(preview.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Not now');
   });
 
   it('shows a name again that was refused to be taken away, and why', async () => {

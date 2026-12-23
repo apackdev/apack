@@ -17,7 +17,7 @@ export type PageChanges = Pick<ChangesOf<typeof Document>, 'title' | 'hideComple
 
 export const commands = {
   /** Makes a page, at the end of the top when it isn't said where */
-  add: ({ target, position = 'inside', ...page }: NewPage & Partial<PagePlace>, scope: CommandScope<'invalid'>): PageId =>
+  add: ({ page = {}, target, position = 'inside' }: { page?: NewPage } & Partial<PagePlace>, scope: CommandScope<'invalid'>): PageId =>
     addPage(page, { target, position }, scope),
 
   /** Makes a page of each markdown or text file, in their order */

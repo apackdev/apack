@@ -67,6 +67,17 @@ describe('the pages opened last', () => {
   });
 });
 
+describe('what a text can refer to', () => {
+  it('is every page that is not in the trash: those open last first, then by their titles', async () => {
+    const { run } = await startPages();
+    const [gone] = ['Gone', 'Shopping', 'Plans'].map((title) => create('Document', { title }).id());
+    create('Document', { title: 'Taxes', seenAt: 3 });
+    create('Document', { title: 'Diary', seenAt: 9 });
+    await answerOf(run.trash({ ids: [gone] }));
+    expect(views.references().map(({ title }) => title)).toEqual(['Diary', 'Taxes', 'Plans', 'Shopping']);
+  });
+});
+
 describe('a search', () => {
   const titles = (text: string, tag?: string) => views.search({ text, tag }).map(({ title }) => title);
 

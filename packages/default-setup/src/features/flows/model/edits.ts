@@ -1,6 +1,6 @@
 // What the editor does to a flow, each a function from one document to the next. A document is never changed in place, so
 // undoing an edit is showing the document before it, and a step that wasn't touched is the same object in both.
-import type { BranchStep, FlowBranch, FlowDocument, FlowStep, FlowTrigger } from '@apackdev/sdk/define';
+import type { ActionStep, BranchStep, FlowBranch, FlowDocument, FlowStep, FlowTrigger } from '@apackdev/sdk/define';
 import type { Direction } from './cards.ts';
 import { findStep, idsOf, isSameList, listsOf, newId, stepsAt, type StepList, type StepPlace } from './document.ts';
 import { formatPath, parsePath } from './paths.ts';
@@ -72,6 +72,13 @@ export function placeInBranchBeside(document: FlowDocument, id: string, directio
 /** Changes what a step says. A key given as `undefined` is taken off it */
 export const patchStep = (document: FlowDocument, id: string, changes: StepChanges): FlowDocument =>
   changeStep(document, id, (step) => said({ ...step, ...changes }) as unknown as FlowStep);
+
+/** What a step hands to a script, with one of the values another, or taken out with `undefined` */
+export function patchParam(document: FlowDocument, id: string, of: 'params' | 'fallbacks', name: string, value: unknown): FlowDocument {
+  const held = findStep(document, id)?.step;
+  const params = said({ ...(held && of in held ? (held as ActionStep)[of] : {}), [name]: value });
+  return patchStep(document, id, { [of]: Object.keys(params).length > 0 ? params : undefined });
+}
 
 /** A copy of a step after it, with what is in its branches. What reads a step in the copy reads the copy's */
 export function duplicateStep(document: FlowDocument, id: string): Made | undefined {

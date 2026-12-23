@@ -88,7 +88,7 @@ function titleOf(request: AgentRequest): string {
     case 'plan':
       return 'The plan is ready. Shall it be carried out?';
     case 'question':
-      return request.questions[0].question;
+      return request.questions.length > 1 ? `It has ${request.questions.length} questions` : request.questions[0].question;
     case 'folder':
       return 'Which folder shall it work in?';
     default:

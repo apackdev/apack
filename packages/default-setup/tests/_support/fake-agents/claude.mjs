@@ -68,7 +68,8 @@ if (has('--version')) print('2.1.0 (Claude Code)');
 else if (args[0] === 'auth') print(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', email: 'user@example.com' }));
 else if (has('--rewind-files')) rewindFiles(option('--resume'), option('--rewind-files'));
 else if (option('-p') === '/context') print(CONTEXT_REPORT);
-else if (has('-p')) print(oneShotAnswer());
+else if (has('-p')) print(await oneShotAnswer());
+else if (['doctor', 'mcp', 'agents'].includes(args[0])) print(`The fake Claude Code was asked for: ${args.join(' ')}`);
 else if (has('--print')) converse();
 else print(`The fake Claude Code does not answer ${args.join(' ')}`, 2);
 
@@ -196,13 +197,14 @@ function converse() {
       permissionMode: mode,
       tools: [],
     });
-    const words = { said: 0 };
+    /** How many words it wrote, and thought before: both are what its result calls its output */
+    let words = 0;
     let answer = '';
     /** The assistant message being written, which a tool's answer ends */
     let writing = false;
 
     const result = (outcome) => {
-      const usage = { input_tokens: 100, cache_creation_input_tokens: 5, cache_read_input_tokens: 20, output_tokens: words.said };
+      const usage = { input_tokens: 100, cache_creation_input_tokens: 5, cache_read_input_tokens: 20, output_tokens: words };
       emit({ type: 'result', session_id: id, duration_ms: Date.now() - started, num_turns: 1, total_cost_usd: 0.01, usage, ...outcome });
     };
     if (refusal) {
@@ -254,11 +256,10 @@ function converse() {
         stream({ type: 'content_block_delta', index: 0, delta: { type: `${kind}_delta`, [kind]: word } });
       }
       stream({ type: 'content_block_stop', index: 0 });
-      if (kind === 'text') {
-        words.said += written.split(' ').length;
-        answer += written;
-      }
-      if (written) assistant({ type: kind, [kind]: written });
+      if (kind === 'text') answer += written;
+      if (!written) return;
+      words += written.trim().split(' ').length;
+      assistant({ type: kind, [kind]: written });
     }
     /** Uses a tool: asks first unless it may, does it, and gives back what it answered */
     async function use(tool, input, act, { asks = !mayUse(tool), takenBack } = {}) {

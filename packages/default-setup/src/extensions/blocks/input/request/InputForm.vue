@@ -38,12 +38,11 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useSurfaceDraft } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import Select from '@apackdev/ui/design/Select';
 import TextField from '@apackdev/ui/design/TextField';
-import { ref as featureRef } from '#generated/ref.ts';
 import type { InputField, InputRequest, RequestAnswer } from '#features/agents/be/types.ts';
+import { useBlockDraft } from '../parts/block-draft.ts';
 import type { Sending } from './answering.ts';
 import DeclineButton from './DeclineButton.vue';
 
@@ -51,7 +50,7 @@ import DeclineButton from './DeclineButton.vue';
 const { request, blockId, sending } = defineProps<{ request: InputRequest; blockId: string; sending?: Sending }>();
 const emit = defineEmits<{ answer: [answer: Extract<RequestAnswer, { kind: 'input' }>]; decline: [] }>();
 
-const drafts = useSurfaceDraft<Record<string, string>>(featureRef('threads'), `request:${blockId}:values`, {});
+const drafts = useBlockDraft<Record<string, string>>(blockId, 'values', {});
 /** A secret is held by this form alone, and is gone with it */
 const secrets = ref<Record<string, string>>({});
 

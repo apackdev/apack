@@ -223,14 +223,17 @@ function createTokenCounter(sink: Pick<TurnSink, 'usage'>) {
       inputTokens: total.inputTokens - last.inputTokens,
       cachedInputTokens: (total.cachedInputTokens ?? 0) - (last.cachedInputTokens ?? 0),
       outputTokens: total.outputTokens - last.outputTokens,
+      reasoningOutputTokens: (total.reasoningOutputTokens ?? 0) - (last.reasoningOutputTokens ?? 0),
     };
     const cacheRead = (total.cachedInputTokens ?? 0) - before.cachedInputTokens;
+    const reasoning = (total.reasoningOutputTokens ?? 0) - before.reasoningOutputTokens;
     const tokens = last.inputTokens + last.outputTokens;
     sink.usage({
       tokens: {
         input: total.inputTokens - before.inputTokens - cacheRead,
         output: total.outputTokens - before.outputTokens,
         cacheRead,
+        ...(reasoning > 0 && { reasoning }),
       },
       ...(max && { window: { tokens, max, percentage: Math.round((tokens / max) * 100) } }),
     });

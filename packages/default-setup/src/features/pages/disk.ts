@@ -23,10 +23,10 @@ export class DiskError extends Error {
   }
 }
 
-const isGone = (name: string) => `"${name}" is no longer there`;
-const isTaken = (name: string) => `"${name}" already exists there`;
-const isNotAllowed = (name: string) => `The system doesn't allow this for "${name}"`;
-const isElsewhere = (name: string) => `"${name}" can't be moved to another disk`;
+const isGone = (name: string) => `“${name}” is no longer there`;
+const isTaken = (name: string) => `“${name}” already exists there`;
+const isNotAllowed = (name: string) => `The system doesn't allow this for “${name}”`;
+const isElsewhere = (name: string) => `“${name}” can't be moved to another disk`;
 
 const REASONS: Readonly<Record<string, [DiskProblem, (name: string) => string]>> = {
   ENOENT: ['not-found', isGone],
@@ -34,19 +34,20 @@ const REASONS: Readonly<Record<string, [DiskProblem, (name: string) => string]>>
   EISDIR: ['not-found', isGone],
   EACCES: ['no-access', isNotAllowed],
   EPERM: ['no-access', isNotAllowed],
-  EROFS: ['no-access', (name) => `"${name}" is on a disk that can only be read`],
-  ENOSPC: ['no-access', (name) => `There is no room left on the disk for "${name}"`],
+  EROFS: ['no-access', (name) => `“${name}” is on a disk that can only be read`],
+  ENOSPC: ['no-access', (name) => `There is no room left on the disk for “${name}”`],
   EEXIST: ['taken', isTaken],
   EXDEV: ['invalid', isElsewhere],
 };
 
-/** Does something to a file, and says in the user's words why the disk refused it */
-async function onDisk<T>(file: string, work: () => Promise<T>): Promise<T> {
+/** Does something to a file, and says in the user's words why the disk refused it: `missing`, where there is none */
+async function onDisk<T>(file: string, work: () => Promise<T>, missing?: () => string): Promise<T> {
   try {
     return await work();
   } catch (error) {
     const [kind, message] = REASONS[(error as NodeJS.ErrnoException).code ?? ''] ?? [];
-    throw kind && message ? new DiskError(kind, message(path.basename(file))) : error;
+    if (!kind || !message) throw error;
+    throw new DiskError(kind, kind === 'not-found' && missing ? missing() : message(path.basename(file)));
   }
 }
 
@@ -59,14 +60,14 @@ export function isWithin(directory: string, there: string): boolean {
 /** Where a file of a folder is on this disk. Nothing outside the folder has a path in it */
 export function whereIs(folder: string, file: string): string {
   const there = path.resolve(folder, file);
-  if (!isWithin(folder, there)) throw new DiskError('invalid', `"${file}" is outside the folder`);
+  if (!isWithin(folder, there)) throw new DiskError('invalid', `“${file}” is outside the folder`);
   return there;
 }
 
 /** Where something in a folder is. The folder itself isn't in it: it is moved and named as the page it is */
 function entryAt(folder: string, file: string): string {
   const there = whereIs(folder, file);
-  if (there === path.resolve(folder)) throw new DiskError('invalid', `"${path.basename(folder)}" is the folder itself`);
+  if (there === path.resolve(folder)) throw new DiskError('invalid', `“${path.basename(folder)}” is the folder itself`);
   return there;
 }
 
@@ -77,8 +78,12 @@ export async function directoryAt(typed: string): Promise<string> {
   const named = typed.trim();
   if (!named) throw new DiskError('invalid', 'Choose a folder');
   const directory = path.resolve(named.replace(/^~(?=$|[/\\])/, () => os.homedir()));
-  const found = await onDisk(directory, () => fs.stat(directory));
-  if (!found.isDirectory()) throw new DiskError('invalid', `"${path.basename(directory)}" is not a folder`);
+  const found = await onDisk(
+    directory,
+    () => fs.stat(directory),
+    () => `There is no folder “${named}”`,
+  );
+  if (!found.isDirectory()) throw new DiskError('invalid', `“${path.basename(directory)}” is not a folder`);
   return directory;
 }
 
@@ -172,7 +177,7 @@ export async function writeText(folder: string, file: string, part: keyof FileTe
       await using handle = await fs.open(there, 'r+');
       const { lineEnd, tail, ...parts } = partsOf(there, await handle.readFile());
       const held = asShown(parts[part]);
-      if (held !== typed(base)) throw new DiskError('changed', `"${path.basename(file)}" was changed by something else`, held);
+      if (held !== typed(base)) throw new DiskError('changed', `“${path.basename(file)}” was changed by something else`, held);
       parts[part] = typed(next).replaceAll('\n', lineEnd);
       const bytes = Buffer.from(parts.head + parts.text + (parts.text && tail));
       for (let at = 0; at < bytes.length;) at += (await handle.write(bytes, at, bytes.length - at, at)).bytesWritten;
@@ -204,20 +209,20 @@ function partsOf(there: string, bytes: Uint8Array): FileParts {
 /** A file's bytes as text that is written back as the same bytes */
 function textOf(there: string, bytes: Uint8Array): string {
   const name = path.basename(there);
-  if (bytes.byteLength > MOST_BYTES) throw new DiskError('not-text', `"${name}" is too long to be edited as a page`);
+  if (bytes.byteLength > MOST_BYTES) throw new DiskError('not-text', `“${name}” is too long to be edited as a page`);
   try {
     if (!bytes.includes(0)) return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
     // Bytes in no text
   }
-  throw new DiskError('not-text', `"${name}" doesn't hold text`);
+  throw new DiskError('not-text', `“${name}” doesn't hold text`);
 }
 
 /** A name a person gave to a file, which is one name and not a way to somewhere else */
 function checkName(name: string): string {
   const said = name.trim();
   if (!said) throw new DiskError('invalid', 'A file needs a name');
-  if (/[/\\]/.test(said) || said === '.' || said === '..') throw new DiskError('invalid', `"${said}" can't be the name of a file`);
+  if (/[/\\]/.test(said) || said === '.' || said === '..') throw new DiskError('invalid', `“${said}” can't be the name of a file`);
   return said;
 }
 

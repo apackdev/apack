@@ -15,7 +15,7 @@ export interface EditorConfig {
   blockMenu: boolean; // block menu + image bubble (also gated by showGutter prop)
   textBubbleMenu: boolean;
   searchBar: boolean;
-  commandSuggestion: boolean; // `/` opens the chat's slash commands (the app's, through the `commands` designation)
+  commandSuggestion: boolean; // `/` at the start of a message opens the list of commands. Anywhere else it is text
 }
 
 type ConfigKey = `${TiptapMode}:${TiptapVariant}`;

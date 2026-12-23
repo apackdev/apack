@@ -1,0 +1,83 @@
+<template>
+  <div class="flex flex-col gap-2">
+    <ul class="flex flex-col gap-1">
+      <li v-for="{ name, color, count } in tags" :key="name" class="flex items-center gap-2">
+        <ColorPicker :model-value="color ?? null" :label="`Color of ${name}`" allow-clear @update:model-value="paint(name, $event)" />
+        <TextField
+          :model-value="typed?.name === name ? typed.text : name"
+          :label="`Name of ${name}`"
+          hide-label
+          class="min-w-0 flex-1"
+          @update:model-value="typed = { name, text: $event }"
+          @change="rename"
+          @keydown.esc="typed = undefined"
+        />
+        <span class="w-16 shrink-0 text-right text-xs text-fg-subtle">{{ count > 0 ? formatCount(count, 'page') : '' }}</span>
+        <IconButton :icon="X" :label="`Remove ${name}`" @click="remove(name, count)" />
+      </li>
+    </ul>
+    <form class="flex items-center gap-2" @submit.prevent="add">
+      <TextField v-model="added" label="New tag" hide-label class="min-w-0 flex-1" placeholder="New tag" />
+      <Button type="submit" :icon="Plus" :disabled="!added.trim()">Add</Button>
+    </form>
+  </div>
+</template>
+
+<script setup lang="ts">
+// The tags with their colours. It is part of the page and of the settings, so it has nothing the page shares.
+import { computed, ref } from 'vue';
+import { Plus, X } from 'lucide-vue-next';
+import { confirm } from '@apackdev/sdk/fe';
+import Button from '@apackdev/ui/design/Button';
+import ColorPicker from '@apackdev/ui/design/ColorPicker';
+import IconButton from '@apackdev/ui/design/IconButton';
+import TextField from '@apackdev/ui/design/TextField';
+import { formatCount } from '@apackdev/ui/format';
+import { useFeature } from './doors.ts';
+import { told } from './told.ts';
+
+const { view, run, settings } = useFeature('pages');
+
+const inUse = view.tags();
+/** Those that are offered, in their order, then those only pages have */
+const tags = computed(() => {
+  const counts = new Map((inUse.data ?? []).map(({ name, count }) => [name, count]));
+  const offered = settings.tags.map(({ name, color }) => ({ name, color, count: counts.get(name) ?? 0 }));
+  const others = (inUse.data ?? []).filter(({ name }) => !settings.tags.some((tag) => tag.name === name));
+  return [...offered, ...others.map((tag) => ({ ...tag, color: undefined }))];
+});
+
+const paint = (name: string, color: string | null) => void told(run.keepTag({ name, ...(color && { color }) }));
+
+const added = ref('');
+async function add() {
+  const name = added.value.trim();
+  if (!name || tags.value.some((tag) => tag.name === name)) return void (added.value = '');
+  if ((await told(run.keepTag({ name }))).ok) added.value = '';
+}
+
+/** A name that is being typed. Pages take it once it is finished */
+const typed = ref<{ name: string; text: string }>();
+async function rename() {
+  const { name, text } = typed.value ?? {};
+  const to = text?.trim();
+  if (!name || !to || to === name) return void (typed.value = undefined);
+  const isJoined = tags.value.some((tag) => tag.name === to);
+  const isSure =
+    !isJoined
+    || (await confirm({
+      title: `Make “${name}” and “${to}” one tag?`,
+      text: `There is a tag “${to}” already. Afterwards nothing says which pages had “${name}”.`,
+      action: 'Make them one',
+      danger: true,
+    }));
+  if (isSure) await told(run.renameTag({ name, to }));
+  typed.value = undefined;
+}
+
+async function remove(name: string, count: number) {
+  const isSure =
+    count === 0 || (await confirm({ title: `Remove “${name}” from ${formatCount(count, 'page')}?`, action: 'Remove', danger: true }));
+  if (isSure) await told(run.removeTag({ name }));
+}
+</script>

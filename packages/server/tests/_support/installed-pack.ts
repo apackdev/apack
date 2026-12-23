@@ -31,6 +31,8 @@ export async function installPack(manifest: PackManifest, registration: string):
       `dist/${PACK_LAYOUT.runtimeEntry}`,
       `module.exports = { registration: { ...(${registration}), ...${JSON.stringify({ id: manifest.id, declarationRevision })} } };`,
     );
+    // A feature that takes a role has a frontend, which the installer asks for
+    write(`dist/${PACK_LAYOUT.feEntry}`, 'export {};');
     sealPackBuild(path.join(source, 'dist'), manifest);
     await installPackFromLocal(source, resolveAppEnvironment().packsDir);
   } finally {

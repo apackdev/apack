@@ -25,7 +25,7 @@ import { ImageUploadPlaceholder } from './extensions/image-upload-placeholder.ts
 import { ImageSelectionDecoration } from './extensions/image-selection-decoration.ts';
 import { CustomHorizontalRule } from './extensions/custom-horizontal-rule.ts';
 import { SearchAndFind } from './extensions/search.ts';
-import { CommandSuggestion } from './extensions/command-suggestion.ts';
+import { CommandSuggestion, type SlashCommand } from './extensions/command-suggestion.ts';
 import { TextColor } from './internal/text-color.ts';
 
 declare module '@tiptap/core' {
@@ -60,6 +60,8 @@ interface CreateExtensionsOptions {
   mode: TiptapMode;
   variant?: TiptapVariant;
   placeholder?: string;
+  /** What a message can begin with after a `/`, for a kind of editor that messages are written in */
+  commands?: () => readonly SlashCommand[];
   injectedExtensions?: AnyExtension[];
 }
 
@@ -83,7 +85,7 @@ function createFullExtensions(mode: TiptapMode): AnyExtension[] {
   ];
 }
 
-export function createExtensions({ mode, variant = 'full', placeholder, injectedExtensions = [] }: CreateExtensionsOptions) {
+export function createExtensions({ mode, variant = 'full', placeholder, commands, injectedExtensions = [] }: CreateExtensionsOptions) {
   const cfg = getEditorConfig(mode, variant);
 
   const extensions: AnyExtension[] = [
@@ -136,10 +138,7 @@ export function createExtensions({ mode, variant = 'full', placeholder, injected
   if (cfg.listShiftEnter) extensions.push(ListShiftEnter);
   if (cfg.editorInteractions) extensions.push(ImageUploadPlaceholder);
   if (cfg.searchBar) extensions.push(SearchAndFind);
-  // Built in rather than contributed: it asks the `commands` designation, so it needs nothing from any
-  // named pack and no pack can fail to declare it. Still config-gated, because `/` is ordinary text in a
-  // note or a document — the commands are the chat's affordance even though they are the app's data.
-  if (cfg.commandSuggestion) extensions.push(CommandSuggestion);
+  if (cfg.commandSuggestion) extensions.push(CommandSuggestion.configure({ ...(commands && { commands }) }));
   if (placeholder)
     extensions.push(
       Placeholder.configure({

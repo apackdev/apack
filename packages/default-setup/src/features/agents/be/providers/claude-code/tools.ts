@@ -6,6 +6,9 @@ import type { ToolProgressLine, ToolSummaryLine, ToolUseBlock, UserLine } from '
 const EDITS = new Set(['Write', 'Edit', 'NotebookEdit']);
 const FILE_FIELDS = ['file_path', 'notebook_path', 'path'];
 
+/** What says most of a tool's call, the first of them it has */
+const TELLING_FIELDS = [...FILE_FIELDS, 'command', 'pattern', 'url', 'query', 'description', 'skill'];
+
 /** The tools by which it asks the user something: what they ask is shown, and not that a tool was used for it */
 const QUESTIONS = new Set(['ExitPlanMode', 'AskUserQuestion']);
 
@@ -54,10 +57,10 @@ export function createToolReader(sink: Pick<TurnSink, 'tool' | 'changed'>) {
   };
 }
 
-/** What a tool is called with, in a line: its file, command or pattern, or else the names of its fields */
+/** What a tool is called with, in a line, or else the names of its fields */
 export function summaryOf(input: Record<string, unknown>): string {
-  const main = input.path || input.file_path || input.command || input.pattern;
-  return typeof main === 'string' ? main : Object.keys(input).slice(0, 3).join(', ');
+  const telling = TELLING_FIELDS.map((field) => input[field]).find((value) => typeof value === 'string' && value);
+  return (telling as string | undefined) ?? Object.keys(input).slice(0, 3).join(', ');
 }
 
 /** The text in a message's content, or in what a tool answered; its other blocks have none */

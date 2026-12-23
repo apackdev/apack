@@ -34,6 +34,7 @@ const files = {
   ].join('\n'),
   'src/features/notes/page.vue': '<template />',
   'src/features/notes/fe/use-notes.ts': 'export default () => [];',
+  'src/pages/welcome.md': 'Hello',
   'src/help/index.md': '# Help',
 };
 const Note = entity({ title: text() });
@@ -60,6 +61,7 @@ const pack = {
   id: 'mine',
   name: 'Mine',
   settings: { assistant: { title: 'Assistant', fields: { name: text({ default: '' }) } } },
+  documents: './src/pages',
   help: './src/help',
 } as const;
 
@@ -114,12 +116,13 @@ it('finds the settings of a group in src/settings.ts', () => {
 
 it('says which file a definition names that is not there, is not a module, or is not the pack’s', () => {
   fs.rmSync(path.join(root, 'src/features/notes/page.vue'));
-  fs.rmSync(path.join(root, 'src/help'), { recursive: true });
+  for (const folder of ['src/pages', 'src/help']) fs.rmSync(path.join(root, folder), { recursive: true });
   write({ 'src/features/notes/fe/use-notes.ts': 'export const useNotes = () => [];' });
   expect(problems(definePack({ ...pack, features: { notes }, appExtensions: { welcome: '../other/Welcome.vue' } }))).toEqual([
     "features.notes.surface.page names src/features/notes/page.vue, which doesn't exist",
     'features.notes.references.categories.notes.useItems names src/features/notes/fe/use-notes.ts, which has no default export',
     'appExtensions.welcome names ../other/Welcome.vue, which is outside the pack',
+    "documents names src/pages, which doesn't exist",
     "help names src/help, which doesn't exist",
   ]);
 });
