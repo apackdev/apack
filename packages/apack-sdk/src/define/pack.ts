@@ -117,7 +117,8 @@ export interface PackDefinition<F> {
   checks?: PackChecksDeclaration;
   /**
    * Runs each time the pack starts, before its migrations and content: when the app opens, when the pack is installed,
-   * updated or turned on, and after a reset. It is one unit, so if it throws, nothing it wrote is kept
+   * updated or turned on, and after a reset. It is one unit, so if it throws, nothing it wrote is kept. The pack doesn't run
+   * then, Settings says why, and its next start tries again
    */
   onInit?(): void;
   /**

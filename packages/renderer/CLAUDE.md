@@ -45,7 +45,7 @@ It runs in this order:
 8. Provides the shell's state system to the components (`provideHostState`), sets a Vue `errorHandler`, mounts `views/App.vue`, then calls `electronAPI.rendererReady()`, which tells main to show the window. The error page calls it too, for an app that failed before it got here.
 9. `loadMonacoWhenIdle()` (`src/boot/monaco.ts`), a few seconds later (see [Monaco](#monaco)).
 
-`App.vue` renders `SurfacePopoutApp.vue` (one surface, with the window's buttons in its header) for popouts, else `WebApp.vue` (toolbar, canvas, chat, inspection panel), plus the `welcome` app extension while the shell is at `onboarding.letter`, and an overlay while it is at `running.connecting`. Stored settings the catalog refuses draw `SettingsRecovery.vue` in place of all of it. The palette (`palette/WindowPalette.vue`, over the shell's) and `ShellPrompts.vue` are drawn over each of them. What a feature finds for the palette is asked over this window's connection (`src/runtime/search.ts`), and what Settings finds of its own search, in the window (`views/settings/search.ts`). The error page is `index.html`'s own markup and `public/error-page.js`, a script of its own that runs before the app and loads nothing, so it can say that the app didn't load: `window.__showErrorPage(title, detail)`, and buttons that call `electronAPI.apiStatus.reload/relaunch/openLogFile`.
+`App.vue` renders `SurfacePopoutApp.vue` (one surface, with the window's buttons in its header) for popouts, else `WebApp.vue` (toolbar, canvas, chat, inspection panel), plus the `welcome` app extension while the shell is at `onboarding.letter`, and an overlay while it is at `running.connecting`. Stored settings the catalog refuses draw `SettingsRecovery.vue` in place of all of it. The toolbar begins with what is the window's own: a button for the palette, and one for what needs the person, with how many wait (`attention/AttentionButton.vue`, whose list is the shell's). The palette (`palette/WindowPalette.vue`, over the shell's) and `ShellPrompts.vue` are drawn over each of them. What a feature finds for the palette is asked over this window's connection (`src/runtime/search.ts`), and what Settings finds of its own search, in the window (`views/settings/search.ts`). The error page is `index.html`'s own markup and `public/error-page.js`, a script of its own that runs before the app and loads nothing, so it can say that the app didn't load: `window.__showErrorPage(title, detail)`, and buttons that call `electronAPI.apiStatus.reload/relaunch/openLogFile`.
 
 ## Vite (`vite.config.ts`)
 
@@ -116,8 +116,9 @@ The shell's state machine is the host's: `createShell` in `@apackdev/host/fe` (`
 | `notify` | `windowNotify` (`src/adapters/notify.ts`), over `windowPrompts` (`src/runtime/prompts.ts`) and `window.__showErrorPage` |
 | `target` | `window`, which the key and mouse listeners attach to |
 | `pageKeys` | `electronAPI.pageKeys`: which keys a page of the in-app browser leaves to the window, and what is pressed over one |
+| `attention` | `electronAPI.attention`: what the system tells of the things that need the person, and which of its notifications was clicked |
 
-It re-exports nothing: `WebApp.vue` takes `neighbourOf` from `@apackdev/host/fe`. Saved panel sizes that aren't JSON fall back to the defaults rather than failing the window's shell (`tests/runtime/shell.spec.ts`).
+It re-exports nothing: `WebApp.vue` takes `neighbourOf` from `@apackdev/host/fe`. Saved panel sizes that aren't JSON fall back to the defaults rather than failing the window's shell (`tests/runtime/shell.spec.ts`). With no pack running, the window has the app's own surfaces alone and is in Settings, at the packs (`tests/runtime/no-pack-runs.spec.ts`).
 
 ## External pack frontends
 

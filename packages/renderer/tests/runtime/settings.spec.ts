@@ -12,11 +12,12 @@ import { arrived, mainProcess } from '../transport/main-process.ts';
 const main = mainProcess();
 Object.assign(window, { electronAPI: main.bridge });
 
+const attention = { notifications: true, dockBadge: true };
 const snapshot = (name: string): SettingsSnapshot => ({
   runId: 'run',
   revision: 0,
   status: 'ready',
-  values: { app: { appearance: 'dark', hotkeys: {}, personal: { name }, projects: [] }, packs: {}, features: {} },
+  values: { app: { appearance: 'dark', attention, hotkeys: {}, personal: { name }, projects: [] }, packs: {}, features: {} },
   catalog: { revision: 0, app: { schema: { type: 'object' }, defaults: {} }, packs: {}, features: {}, dependencies: {} },
 });
 

@@ -6,6 +6,7 @@ import { reloadApiOnRebuild } from './modules/api-server/dev-reloader.ts';
 import { initializeMainLogCapture } from './modules/api-server/logger.ts';
 import { openAppLinks } from './modules/app-links.ts';
 import { installAppMenu } from './modules/app-menu.ts';
+import { tellOfAttention } from './modules/attention.ts';
 import { installBrowser } from './modules/browser/BrowserManager.ts';
 import { installMedia } from './modules/media.ts';
 import { servePacks } from './modules/pack-protocol.ts';
@@ -62,6 +63,7 @@ export async function initApp({ renderer, preload }: AppInitConfig): Promise<voi
   installMedia();
   servePacks();
   answerWindowRequests();
+  tellOfAttention(() => windows.openMainWindow());
   connectTerminalViews();
   installSpeechRecognition();
   installBrowser();

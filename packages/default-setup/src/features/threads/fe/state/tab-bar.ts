@@ -23,6 +23,9 @@ import { state, type PackNet } from '#generated/state.ts';
 import { isKept, tellFailure } from '../thread-actions.ts';
 import { storage } from './shared.ts';
 
+/** In place of an artifact's id: the thread's session with its agent, which is looked at beside what was made */
+export const SESSION = 'session';
+
 /** `id` is its thread's */
 interface ThreadTab extends OpenTab {
   id: ThreadRow['id'];
@@ -37,7 +40,7 @@ export interface ThreadsTabBarData extends Tabs<ThreadTab> {
   pinning: Record<string, boolean>;
   /** By thread, for those that were up */
   artifacts: Record<string, ArtifactRow[]>;
-  /** By thread: the id of what is looked at */
+  /** By thread: the id of what is looked at, or `SESSION` */
   chosen: Record<string, string | undefined>;
   /** Whether these are the tabs that are kept, and not those of a popout */
   isKept: boolean;
@@ -59,7 +62,8 @@ export type ThreadsTabBarEvent =
   | { type: 'GROUP_TAB'; threadId: string; name?: string }
   | { type: 'CHANGE_TAB_GROUP'; id: string; change: Partial<Omit<StripGroup, 'id'>> }
   | { type: 'UNGROUP_TABS'; id: string }
-  | { type: 'SELECT_ARTIFACT'; artifactId: string };
+  | { type: 'SELECT_ARTIFACT'; artifactId: string }
+  | { type: 'SHOW_SESSION' };
 
 type Pinning = PackNet['systems']['threads']['asks']['pin']['args'];
 
@@ -132,6 +136,10 @@ function arrange(data: Data, now: Tabs<ThreadTab>, call: (name: 'pin', pinning: 
   return { ...reading(now), pinning: { ...data.pinning, ...Object.fromEntries(changed.map(({ id }) => [id, pinned])) } };
 }
 
+/** Has this be looked at in the thread that is up */
+const lookAt = ({ active, chosen }: Data, what: string) =>
+  active === undefined ? undefined : { data: { chosen: { ...chosen, [active]: what } } };
+
 export const threadsTabBarState = state<ThreadsTabBarShape, ThreadsTabBarEvent>()({
   data: { ...noTabs(), asked: '', threads: {}, pinning: {}, artifacts: {}, chosen: {}, isKept: false },
 
@@ -172,8 +180,10 @@ export const threadsTabBarState = state<ThreadsTabBarShape, ThreadsTabBarEvent>(
         const before = data.artifacts[active];
         // Something new is looked at by itself, and what was chosen for as long as it is there
         const added = before && now.find(({ id }) => !before.some((known) => known.id === id));
-        const shown = added ?? now.find(({ id }) => id === data.chosen[active]) ?? now[0];
-        return { data: { artifacts: { ...data.artifacts, [active]: now }, chosen: { ...data.chosen, [active]: shown?.id } } };
+        const chosen = data.chosen[active];
+        const isThereStill = chosen === SESSION || now.some(({ id }) => id === chosen);
+        const shown = added?.id ?? (isThereStill ? chosen : now[0]?.id);
+        return { data: { artifacts: { ...data.artifacts, [active]: now }, chosen: { ...data.chosen, [active]: shown } } };
       },
     }),
   }),
@@ -216,7 +226,7 @@ export const threadsTabBarState = state<ThreadsTabBarShape, ThreadsTabBarEvent>(
     }),
     CHANGE_TAB_GROUP: ({ id, change }, { data, call }) => ({ data: arrange(data, changeGroup(data, id, change), call) }),
     UNGROUP_TABS: ({ id }, { data }) => ({ data: reading(ungroupTabs(data, id)) }),
-    SELECT_ARTIFACT: ({ artifactId }, { data }) =>
-      data.active === undefined ? undefined : { data: { chosen: { ...data.chosen, [data.active]: artifactId } } },
+    SELECT_ARTIFACT: ({ artifactId }, { data }) => lookAt(data, artifactId),
+    SHOW_SESSION: (_event, { data }) => lookAt(data, SESSION),
   },
 });

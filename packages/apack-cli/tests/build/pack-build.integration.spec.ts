@@ -88,7 +88,9 @@ afterEach(() => {
   vi.mocked(discoverDevPackFrontends).mockReset();
 });
 afterAll(() => {
-  // Windows keeps the folder of a process until that is gone, and what a killed build had started goes after it
+  // Windows removes no folder that a process is in, so this fails there when a case leaves one behind. A build that a case
+  // kills has closed once what it started is gone too, since that holds its error output. The retries are for a file that
+  // somebody else reads for a moment, as a virus scanner does with a new one
   fs.rmSync(parent, { recursive: true, force: true, maxRetries: 10 });
 });
 

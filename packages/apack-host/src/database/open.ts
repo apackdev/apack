@@ -59,8 +59,8 @@ function openDatabase(options: DatabaseOptions): EarsDatabase {
 
 export interface DatabaseStoreOptions {
   /**
-   * Told when a query does something its data will make slow (the engine's `warn`, with the `apack.json` entry that
-   * declares an index's fix); the app passes one in development
+   * Told when a query does something its data will make slow (the engine's `warn`, which for an index says how a pack
+   * declares it); the app passes one in development
    */
   warn?: (message: string) => void;
   /** The database directory */
@@ -119,13 +119,13 @@ export function openDatabaseStore({ path, schema, readOnly, warn, clock }: Datab
     database,
     ...(clock && { clock }),
     callSites: _EARS_CALL_SITES,
-    // A value index the engine names in a type's row rules is the `indexes` of that type's entry in a pack's apack.json
+    // What the engine names as a type's row rule, a pack writes as an option of its entity
     warn:
       warn
       && ((message: string, warning: EarsWarning) =>
         warn(
           warning.kind === 'unindexedWalk'
-            ? `${message}, which a pack declares in the ${warning.types.join('/')} entry of its apack.json`
+            ? `${message}, which a pack writes as \`indexed: ['${warning.field}']\` of its entity ${warning.types.join('/')}`
             : message,
         )),
   });

@@ -65,6 +65,9 @@ async function startAgain(page: Page) {
 /** Leaves the first start as it is, for the next window to begin again */
 const endFirstStart = (page: Page) => page.evaluate(() => (window as unknown as { __disableOnboardingUI(): void }).__disableOnboardingUI());
 
+/** What the app says in the corner of the window */
+const notices = (page: Page) => page.getByRole('region', { name: 'Notifications' });
+
 const CONVERSATION = 'Find a station however its name is typed';
 
 /** Shows a conversation in the chat, by what its thread is about, and waits for what was said in it */
@@ -120,6 +123,12 @@ async function openStep(page: Page) {
     }),
   );
   await steps.nth(Math.max(inSight, 0)).dblclick(SOON);
+}
+
+/** Shows everything about the first of the rows that Developer has of the actions */
+async function openFirstRow(page: Page) {
+  await openRow(page, /^Action/);
+  await page.getByRole('grid').getByRole('row').nth(1).click(SOON);
 }
 
 /** Opens the page made for it in the in-app browser, which draws it over the window: a picture has what is around it */
@@ -334,13 +343,21 @@ export const SCENES: readonly Scene[] = [
   { at: 'default-setup/library', name: 'new document', open: (page) => press(page, 'New Document'), opensMore: true },
 
   { at: 'host/developer', name: 'rows', open: (page) => openRow(page, /^Action/), opensMore: true },
+  { at: 'host/developer', name: 'one row', open: openFirstRow },
   {
     at: 'host/developer',
-    name: 'one row',
+    name: 'one row, a notice',
     async open(page) {
-      await openRow(page, /^Action/);
-      await page.getByRole('grid').getByRole('row').nth(1).click(SOON);
+      await openFirstRow(page);
+      await press(page, 'Copy the ID');
+      await notices(page).getByRole('button', { name: 'Dismiss' }).waitFor(SOON);
     },
+    // It may have gone by itself
+    leave: (page) =>
+      notices(page)
+        .getByRole('button', { name: 'Dismiss' })
+        .click({ timeout: 1_000 })
+        .catch(() => {}),
   },
   { at: 'host/developer', name: 'query', open: (page) => press(page, 'Query'), opensMore: true },
   {
@@ -355,8 +372,13 @@ export const SCENES: readonly Scene[] = [
   { at: 'host/developer', name: 'transaction', open: (page) => press(page, 'Transaction') },
   { at: 'host/developer', name: 'logs', open: (page) => press(page, 'Logs'), opensMore: true },
 
-  { at: 'host/packs', name: 'one', open: (page) => press(page, /default/i), opensMore: true },
-
   { at: 'settings/application', name: 'search', open: (page) => type(page, 'Search settings', 'terminal') },
   { at: 'settings/application', name: 'search, nothing found', open: (page) => type(page, 'Search settings', 'xyzzy') },
+  { at: 'settings/packs', name: 'one', open: (page) => press(page, /^Default/), opensMore: true },
+  {
+    at: 'settings/help',
+    name: 'one',
+    open: (page) => page.locator('[data-settings-page]').getByRole('listitem').getByRole('button').first().click(SOON),
+    leave: (page) => press(page, 'Back'),
+  },
 ];

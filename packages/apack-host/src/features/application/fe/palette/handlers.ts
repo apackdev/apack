@@ -20,11 +20,21 @@ const WINDOW = {
       everywhere: true,
       event: { type: 'OPEN_PALETTE' } satisfies ShellEvent,
     },
+    {
+      id: 'next-attention',
+      title: 'Go to what needs you next',
+      shortcut: 'cmd+shift+u',
+      everywhere: true,
+      when: 'attention' satisfies keyof ShellContext,
+      event: { type: 'OPEN_NEXT_ATTENTION' } satisfies ShellEvent,
+    },
   ],
 } as const satisfies CommandSource;
 
 /** The command that opens the palette, by its key. Pressed again, its shortcut closes it */
 export const PALETTE_COMMAND = `${WINDOW.ref}/${WINDOW.palette[0].id}`;
+/** The one that goes to what needs the person next */
+export const NEXT_ATTENTION_COMMAND = `${WINDOW.ref}/${WINDOW.palette[1].id}`;
 
 /** What the packs that run offer the window, beside what it does itself */
 export function offered(catalog: ShellCatalog): Pick<ShellContext, 'windowCommands' | 'searchSources'> {
@@ -45,7 +55,7 @@ export const openPalette = ({ runtime }: ShellScope) =>
   }) satisfies ShellHandlers['OPEN_PALETTE'];
 
 /** Opens what a feature found, or what needs the person in it. It names a surface as its pack does */
-const opening = (feature: string, { surface = feature, open }: Pick<SearchHit, 'surface' | 'open'>): ChosenAction => ({
+export const opening = (feature: string, { surface = feature, open }: Pick<SearchHit, 'surface' | 'open'>): ChosenAction => ({
   type: 'OPEN_SURFACE',
   surface: resolveName(surface, splitRef(feature)!.packId),
   events: [open],
@@ -60,7 +70,7 @@ function actionOf(choice: PaletteChoice): ChosenAction {
     case 'hit':
       return opening(choice.source.ref, choice.hit);
     case 'attention':
-      return opening(choice.item.from, choice.item);
+      return { type: 'OPEN_ATTENTION', key: choice.item.key };
   }
 }
 

@@ -16,6 +16,8 @@ import {
   type WireOrigin,
 } from '@apackdev/state';
 import { hostClock, isState, type Surface, type SurfaceEvent } from '@apackdev/sdk/fe';
+import type { AppSettings } from '@apackdev/sdk/types';
+import { isEqual } from '@apackdev/sdk/utils/pure';
 import { _askOverClient, _CALL_KEY, newCall, senderSuffix, type Message } from '@apackdev/sdk/events';
 import { reportError } from '@apackdev/sdk/logger';
 import { _isFeHostBound } from '@apackdev/sdk/runtime';
@@ -23,6 +25,7 @@ import { getEligibleSurface, selectDefaultSurfaceDeclaration } from '../../../fe
 import { notifySurfaceActor, sendToSurfaceActor } from '../../../fe/surface-delivery.ts';
 import { HOST } from '../../../refs.ts';
 import { attachMessageOrigin, messageOrigin } from '../../../transport/link-protocol.ts';
+import { attentionOutside } from './attention.ts';
 import { wallClock } from './clock.ts';
 import { subscribeConnection } from './connection.ts';
 import type { EntityOpeningShape, EntityOpeningState } from './entity-opening.ts';
@@ -32,7 +35,7 @@ import { createShellState } from './machine.ts';
 import { announcePackClientReady, type PackFrontendLoaderState } from './pack-frontends.ts';
 import { offered } from './palette/handlers.ts';
 import type { ShellRuntimeBridge, ShellShape } from './shell-scope.ts';
-import { withHostLast } from './surfaces.ts';
+import { firstShown, withHostLast } from './surfaces.ts';
 import type { ShellEvent, ShellOptions, ShellParams, SurfaceRequest } from './types.ts';
 
 const ROLE_PEERS = ['role:brain', 'role:code'] as const;
@@ -76,13 +79,26 @@ export interface ShellRuntime {
   onEvent(listener: (record: { to: string; event: SurfaceEvent }) => void): { unsubscribe(): void };
 }
 
+/** Tells what `read` answers, now and, each time the function it returns is called, when that has become something else */
+function telling<T>(read: () => T | undefined, tell: (now: T) => void): () => void {
+  let told: T | undefined;
+  const look = () => {
+    const now = read();
+    if (now === undefined || isEqual(now, told)) return;
+    told = now;
+    tell(now);
+  };
+  look();
+  return look;
+}
+
 /**
  * Creates a per-window frontend app shell backed by one `@apackdev/state` `System` (`side: 'window'`) running both
  * the `host/application` shell state and every host and pack surface directly. Call `.start()` after binding the
  * frontend host (`bindFeHost` / `startFeTestRuntime`).
  */
 export function createShell(options: ShellOptions, params: ShellParams = {}): ShellRuntime {
-  const { packs, catalog, client, settings, packFrontends, storage, notify, pageKeys } = options;
+  const { packs, catalog, client, settings, packFrontends, storage, notify, pageKeys, attention } = options;
 
   const cleanups: Array<() => void> = [];
   const eventListeners = new Set<(record: { to: string; event: SurfaceEvent }) => void>();
@@ -487,7 +503,7 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
       const initialSurfaceId =
         params.initialSurfaceId && surfaceIds.includes(params.initialSurfaceId) ? params.initialSurfaceId : undefined;
       const claimedDefaultId = selectedDefaultSurfaceId(surfaceIds) ?? null;
-      const initialActiveSurfaceId = initialSurfaceId ?? claimedDefaultId ?? surfaceIds[0]!;
+      const initialActiveSurfaceId = initialSurfaceId ?? claimedDefaultId ?? firstShown(options, surfaceIds, {})!;
       const ownsLastActiveSurface = params.ownsLastActiveSurface ?? true;
       const surfaceGenerations = Object.fromEntries(surfaceIds.map((id) => [id, 1]));
 
@@ -528,20 +544,33 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
       );
 
       if (pageKeys) {
-        let told: string | undefined;
-        const tellShortcuts = () => {
+        const tellShortcuts = telling(() => {
           const now = readShell();
-          const shortcuts = now ? pageShortcuts(now.data, bridge.surfaceData) : [];
-          if (shortcuts.join() === told) return;
-          told = shortcuts.join();
-          pageKeys.setShortcuts(shortcuts);
-        };
-        tellShortcuts();
+          return now && pageShortcuts(now.data, bridge.surfaceData);
+        }, pageKeys.setShortcuts);
         cleanups.push(
           sys.subscribe((changed) => {
             const isAsked = (ref: string) => readShell()?.data.windowCommands.some(({ when, surface }) => when && surface === ref);
             if (changed.some((ref) => ref === HOST.application || isAsked(ref))) tellShortcuts();
           }),
+        );
+      }
+
+      if (attention) {
+        const tellAttention = telling(
+          () => {
+            const wants = settings.port.get<AppSettings>({ kind: 'app' })?.attention;
+            const now = readShell();
+            return wants && now && attentionOutside(now.data.attention, wants);
+          },
+          (outside) => attention.set(...outside),
+        );
+        cleanups.push(
+          sys.subscribe((changed) => {
+            if (changed.includes(HOST.application)) tellAttention();
+          }),
+          settings.port.subscribe(tellAttention),
+          attention.onOpen((key) => sendToShell({ type: 'OPEN_ATTENTION', key })),
         );
       }
 

@@ -1514,9 +1514,11 @@ const MIGRATION_TARGET_SCHEMA = z
  * keyed `0.3.0`-`0.4.0`, because they are apack's releases, and a user's own build installed at that
  * id would have its versions compared against the app's.
  *
- * - `app` — the data moves when apack moves. A prerelease counts as its release, and a development
- *   build runs every pending one on each boot (`@apackdev/host`'s runners).
+ * - `app` — the data moves when apack moves. A development build runs every pending one on each boot
+ *   (`@apackdev/host`'s runners).
  * - `pack` — the data moves when this pack moves, against `version` in this manifest.
+ *
+ * A prerelease counts as its release on both: at `1.1.0-beta.1`, what targets `1.1.0` runs.
  *
  * **A map rather than a field on each entry**, because a field needs a default and whichever default it took
  * would be the next thing silently deciding for an author. The key stays the target, so one line cannot
