@@ -1,4 +1,4 @@
-// `GENERATED_BEHIND_A_CONTRACT` (check-import-specifiers.ts) names the generated modules a contract leaf's closure
+// `GENERATED_BEHIND_A_CONTRACT` (`src/build/pack-features.ts`) names the generated modules a contract leaf's closure
 // may not reach. It is a list restating a property of codegen's output, and a list of someone else's inputs is a
 // guess: it was measured by hand once, and the next generated module to import a contract would be missing from it
 // while the rule it guards reported nothing.
@@ -12,7 +12,7 @@ import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { generatePackFiles } from '@apackdev/pack-build';
 import type { PackManifest } from '@apackdev/pack-format';
-import { GENERATED_BEHIND_A_CONTRACT } from '../../../scripts/check-import-specifiers.ts';
+import { GENERATED_BEHIND_A_CONTRACT } from '../../src/build/pack-features.ts';
 
 /**
  * Every module codegen can emit under `src/__generated__/`, which is the population the rule classifies. Recorded

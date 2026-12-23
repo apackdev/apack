@@ -4,8 +4,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { isUnder, readsFile, treeFiles, withNeeds } from '../../../scripts/lib/runner.ts';
+import { isUnder, readsFile, withNeeds } from '../../../scripts/lib/runner.ts';
 import { STEPS, stepsNamed, WORKSPACES } from '../../../scripts/lib/steps.ts';
+import { repoFiles } from './_support/repo-files.ts';
 
 /** The steps that read `file` themselves, or that read what one of those builds */
 const reachedBy = (file: string) =>
@@ -14,6 +15,15 @@ const reachedBy = (file: string) =>
 it('runs for a document the two checks that read them, and nothing else', () => {
   for (const file of ['docs/references/cache-layers.md', 'CLAUDE.md', 'packages/default-setup/src/content/CLAUDE.md'])
     expect(reachedBy(file), file).toEqual(['check:links', 'check:words']);
+});
+
+it('asks what holds for every file again after a change to any that is no document', () => {
+  const files = repoFiles().filter((file) => !/^docs\/|\.md$/.test(file));
+  expect(files.length).toBeGreaterThan(3_000);
+  for (const step of stepsNamed('check:tree,lint:check,format:check')) {
+    const unread = files.filter((file) => !readsFile(step, file));
+    expect(unread, step.name).toEqual([]);
+  }
 });
 
 it('runs what a feature is compiled into, and nothing of a package below it', () => {
@@ -62,7 +72,7 @@ it('has a step for the types and for the specs of every workspace that has them'
 });
 
 it('names no file that is gone', () => {
-  const files = [...treeFiles(REPO_ROOT).keys()];
+  const files = repoFiles();
   const outputs = STEPS.flatMap((step) => step.outputs ?? []);
   const isThere = (input: string) =>
     outputs.some((output) => isUnder(input, output) || isUnder(output, input)) || files.some((file) => isUnder(file, input));

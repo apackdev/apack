@@ -30,7 +30,7 @@ const ALLOWED: Record<string, { patterns: readonly PatternId[]; why: string }> =
     why: 'main-process bootstrap: infers the environment once',
   },
   'packages/main/vite.config.js': { patterns: ['env-read'], why: 'development launcher: resolves the environment of the app it spawns' },
-  'packages/internal-repo-checks/tests/identity-guard.spec.ts': {
+  'packages/internal-repo-checks/tests/identity-guard.tree.spec.ts': {
     patterns: ['data-dir', 'channel'],
     why: 'this guard, which has to spell the patterns it looks for',
   },

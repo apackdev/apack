@@ -21,7 +21,7 @@ const DOOR_OWNERS: Record<string, string> = {
   'packages/renderer/src/transport/e2e-door.ts': 'the door itself',
   'packages/renderer/src/main.ts': 'puts the door on the window',
   'packages/apack-testing/src/index.ts': "the fixture, whose `app.send` and `app.ask` are the door's one caller",
-  'packages/internal-repo-checks/tests/e2e-door.spec.ts': 'this check, which names the door to look for it',
+  'packages/internal-repo-checks/tests/e2e-door.tree.spec.ts': 'this check, which names the door to look for it',
 };
 
 const DOOR = '__e2eSystems';

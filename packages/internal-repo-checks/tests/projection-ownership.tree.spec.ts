@@ -18,7 +18,7 @@ const PROJECTION_INSTALL_OWNERS: Record<string, string> = {
   'packages/apack-sdk/src/testing/index.ts': 'test runtime helper over isolated temporary databases',
   'packages/apack-sdk/tests/runtime/projections.spec.ts': 'unit specs for `_installProjections`',
   'packages/apack-sdk/tests/runtime/projections-converge.spec.ts': 'convergence specs for `_installProjections`',
-  'packages/internal-repo-checks/tests/projection-ownership.spec.ts': 'this boundary check',
+  'packages/internal-repo-checks/tests/projection-ownership.tree.spec.ts': 'this boundary check',
 };
 
 const INSTALLER = '_installProjections';
