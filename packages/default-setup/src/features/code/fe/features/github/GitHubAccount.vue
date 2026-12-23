@@ -14,7 +14,7 @@
     <template v-if="code">
       <p class="text-sm">
         The code is copied, and
-        <Button variant="link" @click="openInBrowser(code.verificationUri)">{{ code.verificationUri }}</Button>
+        <Button variant="link" tone="accent" @click="openInBrowser(code.verificationUri)">{{ code.verificationUri }}</Button>
         is open in your browser: paste it there and approve apack.
       </p>
       <div class="flex items-center gap-2">

@@ -4,7 +4,7 @@
       v-if="request.worktree"
       v-model="inWorktree"
       label="In a worktree of its own"
-      hint="It works on a copy beside the folder, on a branch of its own"
+      hint="It works on a copy beside the folder, on a branch of its own."
       :disabled="sending !== undefined"
     />
     <ul v-if="folders.length > 0" class="max-h-72 overflow-y-auto rounded-lg border border-line bg-surface p-1">
