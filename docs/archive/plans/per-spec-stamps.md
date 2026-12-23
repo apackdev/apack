@@ -1,8 +1,11 @@
 # Per-spec stamps for the expensive halves
 
-Status: deferred, 2026-10-23. Scoped, not designed in detail and not started. Resume only on the evidence
-named under "When to resume"; it shares its hardest part with [affected-only selection](affected-selection.md),
-and whichever of the two is built first builds that part for both.
+Status: **pointless as written**, 2026-12-23. The two halves it was about, each one run of all its projects that counted only when
+all of it had passed, are gone. A suite is a step of its own, so one that fails leaves the others done. A key for each spec, by
+what that spec reads, was never built.
+
+It was scoped on 2026-10-23, not designed in detail and never started. It shares its hardest part with
+[affected-only selection](affected-selection.md), and whichever of the two is built first builds that part for both.
 
 ## Context
 

@@ -332,9 +332,9 @@ describe('an entity the user deleted outright', () => {
   });
 
   /**
-   * **An import carrying no record creates it**, which is what a user asking for a pack's data back is
-   * (`IMPORT_PACK_CONTENT`), and what makes the first case about the record rather than about the writer
-   * having stopped creating entities.
+   * **An import carrying no record creates it**, and so does the empty one that asking for a pack's data back starts
+   * with (`importContent`). It is what makes the first case about the record rather than about the writer having stopped
+   * creating entities.
    */
   it('is created again by an import that carries no record', () => {
     apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));

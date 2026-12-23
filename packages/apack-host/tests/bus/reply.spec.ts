@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { given, state } from '@apackdev/state';
 import { startTestRuntime, takeSystemErrors, testRootEvents } from '@apackdev/sdk/testing';
 import { _currentDelivery, _replyTo, _runDelivery, untypedBroadcast, untypedTell, type Message, type Reply } from '@apackdev/sdk/events';
-import { _whenSatisfied } from '@apackdev/sdk/testing/waiting';
+import { settles } from '@apackdev/sdk/testing/waiting';
 import { createAppBus, type BackendBus } from '../../src/bus/index.ts';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
 import { hostRegistration } from '../../src/features/registration.ts';
@@ -125,17 +125,7 @@ const ask = (message: Message) => {
   bus.send({ type: 'INCOMING', message });
 };
 
-const untilBus = (satisfied: () => boolean, describe: string) =>
-  _whenSatisfied(
-    (notify) => {
-      const stops = [testRootEvents.onOutgoing(notify), testRootEvents.onIncoming(notify)];
-      return () => {
-        for (const stop of stops) stop();
-      };
-    },
-    () => satisfied() || undefined,
-    describe,
-  );
+const untilBus = (satisfied: () => boolean, describe: string) => settles(() => expect(satisfied(), describe).toBe(true));
 
 beforeEach(async () => {
   outgoing.length = 0;

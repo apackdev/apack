@@ -1,13 +1,17 @@
 # An ordering-only sync for LMDB commits on macOS
 
-Status: deferred, 2026-10-24. An option for the cut-over's durability ([ears-storage-layout.md](../../archive/plans/ears-storage-layout.md));
-nothing measured or built yet.
+Status: **pointless**, 2026-12-23. The app's data is in [elmdb](ears-on-elmdb.md), and lmdb-js is gone. elmdb answers the question
+in another way: a commit doesn't wait for the disk, a thread of its own syncs within a second, and `durable()` waits for that.
+How it asks macOS to sync is elmdb's to choose.
+
+It was written on 2026-10-24 as an option for the durability of [the move of the engine to disk](ears-storage-layout.md), and never
+measured or built.
 
 ## The cost it targets
 
 On disk, a write commits before it returns. What a commit costs is decided by how hard it asks the hardware to
 guarantee durability, not by LMDB or its binding. Measured on lmdb-js 3.5.3, macOS, Node 23.11
-([goal-lmdb-only.md](../../archive/goals/goal-lmdb-only.md), "Write path"):
+([goal-lmdb-only.md](../goals/goal-lmdb-only.md), "Write path"):
 
 | How a commit syncs | Per commit |
 |---|---|
