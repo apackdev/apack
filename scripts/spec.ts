@@ -28,6 +28,7 @@ const HELP = `npm run spec [-- targets] [vitest's options]
   --full               also every suite that reads what changed in another way than by importing it (npm run spec:full)
   --dry                name the specs, and run nothing (npm run spec:dry)
   --no-bail            go on with the next suites after one has failed
+  --passWithNoTests    no spec having run is no failure, for a run beside other checks (npm run check)
 
 Exit codes: 1 a spec failed, 2 it could not tell what to run, 3 no spec ran, so nothing is known.`;
 
@@ -38,7 +39,7 @@ const quoted = (args: readonly string[]) =>
   args.map((arg) => (/^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`)).join(' ');
 
 function readArguments() {
-  const own = { '--full': false, '--dry': false, '--help': false, '--no-bail': false };
+  const own = { '--full': false, '--dry': false, '--help': false, '--no-bail': false, '--passWithNoTests': false };
   const targets: string[] = [];
   const args = process.argv.slice(2);
   let since: string | undefined;
@@ -49,7 +50,16 @@ function readArguments() {
     else if (arg !== '--changed') targets.push(arg);
     else if (!(since = args.shift())) throw new Refusal(`--changed takes a commit\n\n${HELP}`);
   }
-  return { full: own['--full'], dry: own['--dry'], help: own['--help'], bail: !own['--no-bail'], since, targets, options: args };
+  return {
+    full: own['--full'],
+    dry: own['--dry'],
+    help: own['--help'],
+    bail: !own['--no-bail'],
+    noneIsFine: own['--passWithNoTests'],
+    since,
+    targets,
+    options: args,
+  };
 }
 
 /** The files that differ from a commit, and those git does not know yet. One that is gone is imported by nothing */
@@ -180,7 +190,7 @@ async function runCommandLine(line: string, specs = 1): Promise<Ended> {
 }
 
 await runCommand(async () => {
-  const { full, dry, help, bail, since, targets, options } = readArguments();
+  const { full, dry, help, bail, noneIsFine, since, targets, options } = readArguments();
   if (help) {
     console.log(HELP);
     return 0;
@@ -228,5 +238,5 @@ await runCommand(async () => {
   if (left.length > 0) console.log(`Not run, though they read it in another way:\n  npm run chain -- --only ${quoted([left.join(',')])}`);
   if (ended.some((each) => !each.passed)) return 1;
   // That nothing ran is an answer only where no spec could have said anything
-  return total('cases') > 0 || (targets.length === 0 && others.length === 0) ? 0 : 3;
+  return noneIsFine || total('cases') > 0 || (targets.length === 0 && others.length === 0) ? 0 : 3;
 });

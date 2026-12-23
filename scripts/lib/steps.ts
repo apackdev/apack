@@ -311,8 +311,9 @@ export const STEPS: readonly Step[] = [
   ...PROGRAMS,
   ...SUITES.map((suite) => suite.step),
   ...checks.map(withoutGuides),
-  // Every file, since one that moves can be what a document leads to
+  // Documents too, which nothing else reads, and every other file: one that moves can be what a document leads to
   { name: 'check:links', run: 'node scripts/check-links.ts', inputs: ['.'] },
+  { name: 'check:words', run: 'node scripts/check-words.ts', inputs: ['.'] },
 ];
 
 /** The steps `--only` names, each rule applied to what those before it chose */
