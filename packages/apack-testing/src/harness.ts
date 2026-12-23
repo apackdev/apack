@@ -45,10 +45,10 @@ import { PROJECT_ROOT_KEY } from './vitest-teardown.ts';
 import { compileFlowDSL, type FlowDSL } from '@apackdev/sdk/build';
 import { compilePack, compileHelp } from '@apackdev/pack-build';
 import { parseContentIndex, CONTENT_INDEX_FILE, PACK_FILE, type PackManifest, type PackSnapshot } from '@apackdev/pack-format';
-import { declaredPack, definedPack, type DeclaredPack, type PackUnderTest } from './pack-under-test.ts';
+import { declaredPack, definedPack, type PackUnderTest } from './pack-under-test.ts';
 import { actionRepository, flowRepository, promptRepository } from '@apackdev/sdk/repositories';
 import { boundEars, untypedQuery, type EarsClock } from '@apackdev/sdk/ears';
-import { _getMediaPath, importCompiledContent, type ImportMode, type ImportResult } from '@apackdev/sdk/utils';
+import { _getMediaPath, importCompiledContent, type ContentApplier, type ImportMode, type ImportResult } from '@apackdev/sdk/utils';
 
 export { takeSystemErrors, addTestSecret, type ContentRuntime };
 
@@ -180,6 +180,22 @@ export function mockInference(...args: Parameters<typeof fakeInference>): FakeIn
   const inference = fakeInference(...args);
   mockService('inference', inference);
   return inference;
+}
+
+/** What the tests of a pack that is declared by an `apack.json` import of its generated modules */
+export interface DeclaredPack {
+  /** The pack's own content runtime: `import { contentRuntime } from '#generated/content-runtime'` */
+  contentRuntime: ContentRuntime;
+  /**
+   * The pack's runtime registration, `import { registration } from '#generated/pack-entry'`: registers
+   * its systems, services, steps and designations, for `startApp`.
+   */
+  registration?: PackRegistration;
+  /**
+   * Without `registration`, the pack's appliers, `import { appliers } from '#generated/appliers'`, which `importContent` runs
+   * (a registration carries its own)
+   */
+  appliers?: ContentApplier[];
 }
 
 export type PackTestOptions = (

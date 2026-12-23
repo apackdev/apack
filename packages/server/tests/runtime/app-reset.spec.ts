@@ -92,7 +92,7 @@ it('restores unfinished onboarding and resumes it only after an explicit restart
     const welcome = context() as { onboarding: Record<string, unknown> };
     const progress = { ...welcome, onboarding: { ...welcome.onboarding, step: 'projects' } };
     transact(() => untypedWrite(id).set('context', progress));
-    const backup = await services.appData.exportBackup(dataDir, 'unfinished-onboarding', ['lmdb']);
+    const backup = await services.appData.exportBackup(dataDir, { name: 'unfinished-onboarding' });
     transact(() => untypedWrite(id).set('context', { onboarding: { step: 'changed after backup' } }));
     services.onboarding.complete();
 

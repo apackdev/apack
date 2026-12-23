@@ -260,6 +260,33 @@ describe('a popover', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  it('does what was chosen in it once the focus is back, so that it can go where that takes it', async () => {
+    const focusedThen = vi.fn(focused);
+    await mount(
+      Popover,
+      { label: 'Recent' },
+      {
+        trigger: () => h('button', { type: 'button' }, 'Recent'),
+        default: ({ close }: { close: (then?: () => void) => void }) =>
+          h('button', { type: 'button', onClick: () => close(focusedThen) }, 'Groceries'),
+      },
+    );
+    const trigger = byRole('button', 'Recent');
+    trigger.focus();
+    trigger.click();
+    await settle();
+    byRole('button', 'Groceries').click();
+    await settle();
+    expect(focusedThen).toHaveBeenCalledOnce();
+    expect(focusedThen).toHaveReturnedWith(trigger);
+
+    trigger.click();
+    await settle();
+    await press('Escape');
+    await settle();
+    expect(focusedThen).toHaveBeenCalledOnce();
+  });
+
   it('is named by itself where nothing on the page opened it', async () => {
     await mount(Popover, { label: 'Link', open: true, anchor: { getBoundingClientRect: () => new DOMRect() } }, { default: field });
     await settle();

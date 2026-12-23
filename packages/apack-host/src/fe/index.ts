@@ -81,6 +81,7 @@ export {
   type SettingsIO,
   type SettingsState,
 } from '../features/settings/fe/machine.ts';
+export type { SettingsFeature } from '../features/settings/asks.ts';
 
 // The Developer page: what it asks and follows, and what it makes of rows, code and log lines (`features/developer/`)
 export type { DeveloperFeature } from '../features/developer/asks.ts';

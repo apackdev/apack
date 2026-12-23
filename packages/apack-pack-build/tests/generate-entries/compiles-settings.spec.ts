@@ -1,4 +1,3 @@
-// @slow: each case builds a TypeScript program over generated settings modules, which is the subject rather than a detail
 import { buildSync } from 'esbuild';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
