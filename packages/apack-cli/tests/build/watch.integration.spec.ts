@@ -97,7 +97,8 @@ it('builds the pack, and again after a save of its code, of its content and of i
   expect(await once(child, 'exit')).toEqual([null, 'SIGTERM']);
 });
 
-it('ends the build it is running when it is told to stop', async () => {
+// Windows ends a process without telling it, so a build outlives its watcher there by as long as it takes to finish
+it.skipIf(process.platform === 'win32')('ends the build it is running when it is told to stop', async () => {
   const { root, child, output } = watch('stopped', { 'src/rows.ts': HELD_COMPILER });
   const build = await buildHeld(root);
   child.kill('SIGTERM');
