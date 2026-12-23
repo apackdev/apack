@@ -122,6 +122,15 @@ function packSharedSpecifiers(packDir: string, build: PackBuildSettings): string
   );
 }
 
+/**
+ * The file a module is, as the disk spells it, or undefined when it is none: for telling whether two names are one file.
+ * Vite's ids have `/` between folders on every system, and on Windows keep the short name or the case a folder was given in.
+ */
+function moduleFile(id: string): string | undefined {
+  const file = id.split('?')[0]!;
+  return fs.existsSync(file) ? fs.realpathSync.native(file) : undefined;
+}
+
 export function packExternalsPlugin(packDir: string, build: PackBuildSettings): VitePlugin {
   const bundleUi = build?.bundleUi === true;
   const resolveFrom = sharedResolveDirs(packDir);
@@ -152,8 +161,7 @@ export function packExternalsPlugin(packDir: string, build: PackBuildSettings): 
   };
   async function resolveSdkFile(ctx: ResolveContext, specifier: string): Promise<string | undefined> {
     const resolved = await ctx.resolve(specifier, packImporter, { skipSelf: true });
-    const file = resolved && !resolved.external ? resolved.id.split('?')[0] : undefined;
-    return file && fs.existsSync(file) ? fs.realpathSync(file) : undefined;
+    return resolved && !resolved.external ? moduleFile(resolved.id) : undefined;
   }
 
   // The SDK's host bindings (bindHost, bindFeHost). A shared SDK module is left external and so is the
@@ -164,8 +172,8 @@ export function packExternalsPlugin(packDir: string, build: PackBuildSettings): 
     if (!runtimeIndex) return [];
     return ['host-runtime', 'backend-port', 'fe-host']
       .map((name) => path.join(path.dirname(runtimeIndex), `${name}.js`))
-      .filter((file) => fs.existsSync(file))
-      .map((file) => fs.realpathSync(file));
+      .map(moduleFile)
+      .filter((file) => file !== undefined);
   }
 
   // SDK modules the host shares, by file. A bundled SDK module can import one of these barrels
@@ -191,20 +199,23 @@ export function packExternalsPlugin(packDir: string, build: PackBuildSettings): 
     enforce: 'pre',
 
     async generateBundle(_options, bundle) {
-      const packRoot = fs.realpathSync(packDir);
+      const packRoot = fs.realpathSync.native(packDir);
+      const fromPack = (id: string) => path.relative(packRoot, id).split(path.sep).join('/');
       const imported = new Set(Object.values(bundle).flatMap((out) => (out.type === 'chunk' ? out.imports : [])));
       for (const [specifier, { loadedBy }] of Object.entries(feDeps)) {
         if (loadedBy === undefined || !imported.has(specifier)) continue;
-        const importers = this.getModuleInfo(specifier)?.importers.map((id) => path.relative(packRoot, id)) ?? [];
+        const importers = this.getModuleInfo(specifier)?.importers.map(fromPack) ?? [];
         this.error(
           `${importers.join(' and ')} imports ${specifier}, which would load as a window starts. Import only its types, and get the rest from ${loadedBy}.`,
         );
       }
 
       // Only code that survives tree-shaking matters (e.g. generated files re-export BE modules)
-      const hostId = (await resolveHostBindingPaths(this)).find((file) =>
-        Object.values(bundle).some((out) => out.type === 'chunk' && (out.modules[file]?.renderedLength ?? 0) > 0),
-      );
+      const bindings = await resolveHostBindingPaths(this);
+      const isBinding = (id: string) => bindings.some((file) => path.basename(file) === path.basename(id) && file === moduleFile(id));
+      const hostId = Object.values(bundle)
+        .flatMap((out) => (out.type === 'chunk' ? Object.entries(out.modules) : []))
+        .find(([id, { renderedLength }]) => renderedLength > 0 && isBinding(id))?.[0];
       if (!hostId) return;
       const sdkRoot = path.dirname(path.dirname(hostId));
 
@@ -219,7 +230,7 @@ export function packExternalsPlugin(packDir: string, build: PackBuildSettings): 
         seen.add(next);
         current = next;
       }
-      const rel = (id: string) => (id.startsWith(sdkRoot) ? `@apackdev/sdk/${path.relative(sdkRoot, id)}` : path.relative(packRoot, id));
+      const rel = (id: string) => (id.startsWith(sdkRoot) ? `@apackdev/sdk${id.slice(sdkRoot.length)}` : fromPack(id));
 
       this.error(
         'Pack FE code inlines an @apackdev/sdk module that reaches the app through its host binding, '
@@ -236,12 +247,10 @@ export function packExternalsPlugin(packDir: string, build: PackBuildSettings): 
       // publishes rather than being inlined beside it.
       const shared = source.startsWith('.') && importer ? await getSharedModuleFiles(this) : null;
       if (shared) {
-        const importerPath = importer!.split('?')[0];
-        const insideSdk = fs.existsSync(importerPath) && fs.realpathSync(importerPath).startsWith(shared.sdkRoot + path.sep);
-        if (insideSdk) {
+        if (moduleFile(importer!)?.startsWith(shared.sdkRoot + path.sep)) {
           const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
-          const file = resolved && !resolved.external ? resolved.id.split('?')[0] : undefined;
-          const specifier = file && fs.existsSync(file) ? shared.bySpecifier.get(fs.realpathSync(file)) : undefined;
+          const file = resolved && !resolved.external ? moduleFile(resolved.id) : undefined;
+          const specifier = file && shared.bySpecifier.get(file);
           if (specifier) return { id: specifier, external: true };
         }
       }
@@ -350,7 +359,7 @@ export async function packDevServerConfig(
   port = DEV_SERVER_PORT,
 ): Promise<InlineConfig> {
   const vue = (await import('@vitejs/plugin-vue')).default;
-  const entryRelative = '/' + path.relative(root, feEntry);
+  const entryUrl = `/${path.relative(root, feEntry).split(path.sep).join('/')}`;
   return {
     root,
     configFile: false,
@@ -363,7 +372,7 @@ export async function packDevServerConfig(
         configureServer(srv) {
           srv.middlewares.use((req, _res, next) => {
             if (req.url === '/runtime/fe.js' || req.url === '/dist/fe.js' || req.url === '/@id/fe') {
-              req.url = entryRelative;
+              req.url = entryUrl;
             }
             next();
           });
@@ -516,16 +525,16 @@ export interface BundleFEOptions extends BundleOptions {
 }
 
 /** `@tailwind utilities` added to the entry, so Tailwind writes the classes it finds in the pack's templates */
-function tailwindInjectPlugin(entryPoint: string): VitePlugin {
+function tailwindInjectPlugin(): VitePlugin {
   const id = '\0virtual:tailwind-utils.css';
-  // Vite's module ids are real paths, and a pack may sit under a symlinked folder (macOS's /var)
-  const entryFile = fs.realpathSync(entryPoint);
   return {
     name: 'tailwind-inject',
     resolveId: (source) => (source === 'virtual:tailwind-utils.css' ? id : undefined),
     load: (source) => (source === id ? '@tailwind utilities;' : undefined),
-    transform: (code, module) =>
-      module === entryFile || module === entryPoint ? { code: `import 'virtual:tailwind-utils.css';${code}`, map: null } : undefined,
+    transform(code, module) {
+      if (!this.getModuleInfo(module)?.isEntry) return undefined;
+      return { code: `import 'virtual:tailwind-utils.css';${code}`, map: null };
+    },
   };
 }
 
@@ -568,7 +577,7 @@ export async function bundlePackFE({ packDir, outputDir, entryPoint, build, rele
     configFile: false,
     plugins: [
       rejectPrivatePackagesPlugin,
-      tailwindInjectPlugin(entryPoint),
+      tailwindInjectPlugin(),
       packExternalsPlugin(packDir, build),
       ...(opaque.length > 0 ? [opaqueVendorPlugin(opaque)] : []),
       vue(),
