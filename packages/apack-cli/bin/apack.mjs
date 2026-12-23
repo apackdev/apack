@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-// A global, Homebrew or app-bundled `apack` defers to the @apackdev/cli the current project
+// A global or app-bundled `apack` defers to the @apackdev/cli the current project
 // pins, so every pack builds with the CLI version it was written against.
 function projectCli() {
   try {

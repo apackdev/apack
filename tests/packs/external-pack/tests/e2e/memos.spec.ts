@@ -118,6 +118,14 @@ test('add memo round-trip through the pack backend', async ({ appPage, app }) =>
   await expect(appPage.getByTestId('memo-list').getByText(text, { exact: true })).toBeVisible();
 });
 
+test("answers from the worker the pack's build carries", async ({ app }) => {
+  await app.waitForSurface('memos');
+  expect(await app.ask('memos', { type: 'COUNT_WORDS', text: 'three small words' })).toMatchObject({
+    type: 'ASK_ANSWERED',
+    answer: { words: 3 },
+  });
+});
+
 test("renders the host's @apackdev/ui editor inside the pack", async ({ appPage, app }) => {
   await app.waitForSurface('memos');
   await app.navigate('memos');

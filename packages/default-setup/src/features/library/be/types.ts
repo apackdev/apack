@@ -127,10 +127,11 @@ export interface BreadcrumbItem {
 export interface LibrarySystemContext {}
 
 /**
- * What a write or a fetch under a symlinked folder may find on disk, beside the standard two: what it named is gone,
- * or is closed to this user. The disk's own errors are these kinds wherever an ask declares them.
+ * What a write or a fetch under a symlinked folder may find on disk: what it named is gone, is closed to this user, or,
+ * for a write, something there already has the name, which it leaves as it is. The disk's own errors are these kinds
+ * wherever an ask declares them.
  */
-type OnDisk = { 'not-found': {}; 'no-access': {} };
+type OnDisk = { 'not-found': {}; 'no-access': {}; taken: {} };
 
 /**
  * What a window asks the library, each answered once: a write with what it made or that it landed, a fetch of what is
@@ -158,7 +159,8 @@ export type LibraryAsks = {
   CHECK_SYMLINKS: { args: { ids: EARS.EntityId[] }; answer: { ids: EARS.EntityId[]; broken: EARS.EntityId[] } };
   RENAME_ITEM: { args: { id: EARS.EntityId; name: string; itemType: 'document' | 'folder' }; refuses: OnDisk };
   DELETE_ITEMS: { args: { ids: EARS.EntityId[] }; refuses: OnDisk };
-  MOVE_ITEMS: { args: { ids: EARS.EntityId[]; targetFolderId: EARS.EntityId | null }; refuses: OnDisk };
+  /** Refused as `invalid` for what the library stores into a symlinked folder, which shows only what is on disk */
+  MOVE_ITEMS: { args: { ids: EARS.EntityId[]; targetFolderId: EARS.EntityId | null }; refuses: OnDisk & { invalid: {} } };
   CREATE_SYMLINK_COLLECTION: {
     args: { name: string; symlinkPath: string; parentId?: EARS.EntityId };
     answer: { collection: CollectionDTO };

@@ -11,18 +11,21 @@
     <div
       v-if="failure"
       role="alert"
-      class="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-sm text-fg"
+      class="absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-y-auto p-2 text-center text-sm text-fg"
     >
       <p>The editor could not be loaded: {{ failure }}</p>
-      <Button variant="ghost" @click="open">Try again</Button>
+      <Button size="sm" @click="open">Try again</Button>
     </div>
-    <p v-else-if="loading" class="absolute left-4 top-3 text-sm text-fg-subtle">Loading the editor…</p>
+    <div v-else-if="loading" class="absolute inset-0 flex items-center justify-center text-fg-subtle">
+      <Spinner label="Loading the editor" />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { effectScope, onMounted, ref, useTemplateRef } from 'vue';
-import Button from '../design/button.vue';
+import Button from '../design/Button.vue';
+import Spinner from '../design/Spinner.vue';
 import { createCodeTabExit } from './internal/tab-exit.ts';
 import { loadMonaco, type Monaco } from './load.ts';
 

@@ -13,7 +13,7 @@ import { sealBuildSession } from '../build/build-metadata.ts';
  * against a floor of 16.0s, which is `@app/renderer`'s vite build and what the run is now bounded by.
  *
  * It is worth doing because of *where* the step sits rather than what it costs: `build:runtime` is on the
- * chain's critical path (`packages:ensure -> build:default-setup -> build:runtime -> test:packaged-authoring`) and is the
+ * chain's critical path (`packages:ensure -> build:default-setup -> build:runtime`, then what drives the app) and is the
  * whole cost of a one-package edit.
  *
  * WHAT THE FOUR BUILDS OWE EACH OTHER: NOTHING
@@ -35,9 +35,8 @@ import { sealBuildSession } from '../build/build-metadata.ts';
  *
  * `check:tiers` scans this file's text for the ways the repo launches the app, and comments are stripped
  * while **string literals are not** — so a log line or an error message naming `playwright test`,
- * `apack pack test` or `_electron.launch` would fail that check for `build:runtime`. `chain-graph.spec.ts` derives
- * a step's timeout rung from the same text, so an `npm install` in it would imply `scenario` against the
- * declared `suite`. The commands themselves live in `lib/runtime-build-legs.ts`, which says why.
+ * `apack pack test` or `_electron.launch` would fail that check for `build:runtime`. The commands themselves live
+ * in `lib/runtime-build-legs.ts`, which says why.
  */
 import { boundedSpawn } from './lib/bounded-spawn.ts';
 import { RUNTIME_BUILD_LEGS, BUILD_BUDGET } from './lib/runtime-build-legs.ts';

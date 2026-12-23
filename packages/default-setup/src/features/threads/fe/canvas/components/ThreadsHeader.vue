@@ -57,20 +57,11 @@
           @toggle-root-only="sendCatalog({ type: 'TOGGLE_ROOT_ONLY_FILTER' })"
           @toggle-view-archive="sendCatalog({ type: 'TOGGLE_VIEW_ARCHIVE' })"
         >
-          <Button type="button" variant="transparent" class="!text-sm !px-3 !py-1.5">
-            <Filter :size="14" />
-            <span>Filter</span>
-          </Button>
+          <Button variant="ghost" :icon="Filter">Filter</Button>
         </FilterPopover>
-        <Button
-          v-if="activeFilterCount > 0"
-          type="button"
-          variant="transparent"
-          class="!text-sm !px-3 !py-1.5"
-          @click="sendCatalog({ type: 'CLEAR_FILTERS' })"
-        >
+        <Button v-if="activeFilterCount > 0" variant="ghost" @click="sendCatalog({ type: 'CLEAR_FILTERS' })">
           <span>Clear filters</span>
-          <span class="ml-1 text-neutral-500"> ({{ activeFilterCount }}) </span>
+          <span class="text-fg-subtle">({{ activeFilterCount }})</span>
         </Button>
       </div>
       <!-- Search input -->
@@ -95,9 +86,9 @@
 
       <Button
         @click="send({ type: 'SHOW_CREATE_FORM' })"
-        type="button"
-        variant="primary"
-        class="whitespace-nowrap flex-shrink-0"
+        variant="solid"
+        tone="accent"
+        class="whitespace-nowrap"
         data-onboarding-id="thread-create-button"
       >
         <span>New Thread</span>
@@ -109,7 +100,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { Search, Filter, List, Columns3, PanelLeft, History, Archive, X } from 'lucide-vue-next';
-import Button from '@apackdev/ui/design/button';
+import Button from '@apackdev/ui/design/Button';
 import FilterPopover from './FilterPopover.vue';
 import { useState } from '#generated/state-fe.ts';
 import type { ThreadTagOption } from '#generated/types.ts';

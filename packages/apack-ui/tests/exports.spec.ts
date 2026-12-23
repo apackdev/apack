@@ -21,8 +21,8 @@ function write(file: string, content = ''): void {
 describe('computeEntries', () => {
   it('publishes .ts modules but not specs, tests, declarations or internal modules', () => {
     for (const file of [
-      'src/design/button.ts',
-      'src/design/button.vue',
+      'src/design/Button.ts',
+      'src/design/Button.vue',
       'src/composables/useDebounce.ts',
       'src/composables/useDebounce.spec.ts',
       'src/composables/useDebounce.test.ts',
@@ -33,21 +33,21 @@ describe('computeEntries', () => {
       write(file);
     expect(computeEntries(path.join(root, 'src'))).toEqual({
       'composables/useDebounce': 'src/composables/useDebounce.ts',
-      'design/button': 'src/design/button.ts',
+      'design/Button': 'src/design/Button.ts',
     });
   });
 });
 
 describe('computeExports', () => {
   it('uses ordered package specifiers and targets independent of filesystem separators', () => {
-    write('src/design/buttonA.ts');
-    write('src/design/button/child.ts');
+    write('src/design/ButtonA.ts');
+    write('src/design/Button/child.ts');
     const exports = computeExports(path.join(root, 'src'));
-    expect(Object.keys(exports)).toEqual(['./package.json', './design/button/child', './design/buttonA']);
-    expect(exports['./design/button/child']).toEqual({
-      '@apackdev/source': './src/design/button/child.ts',
-      types: './dist/design/button/child.d.ts',
-      default: './dist/design/button/child.js',
+    expect(Object.keys(exports)).toEqual(['./package.json', './design/Button/child', './design/ButtonA']);
+    expect(exports['./design/Button/child']).toEqual({
+      '@apackdev/source': './src/design/Button/child.ts',
+      types: './dist/design/Button/child.d.ts',
+      default: './dist/design/Button/child.js',
     });
   });
 
@@ -63,26 +63,26 @@ describe('computeExports', () => {
 
 describe('findComponentsWithoutEntry', () => {
   it('reports components imported from outside @apackdev/ui without a published entry', () => {
-    write('src/design/button.vue');
-    write('src/design/button.ts');
-    write('src/design/dialog.vue');
+    write('src/design/Button.vue');
+    write('src/design/Button.ts');
+    write('src/design/Dialog.vue');
     write('src/internal/Panel.vue');
     write('src/internal/Panel.ts');
     write(
       'consumer/app.ts',
       [
-        "import Button from '@apackdev/ui/design/button';",
-        "import Dialog from '@apackdev/ui/design/dialog';",
+        "import Button from '@apackdev/ui/design/Button';",
+        "import Dialog from '@apackdev/ui/design/Dialog';",
         "import Panel from '@apackdev/ui/internal/Panel';",
         // The component itself, not its entry module
-        "import Dialog2 from '@apackdev/ui/design/dialog.vue';",
-        "import Button2 from '@apackdev/ui/design/button.vue';",
+        "import Dialog2 from '@apackdev/ui/design/Dialog.vue';",
+        "import Button2 from '@apackdev/ui/design/Button.vue';",
       ].join('\n'),
     );
     expect(findComponentsWithoutEntry([path.join(root, 'consumer')], path.join(root, 'src')).map((line) => line.split(': ')[1])).toEqual([
-      '@apackdev/ui/design/dialog',
+      '@apackdev/ui/design/Dialog',
       '@apackdev/ui/internal/Panel',
-      '@apackdev/ui/design/dialog.vue',
+      '@apackdev/ui/design/Dialog.vue',
     ]);
   });
 });

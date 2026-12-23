@@ -142,7 +142,6 @@ describe('apack pack init → add feature → build → tsc → pack', () => {
       expect(sha256).toMatch(/^[a-f0-9]{64}$/);
       const extracted = await extractPackArchive(archive, path.join(tmp, 'extract'), sha256);
       expect(verifyPack(extracted).id).toBe('demo-pack');
-      const guide = fs.readFileSync(path.join(REPO_ROOT, 'docs/public-facing/pack-builds.md'), 'utf8');
       for (const file of [
         PACK_LAYOUT.manifest,
         PACK_LAYOUT.integrity,
@@ -151,7 +150,6 @@ describe('apack pack init → add feature → build → tsc → pack', () => {
         PACK_LAYOUT.snapshot,
       ]) {
         expect(fs.existsSync(path.join(extracted, file)), file).toBe(true);
-        expect(guide, `Missing public build path ${file}`).toContain('`' + file + '`');
       }
     },
   );

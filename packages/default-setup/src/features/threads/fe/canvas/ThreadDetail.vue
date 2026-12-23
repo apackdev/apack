@@ -14,9 +14,8 @@
           v-if="isViewMode && viewData"
           @click="send({ type: 'OPEN_THREAD_CHAT', threadId: viewData.view.id })"
           variant="ghost"
-          class="shrink-0"
+          :icon="MessageSquare"
         >
-          <MessageSquare :size="14" />
           <span>Chat</span>
         </Button>
       </template>
@@ -91,11 +90,14 @@
                 </div>
               </div>
             </template>
-            <TagInput
+            <TagField
               data-onboarding-id="thread-tags-section"
-              :modelValue="tags || []"
-              :available-tags="catalog?.data.availableTags ?? []"
-              @update:modelValue="(newTags) => updateField('tags', newTags)"
+              label="Tags"
+              hide-label
+              placeholder="Add tags…"
+              :model-value="tags"
+              :options="catalog?.data.availableTags"
+              @update:model-value="(newTags) => updateField('tags', newTags)"
               class="w-full"
             />
           </CollapsibleSection>
@@ -177,14 +179,14 @@
 import { ref, computed, nextTick } from 'vue';
 import { within } from '@apackdev/state';
 import { Plus, MessageSquare, Link } from 'lucide-vue-next';
-import Button from '@apackdev/ui/design/button';
+import Button from '@apackdev/ui/design/Button';
 import { threadsFromStore } from '#features/threads/fe/state.ts';
 import { useState } from '#generated/state-fe.ts';
 import type { ThreadEditFields } from '#generated/types.ts';
 import type { Ref } from 'vue';
 import NameSaveHeader from '@apackdev/ui/design/NameSaveHeader';
 import MessageList from './components/message-list.vue';
-import TagInput from '@apackdev/ui/design/tag-input';
+import TagField from '@apackdev/ui/design/TagField';
 import ThreadLinkInput from '#features/threads/fe/canvas/components/link-thread-input.vue';
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';

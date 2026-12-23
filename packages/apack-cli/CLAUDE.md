@@ -1,6 +1,6 @@
 # @apackdev/cli
 
-The `apack` app and pack CLI: scaffold, generate, build, test, pack, release and install packs. Built-in packs (`packages/default-setup`, `npm run build:default-setup`) and external packs go through the same commands. User-facing reference: `docs/public-facing/cli.md` (flags, build output layout, dependency sources). This file is the contributor map. Paths below are relative to `packages/apack-cli`.
+The `apack` app and pack CLI: scaffold, generate, build, test, pack, release and install packs. Built-in packs (`packages/default-setup`, `npm run build:default-setup`) and external packs go through the same commands. `apack --help`, and `--help` on any command, list the flags. This file is the contributor map. Paths below are relative to `packages/apack-cli`.
 
 Installed-pack mutations share `withPackMutation`, the selected profile's storage lock. `pack replace`
 checks the explicit target id and chooses user-managed updates; plain install requires an explicit/associated offline host and refuses its advertised defaults
@@ -338,7 +338,7 @@ The committed report is separate: `apack pack facade-report [--update]` (`comman
 
 ## Source vs dist mode (`bin/apack.mjs`)
 
-1. **Hand-off.** `projectCli()` resolves `@apackdev/cli` from the cwd. If that is a different install (by realpath), the bin imports that project's `bin/apack.mjs`, so a global, Homebrew or app-bundled `apack` runs the version the pack pins (`tests/commands/handoff.spec.ts`).
+1. **Hand-off.** `projectCli()` resolves `@apackdev/cli` from the cwd. If that is a different install (by realpath), the bin imports that project's `bin/apack.mjs`, so a global or app-bundled `apack` runs the version the pack pins (`tests/commands/handoff.spec.ts`).
 2. **tsx** is registered either way (`tsx/esm/api`): packs' TypeScript is loaded at build time.
 3. **Dist mode**: `../dist/cli.js` exists, which is true only in the bundled layout (`dist/package/bin` next to `dist/package/dist/cli.js`), which the packaged app carries. The bundle is imported.
 4. **Source mode** (a checkout, whose `dist/` holds no `cli.js`): `module.register` installs `bin/source-hooks.mjs` with the checkout root. For `@apackdev/*` specifiers the hook retries with the `@apackdev/source` condition and keeps the result only when it lands in the checkout outside `node_modules`. Packs linked to the checkout get workspace source; installed copies keep their `dist`. `assertSourceResolution` (`@apackdev/host/build/source-resolution`) then fails if the checkout's SDK/UI would still resolve to `dist`. Then `../src/index.ts` is imported.
@@ -442,8 +442,8 @@ the step if that stops being true — which is safe to gate on because load can 
 The `*.integration.spec.ts` suffix is orthogonal to the folders below, which group by area. It is a
 decision rather than a mechanism, so renaming a spec is how it changes half.
 
-The root `test:unit` runs the fast half last, being the slowest of the unit suites; CI and the pre-merge
-chain run both halves (`.github/workflows/ci.yml`), after `packages:build`. Specs that build a pack read what `packages:build` wrote, so the suite's `pretest` (`scripts/ensure-packages-built.ts`, the command over `@apackdev/host/build/packages-built`) runs that build itself when anything it read has changed, and skips it otherwise. Freshness is a success stamp, not a timestamp: each build unit records a content fingerprint of its inputs (its own sources, `@apackdev/host`, the bundler script, the manifests and tsconfigs) under `node_modules/.cache/apack-packages-build/`, written only when the build returns, so an interrupted or failed build reads as not built rather than as fresh. A run that bypasses `pretest` (`npx vitest` directly) still refuses to test stale output, naming the workspace and why.
+The root `test:unit` runs the fast half last, being the slowest of the unit suites; the chain runs both
+halves, after `packages:build`. Specs that build a pack read what `packages:build` wrote, so the suite's `pretest` (`scripts/ensure-packages-built.ts`, the command over `@apackdev/host/build/packages-built`) runs that build itself when anything it read has changed, and skips it otherwise. Freshness is a success stamp, not a timestamp: each build unit records a content fingerprint of its inputs (its own sources, `@apackdev/host`, the bundler script, the manifests and tsconfigs) under `node_modules/.cache/apack-packages-build/`, written only when the build returns, so an interrupted or failed build reads as not built rather than as fresh. A run that bypasses `pretest` (`npx vitest` directly) still refuses to test stale output, naming the workspace and why.
 
 - `tests/build/`: bundlers and gates (`facade-*`, `content-runtime-*`, `dsl-defs`, `fe-bundler-*`, `host-import-guard`, `build-output-swap`, `feature-settings`, `step-collisions`, `build-registry`), how a pack's own paths are read and the checks on what a build produces here (`package-freshness`, `sweep-forget`, `checkout-packages`, `verify-node-modules`). `@apackdev/ui`'s own exports map and import side effects are its own suite's.
 - `tests/commands/`: commands run end to end or through their exports: scaffold, `add`, pack, release, install `hostVersion`, a scaffolded pack installed and loaded by the host pack loader (`init-install-load`), dev install, hand-off, source hooks, app launcher,
@@ -505,7 +505,7 @@ bundler config would have to re-implement a mapping no runtime reads
 An unreadable `package.json` is reported rather than passed over in silence, because the failure that
 follows — "can't resolve `#generated/…`" — names neither the file nor the cause.
 
-End-to-end coverage outside this package: `npm run test:external-pack` (`tests/packs`) and `npm run test:packaged-authoring` (packed tarballs, outside the monorepo).
+End-to-end coverage outside this package: `npm run test:external-pack` (`tests/packs`).
 
 App-only launch and automation are repository operations, not public CLI commands. Root npm scripts
 call `scripts/app-dev.mjs` through source resolution; the app-only launch help and entry point live there,

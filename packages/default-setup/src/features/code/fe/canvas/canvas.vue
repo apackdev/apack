@@ -108,69 +108,30 @@
       </div>
     </div>
     <Dialog
-      :model-value="Boolean(code.data.pendingTerminalClose)"
+      role="alertdialog"
+      size="sm"
+      :open="Boolean(code.data.pendingTerminalClose)"
       title="Close terminal"
       :description="code.data.pendingTerminalClose ? `Close terminal &quot;${code.data.pendingTerminalClose.name}&quot;?` : ''"
-      @update:model-value="
-        (open: boolean) => {
-          if (!open) cancelCloseTerminal();
-        }
-      "
-      @cancel="cancelCloseTerminal"
-    >
-      <template #actions>
-        <button
-          type="button"
-          class="px-4 py-2 text-sm font-medium text-neutral-300 bg-transparent border border-neutral-600 rounded-lg hover:bg-neutral-800 hover:border-neutral-500 transition-colors"
-          @click="cancelCloseTerminal"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="px-4 py-2 text-sm font-medium text-white bg-red-600 border border-red-600 rounded-lg hover:bg-red-700 transition-colors"
-          @click="confirmCloseTerminal"
-        >
-          Close
-        </button>
-      </template>
-    </Dialog>
+      action="Close"
+      danger
+      @update:open="cancelCloseTerminal"
+      @submit="confirmCloseTerminal"
+    />
     <Dialog
-      :model-value="Boolean(editedClose)"
+      role="alertdialog"
+      :open="Boolean(editedClose)"
       title="Save changes before closing?"
       :description="editedCloseDescription"
-      @update:model-value="
-        (open: boolean) => {
-          if (!open) cancelCloseEdited();
-        }
-      "
-      @cancel="cancelCloseEdited"
+      @update:open="cancelCloseEdited"
     >
-      <p v-if="editedClose?.failure" role="alert" class="text-sm text-red-400">{{ editedClose.failure }}</p>
-      <template #actions>
-        <button
-          type="button"
-          class="px-4 py-2 text-sm font-medium text-neutral-300 bg-transparent border border-neutral-600 rounded-lg hover:bg-neutral-800 hover:border-neutral-500 transition-colors"
-          @click="cancelCloseEdited"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="px-4 py-2 text-sm font-medium text-white bg-red-600 border border-red-600 rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50"
-          :disabled="isSavingToClose"
-          @click="send({ type: 'DISCARD_CLOSE_EDITED' })"
-        >
-          Don't save
-        </button>
-        <button
-          type="button"
-          class="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-blue-600 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
-          :disabled="isSavingToClose"
-          @click="send({ type: 'SAVE_CLOSE_EDITED' })"
-        >
+      <p v-if="editedClose?.failure" role="alert" class="text-sm text-danger">{{ editedClose.failure }}</p>
+      <template #footer>
+        <Button variant="ghost" @click="cancelCloseEdited">Cancel</Button>
+        <Button tone="danger" :disabled="isSavingToClose" @click="send({ type: 'DISCARD_CLOSE_EDITED' })">Don't save</Button>
+        <Button variant="solid" tone="accent" autofocus :loading="isSavingToClose" @click="send({ type: 'SAVE_CLOSE_EDITED' })">
           {{ isSavingToClose ? 'Saving…' : 'Save' }}
-        </button>
+        </Button>
       </template>
     </Dialog>
     <ToastNotification ref="toast" />
@@ -179,7 +140,8 @@
 
 <script setup lang="ts">
 import { within } from '@apackdev/state';
-import Dialog from '@apackdev/ui/design/dialog';
+import Button from '@apackdev/ui/design/Button';
+import Dialog from '@apackdev/ui/design/Dialog';
 import ToastNotification from '@apackdev/ui/design/ToastNotification';
 
 import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag';

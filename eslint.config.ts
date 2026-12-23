@@ -69,6 +69,12 @@ export default defineConfigWithVueTs(
       'vuejs-accessibility/no-onchange': 'off',
     },
   },
+  {
+    // What names a field of the kit is among what `useField` binds to it (`v-bind="control"`), which the rule can't read
+    name: 'apack/kit-fields',
+    files: ['packages/apack-ui/src/design/{Checkbox,NumberField,Slider,TextArea,TextField}.vue'],
+    rules: { 'vuejs-accessibility/form-control-has-label': 'off' },
+  },
 
   ...pluginOxlint.configs['flat/recommended'],
 );

@@ -84,8 +84,7 @@ describe('the flow DSL export example', () => {
     importFlows(EVERY_STEP_FLOW);
     const actual = exported();
 
-    // Before the branch below, so an example missing a step cannot be *recorded* — only failing to compare
-    // one would leave the docs pointing at a file that no longer shows what they say it shows
+    // Before the branch below, so an example missing a step cannot be *recorded*
     const shown = shownBy(actual as Record<string, unknown>);
     const expectedSteps = registeredSteps
       .filter((step) => step.kind !== 'trigger')

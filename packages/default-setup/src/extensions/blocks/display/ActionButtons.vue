@@ -4,21 +4,20 @@
       v-if="buttons.includes('submit')"
       @click="$emit('submit')"
       :disabled="submitDisabled || disabled"
-      :variant="buttonVariant"
-      :class="submitVariant === 'success' ? 'bg-green-600 hover:bg-green-500' : ''"
+      variant="solid"
+      :tone="submitVariant === 'primary' ? 'accent' : submitVariant"
     >
       {{ submitLabel || 'Submit' }}
     </Button>
 
-    <Button v-if="buttons.includes('cancel')" @click="$emit('cancel')" variant="secondary">
+    <Button v-if="buttons.includes('cancel')" @click="$emit('cancel')">
       {{ cancelLabel || 'Cancel' }}
     </Button>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-import Button from '@apackdev/ui/design/button';
+import Button from '@apackdev/ui/design/Button';
 
 interface Props {
   buttons: ('submit' | 'cancel')[];
@@ -34,16 +33,11 @@ interface Emits {
   (e: 'cancel'): void;
 }
 
-const props = withDefaults(defineProps<Props>(), {
+withDefaults(defineProps<Props>(), {
   submitDisabled: false,
   disabled: false,
   submitVariant: 'primary',
 });
 
 defineEmits<Emits>();
-
-const buttonVariant = computed(() => {
-  if (props.submitVariant === 'success') return 'primary';
-  return props.submitVariant;
-});
 </script>

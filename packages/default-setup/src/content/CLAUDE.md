@@ -8,7 +8,6 @@ Content sources `apack pack build` compiles to JSON, as `apack.json` `content.fo
 - Import types: `import type { ActionMeta } from '@apackdev/sdk/build'` and `import type { Services } from '#generated/services'` (and `import type { z as Zod } from 'zod'` with `z: typeof Zod` when typing the injected `z` parameter)
 - Bare package imports fail the build, except `@apackdev/sdk/actions`, an allowlisted sandbox-safe module whose source is inlined into the compiled body (`INLINABLE_PACKAGE_IMPORTS` in `packages/apack-pack-build/src/compile-utils.ts`). Type-only imports (`import type`) are erased before bundling and are always fine. References to Node-only globals in the bundle are reported as warnings, not errors
 - Relative imports (`./_helpers/...`) are bundled in. A `.ts` file without `export const meta` is a helper, not an action, whatever its name; `.example.ts` files are skipped
-- Reference: `docs/public-facing/content.md`
 
 ## Prompts
 
@@ -45,7 +44,7 @@ Markdown under `notes/` (the welcome note), compiled with the `notes` format (`m
 
 ## Documents
 
-This pack ships no documents but its commands. Documents are the SDK's: a pack's go under the SDK's `documents` key, which compiles a directory of markdown into Collections and Documents and writes them with nothing of this pack's ([Documents and commands](../../../../docs/public-facing/content.md#documents-and-commands)).
+This pack ships no documents but its commands. Documents are the SDK's: a pack's go under the SDK's `documents` key, which compiles a directory of markdown into Collections and Documents and writes them with nothing of this pack's (`packages/apack-pack-build/src/compilers/documents.ts`).
 
 ## Content writers
 
@@ -60,7 +59,7 @@ This pack ships no documents but its commands. Documents are the SDK's: a pack's
 
 ## Re-applying
 
-Written entities keep their item's `contentHash` and `contentKey`, and the app records a hash per part of what each apply wrote in the pack's applied content. A later apply writes an item only when the hash changed and every part still holds what we wrote; it leaves an edited item alone and names the parts that differ, leaves an entity with no stored hash (the user's) alone, and adopts one we wrote but have no parts for. An update resets the fields the last apply set that the item no longer sets (the Note hooks reset them to a new note's values); fields no apply set, like a user's favorite, stay. Entities are found by `contentKey`: `<packId>:<entry key>/<item identity>`, with each tree child's identity appended to its parent's key, so a renamed entity is not written again. A flow's parts are its own fields, one per node and one for its wiring. Flow and node ids come from the flow's name, so a flow whose name another pack's flow has (or whose ids a user's flow has) is not written and the apply reports it. Content this pack stops shipping is removed, unless the user has edited it. `keep-existing` skips what exists, `wipe-and-replace` first removes every entity of the entry's types, the user's and other packs' included. See `docs/public-facing/content.md`.
+Written entities keep their item's `contentHash` and `contentKey`, and the app records a hash per part of what each apply wrote in the pack's applied content. A later apply writes an item only when the hash changed and every part still holds what we wrote; it leaves an edited item alone and names the parts that differ, leaves an entity with no stored hash (the user's) alone, and adopts one we wrote but have no parts for. An update resets the fields the last apply set that the item no longer sets (the Note hooks reset them to a new note's values); fields no apply set, like a user's favorite, stay. Entities are found by `contentKey`: `<packId>:<entry key>/<item identity>`, with each tree child's identity appended to its parent's key, so a renamed entity is not written again. A flow's parts are its own fields, one per node and one for its wiring. Flow and node ids come from the flow's name, so a flow whose name another pack's flow has (or whose ids a user's flow has) is not written and the apply reports it. Content this pack stops shipping is removed, unless the user has edited it. `keep-existing` skips what exists, `wipe-and-replace` first removes every entity of the entry's types, the user's and other packs' included. `packages/apack-sdk/CLAUDE.md` ("Content engine") has the merge.
 
 ## Commands
 

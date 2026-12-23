@@ -332,7 +332,7 @@ function keepExternalsBarePlugin(packDir: string): VitePlugin {
   // mapping after the edit on it claiming a column 5 to the right of where it now is. Whitespace before a
   // module specifier is legal wherever one appears, so the padding costs nothing and the map stays exact.
   //
-  // Longest first, so `@apackdev/ui/design/button` is unwrapped before a prefix of it could be.
+  // Longest first, so `@apackdev/ui/design/Button` is unwrapped before a prefix of it could be.
   const wrapped = packSharedSpecifiers(packDir)
     .map((specifier) => [`"/@id/${specifier}"`, `${' '.repeat('/@id/'.length)}"${specifier}"`] as const)
     .sort((a, b) => b[0].length - a[0].length);

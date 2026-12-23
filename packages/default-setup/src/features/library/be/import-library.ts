@@ -196,7 +196,7 @@ function importDocument(
     const content: ContentSection[] = Array.isArray(item.content) ? item.content : [];
     const tags: string[] = Array.isArray(item.tags) ? item.tags : [];
 
-    const document = repository.libraryCommands.createDocument(item.name, content, tags, parentId, item.id);
+    const document = repository.libraryCommands.createDocument(item.name, content, tags, parentId, item.id, undefined, item.documentType);
     result.created++;
 
     if (!hasMedia) return;
@@ -283,7 +283,7 @@ function importMarkdownDir(
 
       try {
         const raw = fs.readFileSync(fullPath, 'utf-8');
-        const { tags, name: frontmatterName, id: oldId, body } = parseFrontmatter(raw);
+        const { tags, name: frontmatterName, id: oldId, type, body } = parseFrontmatter(raw);
         const name = frontmatterName || toDisplayName(basename);
 
         // Skip entity if its ID already exists in the database
@@ -295,7 +295,7 @@ function importMarkdownDir(
 
         const content: ContentSection[] = body.trim() ? parseDocumentSections(body) : [];
 
-        const document = repository.libraryCommands.createDocument(name, content, tags, parentId, oldId);
+        const document = repository.libraryCommands.createDocument(name, content, tags, parentId, oldId, undefined, type);
         result.created++;
 
         if (!hasMedia || content.length === 0) continue;
