@@ -69,8 +69,8 @@ describe('the bound app', () => {
       packs.unregisterPack('bound-pack');
     }
     expect(incoming).toEqual([
-      { to: 'bound-pack/memos', call: expect.any(String), event: { type: 'PING' } },
-      { to: 'bound-pack/memos', call: expect.any(String), event: { type: 'PING' } },
+      { to: 'bound-pack/memos', event: { type: 'PING' } },
+      { to: 'bound-pack/memos', event: { type: 'PING' } },
     ]);
   });
 
