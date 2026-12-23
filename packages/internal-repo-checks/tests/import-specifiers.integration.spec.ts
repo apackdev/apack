@@ -2202,19 +2202,19 @@ describe('findEmulatorImports', () => {
 });
 
 describe('findSchemeRegistrations', () => {
-  const REGISTRAR = 'packages/main/src/modules/privileged-schemes/PrivilegedSchemes.ts';
+  const REGISTRAR = 'packages/main/src/modules/privileged-schemes.ts';
   const CALL = "import { protocol } from 'electron';\nprotocol.registerSchemesAsPrivileged([]);";
 
   it('flags a registration in any other module', () => {
-    write('packages/main/src/modules/media-protocol/MediaProtocol.ts', CALL);
+    write('packages/main/src/modules/media.ts', CALL);
     expect(findSchemeRegistrations(['src'], root)).toEqual([
-      expect.stringMatching(/^src\/packages\/main\/src\/modules\/media-protocol\/MediaProtocol\.ts:2: registerSchemesAsPrivileged/),
+      expect.stringMatching(/^src\/packages\/main\/src\/modules\/media\.ts:2: registerSchemesAsPrivileged/),
     ]);
   });
 
   it('allows the registrar, and a mention in a comment', () => {
     writeAt(REGISTRAR, CALL);
-    write('packages/main/src/modules/pack-protocol/PackProtocol.ts', '// never protocol.registerSchemesAsPrivileged here');
+    write('packages/main/src/modules/pack-protocol.ts', '// never protocol.registerSchemesAsPrivileged here');
     expect(findSchemeRegistrations(['packages/main/src', 'src'], root)).toEqual([]);
   });
 });

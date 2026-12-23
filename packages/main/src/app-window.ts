@@ -12,3 +12,14 @@ export function appWindowOf({
   const window = BrowserWindow.fromWebContents(sender);
   return window?.webContents === sender ? window : null;
 }
+
+/** Whether this run's windows appear at all: Playwright's stay off the person's screen unless it says otherwise */
+export const windowsAppear = (): boolean => process.env.PLAYWRIGHT_TEST !== 'true' || process.env.PLAYWRIGHT_VISIBLE === '1';
+
+/** Brings `window` to the front, unless it has been closed or this run's windows don't appear */
+export function showWindow(window: BrowserWindow): void {
+  if (window.isDestroyed() || !windowsAppear()) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}

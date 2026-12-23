@@ -1,5 +1,4 @@
 import { protocol, type CustomScheme } from 'electron';
-import type { AppModule } from '../../AppModule.ts';
 
 /**
  * Every custom scheme's privileges, in the one list Electron is given. `registerSchemesAsPrivileged` keeps only its last
@@ -45,12 +44,7 @@ const PRIVILEGED_SCHEMES: CustomScheme[] = [
   },
 ];
 
-class PrivilegedSchemes implements AppModule {
-  enable(): void {
-    protocol.registerSchemesAsPrivileged(PRIVILEGED_SCHEMES);
-  }
-}
-
-export function createPrivilegedSchemes() {
-  return new PrivilegedSchemes();
+/** Only before the app is ready, which Electron requires */
+export function registerPrivilegedSchemes(): void {
+  protocol.registerSchemesAsPrivileged(PRIVILEGED_SCHEMES);
 }
