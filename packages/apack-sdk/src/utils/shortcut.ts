@@ -27,7 +27,8 @@ const NAMED = {
 } as const;
 const FUNCTION_KEYS = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'f10', 'f11', 'f12'] as const;
 
-type CharactersOf<S extends string> = S extends `${infer First}${infer Rest}` ? First | CharactersOf<Rest> : never;
+/** Hands on what it found so far, so that it takes no depth of the compiler's: a type that names a shortcut may be deep in others */
+type CharactersOf<S extends string, Found = never> = S extends `${infer First}${infer Rest}` ? CharactersOf<Rest, Found | First> : Found;
 type Key = CharactersOf<typeof CHARACTERS> | keyof typeof NAMED | (typeof FUNCTION_KEYS)[number];
 
 /** Keys pressed together, each by its name, the modifiers first and in this order: `cmd+ctrl+alt+shift+p` */
