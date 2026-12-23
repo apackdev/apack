@@ -14,7 +14,7 @@ import {
   hostRegistration,
 } from '@apackdev/host/features';
 import { createPackRegistry, installShippedPacks, prepareHostDataDirs, type PackRegistry } from '@apackdev/host/packs';
-import { loadAppPacks, startPacks, untilEnded } from '@apackdev/host/packs/runtime';
+import { loadAppPacks, startPacks, teardownPack, untilEnded, type StopPack } from '@apackdev/host/packs/runtime';
 import { forwardSecretsChanges } from '@apackdev/host/secrets';
 import { createHostRuntime } from '@apackdev/host/services';
 import { compileSettingsCatalog, tellFeaturesTheirSettings } from '@apackdev/host/settings';
@@ -178,6 +178,9 @@ export async function startApp(): Promise<App> {
   const runHistory = openRunHistory(_getRunHistoryPath(), { clock: clock.clock });
   onStop('the run history', () => runHistory.database.close());
 
+  // How a pack ends that can't go on over the data as they are, at this start or once they were reset or replaced
+  const stopPack: StopPack = (packId, problem) => teardownPack(packs, packId, bus, problem);
+
   // The host's services over them, bound as the app the SDK reaches: its loggers, its sends, `services` and the engine
   const runtime = createHostRuntime({
     database,
@@ -187,6 +190,7 @@ export async function startApp(): Promise<App> {
     transport: { rootEvents },
     appVersion: version,
     packs,
+    stopPack,
     countCalls: development,
   });
   onStop('the bound app', bindHost(runtime));
@@ -247,7 +251,7 @@ export async function startApp(): Promise<App> {
 
   // Each pack's onInit, the migrations (the app's, then each pack's own), their content, then what they derive from rows
   if (!recovering) {
-    startPacks(packs);
+    await startPacks(packs, stopPack);
     await runtime.catchUpProjections();
   }
 

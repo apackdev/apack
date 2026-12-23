@@ -34,10 +34,21 @@ development runs pending targets without a cap. No recorded app version means ne
 version. Pack migrations compare the per-pack stored version with the pack's declared version. SemVer build metadata does not change precedence; the recorded value retains the full declared version.
 
 A failure stops subsequent migrations and does not record success. `startPacks()` skips pack migrations
-and content after an app migration failure; the next boot retries. Pack failures retain that pack's
-recorded version. Idempotent guards are required because development/prerelease startup may run a
-migration again. Reset clears app data and initializes the current state; import restores current data
-before running applicable versioned migrations.
+and content after an app migration failure; the next boot retries. Idempotent guards are required because
+development/prerelease startup may run a migration again. Reset clears app data and initializes the current
+state; import restores current data before running applicable versioned migrations.
+
+**A pack of which a pack-line migration fails doesn't run**: its code, and its content, are made for rows that
+went through it. `runPackMigrations` answers which packs failed and why, records their version no further, and
+goes on with the others. Whoever called it stops each before any of its content is written, with
+`its migration to <target> failed: <why>` as its load problem, which Settings shows under the pack:
+
+- at a start of the app, after a reset and after an import, `startPacks` and `importBackup` by the `stopPack`
+  the runtime was given (`teardownPack`);
+- when a pack is installed, updated or turned on, and on a reload, `initializePack` throws, so that nothing the
+  start wrote is kept, and the pack is unregistered.
+
+Its next start tries again: the app's, or turning it off and on.
 
 The app-line record is currently global. A pack disabled across an app upgrade cannot catch up its
 app-line migrations independently. The replacement work must settle a per-pack record before enabling
@@ -59,6 +70,8 @@ Do not bump release metadata by hand. Keep each transformation idempotent, test 
 version recording, and update every owned consumer with the contract change.
 
 Coverage: `tests/migrations/runner.spec.ts` checks version lines, release/prerelease/development behavior
-and failures. `tests/services/host-runtime.spec.ts` checks startup/reset ordering. API
-`tests/runtime/app-reset.spec.ts` exercises reset with built packs; `host-data-services.spec.ts` exercises
+and failures. `tests/packs/runtime/start-atomicity.spec.ts` checks what a failed one leaves at every way a pack
+starts. `tests/services/host-runtime.spec.ts` checks startup/reset ordering. API
+`tests/runtime/app-reset.spec.ts` exercises reset with built packs, and `failed-migration.spec.ts` a pack whose
+migration fails, at a start and after a reset; `host-data-services.spec.ts` exercises
 real current-format export/import, app completion and unavailable-pack override preservation.
