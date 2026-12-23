@@ -4,7 +4,7 @@
 //
 // A new agent is a folder beside the others and a line in `providers/index.ts`.
 import type { SettingsSchema } from './settings-schema.ts';
-import type { ContextWindow, InputRequest, PermissionRequest, QuestionRequest, RequestAnswer, TurnUsage } from './types.ts';
+import type { ContextWindow, InputRequest, PermissionRequest, PlanRequest, QuestionRequest, RequestAnswer, TurnUsage } from './types.ts';
 
 export interface AgentProvider {
   /** What rows and settings name it by */
@@ -16,6 +16,10 @@ export interface AgentProvider {
    * has a session made in a git worktree of its own, whose folder it says once it has it
    */
   readonly settings: SettingsSchema;
+  /** The settings under which it asks for no permission */
+  readonly bypass: Readonly<Record<string, unknown>>;
+  /** What of them holds while it works towards a goal, for an agent that would stop to ask about each step */
+  readonly towardsGoal?: Readonly<Record<string, unknown>>;
 
   /**
    * Has it take up what it is told. Resolves once it has, and rejects when it could not be started at all; how the
@@ -43,7 +47,7 @@ export interface AgentProvider {
     rename(ref: string, title: string): Promise<void>;
   };
   /** How full the session is, for an agent that says so only when asked */
-  readWindow?(session: SessionAt): Promise<ContextWindow | undefined>;
+  readWindow?(session: SessionAt, signal: AbortSignal): Promise<ContextWindow | undefined>;
 
   /** One answer, with no session and no tools */
   ask(question: OneOff): Promise<string>;
@@ -89,7 +93,7 @@ export interface TurnInput extends SessionInput {
   images: TurnImage[];
   /** What was said in the thread that the session has not heard, which goes above `text` */
   unheard?: string;
-  /** All that was said in the thread before, for a session that turns out to be gone */
+  /** All that was said in the thread before, which goes there instead where the session is new, or turns out to be gone */
   history?: string;
   /** Whether it plans, changing nothing */
   plan: boolean;
@@ -103,14 +107,14 @@ export interface TurnImage {
 
 /** A turn under way, for whoever has something to tell it */
 export interface RunningTurn {
-  /** What the user answered to something it asked */
+  /** What the user answered to something it asked, which goes on with the turn: an answer that says no stops it instead */
   answer(requestId: string, answer: RequestAnswer): void;
   /** Has it stop where it is. The sink hears that it ended, once nothing of it runs any more */
   stop(): void;
 }
 
-/** What a request is as the agent asks it. A plan is its text here, and an artifact once the runner has kept it */
-export type AskedRequest = PermissionRequest | { kind: 'plan'; plan: string } | QuestionRequest | InputRequest;
+/** What a request is as the agent asks it. The runner keeps a plan as an artifact, which the agent knows nothing of */
+export type AskedRequest = PermissionRequest | Omit<PlanRequest, 'artifactId'> | QuestionRequest | InputRequest;
 
 /** Where a provider says what a turn does, as it does it. Nothing is heard after `ended` */
 export interface TurnSink {

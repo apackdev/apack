@@ -56,6 +56,18 @@ it('leaves the directory as it was on Escape', async () => {
   expect(select.getAttribute('aria-expanded')).toBe('false');
 });
 
+it('shows where each directory is, a long path without its middle', async () => {
+  const short = '/Users/someone/work/web';
+  const long = '/Users/someone/Develop/Projects/client/monorepo/packages/web';
+  await mount(DirectorySelect, { ...directories(null), projects: [{ name: 'apack', color: '#fff', directories: [short, long] }] });
+  byRole('combobox', 'Directory').focus();
+  await press('Enter');
+
+  const shown = [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent);
+  expect(shown[1]).toContain(short);
+  expect(shown[2]).toContain('/Users/someone/Develop/Projects/…/packages/web');
+});
+
 it('says which suggestion Enter would take', async () => {
   const props = reactive({
     modelValue: 'ti',

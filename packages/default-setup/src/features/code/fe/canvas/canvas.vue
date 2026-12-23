@@ -520,9 +520,3 @@ onUnmounted(() => {
   }
 });
 </script>
-
-<style>
-.bg-neutral-850 {
-  background-color: rgb(28, 28, 30);
-}
-</style>

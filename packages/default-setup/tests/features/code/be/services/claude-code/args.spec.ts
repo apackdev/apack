@@ -35,11 +35,8 @@ describe('argsFromOptions', () => {
     });
 
     it('always emits --permission-prompt-tool stdio', () => {
-      // Load-bearing: without this flag the CLI's getCanUseToolFn takes the
-      // no-prompt-tool branch (internal resolver), never emits `can_use_tool`
-      // control_requests, and falls back to prose-based permission denials.
-      // See leaked CLI source at src/cli/print.ts:4267-4293 and args.ts
-      // for the full leaked-source reference comment.
+      // Without it a run asks nobody: it denies what needs a permission, and no
+      // `can_use_tool` request reaches the app
       const args = argsFromOptions({});
       expectContains(args, ['--permission-prompt-tool', 'stdio']);
     });

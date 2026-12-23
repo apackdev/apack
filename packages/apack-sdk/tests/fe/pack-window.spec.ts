@@ -8,7 +8,7 @@ import type { FeatureRef } from '../../src/ids/index.ts';
 import type { ViewRequest } from '../../src/framework/views.ts';
 import { fakeSettings } from '../../src/testing/fake-settings.ts';
 import { startFeTestRuntime } from '../../src/testing/fe-runtime.ts';
-import { openSurface, useAppSettings, useFeature, usePackSettings, useSettings, useState } from '../generated/mini/doors/fe.ts';
+import { openSurface, useAppSettings, useFeature, usePackSettings, useSettings, useState } from '../generated/mini/src/__generated__/fe.ts';
 
 let watched: ViewRequest[];
 let asked: Message[];

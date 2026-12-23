@@ -1,5 +1,5 @@
 import type { Services, EntityId } from '#generated/services.ts';
-import type { TurnClaim } from '#features/code/be/services/claude-code/turn-slots.ts';
+import type { TurnClaim } from '#features/agents/be/turn-slots.ts';
 import type { TurnStart } from '../../_helpers/turn-changes.ts';
 import type { createStreamWriter } from './stream-writer.ts';
 import type { createToolActivityWriter } from './tool-activity-writer.ts';

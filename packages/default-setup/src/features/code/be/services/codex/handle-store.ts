@@ -1,5 +1,5 @@
 import type { CodexTurnHandle } from './types.ts';
-import { createTurnSlots } from '../claude-code/turn-slots.ts';
+import { createTurnSlots } from '#features/agents/be/turn-slots.ts';
 
 /** The threads with a Codex turn. Every turn runs in the one app server, and is ended by interrupting it there */
 const slots = createTurnSlots<CodexTurnHandle>((handle) => {

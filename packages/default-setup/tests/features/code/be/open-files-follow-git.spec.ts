@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { startApp } from '@apackdev/testing/harness';
-import { answered } from './_support/asks.ts';
+import { answered } from '../../../_support/asks.ts';
 
 vi.mock('chokidar', () => {
   const silent = { on: () => silent, add: () => silent, unwatch: () => silent, close: async () => {} };

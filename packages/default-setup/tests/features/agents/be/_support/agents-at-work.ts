@@ -8,6 +8,7 @@ import { settles } from '@apackdev/sdk/testing';
 import type { AgentProvider, AskedRequest, RunningTurn, ToolUse, TurnEnd, TurnInput, TurnSink } from '#features/agents/be/provider.ts';
 import { PROVIDERS } from '#features/agents/be/providers/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
+import { endAllTurns } from '#features/agents/be/turn.ts';
 import { featureSettings } from '#generated/settings.ts';
 import { installFakeAgents, type FakeAgents } from '../../../../_support/fake-agents/install.ts';
 
@@ -35,6 +36,7 @@ export function agentsAtWork(): AgentsAtWork {
   });
 
   afterEach(async () => {
+    endAllTurns();
     for (const provider of PROVIDERS) provider.close?.();
     await allGone(work.fakes);
     vi.unstubAllEnvs();

@@ -1,5 +1,5 @@
 import type { QueryHandle } from './query.ts';
-import { createTurnSlots } from './turn-slots.ts';
+import { createTurnSlots } from '#features/agents/be/turn-slots.ts';
 
 /** The threads with a Claude turn. Each turn's handle is a `claude` process of its own */
 const slots = createTurnSlots<QueryHandle>((handle) => handle.kill());
