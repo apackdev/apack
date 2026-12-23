@@ -1,11 +1,20 @@
 <template>
   <span
-    class="inline-flex h-[18px] max-w-full shrink-0 items-center gap-1 rounded px-1.5 text-xs font-medium"
-    :class="color ? undefined : tag ? TAGS[tag] : TONES[tone]"
+    class="inline-flex h-[18px] max-w-full shrink-0 items-center gap-1 rounded text-xs font-medium"
+    :class="[removeLabel ? 'pl-1.5' : 'px-1.5', !color && (tag ? TAGS[tag] : TONES[tone])]"
     :style="color && tint(color)"
   >
     <component :is="icon" v-if="icon" :size="11" class="shrink-0" aria-hidden="true" />
     <span class="truncate"><slot /></span>
+    <button
+      v-if="removeLabel"
+      type="button"
+      class="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded opacity-70 hover:opacity-100"
+      :aria-label="removeLabel"
+      @click.stop="emit('remove')"
+    >
+      <X :size="11" aria-hidden="true" />
+    </button>
   </span>
 </template>
 
@@ -17,6 +26,7 @@ export type BadgeTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' 
 
 <script setup lang="ts">
 import type { Component } from 'vue';
+import { X } from 'lucide-vue-next';
 import { tint } from './internal/tint.ts';
 
 const TONES: Record<BadgeTone, string> = {
@@ -48,7 +58,11 @@ withDefaults(
     /** In place of a tone, for one they gave a colour of its own */
     color?: string;
     icon?: Component;
+    /** With it a cross at its end takes it away, which says so: `Remove bug`, `Search everything, not only work` */
+    removeLabel?: string;
   }>(),
   { tone: 'neutral' },
 );
+
+const emit = defineEmits<{ remove: [] }>();
 </script>

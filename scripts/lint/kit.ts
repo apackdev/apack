@@ -60,11 +60,16 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
 
 /** What there is for each element a browser has a control for */
 const CONTROLS = [
-  { element: 'button', message: 'Draw a button with `Button`, `IconButton`, `CopyButton` or `Disclosure` (@apackdev/ui/design).' },
+  {
+    element: 'button',
+    message:
+      'Draw a button with `Button`, `IconButton` or `CopyButton`, a row of a list with `RowButton`, and one that opens what is under it with `Disclosure` (@apackdev/ui/design).',
+  },
   { element: 'select', message: 'Draw a choice with `Select`, `Segmented` or `Menu` (@apackdev/ui/design).' },
   {
     element: 'input',
-    message: 'Draw a field with `TextField`, `SearchBox`, `NumberField`, `Checkbox`, `Switch` or `Slider` (@apackdev/ui/design).',
+    message:
+      'Draw a field with `TextField` (`bare` for one without a box), `SearchBox`, `NumberField`, `Checkbox`, `Switch` or `Slider` (@apackdev/ui/design).',
   },
   { element: 'textarea', message: 'Draw a field for longer text with `TextArea` or `CodeEditor` (@apackdev/ui/design).' },
 ];

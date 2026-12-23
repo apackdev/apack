@@ -4,7 +4,7 @@
     :disabled="disabled"
     :aria-busy="loading || undefined"
     :aria-disabled="loading || undefined"
-    :class="[buttonClasses(variant, tone), SIZES[size]]"
+    :class="[buttonClasses(variant, tone), variant !== 'link' && SIZES[size]]"
     @click.capture="loading && swallowPress($event)"
   >
     <Spinner v-if="loading" size="sm" />
@@ -27,6 +27,7 @@ const ICONS: Record<ButtonSize, number> = { sm: 12, md: 14 };
 
 withDefaults(
   defineProps<{
+    /** `link` is for words among others that do something: it has the size of the text it stands in, and no icon */
     variant?: ButtonVariant;
     tone?: ButtonTone;
     size?: ButtonSize;

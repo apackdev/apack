@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Buttons that are at work, and the words that explain one
+// Buttons that are at work, a row that is pressed, and the words that explain a button
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick, reactive } from 'vue';
 import { Plus } from 'lucide-vue-next';
@@ -7,6 +7,7 @@ import { byRole, fakePrompts, mount, press, startFeTestRuntime, unmountAll } fro
 import Button from '../../src/design/Button.vue';
 import CopyButton from '../../src/design/CopyButton.vue';
 import IconButton from '../../src/design/IconButton.vue';
+import RowButton from '../../src/design/RowButton.vue';
 import Tooltip from '../../src/design/Tooltip.vue';
 
 beforeEach(() => {
@@ -59,6 +60,16 @@ it('does not send the form it is in while its work goes on', async () => {
   await nextTick();
   byRole('button', 'Send').click();
   expect(sent).toHaveBeenCalledOnce();
+});
+
+it('is a row that says it is the one that is open, and what stands at its end', async () => {
+  const props = reactive({ current: false });
+  await mount(RowButton, props, { default: () => 'Groceries', after: () => '3 pages' });
+  const row = byRole('button', 'Groceries3 pages');
+  expect(row.hasAttribute('aria-current')).toBe(false);
+  props.current = true;
+  await nextTick();
+  expect(row.getAttribute('aria-current')).toBe('true');
 });
 
 it('is named by its label, which it shows once the pointer has rested on it', async () => {
