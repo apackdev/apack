@@ -220,6 +220,34 @@ describe('what a page says of itself', () => {
     expect(said('a')).toMatchObject({ icon: '' });
   });
 
+  it('keeps its title as it is loaded again, which is said only when it is another', () => {
+    const { site, said } = opened();
+    site.emit('did-navigate', {}, 'https://a.example/');
+    site.emit('page-title-updated', {}, 'A');
+    site.emit('did-navigate-in-page', {}, 'https://a.example/#part', true);
+    site.emit('did-navigate', {}, 'https://a.example/#part');
+    expect(said('a').title).toBe('A');
+  });
+
+  it('has the icon said last once it has loaded, for the same one is not said again', () => {
+    const { site, said } = opened();
+    site.emit('did-navigate', {}, 'https://a.example/');
+    site.emit('did-finish-load');
+    site.emit('page-favicon-updated', {}, ['icon']);
+
+    site.emit('did-navigate', {}, 'https://shares-it.example/');
+    expect(said('a').icon, 'it may have one of its own').toBe('');
+    site.emit('did-finish-load');
+    expect(said('a').icon).toBe('icon');
+
+    site.emit('did-fail-load', {}, -106, 'ERR_INTERNET_DISCONNECTED', 'https://gone.example/', true);
+    site.emit('did-finish-load');
+    expect(said('a').icon, 'what Chromium draws of the problem is no page of a site').toBe('');
+    site.emit('did-navigate', {}, 'https://shares-it.example/');
+    site.emit('did-finish-load');
+    expect(said('a').icon, 'back from there').toBe('icon');
+  });
+
   it('is why it can’t be drawn when its address can’t be reached, until it can', () => {
     const { site, said, drawn } = opened();
     // Another load took its place
@@ -419,7 +447,16 @@ describe('the session of the pages', () => {
 
   it('forgets what sites kept and what was fetched from them', async () => {
     await openWindow().ask('browser:clear-data');
-    expect(sites().cleared.toSorted()).toEqual(['cache', 'storage']);
+    expect(sites().cleared.toSorted()).toEqual([
+      'cache',
+      'cachestorage',
+      'cookies',
+      'filesystem',
+      'indexdb',
+      'localstorage',
+      'serviceworkers',
+      'shadercache',
+    ]);
   });
 });
 

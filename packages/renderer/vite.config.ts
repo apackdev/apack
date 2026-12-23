@@ -303,10 +303,10 @@ export default defineConfig(({ command }) => ({
         // Each shared module is an entry so that the import map can name it, and what the map promises is
         // its exports. Rollup may otherwise drop an entry's signature when it is also imported internally.
         preserveEntrySignatures: 'exports-only' as const,
-        // Monaco's files are named for it, which is how an error of its own is told from the app's (`@apackdev/ui/monaco/errors`)
+        // Monaco's files have a folder of their own: a file of ours can be called after it too, as `src/boot/monaco.ts` is
         output: {
           chunkFileNames: ({ moduleIds }: Rollup.PreRenderedChunk) =>
-            `assets/${moduleIds.some((id) => id.includes('/node_modules/monaco-editor/')) ? 'monaco-' : ''}[name]-[hash].js`,
+            `assets/${moduleIds.some((id) => id.includes('/node_modules/monaco-editor/')) ? 'monaco/' : ''}[name]-[hash].js`,
         },
       }),
     },
