@@ -41,7 +41,7 @@ const settings: SettingsService = {
   get: (target) => bound().settings.get(target),
   // A write is a unit of its own, or part of the one it is made in
   set: (target, path, value, condition) => transact(() => bound().settings.set(target, path, value, condition)),
-  reset: (target) => transact(() => bound().settings.reset(target)),
+  reset: (target, path) => transact(() => bound().settings.reset(target, path)),
   onChange: (listener) => bound().settings.onChange(listener),
 };
 
