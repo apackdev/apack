@@ -51,6 +51,8 @@ export {
 } from '../features/application/fe/palette/groups.ts';
 export { createSearch, type AskSource, type SearchSource, type SourceAnswer } from '../features/application/fe/palette/search.ts';
 export { keepSelection, moveSelection, selectRow, selectTop } from '../features/application/fe/palette/selection.ts';
+export { PALETTE_COMMAND } from '../features/application/fe/palette/handlers.ts';
+export { weightOf, type Uses } from '../features/application/uses.ts';
 
 // The Packs surface, the pack-frontend loader the shell is given, and the install a deep link asks for
 // (`features/packs/fe/`)

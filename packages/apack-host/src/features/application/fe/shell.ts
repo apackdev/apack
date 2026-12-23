@@ -26,9 +26,11 @@ import { attachMessageOrigin, messageOrigin } from '../../../transport/link-prot
 import { wallClock } from './clock.ts';
 import { subscribeConnection } from './connection.ts';
 import type { EntityOpeningShape, EntityOpeningState } from './entity-opening.ts';
+import { pageShortcuts } from './keys.ts';
 import { initialPanelSizes } from './layout.ts';
 import { createShellState } from './machine.ts';
 import { announcePackClientReady, type PackFrontendLoaderState } from './pack-frontends.ts';
+import { offered } from './palette/handlers.ts';
 import type { ShellRuntimeBridge, ShellShape } from './shell-scope.ts';
 import { withHostLast } from './surfaces.ts';
 import type { ShellEvent, ShellOptions, ShellParams, SurfaceRequest } from './types.ts';
@@ -80,7 +82,7 @@ export interface ShellRuntime {
  * frontend host (`bindFeHost` / `startFeTestRuntime`).
  */
 export function createShell(options: ShellOptions, params: ShellParams = {}): ShellRuntime {
-  const { packs, catalog, client, settings, packFrontends, storage, notify } = options;
+  const { packs, catalog, client, settings, packFrontends, storage, notify, pageKeys } = options;
 
   const cleanups: Array<() => void> = [];
   const eventListeners = new Set<(record: { to: string; event: SurfaceEvent }) => void>();
@@ -455,9 +457,13 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
     }),
   );
 
+  const readShell = () => (shellHandle && !stopped ? sys.read(shellHandle) : undefined);
+
   const bridge: ShellRuntimeBridge = {
-    isConnected: () => (shellHandle && !stopped ? (sys.read(shellHandle)?.data.busSubscribed ?? false) : false),
+    data: () => readShell()?.data,
+    isConnected: () => readShell()?.data.busSubscribed ?? false,
     hasSurface,
+    surfaceData: (ref) => (stopped ? undefined : (sys.read({ ref }) as { data: Record<string, unknown> } | undefined)?.data),
     afterExternalStep: () => flushPostCommit(),
   };
 
@@ -495,6 +501,7 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
         panelSizes: initialPanelSizes(storage),
         ownsLastActiveSurface,
         pendingSurfaceId: initialSurfaceId ? null : (params.initialSurfaceId ?? null),
+        ...offered(catalog),
       });
 
       // Start every initially registered surface directly in `sys`, then activate the active surface
@@ -519,6 +526,24 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
           if (hasSurface(ref)) sendToSurface(ref, { type: 'FEATURE_SETTINGS_UPDATED', settings: value });
         }),
       );
+
+      if (pageKeys) {
+        let told: string | undefined;
+        const tellShortcuts = () => {
+          const now = readShell();
+          const shortcuts = now ? pageShortcuts(now.data, bridge.surfaceData) : [];
+          if (shortcuts.join() === told) return;
+          told = shortcuts.join();
+          pageKeys.setShortcuts(shortcuts);
+        };
+        tellShortcuts();
+        cleanups.push(
+          sys.subscribe((changed) => {
+            const isAsked = (ref: string) => readShell()?.data.windowCommands.some(({ when, surface }) => when && surface === ref);
+            if (changed.some((ref) => ref === HOST.application || isAsked(ref))) tellShortcuts();
+          }),
+        );
+      }
 
       // Subscribe to the backend connection once initial surfaces are running
       cleanups.push(
@@ -561,17 +586,14 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
       sendToShell(event);
     },
 
-    read() {
-      if (!shellHandle || stopped) return undefined;
-      return sys.read(shellHandle);
-    },
+    read: readShell,
 
     surface(ref: string): Surface | undefined {
       return resolveSurface(ref);
     },
 
     surfaces(): readonly Surface[] {
-      const ids = shellHandle && !stopped ? (sys.read(shellHandle)?.data.surfaceIds ?? []) : [];
+      const ids = readShell()?.data.surfaceIds ?? [];
       return ids.flatMap((id) => {
         const surface = resolveSurface(id);
         return surface ? [surface] : [];
