@@ -1,14 +1,14 @@
-import type { ScriptServices } from '@apackdev/sdk/define';
+import type { ParamsSchema, ScriptScope, ScriptServices } from '@apackdev/sdk/define';
 import { number, paramsSchema, text } from '@apackdev/sdk/define';
 import { describe, expect, it } from 'vitest';
 import { NO_PARAMS } from '#features/scripts/model/params.ts';
 import { runScript, type RunnableScript, type ScriptRunOptions } from '#features/scripts/run/run.ts';
 
-const script = (run: RunnableScript['run'], more: Partial<RunnableScript> = {}): RunnableScript => ({
+const script = (code: string, more: { kind?: 'prompt'; label?: string; params?: ParamsSchema } = {}): RunnableScript => ({
   kind: 'action',
   label: 'Mine',
   params: NO_PARAMS,
-  run,
+  code,
   ...more,
 });
 
@@ -32,13 +32,9 @@ describe('running a script', () => {
     expect(asked).toEqual(['prompt:Ask']);
   });
 
-  it('runs the function a pack ships as well as code', async () => {
-    expect(
-      await run(
-        script(({ params }) => ['shipped', params]),
-        { a: 1 },
-      ),
-    ).toEqual(['shipped', { a: 1 }]);
+  it('runs a step that a pack adds as it runs code', async () => {
+    const step = { kind: 'step', label: 'Added', params: NO_PARAMS, run: ({ params }: ScriptScope) => ['added', params] } as const;
+    expect(await run(step, { a: 1 })).toEqual(['added', { a: 1 }]);
   });
 
   it('tells how far it is, and hears when it should stop', async () => {
@@ -64,11 +60,13 @@ describe('running a script', () => {
 
 it('a script that runs itself ends, naming how it got there', async () => {
   let runs = 0;
-  const services = { again: () => run(itself, {}, services) };
-  const itself = script(({ services: given }) => {
-    runs++;
-    return (given as unknown as typeof services).again();
-  });
+  const itself = script('return services.again();');
+  const services = {
+    again() {
+      runs++;
+      return run(itself, {}, services);
+    },
+  };
   await expect(run(itself, {}, services)).rejects.toThrow('Scripts can run each other 10 deep, and "Mine" is one more: Mine → Mine');
   expect(runs).toBe(10);
   // The next one begins again from nothing

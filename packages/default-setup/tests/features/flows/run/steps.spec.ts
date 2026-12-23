@@ -1,4 +1,4 @@
-import type { FlowStep, ScriptServices } from '@apackdev/sdk/define';
+import type { FlowStep, ScriptScope, ScriptServices } from '@apackdev/sdk/define';
 import { choice, list, number, outputSchema, paramsSchema, text } from '@apackdev/sdk/define';
 import { fakeInference, type FakeInferenceReply } from '@apackdev/sdk/testing';
 import { describe, expect, it } from 'vitest';
@@ -30,7 +30,7 @@ function perform(
   return { result, given, askedOf, calls: inference.calls };
 }
 
-const double = { kind: 'action', label: 'Double', params: paramsSchema({ n: number() }), run: 'return { n: params.n * 2 };' } as const;
+const double = { kind: 'action', label: 'Double', params: paramsSchema({ n: number() }), code: 'return { n: params.n * 2 };' } as const;
 
 describe('an action step', () => {
   it('runs its action with what its params lead to, and records them', async () => {
@@ -62,7 +62,8 @@ describe('an action step', () => {
 
 describe('a step that a pack added', () => {
   it('runs as an action does', async () => {
-    const added = { ...double, kind: 'step', label: 'Twice' } as const;
+    const { params } = double;
+    const added = { kind: 'step', label: 'Twice', params, run: (scope: ScriptScope) => ({ n: (scope.params.n as number) * 2 }) } as const;
     const { result, askedOf } = perform({ type: 'my-pack/twice', params: { n: '$.last.n' } }, { 'my-pack/twice': added });
     expect(await result).toEqual({ n: 4 });
     expect(askedOf).toEqual(['step:Twice']);
@@ -78,7 +79,7 @@ describe('a model step', () => {
     kind: 'prompt',
     label: 'Summary',
     params: paramsSchema({ of: text() }),
-    run: 'return `Summarise ${params.of}`;',
+    code: 'return `Summarise ${params.of}`;',
   } as const;
   const ask = (more: object, prompt: object = {}, reply?: FakeInferenceReply) =>
     perform({ type: 'model', prompt: 'summary', params: { of: '$.event.title' }, ...more }, { summary: { ...summary, ...prompt } }, reply);
@@ -109,8 +110,8 @@ describe('a model step', () => {
   });
 
   it('takes messages from a prompt, and says what they hold for the system with its own', async () => {
-    const run = `return [{ role: 'system', content: 'Be brief' }, { role: 'user', content: 'Hi' }, { role: 'assistant', content: 'Yes?' }, { role: 'user', content: params.of }];`;
-    const { result, calls } = ask({ system: 'Be kind' }, { run });
+    const code = `return [{ role: 'system', content: 'Be brief' }, { role: 'user', content: 'Hi' }, { role: 'assistant', content: 'Yes?' }, { role: 'user', content: params.of }];`;
+    const { result, calls } = ask({ system: 'Be kind' }, { code });
     await result;
     expect(calls).toMatchObject([
       {
@@ -132,10 +133,10 @@ describe('a model step', () => {
 
   it.each([
     ['its prompt is gone', { prompt: 'gone' }, {}, 'Its prompt is gone'],
-    ['its prompt fails', {}, { run: 'return params.of.a.b;' }, /reading 'b'.*\(line 1\)$/],
+    ['its prompt fails', {}, { code: 'return params.of.a.b;' }, /reading 'b'.*\(line 1\)$/],
     ['its prompt is not given what it needs', { params: {} }, {}, '"Of" is needed'],
-    ['its prompt answers something else', {}, { run: 'return { a: 1 };' }, 'A prompt answers a text, or a list of messages'],
-    ['there is nothing to ask', {}, { run: 'return " ";' }, 'There is nothing to ask the model'],
+    ['its prompt answers something else', {}, { code: 'return { a: 1 };' }, 'A prompt answers a text, or a list of messages'],
+    ['there is nothing to ask', {}, { code: 'return " ";' }, 'There is nothing to ask the model'],
     ['the model is none', { model: 'opus' }, {}, '"opus" is no model: name one as provider:model'],
   ])('fails without asking anything when %s', async (_when, more, prompt, message) => {
     const { result, calls } = ask(more, prompt);
