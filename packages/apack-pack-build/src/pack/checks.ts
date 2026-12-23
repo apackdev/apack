@@ -58,7 +58,7 @@ const isEntity = (value: ts.Node | undefined): boolean =>
   value !== undefined && ts.isCallExpression(value) && ts.isIdentifier(value.expression) && value.expression.text === 'entity';
 
 interface NamedFile {
-  /** Where the definition names it: `features.notes.surface.page` */
+  /** Where the definition names it: `features.memos.surface.page` */
   readonly at: string;
   /** From the pack's root */
   readonly file: string;

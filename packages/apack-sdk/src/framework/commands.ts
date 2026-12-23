@@ -59,3 +59,16 @@ export interface FeatureCommand {
 
 /** A feature's commands by name */
 export type FeatureCommands = Readonly<Record<string, FeatureCommand>>;
+
+type SaidInScope<Scope> =
+  Scope extends CommandScope<infer Refuses, infer Progress>
+    ? { refuses: [Refuses] extends [string] ? Record<Refuses, {}> : Refuses } & (unknown extends Progress ? {} : { progress: Progress })
+    : {};
+
+/**
+ * A command as an ask: it takes what its function takes, answers with what that returns or resolves to, and its scope's
+ * type says what it may be refused as, and what it tells whoever asked before the answer
+ */
+export type CommandAsk<Run> = Run extends (args: infer Args, scope: infer Scope) => infer Answer
+  ? { args: unknown extends Args ? {} : Args; answer: Awaited<Answer> } & SaidInScope<Scope>
+  : never;

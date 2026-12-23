@@ -83,7 +83,7 @@ function formatRendererArg(arg: unknown): string {
 
 function appendStructuredLog(fileName: string, level: string, args: unknown[]): void {
   appendCappedLine(
-    logDir(),
+    LOGS_DIR,
     fileName,
     JSON.stringify({
       timestamp: new Date().toISOString(),
@@ -95,23 +95,17 @@ function appendStructuredLog(fileName: string, level: string, args: unknown[]): 
   );
 }
 
-/** Where the app's log files go, electron-log's own included */
-function logDir(): string {
-  return LOGS_DIR;
-}
-
-export function getRendererLogPath(): string {
-  return path.join(logDir(), 'renderer.log');
-}
-
-export function getAppEventsLogPath(): string {
-  return path.join(logDir(), 'app-events.log');
-}
+/** Electron-log's own file, and those the pages' log and the API's events are kept in beside it */
+export const logPaths = () => ({
+  logPath: log.transports.file.getFile().path,
+  rendererLogPath: path.join(LOGS_DIR, 'renderer.log'),
+  appEventsLogPath: path.join(LOGS_DIR, 'app-events.log'),
+});
 
 export function logRenderer(level: 'debug' | 'info' | 'warn' | 'error', ...args: unknown[]): void {
   const timestamp = new Date().toISOString();
   const message = args.length > 0 ? args.map(formatRendererArg).join(' ') : '';
-  appendCappedLine(logDir(), 'renderer.log', `[${timestamp}] ${level.toUpperCase()}: ${message}\n`);
+  appendCappedLine(LOGS_DIR, 'renderer.log', `[${timestamp}] ${level.toUpperCase()}: ${message}\n`);
   appendStructuredLog('renderer.jsonl', level, args);
 }
 
@@ -120,24 +114,16 @@ export function logRendererFatal(summary: string, ...args: unknown[]): void {
   logError(`[RENDERER] ${summary}`, ...args);
 }
 
-export function logStartupBanner(): void {
-  log.info('='.repeat(60));
-  log.info(`apack Started: ${new Date().toISOString()}`);
-  log.info(`Version: ${app.getVersion()}`);
-  log.info(`Platform: ${process.platform}`);
-  log.info(`Electron: ${process.versions.electron}`);
-  log.info(`Node: ${process.versions.node}`);
-  log.info('='.repeat(60));
-}
-
-// Singleton-shaped object preserving the getLogPath() contract used by ApiServer
-export function getLogger() {
-  return {
-    getLogPath: () => log.transports.file.getFile().path,
-    getRendererLogPath,
-    getAppEventsLogPath,
-    log: logInfo,
-    error: logError,
-    warn: logWarn,
-  };
+/** Begins the log of a run with what runs, and where the rest of what it says is */
+export function logStartupBanner(startupId: string): void {
+  const { logPath, rendererLogPath, appEventsLogPath } = logPaths();
+  logInfo('='.repeat(60));
+  logInfo(`apack Started: ${new Date().toISOString()}`);
+  logInfo(`Startup ID: ${startupId}`);
+  logInfo(`Version: ${app.getVersion()}`);
+  logInfo(`Platform: ${process.platform}`);
+  logInfo(`Electron: ${process.versions.electron}`);
+  logInfo(`Node: ${process.versions.node}`);
+  logInfo(`Log files: ${logPath}, ${rendererLogPath}, ${appEventsLogPath}`);
+  logInfo('='.repeat(60));
 }
