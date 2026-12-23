@@ -44,7 +44,7 @@ Commands:
   backup verify <dir>   Check backup readability and completeness
   export --out <dir>    Each entity type's entities to a file
   import <backup-dir>   Replace the database with a backup (lists the change; --force makes it)
-  reset                 Delete all data, as Reset Database does (lists it; --force deletes)
+  reset                 Delete all data, as Reset app in Settings does (lists it; --force deletes)
   clear-settings        Destroy the Settings rows, so defaults come back (lists them; --force destroys)
 
 Every command takes one of these; a command that changes the database says which data dir it means, and a command
