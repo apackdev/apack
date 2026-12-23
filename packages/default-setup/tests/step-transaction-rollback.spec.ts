@@ -4,11 +4,11 @@ import { setTestWriteUnitEnforcement } from '@apackdev/sdk/testing';
 import { WROTE_OUTSIDE_A_STEP, WriteOutsideUnitError } from '@apackdev/sdk/ears';
 import { documentRepository } from '@apackdev/sdk/repositories';
 import { query } from '#generated/ears.ts';
-import { noteCommands, noteQueries } from '../src/features/notes/be/repository/index.ts';
-import { threadCommands, chatCommands } from '../src/features/threads/be/repository/index.ts';
-import { actionCommands, actionQueries } from '../src/features/actions/be/repository/index.ts';
-import { promptCommands, promptQueries } from '../src/features/prompts/be/repository/index.ts';
-import { libraryCommands, libraryQueries } from '../src/features/library/be/repository/index.ts';
+import { noteCommands, noteQueries } from '#features/notes/be/repository/index.ts';
+import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
+import { actionCommands, actionQueries } from '#features/actions/be/repository/index.ts';
+import { promptCommands, promptQueries } from '#features/prompts/be/repository/index.ts';
+import { libraryCommands, libraryQueries } from '#features/library/be/repository/index.ts';
 import { state } from '#generated/state.ts';
 import { libraryService } from '#features/library/be/services/library.ts';
 

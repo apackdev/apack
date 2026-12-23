@@ -3,7 +3,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import { findRelations, untypedCreate, untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
 import { resetTestData } from '@apackdev/sdk/testing';
-import { noteCommands } from '../../../../../src/features/notes/be/repository/index.ts';
+import { noteCommands } from '#features/notes/be/repository/index.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { syncReferences } from '../../../../../src/features/notes/be/repository/link-utils.ts';
 import { noteRow } from '../../../../_support/rows.ts';

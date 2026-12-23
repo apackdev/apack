@@ -18,7 +18,7 @@ import { computeMaxBottom, type LayoutNodeData } from '@apackdev/ui/components/n
 import { getNodeConfig, isTriggerNode } from '@apackdev/ui/components/node-styles';
 import { state, type PackNet } from '#generated/state.ts';
 import type { EdgeEntity } from '../be/types.ts';
-import type { NodeEntity } from '../../../extensions/steps/nodes.ts';
+import type { NodeEntity } from '#extensions/steps/nodes.ts';
 import type { FlowExtendedData } from '#features/flows/be/types.ts';
 import { allNodesHavePositions, calculateLayoutAsync, LAYOUT_CONFIG, layoutComponentAroundSource } from './canvas/layout-utils.ts';
 import type { FlowsContext, FlowsInboxEvent } from './contract.ts';

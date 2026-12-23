@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { commandsFromDocuments } from '@apackdev/sdk/commands';
 import { resetTestData } from '@apackdev/testing/harness';
-import { libraryQueries, libraryCommands } from '../../../../src/features/library/be/repository/index.ts';
+import { libraryQueries, libraryCommands } from '#features/library/be/repository/index.ts';
 import { exportLibrary } from '#features/library/be/export-library.ts';
 import { importLibrary } from '#features/library/be/import-library.ts';
 import type { IdOf } from '@apackdev/sdk/define';

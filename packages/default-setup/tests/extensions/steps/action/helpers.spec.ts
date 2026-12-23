@@ -2,7 +2,7 @@
 // puts that to the compiler, so the cases below are `@ts-expect-error` rather than assertions: typecheck:pack
 // fails if any of them stops being an error.
 import { describe, expect, it } from 'vitest';
-import { action, actionCode } from '../../../../src/extensions/steps/flow-helpers.ts';
+import { action, actionCode } from '#extensions/steps/flow-helpers.ts';
 import type { DSLActionNode } from '#extensions/steps/action/types.ts';
 
 describe('the action helpers', () => {

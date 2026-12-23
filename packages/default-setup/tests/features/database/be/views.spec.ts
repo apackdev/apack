@@ -2,7 +2,7 @@
 // name the view answers is never delivered.
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { noteCommands } from '../../../../src/features/notes/be/repository/index.ts';
+import { noteCommands } from '#features/notes/be/repository/index.ts';
 import type { DatabaseSchemaInfo } from '#features/database/be/types.ts';
 
 describe('the schema view', () => {

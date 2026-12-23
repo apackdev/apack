@@ -6,7 +6,7 @@ import { nextTick } from 'vue';
 import { system, type EventsOf } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide } from '#generated/fe.ts';
-import type { NoteSummary } from '../../../../src/features/notes/be/types.ts';
+import type { NoteSummary } from '#features/notes/be/types.ts';
 import NotesCanvas from '#features/notes/fe/canvas.vue';
 import notesState from '#features/notes/fe/state.ts';
 import { input, mount, unmountAll } from '../../../_support/page.ts';

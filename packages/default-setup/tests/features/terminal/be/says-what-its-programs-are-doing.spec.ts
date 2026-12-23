@@ -6,7 +6,7 @@
 // repository check and the flow event — is `status-tells-the-repository-and-flows.spec.ts`.
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { terminalQueries, terminalCommands } from '../../../../src/features/terminal/be/repository/index.ts';
+import { terminalQueries, terminalCommands } from '#features/terminal/be/repository/index.ts';
 import { newId } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';

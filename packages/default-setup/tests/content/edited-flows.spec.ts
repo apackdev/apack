@@ -12,7 +12,7 @@ import { registerPack, unregisterPack } from '@apackdev/testing/harness';
 import { query } from '#generated/ears.ts';
 import { dropAttribute } from '@apackdev/sdk/testing';
 import { findRelations, untypedWrite } from '@apackdev/sdk/ears';
-import { flowsQueries, flowsCommands } from '../../src/features/flows/be/repository/index.ts';
+import { flowsQueries, flowsCommands } from '#features/flows/be/repository/index.ts';
 import { PACK_DIR, applyAfter, resetDatabase } from './harness.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 

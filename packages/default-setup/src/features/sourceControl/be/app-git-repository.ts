@@ -12,7 +12,7 @@ import { settingsOf } from '#generated/settings.ts';
 import { packDataDir } from '@apackdev/sdk/utils';
 import { packId } from '#generated/ref.ts';
 import { agentChildEnvironment } from '#features/code/be/services/shell-environment.ts';
-import { githubService } from '../../code/be/services/github.ts';
+import { githubService } from '#features/code/be/services/github.ts';
 import { GITHUB_TOKEN_USERNAME, storedSignIn } from '#features/code/be/features/github.ts';
 import { resolveGitPath } from '#features/code/be/utils/resolve-cli.ts';
 import { signInHelpFor, type SignInHelp } from './sign-in-help.ts';

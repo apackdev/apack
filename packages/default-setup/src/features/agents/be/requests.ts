@@ -2,7 +2,7 @@
 // `request` shows it and takes the answer. The turn's row names the ones that are open.
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { chatCommands } from '../../threads/be/repository/index.ts';
+import { chatCommands } from '#features/threads/be/repository/index.ts';
 import { changeTurn, turnById } from './repository.ts';
 import type { AgentRequest, OpenRequest, PermissionChoice, RequestAnswer, RequestBlockProps } from './types.ts';
 import type { Turn } from '../entities.ts';

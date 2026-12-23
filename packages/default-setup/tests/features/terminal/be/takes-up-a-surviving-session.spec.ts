@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/answered.ts';
-import { terminalCommands, terminalQueries } from '../../../../src/features/terminal/be/repository/index.ts';
+import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
 import { services } from '@apackdev/sdk/services';
 import { newId } from '#generated/ears.ts';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';

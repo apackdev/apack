@@ -2,7 +2,7 @@
 // loop is refused naming the threads already leading back, leaving every link as it was. A save is the whole list the
 // form shows, the blocks on the thread among them, so each case saves what the form would
 import { describe, expect, it } from 'vitest';
-import { threadCommands, threadQueries } from '../../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 

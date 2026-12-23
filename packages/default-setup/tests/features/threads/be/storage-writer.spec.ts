@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadCommands, chatCommands, chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands, chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import { services } from '../../../_support/script-services.ts';
 import { createStreamWriter } from '../../../../src/content/actions/claude-code/_helpers/stream-writer.ts';
 import { createToolActivityWriter } from '../../../../src/content/actions/claude-code/_helpers/tool-activity-writer.ts';

@@ -7,8 +7,8 @@
 import { describe, expect, it } from 'vitest';
 import { importFlows, startApp, type TestApp } from '@apackdev/testing/harness';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
-import { action, schedule } from '../src/extensions/steps/flow-helpers.ts';
-import { actionCommands } from '../src/features/actions/be/repository/index.ts';
+import { action, schedule } from '#extensions/steps/flow-helpers.ts';
+import { actionCommands } from '#features/actions/be/repository/index.ts';
 import { services } from '@apackdev/sdk/services';
 
 const activeFlowIds = (app: TestApp) => Object.keys((app.system('brain').read().data as { flows?: Record<string, unknown> }).flows ?? {});

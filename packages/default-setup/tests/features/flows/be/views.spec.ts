@@ -4,7 +4,7 @@
 // the editor holds its graph behind its own unanswered writes.
 import { describe, expect, it } from 'vitest';
 import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
-import { flowsCommands } from '../../../../src/features/flows/be/repository/index.ts';
+import { flowsCommands } from '#features/flows/be/repository/index.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 
 const FLOWS = 'default-setup/flows';

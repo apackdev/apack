@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mockInference, mockService, importContent } from '@apackdev/testing/harness';
 import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
-import { actionCommands, actionQueries } from '../../../../src/features/actions/be/repository/index.ts';
+import { actionCommands, actionQueries } from '#features/actions/be/repository/index.ts';
 import { handler } from '#extensions/steps/query/runtime.ts';
 import { DEFAULT_MODEL } from '#extensions/steps/llm/model.ts';
 

@@ -2,7 +2,7 @@
 // display order and REFERENCES links like notes created in the app.
 import type { ContentWriter, ContentItem } from '@apackdev/sdk/content';
 import { query } from '#generated/ears.ts';
-import { noteCommands } from '../../features/notes/be/repository/index.ts';
+import { noteCommands } from '#features/notes/be/repository/index.ts';
 
 export interface NoteItem extends ContentItem {
   title: string;

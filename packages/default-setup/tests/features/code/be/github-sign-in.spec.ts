@@ -10,8 +10,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
-import { forgetInGit, storedSignIn } from '#features/code/be/features/github.ts';
 import { signInWith } from './_support/github-sign-in.ts';
+import { forgetInGit, storedSignIn } from '#features/code/be/features/github.ts';
 import { startGitHubStandIn, STAND_IN_TOKEN } from './_support/github-stand-in.ts';
 
 /** A home whose git asks one credential helper, which writes down each thing it is asked to `erase` */

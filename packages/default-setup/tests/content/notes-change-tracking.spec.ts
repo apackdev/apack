@@ -14,7 +14,7 @@ import type { ApplyRecord, ImportMode, ApplyResult, ContentSelection } from '@ap
 import { untypedQuery as query, untypedWrite } from '@apackdev/sdk/ears';
 import { dropAttribute, entityIds } from '@apackdev/sdk/testing';
 import type { IdOf } from '@apackdev/sdk/define';
-import { noteCommands } from '../../src/features/notes/be/repository/index.ts';
+import { noteCommands } from '#features/notes/be/repository/index.ts';
 import { FIXTURES, NOTES_FORMAT, PACK_DIR, applyAfter, resetDatabase, snapshot, type Snapshot } from './harness.ts';
 
 const dirs: string[] = [];

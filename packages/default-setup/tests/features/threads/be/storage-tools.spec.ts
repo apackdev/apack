@@ -3,7 +3,7 @@ import { boundEars, type EarsEngine } from '@apackdev/sdk/ears';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadCommands, chatCommands, chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands, chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import { enforceWriterUnits, measureStorage, withQueryResults } from '../../../storage-work.ts';
 
 // Count earlier entries that came back, including pickOne for an update by known ID.

@@ -7,7 +7,7 @@ import { defectGuard, waitFor } from '@apackdev/state/testing';
 import type { ActionEntity } from '@apackdev/sdk';
 import type { IdOf } from '@apackdev/sdk/define';
 import actionsState, { ACTIONS_PAGE_SIZE } from '#features/actions/fe/state.ts';
-import actionsChrome from '../../../../src/features/actions/fe/chrome.ts';
+import actionsChrome from '#features/actions/fe/chrome.ts';
 
 const id = (name: string) => name as IdOf;
 /** An action as its view reads it; only the fields these assertions touch are real */

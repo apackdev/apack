@@ -8,9 +8,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { settles } from '@apackdev/sdk/testing';
 import { importCompiledContent } from '@apackdev/sdk/utils';
-import { libraryCommands, libraryQueries } from '../../../../src/features/library/be/repository/index.ts';
+import { libraryCommands, libraryQueries } from '#features/library/be/repository/index.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import type { DocumentView, FolderContents, FolderView, LibraryIndex } from '../../../../src/features/library/be/types.ts';
+import type { DocumentView, FolderContents, FolderView, LibraryIndex } from '#features/library/be/types.ts';
 
 /** Where `apack pack build` writes this pack's compiled content */
 const DIST = path.resolve(import.meta.dirname, '../../../../dist', 'runtime', 'content');

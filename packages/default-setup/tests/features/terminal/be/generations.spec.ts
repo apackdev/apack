@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/answered.ts';
-import { terminalQueries } from '../../../../src/features/terminal/be/repository/index.ts';
+import { terminalQueries } from '#features/terminal/be/repository/index.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 const WINDOW = 'c-main';

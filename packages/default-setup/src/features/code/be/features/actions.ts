@@ -2,7 +2,7 @@
 import type { ActionsAsks } from '../contract.ts';
 import type { NormalizeAsks } from '@apackdev/sdk/events';
 import { state } from '#generated/state.ts';
-import { actionQueries, actionCommands } from '../../../actions/be/repository/index.ts';
+import { actionQueries, actionCommands } from '#features/actions/be/repository/index.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 
 /** The code system's child for actions' code. It holds nothing: its asks are answered from the actions' repository */

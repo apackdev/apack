@@ -10,8 +10,8 @@ import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { ownSecrets } from '#generated/settings.ts';
-import { startGitHubApiStandIn } from './_support/github-api-stand-in.ts';
 import { signInWith } from './_support/github-sign-in.ts';
+import { startGitHubApiStandIn } from './_support/github-api-stand-in.ts';
 import { startSmartHttpRemote } from './_support/smart-http-remote.ts';
 
 const asWindow = { client: 'c-main' };

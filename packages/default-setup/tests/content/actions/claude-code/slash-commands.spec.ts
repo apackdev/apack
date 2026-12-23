@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
 import { services } from '../../../_support/script-services.ts';
 import type { Services } from '../../../../src/replaced/services.ts';
-import { threadQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
 import { action as authStatus } from '../../../../src/content/actions/claude-code/auth-status.ts';
 import { action as runCommand } from '../../../../src/content/actions/claude-code/cc-command.ts';

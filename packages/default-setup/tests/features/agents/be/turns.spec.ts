@@ -6,7 +6,7 @@ import { unqueue } from '#features/agents/be/agents.ts';
 import { changeTurn, turnById } from '#features/agents/be/repository.ts';
 import { endAllTurns, endTurn, isHeld, settleTurns } from '#features/agents/be/turn.ts';
 import { transact } from '#generated/ears.ts';
-import { chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { chatQueries } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, permit, reply, restartApp, toldToFlows } from './_support/chats.ts';

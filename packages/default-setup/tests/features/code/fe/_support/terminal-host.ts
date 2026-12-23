@@ -4,7 +4,7 @@ import { ref, createApp, h, nextTick, type App, type Component, type Ref } from 
 import { state, system, type AnyEvent } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide as providePackState } from '#generated/fe.ts';
-import type { CodeSettings } from '../../../../../src/features/code/be/types.ts';
+import type { CodeSettings } from '#features/code/be/types.ts';
 import type { TerminalActivity, TerminalInfo, TerminalRewindView } from '#features/code/fe/features/terminal/state.ts';
 
 /** The ref the code surface runs under, which is what a settings target names it by */

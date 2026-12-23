@@ -6,7 +6,7 @@ import type { NavHistory, SurfaceInbox } from '@apackdev/sdk/fe';
 import type { ModelCatalogEntry } from '@apackdev/sdk/models';
 import type { IdOf } from '@apackdev/sdk/define';
 import type { EdgeEntity } from '../be/types.ts';
-import type { NodeEntity } from '../../../extensions/steps/nodes.ts';
+import type { NodeEntity } from '#extensions/steps/nodes.ts';
 
 export interface FlowsContext {
   /** A flow the user asked to open, until its graph's view reads it; what the user does next cancels it */

@@ -6,11 +6,11 @@ import { testRootEvents } from '@apackdev/sdk/testing';
 import { completeLeftReply, createReply, formatDuration, type Reply } from '#features/agents/be/reply.ts';
 import { addSession, addTurn, turnById } from '#features/agents/be/repository.ts';
 import { createSummary } from '#features/agents/be/summary.ts';
-import type { Turn } from '../../../../src/features/agents/entities.ts';
+import type { Turn } from '#features/agents/entities.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
-import type { Message } from '../../../../src/features/threads/entities.ts';
+import type { Message } from '#features/threads/entities.ts';
 import { transact } from '#generated/ears.ts';
-import { chatQueries, threadCommands, chatCommands } from '../../../../src/features/threads/be/repository/index.ts';
+import { chatQueries, threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 
 /** What a window is sent of a message's text, or of its thinking: more of it, from where it was */
 interface Fed {

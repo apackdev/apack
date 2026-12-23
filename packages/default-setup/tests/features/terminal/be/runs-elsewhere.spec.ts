@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mockService, resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { settingsOf } from '#generated/settings.ts';
-import { terminalCommands, terminalQueries } from '../../../../src/features/terminal/be/repository/index.ts';
+import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
 import { newId } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { commandArguments } from '#features/terminal/be/sessions.ts';

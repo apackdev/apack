@@ -4,7 +4,7 @@ import { settles } from '@apackdev/sdk/testing';
 import { noteWindow } from '#features/agents/be/context-window.ts';
 import { removeThreadRows } from '#features/agents/be/repository.ts';
 import { transact } from '#generated/ears.ts';
-import { chatQueries, threadCommands } from '../../../../src/features/threads/be/repository/index.ts';
+import { chatQueries, threadCommands } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith } from './_support/chats.ts';
 

@@ -3,7 +3,7 @@
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { query, transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { chatCommands, threadCommands } from '../../threads/be/repository/index.ts';
+import { chatCommands, threadCommands } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 import { agentOfNewThreads } from './defaults.ts';

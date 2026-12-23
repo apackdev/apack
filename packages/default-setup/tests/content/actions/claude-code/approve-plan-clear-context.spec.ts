@@ -2,9 +2,9 @@
 // plan was made, not wherever the code panel happens to be
 import { expect, it, vi } from 'vitest';
 import { services } from '../../../_support/script-services.ts';
-import { cliService } from '../../../../src/features/code/be/services/cli.ts';
+import { cliService } from '#features/code/be/services/cli.ts';
 import { settingsOf } from '#generated/settings.ts';
-import { chatCommands, chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import { action as approve } from '../../../../src/content/actions/claude-code/approve-plan-clear-context.ts';
 import { claudeState, claudeThread, messageOf, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
 

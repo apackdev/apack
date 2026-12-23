@@ -4,8 +4,8 @@ import { untypedWrite } from '@apackdev/sdk/ears';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { chatCommands } from '../../threads/be/repository/index.ts';
-import { cliService } from '../../code/be/services/cli.ts';
+import { chatCommands } from '#features/threads/be/repository/index.ts';
+import { cliService } from '#features/code/be/services/cli.ts';
 import type { PlanArtifactContent } from '#features/threads/be/types.ts';
 
 const logger = createLogger('agents');

@@ -1,7 +1,7 @@
 // The threads repository's update: a null clears a field, since no field of the shape holds one, which is how an
 // action (code no compiler checks) clears a thread's forced mode when onboarding ends
 import { describe, expect, it } from 'vitest';
-import { threadCommands, chatCommands, threadQueries, chatQueries } from '../../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands, chatCommands, threadQueries, chatQueries } from '#features/threads/be/repository/index.ts';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 

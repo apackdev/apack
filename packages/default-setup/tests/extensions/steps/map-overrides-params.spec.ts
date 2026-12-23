@@ -5,7 +5,7 @@
 // Recorded before the behaviour changes, so the diff that changes it names exactly what moves.
 import { describe, expect, it } from 'vitest';
 import { importFlows, startApp } from '@apackdev/testing/harness';
-import { entry, fire, keepAlive, on } from '../../../src/extensions/steps/flow-helpers.ts';
+import { entry, fire, keepAlive, on } from '#extensions/steps/flow-helpers.ts';
 import { untypedQuery } from '@apackdev/sdk/ears';
 
 const artifacts = () => untypedQuery('Artifact').pickAll() as Array<Record<string, unknown>>;

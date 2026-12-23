@@ -4,7 +4,7 @@ import { nextTick, reactive } from 'vue';
 import { system } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide } from '#generated/fe.ts';
-import type { NoteSummary } from '../../../../src/features/notes/be/types.ts';
+import type { NoteSummary } from '#features/notes/be/types.ts';
 import NotesPanel from '#features/notes/fe/panel.vue';
 import notesState from '#features/notes/fe/state.ts';
 import TaskListPanel from '#features/notes/fe/components/TaskListPanel.vue';

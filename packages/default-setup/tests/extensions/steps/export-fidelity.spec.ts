@@ -8,7 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { compileFlowDSL, exportFlowsToDSL } from '@apackdev/sdk/build';
 import { untypedQuery } from '@apackdev/sdk/ears';
 import { importFlows } from '@apackdev/testing/harness';
-import { flowsCommands } from '../../../src/features/flows/be/repository/index.ts';
+import { flowsCommands } from '#features/flows/be/repository/index.ts';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { EVERY_STEP_FLOW } from '../../_support/every-step-flow.ts';
 

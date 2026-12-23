@@ -11,7 +11,7 @@ import * as codexTurns from '#features/code/be/services/codex/handle-store.ts';
 import { listThreads } from '#features/threads/be/thread-list.ts';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadCommands, threadQueries, chatCommands } from '../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands, threadQueries, chatCommands } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork } from '../../agents/be/_support/agents-at-work.ts';
 import { AGENTS, chatWith, toldToFlows } from '../../agents/be/_support/chats.ts';
 

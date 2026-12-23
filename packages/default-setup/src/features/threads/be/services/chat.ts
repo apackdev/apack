@@ -2,8 +2,8 @@ import { broadcast } from '#generated/events.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { chatCommands, threadCommands, threadQueries } from '../repository/index.ts';
-import { noteQueries } from '../../../notes/be/repository/index.ts';
-import { libraryQueries } from '../../../library/be/repository/index.ts';
+import { noteQueries } from '#features/notes/be/repository/index.ts';
+import { libraryQueries } from '#features/library/be/repository/index.ts';
 import type {
   BlockConfig,
   BlockQuestion,

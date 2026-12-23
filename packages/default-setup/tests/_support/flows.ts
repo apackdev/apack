@@ -2,7 +2,7 @@
 import * as path from 'node:path';
 import { importCompiledContent } from '@apackdev/sdk/utils';
 import type { FlowRunStep } from '@apackdev/testing/harness';
-import { actionQueries } from '../../src/features/actions/be/repository/index.ts';
+import { actionQueries } from '#features/actions/be/repository/index.ts';
 
 /** default-setup's compiled actions, prompts and flows, written as the app's boot apply content them */
 export function writeDefaultFlows(): void {

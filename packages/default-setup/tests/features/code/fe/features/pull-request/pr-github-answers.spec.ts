@@ -1,7 +1,7 @@
 // What the pull request panel does with what GitHub said.
 import { afterEach, expect, it } from 'vitest';
 import { within } from '@apackdev/state';
-import type { GhPullRequest } from '../../../../../../src/features/code/be/types.ts';
+import type { GhPullRequest } from '#features/code/be/types.ts';
 import { pullRequestState, branchDeletable, type PRList, type PRListEvent } from '#features/code/fe/features/pull-request/state.ts';
 import { startMachine } from '../../_support/asks.ts';
 

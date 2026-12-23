@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetTestData } from '@apackdev/testing/harness';
 import { terminalSystem } from '#features/terminal/be/system.ts';
-import { terminalCommands, terminalQueries } from '../../../../src/features/terminal/be/repository/index.ts';
+import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { startInstrumentedSystem } from '../../../_support/instrumented-system.ts';
 import { recordingBroker } from './_support/recording-broker.ts';

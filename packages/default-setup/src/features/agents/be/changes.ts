@@ -3,7 +3,7 @@
 // neither. The git engine keeps them outside the repository, so taking a turn back touches nothing of git's.
 import { createLogger } from '@apackdev/sdk/logger';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { cliService } from '../../code/be/services/cli.ts';
+import { cliService } from '#features/code/be/services/cli.ts';
 import type { AgentTurnChanges, DiffArtifactContent } from '#features/threads/be/types.ts';
 import { parseUnifiedDiff } from './parse-diff.ts';
 

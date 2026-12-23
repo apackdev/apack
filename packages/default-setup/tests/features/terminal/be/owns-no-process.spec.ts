@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { settingsOf } from '#generated/settings.ts';
-import { terminalQueries } from '../../../../src/features/terminal/be/repository/index.ts';
+import { terminalQueries } from '#features/terminal/be/repository/index.ts';
 import { answered } from '../../../_support/answered.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 

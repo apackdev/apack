@@ -9,12 +9,12 @@ import { addSession, findSession, latestTurnOf, turnsOf } from '#features/agents
 import { findOpenRequest, type AskedOfUser } from '#features/agents/be/requests.ts';
 import { endAllTurns, isHeld, settleTurns } from '#features/agents/be/turn.ts';
 import type { RequestAnswer } from '#features/agents/be/types.ts';
-import type { Turn } from '../../../../../src/features/agents/entities.ts';
+import type { Turn } from '#features/agents/entities.ts';
 import type { ToolActivityEntry } from '#features/threads/be/types.ts';
-import type { Message } from '../../../../../src/features/threads/entities.ts';
+import type { Message } from '#features/threads/entities.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadCommands, chatQueries } from '../../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import type { AgentsAtWork } from './agents-at-work.ts';
 
 export interface Agent {

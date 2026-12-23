@@ -6,7 +6,7 @@ import { resetTestData } from '@apackdev/sdk/testing';
 import { formatReferenceHref } from '@apackdev/sdk/framework';
 import { query, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { noteCommands } from '../../../../src/features/notes/be/repository/index.ts';
+import { noteCommands } from '#features/notes/be/repository/index.ts';
 import { noteProjections } from '#features/notes/be/projections.ts';
 
 let app: TestApp;

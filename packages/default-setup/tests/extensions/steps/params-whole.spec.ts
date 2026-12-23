@@ -3,8 +3,8 @@
 // or a `{ value, _truncated }` wrapper in place of a long array, and an llm step send a cut-off prompt.
 import { describe, expect, it } from 'vitest';
 import { importFlows, mockInference, startApp } from '@apackdev/testing/harness';
-import { action, entry, keepAlive, on } from '../../../src/extensions/steps/flow-helpers.ts';
-import { actionCommands } from '../../../src/features/actions/be/repository/index.ts';
+import { action, entry, keepAlive, on } from '#extensions/steps/flow-helpers.ts';
+import { actionCommands } from '#features/actions/be/repository/index.ts';
 import { untypedQuery } from '@apackdev/sdk/ears';
 
 /** Past MAX_STRING_LENGTH (10 KB) and MAX_ARRAY_ITEMS (100) in the result truncator */

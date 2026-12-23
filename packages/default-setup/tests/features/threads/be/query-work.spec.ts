@@ -5,14 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { testCalls } from '@apackdev/sdk/testing';
 import { measureStorage, withQueryResults } from '../../../storage-work.ts';
-import { chatCommands, threadCommands, chatQueries, threadQueries } from '../../../../src/features/threads/be/repository/index.ts';
-import { noteCommands, noteQueries } from '../../../../src/features/notes/be/repository/index.ts';
+import { chatCommands, threadCommands, chatQueries, threadQueries } from '#features/threads/be/repository/index.ts';
+import { noteCommands, noteQueries } from '#features/notes/be/repository/index.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { listThreads } from '#features/threads/be/thread-list.ts';
 import { query, transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import type { Message } from '../../../../src/features/threads/entities.ts';
-import type { NoteSummary } from '../../../../src/features/notes/be/types.ts';
+import type { Message } from '#features/threads/entities.ts';
+import type { NoteSummary } from '#features/notes/be/types.ts';
 
 const SIZES = [1, 2] as const;
 const PAGE_SIZE = 50;

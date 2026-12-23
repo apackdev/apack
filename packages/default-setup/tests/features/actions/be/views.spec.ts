@@ -3,7 +3,7 @@
 // import lists each action once. Each `watchView` is one window's `useView`.
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { actionCommands } from '../../../../src/features/actions/be/repository/index.ts';
+import { actionCommands } from '#features/actions/be/repository/index.ts';
 import type { ActionEntity } from '@apackdev/sdk';
 
 const create = (label: string) => actionCommands.create({ label, input: {}, actionFn: 'return "hi"' });

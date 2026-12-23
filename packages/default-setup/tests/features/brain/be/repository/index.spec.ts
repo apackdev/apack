@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brainCommands } from '../../../../../src/features/brain/be/repository/index.ts';
+import { brainCommands } from '#features/brain/be/repository/index.ts';
 import { services } from '@apackdev/sdk/services';
 import type { IdOf } from '@apackdev/sdk/define';
 

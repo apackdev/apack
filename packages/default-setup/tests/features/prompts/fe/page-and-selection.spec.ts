@@ -7,7 +7,7 @@ import { defectGuard, waitFor } from '@apackdev/state/testing';
 import type { PromptEntity } from '@apackdev/sdk';
 import type { IdOf } from '@apackdev/sdk/define';
 import promptsState, { PROMPTS_PAGE_SIZE } from '#features/prompts/fe/state.ts';
-import promptsChrome from '../../../../src/features/prompts/fe/chrome.ts';
+import promptsChrome from '#features/prompts/fe/chrome.ts';
 
 const id = (name: string) => name as IdOf;
 /** A prompt as its view reads it; only the fields these assertions touch are real */

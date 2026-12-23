@@ -2,7 +2,7 @@ import { given } from '@apackdev/state';
 import type { IdOf } from '@apackdev/sdk/define';
 import type { ExecutionContext, RunNodeId, StepInput } from '@apackdev/sdk/steps';
 import { stepRegistry } from '@apackdev/sdk/steps';
-import type { NodeEntity } from '../../../extensions/steps/nodes.ts';
+import type { NodeEntity } from '#extensions/steps/nodes.ts';
 import { services } from '@apackdev/sdk/services';
 import { servicesForAction as ownServicesForAction } from '../../../replaced/services.ts';
 import { state } from '#generated/state.ts';

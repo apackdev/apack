@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mockService, resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { settingsOf } from '#generated/settings.ts';
-import { terminalCommands } from '../../../../src/features/terminal/be/repository/index.ts';
+import { terminalCommands } from '#features/terminal/be/repository/index.ts';
 import { services } from '@apackdev/sdk/services';
 import { newId } from '#generated/ears.ts';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';

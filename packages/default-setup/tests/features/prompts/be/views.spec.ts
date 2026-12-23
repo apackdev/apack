@@ -3,7 +3,7 @@
 // import lists each prompt once. Each `watchView` is one window's `useView`.
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { promptCommands } from '../../../../src/features/prompts/be/repository/index.ts';
+import { promptCommands } from '#features/prompts/be/repository/index.ts';
 import type { PromptEntity } from '@apackdev/sdk';
 
 const create = (label: string) => promptCommands.create({ label, inputs: {}, templateFn: 'return "hi"' });

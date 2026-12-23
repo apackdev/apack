@@ -6,7 +6,7 @@ import { system } from '@apackdev/state';
 import { resetTestData } from '@apackdev/testing/harness';
 import { librarySystem } from '#features/library/be/system.ts';
 import { buildSymlinkId } from '#features/library/be/repository/symlink.ts';
-import { libraryCommands, libraryQueries } from '../../../../src/features/library/be/repository/index.ts';
+import { libraryCommands, libraryQueries } from '#features/library/be/repository/index.ts';
 
 const tempDirs: string[] = [];
 

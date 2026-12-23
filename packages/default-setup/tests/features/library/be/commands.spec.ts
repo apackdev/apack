@@ -18,7 +18,7 @@ import { registerPack, startApp, unregisterPack, type TestApp } from '@apackdev/
 import { importCompiledContent } from '@apackdev/sdk/utils';
 import { commandsFromDocuments } from '@apackdev/sdk/commands';
 import { createCommandsApplier, createDocumentsApplier, createFormatApplier } from '@apackdev/sdk/content';
-import { libraryQueries, libraryCommands } from '../../../../src/features/library/be/repository/index.ts';
+import { libraryQueries, libraryCommands } from '#features/library/be/repository/index.ts';
 import { packId } from '#generated/ref.ts';
 import pack from '../../../../pack.ts';
 

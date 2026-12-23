@@ -5,8 +5,8 @@ import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackde
 import type { IdOf, SystemOf } from '@apackdev/sdk/define';
 import { EARS } from '@apackdev/sdk/ears';
 import { flowsCommands, flowsQueries } from './repository/index.ts';
-import { actionQueries } from '../../actions/be/repository/index.ts';
-import { promptQueries } from '../../prompts/be/repository/index.ts';
+import { actionQueries } from '#features/actions/be/repository/index.ts';
+import { promptQueries } from '#features/prompts/be/repository/index.ts';
 import type { Contract } from './contract.ts';
 import { createLogger } from '@apackdev/sdk/logger';
 import { availableModels } from '@apackdev/sdk/models';

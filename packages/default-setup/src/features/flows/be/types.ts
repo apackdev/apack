@@ -1,4 +1,4 @@
-import type { NodeEntity } from '../../../extensions/steps/nodes.ts';
+import type { NodeEntity } from '#extensions/steps/nodes.ts';
 import type { IdOf, Held } from '@apackdev/sdk/define';
 import { EARS } from '@apackdev/sdk/ears';
 import type { ModelCatalogEntry } from '@apackdev/sdk/models';
@@ -18,7 +18,7 @@ export type EdgeEntity = FlowEdge;
  * Node entity: generated union of the step node interfaces in each step's types.ts
  *─────────────────────────────────────────────────────────────────*/
 
-export type { NodeEntity } from '../../../extensions/steps/nodes.ts';
+export type { NodeEntity } from '#extensions/steps/nodes.ts';
 
 export type NodeKind = NodeEntity['nodeType'] | (string & {});
 

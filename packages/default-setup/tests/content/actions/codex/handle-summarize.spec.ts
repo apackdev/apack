@@ -1,7 +1,7 @@
 // Compacting a Codex thread is a turn of it, and its text hides every message before it: only a summary may
 import { expect, it, vi } from 'vitest';
 import { services } from '../../../_support/script-services.ts';
-import { chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { chatQueries } from '#features/threads/be/repository/index.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import { action as pauseTurn } from '../../../../src/content/actions/codex/pause-turn.ts';
 import { action as summarize } from '../../../../src/content/actions/codex/handle-summarize.ts';

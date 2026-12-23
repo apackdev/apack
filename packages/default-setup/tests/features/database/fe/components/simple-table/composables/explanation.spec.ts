@@ -2,7 +2,7 @@
 // shape the engine answers, which this reads off a real explanation rather than writing one out
 import { describe, expect, it } from 'vitest';
 import { query } from '#generated/ears.ts';
-import { threadCommands } from '../../../../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands } from '#features/threads/be/repository/index.ts';
 import { isExplanation } from '#features/database/fe/components/simple-table/composables/explanation.ts';
 
 describe("the console's explanation display", () => {

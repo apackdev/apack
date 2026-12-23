@@ -12,7 +12,7 @@
 import { expectTypeOf, describe, it, expect, beforeEach } from 'vitest';
 import { untypedCreate, type QueryBuilder, type ShapeOf, type WriteBuilder } from '@apackdev/sdk/ears';
 import { query, create, upsert, newId, write, type PackSchema, type PackShapes } from '#generated/ears.ts';
-import type { Thread, Message } from '../src/features/threads/entities.ts';
+import type { Thread, Message } from '#features/threads/entities.ts';
 import { resetTestData } from '@apackdev/sdk/testing';
 import { createLogger, type Logger } from '@apackdev/sdk/logger';
 import { loadJSON, detectChanges, toIdentifierSet, type ApplyResult, type DiffResult, type ChangeBlock } from '@apackdev/sdk/utils';

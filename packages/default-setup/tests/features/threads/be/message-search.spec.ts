@@ -4,9 +4,8 @@
 // view following what the search reads, a new match included.
 import { describe, expect, it, vi } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { threadCommands, chatCommands } from '../../../../src/features/threads/be/repository/index.ts';
-import type { MessageSearchResult } from '../../../../src/features/threads/be/types.ts';
-import { snippetOf } from '#features/threads/be/repository/index.ts';
+import type { MessageSearchResult } from '#features/threads/be/types.ts';
+import { snippetOf, threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 
 describe('searching messages', () => {
   it('answers each match, newer first, with its thread and a marked snippet', async () => {

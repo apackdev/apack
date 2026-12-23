@@ -2,7 +2,7 @@ import { vi, describe, expect, it } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
 import { services } from '../../../_support/script-services.ts';
 import type { Services } from '../../../../src/replaced/services.ts';
-import { threadCommands, chatCommands } from '../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import { action as handleRevert } from '../../../../src/content/actions/claude-code/handle-revert.ts';
 import { action as handleRewind } from '../../../../src/content/actions/claude-code/handle-rewind.ts';
 import * as turns from '#features/code/be/services/claude-code/handle-store.ts';

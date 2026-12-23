@@ -7,7 +7,7 @@ import * as path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import type { IdOf } from '@apackdev/sdk/define';
-import { libraryCommands } from '../../../../src/features/library/be/repository/index.ts';
+import { libraryCommands } from '#features/library/be/repository/index.ts';
 import { libraryService } from '#features/library/be/services/library.ts';
 
 const WINDOW = { client: 'c-main' };

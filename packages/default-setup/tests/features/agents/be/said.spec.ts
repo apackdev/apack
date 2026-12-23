@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { addSession, addTurn, sessionById, turnById } from '#features/agents/be/repository.ts';
 import { toldBefore } from '#features/agents/be/said.ts';
 import { createSummary } from '#features/agents/be/summary.ts';
-import type { Turn } from '../../../../src/features/agents/entities.ts';
+import type { Turn } from '#features/agents/entities.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadCommands, chatCommands } from '../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, quietIn, shownIn } from './_support/chats.ts';
 

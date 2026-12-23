@@ -1,8 +1,8 @@
 import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
 import { reportError, createLogger } from '@apackdev/sdk/logger';
 import { isModelId } from '@apackdev/sdk/models';
-import { databaseService } from '../../../features/database/be/services/database.ts';
-import { promptService } from '../../../features/prompts/be/services/prompt.ts';
+import { databaseService } from '#features/database/be/services/database.ts';
+import { promptService } from '#features/prompts/be/services/prompt.ts';
 import { services } from '@apackdev/sdk/services';
 import { executeQuery } from '#features/database/be/execute/query.ts';
 import { WRITE_HELPER_NAMES } from '@apackdev/sdk/database-console';

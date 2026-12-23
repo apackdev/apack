@@ -8,7 +8,7 @@ import ContentViewer from '#features/threads/fe/canvas/agent/content-viewer.vue'
 import ChatMessage from '#features/threads/fe/chat/message.vue';
 import threadsState from '#features/threads/fe/state.ts';
 import { provide as providePackState } from '#generated/fe.ts';
-import type { Message } from '../../../../src/features/threads/entities.ts';
+import type { Message } from '#features/threads/entities.ts';
 import ConversationViewer from '@apackdev/ui/components/tiptap/ConversationViewer';
 
 let app: App | undefined;

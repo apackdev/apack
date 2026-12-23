@@ -3,8 +3,8 @@
 // its handlers, and the answer still reaches whoever asked.
 import { expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { actionCommands, actionQueries } from '../../../../src/features/actions/be/repository/index.ts';
-import { promptCommands, promptQueries } from '../../../../src/features/prompts/be/repository/index.ts';
+import { actionCommands, actionQueries } from '#features/actions/be/repository/index.ts';
+import { promptCommands, promptQueries } from '#features/prompts/be/repository/index.ts';
 
 it("opens an action's code, saves it back into the action, and refuses one that is not there", async () => {
   const app = await startApp({ systems: ['code'] });

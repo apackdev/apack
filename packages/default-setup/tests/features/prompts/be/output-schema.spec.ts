@@ -2,7 +2,7 @@
 // when the prompt is created, updated or imported
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { promptQueries, promptCommands } from '../../../../src/features/prompts/be/repository/index.ts';
+import { promptQueries, promptCommands } from '#features/prompts/be/repository/index.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 
 const schema = { type: 'object', properties: { summary: { type: 'string' } } };

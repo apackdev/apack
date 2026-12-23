@@ -7,7 +7,7 @@ import { settleTurns } from '#features/agents/be/turn.ts';
 import type { PlanArtifactContent } from '#features/threads/be/types.ts';
 import { query, transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS, askedIn, chatWith, permit, quietIn, reply, restartApp, shownIn } from './_support/chats.ts';
 

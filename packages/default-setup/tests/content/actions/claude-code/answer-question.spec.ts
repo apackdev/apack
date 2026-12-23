@@ -2,7 +2,7 @@
 // the options they took and whatever they wrote beside them
 import { expect, it, vi } from 'vitest';
 import { services } from '../../../_support/script-services.ts';
-import { cliService } from '../../../../src/features/code/be/services/cli.ts';
+import { cliService } from '#features/code/be/services/cli.ts';
 import { action as answerQuestion } from '../../../../src/content/actions/claude-code/answer-question.ts';
 import type { BlockResponse, QuestionAnswer } from '#features/threads/be/types.ts';
 import { claudeState, claudeThread, messageOf, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';

@@ -8,9 +8,9 @@ import { readAttached } from '#features/agents/be/references.ts';
 import { addSession } from '#features/agents/be/repository.ts';
 import type { ContextReference } from '#features/threads/be/types.ts';
 import { transact } from '#generated/ears.ts';
-import { noteCommands } from '../../../../src/features/notes/be/repository/index.ts';
-import { threadCommands } from '../../../../src/features/threads/be/repository/index.ts';
-import { libraryCommands } from '../../../../src/features/library/be/repository/index.ts';
+import { noteCommands } from '#features/notes/be/repository/index.ts';
+import { threadCommands } from '#features/threads/be/repository/index.ts';
+import { libraryCommands } from '#features/library/be/repository/index.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith } from './_support/chats.ts';
 

@@ -3,9 +3,9 @@
 // that made it, since the surface holds its views behind its own unanswered writes.
 import { describe, expect, it } from 'vitest';
 import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
-import { noteCommands, noteQueries } from '../../../../src/features/notes/be/repository/index.ts';
+import { noteCommands, noteQueries } from '#features/notes/be/repository/index.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import type { NoteDTO, NoteSummary } from '../../../../src/features/notes/be/types.ts';
+import type { NoteDTO, NoteSummary } from '#features/notes/be/types.ts';
 
 const NOTES = 'default-setup/notes';
 const note = (title: string, content = '', parentId?: string) => noteCommands.create({ title, content, parentId }).id as IdOf;

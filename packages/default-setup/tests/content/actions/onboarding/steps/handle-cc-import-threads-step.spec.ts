@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { services } from '../../../../_support/script-services.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadCommands, threadQueries } from '../../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { action as importThreads } from '../../../../../src/content/actions/onboarding/steps/handle-cc-import-threads-step.ts';
 
 let folder: string;

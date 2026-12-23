@@ -6,7 +6,7 @@ import { mockService } from '@apackdev/testing/harness';
 import { services } from '../../../_support/script-services.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import type { Services } from '../../../../src/replaced/services.ts';
-import { threadCommands, chatCommands, threadQueries, chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands, chatCommands, threadQueries, chatQueries } from '#features/threads/be/repository/index.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
 import type { QueryHandle } from '#features/code/be/services/claude-code/query.ts';
 import { action as claudeChat } from '../../../../src/content/actions/claude-code/chat.ts';

@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { services } from '../../../_support/script-services.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { chatCommands, chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import { state } from '#generated/state.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import { action as codexChat } from '../../../../src/content/actions/codex/chat.ts';

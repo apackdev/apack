@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { compileFlowDSL } from '@apackdev/sdk/build';
 import { flowRepository } from '@apackdev/sdk/repositories';
 import { startApp } from '@apackdev/testing/harness';
-import { flowsCommands } from '../../../../src/features/flows/be/repository/index.ts';
+import { flowsCommands } from '#features/flows/be/repository/index.ts';
 
 /** Where `apack pack build` writes this pack's compiled content */
 const DIST = path.resolve(import.meta.dirname, '../../../../dist', 'runtime', 'content');

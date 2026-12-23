@@ -3,7 +3,7 @@
 // worked out from that.
 import type { ActionEntity, PromptEntity } from '@apackdev/sdk';
 import type { BranchCheckout, GitStatusFile } from '@apackdev/git';
-import type { GitDiff } from '../../sourceControl/be/types.ts';
+import type { GitDiff } from '#features/sourceControl/be/types.ts';
 import type {
   CodeConnectedData,
   CodeSystemContext,

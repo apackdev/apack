@@ -10,7 +10,7 @@
 
 import type { Services, EntityId } from '../../../../replaced/services.ts';
 import type { KnownStreamLine } from '#features/code/be/services/claude-code/types.ts';
-import type { Message } from '../../../../features/threads/entities.ts';
+import type { Message } from '#features/threads/entities.ts';
 import type { MessageWriters } from './turn-types.ts';
 import { createStreamWriter } from './stream-writer.ts';
 import { createToolActivityWriter } from './tool-activity-writer.ts';

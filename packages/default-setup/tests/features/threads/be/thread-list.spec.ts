@@ -4,8 +4,8 @@ import { startApp } from '@apackdev/testing/harness';
 import { listThreads, tagsInUse, type ThreadList, type ThreadListArgs } from '#features/threads/be/thread-list.ts';
 import { transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadCommands, threadQueries } from '../../../../src/features/threads/be/repository/index.ts';
-import type { ThreadEntity } from '../../../../src/features/threads/be/types.ts';
+import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
+import type { ThreadEntity } from '#features/threads/be/types.ts';
 
 /** The thread as it is stored, its times in days */
 type Given = Partial<Pick<ThreadEntity, 'status' | 'tags' | 'pinned' | 'archived' | 'chatState'>> & {

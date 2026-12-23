@@ -8,9 +8,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { importFlows, startApp, type FlowRun } from '@apackdev/testing/harness';
-import { on, transform } from '../../../../src/extensions/steps/flow-helpers.ts';
+import { on, transform } from '#extensions/steps/flow-helpers.ts';
 import { branch } from '#extensions/steps/switch/helpers.ts';
-import { flowsQueries, flowsCommands } from '../../../../src/features/flows/be/repository/index.ts';
+import { flowsQueries, flowsCommands } from '#features/flows/be/repository/index.ts';
 import { query } from '#generated/ears.ts';
 import type { DSLStepNode } from '@apackdev/sdk/build';
 import type { Condition } from '#extensions/steps/switch/types.ts';

@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { services } from '../../../_support/script-services.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import { action as pauseTurn } from '../../../../src/content/actions/codex/pause-turn.ts';
-import { chatCommands, chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import { killTurn } from '../../../../src/content/actions/codex/_helpers/thread-context.ts';
 import { codexState, codexThread, sendToCodex, standInCodex } from '../_support/stand-in-codex.ts';
 

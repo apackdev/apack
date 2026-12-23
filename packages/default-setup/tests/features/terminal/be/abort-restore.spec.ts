@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { system } from '@apackdev/state';
 import { mockService, resetTestData } from '@apackdev/testing/harness';
 import { newId } from '#generated/ears.ts';
-import { terminalCommands } from '../../../../src/features/terminal/be/repository/index.ts';
+import { terminalCommands } from '#features/terminal/be/repository/index.ts';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';
 import { terminalSystem } from '#features/terminal/be/system.ts';
 

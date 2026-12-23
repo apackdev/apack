@@ -1,14 +1,7 @@
 import { expect, it } from 'vitest';
 import { system, within, type EventsOf, type Outcome } from '@apackdev/state';
 import { defectGuard } from '@apackdev/state/testing';
-import type {
-  DocumentDTO,
-  DocumentItem,
-  DocumentView,
-  FolderContents,
-  FolderItem,
-  FolderView,
-} from '../../../../src/features/library/be/types.ts';
+import type { DocumentDTO, DocumentItem, DocumentView, FolderContents, FolderItem, FolderView } from '#features/library/be/types.ts';
 import { librarySystem as libraryState } from '#features/library/fe/state.ts';
 
 interface RecordedAsk {

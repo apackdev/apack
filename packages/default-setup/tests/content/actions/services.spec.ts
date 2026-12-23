@@ -5,7 +5,7 @@ import { mockService, startApp } from '@apackdev/testing/harness';
 import { testRootEvents } from '@apackdev/sdk/testing';
 import type { LogEvent } from '@apackdev/sdk/logger';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadCommands, threadQueries } from '../../../src/features/threads/be/repository/index.ts';
+import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import type { Services } from '../../../src/replaced/services.ts';
 import * as turns from '#features/code/be/services/claude-code/handle-store.ts';
 import { actionLabel, writeDefaultFlows } from '../../_support/flows.ts';

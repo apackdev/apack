@@ -20,7 +20,7 @@ import { exportFlowsToDSL } from '@apackdev/sdk/build';
 import { importFlows } from '@apackdev/testing/harness';
 import { population } from '@apackdev/sdk/testing';
 import { startTestRuntime } from '@apackdev/sdk/testing';
-import { steps } from '../../../src/extensions/steps/steps.ts';
+import { steps } from '#extensions/steps/steps.ts';
 import { EVERY_STEP_FLOW } from '../../_support/every-step-flow.ts';
 
 startTestRuntime();

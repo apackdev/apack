@@ -4,7 +4,7 @@ import { servicesForAction as ownServicesForAction } from '../../../replaced/ser
 import { brainCommands, brainQueries } from './repository/index.ts';
 import { state } from '#generated/state.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import type { NodeEntity } from '../../../extensions/steps/nodes.ts';
+import type { NodeEntity } from '#extensions/steps/nodes.ts';
 import { stepRegistry, type ExecutionContext, type RunNodeId, type RunTree, type StepInput } from '@apackdev/sdk/steps';
 import { createLogger, reportError } from '@apackdev/sdk/logger';
 import { isPersistentTriggerFlow, shouldCompleteFlow } from './flow-completion.ts';

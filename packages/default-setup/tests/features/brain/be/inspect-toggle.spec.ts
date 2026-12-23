@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { testRootEvents } from '@apackdev/sdk/testing';
 import { importFlows, startApp } from '@apackdev/testing/harness';
-import { entry, keepAlive } from '../../../../src/extensions/steps/flow-helpers.ts';
+import { entry, keepAlive } from '#extensions/steps/flow-helpers.ts';
 
 const BRAIN = 'default-setup/brain';
 

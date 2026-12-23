@@ -15,7 +15,7 @@ import { mockService } from '@apackdev/testing/harness';
 import { services } from '../../../_support/script-services.ts';
 import type { Services } from '../../../../src/replaced/services.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadCommands, chatCommands, threadQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands, chatCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { action as handleFork } from '../../../../src/content/actions/claude-code/handle-fork.ts';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

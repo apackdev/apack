@@ -4,7 +4,7 @@ import { describe, expectTypeOf, it } from 'vitest';
 import type { BaseEntity, ShapeOf } from '@apackdev/sdk/ears';
 import type { SdkEntityShapes, ActionEntity, FlowEntity, NodeBase } from '@apackdev/sdk';
 import type { PackShapes } from '#generated/ears.ts';
-import type { Message, Thread } from '../src/features/threads/entities.ts';
+import type { Message, Thread } from '#features/threads/entities.ts';
 
 describe('PackShapes', () => {
   it('maps each entity to its row, a numbered one with its short code', () => {

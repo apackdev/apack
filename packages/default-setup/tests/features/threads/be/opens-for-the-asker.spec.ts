@@ -8,7 +8,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { testRootEvents } from '@apackdev/sdk/testing';
 import { startApp } from '@apackdev/testing/harness';
-import { threadCommands, threadQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 
 const THREADS = 'default-setup/threads';

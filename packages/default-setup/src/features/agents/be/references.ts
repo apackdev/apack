@@ -2,9 +2,9 @@
 import { dirname, parse } from 'node:path';
 import { readMediaBuffer } from '@apackdev/sdk/utils';
 import type { IdOf } from '@apackdev/sdk/define';
-import { noteQueries } from '../../notes/be/repository/index.ts';
-import { threadQueries } from '../../threads/be/repository/index.ts';
-import { libraryQueries } from '../../library/be/repository/index.ts';
+import { noteQueries } from '#features/notes/be/repository/index.ts';
+import { threadQueries } from '#features/threads/be/repository/index.ts';
+import { libraryQueries } from '#features/library/be/repository/index.ts';
 import type { ContextReference, MessageReferences } from '#features/threads/be/types.ts';
 import type { TurnImage } from './provider.ts';
 import { sessionsOf } from './repository.ts';

@@ -6,7 +6,7 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { tell } from '#generated/events.ts';
-import { chatCommands, threadQueries, threadCommands } from '../../threads/be/repository/index.ts';
+import { chatCommands, threadQueries, threadCommands } from '#features/threads/be/repository/index.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
 import { cutSession, cutThread, goOnWithLeft } from './cut.ts';
 import { providerOf } from './providers/index.ts';

@@ -9,7 +9,7 @@
 // So `details` is its own read now (`entryDetails`), asked for by the window that has the block open. These
 // cases hold both halves: what the message's view carries, and that the details are still reachable.
 import { describe, expect, it } from 'vitest';
-import { threadCommands, chatCommands, chatQueries } from '../../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands, chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 
 /** A tool output the size the product really stores: a file read, not a status line */

@@ -3,7 +3,7 @@ import type { IdOf } from '@apackdev/sdk/define';
 import { services } from '@apackdev/sdk/services';
 import { findRelations } from '@apackdev/sdk/ears';
 import type { FlowRunNodeData, EventListenerEntity } from '../types.ts';
-import type { NodeEntity } from '../../../../extensions/steps/nodes.ts';
+import type { NodeEntity } from '#extensions/steps/nodes.ts';
 import type { FlowNode } from '#extensions/steps/subflow/types.ts';
 import { prepareStepInput } from '../step-input.ts';
 import { triggerNodesOf } from '../trigger-nodes.ts';

@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { services } from '../../../_support/script-services.ts';
 import { claudeCode } from '#features/code/be/services/claude-code/index.ts';
 import { action as pauseTurn } from '../../../../src/content/actions/claude-code/pause-turn.ts';
-import { chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { chatQueries } from '#features/threads/be/repository/index.ts';
 import { claudeState, claudeThread, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
 
 const dirs: string[] = [];

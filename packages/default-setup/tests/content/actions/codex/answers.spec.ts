@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { startApp, type TestApp } from '@apackdev/testing/harness';
 import { services } from '../../../_support/script-services.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { chatQueries, chatCommands } from '../../../../src/features/threads/be/repository/index.ts';
+import { chatQueries, chatCommands } from '#features/threads/be/repository/index.ts';
 import type { BlockResponse } from '#features/threads/be/types.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import { action as reconcileState } from '../../../../src/content/actions/codex/reconcile-state.ts';

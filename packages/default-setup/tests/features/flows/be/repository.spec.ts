@@ -1,6 +1,6 @@
 import { RepositoryErrorCode } from '@apackdev/sdk/repositories';
 import { resetTestData } from '@apackdev/sdk/testing';
-import { flowsCommands, flowsQueries } from '../../../../src/features/flows/be/repository/index.ts';
+import { flowsCommands, flowsQueries } from '#features/flows/be/repository/index.ts';
 
 describe('flows repository', () => {
   beforeEach(() => {

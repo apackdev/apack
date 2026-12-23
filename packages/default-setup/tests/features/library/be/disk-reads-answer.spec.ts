@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { libraryCommands } from '../../../../src/features/library/be/repository/index.ts';
+import { libraryCommands } from '#features/library/be/repository/index.ts';
 
 const WINDOW = { client: 'c-main' };
 

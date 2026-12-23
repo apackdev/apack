@@ -106,7 +106,7 @@ import { useNodeStyles } from '@apackdev/ui/components/node-styles';
 import '@vue-flow/core/dist/style.css';
 import '@vue-flow/core/dist/theme-default.css';
 
-import type { NodeEntity } from '../../../../extensions/steps/nodes.ts';
+import type { NodeEntity } from '#extensions/steps/nodes.ts';
 import { useFeature, useSettings, useState } from '#generated/fe.ts';
 
 // Import sub-components

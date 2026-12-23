@@ -7,7 +7,7 @@ import { sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import { revert, summarize } from '#features/agents/be/turn-back.ts';
 import { transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS, askedIn, chatWith, failing, inThread, permit, scope, slowly, toldToFlows } from './_support/chats.ts';
 

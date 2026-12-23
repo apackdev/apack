@@ -1,6 +1,6 @@
 import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
 import { reportError, createLogger } from '@apackdev/sdk/logger';
-import { actionService } from '../../../features/actions/be/services/action.ts';
+import { actionService } from '#features/actions/be/services/action.ts';
 import type { TransformNode, TransformOutputType } from './types.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 

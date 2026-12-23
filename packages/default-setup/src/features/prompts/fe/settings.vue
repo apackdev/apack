@@ -159,7 +159,7 @@ import { computed, ref } from 'vue';
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 import ColorPicker from '@apackdev/ui/design/ColorPicker';
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
-import type { Category } from '../../actions/be/types.ts';
+import type { Category } from '#features/actions/be/types.ts';
 
 interface Props {
   settings?: PromptsSettings;

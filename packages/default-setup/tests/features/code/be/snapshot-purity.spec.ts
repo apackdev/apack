@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { system, type AsksOf, type EventsOf, type State, type System } from '@apackdev/state';
+import { system, type System, type AsksOf, type EventsOf, type State } from '@apackdev/state';
 import { manualClock } from '@apackdev/state/testing';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData } from '@apackdev/testing/harness';
@@ -15,13 +15,16 @@ import flowsState from '#features/flows/fe/state.ts';
 import { explorerState } from '#features/code/fe/features/explorer/state.ts';
 import databaseState from '#features/database/fe/state.ts';
 import codeState from '#features/code/fe/state.ts';
-import { codeSystem, type CodeShape } from '#features/code/be/system.ts';
+import { codeSystem as code, type CodeShape } from '#features/code/be/system.ts';
 import { pullRequestSystem } from '#features/code/be/features/pull-request.ts';
+import { signInWith } from './_support/github-sign-in.ts';
 import { holdRepository } from '#features/sourceControl/be/repositories.ts';
 import sourceControlSystem from '#features/sourceControl/be/system.ts';
 import { startInstrumentedSystem } from '../../../_support/instrumented-system.ts';
 import { startGitHubApiStandIn } from './_support/github-api-stand-in.ts';
-import { signInWith } from './_support/github-sign-in.ts';
+
+// A machine that starts others leaves what it holds out of its type
+const codeSystem = code as unknown as State<CodeShape, EventsOf<typeof code>, AsksOf<typeof code>>;
 
 function assertPlainData(value: unknown, trail = 'root'): void {
   if (value === null || value === undefined) return;
@@ -72,9 +75,7 @@ describe('state snapshot plain-data purity', () => {
       follow: () => ({ stop: () => {} }),
     });
 
-    // A machine that starts others leaves what it holds out of its type
-    const code = codeSystem as unknown as State<CodeShape, EventsOf<typeof codeSystem>, AsksOf<typeof codeSystem>>;
-    const codeHandle = sys.start('default-setup/code', code);
+    const codeHandle = sys.start('default-setup/code', codeSystem);
     sys.send(codeHandle, { type: 'SET_BASE_DIRECTORY', path: dir });
 
     const codeSnap = sys.read(codeHandle);

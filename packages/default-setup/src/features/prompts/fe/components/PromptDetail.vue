@@ -105,7 +105,7 @@ import { computed } from 'vue';
 import { ExternalLink } from 'lucide-vue-next';
 import NameSaveHeader from '@apackdev/ui/design/NameSaveHeader';
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
-import type { Category } from '../../../actions/be/types.ts';
+import type { Category } from '#features/actions/be/types.ts';
 import PromptInputsEditor from './PromptInputsEditor.vue';
 import CodeEditor from '@apackdev/ui/design/CodeEditor';
 import { useDslLibs } from '@apackdev/ui/monaco/scripts';

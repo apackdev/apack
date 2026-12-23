@@ -1,9 +1,9 @@
 // Each case starts the app on default-setup's flows and content and runs the onboarding flow through
 import { expect, it } from 'vitest';
 import { importContent, importFlows, startApp, takeSystemErrors, type TestApp } from '@apackdev/testing/harness';
-import { entry, keepAlive } from '../src/extensions/steps/flow-helpers.ts';
-import { threadQueries } from '../src/features/threads/be/repository/index.ts';
-import { flowsQueries, flowsCommands } from '../src/features/flows/be/repository/index.ts';
+import { entry, keepAlive } from '#extensions/steps/flow-helpers.ts';
+import { threadQueries } from '#features/threads/be/repository/index.ts';
+import { flowsQueries, flowsCommands } from '#features/flows/be/repository/index.ts';
 import { packSettingsOf } from '#generated/settings.ts';
 import { services } from '@apackdev/sdk/services';
 

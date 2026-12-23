@@ -1,6 +1,6 @@
 import { stepRegistry, type StepDefinition } from '@apackdev/sdk/steps';
 import { testPacks } from '@apackdev/sdk/testing';
-import { steps } from '../../../src/extensions/steps/steps.ts';
+import { steps } from '#extensions/steps/steps.ts';
 import { getPorts as firePorts } from '#extensions/steps/fire/layout.ts';
 import { getHeight as switchHeight, getPorts as switchPorts } from '#extensions/steps/switch/layout.ts';
 

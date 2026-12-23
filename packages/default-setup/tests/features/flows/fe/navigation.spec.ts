@@ -7,10 +7,9 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { system, type EventsOf, type Outcome } from '@apackdev/state';
 import { defectGuard } from '@apackdev/state/testing';
 import { startFeTestRuntime } from '@apackdev/sdk/testing';
-import type { EdgeEntity } from '../../../../src/features/flows/be/types.ts';
-import type { NodeEntity } from '../../../../src/extensions/steps/nodes.ts';
+import type { NodeEntity } from '#extensions/steps/nodes.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import type { FlowExtendedData } from '#features/flows/be/types.ts';
+import type { FlowExtendedData, EdgeEntity } from '#features/flows/be/types.ts';
 
 const layouts = vi.hoisted(() => [] as Array<(positions: Record<string, { x: number; y: number }>) => void>);
 vi.mock('#features/flows/fe/canvas/layout-utils.ts', async (original) => ({

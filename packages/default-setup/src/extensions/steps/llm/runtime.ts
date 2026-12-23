@@ -1,7 +1,7 @@
 import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
 import type { NodeEntity } from '../nodes.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { promptQueries } from '../../../features/prompts/be/repository/index.ts';
+import { promptQueries } from '#features/prompts/be/repository/index.ts';
 import { createLogger, reportError } from '@apackdev/sdk/logger';
 import { executeTemplate, createTemplateResolver } from '@apackdev/sdk/templates';
 import { services } from '@apackdev/sdk/services';

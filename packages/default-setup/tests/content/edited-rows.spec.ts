@@ -6,8 +6,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { query } from '#generated/ears.ts';
-import { noteCommands } from '../../src/features/notes/be/repository/index.ts';
-import { libraryCommands } from '../../src/features/library/be/repository/index.ts';
+import { noteCommands } from '#features/notes/be/repository/index.ts';
+import { libraryCommands } from '#features/library/be/repository/index.ts';
 import { apply as importContent, applyContent, compileContent, resetDatabase, snapshot } from './harness.ts';
 import type { ApplyRecord } from '@apackdev/sdk/utils';
 // No local row type: a typed query already returns the entity with its branded id and declared fields, and a

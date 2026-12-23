@@ -1,7 +1,7 @@
 import { isRefusal } from '@apackdev/state';
 import { settingsOf } from '#generated/settings.ts';
-import { cliService } from '../../code/be/services/cli.ts';
-import { codexService } from '../../code/be/services/codex/index.ts';
+import { cliService } from '#features/code/be/services/cli.ts';
+import { codexService } from '#features/code/be/services/codex/index.ts';
 import { state } from '#generated/state.ts';
 import { currentClient, type ContractAsks, type IncomingOnlyEventsOf, type NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';

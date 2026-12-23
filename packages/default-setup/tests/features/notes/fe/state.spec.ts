@@ -6,7 +6,7 @@
 import { expect, it } from 'vitest';
 import { system, type EventsOf, type Outcome } from '@apackdev/state';
 import { defectGuard } from '@apackdev/state/testing';
-import type { NoteDTO, NoteSummary } from '../../../../src/features/notes/be/types.ts';
+import type { NoteDTO, NoteSummary } from '#features/notes/be/types.ts';
 import notesState from '#features/notes/fe/state.ts';
 
 interface RecordedAsk {

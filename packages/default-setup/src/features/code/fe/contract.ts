@@ -7,8 +7,8 @@ import type { HotkeysMap, NavHistory, SurfaceInbox, TabGroup } from '@apackdev/s
 import type { ActionEntity, PromptEntity } from '@apackdev/sdk';
 import type { GitStatusFile } from '@apackdev/git';
 import type { CodeSettings } from '../be/types.ts';
-import type { GitDiff } from '../../sourceControl/be/types.ts';
-import type { TerminalInfo } from '../../terminal/be/types.ts';
+import type { GitDiff } from '#features/sourceControl/be/types.ts';
+import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import type { CodeInboxEvent, PanelType } from './inbox.ts';
 
 export interface OpenFile {

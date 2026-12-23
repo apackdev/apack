@@ -7,11 +7,11 @@
 import { describe, expect, it } from 'vitest';
 import { startApp, type TestApp, type TestView } from '@apackdev/testing/harness';
 import { takeSystemErrors, testCalls } from '@apackdev/sdk/testing';
-import { threadCommands, chatCommands, threadQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands, chatCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import type { ChatPage, ChatStart, ThreadTabView } from '../../../../src/features/threads/be/types.ts';
-import type { Message } from '../../../../src/features/threads/entities.ts';
+import type { ChatPage, ChatStart, ThreadTabView } from '#features/threads/be/types.ts';
+import type { Message } from '#features/threads/entities.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { artifactService } from '#features/threads/be/services/artifact.ts';
 import { createStreamWriter } from '../../../../src/content/actions/claude-code/_helpers/stream-writer.ts';

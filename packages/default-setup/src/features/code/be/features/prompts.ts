@@ -2,7 +2,7 @@
 import type { PromptsAsks } from '../contract.ts';
 import type { NormalizeAsks } from '@apackdev/sdk/events';
 import { state } from '#generated/state.ts';
-import { promptQueries, promptCommands } from '../../../prompts/be/repository/index.ts';
+import { promptQueries, promptCommands } from '#features/prompts/be/repository/index.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 
 /** The code system's child for prompts' templates. It holds nothing: its asks are answered from the prompts' repository */

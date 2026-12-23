@@ -1,8 +1,8 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { actionCommands, actionQueries } from '../../../../../src/features/actions/be/repository/index.ts';
-import { promptCommands, promptQueries } from '../../../../../src/features/prompts/be/repository/index.ts';
+import { actionCommands, actionQueries } from '#features/actions/be/repository/index.ts';
+import { promptCommands, promptQueries } from '#features/prompts/be/repository/index.ts';
 import { resetTestData } from '@apackdev/sdk/testing';
 import { exportActions } from '#features/actions/be/repository/export-actions.ts';
 import { exportPrompts } from '#features/prompts/be/repository/export-prompts.ts';

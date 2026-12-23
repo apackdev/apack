@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { services } from '../../../_support/script-services.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { chatQueries } from '#features/threads/be/repository/index.ts';
 import * as slots from '#features/code/be/services/codex/handle-store.ts';
 import { action as denyTool } from '../../../../src/content/actions/codex/deny-tool.ts';
 import { action as pauseTurn } from '../../../../src/content/actions/codex/pause-turn.ts';

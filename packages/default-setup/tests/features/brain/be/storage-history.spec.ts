@@ -2,10 +2,10 @@ import { expect, it, vi } from 'vitest';
 import { afterCommit } from '@apackdev/sdk/ears';
 import { testRunHistory } from '@apackdev/sdk/testing';
 import { importFlows, startApp } from '@apackdev/testing/harness';
-import { entry, keepAlive } from '../../../../src/extensions/steps/flow-helpers.ts';
+import { entry, keepAlive } from '#extensions/steps/flow-helpers.ts';
 import { query, transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadCommands } from '../../../../src/features/threads/be/repository/index.ts';
+import { threadCommands } from '#features/threads/be/repository/index.ts';
 
 it('starts the history nodes of a real Brain run inside its app transactions', async () => {
   importFlows({ Root: { root: true, tracks: [entry([keepAlive('waiting')])] } });

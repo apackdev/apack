@@ -4,7 +4,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { resetTestData } from '@apackdev/sdk/testing';
 import { collectionPath, parentCollectionOf } from '@apackdev/sdk/repositories';
 import type { IdOf } from '@apackdev/sdk/define';
-import { libraryCommands, libraryQueries } from '../../../../../src/features/library/be/repository/index.ts';
+import { libraryCommands, libraryQueries } from '#features/library/be/repository/index.ts';
 
 beforeEach(() => resetTestData());
 

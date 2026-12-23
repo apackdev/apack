@@ -3,7 +3,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { resetTestData } from '@apackdev/sdk/testing';
 import { query } from '#generated/ears.ts';
-import { noteCommands } from '../../../../../src/features/notes/be/repository/index.ts';
+import { noteCommands } from '#features/notes/be/repository/index.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 
 beforeEach(() => resetTestData());

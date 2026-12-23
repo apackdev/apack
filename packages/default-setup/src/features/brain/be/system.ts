@@ -1,6 +1,6 @@
 import { within, type Each, type Read } from '@apackdev/state';
 import { settingsOf } from '#generated/settings.ts';
-import { flowsQueries } from '../../flows/be/repository/index.ts';
+import { flowsQueries } from '#features/flows/be/repository/index.ts';
 import { brainQueries, brainCommands } from './repository/index.ts';
 import { services } from '@apackdev/sdk/services';
 import { state } from '#generated/state.ts';

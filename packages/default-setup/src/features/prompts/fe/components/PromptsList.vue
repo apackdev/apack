@@ -125,7 +125,7 @@
 import { Trash2, Sparkle, Plus } from 'lucide-vue-next';
 import Button from '@apackdev/ui/design/Button';
 import CategoryFilter from '@apackdev/ui/design/CategoryFilter';
-import type { Category } from '../../../actions/be/types.ts';
+import type { Category } from '#features/actions/be/types.ts';
 import { useInfiniteScroll } from '@apackdev/ui/composables/useInfiniteScroll';
 import type { Read } from '@apackdev/state';
 import type { PromptEntity } from '@apackdev/sdk';

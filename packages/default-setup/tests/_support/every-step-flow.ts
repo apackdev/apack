@@ -23,7 +23,7 @@ import {
   subflow,
   transform,
   update,
-} from '../../src/extensions/steps/flow-helpers.ts';
+} from '#extensions/steps/flow-helpers.ts';
 
 export const EVERY_STEP_FLOW = {
   Every: {

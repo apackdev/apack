@@ -8,7 +8,7 @@ import { servicesForAction } from '../../../../src/replaced/services.ts';
 import type { PackServiceAccess } from '@apackdev/sdk/services';
 import { registerPack, unregisterPack } from '@apackdev/testing/harness';
 import { runActionCode } from '#extensions/steps/action/sandbox.ts';
-import { actionQueries } from '../../../../src/features/actions/be/repository/index.ts';
+import { actionQueries } from '#features/actions/be/repository/index.ts';
 import { testRootEvents } from '@apackdev/sdk/testing';
 import { packId } from '#generated/ref.ts';
 import { handler } from '#extensions/steps/action/runtime.ts';

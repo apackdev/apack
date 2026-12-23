@@ -7,12 +7,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { system, within, type AsksOf, type EventsOf, type State } from '@apackdev/state';
 import { stepRegistry } from '@apackdev/sdk/steps';
 import { importFlows, manualClock, mockService, resetTestData, startApp } from '@apackdev/testing/harness';
-import { threadCommands, chatCommands } from '../../src/features/threads/be/repository/index.ts';
+import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import { ownSecrets, settingsOf } from '#generated/settings.ts';
-import { schedule, transform } from '../../src/extensions/steps/flow-helpers.ts';
+import { schedule, transform } from '#extensions/steps/flow-helpers.ts';
 import { codeSystem as code, type CodeShape } from '#features/code/be/system.ts';
 import { terminalSystem } from '#features/terminal/be/system.ts';
 import { createGitHubRuntime, destroyGitHubRuntime, gitHubOf, MAX_PARENT_CACHE_ENTRIES } from '#features/code/be/features/github.ts';
+import { signInWith } from './code/be/_support/github-sign-in.ts';
 import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import { threadsSystem } from '#features/threads/be/system.ts';
 import { brainSystem as brain, type BrainShape } from '#features/brain/be/system.ts';
@@ -33,7 +34,6 @@ import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { recordingBroker } from './terminal/be/_support/recording-broker.ts';
 import { answered } from '../_support/answered.ts';
 import { startGitHubApiStandIn } from './code/be/_support/github-api-stand-in.ts';
-import { signInWith } from './code/be/_support/github-sign-in.ts';
 
 // A machine that starts others leaves what it holds out of its type
 const codeSystem = code as unknown as State<CodeShape, EventsOf<typeof code>, AsksOf<typeof code>>;

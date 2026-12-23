@@ -9,7 +9,7 @@ import { addSession, changeSession, removeThreadRows, sessionsOf, turnsOf } from
 import type { AgentInfo, SessionInfo, UsageReport, WaitingRequest } from '#features/agents/be/views.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadQueries, threadCommands, chatCommands } from '../../../../src/features/threads/be/repository/index.ts';
+import { threadQueries, threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, quietIn, scope, toldToFlows } from './_support/chats.ts';

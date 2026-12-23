@@ -2,10 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { importFlows, startApp } from '@apackdev/testing/harness';
 import { startTestRuntime } from '@apackdev/sdk/testing';
-import { create, on, update } from '../../../src/extensions/steps/flow-helpers.ts';
+import { create, on, update } from '#extensions/steps/flow-helpers.ts';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { noteCommands } from '../../../src/features/notes/be/repository/index.ts';
+import { noteCommands } from '#features/notes/be/repository/index.ts';
 import { noteRow } from '../../_support/rows.ts';
 import * as createCompiler from '#extensions/steps/create/build.ts';
 import * as updateCompiler from '#extensions/steps/update/build.ts';

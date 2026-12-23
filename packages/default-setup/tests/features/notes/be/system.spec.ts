@@ -6,7 +6,7 @@ import { resetTestData } from '@apackdev/sdk/testing';
 import { query, transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { formatReferenceHref } from '@apackdev/sdk/framework';
-import { noteCommands, noteQueries } from '../../../../src/features/notes/be/repository/index.ts';
+import { noteCommands, noteQueries } from '#features/notes/be/repository/index.ts';
 
 let app: TestApp;
 beforeEach(async () => {

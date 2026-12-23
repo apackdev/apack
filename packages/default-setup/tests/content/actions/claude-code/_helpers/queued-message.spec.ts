@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cliService } from '../../../../../src/features/code/be/services/cli.ts';
+import { cliService } from '#features/code/be/services/cli.ts';
 import { services } from '../../../../_support/script-services.ts';
 import { enqueueMessage } from '../../../../../src/content/actions/claude-code/_helpers/thread-context.ts';
 import { giveThreadBack } from '../../../../../src/content/actions/claude-code/_helpers/queued-message.ts';

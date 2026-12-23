@@ -2,8 +2,8 @@
 // through @apackdev/testing, as the app runs flows.
 import { describe, expect, it } from 'vitest';
 import { importFlows, startApp } from '@apackdev/testing/harness';
-import { action, entry, fire, keepAlive, on, subflow, transform } from '../../../../../src/extensions/steps/flow-helpers.ts';
-import { actionCommands } from '../../../../../src/features/actions/be/repository/index.ts';
+import { action, entry, fire, keepAlive, on, subflow, transform } from '#extensions/steps/flow-helpers.ts';
+import { actionCommands } from '#features/actions/be/repository/index.ts';
 
 const startBrain = () => startApp({ systems: ['brain'] });
 const step = (label: string) => transform('return true', { label });

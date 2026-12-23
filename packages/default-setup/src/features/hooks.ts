@@ -1,4 +1,4 @@
-import { chatCommands } from './threads/be/repository/index.ts';
+import { chatCommands } from '#features/threads/be/repository/index.ts';
 import { createLogger } from '@apackdev/sdk/logger';
 import { services } from '@apackdev/sdk/services';
 import { endAllTurns as endClaudeTurns } from './code/be/services/claude-code/handle-store.ts';

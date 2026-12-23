@@ -5,9 +5,9 @@ import { settingsOf } from '#generated/settings.ts';
 import { describe, expect, it } from 'vitest';
 import { importFlows, manualClock, startApp, takeSystemErrors, type StartAppOptions, type TestApp } from '@apackdev/testing/harness';
 import { settles } from '@apackdev/sdk/testing';
-import { action, entry, on, keepAlive, schedule, subflow, transform } from '../../../../../src/extensions/steps/flow-helpers.ts';
-import { actionCommands } from '../../../../../src/features/actions/be/repository/index.ts';
-import { flowsQueries, flowsCommands } from '../../../../../src/features/flows/be/repository/index.ts';
+import { action, entry, on, keepAlive, schedule, subflow, transform } from '#extensions/steps/flow-helpers.ts';
+import { actionCommands } from '#features/actions/be/repository/index.ts';
+import { flowsQueries, flowsCommands } from '#features/flows/be/repository/index.ts';
 import { services } from '@apackdev/sdk/services';
 
 const step = (label: string) => transform('return true', { label });

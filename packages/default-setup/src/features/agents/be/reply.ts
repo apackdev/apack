@@ -6,10 +6,10 @@
 // change someone waits to see, such as a tool that starts, is written at once.
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { chatCommands, chatQueries } from '../../threads/be/repository/index.ts';
+import { chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
 import type { ToolActivityEntry } from '#features/threads/be/types.ts';
-import type { Message } from '../../threads/entities.ts';
+import type { Message } from '#features/threads/entities.ts';
 import type { ToolUse, TurnEnd } from './provider.ts';
 import { changeTurn } from './repository.ts';
 import { closeRequest } from './requests.ts';

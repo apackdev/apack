@@ -5,7 +5,7 @@ import { defectGuard } from '@apackdev/state/testing';
 import { settingsOf } from '#generated/settings.ts';
 import threadsState from '#features/threads/fe/state.ts';
 import type { threadsActiveChatState } from '#features/threads/fe/state/active-chat.ts';
-import type { ThreadsSettings } from '../../../../src/features/threads/be/types.ts';
+import type { ThreadsSettings } from '#features/threads/be/types.ts';
 
 /** What a user has who set nothing */
 const defaults = settingsOf('threads').get();
