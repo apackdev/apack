@@ -31,7 +31,7 @@ export { isState } from '../state-guard.ts';
 export type { PackFEFeature, PackFERegistration } from './pack-fe-registration.ts';
 export { useFeature, type FeatureClient } from './feature.ts';
 export { packWindow } from './pack-window.ts';
-export { usePlace, type Place } from './place.ts';
+export { usePageCommands, usePlace, type Place } from './place.ts';
 export { useDraft, type Draft, type Edits } from './draft.ts';
 export { pageSurface, type PageSurfaceOptions } from './page-surface.ts';
 export { frontendRegistrationOf, type PackFrontend } from './pack-frontend.ts';

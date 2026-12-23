@@ -1,6 +1,6 @@
 // Where a page is: which of its places is open, and what it is open with. The shell keeps it rather than the component,
 // so the app's back and forward, a link from elsewhere and a restart all lead to a place.
-import { inject, watch, type InjectionKey } from 'vue';
+import { inject, onMounted, watch, type InjectionKey } from 'vue';
 import type { FeatureRef } from '../ids/refs.ts';
 import { boundFeHost } from '../runtime/fe-host.ts';
 import type { NavHistory } from './nav-history.ts';
@@ -29,10 +29,14 @@ export interface PageData {
   readonly history: NavHistory<VisitedPlace>;
   /** Whether this window is the one that stores where the page is, for the next start */
   readonly isStored: boolean;
+  /** What the page was asked to do, until a component that can takes it */
+  readonly command: { readonly name: string } | undefined;
 }
 export type PageEvent =
   | ({ readonly type: 'PAGE.GO'; readonly replace?: boolean } & PlaceData)
-  | { readonly type: 'PAGE.BREADCRUMBS'; readonly at: PlaceData; readonly breadcrumbs: readonly BreadcrumbData[] };
+  | { readonly type: 'PAGE.BREADCRUMBS'; readonly at: PlaceData; readonly breadcrumbs: readonly BreadcrumbData[] }
+  | { readonly type: 'PAGE.RUN'; readonly name: string }
+  | { readonly type: 'PAGE.TAKEN' };
 
 /** A page's places by name, each with what it is open with */
 type PlacesOf<P> = { [Name in keyof P]: object };
@@ -77,8 +81,7 @@ export interface Place<P> {
  * components in it; a surface with a machine keeps its own place.
  */
 export function usePlace<P extends PlacesOf<P>>(): Place<P> {
-  const page = inject(PAGE, undefined);
-  if (!page) throw new Error('usePlace() is for a page and the components in it: this component is in no surface with a `page`');
+  const page = pageHere('usePlace');
   const { stateSystem } = boundFeHost();
   const history = _useSurfaceData(page, (data: PageData) => data.history, { retainOnStop: true });
   const here = (): VisitedPlace | undefined => history.value && currentPlace(history.value);
@@ -101,6 +104,38 @@ export function usePlace<P extends PlacesOf<P>>(): Place<P> {
       );
     },
   };
+}
+
+/**
+ * What this component does when the page is asked for it by name, which is how an entry of its palette asks:
+ *
+ * ```ts
+ * palette: [{ id: 'find', title: 'Find in this page', shortcut: 'cmd+f', event: { type: 'PAGE.RUN', name: 'find' } }],
+ *
+ * usePageCommands({ find: () => bar.value?.open() });
+ * ```
+ *
+ * One that no component of the page has yet, as when its surface was opened for it, is run once there is one, unless the
+ * page goes elsewhere first.
+ */
+export function usePageCommands(commands: Readonly<Record<string, () => void>>): void {
+  const page = pageHere('usePageCommands');
+  const command = _useSurfaceData(page, (data: PageData) => data.command);
+  const take = (asked: PageData['command']) => {
+    const run = asked && commands[asked.name];
+    if (!run) return;
+    boundFeHost().stateSystem.send({ ref: page }, { type: 'PAGE.TAKEN' });
+    run();
+  };
+  // Not before it is drawn, so a command has what it acts on
+  onMounted(() => watch(command, take, { immediate: true, flush: 'post' }));
+}
+
+/** The page the component that calls `composable` is in */
+function pageHere(composable: string): FeatureRef {
+  const page = inject(PAGE, undefined);
+  if (!page) throw new Error(`${composable}() is for a page and the components in it: this component is in no surface with a \`page\``);
+  return page;
 }
 
 export const currentPlace = ({ stack, index }: NavHistory<VisitedPlace>): VisitedPlace => stack[index]!;
