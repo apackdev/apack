@@ -99,7 +99,7 @@ At monorepo `c7d4ec6ce5`:
   has the focus: a window asks for a notification only while it has none. Nothing sets a dock badge.
 - **Opening a surface from data:** `untypedOpenSurface(ref, event?)`, `@apackdev/sdk/fe`.
 - **Terminal feeder:** what [the first goal](../archive/goals/goal-terminal-program-status.md) adds to
-  `packages/default-setup/src/features/code/be/services/terminal.ts` and `be/features/terminal.ts`: each
+  the `terminal` feature (`packages/default-setup/src/features/terminal/be/{statuses,system}.ts`): each
   terminal's status set, its seen mark, and the notification its frontend raises. The Code surface's
   inbox is `fe/contract.ts:143`; it has no event that shows one terminal by id.
 - **Thread feeder:** an agent's request is a message with an input block, written by
