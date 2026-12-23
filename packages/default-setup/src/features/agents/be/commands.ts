@@ -77,8 +77,11 @@ export const agentCommands = {
     run: (args: TurnBackArgs & { restoreFiles?: boolean }, scope: CommandScope<'gone'>): void => revert(args, scope),
   },
 
-  /** Takes a thread back to before a message, and has what is left summed up */
-  summarize: { refuses: ['gone'], run: (args: TurnBackArgs, scope: CommandScope<'gone'>): void => summarize(args, scope) },
+  /** Has what was said from a message on summed up, and hides it under the summary. What was said before stays as it is */
+  summarize: {
+    refuses: ['gone', 'nothing'],
+    run: (args: TurnBackArgs, scope: CommandScope<'gone' | 'nothing'>): void => summarize(args, scope),
+  },
 
   /** Starts a thread that goes on from a message of another */
   fork: {

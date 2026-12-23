@@ -23,7 +23,7 @@ export const claude: AgentIdentity = {
 export const claudeEnv = {
   // Its tools are listed to the model from the start. Left to search for them, it finds no `ExitPlanMode` in a session's
   // first turn, and asks for its plan to be approved in prose, which nothing here can answer
-  ENABLE_TOOL_SEARCH: '0',
+  ENABLE_TOOL_SEARCH: 'false',
   // It keeps the files as they were before each turn, which it does by itself only in a terminal: `--rewind-files`
   // refuses without
   CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING: 'true',

@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 // The page a component's spec draws it in, which has to do what a browser does where jsdom doesn't
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick } from 'vue';
 import { byRole, mount, mountHeld, press, unmountAll } from '../../src/testing/fe.ts';
 
-afterEach(unmountAll);
+afterEach(() => {
+  unmountAll();
+  vi.restoreAllMocks();
+});
 
 const Counter = defineComponent({
   props: { modelValue: { type: Number, required: true } },
@@ -28,6 +31,27 @@ it('holds what a component changes, as its parent does', async () => {
   props.modelValue = 7;
   await nextTick();
   expect(byRole('button', 'Add').textContent).toBe('7');
+});
+
+describe('a click as soon as it is drawn', () => {
+  const heard: string[] = [];
+  const Button = () => h('div', { onClick: () => heard.push('around') }, h('button', { onClick: () => heard.push('it') }, 'Go'));
+  afterEach(() => heard.splice(0));
+
+  it('is heard by all that listen, on a machine fast enough to draw it within the millisecond', async () => {
+    let reads = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => Math.floor(reads++ / 100));
+    await mount(Button);
+    byRole('button', 'Go').click();
+    expect(heard).toEqual(['it', 'around']);
+  });
+
+  it('is not waited for where the spec holds the clock still', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(5);
+    await mount(Button);
+    byRole('button', 'Go').click();
+    expect(heard).toContain('it');
+  });
 });
 
 describe('a key on a button', () => {
@@ -59,9 +83,12 @@ it('finds an element by the name a screen reader has for it, and only where ther
     h('input', { id: 'port' }),
     h('button', 'Save'),
     h('button', { 'aria-label': 'Save' }, 'x'),
+    h('section', { 'role': 'region', 'aria-labelledby': 'proxy' }, h('h3', { id: 'proxy' }, 'Proxy')),
   ];
   await mount(Fields);
   expect(byRole('textbox', 'Port').id).toBe('port');
+  expect(byRole('region', 'Proxy').tagName).toBe('SECTION');
+  expect(byRole('heading', 'Proxy').id).toBe('proxy');
   expect(() => byRole('button', 'Save')).toThrow('2 elements have the role button and the name "Save"');
   expect(() => byRole('button', 'Port')).toThrow('0 elements have the role button and the name "Port"');
 });

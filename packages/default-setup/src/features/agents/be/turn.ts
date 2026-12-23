@@ -15,13 +15,13 @@ import { repository } from '#generated/repository.ts';
 import { services } from '#generated/services.ts';
 import { diffOfTurn, startOfTurn } from './changes.ts';
 import { noteWindow } from './context-window.ts';
-import { forgetDropped } from './cut.ts';
+import { dropTurn, dropTurns, forgetDropped } from './cut.ts';
 import { goOnWithGoal } from './goal.ts';
 import { keepPlan, noteBranch } from './plans.ts';
 import type { AgentProvider, RunningTurn, TurnEnd, TurnSink } from './provider.ts';
 import { providerOf } from './providers/index.ts';
 import { readAttached } from './references.ts';
-import { completeLeftReply, createReply, createSummary, type Reply } from './reply.ts';
+import { completeLeftReply, createReply, type Reply } from './reply.ts';
 import {
   changeSession,
   changeTurn,
@@ -31,11 +31,13 @@ import {
   sessionById,
   turnById,
   turnsIn,
+  turnsOf,
   type TurnChange,
 } from './repository.ts';
 import { closeRequest, putRequest, settleRequest } from './requests.ts';
 import { toldBefore } from './said.ts';
 import { inputOf, movedByWorktree, settingsNow } from './session-settings.ts';
+import { createSummary } from './summary.ts';
 import { createTurnSlots } from './turn-slots.ts';
 import type { AgentRequest, OpenRequest, PermissionRequest, RequestAnswer, Turn } from './types.ts';
 
@@ -234,9 +236,12 @@ function takeTurn(id: EARS.EntityId, held: () => boolean, allowed: AllowedAlread
         if (moved && start) start = startOfTurn(cwd);
         transact(() => changeSession(session.id, { ref, ...(model && { model }), ...(moved && { cwd, worktreeOf: now.cwd }) }));
       }),
-      turn: heard((ref) => {
-        if (!turn.compacts) transact(() => changeTurn(id, { ref }));
-      }),
+      turn(ref) {
+        if (turn.compacts && !turn.compactsFrom) return;
+        // One the thread was taken back past before it had a name is to be forgotten all the same
+        const isPart = held() && !turn.compactsFrom;
+        transact(() => (isPart ? changeTurn(id, { ref }) : dropTurn(session.id, ref)));
+      },
       text: heard(written.say),
       thinking: heard(written.think),
       tool: heard(written.use),
@@ -277,6 +282,8 @@ function takeTurn(id: EARS.EntityId, held: () => boolean, allowed: AllowedAlread
     if (!stopping) await forgetDropped(session.id, provider);
     if (stopping) ended.resolve({ outcome: 'stopped' });
     else {
+      // That it is asked for a summary is no part of the conversation, so it is to forget that, however it ends
+      if (turn.compactsFrom) transact(() => void dropTurns(turn.thread, { kept: turnsOf(turn.thread), dropped: [turn] }));
       agent = begin(turn, provider, sink);
       agent.catch((error: unknown) => ended.resolve({ outcome: 'failed', error: errorMessage(error) }));
     }
@@ -286,6 +293,8 @@ function takeTurn(id: EARS.EntityId, held: () => boolean, allowed: AllowedAlread
     const how: TurnEnd = stopping ? { outcome: 'stopped' } : end;
     transact(() => closeRequests(id));
     written.end(how);
+    // At once, for how full it is then is what the user did it for
+    if (turn.compactsFrom) await forgetDropped(session.id, provider);
     // Read while the thread is still held: what the next turn changes would read as this one's
     const diff = start && (await diffOfTurn(await start, { folder: sessionById(session.id)!.cwd!, edited }));
     if (!held()) return;
@@ -322,7 +331,7 @@ async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink): Promi
   const session = sessionById(turn.session)!;
   const { ref } = session;
   const at = inputOf(session);
-  if (turn.compacts) {
+  if (turn.compacts && !turn.compactsFrom) {
     if (ref === undefined) throw new Error(`There is nothing to compact: ${provider.name} has no session of this thread`);
     return provider.compact({ ...at, ref, words: turn.text }, sink);
   }

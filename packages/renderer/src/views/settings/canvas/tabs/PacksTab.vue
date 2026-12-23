@@ -21,8 +21,6 @@
         :target="selected.target"
         :title="selected.label"
         :description="selected.definition.description"
-        :form="selected.form"
-        :value="snapshot?.values.packs[selected.target.packId]?.[selected.target.groupId]"
       />
     </div>
   </div>
@@ -31,17 +29,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useWindowSettingsSnapshot } from '@/runtime/settings';
-import { useSettingsFormLookup } from '@/views/settings/forms';
 import SettingsEditor from '../components/SettingsEditor.vue';
 
 const snapshot = useWindowSettingsSnapshot();
-const settingsForm = useSettingsFormLookup();
 const selectedId = ref<string>();
 const groups = computed(() =>
   Object.entries(snapshot.value?.catalog.packs ?? {}).flatMap(([packId, definitions]) =>
     Object.entries(definitions).map(([groupId, definition]) => {
       const target = { kind: 'pack' as const, packId, groupId };
-      return { id: `${packId}/${groupId}`, target, definition, label: definition.title ?? groupId, form: settingsForm(target) };
+      return { id: `${packId}/${groupId}`, target, definition, label: definition.title ?? groupId };
     }),
   ),
 );

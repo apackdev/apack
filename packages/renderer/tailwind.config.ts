@@ -1,7 +1,6 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { Config } from 'tailwindcss';
-import containerQueries from '@tailwindcss/container-queries';
 // By its path: Tailwind loads this file with a loader of its own, which would take the package's build by its name
 import { uiTailwindPreset } from '../apack-ui/src/tailwind-preset';
 
@@ -30,5 +29,4 @@ export default {
   ],
   // The app's theme: what `bg-surface`, `text-sm` or `z-dialog` mean. Every pack's own stylesheet is built with the same one
   presets: [uiTailwindPreset],
-  plugins: [containerQueries],
 } satisfies Config;

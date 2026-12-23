@@ -84,28 +84,6 @@ export function createReply(turn: Turn): Reply {
 /** How a tool went that the agent never said it of. `denied` is how the user cutting it short reads */
 const UNFINISHED = { done: 'ok', stopped: 'denied', failed: 'error' } as const satisfies Record<TurnEnd['outcome'], ToolUse['status']>;
 
-/** What an agent shortens its session to, which takes the place of what it sums up once it is whole */
-export function createSummary({ id, thread }: Turn, agent: string): Reply {
-  let summary = '';
-  const nothing = () => {};
-  return {
-    say: (delta) => void (summary += delta),
-    end(how) {
-      if (how.outcome === 'failed') chat.sendSystemMessage({ threadId: thread, text: `⚠️ ${how.error}` });
-      if (how.outcome !== 'done') return;
-      if (summary.trim()) transact(() => repository.chatCommands.createMarkerMessage({ threadId: thread, text: summary, turn: id }));
-      // It keeps to itself what it made of it, so what was said stays in sight
-      else chat.sendSystemMessage({ threadId: thread, text: `${agent} compacted the conversation up to here.` });
-    },
-    think: nothing,
-    use: nothing,
-    pause: nothing,
-    goOn: nothing,
-    linkChanges: nothing,
-    drop: nothing,
-  };
-}
-
 /** Completes messages that nothing writes any more, and closes what they ask, in the unit of whoever calls it */
 export function completeMessages(messages: readonly MessageEntity[], outcome: TurnEnd['outcome']): void {
   const { chatCommands } = repository;
@@ -136,6 +114,8 @@ export function completeLeftReply(turn: Turn, how: TurnEnd): void {
   completeMessages(messages, how.outcome);
   if (how.outcome !== 'failed') return;
   const why = `⚠️ ${how.error}`;
+  // A summary is no reply, and nothing was written of it
+  if (turn.compacts) return void chat.sendSystemMessage({ threadId: turn.thread, text: why });
   const last = messages.findLast(({ sender, autoHide }) => sender === 'assistant' && !autoHide);
   if (!last) return void addMessage(turn, why);
   const text = last.text + (last.text && paragraphAfter(last.text)) + why;

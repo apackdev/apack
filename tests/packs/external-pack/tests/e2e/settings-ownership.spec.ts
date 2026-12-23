@@ -153,7 +153,8 @@ test('two external assistant groups survive independent edits, disable, reset an
     await select(owner);
     const runtime = await acceptedRuntime(appPage, owner);
     await toggle(owner);
-    await expect(appPage.getByRole('button', { name: 'Edit in JSON', exact: true })).toBeVisible();
+    // Its own form is gone with its code. What it declares is drawn in its place
+    await expect(appPage.getByLabel('Name', { exact: true })).toHaveValue(owner === 'e2e-fixture' ? 'Morgan' : 'Sydney');
     await expect(appPage.getByText(`${owner}/assistant`, { exact: true })).toBeVisible();
     await select(owner === 'e2e-fixture' ? 'bundled-ui-fixture' : 'e2e-fixture');
     await expect(owner === 'e2e-fixture' ? scribbles : memo).toHaveValue(owner === 'e2e-fixture' ? 'Sydney' : 'Morgan');
@@ -164,7 +165,7 @@ test('two external assistant groups survive independent edits, disable, reset an
   }
 
   await select('bundled-ui-fixture');
-  await appPage.getByTitle('Reset to defaults', { exact: true }).click();
+  await appPage.getByRole('button', { name: 'Reset to defaults' }).click();
   await appPage.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(scribbles).toHaveValue('Scribbles helper');
   await select('e2e-fixture');

@@ -45,11 +45,11 @@ test('host preferences and shortcuts work with default-setup disabled', async ({
   await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
   await appPage.getByRole('button', { name: 'Application', exact: true }).click();
   await expect(appPage.getByRole('heading', { name: 'Keyboard Shortcuts', exact: true })).toBeVisible();
-  await appPage.getByText('Previous Surface', { exact: true }).locator('..').click();
+  const shortcut = appPage.getByRole('button', { name: /^Previous Surface: / });
+  await shortcut.click();
   await appPage.keyboard.press('Control+Alt+9');
-  await expect(appPage.getByText('Previous Surface', { exact: true }).locator('..')).toContainText('9');
-  await appPage.getByRole('heading', { name: 'Keyboard Shortcuts', exact: true }).click();
-  await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
+  await expect(shortcut).toContainText('9');
+  await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
   await appPage.evaluate(() =>
     (window as any).applicationState.sendToSurface('host/settings', { type: 'GENERAL_NAV.SELECT', item: 'json' }),
   );
@@ -204,12 +204,12 @@ test('shortcut drafts follow another window and preserve the global flag', async
     });
     await second.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(second.getByText('Saved', { exact: true })).toBeVisible();
-    const shortcut = appPage.getByText('Previous Surface', { exact: true }).locator('..');
+    const shortcut = appPage.getByRole('button', { name: /^Previous Surface: / });
     await expect(shortcut).toContainText('F8');
-    await expect(shortcut).toContainText('Global');
+    await expect(shortcut).toContainText('Everywhere');
     await shortcut.click();
     await appPage.keyboard.press('F7');
-    await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
+    await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
     await expect
       .poll(() =>
         monaco.evaluate(
