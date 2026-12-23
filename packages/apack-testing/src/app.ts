@@ -223,6 +223,20 @@ interface AppPacks {
 }
 
 const running = new Set<TestApp>();
+const buses = new Set<BackendBus>();
+const systemListeners = new Set<(changed: readonly string[]) => void>();
+/** The systems of every running app, which the test file's one view host reads */
+const runningSystems = {
+  read: (ref: string) =>
+    buses
+      .values()
+      .map((bus) => bus.read(ref))
+      .find((value) => value !== undefined),
+  subscribe(listener: (changed: readonly string[]) => void) {
+    systemListeners.add(listener);
+    return () => void systemListeners.delete(listener);
+  },
+};
 let registry: AppPacks | undefined;
 let packId: string | undefined;
 /** What the harness uses of the host's view host, in published types: the declarations can't name `@apackdev/host` */
@@ -239,7 +253,7 @@ export function setAppPacks(packs: AppPacks, id?: string): void {
   registry = packs;
   packId = id;
   // The test file's views, on whichever engine is bound when each starts: a test's reset binds a fresh one
-  views = createViewHost({ ears: boundEars, packs });
+  views = createViewHost({ ears: boundEars, packs, systems: runningSystems });
 }
 
 /** @internal The test file's views, which apps and the harness's shell subscribe to as the app's windows do */
@@ -755,6 +769,7 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
       stopped = true;
       stopRecording.forEach((unsubscribe) => unsubscribe());
       bus.stop();
+      buses.delete(bus);
       // A call the stop ends rejects for whoever awaits it, and isn't an unhandled rejection when nobody does
       for (const pending of calls) pending.catch(() => {});
       for (const wait of waits) wait.end(stoppedError());
@@ -771,6 +786,8 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
     if (running.size === 1) startPacks();
     // Not before: startPacks shuts the packs down again itself when it fails, and stop() must not repeat it
     packsUp = true;
+    buses.add(bus);
+    bus.subscribe((changed) => systemListeners.forEach((listener) => listener(changed)));
     bus.start();
     await settle();
   } catch (error) {

@@ -103,7 +103,8 @@ function bootReading(): string {
  * which `apack db` opens a data dir with too) with their entity types, the run history's database, and
  * `bindHost(createHostRuntime(...))` with the root event bus, whose log events are printed, the app version, the
  * registry (the SDK's lookups read it), the engine (packs get its operations, bound by the bind) and the host
- * services over the database and the engine's admin face.
+ * services over the database and the engine's admin face. Then the bus, which runs nothing until it is started, and the
+ * views, which read its systems too.
  */
 export function openAppStore(): AppStore {
   // Installed packs that aren't running keep their settings: the settings take writes for their features too
@@ -147,7 +148,8 @@ export function openAppStore(): AppStore {
   printLogEvents();
   appPacks = packs;
   appSettingsAccess = createSettingsAccess(runtime.services.settings, packs.getPackRuntime);
-  appViews = createViewHost({ ears: () => engine, packs });
+  backendActor = createAppBus(packs, { claims: appClaims, clock: clock.clock });
+  appViews = createViewHost({ ears: () => engine, packs, systems: backendActor });
   appDatabase = database;
   appRunHistory = runHistory;
   const previousUnregisterPower = unregisterPowerState;
@@ -186,7 +188,7 @@ export async function setupBackend(): Promise<void> {
   assertNoDatabaseWriter(appContext.userDataDir);
 
   // The app's data: the engine reads and writes it from here on
-  const { engine, packs, clock, catchUpProjections } = openAppStore();
+  const { engine, packs, catchUpProjections } = openAppStore();
 
   // Packs require workspace @apackdev/* packages at runtime: from a checkout they must get source,
   // not a stale dist (main starts the API with the condition; manual boots must pass it). The
@@ -269,7 +271,6 @@ export async function setupBackend(): Promise<void> {
   }
 
   // ── Start backend bus ────────────────────────────────────────────────
-  backendActor = createAppBus(packs, { claims: appClaims, clock: clock.clock });
   backendActor.onError(logFatalError('Backend'));
   backendActor.start();
 }

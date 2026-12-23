@@ -136,6 +136,8 @@ export interface BackendBus {
   getSystem(id: string): RunningSystemRef | undefined;
   /** Reads the committed `@apackdev/state` value for a running system, or `undefined`. */
   read(id: string): StateSystemValue | undefined;
+  /** Calls `listener` after each step with the systems that changed, started or stopped in it; returns the unsubscribe. */
+  subscribe(listener: (changed: readonly string[]) => void): () => void;
   /** Subscribes to unhandled fatal errors on the bus; returns an unsubscribe function. */
   onError(listener: (error: unknown) => void): () => void;
 }
@@ -667,6 +669,7 @@ export function createBus(options: BusOptions): BackendBus {
     ask,
     getSystem: (id) => handles.get(id),
     read: (id) => readSystem(id),
+    subscribe: (listener) => sys.subscribe((changed) => listener(changed)),
     onError: (listener) => {
       errorListeners.add(listener);
       return () => {

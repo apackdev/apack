@@ -4,12 +4,13 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { state } from '@apackdev/state';
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'api-bound-runtime-'));
 process.env.APACK_ENV = 'test';
 process.env.APACK_USER_DATA_DIR = dataDir;
-const { openAppStore } = await import('../../src/runtime/index.ts');
-const { database: store, engine, packs } = openAppStore();
+const runtime = await import('../../src/runtime/index.ts');
+const { database: store, engine, packs } = runtime.openAppStore();
 const { boundHost } = await import('@apackdev/sdk/runtime/internals');
 const { getAppVersion } = await import('@apackdev/sdk/env');
 const { createActionEmitter } = await import('@apackdev/sdk/services');
@@ -78,5 +79,49 @@ describe('the bound app', () => {
       { to: 'bound-pack/memos', call: expect.any(String), event: { type: 'PING' } },
       { to: 'bound-pack/memos', call: expect.any(String), event: { type: 'PING' } },
     ]);
+  });
+
+  it('tells what needs the person from the systems of the bus it runs', async () => {
+    const receives = ['RING'];
+    packs.catalog.setNative([
+      ...packs.catalog.getSnapshot().native,
+      {
+        id: 'door-pack',
+        eventContracts: { bell: { system: { incoming: receives, outgoing: [] } } },
+        features: { bell: { description: 'Feature declaration fixture.' } },
+      },
+    ]);
+    const machine = state<{ data: { rings: number } }, { type: 'RING' }>()({
+      data: { rings: 0 },
+      on: { RING: (_event, { data }) => ({ data: { rings: data.rings + 1 } }) },
+    });
+    registerPack({
+      id: 'door-pack',
+      features: {
+        bell: {
+          system: { machine: machine as never, receives },
+          views: { attention: ({ data }: { data: { rings: number } }) => data.rings },
+        },
+      },
+    });
+    const heard: unknown[] = [];
+    const settled = async () => {
+      await engine.admin.watchesSettled();
+      await new Promise((resolve) => setImmediate(resolve));
+    };
+    runtime.backendActor.start();
+    const following = runtime.appViews.watch({ ref: 'door-pack/bell', view: 'attention' }, (update) =>
+      heard.push(update.ok && update.value),
+    );
+    try {
+      await settled();
+      runtime.backendActor.getSystem('door-pack/bell')!.send({ type: 'RING' });
+      await settled();
+      expect(heard).toEqual([0, 1]);
+    } finally {
+      following.stop();
+      runtime.backendActor.stop();
+      unregisterPack('door-pack');
+    }
   });
 });

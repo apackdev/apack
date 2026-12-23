@@ -3,8 +3,10 @@
 // a view's code changing is.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { EarsEngine } from '@elmdb/ears';
+import { state } from '@apackdev/state';
 import { defineViews, type PackRegistration, type ViewUpdate } from '@apackdev/sdk/framework';
 import { _createTestEngine } from '@apackdev/sdk/testing';
+import { createBus, type BackendBus } from '../../src/bus/index.ts';
 import { createNativePackTestRegistry } from '../../src/testing/pack-registry.ts';
 import { createViewHost, type ViewHost } from '../../src/views/index.ts';
 
@@ -177,5 +179,99 @@ describe('views', () => {
     expect(missing.last()).toMatchObject({ ok: false, error: expect.stringContaining('its views are') });
     missing.stop();
     list.stop();
+  });
+});
+
+describe('what needs the person', () => {
+  /** A bell that rings until it is answered: what it holds is the system's alone, and no row says anything of it */
+  const machine = state<{ data: { ringing: string | null } }, { type: 'RING'; who: string } | { type: 'ANSWER' }>()({
+    data: { ringing: null },
+    on: {
+      RING: ({ who }) => ({ data: { ringing: who } }),
+      ANSWER: () => ({ data: { ringing: null } }),
+    },
+  });
+  let bus: BackendBus;
+
+  const attention = ({ data }: { data: { ringing: string | null } }) => {
+    const names = engine
+      .query('Note')
+      .ids()
+      .map((id) => String(engine.getAttr(id, 'title')));
+    return data.ringing === null ? [] : [{ who: data.ringing, isKnown: names.includes(data.ringing) }];
+  };
+  const doorPack: PackRegistration = {
+    id: 'door',
+    features: {
+      bell: {
+        system: { machine: machine as never, receives: ['RING', 'ANSWER'] },
+        views: { attention, args: (args: unknown) => args ?? 'none' },
+      },
+      post: { views: { attention: (system: object) => [{ system }] } },
+    },
+  };
+  const follow = (ref: string, view = 'attention', args?: unknown) => {
+    const heard: ViewUpdate[] = [];
+    views.watch({ ref, view, ...(args === undefined ? {} : { args }) }, (update) => heard.push(update));
+    return { heard, last: () => (heard.at(-1) as { value?: unknown } | undefined)?.value };
+  };
+
+  beforeEach(() => {
+    views.close();
+    packs.registerPack(doorPack);
+    bus = createBus({ registry: packs, onOutgoing: () => {}, listen: () => () => {} });
+    views = createViewHost({ ears: () => engine, packs, systems: bus });
+    return () => bus.stop();
+  });
+
+  it("is told from its feature's system, again whenever that changes though nothing was written", async () => {
+    bus.start();
+    const bell = follow('door/bell');
+    await settled();
+    expect(bell.last()).toEqual([]);
+
+    const before = engine.lastCommit();
+    bus.getSystem('door/bell')!.send({ type: 'RING', who: 'Ada' });
+    await settled();
+    expect(bell.last()).toEqual([{ who: 'Ada', isKnown: false }]);
+    expect(engine.lastCommit()).toBe(before);
+
+    bus.getSystem('door/bell')!.send({ type: 'ANSWER' });
+    await settled();
+    expect(bell.heard.map((update) => update.ok && update.value)).toEqual([[], [{ who: 'Ada', isKnown: false }], []]);
+  });
+
+  it('is told from the rows too, with the system as it is by then', async () => {
+    bus.start();
+    const bell = follow('door/bell');
+    bus.getSystem('door/bell')!.send({ type: 'RING', who: 'Ada' });
+    await settled();
+    engine.create('Note', { title: 'Ada' });
+    await settled();
+    expect(bell.last()).toEqual([{ who: 'Ada', isKnown: true }]);
+    expect(engine.admin.watchStats().watches, 'one watch, however often the system changed').toBe(1);
+  });
+
+  it('is nothing while the system is not running, and is told once it is', async () => {
+    const bell = follow('door/bell');
+    await settled();
+    expect(bell.last()).toEqual([]);
+
+    bus.start();
+    bus.getSystem('door/bell')!.send({ type: 'RING', who: 'Ada' });
+    await settled();
+    expect(bell.last()).toEqual([{ who: 'Ada', isKnown: false }]);
+
+    bus.send({ type: 'TEARDOWN_PACK', packId: 'door', systemIds: ['door/bell'] });
+    await settled();
+    expect(bell.last()).toEqual([]);
+  });
+
+  it('is asked of a feature without a system as well, and no other view is given one', async () => {
+    bus.start();
+    const [post, args, none] = [follow('door/post'), follow('door/bell', 'args', { id: 1 }), follow('door/bell', 'args')];
+    bus.getSystem('door/bell')!.send({ type: 'RING', who: 'Ada' });
+    await settled();
+    expect([post.last(), args.last(), none.last()]).toEqual([[{ system: {} }], { id: 1 }, 'none']);
   });
 });
