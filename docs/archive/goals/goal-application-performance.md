@@ -3,8 +3,8 @@
 Historical goal closed 2026-10-31 at the original qualification checkpoint. The approved scope remains
 in the [original plan](../plans/application-performance.md).
 
-- [Recording architecture and limits](../../references/application-performance.md)
-- [Maintained scenario commands and acceptance criteria](../../../tests/performance/README.md)
+- [Recording architecture and limits](../references/application-performance.md)
+- Maintained scenario commands and acceptance criteria: `tests/performance/README.md`
 - [Source-qualified evidence index](../references/evidence/2026-10-30-application-performance.md)
 - [Historical requirement audit and investigation](../references/application-performance-investigation-2026-10-31.md)
 

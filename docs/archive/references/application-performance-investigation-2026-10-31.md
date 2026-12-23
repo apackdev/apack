@@ -1,7 +1,7 @@
 # Application performance investigation archive
 
 Historical investigation and checkpoint diary. Current architecture and commands live in the
-[recording reference](../../references/application-performance.md); the
+[recording reference](application-performance.md); the
 [evidence index](evidence/2026-10-30-application-performance.md) owns the concise result inventory.
 
 # Application performance qualification evidence
@@ -389,7 +389,7 @@ unproven. Original disk preservation and other agents' data remain untouched.
 ## Runtime separation review — 2026-10-31
 
 Cleanup checkpoint `0ca8217459` separates runtime execution from observation across the combined
-#293/#294 tree. The [ownership table](../../references/application-performance.md#runtime-integration-boundaries)
+#293/#294 tree. The [ownership table](application-performance.md#runtime-integration-boundaries)
 names the adapters. View resolution/sharing, transaction execution, invalidation, routing,
 authorization and reconnect lifetimes remain with their runtime owners. Diagnostic policy owns
 context restoration, spans, receipt sequences, startup receipts and bounded commit causes. The
