@@ -38,6 +38,13 @@ export {
 } from '../features/application/fe/chrome.ts';
 export type { ShellNotify, ShellOptions, ShellParams, ShellStorage } from '../features/application/fe/types.ts';
 
+// What the palette lists and searches, and what needs the person (`features/application/fe/{palette,attention.ts}`)
+export { isWaiting, type WindowAttention } from '../features/application/fe/attention.ts';
+export { type WindowCommand } from '../features/application/fe/palette/commands.ts';
+export { COMMANDS, paletteGroups, searched, type PaletteChoice, type PaletteRow } from '../features/application/fe/palette/groups.ts';
+export { createSearch, type AskSource, type SearchSource, type SourceAnswer } from '../features/application/fe/palette/search.ts';
+export { keepSelection, moveSelection, selectRow, selectTop } from '../features/application/fe/palette/selection.ts';
+
 // The Packs surface, the pack-frontend loader the shell is given, and the install a deep link asks for
 // (`features/packs/fe/`)
 export {
