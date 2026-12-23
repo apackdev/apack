@@ -7,6 +7,7 @@
 
 import type { AnyState } from '@apackdev/state';
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
+import type { FeatureCommands } from './commands.ts';
 
 /** A versioned change: declared target/description with a checked executable function. */
 export interface PackMigration {
@@ -84,10 +85,12 @@ export interface PackFeatureSurface {
   receives: readonly string[];
 }
 
-/** One feature of a pack: whatever it has of a system, a surface, a role, services, settings and views */
+/** One feature of a pack: whatever it has of a system, commands, a surface, a role, services, settings and views */
 export interface PackFeature {
   designation?: string;
   system?: PackFeatureSystem;
+  /** What the feature does when asked, by name. An ask of a name that isn't here goes to the feature's system */
+  commands?: FeatureCommands;
   surface?: PackFeatureSurface;
   /** The keys of the services the feature provides, which `PackRegistration.services` holds */
   services?: readonly string[];

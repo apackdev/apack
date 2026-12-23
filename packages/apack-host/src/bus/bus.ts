@@ -23,8 +23,9 @@ import { _registerEnforcedWriteUnitReader } from '@apackdev/sdk/ears';
 import type { PackRegistry } from '../packs/registry.ts';
 import { HOST } from '../refs.ts';
 import { attachMessageOrigin } from '../transport/link-protocol.ts';
-import { deliverAs } from './delivery.ts';
 import { createAnnouncer } from './announce.ts';
+import { createCommandRunner } from './commands.ts';
+import { deliverAs } from './delivery.ts';
 import { createRouter } from './routing.ts';
 
 type StateEvent = { type: string; [key: string]: unknown };
@@ -144,7 +145,13 @@ export interface BusOptions {
   /** The registered packs whose systems the bus runs */
   registry: Pick<
     PackRegistry,
-    'getRegisteredSystems' | 'getRegisteredPackSystemIds' | 'getSurfaceEventValidationMap' | 'getEventValidationMap' | 'askKinds'
+    | 'getRegisteredSystems'
+    | 'getRegisteredPackSystemIds'
+    | 'getSurfaceEventValidationMap'
+    | 'getEventValidationMap'
+    | 'askKinds'
+    | 'getPackRegistration'
+    | 'onRegistrationChanged'
   >
     & Partial<Pick<PackRegistry, 'designation'>>;
   /** The systems the bus runs, by id; defaults to every system in `registry` */
@@ -226,11 +233,15 @@ export function createBus(options: BusOptions): BackendBus {
   let started = false;
   const isStopped = (): boolean => !started;
   let stopListening: (() => void) | undefined;
+  let stopCommands: (() => void) | undefined;
   const detaches: Array<() => void> = [];
   const handles = new Map<string, RunningSystemRef>();
 
+  const commands = createCommandRunner(registry);
+
   const router = createRouter({
     sys,
+    commands,
     registry,
     isRunning: (ref) => handles.has(ref),
     onOutgoing: (message) => options.onOutgoing(message),
@@ -404,7 +415,7 @@ export function createBus(options: BusOptions): BackendBus {
     if (item.type === 'BUS_ASK') {
       const { entry } = item;
       if (entry.cancelled) return;
-      entry.cancel = router.askSystem(entry.request, () => entry.cancelled);
+      entry.cancel = router.ask(entry.request, () => entry.cancelled);
       if (entry.cancelled) entry.cancel();
       return;
     }
@@ -630,6 +641,7 @@ export function createBus(options: BusOptions): BackendBus {
         detaches.push(_registerEnforcedWriteUnitReader(() => busWriteUnitScope.getStore() === true));
       }
       stopListening = options.listen((event) => send(event));
+      stopCommands = commands.open();
 
       const machines = systems();
       withDrain(() => {
@@ -639,6 +651,9 @@ export function createBus(options: BusOptions): BackendBus {
     },
     stop() {
       if (!started) return;
+      // While the bus still delivers, so whoever asked hears that the command stopped
+      stopCommands?.();
+      stopCommands = undefined;
       started = false;
       stopListening?.();
       stopListening = undefined;
