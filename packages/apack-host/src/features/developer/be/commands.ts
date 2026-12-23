@@ -9,6 +9,7 @@ import type { DeveloperAsks } from '../asks.ts';
 import { QueryTooLongError, runCode } from './console.ts';
 import { deleteRow } from './data.ts';
 import { saveQuery } from './saved-queries.ts';
+import { writeCode } from './write-code.ts';
 
 /** They run in the app whose packs `registry` holds, which says when its data is being replaced */
 export function createDeveloperCommands(registry: Pick<PackRegistry, 'claimPackOperation'>): CommandsFor<DeveloperAsks> {
@@ -30,6 +31,7 @@ export function createDeveloperCommands(registry: Pick<PackRegistry, 'claimPackO
         }
       },
     },
+    writeCode: { refuses: ['no-answer'], run: writeCode },
     saveQuery: { run: saveQuery },
     deleteRow: { run: deleteRow },
     rowAsJson: {
