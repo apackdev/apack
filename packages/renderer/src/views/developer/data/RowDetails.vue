@@ -38,16 +38,14 @@
           </h3>
           <ul>
             <li v-for="(linked, index) in link.rows" :key="index">
-              <button
-                type="button"
-                class="flex w-full min-w-0 items-center gap-2 rounded px-1.5 py-1 text-left hover:bg-hover"
-                @click="emit('follow', linked.id)"
-              >
-                <span class="shrink-0 text-xs text-fg-subtle">{{ linked.type }}</span>
-                <span class="min-w-0 flex-1 truncate text-accent">{{ linked.title ?? linked.id }}</span>
-                <Badge v-if="linked.isInTrash" tone="warning">In the trash</Badge>
-                <span v-if="linked.weight !== undefined" class="shrink-0 text-xs tabular-nums text-fg-subtle">{{ linked.weight }}</span>
-              </button>
+              <RowButton @click="emit('follow', linked.id)">
+                <template #icon><span class="shrink-0 text-xs text-fg-subtle">{{ linked.type }}</span></template>
+                <span class="text-accent">{{ linked.title ?? linked.id }}</span>
+                <template v-if="linked.isInTrash || linked.weight !== undefined" #after>
+                  <Badge v-if="linked.isInTrash" tone="warning">In the trash</Badge>
+                  <span v-if="linked.weight !== undefined" class="tabular-nums">{{ linked.weight }}</span>
+                </template>
+              </RowButton>
               <pre v-if="linked.info !== undefined" class="overflow-x-auto px-1.5 pb-1 text-xs text-fg-muted">{{
                 JSON.stringify(linked.info)
               }}</pre>
@@ -71,6 +69,7 @@ import DataRenderer from '@apackdev/ui/components/DataRenderer';
 import Badge from '@apackdev/ui/design/Badge';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import RowButton from '@apackdev/ui/design/RowButton';
 import { formatCount } from '@apackdev/ui/format';
 import CellText from './CellText.vue';
 

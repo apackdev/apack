@@ -22,16 +22,16 @@
       <span v-if="line.source" class="mt-0.5 max-w-60 shrink-0 truncate font-mono text-xs text-fg-muted" :title="line.source">
         <Highlight :text="line.source" :ranges="filterMatches(filter, line.source, 'source')" />
       </span>
-      <button
-        type="button"
-        class="mt-0.5 shrink-0 rounded text-fg-subtle"
-        aria-label="What was logged with it"
+      <IconButton
+        :icon="isOpen ? ChevronDown : ChevronRight"
+        label="What was logged with it"
+        size="sm"
+        side="left"
+        class="-my-0.5"
         :aria-expanded="isOpen"
         :tabindex="isTabStop ? 0 : -1"
         @click.stop="emit('toggle')"
-      >
-        <ChevronRight :size="14" class="transition-transform duration-fast" :class="isOpen && 'rotate-90'" aria-hidden="true" />
-      </button>
+      />
     </div>
 
     <div v-if="isOpen" class="space-y-2 pb-3 pl-9 pr-8">
@@ -53,10 +53,11 @@
 </template>
 
 <script setup lang="ts">
-import { Bug, ChevronRight, CircleAlert, Info, TriangleAlert } from 'lucide-vue-next';
+import { Bug, ChevronDown, ChevronRight, CircleAlert, Info, TriangleAlert } from 'lucide-vue-next';
 import { filterMatches, type LogLine, type TextFilter } from '@apackdev/host/fe';
 import DataRenderer from '@apackdev/ui/components/DataRenderer';
 import Highlight from '@apackdev/ui/design/Highlight';
+import IconButton from '@apackdev/ui/design/IconButton';
 import { formatCount } from '@apackdev/ui/format';
 import { lineTime } from './line-text.ts';
 

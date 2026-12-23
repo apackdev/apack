@@ -1,16 +1,15 @@
 <template>
   <span v-if="cell.kind === 'null' || cell.text === ''" class="italic text-fg-subtle">{{ cell.text || 'empty text' }}</span>
   <!-- Not in the Tab order: the row is, and the same link is in its details -->
-  <button
+  <Button
     v-else-if="cell.kind === 'row'"
-    type="button"
+    variant="link"
+    tone="accent"
     tabindex="-1"
-    class="text-accent hover:underline"
     :title="`Open ${cell.text}`"
     @click.stop="emit('follow', cell.text)"
+    >{{ cell.text }}</Button
   >
-    {{ cell.text }}
-  </button>
   <time
     v-else-if="cell.kind === 'time'"
     class="tabular-nums"
@@ -25,6 +24,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Cell } from '@apackdev/host/fe';
+import Button from '@apackdev/ui/design/Button';
 import { formatDateTime } from '@apackdev/ui/format';
 
 const props = defineProps<{ cell: Cell }>();
