@@ -1,18 +1,8 @@
 // What a script takes: made to fit when it runs, and edited as a list by whoever writes one.
 import type { ParamSchema, ParamsSchema } from '@apackdev/sdk/define';
-import { isEqual, isPlainObject } from '@apackdev/sdk/utils/pure';
+import { inWords, isEqual, isPlainObject } from '@apackdev/sdk/utils/pure';
 
 export const NO_PARAMS: ParamsSchema = { type: 'object', properties: {} };
-
-/** `maxTokens` as `Max tokens`, for a param nobody named */
-export function inWords(name: string): string {
-  const words = name
-    .replace(/([a-z\d])([A-Z])/g, '$1 $2')
-    .replace(/[_-]+/g, ' ')
-    .trim()
-    .toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
 
 export const labelOf = (name: string, { title }: ParamSchema): string => title ?? inWords(name);
 
