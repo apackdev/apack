@@ -25,6 +25,7 @@ await import('./flows-pack.ts');
 
 const PAGES = {
   scripts: { opens: ['Script'], page: () => import('#features/scripts/page.vue') },
+  flows: { opens: ['Flow'], page: () => import('#features/flows/page.vue') },
 };
 
 type Answers = NonNullable<Parameters<typeof fakePrompts>[0]>;

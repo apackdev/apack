@@ -1,7 +1,7 @@
 // How loudly the app shows a system error. `fatal` replaces the window, `error` raises a toast, and
 // `diagnostic` does neither: it is still logged and still recorded, so a pack test that leaves one
 // fails, but it does not interrupt someone who can do nothing about it — a send to a surface no pack
-// declares is for whoever wrote the send, and it is already in the Logs surface.
+// declares is for whoever wrote the send, and it is already in the log.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createShell, type ShellRuntime } from '../../../../src/fe/index.ts';
 import { fakeShell, surface } from './fakes.ts';

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick, type Component } from 'vue';
 import { system } from '@apackdev/state';
 import { fakeSettings, population, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import type logsState from '#features/logs/fe/state.ts';
+import type browserState from '#features/browser/fe/state.ts';
 import { provide } from '#generated/state-fe.ts';
 import manifest from '../../apack.json';
 import { mount, unmountAll } from '../_support/page.ts';
@@ -15,9 +15,6 @@ interface Declared {
   defaults: Record<string, unknown>;
 }
 
-/** Fields for what is about to be added to a list, which a button or Enter does: typing in one changes no setting */
-const ADDED_BY_HAND = ['Source to exclude'];
-
 /** The shell the forms' shortcut fields read, with nothing open in it */
 const SHELL = {
   at: 'running.connected',
@@ -26,7 +23,7 @@ const SHELL = {
 
 const components = import.meta.glob<Component>('../../src/features/*/fe/settings.vue', { import: 'default', eager: true });
 /** Every surface's state, typed as one of them: none takes anything to start with */
-const states = import.meta.glob<typeof logsState>('../../src/features/*/fe/state.ts', { import: 'default', eager: true });
+const states = import.meta.glob<typeof browserState>('../../src/features/*/fe/state.ts', { import: 'default', eager: true });
 
 const forms = population(
   'the settings forms this pack draws',
@@ -92,7 +89,7 @@ it.each(forms)(
   'the %s form saves what was typed last in each field when it closes at once, and nothing when nothing was typed',
   async (_id, declared) => {
     const untouched = await open(declared);
-    const toTypeIn = names().filter((name) => !ADDED_BY_HAND.includes(name));
+    const toTypeIn = names();
     unmountAll();
     expect(untouched).not.toHaveBeenCalled();
 
@@ -106,13 +103,3 @@ it.each(forms)(
     expect(lost).toEqual([]);
   },
 );
-
-it('leaves out only fields that are there', async () => {
-  const drawn: string[] = [];
-  for (const [, declared] of forms) {
-    await open(declared);
-    drawn.push(...names());
-    unmountAll();
-  }
-  expect(drawn).toEqual(expect.arrayContaining(ADDED_BY_HAND));
-});

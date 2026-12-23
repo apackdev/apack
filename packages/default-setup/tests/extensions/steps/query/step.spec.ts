@@ -1,5 +1,5 @@
 // The query step asks the model for a read-only EARS query from its prompt and the "DB Query System" prompt,
-// runs it with the database console's query executor and completes with { query, [as]: rows }
+// runs it as the database console runs one and completes with { query, [as]: rows }
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mockInference, mockService, importContent } from '@apackdev/testing/harness';
 import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';

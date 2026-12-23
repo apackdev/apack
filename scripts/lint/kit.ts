@@ -14,7 +14,6 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/default-setup/src/features/threads/**',
   ],
   'rework/code': ['packages/default-setup/src/features/code/**'],
-  'rework/developer': ['packages/default-setup/src/features/database/**', 'packages/default-setup/src/features/logs/**'],
   'rework/flows': [
     'packages/apack-ui/src/components/BaseForm.vue',
     'packages/apack-ui/src/components/BaseNode.vue',

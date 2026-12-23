@@ -12,7 +12,7 @@ export const errorHandlers = {
   },
 
   SYSTEM_ERROR: (event, { tell }) => {
-    // A diagnostic is for whoever is building the app or a pack, and it is already in the Logs surface.
+    // A diagnostic is for whoever is building the app or a pack, and it is already in the log.
     if (event.severity === 'diagnostic') return;
     if (event.severity === 'fatal') {
       tell(
