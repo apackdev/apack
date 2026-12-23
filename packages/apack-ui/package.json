@@ -81,6 +81,11 @@
       "types": "./dist/components/monaco-error-filters.d.ts",
       "default": "./dist/components/monaco-error-filters.js"
     },
+    "./components/monaco-theme": {
+      "@apackdev/source": "./src/components/monaco-theme.ts",
+      "types": "./dist/components/monaco-theme.d.ts",
+      "default": "./dist/components/monaco-theme.js"
+    },
     "./components/node-dimensions": {
       "@apackdev/source": "./src/components/node-dimensions.ts",
       "types": "./dist/components/node-dimensions.d.ts",
@@ -391,6 +396,11 @@
       "types": "./dist/tailwind-preset.d.ts",
       "default": "./dist/tailwind-preset.js"
     },
+    "./theme": {
+      "@apackdev/source": "./src/theme.ts",
+      "types": "./dist/theme.d.ts",
+      "default": "./dist/theme.js"
+    },
     "./utils/json-detection": {
       "@apackdev/source": "./src/utils/json-detection.ts",
       "types": "./dist/utils/json-detection.d.ts",
@@ -400,6 +410,10 @@
       "@apackdev/source": "./src/utils/path-truncation.ts",
       "types": "./dist/utils/path-truncation.d.ts",
       "default": "./dist/utils/path-truncation.js"
+    },
+    "./tokens.css": {
+      "@apackdev/source": "./src/tokens.css",
+      "default": "./dist/tokens.css"
     }
   },
   "peerDependencies": {

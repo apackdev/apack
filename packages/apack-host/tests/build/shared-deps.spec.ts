@@ -142,6 +142,13 @@ describe('sharedFeModules', () => {
     expect(Object.keys(modules).length).toBeGreaterThan(0);
   });
 
+  it('serves modules only: a stylesheet of the kit is loaded by the window', () => {
+    const specifiers = Object.keys(sharedFeModules(RENDERER));
+
+    expect(specifiers).toContain('@apackdev/ui/tailwind-preset');
+    expect(specifiers.filter((specifier) => /\.(?:css|json)$/.test(specifier))).toEqual([]);
+  });
+
   // `@tiptap/pm/model` is `export * from 'prosemirror-model'`, so the module is the prosemirror one. Pointing
   // the two spellings at two modules is two copies of ProseMirror, which is what sharing them is for.
   it('sends both spellings of a ProseMirror module to the prosemirror package', () => {

@@ -2,11 +2,12 @@ import { windowPerformance, startStartupRecording } from './runtime/performance.
 import { hostDeclaration, installFromProtocol, provideHostState, runWindowStorageMigrations, type ShellRuntime } from '@apackdev/host/fe';
 import { createApp } from 'vue';
 import App from './views/App.vue';
+import '@apackdev/ui/tokens.css';
 import './style.css';
 import './boot/monaco';
-// highlight.js's stylesheet is global (.hljs, pre code.hljs), so the app owns it: imported from
-// @apackdev/ui it would ship again inside every build.bundleUi pack and restyle code everywhere.
-import 'highlight.js/styles/github-dark.css';
+import { startAppearance } from './boot/appearance';
+import { followAppTheme } from '@apackdev/ui/components/monaco-theme';
+import { settingsPort } from '@/runtime/settings';
 import { hostFrontend } from '@/views/packs/surface';
 import { createAppShell } from '@/runtime/shell';
 import 'virtual:host-shared-modules';
@@ -30,6 +31,8 @@ declare global {
 }
 
 installGlobalErrorHandling();
+startAppearance(settingsPort);
+followAppTheme(window.monaco);
 
 const query = new URLSearchParams(window.location.search);
 if (query.has('performanceStartup')) {

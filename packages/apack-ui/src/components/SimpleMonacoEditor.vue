@@ -3,7 +3,6 @@
     :modelValue="modelValue"
     :language="language"
     :readOnly="readOnly"
-    :theme="theme"
     :options="options"
     :placeholder="placeholder"
     :functionBody="functionBody"
@@ -32,7 +31,6 @@ export interface SimpleMonacoEditorProps {
   language?: string;
   readOnly?: boolean;
   minimal?: boolean;
-  theme?: string;
   height?: string;
   options?: editor.IStandaloneEditorConstructionOptions;
   placeholder?: string;
@@ -47,7 +45,6 @@ const props = withDefaults(defineProps<SimpleMonacoEditorProps>(), {
   language: 'javascript',
   readOnly: false,
   minimal: false,
-  theme: 'vs-dark',
   functionBody: false,
 });
 

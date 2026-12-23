@@ -36,7 +36,7 @@ const snapshot = shallowRef<SettingsSnapshot>({
   revision: 0,
   status: 'ready',
   values: {
-    app: { hotkeys: {}, personal: {}, projects: [] },
+    app: { appearance: 'dark', hotkeys: {}, personal: {}, projects: [] },
     packs: { first: { preferences: { name: 'First' } }, second: { preferences: { name: 'Second' } } },
     features: {},
   },

@@ -345,8 +345,8 @@ export const LAYERS: {
   // it imported `@apackdev/testing` and didn't declare it until this row existed.
   //
   // `@apackdev/ui` is here as the pack FE bundler's *subject* rather than as a dependency of this code: `src`
-  // only ever resolves it by name — the Tailwind content globs, the host-proxy decision (`build.bundleUi`),
-  // `CHECKOUT_PACKAGES` — and the one real import is a test checking that proxying against the real module.
+  // only ever resolves it by name — its Tailwind preset, the Tailwind content globs, the host-proxy decision
+  // (`build.bundleUi`), `CHECKOUT_PACKAGES` — and the one real import is the spec that holds a pack's CSS to that preset.
   {
     name: '@apackdev/cli',
     dir: 'packages/apack-cli',

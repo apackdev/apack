@@ -13,7 +13,8 @@ import {
 export type { Command };
 import { hostClock, onHostDispose, terminalViews, type TerminalViewStream } from '@apackdev/sdk/fe';
 import type { TerminalInfo } from '../features/terminal/state.ts';
-import { TERMINAL_COLORS, TERMINAL_THEME } from '../../be/terminal-colors.ts';
+import { currentTheme, onThemeChange } from '@apackdev/ui/theme';
+import { TERMINAL_PALETTES, terminalColors } from '../../be/terminal-colors.ts';
 
 /**
  * **The feature's seam to what draws its terminals.** Every view the code surface has is here, and this is
@@ -90,19 +91,25 @@ const FONT = { family: 'JetBrains Mono, Cascadia Code, Fira Code, Menlo, monospa
 const rgb = (color: string): number => Number.parseInt(color.slice(1), 16);
 
 /**
- * The colours a terminal is drawn in. The sixteen a program names by number are the same sixteen the
- * session was told it has (`TERMINAL_COLORS`), so what a program asks the terminal for and what the person
- * sees are one palette.
+ * The colours a terminal is drawn in, in the window's theme. The sixteen a program names by number are the same sixteen a
+ * session started in that theme was told it has (`terminalColors`), so what a program asks the terminal for and what the
+ * person sees are one palette.
  */
-const THEME: Theme = {
-  background: rgb(TERMINAL_THEME.background),
-  foreground: rgb(TERMINAL_THEME.foreground),
-  cursor: rgb(TERMINAL_THEME.cursor),
-  cursorText: rgb(TERMINAL_THEME.cursorAccent),
-  selectionBackground: 0x264f78,
-  selectionForeground: null,
-  palette: xtermPalette(TERMINAL_COLORS.ansi.map(rgb)),
-};
+function terminalTheme(): Theme {
+  const light = currentTheme() === 'light';
+  const palette = TERMINAL_PALETTES[light ? 'light' : 'dark'];
+  return {
+    background: rgb(palette.background),
+    foreground: rgb(palette.foreground),
+    cursor: rgb(palette.cursor),
+    cursorText: rgb(palette.cursorText),
+    selectionBackground: rgb(palette.selection),
+    selectionForeground: null,
+    palette: xtermPalette(terminalColors(palette).ansi.map(rgb)),
+    // Most programs choose their colours for a dark ground, so on a light one text is darkened until it reads
+    ...(light && { minimumContrast: 4.5, matchBackground: 0xf6dfa4, currentMatchBackground: 0xf2b84b }),
+  };
+}
 
 /**
  * A path a program printed, with the line it names where it names one: `src/view.ts:42`, `./a/b.rs:7:3`.
@@ -323,6 +330,8 @@ class TerminalPool {
   private connections = new Map<string, BrokerConnection>();
   /** Unregisters this pool's renderer teardown hook once all views are gone. */
   private unregisterDispose: (() => void) | null = null;
+  /** Stops redrawing the views as the window changes theme, once all views are gone. */
+  private unfollowTheme: (() => void) | null = null;
 
   /**
    * This window's connection to the broker a terminal's session is on: the app's own, or the one a
@@ -448,7 +457,7 @@ class TerminalPool {
     const clock = hostClock();
     const view = new TerminalView(source, {
       font: FONT,
-      theme: THEME,
+      theme: terminalTheme(),
       // A path is opened as a file on this machine, which a path printed on another machine does not name
       detectors: info.target ? [] : [paths],
       // Where each command began, coloured by how it ended
@@ -482,6 +491,10 @@ class TerminalPool {
     view.element.dataset.apackTerminal = entry.terminalId;
     entry.view = view;
     this.unregisterDispose ??= onHostDispose(() => this.disposeAll());
+    this.unfollowTheme ??= onThemeChange(() => {
+      const theme = terminalTheme();
+      for (const drawn of this.entries.values()) drawn.view?.setTheme(theme);
+    });
     this.applyFolds(entry);
     if (mounted) view.mount(entry.wrapper);
   }
@@ -548,20 +561,20 @@ class TerminalPool {
     bar.dataset.terminalFind = '';
     bar.style.cssText =
       'position:absolute;top:6px;right:18px;z-index:4;display:flex;align-items:center;gap:6px;'
-      + 'padding:4px 6px;border-radius:6px;background:#2d2d2d;border:1px solid #444;color:#ddd;'
-      + 'font:12px system-ui,sans-serif;box-shadow:0 4px 16px rgb(0 0 0 / 0.5)';
+      + 'padding:4px 6px;border-radius:6px;background:rgb(var(--overlay));border:1px solid rgb(var(--line-strong));color:rgb(var(--fg));'
+      + 'font:12px system-ui,sans-serif;box-shadow:0 4px 16px rgb(var(--shadow) / 0.4)';
     const input = document.createElement('input');
     input.type = 'text';
     input.placeholder = 'Find';
     input.setAttribute('aria-label', 'Find in terminal');
     input.style.cssText =
-      'width:180px;padding:3px 6px;border-radius:4px;border:1px solid #555;background:#1e1e1e;color:inherit;font:inherit;outline:none';
+      'width:180px;padding:3px 6px;border-radius:4px;border:1px solid rgb(var(--line-strong));background:rgb(var(--raised));color:inherit;font:inherit;outline:none';
     const count = document.createElement('span');
     count.dataset.terminalFindCount = '';
     // Announced as it changes, so a screen reader hears the count and the match it is on
     count.setAttribute('role', 'status');
     count.setAttribute('aria-live', 'polite');
-    count.style.cssText = 'min-width:56px;text-align:center;color:#999';
+    count.style.cssText = 'min-width:56px;text-align:center;color:rgb(var(--fg-subtle))';
     let matchCase = false;
     const said = () => {
       const { current, total, more } = entry.view?.found ?? { current: 0, total: 0, more: false };
@@ -607,7 +620,7 @@ class TerminalPool {
     const caseToggle = button('Aa', 'Match case', () => {
       matchCase = !matchCase;
       caseToggle.setAttribute('aria-pressed', String(matchCase));
-      caseToggle.style.background = matchCase ? '#555' : 'transparent';
+      caseToggle.style.background = matchCase ? 'rgb(var(--selected))' : 'transparent';
       if (input.value !== '') void search();
     });
     caseToggle.setAttribute('aria-pressed', 'false');
@@ -646,7 +659,7 @@ class TerminalPool {
       asking.dataset.terminalPasteConfirm = '';
       asking.style.cssText =
         'position:absolute;left:8px;right:8px;bottom:8px;z-index:4;padding:10px 12px;border-radius:6px;'
-        + 'background:#2d2d2d;color:#e5e5e5;font:12px system-ui,sans-serif;box-shadow:0 4px 16px rgb(0 0 0 / 0.5)';
+        + 'background:rgb(var(--overlay));color:rgb(var(--fg));font:12px system-ui,sans-serif;box-shadow:0 4px 16px rgb(var(--shadow) / 0.4)';
       const lines = text.split(/\r\n|\r|\n/);
       const title = document.createElement('div');
       title.textContent = `This paste has ${lines.length} line${lines.length === 1 ? '' : 's'} and would run as it is pasted.`;
@@ -654,7 +667,7 @@ class TerminalPool {
       const pasting = document.createElement('pre');
       pasting.textContent = shown(lines.join('\n'));
       pasting.style.cssText =
-        'margin:8px 0;padding:6px 8px;max-height:120px;overflow:auto;background:#1e1e1e;border-radius:4px;'
+        'margin:8px 0;padding:6px 8px;max-height:120px;overflow:auto;background:rgb(var(--sunken));border-radius:4px;'
         + `font:12px ${FONT.family};white-space:pre-wrap;word-break:break-all`;
       const answer = (pasted: boolean) => {
         asking.remove();
@@ -666,8 +679,9 @@ class TerminalPool {
         made.textContent = label;
         made.dataset.terminalPasteAnswer = pasted ? 'paste' : 'cancel';
         made.style.cssText =
-          'margin-right:8px;padding:4px 10px;border-radius:4px;border:1px solid #555;'
-          + `background:${pasted ? '#0e639c' : 'transparent'};color:inherit;font:inherit;cursor:pointer`;
+          'margin-right:8px;padding:4px 10px;border-radius:4px;border:1px solid rgb(var(--line-strong));'
+          + `background:${pasted ? 'rgb(var(--accent))' : 'transparent'};color:${pasted ? 'rgb(var(--fg-on-accent))' : 'inherit'};`
+          + 'font:inherit;cursor:pointer';
         made.addEventListener('click', () => answer(pasted));
         return made;
       };
@@ -701,7 +715,8 @@ class TerminalPool {
     const notice = document.createElement('div');
     notice.style.cssText =
       'display:none;position:absolute;left:0;right:0;bottom:0;z-index:3;padding:4px 10px;'
-      + 'background:rgb(30 30 30 / 0.92);color:#bbb;border-top:1px solid #444;font:12px system-ui,sans-serif;pointer-events:none';
+      + 'background:rgb(var(--overlay) / 0.95);color:rgb(var(--fg-muted));border-top:1px solid rgb(var(--line-strong));'
+      + 'font:12px system-ui,sans-serif;pointer-events:none';
     wrapper.appendChild(notice);
     const entry: PoolEntry = {
       terminalId: info.id,
@@ -830,18 +845,21 @@ class TerminalPool {
     entry.wrapper.remove();
     this.entries.delete(terminalId);
     this.latest.delete(terminalId);
-    if (this.entries.size === 0) {
-      const unregister = this.unregisterDispose;
-      this.unregisterDispose = null;
-      unregister?.();
-    }
+    if (this.entries.size === 0) this.unfollowWindow();
+  }
+
+  /** No view is left to redraw as the window changes theme, or to end with it */
+  private unfollowWindow(): void {
+    const unregister = this.unregisterDispose;
+    this.unregisterDispose = null;
+    unregister?.();
+    this.unfollowTheme?.();
+    this.unfollowTheme = null;
   }
 
   /** The surface is going: every view, and every connection they were drawn over */
   disposeAll(): void {
-    const unregister = this.unregisterDispose;
-    this.unregisterDispose = null;
-    unregister?.();
+    this.unfollowWindow();
     for (const id of this.entries.keys()) this.dispose(id);
     const open = [...this.connections.values()];
     // Emptied first, so a connection closing here is not one that was lost
