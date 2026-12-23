@@ -526,6 +526,11 @@
       "types": "./dist/utils/json-detection.d.ts",
       "default": "./dist/utils/json-detection.js"
     },
+    "./utils/picture": {
+      "@apackdev/source": "./src/utils/picture.ts",
+      "types": "./dist/utils/picture.d.ts",
+      "default": "./dist/utils/picture.js"
+    },
     "./tokens.css": {
       "@apackdev/source": "./src/tokens.css",
       "default": "./dist/tokens.css"
