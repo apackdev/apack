@@ -66,8 +66,8 @@ export function createHostRuntime({
   /**
    * Leaves every terminal broker this runtime reached, and stops serving its targets' sockets. A broker
    * with no owner ends when its last client leaves, so this is what lets one a runtime started go while
-   * the process that started it lives on — a spec's worker, which runs the next file. The app itself
-   * never calls it: its process ending is the leaving.
+   * the process that started it lives on — a spec's worker, which runs the next file. A process that ends
+   * has left them by ending.
    */
   leaveTerminals(): Promise<void>;
 } {
