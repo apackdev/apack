@@ -563,8 +563,8 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
       call(async () => {
         // Whether there is a `client` is the whole of what `reply` reads it for, which makes '' the one string
         // that lies: the field is present, so `reply` answers that connection, while the app delivers only to
-        // the connection whose id matches (`api/src/transport/bus.ts`) and none is ever named ''. Refused rather
-        // than passed, because the answer would otherwise be addressed to nobody and dropped in silence.
+        // the connection whose id matches (`packages/server/src/transport/link-bus.ts`), and none is ever named ''.
+        // Refused rather than passed, because the answer would otherwise be addressed to nobody and dropped in silence.
         if (options?.client === '') {
           throw new Error(
             "app.send was given client: '', which says the ask arrived on a connection and names none, so the "

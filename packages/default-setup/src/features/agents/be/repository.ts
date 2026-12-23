@@ -22,6 +22,10 @@ export function addSession(session: SessionChange & Pick<AgentSession, 'thread' 
 
 export const changeSession = (id: EARS.EntityId, change: SessionChange): void => applyChange(id, change);
 
+/** The agent that was talked to last, in whichever thread */
+export const lastAgent = (): string | undefined =>
+  query(EARS.Entity.Thread).has('agent').orderBy('lastMessageTimestamp', 'desc').pickOne(['agent'])?.agent;
+
 export const turnById = (id: EARS.EntityId): Turn | undefined => query.ids(id).ofType(EARS.Entity.Turn).pickOne() ?? undefined;
 
 /** A thread's turns in the order they were asked for */

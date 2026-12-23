@@ -16,6 +16,7 @@ import {
   writeText,
 } from '#features/pages/disk.ts';
 import { userChangesSince } from '#features/code/be/services/user-changes.ts';
+import { filesIn, folderOf } from '../../_support/folders.ts';
 
 /** A folder that stands for another disk: what is in it says so, and nothing is renamed into it or out of it */
 const other = vi.hoisted(() => ({ disk: undefined as string | undefined, saysSo: true }));
@@ -38,37 +39,10 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   };
 });
 
-const made: string[] = [];
 afterEach(() => {
   other.disk = undefined;
   other.saysSo = true;
-  for (const dir of made.splice(0)) {
-    fs.chmodSync(dir, 0o700);
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
 });
-
-/** A folder on disk that holds `files`; a name ending in `/` is a folder */
-function folderOf(files: Record<string, string | Uint8Array> = {}): string {
-  const folder = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'pages-disk-'));
-  made.push(folder);
-  for (const [name, text] of Object.entries(files)) {
-    const file = path.join(folder, name);
-    fs.mkdirSync(name.endsWith('/') ? file : path.dirname(file), { recursive: true });
-    if (!name.endsWith('/')) fs.writeFileSync(file, text);
-  }
-  return folder;
-}
-
-/** Every file under a folder, by its path in it */
-const onDisk = (folder: string) =>
-  Object.fromEntries(
-    fs
-      .readdirSync(folder, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) => path.join(entry.parentPath, entry.name))
-      .map((file) => [path.relative(folder, file).split(path.sep).join('/'), fs.readFileSync(file, 'utf8')]),
-  );
 
 const refused = (kind: string, words: string) => ({ name: 'DiskError', kind, message: expect.stringContaining(words) });
 
@@ -109,8 +83,8 @@ describe('what is in a folder', () => {
 
   it('is refused when the folder is gone', async () => {
     const folder = folderOf();
-    await expect(listFiles(folder, 'was here')).rejects.toMatchObject(refused('gone', '"was here"'));
-    await expect(listFiles(path.join(folder, 'moved'))).rejects.toMatchObject(refused('gone', '"moved"'));
+    await expect(listFiles(folder, 'was here')).rejects.toMatchObject(refused('not-found', '"was here"'));
+    await expect(listFiles(path.join(folder, 'moved'))).rejects.toMatchObject(refused('not-found', '"moved"'));
   });
 
   // A folder nobody may read is not one for the user that owns everything, and Windows has no such mode
@@ -147,18 +121,18 @@ describe('the text of a file', () => {
     const folder = folderOf({ 'a.md': '\uFEFF---\r\ntitle: A # mine\r\n---\r\n\r\none\r\ntwo\r\n\r\n', 'b.txt': 'one\n\n', 'c.md': '' });
     expect(await readText(folder, 'a.md')).toEqual({ head: '\uFEFF---\ntitle: A # mine\n---\n\n', text: 'one\ntwo' });
     await writeText(folder, 'a.md', 'text', 'one\ntwo\nthree', 'one\ntwo');
-    expect(onDisk(folder)['a.md']).toBe('\uFEFF---\r\ntitle: A # mine\r\n---\r\n\r\none\r\ntwo\r\nthree\r\n\r\n');
+    expect(filesIn(folder)['a.md']).toBe('\uFEFF---\r\ntitle: A # mine\r\n---\r\n\r\none\r\ntwo\r\nthree\r\n\r\n');
     await writeText(folder, 'a.md', 'head', '---\ntitle: B\n---\n', '\uFEFF---\ntitle: A # mine\n---\n\n');
-    expect(onDisk(folder)['a.md']).toBe('---\r\ntitle: B\r\n---\r\none\r\ntwo\r\nthree\r\n\r\n');
+    expect(filesIn(folder)['a.md']).toBe('---\r\ntitle: B\r\n---\r\none\r\ntwo\r\nthree\r\n\r\n');
 
     expect(await readText(folder, 'b.txt'), 'every line of it, when it is plain text').toEqual({ head: '', text: 'one\n\n' });
     await writeText(folder, 'b.txt', 'text', 'one', 'one\n\n');
-    expect(onDisk(folder)['b.txt']).toBe('one');
+    expect(filesIn(folder)['b.txt']).toBe('one');
 
     await writeText(folder, 'c.md', 'text', 'new', '');
-    expect(onDisk(folder)['c.md'], 'a new one ends its last line').toBe('new\n');
+    expect(filesIn(folder)['c.md'], 'a new one ends its last line').toBe('new\n');
     await writeText(folder, 'c.md', 'text', '', 'new');
-    expect(onDisk(folder)['c.md']).toBe('');
+    expect(filesIn(folder)['c.md']).toBe('');
   });
 
   it('is not written over what something else wrote there since, nor into a file that is gone', async () => {
@@ -166,13 +140,45 @@ describe('the text of a file', () => {
     fs.writeFileSync(path.join(folder, 'a.md'), '---\na: 1\n---\ntheirs\n');
     const write = (part: 'head' | 'text', next: string, base: string) => writeText(folder, 'a.md', part, next, base);
     await expect(write('text', 'mine', 'one')).rejects.toMatchObject(refused('changed', '"a.md"'));
-    expect(onDisk(folder)).toEqual({ 'a.md': '---\na: 1\n---\ntheirs\n' });
+    expect(filesIn(folder)).toEqual({ 'a.md': '---\na: 1\n---\ntheirs\n' });
     await write('head', '---\na: 2\n---\n', '---\na: 1\n---\n');
-    expect(onDisk(folder), 'which is about the part that was typed in').toEqual({ 'a.md': '---\na: 2\n---\ntheirs\n' });
+    expect(filesIn(folder), 'which is about the part that was typed in').toEqual({ 'a.md': '---\na: 2\n---\ntheirs\n' });
 
     fs.rmSync(path.join(folder, 'a.md'));
-    await expect(write('text', 'mine', 'theirs')).rejects.toMatchObject(refused('gone', '"a.md"'));
-    expect(onDisk(folder)).toEqual({});
+    await expect(write('text', 'mine', 'theirs')).rejects.toMatchObject(refused('not-found', '"a.md"'));
+    expect(filesIn(folder)).toEqual({});
+  });
+
+  it('is read and written in the order it was asked for, and one of two saves over the same text is refused', async () => {
+    const folder = folderOf({ 'a.md': 'one\n' });
+    const save = (text: string, base: string) => writeText(folder, 'a.md', 'text', text, base);
+    const [before, , after, refusal] = await Promise.all([
+      readText(folder, 'a.md'),
+      save('two', 'one'),
+      readText(folder, 'a.md'),
+      save('three', 'one').catch((error: unknown) => error),
+    ]);
+    expect([before.text, after.text]).toEqual(['one', 'two']);
+    expect(refusal).toMatchObject({ kind: 'changed', text: 'two' });
+    expect(filesIn(folder)).toEqual({ 'a.md': 'two\n' });
+  });
+
+  it('is never written to where its file was before it was renamed', async () => {
+    const outcomes = new Set<string>();
+    for (let round = 0; round < 25; round++) {
+      const folder = folderOf({ 'a.md': 'one\n' });
+      const [saved] = await Promise.allSettled([writeText(folder, 'a.md', 'text', 'two', 'one'), renameFile(folder, 'a.md', 'b.md')]);
+      outcomes.add(saved.status);
+      expect(filesIn(folder)).toEqual({ 'b.md': saved.status === 'fulfilled' ? 'two\n' : 'one\n' });
+    }
+    expect(outcomes).toContain('fulfilled');
+  });
+
+  it('is as short as it was made', async () => {
+    const folder = folderOf({ 'a.md': `${'long '.repeat(50)}\n` });
+    const { text } = await readText(folder, 'a.md');
+    await writeText(folder, 'a.md', 'text', 'é', text);
+    expect(filesIn(folder)).toEqual({ 'a.md': 'é\n' });
   });
 
   it('may be saved again and again as it is typed, line ends at its end included', async () => {
@@ -183,7 +189,7 @@ describe('the text of a file', () => {
         await writeText(folder, file, 'text', text, base);
         base = text;
       }
-      expect(onDisk(folder)).toEqual({ [file]: file === 'a.md' ? 'a\n' : '' });
+      expect(filesIn(folder)).toEqual({ [file]: file === 'a.md' ? 'a\n' : '' });
     }
   });
 
@@ -196,7 +202,7 @@ describe('the text of a file', () => {
     for (const file of ['latin.txt', 'zeros.txt', 'long.md']) {
       await expect(readText(folder, file)).rejects.toMatchObject({ kind: 'not-text' });
     }
-    await expect(readText(folder, 'deleted.md')).rejects.toMatchObject(refused('gone', '"deleted.md"'));
+    await expect(readText(folder, 'deleted.md')).rejects.toMatchObject(refused('not-found', '"deleted.md"'));
   });
 });
 
@@ -207,14 +213,14 @@ describe('a new file', () => {
     await expect(createFile(folder, '', 'plan.md', 'theirs')).rejects.toMatchObject(refused('taken', '"plan.md"'));
     await expect(createFolder(folder, '', 'plan.md')).rejects.toMatchObject(refused('taken', '"plan.md"'));
     expect(await createFolder(folder, 'in', 'deeper')).toBe('in/deeper');
-    expect(onDisk(folder)).toEqual({ 'in/new.md': 'text', 'plan.md': 'mine' });
+    expect(filesIn(folder)).toEqual({ 'in/new.md': 'text', 'plan.md': 'mine' });
   });
 
   it('that nobody named takes the first name that is free', async () => {
     const folder = folderOf({ 'Untitled.md': 'one', 'Untitled 2.md': 'two' });
     const untitled = () => underFreeName('Untitled.md', (name) => createFile(folder, '', name));
     expect([await untitled(), await untitled()]).toEqual(['Untitled 3.md', 'Untitled 4.md']);
-    expect(onDisk(folder)).toMatchObject({ 'Untitled.md': 'one', 'Untitled 2.md': 'two' });
+    expect(filesIn(folder)).toMatchObject({ 'Untitled.md': 'one', 'Untitled 2.md': 'two' });
   });
 
   it('is one name, not a way to somewhere else', async () => {
@@ -223,7 +229,7 @@ describe('a new file', () => {
       await expect(createFile(folder, '', name)).rejects.toMatchObject({ kind: 'invalid' });
       await expect(renameFile(folder, 'a.md', name)).rejects.toMatchObject({ kind: 'invalid' });
     }
-    expect(onDisk(folder)).toEqual({ 'a.md': 'a' });
+    expect(filesIn(folder)).toEqual({ 'a.md': 'a' });
   });
 });
 
@@ -238,12 +244,21 @@ describe('another name or place', () => {
   it('is refused where something has the name, which stays as it is', async () => {
     const folder = folderOf({ 'a.md': 'a', 'b.md': 'b' });
     await expect(renameFile(folder, 'a.md', 'b.md')).rejects.toMatchObject(refused('taken', '"b.md"'));
-    expect(onDisk(folder)).toEqual({ 'a.md': 'a', 'b.md': 'b' });
+    expect(filesIn(folder)).toEqual({ 'a.md': 'a', 'b.md': 'b' });
 
     expect(await renameFile(folder, 'a.md', 'A.md'), 'its own, written otherwise').toBe('A.md');
     expect(await renameFile(folder, 'b.md', 'c.md')).toBe('c.md');
-    expect(onDisk(folder)).toEqual({ 'A.md': 'a', 'c.md': 'b' });
-    await expect(renameFile(folder, 'b.md', 'd.md')).rejects.toMatchObject(refused('gone', '"b.md"'));
+    expect(filesIn(folder)).toEqual({ 'A.md': 'a', 'c.md': 'b' });
+    await expect(renameFile(folder, 'b.md', 'd.md')).rejects.toMatchObject(refused('not-found', '"b.md"'));
+  });
+
+  it('is not for the folder itself, which would go from where the user keeps it', async () => {
+    const [folder, other] = [folderOf({ 'a.md': 'a' }), folderOf()];
+    for (const itself of ['', '.', 'in/..']) {
+      await expect(renameFile(folder, itself, 'other')).rejects.toMatchObject(refused('invalid', 'the folder itself'));
+      await expect(move(folder, [itself], other)).rejects.toMatchObject(refused('invalid', 'the folder itself'));
+    }
+    expect([filesIn(folder), filesIn(other)]).toEqual([{ 'a.md': 'a' }, {}]);
   });
 
   it('moves several, or none of them where one has nowhere to go', async () => {
@@ -252,18 +267,18 @@ describe('another name or place', () => {
     await expect(move(folder, ['a.md', 'b.md'], folder, 'into')).rejects.toMatchObject(refused('taken', '"b.md"'));
     await expect(move(folder, ['one/c.md', 'two/C.md'], folder, 'into'), 'of one name').rejects.toMatchObject(refused('taken', '"C.md"'));
     await expect(move(folder, ['a.md', 'one'], folder, 'one')).rejects.toMatchObject(refused('invalid', 'into itself'));
-    await expect(move(folder, ['a.md', 'gone.md'], folder, 'into')).rejects.toMatchObject(refused('gone', '"gone.md"'));
-    await expect(move(folder, ['a.md'], folder, 'nowhere')).rejects.toMatchObject(refused('gone', '"nowhere"'));
-    expect(onDisk(folder)).toEqual(files);
+    await expect(move(folder, ['a.md', 'gone.md'], folder, 'into')).rejects.toMatchObject(refused('not-found', '"gone.md"'));
+    await expect(move(folder, ['a.md'], folder, 'nowhere')).rejects.toMatchObject(refused('not-found', '"nowhere"'));
+    expect(filesIn(folder)).toEqual(files);
 
     await move(folder, ['a.md', 'one', 'into/b.md'], folder, 'into');
-    expect(onDisk(folder)).toEqual({ 'b.md': 'b', 'into/a.md': 'a', 'into/b.md': 'kept', 'into/one/c.md': '1', 'two/C.md': '2' });
+    expect(filesIn(folder)).toEqual({ 'b.md': 'b', 'into/a.md': 'a', 'into/b.md': 'kept', 'into/one/c.md': '1', 'two/C.md': '2' });
   });
 
   it('may be in another folder on the same disk', async () => {
     const [from, to] = [folderOf({ 'a.md': 'a' }), folderOf()];
     await move(from, ['a.md'], to);
-    expect([onDisk(from), onDisk(to)]).toEqual([{}, { 'a.md': 'a' }]);
+    expect([filesIn(from), filesIn(to)]).toEqual([{}, { 'a.md': 'a' }]);
   });
 
   it('is refused on another disk, before any of them has moved', async () => {
@@ -281,7 +296,7 @@ describe('another name or place', () => {
     // One disk may be mounted in two places, between which nothing is renamed either
     other.saysSo = false;
     await expect(move(here, ['a.md'], there)).rejects.toMatchObject(refused('invalid', '"a.md" can\'t be moved to another disk'));
-    expect([onDisk(here), onDisk(there)]).toEqual([{ 'a.md': 'a' }, { 'b.md': 'b' }]);
+    expect([filesIn(here), filesIn(there)]).toEqual([{ 'a.md': 'a' }, { 'b.md': 'b' }]);
   });
 });
 
@@ -291,7 +306,7 @@ it('finds the folder a person typed, their own by its short name', async () => {
   expect(await directoryAt('~')).toBe(os.homedir());
   await expect(directoryAt('  ')).rejects.toMatchObject({ kind: 'invalid' });
   await expect(directoryAt(path.join(folder, 'a.md'))).rejects.toMatchObject(refused('invalid', 'not a folder'));
-  await expect(directoryAt(path.join(folder, 'gone'))).rejects.toMatchObject(refused('gone', '"gone"'));
+  await expect(directoryAt(path.join(folder, 'gone'))).rejects.toMatchObject(refused('not-found', '"gone"'));
 });
 
 it('says of each file it wrote or moved that the user did it', async () => {

@@ -117,7 +117,7 @@ describe('boot migrations', () => {
     expect(declaring('pack'), 'only the pack that declared a `pack` migration').toEqual(['migrations-external']);
     expect(declaring('app'), 'and only the one that declared an `app` migration').toEqual(['migrations-built-in']);
 
-    // The boot's order (the API's setup/backend.ts)
+    // The boot's order (`startPacks`, `src/packs/runtime/start.ts`)
     runAppMigrations(registry);
     runPackMigrations(installedPacks);
 

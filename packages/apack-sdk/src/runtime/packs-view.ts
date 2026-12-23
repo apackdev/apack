@@ -62,6 +62,8 @@ export interface PackRegistryView extends PackExtensionsView {
   surfaceIds(): readonly FeatureRef[];
   /** The content writers registered for an entity type */
   contentWriters(entity: string): ContentWriter | undefined;
+  /** Where a registered pack's build has the bundle of a worker */
+  workerFile(packId: string, name: string): string;
   /** A registered pack's appliers */
   appliers(packId: string): readonly ContentApplier[];
   settingsCatalog(): SettingsCatalog;

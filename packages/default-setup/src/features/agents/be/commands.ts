@@ -1,0 +1,116 @@
+// What is asked of the agents: by a window, and by the app's own code (`ask('agents', { type: 'send', … })`).
+import { afterCommit } from '@apackdev/sdk/ears';
+import type { CommandScope } from '@apackdev/sdk/framework';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { EARS, query, write } from '#generated/ears.ts';
+import { broadcast, tell } from '#generated/events.ts';
+import {
+  answer,
+  changeSettings,
+  send,
+  stop,
+  unqueue,
+  type AnswerArgs,
+  type Answered,
+  type ChangeSettingsArgs,
+  type SendArgs,
+  type Sent,
+} from './agents.ts';
+import { fork, type ForkArgs } from './fork.ts';
+import { askOnce } from './one-off.ts';
+import { revert, summarize, type TurnBackArgs } from './turn-back.ts';
+
+export interface ChooseArgs {
+  threadId: EARS.EntityId;
+  /** The agent the next message goes to, by its id */
+  agent?: string;
+  /** Whether it plans first */
+  plan?: boolean;
+}
+
+export const agentCommands = {
+  /** Says something to a thread's agent, or starts a thread with it */
+  send: {
+    refuses: ['gone', 'no-agent'],
+    run(args: SendArgs, scope: CommandScope<'gone' | 'no-agent'>): Sent {
+      const sent = send(args, scope);
+      if (sent.started) showUnlessAsked(sent.threadId, scope);
+      if (scope.client) tellFlowsOfMessage(sent, args);
+      return sent;
+    },
+  },
+
+  /** Stops what a thread's agent does, and takes back what waits for it */
+  stop: { run: (args: { threadId: EARS.EntityId }): void => stop(args) },
+
+  /** Takes back a message that waits */
+  unqueue: { run: (args: { messageId: EARS.EntityId }): void => unqueue(args) },
+
+  /** Answers something an agent asked */
+  answer: {
+    refuses: ['gone', 'invalid'],
+    run(args: AnswerArgs, scope: CommandScope<'gone' | 'invalid'>): Answered {
+      const answered = answer(args, scope);
+      if (answered.threadId) showUnlessAsked(answered.threadId, scope);
+      return answered;
+    },
+  },
+
+  /** Keeps what the composer of a thread is set to, for what is said in it next */
+  choose: {
+    refuses: ['gone'],
+    run({ threadId, agent, plan }: ChooseArgs, { refuse }: CommandScope<'gone'>): void {
+      if (!query.ids(threadId).exists()) throw refuse('gone', 'That thread was deleted');
+      write(threadId).setMany({ agent, plan });
+    },
+  },
+
+  /** Changes what an agent is set to in a thread */
+  changeSettings: {
+    refuses: ['invalid'],
+    run: (args: ChangeSettingsArgs, scope: CommandScope<'invalid'>): void => changeSettings(args, scope),
+  },
+
+  /** Takes a thread back to before a message, and with `restoreFiles` the files that were changed since */
+  revert: {
+    refuses: ['gone'],
+    run: (args: TurnBackArgs & { restoreFiles?: boolean }, scope: CommandScope<'gone'>): void => revert(args, scope),
+  },
+
+  /** Takes a thread back to before a message, and has what is left summed up */
+  summarize: { refuses: ['gone'], run: (args: TurnBackArgs, scope: CommandScope<'gone'>): void => summarize(args, scope) },
+
+  /** Starts a thread that goes on from a message of another */
+  fork: {
+    refuses: ['gone'],
+    run(args: ForkArgs, scope: CommandScope<'gone'>): { threadId: EARS.EntityId } {
+      const forked = fork(args, scope);
+      showUnlessAsked(forked.threadId, scope);
+      return forked;
+    },
+  },
+
+  /** A short answer outside any thread, from the agent chosen for those. What asks need not know which there are: it asks the role `agents` */
+  ask: {
+    refuses: ['no-answer'],
+    async run({ system, text }: { system: string; text: string }, { refuse, signal }: CommandScope<'no-answer'>): Promise<string> {
+      try {
+        return await askOnce({ system, text, signal });
+      } catch (error) {
+        throw refuse('no-answer', errorMessage(error));
+      }
+    },
+  },
+};
+
+/** A window opens the thread it had started from the answer. One that no window asked for is shown in all of them */
+function showUnlessAsked(threadId: EARS.EntityId, { client }: Pick<CommandScope, 'client'>): void {
+  if (!client) afterCommit(() => broadcast('threads', { type: 'SHOW_THREAD', threadId }));
+}
+
+/** Tells the flows what the user said. What a flow says is not told, or one that answers would answer itself */
+function tellFlowsOfMessage({ threadId, messageId }: Sent, { text, references }: SendArgs): void {
+  const { agent, plan } = query.ids(threadId).ofType(EARS.Entity.Thread).pickOne(['agent', 'plan'])!;
+  const payload = { threadId, messageId, text, agent, plan, ...(references && { references }) };
+  afterCommit(() => tell('brain', { type: 'TRIGGER_BRAIN_EVENT', eventType: 'user.message', payload }));
+}

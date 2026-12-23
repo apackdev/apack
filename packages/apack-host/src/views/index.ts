@@ -45,6 +45,27 @@ interface HostView {
 /** A view of `read`'s value, read again whenever `onChange` calls back */
 export const hostView = (read: () => unknown, onChange: HostView['onChange']): HostView => Object.assign(() => read(), { onChange });
 
+/** Where a feed says what it shows */
+interface Shown {
+  show(this: void, value: unknown): void;
+  /** Why it can't show anything. It may go on to show something after it */
+  fail(this: void, error: unknown): void;
+}
+
+/**
+ * A view that says itself what it shows and when, and keeps what it needs to: a file that is read as it grows, say,
+ * where all that was read of it is still there for the next line. It is started once for each distinct request, with
+ * the request's arguments, and what starting it answers ends it.
+ */
+interface FeedView {
+  (): unknown;
+  readonly start: (args: unknown, shown: Shown) => () => void;
+}
+
+/** A view that `start` feeds, never within the call that starts it */
+export const feedView = <Args>(start: (args: Args, shown: Shown) => () => void): FeedView =>
+  Object.assign(() => undefined, { start: start as FeedView['start'] });
+
 type ViewObserver = (update: ViewUpdate) => void;
 
 /** A feature's view of what needs the person (`attention` of `defineFeature`), the one that is given its system */
@@ -164,6 +185,23 @@ export function createViewHost({ ears, packs, systems }: ViewHostOptions): ViewH
     };
   };
 
+  const startFeed = (shared: SharedView, feed: FeedView) => {
+    let running = true;
+    const tell = (update: { ok: true; value: unknown } | { ok: false; error: string }) => {
+      if (running) deliver(shared, { ...update, commit: ears().lastCommit() });
+    };
+    const end = feed.start(shared.request.args, {
+      show: (value) => tell({ ok: true, value }),
+      fail: (error) => tell({ ok: false, error: errorMessage(error) }),
+    });
+    shared.stop = () => {
+      running = false;
+      end();
+    };
+    // It follows no commit, so nobody waits for it to have read one
+    shared.caughtUp = (then) => then();
+  };
+
   const start = (shared: SharedView) => {
     const read = resolve(shared);
     if (typeof read === 'string') {
@@ -183,6 +221,10 @@ export function createViewHost({ ears, packs, systems }: ViewHostOptions): ViewH
         if (stopped || delivered) then();
         else queueMicrotask(then);
       };
+      return;
+    }
+    if ('start' in read) {
+      startFeed(shared, read as FeedView);
       return;
     }
     if ('onChange' in read) {
