@@ -23,7 +23,7 @@ test('a pack that comes with the app can be turned off, removed, replaced and re
 
   await choose('Remove…');
   await appPage
-    .getByRole('dialog', { name: `Remove ${NAME}?` })
+    .getByRole('alertdialog', { name: `Remove ${NAME}?` })
     .getByRole('button', { name: 'Remove' })
     .click();
   await expect(appPage.getByRole('region', { name: 'Not installed' }).getByRole('group', { name: NAME })).toBeVisible();
