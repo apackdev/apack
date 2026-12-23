@@ -4,7 +4,14 @@ import path from 'node:path';
 import { createLogger } from '@apackdev/sdk/logger';
 import { createEarsEngine, type Ears, type EarsDatabase, type EarsEngine } from '@elmdb/ears';
 import { DATABASE_FORMAT, openDatabase } from '@elmdb/ears/database';
-import { BackupExistsError, UnknownBackupDatabasesError, type BackupSummary, type RestoredBackup } from '@apackdev/sdk/services';
+import { _packEntityTypes, type PackDataDeclarations } from '@apackdev/sdk/framework';
+import {
+  BackupExistsError,
+  UnknownBackupDatabasesError,
+  type BackupSummary,
+  type RestoredBackup,
+  type UnknownEntityType,
+} from '@apackdev/sdk/services';
 
 const logger = createLogger('database:backup');
 
@@ -78,10 +85,14 @@ const pathExists = (target: string): Promise<boolean> =>
     () => false,
   );
 
+/** The name of the pack that declares each entity type, by the type */
+const packsByType = (packs: Iterable<PackDataDeclarations & { readonly name: string }>): Record<string, string> =>
+  Object.fromEntries([...packs].flatMap((pack) => Object.keys(_packEntityTypes(pack)).map((type) => [type, pack.name])));
+
 /**
  * Copies `stores`, and the media folder at `mediaPath`, into a new folder in `targetPath`. Each store is copied by elmdb itself
  * (`copyTo`, its compacted copy), so a backup taken while the app is running holds it as of one moment rather than
- * whatever the files happened to say as they were read.
+ * whatever the files happened to say as they were read. `packs` are the installed ones' manifests, which say whose data it is.
  *
  * What says that a folder is a backup, its `metadata.json`, is written last, and one that fails is taken away again, so that
  * half a backup is never taken for a whole one.
@@ -89,7 +100,19 @@ const pathExists = (target: string): Promise<boolean> =>
 export async function exportDatabase(
   stores: BackupStores,
   targetPath: string,
-  { name, mediaPath, appVersion, log = defaultLog }: { name?: string; mediaPath: string; appVersion?: string; log?: BackupLog },
+  {
+    name,
+    mediaPath,
+    appVersion,
+    packs = [],
+    log = defaultLog,
+  }: {
+    name?: string;
+    mediaPath: string;
+    appVersion?: string;
+    packs?: Parameters<typeof packsByType>[0];
+    log?: BackupLog;
+  },
 ): Promise<string> {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const backupPath = path.join(targetPath, name || `apack-backup-${timestamp}`);
@@ -122,6 +145,8 @@ export async function exportDatabase(
       // backup restores is settled by opening its databases (readBackup), never by what this says.
       ...(appVersion !== undefined && { appVersion }),
       storageFormats: Object.fromEntries(databases.map((database) => [database, DATABASES[database].format])),
+      // For the app that restores it without one of these packs, which can then say whose rows nothing reads there
+      entityTypes: packsByType(packs),
     })}\n`,
   );
 
@@ -178,7 +203,7 @@ export async function importDatabase(
       log.warn('The backup lists stores it has no folder for: the ones here stay as they are', { missingDatabases });
     if (unknownEntityTypes.length) {
       log.warn('The backup holds entities of types no installed pack declares', {
-        types: unknownEntityTypes.map(([type, count]) => `${type} (${count})`),
+        types: unknownEntityTypes.map(({ type, count, pack }) => `${type} (${count}${pack ? `, of "${pack}"` : ''})`),
       });
     }
     // A store the backup holds and the caller has none for is left out, as a store it doesn't know is
@@ -273,11 +298,11 @@ export interface BackupContents {
   /** Stores its metadata lists with no folder to restore: lost since it was made. Importing leaves the app's own as they are */
   missingDatabases: DatabaseName[];
   /**
-   * Entity types in its primary database that no installed pack declares, with how many rows each has: a pack that
-   * was installed when the backup was made and isn't now. Restoring keeps those rows, but nothing reads them until
-   * that pack is back. Empty when the caller named no entity types to check against.
+   * Entity types in its primary database that aren't among those the caller named: of a pack that ran when the backup was
+   * made and doesn't here. Restoring keeps those rows, but nothing reads them until that pack is back. Empty when the
+   * caller named none.
    */
-  unknownEntityTypes: Array<[string, number]>;
+  unknownEntityTypes: UnknownEntityType[];
 }
 
 /**
@@ -291,7 +316,7 @@ export interface BackupContents {
 export function readBackup(dir: string, entityTypes: Iterable<string> = [], validate?: (ears: Ears) => void): BackupContents {
   const metadataFile = path.join(dir, 'metadata.json');
   if (!fs.existsSync(metadataFile)) throw new Error(`${dir} isn't a backup: it has no metadata.json`);
-  let metadata: { timestamp?: unknown; databases?: unknown; appVersion?: unknown; storageFormats?: unknown };
+  let metadata: { timestamp?: unknown; databases?: unknown; appVersion?: unknown; storageFormats?: unknown; entityTypes?: unknown };
   try {
     metadata = JSON.parse(fs.readFileSync(metadataFile, 'utf8'));
   } catch (error) {
@@ -327,9 +352,15 @@ export function readBackup(dir: string, entityTypes: Iterable<string> = [], vali
     const perType = new Map(Object.entries(engine.admin.countEntities()));
     const known = new Set(entityTypes);
     const counts = [...known].sort().flatMap((type) => (perType.has(type) ? [[type, perType.get(type)!] as [string, number]] : []));
+    const packs = isRecord(metadata.entityTypes) ? metadata.entityTypes : {};
     // With no types to check against there is nothing to call unknown, so an import that doesn't ask stays quiet
-    const unknownEntityTypes =
-      known.size === 0 ? [] : [...perType].filter(([type]) => !known.has(type)).sort(([a], [b]) => a.localeCompare(b));
+    const unknownEntityTypes = [...perType]
+      .filter(([type]) => known.size > 0 && !known.has(type))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([type, count]): UnknownEntityType => {
+        const pack = packs[type];
+        return { type, count, ...(typeof pack === 'string' && { pack }) };
+      });
     return {
       ...(typeof metadata.timestamp === 'number' && { timestamp: metadata.timestamp }),
       ...(appVersion !== undefined && { appVersion }),

@@ -33,7 +33,7 @@ export function startCommit(
   const h = startMachine(commitState, { reports: COMMIT_REPORTS });
   const dir = options.directory === undefined ? '/work/one' : options.directory;
   if (dir !== null) {
-    h.send({ type: 'CODE_STARTED', directory: dir });
+    h.send({ type: 'CODE_STARTED', directory: dir, openedDirectory: dir });
     if (options.openDiffs) h.send({ type: 'OPEN_DIFFS_CHANGED', openDiffs: options.openDiffs });
     if (options.resetAfterOpen !== false) h.reset();
   } else if (options.openDiffs) {

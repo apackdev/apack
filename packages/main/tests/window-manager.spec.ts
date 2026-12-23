@@ -214,7 +214,7 @@ describe('the main window', () => {
     },
   );
 
-  it('waits for a page that began again while it loaded, which the dev server has one do', async () => {
+  it('waits for a page that was reloaded while it loaded, as the developer tools can', async () => {
     api.resolve();
     electron.says = false;
     electron.load = () => Promise.reject(Object.assign(new Error('ERR_ABORTED (-3) loading the page'), { code: 'ERR_ABORTED' }));

@@ -5,6 +5,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { SettingsSchema } from '#features/agents/be/settings-schema.ts';
+import { nameOfValue } from './setting-words.ts';
 
 /** What an answer changes for the turns that follow, in the words of the session's settings */
 const { settings, schema } = defineProps<{
@@ -18,7 +19,7 @@ const { settings, schema } = defineProps<{
 const changes = computed(() =>
   Object.entries(settings).flatMap(([name, value]) => {
     const setting = schema?.properties[name];
-    return setting ? [`${setting.title} is “${setting['x-labels']?.[String(value)] ?? String(value)}”`] : [];
+    return setting ? [`${setting.title} is “${nameOfValue(setting, value)}”`] : [];
   }),
 );
 </script>

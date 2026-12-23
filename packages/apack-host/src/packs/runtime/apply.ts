@@ -160,8 +160,8 @@ export function applyPacks(
      * destroyed is known to be theirs, and the only reason the user's edit to one part of an item does not
      * freeze the rest of it.
      *
-     * A user-requested import (`importContent`) passes none, which is what makes asking for a pack's
-     * data back ask for the entities to come back.
+     * An import that the user asks for (`importContent`) starts with an empty one, which is what makes asking for a
+     * pack's data back ask for the entities to come back.
      */
     const record = applyRecord(new Map(Object.entries(applied.items)));
     try {

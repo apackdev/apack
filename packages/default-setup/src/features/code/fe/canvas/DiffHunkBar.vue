@@ -42,7 +42,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { ChevronDown, ChevronUp } from 'lucide-vue-next';
-import type { DiffHunk } from '#features/code/be/types.ts';
+import type { DiffHunk } from '@apackdev/git';
 import { firstChangedLine, hunkLines } from '#features/code/fe/utils/diff-hunks.ts';
 
 const props = defineProps<{

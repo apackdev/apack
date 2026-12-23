@@ -226,11 +226,6 @@
       "types": "./dist/composables/useClickOutside.d.ts",
       "default": "./dist/composables/useClickOutside.js"
     },
-    "./composables/useContextMenu": {
-      "@apackdev/source": "./src/composables/useContextMenu.ts",
-      "types": "./dist/composables/useContextMenu.d.ts",
-      "default": "./dist/composables/useContextMenu.js"
-    },
     "./composables/useDebounce": {
       "@apackdev/source": "./src/composables/useDebounce.ts",
       "types": "./dist/composables/useDebounce.d.ts",
@@ -320,11 +315,6 @@
       "@apackdev/source": "./src/design/ContextMenu.ts",
       "types": "./dist/design/ContextMenu.d.ts",
       "default": "./dist/design/ContextMenu.js"
-    },
-    "./design/ContextMenuPopup": {
-      "@apackdev/source": "./src/design/ContextMenuPopup.ts",
-      "types": "./dist/design/ContextMenuPopup.d.ts",
-      "default": "./dist/design/ContextMenuPopup.js"
     },
     "./design/CopyButton": {
       "@apackdev/source": "./src/design/CopyButton.ts",
@@ -565,6 +555,11 @@
       "@apackdev/source": "./src/monaco/text.ts",
       "types": "./dist/monaco/text.d.ts",
       "default": "./dist/monaco/text.js"
+    },
+    "./tabs": {
+      "@apackdev/source": "./src/tabs.ts",
+      "types": "./dist/tabs.d.ts",
+      "default": "./dist/tabs.js"
     },
     "./tailwind-preset": {
       "@apackdev/source": "./src/tailwind-preset.ts",

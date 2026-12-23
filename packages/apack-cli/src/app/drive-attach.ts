@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import type { AttachedSession, AttachedSessionOptions } from '@apackdev/testing';
 import { readSession, touchSession, waitForSession, STARTED_BY_ENV, type DevSession } from '@apackdev/host/dev-session';
-import { processWork, type WorkReading } from '@apackdev/sdk/progress';
+import { processWork } from '@apackdev/sdk/progress';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { holdExclusiveLock, readLock, type ExclusiveLock } from '@apackdev/host/exclusive-lock';
 import { dataDirInUse } from './profiles';
@@ -122,10 +122,8 @@ export async function spawnDevApp(
     exited = true;
   });
   try {
-    // For as long as the launcher works: a cold start builds the pack before the app publishes anything. One with
-    // no pid cannot be read, so its wait is bounded by silence alone, as every unreadable party's is
-    const work: WorkReading = child.pid === undefined ? () => Promise.resolve(undefined) : processWork(child.pid);
-    const session = await waitForSession(dataDir, { work, isAlive: () => !exited });
+    // For as long as the launcher works: a cold start builds the pack before the app publishes anything
+    const session = await waitForSession(dataDir, { work: processWork(child.pid), isAlive: () => !exited });
     return { session, logPath: session.logPath ?? logPath };
   } catch (error) {
     const tail = fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf-8').trimEnd().split('\n').slice(-6).join('\n') : '';
@@ -135,17 +133,9 @@ export async function spawnDevApp(
 
 const spawnLockFile = (dataDir: string): string => path.join(dataDir, 'spawn.lock');
 
-/**
- * The work of whoever holds the spawn lock: the caller that is starting the app a loser is waiting for. A lock
- * that names nobody readable gives no reading, so the wait is bounded by its silence alone.
- */
-const spawnHolderWork = (dataDir: string): WorkReading => {
-  const holder = readLock(spawnLockFile(dataDir))?.pid;
-  return holder === undefined ? () => Promise.resolve(undefined) : processWork(holder);
-};
-
-/** A loser's wait: for the winner's session, for as long as the winner is working to publish it */
-const waitForWinner = (dataDir: string): Promise<DevSession> => waitForSession(dataDir, { work: spawnHolderWork(dataDir) });
+/** A loser's wait: for the session of whoever holds the spawn lock, for as long as that one is working to publish it */
+const waitForWinner = (dataDir: string): Promise<DevSession> =>
+  waitForSession(dataDir, { work: processWork(readLock(spawnLockFile(dataDir))?.pid) });
 
 /** Thrown by the lock's own refusal and caught here; nothing outside sees it. */
 const HELD = new Error('another spawn holds this data dir');
@@ -155,8 +145,8 @@ const HELD = new Error('another spawn holds this data dir');
  *
  * Two concurrent `--spawn`s both see no session and both spawn `dev`. The second `dev`'s Electron is
  * refused by the single-instance lock — which is scoped to the data dir — and exits, but by then its own
- * `waitForApi` can have seen the *first* app's port file appear and published a session carrying its own
- * pid and the other app's port. A later reclaim then signals a supervisor holding nothing while the real
+ * `waitForApi` can have seen the *first* app's API come up and published a session carrying its own
+ * pid and the other app's debug port. A later reclaim then signals a supervisor holding nothing while the real
  * app survives with its session deleted. The mtime bound on the debug port cannot separate two launches
  * that started together; only a lock can, which is why the plan asked for one here.
  *

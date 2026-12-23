@@ -181,7 +181,7 @@ function readField(name: string, settled: Settled, holder: Holder): SchemaField 
       return {
         ...described,
         kind: 'choice',
-        ...readChoices({ 'x-labels': { true: 'On', false: 'Off', null: 'Not set' }, ...schema, 'enum': [true, false] }, 'null'),
+        ...readChoices({ 'x-labels': { true: 'On', false: 'Off' }, 'x-placeholder': 'Not set', ...schema, 'enum': [true, false] }, 'null'),
       };
     case 'number':
     case 'integer': {
@@ -218,7 +218,7 @@ const nameOf = (value: Choice['value']): string =>
   value === null ? 'None' : /^[a-z][a-zA-Z_-]*$/.test(String(value)) ? inWords(String(value)) : String(value);
 
 function readChoices(schema: JsonSchema, none: Described['none']): { choices: Choice[]; isSegmented: boolean } {
-  const labels = schemaIn(schema['x-labels']);
+  const labels: Record<string, unknown> = { null: schema['x-placeholder'], ...schemaIn(schema['x-labels']) };
   const choice = (value: Choice['value']): Choice => ({ value, label: textIn(labels[String(value)]) ?? nameOf(value) });
   const isValue = (value: unknown): value is string | number | boolean => ['string', 'number', 'boolean'].includes(typeof value);
   const choices = (schema.enum as unknown[]).filter(isValue).map(choice);

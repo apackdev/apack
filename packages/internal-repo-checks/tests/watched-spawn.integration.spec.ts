@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
+import { _listProcesses } from '@apackdev/sdk/progress';
 import { runWatched } from '../../../scripts/lib/watched-spawn.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'watched-spawn-'));
@@ -17,17 +18,14 @@ async function watched(command: string, options: { idleMs?: number } = {}) {
     env: { ...process.env, PID: path.join(dir, 'pid') },
     output: (text) => (printed += text),
   });
-  return { ...outcome, printed, runs: runs() };
+  return { ...outcome, printed, runs: await runs() };
 }
 
-function runs(): boolean {
+/** Whether the process of `$PID` runs. One that has ended is still listed until the system has taken its result, as a `Z` */
+async function runs(): Promise<boolean> {
   if (!fs.existsSync(path.join(dir, 'pid'))) return false;
-  try {
-    process.kill(Number(fs.readFileSync(path.join(dir, 'pid'), 'utf8')), 0);
-    return true;
-  } catch {
-    return false;
-  }
+  const pid = Number(fs.readFileSync(path.join(dir, 'pid'), 'utf8'));
+  return (await _listProcesses())!.some((each) => each.pid === pid && !each.state.startsWith('Z'));
 }
 
 it('answers what a command answered, with what it printed', async () => {
@@ -60,9 +58,11 @@ it.each(['SIGINT', 'SIGTERM'] as const)('leaves nothing running when it is inter
   let printed = '';
   child.stdout.on('data', (chunk: Buffer) => (printed += chunk.toString()));
   await once(child.stdout, 'data');
-  expect(runs()).toBe(true);
+  expect(await runs()).toBe(true);
 
   child.kill(signal);
   const [, endedBy] = (await once(child, 'exit')) as [number | null, NodeJS.Signals | null];
-  expect({ endedBy, runs: runs(), printed }).toEqual({ endedBy: signal, runs: false, printed: 'started\n' });
+  expect({ endedBy, runs: await runs() }).toEqual({ endedBy: signal, runs: false });
+  // The shell may still say what became of what it started
+  expect(printed).not.toContain('answered');
 });

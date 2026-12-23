@@ -3,7 +3,10 @@ import * as path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createEarsEngine, type EARS, type EarsDatabase } from '@elmdb/ears';
 import { untypedCreate } from '@apackdev/sdk/ears';
+import { bindHost } from '@apackdev/sdk/runtime';
+import { unbindHost } from '@apackdev/sdk/runtime/internals';
 import { openDatabase } from '@elmdb/ears/database';
+import { _declarationRevision, PACK_SNAPSHOT_FORMAT, type PackManifest } from '@apackdev/pack-format';
 import { _appDataPaths } from '@apackdev/sdk/utils';
 import { databaseBackupStore, importDatabase } from '../../src/backup/index.ts';
 import { openDatabaseStore } from '../../src/database/open.ts';
@@ -20,6 +23,7 @@ const retained: string[] = [];
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+  unbindHost();
   for (const store of stores.splice(0)) store.close();
   for (const dir of retained.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
   removeTempDirs();
@@ -57,7 +61,7 @@ async function fixture(settings: unknown = {}) {
   const paths = _appDataPaths(current);
   const { database, engine } = openDatabaseStore({
     path: paths.lmdb,
-    schema: schemaWith(readInstalledSchema(schemaContext(current)), ['Note']),
+    schema: schemaWith(readInstalledSchema(schemaContext(current)), ['Note', 'Relic']),
   });
   stores.push(database);
   const notes = engine;
@@ -65,18 +69,50 @@ async function fixture(settings: unknown = {}) {
   return { backup, database, engine, notes, current, media: paths.media };
 }
 
-function appData(f: Awaited<ReturnType<typeof fixture>>) {
+function appData(f: Awaited<ReturnType<typeof fixture>>, packs = createNativePackTestRegistry()) {
   vi.stubEnv('APACK_ENV', 'test');
   vi.stubEnv('APACK_USER_DATA_DIR', f.current);
-  return createHostRuntime({
+  const runtime = createHostRuntime({
     runHistory: _openTestRunHistory(),
     database: f.database,
     engine: f.engine,
-    packs: createNativePackTestRegistry(),
+    packs,
     appVersion: '1.0.0',
     transport: { rootEvents: testRootEvents },
-  }).services.appData;
+  });
+  bindHost(runtime);
+  return runtime.services.appData;
 }
+
+it('names the pack whose rows it brings back while that doesn’t run, and only the type of rows no pack declared', async () => {
+  const f = await fixture();
+  f.engine.create('Relic');
+  const manifest: PackManifest = { id: 'notebook', name: 'Notebook', version: '1.0.0', data: { entities: { Note: {} } } };
+  const packs = createNativePackTestRegistry();
+  // Installed and turned off, so nothing registered what it declares
+  packs.catalog.replace([
+    {
+      dir: '/packs/notebook',
+      enabled: false,
+      snapshot: {
+        format: PACK_SNAPSHOT_FORMAT,
+        declarationRevision: _declarationRevision(manifest),
+        manifest,
+        types: { entities: {}, relKinds: {}, roles: {} },
+        entityDestinations: {},
+        facades: {},
+      },
+    },
+  ]);
+  const service = appData(f, packs);
+
+  const backup = await service.exportBackup(tempDir('settings-backup-made-'), { name: 'made here' });
+  expect((await service.importBackup(backup)).unknownEntityTypes).toEqual([
+    { type: 'Note', count: 1, pack: 'Notebook' },
+    { type: 'Relic', count: 1 },
+  ]);
+  expect(f.notes.query('Note').ids()).toEqual(['Note-current']);
+});
 
 it('restores the incumbent when installing the imported data fails', async () => {
   const f = await fixture();

@@ -3,16 +3,12 @@ import { test, expect } from '@apackdev/testing';
 /**
  * A pack's WebAssembly module loads from its installed build, over `pack://`, inside the app.
  *
- * **This is the half of the one-VT-core goal that can kill it** (`docs/goals/goal-one-vt-core.md`,
- * Phase 0b): the broker's VT core has a WebAssembly build, and the window can only use it if a module
- * shipped by a pack can be fetched and instantiated from the revision the app actually installed. Every
- * other part of that plan is wasted if this does not work, and it cannot be answered by a unit test —
- * the protocol handler, the installed layout and the browser's WebAssembly implementation are all real
- * here and none of them is in a vitest process.
+ * A pack may ship one beside its frontend, and it is worth nothing unless a window can fetch and instantiate it from
+ * the revision that the app installed. No unit test can answer that: the protocol handler, the installed layout and the
+ * browser's WebAssembly are all real here, and none of them is in a vitest process.
  *
- * `public/answer.wasm` is 39 bytes, hand-assembled: a module exporting one function returning 42. The
- * module's *capabilities* are not the subject — the route is. A real 828 KB core would prove nothing more
- * about the route and would put a binary in the repository.
+ * `public/answer.wasm` is 39 bytes, hand-assembled: a module exporting one function returning 42. The subject is the
+ * route and not what a module can do, so a larger one would show nothing more.
  *
  * **The base comes from the document rather than from a guess.** A pack's stylesheet is loaded from
  * `pack://<id>/builds/<revision>/runtime/fe.css`, so the revision the app accepted is already in the DOM;

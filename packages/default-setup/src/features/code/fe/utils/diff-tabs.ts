@@ -1,4 +1,4 @@
-import type { GitDiff } from '../../be/types.ts';
+import type { GitDiff } from '#features/sourceControl/be/types.ts';
 import type { OpenFile } from '../contract.ts';
 
 /** The tab a file's diff is shown in: one for its staged change, another for its unstaged */
@@ -6,7 +6,7 @@ export const diffTabPath = (file: { path: string; staged: boolean }): string => 
 
 /** What a diff's tab holds of it. The right side of an unstaged diff is the file in the working tree, edited in place */
 const shown = (diff: GitDiff) => ({
-  content: diff.staged ? '' : (diff.modifiedContent ?? ''),
+  content: diff.staged ? '' : diff.modifiedContent,
   originalContent: diff.staged ? undefined : diff.modifiedContent,
   modified: false,
   gitDiff: diff,

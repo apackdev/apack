@@ -22,18 +22,18 @@ it('shows the branch a checkout found nowhere, and makes it only when asked to',
   h.sendRemotes({ type: 'CHECKOUT_BRANCH' });
 
   await h
-    .latestAsk('commit.CHECKOUT_BRANCH')
+    .latestAsk('checkout')
     .refuse('There is no branch named topic, here or on a remote.', { kind: 'git', code: 'unknown-ref', missingBranch: 'topic' });
   expect(checkoutUnderWay(h)).toBe(false);
   expect(h.open().data).toMatchObject({ gitFailure: { missingBranch: 'topic' } });
-  expect(h.asksOf('commit.CREATE_BRANCH'), 'nothing made by itself').toEqual([]);
+  expect(h.asksOf('createBranch'), 'nothing made by itself').toEqual([]);
 
   h.sendRemotes({ type: 'CREATE_BRANCH', branchName: 'topic' });
 
-  expect(h.latestAsk('commit.CREATE_BRANCH').event).toEqual({ type: 'commit.CREATE_BRANCH', branchName: 'topic' });
+  expect(h.latestAsk('createBranch').event).toEqual({ type: 'createBranch', directory: '/work/one', branch: 'topic' });
   expect(h.remotes().pending.createBranch).toBe(true);
   expect(h.open().data, 'the refusal it answers goes').toMatchObject({ gitError: null, gitFailure: null });
-  await h.latestAsk('commit.CREATE_BRANCH').answer({ branchName: 'topic' });
+  await h.latestAsk('createBranch').answer(undefined);
   expect(checkoutUnderWay(h)).toBe(false);
 });
 
@@ -42,12 +42,12 @@ it('keeps the commit message typed through a stash of one file, and gives it to 
   h.send({ type: 'commit.UPDATE_MESSAGE', message: 'Fix the thing' });
 
   h.sendStashes({ type: 'STASH_PUSH', message: 'src/a.ts', paths: ['src/a.ts'] });
-  await h.latestAsk('commit.STASH_PUSH').answer({ message: 'Saved' });
+  await h.latestAsk('stash').answer(undefined);
   expect(h.stashes().pending.stash).toBe(false);
   expect(h.root().data.commitMessage).toBe('Fix the thing');
 
   h.sendStashes({ type: 'STASH_PUSH', message: 'Fix the thing', stagedOnly: false, takesMessage: true });
-  await h.latestAsk('commit.STASH_PUSH').answer({ message: 'Saved' });
+  await h.latestAsk('stash').answer(undefined);
   expect(h.root().data.commitMessage, 'the stash took the message').toBe('');
 });
 
@@ -57,7 +57,7 @@ it('keeps a commit message typed since a stash was named with the one before it'
   h.sendStashes({ type: 'STASH_PUSH', message: 'Fix the thing', stagedOnly: false, takesMessage: true });
   h.send({ type: 'commit.UPDATE_MESSAGE', message: 'Another thing' });
 
-  await h.latestAsk('commit.STASH_PUSH').answer({ message: 'Saved' });
+  await h.latestAsk('stash').answer(undefined);
 
   expect(h.root().data.commitMessage).toBe('Another thing');
 });
@@ -67,7 +67,7 @@ it('leaves the commit message typed when a stash is applied or popped', async ()
   h.send({ type: 'commit.UPDATE_MESSAGE', message: 'Fix the thing' });
 
   h.sendStashes({ type: 'STASH_POP', index: 0 });
-  await h.latestAsk('commit.STASH_POP').answer({ index: 0, popped: true });
+  await h.latestAsk('popStash').answer(undefined);
 
   expect(h.root().data.commitMessage).toBe('Fix the thing');
 });
