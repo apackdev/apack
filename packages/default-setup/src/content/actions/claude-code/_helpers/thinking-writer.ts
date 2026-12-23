@@ -12,6 +12,11 @@
  * **And the text is appended rather than rewritten.** Growth goes to the row as a segment from the offset it
  * starts at — the same `(at, text)` the feed sends the windows — so the interval decides how often the turn
  * commits rather than how much of it is written again.
+ *
+ * **A model thinks in stretches**: it thinks, uses a tool or says something, and thinks again. `finalise` closes a
+ * stretch and the next `push` opens another, set apart in the same block, whose label goes on saying it is done. The
+ * whole block is written when it appears, when its first stretch closes and, by `end`, when the message is over, so how
+ * many stretches there are does not decide how often its text is written again.
  */
 
 import type { Services, EntityId } from '#generated/services.ts';
@@ -27,7 +32,10 @@ export interface ThinkingWriterOptions {
 export interface ThinkingWriter {
   push(text: string): void;
   flush(): void;
+  /** Closes the stretch of thinking that is open, if one is */
   finalise(): void;
+  /** Closes it for good, with the time all of them took */
+  end(): void;
   buildBlock(): { type: string; props: ThinkingBlockProps } | null;
   readonly hasContent: boolean;
   readonly isStreaming: boolean;
@@ -40,9 +48,11 @@ export function createThinkingWriter(
 ): ThinkingWriter {
   const intervalMs = opts.intervalMs ?? ROW_INTERVAL_MS;
   let buffer = '';
-  let firstPushAt = 0;
-  let finalisedAt = 0;
-  let state: 'streaming' | 'done' = 'streaming';
+  /** When the stretch that is open began, while one is */
+  let openedAt: number | undefined;
+  let thoughtForMs = 0;
+  /** The time the row's label gives, once it says the thinking is done */
+  let labelledMs: number | undefined;
   let pendingTimer: ReturnType<typeof setTimeout> | null = null;
   let lastFlushAt = 0;
   /** How much of `buffer` the windows have been sent. The feed's offsets are contiguous from 0 */
@@ -60,8 +70,7 @@ export function createThinkingWriter(
    * that write is immediate rather than on the interval: a block appearing is a discrete change the user is
    * waiting for, where its growth is not. It is also what makes the id available to name here.
    *
-   * The buffer here only ever grows — `push` appends and a finished writer takes no more text — so there is
-   * no rewrite this channel could be asked to carry.
+   * The buffer here only ever grows, so there is no rewrite this channel could be asked to carry.
    */
   function feed(): void {
     if (!blockId || fedUpTo >= buffer.length) return;
@@ -72,16 +81,14 @@ export function createThinkingWriter(
   }
 
   function buildLabel(): string {
-    if (state === 'streaming') return 'Thinking';
-    const elapsed = (finalisedAt || Date.now()) - (firstPushAt || Date.now());
-    return `Thought for ${formatDuration(elapsed)}`;
+    return openedAt === undefined ? `Thought for ${formatDuration(thoughtForMs)}` : 'Thinking';
   }
 
   function buildBlock(): { type: string; props: ThinkingBlockProps } | null {
     if (!buffer) return null;
     return {
       type: 'thinking',
-      props: { content: buffer, label: buildLabel(), state, defaultOpen: false },
+      props: { content: buffer, label: buildLabel(), state: openedAt === undefined ? 'done' : 'streaming', defaultOpen: false },
     };
   }
 
@@ -94,14 +101,14 @@ export function createThinkingWriter(
    * appearing, and the label and state changing when it finishes, which are rewrites no append can carry.
    * That write also replaces the text, so it is what folds the segments back in.
    */
-  function writeNow(): void {
+  function writeNow({ whole = false } = {}): void {
     if (pendingTimer) {
       clearTimeout(pendingTimer);
       pendingTimer = null;
     }
     if (!buffer) return;
 
-    if (blockId && state === 'streaming') {
+    if (blockId && !whole) {
       if (buffer.length > rowUpTo) {
         services.chat.appendMessageBlockText(blockId, rowUpTo, buffer.slice(rowUpTo));
         rowUpTo = buffer.length;
@@ -129,13 +136,34 @@ export function createThinkingWriter(
     }, delay);
   }
 
+  /** Closes the stretch that is open, if one is, writing the whole block when its label has yet to say it is done */
+  function close(): void {
+    if (openedAt === undefined) return;
+    thoughtForMs += Date.now() - openedAt;
+    openedAt = undefined;
+    // The row first, then the run is dropped. A window drops its run on `done` and falls back to the
+    // row, so the row has to hold it all by then — the text feed's contract, for the same reason. The
+    // label and state change here too, which are rewrites and only the row can carry them
+    // No compaction after it: the write above carries the whole text, and a whole-block write is what
+    // folds the segments in. Asking for one as well wrote the text twice
+    const whole = labelledMs === undefined;
+    if (whole) labelledMs = thoughtForMs;
+    writeNow({ whole });
+    if (blockId) {
+      services.chat.streamMessageBlockText({ messageId, blockId, at: 0, text: '', done: true });
+    }
+  }
+
   return {
     get hasContent() { return buffer.length > 0; },
-    get isStreaming() { return state === 'streaming'; },
+    get isStreaming() { return openedAt !== undefined; },
 
     push(text: string): void {
-      if (!text || state === 'done') return;
-      if (!firstPushAt) firstPushAt = Date.now();
+      if (!text) return;
+      if (openedAt === undefined) {
+        openedAt = Date.now();
+        if (buffer && !buffer.endsWith('\n') && !text.startsWith('\n')) buffer += '\n\n';
+      }
       buffer += text;
       // The first content is the block appearing, which is written at once; everything after it is growth,
       // which the feed carries while the row collects it on the durable interval
@@ -148,19 +176,13 @@ export function createThinkingWriter(
       writeNow();
     },
 
-    finalise(): void {
-      if (state === 'done') return;
-      finalisedAt = Date.now();
-      state = 'done';
-      // The row first, then the run is dropped. A window drops its run on `done` and falls back to the row,
-      // so the row has to be the finished one by then — the text feed's contract, for the same reason. The
-      // label and state change here too, which are rewrites and only the row can carry them
-      // No compaction after it: the write above carries the whole text, and a whole-block write is what
-      // folds the segments in. Asking for one as well wrote the text twice
-      writeNow();
-      if (blockId) {
-        services.chat.streamMessageBlockText({ messageId, blockId, at: 0, text: '', done: true });
-      }
+    finalise: close,
+
+    end(): void {
+      close();
+      if (labelledMs === thoughtForMs || labelledMs === undefined) return;
+      labelledMs = thoughtForMs;
+      writeNow({ whole: true });
     },
 
     buildBlock,

@@ -36,7 +36,7 @@ export function createTurnMessage(services: Services, threadId: EntityId, first:
   /** Finalises the current message, and goes on in a new "Thinking…" placeholder */
   function goOnInNewMessage(phase?: string) {
     current.writer.finalize(current.writer.text);
-    finaliseThinking();
+    current.thinking.end();
     update({ forkable: hasCliUuid });
     finaliseTools();
 
@@ -107,7 +107,7 @@ export function createTurnMessage(services: Services, threadId: EntityId, first:
       released = true;
       // One `try` each, because they are three independent releases: a throw in one must neither skip the others nor
       // replace whatever ended the turn
-      for (const finalise of [finaliseThinking, finaliseTools, () => current.writer.finalize()]) {
+      for (const finalise of [() => current.thinking.end(), finaliseTools, () => current.writer.finalize()]) {
         try { finalise(); } catch (error) {
           services.logger.warn('releasing one of the turn\'s writers failed', { error: error instanceof Error ? error.message : String(error) });
         }

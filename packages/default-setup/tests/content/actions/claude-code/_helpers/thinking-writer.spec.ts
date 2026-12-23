@@ -151,11 +151,57 @@ describe('what a growing thinking block costs', () => {
       writer.push('x'.repeat(growth));
       await vi.advanceTimersByTimeAsync(250);
     }
-    writer.finalise();
+    writer.end();
 
     const written = writes.reduce((total, write) => total + write.length, 0);
     const kept = writer.buildBlock()?.props.content.length ?? 0;
     expect(kept).toBe(ticks * growth);
     expect(written).toBeLessThanOrEqual(kept * AMPLIFICATION);
+  });
+});
+
+describe('thinking again after a tool or something said', () => {
+  it('goes on in the same block, set apart, with the row, the feed and the time of all of it', async () => {
+    const { services, writes, feed, rowAfter } = recorder();
+    const writer = writerOn(services);
+    writer.finalise();
+    writer.push('First.');
+    await vi.advanceTimersByTimeAsync(2000);
+    writer.finalise();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(writer.isStreaming).toBe(false);
+
+    writer.push('Then ');
+    expect(writer.isStreaming).toBe(true);
+    writer.push('more.');
+    await vi.advanceTimersByTimeAsync(3000);
+    writer.finalise();
+
+    expect(rowAfter(writes.length - 1)).toBe('First.\n\nThen more.');
+    expect(feed.filter((one) => !one.done)).toEqual([
+      { blockId: BLOCK_ROW, at: 6, text: '\n\nThen ' }, { blockId: BLOCK_ROW, at: 13, text: 'more.' },
+    ]);
+    expect(feed.at(-1)?.done).toBe(true);
+
+    writer.end();
+    expect(JSON.parse(writes.at(-1)!).props).toMatchObject({ content: 'First.\n\nThen more.', label: 'Thought for 5.0s', state: 'done' });
+    const count = writes.length;
+    writer.end();
+    await vi.advanceTimersByTimeAsync(ROW_INTERVAL_MS * 2);
+    expect(writes).toHaveLength(count);
+  });
+
+  it('writes a bounded multiple of what is left behind, however many stretches there are', async () => {
+    const { services, writes } = recorder();
+    const writer = writerOn(services);
+    for (let stretch = 0; stretch < 200; stretch++) {
+      writer.push('x'.repeat(200));
+      await vi.advanceTimersByTimeAsync(ROW_INTERVAL_MS);
+      writer.finalise();
+    }
+    writer.end();
+
+    const written = writes.reduce((total, write) => total + write.length, 0);
+    expect(written).toBeLessThanOrEqual(writer.buildBlock()!.props.content.length * 4);
   });
 });

@@ -36,6 +36,7 @@ it('opens what the address bar says in a tab of its own with Cmd and Enter', asy
   input('Address').value = 'example.com'
 
   await press('Enter', { metaKey: true })
+  await press('Enter', { metaKey: true, repeat: true })
   expect(open).toHaveBeenCalledExactlyOnceWith('example.com')
   expect(navigate).not.toHaveBeenCalled()
 })

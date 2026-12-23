@@ -40,6 +40,14 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
   const stopped = () => interrupted || (stillCurrent() && getCodexState(services, threadId)?.stopRequested === true);
   const hadErrors = () => !stopped() && (failed || tools.failed);
 
+  /** The turn's id, from the app server saying it started or, where that is still to come, from its answer to starting it */
+  let startedId: string | undefined;
+  /**
+   * Whether the app server ended this turn, and not one before it on the same thread. It says so of a turn that was
+   * interrupted once it has stopped it, by when the thread may have gone on to this one
+   */
+  const isThisTurn = (turnId: string) => turnId === (startedId ?? (stillCurrent() ? services.codex.getHandle(threadId)?.turnId : undefined));
+
   const onNotification = ({ method, params }: CodexNotification): void => {
     switch (method) {
       case 'item/agentMessage/delta':
@@ -71,6 +79,10 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
         onTurnStarted(params.turn.id);
         return;
       case 'turn/completed':
+        if (!isThisTurn(params.turn.id)) {
+          log.info('[codex consumer] another turn ended', { turnId: params.turn.id, status: params.turn.status });
+          return;
+        }
         onTurnCompleted(params.turn.status, params.turn.error?.message);
         return;
       case 'thread/tokenUsage/updated':
@@ -80,6 +92,10 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
         // The app server is trying again by itself, as it does when its connection to the model drops
         if (params.willRetry) {
           log.warn('[codex consumer] the turn goes on after an error', { message: params.error.message });
+          return;
+        }
+        if (!isThisTurn(params.turnId)) {
+          log.warn('[codex consumer] another turn went wrong', { turnId: params.turnId, message: params.error.message });
           return;
         }
         fail(params.error.message);
@@ -115,6 +131,7 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
   }
 
   function onTurnStarted(turnId: string): void {
+    startedId = turnId;
     const abort = () => services.codex.interruptTurn(codexThreadId, turnId);
     if (!services.codex.storeHandle(claim, { codexThreadId, turnId, abort })) return;
     persistCodexState(services, threadId, { turnId });

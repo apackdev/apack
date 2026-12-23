@@ -18,6 +18,7 @@ it('sends what waited for the summary once it is there', async () => {
   expect(await summarize({ threadId }, services)).toMatchObject({ success: true, compacting: true });
 
   expect(await sendToCodex(threadId, 'and then this')).toEqual({ success: true, queued: true });
+  codex.begin('turn-1');
   codex.say('item/agentMessage/delta', { itemId: 'said-1', delta: 'The summary' });
   codex.complete('turn-1');
 
@@ -32,6 +33,9 @@ it('says it is done when the app server says nothing of what it kept, and hides 
   const threadId = codexThread({ threadId: 'codex-1' });
   await summarize({ threadId }, services);
 
+  // That of the turn the rollback took off the thread
+  codex.complete('turn-0', 'interrupted');
+  codex.begin('turn-1');
   codex.complete('turn-1');
 
   await vi.waitFor(() => expect(codex.completed()).toHaveLength(1));
@@ -40,7 +44,7 @@ it('says it is done when the app server says nothing of what it kept, and hides 
 });
 
 it.each([
-  ['the user stops it', async (codex: ReturnType<typeof standInCodex>) => { codex.complete('turn-1', 'interrupted'); }],
+  ['the user stops it', async (codex: ReturnType<typeof standInCodex>) => { codex.begin('turn-1'); codex.complete('turn-1', 'interrupted'); }],
   ['the thread is taken from it', async (_: ReturnType<typeof standInCodex>, threadId: string) => { killTurn(services, threadId); }],
 ])('says nothing was compacted when %s', async (_, end) => {
   const codex = standInCodex();

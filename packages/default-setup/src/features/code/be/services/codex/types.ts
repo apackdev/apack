@@ -196,7 +196,7 @@ interface CodexNotifications {
   /** Sent as each of the model's answers is in, `last` being what that one used */
   'thread/tokenUsage/updated': { tokenUsage: { total: CodexTokenUsage; last: CodexTokenUsage } }
   /** With `willRetry` the app server tries again by itself and the turn goes on; otherwise the turn is over */
-  'error': { error: { message: string }; willRetry?: boolean }
+  'error': { error: { message: string }; willRetry?: boolean; turnId: string }
 }
 
 export type CodexNotification = {

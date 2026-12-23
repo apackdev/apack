@@ -112,6 +112,15 @@ it('selects several with Shift and an arrow, and one more or less with Cmd and E
   expect(document.querySelector('input'), 'taking the only one out does not rename it').toBeNull();
 });
 
+it('starts a range at what is selected, not at the item last taken out', async () => {
+  props.selectedItems = ['Document-Gamma', 'Document-Alpha'];
+  await nextTick();
+  button('Alpha').focus();
+  await press('Enter', { metaKey: true });
+  await press('ArrowDown', { shiftKey: true });
+  expect([...props.selectedItems].sort()).toEqual(['Document-Beta', 'Document-Gamma']);
+});
+
 it('moves the items selected into a folder from its menu, and out of one from theirs', async () => {
   props.items = [folder('Notes'), ...props.items];
   props.expandedFolderIds = ['Collection-Notes'];

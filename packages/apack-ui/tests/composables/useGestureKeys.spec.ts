@@ -72,6 +72,19 @@ it('focuses the first item though the component that first used a menu is gone',
   await vi.waitFor(() => expect(focused()).toBe('Open'))
 })
 
+it('asks once for a menu, and clicks once, however long the key is held', async () => {
+  const [asked, clicked] = [vi.fn(), vi.fn()]
+  const button = document.body.appendChild(document.createElement('button'))
+  button.addEventListener('contextmenu', asked)
+  button.addEventListener('click', clicked)
+  button.focus()
+  for (const repeat of [false, true, true]) {
+    expect(await press('F10', { shiftKey: true, repeat })).toBe(false)
+    expect(await press('Enter', { metaKey: true, repeat })).toBe(false)
+  }
+  expect([asked, clicked].map((each) => each.mock.calls.length)).toEqual([1, 1])
+})
+
 it('leaves the first item alone when the mouse opened the menu', async () => {
   await mount({ render: row(() => {}) })
   const button = byRole('button', 'Row')

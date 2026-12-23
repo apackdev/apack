@@ -82,6 +82,36 @@ it('does not take the focus back from where the user went meanwhile', async () =
   expect(focused()).toBe('Three')
 })
 
+it('forgets a move the user has left, by the keyboard or the mouse, whatever moves the item later', async () => {
+  const leave = [
+    () => byRole('button', 'Two').focus(),
+    () => { document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })); (document.activeElement as HTMLElement).blur() },
+  ]
+  for (const go of leave) {
+    order.value = ['One', 'Two', 'Three']
+    await nextTick()
+    byRole('button', 'One').focus()
+    await press('ArrowDown', { altKey: true })
+    go()
+    ;(document.activeElement as HTMLElement).blur()
+    await answer()
+    expect(document.activeElement).toBe(document.body)
+    expect(said()).toBe('')
+  }
+})
+
+it('goes on with the next item when the one being moved leaves the list', async () => {
+  byRole('button', 'Three').focus()
+  await press('ArrowUp', { altKey: true })
+  order.value = ['One', 'Two']
+  await nextTick()
+  // Back again, and nobody's move
+  order.value = ['Three', 'One', 'Two']
+  await nextTick()
+  expect(document.activeElement).toBe(document.body)
+  expect(said()).toBe('')
+})
+
 it('focuses an item drawn in another list, while the one it left is still leaving the page', async () => {
   const column = ref('Left')
   await mount({

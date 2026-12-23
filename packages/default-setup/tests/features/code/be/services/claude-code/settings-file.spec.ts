@@ -75,6 +75,15 @@ it.skipIf(process.platform === 'win32')('writes the file a link leads to, and ke
   expect(await realpath(file)).toBe(join(dotfiles, 'claude.json'))
 })
 
+it.skipIf(process.platform === 'win32')('keeps a file others may write to as it was, though a new file would not be', async () => {
+  await writeFile(file, '{}')
+  await chmod(file, 0o666)
+
+  await writeSettings({ model: 'opus' })
+
+  expect((await stat(file)).mode & 0o777).toBe(0o666)
+})
+
 it('says Claude Code may not be installed when its folder is not there', async () => {
   vi.stubEnv('CLAUDE_CONFIG_DIR', join(folder, 'missing'))
 

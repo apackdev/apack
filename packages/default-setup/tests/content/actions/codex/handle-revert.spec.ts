@@ -71,6 +71,7 @@ describe('a summary, while the turns after it are taken off', () => {
     expect(await summarizing).toMatchObject({ success: true, compacting: true });
     expect(codex.started).toEqual([]);
 
+    codex.begin('turn-1');
     codex.say('item/agentMessage/delta', { itemId: 'said-1', delta: 'The summary' });
     codex.complete('turn-1');
     await vi.waitFor(() => expect(codex.started).toHaveLength(1));

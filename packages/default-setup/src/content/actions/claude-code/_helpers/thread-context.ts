@@ -416,8 +416,11 @@ export function killTurn(services: Services, threadId: string): void {
 /** Withdraw what the thread's turn is asking and the message waiting for it, and clear all mid-turn flags */
 function clearTurnState(services: Services, threadId: string): void {
   withdrawControlRequest(services, threadId);
+  forgetTurn(services, threadId);
+}
 
-  // Invalidate queued message so the user knows to resend.
+/** Cancels the message waiting for a turn that is over, which the user then knows to send again, and clears the turn's flags */
+export function forgetTurn(services: Services, threadId: string): void {
   const queued = dequeueMessage(services, threadId);
   if (queued?.messageId) {
     services.chat.updateMessageState(queued.messageId as EntityId, { status: 'cancelled' });

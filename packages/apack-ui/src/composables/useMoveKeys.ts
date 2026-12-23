@@ -1,4 +1,4 @@
-import { onMounted, shallowRef, watch } from 'vue'
+import { onMounted, onScopeDispose, shallowRef, watch } from 'vue'
 import { announce, announcementRegion } from './announce.ts'
 
 export type MoveKey = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'
@@ -62,8 +62,27 @@ export function useMoveKeys<Id extends string | number>({ moves, placeOf, nameOf
     else moving.value = { id, from, focused, control }
   }
 
+  /** Once the user goes elsewhere, the item they moved is no longer what they are on, wherever it ends up */
+  function onLeave({ type, target }: Event) {
+    if (!moving.value) return
+    const { id, focused } = moving.value
+    if (type === 'focusin' && (target === focused || target === controlOf?.(id))) return
+    moving.value = undefined
+  }
+  document.addEventListener('focusin', onLeave)
+  document.addEventListener('pointerdown', onLeave, true)
+  onScopeDispose(() => {
+    document.removeEventListener('focusin', onLeave)
+    document.removeEventListener('pointerdown', onLeave, true)
+  })
+
   watch(() => moving.value && placeOf(moving.value.id), (place) => {
-    if (!moving.value || place === undefined || place === moving.value.from) return
+    if (!moving.value || place === moving.value.from) return
+    // It left the list, so there is no move to wait for
+    if (place === undefined) {
+      moving.value = undefined
+      return
+    }
     const { id, focused, control } = moving.value
     moving.value = undefined
     const drawn = controlOf?.(id)

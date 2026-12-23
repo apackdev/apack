@@ -74,9 +74,13 @@ export function useSelection(
   /** Selects from where the selection started to this item, which comes last, as the one the keys go on from */
   function selectTo(id: string, sortedItems: LibraryItem[]) {
     const ids: string[] = sortedItems.map(item => item.id)
-    const from = shiftAnchorId.value === null ? -1 : ids.indexOf(shiftAnchorId.value)
+    // An anchor that is no longer selected is that of a selection since taken back or made in another way
+    const isAnchored = shiftAnchorId.value !== null && selectedItems().includes(shiftAnchorId.value)
+    const anchor = isAnchored ? shiftAnchorId.value : selectedItems().at(-1)
+    const from = anchor ? ids.indexOf(anchor) : -1
     const to = ids.indexOf(id)
-    if (from === -1) return selectOnly(id)
+    if (!anchor || from === -1) return selectOnly(id)
+    shiftAnchorId.value = anchor
     emit('SELECT_ITEMS', { itemIds: from <= to ? ids.slice(from, to + 1) : ids.slice(to, from + 1).reverse() })
   }
 

@@ -73,7 +73,7 @@ export function createTurnMessage({ services }: TurnContext, { messageId, writer
     },
 
     finalise(tools: 'done' | 'error') {
-      finaliseThinking();
+      thinking.end();
       // `|| undefined` so an empty buffer reaches the writer's guard as "nothing to say" rather than as an
       // explicit empty reply: a turn that produced no prose would otherwise blank the `Thinking…` placeholder
       writer.finalize(writer.text || undefined);

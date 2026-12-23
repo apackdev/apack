@@ -124,6 +124,19 @@ it('moves none of several files when one of them would land on a file that is th
   expect(fs.readFileSync(at('into', 'taken.txt'), 'utf-8')).toBe('into/taken.txt');
 });
 
+it('moves none of several when one is the folder they are moved into, or holds it', async () => {
+  const directory = temporaryDirectory();
+  const at = (...parts: string[]) => path.join(directory, ...parts);
+  fs.mkdirSync(at('folder', 'inner'), { recursive: true });
+  fs.writeFileSync(at('a.txt'), 'a');
+  await codeOver(directory);
+
+  for (const targetDir of [at('folder'), at('folder', 'inner')]) {
+    await refused(ask({ type: 'explorer.MOVE_FILES', sourcePaths: [at('a.txt'), at('folder')], targetDir }));
+    expect(fs.existsSync(at('a.txt'))).toBe(true);
+  }
+});
+
 it('moves none of several files when two of them have one name', async () => {
   const directory = temporaryDirectory();
   const at = (...parts: string[]) => path.join(directory, ...parts);

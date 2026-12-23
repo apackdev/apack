@@ -41,8 +41,7 @@
       <component
         :is="componentMap[settings.data.generalNavItem]"
         :settings="currentSettings"
-        v-bind="settings.data.generalNavItem === 'personal' ? { saveSetting: handleUpdateSetting } : {}"
-        @update-setting="handleUpdateSetting"
+        v-bind="formProps[settings.data.generalNavItem]"
       />
 
       <!-- Save Status Indicator -->
@@ -119,31 +118,18 @@ const selectNavItem = (itemId: string) => {
   send({ type: 'GENERAL_NAV.SELECT', item: itemId as 'personal' | 'secrets' | 'projects' | 'application' | 'json' })
 }
 
-// Handle update events from child components
-const handleUpdateSetting = (event: SettingUpdate) => {
-  // Map the current nav item to the appropriate label
-  const labelMap = {
-    personal: 'personal',
-    projects: 'projects',
-    application: 'application'
-  } as const
+/** Saves into the app settings under `section`, whichever form shows by then: one may save as it closes */
+const saveInto = (...section: string[]) => (event: SettingUpdate) => updateSettings({
+  target: { kind: 'app' },
+  path: [...section, ...event.path],
+  value: event.value,
+  condition: event.condition
+})
 
-  const currentNavItem = settings.value.data.generalNavItem as keyof typeof labelMap
-  const backendLabel = labelMap[currentNavItem]
-
-  // Defensive check to prevent undefined labels
-  if (!backendLabel) {
-    console.error(`[GeneralTab] Invalid generalNavItem value: "${settings.value.data.generalNavItem}". Expected one of: ${Object.keys(labelMap).join(', ')}`)
-    console.error('[GeneralTab] Skipping settings update to prevent data corruption')
-    return Promise.resolve({ status: 'refused' as const, problems: ['This settings form is no longer selected.'] })
-  }
-
-  // Application displays the hotkeys form; personal and projects select their app fields.
-  return updateSettings({
-    target: { kind: 'app' },
-    path: backendLabel === 'application' ? event.path : [backendLabel, ...event.path],
-    value: event.value,
-    condition: event.condition
-  })
+// Application's form names its hotkeys itself; personal and projects are fields of their own
+const formProps: Record<string, Record<string, ReturnType<typeof saveInto>>> = {
+  personal: { saveSetting: saveInto('personal') },
+  projects: { onUpdateSetting: saveInto('projects') },
+  application: { onUpdateSetting: saveInto() },
 }
 </script>

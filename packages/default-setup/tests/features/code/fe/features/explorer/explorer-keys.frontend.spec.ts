@@ -90,6 +90,25 @@ it('selects several with Shift and with Cmd, and moves them into a folder from i
   expect(h.latestAsk('explorer.MOVE_FILES').event).toMatchObject({ sourcePaths: ['/work/a.ts', '/work/b.ts'], targetDir: '/work/src' })
 })
 
+it('takes an item in or out once, however long Cmd and Enter are held', async () => {
+  await press('ArrowDown')
+  await press('ArrowDown', { metaKey: true })
+  await press('Enter', { metaKey: true })
+  await press('Enter', { metaKey: true, repeat: true })
+  expect(selected()).toEqual(['src', 'a.ts'])
+})
+
+it('starts a range at what is selected, not at the item last taken out or a selection since cleared', async () => {
+  for (const _ of ['src', 'a.ts', 'b.ts', 'c.ts']) await press('ArrowDown')
+  await press('ArrowUp', { metaKey: true })
+  await press('ArrowUp', { metaKey: true })
+  await press('Enter', { metaKey: true })
+  // c.ts and a.ts, and then c.ts alone
+  await press('Enter', { metaKey: true })
+  await press('ArrowDown', { shiftKey: true })
+  expect(selected()).toEqual(['b.ts', 'c.ts'])
+})
+
 it('asks about deleting the item the keys are on, whatever else is selected', async () => {
   /** What the question names, which Escape then answers with no */
   const askedAbout = async () => {

@@ -45,14 +45,16 @@ export function useGestureKeys() {
     const item = itemInside(focused)
     if (!item && !onMac()) return
     event.preventDefault()
-    // On Windows it is the key's release that asks for the menu, which is answered here already
-    if (event.type === 'keydown') askForMenu(item ?? focused)
+    // On Windows it is the key's release that asks for the menu, which is answered here already. A key held down asks once
+    if (event.type === 'keydown' && !event.repeat) askForMenu(item ?? focused)
   }
 
   function onModifiedEnter(event: KeyboardEvent) {
     if (event.key !== 'Enter' || event.defaultPrevented || !(event.metaKey || event.ctrlKey)) return
     if (!(event.target instanceof HTMLButtonElement) || event.target.disabled) return
     event.preventDefault()
+    // Held down, it would select and unselect the same thing over and over
+    if (event.repeat) return
     const { metaKey, ctrlKey, shiftKey, altKey } = event
     event.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, metaKey, ctrlKey, shiftKey, altKey }))
   }

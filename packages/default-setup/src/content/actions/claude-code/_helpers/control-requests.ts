@@ -57,6 +57,8 @@ export function createControlRequests(ctx: TurnContext, handle: Pick<QueryHandle
       message.pauseForUser();
 
       const approvalMessageId = await askUser(ctx, request);
+      // Ended while the question was being made, with nobody left to answer it to
+      if (!services.cli.claudeCode.holdsTurn(ctx.claim)) return;
       if (!approvalMessageId) {
         allow();
         return;
@@ -121,7 +123,7 @@ async function askUser(ctx: TurnContext, request: ToolRequest): Promise<string |
   }).messageId;
 }
 
-async function askAboutPlan({ services, threadId, sessionCwd }: TurnContext, input: Record<string, unknown>): Promise<string> {
+async function askAboutPlan({ services, threadId, claim, sessionCwd }: TurnContext, input: Record<string, unknown>): Promise<string | undefined> {
   const plan = parseExitPlanModeInput(input);
   // The git branch and its pull request head the plan, where they can be told
   let branch: string | undefined;
@@ -131,6 +133,8 @@ async function askAboutPlan({ services, threadId, sessionCwd }: TurnContext, inp
     const pr = await services.cli.github.findPRForBranch(branch, { cwd: sessionCwd });
     if (pr?.number) prNumber = String(pr.number);
   } catch { /* non-critical */ }
+  // The turn may have been ended meanwhile, and its plan is not to be approved
+  if (!services.cli.claudeCode.holdsTurn(claim)) return undefined;
   createPlanDraft(services, threadId, plan.plan, undefined, { branch, prNumber });
 
   return services.chat.sendBlockMessage({
