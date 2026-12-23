@@ -39,8 +39,8 @@ What follows from it:
   so about 636,000 keys for calls alone, and an `at` in the edge rewrites every edge below a changed line.
 - **Name matching can't be trusted on a member call.** Over half the sites have a receiver the syntax can't type. "One
   definition with that name" would link every `array.map()` to a project's own `map`.
-- **Control flow here crosses events.** A callers walk stops at each `sendToSystem`, and neither a parser nor a compiler
-  sees through it, so an answer has to say so.
+- **Control flow here crosses events.** A callers walk stops at each `tell` and `ask`, and neither a parser nor a compiler
+  sees through them, so an answer has to say so.
 - **Tests are a third of the files.** Unfiltered, they dominate any ranking.
 
 ## Where it lives
@@ -176,8 +176,8 @@ Nothing is added to a prompt unasked.
   0.92 browsing, for a tenth of the tokens.
 - **Impact:** from a symbol or a change, what reaches it, following `calls`, `references` and `inherits` `in`, tests named
   apart. A signature change follows every caller; a body change, only the tests behind it.
-- **Event edges** (`emits`, `handles`): `sendToSystem` and `broadcastToSurface` with a literal `type`, and a machine's
-  `on` keys and string `actions`, so a walk crosses the app's real boundaries and says where one was dynamic.
+- **Event edges** (`emits`, `handles`): `tell`, `ask` and `broadcast` with a literal name, and a machine's `on` keys and
+  string `actions`, so a walk crosses the app's real boundaries and says where one was dynamic.
 - **Modules:** `communities` over `calls`.
 - **Unused definitions:** only where coverage is complete: no pending files, the compiler layer current, no unresolved site
   naming it, not exported, not an event handler.

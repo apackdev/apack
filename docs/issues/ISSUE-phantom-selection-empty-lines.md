@@ -35,7 +35,7 @@ Created a ProseMirror plugin that collapses non-empty selections within empty te
 ## Key Files
 
 - `packages/apack-ui/src/components/tiptap/TiptapEditor.vue` — editor setup, editorProps
-- `packages/apack-ui/src/components/tiptap/TiptapBubbleMenu.vue` — `shouldShow` logic (line 45-49)
+- `packages/apack-ui/src/components/tiptap/TiptapBubbleMenu.vue` — `shouldShow`
 - `packages/apack-ui/src/components/tiptap/extensions.ts` — extension registry
 - `packages/apack-ui/src/components/tiptap/tiptap-theme.css` — editor styles
 
