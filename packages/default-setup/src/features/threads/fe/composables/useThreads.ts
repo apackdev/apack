@@ -1,7 +1,7 @@
 // The threads a list shows, live.
 import { computed, ref, watch, type ComputedRef } from 'vue';
 import type { ThreadListArgs, ThreadRow } from '#features/threads/be/thread-list.ts';
-import { useView } from '#generated/fe.ts';
+import { useFeature } from '#generated/fe.ts';
 
 export interface Threads {
   readonly threads: ComputedRef<readonly ThreadRow[]>;
@@ -20,7 +20,7 @@ export function useThreads(args: () => Omit<ThreadListArgs, 'limit'>, step: numb
   const asked = computed(() => JSON.stringify(args()));
   watch(asked, () => (limit.value = step), { flush: 'sync' });
 
-  const list = useView('threads', 'threads', () => ({ ...args(), limit: limit.value }), { keepPrevious: true });
+  const list = useFeature('threads').view.threads(() => ({ ...args(), limit: limit.value }), { keepPrevious: true });
   const threads = computed(() => list.data?.threads ?? NONE);
   const total = computed(() => list.data?.total);
   const hasMore = computed(() => (total.value ?? 0) > threads.value.length);

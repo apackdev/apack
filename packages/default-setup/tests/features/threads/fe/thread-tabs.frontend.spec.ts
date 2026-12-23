@@ -6,7 +6,7 @@ import { settles, takeSystemErrors } from '@apackdev/sdk/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import InlineTabBar from '#features/threads/fe/chat/inline-tab-bar.vue';
 import ThreadTabs from '#features/threads/fe/components/ThreadTabs.vue';
-import { repository } from '#generated/repository.ts';
+import { threadCommands } from '#features/threads/be/repository/index.ts';
 import { button, focused, input, press, unmountAll } from '../../../_support/page.ts';
 
 afterEach(leaveNothing);
@@ -89,7 +89,7 @@ describe('the tabs of a window', () => {
     expect(stored(id).topic).toBe('Release');
     expect(focused()).toBe('Release');
 
-    repository.threadCommands.update(id, { topic: 'Renamed by a flow' });
+    threadCommands.update(id, { topic: 'Renamed by a flow' });
     await shows(['Renamed by a flow']);
   });
 
@@ -109,11 +109,11 @@ describe('a tab', () => {
     await openEach(send, one, two);
     await shows(['Three One Two']);
     await openEach(send, three);
-    repository.threadCommands.delete(three);
+    threadCommands.delete(three);
     await shows(['One Two']);
     expect(active()).toBe('One');
 
-    repository.threadCommands.update(one, { archived: true });
+    threadCommands.update(one, { archived: true });
     await shows(['Two']);
     expect(active()).toBe('Two');
   });
@@ -169,9 +169,9 @@ describe('pinning', () => {
     await shows(['One', 'Two']);
     await settles(() => expect(stored(one).pinned).toBe(true));
 
-    repository.threadCommands.update(two, { pinned: true });
+    threadCommands.update(two, { pinned: true });
     await shows(['Two One']);
-    repository.threadCommands.update(one, { pinned: false });
+    threadCommands.update(one, { pinned: false });
     await shows(['Two', 'One']);
   });
 
@@ -199,24 +199,24 @@ describe('pinning', () => {
     await choose('Pin group');
     await shows(['(Reviews) One Two', 'Three']);
     await settles(() => expect([stored(one).pinned, stored(two).pinned]).toEqual([true, true]));
-    repository.threadCommands.update(one, { topic: 'One, renamed' });
+    threadCommands.update(one, { topic: 'One, renamed' });
     await shows(['(Reviews) One, renamed Two', 'Three']);
 
     await menuOf(await tab('Three'));
     await choose('Add to group', 'Reviews');
     await shows(['(Reviews) One, renamed Two Three']);
     await settles(() => expect(stored(three).pinned, 'one that is put in it is pinned with it').toBe(true));
-    repository.threadCommands.update(two, { topic: 'Two, renamed' });
+    threadCommands.update(two, { topic: 'Two, renamed' });
     await shows(['(Reviews) One, renamed Two, renamed Three']);
 
-    repository.threadCommands.update(one, { pinned: false });
+    threadCommands.update(one, { pinned: false });
     await shows(['(Reviews) Two, renamed Three', 'One, renamed']);
   });
 
   it('stays as it was where it can’t be changed, and the person is told', async () => {
     thread('One');
     const { prompts } = await openThreads(ThreadTabs);
-    vi.spyOn(repository.threadCommands, 'update').mockImplementation(() => {
+    vi.spyOn(threadCommands, 'update').mockImplementation(() => {
       throw new Error('The disk is full');
     });
     await menuOf(await tab('One'));

@@ -4,9 +4,9 @@ import { expect, it, vi } from 'vitest';
 import { mockService, startApp } from '@apackdev/testing/harness';
 import { testRootEvents } from '@apackdev/sdk/testing';
 import type { LogEvent } from '@apackdev/sdk/logger';
-import type { EARS } from '@apackdev/sdk';
-import { repository } from '#generated/repository.ts';
-import type { Services } from '#generated/services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
+import type { Services } from '../../../src/replaced/services.ts';
 import * as turns from '#features/code/be/services/claude-code/handle-store.ts';
 import { actionLabel, writeDefaultFlows } from '../../_support/flows.ts';
 
@@ -16,13 +16,13 @@ it("pauses a running Claude Code turn: CC: Pause Turn's log entry and thread row
   mockService<Services, 'cli'>('cli', { claudeCode: turns } as never);
   mockService<Services, 'threads'>('threads', { updateChatState: vi.fn() });
   vi.spyOn(console, 'info').mockImplementation(() => {});
-  const { id } = repository.threadCommands.create({ topic: 'A running turn', instructions: '' });
-  const threadId = id as EARS.EntityId;
+  const { id } = threadCommands.create({ topic: 'A running turn', instructions: '' });
+  const threadId = id as IdOf;
   const app = await startApp({ systems: ['brain'] });
   await app.connect();
   // The Claude Code flow's entry track clears run state left over from a previous process: the turn starts after it
   await app.runFlow('Claude Code');
-  repository.threadCommands.update(threadId, { context: { claudeCode: { sessionId: 'session-1' } } });
+  threadCommands.update(threadId, { context: { claudeCode: { sessionId: 'session-1' } } });
   turns.claimTurn(threadId);
 
   const logs: LogEvent[] = [];
@@ -38,7 +38,7 @@ it("pauses a running Claude Code turn: CC: Pause Turn's log entry and thread row
       source: 'action:CC: Pause Turn',
     }),
   );
-  const thread = repository.threadQueries.byId(threadId) as { context?: { claudeCode?: Record<string, unknown> } };
+  const thread = threadQueries.byId(threadId) as { context?: { claudeCode?: Record<string, unknown> } };
   expect(thread.context?.claudeCode).toMatchObject({ sessionId: 'session-1', chatState: 'idle' });
   expect(turns.hasTurn(threadId)).toBe(false);
 });

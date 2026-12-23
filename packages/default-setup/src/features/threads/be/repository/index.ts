@@ -1,15 +1,13 @@
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 
-import { create, write, query, transact } from '#generated/ears.ts';
+import { create, write, query, transact, type PackSchema } from '#generated/ears.ts';
 
-import { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/repositories';
 import { wouldCreateCycle } from '@apackdev/sdk/ears';
 import { createLogger } from '@apackdev/sdk/logger';
 import type {
   ThreadEntity,
-  MessageEntity,
-  ArtifactEntity,
   BlockConfig,
   BlockResponse,
   StoredBlock,
@@ -26,6 +24,7 @@ import type {
   MessageSearchResult,
   ThreadDetailView,
 } from '../types.ts';
+import type { Message, Artifact } from '../../entities.ts';
 import { ThreadRelations } from '../types.ts';
 import { listThreads } from '../thread-list.ts';
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
@@ -34,45 +33,45 @@ import type { ArtifactItem } from '@apackdev/sdk/artifacts';
  * Threads Repository
  */
 
-function findArtifactByThreadAndType(threadId: EARS.EntityId, artifactType: ArtifactType): ArtifactEntity | undefined {
+function findArtifactByThreadAndType(threadId: IdOf, artifactType: ArtifactType): Artifact | undefined {
   const candidates = query
     .ids(threadId)
-    .out(EARS.RelKind.HAS, EARS.Entity.Artifact)
+    .out('has', 'Artifact')
     .pick(['artifactType'] as const)
     .filter(({ artifactType: t }) => t === artifactType);
   const first = candidates[0];
   if (!first?.id) return undefined;
-  return query.ids([first.id as EARS.EntityId<'Artifact'>]).pickAll()[0];
+  return query.ids([first.id as IdOf<'Artifact'>]).pickAll()[0];
 }
 
 // Queries
 export const threadQueries = {
-  byId: (id: EARS.EntityId): ThreadEntity | undefined => query.ids(id).ofType(EARS.Entity.Thread).pickOne() ?? undefined,
+  byId: (id: IdOf): ThreadEntity | undefined => query.ids(id).ofType('Thread').pickOne() ?? undefined,
 
   all: (): ThreadEntity[] =>
-    query(EARS.Entity.Thread)
+    query('Thread')
       .pickAll()
       .filter((t) => !t.archived),
 
-  allUnfiltered: (): ThreadEntity[] => query(EARS.Entity.Thread).pickAll(),
+  allUnfiltered: (): ThreadEntity[] => query('Thread').pickAll(),
 
   /** The first thread holding the role, e.g. the onboarding birth thread */
-  idByRole: (role: EARS.RoleKind): EARS.EntityId | undefined => query.all().withRole(role).first(),
+  idByRole: (role: PackSchema['roles']): IdOf | undefined => query.all().withRole(role).first(),
 
   /** A thread's messages, assembled — the one reader, so nothing here picks its own fields */
-  messages: (threadId: EARS.EntityId) => messagesOfThread(threadId),
+  messages: (threadId: IdOf) => messagesOfThread(threadId),
 
   /** The threads this one links to, by kind, then the threads that block it, as `blocked by` */
   linkedThreads: (
-    threadId: EARS.EntityId,
+    threadId: IdOf,
   ): Array<{ relation: ThreadLinkRelation } & Pick<ThreadEntity, 'id' | 'shortCode' | 'topic' | 'status' | 'timestamp'>> => {
     const out = query
       .ids(threadId)
-      .outEdges(ThreadRelations, EARS.Entity.Thread)
+      .outEdges(ThreadRelations, 'Thread')
       .map(({ kind, target }) => ({ relation: kind as ThreadLinkRelation, id: target }));
     const blockers = query
       .ids(threadId)
-      .inEdges(EARS.RelKind.BLOCKS, EARS.Entity.Thread)
+      .inEdges('blocks', 'Thread')
       .map(({ source }) => ({ relation: 'blocked by' as const, id: source }));
     return [...out, ...blockers].flatMap(({ relation, id }) => {
       const row = query.ids(id).pickOne(['shortCode', 'topic', 'status', 'timestamp'] as const);
@@ -81,7 +80,7 @@ export const threadQueries = {
   },
 
   // Get extended data
-  extendedData: (threadId: EARS.EntityId, include?: keyof ThreadExtendedData | (keyof ThreadExtendedData)[]): ThreadExtendedData => {
+  extendedData: (threadId: IdOf, include?: keyof ThreadExtendedData | (keyof ThreadExtendedData)[]): ThreadExtendedData => {
     const want = (k: keyof ThreadExtendedData) => (!include ? true : Array.isArray(include) ? include.includes(k) : include === k);
 
     const thread = threadQueries.byId(threadId);
@@ -102,7 +101,7 @@ export const threadQueries = {
   },
 
   /** A thread as its detail page shows it, or `null` once it is gone */
-  detail: (threadId: EARS.EntityId): ThreadDetailView | null => {
+  detail: (threadId: IdOf): ThreadDetailView | null => {
     if (!threadQueries.byId(threadId)) return null;
     const { messages: _messages, ...fields } = threadQueries.extendedData(threadId, 'linkedThreads');
     return { ...fields, id: threadId as ThreadEntity['id'], messageIds: displayOrder(threadId).map((m) => m.id) };
@@ -118,28 +117,28 @@ export const threadQueries = {
 // Commands
 const logger = createLogger('threads-repository');
 
-const codeOf = (id: EARS.EntityId): string =>
+const codeOf = (id: IdOf): string =>
   (query
     .ids(id)
-    .ofType(EARS.Entity.Thread)
+    .ofType('Thread')
     .pickOne(['shortCode'] as const)?.shortCode as string | undefined) ?? id;
 
 /**
  * Refuses a `blocks` or `parent_of` link from `source` to `target` that would close a loop, naming the threads
  * already leading from `target` back to `source`: "THR-3 already blocks THR-1 through THR-2"
  */
-function refuseLoop(source: EARS.EntityId, kind: ThreadRelation, target: EARS.EntityId): void {
+function refuseLoop(source: IdOf, kind: ThreadRelation, target: IdOf): void {
   if (source === target) {
-    const verb = kind === EARS.RelKind.BLOCKS ? 'block' : kind === EARS.RelKind.PARENT_OF ? 'be the parent of' : 'duplicate';
+    const verb = kind === 'blocks' ? 'block' : kind === 'parent_of' ? 'be the parent of' : 'duplicate';
     throw new RepositoryError(`${codeOf(source)} can't ${verb} itself`, RepositoryErrorCode.VALIDATION_ERROR);
   }
-  if (kind === EARS.RelKind.DUPLICATES || !wouldCreateCycle(source, target, [kind])) return;
-  const path = query.ids(target).pathTo(source, kind).ids() as EARS.EntityId[];
+  if (kind === 'duplicates' || !wouldCreateCycle(source, target, [kind])) return;
+  const path = query.ids(target).pathTo(source, kind).ids() as IdOf[];
   const through = path.slice(1, -1).map(codeOf);
   const via = through.length ? ` through ${through.join(', ')}` : '';
   const [from, to] = [codeOf(target), codeOf(source)];
   const message =
-    kind === EARS.RelKind.BLOCKS
+    kind === 'blocks'
       ? `${from} already blocks ${to}${via}`
       : `${from} is already ${through.length ? 'an ancestor' : 'the parent'} of ${to}${via}`;
   throw new RepositoryError(message, RepositoryErrorCode.VALIDATION_ERROR);
@@ -150,14 +149,14 @@ function refuseLoop(source: EARS.EntityId, kind: ThreadRelation, target: EARS.En
  * close a loop and skipping one to a thread that no longer exists: the list comes from a form that may have been open
  * while that thread was deleted, and a save shouldn't fail for it.
  */
-function linkThreads(id: EARS.EntityId, linked: ReadonlyArray<{ relation: ThreadLinkRelation; id: EARS.EntityId }>): void {
+function linkThreads(id: IdOf, linked: ReadonlyArray<{ relation: ThreadLinkRelation; id: IdOf }>): void {
   for (const rel of linked) {
     if (!query.ids(rel.id).exists()) {
       logger.warn('Skipped a link to a thread that no longer exists', { threadId: id, linked: rel.id, relation: rel.relation });
       continue;
     }
     const [source, kind, target] =
-      rel.relation === 'blocked by' ? ([rel.id, EARS.RelKind.BLOCKS, id] as const) : ([id, rel.relation, rel.id] as const);
+      rel.relation === 'blocked by' ? ([rel.id, 'blocks', id] as const) : ([id, rel.relation, rel.id] as const);
     refuseLoop(source, kind, target);
     write(source).link(kind, target);
   }
@@ -167,7 +166,7 @@ export const threadCommands = {
   /** `id` and `createdAt` keep an imported thread's own; a new thread gets fresh ones */
   create: (
     input: ThreadCreateData & { id?: string; createdAt?: number },
-  ): { id: EARS.EntityId; shortCode: string; timestamp: number; status: string } =>
+  ): { id: IdOf; shortCode: string; timestamp: number; status: string } =>
     transact(() => {
       if (!input.topic?.trim()) {
         throw new RepositoryError('Topic is required', RepositoryErrorCode.VALIDATION_ERROR);
@@ -175,10 +174,10 @@ export const threadCommands = {
 
       const ts = Date.now();
 
-      const status = input.status || featureSettings.forFeature('threads').get()?.statuses[0]?.label || '';
+      const status = input.status || settingsOf('threads').get()?.statuses[0]?.label || '';
       // `create` numbers its short code
-      const { id, shortCode } = create(EARS.Entity.Thread, {
-        ...(input.id ? { id: input.id as EARS.EntityId<'Thread'> } : {}),
+      const { id, shortCode } = create('Thread', {
+        ...(input.id ? { id: input.id as IdOf<'Thread'> } : {}),
         createdAt: input.createdAt ?? ts,
         status,
         timestamp: ts,
@@ -202,17 +201,16 @@ export const threadCommands = {
     }),
 
   /** Adds links to a thread, keeping the ones it has; a link that would close a loop is refused, and none is added */
-  addLinks: (id: EARS.EntityId, linked: ReadonlyArray<{ relation: ThreadLinkRelation; id: EARS.EntityId }>): void =>
-    transact(() => linkThreads(id, linked)),
+  addLinks: (id: IdOf, linked: ReadonlyArray<{ relation: ThreadLinkRelation; id: IdOf }>): void => transact(() => linkThreads(id, linked)),
 
   update: (
-    id: EARS.EntityId,
+    id: IdOf,
     updates: {
       topic?: string;
       instructions?: string;
       status?: string; // Dynamic status from settings
       tags?: string[]; // Tag names from settings
-      linkedThreads?: ReadonlyArray<{ relation: ThreadLinkRelation; id: EARS.EntityId }>;
+      linkedThreads?: ReadonlyArray<{ relation: ThreadLinkRelation; id: IdOf }>;
       lastMessageTimestamp?: number;
       lastVisitedTimestamp?: number;
       forcedMode?: ThreadEntity['forcedMode'] | null;
@@ -245,13 +243,13 @@ export const threadCommands = {
     if (linkedThreads !== undefined) {
       transact(() => {
         for (const link of query.ids(id).outEdges(ThreadRelations)) write(id).unlink(link.kind, link.target);
-        for (const link of query.ids(id).inEdges(EARS.RelKind.BLOCKS)) write(link.source).unlink(EARS.RelKind.BLOCKS, id);
+        for (const link of query.ids(id).inEdges('blocks')) write(link.source).unlink('blocks', id);
         linkThreads(id, linkedThreads);
       });
     }
   },
 
-  markAsVisited: (id: EARS.EntityId): void => {
+  markAsVisited: (id: IdOf): void => {
     if (!threadQueries.byId(id)) {
       throw new RepositoryError(`Thread ${id} not found`, RepositoryErrorCode.NOT_FOUND);
     }
@@ -259,17 +257,17 @@ export const threadCommands = {
     write(id).set('lastVisitedTimestamp', Date.now());
   },
 
-  linkFork: (sourceThreadId: EARS.EntityId, forkedThreadId: EARS.EntityId): void => {
-    write(forkedThreadId).link(EARS.RelKind.FORKED_FROM, sourceThreadId);
+  linkFork: (sourceThreadId: IdOf, forkedThreadId: IdOf): void => {
+    write(forkedThreadId).link('forked_from', sourceThreadId);
   },
 
-  forkCount: (sourceThreadId: EARS.EntityId): number => {
-    return query.ids(sourceThreadId).in(EARS.RelKind.FORKED_FROM, EARS.Entity.Thread).count();
+  forkCount: (sourceThreadId: IdOf): number => {
+    return query.ids(sourceThreadId).in('forked_from', 'Thread').count();
   },
 
-  setParent: (parentId: EARS.EntityId, childIds: EARS.EntityId[]): { reparented: EARS.EntityId[]; skipped: EARS.EntityId[] } => {
-    const reparented: EARS.EntityId[] = [];
-    const skipped: EARS.EntityId[] = [];
+  setParent: (parentId: IdOf, childIds: IdOf[]): { reparented: IdOf[]; skipped: IdOf[] } => {
+    const reparented: IdOf[] = [];
+    const skipped: IdOf[] = [];
 
     for (const childId of childIds) {
       // Skip if trying to parent to self
@@ -279,26 +277,26 @@ export const threadCommands = {
       }
 
       // Check for cycles: would adding parentId -> childId create a loop?
-      if (wouldCreateCycle(parentId, childId, [EARS.RelKind.PARENT_OF])) {
+      if (wouldCreateCycle(parentId, childId, ['parent_of'])) {
         skipped.push(childId);
         continue;
       }
 
       // Remove existing parent link (reverse direction: find who has parent_of pointing to this child)
-      const oldParentIds = query.ids(childId).in(EARS.RelKind.PARENT_OF, EARS.Entity.Thread).ids();
+      const oldParentIds = query.ids(childId).in('parent_of', 'Thread').ids();
       for (const oldParentId of oldParentIds) {
-        write(oldParentId).unlink(EARS.RelKind.PARENT_OF, childId);
+        write(oldParentId).unlink('parent_of', childId);
       }
 
       // Create new parent_of link
-      write(parentId).link(EARS.RelKind.PARENT_OF, childId);
+      write(parentId).link('parent_of', childId);
       reparented.push(childId);
     }
 
     return { reparented, skipped };
   },
 
-  delete: (id: EARS.EntityId): void => {
+  delete: (id: IdOf): void => {
     const thread = threadQueries.byId(id);
     if (!thread) {
       throw new RepositoryError(`Thread ${id} not found`, RepositoryErrorCode.NOT_FOUND);
@@ -308,7 +306,7 @@ export const threadCommands = {
     }
 
     // 1. Delete all messages linked to this thread
-    const messages = query.ids(id).out(EARS.RelKind.CONTAINS, EARS.Entity.Message).ids();
+    const messages = query.ids(id).out('contains', 'Message').ids();
     for (const messageId of messages) {
       discardBlocks(messageId, 'destroy');
       discardMessageText(messageId);
@@ -324,7 +322,7 @@ export const threadCommands = {
 
     // Also unlink any threads that link to this thread
     // Find threads that have this thread as a linked thread
-    const allThreads = query(EARS.Entity.Thread).pickAll();
+    const allThreads = query('Thread').pickAll();
     for (const thread of allThreads) {
       const linkedToThis = query.ids(thread.id).outEdges(ThreadRelations);
       for (const link of linkedToThis) {
@@ -335,7 +333,7 @@ export const threadCommands = {
     }
 
     // 3. Delete any artifacts linked to this thread
-    const artifacts = query.all().linkedWith(id).ofType(EARS.Entity.Artifact).ids();
+    const artifacts = query.all().linkedWith(id).ofType('Artifact').ids();
     for (const artifactId of artifacts) {
       write(artifactId).destroy();
     }
@@ -345,7 +343,7 @@ export const threadCommands = {
   },
 
   /** Destroy a thread record left without data (a stale role holder); `delete` cleans up a real thread's links */
-  destroyStale: (id: EARS.EntityId): void => {
+  destroyStale: (id: IdOf): void => {
     write(id).destroy();
   },
 } as const;
@@ -353,8 +351,8 @@ export const threadCommands = {
 // ---- Chat queries & commands (merged from agent system) ----
 
 const THREAD_TOPIC_MAX_LENGTH = 40;
-function getThreadArtifacts(threadId: EARS.EntityId): ArtifactItem[] {
-  const artifacts = query(EARS.Entity.Artifact)
+function getThreadArtifacts(threadId: IdOf): ArtifactItem[] {
+  const artifacts = query('Artifact')
     .linkedWith(threadId)
     .pick(['id', 'title', 'content', 'artifactType', 'createdAt', 'color'] as const);
 
@@ -382,7 +380,7 @@ function getThreadArtifacts(threadId: EARS.EntityId): ArtifactItem[] {
  * This was two functions, one with ids for the callers that could not assume otherwise and one without, and
  * the plain one was the trap — a caller that wrote a block back by type reached the first of its type.
  */
-function blocksOf(messageId: EARS.EntityId): StoredBlock[] {
+function blocksOf(messageId: IdOf): StoredBlock[] {
   return childrenOfMessages([messageId]).get(messageId) ?? [];
 }
 
@@ -393,11 +391,11 @@ function blocksOf(messageId: EARS.EntityId): StoredBlock[] {
  * batched read of the block rows, and `childrenOf`'s own pair for every block at once. Asking per message
  * is what made reading a thread linear in its messages and then linear again in their children.
  */
-function childrenOfMessages(messageIds: readonly EARS.EntityId[]): Map<EARS.EntityId, StoredBlock[]> {
-  const blocks = new Map<EARS.EntityId, StoredBlock[]>();
+function childrenOfMessages(messageIds: readonly IdOf[]): Map<IdOf, StoredBlock[]> {
+  const blocks = new Map<IdOf, StoredBlock[]>();
   if (messageIds.length === 0) return blocks;
 
-  const edges = query.ids(messageIds).outEdges(EARS.RelKind.HAS_BLOCK, EARS.Entity.Block);
+  const edges = query.ids(messageIds).outEdges('has_block', 'Block');
   if (edges.length === 0) return blocks;
 
   const rows = rowsByIdOf(
@@ -427,13 +425,10 @@ function childrenOfMessages(messageIds: readonly EARS.EntityId[]): Map<EARS.Enti
  * holds and costing a constant. Asking per id made reading a message with forty tool entries 45 crossings
  * where it is now the same handful as a message with none (`tests/features/threads/be/query-work.spec.ts`).
  */
-function rowsByIdOf<const F extends readonly string[]>(
-  ids: readonly EARS.EntityId[],
-  fields: F,
-): Map<EARS.EntityId, Record<string, unknown>> {
+function rowsByIdOf<const F extends readonly string[]>(ids: readonly IdOf[], fields: F): Map<IdOf, Record<string, unknown>> {
   if (ids.length === 0) return new Map();
   const rows = query.ids(ids).pick(fields as never) as unknown as Array<Record<string, unknown>> | null;
-  return new Map((rows ?? []).map((row) => [row.id as EARS.EntityId, row]));
+  return new Map((rows ?? []).map((row) => [row.id as IdOf, row]));
 }
 
 /**
@@ -466,8 +461,8 @@ const TEXT_SEGMENTS_BEFORE_COMPACTION = 32;
  * was one read each, which put a message's cost on the hot path at what its turn happened to produce.
  */
 interface BlockChildren {
-  readonly segments: Map<EARS.EntityId, Array<{ id: EARS.EntityId; at: number; text: string }>>;
-  readonly entries: Map<EARS.EntityId, Array<{ id: EARS.EntityId; entry: ToolActivityEntry }>>;
+  readonly segments: Map<IdOf, Array<{ id: IdOf; at: number; text: string }>>;
+  readonly entries: Map<IdOf, Array<{ id: IdOf; entry: ToolActivityEntry }>>;
 }
 
 /**
@@ -494,13 +489,13 @@ const TOOL_ENTRY_FIELDS = ['entryId', 'tool', 'summary', 'status', 'durationMs',
  */
 const BLOCK_DETAILS = 'entryDetails';
 
-function childrenOf(blockIds: readonly EARS.EntityId[]): BlockChildren {
-  const segments = new Map<EARS.EntityId, Array<{ id: EARS.EntityId; at: number; text: string }>>();
-  const entries = new Map<EARS.EntityId, Array<{ id: EARS.EntityId; entry: ToolActivityEntry }>>();
+function childrenOf(blockIds: readonly IdOf[]): BlockChildren {
+  const segments = new Map<IdOf, Array<{ id: IdOf; at: number; text: string }>>();
+  const entries = new Map<IdOf, Array<{ id: IdOf; entry: ToolActivityEntry }>>();
   if (blockIds.length === 0) return { segments, entries };
 
-  const textEdges = query.ids(blockIds).outEdges(EARS.RelKind.HAS_TEXT, EARS.Entity.BlockText);
-  const entryEdges = query.ids(blockIds).outEdges(EARS.RelKind.HAS_ENTRY, EARS.Entity.ToolEntry);
+  const textEdges = query.ids(blockIds).outEdges('has_text', 'BlockText');
+  const entryEdges = query.ids(blockIds).outEdges('has_entry', 'ToolEntry');
 
   const textRows = rowsByIdOf(
     textEdges.map((edge) => edge.target),
@@ -542,7 +537,7 @@ function childrenOf(blockIds: readonly EARS.EntityId[]): BlockChildren {
  * part and they are genuinely different — text spliced by offset, entries ordered by their edge — so a
  * generic part mechanism invented for two cases would be machinery standing in for a decision.
  */
-function assembled(parts: BlockChildren, blockId: EARS.EntityId, props: BlockConfig['props']): BlockConfig['props'] {
+function assembled(parts: BlockChildren, blockId: IdOf, props: BlockConfig['props']): BlockConfig['props'] {
   let held = props;
 
   const segments = parts.segments.get(blockId) ?? [];
@@ -569,20 +564,20 @@ const toolEntryOf = (row: Record<string, unknown>): ToolActivityEntry => {
 };
 
 /** One block's text segments in offset order, each with its row */
-const segmentsOf = (blockId: EARS.EntityId) => childrenOf([blockId]).segments.get(blockId) ?? [];
+const segmentsOf = (blockId: IdOf) => childrenOf([blockId]).segments.get(blockId) ?? [];
 
 /** One block's tool entries in edge order, each with its row */
-const entriesOf = (blockId: EARS.EntityId) => childrenOf([blockId]).entries.get(blockId) ?? [];
+const entriesOf = (blockId: IdOf) => childrenOf([blockId]).entries.get(blockId) ?? [];
 
 /** Folds a block's segments into its own text and removes them; the block then reads as it always did */
-function compactBlockText(blockId: EARS.EntityId): void {
+function compactBlockText(blockId: IdOf): void {
   const parts = childrenOf([blockId]);
   if ((parts.segments.get(blockId) ?? []).length === 0) return;
   const props = (query.ids(blockId).pickOne(['props'] as const)?.props ?? {}) as BlockConfig['props'];
   write(blockId).set('props', assembled(parts, blockId, props));
   const segments = parts.segments.get(blockId) ?? [];
   for (const segment of segments) {
-    write(blockId).unlink(EARS.RelKind.HAS_TEXT, segment.id);
+    write(blockId).unlink('has_text', segment.id);
     write(segment.id).destroy();
   }
 }
@@ -614,7 +609,7 @@ function detailsWithin(
   return { props: { ...props, entries: stripped }, byEntry };
 }
 
-function entryDetailsOf(blockId: EARS.EntityId): Record<string, ToolActivityEntry['details']> {
+function entryDetailsOf(blockId: IdOf): Record<string, ToolActivityEntry['details']> {
   const folded = (query.ids(blockId).pickOne([BLOCK_DETAILS] as const)?.[BLOCK_DETAILS] ?? {}) as Record<
     string,
     ToolActivityEntry['details']
@@ -622,7 +617,7 @@ function entryDetailsOf(blockId: EARS.EntityId): Record<string, ToolActivityEntr
   const live = rowsByIdOf(
     query
       .ids(blockId)
-      .outEdges(EARS.RelKind.HAS_ENTRY, EARS.Entity.ToolEntry)
+      .outEdges('has_entry', 'ToolEntry')
       .map((edge) => edge.target),
     ['entryId', 'details'] as const,
   );
@@ -643,14 +638,14 @@ const indexOf = (info: unknown): number =>
 
 /** Creates a message's blocks as rows, each edge recording its position */
 /** Creates a message's blocks, and answers them as a read would — with the rows they were created as */
-function createBlocks(messageId: EARS.EntityId, blocks: readonly BlockConfig[]): StoredBlock[] {
+function createBlocks(messageId: IdOf, blocks: readonly BlockConfig[]): StoredBlock[] {
   // Past whatever the message already holds, by the rule every other block write uses: `writeMessageBlocks`
   // is a public command and may be given a message that has blocks, where a position taken from the array
   // index is one a block already has
-  const from = nextIndexOf(query.ids(messageId).outEdges(EARS.RelKind.HAS_BLOCK, EARS.Entity.Block));
+  const from = nextIndexOf(query.ids(messageId).outEdges('has_block', 'Block'));
   return blocks.map((block, index) => {
-    const blockId: EARS.EntityId = create(EARS.Entity.Block, { type: block.type, props: block.props }).id();
-    write(messageId).link(EARS.RelKind.HAS_BLOCK, blockId, { info: { index: from + index } });
+    const blockId: IdOf = create('Block', { type: block.type, props: block.props }).id();
+    write(messageId).link('has_block', blockId, { info: { index: from + index } });
     // **`props.blockId` names the block's own row, so a copied block must not keep the one it came from.**
     // A fork and an import both pass a read message's blocks straight back in, and that value is what the
     // component asks `entryDetails` for — a row in the thread it was forked from, or one this database has
@@ -684,9 +679,9 @@ function createBlocks(messageId: EARS.EntityId, blocks: readonly BlockConfig[]):
  * They are a turn's working state and never the user's, as a block's are — and a trashed message reads
  * through `assembledMessage`, which would otherwise splice rows nothing reaches.
  */
-function discardMessageText(messageId: EARS.EntityId): void {
+function discardMessageText(messageId: IdOf): void {
   for (const segment of textOf([messageId]).get(messageId) ?? []) {
-    write(messageId).unlink(EARS.RelKind.HAS_MESSAGE_TEXT, segment.id);
+    write(messageId).unlink('has_message_text', segment.id);
     write(segment.id).destroy();
   }
 }
@@ -699,19 +694,19 @@ function discardMessageText(messageId: EARS.EntityId): void {
  * segments and tool entries as rows nothing reaches. They are a block's working state and never the
  * user's, so they go outright however the block goes.
  */
-function discardBlockChildren(blockId: EARS.EntityId): void {
+function discardBlockChildren(blockId: IdOf): void {
   for (const segment of segmentsOf(blockId)) {
-    write(blockId).unlink(EARS.RelKind.HAS_TEXT, segment.id);
+    write(blockId).unlink('has_text', segment.id);
     write(segment.id).destroy();
   }
   for (const entry of entriesOf(blockId)) {
-    write(blockId).unlink(EARS.RelKind.HAS_ENTRY, entry.id);
+    write(blockId).unlink('has_entry', entry.id);
     write(entry.id).destroy();
   }
 }
 
-function discardBlocks(messageId: EARS.EntityId, how: 'trash' | 'destroy'): void {
-  for (const edge of query.ids(messageId).outEdges(EARS.RelKind.HAS_BLOCK, EARS.Entity.Block)) {
+function discardBlocks(messageId: IdOf, how: 'trash' | 'destroy'): void {
+  for (const edge of query.ids(messageId).outEdges('has_block', 'Block')) {
     discardBlockChildren(edge.target);
     if (how === 'trash') write(edge.target).trash();
     else write(edge.target).destroy();
@@ -733,10 +728,10 @@ function nextIndexOf(edges: ReadonlyArray<{ info?: unknown }>): number {
   }, 0);
 }
 
-function blockIdOfType(messageId: EARS.EntityId, type: string): EARS.EntityId | undefined {
+function blockIdOfType(messageId: IdOf, type: string): IdOf | undefined {
   return query
     .ids(messageId)
-    .outEdges(EARS.RelKind.HAS_BLOCK, EARS.Entity.Block)
+    .outEdges('has_block', 'Block')
     .map((edge) => edge.target)
     .find((id) => query.ids(id).pickOne(['type'] as const)?.type === type);
 }
@@ -778,33 +773,33 @@ const messagePickFields = [
 ] as const;
 
 /** One message, assembled: its row's fields with its children folded in */
-function messageOf(messageId: EARS.EntityId): MessageEntity | null {
+function messageOf(messageId: IdOf): Message | null {
   const row = query.ids(messageId).pickOne(messagePickFields);
   if (!row) return null;
-  return assembledMessage(row as Partial<MessageEntity>, blocksOf(messageId), textOf([messageId]).get(messageId) ?? []);
+  return assembledMessage(row as Partial<Message>, blocksOf(messageId), textOf([messageId]).get(messageId) ?? []);
 }
 
 /** A row's fields with its children folded in: the blocks it holds and the text appended since its prefix */
 function assembledMessage(
-  row: Partial<MessageEntity>,
+  row: Partial<Message>,
   blocks: StoredBlock[],
-  segments: ReadonlyArray<{ id: EARS.EntityId; at: number; text: string }>,
-): MessageEntity {
+  segments: ReadonlyArray<{ id: IdOf; at: number; text: string }>,
+): Message {
   const text = segments.reduce((held, segment) => held.slice(0, segment.at) + segment.text, typeof row.text === 'string' ? row.text : '');
   return {
     ...row,
-    entityType: EARS.Entity.Message,
+    entityType: 'Message',
     ...(segments.length > 0 && { text }),
     ...(blocks.length > 0 && { blocks }),
-  } as MessageEntity;
+  } as Message;
 }
 
 /** These messages' text segments in offset order, in two reads however many messages there are */
-function textOf(messageIds: readonly EARS.EntityId[]): Map<EARS.EntityId, Array<{ id: EARS.EntityId; at: number; text: string }>> {
-  const held = new Map<EARS.EntityId, Array<{ id: EARS.EntityId; at: number; text: string }>>();
+function textOf(messageIds: readonly IdOf[]): Map<IdOf, Array<{ id: IdOf; at: number; text: string }>> {
+  const held = new Map<IdOf, Array<{ id: IdOf; at: number; text: string }>>();
   if (messageIds.length === 0) return held;
 
-  const edges = query.ids(messageIds).outEdges(EARS.RelKind.HAS_MESSAGE_TEXT, EARS.Entity.MessageText);
+  const edges = query.ids(messageIds).outEdges('has_message_text', 'MessageText');
   if (edges.length === 0) return held;
 
   const rows = rowsByIdOf(
@@ -829,14 +824,13 @@ function textOf(messageIds: readonly EARS.EntityId[]): Map<EARS.EntityId, Array<
  * thread of a hundred messages costs a constant number of crossings rather than one read per message
  * (`tests/features/threads/be/query-work.spec.ts`).
  */
-function messagesOfThread(threadId: EARS.EntityId): MessageEntity[] {
-  const rows = (query.ids(threadId).out(EARS.RelKind.CONTAINS, EARS.Entity.Message).pick(messagePickFields)
-    ?? []) as Partial<MessageEntity>[];
-  const ids = rows.flatMap((row) => (row.id ? [row.id as EARS.EntityId] : []));
+function messagesOfThread(threadId: IdOf): Message[] {
+  const rows = (query.ids(threadId).out('contains', 'Message').pick(messagePickFields) ?? []) as Partial<Message>[];
+  const ids = rows.flatMap((row) => (row.id ? [row.id as IdOf] : []));
   const children = childrenOfMessages(ids);
   const text = textOf(ids);
   return rows
-    .map((row) => assembledMessage(row, children.get(row.id as EARS.EntityId) ?? [], text.get(row.id as EARS.EntityId) ?? []))
+    .map((row) => assembledMessage(row, children.get(row.id as IdOf) ?? [], text.get(row.id as IdOf) ?? []))
     .sort((a, b) => {
       if (a.status === 'queued' && b.status !== 'queued') return 1;
       if (b.status === 'queued' && a.status !== 'queued') return -1;
@@ -844,7 +838,7 @@ function messagesOfThread(threadId: EARS.EntityId): MessageEntity[] {
     });
 }
 
-function getThreadFields(threadId: EARS.EntityId): AgentThreadData | null {
+function getThreadFields(threadId: IdOf): AgentThreadData | null {
   const thread = query
     .ids(threadId)
     .orderBy('timestamp', 'desc')
@@ -860,14 +854,14 @@ function getThreadFields(threadId: EARS.EntityId): AgentThreadData | null {
  * ends: opening a long thread costs its page. It reads no message's content, which is what keeps a view over it still
  * while a message streams.
  */
-function lastPage(threadId: EARS.EntityId, limit: number) {
+function lastPage(threadId: IdOf, limit: number) {
   for (let n = limit + 4; ; n *= 2) {
     const window = (query
       .ids(threadId)
-      .out(EARS.RelKind.CONTAINS, EARS.Entity.Message)
+      .out('contains', 'Message')
       .reverse()
       .limit(n)
-      .pick(['status'] as const) ?? []) as Array<{ id: EARS.EntityId; status?: MessageEntity['status'] }>;
+      .pick(['status'] as const) ?? []) as Array<{ id: IdOf; status?: Message['status'] }>;
     const others = window.filter((m) => m.status !== 'queued');
     if (others.length > limit || window.length < n) {
       return {
@@ -883,14 +877,14 @@ function lastPage(threadId: EARS.EntityId, limit: number) {
  * A thread's messages in the order the chat shows them, each with its status alone: chronological, the queued ones
  * last. It reads no message's content, which is what keeps a view over it still while a message streams.
  */
-function displayOrder(threadId: EARS.EntityId): Array<{ id: EARS.EntityId; status?: MessageEntity['status'] }> {
+function displayOrder(threadId: IdOf): Array<{ id: IdOf; status?: Message['status'] }> {
   const all =
     query
       .ids(threadId)
-      .out(EARS.RelKind.CONTAINS, EARS.Entity.Message)
+      .out('contains', 'Message')
       .pick(['status'] as const) ?? [];
   const queued = all.filter((m) => m.status === 'queued');
-  return [...all.filter((m) => m.status !== 'queued'), ...queued] as Array<{ id: EARS.EntityId; status?: MessageEntity['status'] }>;
+  return [...all.filter((m) => m.status !== 'queued'), ...queued] as Array<{ id: IdOf; status?: Message['status'] }>;
 }
 
 /** How far before a snippet's first match its window starts, and how long the window is, in UTF-16 units */
@@ -921,7 +915,7 @@ export function snippetOf(text: string, marks: ReadonlyArray<readonly [number, n
 function searchMessages(text: string, limit = 20): MessageSearchResult[] {
   if (!text.trim()) return [];
   const matches = (n: number) =>
-    query(EARS.Entity.Message)
+    query('Message')
       .search(text, { prefix: true, recency: { field: 'timestamp', halfLife: SEARCH_HALF_LIFE_MS } })
       .limit(n)
       .hits({ fields: ['text', 'sender', 'timestamp'], highlights: true });
@@ -932,14 +926,14 @@ function searchMessages(text: string, limit = 20): MessageSearchResult[] {
   while (hits.filter((hit) => hit.row.sender !== 'marker').length < limit && hits.length === n) hits = matches((n *= 2));
   const kept = hits.filter((hit) => hit.row.sender !== 'marker');
   // Each message's thread, the first it is contained by, and each thread's topic, for all of them in two reads
-  const threadOf = new Map<string, EARS.EntityId>();
-  for (const { source, target } of query.ids(kept.map((hit) => hit.id)).outEdges(EARS.RelKind.CONTAINS, EARS.Entity.Thread)) {
+  const threadOf = new Map<string, IdOf>();
+  for (const { source, target } of query.ids(kept.map((hit) => hit.id)).outEdges('contains', 'Thread')) {
     if (!threadOf.has(source)) threadOf.set(source, target);
   }
   const topics = new Map<string, string>(
     query
       .ids([...new Set(threadOf.values())])
-      .ofType(EARS.Entity.Thread)
+      .ofType('Thread')
       .pick(['topic'] as const)
       .map((t) => [t.id, t.topic ?? ''] as const),
   );
@@ -970,11 +964,11 @@ function searchMessages(text: string, limit = 20): MessageSearchResult[] {
 export const chatQueries = {
   searchMessages,
 
-  threadArtifacts: (threadId: EARS.EntityId) => {
+  threadArtifacts: (threadId: IdOf) => {
     return getThreadArtifacts(threadId);
   },
 
-  threadData: (threadId: EARS.EntityId): AgentThreadData | null => {
+  threadData: (threadId: IdOf): AgentThreadData | null => {
     const thread = getThreadFields(threadId);
     if (!thread) return null;
 
@@ -989,7 +983,7 @@ export const chatQueries = {
    * A thread as the chat shows it, or `null` once it is gone: its fields and the ids of its last \`limit\` messages
    * and its queued ones, in display order
    */
-  chatPage: (threadId: EARS.EntityId, limit: number): ChatPage | null => {
+  chatPage: (threadId: IdOf, limit: number): ChatPage | null => {
     const thread = getThreadFields(threadId);
     if (!thread) return null;
     const { page, queued, hasMore } = lastPage(threadId, limit);
@@ -998,14 +992,14 @@ export const chatQueries = {
 
   /** What a window's chat starts from: the thread to open where the window has none of its own, and the threads settings */
   chatStart: (): ChatStart => {
-    const settings = featureSettings.forFeature('threads').get();
+    const settings = settingsOf('threads').get();
     const [current] = listThreads({ filter: { archived: false }, order: settings.recentThreadsSortOrder, limit: 1 }).threads;
     return { currentThreadId: current?.id ?? null, settings };
   },
 
   /** A message's blocks, assembled from their rows: what an export carries and `messageById` folds in */
-  blocksOf: (messageId: EARS.EntityId): StoredBlock[] => blocksOf(messageId),
-  entryDetails: (blockId: EARS.EntityId): Record<string, ToolActivityEntry['details']> => entryDetailsOf(blockId),
+  blocksOf: (messageId: IdOf): StoredBlock[] => blocksOf(messageId),
+  entryDetails: (blockId: IdOf): Record<string, ToolActivityEntry['details']> => entryDetailsOf(blockId),
 
   /**
    * A message's blocks with each tool entry's details merged back into it, for whoever is going to write
@@ -1016,7 +1010,7 @@ export const chatQueries = {
    * rather than drawing it, and the details are part of what the block is. Without this they were dropped,
    * silently, by both.
    */
-  blocksForCopy: (messageId: EARS.EntityId): StoredBlock[] =>
+  blocksForCopy: (messageId: IdOf): StoredBlock[] =>
     blocksOf(messageId).map((block) => {
       const entries = block.props.entries as Array<{ id: string }> | undefined;
       if (!Array.isArray(entries) || entries.length === 0) return block;
@@ -1032,49 +1026,41 @@ export const chatQueries = {
     }),
 
   /** One message, whole; `null` once it is gone */
-  messageById: (messageId: EARS.EntityId): MessageEntity | null => messageOf(messageId),
+  messageById: (messageId: IdOf): Message | null => messageOf(messageId),
 
   /** What was said in one turn of an agent, whole and in order */
-  messagesOfTurn: (threadId: EARS.EntityId, turn: EARS.EntityId): MessageEntity[] =>
-    messagesOfThread(threadId).filter((message) => message.turn === turn),
+  messagesOfTurn: (threadId: IdOf, turn: IdOf): Message[] => messagesOfThread(threadId).filter((message) => message.turn === turn),
 } as const;
 
 /**
  * Move a message to the end of its thread's CONTAINS relation list.
  * Used to keep queued messages at the bottom of the conversation.
  */
-function relinkMessageToEnd(threadId: EARS.EntityId, messageId: EARS.EntityId): void {
-  write(threadId).unlink(EARS.RelKind.CONTAINS, messageId);
-  write(messageId).unlink(EARS.RelKind.CONTAINS, threadId);
-  write(threadId).link(EARS.RelKind.CONTAINS, messageId);
-  write(messageId).link(EARS.RelKind.CONTAINS, threadId);
+function relinkMessageToEnd(threadId: IdOf, messageId: IdOf): void {
+  write(threadId).unlink('contains', messageId);
+  write(messageId).unlink('contains', threadId);
+  write(threadId).link('contains', messageId);
+  write(messageId).link('contains', threadId);
 }
 
 /**
  * Moves a thread's queued messages after the rest, in their order: what every write adding a message ends with. The
  * status index finds them, and the thread is read from its last message back only as far as the earliest of them
  */
-function relinkQueuedToEnd(threadId: EARS.EntityId, except?: EARS.EntityId): void {
-  const queued = query(EARS.Entity.Message)
+function relinkQueuedToEnd(threadId: IdOf, except?: IdOf): void {
+  const queued = query('Message')
     .where('status', 'queued')
-    .linkedTo(EARS.RelKind.CONTAINS, threadId)
+    .linkedTo('contains', threadId)
     .ids()
     .filter((id) => id !== except);
   if (!queued.length) return;
-  const inOrder = query
-    .ids(threadId)
-    .out(EARS.RelKind.CONTAINS, EARS.Entity.Message)
-    .reverse()
-    .within(queued)
-    .limit(queued.length)
-    .ids()
-    .reverse();
+  const inOrder = query.ids(threadId).out('contains', 'Message').reverse().within(queued).limit(queued.length).ids().reverse();
   for (const id of inOrder) relinkMessageToEnd(threadId, id);
 }
 
 export const chatCommands = {
   addMessage: (params: {
-    threadId: EARS.EntityId;
+    threadId: IdOf;
     text: string;
     sender: 'user' | 'assistant' | 'system' | 'marker';
     blocks?: BlockConfig[];
@@ -1090,12 +1076,12 @@ export const chatCommands = {
     asideText?: string;
     compacted?: boolean;
     context?: Record<string, unknown>;
-    status?: MessageEntity['status'];
-    turn?: EARS.EntityId;
+    status?: Message['status'];
+    turn?: IdOf;
     skipRelink?: boolean;
   }): {
-    id: EARS.EntityId;
-    threadId: EARS.EntityId;
+    id: IdOf;
+    threadId: IdOf;
     text: string;
     sender: string;
     timestamp: number;
@@ -1135,7 +1121,7 @@ export const chatCommands = {
     }
 
     const timestamp = Date.now();
-    const messageTx = create(EARS.Entity.Message, { text: text.trim(), timestamp, sender, createdAt: timestamp });
+    const messageTx = create('Message', { text: text.trim(), timestamp, sender, createdAt: timestamp });
 
     if (forkable !== undefined) messageTx.set('forkable', forkable);
     if (references) messageTx.set('references', references);
@@ -1152,11 +1138,11 @@ export const chatCommands = {
     if (status) messageTx.set('status', status);
     if (turn) messageTx.set('turn', turn);
 
-    const messageId = messageTx.link(EARS.RelKind.CONTAINS, threadId).id();
+    const messageId = messageTx.link('contains', threadId).id();
 
     const storedBlocks = blocks ? createBlocks(messageId, blocks) : undefined;
 
-    write(threadId).link(EARS.RelKind.CONTAINS, messageId);
+    write(threadId).link('contains', messageId);
     write(threadId).set('lastMessageTimestamp', timestamp);
 
     // Keep queued messages at the end of the relation list so they always render below the current agent turn, even
@@ -1167,7 +1153,7 @@ export const chatCommands = {
   },
 
   /** Creates a message's blocks as rows, in the order given: what a message's creation and an import write */
-  writeMessageBlocks: (params: { messageId: EARS.EntityId; blocks: readonly BlockConfig[] }): void => {
+  writeMessageBlocks: (params: { messageId: IdOf; blocks: readonly BlockConfig[] }): void => {
     createBlocks(params.messageId, params.blocks);
   },
 
@@ -1182,15 +1168,15 @@ export const chatCommands = {
    * It folds the segments back in once there are `TEXT_SEGMENTS_BEFORE_COMPACTION` of them, which is what
    * keeps a read of a long turn bounded. A caller never asks for that and cannot skip it.
    */
-  appendMessageBlockText: (params: { blockId: EARS.EntityId; at: number; text: string }): void => {
+  appendMessageBlockText: (params: { blockId: IdOf; at: number; text: string }): void => {
     const { blockId, at, text } = params;
     if (!text) return;
-    if (!query.ids(blockId).ofType(EARS.Entity.Block).first()) {
+    if (!query.ids(blockId).ofType('Block').first()) {
       throw new RepositoryError(`Block ${blockId} not found`, RepositoryErrorCode.NOT_FOUND);
     }
 
-    const segment = create(EARS.Entity.BlockText, { at, text }).id();
-    write(blockId).link(EARS.RelKind.HAS_TEXT, segment);
+    const segment = create('BlockText', { at, text }).id();
+    write(blockId).link('has_text', segment);
 
     if (segmentsOf(blockId).length >= TEXT_SEGMENTS_BEFORE_COMPACTION) compactBlockText(blockId);
   },
@@ -1207,15 +1193,15 @@ export const chatCommands = {
    * tail no search finds, and a turn can end without its writer being finalised. The size trigger bounds
    * that to one fold's worth; `foldMessageText` is the rest of the answer.
    */
-  appendMessageText: (params: { messageId: EARS.EntityId; at: number; text: string }): void => {
+  appendMessageText: (params: { messageId: IdOf; at: number; text: string }): void => {
     const { messageId, at, text } = params;
     if (!text) return;
-    if (!query.ids(messageId).ofType(EARS.Entity.Message).first()) {
+    if (!query.ids(messageId).ofType('Message').first()) {
       throw new RepositoryError(`Message ${messageId} not found`, RepositoryErrorCode.NOT_FOUND);
     }
 
-    const segment = create(EARS.Entity.MessageText, { at, text }).id();
-    write(messageId).link(EARS.RelKind.HAS_MESSAGE_TEXT, segment);
+    const segment = create('MessageText', { at, text }).id();
+    write(messageId).link('has_message_text', segment);
 
     if ((textOf([messageId]).get(messageId) ?? []).length >= TEXT_SEGMENTS_BEFORE_COMPACTION) {
       chatCommands.foldMessageText({ messageId });
@@ -1228,7 +1214,7 @@ export const chatCommands = {
    * **What makes the text searchable again**, so it is called when a turn's writer finalises and by the
    * sweep at boot for a turn that ended without one.
    */
-  foldMessageText: (params: { messageId: EARS.EntityId }): void => {
+  foldMessageText: (params: { messageId: IdOf }): void => {
     const { messageId } = params;
     const segments = textOf([messageId]).get(messageId) ?? [];
     if (segments.length === 0) return;
@@ -1240,7 +1226,7 @@ export const chatCommands = {
     );
     write(messageId).set('text', text);
     for (const segment of segments) {
-      write(messageId).unlink(EARS.RelKind.HAS_MESSAGE_TEXT, segment.id);
+      write(messageId).unlink('has_message_text', segment.id);
       write(segment.id).destroy();
     }
   },
@@ -1256,9 +1242,9 @@ export const chatCommands = {
   foldStrandedMessageText: (): number => {
     const stranded = [
       ...new Set(
-        query(EARS.Entity.MessageText)
+        query('MessageText')
           .ids()
-          .flatMap((segment) => query.ids(segment).inEdges(EARS.RelKind.HAS_MESSAGE_TEXT, EARS.Entity.Message))
+          .flatMap((segment) => query.ids(segment).inEdges('has_message_text', 'Message'))
           .map((edge) => edge.source),
       ),
     ];
@@ -1276,7 +1262,7 @@ export const chatCommands = {
    * `details` merges field-wise, as the writer's own `update` does, so a patch carrying only an output
    * does not drop the input recorded when the tool started.
    */
-  writeToolEntry: (params: { blockId: EARS.EntityId; entry: ToolActivityEntry; entryRowId?: EARS.EntityId }): EARS.EntityId | undefined => {
+  writeToolEntry: (params: { blockId: IdOf; entry: ToolActivityEntry; entryRowId?: IdOf }): IdOf | undefined => {
     const { blockId, entry, entryRowId } = params;
 
     const held = entryRowId ?? entriesOf(blockId).find(({ entry: one }) => one.id === entry.id)?.id;
@@ -1293,8 +1279,8 @@ export const chatCommands = {
       return held;
     }
 
-    const index = nextIndexOf(query.ids(blockId).outEdges(EARS.RelKind.HAS_ENTRY, EARS.Entity.ToolEntry));
-    const created = create(EARS.Entity.ToolEntry, {
+    const index = nextIndexOf(query.ids(blockId).outEdges('has_entry', 'ToolEntry'));
+    const created = create('ToolEntry', {
       entryId: entry.id,
       tool: entry.tool,
       summary: entry.summary,
@@ -1303,7 +1289,7 @@ export const chatCommands = {
       ...(entry.outputSummary !== undefined && { outputSummary: entry.outputSummary }),
       ...(entry.details !== undefined && { details: entry.details }),
     }).id();
-    write(blockId).link(EARS.RelKind.HAS_ENTRY, created, { info: { index } });
+    write(blockId).link('has_entry', created, { info: { index } });
     return created;
   },
 
@@ -1315,7 +1301,7 @@ export const chatCommands = {
    * over they are only cost — a read of the message assembles them, and a thread keeps them for ever. A
    * turn of forty tools left forty rows per message behind without this.
    */
-  compactMessageBlock: (params: { blockId: EARS.EntityId }): void => {
+  compactMessageBlock: (params: { blockId: IdOf }): void => {
     const { blockId } = params;
     const parts = childrenOf([blockId]);
     const segments = parts.segments.get(blockId) ?? [];
@@ -1325,14 +1311,14 @@ export const chatCommands = {
     const props = (query.ids(blockId).pickOne(['props'] as const)?.props ?? {}) as BlockConfig['props'];
     write(blockId).set('props', assembled(parts, blockId, props));
     for (const segment of segments) {
-      write(blockId).unlink(EARS.RelKind.HAS_TEXT, segment.id);
+      write(blockId).unlink('has_text', segment.id);
       write(segment.id).destroy();
     }
     // The details are folded onto the block under their own attribute, not into `props`: the rows that hold
     // them are about to go, and a read of the message must not start carrying the turn's whole output again
     if (entries.length > 0) write(blockId).set(BLOCK_DETAILS, entryDetailsOf(blockId));
     for (const entry of entries) {
-      write(blockId).unlink(EARS.RelKind.HAS_ENTRY, entry.id);
+      write(blockId).unlink('has_entry', entry.id);
       write(entry.id).destroy();
     }
   },
@@ -1344,19 +1330,19 @@ export const chatCommands = {
    * write is one row by id, with no walk: that is what makes a 250ms flush cost its own block and nothing
    * else. Without one the block of that type is found, or created at the end.
    */
-  writeMessageBlock: (params: { messageId: EARS.EntityId; block: BlockConfig; blockId?: EARS.EntityId }): EARS.EntityId => {
+  writeMessageBlock: (params: { messageId: IdOf; block: BlockConfig; blockId?: IdOf }): IdOf => {
     const { messageId, block, blockId } = params;
 
     const held = blockId ?? blockIdOfType(messageId, block.type);
     if (held) {
       // The props carry the whole of what the children held, so they are already in what is being set
       for (const segment of segmentsOf(held)) {
-        write(held).unlink(EARS.RelKind.HAS_TEXT, segment.id);
+        write(held).unlink('has_text', segment.id);
         write(segment.id).destroy();
       }
       if (block.props.entries !== undefined) {
         for (const entry of entriesOf(held)) {
-          write(held).unlink(EARS.RelKind.HAS_ENTRY, entry.id);
+          write(held).unlink('has_entry', entry.id);
           write(entry.id).destroy();
         }
       }
@@ -1364,31 +1350,31 @@ export const chatCommands = {
       return held;
     }
 
-    const index = nextIndexOf(query.ids(messageId).outEdges(EARS.RelKind.HAS_BLOCK, EARS.Entity.Block));
-    const created = create(EARS.Entity.Block, { type: block.type, props: block.props }).id();
-    write(messageId).link(EARS.RelKind.HAS_BLOCK, created, { info: { index } });
+    const index = nextIndexOf(query.ids(messageId).outEdges('has_block', 'Block'));
+    const created = create('Block', { type: block.type, props: block.props }).id();
+    write(messageId).link('has_block', created, { info: { index } });
     return created;
   },
 
   /** Changes some of a block's props, and leaves the others and what the block holds beside them as they are */
-  changeBlockProps: (params: { blockId: EARS.EntityId; props: BlockConfig['props'] }): void => {
+  changeBlockProps: (params: { blockId: IdOf; props: BlockConfig['props'] }): void => {
     write(params.blockId).merge('props', params.props);
   },
 
   /** Removes a message's block of that type; absence is not an error, the caller asking for it to be gone */
-  removeMessageBlock: (params: { messageId: EARS.EntityId; type: string }): void => {
+  removeMessageBlock: (params: { messageId: IdOf; type: string }): void => {
     const { messageId, type } = params;
     const held = blockIdOfType(messageId, type);
     if (!held) return;
     discardBlockChildren(held);
-    write(messageId).unlink(EARS.RelKind.HAS_BLOCK, held);
+    write(messageId).unlink('has_block', held);
     write(held).destroy();
   },
 
   createThreadFromMessage: (
     text: string,
   ): {
-    threadId: EARS.EntityId;
+    threadId: IdOf;
     threadData: ReturnType<typeof threadCommands.create>;
   } => {
     const topic = text.substring(0, THREAD_TOPIC_MAX_LENGTH).trim() || 'New Thread';
@@ -1400,7 +1386,7 @@ export const chatCommands = {
     return { threadId: threadData.id, threadData };
   },
 
-  updateMessageBlockResponse: (params: { messageId: EARS.EntityId; response: BlockResponse }): void => {
+  updateMessageBlockResponse: (params: { messageId: IdOf; response: BlockResponse }): void => {
     const { messageId, response } = params;
 
     const message = query.ids(messageId).first();
@@ -1412,12 +1398,12 @@ export const chatCommands = {
   },
 
   updateMessageState: (params: {
-    messageId: EARS.EntityId;
+    messageId: IdOf;
     updates: Partial<
-      Pick<MessageEntity, 'text' | 'blockResponse' | 'responseTimestamp' | 'forkable' | 'status' | 'context' | 'compacted' | 'asideText'>
+      Pick<Message, 'text' | 'blockResponse' | 'responseTimestamp' | 'forkable' | 'status' | 'context' | 'compacted' | 'asideText'>
     >;
   }): {
-    messageId: EARS.EntityId;
+    messageId: IdOf;
     updatedAt: number;
     updates: typeof params.updates;
   } => {
@@ -1440,7 +1426,7 @@ export const chatCommands = {
     // When a message becomes queued, move it to the end of its thread's
     // CONTAINS relation so it always appears last — even after a reload.
     if (updates.status === 'queued') {
-      const threadLinks = query.ids(messageId).outEdges(EARS.RelKind.CONTAINS, EARS.Entity.Thread);
+      const threadLinks = query.ids(messageId).outEdges('contains', 'Thread');
       for (const { target: tid } of threadLinks) {
         relinkMessageToEnd(tid, messageId);
       }
@@ -1451,17 +1437,17 @@ export const chatCommands = {
 
   /** Adds a summary, which hides what it takes the place of: all that was said by then, or what was said from a message on */
   createMarkerMessage: (params: {
-    threadId: EARS.EntityId;
+    threadId: IdOf;
     text: string;
-    turn?: EARS.EntityId;
-    from?: EARS.EntityId;
+    turn?: IdOf;
+    from?: IdOf;
   }): {
-    id: EARS.EntityId;
-    threadId: EARS.EntityId;
+    id: IdOf;
+    threadId: IdOf;
     text: string;
     sender: string;
     timestamp: number;
-    compactedMessageIds: EARS.EntityId[];
+    compactedMessageIds: IdOf[];
   } => {
     const { threadId, text, turn, from } = params;
 
@@ -1479,19 +1465,19 @@ export const chatCommands = {
     );
 
     const timestamp = Date.now();
-    const markerTx = create(EARS.Entity.Message, { text: text.trim(), timestamp, sender: 'marker', createdAt: timestamp });
+    const markerTx = create('Message', { text: text.trim(), timestamp, sender: 'marker', createdAt: timestamp });
     if (turn) markerTx.set('turn', turn);
 
-    const markerId = markerTx.link(EARS.RelKind.CONTAINS, threadId).id();
-    write(threadId).link(EARS.RelKind.CONTAINS, markerId);
+    const markerId = markerTx.link('contains', threadId).id();
+    write(threadId).link('contains', markerId);
     write(threadId).set('lastMessageTimestamp', timestamp);
     relinkQueuedToEnd(threadId);
 
     // Link marker to eligible messages and set compacted flag
-    const compactedMessageIds: EARS.EntityId[] = [];
+    const compactedMessageIds: IdOf[] = [];
     for (const msg of eligible) {
-      const msgId = msg.id as EARS.EntityId;
-      write(markerId).link(EARS.RelKind.COMPACTS, msgId);
+      const msgId = msg.id as IdOf;
+      write(markerId).link('compacts', msgId);
       write(msgId).set('compacted', true);
       compactedMessageIds.push(msgId);
     }
@@ -1499,7 +1485,7 @@ export const chatCommands = {
     return { id: markerId, threadId, text: text.trim(), sender: 'marker', timestamp, compactedMessageIds };
   },
 
-  toggleMarkerCompacted: (markerId: EARS.EntityId, compacted: boolean): EARS.EntityId[] => {
+  toggleMarkerCompacted: (markerId: IdOf, compacted: boolean): IdOf[] => {
     const marker = query.ids(markerId).first();
     if (!marker) {
       throw new RepositoryError(`Marker ${markerId} not found`, RepositoryErrorCode.NOT_FOUND);
@@ -1508,7 +1494,7 @@ export const chatCommands = {
     const messageIds = (
       query
         .ids(markerId)
-        .out(EARS.RelKind.COMPACTS, EARS.Entity.Message)
+        .out('compacts', 'Message')
         .pick([] as const) ?? []
     ).map((m) => m.id);
 
@@ -1524,13 +1510,13 @@ export const chatCommands = {
    * has the turn a copy is of, by the one its message is of; the copy of any other message is of none
    */
   copyMessagesUpTo: (params: {
-    sourceThreadId: EARS.EntityId;
-    targetThreadId: EARS.EntityId;
+    sourceThreadId: IdOf;
+    targetThreadId: IdOf;
     upToMessageId: string;
-    turns?: ReadonlyMap<EARS.EntityId, EARS.EntityId>;
-  }): Map<EARS.EntityId, EARS.EntityId> => {
+    turns?: ReadonlyMap<IdOf, IdOf>;
+  }): Map<IdOf, IdOf> => {
     const { sourceThreadId, targetThreadId, upToMessageId, turns } = params;
-    const copies = new Map<EARS.EntityId, EARS.EntityId>();
+    const copies = new Map<IdOf, IdOf>();
     const sourceData = chatQueries.threadData(sourceThreadId);
     if (!sourceData) return copies;
     const sourceMessages = sourceData.messages || [];
@@ -1554,12 +1540,12 @@ export const chatCommands = {
 
     for (const msg of sourceMessages) {
       // A null is no value of these fields' shapes: a row older code wrote with one is copied without it
-      const optional: Partial<Pick<MessageEntity, (typeof copyableKeys)[number]>> = Object.fromEntries(
+      const optional: Partial<Pick<Message, (typeof copyableKeys)[number]>> = Object.fromEntries(
         copyableKeys.flatMap((key) => (msg[key] != null ? [[key, msg[key]]] : [])),
       );
       // The blocks a copier wants, not the ones a reader got: `threadData` left each tool entry's details
       // out, and a fork that copied those blocks dropped them
-      if (optional.blocks) optional.blocks = chatQueries.blocksForCopy(msg.id as EARS.EntityId);
+      if (optional.blocks) optional.blocks = chatQueries.blocksForCopy(msg.id as IdOf);
 
       const turn = msg.turn && turns?.get(msg.turn);
       const { id: copy } = chatCommands.addMessage({
@@ -1571,7 +1557,7 @@ export const chatCommands = {
         // The agent was never sent a cancelled message, which the copy says too
         ...(msg.status === 'cancelled' && { status: msg.status }),
       });
-      copies.set(msg.id as EARS.EntityId, copy);
+      copies.set(msg.id as IdOf, copy);
 
       if (msg.id === upToMessageId) {
         found = true;
@@ -1591,29 +1577,26 @@ export const chatCommands = {
     for (const [source, copy] of copies) {
       const summedUp = query
         .ids(source)
-        .out(EARS.RelKind.COMPACTS, EARS.Entity.Message)
+        .out('compacts', 'Message')
         .pick(['compacted'] as const);
       for (const { id, compacted } of summedUp) {
         const hidden = copies.get(id);
         if (!hidden) continue;
-        write(copy).link(EARS.RelKind.COMPACTS, hidden);
+        write(copy).link('compacts', hidden);
         if (compacted) write(hidden).set('compacted', true);
       }
     }
     return copies;
   },
 
-  softDeleteMessagesAfter: (params: {
-    threadId: EARS.EntityId;
-    messageId: EARS.EntityId;
-  }): { deletedCount: number; deletedIds: string[] } => {
+  softDeleteMessagesAfter: (params: { threadId: IdOf; messageId: IdOf }): { deletedCount: number; deletedIds: string[] } => {
     const { threadId, messageId } = params;
 
     // A link reaches no message already in the trash
     const nonDeleted =
       query
         .ids(threadId)
-        .out(EARS.RelKind.CONTAINS, EARS.Entity.Message)
+        .out('contains', 'Message')
         .pick(['id'] as const) ?? [];
     const targetIndex = nonDeleted.findIndex((m) => m.id === messageId);
 
@@ -1624,8 +1607,8 @@ export const chatCommands = {
     // Delete the target message AND everything after it — the user is
     // "undoing" their message. The message text is prefilled into the chat
     // input so they can re-send or edit it.
-    const toDelete = nonDeleted.slice(targetIndex).flatMap((msg) => (msg.id ? [msg.id as EARS.EntityId] : []));
-    const summedUp = query.ids(toDelete).out(EARS.RelKind.COMPACTS, EARS.Entity.Message).ids();
+    const toDelete = nonDeleted.slice(targetIndex).flatMap((msg) => (msg.id ? [msg.id as IdOf] : []));
+    const summedUp = query.ids(toDelete).out('compacts', 'Message').ids();
     for (const messageId of toDelete) {
       discardBlocks(messageId, 'trash');
       discardMessageText(messageId);
@@ -1634,7 +1617,7 @@ export const chatCommands = {
     // What a marker hid is shown once the marker is gone
     const kept = new Set(nonDeleted.slice(0, targetIndex).map(({ id }) => id));
     for (const id of new Set(summedUp)) {
-      const isHidden = query.ids(id).in(EARS.RelKind.COMPACTS, EARS.Entity.Message).ids().length > 0;
+      const isHidden = query.ids(id).in('compacts', 'Message').ids().length > 0;
       if (kept.has(id) && !isHidden) write(id).set('compacted', false);
     }
     const deletedIds: string[] = toDelete;
@@ -1646,18 +1629,18 @@ export const chatCommands = {
     artifactType: ArtifactType;
     title: string;
     content: unknown;
-    threadId?: EARS.EntityId;
+    threadId?: IdOf;
     color?: string;
-  }): { artifactId: EARS.EntityId } => {
+  }): { artifactId: IdOf } => {
     const { artifactType, title, content, threadId, color } = params;
 
-    const txn = create(EARS.Entity.Artifact, { title, artifactType, content });
+    const txn = create('Artifact', { title, artifactType, content });
     if (color) txn.set('color', color);
     const artifactId = txn.id();
 
     if (threadId) {
-      write(threadId).link(EARS.RelKind.HAS, artifactId);
-      write(artifactId).link(EARS.RelKind.RELATES_TO, threadId);
+      write(threadId).link('has', artifactId);
+      write(artifactId).link('relates_to', threadId);
     }
 
     return { artifactId };
@@ -1670,7 +1653,7 @@ export const chatCommands = {
    * mutate across turns (e.g. the Claude Code session card, which tracks
    * live status / cost / turn count).
    */
-  updateArtifact: (artifactId: EARS.EntityId, patch: { title?: string; content?: unknown }): void => {
+  updateArtifact: (artifactId: IdOf, patch: { title?: string; content?: unknown }): void => {
     const txn = write(artifactId);
     if (patch.title !== undefined) txn.set('title', patch.title);
     if (patch.content !== undefined) txn.set('content', patch.content);
@@ -1682,6 +1665,6 @@ export const chatCommands = {
    * avoid creating duplicates on repeated turns. Returns the first match
    * (there should only ever be one for singleton types like claude-session).
    */
-  findArtifactByType: (threadId: EARS.EntityId, artifactType: ArtifactType): ArtifactEntity | undefined =>
+  findArtifactByType: (threadId: IdOf, artifactType: ArtifactType): Artifact | undefined =>
     findArtifactByThreadAndType(threadId, artifactType),
 } as const;

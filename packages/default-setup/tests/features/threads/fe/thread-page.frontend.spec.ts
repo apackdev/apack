@@ -17,7 +17,7 @@ import { byRole, settle } from '@apackdev/sdk/testing/fe';
 import type { TiptapEditorHTMLElement } from '@tiptap/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ThreadDetail from '#features/threads/fe/canvas/ThreadDetail.vue';
-import { repository } from '#generated/repository.ts';
+import { threadQueries, threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import { button, focused, input, press } from '../../../_support/page.ts';
 
 afterEach(leaveNothing);
@@ -25,7 +25,7 @@ afterEach(leaveNothing);
 const editor = () => document.querySelector<TiptapEditorHTMLElement>('.ProseMirror')!.editor!;
 const writeInstructions = (text: string) => editor().commands.setContent(text, { emitUpdate: true });
 const alert = () => document.querySelector('[role="alert"]')?.textContent?.trim();
-const linksOf = (id: ReturnType<typeof thread>) => repository.threadQueries.detail(id)!.linkedThreads ?? [];
+const linksOf = (id: ReturnType<typeof thread>) => threadQueries.detail(id)!.linkedThreads ?? [];
 const lists = (expected: string[]) => settles(() => expect(names()).toEqual(expected));
 
 /** The page of a thread, once it is read */
@@ -121,7 +121,7 @@ describe('the page of a thread', () => {
   it('says why something wasn’t saved, and has it still, to save with what is written next', async () => {
     const id = thread('Relase');
     await openPage(id);
-    vi.spyOn(repository.threadCommands, 'update').mockImplementation(() => {
+    vi.spyOn(threadCommands, 'update').mockImplementation(() => {
       throw new Error('The disk is full');
     });
     await writeIn(input('Name'), 'Release');
@@ -156,7 +156,7 @@ describe('the page of a thread', () => {
     await lists([]);
     expect(linksOf(id)).toEqual([]);
 
-    repository.threadCommands.addLinks(other, [{ relation: 'parent_of', id }]);
+    threadCommands.addLinks(other, [{ relation: 'parent_of', id }]);
     await settle();
     await link('Child', 'Other');
     await settles(() => expect(alert()).toBeTruthy());
@@ -166,7 +166,7 @@ describe('the page of a thread', () => {
   it('has what was said in it, a line to a message until it is opened', async () => {
     const id = thread('Release');
     for (const text of ['# Plan for [the notes](/notes)\nFirst this', 'Then **that**'])
-      repository.chatCommands.addMessage({ threadId: id, text, sender: 'user' });
+      chatCommands.addMessage({ threadId: id, text, sender: 'user' });
     await openPage(id);
     const shown = () => Array.from(document.querySelectorAll('button[aria-expanded]'), (one) => one.getAttribute('aria-label'));
     button('Messages').click();
@@ -192,7 +192,7 @@ describe('the page of a thread', () => {
   it('leads to the list once the thread is gone', async () => {
     const id = thread('Release');
     const { view } = await openPage(id);
-    repository.threadCommands.delete(id);
+    threadCommands.delete(id);
     await settles(() => expect(view()).toBe('list'));
   });
 });

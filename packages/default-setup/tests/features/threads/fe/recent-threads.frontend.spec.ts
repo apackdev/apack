@@ -15,7 +15,7 @@ import {
 import { settles } from '@apackdev/sdk/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import RecentThreads from '#features/threads/fe/chat/recent-threads.vue';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { button, focused, input, press } from '../../../_support/page.ts';
 
 afterEach(leaveNothing);
@@ -54,12 +54,12 @@ describe('the threads used last', () => {
     thread('Away', { archived: true, lastVisitedTimestamp: 99 });
     thread('Made next', { lastVisitedTimestamp: 60 });
     thread('Made last', { lastVisitedTimestamp: 70 });
-    featureSettings.forFeature('threads').set({ path: ['recentThreadsLimit'], value: 2 });
-    featureSettings.forFeature('threads').set({ path: ['recentThreadsSortOrder'], value: 'created' });
+    settingsOf('threads').set({ path: ['recentThreadsLimit'], value: 2 });
+    settingsOf('threads').set({ path: ['recentThreadsSortOrder'], value: 'created' });
     await openBar();
     recent().click();
     await lists(['Made last', 'Made next']);
-    featureSettings.forFeature('threads').set({ path: ['recentThreadsLimit'], value: 3 });
+    settingsOf('threads').set({ path: ['recentThreadsLimit'], value: 3 });
     await lists(['Made last', 'Made next', 'Made first']);
   });
 

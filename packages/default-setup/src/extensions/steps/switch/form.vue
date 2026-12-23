@@ -196,7 +196,7 @@ import BaseForm from '@apackdev/ui/components/BaseForm';
 import TipSection from '@apackdev/ui/components/TipSection';
 import ScriptField from '../script-field.vue';
 import { RUN_SO_FAR } from '../script-params.ts';
-import type { NodeEntity } from '#generated/types.ts';
+import type { NodeEntity } from '../nodes.ts';
 import type { SwitchNode, Condition, Predicate } from '#extensions/steps/switch/types.ts';
 import type { BinaryOperator } from '@apackdev/sdk/utils';
 

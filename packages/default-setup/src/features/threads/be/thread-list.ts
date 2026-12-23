@@ -1,12 +1,13 @@
 // The one question every list of threads asks: which of them, in what order, and how many. The list, the board, the
 // sidebar of the chat, its recent and its archived threads and the tabs are each an answer to it.
-import { EARS, query } from '#generated/ears.ts';
+import { query } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import type { ThreadEntity } from './types.ts';
 
 /** Which threads: the ones all of this holds for. What is not given holds for every thread */
 export interface ThreadFilter {
   /** It is one of these */
-  ids?: readonly EARS.EntityId[];
+  ids?: readonly IdOf[];
   /** Whether it was archived */
   archived?: boolean;
   /** Whether it is pinned */
@@ -67,8 +68,8 @@ const FIELDS = [
 type Stored = Pick<ThreadEntity, 'id' | (typeof FIELDS)[number]>;
 
 export function listThreads({ filter = {}, order = 'used', pinnedFirst = false, limit }: ThreadListArgs): ThreadList {
-  const all = filter.ids ? query.ids(filter.ids).ofType(EARS.Entity.Thread) : query(EARS.Entity.Thread);
-  const found = (filter.isRoot ? all.unlinkedFrom(EARS.RelKind.PARENT_OF) : all).pick(FIELDS).filter(holdsFor(filter));
+  const all = filter.ids ? query.ids(filter.ids).ofType('Thread') : query('Thread');
+  const found = (filter.isRoot ? all.unlinkedFrom('parent_of') : all).pick(FIELDS).filter(holdsFor(filter));
   const at = TIMES[order];
   const isFirst = ({ pinned }: Stored) => Number(pinnedFirst && pinned === true);
   const ordered = found.toSorted((a, b) => isFirst(b) - isFirst(a) || at(b) - at(a));
@@ -77,7 +78,7 @@ export function listThreads({ filter = {}, order = 'used', pinnedFirst = false, 
 
 /** Every tag that is on a thread, by name */
 export function tagsInUse(): string[] {
-  const tags = query(EARS.Entity.Thread)
+  const tags = query('Thread')
     .pick(['tags'] as const)
     .flatMap((thread) => thread.tags ?? []);
   return [...new Set(tags)].toSorted((a, b) => a.localeCompare(b));

@@ -1,7 +1,7 @@
 // The search over threads, by their names, their short codes and what was said in them: what the search across everything
 // finds here, and the box over the sidebar of the chat.
 import type { Mark, SearchArgs, SearchHit } from '@apackdev/sdk/define';
-import { repository } from '#generated/repository.ts';
+import { chatQueries } from './repository/index.ts';
 import { listThreads, type ThreadRow } from './thread-list.ts';
 import type { MessageSearchResult } from './types.ts';
 
@@ -20,7 +20,7 @@ export function searchThreads({ text, limit }: SearchArgs): ThreadHit[] {
   const named = listThreads({ filter: { text }, order: 'used' }).threads.toSorted(
     (a, b) => isExact(b) - isExact(a) || isAway(a) - isAway(b),
   );
-  const said = repository.chatQueries.searchMessages(text, limit);
+  const said = chatQueries.searchMessages(text, limit);
   // A common word is in more names than there is room for. Half of it is kept for what was said
   const names = named.slice(0, Math.max(limit - said.length, Math.ceil(limit / 2)));
   return [...names.map(threadHit), ...said.slice(0, limit - names.length).map(messageHit)];

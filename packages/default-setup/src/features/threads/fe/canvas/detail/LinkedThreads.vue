@@ -35,8 +35,7 @@ import Section from '@apackdev/ui/design/Section';
 import Select from '@apackdev/ui/design/Select';
 import type { ThreadLink } from '#features/threads/be/commands.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
-import { useView } from '#generated/fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useFeature, useState } from '#generated/fe.ts';
 import ThreadList from '../../components/ThreadList.vue';
 import { nameOf } from '../../thread-actions.ts';
 
@@ -60,7 +59,7 @@ const RELATIONS = [
 
 const { send } = useState('threads');
 
-const linked = useView('threads', 'threads', () => ({ filter: { ids: props.links.map(({ id }) => id) } }), { keepPrevious: true });
+const linked = useFeature('threads').view.threads(() => ({ filter: { ids: props.links.map(({ id }) => id) } }), { keepPrevious: true });
 const items = computed(() =>
   RELATIONS.map(({ value, branch }) => ({
     id: value,
@@ -72,7 +71,7 @@ const expanded = ref<string[]>(RELATIONS.map(({ value }) => value));
 
 const isLinking = ref(false);
 const relation = ref<ThreadLink['relation']>('parent_of');
-const all = useView('threads', 'threads', () => (isLinking.value ? { filter: { archived: false }, order: 'used' } : null));
+const all = useFeature('threads').view.threads(() => (isLinking.value ? { filter: { archived: false }, order: 'used' } : null));
 const offered = computed(() =>
   (all.data?.threads ?? [])
     .filter(({ id }) => id !== props.of && props.links.every((link) => link.id !== id))

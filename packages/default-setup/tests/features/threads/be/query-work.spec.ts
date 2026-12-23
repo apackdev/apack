@@ -5,27 +5,30 @@ import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { testCalls } from '@apackdev/sdk/testing';
 import { measureStorage, withQueryResults } from '../../../storage-work.ts';
-import { repository } from '#generated/repository.ts';
+import { chatCommands, threadCommands, chatQueries, threadQueries } from '#features/threads/be/repository/index.ts';
+import { noteCommands, noteQueries } from '#features/notes/be/repository/index.ts';
 import { listArtifacts } from '#features/threads/be/artifacts.ts';
 import { searchThreads } from '#features/threads/be/find.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { listThreads } from '#features/threads/be/thread-list.ts';
-import { EARS, query, transact, write } from '#generated/ears.ts';
-import type { MessageEntity, NoteSummary } from '#generated/types.ts';
+import { query, transact, write } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { Message } from '#features/threads/entities.ts';
+import type { NoteSummary } from '#features/notes/be/types.ts';
 
 const SIZES = [1, 2] as const;
 const PAGE_SIZE = 50;
 const TOOL_OUTPUT_BYTES = 4096;
 const toolOutput = (path: string) => path.padEnd(TOOL_OUTPUT_BYTES, 'x');
 
-function seedMessage(threadId: EARS.EntityId, text: string, sender: 'user' | 'assistant' | 'marker', status?: 'queued') {
-  const { id, timestamp } = repository.chatCommands.addMessage({ threadId, text, sender, skipRelink: true });
-  if (status) repository.chatCommands.updateMessageState({ messageId: id, updates: { status } });
+function seedMessage(threadId: IdOf, text: string, sender: 'user' | 'assistant' | 'marker', status?: 'queued') {
+  const { id, timestamp } = chatCommands.addMessage({ threadId, text, sender, skipRelink: true });
+  if (status) chatCommands.updateMessageState({ messageId: id, updates: { status } });
   return { id, text, sender, status, timestamp };
 }
 
-const say = (threadId: EARS.EntityId, text: string) => seedMessage(threadId, text, 'user').id;
-const messageFields = ({ id, text, sender, status, timestamp }: Partial<MessageEntity>) => ({ id, text, sender, status, timestamp });
+const say = (threadId: IdOf, text: string) => seedMessage(threadId, text, 'user').id;
+const messageFields = ({ id, text, sender, status, timestamp }: Partial<Message>) => ({ id, text, sender, status, timestamp });
 
 /** The visible IDs come from the writes, independent of both the page query and the transcript reader. */
 function expectedPage(messages: ReturnType<typeof seedMessage>[], limit = PAGE_SIZE) {
@@ -45,7 +48,7 @@ function populate(size: number) {
     const now = Date.now();
     const threads = Array.from({ length: 40 * size }, (_, i) => {
       const topic = `Thread ${i}`;
-      const { id } = repository.threadCommands.create({ topic, instructions: '' });
+      const { id } = threadCommands.create({ topic, instructions: '' });
       write(id).set('timestamp', now - (40 * size - i));
       return { id, topic };
     });
@@ -64,14 +67,14 @@ function populate(size: number) {
     recent.timestamp = now - 3_600_000;
     write(recent.id).set('timestamp', recent.timestamp);
     for (const { id } of threads.slice(2)) say(id, 'hello');
-    repository.threadCommands.setParent(threads[1]!.id, [threads[2]!.id]);
-    repository.threadCommands.update(threads.at(-1)!.id, { archived: true });
-    const first = repository.noteCommands.create({ title: 'Note 0', content: 'body 0' }).id;
+    threadCommands.setParent(threads[1]!.id, [threads[2]!.id]);
+    threadCommands.update(threads.at(-1)!.id, { archived: true });
+    const first = noteCommands.create({ title: 'Note 0', content: 'body 0' }).id;
     const matchingNotes: Pick<NoteSummary, 'id' | 'title' | 'parentId' | 'childCount'>[] = [];
     for (let n = 1; n < 60 * size; n++) {
       const note = { title: `Note ${n}`, content: `body ${n}` };
       const parentId = n === 1 ? first : n === 2 ? matchingNotes[0]!.id : null;
-      const { id } = repository.noteCommands.create(parentId ? { ...note, parentId } : note);
+      const { id } = noteCommands.create(parentId ? { ...note, parentId } : note);
       if (note.title.startsWith('Note 1')) matchingNotes.push({ id, title: note.title, parentId, childCount: n === 1 ? 1 : 0 });
     }
     const listed = threads
@@ -98,7 +101,7 @@ function counted<T>(read: () => T) {
 }
 
 /** Track returned message rows before slicing, including the repeated prefix on a retry. */
-function measuredPage(id: EARS.EntityId, messages: ReturnType<typeof seedMessage>[]) {
+function measuredPage(id: IdOf, messages: ReturnType<typeof seedMessage>[]) {
   const seeded = new Set<string>(messages.map((message) => message.id));
   let messageRows = 0;
   let selectedFields = 0;
@@ -113,7 +116,7 @@ function measuredPage(id: EARS.EntityId, messages: ReturnType<typeof seedMessage
         }
       },
     },
-    () => counted(() => repository.chatQueries.chatPage(id, PAGE_SIZE)),
+    () => counted(() => chatQueries.chatPage(id, PAGE_SIZE)),
   );
   const visibleIds = page.answer?.messageIds.length ?? 0;
   const queued = messages.filter((m) => m.status === 'queued').length;
@@ -124,15 +127,15 @@ function measuredPage(id: EARS.EntityId, messages: ReturnType<typeof seedMessage
 }
 
 /** A message with `tools` tool entries on its activity block, as a streamed turn leaves one */
-function withToolActivity(threadId: EARS.EntityId, tools: number, ordinal = 0) {
-  const { id } = repository.chatCommands.addMessage({
+function withToolActivity(threadId: IdOf, tools: number, ordinal = 0) {
+  const { id } = chatCommands.addMessage({
     threadId,
     text: 'working',
     sender: 'assistant',
     skipRelink: true,
     blocks: [{ type: 'tool-activity', props: { state: 'done' } }],
   });
-  const blockId = query.ids(id).outEdges(EARS.RelKind.HAS_BLOCK, EARS.Entity.Block)[0]!.target;
+  const blockId = query.ids(id).outEdges('has_block', 'Block')[0]!.target;
   // The same external tool ID may occur in different blocks. Make an incorrect join visible.
   const entries = Array.from({ length: tools }, (_, tool) => {
     const summary = `message-${ordinal}/file-${tool}.ts`;
@@ -146,7 +149,7 @@ function withToolActivity(threadId: EARS.EntityId, tools: number, ordinal = 0) {
   });
   for (const entry of entries) {
     const output = toolOutput(entry.summary);
-    repository.chatCommands.writeToolEntry({ blockId, entry: { ...entry, details: { output } } });
+    chatCommands.writeToolEntry({ blockId, entry: { ...entry, details: { output } } });
   }
   const props = { state: 'done', ...(tools > 0 && { blockId, entries }) };
   return { id, text: 'working', sender: 'assistant', blocks: [{ id: blockId, type: 'tool-activity', props }] };
@@ -162,13 +165,13 @@ describe('what reading one message costs as its blocks grow', () => {
    * are the part of a turn that there are most of.
    */
   it('reads a message in the same crossings however many entries it holds', async () => {
-    const threadId = repository.threadCommands.create({ topic: 'Turn', instructions: '' }).id as EARS.EntityId;
+    const threadId = threadCommands.create({ topic: 'Turn', instructions: '' }).id as IdOf;
     const sizes = [0, 5, 40] as const;
     const messages = sizes.map((tools) => withToolActivity(threadId, tools));
     await startApp({ systems: ['threads'] });
 
     const reads = messages.map((message, at) => {
-      const read = counted(() => repository.chatQueries.messageById(message.id));
+      const read = counted(() => chatQueries.messageById(message.id));
       expect(read.answer).toMatchObject(message);
       if (!sizes[at]) expect(read.answer?.blocks?.[0]?.props.entries ?? []).toEqual([]);
       return read.reads;
@@ -188,7 +191,7 @@ describe('what reading one message costs as its blocks grow', () => {
 
   it('reads a thread of messages in the same crossings however many it holds', async () => {
     const seed = (size: number) => {
-      const { id } = repository.threadCommands.create({ topic: `Thread of ${size}`, instructions: '' });
+      const { id } = threadCommands.create({ topic: `Thread of ${size}`, instructions: '' });
       const expected = Array.from({ length: size }, (_, i) => withToolActivity(id, 2, i));
       return { id, expected };
     };
@@ -199,8 +202,8 @@ describe('what reading one message costs as its blocks grow', () => {
     // Measure both callers on populated blocks. An aggregate that fetches each block again
     // returns the same messages and looks cheap on the plain transcript fixture.
     const read = ({ id, expected }: ReturnType<typeof seed>) => {
-      const transcript = counted(() => repository.threadQueries.messages(id));
-      const aggregate = counted(() => repository.chatQueries.threadData(id)?.messages);
+      const transcript = counted(() => threadQueries.messages(id));
+      const aggregate = counted(() => chatQueries.threadData(id)?.messages);
       for (const [kind, result] of [
         ['blocks', transcript],
         ['data-blocks', aggregate],
@@ -228,7 +231,7 @@ describe('what reading one message costs as its blocks grow', () => {
   });
 
   it('reads only summaries before and after folding 60 tool outputs into a block', async () => {
-    const threadId = repository.threadCommands.create({ topic: 'Turn', instructions: '' }).id;
+    const threadId = threadCommands.create({ topic: 'Turn', instructions: '' }).id;
     const message = withToolActivity(threadId, 60);
     const blockId = message.blocks[0]!.id;
     const entries = message.blocks[0]!.props.entries!;
@@ -238,17 +241,17 @@ describe('what reading one message costs as its blocks grow', () => {
     // A small display value can hide a large database read. Charge the message alone, then
     // verify independently that the full output remains available to the hover.
     const read = (name: string) => {
-      const result = counted(() => repository.chatQueries.messageById(message.id));
+      const result = counted(() => chatQueries.messageById(message.id));
       // A read that fetches every detail to answer the summaries exceeds this
       expect(result.work.readResponseBytes, name).toBeLessThan(entries.length * TOOL_OUTPUT_BYTES);
       expect(result.answer).toMatchObject(message);
       expect(result.answer?.blocks?.[0]?.props.entries).toEqual(entries);
-      expect(repository.chatQueries.entryDetails(blockId)).toEqual(details);
+      expect(chatQueries.entryDetails(blockId)).toEqual(details);
       return result.reads;
     };
     const live = read('direct.live-60');
-    repository.chatCommands.compactMessageBlock({ blockId });
-    expect(query.ids(blockId).outEdges(EARS.RelKind.HAS_ENTRY, EARS.Entity.ToolEntry)).toEqual([]);
+    chatCommands.compactMessageBlock({ blockId });
+    expect(query.ids(blockId).outEdges('has_entry', 'ToolEntry')).toEqual([]);
     expect(read('direct.folded-60')).toBeLessThan(live);
   });
 });
@@ -269,9 +272,9 @@ describe('what a view costs as the data grows', () => {
       expect(roots.answer.total).toBe(withoutParent.length);
       expect(roots.reads).toBe(1);
 
-      const search = counted(() => repository.chatQueries.searchMessages('deploy'));
+      const search = counted(() => chatQueries.searchMessages('deploy'));
       const deploys = messages.filter((m) => m.sender !== 'marker' && m.text.includes('deploy'));
-      const hit = (m: typeof recent, threadId: EARS.EntityId, topic: string) => ({
+      const hit = (m: typeof recent, threadId: IdOf, topic: string) => ({
         messageId: m.id,
         threadId,
         topic,
@@ -294,18 +297,18 @@ describe('what a view costs as the data grows', () => {
       expect(everywhere.answer).toHaveLength(20);
       expect(everywhere.reads, 'and the threads, whose names have it in none').toBe(5);
 
-      const notes = counted(() => repository.noteQueries.search('note 1'));
+      const notes = counted(() => noteQueries.search('note 1'));
       // Note search specifies membership but no ordering.
       const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title);
       expect(notes.answer.toSorted(byTitle)).toMatchObject(matchingNotes.toSorted(byTitle));
       expect(notes.reads, 'the notes, then parents and children for the matches in a read each').toBe(3);
 
       // Both transcript callers share a reader, so compare each with the seeded messages, including markers.
-      const transcript = counted(() => repository.threadQueries.messages(big));
-      const data = counted(() => repository.chatQueries.threadData(big));
-      const message = counted(() => repository.chatQueries.messageById(messages[0]!.id));
+      const transcript = counted(() => threadQueries.messages(big));
+      const data = counted(() => chatQueries.threadData(big));
+      const message = counted(() => chatQueries.messageById(messages[0]!.id));
       const made = counted(() => listArtifacts(big));
-      const start = counted(() => repository.chatQueries.chatStart());
+      const start = counted(() => chatQueries.chatStart());
       expect(transcript.answer.map(messageFields)).toEqual(messages);
       expect(data.answer).toMatchObject({ id: big, topic: 'Thread 0', artifacts: [] });
       expect(data.answer?.messages?.map(messageFields)).toEqual(messages);
@@ -321,7 +324,7 @@ describe('what a view costs as the data grows', () => {
   }
 
   it('pages the last 50 nonqueued messages and the entire queue across the first lookahead boundary', async () => {
-    const { id } = repository.threadCommands.create({ topic: 'Queue', instructions: '' });
+    const { id } = threadCommands.create({ topic: 'Queue', instructions: '' });
     const historySize = 120;
     const messages = transact(() => Array.from({ length: historySize }, (_, i) => seedMessage(id, `message ${i}`, 'user')));
     await startApp({ systems: ['threads'] });
@@ -334,35 +337,33 @@ describe('what a view costs as the data grows', () => {
       expect(page.answer, `${size} queued`).toMatchObject({ id, ...expectedPage(messages) });
       expect(page.reads).toBeLessThanOrEqual(3);
     }
-    expect(repository.chatQueries.chatPage(id, historySize), 'queued IDs alone do not set hasMore').toMatchObject(
-      expectedPage(messages, historySize),
-    );
+    expect(chatQueries.chatPage(id, historySize), 'queued IDs alone do not set hasMore').toMatchObject(expectedPage(messages, historySize));
   });
 
   it('pages a thread shorter than its limit whole, an empty one empty, and keeps the queued last after a bulk add', async () => {
     await startApp({ systems: ['threads'] });
-    const empty = repository.threadCommands.create({ topic: 'Empty', instructions: '' }).id as EARS.EntityId;
-    expect(repository.chatQueries.chatPage(empty, 50)).toMatchObject({ messageIds: [], hasMore: false });
+    const empty = threadCommands.create({ topic: 'Empty', instructions: '' }).id as IdOf;
+    expect(chatQueries.chatPage(empty, 50)).toMatchObject({ messageIds: [], hasMore: false });
 
-    const short = repository.threadCommands.create({ topic: 'Short', instructions: '' }).id as EARS.EntityId;
+    const short = threadCommands.create({ topic: 'Short', instructions: '' }).id as IdOf;
     const first = say(short, 'one');
     const waiting = say(short, 'waiting');
-    repository.chatCommands.updateMessageState({ messageId: waiting, updates: { status: 'queued' } });
+    chatCommands.updateMessageState({ messageId: waiting, updates: { status: 'queued' } });
     // More than a page of two reads back from the end, so a queued message left behind them would be missed
     const imported = Array.from({ length: 8 }, (_, i) => ({ text: `imported ${i}`, sender: 'user' as const }));
     chatService.addMessagesToThread({ threadId: short, messages: imported });
     // The bulk command returns no IDs. Resolve the unique texts without relying on the page's order.
     const byText = new Map(
-      query(EARS.Entity.Message)
+      query('Message')
         .pick(['text'] as const)
         .map((m) => [m.text, m.id]),
     );
     const importedIds = imported.map((m) => byText.get(m.text));
-    expect(repository.chatQueries.chatPage(short, PAGE_SIZE)).toMatchObject({
+    expect(chatQueries.chatPage(short, PAGE_SIZE)).toMatchObject({
       messageIds: [first, ...importedIds, waiting],
       hasMore: false,
     });
-    expect(repository.chatQueries.chatPage(short, 2), 'the last two others, then the queued one, after the bulk add').toMatchObject({
+    expect(chatQueries.chatPage(short, 2), 'the last two others, then the queued one, after the bulk add').toMatchObject({
       messageIds: [...importedIds.slice(-2), waiting],
       hasMore: true,
     });
@@ -370,10 +371,10 @@ describe('what a view costs as the data grows', () => {
 
   it("moves a thread's queued messages after each message added, in their order, wherever they were, and no other thread's", async () => {
     await startApp({ systems: ['threads'] });
-    const thread = repository.threadCommands.create({ topic: 'Queue', instructions: '' }).id as EARS.EntityId;
-    const other = repository.threadCommands.create({ topic: 'Other', instructions: '' }).id as EARS.EntityId;
-    const order = (id: EARS.EntityId) => query.ids(id).out(EARS.RelKind.CONTAINS, EARS.Entity.Message).ids();
-    const queue = (id: EARS.EntityId) => repository.chatCommands.updateMessageState({ messageId: id, updates: { status: 'queued' } });
+    const thread = threadCommands.create({ topic: 'Queue', instructions: '' }).id as IdOf;
+    const other = threadCommands.create({ topic: 'Other', instructions: '' }).id as IdOf;
+    const order = (id: IdOf) => query.ids(id).out('contains', 'Message').ids();
+    const queue = (id: IdOf) => chatCommands.updateMessageState({ messageId: id, updates: { status: 'queued' } });
 
     const early = say(thread, 'early');
     const rest = Array.from({ length: 30 }, (_, i) => say(thread, `message ${i}`));
@@ -385,11 +386,11 @@ describe('what a view costs as the data grows', () => {
     const elsewhere = say(other, 'elsewhere');
     queue(elsewhere);
     const otherBefore = order(other);
-    const reply = repository.chatCommands.addMessage({ threadId: thread, text: 'reply', sender: 'assistant' }).id as EARS.EntityId;
+    const reply = chatCommands.addMessage({ threadId: thread, text: 'reply', sender: 'assistant' }).id as IdOf;
     expect(order(thread)).toEqual([...rest, reply, early, first, second]);
     expect(order(other)).toEqual(otherBefore);
 
-    const marker = repository.chatCommands.createMarkerMessage({ threadId: thread, text: 'summary' }).id;
+    const marker = chatCommands.createMarkerMessage({ threadId: thread, text: 'summary' }).id;
     expect(order(thread).slice(-4)).toEqual([marker, early, first, second]);
   });
 
@@ -402,8 +403,8 @@ describe('what a view costs as the data grows', () => {
     // Both writes in one turn, each one commit: a commit into what the page read while it waits to run is one whose
     // state it skips, so the count says whether the first write was one
     testCalls().start();
-    transact(() => repository.chatCommands.updateMessageState({ messageId: messages[0]!.id, updates: { status: 'cancelled' } }));
-    transact(() => repository.chatCommands.updateMessageState({ messageId: last.id, updates: { status: 'queued' } }));
+    transact(() => chatCommands.updateMessageState({ messageId: messages[0]!.id, updates: { status: 'cancelled' } }));
+    transact(() => chatCommands.updateMessageState({ messageId: last.id, updates: { status: 'queued' } }));
     const update = await chat.next();
     const { watches } = testCalls().stop();
     expect(update).toMatchObject({

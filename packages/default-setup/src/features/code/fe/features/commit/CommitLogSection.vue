@@ -285,7 +285,7 @@ import RevertDialog from '#features/code/fe/features/commit/RevertDialog.vue';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import HistoryGraph from '#features/code/fe/features/commit/HistoryGraph.vue';
 import { laneRows } from '#features/code/fe/utils/history-lanes.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 const props = defineProps<{
   toast: { success: (title: string, message: string) => void } | undefined;

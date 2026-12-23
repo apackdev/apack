@@ -25,9 +25,7 @@ import Button from '@apackdev/ui/design/Button';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import SearchBox from '@apackdev/ui/design/SearchBox';
 import Segmented from '@apackdev/ui/design/Segmented';
-import { useView } from '#generated/fe.ts';
-import { useSettings } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useFeature, useSettings, useState } from '#generated/fe.ts';
 import { dotOf } from '../../components/dot-of.ts';
 import { useListFilter } from '../../composables/useListFilter.ts';
 
@@ -35,7 +33,7 @@ import { useListFilter } from '../../composables/useListFilter.ts';
 const { state: threads, send } = useState('threads');
 const { filter, change, clear } = useListFilter();
 const { value: settings } = useSettings('threads');
-const tagsInUse = useView('threads', 'tags');
+const tagsInUse = useFeature('threads').view.tags();
 
 const VIEWS = [
   { value: 'list', label: 'List', icon: List },

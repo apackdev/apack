@@ -4,9 +4,10 @@
 import { afterCommit } from '@apackdev/sdk/ears';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { EARS, query, transact, write } from '#generated/ears.ts';
+import { query, transact, write } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { tell } from '#generated/events.ts';
-import { repository } from '#generated/repository.ts';
+import { chatCommands } from '#features/threads/be/repository/index.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
 import { stop } from './agents.ts';
 import { cutThread, dropTurns } from './cut.ts';
@@ -15,12 +16,12 @@ import { addTurn, changeSession, removeTurns, sessionsOf } from './repository.ts
 import { inputOf } from './session-settings.ts';
 import { summaryPrompt } from './summary.ts';
 import { endTurn, holdThread, isHeld, settleTurn, startTurn } from './turn.ts';
-import type { AgentSession } from './types.ts';
+import type { AgentSession } from '../entities.ts';
 
 export interface TurnBackArgs {
-  threadId: EARS.EntityId;
+  threadId: IdOf;
   /** The first message of what goes, or is summed up */
-  messageId: EARS.EntityId;
+  messageId: IdOf;
 }
 
 type Refuse = CommandScope<'gone'>['refuse'];
@@ -33,7 +34,7 @@ export function revert(
   const cut = cutAt({ threadId, messageId }, refuse);
   transact(() => {
     const over = endTurn(threadId);
-    const { deletedIds } = repository.chatCommands.softDeleteMessagesAfter({ threadId, messageId });
+    const { deletedIds } = chatCommands.softDeleteMessagesAfter({ threadId, messageId });
     // A command said while the turn ran stands between its messages, so there may be some of it that stay
     for (const turn of cut.dropped) if (turn.endedAt === undefined) settleTurn(turn, { outcome: 'stopped' });
 
@@ -63,7 +64,7 @@ export function summarize(args: TurnBackArgs, { refuse }: CommandScope<'gone' | 
   const { threadId, messageId } = args;
   const last = cutAt(args, refuse).dropped.findLast(({ ref }) => ref !== undefined);
   if (!last) throw refuse('nothing', 'There is nothing to sum up: no agent has answered since that message');
-  const { text } = query.ids(messageId).ofType(EARS.Entity.Message).pickOne(['text'])!;
+  const { text } = query.ids(messageId).ofType('Message').pickOne(['text'])!;
   transact(() => {
     stop({ threadId });
     const turn = addTurn({

@@ -58,7 +58,7 @@ const isLooking = ref(false);
 let asked = '';
 async function look() {
   const now = (asked = text.value);
-  const outcome = await ask('threads', { type: 'search', text: now, limit: 30 });
+  const outcome = await ask('threads', 'search', { text: now, limit: 30 });
   if (asked !== now) return;
   isLooking.value = false;
   if (outcome.ok) hits.value = outcome.value;

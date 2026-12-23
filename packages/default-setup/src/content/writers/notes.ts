@@ -1,8 +1,8 @@
 // How notes are written, for any pack whose content declares Note: through noteCommands, so written notes get
 // display order and REFERENCES links like notes created in the app.
 import type { ContentWriter, ContentItem } from '@apackdev/sdk/content';
-import { EARS, query } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { query } from '#generated/ears.ts';
+import { noteCommands } from '#features/notes/be/repository/index.ts';
 
 export interface NoteItem extends ContentItem {
   title: string;
@@ -16,7 +16,7 @@ export interface NoteItem extends ContentItem {
   savedDisplayOrder?: number;
 }
 
-type NoteUpdates = Parameters<typeof repository.noteCommands.update>[1];
+type NoteUpdates = Parameters<typeof noteCommands.update>[1];
 const UPDATE_FIELDS = [
   'title',
   'content',
@@ -45,11 +45,11 @@ function recordUpdates(record: NoteItem, fields: readonly (typeof UPDATE_FIELDS)
 export const noteWriter: ContentWriter<NoteItem> = {
   /** A note with the record's title under the same parent (or at the root) */
   find(record, { parentId }) {
-    const match = query(EARS.Entity.Note)
+    const match = query('Note')
       .where('title', record.title)
       .pickAll()
       .find((note) => {
-        const parents = query.ids(note.id).in(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
+        const parents = query.ids(note.id).in('contains', 'Note').ids();
         return (parents[0] as string | undefined) === parentId;
       });
     return match && { id: match.id, contentHash: match.contentHash };
@@ -57,7 +57,7 @@ export const noteWriter: ContentWriter<NoteItem> = {
 
   create(record, { parentId, index }) {
     // noteCommands.create gives the fields a record doesn't set their defaults
-    const note = repository.noteCommands.create({
+    const note = noteCommands.create({
       title: record.title,
       content: record.content,
       icon: record.icon,
@@ -68,7 +68,7 @@ export const noteWriter: ContentWriter<NoteItem> = {
     });
     // Fields noteCommands.create doesn't take
     const extras = recordUpdates(record, ['favorite', 'hideCompletedChildren', 'savedDisplayOrder']);
-    if (Object.keys(extras).length > 0) repository.noteCommands.update(note.id, extras);
+    if (Object.keys(extras).length > 0) noteCommands.update(note.id, extras);
     return note.id;
   },
 
@@ -78,10 +78,10 @@ export const noteWriter: ContentWriter<NoteItem> = {
    */
   update(id, record, { index, clearedFields }) {
     const resets = Object.fromEntries(Object.entries(NOTE_DEFAULTS).filter(([field]) => clearedFields.includes(field))) as NoteUpdates;
-    repository.noteCommands.update(id, { ...resets, ...recordUpdates(record), displayOrder: record.displayOrder ?? index });
+    noteCommands.update(id, { ...resets, ...recordUpdates(record), displayOrder: record.displayOrder ?? index });
   },
 
   remove(id) {
-    repository.noteCommands.delete(id);
+    noteCommands.delete(id);
   },
 };

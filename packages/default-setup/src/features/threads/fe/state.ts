@@ -1,4 +1,4 @@
-import { within, type Read, type Value } from '@apackdev/state';
+import type { Read } from '@apackdev/state';
 import type { OpenEntity } from '@apackdev/sdk/events';
 import {
   canGoBack,
@@ -12,21 +12,19 @@ import {
   type HotkeyEvent,
   type HotkeysMap,
   type NavHistory,
-  type SurfaceChrome,
   type SurfaceLifecycleEvent,
   type TrailClickEvent,
 } from '@apackdev/sdk/fe';
-import type { EARS } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 import { state } from '#generated/state.ts';
-import type { AgentSettings, ChatStart, ThreadsSettings } from '#generated/types.ts';
+import type { AgentSettings, ChatStart, ThreadsSettings } from '../be/types.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
 import type { OutgoingThreadsEvents } from '#features/threads/be/types.ts';
-import type { Contract, ThreadsContext, ThreadsInboxEvent } from './contract.ts';
+import type { ThreadsContext, ThreadsInboxEvent } from './contract.ts';
 import { extractChatSettings, getInitialView, persistDashboardView, persistKanbanView, persistListView } from './state/shared.ts';
 import { threadsCatalogState } from './state/catalog.ts';
 import { threadsActiveChatState, type ActiveChatReport } from './state/active-chat.ts';
 import { keptTabs, threadsTabBarState, type ThreadsTabBarReport } from './state/tab-bar.ts';
-import { nameOf } from './thread-actions.ts';
 
 // Pointer position tracked while this surface runs.
 let mouseX = 0;
@@ -77,7 +75,7 @@ type ThreadsEvents =
   | HotkeyEvent
   | TrailClickEvent;
 
-type ThreadsShape = {
+export type ThreadsShape = {
   data: ThreadsRootData;
   calls: {
     chatStart: { readonly single: void };
@@ -129,32 +127,6 @@ function navigateHistory(
   if (entry === 'create') return { at: 'create' as const, data: { navHistory: result.history, ...createStart() } };
   return undefined;
 }
-
-// ---- Declarative Chrome ----
-
-export const threadsChrome: SurfaceChrome<Value<ThreadsShape>> = {
-  default: { label: 'Threads', target: 'list' },
-  states: {
-    list: {
-      breadcrumb: { label: 'Threads', target: 'list' },
-    },
-    dashboard: {
-      breadcrumb: { label: 'Dashboard', target: 'dashboard' },
-    },
-    kanban: {
-      breadcrumb: { label: 'Board', target: 'kanban' },
-    },
-    create: {
-      breadcrumb: { label: 'New Thread', target: 'create' },
-    },
-    view: {
-      breadcrumb: (snap) => ({
-        label: within(snap, 'view') && snap.data.viewed ? nameOf(snap.data.viewed) : 'Thread',
-        target: 'view',
-      }),
-    },
-  },
-};
 
 // ---- State Machine ----
 
@@ -223,7 +195,7 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
       }
     },
     OPEN_ENTITY: (event, { raise }) => {
-      if (entityIs<Contract['opens']>({ event }, { entity: 'Thread' })) raise({ type: 'SELECT_THREAD', id: event.id });
+      if (entityIs<'Thread'>({ event }, { entity: 'Thread' })) raise({ type: 'SELECT_THREAD', id: event.id });
     },
     SELECT_THREAD: (event, { data, tell }) => {
       tell('threads', { type: 'VIEW_THREAD', threadId: event.id });
@@ -326,7 +298,7 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
       tell(child('tabBar'), { type: 'DROP_TAB', threadId });
     },
     CHAT_SHOW_THREAD: ({ threadId }, { raise }) => {
-      raise({ type: 'SHOW_THREAD', threadId: threadId as EARS.EntityId });
+      raise({ type: 'SHOW_THREAD', threadId: threadId as IdOf });
     },
     CHAT_OPEN_THREAD: ({ threadId, restore }, { raise }) => {
       raise({ type: 'OPEN_THREAD_CHAT', threadId, restore });

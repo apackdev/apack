@@ -25,8 +25,7 @@
 import { computed } from 'vue';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import TabStrip, { type StripTab } from '@apackdev/ui/design/TabStrip';
-import { useSettings } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useSettings, useState } from '#generated/fe.ts';
 import { nameOf, rename } from '../thread-actions.ts';
 import { threadMenu } from '../thread-menu.ts';
 import { useThreadStates } from '../thread-states.ts';

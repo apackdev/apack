@@ -3,13 +3,13 @@ import { leaveNothing, openThreads, thread } from '../../../_support/threads-win
 import { settles } from '@apackdev/sdk/testing';
 import { afterEach, expect, it } from 'vitest';
 import Canvas from '#features/threads/fe/canvas/agent/canvas.vue';
-import { repository } from '#generated/repository.ts';
+import { chatCommands } from '#features/threads/be/repository/index.ts';
 import { button } from '../../../_support/page.ts';
 
 afterEach(leaveNothing);
 
 const make = (threadId: ReturnType<typeof thread>, title: string) =>
-  repository.chatCommands.createArtifact({ threadId, artifactType: 'text', title, content: `What ${title} says` }).artifactId;
+  chatCommands.createArtifact({ threadId, artifactType: 'text', title, content: `What ${title} says` }).artifactId;
 
 /** Those that are listed, with which is looked at */
 const listed = () =>

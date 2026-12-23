@@ -57,7 +57,7 @@ import IconButton from '@apackdev/ui/design/IconButton';
 import Menu from '@apackdev/ui/design/Menu';
 import { formatDate, formatDateTime, formatTime } from '@apackdev/ui/format';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
-import type { ThreadsSettings } from '#generated/types.ts';
+import type { ThreadsSettings } from '../../be/types.ts';
 import { archive, bringBack, setPinned } from '../thread-actions.ts';
 import { statusEntries } from '../thread-menu.ts';
 import ThreadTags from './ThreadTags.vue';

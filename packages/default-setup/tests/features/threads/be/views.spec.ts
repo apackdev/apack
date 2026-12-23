@@ -7,9 +7,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { startApp, type TestApp, type TestView } from '@apackdev/testing/harness';
 import { testCalls } from '@apackdev/sdk/testing';
-import { repository } from '#generated/repository.ts';
-import { transact, write, type EARS } from '#generated/ears.ts';
-import type { ChatPage, ChatStart, MessageEntity } from '#generated/types.ts';
+import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
+import { transact, write } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { ChatPage, ChatStart } from '#features/threads/be/types.ts';
+import type { Message } from '#features/threads/entities.ts';
 import type { ArtifactRow } from '#features/threads/be/artifacts.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { artifactService } from '#features/threads/be/services/artifact.ts';
@@ -25,9 +27,9 @@ async function untilGone(view: TestView<unknown>) {
     if (update.ok && update.value === null) return update;
   }
 }
-const thread = (topic: string) => repository.threadCommands.create({ topic, instructions: '' }).id as EARS.EntityId;
-const say = (threadId: EARS.EntityId, text: string, sender: 'user' | 'assistant' = 'user') =>
-  repository.chatCommands.addMessage({ threadId, text, sender }).id as EARS.EntityId;
+const thread = (topic: string) => threadCommands.create({ topic, instructions: '' }).id as IdOf;
+const say = (threadId: IdOf, text: string, sender: 'user' | 'assistant' = 'user') =>
+  chatCommands.addMessage({ threadId, text, sender }).id as IdOf;
 
 describe('a streamed reply', () => {
   /**
@@ -42,7 +44,7 @@ describe('a streamed reply', () => {
     const reply = say(id, '', 'assistant');
     const app = await startApp({ systems: ['threads'] });
     const views = {
-      message: app.watchView<MessageEntity | null>('threads', 'message', { id: reply }),
+      message: app.watchView<Message | null>('threads', 'message', { id: reply }),
       chat: app.watchView<ChatPage | null>('threads', 'chat', { threadId: id, limit: 50 }),
       detail: app.watchView('threads', 'detail', { id }),
       threads: app.watchView('threads', 'threads', { order: 'used', limit: 20 }),
@@ -93,7 +95,7 @@ describe('the threads views', () => {
   it('page the chat by its last messages, queued ones last, and say whether older ones exist', async () => {
     const id = thread('Paged');
     const ids = ['one', 'two', 'three'].map((text) => say(id, text));
-    repository.chatCommands.updateMessageState({ messageId: ids[0], updates: { status: 'queued' } });
+    chatCommands.updateMessageState({ messageId: ids[0], updates: { status: 'queued' } });
     const app = await startApp({ systems: ['threads'] });
 
     const page = await app.watchView<ChatPage | null>('threads', 'chat', { threadId: id, limit: 1 }).next();
@@ -167,7 +169,7 @@ describe('what a window asks the threads system', () => {
   it('answers what its chat starts from: the thread to open, the settings', async () => {
     const [visited, last] = [thread('Visited last'), thread('Made last')];
     write(last).set('timestamp', Date.now() - 1000);
-    repository.threadCommands.markAsVisited(visited);
+    threadCommands.markAsVisited(visited);
     const app = await connected();
 
     const started = await app.ask('threads', { type: 'GET_CHAT_START' }, window);

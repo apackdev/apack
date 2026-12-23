@@ -20,7 +20,7 @@ import { defineComponent, h } from 'vue';
 import ThreadList from '#features/threads/fe/components/ThreadList.vue';
 import { useThreads } from '#features/threads/fe/composables/useThreads.ts';
 import type { ThreadListArgs } from '#features/threads/be/thread-list.ts';
-import { repository } from '#generated/repository.ts';
+import { threadQueries, threadCommands } from '#features/threads/be/repository/index.ts';
 import { focused, press } from '../../../_support/page.ts';
 
 afterEach(leaveNothing);
@@ -35,8 +35,7 @@ const listOf = (args: ThreadListArgs = { order: 'created' }, step = 50) =>
     },
   });
 
-const linksOf = (id: Parameters<typeof stored>[0]) =>
-  repository.threadQueries.linkedThreads(id).map(({ relation, topic }) => `${relation} ${topic}`);
+const linksOf = (id: Parameters<typeof stored>[0]) => threadQueries.linkedThreads(id).map(({ relation, topic }) => `${relation} ${topic}`);
 
 describe('a row', () => {
   it('says what goes on in the thread, its tags and its status, and is marked while it is the one that is open', async () => {
@@ -91,7 +90,7 @@ describe('the name of a thread', () => {
     const { prompts } = await openThreads(listOf());
     await menuOf(await row('Release'));
     await choose('Rename');
-    vi.spyOn(repository.threadCommands, 'update').mockImplementation(() => {
+    vi.spyOn(threadCommands, 'update').mockImplementation(() => {
       throw new Error('The disk is full');
     });
     await writeIn(nameField(), 'Renamed');
@@ -176,7 +175,7 @@ describe('the menu of a thread', () => {
     await menuOf(await row('Release'));
     await choose('Delete');
     await settles(() => expect(names()).toEqual([]));
-    expect(repository.threadQueries.byId(id)).toBeFalsy();
+    expect(threadQueries.byId(id)).toBeFalsy();
   });
 });
 

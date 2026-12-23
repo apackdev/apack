@@ -3,8 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startApp, type TestApp } from '@apackdev/testing/harness';
 import type { ThreadHit } from '#features/threads/be/find.ts';
-import { snippetOf } from '#features/threads/be/repository/index.ts';
-import { repository } from '#generated/repository.ts';
+import { snippetOf, threadCommands, threadQueries, chatCommands } from '#features/threads/be/repository/index.ts';
 
 let app: TestApp;
 beforeEach(async () => {
@@ -18,14 +17,14 @@ const later = () => void vi.setSystemTime(Date.now() + 3_600_000);
 
 function thread(topic: string, archived = false) {
   later();
-  const { id } = repository.threadCommands.create({ topic, instructions: '' });
-  if (archived) repository.threadCommands.update(id, { archived });
-  return { id, code: repository.threadQueries.byId(id)!.shortCode };
+  const { id } = threadCommands.create({ topic, instructions: '' });
+  if (archived) threadCommands.update(id, { archived });
+  return { id, code: threadQueries.byId(id)!.shortCode };
 }
 
 function say(threadId: ReturnType<typeof thread>['id'], text: string) {
   later();
-  return repository.chatCommands.addMessage({ threadId, text, sender: 'user' }).id;
+  return chatCommands.addMessage({ threadId, text, sender: 'user' }).id;
 }
 
 async function find(text: string, limit = 20) {
@@ -66,7 +65,7 @@ describe('the search over threads', () => {
     const [older, newer] = [thread('Older work'), thread('Newer work')];
     say(older.id, 'the deploy failed on the database');
     const said = say(newer.id, 'retrying the deploy');
-    repository.chatCommands.createMarkerMessage({ threadId: newer.id, text: 'deploy summary' });
+    chatCommands.createMarkerMessage({ threadId: newer.id, text: 'deploy summary' });
 
     const hits = await find('deplo');
     expect(titles(hits), 'and no mark of where a conversation was made shorter').toEqual(['Newer work', 'Older work']);

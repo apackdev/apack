@@ -5,7 +5,7 @@
 
 <script setup lang="ts">
 import { within } from '@apackdev/state';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import NewThread from './detail/NewThread.vue';
 import ThreadPage from './detail/ThreadPage.vue';
 

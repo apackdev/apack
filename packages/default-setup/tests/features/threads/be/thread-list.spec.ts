@@ -2,21 +2,22 @@
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { listThreads, tagsInUse, type ThreadList, type ThreadListArgs } from '#features/threads/be/thread-list.ts';
-import { transact, write, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
-import type { ThreadEntity } from '#generated/types.ts';
+import { transact, write } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
+import type { ThreadEntity } from '#features/threads/be/types.ts';
 
 /** The thread as it is stored, its times in days */
 type Given = Partial<Pick<ThreadEntity, 'status' | 'tags' | 'pinned' | 'archived' | 'chatState'>> & {
   made?: number;
   visited?: number;
   said?: number;
-  under?: EARS.EntityId;
+  under?: IdOf;
 };
 
-function thread(topic: string, { made = 1, visited, said, under, ...fields }: Given = {}): EARS.EntityId {
+function thread(topic: string, { made = 1, visited, said, under, ...fields }: Given = {}): IdOf {
   return transact(() => {
-    const { id } = repository.threadCommands.create({ topic, instructions: 'What it is about' });
+    const { id } = threadCommands.create({ topic, instructions: 'What it is about' });
     write(id).setMany({
       ...fields,
       timestamp: made,
@@ -24,7 +25,7 @@ function thread(topic: string, { made = 1, visited, said, under, ...fields }: Gi
       ...(said && { lastMessageTimestamp: said }),
     });
     if (!said) write(id).delete('lastMessageTimestamp');
-    if (under) repository.threadCommands.addLinks(under, [{ relation: 'parent_of', id }]);
+    if (under) threadCommands.addLinks(under, [{ relation: 'parent_of', id }]);
     return id;
   });
 }
@@ -55,7 +56,7 @@ describe('a list of threads', () => {
       [{ text: 'plan old' }, ['Old plan']],
       [{ text: 'in thr-' }, ['Sign-in']],
       [{ text: 'sign plan' }, []],
-      [{ text: repository.threadQueries.byId(last)!.shortCode.toLowerCase() }, ['Signs']],
+      [{ text: threadQueries.byId(last)!.shortCode.toLowerCase() }, ['Signs']],
       [{ ids: [last, release] }, ['Release', 'Signs']],
       [{ ids: [] }, []],
       [{ tags: ['work'], statuses: ['Open'], isRoot: true }, ['Release']],
@@ -100,7 +101,7 @@ describe('a list of threads', () => {
       archived: true,
       chatState: 'error',
     });
-    repository.threadCommands.update(full, { context: { claudeCode: { sessionId: 'one' } } });
+    threadCommands.update(full, { context: { claudeCode: { sessionId: 'one' } } });
     const shortCode = expect.stringMatching(/^THR-\d+$/);
 
     expect(listThreads({}).threads).toEqual([
@@ -126,13 +127,13 @@ it('shows a window what anyone changes, and not what its list does not hold', as
   };
   expect(await next()).toEqual(['First', 'Second']);
 
-  transact(() => repository.threadCommands.update(second, { topic: 'Renamed by a flow' }));
+  transact(() => threadCommands.update(second, { topic: 'Renamed by a flow' }));
   expect(await next()).toEqual(['First', 'Renamed by a flow']);
 
-  transact(() => repository.threadCommands.update(first, { instructions: 'Something else' }));
-  transact(() => repository.threadCommands.update(first, { archived: true }));
+  transact(() => threadCommands.update(first, { instructions: 'Something else' }));
+  transact(() => threadCommands.update(first, { archived: true }));
   expect(await next(), 'nothing came for what the list does not show').toEqual(['Renamed by a flow']);
 
-  transact(() => repository.threadCommands.delete(second));
+  transact(() => threadCommands.delete(second));
   expect(await next()).toEqual([]);
 });

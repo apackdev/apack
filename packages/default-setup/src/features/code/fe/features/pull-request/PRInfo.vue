@@ -147,7 +147,7 @@ import { computed, ref, watch, nextTick, useTemplateRef } from 'vue';
 import { GitBranch, ArrowRight, Loader2, Pencil, ExternalLink } from 'lucide-vue-next';
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import ImageLightbox from '@apackdev/ui/design/ImageLightbox';
-import type { GhPullRequest, GhPRComment } from '#generated/types.ts';
+import type { GhPullRequest, GhPRComment } from '../../../be/types.ts';
 import type { WriteAnswer } from './state.ts';
 import { openLink, useSurfaceDraft } from '@apackdev/sdk/fe';
 import { ref as featureRef } from '#generated/ref.ts';

@@ -1,8 +1,8 @@
 // The memos system under the app's bus: its startup data on connect, and a memo added from the client
 import { describe, expect, it } from 'vitest';
 import { importContent, startApp } from '@apackdev/testing/harness';
-import { repository } from '#generated/repository.ts';
-import { EARS, query } from '#generated/ears.ts';
+import { memoQueries } from '../../../../src/features/memos/be/repository.ts';
+import { query } from '#generated/ears.ts';
 
 describe('memos system', () => {
   it('sends the memos its content wrote when a client connects', async () => {
@@ -19,10 +19,10 @@ describe('memos system', () => {
     await app.send('memos', { type: 'ADD_MEMO', text: 'from a unit test' });
     const added = await app.nextEmit('memos', 'MEMO_ADDED');
     expect(added.memo).toMatchObject({ text: 'from a unit test' });
-    expect(repository.memoQueries.all().map((memo) => memo.text)).toContain('from a unit test');
-    // The manifest numbers Memo MEM (its entry's shortCode), so create numbered it
+    expect(memoQueries.all().map((memo) => memo.text)).toContain('from a unit test');
+    // `entities.ts` numbers a memo, so create did
     expect(
-      query(EARS.Entity.Memo)
+      query('Memo')
         .pickAll()
         .find((memo) => memo.text === 'from a unit test')?.shortCode,
     ).toMatch(/^MEM-\d+$/);

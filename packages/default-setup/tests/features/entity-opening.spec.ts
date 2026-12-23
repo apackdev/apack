@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { system, type AnyState, type State } from '@apackdev/state';
 import { defectGuard } from '@apackdev/state/testing';
 import type { OpenEntity } from '@apackdev/sdk/events';
-import type { NoteSummary } from '#generated/types.ts';
+import type { NoteSummary } from '#features/notes/be/types.ts';
 import actions from '#features/actions/fe/state.ts';
 import prompts from '#features/prompts/fe/state.ts';
 import notes from '#features/notes/fe/state.ts';

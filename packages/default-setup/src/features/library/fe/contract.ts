@@ -1,38 +1,37 @@
 // The library surface's contract: the state it publishes and what other surfaces may send it.
 //
-// A leaf: no machine, no other feature, and nothing from `#generated/*` but `types` and `ears` — which is what lets
-// codegen read the contract without resolving the machine, whose imports cycle back through `#generated/events`.
-// `apack.json` names it at `features[].surface.contract`.
+// A leaf: it imports no machine and no other feature. `#generated/state` takes it from here, and the type of every machine
+// is worked out from that.
 import type { NavHistory, SurfaceInbox } from '@apackdev/sdk/fe';
-import type { BreadcrumbItem, DocumentDTO, LibraryItem } from '#generated/types.ts';
-import type { EARS } from '#generated/ears.ts';
+import type { BreadcrumbItem, DocumentDTO, LibraryItem } from '../be/types.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
 export interface LibraryContext {
   // Core view state
   currentView: 'browser' | 'create' | 'edit';
   editingDocument?: DocumentDTO;
-  editingDocumentId?: EARS.EntityId;
+  editingDocumentId?: IdOf;
 
   // File browser fields
   items: LibraryItem[];
-  currentFolderId: EARS.EntityId | null;
+  currentFolderId: IdOf | null;
   currentPath: string[];
-  selectedItems: EARS.EntityId[];
+  selectedItems: IdOf[];
   selectedDocument: DocumentDTO | null;
   sortBy: 'name' | 'modified' | 'size' | 'kind';
   sortDirection: 'asc' | 'desc';
   breadcrumbs: BreadcrumbItem[];
   editingItem?: LibraryItem;
-  itemToEdit?: EARS.EntityId | null;
-  newItemId?: EARS.EntityId | null;
+  itemToEdit?: IdOf | null;
+  newItemId?: IdOf | null;
 
   // Tree view fields
-  expandedFolderIds: EARS.EntityId[];
-  expandedFolderChildren: Record<EARS.EntityId, LibraryItem[]>;
-  loadingFolderIds: EARS.EntityId[];
+  expandedFolderIds: IdOf[];
+  expandedFolderChildren: Record<IdOf, LibraryItem[]>;
+  loadingFolderIds: IdOf[];
 
   // The folders shown whose contents are on disk, which are fetched rather than watched
-  diskFolderIds: (EARS.EntityId | null)[];
+  diskFolderIds: (IdOf | null)[];
 
   // Symlink context
   isInSymlinkContext: boolean;
@@ -44,16 +43,13 @@ export interface LibraryContext {
   // Why the last of this window's writes or fetches was not done, until the user dismisses it
   writeError: string | null;
 
-  navHistory: NavHistory<EARS.EntityId | null>;
+  navHistory: NavHistory<IdOf | null>;
 }
 
 /** Where an editor link into the library lands */
-export type LibraryInboxEvent =
-  | { type: 'EDIT_DOCUMENT'; documentId: EARS.EntityId }
-  | { type: 'NAVIGATE_TO_FOLDER'; folderId: EARS.EntityId | null };
+export type LibraryInboxEvent = { type: 'EDIT_DOCUMENT'; documentId: IdOf } | { type: 'NAVIGATE_TO_FOLDER'; folderId: IdOf | null };
 
 export type Contract = {
-  opens: 'Document' | 'Collection';
   state: LibraryContext;
   inbox: SurfaceInbox<{ pack: LibraryInboxEvent }>;
 };

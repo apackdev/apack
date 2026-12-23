@@ -1,9 +1,9 @@
 import { query } from '#generated/ears.ts';
-import { EARS } from '#generated/ears.ts';
-import { services } from '#generated/services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { services } from '@apackdev/sdk/services';
 import { findRelations } from '@apackdev/sdk/ears';
 import type { FlowRunNodeData, EventListenerEntity } from '../types.ts';
-import type { NodeEntity } from '#generated/types.ts';
+import type { NodeEntity } from '#extensions/steps/nodes.ts';
 import type { FlowNode } from '#extensions/steps/subflow/types.ts';
 import { prepareStepInput } from '../step-input.ts';
 import { triggerNodesOf } from '../trigger-nodes.ts';
@@ -36,8 +36,8 @@ function parentFlowOf(id: RunNodeId): RunNode | undefined {
   return undefined;
 }
 
-function uniqueNodesById<T extends { id?: EARS.EntityId }>(nodes: T[]): T[] {
-  const seen = new Set<EARS.EntityId>();
+function uniqueNodesById<T extends { id?: IdOf }>(nodes: T[]): T[] {
+  const seen = new Set<IdOf>();
   return nodes.filter((node) => {
     if (!node.id || seen.has(node.id)) return false;
     seen.add(node.id);
@@ -45,16 +45,16 @@ function uniqueNodesById<T extends { id?: EARS.EntityId }>(nodes: T[]): T[] {
   });
 }
 
-const EMPTY_FLOW_DATA: FlowRunNodeData = { flowRunNodeId: '' as EARS.EntityId, runNodeTree: [], possibleEvents: [], flowHierarchy: [] };
+const EMPTY_FLOW_DATA: FlowRunNodeData = { flowRunNodeId: '' as IdOf, runNodeTree: [], possibleEvents: [], flowHierarchy: [] };
 
 // Queries
 export const brainQueries = {
   runNodeById: (id: RunNodeId): RunNode | undefined => history().get(id),
 
-  eventAllSteps: (eventNodeId: EARS.EntityId): NodeEntity[] => {
+  eventAllSteps: (eventNodeId: IdOf): NodeEntity[] => {
     const nodes = query
       .ids(eventNodeId)
-      .outEdges(EARS.RelKind.TRANSITIONS_TO, [EARS.Entity.Node])
+      .outEdges('transitions_to', ['Node'])
       .map((link) => query.ids(link.target).pickAll()[0] as unknown as NodeEntity)
       .filter((node) => node && node.id);
 
@@ -62,8 +62,8 @@ export const brainQueries = {
   },
 
   // Get next nodes via TRANSITIONS_TO relation
-  nextNodeInFlowTrack: (nodeId: EARS.EntityId): NodeEntity => {
-    const nextLinks = query.ids(nodeId).outEdges(EARS.RelKind.TRANSITIONS_TO, [EARS.Entity.Node]);
+  nextNodeInFlowTrack: (nodeId: IdOf): NodeEntity => {
+    const nextLinks = query.ids(nodeId).outEdges('transitions_to', ['Node']);
 
     return nextLinks
       .map((link) => {
@@ -74,11 +74,11 @@ export const brainQueries = {
   },
 
   // Get next node for a specific branch (used by switch nodes)
-  nextNodeForBranch: (nodeId: EARS.EntityId, sourceHandle?: string): NodeEntity | undefined => {
+  nextNodeForBranch: (nodeId: IdOf, sourceHandle?: string): NodeEntity | undefined => {
     // Get all TRANSITIONS_TO edges from this node
     const edges = findRelations({
       source: nodeId,
-      kind: EARS.RelKind.TRANSITIONS_TO,
+      kind: 'transitions_to',
     });
 
     // Find edge matching sourceHandle
@@ -116,7 +116,7 @@ export const brainQueries = {
 
     // All triggers (listeners, schedules, etc.) via registry
     return triggerNodesOf(flowId).map(({ def, node }) => ({
-      id: `Event-${node.id}` as EARS.EntityId,
+      id: `Event-${node.id}` as IdOf,
       nodeId: node.id,
       eventType: `${def.type}.${node.id}`,
       label: node.label || def.node?.label || def.type,
@@ -134,8 +134,8 @@ export const brainQueries = {
    * Builds flow hierarchy from current flow back to root
    * Returns array ordered from root → current flow
    */
-  buildFlowHierarchy: (flowRunNodeId: RunNodeId): Array<{ flowRunNodeId: EARS.EntityId; label: string }> => {
-    const hierarchy: Array<{ flowRunNodeId: EARS.EntityId; label: string }> = [];
+  buildFlowHierarchy: (flowRunNodeId: RunNodeId): Array<{ flowRunNodeId: IdOf; label: string }> => {
+    const hierarchy: Array<{ flowRunNodeId: IdOf; label: string }> = [];
     let current = history().get(flowRunNodeId);
     while (current) {
       hierarchy.unshift({ flowRunNodeId: current.id, label: current.label || 'Unknown Flow' });
@@ -148,7 +148,7 @@ export const brainQueries = {
    * Where a run node's blueprint is, for revealing it in the Flows surface: the node it ran and the flow holding
    * it. A subflow's node sits in the flow its parent runs, not in the flow it runs itself.
    */
-  revealIn: (id: RunNodeId): { flowId: EARS.EntityId; nodeId: EARS.EntityId } | undefined => {
+  revealIn: (id: RunNodeId): { flowId: IdOf; nodeId: IdOf } | undefined => {
     const node = history().get(id);
     const flowId = node?.kind === 'flow' ? parentFlowOf(id)?.flowId : node?.flowId;
     return node?.nodeId && flowId ? { flowId, nodeId: node.nodeId } : undefined;
@@ -191,15 +191,15 @@ export const brainCommands = {
       payload,
       parentId: flowRunNodeId,
       // The trigger node it heard, in the flow its parent runs
-      ...(eventNode.id && { nodeId: eventNode.id as EARS.EntityId }),
+      ...(eventNode.id && { nodeId: eventNode.id as IdOf }),
       ...(history().get(flowRunNodeId)?.flowId && { flowId: history().get(flowRunNodeId)!.flowId }),
     }),
 
   createFlowRunNode: (
-    flowStepId: EARS.EntityId,
+    flowStepId: IdOf,
     parentId?: RunNodeId,
     executionContext?: ExecutionContext,
-  ): { flowRunNode: RunNode; flowId: EARS.EntityId; input: StepInput } => {
+  ): { flowRunNode: RunNode; flowId: IdOf; input: StepInput } => {
     // Get the flow reference from the flow node (get all fields for attributes)
     const flowStepNode = query.ids(flowStepId).pickAll()[0] as Partial<FlowNode> | undefined;
 
@@ -212,7 +212,7 @@ export const brainCommands = {
     }
 
     // Get the referenced flow
-    const flow = query.ids(flowStepNode.flowRef as EARS.EntityId<'Flow'>).pickOne(['id', 'label']) ?? undefined;
+    const flow = query.ids(flowStepNode.flowRef as IdOf<'Flow'>).pickOne(['id', 'label']) ?? undefined;
 
     if (!flow) {
       throw new Error(`Cannot create flow RunNode: Referenced flow ${flowStepNode.flowRef} not found in database`);
@@ -226,17 +226,17 @@ export const brainCommands = {
       ...(parentId && { parentId }),
       // The subflow step it ran, and the flow that step runs
       nodeId: flowStepId,
-      flowId: flowStepNode.flowRef as EARS.EntityId,
+      flowId: flowStepNode.flowRef as IdOf,
       input: recordedInput(input),
       // Preserve the flow node's final status
       ...(flowStepNode.final && { final: true }),
     });
 
-    return { flowRunNode, flowId: flowStepNode.flowRef as EARS.EntityId, input: { runNodeId: flowRunNode.id, ...input } };
+    return { flowRunNode, flowId: flowStepNode.flowRef as IdOf, input: { runNodeId: flowRunNode.id, ...input } };
   },
 
   createStepRunNode: (
-    stepId: EARS.EntityId,
+    stepId: IdOf,
     parentId: RunNodeId,
     executionContext?: ExecutionContext,
   ): { runNode: RunNode; step: NodeEntity; input: StepInput } => {
@@ -251,7 +251,7 @@ export const brainCommands = {
     }
 
     // The flow holding this step
-    const flowId = query.ids(stepId).in(EARS.RelKind.CONTAINS, EARS.Entity.Flow).first();
+    const flowId = query.ids(stepId).in('contains', 'Flow').first();
     const input = inputOf(step, executionContext);
     const runNode = history().start({
       kind: 'step',
@@ -274,7 +274,7 @@ export const brainCommands = {
     rootFlow: Pick<FlowEntity, 'id' | 'label' | 'flowType' | 'createdAt'>;
     rootFlowRunNode: RunNode;
   } => {
-    const rootFlow = query(EARS.Entity.Flow).withRole(EARS.RoleKind.ROOT_FLOW).pickOne(['id', 'label', 'flowType', 'createdAt']);
+    const rootFlow = query('Flow').withRole('root_flow').pickOne(['id', 'label', 'flowType', 'createdAt']);
 
     if (!rootFlow) {
       throw new Error(

@@ -9,10 +9,11 @@ import { settles } from '@apackdev/sdk/testing';
 import { byRole, fakePrompts, settle } from '@apackdev/sdk/testing/fe';
 import { startApp, startShell, type TestShell } from '@apackdev/testing/harness';
 import threadsState from '#features/threads/fe/state.ts';
-import { transact, write, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
-import { provide } from '#generated/state-fe.ts';
-import type { ThreadEntity } from '#generated/types.ts';
+import { transact, write } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
+import { provide } from '#generated/fe.ts';
+import type { ThreadEntity } from '#features/threads/be/types.ts';
 import { mount, press, unmountAll } from './page.ts';
 
 type Sent = Parameters<TestShell['sendToSurface']>[1];
@@ -72,21 +73,21 @@ export function leaveNothing(): void {
 let made = 0;
 
 /** A thread that is there, later than the ones before it but long ago, with what is stored of it */
-export function thread(topic: string, fields: Stored & { under?: EARS.EntityId } = {}): EARS.EntityId {
+export function thread(topic: string, fields: Stored & { under?: IdOf } = {}): IdOf {
   const { under, ...stored } = fields;
   return transact(() => {
-    const { id } = repository.threadCommands.create({ topic, instructions: '' });
+    const { id } = threadCommands.create({ topic, instructions: '' });
     write(id).setMany({ timestamp: ++made, lastMessageTimestamp: made, ...stored });
-    if (under) repository.threadCommands.addLinks(under, [{ relation: 'parent_of', id }]);
+    if (under) threadCommands.addLinks(under, [{ relation: 'parent_of', id }]);
     return id;
   });
 }
 
-export const stored = (id: EARS.EntityId) => repository.threadQueries.byId(id)!;
+export const stored = (id: IdOf) => threadQueries.byId(id)!;
 
 /** The one thread there is of this name, as it is stored */
 export function storedAs(topic: string) {
-  const all = repository.threadQueries.allUnfiltered();
+  const all = threadQueries.allUnfiltered();
   const found = all.filter((one) => one.topic === topic);
   if (found.length !== 1)
     throw new Error(`${found.length} threads are called "${topic}", of ${JSON.stringify(all.map((one) => one.topic))}`);

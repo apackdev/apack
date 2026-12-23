@@ -1,0 +1,40 @@
+import { defineFeature } from '@apackdev/sdk/define';
+import { artifacts } from '../../extensions/artifacts/artifacts.ts';
+import { blocks } from '../../extensions/blocks/blocks.ts';
+import { steps } from '../../extensions/steps/steps.ts';
+import { memoQueries } from './be/repository.ts';
+import { memoStamp } from './be/stamp-service.ts';
+import { memosSystem } from './be/system.ts';
+import { Memo } from './entities.ts';
+import { settings } from './settings.ts';
+
+export const memos = defineFeature({
+  description: 'Write memos and run reminder flows.',
+  entities: { Memo },
+  settings,
+  settingsForm: './fe/settings.vue',
+  views: { all: () => memoQueries.all() },
+  system: memosSystem,
+  surface: {
+    label: 'Memos',
+    icon: 'StickyNote',
+    defaultVisible: false,
+    state: './fe/state.ts',
+    canvas: './fe/canvas/list.vue',
+    opens: ['Memo'],
+  },
+  services: { memoStamp },
+  references: {
+    types: {
+      memo: {
+        category: 'memos',
+        icon: 'StickyNote',
+        svgElements: [['rect', { x: '3', y: '3', width: '18', height: '18', rx: '2' }]],
+      },
+    },
+    categories: { memos: { label: 'Memos', icon: 'StickyNote', useItems: './fe/references.ts' } },
+  },
+  steps,
+  artifacts,
+  blocks,
+});

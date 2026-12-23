@@ -11,7 +11,7 @@
 </template>
 
 <script setup lang="ts">
-import type { ChatStateConfig } from '#generated/types.ts';
+import type { ChatStateConfig } from '../../be/types.ts';
 
 /** What goes on in a thread, as a dot of its colour. Nothing the settings know has a grey one and no name */
 defineProps<{ state: Readonly<ChatStateConfig> | undefined }>();

@@ -32,8 +32,7 @@ import { Shapes } from 'lucide-vue-next';
 import { getArtifactBinding, useArtifactDeclarations } from '@apackdev/sdk/fe';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import TextArtifact from '#extensions/artifacts/viewers/text-artifact.vue';
-import { useView } from '#generated/fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useFeature, useState } from '#generated/fe.ts';
 import ThreadTabs from '../../components/ThreadTabs.vue';
 import ThreadsHeader from '../components/ThreadsHeader.vue';
 import ArtifactList from './ArtifactList.vue';
@@ -50,7 +49,7 @@ const { state: tabBar, send: sendTabs } = useState(() => child('tabBar'));
 const active = computed(() => tabBar.value?.data.active);
 const artifacts = computed(() => (active.value === undefined ? [] : tabBar.value?.data.artifacts[active.value]));
 const chosen = computed(() => (active.value === undefined ? undefined : tabBar.value?.data.chosen[active.value]));
-const artifact = useView('threads', 'artifact', () => (chosen.value ? { id: chosen.value } : null), { keepPrevious: true });
+const artifact = useFeature('threads').view.artifact(() => (chosen.value ? { id: chosen.value } : null), { keepPrevious: true });
 
 const declarations = useArtifactDeclarations();
 const viewer = computed(() => {

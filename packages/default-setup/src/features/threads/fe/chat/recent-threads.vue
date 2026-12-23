@@ -95,9 +95,7 @@ import IconButton from '@apackdev/ui/design/IconButton';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import Popover from '@apackdev/ui/design/Popover';
 import RenameField from '@apackdev/ui/design/RenameField';
-import { useView } from '#generated/fe.ts';
-import { useAppSettings, useSettings } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useFeature, useAppSettings, useSettings, useState } from '#generated/fe.ts';
 import { dotOf } from '../components/dot-of.ts';
 import ThreadList from '../components/ThreadList.vue';
 import { nameOf, rename } from '../thread-actions.ts';
@@ -125,9 +123,7 @@ const emit = defineEmits<{
 const { value: settings } = useSettings('threads');
 const { value: app } = useAppSettings();
 
-const list = useView(
-  'threads',
-  'threads',
+const list = useFeature('threads').view.threads(
   () =>
     settings.value && {
       filter: { archived: false },
@@ -141,7 +137,7 @@ const recent = computed(() => list.data?.threads ?? []);
 const { child } = useState('threads');
 const { state: activeChat } = useState(() => child('activeChat'));
 const openId = computed(() => activeChat.value?.data.currentThread.id);
-const open = useView('threads', 'threads', () => (openId.value ? { filter: { ids: [openId.value] } } : null));
+const open = useFeature('threads').view.threads(() => (openId.value ? { filter: { ids: [openId.value] } } : null));
 const current = computed(() => open.data?.threads[0]);
 
 const bar = useTemplateRef('bar');

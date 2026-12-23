@@ -16,7 +16,7 @@ import {
   Trash2,
 } from 'lucide-vue-next';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
-import type { ThreadsSettings } from '#generated/types.ts';
+import type { ThreadsSettings } from '../be/types.ts';
 import { dotOf } from './components/dot-of.ts';
 import {
   archive,

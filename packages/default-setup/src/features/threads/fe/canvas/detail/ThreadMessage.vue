@@ -15,12 +15,12 @@ import { computed } from 'vue';
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import Disclosure from '@apackdev/ui/design/Disclosure';
 import { formatDateTime } from '@apackdev/ui/format';
-import { useView } from '#generated/fe.ts';
+import { useFeature } from '#generated/fe.ts';
 
 /** One message of a thread: its first line, and all of it once it is opened */
 const props = defineProps<{ id: string }>();
 
-const message = useView('threads', 'message', () => ({ id: props.id }));
+const message = useFeature('threads').view.message(() => ({ id: props.id }));
 const text = computed(() => message.data?.text ?? '');
 /** Without the marks of a heading, a quote, an item of a list, a link, code or what is bold */
 const firstLine = computed(

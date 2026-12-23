@@ -7,8 +7,8 @@ import type { ArtifactCatalogEntry, BlockCatalogEntry } from '@apackdev/sdk/fram
 import Canvas from '#features/threads/fe/canvas/agent/canvas.vue';
 import ChatMessage from '#features/threads/fe/chat/message.vue';
 import threadsState from '#features/threads/fe/state.ts';
-import { provide as providePackState } from '#generated/state-fe.ts';
-import type { MessageEntity } from '#generated/types.ts';
+import { provide as providePackState } from '#generated/fe.ts';
+import type { Message } from '#features/threads/entities.ts';
 import ConversationViewer from '@apackdev/ui/components/tiptap/ConversationViewer';
 
 let app: App | undefined;
@@ -126,7 +126,7 @@ it('renders current block bindings inside conversation node views and drops disa
     setup: (props: { disabled: boolean; response: { approved: boolean } }) => () =>
       h('div', { class: 'custom-input' }, `${props.disabled}:${props.response.approved}`),
   };
-  const message: MessageEntity = {
+  const message: Message = {
     id: 'Message-block',
     entityType: 'Message',
     timestamp: 0,
@@ -173,7 +173,7 @@ it('renders current block bindings inside conversation node views and drops disa
 
 it('keeps a message body mounted when its aside is expanded and collapsed', async () => {
   const f = fixture();
-  const message: MessageEntity = {
+  const message: Message = {
     id: 'Message-viewer',
     entityType: 'Message',
     timestamp: 0,

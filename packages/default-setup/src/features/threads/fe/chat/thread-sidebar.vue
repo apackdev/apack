@@ -38,7 +38,7 @@ import type { MenuItem } from '@apackdev/ui/design/Menu';
 import type { ThreadHit } from '#features/threads/be/find.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
 import { ref as featureRef } from '#generated/ref.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import ThreadList, { type ThreadItem } from '../components/ThreadList.vue';
 import ThreadSearch from '../components/ThreadSearch.vue';
 import { useThreads } from '../composables/useThreads.ts';

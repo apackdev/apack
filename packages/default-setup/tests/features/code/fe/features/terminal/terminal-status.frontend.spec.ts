@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick } from 'vue';
 import { state, system, type AnyEvent } from '@apackdev/state';
 import { defectGuard } from '@apackdev/state/testing';
-import { provide as providePackState } from '#generated/state-fe.ts';
+import { provide as providePackState } from '#generated/fe.ts';
 import type { TerminalStatus } from '#features/terminal/be/types.ts';
 import { createAskPort } from '../../_support/asks.ts';
 

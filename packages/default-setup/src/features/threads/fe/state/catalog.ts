@@ -4,7 +4,7 @@
 import type { Read } from '@apackdev/state';
 import type { ThreadFilter } from '#features/threads/be/thread-list.ts';
 import { state, type PackNet } from '#generated/state.ts';
-import type { ThreadsSettings } from '#generated/types.ts';
+import type { ThreadsSettings } from '../../be/types.ts';
 
 type ThreadsAsks = PackNet['systems']['threads']['asks'];
 

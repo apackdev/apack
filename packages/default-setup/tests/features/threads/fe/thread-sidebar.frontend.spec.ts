@@ -15,7 +15,7 @@ import { settles, takeSystemErrors } from '@apackdev/sdk/testing';
 import { byRole } from '@apackdev/sdk/testing/fe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ThreadSidebar from '#features/threads/fe/chat/thread-sidebar.vue';
-import { repository } from '#generated/repository.ts';
+import { chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import { button, focused, press } from '../../../_support/page.ts';
 
 afterEach(leaveNothing);
@@ -114,7 +114,7 @@ describe('the search beside the chat', () => {
   it('finds threads and what was said in them, opens what is pressed, and gives the list back once it is empty', async () => {
     const notes = thread('Notes');
     const plan = thread('Deploy plan', usedNow());
-    const said = repository.chatCommands.addMessage({ threadId: notes, text: 'on Friday, after the deploy', sender: 'user' }).id;
+    const said = chatCommands.addMessage({ threadId: notes, text: 'on Friday, after the deploy', sender: 'user' }).id;
     const onOpen = vi.fn();
     await openThreads(ThreadSidebar, { onOpen });
     await writeIn(box(), 'deploy');
@@ -142,7 +142,7 @@ describe('the search beside the chat', () => {
   it('says so where it can’t search', async () => {
     thread('Plan');
     await openThreads(ThreadSidebar);
-    vi.spyOn(repository.chatQueries, 'searchMessages').mockImplementation(() => {
+    vi.spyOn(chatQueries, 'searchMessages').mockImplementation(() => {
       throw new Error('The index is being built');
     });
     await writeIn(box(), 'deploy');

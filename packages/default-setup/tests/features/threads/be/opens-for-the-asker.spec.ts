@@ -8,7 +8,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { testRootEvents } from '@apackdev/sdk/testing';
 import { startApp } from '@apackdev/testing/harness';
-import { repository } from '#generated/repository.ts';
+import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import type { ThreadList } from '#features/threads/be/thread-list.ts';
 
@@ -52,7 +52,7 @@ describe('opening a thread', () => {
   it('shows no window a thread for a message sent to one that exists', async () => {
     const app = await startApp({ systems: ['threads'] });
     await app.connect();
-    const { id } = repository.threadCommands.create({ topic: 'Under way', instructions: '' });
+    const { id } = threadCommands.create({ topic: 'Under way', instructions: '' });
 
     expect(await app.ask('threads', { type: 'USER_MSG', text: 'More', threadId: id }, { client: MAIN })).toMatchObject({
       ok: true,
@@ -78,7 +78,7 @@ describe('opening a thread', () => {
   it('shows a thread a flow opens to every window', async () => {
     const app = await startApp({ systems: ['threads'] });
     await app.connect();
-    const { id } = repository.threadCommands.create({ topic: 'Opened by an action', instructions: '' });
+    const { id } = threadCommands.create({ topic: 'Opened by an action', instructions: '' });
 
     chatService.showThread(id);
     await app.nextEmit('threads', 'SHOW_THREAD');
@@ -90,9 +90,9 @@ describe('opening a thread', () => {
   it("answers nothing to a window that opened one itself, and every window's recent list follows the visit", async () => {
     const app = await startApp({ systems: ['threads'] });
     await app.connect();
-    const older = repository.threadCommands.create({ topic: 'Older', instructions: '' }).id;
-    repository.threadCommands.create({ topic: 'Newer', instructions: '' });
-    repository.threadCommands.markAsVisited(repository.threadQueries.all().find((t) => t.topic === 'Newer')!.id);
+    const older = threadCommands.create({ topic: 'Older', instructions: '' }).id;
+    threadCommands.create({ topic: 'Newer', instructions: '' });
+    threadCommands.markAsVisited(threadQueries.all().find((t) => t.topic === 'Newer')!.id);
     const recent = app.watchView('threads', 'threads', { filter: { archived: false }, order: 'visited', limit: 7 });
     const topics = (update: { ok: boolean; value?: unknown }) => (update.value as ThreadList).threads.map((t) => t.topic);
     expect(topics(await recent.next())[0]).toBe('Newer');

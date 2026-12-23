@@ -17,7 +17,7 @@ import { byRole, settle } from '@apackdev/sdk/testing/fe';
 import { afterEach, describe, expect, it } from 'vitest';
 import Board from '#features/threads/fe/canvas/kanban.vue';
 import List from '#features/threads/fe/canvas/list.vue';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { announced, button, press } from '../../../_support/page.ts';
 
 afterEach(leaveNothing);
@@ -48,10 +48,10 @@ describe('the list', () => {
   it('starts as the settings say, and follows them when they are changed', async () => {
     const parent = thread('Parent');
     thread('Child', { under: parent });
-    featureSettings.forFeature('threads').set({ path: ['showOnlyRootThreads'], value: false });
+    settingsOf('threads').set({ path: ['showOnlyRootThreads'], value: false });
     await openThreads(List);
     await lists(['Child', 'Parent']);
-    featureSettings.forFeature('threads').set({ path: ['showOnlyRootThreads'], value: true });
+    settingsOf('threads').set({ path: ['showOnlyRootThreads'], value: true });
     await lists(['Parent']);
   });
 
@@ -117,7 +117,7 @@ describe('the list', () => {
     [false, 'view'],
   ])('opens a thread as the settings say, clickToChat: %s', async (value, opened) => {
     thread('Plan');
-    featureSettings.forFeature('threads').set({ path: ['clickToChat'], value });
+    settingsOf('threads').set({ path: ['clickToChat'], value });
     const { view } = await openThreads(List);
     expect(view(), 'the chat that is open doesn’t take the page over').toBe('list');
     (await row('Plan')).click();
@@ -195,7 +195,7 @@ describe('the board', () => {
   });
 
   it('says where columns come from while there are none', async () => {
-    featureSettings.forFeature('threads').set({ path: ['statuses'], value: [] });
+    settingsOf('threads').set({ path: ['statuses'], value: [] });
     await openThreads(Board);
     await settles(() => expect(document.body.textContent).toContain('No statuses'));
   });

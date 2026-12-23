@@ -1,76 +1,67 @@
 # Default Setup
 
-The built-in pack for apack. Ships everything the app needs out of the box: its features, services, content, flow steps, artifact viewers, message blocks, tiptap extensions, and settings.
+The pack the app ships, with everything it needs out of the box: features (what each stores, its backend and its page), content, flow steps, artifact viewers, message blocks, tiptap extensions and settings.
 
-Declared as a pack via `apack.json`. Being shipped by the app is installation provenance, not a manifest privilege. Registered through `__generated__/pack-entry.ts` (backend) and `__generated__/pack-entry-fe.ts` (frontend). Every build generates them from `apack.json`, and `apack pack build --codegen` generates them alone.
+`pack.ts` says what the pack is made of: it lists the features, and what belongs to none of them. Each feature says the same of itself in its `feature.ts`. Both are ordinary modules, so a part is an imported value the compiler checks, and only what a window loads is named by its path, from the file that names it. `apack pack build` runs `pack.ts` to read all this, so importing a module may do nothing but define. Being shipped by the app is how the pack was installed, not a privilege.
 
 ## Package structure
 
 ```
+pack.ts                    # definePack: the features, content, help, DSL types, text editor extensions, start and stop hooks
 src/
-  __generated__/           # All generated from apack.json — do not edit
-    event-contracts.json   # Static system incoming/outgoing and surface receive names
-    pack-entry.ts          # BE entry — exports PackRegistration (repositories and appliers included)
-    pack-entry-fe.ts       # FE entry — the PackFERegistration: surfaces, steps, tiptap + app extensions, DSL types
-    ears.ts                # EARS entity/relation registry, generated from apack.json
-    ref.ts                 # ref(name): the ref a name in this pack's code stands for, bound to the pack
-    fe.ts                  # openSurface(name, event?), SurfaceName: the surfaces this pack's code can name
-    events.ts              # SendableSurfaceEvents/PackSystemEvents + typed broadcast/sendToSurface/tell
-    system-specs.ts        # Type-only: the events each system receives and sends, read by events.ts and types.ts
-    types.ts               # Type barrel (per-feature types; a surface imports its system's events from be/contract.ts)
-    services.ts            # Selected services, types and the lifetime-bound servicesForAction factory
-    repository.ts          # repository, typed with the repositories declared in apack.json
-    repositories.ts        # Those repositories by name, carried by pack-entry.ts's registration
-    pack-types.ts          # The pack's types in one module: its shapes, events, surface state, views, services, settings
-    references.ts          # Per-feature executable reference bindings; editor metadata comes from the host catalog
-    appliers.ts             # `appliers` for all content types, which pack-entry.ts carries; compiled dir accessors
-    content-runtime.ts        # contentRuntime: entity types, relation kinds, repositories, content writers (for the unit tests)
-    step-types.ts          # Step type augmentation
-    flow-helpers.ts        # Typed flow DSL helpers (entry, on, one per step with a dsl node)
+  __generated__/           # Written by the build, typed from pack.ts and the features — do not edit
+    ears.ts                # query, create, upsert, write, transact… over this pack's entities, relations and roles; PackShapes
+    events.ts              # tell, ask, broadcast, sendToWindow, sendToSurface, emitFlowEvent, by the features' names
+    settings.ts            # settingsOf(feature), packSettingsOf(group), ownSecrets
+    state.ts               # state(): a machine whose calls, loads and follows are typed with this pack's features
+    fe.ts                  # useFeature, useState, provide, useSettings, usePackSettings, useAppSettings, openSurface
+    ref.ts                 # packId, and ref(name): the name a feature has in the app
+    pack-entry-fe.ts       # What a window loads of the pack
+  settings.ts              # The settings no feature owns (`assistant`)
   defs/                    # DSL type definitions (action.ts, prompt.ts, database.ts)
-  features/                # a folder per feature, its backend in be/ and its frontend in fe/
-  extensions/              # Cross-cutting concerns
-    artifacts/             # Artifact viewer definitions + Vue components
-    blocks/                # Message block definitions (display + input)
-    steps/                 # Flow step definitions (action, llm, switch, fire, etc.)
-    tiptap/                # Text editor extensions (reference node, command suggestion, viewer decoration)
+  features/                # A folder per feature
+  extensions/              # What several features have a part in
+    artifacts/             # Artifact types and their viewers (artifacts.ts lists them, for threads)
+    blocks/                # Message blocks, display and input (blocks.ts lists them, for threads)
+    steps/                 # Flow steps (steps.ts lists them, for flows)
+    tiptap/                # Text editor extensions (reference suggestions, viewer decoration)
     app/                   # Welcome screen app extension
     help/                  # Bundled Markdown help articles
-  content/                   # Content sources: actions, prompts, flows, notes, commands
+  replaced/                # What the shipped scripts and the steps still take by name. Each file says what it waits for
+  content/                 # Content sources: actions, prompts, flows, notes, commands
 ```
 
 ## Features
 
-Each feature lives in `src/features/<name>/` with this layout:
+Each feature lives in `src/features/<id>/`, and `pack.ts` lists it. The doors read the first four of these files by name, so they are called that:
 
-- `be/system.ts` — `@apackdev/state` backend system
-- `be/contract.ts` — the feature's backend leaf: its system's `Contract` (`context`, `incoming`, `internal`, `outgoing`), which `apack.json` names at `features.<id>.system.contract`. Its own module rather than the types barrel, since `#generated/types` star-exports that and one `Contract` per feature would collide there; codegen reads it as a declared type, without resolving the machine
-- `be/repository/` — EARS read/write layer: `<name>Queries`/`<name>Commands` objects declared in `apack.json` `features.<id>.repositories`, carried by the generated pack entry's registration and registered by the host with the app's engine; use them through `repository` from `#generated/repository`
-- `be/services/` — Service modules, each exporting the `<key>Service` object exposed to systems and actions (see Services)
-- `be/types.ts` — Shared types
-- `apack.json` `features.<id>.surface` — presentation, state and component targets; codegen assembles the frontend binding
-- `fe/state.ts` — `@apackdev/state` frontend surface state
-- `fe/contract.ts` — the feature's frontend leaf: its surface's published state, the events its `Contract` opens an inbox to, and the `Contract` itself. It imports no machine, no other feature and nothing from `#generated/*` but `types` and `ears`, which is what lets codegen read the contract without resolving the machine (`check:specifiers`); `apack.json` names it at `features.<id>.surface.contract`
+- `entities.ts` — what it stores, with its relations and roles. An entity is exported under its type's name, as the value and as the type of a row
+- `settings.ts` — what can be set: a field for each setting, with its default, and a `label` and a `help`, from which the app draws the form. `settingsLayout` in `feature.ts` says the form's parts, one of which can be a component of the feature's (`fe/features/github/GitHubAccount.vue`)
+- `be/contract.ts` — what its system answers, takes, sends and holds (`asks`, `incoming`, `outgoing`, `internal`, `context`). It imports no machine: `#generated/state` reads it to type every machine of the pack
+- `fe/contract.ts` — the state its surface publishes and the events others may send it (`inbox`). It imports no machine either, and no other feature
+- `feature.ts` — `defineFeature({ … })`: the parts above, its views, system, services and designation, and its surface: label, icon, state, components
+- `be/system.ts` — its `@apackdev/state` system
+- `be/repository/` — `<name>Queries`/`<name>Commands`: its reads and writes of EARS data. The rest of the pack imports them from here
+- `be/services/` — modules that each export a `<key>Service` object (see Services)
+- `be/types.ts` — types that aren't an entity's
+- `fe/state.ts` — its surface's `@apackdev/state` machine, the default export, as of every module a window loads
+- `fe/chrome.ts` — its surface's breadcrumbs and context menu, per state
 - `fe/canvas/` — Main view components
 - `fe/references.ts` — which of the feature's things are linkable from an editor, and how (if applicable)
-- `apack.json` `features.<id>.settings` — what can be set: the schema with a title and a description for each setting, from which the app draws the form, the defaults, and in `layout` the form's parts, one of which can be a component of the feature's (`fe/features/github/GitHubAccount.vue`)
-- `fe/settings.vue` — the whole form, named by `form`, in a feature whose settings are more than a form can draw
+- `fe/settings.vue` — the whole form (`settingsForm`), in a feature whose settings are more than a form can draw
 
-`apack.json` `features` lists them. What looks into the app itself is the host's: the Developer page (its data and its log) and the pages of Settings.
+`pack.ts` `features` lists them. A folder with a `feature.ts` that `pack.ts` doesn't list isn't part of the pack yet, and the build says so. What looks into the app itself is the host's: the Developer page (its data and its log) and the pages of Settings.
 
 Settings persistence, validation and app preferences belong to the host (`host/settings` in
 `@apackdev/host`); the renderer supplies the Settings view. This pack declares its shared assistant
-name inline in `apack.json` `extensions.settings.assistant`, stored at
-`packs['default-setup'].assistant`. Each feature declares its schema/defaults at
-`features.<id>.settings`, stored under its fully qualified feature ref. The app draws the form from the
-schema (`SchemaForm`, `@apackdev/ui`), so a new setting gets its row by having a `title` and a
-`description` there. One that a person doesn't set, such as the folder opened last, is `readOnly: true`,
-and has no row.
+name in `src/settings.ts`, stored at `packs['default-setup'].assistant`. Each feature declares its
+fields and defaults in its `settings.ts`, stored under its fully qualified feature ref. The app draws the form
+from them (`SchemaForm`, `@apackdev/ui`), so a new setting gets its row by having a `label` and a `help`
+there. One that a person doesn't set, such as the folder opened last, is `readOnly: true`, and has no row.
 
-Backend code uses `featureSettings.forFeature('<feature>')` or `packSettings.forGroup('<group>')`
-from `#generated/settings`; frontend feature forms use `useSettings('<feature>')` from
-`#generated/settings-fe`. App preferences follow the SDK `AppSettings` contract at `app`, with
-host-owned defaults and validation. Settings are JSON data declared in the manifest, not compiled content.
+Backend code uses `settingsOf('<feature>')` or `packSettingsOf('<group>')` from `#generated/settings.ts`;
+components use `useSettings('<feature>')` or `usePackSettings('<group>')` from `#generated/fe.ts`. App
+preferences follow the SDK `AppSettings` contract at `app`, with host-owned defaults and validation.
 
 Default surface is Threads.
 
@@ -78,12 +69,12 @@ Frontend components don't render untrusted text as markup: script injected into 
 
 ## Systems
 
-Backend systems wired via `__generated__/pack-entry.ts`, each feature's with `packSystem()` from the SDK. Each system file default-exports its system (the manifest names only the path, not an export name).
+A feature's `system` is the machine its `be/system.ts` exports.
 
-Code names a system by feature id, and reaches another system with the typed `tell(name, event)` from `#generated/events`, never its actor. Each system file defines its `@apackdev/state` system matching its `be/contract.ts`; its identity is its feature's, from `apack.json`. A feature's designation comes only from `apack.json` `features.<id>.designation`. It is a role, not a name: it need not equal the feature id, and every one default-setup declares happens to.
+Code names a system by feature id, and reaches another system with the typed `tell(name, event)` from `#generated/events`, never its actor. A system is typed with its `be/contract.ts` (`SystemOf<Contract>`, `@apackdev/sdk/define`) and goes by its feature's id. Its feature's `designation` is a role, not a name: it need not equal the feature id, and every one default-setup declares happens to.
 
-- **Register independent backend domains as headless system-only features** (`system` + `contract`, no `surface` in `apack.json`) so multi-panel surfaces `load`/`call`/`ask` sibling systems directly over `PackNet` instead of routing dozens of asks through one parent delegation wrapper.
-- **Address started frontend child states directly in Vue** with `useState(() => child('...'))` (`#generated/state-fe.ts`) and call `send(...)` on the child directly — never forward child UI events through a parent trampoline. Scope `calls` and `{}`-arg `follows`/`loads` to the substate that owns their lifetime, and gate field-dependent `follows`/`loads` with `if (!id) return` in `args`.
+- **Register independent backend domains as headless system-only features** (a `feature.ts` with a `system` and no `surface`) so multi-panel surfaces `load`/`call`/`ask` sibling systems directly over `PackNet` instead of routing dozens of asks through one parent delegation wrapper.
+- **Address started frontend child states directly in Vue** with `useState(() => child('...'))` (`#generated/fe.ts`) and call `send(...)` on the child directly — never forward child UI events through a parent trampoline. Scope `calls` and `{}`-arg `follows`/`loads` to the substate that owns their lifetime, and gate field-dependent `follows`/`loads` with `if (!id) return` in `args`.
 
 ## What a system sends a surface: data is a view, a result is an ask's answer, news is a broadcast
 
@@ -97,7 +88,7 @@ navigated every window, six features announced an import to windows that had not
 | a **result** — the answer to one window's read, write or command | an **ask** (`asks` in the contract, answered by `answers`) | the envelope's call, which every send already carries |
 | **news** — something happened that every window should know | `broadcast` | none, and guarding one is a category error |
 
-**Data is a view.** A feature declares its reads (`be/views.ts`, `apack.json` `features.<id>.views`); a window
+**Data is a view.** A feature declares its reads (`be/views.ts`, `views` in its `feature.ts`); a window
 subscribes with its arguments and is sent each changed result, and nothing that writes says who is looking. No
 system broadcasts rows, and no surface keeps a copy it patches from events. The worked examples here: prompts and
 actions (`list`, `byId`), flows (`list`, `graph`), notes (`tree`, `note`, `recent`, `search`, `trash`), library
@@ -324,39 +315,36 @@ outlives the backend: a counter starts again when the backend does, and every la
 
 ## Services
 
-Service aggregation generated in `__generated__/services.ts`. Feature services are declared in `apack.json` `features.<id>.services` and live in `src/features/<name>/be/services/`; the pack declares no pack-level `extensions.services`. Systems and actions call them through `services.<key>`, next to the host's (`logger`, `emitter`, `repository`, `onboarding`, `runHistory`, `inference`, `secrets`, `filesystem`):
+A service is an object of functions that the user's scripts call as `services.<key>`, next to the host's (`@apackdev/sdk/services`). A feature lists its own under `services` in its `feature.ts`, from modules in its `be/services/`:
 
-`chat`, `artifact`, `threads`, `cli`, `codex`, `library`, `action`, `prompt`
+`chat`, `artifact`, `threads`, `cli`, `codex`, `github`, `library`, `action`, `prompt`, and `repository`, which hands scripts the features' repositories by name (`src/replaced/repositories.ts`)
 
-`services.settings` is the host's, not one of these (`@apackdev/sdk/services/settings.ts`).
+Code of the pack imports the module instead, as it does any other. The shipped actions and flow steps are written as the user's scripts are, and are checked against `Services` of `src/replaced/services.ts`:
 
-Each service entry names one value export, `"<key>": "<path>.ts#<key>Service"`, and the module exports it as `export const <key>Service = { ... }` (or a class instance). No factories and no whole-module services. `Services` is `typeof featureServices`, so that object is what its callers are checked against:
-
-- List only what callers use through `services.<key>` (actions, steps, systems, tests). Helpers used inside the pack stay plain exports and are imported directly (`hooks.ts` imports `endAllTurns`/`stopCodex`)
-- Don't re-export `query`/`create`/`write`/`EARS` or other SDK modules: pack code imports those itself. Actions can import nothing but `@apackdev/sdk/actions`, so they read and write entities through `services.repository`
+- List only what scripts call through `services.<key>`. Everything else stays a plain export
+- Don't re-export `query`/`create`/`write` or other SDK modules. Actions can import nothing but `@apackdev/sdk/actions`, so they read and write entities through `services.repository`
 - No third-party types in the contract. Give the export an explicit type when inference would name one, so they stay inside the service module and raw handles surface as `unknown` or an opaque branded type
 
 Model calls go through the host's `services.inference` (AI SDK 7, `provider:model` ids): the `llm` step calls it with the node's `model`, and the pack has no model code or `ai` dependency of its own.
 
 ## EARS (Entity types + Relations)
 
-Entity types and relation kinds come from `__generated__/ears.ts`, generated from `apack.json` by `apack pack build --codegen`. The pack-entry registers the entity types and relation kinds `apack.json` declares. `ears.ts` also names the SDK's own: the flow model (Flow, Node, Action, Prompt; contains, transitions_to, instance_of) and the document model (Document, Collection; parent_of). The SDK defines their shapes (import `ActionEntity`, `PromptEntity`, `FlowEntity`, `NodeBase` from `@apackdev/sdk`) and owns their repositories (`flowRepository`, `actionRepository`, `promptRepository`, `documentRepository`, `collectionRepository` from `@apackdev/sdk/repositories`): the flows, actions and prompts repositories here (`flowsQueries`/`flowsCommands`, `actionQueries`/`actionCommands`, `promptQueries`/`promptCommands`) expose their methods by reference (`byId: actionRepository.byId`, never a wrapper re-declaring the signature), so this pack's code reaches all its data through `repository`, and add the surfaces' views (a flow's `extendedData`, paging, a flow created with its entry node). The root flow is only the flow with the root role: the flows `list` view carries it beside the flows, a write changes it on `SET_ROOT_FLOW`, and the brain sends the root flow it started with (`BRAIN_STARTED`'s `rootFlowId`), which the Flows and Brain settings compare to offer a restart. No setting records either. Exporting actions and prompts to write files isn't a view: `export-actions.ts` and `export-prompts.ts` beside the repositories read through them. Note is default-setup's, declared in `apack.json` with its shape (`NoteEntity` in `features/notes/be/types.ts`). Document and Collection are not: they are the SDK's, and `features/library/be/types.ts` re-exports their shapes rather than declaring them, this feature being their editor. Settings isn't either: the host declares and owns its persisted row beside `AppState` (`HOST_ENTITY_TYPES`). A note's links are derived from its text (`syncReferences`, `features/notes/be/repository/link-utils.ts`): `linkTargets`, every note id they name, which the value index answers "who links here?" from, and a `REFERENCES` relation per named note that exists; both are rebuilt from the text at start and after the data is replaced, so neither is ever the only record of a link.
+Each feature declares its entity types, relation kinds and roles in its `entities.ts`, and `#generated/ears.ts` types the engine with them all and with the SDK's own: the flow model (Flow, Node, Action, Prompt; contains, transitions_to, instance_of) and the document model (Document, Collection; parent_of). The SDK defines their shapes (import `ActionEntity`, `PromptEntity`, `FlowEntity`, `NodeBase` from `@apackdev/sdk`) and owns their repositories (`flowRepository`, `actionRepository`, `promptRepository`, `documentRepository`, `collectionRepository` from `@apackdev/sdk/repositories`): the flows, actions and prompts repositories here (`flowsQueries`/`flowsCommands`, `actionQueries`/`actionCommands`, `promptQueries`/`promptCommands`) expose their methods by reference (`byId: actionRepository.byId`, never a wrapper re-declaring the signature), so this pack's code reaches all its data through its features' repositories, and add the surfaces' views (a flow's `extendedData`, paging, a flow created with its entry node). The root flow is only the flow with the root role: the flows `list` view carries it beside the flows, a write changes it on `SET_ROOT_FLOW`, and the brain sends the root flow it started with (`BRAIN_STARTED`'s `rootFlowId`), which the Flows and Brain settings compare to offer a restart. No setting records either. Exporting actions and prompts to write files isn't a view: `export-actions.ts` and `export-prompts.ts` beside the repositories read through them. Note is default-setup's (`features/notes/entities.ts`). Document and Collection are not: they are the SDK's, and `features/library/be/types.ts` re-exports their shapes rather than declaring them, this feature being their editor. Settings isn't either: the host declares and owns its persisted row beside `AppState` (`HOST_ENTITY_TYPES`). A note's links are derived from its text (`syncReferences`, `features/notes/be/repository/link-utils.ts`): `linkTargets`, every note id they name, which the value index answers "who links here?" from, and a `REFERENCES` relation per named note that exists; both are rebuilt from the text at start and after the data is replaced, so neither is ever the only record of a link.
 The effective document has three owners: `app`, `packs[packId][groupId]`, and
 `features[featureRef]`. The common catalog supplies definitions even for disabled installed packs;
 the host writer composes defaults and explicit overrides and validates each effective value.
 Reset removes an override; an explicit value equal to a default remains a choice until reset.
-The pack uses owner-bound handles from `#generated/settings`; app-wide replacement and backup
+The pack uses owner-bound handles from `#generated/settings.ts`; app-wide replacement and backup
 coordination belong to host services. Forms receive correlated save/refusal results; the host settings system
 publishes feature change notifications after accepted writes. Onboarding completion is lifecycle
 state accessed through `services.onboarding.isComplete()`/`complete()`, not an assistant preference. Which tabs show and the surface last open are the host's, in `AppState`. A flow run is not an entity: the brain records it in `services.runHistory`. API keys aren't entities: Settings → Providers manages them through the host's `secrets` procedures and `services.secrets`, and the code feature keeps its GitHub sign-in as this pack's own secret (`services.secrets.own`, `features/code/be/features/github.ts`), and CLI path overrides live in the code surface's settings (`features['default-setup/code'].cliPaths`), which the code feature's CLI resolution reads (`features/code/be/utils/resolve-cli.ts`: `resolveForService`, `testCli`).
 
-Import `EARS` from `#generated/ears` by default. The SDK's `EARS` (`@apackdev/sdk`) is fine for `EntityId`, SDK-owned constants and shared EARS types (build facets use it), but its `EARS.Entity` type is open: annotate with it only when any entity name is intended, as the create step's `entityTypeTarget` does (see `packages/apack-sdk/TYPED-EARS.md`).
+An entity type, a relation kind and a role are written as the text they are (`'Thread'`, `'has_block'`), which the typed operations check. An id is `IdOf<'Thread'>`, or `IdOf` for one of any type (`@apackdev/sdk/define`), and a row's type is what `entities.ts` exports under the entity's name.
 
-Typed facades (no module augmentation):
-- `__generated__/ears.ts` — `PackShapes` (entity type → attribute interface; a numbered entity's shape gains the `shortCode` the engine writes, typed from its `apack.json` entry, so `ThreadEntity` declares none), `ShortCodeOf<E>` (a numbered entity's code type, `ShortCodeOf<'Thread'>` is `` `THR-${number}` ``), `EntityName`, and the typed `query`/`create`/`upsert`/`write`/`transact`/`newId`/`getAttr` helpers built with `defineEars`. Feature code imports its writes from here; migrations write with the unchecked `untypedCreate`/`untypedUpsert`/`untypedWrite` from `@apackdev/sdk/ears`
-- `__generated__/events.ts` — `SendableSurfaceEvents` (receiving surface ID → the events it gets: its own system's, plus the inbox that surface's `Contract` declares — the flows surface takes the three action events it handles), `PackSystemEvents` (system → the events it receives), and typed `broadcast`/`sendToSurface`/`tell` built with `defineEvents`. Frontend state machines and systems send to systems with `tell` (to the brain's role with `{ role: 'brain' }`); backend code sends to surfaces with `broadcast`, which reaches every window, and frontend code with `sendToSurface`, which reaches this window's actor. Don't import these from `@apackdev/sdk/events`; a surface that takes events from anywhere but its own system declares them in its `Contract`'s `inbox` (`fe/contract.ts`). Subscriptions (`onConnected`, `onIncoming`) come from `@apackdev/sdk/events`, `onLog` from `@apackdev/sdk/logger`. A system answers whoever asked through its `@apackdev/state` `answers` handlers, which is the only way an ask is answered; `ask`, from the same module, asks one of the pack's or its dependencies' systems and resolves to its `Outcome`, and `@apackdev/state` machines declare asks under `calls` or `loads`
-- `__generated__/services.ts` — the `services` proxy typed as `Services` (with `services.repository` typed as `Repositories`, and `services.emitter`'s sends typed with the pack's events; actions name systems `default-setup/<feature>`)
-- `__generated__/repository.ts` — `repository`, typed with every repository in `features.<id>.repositories`
+The doors in `src/__generated__/`:
+- `ears.ts` — the typed `query`/`create`/`upsert`/`write`/`transact`/`newId`/`getAttr` and the rest of the engine's operations, `PackShapes` (entity type → row; a numbered entity's row has the `shortCode` the engine writes, `` `THR-${number}` `` for a thread) and `EntityName`. Feature code imports its writes from here; migrations write with the unchecked `untypedCreate`/`untypedUpsert`/`untypedWrite` from `@apackdev/sdk/ears`
+- `events.ts` — the typed sends: a system takes what its contract's `incoming` says, and a surface what its own system sends (`outgoing`) and the `inbox` its `Contract` declares — the flows surface takes the three action events it handles. Frontend state machines and systems send to systems with `tell` (to the brain's role with `{ role: 'brain' }`); backend code sends to surfaces with `broadcast`, which reaches every window, and frontend code with `sendToSurface`, which reaches this window's actor. Don't import these from `@apackdev/sdk/events`; a surface that takes events from anywhere but its own system declares them in its `Contract`'s `inbox` (`fe/contract.ts`). Subscriptions (`onConnected`, `onIncoming`) come from `@apackdev/sdk/events`, `onLog` from `@apackdev/sdk/logger`. A system answers whoever asked through its `@apackdev/state` `answers` handlers, which is the only way an ask is answered; `ask(feature, name, args)`, from the same module, asks a feature of this pack and resolves to its `Outcome`, and `@apackdev/state` machines declare asks under `calls` or `loads`
+- `settings.ts`, `state.ts` and `fe.ts` — see the package structure above
 
 Logging and actions:
 - Log with `createLogger(source)` from `@apackdev/sdk/logger`. The brain and step runtimes use `createLogger('brain', { debug: true })`, whose debug messages follow the brain surface's inspect switch (`setDebugEnabled('brain', …)`). Errors go through `reportError`, with `step` context in step runtimes. Backend code has no `console.*` (`check:specifiers`)
@@ -364,17 +352,17 @@ Logging and actions:
 
 ## Content
 
-Content sources compiled to JSON by `apack pack build`, as `apack.json` `content.sources` (and, for notes, `content.formats`) describe them. Located in `src/content/`:
+Content sources compiled to JSON by `apack pack build`, as `content` in `pack.ts` describes them. Located in `src/content/`:
 
-- `actions/`, `prompts/`, `flows/` — compiled by the SDK's own compilers (the manifest names their paths and `onUserEdit: "offer"`, the only three entries that declare it: these are the pack's, customised, so a user who has edited one still gets its fixes offered. Every other entry is `theirs`)
+- `actions/`, `prompts/`, `flows/` — compiled by the SDK's own compilers (`pack.ts` names their folders and `onUserEdit: "offer"`, the only three entries that declare it: these are the pack's, customised, so a user who has edited one still gets its fixes offered. Every other entry is `theirs`)
 - `notes/` — welcome note, compiled with the `notes` format (`markdown-tree` for `Note`: frontmatter fields, `index.md` directories)
 - `commands/` — the chat's slash commands (`internal/{chat,claude-code,codex}.md`, which that directory nests in an `internal` Library folder), under the SDK's `commands` key, which compiles markdown into Collections and Documents with `commands` as the default document type, so a file there need not say what it is and any document that declares `type: commands` is served too. Documents are the SDK's, so this pack declares no format or writer for them, and a pack that ships documents needs nothing of this one's: it declares the SDK's `documents` or `commands` key. The app derives the list from the stored documents itself (`commandsFromDocuments`, `@apackdev/sdk/commands`), so this pack declares nothing to serve them and plays no role for them: a command is content like any other, and this feature is where the user edits one
-- `src/extensions/help/` — Markdown articles contributed through `apack.json` `extensions.help.path`, bundled into the runtime and displayed by the host Help feature
-- `writers/` — the content writer for Note (`notes.ts`), registered through `content.writers` in `apack.json`. Document and Collection have writers too, but they are the SDK's: a pack declares writers only for entity types it owns, so these are named by `sdkContentWriters` (`apack-sdk/src/content/writers.ts`) and need no registration. Collection is a `container`, so another pack's documents nest in the existing folders instead of forking them, and both `find`s match a name within its parent folder
+- `src/extensions/help/` — Markdown articles in the folder `pack.ts` names as `help`, bundled into the runtime and displayed by the host Help feature
+- `writers/` — the content writer for Note (`notes.ts`), registered through `contentWriters` in `pack.ts`. Document and Collection have writers too, but they are the SDK's: a pack declares writers only for entity types it owns, so these are named by `sdkContentWriters` (`apack-sdk/src/content/writers.ts`) and need no registration. Collection is a `container`, so another pack's documents nest in the existing folders instead of forking them, and both `find`s match a name within its parent folder
 
 Rows go through those hooks, which call `noteCommands`/`libraryCommands`. `tests/content` compares written entities against recorded goldens; [its CLAUDE.md](tests/content/CLAUDE.md) says what belongs in a golden, what must not, and when to re-record one. Its `default-setup.json` follows the pack's own sources; the v1/v2 scenario goldens follow fixture sources, so only a change in writing moves those. An action inlines its `_helpers/` at compile time, which makes one thing surprising and worth knowing whether or not a test notices: **editing one helper re-hashes every action that imports it**, and each new hash rewrites that row for every user who hasn't edited it. The goldens leave those hashes out, so a cosmetic edit doesn't move them; `tests/content/compiled-bodies.spec.ts` covers that every action and prompt compiled to a body that parses.
 
-ContentAppliers: `__generated__/appliers.ts` exports `appliers` (the SDK's format applier for actions, prompts and notes, its flow applier and its commands applier), which the pack's registration carries; importing it registers nothing: everything the pack contributes arrives in its registration, and no generated module has a side-effect import (`packages/apack-pack-build/tests/generate-entries/shapes.spec.ts` checks every generated file for one). The host's apply (`applyPacks`, `@apackdev/host/packs/runtime`) hashes the compiled content files under `dist/runtime/content`, records that hash as the pack's `AppliedContent.revision` beside a hash per part of every item it wrote, and skips the pack when the revision still matches. `src/content/CLAUDE.md` covers this pack's entries and writers, and `packages/apack-sdk/CLAUDE.md` ("Content engine") the merge.
+What each kind of content is written with comes from `pack.ts` too: the SDK's format applier for actions, prompts and notes, its flow applier and its commands applier. The host's apply (`applyPacks`, `@apackdev/host/packs/runtime`) hashes the compiled content files under `dist/runtime/content`, records that hash as the pack's `AppliedContent.revision` beside a hash per part of every item it wrote, and skips the pack when the revision still matches. `src/content/CLAUDE.md` covers this pack's entries and writers, and `packages/apack-sdk/CLAUDE.md` ("Content engine") the merge.
 
 See `src/content/CLAUDE.md` for authoring details.
 
@@ -396,35 +384,28 @@ that names no directory under `src/`. The reference is
 
 Step definitions in `src/extensions/steps/`. Each step directory contains:
 
-- `build.ts` — build facet: the `compile`, `validate`, `getLabel` and `decompile` functions the step's `apack.json` entry names (a trigger's `compile` and `decompile`, for schedule and listener), and no FE or runtime imports
-- `apack.json` `fe` — inline presentation, explicit lazy component targets and calculated layout bindings
-- `types.ts` — step-specific types (the `DSL…Node` interface a flow helper is generated from)
+- `step.ts` — the step, `defineStep({ … })`: its labels and defaults (`node`), what compiles and runs it (`build`, `runtime`, or `trigger`), and how the flow editor draws it (`fe`), whose component and layout are paths
+- `build.ts` — the `compile`, `validate`, `getLabel` and `decompile` functions (a trigger's `compile` and `decompile`, for schedule and listener), and no FE or runtime imports
+- `types.ts` — step-specific types
 - `form.vue` — optional editor form component
 - `runtime.ts` — optional runtime handler (action, create, fire, llm, query, schedule, switch, transform, update)
 
-A new step is one directory and one `apack.json` entry under `extensions.steps`, keyed by its type.
-The entry holds inline `node: { label, defaultLabel?, defaults? }` data for both processes; no node-data export is needed. `build.ts` exports
-its `StepBuildFacet` (a trigger's exports its `TriggerFacet`), and `runtime.ts` the handler the entry names.
-`types` and `dsl.helpers` explicitly declare their modules; no neighboring files are inferred. There are no barrels — codegen sends each facet where it is used, and writes
-`src/__generated__/steps-build.ts`, which the pack's flows are validated and compiled with.
-
-**The handler and a trigger's `register` are named, not imported**, so their modules load on the step's
-first run rather than at pack load — which is also what keeps `vue` and the icon set out of
-`dist/runtime/index.cjs`, since a step's `fe` facet never reaches the backend registration at all.
+A new step is one directory and one line in `steps.ts`, keyed by its type, which the flows feature lists as its `steps`. A step's
+`fe` is data and paths, so nothing of it is imported by the backend. The shipped flows are written with the functions of
+`flow-helpers.ts` beside it, one per step they use.
 
 13 steps: **action**, **llm**, **switch**, **fire**, **transform**, **query**, **subflow**, **create**, **update**, **keep_alive** (in `keep-alive/`), **kill**, **schedule** (trigger), **listener** (trigger).
 
 ## Artifacts
 
-Declared in `apack.json` under `extensions.artifacts`, keyed by type: each entry names a `lucide-vue-next` icon and the
+Listed in `src/extensions/artifacts/artifacts.ts`, keyed by type: each entry names a `lucide-vue-next` icon and the
 viewer that opens it. 7 types, each with a viewer component in `src/extensions/artifacts/viewers/`:
 
 text, markdown, claude-session, codex-session, diff, plan, note
 
 `text` is the one an artifact of a type no pack declares is shown in.
 
-Both facets are frontend ones, so codegen puts them in the pack's frontend entry alone and the backend
-registration carries each type and nothing else.
+Both are the window's: the backend is told each type and nothing else.
 
 **An interactive viewer is self-contained, and does it in three moves.** Most viewers only render, but one that
 the user can act on — `claude-session-artifact.vue`, `codex-session-artifact.vue`, `diff-artifact.vue` — holds
@@ -454,40 +435,39 @@ an answer.
 
 ## Message blocks
 
-Declared in `apack.json` under `extensions.blocks`, keyed by type: each entry names the component that draws it and,
-where there is one, the `"path#export"` of its backend facet. Codegen splits those between the two entries,
-so adding a block is one directory and one manifest entry and no barrel. Two kinds:
+Listed in `src/extensions/blocks/blocks.ts`, keyed by type: each entry names the component that draws it and,
+where there is one, its backend part, so adding a block is a component and a line. Two kinds:
 
 **Display blocks** (default): prompt, note, markdown, tool-activity, thinking, tool-input, context-usage, session-list
 
 **Input blocks** (`kind: 'input'`): toggles, file-picker, choice, text, approval, question, project-select
 
-The components live under `src/extensions/blocks/{display,input}/`, which is where `apack pack add block` puts
-them — but `kind` is the manifest's and not the folder's: `toggles` is an input block sitting in `display/`.
+The components live under `src/extensions/blocks/{display,input}/`, but `kind` is the entry's and not the folder's:
+`toggles` is an input block sitting in `display/`.
 `display/ActionButtons.vue` is no block: the choice and text inputs draw their submit and cancel buttons with it.
 
 ## Extensions
 
-- **Text editor extensions** (`apack.json` `extensions.textEditor`) — reference suggestions and command viewer decoration. The stored reference node belongs to the native UI pack; default-setup contributes providers and popups. Carried by `pack-entry-fe.ts`'s registration. The slash-command popup is **not** one of these: the commands are the app's own derivation over stored documents rather than any pack's contribution, so it is built into the editor (`@apackdev/ui`'s `components/tiptap/extensions/command-suggestion.ts`)
-- **Help articles** (`src/extensions/help/`) — Markdown contributed through `apack.json` `extensions.help.path` and shown in Settings → Help.
-- **App extensions** — Welcome screen component (`src/extensions/app/Welcome.vue`). Registered via `pack-entry-fe.ts`. The root of `src/extensions/` holds kind-folders only (`app/`, `artifacts/`, `blocks/`, `help/`, `steps/`, `tiptap/`), never a component: a loose file there reads as a kind that isn't one.
-- **References** (`__generated__/references.ts`) — aggregates reference types, categories and item providers from the threads, library and notes features, for the tiptap reference system: which of each feature's things can be linked to from an editor, and how to render and open a link.
+- **Text editor extensions** (`textEditor` in `pack.ts`) — reference suggestions and command viewer decoration. The stored reference node belongs to the native UI pack; default-setup contributes providers and popups. The slash-command popup is **not** one of these: the commands are the app's own derivation over stored documents rather than any pack's contribution, so it is built into the editor (`@apackdev/ui`'s `components/tiptap/extensions/command-suggestion.ts`)
+- **Help articles** (`src/extensions/help/`) — Markdown shown in Settings → Help (`help` in `pack.ts`).
+- **App extensions** — Welcome screen component (`src/extensions/app/Welcome.vue`, `appExtensions` in `pack.ts`). The root of `src/extensions/` holds kind-folders only (`app/`, `artifacts/`, `blocks/`, `help/`, `steps/`, `tiptap/`), never a component: a loose file there reads as a kind that isn't one.
+- **References** — the threads, library and notes features each say in their `feature.ts` (`references`), for the tiptap reference system: which of each feature's things can be linked to from an editor, and how to render and open a link.
 
 ## Migrations
 
 This pack declares no migrations. Historical conversion for pre-0.4 settings has been removed. Future
-supported data changes may declare versioned migrations in `apack.json`; see
+supported data changes may declare versioned migrations in `pack.ts` (`migrations`); see
 `packages/apack-host/src/migrations/CLAUDE.md`. Normal boot and imports use the current contract.
 
 ## Boot sequence extensions
 
-The pack registers lifecycle hooks via `__generated__/pack-entry.ts`:
-- `onInit` — from `lifecycle.onInit` (`src/features/hooks.ts`): folds the text of messages a turn left unfinished when the process ended under it
-- `onShutdown` — from `lifecycle.onShutdown`: marks unfinished runs `stopped` and ends the agent child processes. Terminals are left alone: the broker holds them, outside this process
+`pack.ts` names two hooks, both in `src/features/hooks.ts`:
+- `onInit` — folds the text of messages a turn left unfinished when the process ended under it
+- `onShutdown` — marks unfinished runs `stopped` and ends the agent child processes. Terminals are left alone: the broker holds them, outside this process
 
 ## Build
 
-- `apack pack build` bundles the types a code editor completes against, one text per `apack.json` `dsl` entry with a `monaco` target, and writes them into the pack's snapshot (`dslDefinitions`), where the app reads them
+- `apack pack build` bundles the types a code editor completes against, one text per `dsl` entry of `pack.ts` with a `monaco` target, and writes them into the pack's snapshot (`dslDefinitions`), where the app reads them
 - `npm run build:default-setup` from the repo root runs this package's `npm run build`
 - `npm run build:dev` runs `apack pack build --dev`, which leaves out the pack rules, and the frontend bundle, since the app's dev server compiles this pack's frontend from source
 - **The pack names its own modules one way: `#` subpath imports.** `#generated/*`, `#features/*`,
@@ -507,6 +487,6 @@ The pack registers lifecycle hooks via `__generated__/pack-entry.ts`:
   (`@apackdev/host/build/own-module-specifiers`), as `apack pack test` does for a pack's tests. This is what `allowImportingTsExtensions` in `tsconfig.json`
   is for; nothing looks for a missing suffix.
 - `npm run typecheck` runs `vue-tsc` over the `.ts`, `.vue` and `src/defs/` files
-- Vitest config at `vitest.config.ts`. The pack has one tsconfig, whose `include` covers the tests, so `npm run typecheck` checks them with the source. Unit tests run on `@apackdev/testing/harness` (`tests/setup.ts`: `setupPackTests({ contentRuntime, registration })`), in memory, with no `@apackdev/host` or API imports (`check:specifiers` rejects them). Systems run with `startApp`, flows with `importFlows` (a root flow, `root: true`, or default-setup's own through `tests/_support/flows.ts`) and `runFlow`, as the app runs them, and services the code under test reaches outside the process (CLIs, Codex, `inference`) are mocked with `mockService` (`inference` with `mockInference`). The registered packs are the harness's registry for the test file: a test that needs another pack registers one with the harness's `registerPack`/`unregisterPack`, and frontend layout tests supply explicit declaration entries and accepted callback bindings through `startFeTestRuntime` (`features/flows/fe/canvas/layout-utils.spec.ts`)
+- Vitest config at `vitest.config.ts`. The pack has one tsconfig, whose `include` covers the tests, so `npm run typecheck` checks them with the source. Unit tests run on `@apackdev/testing/harness` (`tests/setup.ts`: `setupPackTests({ pack })`, the pack being what `pack.ts` exports), in memory, with no `@apackdev/host` or API imports (`check:specifiers` rejects them). Systems run with `startApp`, flows with `importFlows` (a root flow, `root: true`, or default-setup's own through `tests/_support/flows.ts`) and `runFlow`, as the app runs them, and the host's services and those the scripts take by name are mocked with `mockService` (`inference` with `mockInference`). A service of the pack that its own code imports is replaced in its module, with `vi.spyOn`. The registered packs are the harness's registry for the test file: a test that needs another pack registers one with the harness's `registerPack`/`unregisterPack`, and frontend layout tests supply explicit declaration entries and accepted callback bindings through `startFeTestRuntime` (`features/flows/fe/canvas/layout-utils.spec.ts`)
 - Installation does not run pack codegen: npm can run a workspace `prepare` hook before the CLI is linked, even with `--ignore-scripts`. For direct codegen, run `npm run packages:ensure` followed by `npm run generate:entries -w @app/default-setup` after installing dependencies. The root typecheck and `npm run build:default-setup` already build the public packages and generate entries before reading them.
 - `npm run build` is `apack pack build`, the same command every pack is built by: `dist` whole, or as it was (`packages/apack-cli/CLAUDE.md`, "A build"). `apack pack build --watch` makes a development build after each change to what the build reads and hands the app one that moved the backend, which is the edit loop `npm run dev` runs

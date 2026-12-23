@@ -246,11 +246,10 @@ import ScrollToBottomFob from '@apackdev/ui/design/ScrollToBottomFob';
 import { useShell } from '@apackdev/sdk/fe';
 import ToastNotification from '@apackdev/ui/design/ToastNotification';
 import { within } from '@apackdev/state';
-import { openSurface } from '#generated/fe.ts';
-import { useState } from '#generated/state-fe.ts';
-import type { MessageEntity, MessageReferences, QuickPrompt } from '#generated/types.ts';
+import { openSurface, useState, useSettings } from '#generated/fe.ts';
+import type { Message } from '../../entities.ts';
+import type { MessageReferences, QuickPrompt } from '../../be/types.ts';
 import { tell } from '#generated/events.ts';
-import { useSettings } from '#generated/settings-fe.ts';
 
 const threadsSettings = useSettings('threads');
 const shell = useShell();
@@ -269,9 +268,9 @@ watchPostEffect(() => {
   sendChat({ type: 'CHAT.FAILURES_TOLD', told });
 });
 const isOnboarding = shell.isOnboarding;
-const allMessages = computed(() => (activeChat.value?.data.currentThread?.messages || []) as MessageEntity[]);
+const allMessages = computed(() => (activeChat.value?.data.currentThread?.messages || []) as Message[]);
 const visibleMessages = computed(() => allMessages.value.filter((m) => !m.compacted));
-const messagesById = computed(() => new Map<string, MessageEntity>(visibleMessages.value.map((message) => [message.id, message])));
+const messagesById = computed(() => new Map<string, Message>(visibleMessages.value.map((message) => [message.id, message])));
 const chatMessageIds = computed(() => (activeChat.value && within(activeChat.value, 'open') ? activeChat.value.data.chatMessageIds : []));
 const messagesReady = computed(() => !messagePagination.value.isLoading && allMessages.value.length >= chatMessageIds.value.length);
 // The message to bring into view, while the thread shown is its own
@@ -566,7 +565,7 @@ function confirmRevert() {
 const prefillText = ref('');
 const prefillReferences = ref<MessageReferences | undefined>();
 
-function prefillInput(msg: MessageEntity | undefined) {
+function prefillInput(msg: Message | undefined) {
   const text = msg?.text || '';
   const refs = msg?.references as MessageReferences | undefined;
   prefillText.value = text;
@@ -622,7 +621,7 @@ let renderedThreadId = currentThread.value?.id;
  * of a load's scroll: it does when the message was shown, and while its page isn't loaded, when the machine is still
  * asking for older pages. One listed and not drawn, hidden as compacted, is as shown as it can be
  */
-function showFocusedMessage(messages: MessageEntity[]): boolean {
+function showFocusedMessage(messages: Message[]): boolean {
   const focused = focusMessageId.value;
   if (!focused) return false;
   const el = messagesContainer.value?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(focused)}"]`);

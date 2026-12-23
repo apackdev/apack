@@ -49,9 +49,7 @@ import { computed, useTemplateRef, watch } from 'vue';
 import { Archive, MessageCircle, Plus, SearchX } from 'lucide-vue-next';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
-import { useView } from '#generated/fe.ts';
-import { useSettings } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useFeature, useSettings, useState } from '#generated/fe.ts';
 import ThreadList from '../components/ThreadList.vue';
 import { useListFilter } from '../composables/useListFilter.ts';
 import { useThreads } from '../composables/useThreads.ts';
@@ -66,7 +64,9 @@ const asked = computed(() => threadFilter(filter.value));
 const { threads, total, hasMore, more } = useThreads(() => ({ filter: asked.value, order: 'created', pinnedFirst: true }), 20);
 
 /** With none to show: whether there are any that are left out */
-const others = useView('threads', 'threads', () => (total.value === 0 ? { filter: { archived: filter.value.archived }, limit: 0 } : null));
+const others = useFeature('threads').view.threads(() =>
+  total.value === 0 ? { filter: { archived: filter.value.archived }, limit: 0 } : null,
+);
 
 const list = useTemplateRef('list');
 watch(

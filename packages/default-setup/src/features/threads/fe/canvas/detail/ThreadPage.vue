@@ -45,9 +45,7 @@ import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import { formatDateTime } from '@apackdev/ui/format';
 import type { ThreadLink } from '#features/threads/be/commands.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
-import { useView } from '#generated/fe.ts';
-import { useSettings } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useFeature, useSettings, useState } from '#generated/fe.ts';
 import { change } from '../../thread-actions.ts';
 import { threadMenu } from '../../thread-menu.ts';
 import LinkedThreads from './LinkedThreads.vue';
@@ -59,7 +57,7 @@ const props = defineProps<{ threadId: ThreadRow['id'] }>();
 
 const { state: threads, send } = useState('threads');
 const { value: settings } = useSettings('threads');
-const thread = useView('threads', 'detail', () => ({ id: props.threadId }));
+const thread = useFeature('threads').view.detail(() => ({ id: props.threadId }));
 
 const form = useDraft(() => {
   if (!thread.data) return undefined;

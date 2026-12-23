@@ -1,7 +1,8 @@
 import type { Read } from '@apackdev/state';
 import { surfaceStorage, type HotkeysMap } from '@apackdev/sdk/fe';
 import { ref as featureRef } from '#generated/ref.ts';
-import type { AgentMode as AgentModeConfig, AgentSettings, AgentThreadData, MessageEntity } from '#generated/types.ts';
+import type { AgentMode as AgentModeConfig, AgentSettings, AgentThreadData } from '../../be/types.ts';
+import type { Message } from '../../entities.ts';
 import { blockRunCaughtUp, messageStreamBlocks, messageStreamText, runCaughtUp } from '../message-text.ts';
 
 /** This surface's window storage: the prefix is its ref, so these names are scoped to it. */
@@ -59,7 +60,7 @@ export function extractChatSettings(chatSettings: AgentSettings) {
 }
 
 export function resolveDefaultModePhase(
-  settings: Read<AgentSettings> | undefined,
+  settings: Read<Partial<Pick<AgentSettings, 'defaultMode' | 'defaultPhase'>>> | undefined,
   modes: readonly Read<AgentModeConfig>[],
   fallbackMode: string,
   fallbackPhase: string | undefined,
@@ -79,11 +80,11 @@ export function resolveDefaultModePhase(
 
 /** The messages `ids` name: the row each view last gave, with a streamed reply's run spliced in (G1) */
 export function messagesOf(
-  messageContents: Readonly<Record<string, Partial<MessageEntity>>>,
+  messageContents: Readonly<Record<string, Partial<Message>>>,
   messageStreams: Readonly<Record<string, MessageStreamRun>>,
   messageBlockStreams: Readonly<Record<string, MessageBlockStreamRun>>,
   ids: readonly string[],
-): Partial<MessageEntity>[] {
+): Partial<Message>[] {
   return ids.flatMap((messageId) => {
     const row = messageContents[messageId];
     if (!row) return [];
@@ -95,7 +96,7 @@ export function messagesOf(
 }
 
 export function pruneMessageStore(
-  messageContents: Readonly<Record<string, Partial<MessageEntity>>>,
+  messageContents: Readonly<Record<string, Partial<Message>>>,
   messageStreams: Readonly<Record<string, MessageStreamRun>>,
   messageBlockStreams: Readonly<Record<string, MessageBlockStreamRun>>,
   ids: readonly string[],
@@ -120,8 +121,8 @@ export function pruneMessageStore(
 
 export function applyMessageUpdate(
   messageId: string,
-  message: MessageEntity | null,
-  messageContents: Readonly<Record<string, Partial<MessageEntity>>>,
+  message: Message | null,
+  messageContents: Readonly<Record<string, Partial<Message>>>,
   messageStreams: Readonly<Record<string, MessageStreamRun>>,
   messageBlockStreams: Readonly<Record<string, MessageBlockStreamRun>>,
 ) {

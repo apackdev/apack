@@ -9,7 +9,7 @@
 
 <script setup lang="ts">
 import Badge from '@apackdev/ui/design/Badge';
-import type { ThreadTagOption } from '#generated/types.ts';
+import type { ThreadTagOption } from '../../be/types.ts';
 
 /** The first tags of a thread, and how many more it has */
 const props = defineProps<{

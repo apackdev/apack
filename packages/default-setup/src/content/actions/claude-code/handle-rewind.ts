@@ -16,7 +16,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import { getClaudeState } from './_helpers/thread-context.ts';
 import { backfillUserCliUuids } from './_helpers/jsonl-backfill.ts';
 import { truncateSession, withThreadHeld } from './_helpers/revert.ts';

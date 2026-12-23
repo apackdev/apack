@@ -1,4 +1,4 @@
-import type { Services } from '#generated/services.ts';
+import type { Services } from '../../../replaced/services.ts';
 
 /**
  * The folder a thread works in: the one this message names (a new thread opened on a project), the one its session has

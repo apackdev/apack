@@ -46,7 +46,7 @@ import Section from '@apackdev/ui/design/Section';
 import Select from '@apackdev/ui/design/Select';
 import TagField from '@apackdev/ui/design/TagField';
 import TextField from '@apackdev/ui/design/TextField';
-import { useSettings } from '#generated/settings-fe.ts';
+import { useSettings } from '#generated/fe.ts';
 import { dotOf } from '../../components/dot-of.ts';
 
 /** What a thread says of itself, to edit */

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { getTestSettings, resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { cursorDefaultsOf } from '../../../../src/features/terminal/be/sessions.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { answered } from '../../../_support/answered.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
@@ -36,8 +36,8 @@ describe('the cursor default a terminal is given', () => {
   });
 
   it('is sent to a terminal at spawn, with the settings values', async () => {
-    featureSettings.forFeature('code').set({ path: ['cursorStyle'], value: 'underline' });
-    featureSettings.forFeature('code').set({ path: ['cursorBlink'], value: 'off' });
+    settingsOf('code').set({ path: ['cursorStyle'], value: 'underline' });
+    settingsOf('code').set({ path: ['cursorBlink'], value: 'off' });
     const broker = recordingBroker({ pidBase: 4242 });
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
@@ -50,7 +50,7 @@ describe('the cursor default a terminal is given', () => {
   });
 
   it("sends a blink a person chose as it is, where one left alone is the program's", async () => {
-    featureSettings.forFeature('code').set({ path: ['cursorBlink'], value: 'on' });
+    settingsOf('code').set({ path: ['cursorBlink'], value: 'on' });
     const broker = recordingBroker({ pidBase: 4242 });
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();

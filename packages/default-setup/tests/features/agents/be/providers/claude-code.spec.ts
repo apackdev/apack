@@ -8,7 +8,7 @@ import { windowIn } from '#features/agents/be/providers/claude-code/context.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { agentsAtWork, listener, takeTurn } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
 
@@ -44,7 +44,7 @@ createInterface({ input: process.stdin })
 `,
     { mode: 0o700 },
   );
-  featureSettings.forFeature('agents').set({ path: ['agents', 'claude-code'], value: { program } });
+  featureSettingsOf('agents').set({ path: ['agents', 'claude-code'], value: { program } });
   return async () =>
     (await readFile(told, 'utf8'))
       .split('\n')
@@ -147,7 +147,7 @@ describe('the reply', () => {
   it('fails where the CLI ends and says nothing of how the turn went', async () => {
     const program = join(work.folder, 'claude');
     await writeFile(program, '#!/bin/sh\necho "{}"\n', { mode: 0o700 });
-    featureSettings.forFeature('agents').set({ path: ['agents', 'claude-code'], value: { program } });
+    featureSettingsOf('agents').set({ path: ['agents', 'claude-code'], value: { program } });
     const heard = await turn('a question');
     expect(await heard.ended).toEqual({ outcome: 'failed', error: 'Claude Code ended without saying how the turn went' });
   });

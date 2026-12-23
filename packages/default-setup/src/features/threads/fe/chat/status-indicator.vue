@@ -12,7 +12,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import StateDot from '../components/StateDot.vue';
 import { useThreadStates } from '../thread-states.ts';
 import { useAnchorTracking } from './composables/useAnchorTracking.ts';

@@ -1,6 +1,6 @@
 // What the list and the board leave out, and what is selected in the list, as this window has them.
 import { computed } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import { FIRST_FILTER, type ListFilter } from '../state/catalog.ts';
 
 export function useListFilter() {

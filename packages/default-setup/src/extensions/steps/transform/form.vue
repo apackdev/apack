@@ -66,7 +66,7 @@ import { computed, useId } from 'vue';
 import BaseForm from '@apackdev/ui/components/BaseForm';
 import ScriptField from '../script-field.vue';
 import Fields from '../create/fields.vue';
-import type { NodeEntity } from '#generated/types.ts';
+import type { NodeEntity } from '../nodes.ts';
 import type { TransformNode, TransformOutputType } from './types.ts';
 
 const props = defineProps<{

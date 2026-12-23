@@ -19,17 +19,17 @@ export const openDetails = (threadId: string): void => openSurface('threads', { 
 export const openArtifacts = (threadId: string): void => openSurface('threads', { type: 'OPEN_THREAD_CHAT', threadId });
 
 /** Makes a thread. Its form says itself what went wrong, as `change` leaves to the page it is for */
-export const create = (thread: NewThread) => ask('threads', { type: 'create', ...thread });
+export const create = (thread: NewThread) => ask('threads', 'create', { ...thread });
 
 /** Changes what a thread says of itself */
-export const change = (id: ThreadRow['id'], changes: Partial<ThreadFields>) => ask('threads', { type: 'update', id, ...changes });
+export const change = (id: ThreadRow['id'], changes: Partial<ThreadFields>) => ask('threads', 'update', { id, ...changes });
 
 export const rename = (thread: Thread, topic: string): Promise<boolean> => update('rename', [thread], { topic });
 export const setStatus = (threads: readonly Thread[], status: string): Promise<boolean> =>
   update('change the status of', threads, { status });
 
 export const setPinned = (threads: readonly Thread[], pinned: boolean): Promise<boolean> =>
-  told(pinned ? 'pin' : 'unpin', threads, ask('threads', { type: 'pin', ids: idsOf(threads), pinned }));
+  told(pinned ? 'pin' : 'unpin', threads, ask('threads', 'pin', { ids: idsOf(threads), pinned }));
 
 /** Puts them away, out of every list but the archive's. It asks first where `isAsked`, which the settings say (`skipArchiveConfirm`) */
 export async function archive(threads: readonly Thread[], isAsked: boolean): Promise<boolean> {
@@ -40,23 +40,23 @@ export async function archive(threads: readonly Thread[], isAsked: boolean): Pro
     action: 'Archive',
   };
   if (isAsked && !(await confirm(question))) return false;
-  return told('archive', threads, ask('threads', { type: 'archive', ids: idsOf(threads), archived: true }));
+  return told('archive', threads, ask('threads', 'archive', { ids: idsOf(threads), archived: true }));
 }
 
 export const bringBack = (threads: readonly Thread[]): Promise<boolean> =>
-  told('bring back', threads, ask('threads', { type: 'archive', ids: idsOf(threads), archived: false }));
+  told('bring back', threads, ask('threads', 'archive', { ids: idsOf(threads), archived: false }));
 
 /** Deletes them, once the person is sure */
 export async function remove(threads: readonly Thread[]): Promise<boolean> {
   if (isKept('delete', threads)) return false;
   const text = 'All that was said and made in it goes with it. This can’t be undone.';
   if (!(await confirm({ title: `Delete ${named(threads)}?`, text, action: 'Delete', danger: true }))) return false;
-  return told('delete', threads, ask('threads', { type: 'delete', ids: idsOf(threads) }));
+  return told('delete', threads, ask('threads', 'delete', { ids: idsOf(threads) }));
 }
 
 /** Puts them under another thread */
 export const setParent = (threads: readonly Thread[], parent: Thread): Promise<boolean> =>
-  told('move', threads, ask('threads', { type: 'setParent', ids: idsOf(threads), parent: parent.id }));
+  told('move', threads, ask('threads', 'setParent', { ids: idsOf(threads), parent: parent.id }));
 
 /** Copies their short codes, one to a line */
 export async function copyCodes(threads: readonly ThreadRow[]): Promise<void> {
