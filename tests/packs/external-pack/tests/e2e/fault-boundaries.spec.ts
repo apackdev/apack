@@ -15,20 +15,13 @@ test('pack pane and form failures leave other panes and host settings usable', a
   await canvas.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(canvas.getByText('Fixture pane is healthy')).toBeVisible();
 
-  await app.navigate('host/settings');
-  await appPage.evaluate(() => {
-    const app = (window as any).applicationState;
-    app.sendToSurface('host/settings', { type: 'TAB.SELECT', tab: 'features' });
-    app.sendToSurface('host/settings', { type: 'FEATURE.SELECT', featureId: 'e2e-fixture/faults' });
-  });
+  await app.openSettings({ kind: 'feature', featureRef: 'e2e-fixture/faults' });
   const form = appPage.locator('[data-contribution-owner="e2e-fixture/faults"][data-contribution-area="settings form"]');
   await expect(form.getByRole('alert')).toContainText('Fixture custom form setup failed');
   await expect(appPage.getByRole('heading', { name: 'Fault fixture', exact: true })).toBeVisible();
   await expect(appPage.getByRole('button', { name: 'Reset to defaults' })).toBeEnabled();
   const settings = await openSettingsJson(appPage, app);
   expect(JSON.parse(await settings.text()).features['e2e-fixture/faults']).toEqual({ message: 'Still here' });
-  await appPage.evaluate(() => {
-    (window as any).applicationState.sendToSurface('host/settings', { type: 'GENERAL_NAV.SELECT', item: 'personal' });
-  });
+  await app.openSettings('personal');
   await expect(appPage.getByLabel('Full Name', { exact: true })).toBeVisible();
 });

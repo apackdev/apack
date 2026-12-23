@@ -9,20 +9,16 @@ test('Settings Help searches bundled articles and opens feature help', async ({ 
   await appPage.getByRole('button', { name: 'Help', exact: true }).click();
   const reader = appPage.getByTestId('help-reader');
   await expect(reader.getByRole('button', { name: ARTICLE })).toBeVisible();
-  await reader.getByRole('textbox', { name: 'Search help' }).fill(BODY_ONLY_TERM);
+  await reader.getByRole('searchbox', { name: 'Search help' }).fill(BODY_ONLY_TERM);
   await expect(reader.getByRole('button', { name: ARTICLE })).toBeVisible();
   await expect(reader.getByRole('button', { name: 'How do I enable TTS?' })).toHaveCount(0);
   await reader.getByRole('button', { name: ARTICLE }).click();
   await expect(reader.getByTestId('help-article-title')).toContainText('sign in to GitHub');
   await reader.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(reader.getByRole('textbox', { name: 'Search help' })).toHaveValue(BODY_ONLY_TERM);
-  await app.navigate('host/settings');
-  await appPage.evaluate(() =>
-    (window as any).applicationState.sendToSurface('host/settings', { type: 'FEATURE.SELECT', featureId: 'default-setup/code' }),
-  );
-  await appPage.evaluate(() => (window as any).applicationState.sendToSurface('host/settings', { type: 'TAB.SELECT', tab: 'features' }));
+  await expect(reader.getByRole('searchbox', { name: 'Search help' })).toHaveValue(BODY_ONLY_TERM);
+  await app.openSettings({ kind: 'feature', featureRef: 'default-setup/code' });
   await appPage.getByTestId('feature-help').click();
-  await expect(reader.getByRole('combobox', { name: 'Filter help by feature' })).toHaveValue('default-setup/code');
+  await expect(reader.getByRole('combobox', { name: 'Filter help by feature' })).toContainText('Code');
 });
 
 test('unavailable help targets explain the problem and return to the index', async ({ app, appPage }) => {
@@ -34,7 +30,7 @@ test('unavailable help targets explain the problem and return to the index', asy
       target: { packId: 'missing-pack', articleId: 'missing' },
     }),
   );
-  await expect(appPage.getByRole('heading', { name: 'Article unavailable' })).toBeVisible();
+  await expect(appPage.getByText('This article is gone')).toBeVisible();
   await appPage.getByRole('button', { name: 'Browse all help' }).click();
-  await expect(appPage.getByRole('heading', { name: 'How can we help?' })).toBeVisible();
+  await expect(appPage.getByRole('button', { name: ARTICLE })).toBeVisible();
 });

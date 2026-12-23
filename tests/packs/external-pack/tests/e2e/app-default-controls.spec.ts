@@ -74,8 +74,7 @@ test('an app default can be disabled, removed and restored while host settings r
     await appPage.getByRole('button', { name: 'Remove', exact: true }).click();
     await appPage.getByTestId('pack-remove-confirmation').getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(appPage.getByTestId('missing-app-defaults')).toBeVisible();
-    await app.navigate('host/settings');
-    await expect(appPage.getByRole('button', { name: 'General', exact: true })).toBeVisible();
+    await app.openSettings('application');
     await app.navigate('host/packs');
     // The same verified bytes can be deliberately user-owned; ownership is never inferred by equality.
     await appPage.getByRole('combobox', { name: 'Pack operation' }).selectOption('replace');

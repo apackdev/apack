@@ -78,8 +78,8 @@ const props = withDefaults(
     multiple?: boolean;
     /** The id whose name is being edited, or `null`; left out, the tree keeps it itself */
     renaming?: string | null;
-    /** Lets a name be edited where it is, with F2 */
-    renamable?: boolean;
+    /** Lets a name be edited where it is, with F2: every one, or those it says */
+    renamable?: boolean | ((node: TreeNode<T>) => boolean);
     /** Enter edits the name, as in a list of files on a Mac, and Space opens */
     enterRenames?: boolean;
     validateName?: (node: TreeNode<T>, name: string) => string | undefined;
@@ -302,7 +302,7 @@ function act(event: KeyboardEvent, at: number, row: (typeof rows.value)[number] 
   } else if (key === 'ArrowLeft' && row.isOpen) setOpen(row.node, false);
   else if (key === 'ArrowLeft') walkTo(row.parent?.id);
   else if (key === 'Enter' && isModified && props.multiple) toggle(row.node.id);
-  else if ((key === 'F2' || (key === 'Enter' && props.enterRenames)) && props.renamable) renamingId.value = row.node.id;
+  else if ((key === 'F2' || (key === 'Enter' && props.enterRenames)) && canRename(row.node)) renamingId.value = row.node.id;
   else if (key === 'Enter' || key === ' ') open(row.node, row.isBranch, row.isOpen);
   else if (key === 'Delete' || key === 'Backspace') emit('remove', acted(row.node));
   else if (key === 'ContextMenu' || (key === 'F10' && event.shiftKey)) return openMenu(at);
@@ -310,6 +310,8 @@ function act(event: KeyboardEvent, at: number, row: (typeof rows.value)[number] 
   else return false;
   return true;
 }
+
+const canRename = (node: TreeNode<T>) => (typeof props.renamable === 'function' ? props.renamable(node) : props.renamable);
 
 /** What something done to a node is done to: all that is selected when it is one of them */
 const acted = (node: TreeNode<T>) => (selected.value.has(node.id) ? topmost(rows.value, selected.value) : [node]);

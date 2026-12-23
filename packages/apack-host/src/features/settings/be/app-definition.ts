@@ -41,6 +41,7 @@ export const appSettingsDefinition: SettingsDefinition = {
       },
       'personal': {
         '$ref': '#/definitions/AppPersonalInfo',
+        'title': 'Contact',
       },
       'projects': {
         'type': 'array',
@@ -100,24 +101,50 @@ export const appSettingsDefinition: SettingsDefinition = {
         'properties': {
           'street': {
             'type': 'string',
+            'title': 'Street Address',
+            'x-placeholder': '123 Main Street',
           },
           'street2': {
             'type': 'string',
+            'title': 'Apartment / Suite',
+            'x-placeholder': 'Apt 4B, Suite 200, etc.',
           },
           'city': {
             'type': 'string',
+            'title': 'City',
+            'x-placeholder': 'New York',
           },
           'state': {
             'type': 'string',
+            'title': 'State',
+            'x-placeholder': 'NY',
           },
           'postalCode': {
             'type': 'string',
+            'title': 'ZIP Code',
+            'x-placeholder': '12345',
           },
           'country': {
             'type': 'string',
+            'title': 'Country',
+            'enum': ['US', 'CA', 'MX', 'GB', 'AU', 'DE', 'FR', 'JP', 'CN', 'IN', 'BR', 'other'],
+            'x-labels': {
+              'US': 'United States',
+              'CA': 'Canada',
+              'MX': 'Mexico',
+              'GB': 'United Kingdom',
+              'AU': 'Australia',
+              'DE': 'Germany',
+              'FR': 'France',
+              'JP': 'Japan',
+              'CN': 'China',
+              'IN': 'India',
+              'BR': 'Brazil',
+              'other': 'Other',
+            },
           },
         },
-        'required': ['street', 'city', 'state', 'postalCode', 'country'],
+        'required': [],
         'additionalProperties': false,
       },
       'AppPersonalInfo': {
@@ -125,12 +152,19 @@ export const appSettingsDefinition: SettingsDefinition = {
         'properties': {
           'name': {
             'type': 'string',
+            'title': 'Full Name',
+            'description': "How you'd like to be addressed",
+            'x-placeholder': 'John Doe',
           },
           'phoneNumber': {
             'type': 'string',
+            'title': 'Phone Number',
+            'description': 'For important notifications',
+            'x-placeholder': '(555) 123-4567',
           },
           'address': {
             '$ref': '#/definitions/AppAddress',
+            'title': 'Address',
           },
         },
         'required': [],

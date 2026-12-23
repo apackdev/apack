@@ -1,8 +1,8 @@
 import type { Editor } from '@tiptap/vue-3';
 import type { BlockItem } from '@apackdev/sdk/fe';
-import { CodeSquare, Heading1, Heading2, Heading3, List, ListChecks, ListOrdered, Quote } from 'lucide-vue-next';
+import { CodeSquare, Heading1, Heading2, Heading3, List, ListChecks, ListOrdered, Pilcrow, Quote } from 'lucide-vue-next';
 
-/** What a line of text can be made, and back into text again by the same command */
+/** What a line can be made. For all but text, the same command makes it text again */
 export interface BlockKind extends BlockItem {
   isActive(editor: Editor): boolean;
 }
@@ -14,7 +14,7 @@ const heading = (level: 1 | 2 | 3, icon: BlockKind['icon']): BlockKind => ({
   command: (editor) => editor.chain().focus().toggleHeading({ level }).run(),
 });
 
-export const BLOCK_KINDS: readonly BlockKind[] = [
+const OTHERS: readonly BlockKind[] = [
   heading(1, Heading1),
   heading(2, Heading2),
   heading(3, Heading3),
@@ -48,4 +48,14 @@ export const BLOCK_KINDS: readonly BlockKind[] = [
     isActive: (editor) => editor.isActive('codeBlock'),
     command: (editor) => editor.chain().focus().toggleCodeBlock().run(),
   },
+];
+
+export const BLOCK_KINDS: readonly BlockKind[] = [
+  {
+    label: 'Text',
+    icon: Pilcrow,
+    isActive: (editor) => editor.isActive('paragraph') && !OTHERS.some(({ isActive }) => isActive(editor)),
+    command: (editor) => editor.chain().focus().setParagraph().run(),
+  },
+  ...OTHERS,
 ];

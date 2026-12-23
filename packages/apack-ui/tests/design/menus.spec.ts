@@ -73,6 +73,29 @@ describe('a menu', () => {
     expect(byRole('menuitem', 'Copy').hasAttribute('aria-checked')).toBe(false);
   });
 
+  it('stays open for what is turned on and off one after another, and runs it at once', async () => {
+    const run = vi.fn();
+    const done = vi.fn();
+    await openMenu({
+      items: [
+        { label: 'Tests', checked: true, staysOpen: true, run },
+        { label: 'Done', run: done },
+      ],
+    });
+    byRole('menuitemcheckbox', 'Tests').focus();
+    await press('Enter');
+    expect(run).toHaveBeenCalledOnce();
+    await settle();
+    byRole('menuitemcheckbox', 'Tests').click();
+    await settle();
+    expect(run).toHaveBeenCalledTimes(2);
+
+    byRole('menuitem', 'Done').click();
+    await settle();
+    expect(done).toHaveBeenCalledOnce();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
+
   it('opens a menu of its own beside the row, and runs what is chosen there', async () => {
     const run = vi.fn();
     const button = await openMenu({ items: [{ label: 'Open with', items: [{ label: 'Preview' }, { label: 'Editor', run }] }] });

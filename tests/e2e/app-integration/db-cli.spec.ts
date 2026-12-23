@@ -23,10 +23,9 @@ test("reads the running app's data and refuses to clear its settings", async ({ 
   // Connected: the API booted, hydrated and written the app's data
   await app.waitForState('running.connected');
   // Defaults are declarative; a Settings row exists only after an explicit override is saved.
-  await app.navigate('host/settings');
-  await appPage.getByRole('button', { name: 'Personal', exact: true }).click();
+  await app.openSettings('personal');
   await appPage.getByLabel('Full Name', { exact: true }).fill('Offline CLI acceptance');
-  await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
+  await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
   const dataDir = await electronApp.evaluate(({ app: electron }) => electron.getPath('userData'));
 
   const read = await apackDb([
