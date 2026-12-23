@@ -139,14 +139,11 @@ const SUITE_SETUP = [
 /** What a suite's specs read from disk besides what they import */
 const ALSO_READS: Record<string, readonly string[]> = {
   [`test:unit:${PACK}`]: [GENERATED, `${BUILT_PACK}/runtime/content`],
-  'test:unit:server': [BUILT_PACK, `packages/${PACK}/apack.json`],
+  'test:unit:server': [BUILT_PACK, `packages/${PACK}/pack.ts`],
   // What finds the packages to build, and the check of what the packaged app carries, which it starts
   'test:unit:apack-cli': [...MANIFESTS, 'build/prod'],
   // An archive is only made of a build that is current, so what it was built of is read too
   'test:shipped:apack-cli': [BUILT_PACK, ...PACK_SOURCES],
-  // The shipped pack's manifest, as the example of a real one
-  'test:unit:apack-host': [`packages/${PACK}/apack.json`],
-  'test:unit:apack-pack-format': [`packages/${PACK}/apack.json`],
   // The window's dev server, with the frontends of the shipped pack and of one that is no workspace
   'test:integration:renderer': [
     `packages/${PACK}/src`,

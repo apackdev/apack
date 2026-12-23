@@ -6,8 +6,8 @@ import type { PackContentPreview } from '@apackdev/sdk/content';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { buildPackConfigFromManifest, compilePack } from '@apackdev/pack-build';
-import type { PackManifest } from '@apackdev/pack-format';
+import { compilePack, describeImportedPack, type PackConfig } from '@apackdev/pack-build';
+import type { Pack } from '@apackdev/sdk/define';
 import { test, expect } from '@apackdev/testing';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -41,28 +41,15 @@ async function compileContent(work: string): Promise<string> {
   fs.mkdirSync(path.join(work, 'commands/media'), { recursive: true });
   fs.writeFileSync(path.join(work, 'commands/media', PIC), PNG);
 
-  const manifest = JSON.parse(fs.readFileSync(path.join(PACK_DIR, 'apack.json'), 'utf-8')) as PackManifest;
-  const sources = manifest.content!.sources!;
-  const entry = (key: string, source: string) => ({ ...(sources[key] as object), path: path.relative(PACK_DIR, source) });
-  // Documents are written by an applier the pack registers for a key it declares, and commands is
-  // default-setup's one document key
-  const pack = {
-    ...manifest,
-    steps: undefined,
-    content: {
-      ...manifest.content,
-      datasets: undefined,
-      sources: { notes: entry('notes', path.join(work, 'notes')), commands: entry('commands', path.join(work, 'commands')) },
-    },
-  } as PackManifest;
-  const outputDir = path.join(work, 'compiled');
   const { tsImport } = await import('tsx/esm/api');
-  await compilePack({
-    packDir: PACK_DIR,
-    outputDir,
-    packConfig: await buildPackConfigFromManifest(pack, PACK_DIR),
-    importModule: (file) => tsImport(file, import.meta.url) as Promise<Record<string, unknown>>,
-  });
+  const importModule = (file: string) => tsImport(file, import.meta.url) as Promise<Record<string, unknown>>;
+  const { default: pack } = await importModule(path.join(PACK_DIR, 'pack.ts'));
+  const { name, sources } = describeImportedPack(PACK_DIR, pack as Pack).content;
+  // Compiled as the pack compiles its own: documents need a key it has, and commands is its one key of them
+  const over = (key: string) => ({ ...sources[key], path: path.relative(PACK_DIR, path.join(work, key)) }) as PackConfig['sources'][string];
+  const outputDir = path.join(work, 'compiled');
+  const packConfig = { name, sources: { notes: over('notes'), commands: over('commands') } };
+  await compilePack({ packDir: PACK_DIR, outputDir, packConfig, importModule });
   return outputDir;
 }
 
